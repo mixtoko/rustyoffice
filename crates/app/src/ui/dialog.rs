@@ -9,7 +9,7 @@ pub(super) use access::Ctl;
 mod cell;
 mod cells;
 mod conditional;
-mod data;
+pub(super) mod data;
 mod data_form;
 pub(super) use data::block_of;
 mod format;
@@ -21,18 +21,22 @@ pub(super) use chart::{edit_chart, new_chart};
 mod grid;
 pub(super) use grid::GridOp;
 mod filter_values;
-mod image;
+pub(super) mod image;
 mod letters;
 mod lists;
 #[cfg(test)]
 pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
 mod names;
+mod new_table;
+pub(super) mod books;
 mod pages;
 mod header_footer;
+mod story;
 pub(super) mod form;
+mod lines;
 mod analysis;
 mod compute;
 pub(super) mod solving;
@@ -84,6 +88,8 @@ pub(super) enum Open {
     Chart,
     /// A new chart in a document or a slide.
     NewChart,
+    /// A table of the size that is typed.
+    NewTable,
     Note,
     Link,
     Series,
@@ -100,12 +106,17 @@ pub(super) enum Open {
     Unprotect(Option<u16>),
     /// Manage Names.
     Names,
+    /// Links to other workbooks.
+    Books,
     /// Standard filter on a column; `u16::MAX` is the cursor's.
     Standard(u16),
     /// Scale, fit to pages and print titles of the sheet.
     SheetPrint,
     FunctionWizard,
     NewCellStyle,
+    /// How the chosen picture is seen, and another one in its place.
+    Picture,
+    ReplacePicture,
     /// RustyWriter: an envelope, and sheets of labels or business cards.
     Envelope,
     Labels,
@@ -121,6 +132,8 @@ pub(super) enum Control {
     Label(String),
     /// Grey text that takes the rest of the row.
     Muted(String),
+    /// Text to read, in as many lines as it needs, already in the language of the interface.
+    Text(String),
     TextField { id: u8, width: f32 },
     /// A field to type in with a list of fonts or sizes.
     Combo { id: u8, width: f32, kind: picker::Kind },
@@ -141,14 +154,20 @@ pub(super) enum Control {
     Figure { prst: &'static str, side: f32 },
     /// A style of the Fontwork gallery.
     Fontwork(u8),
+    /// Two slides of a design of RustyImpress.
+    Design(u8),
     /// A table style, and what the table shows of it (`calc_tables`).
     TableStyle(u8, u8),
+    /// How the cells of a table look, row by row.
+    TableSample(Vec<Vec<CellLook>>),
+    /// A slicer style, by its name, and its columns of buttons; of a timeline if there are none.
+    SlicerStyle(Option<String>, u32),
     /// Sample of some letters with all their format.
     Sample(Box<super::letters::Letters>),
     /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
     Marks(Vec<(f32, f32, String, bool)>),
-    /// How a chart looks, in that size.
-    Chart(Box<ooxml::chart::Chart>, f32, f32),
+    /// How a chart looks, in that size; the last one is its width in the document, in points.
+    Chart(Box<ooxml::chart::Chart>, f32, f32, f32),
     /// Cells to type in.
     Grid(Box<grid::Grid>),
     /// Rows inside a column of that width, next to the rest.
@@ -162,6 +181,15 @@ impl Control {
             c => vec![c],
         }
     }
+}
+/// A cell of the sample of a table: its fill, its lines (top, right, bottom and left, with their
+/// thickness in points) and its letters.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub(super) struct CellLook {
+    pub fill: Option<u32>,
+    pub borders: [Option<(f32, u32)>; 4],
+    pub color: Option<u32>,
+    pub bold: bool,
 }
 /// Preview of a cell with its format.
 #[derive(Clone, Default)]
@@ -216,6 +244,10 @@ pub(super) trait Content {
     fn cancel_button(&self) -> &'static str {
         "Cancelar"
     }
+    /// Another way to accept, next to the button for it: its label and the number `touch` gets.
+    fn second_button(&self) -> Option<(&'static str, u8)> {
+        None
+    }
     /// Label of the only button, when there is no accept button.
     fn close_button(&self) -> &'static str {
         "Cerrar"
@@ -248,6 +280,10 @@ pub(super) struct Dialog {
     pub fields: HashMap<u8, TextField>,
     pub focus: u8,
     from: HashMap<u8, usize>,
+    sights: HashMap<u8, lines::Sight>,
+    /// How far down the rows are, when they do not all fit in the window, and the control that was in view.
+    scroll: f32,
+    shown: Option<u8>,
     pub note: Option<String>,
     /// Controls that take focus, in order, with the current choice and how many options they have.
     order: Vec<(u8, Kind, usize, usize)>,
@@ -261,9 +297,13 @@ pub(super) struct Dialog {
     pub returns: Option<Box<dyn std::any::Any>>,
     /// Only there for the one on top: if this one is cancelled, that one closes too.
     pub only_on_top: bool,
+    /// What is being typed to find an option of a list, and since when.
+    typed: Option<(String, std::time::Instant)>,
 }
 
 const HEIGHT: f32 = 28.;
+/// Between the lines of a long note.
+const MUTED_LINE: f32 = 17.;
 /// A line of a field with several.
 const LINE: f32 = 20.;
 
@@ -282,7 +322,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -292,18 +332,89 @@ impl Dialog {
     pub fn over(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
         self.next = Some(Box::new(Dialog::new(self.tab, what, fields, focus)));
     }
+    /// The same, when it is not a control that asks for it.
+    pub fn under(self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
+        let tab = self.tab;
+        Dialog { previous: Some(Box::new(self)), ..Dialog::new(tab, what, fields, focus) }
+    }
+    /// The keyboard goes to the next control, or the previous one, of those numbered from `from`.
+    pub fn step(&mut self, d: i64, from: u8) {
+        let v: Vec<u8> = self.order.iter().map(|x| x.0).filter(|i| *i >= from).collect();
+        let at = v.iter().position(|i| *i == self.focus).map_or(0, |i| i as i64);
+        if let Some(i) = v.get((at + d).max(0) as usize) {
+            self.focus = *i;
+        }
+    }
     /// Lends the dialog to its content.
-    fn with_content<T>(&mut self, f: impl FnOnce(&mut dyn Content, &mut Dialog) -> T) -> T {
+    pub(super) fn with_content<T>(&mut self, f: impl FnOnce(&mut dyn Content, &mut Dialog) -> T) -> T {
         let mut q = std::mem::replace(&mut self.what, Box::new(Empty));
         let r = f(&mut *q, self);
         self.what = q;
         r
     }
+    /// What was chosen in a list when it was painted last.
+    pub fn choice(&self, id: u8) -> usize {
+        self.order.iter().find(|x| x.0 == id).map_or(0, |x| x.2)
+    }
     pub fn text(&self, id: u8) -> &str {
         self.fields.get(&id).map_or("", |c| c.text.as_str())
     }
+    /// The option of the list with the keyboard that begins with what is typed: letters in a row
+    /// spell it, and the same one again goes to the next option that has it.
+    fn option_typed(&mut self, c: &str) -> Option<Act> {
+        const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
+        let (options, now) = self.what.rows(self).into_iter().flatten().find_map(|f| f.inner().into_iter().find_map(|x| match x {
+            Control::Dropdown { id, options, selected, .. } | Control::List { id, options, selected, .. } if *id == self.focus => Some((options.clone(), *selected)),
+            _ => None,
+        }))?;
+        let mut s = self.typed.take().filter(|t| t.1.elapsed() < PAUSE).map(|t| t.0).unwrap_or_default();
+        s += &c.to_lowercase();
+        let n = options.len();
+        let find = |s: &str, from: usize| (0..n).map(|k| (from + k) % n).find(|k| crate::lang::tr(&options[*k]).trim_start_matches(['✓', ' ']).to_lowercase().starts_with(s));
+        let first: String = s.chars().take(1).collect();
+        let k = find(&s, now + (s.chars().count() == 1) as usize).or_else(|| s.chars().all(|c| first.starts_with(c)).then(|| find(&first, now + 1)).flatten());
+        self.typed = Some((s, std::time::Instant::now()));
+        k.map(|k| Act::Choose(self.focus, k as u16))
+    }
+    /// Typing on the tabs of a page that has cells goes to the cells.
+    fn to_grid(&mut self) -> bool {
+        let Some(id) = self.order.iter().find(|x| x.1 == Kind::Grid).map(|x| x.0) else { return false };
+        self.focus = id;
+        if let Some(c) = self.fields.get_mut(&id) {
+            c.all();
+        }
+        true
+    }
     pub fn set(&mut self, id: u8, s: &str) {
         self.fields.insert(id, TextField::new(s));
+    }
+}
+
+/// The sample of a table, on paper.
+fn paint_looks(o: &mut Vec<Command>, v: &[Vec<CellLook>], c: Rect, t: &Theme) {
+    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: 0xFFFFFF });
+    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
+    let (x0, y0, h) = (c[0] + 14., c[1] + 14., (c[3] - 28.) / v.len().max(1) as f32);
+    let place = |f: usize, k: usize, n: usize| {
+        let w = (c[2] - 28.) / n as f32;
+        [x0 + k as f32 * w, y0 + f as f32 * h, w, h]
+    };
+    let each = || v.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().map(move |(k, x)| (place(f, k, r.len()), x)));
+    // The lines go over the fills of the cells beside them.
+    for ([x, y, w, h], q) in each() {
+        if let Some(color) = q.fill {
+            o.push(Command::Rect { x, y, w, h, color });
+        }
+        // The text, as a short bar.
+        let thick = if q.bold { 3. } else { 2. };
+        o.push(Command::Rect { x: x + w * 0.2, y: y + (h - thick) / 2., w: w * 0.6, h: thick, color: q.color.unwrap_or(0x404040) });
+    }
+    for ([x, y, w, h], q) in each() {
+        for (s, a, z) in q.borders.iter().zip([((x, y), (x + w, y)), ((x + w, y), (x + w, y + h)), ((x, y + h), (x + w, y + h)), ((x, y), (x, y + h))]).map(|(s, l)| (s, l.0, l.1)) {
+            if let Some((wide, color)) = *s {
+                o.push(Command::Line { x0: a.0, y0: a.1, x1: z.0, y1: z.1, thickness: (wide * 1.33).clamp(1., 3.), color, dash: render::Dash::Solid });
+            }
+        }
     }
 }
 
@@ -413,15 +524,20 @@ impl App {
                 Open::Validation => self.open_validation(),
                 Open::Chart => self.open_chart(),
                 Open::NewChart => self.open_new_chart(),
+                Open::NewTable => self.open_table_size(),
                 Open::Note => self.open_note(),
                 Open::Link => self.open_link(),
                 Open::Protect(i) => self.open_protect(i, true),
                 Open::Unprotect(i) => self.open_protect(i, false),
                 Open::Names => self.open_names(),
+                Open::Books => self.open_books(),
                 Open::Standard(c) => self.open_standard_filter(c),
                 Open::SheetPrint => self.open_sheet_print(),
                 Open::FunctionWizard => self.open_function_wizard(),
                 Open::NewCellStyle => self.open_new_cell_style(),
+                Open::Picture => self.open_picture_form(),
+                // It asks for a file: `replace_sheet_image`.
+                Open::ReplacePicture => {}
                 Open::Envelope => self.open_envelope(),
                 Open::Labels => self.open_labels(false),
                 Open::Cards => self.open_labels(true),
@@ -468,7 +584,7 @@ impl App {
             Act::DropDown(i) => {
                 d.focus = i;
                 let rows = d.what.rows(&d);
-                let ops = rows.iter().flatten().find_map(|c| match c {
+                let ops = rows.iter().flatten().flat_map(Control::inner).find_map(|c| match c {
                     Control::Dropdown { id, options, selected, .. } if *id == i => Some((options.clone(), *selected)),
                     _ => None,
                 });
@@ -510,6 +626,9 @@ impl App {
         self.dialog = Some(d);
     }
     pub(super) fn dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        if self.dialog.as_ref().is_some_and(|d| d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines)) && self.lines_key(k, m) {
+            return None;
+        }
         let d = self.dialog.as_mut()?;
         let focus = d.order.iter().find(|x| x.0 == d.focus).copied();
         let kind = focus.map(|x| x.1);
@@ -554,6 +673,11 @@ impl App {
             Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
             Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
+            Key::Char(_) if matches!(kind, Some(Kind::Options | Kind::List)) && !m.ctrl && !m.alt => text.and_then(|t| d.option_typed(t)),
+            Key::Char(_) if kind == Some(Kind::Tabs) && d.to_grid() => {
+                d.fields.entry(d.focus).or_default().key(k, m, text);
+                None
+            }
             _ => {
                 if let Some((id, Kind::TextField | Kind::Lines | Kind::Grid, ..)) = focus {
                     d.fields.entry(id).or_default().key(k, m, text);
@@ -574,13 +698,16 @@ impl App {
     }
     pub(super) fn paste_dialog(&mut self, s: &str) {
         let Some(d) = self.dialog.as_mut() else { return };
+        if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Tabs) {
+            d.to_grid();
+        }
         let in_grid = d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Grid);
         if in_grid && s.trim_end().contains(['\t', '\n']) {
             let (tab, s) = (d.tab, grid::Pasted(s.to_string()));
             return self.give_dialog(tab, Box::new(s));
         }
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
-            let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
+            let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(30_000).collect();
             d.fields.entry(d.focus).or_default().insert(&s);
         } else if in_grid || d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
             let s: String = s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect();
@@ -591,15 +718,20 @@ impl App {
         let mouse = self.mouse;
         let Some(d) = self.dialog.as_mut() else { return };
         let lists: Vec<u8> = d.order.iter().filter(|x| x.1 == Kind::List).map(|x| x.0).collect();
+        let mut taken = Self::lines_wheel(d, mouse, dy);
         for id in lists {
             if d.bboxes.get(&id).is_some_and(|c| inside(*c, mouse.0, mouse.1)) {
                 let v = d.from.entry(id).or_default();
                 *v = (*v as i64 + dy.signum() as i64 * 3).max(0) as usize;
+                taken = true;
             }
         }
         let over = d.order.iter().find(|x| x.1 == Kind::Grid && d.bboxes.get(&x.0).is_some_and(|c| inside(*c, mouse.0, mouse.1))).map(|x| x.0);
         if let Some(id) = over {
             self.dialog_action(Act::Grid(id, GridOp::Scroll(dy.signum() as i8 * 3)));
+        } else if !taken {
+            // Painting keeps it within what there is.
+            d.scroll += dy.signum() as f32 * 60.;
         }
     }
 
@@ -610,14 +742,16 @@ impl App {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
-            Control::Fontwork(_) | Control::TableStyle(..) => 9. * 22. + 4.,
+            Control::Design(_) => super::impress::designs::SAMPLE.1,
+            Control::Fontwork(_) | Control::TableStyle(..) | Control::TableSample(_) | Control::SlicerStyle(..) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
             Control::Paper(s) => s.height,
-            Control::Muted(_) => 20.,
+            Control::Muted(s) => 20. + s.matches('\n').count() as f32 * MUTED_LINE,
+            Control::Text(s) => 4. + (1 + s.matches('\n').count()) as f32 * LINE,
             Control::Tabs { .. } => 30.,
-            Control::Chart(_, _, h) => *h,
+            Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
@@ -628,10 +762,11 @@ impl App {
     }
     pub(super) fn paint_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.dialog.take() else { return };
-        let rows = d.what.rows(&d);
-        let w = d.what.width().min(aw - 8.).max(200.);
+        let mut rows = d.what.rows(&d);
+        let w = self.fit_rows(&mut rows, d.what.width(), aw - 8.);
         let body: f32 = rows.iter().map(Self::row_height).sum();
-        let h = 46. + body + if d.note.is_some() { 24. } else { 0. } + 50.;
+        let around = 46. + if d.note.is_some() { 24. } else { 0. } + 50.;
+        let h = (around + body).min((ah - 8.).max(around + 60.));
         // Fixed top: it does not jump when the page changes.
         let (x, y) = (((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.));
         self.areas.push(([0., 0., aw, ah], Action::Dialog(Act::Nothing)));
@@ -640,17 +775,27 @@ impl App {
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
         self.label(o, &d.what.title(), x + 16., y + 22., 16., t.text, false);
+        let at = d.bboxes.get(&d.focus).copied();
         d.order.clear();
         d.bboxes.clear();
-        let yy = self.dialog_rows(o, &mut d, rows, x + 16., y + 46., [x, w], t);
+        let room = h - around;
+        if room < body - 0.5 {
+            self.dialog_part(o, &mut d, rows, [x, y + 46., w, room], body, at, t);
+        } else {
+            d.scroll = 0.;
+            self.dialog_rows(o, &mut d, rows, x + 16., y + 46., [x, w], t);
+        }
         if let Some(n) = &d.note {
-            self.clipped(o, &crate::lang::message(n), x + 16., yy + 10., w - 32., SIZE, 0xC0392B);
+            self.clipped(o, &crate::lang::message(n), x + 16., y + 46. + room + 10., w - 32., SIZE, self.wrong_color());
         }
         // Buttons at the bottom right: the first one is the accept button.
         let yb = y + h - 42.;
         let mut bx = x + w - 16.;
         let buttons: Vec<(&str, Act)> = match d.what.button() {
-            Some(s) => vec![(s, Act::Accept), (d.what.cancel_button(), Act::Cancel)],
+            Some(s) => {
+                let second = d.what.second_button().map(|(s, id)| (s, Act::Button(id)));
+                [(s, Act::Accept)].into_iter().chain(second).chain([(d.what.cancel_button(), Act::Cancel)]).collect()
+            }
             None => vec![(d.what.close_button(), Act::Cancel)],
         };
         for (i, (s, a)) in buttons.iter().enumerate().rev() {
@@ -658,22 +803,187 @@ impl App {
             bx -= bw;
             let c = [bx, yb, bw, 30.];
             let over = inside(c, self.mouse.0, self.mouse.1);
+            let mut edge = if over { t.text } else { t.line };
+            // The keyboard gets to the one that Enter does not press.
+            if let Act::Button(id) = a {
+                d.order.push((*id, Kind::Button, 0, 0));
+                d.bboxes.insert(*id, c);
+                if d.focus == *id {
+                    edge = t.accent;
+                }
+            }
             let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
-            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if over { t.text } else { t.line }));
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., edge));
             self.label(o, s, bx + bw / 2., yb + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);
             self.areas.push((c, Action::Dialog(*a)));
             bx -= 8.;
         }
         self.dialog = Some(d);
     }
+    /// Of the areas added since `from`, what is out of `c` cannot be pressed.
+    pub(super) fn keep_in_sight(&mut self, from: usize, c: Rect) {
+        let mut i = 0;
+        self.areas.retain_mut(|z| {
+            i += 1;
+            if i <= from {
+                return true;
+            }
+            let end = (z.0[1] + z.0[3]).min(c[1] + c[3]);
+            z.0[1] = z.0[1].max(c[1]);
+            z.0[3] = end - z.0[1];
+            z.0[3] > 0.
+        });
+    }
+    /// Colour of what says that something is wrong, over a dialog.
+    pub(super) fn wrong_color(&self) -> u32 {
+        if self.dark { 0xF28B82 } else { 0xC0392B }
+    }
+    /// The rows of a dialog taller than the window: the part that fits in `c`, moved so that the control
+    /// that has just got the keyboard is in it.
+    fn dialog_part(&mut self, o: &mut Vec<Command>, d: &mut Dialog, rows: Vec<Vec<Control>>, c: Rect, body: f32, at: Option<Rect>, t: &Theme) {
+        let most = body - c[3];
+        // Where it was painted last, with the scroll of then.
+        if let Some(q) = at.filter(|_| d.shown != Some(d.focus)) {
+            d.shown = Some(d.focus);
+            if q[1] < c[1] {
+                d.scroll += q[1] - c[1] - 4.;
+            } else if q[1] + q[3] > c[1] + c[3] {
+                d.scroll += (q[1] + q[3] + 4. - c[1] - c[3]).min(q[1] - c[1]);
+            }
+        }
+        d.scroll = d.scroll.clamp(0., most);
+        let from = self.areas.len();
+        o.push(Command::Clip { x: c[0], y: c[1], w: c[2], h: c[3] });
+        self.dialog_rows(o, d, rows, c[0] + 16., c[1] - d.scroll, [c[0], c[2]], t);
+        o.push(Command::EndClip);
+        self.keep_in_sight(from, c);
+        let g = (c[3] * c[3] / body).max(16.);
+        o.push(Command::Rect { x: c[0] + c[2] - 7., y: c[1] + (c[3] - g) * d.scroll / most, w: 4., h: g, color: t.muted });
+    }
+    // ---------- Room for the text of every language ----------
+
+    /// How far a control moves the next one to the right.
+    fn advance(&mut self, c: &Control) -> f32 {
+        match c {
+            Control::Label(s) => self.width(s, SIZE, false) + 8.,
+            Control::Muted(_) | Control::Text(_) | Control::Sample(_) | Control::Marks(_) => 0.,
+            Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } | Control::Key { width, .. } | Control::Dropdown { width, .. } | Control::List { width, .. } => width + 8.,
+            Control::Paper(s) => s.width + 8.,
+            Control::Checkbox { text, .. } => self.width(text, SIZE, false) + 36.,
+            Control::Color { .. } => 72.,
+            Control::Button { text, .. } => self.width(text, SIZE, false) + 28.,
+            Control::Tabs { options, .. } => options.iter().map(|s| self.width(s, SIZE, false) + 22.).sum(),
+            Control::Preview(m) => m.width + 8.,
+            Control::Figure { side, .. } => side + 8.,
+            Control::Design(_) => super::impress::designs::SAMPLE.0 + 8.,
+            Control::Fontwork(_) => 308.,
+            Control::TableStyle(..) | Control::TableSample(_) => 268.,
+            Control::SlicerStyle(..) => 198.,
+            Control::Chart(_, w, ..) => w + 8.,
+            Control::Grid(g) => g.width() + 8.,
+            Control::Column(a, _) => *a,
+        }
+    }
+    /// Width a row needs, without the gap after its last control.
+    fn row_width(&mut self, row: &[Control]) -> f32 {
+        let all: f32 = row.iter().map(|c| self.advance(c)).sum();
+        all - if matches!(row.last(), None | Some(Control::Column(..) | Control::Tabs { .. } | Control::Muted(_) | Control::Text(_) | Control::Sample(_) | Control::Marks(_))) { 0. } else { 8. }
+    }
+    /// Makes room for the longest texts, which depend on the language, in dialogs measured in one:
+    /// columns of labels, drop-downs and the dialog itself get wider, and long notes take several
+    /// lines. Returns the width of the dialog.
+    fn fit_rows(&mut self, rows: &mut [Vec<Control>], w: f32, most: f32) -> f32 {
+        let mut wider = HashMap::new();
+        self.long_labels(rows, &mut wider);
+        self.widen_columns(rows, &wider);
+        let need = rows.iter().map(|r| self.row_width(r)).fold(0., f32::max) + 32.;
+        let w = w.max(need).min(most).max(200.);
+        // A sample gives way in a narrow window, and so does a list beside something.
+        for row in rows.iter_mut() {
+            let over = self.row_width(row) - (w - 32.);
+            if let Some(Control::Chart(_, cw, ..)) = row.iter_mut().find(|c| matches!(c, Control::Chart(..))).filter(|_| over > 0.) {
+                *cw = (*cw - over).max(120.);
+            } else if let [Control::List { width, .. }, _, ..] = &mut row[..] {
+                *width -= over.clamp(0., (*width - 140.).max(0.));
+            }
+        }
+        self.wrap_notes(rows, w - 32.);
+        w
+    }
+    /// Columns with only labels that do not fit in their width: what they need.
+    fn long_labels(&mut self, rows: &[Vec<Control>], wider: &mut HashMap<u32, f32>) {
+        for c in rows.iter().flatten() {
+            let Control::Column(a, v) = c else { continue };
+            if v.iter().all(|r| matches!(&r[..], [Control::Label(_)])) {
+                let need = v.iter().map(|r| self.row_width(r)).fold(0., f32::max) + 8.;
+                if need > *a {
+                    let k = wider.entry(a.to_bits()).or_insert(need);
+                    *k = k.max(need);
+                }
+            } else {
+                self.long_labels(v, wider);
+            }
+        }
+    }
+    fn widen_columns(&mut self, rows: &mut [Vec<Control>], wider: &HashMap<u32, f32>) {
+        for c in rows.iter_mut().flatten() {
+            match c {
+                Control::Column(a, v) => {
+                    if let Some(k) = wider.get(&a.to_bits()).filter(|_| v.iter().all(|r| matches!(&r[..], [Control::Label(_)]))) {
+                        *a = *k;
+                    } else {
+                        self.widen_columns(v, wider);
+                        *a = v.iter().map(|r| self.row_width(r)).fold(*a, f32::max);
+                    }
+                }
+                Control::Dropdown { width, options, selected, .. } => {
+                    if let Some(s) = options.get(*selected) {
+                        *width = width.max((self.width(s, SIZE, false) + 30.).min(400.));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    /// Notes longer than their room, in several lines.
+    fn wrap_notes(&mut self, rows: &mut [Vec<Control>], w: f32) {
+        for row in rows {
+            let mut left = w;
+            let n = row.len();
+            for (i, c) in row.iter_mut().enumerate() {
+                let next = self.advance(c);
+                match c {
+                    Control::Muted(s) => {
+                        let text = crate::lang::tr(s).to_string();
+                        if left > 80. && self.raw_width(&text, 13., false) > left {
+                            *s = self.lines(&text, left, 13., 4).join("\n");
+                        }
+                    }
+                    Control::Text(s) => *s = self.lines(s, left, SIZE, 12).join("\n"),
+                    Control::Column(a, v) => self.wrap_notes(v, if i + 1 < n { *a - 8. } else { left }),
+                    _ => {}
+                }
+                left -= next;
+            }
+        }
+    }
     /// Draws rows of controls from (x, y). Returns where they end.
     fn dialog_rows(&mut self, o: &mut Vec<Command>, d: &mut Dialog, rows: Vec<Vec<Control>>, x0: f32, mut yy: f32, frame: [f32; 2], t: &Theme) -> f32 {
         for row in rows {
             let hf = Self::row_height(&row);
+            // A note beside a field goes at the height of its text.
+            let down = if row.iter().any(|c| Self::control_height(c) == HEIGHT) { HEIGHT / 2. - 10. } else { 0. };
             let mut xx = x0;
-            for c in row {
-                xx += self.control(o, d, c, xx, yy, frame, t);
+            let n = row.len();
+            for (i, c) in row.into_iter().enumerate() {
+                // What is in a column does not run into the next one.
+                let frame = match &c {
+                    Control::Column(a, _) if i + 1 < n => [frame[0], (xx + a + 8. - frame[0]).min(frame[1])],
+                    _ => frame,
+                };
+                let y = if matches!(c, Control::Muted(_)) { yy + down } else { yy };
+                xx += self.control(o, d, c, xx, y, frame, t);
             }
             yy += hf;
         }
@@ -683,9 +993,17 @@ impl App {
     fn control(&mut self, o: &mut Vec<Command>, d: &mut Dialog, c: Control, xx: f32, yy: f32, [x, w]: [f32; 2], t: &Theme) -> f32 {
         let ch = Self::control_height(&c);
         match c {
-            Control::Label(s) => self.label(o, &s, xx, yy + ch / 2., SIZE, t.text, false) + 8.,
+            Control::Label(s) => self.label(o, &measures::label(&s), xx, yy + ch / 2., SIZE, t.text, false) + 8.,
             Control::Muted(s) => {
-                self.clipped(o, &s, xx, yy + 10., (x + w - xx - 16.).max(10.), 13., t.muted);
+                for (i, l) in s.split('\n').enumerate() {
+                    self.clipped(o, l, xx, yy + 10. + i as f32 * MUTED_LINE, (x + w - xx - 15.).max(10.), 13., t.muted);
+                }
+                0.
+            }
+            Control::Text(s) => {
+                for (i, l) in s.split('\n').enumerate() {
+                    self.raw_label(o, l, xx, yy + 12. + i as f32 * LINE, SIZE, t.text, false);
+                }
                 0.
             }
             Control::Column(a, v) => {
@@ -880,8 +1198,8 @@ impl App {
                 lists::paint_marks(self, o, [xx, yy, x + w - 16. - xx, ch], &v, t);
                 x + w - 16. - xx
             }
-            Control::Chart(g, cw, ch) => {
-                self.paint_chart_sample(o, &g, [xx, yy, cw, ch], t);
+            Control::Chart(g, cw, ch, real) => {
+                self.paint_chart_sample(o, &g, [xx, yy, cw, ch], real, t);
                 cw + 8.
             }
             Control::Grid(g) => {
@@ -893,6 +1211,11 @@ impl App {
                 super::impress::preview_shape(o, prst, [xx + 20., yy + side * 0.2, side - 40., side * 0.6], 0xBFD5EE, t.text);
                 side + 8.
             }
+            Control::Design(k) => {
+                let (w, h) = super::impress::designs::SAMPLE;
+                self.paint_design(o, k as usize, [xx, yy, w, h], t);
+                w + 8.
+            }
             Control::Fontwork(k) => {
                 self.paint_fontwork_sample(o, k, [xx, yy, 300., 9. * 22. + 4.], t);
                 308.
@@ -900,6 +1223,17 @@ impl App {
             Control::TableStyle(k, b) => {
                 self.paint_table_style(o, k, b, [xx, yy, 260., 9. * 22. + 4.], t);
                 268.
+            }
+            Control::TableSample(v) => {
+                paint_looks(o, &v, [xx, yy, 260., 9. * 22. + 4.], t);
+                268.
+            }
+            Control::SlicerStyle(style, columns) => {
+                if let Some(s) = self.sheet_view().map(|v| v.workbook.styles.clone()) {
+                    let c = [xx, yy, 190., 9. * 22. + 4.];
+                    o.extend(if columns == 0 { crate::sheet_view::timelines::sample(style.as_deref(), &s, [c[0], c[1], c[2], 126.]) } else { crate::sheet_view::slicers::sample(style.as_deref(), &s, columns as usize, c) });
+                }
+                198.
             }
             Control::Preview(m) => {
                 self.paint_preview(o, [xx, yy, m.width, m.height], &m, t);

@@ -1,0 +1,526 @@
+# Dutch arguments and help of the functions: ENGLISH|arguments|help, in the order of en.txt.
+SUM|getal1;[getal2];…|Telt alle getallen op.
+SUMIF|bereik;criterium;[optelbereik]|Telt de cellen op die aan een criterium voldoen.
+SUMIFS|optelbereik;criteriumbereik1;criterium1;…|Telt de cellen op die aan alle criteria voldoen.
+SUMPRODUCT|matrix1;[matrix2];…|Vermenigvuldigt de matrices element voor element en telt de producten op.
+SUMSQ|getal1;[getal2];…|Telt de kwadraten van de argumenten op.
+SUMX2MY2|x-matrix;y-matrix|Telt de verschillen van de kwadraten op.
+SUMX2PY2|x-matrix;y-matrix|Telt de sommen van de kwadraten op.
+SUMXMY2|x-matrix;y-matrix|Telt de kwadraten van de verschillen op.
+PRODUCT|getal1;[getal2];…|Vermenigvuldigt alle getallen.
+ROUND|getal;aantal-decimalen|Rondt af op het opgegeven aantal decimalen.
+ROUNDUP|getal;aantal-decimalen|Rondt af van nul af.
+ROUNDDOWN|getal;aantal-decimalen|Rondt af naar nul toe.
+MROUND|getal;veelvoud|Rondt af op het dichtstbijzijnde veelvoud.
+CEILING|getal;significantie|Rondt naar boven af op het opgegeven veelvoud.
+FLOOR|getal;significantie|Rondt naar beneden af op het opgegeven veelvoud.
+CEILING.MATH|getal;[significantie];[modus]|Rondt naar boven af op het dichtstbijzijnde veelvoud.
+FLOOR.MATH|getal;[significantie];[modus]|Rondt naar beneden af op het dichtstbijzijnde veelvoud.
+CEILING.PRECISE|getal;[significantie]|Rondt naar boven af, ongeacht het teken.
+FLOOR.PRECISE|getal;[significantie]|Rondt naar beneden af, ongeacht het teken.
+ISO.CEILING|getal;[significantie]|Rondt naar boven af, ongeacht het teken.
+INT|getal|Rondt naar beneden af op het dichtstbijzijnde gehele getal.
+TRUNC|getal;[aantal-decimalen]|Laat de overtollige decimalen weg zonder af te ronden.
+EVEN|getal|Rondt naar boven af op het dichtstbijzijnde even gehele getal.
+ODD|getal|Rondt naar boven af op het dichtstbijzijnde oneven gehele getal.
+MOD|getal;deler|Rest van de deling, met het teken van de deler.
+QUOTIENT|teller;noemer|Geheel deel van de deling.
+POWER|getal;macht|Verheft een getal tot een macht.
+SQRT|getal|Vierkantswortel.
+SQRTPI|getal|Vierkantswortel van het getal maal pi.
+EXP|getal|e verheven tot de macht van het getal.
+LN|getal|Natuurlijk logaritme.
+LOG|getal;[grondtal]|Logaritme met het opgegeven grondtal (10 indien weggelaten).
+LOG10|getal|Logaritme met grondtal 10.
+PI||Het getal pi.
+ABS|getal|Absolute waarde.
+SIGN|getal|1 als het positief is, -1 als het negatief is, 0 als het nul is.
+FACT|getal|Faculteit.
+FACTDOUBLE|getal|Dubbele faculteit.
+COMBIN|getal;aantal-gekozen|Combinaties zonder herhaling.
+COMBINA|getal;aantal-gekozen|Combinaties met herhaling.
+PERMUT|getal;aantal-gekozen|Permutaties zonder herhaling.
+PERMUTATIONA|getal;aantal-gekozen|Permutaties met herhaling.
+MULTINOMIAL|getal1;[getal2];…|Faculteit van de som gedeeld door het product van de faculteiten.
+GCD|getal1;[getal2];…|Grootste gemene deler.
+LCM|getal1;[getal2];…|Kleinste gemene veelvoud.
+RAND||Willekeurig getal tussen 0 en 1.
+RANDBETWEEN|laagst;hoogst|Willekeurig geheel getal tussen twee getallen.
+RANDARRAY|[rijen];[kolommen];[min];[max];[geheel-getal]|Matrix met willekeurige getallen.
+SIN|getal|Sinus van een hoek in radialen.
+COS|getal|Cosinus van een hoek in radialen.
+TAN|getal|Tangens van een hoek in radialen.
+ASIN|getal|Boogsinus, in radialen.
+ACOS|getal|Boogcosinus, in radialen.
+ATAN|getal|Boogtangens, in radialen.
+ATAN2|x-getal;y-getal|Boogtangens van de coördinaten, in radialen.
+SINH|getal|Sinus hyperbolicus.
+COSH|getal|Cosinus hyperbolicus.
+TANH|getal|Tangens hyperbolicus.
+ASINH|getal|Inverse sinus hyperbolicus.
+ACOSH|getal|Inverse cosinus hyperbolicus.
+ATANH|getal|Inverse tangens hyperbolicus.
+COT|getal|Cotangens.
+COTH|getal|Cotangens hyperbolicus.
+ACOT|getal|Boogcotangens, in radialen.
+CSC|getal|Cosecans.
+SEC|getal|Secans.
+RADIANS|hoek|Zet graden om in radialen.
+DEGREES|hoek|Zet radialen om in graden.
+ROMAN|getal;[vorm]|Getal in Romeinse cijfers.
+ARABIC|tekst|Zet een Romeins getal om in Arabische cijfers.
+BASE|getal;grondtal;[min-lengte]|Getal geschreven in een ander talstelsel.
+DECIMAL|tekst;grondtal|Getal in een ander talstelsel, omgezet naar decimaal.
+SUBTOTAL|functiegetal;verw1;[verw2];…|Subtotaal dat andere subtotalen en gefilterde rijen negeert.
+AGGREGATE|functiegetal;opties;verw1;[verw2];…|Zoals SUBTOTAAL, maar kan fouten en verborgen rijen overslaan.
+AVERAGE|getal1;[getal2];…|Rekenkundig gemiddelde.
+AVERAGEA|waarde1;[waarde2];…|Gemiddelde waarbij tekst als 0 telt en WAAR als 1.
+AVERAGEIF|bereik;criterium;[gemiddelde-bereik]|Gemiddelde van de cellen die aan een criterium voldoen.
+AVERAGEIFS|gemiddelde-bereik;criteriumbereik1;criterium1;…|Gemiddelde van de cellen die aan alle criteria voldoen.
+COUNT|waarde1;[waarde2];…|Telt hoeveel getallen er zijn.
+COUNTA|waarde1;[waarde2];…|Telt de cellen die niet leeg zijn.
+COUNTBLANK|bereik|Telt de lege cellen.
+COUNTIF|bereik;criterium|Telt de cellen die aan een criterium voldoen.
+COUNTIFS|criteriumbereik1;criterium1;…|Telt de cellen die aan alle criteria voldoen.
+MAX|getal1;[getal2];…|Het grootste van de getallen.
+MIN|getal1;[getal2];…|Het kleinste van de getallen.
+MAXA|waarde1;[waarde2];…|De grootste, waarbij tekst als 0 telt en WAAR als 1.
+MINA|waarde1;[waarde2];…|De kleinste, waarbij tekst als 0 telt en WAAR als 1.
+MAXIFS|max-bereik;criteriumbereik1;criterium1;…|De grootste van de cellen die aan alle criteria voldoen.
+MINIFS|min-bereik;criteriumbereik1;criterium1;…|De kleinste van de cellen die aan alle criteria voldoen.
+MEDIAN|getal1;[getal2];…|De middelste waarde.
+MODE|getal1;[getal2];…|De meest voorkomende waarde.
+MODE.SNGL|getal1;[getal2];…|De meest voorkomende waarde.
+MODE.MULT|getal1;[getal2];…|De meest voorkomende waarden, in een kolom.
+STDEV|getal1;[getal2];…|Standaarddeviatie van een steekproef.
+STDEV.S|getal1;[getal2];…|Standaarddeviatie van een steekproef.
+STDEV.P|getal1;[getal2];…|Standaarddeviatie van een volledige populatie.
+STDEVP|getal1;[getal2];…|Standaarddeviatie van een volledige populatie.
+STDEVA|waarde1;[waarde2];…|Standaarddeviatie van een steekproef, inclusief tekst en logische waarden.
+STDEVPA|waarde1;[waarde2];…|Standaarddeviatie van een populatie, inclusief tekst en logische waarden.
+VAR|getal1;[getal2];…|Variantie van een steekproef.
+VAR.S|getal1;[getal2];…|Variantie van een steekproef.
+VAR.P|getal1;[getal2];…|Variantie van een volledige populatie.
+VARP|getal1;[getal2];…|Variantie van een volledige populatie.
+VARA|waarde1;[waarde2];…|Variantie van een steekproef, inclusief tekst en logische waarden.
+VARPA|waarde1;[waarde2];…|Variantie van een populatie, inclusief tekst en logische waarden.
+AVEDEV|getal1;[getal2];…|Gemiddelde van de absolute afwijkingen van het gemiddelde.
+DEVSQ|getal1;[getal2];…|Som van de kwadraten van de afwijkingen.
+GEOMEAN|getal1;[getal2];…|Meetkundig gemiddelde.
+HARMEAN|getal1;[getal2];…|Harmonisch gemiddelde.
+TRIMMEAN|matrix;percentage|Gemiddelde zonder de uitersten.
+KURT|getal1;[getal2];…|Kurtosis.
+SKEW|getal1;[getal2];…|Scheefheid.
+LARGE|matrix;k|De k-de grootste waarde.
+SMALL|matrix;k|De k-de kleinste waarde.
+RANK|getal;verw;[volgorde]|Rang van het getal in de lijst.
+RANK.EQ|getal;verw;[volgorde]|Rang van het getal in de lijst; gelijke waarden delen de hoogste rang.
+RANK.AVG|getal;verw;[volgorde]|Rang van het getal in de lijst; gelijke waarden krijgen de gemiddelde rang.
+PERCENTILE|matrix;k|Het k-de percentiel, tussen 0 en 1.
+PERCENTILE.INC|matrix;k|Het k-de percentiel, van 0 tot en met 1.
+PERCENTILE.EXC|matrix;k|Het k-de percentiel, tussen 0 en 1, grenzen niet inbegrepen.
+QUARTILE|matrix;kwartiel|Kwartiel, van 0 tot 4.
+QUARTILE.INC|matrix;kwartiel|Kwartiel, van 0 tot 4.
+QUARTILE.EXC|matrix;kwartiel|Kwartiel, van 1 tot 3, zonder de uitersten.
+PERCENTRANK|matrix;x;[significantie]|Relatieve positie van x in de lijst.
+PERCENTRANK.INC|matrix;x;[significantie]|Relatieve positie van x in de lijst, van 0 tot 1.
+PERCENTRANK.EXC|matrix;x;[significantie]|Relatieve positie van x in de lijst, zonder 0 en 1.
+CORREL|matrix1;matrix2|Correlatiecoëfficiënt.
+PEARSON|matrix1;matrix2|Correlatiecoëfficiënt van Pearson.
+RSQ|y-bekend;x-bekend|Kwadraat van de correlatiecoëfficiënt.
+SLOPE|y-bekend;x-bekend|Helling van de regressielijn.
+INTERCEPT|y-bekend;x-bekend|Snijpunt van de regressielijn met de y-as.
+STEYX|y-bekend;x-bekend|Standaardfout van de regressie.
+COVAR|matrix1;matrix2|Covariantie van de populatie.
+COVARIANCE.P|matrix1;matrix2|Covariantie van de populatie.
+COVARIANCE.S|matrix1;matrix2|Covariantie van de steekproef.
+FORECAST|x;y-bekend;x-bekend|Waarde van de regressielijn bij x.
+FORECAST.LINEAR|x;y-bekend;x-bekend|Waarde van de regressielijn bij x.
+TREND|y-bekend;[x-bekend];[x-nieuw];[const]|Waarden op de regressielijn.
+FREQUENCY|gegevensmatrix;intervalmatrix|Hoeveel waarden er in elk interval vallen.
+STANDARDIZE|x;gemiddelde;standaarddev|Genormaliseerde waarde.
+NORM.DIST|x;gemiddelde;standaarddev;cumulatief|Normale verdeling.
+NORM.S.DIST|z;cumulatief|Standaardnormale verdeling.
+NORM.INV|kans;gemiddelde;standaarddev|Inverse van de normale verdeling.
+NORM.S.INV|kans|Inverse van de standaardnormale verdeling.
+NORMDIST|x;gemiddelde;standaarddev;cumulatief|Normale verdeling.
+NORMSDIST|z|Cumulatieve standaardnormale verdeling.
+NORMINV|kans;gemiddelde;standaarddev|Inverse van de normale verdeling.
+NORMSINV|kans|Inverse van de standaardnormale verdeling.
+BINOM.DIST|aantal-gunstig;experimenten;kans-gunstig;cumulatief|Binomiale verdeling.
+BINOMDIST|aantal-gunstig;experimenten;kans-gunstig;cumulatief|Binomiale verdeling.
+POISSON.DIST|x;gemiddelde;cumulatief|Poissonverdeling.
+POISSON|x;gemiddelde;cumulatief|Poissonverdeling.
+EXPON.DIST|x;lambda;cumulatief|Exponentiële verdeling.
+EXPONDIST|x;lambda;cumulatief|Exponentiële verdeling.
+CONFIDENCE.NORM|alfa;standaarddev;grootte|Marge van het betrouwbaarheidsinterval voor het gemiddelde.
+CONFIDENCE|alfa;standaarddev;grootte|Marge van het betrouwbaarheidsinterval voor het gemiddelde.
+VLOOKUP|zoekwaarde;tabelmatrix;kolomindex;[benaderen]|Zoekt in de eerste kolom en geeft de waarde uit dezelfde rij (ONWAAR: exacte overeenkomst).
+HLOOKUP|zoekwaarde;tabelmatrix;rij-index;[benaderen]|Zoekt in de eerste rij en geeft de waarde uit dezelfde kolom (ONWAAR: exacte overeenkomst).
+XLOOKUP|zoekwaarde;zoeken-matrix;matrix-retour;[indien-niet-gevonden];[overeenkomstmodus];[zoekmodus]|Zoekt in een bereik en geeft het overeenkomstige item uit een ander bereik.
+LOOKUP|zoekwaarde;zoekvector;[resultaatvector]|Zoekt in een gesorteerde lijst.
+MATCH|zoekwaarde;zoeken-matrix;[type-overeenkomst]|Positie van de waarde in de lijst (0: exacte overeenkomst).
+XMATCH|zoekwaarde;zoeken-matrix;[overeenkomstmodus];[zoekmodus]|Positie van de waarde in de lijst.
+INDEX|matrix;rijgetal;[kolomgetal];[bereikgetal]|Waarde in de opgegeven rij en kolom.
+OFFSET|verwijzing;rijen;kolommen;[hoogte];[breedte]|Verwijzing die ten opzichte van een andere is verschoven.
+INDIRECT|verw-tekst;[A1]|Verwijzing die als tekst is geschreven.
+CHOOSE|index-getal;waarde1;[waarde2];…|Kiest een waarde uit de lijst.
+ROW|[verwijzing]|Rijnummer.
+ROWS|matrix|Aantal rijen.
+COLUMN|[verwijzing]|Kolomnummer.
+COLUMNS|matrix|Aantal kolommen.
+ADDRESS|rijgetal;kolomgetal;[abs-getal];[A1];[blad-tekst]|Verwijzing als tekst.
+AREAS|verwijzing|Aantal bereiken in de verwijzing.
+HYPERLINK|locatie-link;[makkelijke-naam]|Koppeling naar een adres.
+FORMULATEXT|verwijzing|De formule van de cel, als tekst.
+TRANSPOSE|matrix|Verwisselt rijen en kolommen.
+FILTER|matrix;opnemen;[als-leeg]|De rijen die aan de voorwaarde voldoen.
+SORT|matrix;[sorteerindex];[sorteervolgorde];[op-kolom]|Sorteert een matrix.
+SORTBY|matrix;sorteren-op-matrix1;[sorteervolgorde1];…|Sorteert een matrix op de waarden van een andere.
+UNIQUE|matrix;[op-kolom];[precies-eenmaal]|De waarden zonder herhaling.
+SEQUENCE|rijen;[kolommen];[begin];[stap]|Lijst met opeenvolgende getallen.
+VSTACK|matrix1;[matrix2];…|Plaatst de matrices onder elkaar.
+HSTACK|matrix1;[matrix2];…|Plaatst de matrices naast elkaar.
+TOCOL|matrix;[negeren];[scannen-per-kolom]|Zet de matrix om in één kolom.
+TOROW|matrix;[negeren];[scannen-per-kolom]|Zet de matrix om in één rij.
+TAKE|matrix;rijen;[kolommen]|De eerste (of laatste) rijen en kolommen.
+DROP|matrix;rijen;[kolommen]|Laat de eerste (of laatste) rijen en kolommen weg.
+CHOOSECOLS|matrix;kolomgetal1;[kolomgetal2];…|De opgegeven kolommen.
+CHOOSEROWS|matrix;rijgetal1;[rijgetal2];…|De opgegeven rijen.
+GETPIVOTDATA|gegevensveld;draaitabel;[veld1];[item1];…|Gegevens uit een draaitabel.
+LEFT|tekst;[aantal-tekens]|De eerste tekens.
+RIGHT|tekst;[aantal-tekens]|De laatste tekens.
+MID|tekst;begin-getal;aantal-tekens|De tekens vanaf een bepaalde positie.
+LEN|tekst|Aantal tekens.
+FIND|zoeken-tekst;in-tekst;[begin-getal]|Positie van een tekst in een andere (hoofdlettergevoelig).
+SEARCH|zoeken-tekst;in-tekst;[begin-getal]|Positie van een tekst in een andere (* en ? zijn toegestaan).
+REPLACE|oud-tekst;begin-getal;aantal-tekens;nieuw-tekst|Vervangt een aantal tekens door andere.
+SUBSTITUTE|tekst;oud-tekst;nieuw-tekst;[rang-getal]|Vervangt een tekst door een andere.
+UPPER|tekst|Zet alles om in hoofdletters.
+LOWER|tekst|Zet alles om in kleine letters.
+PROPER|tekst|Geeft elk woord een beginhoofdletter.
+TRIM|tekst|Verwijdert de overtollige spaties.
+CLEAN|tekst|Verwijdert de tekens die niet worden afgedrukt.
+CONCATENATE|tekst1;[tekst2];…|Voegt meerdere teksten samen.
+CONCAT|tekst1;[tekst2];…|Voegt teksten en bereiken samen.
+TEXTJOIN|scheidingsteken;leeg-negeren;tekst1;[tekst2];…|Voegt teksten samen met een scheidingsteken.
+TEXT|waarde;notatie-tekst|Getal als tekst met een notatie.
+VALUE|tekst|Tekst als getal.
+NUMBERVALUE|tekst;[decimaalteken];[scheidingsteken-duizendtallen]|Tekst als getal, met de opgegeven scheidingstekens.
+REPT|tekst;aantal-malen|Herhaalt een tekst.
+CHAR|getal|Teken met die code.
+CODE|tekst|Code van het eerste teken.
+UNICHAR|getal|Unicode-teken met dat nummer.
+UNICODE|tekst|Unicode-nummer van het eerste teken.
+EXACT|tekst1;tekst2|WAAR als de teksten identiek zijn.
+FIXED|getal;[decimalen];[geen-punten]|Getal afgerond en opgemaakt als tekst.
+DOLLAR|getal;[decimalen]|Getal als tekst in valutanotatie.
+T|waarde|De tekst, of niets als het geen tekst is.
+TEXTBEFORE|tekst;scheidingsteken;[rang-getal];[overeenkomstmodus];[overeenkomst-einde];[indien-niet-gevonden]|Tekst vóór het scheidingsteken.
+TEXTAFTER|tekst;scheidingsteken;[rang-getal];[overeenkomstmodus];[overeenkomst-einde];[indien-niet-gevonden]|Tekst na het scheidingsteken.
+TEXTSPLIT|tekst;kolomscheidingsteken;[rijscheidingsteken];[leeg-negeren];[overeenkomstmodus];[opvullen-met]|Splitst een tekst over cellen.
+VALUETOTEXT|waarde;[notatie]|Waarde als tekst.
+DATE|jaar;maand;dag|Datum uit jaar, maand en dag.
+DATEVALUE|datumtekst|Tekst als datum.
+DAY|serieel-getal|Dag van de maand.
+MONTH|serieel-getal|Maand, van 1 tot 12.
+YEAR|serieel-getal|Jaar.
+DAYS|einddatum;begindatum|Dagen tussen twee datums.
+DAYS360|begindatum;einddatum;[methode]|Dagen tussen twee datums op basis van een jaar van 360 dagen.
+TODAY||De datum van vandaag.
+NOW||Huidige datum en tijd.
+TIME|uur;minuut;seconde|Tijd uit uren, minuten en seconden.
+TIMEVALUE|tijdtekst|Tekst als tijd.
+HOUR|serieel-getal|Uur, van 0 tot 23.
+MINUTE|serieel-getal|Minuut, van 0 tot 59.
+SECOND|serieel-getal|Seconde, van 0 tot 59.
+WEEKDAY|serieel-getal;[type-getal]|Dag van de week (1: zondag = 1; 2: maandag = 1).
+WEEKNUM|serieel-getal;[type-getal]|Weeknummer van het jaar.
+ISOWEEKNUM|datum|ISO-weeknummer.
+EDATE|begindatum;maanden|Dezelfde datum enkele maanden later of eerder.
+EOMONTH|begindatum;maanden|Laatste dag van de maand, enkele maanden later of eerder.
+NETWORKDAYS|begindatum;einddatum;[vakantiedagen]|Werkdagen tussen twee datums.
+NETWORKDAYS.INTL|begindatum;einddatum;[weekend];[vakantiedagen]|Werkdagen, met een zelfgekozen weekend.
+WORKDAY|begindatum;dagen;[vakantiedagen]|Datum na een aantal werkdagen.
+WORKDAY.INTL|begindatum;dagen;[weekend];[vakantiedagen]|Datum na een aantal werkdagen, met een zelfgekozen weekend.
+DATEDIF|begindatum;einddatum;eenheid|Verschil tussen datums in dagen ("d"), maanden ("m") of jaren ("y").
+YEARFRAC|begindatum;einddatum;[soort-jaar]|Deel van een jaar tussen twee datums.
+IF|logische-test;waarde-als-waar;[waarde-als-onwaar]|Eén waarde als aan de voorwaarde is voldaan en een andere als dat niet zo is.
+IFS|logische-test1;waarde-als-waar1;…|De waarde van de eerste voorwaarde waaraan is voldaan.
+IFERROR|waarde;waarde-indien-fout|Een andere waarde als er een fout is.
+IFNA|waarde;waarde-indien-nb|Een andere waarde als het resultaat #N/B is.
+AND|logisch1;[logisch2];…|WAAR als aan alles is voldaan.
+OR|logisch1;[logisch2];…|WAAR als aan minstens één is voldaan.
+XOR|logisch1;[logisch2];…|WAAR als aan een oneven aantal is voldaan.
+NOT|logisch|Het omgekeerde.
+TRUE||De waarde WAAR.
+FALSE||De waarde ONWAAR.
+SWITCH|expressie;waarde1;resultaat1;…;[standaard]|Het resultaat van de eerste waarde die overeenkomt.
+LET|naam1;naam-waarde1;…;berekening|Geeft waarden een naam voor gebruik in de berekening.
+LAMBDA|[parameter1];…;berekening|Uw eigen functie, met de parameters en wat zij berekent.
+ISBLANK|waarde|WAAR als de cel leeg is.
+ISERROR|waarde|WAAR als het een fout is.
+ISERR|waarde|WAAR als het een andere fout is dan #N/B.
+ISNA|waarde|WAAR als het #N/B is.
+ISNUMBER|waarde|WAAR als het een getal is.
+ISTEXT|waarde|WAAR als het tekst is.
+ISNONTEXT|waarde|WAAR als het geen tekst is.
+ISLOGICAL|waarde|WAAR als het WAAR of ONWAAR is.
+ISREF|waarde|WAAR als het een verwijzing is.
+ISFORMULA|verwijzing|WAAR als de cel een formule bevat.
+ISEVEN|getal|WAAR als het even is.
+ISODD|getal|WAAR als het oneven is.
+NA||De fout #N/B.
+N|waarde|De waarde als getal.
+TYPE|waarde|Type waarde: 1 getal, 2 tekst, 4 logisch, 16 fout, 64 matrix.
+ERROR.TYPE|foutwaarde|Nummer van de fout.
+CELL|infotype;[verwijzing]|Informatie over een cel: "row", "col", "address", "contents"…
+SHEET|[waarde]|Bladnummer.
+SHEETS|[verwijzing]|Aantal bladen.
+PMT|rente;aantal-termijnen;hw;[tw];[type_getal]|Betaling voor een lening.
+IPMT|rente;termijn;aantal-termijnen;hw;[tw];[type_getal]|Rentedeel van een betaling.
+PPMT|rente;termijn;aantal-termijnen;hw;[tw];[type_getal]|Aflossingsdeel van een betaling.
+CUMIPMT|rente;aantal-termijnen;hw;begin-periode;einde-periode;type_getal|Rente betaald tussen twee termijnen.
+CUMPRINC|rente;aantal-termijnen;hw;begin-periode;einde-periode;type_getal|Hoofdsom afgelost tussen twee termijnen.
+ISPMT|rente;termijn;aantal-termijnen;hw|Rente voor een termijn bij gelijkblijvende aflossing.
+FV|rente;aantal-termijnen;bet;[hw];[type_getal]|Toekomstige waarde van een investering.
+PV|rente;aantal-termijnen;bet;[tw];[type_getal]|Huidige waarde van een investering.
+NPER|rente;bet;hw;[tw];[type_getal]|Aantal betalingen.
+RATE|aantal-termijnen;bet;hw;[tw];[type_getal];[schatting]|Rentepercentage per termijn.
+NPV|rente;waarde1;[waarde2];…|Netto huidige waarde van een reeks periodieke betalingen.
+IRR|waarden;[schatting]|Interne rentabiliteit.
+MIRR|waarden;financieringsrente;herinvesteringsrente|Gewijzigde interne rentabiliteit.
+XNPV|rente;waarden;datums|Netto huidige waarde van betalingen op willekeurige datums.
+XIRR|waarden;datums;[schatting]|Interne rentabiliteit van betalingen op willekeurige datums.
+EFFECT|nominale-rente;termijnen-per-jaar|Effectieve jaarrente.
+NOMINAL|effectieve-rente;termijnen-per-jaar|Nominale jaarrente.
+PDURATION|rente;hw;tw|Benodigde termijnen om een waarde te bereiken.
+RRI|aantal-termijnen;hw;tw|Equivalent rentepercentage voor de groei van een investering.
+FVSCHEDULE|hoofdsom;rentetabel|Toekomstige waarde met variabele rentepercentages.
+SLN|kosten;restwaarde;duur|Lineaire afschrijving.
+SYD|kosten;restwaarde;duur;termijn|Afschrijving volgens de som van de jaarcijfers.
+DB|kosten;restwaarde;duur;termijn;[maand]|Afschrijving volgens de vaste degressieve methode.
+DDB|kosten;restwaarde;duur;termijn;[factor]|Afschrijving volgens de dubbel-degressieve methode.
+VDB|kosten;restwaarde;duur;begin-periode;einde-periode;[factor];[geen-omschakeling]|Degressieve afschrijving tussen twee termijnen.
+DSUM|database;veld;criterium|Som van een veld in de rijen die aan de criteria voldoen.
+DCOUNT|database;veld;criterium|Telt de getallen van een veld in de rijen die aan de criteria voldoen.
+DCOUNTA|database;veld;criterium|Telt de niet-lege cellen in de rijen die aan de criteria voldoen.
+DAVERAGE|database;veld;criterium|Gemiddelde van een veld in de rijen die aan de criteria voldoen.
+DMAX|database;veld;criterium|De grootste waarde van een veld in de rijen die aan de criteria voldoen.
+DMIN|database;veld;criterium|De kleinste waarde van een veld in de rijen die aan de criteria voldoen.
+DGET|database;veld;criterium|De enige waarde van een veld die aan de criteria voldoet.
+CONVERT|getal;van-eenheid;naar-eenheid|Zet maateenheden om.
+DEC2BIN|getal;[aantal-tekens]|Decimaal naar binair.
+BIN2DEC|getal|Binair naar decimaal.
+DEC2HEX|getal;[aantal-tekens]|Decimaal naar hexadecimaal.
+HEX2DEC|getal|Hexadecimaal naar decimaal.
+DEC2OCT|getal;[aantal-tekens]|Decimaal naar octaal.
+OCT2DEC|getal|Octaal naar decimaal.
+ACOTH|getal|Inverse cotangens hyperbolicus.
+CSCH|getal|Cosecans hyperbolicus.
+SECH|getal|Secans hyperbolicus.
+ROUNDSIG|getal;cijfers|Rondt af op het opgegeven aantal significante cijfers.
+SERIESSUM|x;n;m;coëfficiënten|Som van een machtreeks.
+MDETERM|matrix|Determinant van een matrix.
+MINVERSE|matrix|Inverse van een matrix.
+MMULT|matrix1;matrix2|Product van twee matrices.
+MUNIT|afmeting|Eenheidsmatrix van de opgegeven grootte.
+RAND.NV||Willekeurig getal tussen 0 en 1 dat bij herberekenen niet verandert.
+RANDBETWEEN.NV|laagst;hoogst|Willekeurig geheel getal tussen twee getallen dat bij herberekenen niet verandert.
+RAWSUBTRACT|aftrektal;aftrekker1;[aftrekker2];…|Trekt af zonder de afrondingsruis te verwijderen.
+PERCENTOF|gegevens-subset;gegevens-alles|Welk deel van het totaal een subset vormt.
+COLOR|rood;groen;blauw;[alfa]|Nummer van een kleur uit de componenten.
+BETA.DIST|x;alfa;beta;cumulatief;[A];[B]|Bètaverdeling.
+BETA.INV|kans;alfa;beta;[A];[B]|Inverse van de cumulatieve bètaverdeling.
+BETADIST|x;alfa;beta;[A];[B];[cumulatief]|Cumulatieve bètaverdeling.
+BETAINV|kans;alfa;beta;[A];[B]|Inverse van de cumulatieve bètaverdeling.
+BINOM.DIST.RANGE|experimenten;kans-gunstig;aantal-gunstig;[aantal-gunstig2]|Kans dat het aantal successen in een interval valt.
+BINOM.INV|experimenten;kans-gunstig;alfa|Kleinste aantal successen waarvan de cumulatieve kans het criterium haalt.
+CRITBINOM|experimenten;kans-gunstig;alfa|Kleinste aantal successen waarvan de cumulatieve kans het criterium haalt.
+CHIDIST|x;vrijheidsgraden|Rechterstaart van de chi-kwadraatverdeling.
+CHIINV|kans;vrijheidsgraden|Inverse van de rechterstaart van de chi-kwadraatverdeling.
+CHISQ.DIST|x;vrijheidsgraden;cumulatief|Chi-kwadraatverdeling.
+CHISQ.DIST.RT|x;vrijheidsgraden|Rechterstaart van de chi-kwadraatverdeling.
+CHISQ.INV|kans;vrijheidsgraden|Inverse van de chi-kwadraatverdeling.
+CHISQ.INV.RT|kans;vrijheidsgraden|Inverse van de rechterstaart van de chi-kwadraatverdeling.
+CHISQ.TEST|waargenomen-bereik;verwacht-bereik|Chi-kwadraattoets op onafhankelijkheid.
+CHISQDIST|x;vrijheidsgraden;[cumulatief]|Chi-kwadraatverdeling.
+CHISQINV|kans;vrijheidsgraden|Inverse van de chi-kwadraatverdeling.
+CHITEST|waargenomen-bereik;verwacht-bereik|Chi-kwadraattoets op onafhankelijkheid.
+CONFIDENCE.T|alfa;standaarddev;grootte|Betrouwbaarheidsinterval van het gemiddelde met de t-verdeling.
+F.DIST|x;vrijheidsgraden1;vrijheidsgraden2;[cumulatief]|F-verdeling.
+F.DIST.RT|x;vrijheidsgraden1;vrijheidsgraden2|Rechterstaart van de F-verdeling.
+F.INV|kans;vrijheidsgraden1;vrijheidsgraden2|Inverse van de F-verdeling.
+F.INV.RT|kans;vrijheidsgraden1;vrijheidsgraden2|Inverse van de rechterstaart van de F-verdeling.
+F.TEST|matrix1;matrix2|Kans dat twee steekproeven dezelfde variantie hebben.
+FDIST|x;vrijheidsgraden1;vrijheidsgraden2|Rechterstaart van de F-verdeling.
+FINV|kans;vrijheidsgraden1;vrijheidsgraden2|Inverse van de rechterstaart van de F-verdeling.
+FTEST|matrix1;matrix2|Kans dat twee steekproeven dezelfde variantie hebben.
+FISHER|x|Fishertransformatie.
+FISHERINV|y|Inverse van de Fishertransformatie.
+FORECAST.ETS|doeldatum;waarden;tijdlijn;[seizoensgebondenheid];[gegevensaanvulling];[aggregatie]|Toekomstige waarde door exponentiële vereffening, met trend en seizoenen.
+FORECAST.ETS.CONFINT|doeldatum;waarden;tijdlijn;[betrouwbaarheidsniveau];[seizoensgebondenheid];[gegevensaanvulling];[aggregatie]|Betrouwbaarheidsmarge van een toekomstige waarde door exponentiële vereffening.
+FORECAST.ETS.SEASONALITY|waarden;tijdlijn;[gegevensaanvulling];[aggregatie]|Lengte van het patroon dat zich in de gegevens herhaalt.
+FORECAST.ETS.STAT|waarden;tijdlijn;type-statistiek;[seizoensgebondenheid];[gegevensaanvulling];[aggregatie]|Constanten en fouten van de exponentiële vereffening.
+FORECAST.ETS.MULT|doeldatum;waarden;tijdlijn;[seizoensgebondenheid];[gegevensaanvulling];[aggregatie]|Zoals FORECAST.ETS, met seizoenen die vermenigvuldigen in plaats van optellen.
+FORECAST.ETS.PI.MULT|doeldatum;waarden;tijdlijn;[betrouwbaarheidsniveau];[seizoensgebondenheid];[gegevensaanvulling];[aggregatie]|Betrouwbaarheidsmarge met seizoenen die vermenigvuldigen.
+FORECAST.ETS.STAT.MULT|waarden;tijdlijn;type-statistiek;[seizoensgebondenheid];[gegevensaanvulling];[aggregatie]|Constanten en fouten met seizoenen die vermenigvuldigen.
+FOURIER|matrix;gegroepeerd-per-kolom;[inverse];[polair];[minimumgrootte]|Discrete Fouriertransformatie.
+GAMMA|getal|Gammafunctie.
+GAMMA.DIST|x;alfa;beta;cumulatief|Gammaverdeling.
+GAMMA.INV|kans;alfa;beta|Inverse van de cumulatieve gammaverdeling.
+GAMMADIST|x;alfa;beta;[cumulatief]|Gammaverdeling.
+GAMMAINV|kans;alfa;beta|Inverse van de cumulatieve gammaverdeling.
+GAMMALN|x|Natuurlijk logaritme van de gammafunctie.
+GAMMALN.PRECISE|x|Natuurlijk logaritme van de gammafunctie.
+GAUSS|z|Kans om tussen het gemiddelde en z afwijkingen te liggen.
+GROWTH|y-bekend;[x-bekend];[x-nieuw];[const]|Waarden op een exponentiële trend.
+HYPGEOM.DIST|steekproef-gunstig;grootte-steekproef;populatie-gunstig;grootte-populatie;cumulatief|Hypergeometrische verdeling.
+HYPGEOMDIST|steekproef-gunstig;grootte-steekproef;populatie-gunstig;grootte-populatie;[cumulatief]|Hypergeometrische verdeling.
+LINEST|y-bekend;[x-bekend];[const];[stat]|Lijn of vlak dat het best bij de gegevens past.
+LOGEST|y-bekend;[x-bekend];[const];[stat]|Exponentiële curve die het best bij de gegevens past.
+LOGINV|kans;[gemiddelde];[standaarddev]|Inverse van de lognormale verdeling.
+LOGNORM.DIST|x;gemiddelde;standaarddev;cumulatief|Lognormale verdeling.
+LOGNORM.INV|kans;gemiddelde;standaarddev|Inverse van de lognormale verdeling.
+LOGNORMDIST|x;[gemiddelde];[standaarddev];[cumulatief]|Cumulatieve lognormale verdeling.
+NEGBINOM.DIST|aantal-ongunstig;aantal-gunstig;kans-gunstig;cumulatief|Negatieve binomiale verdeling.
+NEGBINOMDIST|aantal-ongunstig;aantal-gunstig;kans-gunstig|Negatieve binomiale verdeling.
+PHI|x|Dichtheid van de standaardnormale verdeling.
+PROB|x-bereik;kansbereik;ondergrens;[bovengrens]|Kans dat een waarde tussen twee grenzen ligt.
+SKEW.P|getal1;[getal2];…|Scheefheid van de hele populatie.
+T.DIST|x;vrijheidsgraden;cumulatief|Student-t-verdeling.
+T.DIST.2T|x;vrijheidsgraden|Beide staarten van de Student-t-verdeling.
+T.DIST.RT|x;vrijheidsgraden|Rechterstaart van de Student-t-verdeling.
+T.INV|kans;vrijheidsgraden|Inverse van de Student-t-verdeling.
+T.INV.2T|kans;vrijheidsgraden|Inverse van beide staarten van de Student-t-verdeling.
+T.TEST|matrix1;matrix2;zijden;type_getal|Kans dat twee steekproeven hetzelfde gemiddelde hebben.
+TDIST|x;vrijheidsgraden;zijden|Een of beide staarten van de Student-t-verdeling.
+TINV|kans;vrijheidsgraden|Inverse van beide staarten van de Student-t-verdeling.
+TTEST|matrix1;matrix2;zijden;type_getal|Kans dat twee steekproeven hetzelfde gemiddelde hebben.
+WEIBULL|x;alfa;beta;cumulatief|Weibullverdeling.
+WEIBULL.DIST|x;alfa;beta;cumulatief|Weibullverdeling.
+Z.TEST|matrix;x;[sigma]|Kans op een gemiddelde dat groter is dan dat van de steekproef.
+ZTEST|matrix;x;[sigma]|Kans op een gemiddelde dat groter is dan dat van de steekproef.
+EXPAND|matrix;[rijen];[kolommen];[opvullen-met]|Breidt een matrix uit tot de opgegeven grootte.
+WRAPCOLS|vector;terugloop-aantal;[opvullen-met]|Verdeelt een rij of kolom over meerdere kolommen.
+WRAPROWS|vector;terugloop-aantal;[opvullen-met]|Verdeelt een rij of kolom over meerdere rijen.
+TRIMRANGE|bereik;[rijen-inkorten];[kolommen-inkorten]|Verwijdert de lege rijen en kolommen aan de randen.
+ASC|tekst|Zet Aziatische tekens van volle breedte om in halve breedte.
+JIS|tekst|Zet tekens om in Aziatische tekens van volle breedte.
+ARRAYTOTEXT|matrix;[notatie]|De waarden van een matrix in één tekst.
+BAHTTEXT|getal|Een bedrag in baht, in het Thai geschreven.
+ENCODEURL|tekst|Tekst die geschikt is voor een webadres.
+FINDB|zoeken-tekst;in-tekst;[begin-getal]|Zoals VIND.ALLES, waarbij Aziatische tekens als twee tellen.
+SEARCHB|zoeken-tekst;in-tekst;[begin-getal]|Zoals VIND.SPEC, waarbij Aziatische tekens als twee tellen.
+LEFTB|tekst;[aantal-bytes]|Zoals LINKS, waarbij Aziatische tekens als twee tellen.
+RIGHTB|tekst;[aantal-bytes]|Zoals RECHTS, waarbij Aziatische tekens als twee tellen.
+MIDB|tekst;begin-getal;aantal-bytes|Zoals DEEL, waarbij Aziatische tekens als twee tellen.
+LENB|tekst|Zoals LENGTE, waarbij Aziatische tekens als twee tellen.
+REPLACEB|oud-tekst;begin-getal;aantal-bytes;nieuw-tekst|Zoals VERVANGEN, waarbij Aziatische tekens als twee tellen.
+REGEX|tekst;expressie;[vervanging];[vlaggen-of-voorkomen]|Zoekt of vervangt met een reguliere expressie.
+REGEXTEST|tekst;patroon;[hoofdlettergevoeligheid]|Of de tekst een reguliere expressie bevat.
+REGEXEXTRACT|tekst;patroon;[retourmodus];[hoofdlettergevoeligheid]|Wat met een reguliere expressie overeenkomt.
+REGEXREPLACE|tekst;patroon;vervanging;[voorkomen];[hoofdlettergevoeligheid]|Vervangt wat met een reguliere expressie overeenkomt.
+ROT13|tekst|Verschuift elke letter dertien plaatsen.
+DAYSINMONTH|datum|Aantal dagen in de maand van een datum.
+DAYSINYEAR|datum|Aantal dagen in het jaar van een datum.
+EASTERSUNDAY|jaar|Datum van eerste paasdag.
+ISLEAPYEAR|datum|1 als het jaar van de datum een schrikkeljaar is, anders 0.
+MONTHS|begindatum;einddatum;type_getal|Maanden tussen twee datums.
+WEEKS|begindatum;einddatum;type_getal|Weken tussen twee datums.
+YEARS|begindatum;einddatum;type_getal|Jaren tussen twee datums.
+WEEKSINYEAR|datum|Aantal weken in het jaar van een datum.
+MAP|matrix1;[matrix2];…;lambda|Past een functie toe op elke waarde.
+REDUCE|beginwaarde;matrix;lambda|Herleidt een matrix tot één waarde door met een functie te accumuleren.
+SCAN|beginwaarde;matrix;lambda|Zoals REDUCE, met alle tussenliggende waarden.
+BYROW|matrix;lambda|Past een functie toe op elke rij.
+BYCOL|matrix;lambda|Past een functie toe op elke kolom.
+MAKEARRAY|rijen;kolommen;lambda|Matrix berekend met een functie van de rij en de kolom.
+ISOMITTED|argument|Of een optioneel argument van LAMBDA is weggelaten.
+ERRORTYPE|verwijzing|Intern nummer van de fout van een cel.
+INFO|type-tekst|Informatie over het programma en het systeem.
+WEBSERVICE|url|Gegevens van een webadres.
+FILTERXML|xml;xpath|Gegevens uit een XML-tekst.
+ACCRINT|uitgifte;eerste-rente;stortingsdatum;rente;nominale-waarde;frequentie;[soort-jaar];[berekeningsmethode]|Opgelopen rente van een waardepapier met periodieke betalingen.
+ACCRINTM|uitgifte;stortingsdatum;rente;[nominale-waarde];[soort-jaar]|Opgelopen rente van een waardepapier dat op de vervaldatum uitkeert.
+AMORDEGRC|kosten;aankoopdatum;eerste-periode;restwaarde;termijn;rente;[soort-jaar]|Degressieve afschrijving volgens het Franse stelsel.
+AMORLINC|kosten;aankoopdatum;eerste-periode;restwaarde;termijn;rente;[soort-jaar]|Lineaire afschrijving volgens het Franse stelsel.
+COUPDAYBS|stortingsdatum;vervaldatum;frequentie;[soort-jaar]|Dagen van de couponperiode vóór de stortingsdatum.
+COUPDAYS|stortingsdatum;vervaldatum;frequentie;[soort-jaar]|Dagen van de couponperiode waarin de stortingsdatum valt.
+COUPDAYSNC|stortingsdatum;vervaldatum;frequentie;[soort-jaar]|Dagen van de stortingsdatum tot de volgende coupon.
+COUPNCD|stortingsdatum;vervaldatum;frequentie;[soort-jaar]|Datum van de eerste coupon na de stortingsdatum.
+COUPNUM|stortingsdatum;vervaldatum;frequentie;[soort-jaar]|Coupons die nog moeten worden uitbetaald.
+COUPPCD|stortingsdatum;vervaldatum;frequentie;[soort-jaar]|Datum van de coupon vóór de stortingsdatum.
+DISC|stortingsdatum;vervaldatum;prijs;aflossingsprijs;[soort-jaar]|Discontopercentage van een waardepapier.
+DOLLARDE|breuk;noemer|Prijs in breuken, als decimaal getal.
+DOLLARFR|decimaal;noemer|Decimale prijs, in breuken.
+DURATION|stortingsdatum;vervaldatum;coupon;rendement;frequentie;[soort-jaar]|Macaulay-duur van een obligatie, in jaren.
+MDURATION|stortingsdatum;vervaldatum;coupon;rendement;frequentie;[soort-jaar]|Gewijzigde duur van een obligatie.
+INTRATE|stortingsdatum;vervaldatum;investering;aflossingsprijs;[soort-jaar]|Rentepercentage van een volledig belegd waardepapier.
+ODDFPRICE|stortingsdatum;vervaldatum;uitgifte;eerste-coupon;rente;rendement;aflossingsprijs;frequentie;[soort-jaar]|Prijs van een obligatie met een onregelmatige eerste termijn.
+ODDFYIELD|stortingsdatum;vervaldatum;uitgifte;eerste-coupon;rente;prijs;aflossingsprijs;frequentie;[soort-jaar]|Rendement van een obligatie met een onregelmatige eerste termijn.
+ODDLPRICE|stortingsdatum;vervaldatum;laatste-rente;rente;rendement;aflossingsprijs;frequentie;[soort-jaar]|Prijs van een obligatie met een onregelmatige laatste termijn.
+ODDLYIELD|stortingsdatum;vervaldatum;laatste-rente;rente;prijs;aflossingsprijs;frequentie;[soort-jaar]|Rendement van een obligatie met een onregelmatige laatste termijn.
+PRICE|stortingsdatum;vervaldatum;rente;rendement;aflossingsprijs;frequentie;[soort-jaar]|Prijs van een obligatie per 100 nominale waarde.
+PRICEDISC|stortingsdatum;vervaldatum;disconto;aflossingsprijs;[soort-jaar]|Prijs van een waardepapier met disconto.
+PRICEMAT|stortingsdatum;vervaldatum;uitgifte;rente;rendement;[soort-jaar]|Prijs van een waardepapier dat rente uitkeert op de vervaldatum.
+RECEIVED|stortingsdatum;vervaldatum;investering;disconto;[soort-jaar]|Wat een volledig belegd waardepapier op de vervaldatum uitkeert.
+TBILLEQ|stortingsdatum;vervaldatum;disconto|Rendement van schatkistpapier alsof het een obligatie is.
+TBILLPRICE|stortingsdatum;vervaldatum;disconto|Prijs van schatkistpapier.
+TBILLYIELD|stortingsdatum;vervaldatum;prijs|Rendement van schatkistpapier.
+YIELD|stortingsdatum;vervaldatum;rente;prijs;aflossingsprijs;frequentie;[soort-jaar]|Rendement van een obligatie met periodieke betalingen.
+YIELDDISC|stortingsdatum;vervaldatum;prijs;aflossingsprijs;[soort-jaar]|Jaarlijks rendement van een waardepapier met disconto.
+YIELDMAT|stortingsdatum;vervaldatum;uitgifte;rente;prijs;[soort-jaar]|Jaarlijks rendement van een waardepapier dat rente uitkeert op de vervaldatum.
+DPRODUCT|database;veld;criterium|Vermenigvuldigt de waarden van de rijen die aan de criteria voldoen.
+DSTDEV|database;veld;criterium|Standaarddeviatie van een steekproef uit de rijen die aan de criteria voldoen.
+DSTDEVP|database;veld;criterium|Standaarddeviatie van alle rijen die aan de criteria voldoen.
+DVAR|database;veld;criterium|Variantie van een steekproef uit de rijen die aan de criteria voldoen.
+DVARP|database;veld;criterium|Variantie van alle rijen die aan de criteria voldoen.
+BESSELI|x;n|Gewijzigde Besselfunctie In(x).
+BESSELJ|x;n|Besselfunctie Jn(x).
+BESSELK|x;n|Gewijzigde Besselfunctie Kn(x).
+BESSELY|x;n|Besselfunctie Yn(x).
+BIN2HEX|getal;[aantal-tekens]|Van binair naar hexadecimaal.
+BIN2OCT|getal;[aantal-tekens]|Van binair naar octaal.
+HEX2BIN|getal;[aantal-tekens]|Van hexadecimaal naar binair.
+HEX2OCT|getal;[aantal-tekens]|Van hexadecimaal naar octaal.
+OCT2BIN|getal;[aantal-tekens]|Van octaal naar binair.
+OCT2HEX|getal;[aantal-tekens]|Van octaal naar hexadecimaal.
+BITAND|getal1;getal2|Bitsgewijze EN.
+BITOR|getal1;getal2|Bitsgewijze OF.
+BITXOR|getal1;getal2|Bitsgewijze exclusieve OF.
+BITLSHIFT|getal;verschuiving|Verschuift de bits naar links.
+BITRSHIFT|getal;verschuiving|Verschuift de bits naar rechts.
+COMPLEX|reëel-deel;imaginair-deel;[achtervoegsel]|Complex getal uit de twee delen.
+DELTA|getal1;[getal2]|1 als beide getallen gelijk zijn, anders 0.
+GESTEP|getal;[stap]|1 als het getal de drempel haalt, anders 0.
+ERF|ondergrens;[bovengrens]|Foutfunctie tussen twee grenzen.
+ERF.PRECISE|x|Foutfunctie tussen nul en de grens.
+ERFC|x|Complementaire foutfunctie.
+ERFC.PRECISE|x|Complementaire foutfunctie.
+EUROCONVERT|getal;bron;doel;[volledige-precisie];[triangulatieprecisie]|Rekent om tussen de euro en de valuta's die hij verving.
+IMABS|complex-getal|Absolute waarde van een complex getal.
+IMAGINARY|complex-getal|Imaginair deel van een complex getal.
+IMARGUMENT|complex-getal|Hoek van een complex getal, in radialen.
+IMCONJUGATE|complex-getal|Geconjugeerde van een complex getal.
+IMCOS|complex-getal|Cosinus van een complex getal.
+IMCOSH|complex-getal|Cosinus hyperbolicus van een complex getal.
+IMCOT|complex-getal|Cotangens van een complex getal.
+IMCSC|complex-getal|Cosecans van een complex getal.
+IMCSCH|complex-getal|Cosecans hyperbolicus van een complex getal.
+IMDIV|complex-getal1;complex-getal2|Quotiënt van twee complexe getallen.
+IMEXP|complex-getal|e verheven tot een complex getal.
+IMLN|complex-getal|Natuurlijk logaritme van een complex getal.
+IMLOG10|complex-getal|Logaritme met grondtal 10 van een complex getal.
+IMLOG2|complex-getal|Logaritme met grondtal 2 van een complex getal.
+IMPOWER|complex-getal;getal|Een complex getal verheven tot een reëel getal.
+IMPRODUCT|complex-getal1;[complex-getal2];…|Product van complexe getallen.
+IMREAL|complex-getal|Reëel deel van een complex getal.
+IMSEC|complex-getal|Secans van een complex getal.
+IMSECH|complex-getal|Secans hyperbolicus van een complex getal.
+IMSIN|complex-getal|Sinus van een complex getal.
+IMSINH|complex-getal|Sinus hyperbolicus van een complex getal.
+IMSQRT|complex-getal|Vierkantswortel van een complex getal.
+IMSUB|complex-getal1;complex-getal2|Verschil van twee complexe getallen.
+IMSUM|complex-getal1;[complex-getal2];…|Som van complexe getallen.
+IMTAN|complex-getal|Tangens van een complex getal.

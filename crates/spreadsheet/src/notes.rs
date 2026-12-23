@@ -162,7 +162,10 @@ impl Editor {
                 s.package.set(&part, a.write());
             }
             // The box.
-            let vml = match s.part_of(i, "vmlDrawing") {
+            // The other drawing of this kind is that of the headers.
+            let logos = l.sheets[i].print.logos.part.clone();
+            let own = s.package.relationships(&s.parts[i]).iter().find(|r| r.1.kind == "vmlDrawing" && !r.1.external && r.1.target != logos).map(|(id, r)| (id.clone(), r.target.clone()));
+            let vml = match own {
                 Some(p) => p,
                 None => {
                     let p = (1..).map(|k| format!("xl/drawings/vmlDrawing{k}.vml")).find(|p| !s.package.exists(p)).unwrap_or_default();
@@ -171,7 +174,7 @@ impl Editor {
                     (id, p)
                 }
             };
-            let Ok(mut a) = Tree::read(&s.package.part(&vml.1).map_err(err)?) else { return Err("Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar".into()) };
+            let Ok(mut a) = Tree::read(&ooxml::form_controls::well_formed(s.package.part(&vml.1).map_err(err)?)) else { return Err("Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar".into()) };
             let any = a.root.elems().any(|e| is_note(e, f, c));
             if remove {
                 a.root.children.retain(|h| !matches!(h, Child::E(e) if is_note(e, f, c)));

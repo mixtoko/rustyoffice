@@ -60,7 +60,7 @@ Cancelar	Anuluj
 Cerrar	Zamknij
 Convirtiendo con LibreOffice…	Konwertowanie w LibreOffice…
 Datos ▾	Dane ▾
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	Plik się zmienił i nie można go odczytać: widoczna jest poprzednia wersja (F5 ponawia próbę)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	Plik się zmienił i nie można go odczytać: widoczna jest poprzednia wersja
 El archivo no existe.	Plik nie istnieje.
 El archivo tiene algo que RustyOffice no sabe leer.	Plik zawiera coś, czego RustyOffice nie potrafi odczytać.
 Eliminar hoja	Usuń arkusz
@@ -92,6 +92,7 @@ Se ha cancelado la conversión para volver a leer el archivo	Anulowano konwersj�
 Sin resultados	Brak wyników
 Sin vista propia	Brak własnego podglądu
 Suelta para abrir	Upuść, aby otworzyć
+Suelta para abrir, o una imagen para insertarla aquí	Upuść, aby otworzyć, lub obraz, aby wstawić go tutaj
 Tema claro	Jasny motyw
 Tema oscuro	Ciemny motyw
 Toda la hoja	Cały arkusz
@@ -208,7 +209,7 @@ La hoja está protegida	Arkusz jest chroniony
 Mostrar comentario	Pokaż komentarz
 Ocultar comentario	Ukryj komentarz
 Quitar el hipervínculo	Usuń hiperłącze
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab przechodzi do następnego wiersza. Bez tekstu komentarz zostanie usunięty.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter zaczyna nowy wiersz, a Ctrl+Enter zatwierdza. Bez tekstu zostanie usunięty.
 Texto       	Tekst      
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Strona internetowa (https://…), e-mail (ana@…) lub miejsce w arkuszu kalkulacyjnym (#Arkusz2!A1).
 2 colores	2 kolory
@@ -837,7 +838,6 @@ Blanco	Biały
 Color del contorno	Kolor linii
 Cuadro de texto	Pole tekstowe
 Diapositiva nueva	Nowy slajd
-Diapositiva nueva (Ctrl+M)	Nowy slajd (Ctrl+M)
 Duplicar	Duplikuj
 Enviar al fondo	Przesuń na spód
 Gris	Szary
@@ -1086,7 +1086,6 @@ Las hojas se guardarán así como CSV	W ten sposób arkusze będą zapisywane ja
 No hay nada que leer con estas opciones	Przy tych opcjach nie ma nic do odczytania
 Opciones al guardar como CSV	Opcje zapisu CSV
 Otro	Inny
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Kliknij nagłówek kolumny lub naciśnij spację, aby zmienić jej typ. ← → wybierają kolumnę.
 Separador:	Separator:
 Simples '	Pojedynczy '
 Tabulador	Tabulator
@@ -1182,7 +1181,6 @@ El grosor va de 0,25 a 20 puntos	Grubość może wynosić od 0,25 do 20 punktów
 Elipse	Elipsa
 En línea con el texto (como carácter)	W linii z tekstem (jako znak)
 Ese tamaño no cabe en una página	Ten rozmiar nie mieści się na stronie
-Ese tamaño no vale	Ten rozmiar jest nieprawidłowy
 Esta imagen no se puede girar	Tego obrazu nie można obrócić
 Estrecho	Ciasno
 Flecha	Strzałka
@@ -1720,7 +1718,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Tego formatu ni
 Guardar sin contraseña	Zapisz bez hasła
 «{}» se guardará sin contraseña	„{}” zostanie zapisany bez hasła
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Dokumentu z hasłem nie można zapisać jako szablonu: szablony nie są szyfrowane. Najpierw usuń hasło.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Tego formatu nie można zaszyfrować: każdy będzie mógł odczytać te pliki.
 Hacer los PDF sin contraseña	Utwórz pliki PDF bez hasła
 Los PDF combinados quedarán sin contraseña	Scalone pliki PDF nie będą miały hasła
 Conector curvo	Łącznik zakrzywiony
@@ -1819,7 +1816,6 @@ Página	Strona
 Sin transparencia	Bez przezroczystości
 Transparencia del 50 %	Przezroczystość 50%
 Transparencia del 75 %	Przezroczystość 75%
-el ancho y el alto van en centímetros	szerokość i wysokość podaje się w centymetrach
 Estilo de relleno…	Styl wypełnienia…
 Página…	Strona…
 Líneas horizontales	Linie poziome
@@ -2111,7 +2107,6 @@ Separadores alfabéticos	Separatory alfabetyczne
 Subentrada (opcional)	Wpis podrzędny (opcjonalnie)
 Índice alfabético	Indeks alfabetyczny
 Guiones seguidos como máximo (0: sin límite)	Maksymalna liczba kolejnych podziałów (0: bez limitu)
-La zona va de 0 a 5 cm	Strefa może wynosić od 0 do 5 cm
 Los guiones seguidos van de 0 a 99	Liczba kolejnych podziałów może wynosić od 0 do 99
 No separar palabras en MAYÚSCULAS	Nie dziel wyrazów pisanych WERSALIKAMI
 Opciones de separación silábica	Opcje dzielenia wyrazów
@@ -2119,13 +2114,9 @@ Zona de separación (cm)	Strefa dzielenia wyrazów (cm)
 Opciones de separación silábica…	Opcje dzielenia wyrazów…
 Actualizar fórmulas	Aktualizuj formuły
 Ancho (cm; vacío: automático)	Szerokość (cm; puste: automatycznie)
-Autoformato de tabla	Autoformatowanie tabeli
-Autoformato de tabla…	Autoformatowanie tabeli…
 Dividir tabla	Podziel tabelę
-El ancho va de 0,5 a 100 cm	Szerokość może wynosić od 0,5 do 100 cm
 Formato del número	Format liczb
 Fórmula…	Formuła…
-La sangría va de -20 a 50 cm	Wcięcie może wynosić od -20 do 50 cm
 No hay fórmulas en las tablas	W tabelach nie ma formuł
 Permitir que las filas se partan entre páginas	Zezwalaj na dzielenie wierszy między strony
 Pon el cursor en una celda de una tabla	Umieść kursor w komórce tabeli
@@ -2142,7 +2133,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	Obiekt jest w linii
 El texto va	Położenie tekstu
 En el lado más ancho	Po szerszej stronie
 Horizontal: desde	Poziomo: od
-La distancia va de -70 a 140 cm	Odległość może wynosić od -70 do 140 cm
 Margen	Margines
 Solo antes (a la izquierda)	Tylko przed (po lewej)
 Solo después (a la derecha)	Tylko po (po prawej)
@@ -2484,7 +2474,6 @@ Antes	Przed
 Capítulo	Rozdział
 Después	Po
 Escribe la viñeta	Wpisz punktor
-La sangría va de 0 a 50 cm	Wcięcie może wynosić od 0 do 50 cm
 Lista a medida	Lista niestandardowa
 Lista a medida…	Lista niestandardowa…
 Nivel {}	Poziom {}
@@ -3206,7 +3195,6 @@ Elige una forma	Wybierz kształt
 Escribe los anchos así: 5; 8,5	Wpisz szerokości w ten sposób: 5; 8,5
 Falta el ancho de alguna columna	Brakuje szerokości jednej z kolumn
 Insertar una forma	Wstaw kształt
-La separación va de 0 a 50 cm	Odstęp może wynosić od 0 do 50 cm
 Las columnas van de 1 a {}	Liczba kolumn może wynosić od 1 do {}
 Las notas empiezan en un número de 1 a 9999	Przypisy zaczynają się od numeru od 1 do 9999
 Alto de la fila (cm; vacío: el del texto)	Wysokość wiersza (cm; puste: według tekstu)
@@ -3221,7 +3209,6 @@ Entre las filas	Między wierszami
 Grosor (puntos)	Grubość (punkty)
 Interiores	Wewnętrzne
 Lados	Boki
-Las medidas van de 0,1 a 50 cm	Wymiary mogą wynosić od 0,1 do 50 cm
 Sin línea	Bez linii
 Bordes…	Krawędzie…
 Distribuir columnas	Rozłóż kolumny równomiernie
@@ -3533,7 +3520,6 @@ Trama	Kreskowanie
 Invertir el orden	Odwróć kolejność
 Ver de cerca lo elegido	Powiększ zaznaczenie
 Imagen JPG	Obraz JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument nie obsługuje fragmentatorów: filtr zostanie zapisany, a jego przyciski nie
 Segmentación de datos…	Fragmentator…
 Tipo de gráfico dinámico	Typ wykresu przestawnego
 Ese tipo de gráfico no vale para una tabla dinámica	Tego typu wykresu nie można użyć z tabelą przestawną
@@ -3544,6 +3530,8 @@ Pluma	Pióro
 ✓ Pluma	✓ Pióro
 Ir a la diapositiva…	Przejdź do slajdu…
 Mover al final	Przenieś na koniec
+Subir un puesto	Przenieś o jedno miejsce w górę
+Bajar un puesto	Przenieś o jedno miejsce w dół
 Mover al principio	Przenieś na początek
 Propiedades de la diapositiva…	Właściwości slajdu…
 Eso no es un archivo	To nie jest plik
@@ -3697,3 +3685,568 @@ no hay nada que exportar	nie ma nic do wyeksportowania
 Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Uwaga: dokument zawiera tekst oznaczony do ocenzurowania, a w tym pliku PDF nie jest on zakryty
 Hay texto marcado para censurar	Jest tekst oznaczony do ocenzurowania
 Sitios tapados: {}	Zakryte miejsca: {}
+Ajustes de la segmentación	Ustawienia fragmentatora
+Ajustes de la segmentación…	Ustawienia fragmentatora…
+Al final y atenuados	Na końcu i przygaszone
+En su sitio y atenuados	Na swoim miejscu i przygaszone
+Como los demás	Jak pozostałe
+Alto de los botones	Wysokość przycisków
+Mostrar el título	Pokaż tytuł
+Valores sin datos	Wartości bez danych
+Elige antes una segmentación pulsando en su título	Najpierw wybierz fragmentator, klikając jego tytuł
+El número de columnas va de 1 a 100	Liczba kolumn może wynosić od 1 do 100
+en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	w PPTX wszystkie slajdy mają ten sam rozmiar: inne programy pokażą te o innym rozmiarze w rozmiarze pozostałych
+Aplicar a	Zastosuj do
+En todas las secciones del documento	We wszystkich sekcjach dokumentu
+Ordenar antes por esa columna	Najpierw sortuj według tej kolumny
+Quitar los subtotales	Usuń sumy częściowe
+Varias de esas celdas tienen datos	Kilka z tych komórek zawiera dane
+Al combinarlas queda una sola celda.	Po scaleniu zostaje jedna komórka.
+Dejar solo el primero	Zachowaj tylko pierwszą
+Juntar los textos	Połącz teksty
+Guardar como CSV	Zapisz jako CSV
+Guardar como Excel…	Zapisz jako Excel…
+Guardar como ODS…	Zapisz jako ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Plik CSV nie zachowuje wszystkiego z tego arkusza
+Milímetros	Milimetry
+Puntos (pt)	Punkty (pt)
+Pegar con el diseño de aquí	Wklej z tutejszym projektem
+Claro 1	Jasny 1
+Claro 2	Jasny 2
+Oscuro 1	Ciemny 1
+Oscuro 2	Ciemny 2
+Énfasis 4	Akcent 4
+Énfasis 5	Akcent 5
+Énfasis 6	Akcent 6
+Hipervínculo visitado	Odwiedzone hiperłącze
+Colores y fuentes	Kolory i czcionki
+Conjunto	Zestaw
+De otra presentación…	Z innej prezentacji…
+Escribe el nombre de una fuente	Wpisz nazwę czcionki
+Fuente de los títulos	Czcionka tytułów
+Fuente del texto	Czcionka tekstu
+No se ha aplicado el diseño: {}	Nie zastosowano projektu: {}
+Solo en las {} diapositivas elegidas	Tylko na wybranych slajdach ({})
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Projekt całej prezentacji z kolorami, czcionkami i wzorcem
+Diseños de diapositiva…	Projekty slajdów…
+Diseños de diapositiva	Projekty slajdów
+Banda	Pas
+Lateral	Bok
+Esquina	Narożnik
+Noche	Noc
+Límites de las tablas	Granice tabel
+En toda la tabla	W całej tabeli
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Cytaty pozostają bez zmian: stylu „{}” nie można zaktualizować
+Debajo	Poniżej
+Encima	Powyżej
+Escala de tiempo…	Oś czasu…
+Ajustes de la escala de tiempo	Ustawienia osi czasu
+Campos con fechas para filtrar por periodos	Pola z datami do filtrowania według okresów
+Estilo nuevo con el color	Nowy styl z kolorem
+Estilo propio	Własny styl
+Insertar escala de tiempo	Wstaw oś czasu
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Tabela przestawna nie ma pola zawierającego tylko daty
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument nie ma fragmentatorów ani osi czasu: filtr jest zapisywany, jego przyciski nie
+Trimestres	Kwartały
+Años	Lata
+Meses	Miesiące
+Días	Dni
+Unidad de las cotas	Jednostka linii wymiarowych
+la escala son dos números enteros, como 1 : 100	skala to dwie liczby całkowite, na przykład 1 : 100
+Anteriores	Poprzednie
+Siguientes	Następne
+Campo sin nombre	Pole bez nazwy
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Cofnij zmiany przed wypełnieniem formularza: zapisuje się go w pliku PDF takim, jaki jest
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	Plik PDF jest podpisany i podpisy mogą stracić ważność. Zapisz ponownie, aby mimo to go zmienić.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	Plik PDF jest podpisany: jego zmiana może unieważnić podpisy.
+El PDF no tiene campos que rellenar	Plik PDF nie ma pól do wypełnienia
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Plik się zmienił: otwórz go ponownie przed wypełnieniem
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	Formularz w pliku PDF to XFA, którego RustyOffice nie umie wypełnić
+El formulario tiene algo que RustyOffice no sabe leer	Formularz zawiera coś, czego RustyOffice nie umie odczytać
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Ten plik PDF to formularz: wypełnia się go w Plik > Wypełnij formularz PDF…
+Rellenar el formulario del PDF…	Wypełnij formularz PDF…
+Formulario guardado en el PDF	Zapisano formularz w pliku PDF
+Guardando el formulario…	Zapisywanie formularza…
+Guardar en este PDF	Zapisz w tym pliku PDF
+Copia guardada en «{}»	Kopię zapisano w „{}”
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Ten plik PDF jest tylko do odczytu lub znajduje się w folderze, w którym nie można zapisywać: zapisuje się go w kopii.
+Está en {}	Znajduje się w {}
+El PDF abierto sigue como estaba.	Otwarty plik PDF pozostaje bez zmian.
+No hay nada que guardar: los campos están como en el PDF	Nie ma czego zapisać: pola są takie jak w pliku PDF
+Se ha guardado «{}»	Zapisano „{}”
+ese archivo está abierto en otra pestaña	ten plik jest otwarty w innej karcie
+una copia va en otro archivo	kopia musi trafić do innego pliku
+ya existe {}	{} już istnieje
+{} relleno	{} wypełniony
+Marcar	Zaznacz
+No se puede rellenar: {}	Nie można wypełnić: {}
+Quien firmó el PDF no permite cambiarlo	Osoba, która podpisała plik PDF, nie pozwala go zmieniać
+Rellenar «{}»	Wypełnij „{}”
+Los permisos del PDF no dejan rellenar el formulario	Uprawnienia pliku PDF nie pozwalają wypełnić formularza
+el archivo ha cambiado mientras se rellenaba	plik zmienił się podczas wypełniania
+«{}» admite {} caracteres como mucho	„{}” przyjmuje najwyżej {} znaków
+* Hay que rellenarlo	* Wymagane
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Ten formularz oblicza lub sprawdza niektóre pola skryptami, których RustyOffice nie uruchamia: sprawdź te wartości samodzielnie.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ma pola, których nie można tu wypełnić: pozostaną bez zmian.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Ma też formularz XFA, usuwany przy zapisie, bo zachowałby poprzednie wartości.
+menú::Hoja	Arkusz
+menú::Columnas	Kolumny
+menú::Conector	Łącznik
+Agrupar y esquema	Grupowanie i konspekt
+Asistente de funciones…	Kreator funkcji…
+Aumentar la sangría	Zwiększ wcięcie
+Autosuma	Autosuma
+Conector con flecha	Łącznik ze strzałką
+Diseño de esta página	Układ tej strony
+Formato de página…	Format strony…
+Girar y voltear	Obróć lub odbij
+Grupo	Grupa
+Gráfico	Wykres
+Lista de varios niveles y otros estilos	Lista wielopoziomowa i inne style
+Listas	Listy
+Línea de cota	Linia wymiarowa
+Marca de agua…	Znak wodny…
+Mostrar u ocultar	Pokaż lub ukryj
+Propiedades de celda	Właściwości komórki
+Reducir la sangría	Zmniejsz wcięcie
+Rellenar celdas	Wypełnij komórki
+Seleccionar	Zaznacz
+Series con opciones…	Serie z opcjami…
+Tipo de conector	Typ łącznika
+Insertar tabla	Wstaw tabelę
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formuła zależy od własnej komórki (odwołanie cykliczne) i nie można jej obliczyć
+el nombre de esa plantilla no se puede guardar	nazwy tego szablonu nie można zapisać
+Todos los documentos abiertos	Wszystkie otwarte dokumenty
+Empieza en blanco: no se ha podido usar su plantilla ({})	Pusty dokument: nie udało się użyć szablonu ({})
+En blanco	Pusty
+Los nuevos empiezan con	Nowe zaczynają się od
+es de otra aplicación	należy do innej aplikacji
+A su tamaño	W rozmiarze oryginału
+Cartel	Plakat
+Marcas de corte	Znaczniki cięcia
+Solape	Zakładka
+{} hojas a lo ancho	Arkuszy na szerokość: {}
+Palabras añadidas…	Dodane słowa…
+No has añadido ninguna palabra.	Nie dodano żadnych słów.
+Palabras añadidas	Dodane słowa
+Quitada: {}	Usunięto: {}
+Quitar la palabra	Usuń słowo
+Se añaden con el botón derecho sobre una palabra subrayada.	Kliknij podkreślone słowo prawym przyciskiem, aby je dodać.
+Se dan por buenas en todos los idiomas	Akceptowane we wszystkich językach
+Datos del gráfico	Dane wykresu
+Los datos del gráfico están en la hoja «{}»	Dane wykresu są w arkuszu „{}”
+el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu
+Blanco y negro	Czarno-biały
+Brillo (%)	Jasność (%)
+Colores	Kolory
+Contraste (%)	Kontrast (%)
+Esa imagen ya no está	Tego obrazu już nie ma
+Escribe un número de {0} a {1}	Wpisz liczbę od {0} do {1}
+Formato de imagen	Format obrazu
+Formato de imagen…	Format obrazu…
+Los de la imagen	Kolory obrazu
+Parte que se oculta por cada lado, en % de la imagen:	Część ukryta z każdej strony, w % obrazu:
+de -100 a 100	od -100 do 100
+eso no es una imagen	to nie jest obraz
+no puede quedar sin nada que ver	jakaś część musi pozostać widoczna
+Guardar una copia más ligera…	Zapisz lżejszą kopię…
+Guardar una copia más ligera	Zapisz lżejszą kopię
+220 puntos por pulgada (para imprimir)	220 punktów na cal (do druku)
+150 puntos por pulgada (para la pantalla)	150 punktów na cal (na ekran)
+96 puntos por pulgada (para el correo)	96 punktów na cal (do poczty)
+Dejar la que tienen	Pozostaw bez zmian
+Resolución de las imágenes	Rozdzielczość obrazów
+Quitar lo que está recortado	Usuń przycięte części
+Las imágenes ocupan	Obrazy zajmują
+En la copia ocuparán	W kopii zajmą
+{} (cambian {} de {})	{} (zmieni się {} z {})
+Las imágenes no se pueden aligerar más con estas opciones	Przy tych opcjach obrazów nie da się bardziej zmniejszyć
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopię zapisano w {0}: obrazy zmniejszyły się z {1} do {2}
+Calculando…	Obliczanie…
+Aún se está calculando	Obliczanie jeszcze trwa
+Este documento no tiene imágenes	Ten dokument nie zawiera obrazów
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopię zapisano, ale w tym formacie obrazy nie są zmniejszane
+Agrupar el campo…	Grupuj pole…
+Desagrupar el campo	Rozgrupuj pole
+Agrupar un campo	Grupowanie pola
+Agrupar…	Grupuj…
+Cada	Co
+Cada cuántos días	Dni w grupie
+Desde	Od
+Hasta	Do
+Escribe una fecha	Wpisz datę
+Ese campo no está agrupado	To pole nie jest zgrupowane
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Umieść kursor w polu wierszy, kolumn lub filtrów
+Solo se agrupan los campos que tienen únicamente fechas o números	Grupować można tylko pola zawierające wyłącznie daty lub liczby
+Vacío: el primero	Puste: pierwszy
+Vacío: el último	Puste: ostatni
+Horas	Godziny
+Minutos	Minuty
+Segundos	Sekundy
+Márgenes de las celdas…	Marginesy komórek…
+Márgenes de las celdas	Marginesy komórek
+Fecha fija o con otra forma…	Data stała lub w innym formacie…
+Que se actualice sola	Aktualizuj automatycznie
+Texto en horizontal	Tekst poziomo
+Texto girado hacia arriba	Tekst obrócony w górę
+Texto girado hacia abajo	Tekst obrócony w dół
+Insertar páginas de un archivo…	Wstaw strony z pliku…
+Insertar páginas de un archivo	Wstaw strony z pliku
+Insertar páginas	Wstaw strony
+Dibujos y PDF	Rysunki i PDF
+Ese archivo no tiene páginas	Ten plik nie ma stron
+Elige alguna página	Wybierz stronę
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	Plik został odczytany, ale otwarte jest coś innego: poproś o jego strony ponownie
+Leyendo el archivo…	Odczytywanie pliku…
+Espera a que acabe de guardarse el formulario	Poczekaj, aż formularz zostanie zapisany
+El formulario de «{}» se está guardando	Formularz „{}” jest zapisywany
+Si se cierra ahora, se pierde lo que has rellenado.	Jeśli zamkniesz teraz, wpisane dane zostaną utracone.
+Se cerrará cuando acabe de guardarse el formulario	Zamknie się po zapisaniu formularza
+El formulario no se ha guardado	Formularz nie został zapisany
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	czyta inne skoroszyty: widać zapisane wartości (Edycja > Łącza do innych skoroszytów)
+1 libro actualizado	Zaktualizowano 1 skoroszyt
+{} libros actualizados	Zaktualizowane skoroszyty: {}
+Actualizar todos	Aktualizuj wszystkie
+Cambiar el origen…	Zmień źródło…
+El archivo es demasiado grande	Plik jest za duży
+El vínculo ha cambiado mientras se leía	Łącze zmieniło się podczas odczytu
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Jest na innym komputerze w sieci: nie jest czytany. Jego wartości zostają.
+Leyendo los otros libros…	Czytanie innych skoroszytów…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Inne skoroszyty są czytane tylko przy aktualizacji. Zrób to, jeśli ufasz temu dokumentowi.
+Ninguna fórmula lee otro libro.	Żadna formuła nie czyta innego skoroszytu.
+No es una hoja de cálculo	To nie jest arkusz kalkulacyjny
+No se ha podido leer «{}»: {}	Nie udało się odczytać „{}”: {}
+Romper el vínculo	Przerwij łącze
+Tiene contraseña: ábrelo antes en otra pestaña	Ma hasło: najpierw otwórz go w innej karcie
+Vínculos con otros libros	Łącza do innych skoroszytów
+Vínculos con otros libros…	Łącza do innych skoroszytów…
+Ya se están leyendo otros libros	Inne skoroszyty są już czytane
+sin leer	nieprzeczytany
+valores guardados	zapisane wartości
+{} fórmulas	formuły: {}
+«{}» ya no tiene la hoja «{}»	„{}” nie ma już arkusza „{}”
+Tamaño de la imagen (mm)	Rozmiar obrazu (mm)
+Campos de usuario y propiedades…	Pola użytkownika i właściwości…
+Texto según una condición…	Tekst warunkowy…
+Campos de usuario y propiedades	Pola użytkownika i właściwości
+Texto según una condición	Tekst warunkowy
+Campo de usuario	Pole użytkownika
+Condición	Warunek
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Najpierw wybierz dane w „Korespondencja seryjna…” albo utwórz pole użytkownika
+Escribe el texto que tiene que salir	Wpisz tekst do wyświetlenia
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Ten tekst zawiera inne pola: tutaj nie można go zmienić
+No hay nada con ese nombre	Nie ma nic o tej nazwie
+Nuevo…	Nowe…
+Ponerlo en el texto	Wstaw do tekstu
+Propiedad	Właściwość
+Propiedad del documento	Właściwość dokumentu
+Se guarda como	Zapisywane jako
+Si el campo	Jeśli pole
+Solo cambiar su valor	Tylko zmień wartość
+Texto si no	Tekst w przeciwnym razie
+Texto si se cumple	Tekst, jeśli spełniony
+Valor (nada: vacío)	Wartość (nic: puste)
+es distinto de	jest różne od
+Nueva ventana	Nowe okno
+Cerrar la ventana	Zamknij okno
+No se ha guardado: ese archivo está abierto en otra ventana	Nie zapisano: ten plik jest otwarty w innym oknie
+Mover el documento a otra ventana	Przenieś dokument do innego okna
+Mover a otra ventana	Przenieś do innego okna
+Ventana nueva	Nowe okno
+No se puede mover el documento mientras hay algo en marcha con él	Nie można przenieść dokumentu, dopóki trwa na nim operacja
+No se ha movido: la otra ventana tiene un diálogo abierto	Nie przeniesiono: w drugim oknie jest otwarte okno dialogowe
+El PDF de «{}» todavía se está haciendo	Plik PDF dokumentu „{}” jest jeszcze tworzony
+«{}» todavía se está combinando	Korespondencja seryjna „{}” jest jeszcze w toku
+«{}» se está firmando	Trwa podpisywanie „{}”
+Si se cierra ahora, no se termina.	Jeśli zamkniesz teraz, nie zostanie dokończone.
+Si se cierra ahora, se queda sin firmar.	Jeśli zamkniesz teraz, nie zostanie podpisane.
+No terminarlo	Nie kończ
+Se cerrará cuando esté terminado	Zostanie zamknięte po zakończeniu
+Se cerrará cuando esté firmado	Zostanie zamknięte po podpisaniu
+Empieza	Zaczyna się
+Al acabar la presentación	Po zakończeniu pokazu
+Al pasar de diapositiva	Przy zmianie slajdu
+Al pulsar sobre él	Po kliknięciu na nim
+Elige antes un audio o un vídeo	Najpierw wybierz dźwięk lub wideo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Wideo otwiera się w odtwarzaczu systemowym, który decyduje o zatrzymaniu i powtarzaniu.
+Ocultarlo durante la presentación	Ukryj podczas pokazu
+Repetir hasta que se pare	Powtarzaj do zatrzymania
+Reproducción del audio	Odtwarzanie dźwięku
+Reproducción del vídeo	Odtwarzanie wideo
+Reproducción del audio o vídeo…	Odtwarzanie dźwięku lub wideo…
+Se para	Zatrzymuje się
+Se verá mientras solo empiece al pulsar sobre él.	Pozostaje widoczny, dopóki zaczyna się tylko po kliknięciu na nim.
+Solo, al llegar a la diapositiva	Samoczynnie, gdy pojawi się slajd
+Tras varias diapositivas	Po kilku slajdach
+escribe cuántas diapositivas, con esta	wpisz liczbę slajdów, łącznie z tym
+Parar	Zatrzymaj
+Reproducir	Odtwórz
+Reproducir o parar	Odtwórz lub zatrzymaj
+Ordenar el campo…	Sortuj pole…
+% de la columna	% kolumny
+% de la fila	% wiersza
+% del total	% sumy
+Cuántos	Ile
+El valor	Wartość
+Escribe cuántos elementos quieres, de 1 en adelante	Wpisz, ile elementów chcesz, co najmniej 1
+Los mayores	Największe
+Los menores	Najmniejsze
+Mostrar como	Pokaż jako
+Opciones del valor	Opcje wartości
+Ordenar por	Sortuj według
+Ordenar un campo	Sortowanie pola
+Pon antes el campo en las filas o en las columnas	Najpierw umieść pole w wierszach lub kolumnach
+Según	Według
+Su nombre	Nazwy
+Un campo ya se llama así: elige otro título	Pole już się tak nazywa: wybierz inny tytuł
+Vacío: el de siempre	Puste: zwykły
+Crear una presentación con el esquema	Utwórz prezentację z konspektu
+Enviar el esquema a RustyWriter	Wyślij konspekt do RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Dokument nie ma nagłówków: każdy Nagłówek 1 to slajd, a nagłówki pod nim i listy to jego punkty
+Solo se han pasado las primeras {} diapositivas	Utworzono tylko pierwszych {} slajdów
+La presentación no tiene títulos ni viñetas que pasar	Prezentacja nie ma tytułów ani punktów do wysłania
+no hay dónde dejar el archivo	nie ma gdzie umieścić pliku
+Eje vertical	Oś pionowa
+Etiquetas de datos	Etykiety danych
+Todo el gráfico	Cały wykres
+Título del eje horizontal	Tytuł osi poziomej
+Título del eje secundario	Tytuł osi pomocniczej
+Título del eje vertical	Tytuł osi pionowej
+1 fórmula	1 formuła
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Prezentacja sama uruchamia zbyt wiele filmów lub dźwięków: kliknij te, których brakuje
+RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice nie uruchamia makr: ten przycisk nic nie robi
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Przeciągnięcie komórki z jednym z nich wpisuje następne.
+Ancho fijo	Stała szerokość
+Buscar en todas las hojas (Alt+S)	Szukaj we wszystkich arkuszach (Alt+S)
+Columnas en las letras:	Kolumny od znaków:
+Editar las listas…	Edytuj listy…
+Hojas	Arkusze
+Listas para rellenar	Listy wypełniania
+Los días y los meses ya están. También sirven para ordenar.	Dni i miesiące już są. Służą też do sortowania.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Kliknij tytuł kolumny, aby wybrać jej typ. Z klawiatury: ← → i spacja.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Kliknij między dwoma znakami, aby dodać lub usunąć kolumnę, a tytuł, aby wybrać typ.
+Una lista en cada línea, con sus textos separados por comas:	Jedna lista w wierszu, teksty rozdzielone przecinkami:
+Una lista necesita al menos dos textos: {}	Lista wymaga co najmniej dwóch tekstów: {}
+Estándar	Standardowy
+Fecha (AMD)	Data (RMD)
+Fecha (DMA)	Data (DMR)
+Fecha (MDA)	Data (MDR)
+ese archivo está abierto en otra ventana	ten plik jest otwarty w innym oknie
+Láser	Laser
+✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Przeciągnij po tym, co trzeba ocenzurować; Esc kończy
+El texto de las imágenes no se busca: márcalo arrastrando	Tekst w obrazach nie jest wyszukiwany: zaznacz go, przeciągając
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Na wzorcu są znaczniki cenzury: usuń je stamtąd i umieść na stronach
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Obszary zaznaczone do ocenzurowania niczego nie zasłaniają: to, co pod nimi, widać i można skopiować
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Zasłonięty tekst nadal widać w innych wierszach lub łączach: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Strony zapisane jako obraz, bo czegoś nie dało się usunąć z pewnością: {}
+Zona marcada para censurar: no tapa nada	Obszar zaznaczony do ocenzurowania: niczego nie zasłania
+no se puede censurar	nie można ocenzurować
+Censurar	Cenzuruj
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Eksportuj ocenzurowany PDF, zaznaczone strony jako obraz…
+Marcar zonas arrastrando	Zaznaczaj obszary, przeciągając
+Ese archivo está abierto: elige otro para el PDF censurado	Ten plik jest otwarty: wybierz inny dla ocenzurowanego PDF
+En el archivo se ve y se puede copiar.	W pliku to widać i można skopiować.
+Enviar igualmente	Wyślij mimo to
+Hay zonas marcadas para censurar	Są obszary zaznaczone do ocenzurowania
+Cambiar…	Zmień…
+Asignar	Przypisz
+Cambiar los atajos de teclado	Zmień skróty klawiaturowe
+Cambiar los atajos de teclado…	Zmień skróty klawiaturowe…
+Como de fábrica	Przywróć domyślny
+Todos como de fábrica	Przywróć wszystkie domyślne
+Esa tecla no puede ser un atajo	Ten klawisz nie może być skrótem
+Ese atajo no se puede quitar	Tego skrótu nie można usunąć
+No caben más atajos propios	Nie ma miejsca na więcej własnych skrótów
+Pulsa la combinación, o Esc para dejarlo	Naciśnij kombinację albo Esc, aby anulować
+Pulsar otro atajo	Naciśnij inny skrót
+{}: ahora es de «{}», que se quedará sin él	{}: teraz należy do „{}”, które go straci
+{}: está libre	{}: wolny
+Alt y una letra abre los menús: añade Ctrl	Alt i litera otwiera menu: dodaj Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Ten klawisz wymaga Ctrl i Alt
+Hace falta Ctrl o una tecla de función	Potrzebny jest Ctrl albo klawisz funkcyjny
+Bandas	Pasy
+Cuadrícula clara	Jasna siatka
+Cuadrícula y encabezado	Siatka i nagłówek
+Estilo de tabla	Styl tabeli
+en el documento	w dokumencie
+tecla::Izquierda	Lewo
+tecla::Derecha	Prawo
+tecla::Inicio	Home
+tecla::Fin	End
+tecla::Retroceso	Backspace
+tecla::Espacio	Spacja
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
+Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	czcionka {} z pliku PDF nie zawiera „{}”: ten wiersz jest pisany podobną czcionką {}
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Oryginał się nie zmienia. Nowy PDF zawiera poprawki; rysunek ODG można ponadto dalej edytować.
+Guardar como ODG…	Zapisz jako ODG…
+{} corregido	{} poprawiony
+¿Cómo quieres guardar este PDF?	Jak chcesz zapisać ten plik PDF?
+Apellidos	Nazwisko
+Código postal	Kod pocztowy
+Elegir archivo…	Wybierz plik…
+Insertar un campo…	Wstaw pole…
+País	Kraj
+Provincia	Województwo
+Copiar la dirección del enlace	Kopiuj adres łącza
+Insertar leyenda…	Wstaw podpis…
+Color de fondo de la celda…	Kolor tła komórki…
+Sombreado: otro color…	Cieniowanie: inny kolor…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Przeciągnij go na miejsce i kliknij poza nim, aby zacząć go używać
+Barra de desplazamiento	Pasek przewijania
+Botón de opción	Przycisk opcji
+Casilla de verificación	Pole wyboru
+Celda vinculada	Połączona komórka
+Celdas de la lista	Komórki listy
+Control de número	Pokrętło
+Cuadro de grupo	Pole grupy
+Cuadro de lista	Pole listy
+Editar el control	Edytuj formant
+Editar el control…	Edytuj formant…
+Incremento	Krok
+Incremento por página	Krok strony
+La celda dice VERDADERO o FALSO.	Komórka pokazuje PRAWDA lub FAŁSZ.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	Komórka pokazuje, który z grupy jest wybrany: 1, 2, 3…
+La celda dice el número.	Komórka pokazuje liczbę.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	Komórka pokazuje, który wiersz listy jest wybrany: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	Lista jest pusta: jej komórki wybiera się w Edytuj formant
+Opción	Opcja
+Usar los controles con el teclado	Używaj formantów z klawiatury
+vacía: ninguna	puste: brak
+Insertar control	Wstaw formant
+Más…	Więcej…
+Codificación: {}	Kodowanie: {}
+Fechas: {}	Daty: {}
+Hay fechas que parecen {} y se han quedado como texto	Niektóre daty wyglądają na {} i pozostały tekstem
+Lo que has cambiado en la hoja se pierde.	Zmiany wprowadzone w arkuszu zostaną utracone.
+Puede haber acentos mal leídos	Niektóre znaki diakrytyczne mogły zostać źle odczytane
+Separador: {}	Separator: {}
+Todo está en una columna: puede que el separador sea otro	Wszystko jest w jednej kolumnie: separator może być inny
+Volver a leer	Wczytaj ponownie
+¿Volver a leer «{}»?	Wczytać ponownie „{}”?
+Hay conceptos repetidos, cada uno en su porción.	Kategorie się powtarzają, każda ma własny wycinek.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Kategorie się powtarzają, każda ma własny wycinek: aby je zsumować, najpierw utwórz tabelę przestawną (Dane)
+Súmalos antes con una tabla dinámica.	Najpierw zsumuj je tabelą przestawną.
+{}: escribe un número entre 1 y {}	{}: wpisz liczbę od 1 do {}
+No se puede volver a leer el archivo: {}	Nie można ponownie odczytać pliku: {}
+Insertar tabla a medida…	Wstaw tabelę o dowolnym rozmiarze…
+Copiado como imagen	Skopiowano jako obraz
+Este objeto no se puede copiar	Tego obiektu nie można skopiować
+Este objeto solo se puede copiar como imagen: no se ha cortado	Ten obiekt można skopiować tylko jako obraz: nie został wycięty
+1 imagen	1 obraz
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Każdy będzie mógł przeczytać kopię. Plik PDF zabezpiecza się własnym hasłem na karcie Bezpieczeństwo podczas eksportu.
+Cualquiera podrá leerlos.	Każdy będzie mógł je przeczytać.
+Proteger el tamaño	Chroń rozmiar
+Proteger la posición	Chroń pozycję
+Posición y tamaño protegidos	Pozycja i rozmiar chronione
+Posición y tamaño sin proteger	Pozycja i rozmiar bez ochrony
+Quitar la protección de posición y tamaño	Usuń ochronę pozycji i rozmiaru
+Proteger posición y tamaño	Chroń pozycję i rozmiar
+Campo calculado…	Pole obliczeniowe…
+Campo calculado	Pole obliczeniowe
+Cambiar la fórmula…	Zmień formułę…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Jest obliczane z sum pozostałych pól w każdej komórce tabeli. Nazwę ze spacjami można ująć w pojedyncze cudzysłowy.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} już istnieje i jest plikiem innego rodzaju: nie zostanie zastąpiony. Najpierw podaje się dokument, a potem wynik.
+Guía de uso	Przewodnik
+No hay ningún tema con esas palabras	Brak tematu z tymi słowami
+Cierra antes el cuadro que hay debajo	Najpierw zamknij okno pod spodem
+Abre antes un documento de {}	Najpierw otwórz dokument {}
+Ahora no se puede: haz antes lo que dicen los pasos	Teraz nie można: najpierw zrób to, co mówią kroki
+Suprarrayado	Nadkreślenie
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word nie ma nadkreślenia i go nie pokaże. W ODT widać je także w LibreOffice.
+índice::Entrada	Wpis
+obra::Libro	Książka
+texto::Líneas	Wiersze
+movimiento::Dirección	Kierunek
+forma::Duplicar	Duplikuj
+degradado::Radial	Promienisty
+menú::Líneas	Linie
+forma::Combinar	Połącz
+vertical::Medio	Środek
+Enlazar con…	Połącz z…
+Quitar enlace	Usuń połączenie
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Kliknij puste pole tekstowe, w którym tekst będzie kontynuowany. Esc przerywa.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Tam nie ma pola. Kliknij puste albo naciśnij Esc, aby przerwać.
+Borradores de correo…	Wersje robocze e-maili…
+Borradores de correo	Wersje robocze e-maili
+Adjunto, en DOCX	Jako załącznik, w DOCX
+Adjunto, en ODT	Jako załącznik, w ODT
+Adjunto, en PDF	Jako załącznik, w PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Wersje robocze zapisane w {}: {}. Niczego nie wysłano
+El documento va	Dokument trafia
+Elegir carpeta…	Wybierz folder…
+En el texto del mensaje	Do treści wiadomości
+Escribe el asunto	Wpisz temat
+Ese campo no tiene direcciones de correo en los registros elegidos	To pole nie zawiera adresów e-mail w wybranych rekordach
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Obrazy, nagłówki i stopki trafiają tylko do załącznika.
+Nombre del adjunto	Nazwa załącznika
+Poner un campo…	Wstaw pole…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice niczego nie wysyła: zapisuje w folderze wersję roboczą (.eml) dla każdego rekordu. Otwórz je w swoim programie pocztowym, przejrzyj i wyślij z niego.
+Sin dirección válida: {} (registros {})	Bez prawidłowego adresu: {} (rekordy {})
+la carpeta ya tiene demasiados borradores de lo mismo	folder ma już zbyt wiele wersji roboczych tego samego
+Carpeta para los borradores	Folder na wersje robocze
+Hacer los borradores sin contraseña	Utwórz wersje robocze bez hasła
+Los borradores de correo quedarán sin contraseña	Wersje robocze e-maili nie będą miały hasła
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	dokument główny nie jest zmieniany: użyj Zapisz jako, aby utworzyć inny dokument
+Capítulos con problemas: {}	Rozdziały z problemami: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Rozdziały, które nie są otwierane, bo nie ma ich w folderze dokumentu głównego: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Dokument główny nie jest zmieniany: zapisanie tworzy inny dokument ze wszystkimi rozdziałami
+Faltan capítulos: {}	Brakujące rozdziały: {}
+No se encuentra la carpeta del documento maestro.	Nie znaleziono folderu dokumentu głównego.
+Solo se abren los primeros {} capítulos	Otwieranych jest tylko pierwszych {} rozdziałów
+es otro documento maestro	to inny dokument główny
+los capítulos son demasiado grandes	rozdziały są zbyt duże
+no se ha podido traer todo	nie udało się przenieść wszystkiego
+solo se pide una sección de ese archivo	wymagana jest tylko jedna sekcja tego pliku
+tiene contraseña	ma hasło
+Texto emergente	Etykietka ekranowa
+Modo quiosco	Tryb kiosku
+Vuelve al principio sin uso (s)	Zaczyna od nowa po bezczynności (s)
+escribe un tiempo entre 1 y {} segundos	wpisz czas od 1 do {} sekund
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	W trybie kiosku kliknięcia i klawisze nie zmieniają slajdu: tylko czasy i łącza. Esc kończy.
+Título 1	Nagłówek 1
+Título 2	Nagłówek 2
+Título 3	Nagłówek 3
+Título 4	Nagłówek 4
+Título 5	Nagłówek 5
+Título 6	Nagłówek 6
+Título {}	Nagłówek {}
+Índice {}	Spis treści {}
+estilo::Subtítulo	Podtytuł
+estilo::Cita	Cytat
+estilo::Figura	Rysunek
+Cita destacada	Cytat intensywny
+Cuerpo del texto	Treść tekstu
+Sin espaciado	Bez odstępów
+Párrafo de lista	Akapit z listą
+Texto de nota al pie	Tekst przypisu dolnego
+Texto de nota final	Tekst przypisu końcowego
+Texto de comentario	Tekst komentarza
+Referencia de comentario	Odwołanie do komentarza
+Título de índice	Nagłówek spisu treści
+Texto en negrita	Pogrubienie
+Énfasis sutil	Wyróżnienie delikatne
+Énfasis intenso	Wyróżnienie intensywne
+Referencia sutil	Odwołanie delikatne
+Referencia intensa	Odwołanie intensywne
+Título del libro	Tytuł książki
+Fuente de párrafo predeterminada	Domyślna czcionka akapitu
+Referencia de nota al pie	Odwołanie przypisu dolnego
+Referencia de nota final	Odwołanie przypisu końcowego
+Texto de globo	Tekst dymka
+Título (base)	Nagłówek (podstawa)
+Contenido de la tabla	Zawartość tabeli
+Título de la tabla	Nagłówek tabeli
+Contenido del marco	Zawartość ramki
+Llamada de nota al pie	Kotwica przypisu dolnego
+Llamada de nota final	Kotwica przypisu końcowego
+Caracteres de nota al pie	Znaki przypisu dolnego
+Caracteres de nota final	Znaki przypisu końcowego
+Texto preformateado	Tekst wstępnie sformatowany
+Diapositiva de título	Slajd tytułowy
+Título y objetos	Tytuł i zawartość
+Encabezado de sección	Nagłówek sekcji
+Dos objetos	Dwie zawartości
+Solo el título	Tylko tytuł

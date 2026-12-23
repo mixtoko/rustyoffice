@@ -113,10 +113,18 @@ impl App {
         d.order.push((g.id, Kind::Grid, 0, 0));
         d.bboxes.insert(g.id, c);
     }
-    pub(super) fn paint_chart_sample(&mut self, o: &mut Vec<Command>, g: &ooxml::chart::Chart, [x, y, w, h]: Rect, t: &Theme) {
+    pub(super) fn paint_chart_sample(&mut self, o: &mut Vec<Command>, g: &ooxml::chart::Chart, [x, y, w, h]: Rect, real: f32, t: &Theme) {
+        let drawn = self.sheet_view().map(|v| {
+            let mut g = g.clone();
+            v.workbook.axes_as_cells(&mut g, v.idx);
+            g
+        });
+        let g = drawn.as_ref().unwrap_or(g);
         o.push(Command::Rect { x, y, w, h, color: 0xFFFFFF });
         o.push(Command::Clip { x, y, w, h });
-        o.extend(render::charts::draw(g, x + 4., y + 4., w - 8., h - 8., &mut self.fonts));
+        // Its letters as large, beside the rest, as they will be.
+        let unit = ((w - 8.) / real.max(1.)).clamp(0.3, 1.5);
+        o.extend(render::charts::draw_at(g, [x + 4., y + 4., w - 8., h - 8.], unit, &mut self.fonts));
         o.push(Command::EndClip);
         o.extend(render::frame(x, y, w, h, 1., t.line));
     }

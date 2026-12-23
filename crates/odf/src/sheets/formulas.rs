@@ -83,6 +83,10 @@ fn to_excel_name(n: &str) -> String {
     if let Some(r) = RENAMED.iter().chain(ALSO).find(|r| r.0 == u) {
         return r.1.into();
     }
+    // LibreOffice does not know IFERROR and others with a prefix, and writes them as it found them.
+    if let Some(x) = ooxml::without_needless_prefix(&u) {
+        return x.into();
+    }
     if let Some(x) = u.strip_prefix("COM.MICROSOFT.") {
         return format!("_xlfn.{x}");
     }
@@ -112,6 +116,7 @@ fn to_odf_name(n: &str) -> String {
         x
     }
     let base = strip_xl_prefix(&u);
+    let n = ooxml::without_needless_prefix(n).unwrap_or(n);
     // Excel's name without prefixes, and Calc's.
     static NAMES: std::sync::OnceLock<Vec<(&str, &str)>> = std::sync::OnceLock::new();
     let names = NAMES.get_or_init(|| RENAMED.iter().filter(|r| !r.0.starts_with("CEIL") && !r.0.starts_with("FLOOR")).map(|r| (strip_xl_prefix(r.1), r.0)).collect());
@@ -127,7 +132,7 @@ fn to_odf_name(n: &str) -> String {
         x = r;
         prefix = true;
     }
-    if !prefix {
+    if !prefix || x == n.to_ascii_uppercase() {
         return n.into();
     }
     if NEW_FUNCS.contains(&x) || x.starts_with("ORG.") {
@@ -167,7 +172,7 @@ pub struct Point {
     pub row: Option<(u32, bool)>,
 }
 impl Point {
-    fn read(s: &str) -> Option<Point> {
+    pub(super) fn read(s: &str) -> Option<Point> {
         let b = s.as_bytes();
         let mut i = 0;
         let abs_col = b.first() == Some(&b'$');
@@ -354,6 +359,10 @@ fn sheet_and_cell(p: &str) -> Result<(Option<String>, &str), String> {
 
 /// OpenFormula to Excel. Accepts `of:=…`, `oooc:=…`, `msoxl:=…` or just `=…`; returns it without the `=`.
 pub fn to_excel(f: &str) -> Result<String, String> {
+    to_excel_with(f, &mut |_| None)
+}
+/// [`to_excel`] where `far` knows the references to other workbooks.
+pub fn to_excel_with(f: &str, far: &mut dyn FnMut(&str) -> Option<Result<Ref, String>>) -> Result<String, String> {
     let f = f.trim_start();
     if let Some(r) = f.strip_prefix("msoxl:=") {
         return Ok(r.into());
@@ -389,7 +398,8 @@ pub fn to_excel(f: &str) -> Result<String, String> {
                 if j >= b.len() {
                     return Err("falta cerrar un corchete".into());
                 }
-                match read_ref_odf(&s[i + 1..j]) {
+                let inside = &s[i + 1..j];
+                match far(inside).unwrap_or_else(|| read_ref_odf(inside)) {
                     Ok(r) => o.push_str(&r.excel()),
                     Err(e) if e == "#REF!" => o.push_str("#REF!"),
                     Err(e) => return Err(e),
@@ -497,7 +507,7 @@ fn number_end(b: &[u8], i: usize) -> usize {
     }
     j
 }
-const ERRORS: [&str; 8] = ["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#GETTING_DATA"];
+const ERRORS: [&str; 10] = ["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!", "#GETTING_DATA"];
 fn end_error(b: &[u8], i: usize) -> usize {
     for e in ERRORS {
         if b.len() >= i + e.len() && b[i..i + e.len()].eq_ignore_ascii_case(e.as_bytes()) {
@@ -510,6 +520,10 @@ fn end_error(b: &[u8], i: usize) -> usize {
 /// Excel to OpenFormula, with `of:=` in front. `df` and `dc` shift the relative references
 /// (for Excel's shared formulas, which are written once for many cells).
 pub fn to_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
+    to_odf_with(f, df, dc, &|_| None)
+}
+/// [`to_odf`] where `far` writes the references to other workbooks (their sheet is `[1]Hoja1`).
+pub fn to_odf_with(f: &str, df: i64, dc: i64, far: &dyn Fn(&Ref) -> Option<String>) -> Result<String, String> {
     let s = f.trim_start_matches('=');
     let b = s.as_bytes();
     let mut o = String::with_capacity(s.len() + 16);
@@ -566,7 +580,6 @@ pub fn to_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
                 i = end;
                 operand = false;
             }
-            b'[' => return Err("referencias a otros libros".into()),
             b')' => {
                 o.push(')');
                 i += 1;
@@ -578,7 +591,11 @@ pub fn to_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
                     match r {
                         Some(r) => {
                             o.push('[');
-                            o.push_str(&r.odf());
+                            if r.sheet.as_ref().is_some_and(|h| h.contains('[')) {
+                                o.push_str(&far(&r).ok_or("referencias a otros libros")?);
+                            } else {
+                                o.push_str(&r.odf());
+                            }
                             o.push(']');
                         }
                         None => o.push_str("#REF!"),
@@ -586,6 +603,9 @@ pub fn to_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
                     i = end;
                     operand = true;
                     continue;
+                }
+                if c == b'[' {
+                    return Err("referencias a otros libros".into());
                 }
                 operand = false;
                 if c.is_ascii_alphabetic() || c == b'_' || c == b'\\' || c >= 0x80 {
@@ -670,8 +690,10 @@ fn read_ref_excel(s: &str, i: usize) -> Result<Option<(Ref, usize)>, String> {
             _ => sheet = Some(n),
         }
         j = k + 2;
-    } else if b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] >= 0x80 {
-        let end = name_end(b, i);
+    } else if b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] >= 0x80 || b[i] == b'[' {
+        // `[1]Hoja1!`: of another workbook.
+        let book = if b[i] == b'[' { b[i..].iter().position(|c| *c == b']').map_or(b.len(), |k| i + k + 1) } else { i };
+        let end = name_end(b, book);
         if b.get(end) == Some(&b'!') {
             sheet = Some(s[i..end].to_string());
             j = end + 1;
@@ -746,7 +768,7 @@ pub fn addresses(s: &str) -> Vec<&str> {
 /// Excel reference with a sheet (`Sheet1!$A$1:$B$2`) to an ODF address (`$Hoja1.$A$1:.$B$2`).
 pub fn address_to_odf(s: &str) -> Option<String> {
     match read_ref_excel(s.trim(), 0) {
-        Ok(Some((r, end))) if end == s.trim().len() => Some(r.odf()),
+        Ok(Some((r, end))) if end == s.trim().len() && !r.sheet.as_ref().is_some_and(|h| h.contains('[')) => Some(r.odf()),
         _ => None,
     }
 }
@@ -837,6 +859,16 @@ mod tests {
             let odf = to_odf(&x, 0, 0).unwrap();
             // Three have two names in Excel and one in LibreOffice, or the other way round.
             assert_eq!(to_excel(&odf).unwrap(), x, "{odf}");
+        }
+    }
+    #[test]
+    fn needless_prefixes() {
+        for f in ["IFERROR", "SUMIFS", "COUNTIFS", "AVERAGEIF", "NETWORKDAYS.INTL", "ISO.CEILING"] {
+            let odf = to_odf(&format!("{f}(1)"), 0, 0).unwrap();
+            assert_eq!(to_odf(&format!("_xlfn.{f}(1)"), 0, 0).unwrap(), odf);
+            assert_eq!(to_excel(&odf).unwrap(), format!("{f}(1)"));
+            assert!(spreadsheet::catalog::by_en_name(f).unwrap().prefix.is_empty());
+            assert_eq!(to_excel(&format!("of:=_xlfn.{}(1)", f.to_lowercase())).unwrap(), format!("{f}(1)"));
         }
     }
     #[test]

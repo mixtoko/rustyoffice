@@ -145,3 +145,44 @@ fn a_click_does_not_wait_for_the_rest() {
         assert!(shown(&v.pages) == shown(&whole.pages), "{page}");
     }
 }
+
+/// Enter, Backspace and letters in a note, in a cell and in a paragraph with a note only read and
+/// lay out what they touch: the pages and the word count are those of doing it all again.
+#[test]
+fn typing_in_notes_and_cells() {
+    let mut f = Fonts::default();
+    let mut v = view(&long(), &mut f);
+    let mut places = vec![];
+    for page in [2, 9] {
+        let s = place(&v, page);
+        let at = TextPos { p: s.p, i: 0 };
+        v.edit(&mut f, |e, _| e.insert_table((at, at), 2, 2)).unwrap();
+        v.finish_layout();
+        let cell = v.selection().unwrap().1;
+        v.edit(&mut f, |e, _| e.write((cell, cell), "in the cell", &[])).unwrap();
+        v.edit(&mut f, |e, _| e.insert_note((s, s), false)).unwrap();
+        v.finish_layout();
+        v.edit(&mut f, |e, s| e.write(s, "the text of the note", &[])).unwrap();
+        let note = v.selection().unwrap().1;
+        places.extend([TextPos { i: 3, ..cell }, TextPos { i: 5, ..note }, note, s]);
+    }
+    v.finish_layout();
+    for at in places {
+        v.set_sel((at, at));
+        for (i, c) in "xexbbezyzxzzeeexbb".chars().enumerate() {
+            match c {
+                'e' => v.edit(&mut f, |e, s| e.split(s)).unwrap(),
+                'b' => v.edit(&mut f, |e, s| e.delete_forward(s.1, -1, false)).unwrap(),
+                'z' | 'y' => _ = v.undo(&mut f, c == 'y'),
+                _ => v.write(&mut f, "x").unwrap(),
+            }
+            let count = v.word_count();
+            v.finish_layout();
+            let e = &mut v.editing.as_mut().unwrap().ed;
+            let place = format!("{at:?}, step {i} ({c})");
+            assert!(shown(&layout::layout_editable(&e.doc, &mut f).0) == shown(&v.pages), "{place}");
+            v.count = Default::default();
+            assert!(count == v.word_count(), "{place}");
+        }
+    }
+}

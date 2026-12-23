@@ -25,7 +25,7 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
     let (mut under, mut over) = (vec![], vec![]);
     for t in paths {
         if let Some(f) = a.fill.as_ref().filter(|_| t.fill) {
-            let mut q = Figure { contours: t.contours.clone(), fill: Some(paint(f, w, h)), stroke: None };
+            let mut q = Figure { contours: t.contours.clone(), fill: Some(t.shaded(paint(f, w, h))), stroke: None };
             q.transform(&place);
             under.push(Command::Figure(q.into()));
         }
@@ -100,7 +100,7 @@ fn paint(f: &Fill, w: f32, h: f32) -> Paint {
             let half = (w * c.abs() + h * s.abs()) / 2.;
             Paint::Linear { a: (w / 2. - c * half, h / 2. - s * half), b: (w / 2. + c * half, h / 2. + s * half), stops: stops.clone() }
         }
-        Fill::Picture(d) => Paint::Image { data: d.clone(), clip: [0.; 4], m: [w, 0., 0., h, 0., 0.], alpha: 1. },
+        Fill::Picture(d) => Paint::Image { data: d.clone(), clip: [0.; 4], m: [w, 0., 0., h, 0., 0.], alpha: 1., look: Default::default() },
     }
 }
 

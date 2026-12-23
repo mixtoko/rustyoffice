@@ -115,7 +115,7 @@ impl WordCounts {
                     _ => self.total = None,
                 }
             }
-            Change::Join(..) | Change::All => self.total = None,
+            Change::Block(..) | Change::Join(..) | Change::All => self.total = None,
         }
     }
     fn total(&mut self, d: &Document) -> Count {
@@ -376,7 +376,8 @@ impl WordView {
         let page_idx = self.sel.map_or(self.current_page(), |s| s.1.page_idx);
         let Some(e) = &self.editing else { return };
         let first = || self.pages.get(page_idx)?.texts.iter().find(|t| t.source.p != 0 && e.ed.in_body(t.source.p)).map(|t| document::edit::TextPos { p: t.source.p, i: t.source.begin });
-        let s = self.before_story.filter(|s| e.ed.in_body(s.p) && self.pos_of(*s).is_some()).or_else(first).unwrap_or_else(|| e.ed.start());
+        // The body may have changed since: undone, or replaced.
+        let s = self.before_story.map(|s| e.ed.whole_letters(s)).filter(|s| e.ed.in_body(s.p) && self.pos_of(*s).is_some()).or_else(first).unwrap_or_else(|| e.ed.start());
         self.go_to_pos((s, s));
     }
     pub fn enter_story(&mut self) {
@@ -412,13 +413,17 @@ impl WordView {
         }
         v
     }
-    /// Number of the page of each body paragraph (the first one it appears on), as its field shows it.
+    /// How each page writes its number.
+    pub fn page_labels(&self) -> Vec<String> {
+        self.pages.iter().map(|g| g.label.clone()).collect()
+    }
+    /// Page of each paragraph (the first one it appears on), from 1.
     pub fn paragraph_pages(&self) -> HashMap<u32, usize> {
         let mut m = HashMap::new();
-        for g in self.pages.iter() {
+        for (i, g) in self.pages.iter().enumerate() {
             for t in &g.texts {
                 if t.source.p != 0 {
-                    m.entry(t.source.p).or_insert(g.number as usize);
+                    m.entry(t.source.p).or_insert(i + 1);
                 }
             }
         }

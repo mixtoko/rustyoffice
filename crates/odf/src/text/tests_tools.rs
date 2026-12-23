@@ -201,3 +201,22 @@ fn merge_switches_are_reported() {
     let o = from_docx(&q.write().unwrap()).unwrap();
     assert_eq!(o.warnings.len(), 1);
 }
+
+/// The style of our comments is not in every document, and LibreOffice needs small capitals alone.
+#[test]
+fn comments_and_small_capitals() {
+    use document::edit::CharFormat;
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "uno", &[]).unwrap();
+    let all = (TextPos { p: s.1.p, i: 0 }, s.1);
+    e.set_comment(all, "nota").unwrap();
+    e.format_value(all, &[CharFormat::SmallCaps(true)]).unwrap();
+    let o = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    well_formed(&o);
+    let c = part(&o, "content.xml");
+    assert!(c.contains("fo:font-variant=\"small-caps\"") && !c.contains("fo:text-transform"), "{c}");
+    let f = editor(&to_docx(&o).unwrap().bytes);
+    let mut caps = vec![];
+    document::paragraphs(&f.doc.sections[0].blocks, &mut |q| caps.extend(q.chunks.iter().map(|t| (t.prop.small_caps, t.prop.caps))));
+    assert!(caps.contains(&(true, false)), "{caps:?}");
+}

@@ -1,5 +1,6 @@
 //! Cells of a table: rows and columns also with merged cells, merging and splitting, style,
 //! borders, fill and margins. The table is taken apart into its cells, changed and put back.
+use ooxml::light_sort::LightSort as _;
 use super::more::{empty_cell, num, table_mut};
 use super::*;
 use ooxml::table_styles;
@@ -223,7 +224,7 @@ impl Grid {
             }
             !inside
         });
-        v.sort_by_key(|x| (x.r, x.c));
+        v.light_sort_by_key(|x| (x.r, x.c));
         let mut v = v.into_iter();
         let Some(mut first) = v.next() else { return };
         for x in v {
@@ -475,6 +476,15 @@ impl Editor {
             Ok(())
         })
     }
+    /// The table styles the presentation brings besides the known ones: identifier and name.
+    pub fn own_table_styles(&self) -> Vec<(String, String)> {
+        let all = self.reader.cache.tables.iter().flat_map(|t| t.all_items("tblStyle"));
+        let one = |s: &ooxml::xml::Node| {
+            let id = s.attr("styleId").filter(|i| table_styles::of(i).is_none())?;
+            Some((id.to_string(), s.attr("styleName").filter(|n| !n.trim().is_empty()).unwrap_or(id).chars().take(80).collect()))
+        };
+        all.filter_map(one).take(200).collect()
+    }
     /// The style of a table.
     pub fn table_look(&mut self, i: usize, id: u32) -> Option<TableLook> {
         let mut s = scoped(&self.xml(i).ok()?.0)?.elems().find(|e| e.id == id)?.clone();
@@ -654,6 +664,12 @@ mod tests {
         assert_eq!(e2.table_look(0, id2).unwrap(), look);
         let s = String::from_utf8(e2.q.part("ppt/tableStyles.xml").unwrap()).unwrap();
         assert_eq!(s.matches(&look.style).count(), 1);
+        assert!(e2.own_table_styles().is_empty());
+        // One that is not of ours is offered by its name.
+        let mut q = ooxml::Package::from_bytes(e2.bytes().unwrap()).unwrap();
+        let other = "{11111111-2222-3333-4444-555555555555}";
+        q.set("ppt/tableStyles.xml", s.replace(&look.style, other).into_bytes());
+        assert_eq!(Editor::new(q.write().unwrap()).unwrap().own_table_styles()[0].0, other);
         // Saving again does not repeat it.
         e2.hide(0, true).unwrap();
         e2.touch(0).unwrap();

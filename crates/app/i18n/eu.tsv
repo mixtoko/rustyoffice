@@ -60,7 +60,7 @@ Cancelar	Utzi
 Cerrar	Itxi
 Convirtiendo con LibreOffice…	LibreOffice bidez bihurtzen…
 Datos ▾	Datuak ▾
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	Fitxategia aldatu da eta ezin da irakurri: aurreko bertsioa ikusten ari zara (F5 berriro saiatzeko)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	Fitxategia aldatu da eta ezin da irakurri: aurreko bertsioa ikusten ari zara
 El archivo no existe.	Fitxategia ez da existitzen.
 El archivo tiene algo que RustyOffice no sabe leer.	Fitxategiak RustyOffice-k irakurtzen ez dakien zerbait dauka.
 Eliminar hoja	Ezabatu orria
@@ -92,6 +92,7 @@ Se ha cancelado la conversión para volver a leer el archivo	Bihurketa bertan be
 Sin resultados	Emaitzarik ez
 Sin vista propia	Ikuspegi propiorik ez
 Suelta para abrir	Jaregin irekitzeko
+Suelta para abrir, o una imagen para insertarla aquí	Jaregin irekitzeko, edo irudi bat hemen txertatzeko
 Tema claro	Gai argia
 Tema oscuro	Gai iluna
 Toda la hoja	Orri osoa
@@ -208,7 +209,7 @@ La hoja está protegida	Orria babestuta dago
 Mostrar comentario	Erakutsi iruzkina
 Ocultar comentario	Ezkutatu iruzkina
 Quitar el hipervínculo	Kendu hiperesteka
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab teklak hurrengo lerrora eramaten du. Testurik gabe, ezabatu egiten da.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Sartu teklak beste lerro bat hasten du eta Ktrl+Sartu teklak onartzen du. Testurik gabe, ezabatu egiten da.
 Texto       	Testua         
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Webgune bat (https://…), helbide elektroniko bat (ana@…) edo kalkulu-orriko leku bat (#Orria2!A1).
 2 colores	2 kolore
@@ -837,7 +838,6 @@ Blanco	Zuria
 Color del contorno	Ingeradaren kolorea
 Cuadro de texto	Testu-koadroa
 Diapositiva nueva	Diapositiba berria
-Diapositiva nueva (Ctrl+M)	Diapositiba berria (Ctrl+M)
 Duplicar	Bikoiztu
 Enviar al fondo	Eraman atzera
 Gris	Grisa
@@ -1086,7 +1086,6 @@ Las hojas se guardarán así como CSV	Orriak honela gordeko dira CSV gisa
 No hay nada que leer con estas opciones	Ez dago ezer irakurtzeko aukera hauekin
 Opciones al guardar como CSV	CSV gisa gordetzeko aukerak
 Otro	Bestelakoa
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Egin klik zutabe baten izenburuan, edo sakatu zuriune-barra, haren mota aldatzeko. ← → zutabea hautatzeko.
 Separador:	Bereizlea:
 Simples '	Bakunak '
 Tabulador	Tabuladorea
@@ -1182,7 +1181,6 @@ El grosor va de 0,25 a 20 puntos	Lodiera 0,25 eta 20 puntu artekoa da
 Elipse	Elipsea
 En línea con el texto (como carácter)	Testuarekin lerroan (karaktere gisa)
 Ese tamaño no cabe en una página	Tamaina hori ez da orri batean sartzen
-Ese tamaño no vale	Tamaina horrek ez du balio
 Esta imagen no se puede girar	Irudi hau ezin da biratu
 Estrecho	Estua
 Flecha	Gezia
@@ -1450,7 +1448,7 @@ no hay documento	ez dago dokumenturik
 Categoría	Kategoria
 Buscar por nombre o código (U+20AC)	Bilatu izenaren edo kodearen arabera (U+20AC)
 Flechas para elegir, Intro inserta y Esc cierra.	Geziak aukeratzeko, Sartu txertatzeko eta Esc ixteko.
-Los primeros son los últimos usados. Intro inserta; Esc cierra.	Lehenak azkena erabilitakoak dira. Sartu teklak txertatu egiten du; Esc teklak itxi.
+Los primeros son los últimos usados. Intro inserta; Esc cierra.	Lehenak azken erabiliak dira. Sartu: txertatu; Esc: itxi.
 Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	Karaktere bat txertatzeko, idatzi testu-koadro edo forma baten barruan
 Alto contraste	Kontraste handia
 Exportar diapositiva como SVG…	Esportatu diapositiba SVG gisa…
@@ -1720,7 +1718,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Formatu hori ez
 Guardar sin contraseña	Gorde pasahitzik gabe
 «{}» se guardará sin contraseña	“{}” pasahitzik gabe gordeko da
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Pasahitza duen dokumentu bat ez da txantiloi gisa gordetzen: txantiloiek ez dute zifratzerik. Kendu lehenago pasahitza.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Formatu hori ezin da zifratu: edonork irakurri ahal izango ditu.
 Hacer los PDF sin contraseña	Egin PDFak pasahitzik gabe
 Los PDF combinados quedarán sin contraseña	PDF konbinatuak pasahitzik gabe geratuko dira
 Conector curvo	Konektore kurbatua
@@ -1819,7 +1816,6 @@ Página	Orria
 Sin transparencia	Gardentasunik ez
 Transparencia del 50 %	% 50eko gardentasuna
 Transparencia del 75 %	% 75eko gardentasuna
-el ancho y el alto van en centímetros	zabalera eta altuera zentimetrotan adierazten dira
 Estilo de relleno…	Betegarri-estiloa…
 Página…	Orria…
 Líneas horizontales	Marra horizontalak
@@ -2111,7 +2107,6 @@ Separadores alfabéticos	Bereizle alfabetikoak
 Subentrada (opcional)	Azpisarrera (aukerakoa)
 Índice alfabético	Aurkibide alfabetikoa
 Guiones seguidos como máximo (0: sin límite)	Gehieneko marratxoak jarraian (0: mugarik ez)
-La zona va de 0 a 5 cm	Eremua 0 eta 5 cm artekoa da
 Los guiones seguidos van de 0 a 99	Jarraiko marratxoak 0 eta 99 artekoak dira
 No separar palabras en MAYÚSCULAS	Ez zatitu MAIUSKULAZKO hitzak
 Opciones de separación silábica	Hitz-zatiketaren aukerak
@@ -2119,13 +2114,9 @@ Zona de separación (cm)	Hitz-zatiketaren eremua (cm)
 Opciones de separación silábica…	Hitz-zatiketaren aukerak…
 Actualizar fórmulas	Eguneratu formulak
 Ancho (cm; vacío: automático)	Zabalera (cm; hutsik: automatikoa)
-Autoformato de tabla	Taularen formatu automatikoa
-Autoformato de tabla…	Taularen formatu automatikoa…
 Dividir tabla	Zatitu taula
-El ancho va de 0,5 a 100 cm	Zabalera 0,5 eta 100 cm artekoa da
 Formato del número	Zenbakiaren formatua
 Fórmula…	Formula…
-La sangría va de -20 a 50 cm	Koska -20 eta 50 cm artekoa da
 No hay fórmulas en las tablas	Ez dago formularik tauletan
 Permitir que las filas se partan entre páginas	Baimendu errenkadak orrien artean zatitzea
 Pon el cursor en una celda de una tabla	Jarri kurtsorea taula bateko gelaxka batean
@@ -2142,7 +2133,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	Objektua testuareki
 El texto va	Testuaren kokalekua
 En el lado más ancho	Alde zabalenean
 Horizontal: desde	Horizontala: nondik
-La distancia va de -70 a 140 cm	Distantzia -70 eta 140 cm artekoa da
 Margen	Marjina
 Solo antes (a la izquierda)	Aurretik soilik (ezkerrean)
 Solo después (a la derecha)	Ondoren soilik (eskuinean)
@@ -2484,7 +2474,6 @@ Antes	Aurretik
 Capítulo	Kapitulua
 Después	Ondoren
 Escribe la viñeta	Idatzi buleta
-La sangría va de 0 a 50 cm	Koska 0 eta 50 cm artekoa da
 Lista a medida	Zerrenda pertsonalizatua
 Lista a medida…	Zerrenda pertsonalizatua…
 Nivel {}	{}. maila
@@ -3206,7 +3195,6 @@ Elige una forma	Hautatu forma bat
 Escribe los anchos así: 5; 8,5	Idatzi zabalerak honela: 5; 8,5
 Falta el ancho de alguna columna	Zutaberen baten zabalera falta da
 Insertar una forma	Txertatu forma bat
-La separación va de 0 a 50 cm	Tartea 0 eta 50 cm artekoa da
 Las columnas van de 1 a {}	Zutabeak 1 eta {} artekoak dira
 Las notas empiezan en un número de 1 a 9999	Oharrak 1 eta 9999 arteko zenbaki batean hasten dira
 Alto de la fila (cm; vacío: el del texto)	Errenkadaren altuera (cm; hutsik: testuarena)
@@ -3221,7 +3209,6 @@ Entre las filas	Errenkaden artean
 Grosor (puntos)	Lodiera (puntuak)
 Interiores	Barnekoak
 Lados	Aldeak
-Las medidas van de 0,1 a 50 cm	Neurriak 0,1 eta 50 cm artekoak dira
 Sin línea	Marrarik ez
 Bordes…	Ertzak…
 Distribuir columnas	Banatu zutabeak
@@ -3533,7 +3520,6 @@ Trama	Itzaleztadura
 Invertir el orden	Alderantzikatu ordena
 Ver de cerca lo elegido	Ikusi hautapena gertutik
 Imagen JPG	JPG irudia
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument-ek ez du datu-zatitzailerik: iragazkia gordetzen da, haren botoiak ez
 Segmentación de datos…	Datu-zatitzailea…
 Tipo de gráfico dinámico	Diagrama dinamiko mota
 Ese tipo de gráfico no vale para una tabla dinámica	Diagrama mota horrek ez du balio taula dinamiko baterako
@@ -3544,6 +3530,8 @@ Pluma	Luma
 ✓ Pluma	✓ Luma
 Ir a la diapositiva…	Joan diapositibara…
 Mover al final	Eraman amaierara
+Subir un puesto	Igo leku bat
+Bajar un puesto	Jaitsi leku bat
 Mover al principio	Eraman hasierara
 Propiedades de la diapositiva…	Diapositibaren propietateak…
 Eso no es un archivo	Hori ez da fitxategi bat
@@ -3697,3 +3685,568 @@ no hay nada que exportar	ez dago ezer esportatzeko
 Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Abisua: dokumentuak zentsuratzeko markatutako testua du, eta PDF honetan ez da estaltzen
 Hay texto marcado para censurar	Zentsuratzeko markatutako testua dago
 Sitios tapados: {}	Estalitako tokiak: {}
+Ajustes de la segmentación	Datu-zatitzailearen ezarpenak
+Ajustes de la segmentación…	Datu-zatitzailearen ezarpenak…
+Al final y atenuados	Amaieran eta ilunduta
+En su sitio y atenuados	Bere lekuan eta ilunduta
+Como los demás	Besteak bezala
+Alto de los botones	Botoien altuera
+Mostrar el título	Erakutsi titulua
+Valores sin datos	Daturik gabeko balioak
+Elige antes una segmentación pulsando en su título	Aukeratu lehenbizi datu-zatitzaile bat bere tituluan klik eginda
+El número de columnas va de 1 a 100	Zutabe kopurua 1etik 100era doa
+en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	PPTXn diapositiba guztiek tamaina bera dute: beste programek gainerakoen tamainarekin erakutsiko dituzte bestelakoa zutenak
+Aplicar a	Aplikatu honi
+En todas las secciones del documento	Dokumentuaren atal guztietan
+Ordenar antes por esa columna	Ordenatu lehenbizi zutabe horren arabera
+Quitar los subtotales	Kendu subtotalak
+Varias de esas celdas tienen datos	Gelaxka horietako batek baino gehiagok datuak ditu
+Al combinarlas queda una sola celda.	Konbinatzean gelaxka bakarra geratzen da.
+Dejar solo el primero	Utzi lehena bakarrik
+Juntar los textos	Elkartu testuak
+Guardar como CSV	Gorde CSV gisa
+Guardar como Excel…	Gorde Excel gisa…
+Guardar como ODS…	Gorde ODS gisa…
+Un CSV no guarda todo lo que tiene esta hoja	CSV batek ez du orri honetako guztia gordetzen
+Milímetros	Milimetroak
+Puntos (pt)	Puntuak (pt)
+Pegar con el diseño de aquí	Itsatsi hemengo diseinuarekin
+Claro 1	Argia 1
+Claro 2	Argia 2
+Oscuro 1	Iluna 1
+Oscuro 2	Iluna 2
+Énfasis 4	Enfasia 4
+Énfasis 5	Enfasia 5
+Énfasis 6	Enfasia 6
+Hipervínculo visitado	Bisitatutako hiperesteka
+Colores y fuentes	Koloreak eta letra-tipoak
+Conjunto	Multzoa
+De otra presentación…	Beste aurkezpen batetik…
+Escribe el nombre de una fuente	Idatzi letra-tipo baten izena
+Fuente de los títulos	Izenburuen letra-tipoa
+Fuente del texto	Testuaren letra-tipoa
+No se ha aplicado el diseño: {}	Diseinua ez da aplikatu: {}
+Solo en las {} diapositivas elegidas	Hautatutako {} diapositibetan soilik
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Aurkezpen osoaren diseinua, bere kolore, letra-tipo eta maisuarekin
+Diseños de diapositiva…	Diapositiba-diseinuak…
+Diseños de diapositiva	Diapositiba-diseinuak
+Banda	Banda
+Lateral	Albokoa
+Esquina	Izkina
+Noche	Gaua
+Límites de las tablas	Taulen mugak
+En toda la tabla	Taula osoan
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Aipamenak zeuden bezala geratzen dira: «{}» estiloa ezin da eguneratu
+Debajo	Azpian
+Encima	Gainean
+Escala de tiempo…	Denbora-lerroa…
+Ajustes de la escala de tiempo	Denbora-lerroaren ezarpenak
+Campos con fechas para filtrar por periodos	Datak dituzten eremuak, aldika iragazteko
+Estilo nuevo con el color	Estilo berria kolore honekin
+Estilo propio	Estilo propioa
+Insertar escala de tiempo	Txertatu denbora-lerroa
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Taula dinamikoak ez du data soilik duen eremurik
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument-ek ez du datu-zatitzailerik ez denbora-lerrorik: iragazkia gordetzen da, haren botoiak ez
+Trimestres	Hiruhilekoak
+Años	Urteak
+Meses	Hilabeteak
+Días	Egunak
+Unidad de las cotas	Kota-lerroen unitatea
+la escala son dos números enteros, como 1 : 100	eskala bi zenbaki oso dira, 1 : 100 adibidez
+Anteriores	Aurrekoak
+Siguientes	Hurrengoak
+Campo sin nombre	Izenik gabeko eremua
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desegin aldaketak inprimakia bete aurretik: PDFan dagoen bezala gordetzen da
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	PDFa sinatuta dago eta baliteke sinadurek balioa galtzea. Gorde berriro hala ere aldatzeko.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	PDFa sinatuta dago: aldatzean, baliteke sinadurek balioa galtzea.
+El PDF no tiene campos que rellenar	PDFak ez du betetzeko eremurik
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Fitxategia aldatu egin da: ireki berriro bete aurretik
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	PDFaren inprimakia XFA da, eta RustyOfficek ez daki halakorik betetzen
+El formulario tiene algo que RustyOffice no sabe leer	Inprimakiak RustyOfficek irakurtzen ez dakien zerbait du
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	PDF hau inprimaki bat da: Fitxategia > Bete PDFaren inprimakia… erabiliz betetzen da
+Rellenar el formulario del PDF…	Bete PDFaren inprimakia…
+Formulario guardado en el PDF	Inprimakia PDFan gorde da
+Guardando el formulario…	Inprimakia gordetzen…
+Guardar en este PDF	Gorde PDF honetan
+Copia guardada en «{}»	Kopia hemen gorde da: «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	PDF hau irakurtzeko soilik da edo idatzi ezin duzun karpeta batean dago: kopia batean gordetzen da.
+Está en {}	Hemen dago: {}
+El PDF abierto sigue como estaba.	Irekitako PDFa zegoen bezala geratzen da.
+No hay nada que guardar: los campos están como en el PDF	Ez dago ezer gordetzeko: eremuak PDFan bezala daude
+Se ha guardado «{}»	«{}» gorde da
+ese archivo está abierto en otra pestaña	fitxategi hori beste fitxa batean irekita dago
+una copia va en otro archivo	kopia bat beste fitxategi batean doa
+ya existe {}	{} badago lehendik
+{} relleno	{} beteta
+Marcar	Markatu
+No se puede rellenar: {}	Ezin da bete: {}
+Quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
+Rellenar «{}»	Bete “{}”
+Los permisos del PDF no dejan rellenar el formulario	PDFaren baimenek ez dute inprimakia betetzen uzten
+el archivo ha cambiado mientras se rellenaba	fitxategia aldatu egin da betetzen ari zinela
+«{}» admite {} caracteres como mucho	“{}” eremuak {} karaktere onartzen ditu gehienez
+* Hay que rellenarlo	* Nahitaezkoa
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Inprimaki honek script bidez kalkulatzen edo egiaztatzen ditu eremu batzuk, eta RustyOfficek ez ditu exekutatzen: egiaztatu zuk balio horiek.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Hemen bete ezin diren eremuak ditu: dauden bezala geratzen dira.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	XFA inprimaki bat ere badu, gordetzean kentzen dena, lehengo balioekin geratuko litzatekeelako.
+menú::Hoja	Orria
+menú::Columnas	Zutabeak
+menú::Conector	Konektorea
+Agrupar y esquema	Taldekatu eta eskema
+Asistente de funciones…	Funtzioen morroia…
+Aumentar la sangría	Handitu koska
+Autosuma	Batura automatikoa
+Conector con flecha	Geziadun konektorea
+Diseño de esta página	Orri honen diseinua
+Formato de página…	Orriaren formatua…
+Girar y voltear	Biratu edo irauli
+Grupo	Taldea
+Gráfico	Diagrama
+Lista de varios niveles y otros estilos	Maila anitzeko zerrenda eta beste estilo batzuk
+Listas	Zerrendak
+Línea de cota	Kota-lerroa
+Marca de agua…	Ur-marka…
+Mostrar u ocultar	Erakutsi edo ezkutatu
+Propiedades de celda	Gelaxkaren propietateak
+Reducir la sangría	Txikitu koska
+Rellenar celdas	Bete gelaxkak
+Seleccionar	Hautatu
+Series con opciones…	Serieak aukerekin…
+Tipo de conector	Konektore mota
+Insertar tabla	Txertatu taula
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formula bere gelaxkaren mende dago (erreferentzia zirkularra) eta ezin da kalkulatu
+el nombre de esa plantilla no se puede guardar	txantiloi horren izena ezin da gorde
+Todos los documentos abiertos	Irekitako dokumentu guztiak
+Empieza en blanco: no se ha podido usar su plantilla ({})	Hutsik hasi da: ezin izan da txantiloia erabili ({})
+En blanco	Hutsik
+Los nuevos empiezan con	Berriak honekin hasten dira
+es de otra aplicación	beste aplikazio batekoa da
+A su tamaño	Bere tamainan
+Cartel	Kartela
+Marcas de corte	Ebaketa-markak
+Solape	Gainjartzea
+{} hojas a lo ancho	{} orri zabaleran
+Palabras añadidas…	Gehitutako hitzak…
+No has añadido ninguna palabra.	Ez duzu hitzik gehitu.
+Palabras añadidas	Gehitutako hitzak
+Quitada: {}	Kenduta: {}
+Quitar la palabra	Kendu hitza
+Se añaden con el botón derecho sobre una palabra subrayada.	Azpimarratutako hitz baten gainean eskuineko botoiarekin gehitzen dira.
+Se dan por buenas en todos los idiomas	Hizkuntza guztietan ontzat ematen dira
+Datos del gráfico	Grafikoaren datuak
+Los datos del gráfico están en la hoja «{}»	Grafikoaren datuak «{}» orrian daude
+el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
+Blanco y negro	Zuri-beltza
+Brillo (%)	Distira (%)
+Colores	Koloreak
+Contraste (%)	Kontrastea (%)
+Esa imagen ya no está	Irudi hori ez dago jada
+Escribe un número de {0} a {1}	Idatzi {0} eta {1} arteko zenbaki bat
+Formato de imagen	Irudiaren formatua
+Formato de imagen…	Irudiaren formatua…
+Los de la imagen	Irudiarenak
+Parte que se oculta por cada lado, en % de la imagen:	Alde bakoitzean ezkutatzen den zatia, irudiaren %-tan:
+de -100 a 100	-100 eta 100 artean
+eso no es una imagen	hori ez da irudi bat
+no puede quedar sin nada que ver	zatiren batek ikusgai geratu behar du
+Guardar una copia más ligera…	Gorde kopia arinago bat…
+Guardar una copia más ligera	Gorde kopia arinago bat
+220 puntos por pulgada (para imprimir)	220 puntu hazbeteko (inprimatzeko)
+150 puntos por pulgada (para la pantalla)	150 puntu hazbeteko (pantailarako)
+96 puntos por pulgada (para el correo)	96 puntu hazbeteko (postarako)
+Dejar la que tienen	Utzi duten bezala
+Resolución de las imágenes	Irudien bereizmena
+Quitar lo que está recortado	Kendu moztuta dagoena
+Las imágenes ocupan	Irudiek hartzen dute
+En la copia ocuparán	Kopian hartuko dute
+{} (cambian {} de {})	{0} ({2} iruditik {1} aldatzen dira)
+Las imágenes no se pueden aligerar más con estas opciones	Irudiak ezin dira gehiago arindu aukera hauekin
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopia {0} fitxategian gorde da: irudiak {1}-tik {2}-ra pasatu dira
+Calculando…	Kalkulatzen…
+Aún se está calculando	Oraindik kalkulatzen ari da
+Este documento no tiene imágenes	Dokumentu honek ez du irudirik
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopia gorde da, baina formatu horretan irudiak ez dira arintzen
+Agrupar el campo…	Taldekatu eremua…
+Desagrupar el campo	Banandu eremua
+Agrupar un campo	Taldekatu eremu bat
+Agrupar…	Taldekatu…
+Cada	Tarte-tamaina
+Cada cuántos días	Egunak taldeko
+Desde	Hasiera
+Hasta	Amaiera
+Escribe una fecha	Idatzi data bat
+Ese campo no está agrupado	Eremu hori ez dago taldekatuta
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Jarri kurtsorea errenkaden, zutabeen edo iragazkien eremu batean
+Solo se agrupan los campos que tienen únicamente fechas o números	Datak edo zenbakiak soilik dituzten eremuak bakarrik taldeka daitezke
+Vacío: el primero	Hutsik: lehena
+Vacío: el último	Hutsik: azkena
+Horas	Orduak
+Minutos	Minutuak
+Segundos	Segundoak
+Márgenes de las celdas…	Gelaxken marjinak…
+Márgenes de las celdas	Gelaxken marjinak
+Fecha fija o con otra forma…	Data finkoa edo beste formatu batean…
+Que se actualice sola	Automatikoki eguneratu
+Texto en horizontal	Testu horizontala
+Texto girado hacia arriba	Gorantz biratutako testua
+Texto girado hacia abajo	Beherantz biratutako testua
+Insertar páginas de un archivo…	Txertatu orriak fitxategi batetik…
+Insertar páginas de un archivo	Txertatu orriak fitxategi batetik
+Insertar páginas	Txertatu orriak
+Dibujos y PDF	Marrazkiak eta PDF
+Ese archivo no tiene páginas	Fitxategi horrek ez du orririk
+Elige alguna página	Aukeratu orriren bat
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	Fitxategia irakurrita dago, baina beste zerbait irekita dago: eskatu orriak berriro
+Leyendo el archivo…	Fitxategia irakurtzen…
+Espera a que acabe de guardarse el formulario	Itxaron formularioa gorde arte
+El formulario de «{}» se está guardando	«{}»(r)en formularioa gordetzen ari da
+Si se cierra ahora, se pierde lo que has rellenado.	Orain ixten bada, betetakoa galduko da.
+Se cerrará cuando acabe de guardarse el formulario	Formularioa gordetzean itxiko da
+El formulario no se ha guardado	Formularioa ez da gorde
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	beste liburu batzuk irakurtzen ditu: gordetako balioak ikusten dira (Editatu > Beste liburuekiko estekak)
+1 libro actualizado	Liburu 1 eguneratu da
+{} libros actualizados	{} liburu eguneratu dira
+Actualizar todos	Eguneratu denak
+Cambiar el origen…	Aldatu iturburua…
+El archivo es demasiado grande	Fitxategia handiegia da
+El vínculo ha cambiado mientras se leía	Esteka aldatu egin da irakurtzen ari zen bitartean
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Sareko beste ordenagailu batean dago: ez da irakurtzen. Balioak gordetzen dira.
+Leyendo los otros libros…	Beste liburuak irakurtzen…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Beste liburuak eguneratzean bakarrik irakurtzen dira. Egin ezazu dokumentu honetaz fidatzen bazara.
+Ninguna fórmula lee otro libro.	Ez dago beste liburu bat irakurtzen duen formularik.
+No es una hoja de cálculo	Ez da kalkulu-orri bat
+No se ha podido leer «{}»: {}	Ezin izan da «{}» irakurri: {}
+Romper el vínculo	Hautsi esteka
+Tiene contraseña: ábrelo antes en otra pestaña	Pasahitza du: ireki lehenago beste fitxa batean
+Vínculos con otros libros	Beste liburuekiko estekak
+Vínculos con otros libros…	Beste liburuekiko estekak…
+Ya se están leyendo otros libros	Beste liburuak irakurtzen ari dira jada
+sin leer	irakurri gabe
+valores guardados	gordetako balioak
+{} fórmulas	{} formula
+«{}» ya no tiene la hoja «{}»	«{}» liburuak ez du jada «{}» orria
+Tamaño de la imagen (mm)	Irudiaren tamaina (mm)
+Campos de usuario y propiedades…	Erabiltzaile-eremuak eta propietateak…
+Texto según una condición…	Baldintapeko testua…
+Campos de usuario y propiedades	Erabiltzaile-eremuak eta propietateak
+Texto según una condición	Baldintapeko testua
+Campo de usuario	Erabiltzaile-eremua
+Condición	Baldintza
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Aukeratu lehenik datuak «Postaren konbinazioa…» aukeran, edo sortu erabiltzaile-eremu bat
+Escribe el texto que tiene que salir	Idatzi agertu behar den testua
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Testu honek beste eremu batzuk ditu barruan: hemen ezin da aldatu
+No hay nada con ese nombre	Ez dago ezer izen horrekin
+Nuevo…	Berria…
+Ponerlo en el texto	Txertatu testuan
+Propiedad	Propietatea
+Propiedad del documento	Dokumentuaren propietatea
+Se guarda como	Honela gordetzen da
+Si el campo	Eremu hau bada
+Solo cambiar su valor	Aldatu balioa soilik
+Texto si no	Testua bestela
+Texto si se cumple	Testua betetzen bada
+Valor (nada: vacío)	Balioa (ezer ez: hutsik)
+es distinto de	desberdina da:
+Nueva ventana	Leiho berria
+Cerrar la ventana	Itxi leihoa
+No se ha guardado: ese archivo está abierto en otra ventana	Ez da gorde: fitxategi hori beste leiho batean irekita dago
+Mover el documento a otra ventana	Eraman dokumentua beste leiho batera
+Mover a otra ventana	Eraman beste leiho batera
+Ventana nueva	Leiho berria
+No se puede mover el documento mientras hay algo en marcha con él	Ezin da dokumentua mugitu harekin zerbait abian dagoen bitartean
+No se ha movido: la otra ventana tiene un diálogo abierto	Ez da mugitu: beste leihoak elkarrizketa-koadro bat dauka irekita
+El PDF de «{}» todavía se está haciendo	«{}» dokumentuaren PDFa oraindik egiten ari da
+«{}» todavía se está combinando	«{}» oraindik konbinatzen ari da
+«{}» se está firmando	«{}» sinatzen ari da
+Si se cierra ahora, no se termina.	Orain itxiz gero, ez da amaituko.
+Si se cierra ahora, se queda sin firmar.	Orain itxiz gero, sinatu gabe geratuko da.
+No terminarlo	Ez amaitu
+Se cerrará cuando esté terminado	Amaitutakoan itxiko da
+Se cerrará cuando esté firmado	Sinatutakoan itxiko da
+Empieza	Hasten da
+Al acabar la presentación	Aurkezpena amaitzean
+Al pasar de diapositiva	Diapositiba aldatzean
+Al pulsar sobre él	Gainean klik egitean
+Elige antes un audio o un vídeo	Hautatu lehenik audio edo bideo bat
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Bideoak sistemaren erreproduzigailuan irekitzen dira; hark erabakitzen du noiz gelditu eta errepikatu ala ez.
+Ocultarlo durante la presentación	Ezkutatu aurkezpenean
+Repetir hasta que se pare	Errepikatu gelditu arte
+Reproducción del audio	Audioaren erreprodukzioa
+Reproducción del vídeo	Bideoaren erreprodukzioa
+Reproducción del audio o vídeo…	Audioaren edo bideoaren erreprodukzioa…
+Se para	Gelditzen da
+Se verá mientras solo empiece al pulsar sobre él.	Ikusgai egongo da gainean klik egitean soilik hasten den bitartean.
+Solo, al llegar a la diapositiva	Bere kabuz, diapositibara iristean
+Tras varias diapositivas	Hainbat diapositibaren ondoren
+escribe cuántas diapositivas, con esta	idatzi zenbat diapositiba, hau barne
+Parar	Gelditu
+Reproducir	Erreproduzitu
+Reproducir o parar	Erreproduzitu edo gelditu
+Ordenar el campo…	Ordenatu eremua…
+% de la columna	Zutabearen %
+% de la fila	Errenkadaren %
+% del total	Guztizkoaren %
+Cuántos	Zenbat
+El valor	Balioa
+Escribe cuántos elementos quieres, de 1 en adelante	Idatzi zenbat elementu nahi dituzun, 1 edo gehiago
+Los mayores	Handienak
+Los menores	Txikienak
+Mostrar como	Erakutsi honela
+Opciones del valor	Balioaren aukerak
+Ordenar por	Ordenatu honen arabera
+Ordenar un campo	Ordenatu eremu bat
+Pon antes el campo en las filas o en las columnas	Jarri lehenengo eremua errenkadetan edo zutabeetan
+Según	Honen arabera
+Su nombre	Bere izena
+Un campo ya se llama así: elige otro título	Eremu batek badu izen hori: aukeratu beste titulu bat
+Vacío: el de siempre	Hutsik: ohikoa
+Crear una presentación con el esquema	Sortu aurkezpen bat eskematik
+Enviar el esquema a RustyWriter	Bidali eskema RustyWriter-era
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Dokumentuak ez du izenbururik: 1. izenburu bakoitza diapositiba bat da, eta azpikoak eta zerrendak, haren buletak
+Solo se han pasado las primeras {} diapositivas	Lehen {} diapositibak bakarrik sortu dira
+La presentación no tiene títulos ni viñetas que pasar	Aurkezpenak ez du bidaltzeko izenbururik edo buletarik
+no hay dónde dejar el archivo	ez dago fitxategia non utzi
+Eje vertical	Ardatz bertikala
+Etiquetas de datos	Datuen etiketak
+Todo el gráfico	Diagrama osoa
+Título del eje horizontal	Ardatz horizontalaren titulua
+Título del eje secundario	Bigarren mailako ardatzaren titulua
+Título del eje vertical	Ardatz bertikalaren titulua
+1 fórmula	formula 1
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Aurkezpenak bideo edo soinu gehiegi abiarazten ditu bere kabuz: egin klik falta direnetan
+RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice-k ez du makrorik exekutatzen: botoi honek ez du ezer egiten
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Horietako bat duen gelaxka arrastatzean, hurrengoak idazten dira.
+Ancho fijo	Zabalera finkoa
+Buscar en todas las hojas (Alt+S)	Bilatu orri guztietan (Alt+S)
+Columnas en las letras:	Zutabeak hizki hauetan:
+Editar las listas…	Editatu zerrendak…
+Hojas	Orriak
+Listas para rellenar	Betetzeko zerrendak
+Los días y los meses ya están. También sirven para ordenar.	Egunak eta hilak badaude. Ordenatzeko ere balio dute.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Egin klik zutabe baten izenburuan mota aukeratzeko. Teklatuarekin, ← → eta Zuriunea.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Egin klik bi hizkiren artean zutabe bat jartzeko edo kentzeko, eta izenburuan mota aukeratzeko.
+Una lista en cada línea, con sus textos separados por comas:	Zerrenda bat lerro bakoitzean, testuak komaz bereizita:
+Una lista necesita al menos dos textos: {}	Zerrenda batek gutxienez bi testu behar ditu: {}
+Estándar	Estandarra
+Fecha (AMD)	Data (UHE)
+Fecha (DMA)	Data (EHU)
+Fecha (MDA)	Data (HEU)
+ese archivo está abierto en otra ventana	fitxategi hori beste leiho batean irekita dago
+Láser	Laserra
+✓ Láser	✓ Laserra
+Arrastra sobre lo que hay que censurar; Esc para terminar	Arrastatu zentsuratu beharrekoaren gainean; Esc amaitzeko
+El texto de las imágenes no se busca: márcalo arrastrando	Irudietako testua ez da bilatzen: markatu arrastatuz
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Zentsura-markak daude patroi batean: kendu handik eta jarri orrietan
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Zentsuratzeko markatutako eremuek ez dute ezer estaltzen: azpian dagoena ikusi eta kopia daiteke
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Estalitakoa oraindik irakurtzen da beste lerro edo esteka batzuetan: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Irudi gisa doazen orriak, zerbait ezin zelako segurtasunez kendu: {}
+Zona marcada para censurar: no tapa nada	Zentsuratzeko markatutako eremua: ez du ezer estaltzen
+no se puede censurar	ezin da zentsuratu
+Censurar	Zentsuratu
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Esportatu PDF zentsuratua, markatutako orriak irudi gisa…
+Marcar zonas arrastrando	Markatu eremuak arrastatuz
+Ese archivo está abierto: elige otro para el PDF censurado	Fitxategi hori irekita dago: aukeratu beste bat PDF zentsuraturako
+En el archivo se ve y se puede copiar.	Fitxategian ikusi eta kopia daiteke.
+Enviar igualmente	Bidali hala ere
+Hay zonas marcadas para censurar	Zentsuratzeko markatutako eremuak daude
+Cambiar…	Aldatu…
+Asignar	Esleitu
+Cambiar los atajos de teclado	Aldatu laster-teklak
+Cambiar los atajos de teclado…	Aldatu laster-teklak…
+Como de fábrica	Berrezarri
+Todos como de fábrica	Berrezarri guztiak
+Esa tecla no puede ser un atajo	Tekla hori ezin da laster-tekla izan
+Ese atajo no se puede quitar	Laster-tekla hori ezin da kendu
+No caben más atajos propios	Ez da zure laster-tekla gehiago sartzen
+Pulsa la combinación, o Esc para dejarlo	Sakatu konbinazioa, edo Esc uzteko
+Pulsar otro atajo	Sakatu beste laster-tekla bat
+{}: ahora es de «{}», que se quedará sin él	{}: orain «{}» aginduarena da, eta hark galduko du
+{}: está libre	{}: libre dago
+Alt y una letra abre los menús: añade Ctrl	Alt eta letra batek menuak irekitzen ditu: gehitu Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Tekla horrekin Ctrl eta Alt behar dira
+Hace falta Ctrl o una tecla de función	Ctrl edo funtzio-tekla bat behar da
+Bandas	Bandak
+Cuadrícula clara	Sareta argia
+Cuadrícula y encabezado	Sareta eta goiburua
+Estilo de tabla	Taula-estiloa
+en el documento	dokumentuan
+tecla::Izquierda	Ezkerra
+tecla::Derecha	Eskuina
+tecla::Inicio	Hasiera
+tecla::Fin	Amaiera
+tecla::Retroceso	Atzera-tekla
+tecla::Espacio	Zuriunea
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
+Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	PDFaren {} letra-tipoak ez dauka «{}»: lerro hori {} letra-tipoarekin idazten da, antzekoa baita
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Jatorrizkoa ez da aldatzen. PDF berri batek zuzendu duzuna darama; ODG marrazki bat, gainera, editatzen jarrai daiteke.
+Guardar como ODG…	Gorde ODG gisa…
+{} corregido	{} zuzenduta
+¿Cómo quieres guardar este PDF?	Nola gorde nahi duzu PDF hau?
+Apellidos	Abizenak
+Código postal	Posta-kodea
+Elegir archivo…	Aukeratu fitxategia…
+Insertar un campo…	Txertatu eremu bat…
+País	Herrialdea
+Provincia	Probintzia
+Copiar la dirección del enlace	Kopiatu estekaren helbidea
+Insertar leyenda…	Txertatu epigrafea…
+Color de fondo de la celda…	Gelaxkaren atzeko planoaren kolorea…
+Sombreado: otro color…	Itzaldura: beste kolore bat…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrastatu bere lekura eta egin klik kanpoan erabiltzen hasteko
+Barra de desplazamiento	Korritze-barra
+Botón de opción	Aukera-botoia
+Casilla de verificación	Kontrol-laukia
+Celda vinculada	Estekatutako gelaxka
+Celdas de la lista	Zerrendaren gelaxkak
+Control de número	Zenbaki-kontrola
+Cuadro de grupo	Talde-koadroa
+Cuadro de lista	Zerrenda-koadroa
+Editar el control	Editatu kontrola
+Editar el control…	Editatu kontrola…
+Incremento	Urratsa
+Incremento por página	Orri-urratsa
+La celda dice VERDADERO o FALSO.	Gelaxkak EGIA edo GEZURRA dio.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	Gelaxkak taldeko zein dagoen aukeratuta dio: 1, 2, 3…
+La celda dice el número.	Gelaxkak zenbakia dio.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	Gelaxkak zerrendako zein lerro dagoen aukeratuta dio: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	Zerrenda hutsik dago: gelaxkak Editatu kontrola aukeran hautatzen dira
+Opción	Aukera
+Usar los controles con el teclado	Erabili kontrolak teklatuarekin
+vacía: ninguna	hutsik: bat ere ez
+Insertar control	Txertatu kontrola
+Más…	Gehiago…
+Codificación: {}	Kodeketa: {}
+Fechas: {}	Datak: {}
+Hay fechas que parecen {} y se han quedado como texto	Badira {} diruditen datak, eta testu gisa geratu dira
+Lo que has cambiado en la hoja se pierde.	Orrian aldatu duzuna galduko da.
+Puede haber acentos mal leídos	Baliteke azentu batzuk gaizki irakurri izana
+Separador: {}	Bereizlea: {}
+Todo está en una columna: puede que el separador sea otro	Dena zutabe bakarrean dago: agian bereizlea beste bat da
+Volver a leer	Irakurri berriro
+¿Volver a leer «{}»?	«{}» berriro irakurri?
+Hay conceptos repetidos, cada uno en su porción.	Kontzeptu errepikatuak daude, bakoitza bere zatian.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Kontzeptu errepikatuak daude, bakoitza bere zatian: batzeko, egin lehenik taula dinamiko bat (Datuak)
+Súmalos antes con una tabla dinámica.	Batu itzazu lehenik taula dinamiko batekin.
+{}: escribe un número entre 1 y {}	{}: idatzi 1 eta {} arteko zenbaki bat
+No se puede volver a leer el archivo: {}	Ezin da fitxategia berriro irakurri: {}
+Insertar tabla a medida…	Txertatu neurrirako taula…
+Copiado como imagen	Irudi gisa kopiatuta
+Este objeto no se puede copiar	Objektu hau ezin da kopiatu
+Este objeto solo se puede copiar como imagen: no se ha cortado	Objektu hau irudi gisa bakarrik kopia daiteke: ez da ebaki
+1 imagen	Irudi 1
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Edonork irakurri ahal izango du kopia. PDF bat bere pasahitzarekin babesten da Segurtasuna fitxan, esportatzean.
+Cualquiera podrá leerlos.	Edonork irakurri ahal izango ditu.
+Proteger el tamaño	Babestu tamaina
+Proteger la posición	Babestu posizioa
+Posición y tamaño protegidos	Posizioa eta tamaina babestuta
+Posición y tamaño sin proteger	Posizioa eta tamaina babesik gabe
+Quitar la protección de posición y tamaño	Kendu posizioaren eta tamainaren babesa
+Proteger posición y tamaño	Babestu posizioa eta tamaina
+Campo calculado…	Eremu kalkulatua…
+Campo calculado	Eremu kalkulatua
+Cambiar la fórmula…	Aldatu formula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Beste eremuek taulako gelaxka bakoitzean batzen dutenarekin kalkulatzen da. Zuriuneak dituen izen bat komatxo bakunen artean joan daiteke.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} badago lehendik eta beste mota bateko fitxategia da: ez da gainidatziko. Dokumentua doa lehenengo eta emaitza ondoren.
+Guía de uso	Erabilera-gida
+No hay ningún tema con esas palabras	Ez dago hitz horiek dituen gairik
+Cierra antes el cuadro que hay debajo	Itxi lehenago azpian dagoen koadroa
+Abre antes un documento de {}	Ireki lehenago {} dokumentu bat
+Ahora no se puede: haz antes lo que dicen los pasos	Orain ezin da: egin lehenago urratsek diotena
+Suprarrayado	Gainmarratua
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word-ek ez du gainmarrarik eta ez du erakutsiko. ODTn LibreOffice-n ere ikusten da.
+índice::Entrada	Sarrera
+obra::Libro	Liburua
+texto::Líneas	Lerroak
+movimiento::Dirección	Norabidea
+forma::Duplicar	Bikoiztu
+degradado::Radial	Erradiala
+menú::Líneas	Marrak
+forma::Combinar	Konbinatu
+vertical::Medio	Erdian
+Enlazar con…	Lotu honekin…
+Quitar enlace	Kendu lotura
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Egin klik testuak jarraituko duen testu-koadro hutsean. Esc sakatuta uzten da.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Hor ez dago koadrorik. Egin klik huts batean, edo sakatu Esc uzteko.
+Borradores de correo…	Mezu-zirriborroak…
+Borradores de correo	Mezu-zirriborroak
+Adjunto, en DOCX	Erantsita, DOCX gisa
+Adjunto, en ODT	Erantsita, ODT gisa
+Adjunto, en PDF	Erantsita, PDF gisa
+Borradores guardados en {}: {}. No se ha enviado nada	Hemen gordetako zirriborroak: {}: {}. Ez da ezer bidali
+El documento va	Dokumentua doa
+Elegir carpeta…	Aukeratu karpeta…
+En el texto del mensaje	Mezuaren testuan
+Escribe el asunto	Idatzi gaia
+Ese campo no tiene direcciones de correo en los registros elegidos	Eremu horrek ez du helbide elektronikorik aukeratutako erregistroetan
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Irudiak, goiburuak eta oinak eransten bada bakarrik doaz.
+Nombre del adjunto	Eranskinaren izena
+Poner un campo…	Jarri eremu bat…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOfficek ez du ezer bidaltzen: erregistro bakoitzeko zirriborro bat (.eml) gordetzen du karpeta batean. Ireki zure posta-programarekin, berrikusi eta bidali handik.
+Sin dirección válida: {} (registros {})	Baliozko helbiderik gabe: {} (erregistroak: {})
+la carpeta ya tiene demasiados borradores de lo mismo	karpetak gauza beraren zirriborro gehiegi ditu dagoeneko
+Carpeta para los borradores	Zirriborroentzako karpeta
+Hacer los borradores sin contraseña	Egin zirriborroak pasahitzik gabe
+Los borradores de correo quedarán sin contraseña	Mezu-zirriborroak pasahitzik gabe geratuko dira
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	dokumentu maisua ez da aldatzen: erabili Gorde honela beste dokumentu bat egiteko
+Capítulos con problemas: {}	Arazoak dituzten kapituluak: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Dokumentu maisuaren karpetan ez daudelako irekitzen ez diren kapituluak: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Dokumentu maisua ez da aldatzen: gordetzean beste dokumentu bat egiten da, kapitulu guztiak barruan dituela
+Faltan capítulos: {}	Falta diren kapituluak: {}
+No se encuentra la carpeta del documento maestro.	Ez da dokumentu maisuaren karpeta aurkitu.
+Solo se abren los primeros {} capítulos	Lehenengo {} kapituluak bakarrik irekitzen dira
+es otro documento maestro	beste dokumentu maisu bat da
+los capítulos son demasiado grandes	kapituluak handiegiak dira
+no se ha podido traer todo	ezin izan da dena ekarri
+solo se pide una sección de ese archivo	fitxategi horren atal bat bakarrik eskatzen da
+tiene contraseña	pasahitza du
+Texto emergente	Argibide-leihoa
+Modo quiosco	Kiosko modua
+Vuelve al principio sin uso (s)	Hasierara itzultzen da erabili gabe (s)
+escribe un tiempo entre 1 y {} segundos	idatzi 1 eta {} segundo arteko denbora bat
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Kiosko moduan klikek eta teklek ez dute diapositiba aldatzen: denborek eta estekek bakarrik. Esc sakatuta amaitzen da.
+Título 1	1. izenburua
+Título 2	2. izenburua
+Título 3	3. izenburua
+Título 4	4. izenburua
+Título 5	5. izenburua
+Título 6	6. izenburua
+Título {}	{}. izenburua
+Índice {}	{}. aurkibidea
+estilo::Subtítulo	Azpititulua
+estilo::Cita	Aipua
+estilo::Figura	Irudia
+Cita destacada	Aipu nabarmendua
+Cuerpo del texto	Testuaren gorputza
+Sin espaciado	Tarterik gabe
+Párrafo de lista	Zerrendako paragrafoa
+Texto de nota al pie	Oin-oharraren testua
+Texto de nota final	Amaiera-oharraren testua
+Texto de comentario	Iruzkinaren testua
+Referencia de comentario	Iruzkinaren erreferentzia
+Título de índice	Aurkibidearen izenburua
+Texto en negrita	Testu lodia
+Énfasis sutil	Enfasi leuna
+Énfasis intenso	Enfasi bizia
+Referencia sutil	Erreferentzia leuna
+Referencia intensa	Erreferentzia bizia
+Título del libro	Liburuaren titulua
+Fuente de párrafo predeterminada	Paragrafoaren letra-tipo lehenetsia
+Referencia de nota al pie	Oin-oharraren erreferentzia
+Referencia de nota final	Amaiera-oharraren erreferentzia
+Texto de globo	Bunbuiloko testua
+Título (base)	Izenburua (oinarria)
+Contenido de la tabla	Taularen edukia
+Título de la tabla	Taularen izenburua
+Contenido del marco	Markoaren edukia
+Llamada de nota al pie	Oin-oharraren aingura
+Llamada de nota final	Amaiera-oharraren aingura
+Caracteres de nota al pie	Oin-oharraren karaktereak
+Caracteres de nota final	Amaiera-oharraren karaktereak
+Texto preformateado	Aurrez formateatutako testua
+Diapositiva de título	Izenburu-diapositiba
+Título y objetos	Izenburua eta edukia
+Encabezado de sección	Sekzioaren goiburua
+Dos objetos	Bi eduki
+Solo el título	Izenburua soilik

@@ -33,7 +33,7 @@ pub enum TextFormat {
     Color(Option<u32>),
     /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
     /// `None` removes it.
-    Link(Option<(String, String, String)>),
+    Link(Option<(String, String, String, Option<String>)>),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ParaFormat {
@@ -68,7 +68,7 @@ const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFi
 const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
 
 /// Length of a paragraph child in the logical text.
-fn child_len(e: &Elem) -> usize {
+pub(crate) fn child_len(e: &Elem) -> usize {
     match e.local() {
         "r" | "fld" => e.child("t").map_or(0, |t| t.text().len()),
         "br" => 1,
@@ -388,9 +388,15 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
             insert(rpr, l, RPR_ORDER);
         }
         TextFormat::Link(e) => {
+            // Led somewhere else, it still shows its text under the pointer.
+            let tip = rpr.child("hlinkClick").and_then(|h| h.attr("tooltip"));
             rpr.remove("hlinkClick");
-            if let Some((attr, id, action)) = e {
+            if let Some((attr, id, action, new_tip)) = e {
+                let tip = new_tip.clone().or(tip).filter(|t| !t.is_empty());
                 let mut h = a.new(&name(pre, "hlinkClick"));
+                if let Some(t) = tip {
+                    h.set_attr("tooltip", &t);
+                }
                 h.set_attr(attr, id);
                 if !action.is_empty() {
                     h.set_attr("action", action);

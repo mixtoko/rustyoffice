@@ -1,12 +1,13 @@
 //! What moves on a slide of the show. A click's effects become a scene: one image with what stays
 //! still and, over it, a sprite for each shape (or word, or letter) that moves. Each frame only
 //! places those sprites where their timelines say, so its cost does not depend on what is drawn.
+use ooxml::light_sort::LightSort as _;
 use super::effects::{split, transform};
 use super::*;
 use presentation::anim::filter::Filter;
 use presentation::anim::options::TextBy;
 use presentation::anim::play::{self, Recolor, State, Timeline};
-use render::sprite::{bounds, recoloured, Placement, Role, Sprite};
+use render::sprite::{bounds, recoloured, Placement, sprite, Role, Sprite};
 
 /// Moments of an effect looked at to know how far it reaches.
 const SAMPLES: usize = 48;
@@ -58,7 +59,11 @@ impl Anim {
         self.steps.len() - self.trig.len()
     }
     fn animated(&self, p: Part) -> bool {
-        self.steps.iter().flatten().any(|a| (a.id, a.para) == p)
+        p.1.is_none() && self.hidden.contains(&p.0) || self.steps.iter().flatten().any(|a| (a.id, a.para) == p && !matches!(a.effect, animation::Effect::Media(_)))
+    }
+    /// What a part goes with: the shape of a paragraph, the group of a shape.
+    fn holder(&self, p: Part) -> Option<Part> {
+        if p.1.is_some() { Some((p.0, None)) } else { self.within.get(&p.0).map(|g| (*g, None)) }
     }
     /// What `click` clicks have made of a part.
     fn look(&self, part: Part, click: usize) -> Look {
@@ -66,7 +71,7 @@ impl Anim {
         let rest = State::at(b, self.page.width, self.page.height);
         let mut l = Look { state: rest, rest, tints: vec![] };
         l.state.visible = animation::visible_part(&self.steps, part.0, part.1, 0);
-        for a in self.steps.iter().take(click).flatten().filter(|a| (a.id, a.para) == part) {
+        for a in self.steps.iter().take(click).flatten().filter(|a| (a.id, a.para) == part && !matches!(a.effect, animation::Effect::Media(_))) {
             let Some(t) = self.timelines.get(&a.node).filter(|t| !t.endless()) else {
                 if !a.effect.emphasis() {
                     l.state.visible = !a.output;
@@ -79,9 +84,10 @@ impl Anim {
             }
             l.state.mask = None;
         }
-        // The paragraphs of a shape go where it goes.
-        if part.1.is_some() && self.animated((part.0, None)) {
-            let s = self.look((part.0, None), click);
+        l.state.visible &= part.1.is_some() || !self.hidden.contains(&part.0);
+        // The paragraphs of a shape go where it goes, and the shapes of a group too.
+        if let Some(q) = self.holder(part) {
+            let s = self.look(q, click);
             (l.state.x, l.state.y) = (l.state.x + s.state.x - s.rest.x, l.state.y + s.state.y - s.rest.y);
             l.state.visible &= s.state.visible;
         }
@@ -95,14 +101,16 @@ impl Anim {
         let mut owner = vec![0usize; total];
         let mut v = vec![Group { part: None, look: None, cmds: vec![] }];
         let mut parts: Vec<(&Part, (usize, usize))> = self.ranges.iter().map(|(p, r)| (p, r.0)).collect();
-        // Shapes before their paragraphs, which take their orders from them.
-        parts.sort_by_key(|p| (p.0 .1.is_some(), p.1, p.0 .0));
+        // Shapes before their paragraphs, and groups before their shapes, which take their orders
+        // from them.
+        let depth = |p: Part| std::iter::successors(self.holder(p), |q| self.holder(*q)).count();
+        parts.light_sort_by_cached_key(|p| (p.0 .1.is_some(), depth(*p.0), p.1, p.0 .0));
         for (p, (i0, i1)) in parts {
             let look = (self.animated(*p) || moving.contains(p)).then(|| self.look(*p, click));
-            if p.1.is_some() {
+            if let Some(q) = self.holder(*p) {
                 let Some(l) = &look else { continue };
-                // A paragraph that is just there is part of its shape.
-                let s = self.look((p.0, None), click);
+                // A paragraph or a shape that is just there is part of what holds it.
+                let s = self.look(q, click);
                 let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
                 let moved_with = near(l.state.x - l.rest.x, s.state.x - s.rest.x) && near(l.state.y - l.rest.y, s.state.y - s.rest.y);
                 let same = (l.state.w, l.state.h, l.state.rot, l.state.opacity) == (l.rest.w, l.rest.h, 0., 1.);
@@ -116,11 +124,31 @@ impl Anim {
         }
         // Each group goes where its first order was. The slide's own ones are its background.
         let mut order: Vec<usize> = vec![];
+        // What each owner has now: another piece after a shape of a group that goes on its own.
+        let mut piece: Vec<Option<usize>> = vec![None; v.len()];
+        let numbers: HashMap<Part, usize> = v.iter().enumerate().filter_map(|(n, g)| Some((g.part?, n))).collect();
+        let mut last = usize::MAX;
         for (o, c) in owner.iter().zip(&self.page.commands) {
-            if v[*o].cmds.is_empty() {
-                order.push(*o);
+            if *o != last {
+                last = *o;
+                let shape = v[*o].part.filter(|p| p.1.is_none());
+                for q in std::iter::successors(shape.and_then(|p| self.holder(p)), |q| self.holder(*q)) {
+                    if let Some(n) = numbers.get(&q) {
+                        piece[*n] = None;
+                    }
+                }
             }
-            v[*o].cmds.push(c.clone());
+            let n = *piece[*o].get_or_insert_with(|| {
+                let n = if v[*o].cmds.is_empty() { *o } else {
+                    let g = &v[*o];
+                    let look = g.look.as_ref().map(|l| Look { state: l.state, rest: l.rest, tints: l.tints.clone() });
+                    v.push(Group { part: g.part, look, cmds: vec![] });
+                    v.len() - 1
+                };
+                order.push(n);
+                n
+            });
+            v[n].cmds.push(c.clone());
         }
         let mut slots: Vec<Option<Group>> = v.into_iter().map(Some).collect();
         let seen = |g: &Group| g.look.as_ref().is_none_or(|l| l.state.visible) || g.part.is_some_and(|p| moving.contains(&p));
@@ -176,7 +204,7 @@ impl Fit {
     fn sprite(&self, painter: &mut Painter, cmds: &[Command], z: f32) -> Option<Sprite> {
         let (w, h) = (self.screen.0 as f32 * z, self.screen.1 as f32 * z);
         let r = [-w, -h, 2. * w, 2. * h].map(|v| v as i32);
-        Sprite::of(painter, cmds, self.s * z, self.at.0 * z, self.at.1 * z, r)
+        sprite(painter, cmds, self.s * z, self.at.0 * z, self.at.1 * z, r)
     }
     fn place(&self, now: &State, rest: &State, z: f32) -> Placement {
         placement(now, rest, self.s, self.at, z, self.page)
@@ -282,7 +310,7 @@ impl Scene {
         }
         let fit = Fit::of(&a.page, w, h);
         let mut moving: Vec<Part> = plays.iter().map(|p| (p.a.id, p.a.para)).collect();
-        moving.sort_unstable();
+        moving.light_sort();
         moving.dedup();
         // Where something passes, in pixels: what is over it there cannot be in the base.
         let mut reach: Vec<[f32; 4]> = vec![];
@@ -342,7 +370,7 @@ impl Scene {
             layers.push(Layer::Moving(actor));
         }
         let mut sounds: Vec<(f32, String)> = plays.iter().filter(|p| p.begun.is_none()).filter_map(|p| Some((p.since, p.tl.sound.clone()?))).collect();
-        sounds.sort_by(|a, b| a.0.total_cmp(&b.0));
+        sounds.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         length = length.max(sounds.last().map_or(0., |s| s.0));
         Scene { base: Map { w, h, px }, fit, layers, plays, length, endless, began: Instant::now(), sounds }
     }

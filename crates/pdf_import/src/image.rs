@@ -135,9 +135,13 @@ fn alpha(f: &File, s: &Stream, w: usize, h: usize, stencil: bool) -> Option<Vec<
     }
     let bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
     let (data, codec) = f.decode_image(s, data_cap(mw, mh, 1, bpc))?;
-    let (data, bpc) = match codec {
-        Codec::None => (data, bpc),
-        Codec::Ccitt | Codec::Jbig2 => (crate::bilevel::decode(f, s, &data, codec, mw, mh)?, 1),
+    let (data, bpc, mw, mh) = match codec {
+        Codec::None => (data, bpc, mw, mh),
+        Codec::Jpx if !stencil => {
+            let j = crate::jpx::decode(f, &data, false).filter(|j| j.n == 1)?;
+            (j.v, 8, j.w, j.h)
+        }
+        Codec::Ccitt | Codec::Jbig2 => (crate::bilevel::decode(f, s, &data, codec, mw, mh)?, 1, mw, mh),
         _ => return None,
     };
     let mut m = unpack(&data, mw, mh, 1, bpc, false)?;
@@ -198,11 +202,11 @@ fn resample(m: &[u8], mw: usize, mh: usize, w: usize, h: usize) -> Vec<u8> {
 pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bool, bool), crop: [f64; 4], cut: bool) -> Result<Decoded, &'static str> {
     let d = &s.dict;
     let stencil = d.get(b"ImageMask").is_some_and(|x| *f.resolve(x) == Obj::Bool(true));
-    let w = get(d, b"Width", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
-    let h = get(d, b"Height", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
+    let mut w = get(d, b"Width", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
+    let mut h = get(d, b"Height", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
     let mut bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
-    let space = if stencil { Space::Gray } else { d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray) };
-    let comps = space.components();
+    let mut space = if stencil { Space::Gray } else { d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray) };
+    let mut comps = space.components();
     // What could not be decoded is not inflated (JPEG data is kept whatever its size).
     let jpeg = match d.get(b"Filter").map(|x| f.resolve(x)).as_deref() {
         Some(Obj::Name(n)) => n == b"DCTDecode" || n == b"DCT",
@@ -228,7 +232,27 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
             return Ok(Decoded::Jpeg(data));
         }
         Codec::None => {}
-        Codec::Jpx => return Err("JPEG 2000 images are not imported"),
+        // Its size, its bits and, if they are not given, its colours are its own.
+        Codec::Jpx => {
+            let index = matches!(space, Space::Indexed { .. });
+            let mut j = crate::jpx::decode(f, &data, index).filter(|_| !stencil).ok_or("an image could not be read")?;
+            if d.get(b"ColorSpace").is_none() {
+                space = match j.n {
+                    1 | 2 => Space::Gray,
+                    4 => Space::Cmyk,
+                    _ => Space::Rgb,
+                };
+                comps = space.components();
+            }
+            if j.n < comps {
+                return Err("an image could not be read");
+            }
+            // One more is its own alpha, which does not count unless it is asked for.
+            if j.n > comps {
+                j.v = j.v.chunks_exact(j.n).flat_map(|p| &p[..comps]).copied().collect();
+            }
+            (data, w, h, bpc) = (j.v, j.w, j.h, 8);
+        }
         // One bit per pixel, whatever it says.
         Codec::Ccitt | Codec::Jbig2 => {
             if comps != 1 || !affordable(f, w, h, 1) {
@@ -268,9 +292,6 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
                 Some(Obj::Array(a)) => {
                     // Colour-key masking, on the samples before decoding.
                     let ranges: Vec<i64> = a.iter().filter_map(|x| x.as_i64()).collect();
-                    let bpc = get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize;
-                    let space = d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray);
-                    let comps = space.components();
                     let index = matches!(space, Space::Indexed { .. });
                     unpack(&data, w, h, comps, bpc, true).filter(|_| ranges.len() >= 2 * comps).map(|raw| {
                         let scale = |v: u8| if bpc < 8 && !index { v as i64 } else { v as i64 };

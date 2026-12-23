@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	Het bestand is geen werkblad.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Sommige werkbladnamen zijn ingekort of hebben tekens verloren die Excel niet toestaat.
 Alguna hoja llega a la última fila.	Een werkblad loopt door tot de laatste rij.
 Se omitió el formato de algunas celdas vacías.	De opmaak van sommige lege cellen is weggelaten.
+La hoja es demasiado grande: faltan celdas.	Het werkblad is te groot: er ontbreken cellen.
 La hoja es demasiado grande: faltan filas.	Het werkblad is te groot: er ontbreken rijen.
 No se conservan algunas filas ocultas vacías.	Sommige lege verborgen rijen worden niet bewaard.
 Se omitió el formato de algunas filas vacías.	De opmaak van sommige lege rijen is weggelaten.
@@ -260,7 +261,6 @@ no es una presentación ni un dibujo	het is geen presentatie of tekening
 la forma «{}» se ve como un rectángulo	de vorm “{}” wordt als rechthoek weergegeven
 el tamaño de la página no cabe en el motor y se ha ajustado	het paginaformaat valt buiten het bereik en is aangepast
 solo se convierten las primeras 5000 diapositivas	alleen de eerste 5000 dia's worden geconverteerd
-las páginas con otro tamaño usan el de la primera	pagina's met een ander formaat gebruiken dat van de eerste
 algunas animaciones se cambian por la más parecida	sommige animaties worden vervangen door de meest gelijkende
 hay demasiadas formas en una diapositiva	er staan te veel vormen op een dia
 los objetos 3D no se convierten	3D-objecten worden niet geconverteerd
@@ -276,7 +276,7 @@ alguna imagen enlazada o dañada no se convierte	een gekoppelde of beschadigde a
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	video's en geluiden die buiten het bestand zijn gekoppeld, worden een stilstaand beeld
 los objetos incrustados se convierten en imágenes	ingesloten objecten worden naar afbeeldingen geconverteerd
 algún gráfico no se puede convertir	een diagram kan niet worden geconverteerd
-los diagramas SmartArt no se convierten	SmartArt-diagrammen worden niet geconverteerd
+los diagramas SmartArt se convierten en grupos de formas	SmartArt-diagrammen worden geconverteerd naar groepen vormen
 algún objeto incrustado no se convierte	een ingesloten object wordt niet geconverteerd
 los estilos de tabla se aproximan	tabelstijlen worden benaderd
 el SVG define entidades propias	de SVG definieert eigen entiteiten
@@ -295,11 +295,12 @@ Hay contenido incrustado de otro formato que no se ve.	Er is ingesloten inhoud i
 Las ecuaciones se convierten en texto sencillo.	Formules worden naar platte tekst geconverteerd.
 Las formas de dibujo no se guardan en ODT.	Tekenvormen worden niet in ODT opgeslagen.
 Algún gráfico no se pudo guardar en ODT.	Een diagram kon niet in ODT worden opgeslagen.
-Los diagramas SmartArt no se guardan en ODT.	SmartArt-diagrammen worden niet in ODT opgeslagen.
+Los diagramas SmartArt se guardan como grupos de formas.	SmartArt-diagrammen worden opgeslagen als groepen vormen.
 El documento está anidado demasiado hondo.	Het document is te diep genest.
 El documento es demasiado grande.	Het document is te groot.
 No es un documento de texto ODF.	Het is geen ODF-tekstdocument.
-Las macros no se ejecutan ni se conservan al guardar.	Macro's worden niet uitgevoerd en niet bewaard bij het opslaan.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Macro's worden niet uitgevoerd en blijven alleen bewaard bij opslaan in dezelfde OpenDocument-indeling.
+Las macros no se han podido conservar.	De macro's konden niet worden bewaard.
 Los índices se ven como texto: no se actualizan.	Indexen worden als tekst weergegeven: ze worden niet bijgewerkt.
 Las formas de dibujo no se ven.	Tekenvormen worden niet weergegeven.
 Los objetos incrustados se ven como imagen fija.	Ingesloten objecten worden als stilstaand beeld weergegeven.
@@ -371,7 +372,7 @@ las formas copiadas usan algo que no se puede pegar aquí	de gekopieerde vormen 
 formas demasiado anidadas, no visibles	vormen te diep genest, niet weergegeven
 hay demasiadas formas: no se ven todas	er zijn te veel vormen: niet alle worden weergegeven
 trazos a mano, no visibles	met de hand getekende streken, niet weergegeven
-SmartArt: se ven sus textos, no su forma	SmartArt: de tekst wordt weergegeven, niet de vorm
+algún diagrama SmartArt no se puede convertir	een SmartArt-diagram kan niet worden geconverteerd
 objeto incrustado, no visible	ingesloten object, niet weergegeven
 la forma {} se ve como un rectángulo	de vorm {} wordt als rechthoek weergegeven
 lo que se escribe debe ser una sola palabra, sin espacios	wat u typt moet één woord zijn, zonder spaties
@@ -469,6 +470,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	de functie {} bestaat niet
 {} todavía no se puede escribir en RustyOffice	{} kan nog niet worden getypt in RustyOffice
 la fórmula no está bien escrita	de formule is niet juist geschreven
+La fórmula lee una tabla que no existe	De formule leest een tabel die niet bestaat
 La celda de la fórmula tiene que tener una fórmula	De formulecel moet een formule bevatten
 La celda variable tiene que tener un valor, no una fórmula	De variabele cel moet een waarde bevatten, geen formule
 Escribe el valor buscado	Voer de doelwaarde in
@@ -563,7 +565,6 @@ Grupo de formas	Groep vormen
 {} no visible	{} niet weergegeven
 Rango no válido	Ongeldig bereik
 Esta hoja tiene notas que RustyOffice no sabe mover	Dit werkblad heeft notities die RustyOffice niet kan verplaatsen
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Te veel losse groepen rijen: sorteer eerst op die kolom, of verwijder het filter
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	In een CSV kunnen nog geen rijen worden ingevoegd of verwijderd: sla het op als Excel
 Son demasiadas de una vez	Te veel tegelijk
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Het werkblad is beveiligd: er zijn beveiligde cellen in wat zou worden verwijderd
@@ -727,7 +728,7 @@ Alguna forma de dibujo no se ve.	Een tekenvorm wordt niet weergegeven.
 El documento tiene demasiadas formas: algunas no se ven.	Het document heeft te veel vormen: sommige worden niet weergegeven.
 Algún dibujo de LibreOffice no se ve.	Een LibreOffice-tekening wordt niet weergegeven.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Sommige meervoudige bewerkingen kunnen niet worden omgezet: de laatste waarde blijft behouden.
-Los grupos de formas de Excel no se guardan en ODS.	Groepen Excel-vormen worden niet in ODS opgeslagen.
+Los grupos de formas se guardan en ODS como formas sueltas.	Groepen vormen worden in ODS als losse vormen opgeslagen.
 El número de intervalos va de 1 a 1000	Het aantal intervallen loopt van 1 tot 1000
 El periodo va de 2 a la cantidad de números	De periode loopt van 2 tot het aantal getallen
 Hacen falta al menos dos columnas con varios números	Er zijn minstens twee kolommen met meerdere getallen nodig
@@ -822,7 +823,6 @@ el PDF estaba dañado y se ha leído como se ha podido	de PDF was beschadigd en 
 el PDF está dañado: {}	de PDF is beschadigd: {}
 el PDF está protegido con contraseña	de PDF is beveiligd met een wachtwoord
 el PDF usa algo que no se puede leer: {}	de PDF gebruikt iets wat niet kan worden gelezen: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	de pagina's van de PDF hebben verschillende formaten en hebben allemaal het grootste gekregen
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	een pagina van de PDF is groter dan een tekening toestaat en past er niet helemaal in
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	sommige letters van de PDF worden met een geïnstalleerd lettertype weergegeven in plaats van het eigen
 algunos degradados y tramas del PDF se convierten en colores lisos	sommige kleurverlopen en patronen van de PDF worden effen kleuren
@@ -831,7 +831,6 @@ no es un archivo PDF	het is geen PDF-bestand
 una parte del contenido del PDF no se ha podido leer	een deel van de inhoud van de PDF kon niet worden gelezen
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	een pagina van de PDF heeft te veel objecten: sommige zijn weggelaten
 algunas imágenes del PDF no se han podido leer	sommige afbeeldingen van de PDF konden niet worden gelezen
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000-, JBIG2- en faxafbeeldingen van de PDF worden niet geïmporteerd
 falta el catálogo del documento	de catalogus van het document ontbreekt
 no tiene páginas	het heeft geen pagina's
 un cifrado distinto del estándar	een andere versleuteling dan de standaard
@@ -927,7 +926,7 @@ ese idioma no vale	die taal is ongeldig
 La alineación vertical de la página no se guarda en RTF.	De verticale uitlijning van de pagina wordt niet in RTF opgeslagen.
 Las formas de dibujo no se guardan en RTF.	Tekenvormen worden niet in RTF opgeslagen.
 Algún gráfico no se pudo guardar en RTF.	Een diagram kon niet in RTF worden opgeslagen.
-Los diagramas SmartArt no se guardan en RTF.	SmartArt-diagrammen worden niet in RTF opgeslagen.
+Algún diagrama SmartArt no se pudo guardar.	Een SmartArt-diagram kon niet worden opgeslagen.
 El formato de los campos de combinación no se guarda en RTF.	De opmaak van samenvoegvelden wordt niet in RTF opgeslagen.
 Alguna forma de dibujo no se guarda en RTF.	Een tekenvorm wordt niet in RTF opgeslagen.
 Alguna forma de un grupo no se guarda en RTF.	Een vorm uit een groep wordt niet in RTF opgeslagen.
@@ -957,3 +956,131 @@ ese texto no está en el documento	die tekst staat niet in het document
 selecciona lo que hay que censurar	selecteer wat er moet worden gecensureerd
 no hay nada marcado para censurar	er is niets gemarkeerd om te censureren
 escribe el texto que hay que censurar	typ de tekst die moet worden gecensureerd
+El número de columnas va de 1 a 100	Het aantal kolommen ligt tussen 1 en 100
+Ese alto no vale para los botones	Die hoogte is niet geldig voor de knoppen
+La tabla no tiene subtotales	De tabel heeft geen subtotalen
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Een tabel kan geen subtotalen hebben: voeg een totaalrij toe of converteer hem eerst naar een bereik
+ese título no puede cambiar más de nivel	die kop kan niet verder van niveau veranderen
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	samengevoegde cellen, validatieregels en voorwaardelijke opmaak worden niet opgeslagen
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het niet: sla het op om het te herstellen
+el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
+algunas anotaciones del PDF no se entienden y no se muestran	sommige aantekeningen van de PDF worden niet begrepen en niet getoond
+algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	sommige ingevulde velden van de PDF zeggen niet hoe ze getekend worden en worden niet getoond
+el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	de PDF heeft te veel aantekeningen: sommige zijn weggelaten
+el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	de PDF heeft een XFA-formulier, dat niet begrepen wordt: getoond wordt wat hij voor andere programma's bevat
+los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	bestanden, geluiden, video's en 3D-objecten bij de pagina's van de PDF blijven niet bewaard
+los enlaces del PDF no se conservan	de koppelingen van de PDF blijven niet behouden
+el formulario no queda como se ha rellenado	het formulier wordt niet zoals het is ingevuld
+ese valor no es para ese campo	die waarde hoort niet bij dat veld
+no hay letras para escribir ese texto en el formulario	er zijn geen letters om die tekst in het formulier te schrijven
+quien firmó el PDF no permite cambiarlo	degene die de PDF heeft ondertekend, staat geen wijzigingen toe
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	een veld van het formulier wordt niet helemaal begrepen en kan niet worden gewijzigd zonder iets te verliezen
+los permisos del PDF no dejan rellenar el formulario	de machtigingen van de PDF staan het invullen van het formulier niet toe
+el cifrado del PDF no se puede escribir	de versleuteling van de PDF kan niet worden geschreven
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Tijdlijnen hebben een werkmap nodig die datums vanaf 1900 telt
+Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft een veld met alleen datums nodig
+Todos los periodos	Alle perioden
+Los grupos de un campo no se entienden	De groepen van een veld zijn onbegrijpelijk
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Een slicer filtert deze draaitabel en andere tegelijk: verwijder hem voordat u de groepen wijzigt
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Een slicer gebruikt een groepsveld dat er niet meer zou zijn: verwijder hem eerst
+Cada tramo tiene que ser mayor que cero	Elk interval moet groter dan nul zijn
+El final de los grupos va antes que el principio	Het einde van de groepen ligt vóór het begin
+Elige al menos una forma de agrupar	Kies minstens één manier om te groeperen
+Ese campo tiene grupos hechos a mano: quítalos antes	Dat veld heeft handmatig gemaakte groepen: verwijder die eerst
+Ese campo ya es un grupo: agrupa el de sus datos	Dat veld is al een groep: groepeer het veld met de gegevens
+Esos grupos no se entienden	Die groepen zijn onbegrijpelijk
+Saldrían demasiados grupos: elige tramos más grandes	Er zouden te veel groepen ontstaan: kies grotere intervallen
+Un campo agrupado no tiene ninguna fecha ni número	Een gegroepeerd veld heeft geen datums of getallen
+Un campo agrupado por fechas tiene números que no son fechas	Een op datum gegroepeerd veld bevat getallen die geen datum zijn
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Een gegroepeerd veld bevat teksten of fouten tussen de datums of getallen: verbeter ze of hef de groepering op
+tiene unos grupos que no se entienden	bevat groepen die onbegrijpelijk zijn
+no se ha podido leer el diccionario personal	het persoonlijke woordenboek kon niet worden gelezen
+el diccionario personal está lleno	het persoonlijke woordenboek is vol
+Ese libro no está en la lista	Die werkmap staat niet in de lijst
+Ese nombre de hoja no puede ser	Die bladnaam kan niet
+no se pudo leer entero	het kon niet volledig worden gelezen
+son demasiadas celdas	het zijn te veel cellen
+Ese enlace ya no existe	Die koppeling bestaat niet meer
+Hay fórmulas de ese libro sin valor: actualízalas antes	Er zijn formules van die werkmap zonder waarde: werk ze eerst bij
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Er zijn gedefinieerde namen die die werkmap lezen: wijzig of verwijder ze eerst
+Ese no es el nombre de un libro	Dat is niet de naam van een werkmap
+Solo se leen libros de este equipo, no de la red	Alleen werkmappen van deze computer worden gelezen, niet van het netwerk
+Escribe el enlace en una celda	Schrijf de koppeling in een cel
+Este libro ya lee demasiados libros	Deze werkmap leest al te veel werkmappen
+No existe ese libro	Die werkmap bestaat niet
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Dit blad heeft een koptekstafbeelding die RustyOffice niet kan wijzigen
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Een ODS bewaart maar één afbeelding per kop- of voettekst.
+escribe el texto que tiene que salir	typ de tekst die moet verschijnen
+no hay nada con ese nombre	er is niets met die naam
+no se pueden leer las propiedades	de eigenschappen kunnen niet worden gelezen
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Voorwaardelijke teksten met andere velden erin worden gewone tekst in ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Gebruikersvelden met een getal- of datumnotatie worden tekst in ODT.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	De eigen XML-gegevens van het document (customXml) worden niet in ODT opgeslagen.
+elige un vídeo o un sonido	kies een video of een geluid
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	toont de waarden als verschillen, lopende totalen of percentages van een ander item
+se ordena por los valores de una sola columna	is gesorteerd op de waarden van één kolom
+se ordena por un valor que no tiene	is gesorteerd op een waarde die er niet is
+tiene un valor de un campo que no existe	heeft een waarde uit een veld dat niet bestaat
+usa una función que no se conoce aquí	gebruikt een functie die hier niet bekend is
+Una tabla dinámica admite 256 valores como mucho	Een draaitabel kan hoogstens 256 waarden bevatten
+tiene más de 256 valores	heeft meer dan 256 waarden
+ahí no se puede marcar	daar kan niet worden gemarkeerd
+hay una marca de censura cuyo sitio no se sabe	van een censuurmarkering is de plaats onbekend
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Sommige afbeeldingen in de kopteksten zijn niet opgeslagen: samen zijn ze te groot.
+El espacio entre las celdas de una tabla no se guarda en ODT.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen met tekst eromheen worden op hun plaats in de tekst opgeslagen, zonder tekst eromheen.
+Los cambios de formato registrados se guardan ya aceptados.	Bijgehouden opmaakwijzigingen worden als al geaccepteerd opgeslagen.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Velden die de indeling niet kent, worden opgeslagen als de tekst die ze tonen.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formules die niet alleen in een cel staan, worden in ODT opgeslagen als hun resultaat.
+El espacio entre las celdas de una tabla no se guarda en RTF.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in RTF.
+algunas transiciones se cambian por un fundido	sommige overgangen worden vervangen door vervagen
+algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	sommige effecten gaan verloren (weerspiegelingen, schuine randen, binnenschaduwen of tweekleurige afbeeldingen)
+las líneas diagonales de las celdas se pierden	de diagonale lijnen van cellen gaan verloren
+hay imágenes que no se muestran: entre todas ocupan demasiado	sommige afbeeldingen worden niet getoond: samen zijn ze te groot
+El mínimo es mayor que el máximo	Het minimum is groter dan het maximum
+Los controles de esta hoja no se pueden cambiar aquí	De besturingselementen van dit blad kunnen hier niet worden gewijzigd
+No se puede poner ese control	Dat besturingselement kan niet worden ingevoegd
+Un CSV no guarda controles: guárdalo como Excel u ODS	Een CSV bewaart geen besturingselementen: sla op als Excel of ODS
+ese control ya no está	dat besturingselement is er niet meer
+La hoja tiene controles que RustyOffice no sabe mover	Het blad heeft besturingselementen die RustyOffice niet kan verplaatsen
+las animaciones no se leen	animaties worden niet gelezen
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	sommige acties van koppelingen gaan verloren (bij aanwijzen met de muis, macro's, programma's of aangepaste voorstellingen)
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	De patronen en kleurverlopen van de cellen worden in ODS als een effen kleur opgeslagen.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Pictogrammen die een voor een zijn gekozen in een voorwaardelijke opmaak, worden in ODS opgeslagen als die van hun set.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	De bereiken met toestemming van een beveiligd blad worden niet in ODS opgeslagen.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Wat in een beveiligd blad mag, wordt in ODS maar deels opgeslagen: sorteren, opmaken en de bereiken met toestemming niet.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	sommige letters van de PDF zijn zichtbaar, maar het bestand zegt niet welke het zijn: ze kunnen niet worden gezocht of gecorrigeerd
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	er ontbreken letters van de PDF: het bestand bevat hun vorm niet en zegt niet welke het zijn
+la selección coge solo una parte de una sección con nombre: selecciónala entera	de selectie bevat maar een deel van een benoemde sectie: selecteer die helemaal
+las columnas no van dentro de una tabla: selecciona también texto de fuera	kolommen kunnen niet binnen een tabel: selecteer ook tekst erbuiten
+la tabla es demasiado grande	de tabel is te groot
+las formas dibujadas en las páginas de notas se pierden	de vormen die op de notitiepagina's zijn getekend, gaan verloren
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	De eigen tabelstijlen van de werkmap worden niet in ODS opgeslagen: de tabel komt zonder stijl terug.
+el cuadro donde sigue el texto tiene que estar vacío	het vak waar de tekst verdergaat moet leeg zijn
+el documento ya tiene demasiados cuadros enlazados	het document heeft al te veel gekoppelde vakken
+elige otro cuadro, no el mismo	kies een ander vak, niet hetzelfde
+ese cuadro ya está enlazado con otros	dat vak is al aan andere gekoppeld
+ese cuadro ya sigue en otro: quita antes su enlace	dat vak gaat al verder in een ander: verwijder eerst de koppeling
+este cuadro no sigue en otro	dit vak gaat niet verder in een ander
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	beide vakken moeten in dezelfde tekst staan: allebei in het document, of allebei in dezelfde kop- of voettekst
+no se encuentra el cuadro	het vak is niet gevonden
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	alleen tekstvakken en vormen met tekst kunnen worden gekoppeld, en niet die in een groep
+son demasiados cuadros enlazados para cambiarlos a la vez	er zijn te veel gekoppelde vakken om ze tegelijk te wijzigen
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Koppelingen tussen vormen die geen tekstvak zijn, worden niet in ODT opgeslagen.
+hay demasiados campos	er zijn te veel velden
+los datos no tienen ningún campo «{}»	de gegevens hebben geen veld ‘{}’
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	de positie is beschermd: dat zet u uit in Positie, grootte en effecten (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	de grootte is beschermd: dat zet u uit in Positie, grootte en effecten (F4)
+Un campo calculado solo puede ir en los valores	Een berekend veld kan alleen bij de waarden staan
+Escribe el nombre del campo	Typ de naam van het veld
+Ese campo no es calculado	Dat veld is geen berekend veld
+La fórmula de un campo calculado no está bien escrita	De formule van een berekend veld is niet goed geschreven
+La fórmula de un campo calculado se usa a sí misma	De formule van een berekend veld gebruikt zichzelf
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	De formule van een berekend veld gebruikt iets dat geen veld van de tabel is
+La tabla dinámica tiene demasiados campos	De draaitabel heeft te veel velden
+Otro campo calculado usa este: quita antes el otro	Een ander berekend veld gebruikt dit: verwijder eerst het andere
+Un campo calculado no puede usar los grupos de otro	Een berekend veld kan de groepen van een ander niet gebruiken
+Ya hay un campo que se llama así	Er is al een veld met die naam
+tiene un campo calculado en el sitio de una columna	heeft een berekend veld op de plaats van een kolom
+las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	afbeeldingen met afgeronde hoeken of een andere vorm zijn in andere programma's rechthoekig
+las imágenes recortadas con una forma libre quedan rectangulares	afbeeldingen die met een vrije vorm zijn bijgesneden worden rechthoekig

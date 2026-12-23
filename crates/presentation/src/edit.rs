@@ -15,36 +15,45 @@ use std::sync::Arc;
 
 mod animations;
 mod access;
+mod carry_fonts;
+mod stand_in;
+pub use stand_in::Swapped;
 mod page;
 mod master;
 mod show;
 mod notes;
 mod notes_master;
-pub use show::{MAX_PAUSE, CustomShow, ShowRange, ShowSettings};
+pub use show::{KIOSK_RESTART, MAX_PAUSE, MAX_RESTART, CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
+mod media_length;
 mod charts;
 pub mod sounds;
+mod label;
 mod sorter;
-pub use media::MediaClip;
+pub use media::{MediaClip, MediaPlay, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
 mod curves;
 mod designs;
 mod glue;
+mod redact;
 mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
 mod expand;
 use crate::NotesPage;
-pub(crate) use insert::date_field;
 pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
-pub use glue::{glue_site, Guide};
+pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
+pub use transfer::ClippedChart;
+mod transfer_sheet;
+pub use transfer_sheet::SheetShape;
 mod ink;
 mod resize;
+pub(crate) mod page_size;
 pub use ink::InkStroke;
 mod frame;
 mod fontwork;
@@ -55,6 +64,8 @@ pub(crate) mod adjust;
 pub(crate) mod layers;
 mod inside;
 mod lines;
+pub(crate) mod locks;
+pub use locks::{Lock, HELD, SIZED};
 mod paint;
 pub use paint::LineChange;
 mod arrange;
@@ -66,6 +77,7 @@ mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
+pub(crate) use footer::civil;
 pub use footer::{today_date, FooterDate, Footer};
 pub use stroke::{ConnectorKind, FillStyle, Union, DASHES, HATCHES, ARROWHEADS};
 
@@ -74,6 +86,7 @@ fn err(e: ooxml::Error) -> String {
     e.to_string()
 }
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const P: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const EMU: f32 = 12_700.;
 const MAX_SLIDES: usize = 5000;
@@ -97,6 +110,8 @@ struct Slide {
     notes: Option<Arc<Tree>>,
     /// Comments, if they were changed here.
     comments: Option<Arc<Vec<Comment>>>,
+    /// Its own size, when it is not that of the document (`page_size`).
+    size: Option<(f32, f32)>,
     fresh: bool,
     changed: bool,
     /// Changes with every change: used to know what has to be drawn again.
@@ -119,6 +134,34 @@ struct State {
     show: Option<Arc<show::Stored>>,
     /// The notes master, once changed.
     notes_master: Option<Arc<Tree>>,
+    /// The embedded fonts brought with slides of other files (`carry_fonts`).
+    fonts: Arc<Vec<Arc<carry_fonts::Family>>>,
+}
+impl Slide {
+    fn same(&self, o: &Slide) -> bool {
+        let read = match (&self.x, &o.x) {
+            (Some(a), Some(b)) => a.0.root == b.0.root && a.1.root == b.1.root,
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        read && (&self.part, self.sid, &self.rid, self.size) == (&o.part, o.sid, &o.rid, o.size) && kept(&self.notes, &o.notes) && kept(&self.comments, &o.comments)
+    }
+}
+fn kept<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
+    a.as_ref().map(Arc::as_ptr) == b.as_ref().map(Arc::as_ptr)
+}
+impl State {
+    /// Whether nothing is different, though something was written again.
+    fn same(&self, o: &State) -> bool {
+        let all = |a: &[Arc<Slide>], b: &[Arc<Slide>]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b) || a.same(b));
+        kept(&self.designs, &o.designs)
+            && kept(&self.doc, &o.doc)
+            && kept(&self.show, &o.show)
+            && kept(&self.notes_master, &o.notes_master)
+            && Arc::ptr_eq(&self.infos, &o.infos)
+            && Arc::ptr_eq(&self.fonts, &o.fonts)
+            && all(&self.masters, &o.masters)
+            && all(&self.slides, &o.slides)
+    }
 }
 struct Step {
     id: u64,
@@ -150,6 +193,9 @@ pub struct Editor {
     reader: Reader,
     /// Layer the new shapes of a drawing go to; `None` is the default one.
     pub active_layer: Option<String>,
+    /// Slides brought from others keep their size, as the pages of a drawing, instead of being
+    /// made to fit.
+    pub own_sizes: bool,
     /// The group being edited from inside.
     inside: Option<inside::Inside>,
     pres_part: String,
@@ -170,6 +216,8 @@ pub struct Editor {
     layouts: Vec<Layout>,
     /// Parts added to the package with their content type (images, copies of charts).
     added: Vec<(String, String)>,
+    /// Of them, the fonts.
+    font_parts: Vec<String>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
     /// Part names already used, so none is repeated.
@@ -187,6 +235,8 @@ pub struct Editor {
     parsed_masters: bool,
     /// Every master, layout and theme there has been, and how many got a number.
     design_parts: HashSet<String>,
+    /// Something brought from another presentation leads to a slide that did not come.
+    leads_nowhere: bool,
     next_master: u32,
     /// Version of each master, layout or theme last put in the package for drawing.
     sync_state: std::collections::HashMap<String, u64>,
@@ -196,6 +246,8 @@ pub struct Editor {
     show_file: Option<show::Stored>,
     /// Comments of each slide as the file had them, once read.
     comments_read: std::collections::HashMap<String, Arc<Vec<Comment>>>,
+    /// Letters the fonts of a PDF lack (`stand_in`).
+    stand_in: stand_in::StandIns,
 }
 
 fn key(n: &str) -> String {
@@ -232,8 +284,7 @@ fn add_rel(a: &mut Tree, dir: &str, kind: &str, target: &str, external: bool) ->
     if let Some(id) = already {
         return id;
     }
-    let used: BTreeSet<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
-    let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
+    let id = ooxml::parts::free_id(&a.root);
     let pre = a.root.prefix().to_string();
     let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
     e.set_attr("Id", &id);
@@ -315,7 +366,7 @@ impl Editor {
             };
             let Some(r) = rels.get(&rid).filter(|r| !r.external && q.exists(&r.target)) else { return Err("falta una diapositiva".into()) };
             next_sid = next_sid.max(sid);
-            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, fresh: false, changed: false, show: slides.len() as u64 + 1 }));
+            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
         }
         if slides.len() > MAX_SLIDES {
             return Err("tiene demasiadas diapositivas para editarla".into());
@@ -334,6 +385,7 @@ impl Editor {
             q,
             reader,
             active_layer: None,
+            own_sizes: false,
             inside: None,
             pres_part,
             pres,
@@ -351,6 +403,7 @@ impl Editor {
             next_rid,
             layouts: vec![],
             added: vec![],
+            font_parts: vec![],
             charts: vec![],
             used,
             written: vec![],
@@ -359,11 +412,13 @@ impl Editor {
             master_info: vec![],
             parsed_masters: false,
             design_parts: Default::default(),
+            leads_nowhere: false,
             next_master: 0,
             sync_state: Default::default(),
             previous: Default::default(),
             show_file: None,
             comments_read: Default::default(),
+            stand_in: Default::default(),
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
@@ -418,9 +473,6 @@ impl Editor {
     pub fn layouts(&self) -> Vec<String> {
         let several = self.layouts.windows(2).any(|p| p[0].master != p[1].master);
         self.layouts.iter().map(|d| if several { format!("{} · {}", d.master, d.name) } else { d.name.clone() }).collect()
-    }
-    pub fn sizes(&self) -> (f32, f32) {
-        (self.reader.width, self.reader.height)
     }
     /// A slide, or a master, layout or theme from `MASTER` on.
     fn d(&self, i: usize) -> Option<&Arc<Slide>> {
@@ -539,8 +591,16 @@ impl Editor {
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
         self.reader.scope = self.xml(i)?.0.scope.clone();
-        let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, None);
+        self.draw_size(i);
+        let (p, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, None);
         Ok((p, v))
+    }
+    /// The same with the shapes inside groups too, each with the group it is in.
+    pub fn draw_every(&mut self, i: usize, f: &mut Fonts) -> R<(Page, Vec<ShapeView>)> {
+        self.reader.every = true;
+        let r = self.draw(i, f);
+        self.reader.every = false;
+        r
     }
     /// Only one shape, with what surrounds it: to type without laying out the slide again.
     pub fn draw_shape(&mut self, i: usize, id: u32, f: &mut Fonts) -> R<(Vec<Command>, ShapeView)> {
@@ -552,7 +612,8 @@ impl Editor {
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
         self.reader.scope = self.xml(i)?.0.scope.clone();
-        let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, Some(id));
+        self.draw_size(i);
+        let (p, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, Some(id));
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.commands.get(fv.commands.0..fv.commands.1).map(|s| s.to_vec()).unwrap_or_default();
         fv.commands = (0, o.len());
@@ -563,7 +624,8 @@ impl Editor {
         self.synchronize();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
-        Ok(self.reader.draw(&mut self.q, f, &n, rels, number(i), false, None).0)
+        self.draw_size(i);
+        Ok(self.reader.draw(&mut self.q, f, n, rels, number(i), false, None).0)
     }
 
     // ---------- Undo ----------
@@ -587,10 +649,24 @@ impl Editor {
     }
     /// Makes a whole change; if it fails, everything stays as it was.
     fn make<T>(&mut self, opened: Option<(usize, u32)>, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let mut out = None;
+        self.make_boxed(opened, Box::new(|e| {
+            out = Some(f(e)?);
+            Ok(())
+        }))?;
+        out.ok_or_else(Default::default)
+    }
+    /// One copy of the code for the many changes there are.
+    fn make_boxed(&mut self, opened: Option<(usize, u32)>, f: Box<dyn FnOnce(&mut Self) -> R<()> + '_>) -> R<()> {
         let before = self.state.clone();
         let next_version = self.next_version;
         match f(self) {
-            Ok(x) => {
+            // As it was (a dialog accepted untouched): nothing to undo or to save.
+            Ok(()) if opened.is_none() && self.inside.is_none() && self.state.same(&before) => {
+                self.state = before;
+                Ok(())
+            }
+            Ok(()) => {
                 let mut before = before;
                 if self.inside.is_some() {
                     let raw = self.raw_state();
@@ -600,7 +676,7 @@ impl Editor {
                 let e = std::mem::replace(&mut self.state, before);
                 self.step(opened);
                 self.state = e;
-                Ok(x)
+                Ok(())
             }
             Err(e) => {
                 (self.state, self.next_version) = (before, next_version.max(self.next_version));
@@ -649,6 +725,9 @@ impl Editor {
         if !Arc::ptr_eq(&other.before.infos, &self.state.infos) {
             self.designs_changed();
         }
+        if !Arc::ptr_eq(&other.before.fonts, &self.state.fonts) {
+            self.reread_fonts();
+        }
         // The step saves the state of the other side and keeps its number.
         if redo {
             self.done.push(Step { id: p.id, ..other });
@@ -679,6 +758,11 @@ impl Editor {
         (!self.done.is_empty(), !self.undone.is_empty())
     }
 
+    /// How many changes can be undone.
+    pub fn undo_steps(&self) -> usize {
+        self.done.len()
+    }
+
     // ---------- Slides ----------
 
     fn free_part(&mut self, dir: &str, base: &str, ext: &str) -> String {
@@ -687,7 +771,7 @@ impl Editor {
         n
     }
     fn new_rid(&mut self) -> String {
-        let used: HashSet<String> = self.pres_rels.root.elems().filter_map(|e| e.attr("Id")).collect();
+        let used = ooxml::parts::used_ids(&self.pres_rels.root);
         loop {
             let r = format!("rId{}", self.next_rid);
             self.next_rid += 1;
@@ -702,7 +786,7 @@ impl Editor {
         let (sid, show) = (self.next_sid, self.next_version);
         self.next_sid += 1;
         self.next_version += 1;
-        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, fresh: true, changed: true, show }
+        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, size: None, fresh: true, changed: true, show }
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
@@ -724,9 +808,10 @@ impl Editor {
             let xml = Tree::read(template::slide(&d.bookmarks).as_bytes()).map_err(err)?;
             let mut rels = empty_rels();
             let i = following.map_or(0, |t| t + 1).min(e.num());
-            let fresh = e.new_slide_xml(xml, Tree::read(b"<a/>").map_err(err)?, None);
+            let mut fresh = e.new_slide_xml(xml, Tree::read(b"<a/>").map_err(err)?, None);
+            // As large as the one it goes after.
+            fresh.size = e.own_size(e.size_of(following.unwrap_or(0)));
             add_rel(&mut rels, dir_of(&fresh.part), "slideLayout", &d.part, false);
-            let mut fresh = fresh;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = rels;
             }
@@ -747,11 +832,19 @@ impl Editor {
             self.q.set(&rels_path(&n), r);
         }
         self.q.set(&n, b);
+        // It shares its workbook: when it is on no slide any more it has to go too.
+        if kind.ends_with("drawingml.chart+xml") {
+            self.charts.push(n.clone());
+        }
         self.added.push((n.clone(), kind));
         Ok(n)
     }
     fn kind_of(&self, p: &str) -> Option<String> {
         let k = key(p);
+        // Those put in since it was opened are not in the list yet.
+        if let Some((_, t)) = self.added.iter().rev().find(|a| key(&a.0) == k) {
+            return Some(t.clone());
+        }
         let ext = k.rsplit('.').next().unwrap_or("");
         let t = &self.kinds.root;
         t.elems().find(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == k)).or_else(|| t.elems().find(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(ext)))).and_then(|e| e.attr("ContentType"))
@@ -785,6 +878,7 @@ impl Editor {
             let (mut xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
             xml.scope.clear();
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
+            fresh.size = d.size;
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
             if let Some(x) = fresh.x.as_deref_mut() {
@@ -874,6 +968,11 @@ impl Editor {
     }
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
+        self.free_for(i, bboxes)?;
+        self.put_boxes(i, bboxes)
+    }
+    /// The same, also for what is protected.
+    fn put_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -891,6 +990,11 @@ impl Editor {
         })
     }
     pub fn delete_shapes(&mut self, i: usize, ids: &[u32]) -> R<()> {
+        self.free_to_move(i, ids)?;
+        self.take_out(i, ids)
+    }
+    /// The same, also for what is protected: an empty placeholder that something else replaces.
+    pub fn take_out(&mut self, i: usize, ids: &[u32]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
@@ -898,7 +1002,7 @@ impl Editor {
             t.children.retain(|h| !matches!(h, Child::E(f) if ids.contains(&f.id)));
             crate::animation::prune(&mut x.0.root, &removed);
             stroke::reconnect(&mut x.0);
-            Ok(())
+            e.forget_charts(i)
         })
     }
     /// To the front or to the back, in the order they are in.
@@ -983,6 +1087,8 @@ impl Editor {
         for (id, bbox) in shapes {
             let Some(f) = t.elems().find(|e| e.id == *id) else { continue };
             let mut c = f.clone();
+            // Any other namespace may not be declared where it goes.
+            c.declare_from(&x.root, &[P, A, RNS]);
             // With its place written: on another slide the inherited one would be different.
             for s in sites_mut(&mut c) {
                 if matches!(s.local(), "sp" | "cxnSp" | "pic" | "grpSp" | "graphicFrame") && xfrm_of(s).is_none() {
@@ -1006,9 +1112,15 @@ impl Editor {
     pub fn paste(&mut self, i: usize, r: &Clip) -> R<Vec<u32>> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.load(i)?;
-        // What is not shared between slides is copied first.
+        // What is not shared between slides is copied first, if these shapes use it: the slide may
+        // have more (its notes, comments, the charts of others).
+        let mut xml = String::new();
+        r.shapes.iter().for_each(|f| f.write(&mut xml));
         let mut copies = vec![];
         for (id, x) in &r.rels {
+            if !xml.contains(&format!("=\"{}\"", ooxml::tree::escape(id))) {
+                continue;
+            }
             if !x.external && !["image", "hyperlink", "media", "video", "audio", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
                 copies.push((id.clone(), self.copy_part(&x.target)?));
             }
@@ -1067,6 +1179,10 @@ impl Editor {
                             el.set_attr("id", &n.1);
                         }
                     }
+                    if let Some(v) = Some(&*el).filter(|e| e.is("odf")).and_then(|e| e.attr("ends")) {
+                        let new = v.split(',').map(|e| e.split_once(':').and_then(|(id, k)| Some(format!("{}:{k}", numbers.iter().find(|n| n.0 == id)?.1))).unwrap_or_else(|| e.to_string()));
+                        el.set_attr("ends", &new.collect::<Vec<_>>().join(","));
+                    }
                 });
             }
             Ok(new_ones)
@@ -1124,7 +1240,7 @@ impl Editor {
         let kind = if ext == "jpg" { "image/jpeg".to_string() } else { format!("image/{ext}") };
         self.q.set(&media, b);
         self.added.push((media.clone(), kind));
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(i);
         let (aw, ah) = (w.max(1) as f32 * 0.75, h.max(1) as f32 * 0.75);
         let k = (sw * 2. / 3. / aw).min(sh * 2. / 3. / ah).min(1.);
         let (cw, ch) = (aw * k, ah * k);
@@ -1150,14 +1266,19 @@ impl Editor {
         }
         let pa = prefix(&mut x.root, A, "a");
         let f = Self::shape_mut(x, shape)?;
+        if f.is("cxnSp") && glue::attr(f, "measure").is_none() {
+            label::write_on(x, shape, &pa)?;
+        }
+        let f = Self::shape_mut(x, shape)?;
         if !f.is("sp") {
             return Err("en esta forma no se puede escribir".into());
         }
         if let Some(t) = f.child("txBody") {
             return Ok(t.id);
         }
+        let label = if label::is_connector(f) { label::BODY } else { "" };
         let pre = f.prefix().to_string();
-        let s = format!("<{pre}:txBody><{pa}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{pa}:lstStyle/><{pa}:p><{pa}:pPr algn=\"ctr\"/><{pa}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{pa}:p></{pre}:txBody>");
+        let s = format!("<{pre}:txBody><{pa}:bodyPr{label} rtlCol=\"0\" anchor=\"ctr\"/><{pa}:lstStyle/><{pa}:p><{pa}:pPr algn=\"ctr\"/><{pa}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{pa}:p></{pre}:txBody>");
         let t = x.from_text(&s);
         let id = t.id;
         let f = Self::shape_mut(x, shape)?;
@@ -1169,9 +1290,16 @@ impl Editor {
         self.load(i)?;
         let opened = (typed && body != 0).then_some((i, body));
         self.make(opened, |e| {
+            let before = e.body_of_pdf(i, shape, body);
             let x = e.touch(i)?;
             let c = Self::body(&mut x.0, shape, body)?;
             let r = with_body(&mut x.0, c, op).ok_or("el texto ya no está")?;
+            if let Ok(f) = Self::shape_mut(&mut x.0, shape) {
+                if label::is_connector(f) {
+                    label::place(f);
+                }
+            }
+            e.complete_fonts(i, shape, c, before);
             Ok((c, r))
         })
     }
@@ -1282,10 +1410,12 @@ impl Editor {
             }
         }
         self.write_designs(&mut pres, &mut pres_rels);
-        let orphans = self.orphan_designs();
+        let mut orphans = self.orphan_designs();
+        orphans.extend(self.orphan_fonts());
         // Relationships of the presentation: deleted ones out, new ones in.
         let rels_p = list_rels(&pres_rels, &pdir);
-        let remove: Vec<String> = rels_p.iter().filter(|(_, r)| r.kind == "slide" && !current.contains(&key(&r.target))).map(|r| r.0.clone()).collect();
+        let known: HashSet<String> = self.originals.iter().map(|p| key(p)).collect();
+        let remove: Vec<String> = rels_p.iter().filter(|(_, r)| r.kind == "slide" && !current.contains(&key(&r.target)) && known.contains(&key(&r.target))).map(|r| r.0.clone()).collect();
         pres_rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| remove.contains(&i))));
         // Before anything else takes their identifiers.
         for d in self.state.slides.iter().filter(|d| d.fresh) {
@@ -1299,6 +1429,7 @@ impl Editor {
             pres_rels.root.children.push(Child::E(e));
             new_ct.push((d.part.clone(), CT_SLIDE.into()));
         }
+        self.write_fonts(&mut pres, &mut pres_rels);
         // Notes master, if new notes are needed and there is none.
         let new_notes = self.state.slides.iter().any(|d| d.notes.is_some()) || self.state.notes_master.is_some();
         let mut notes_master = rels_p.values().find(|r| r.kind == "notesMaster").map(|r| r.target.clone());
@@ -1323,9 +1454,10 @@ impl Editor {
         }
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));
+        let document = self.sizes();
         for d in self.state.slides.clone() {
             // `set_attr` would confuse `id` with `r:id`.
-            let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\"/>", d.sid, d.rid));
+            let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\">{}</{pp}:sldId>", d.sid, d.rid, self.size_ext(&d, &pp, document)));
             list.children.push(Child::E(s));
             let Some((xml, rels)) = d.x.as_deref() else { continue };
             let mut rels = rels.clone();
@@ -1395,6 +1527,11 @@ impl Editor {
             aside.push((key(&n), self.q.changes.get(&key(&n)).cloned()));
             self.q.delete(&n);
         }
+        if !deleted.is_empty() || self.leads_nowhere {
+            self.without_dead_links(&current, &mut aside);
+        }
+        // If the list cannot be put right, the file is as good as it was.
+        let _ = ooxml::untyped::say_types(&mut self.q);
         let b = self.q.write().map_err(err);
         for (n, before) in aside {
             match before {

@@ -129,10 +129,52 @@ fn the_bend_of_a_connector_survives() {
 
 #[test]
 fn title_and_description_are_two_things() {
-    let page = r#"<draw:rect draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"><svg:title>Plano &amp; 1</svg:title><svg:desc>La planta</svg:desc></draw:rect><draw:line draw:name="B" svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="2cm"><svg:title>Solo título</svg:title></draw:line>"#;
+    let page = r#"<draw:rect draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"><svg:title>Plano &amp; 1</svg:title><svg:desc>La planta</svg:desc></draw:rect><draw:line draw:name="B" svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="2cm"><svg:title>Solo título</svg:title></draw:line><draw:g draw:name="G"><svg:title>Grupo</svg:title><svg:desc>Dos cosas</svg:desc><draw:rect svg:x="1cm" svg:y="5cm" svg:width="2cm" svg:height="2cm"/><draw:rect svg:x="4cm" svg:y="5cm" svg:width="2cm" svg:height="2cm"/></draw:g>"#;
     let (pptx, back) = round_trip(&odg("", "", "", page));
     let slide = part(&pptx, "ppt/slides/slide1.xml");
-    assert!(slide.contains("name=\"A\" descr=\"La planta\" title=\"Plano &amp; 1\"") && slide.contains("name=\"B\" title=\"Solo título\""), "{slide}");
+    assert!(slide.contains("name=\"A\" descr=\"La planta\" title=\"Plano &amp; 1\"") && slide.contains("name=\"B\" title=\"Solo título\"") && slide.contains("name=\"G\" descr=\"Dos cosas\" title=\"Grupo\""), "{slide}");
     let c = part(&back, "content.xml");
-    assert!(c.contains("<svg:title>Plano &amp; 1</svg:title><svg:desc>La planta</svg:desc>") && c.contains("<svg:title>Solo título</svg:title>"), "{c}");
+    assert!(c.contains("<svg:title>Plano &amp; 1</svg:title><svg:desc>La planta</svg:desc>") && c.contains("<svg:title>Solo título</svg:title>") && c.contains("<svg:title>Grupo</svg:title><svg:desc>Dos cosas</svg:desc>"), "{c}");
+}
+
+#[test]
+fn a_connector_with_a_label_stays_glued() {
+    let page = r#"<draw:rect draw:id="a" draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/><draw:rect draw:id="b" draw:name="B" svg:x="8cm" svg:y="6cm" svg:width="2cm" svg:height="2cm"/><draw:connector draw:name="C" draw:type="standard" draw:start-shape="a" draw:start-glue-point="1" draw:end-shape="b" draw:end-glue-point="3" svg:x1="3cm" svg:y1="2cm" svg:x2="8cm" svg:y2="7cm" draw:line-skew="1cm" xmlns:ro="urn:rustyoffice:odf" ro:sides=",1"><text:p>Yes</text:p></draw:connector>"#;
+    let (pptx, back) = round_trip(&odg("", "", "", page));
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide.contains(" ends=\"") && slide.contains(" sides=\",1\"") && slide.contains("fmla=\"val ") && !slide.contains("cxnSp"), "{slide}");
+    let c = part(&back, "content.xml");
+    let c = &c[c.find("<draw:connector").unwrap()..];
+    for s in ["draw:start-shape=", "draw:start-glue-point=\"1\"", "draw:end-shape=", "draw:end-glue-point=\"3\"", "draw:line-skew=\"1cm\"", "ro:sides=\",1\"", "Yes"] {
+        assert!(c.contains(s), "{s}: {c}");
+    }
+    // Without our note, an end with its point keeps the side and one without it does not.
+    let sides = |start: &str, end: &str| {
+        let p = page.replace("ro:sides=\",1\"", "").replace("draw:start-glue-point=\"1\"", start).replace("draw:end-glue-point=\"3\"", end);
+        let (pptx, back) = round_trip(&odg("", "", "", &p));
+        let (slide, c) = (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"));
+        let of = |t: &str| t.split_once("sides=\"").map(|x| x.1.split('"').next().unwrap().to_string());
+        assert_eq!(of(&slide), of(&c));
+        of(&slide)
+    };
+    let (one, three) = ("draw:start-glue-point=\"1\"", "draw:end-glue-point=\"3\"");
+    assert_eq!(sides(one, three), None);
+    assert_eq!(sides(one, "").as_deref(), Some("1,"));
+    assert_eq!(sides("", "").as_deref(), Some(","));
+}
+
+#[test]
+fn a_drawing_to_scale() {
+    let page = r#"<draw:measure draw:name="M" svg:x1="2cm" svg:y1="9cm" svg:x2="8cm" svg:y2="9cm"><text:p/></draw:measure>"#;
+    let pptx = to_pptx(&odg("", "", "", page)).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(pptx).unwrap();
+    let pres = String::from_utf8(q.part("ppt/presentation.xml").unwrap()).unwrap();
+    assert!(!pres.contains("scale="), "{pres}");
+    q.set("ppt/presentation.xml", pres.replace("</p:presentation>", "<p:extLst><p:ext uri=\"urn:rustyoffice:odf\"><ro:layers xmlns:ro=\"urn:rustyoffice:odf\" scale=\"1:100 m\"/></p:ext></p:extLst></p:presentation>").into_bytes());
+    let back = from_pptx_drawing(&q.write().unwrap()).unwrap().bytes;
+    let (c, s) = (part(&back, "content.xml"), part(&back, "settings.xml"));
+    assert!(c.contains("draw:unit=\"m\"") && c.contains(">6.00<") && c.contains(">m<"), "{c}");
+    assert!(s.contains("\"ScaleDenominator\" config:type=\"int\">100<"), "{s}");
+    let again = to_pptx(&back).unwrap().bytes;
+    assert!(part(&again, "ppt/presentation.xml").contains("scale=\"1:100 m\""));
 }

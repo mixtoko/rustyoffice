@@ -42,7 +42,7 @@ fn for_slides(c: &Change) -> Option<TextFormat> {
         Change::Caps(n) => TextFormat::Caps(n),
         Change::Spacing(p) => TextFormat::Spacing(p),
         // They do not exist here, and are not offered.
-        Change::Raise(_) | Change::Hidden(_) => return None,
+        Change::Raise(_) | Change::Hidden(_) | Change::Overline(_) => return None,
     })
 }
 
@@ -57,6 +57,7 @@ impl SlidesView {
             italic: g.italic,
             underline: g.line,
             underline_color: g.line_color,
+            overline: None,
             strike: if g.double_strike { 2 } else { g.strike as u8 },
             color: Some(g.color),
             fill: g.fill,

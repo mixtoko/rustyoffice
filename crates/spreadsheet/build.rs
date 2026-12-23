@@ -25,7 +25,7 @@ fn main() {
     let en = read("en");
     let names: Vec<&str> = entries(&en).map(|e| e.0).collect();
     let mut index = String::from("const PACKED: &[(&str, &[u8])] = &[\n");
-    for code in ["en", "fr", "de", "it", "pt", "pt-BR", "ca"] {
+    for code in ["en", "fr", "de", "it", "pt", "pt-BR", "ca", "gl", "eu", "nl", "pl"] {
         println!("cargo:rerun-if-changed=src/help/{code}.txt");
         let text = read(code);
         let map: HashMap<&str, (&str, &str)> = entries(&text).collect();

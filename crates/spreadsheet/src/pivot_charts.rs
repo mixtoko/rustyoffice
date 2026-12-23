@@ -1,8 +1,9 @@
 //! Pivot charts: a chart made from a pivot table, which follows it when its fields change or it is
 //! refreshed. In the file the chart says so with `pivotSource`.
 use crate::edit::{err, Editor, R};
+use crate::edit_chart::{chart_of_pivot, with_series};
 use crate::pivot::Definition;
-use crate::{Content, Range, Workbook};
+use crate::{Content, Range, Sheet, Workbook};
 use ooxml::tree::Child;
 
 const NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
@@ -12,20 +13,27 @@ const PIVOT_OPTIONS: &str = "{781A3756-C4B2-4CAC-9D66-4F8BD8637D16}";
 /// Order of the children of `chartSpace`.
 const SPACE: &[&str] = &["date1904", "lang", "roundedCorners", "AlternateContent", "style", "clrMapOvr", "pivotSource", "protection", "chart", "spPr", "txPr", "externalData", "printSettings", "userShapes", "extLst"];
 
-/// What the chart plots of the table: without the grand totals and the row over the column
-/// labels.
-fn plotted(at: Range, d: &Definition) -> Range {
-    let mut r = at;
-    if !d.columns.is_empty() && r.f1 > r.f0 + 1 {
-        r.f0 += 1;
-    }
-    if d.total_rows && !d.rows.is_empty() && r.f1 > r.f0 + 1 {
+/// What the chart plots of the table: the row with the names of the series and those of the data,
+/// and its columns, from that of the names of the points. Without totals nor subtotals of columns.
+/// `data` is where the data starts, from the corner of the table.
+fn plotted(h: &Sheet, at: Range, d: &Definition, data: (u32, u32)) -> (Range, Vec<u32>) {
+    let (f, c) = (at.f0 + data.0.clamp(1, at.f1 - at.f0 + 1), at.c0 + data.1.clamp(1, at.c1 - at.c0 + 1));
+    let mut r = Range { f0: f - 1, c0: c - 1, ..at };
+    if d.total_rows && !d.rows.is_empty() && r.f1 > f {
         r.f1 -= 1;
     }
-    if d.total_columns && !d.columns.is_empty() && r.c1 > r.c0 + 1 {
-        r.c1 -= 1;
+    let n = d.values.len().max(1) as u32;
+    if d.total_columns && !d.columns.is_empty() && r.c1 >= c + n {
+        r.c1 -= n;
     }
-    r
+    // A subtotal has nothing in the row of the innermost field.
+    let names = r.f0.saturating_sub((n > 1) as u32);
+    let mut own: Vec<u32> = (c..=r.c1).filter(|x| d.columns.len() < 2 || h.cell(names, x - (x - c) % n).is_some_and(|x| x.kind != crate::Kind::Blank)).collect();
+    if own.is_empty() {
+        own = (c..=r.c1).collect();
+    }
+    own.insert(0, r.c0);
+    (r, own)
 }
 
 /// Whether that kind of chart can plot a pivot table: all but those of points (scatter,
@@ -81,11 +89,18 @@ impl Editor {
         let part = l.sheets[i].pivot_parts.get(k).cloned().ok_or("No se encuentra la tabla dinámica")?;
         self.package.xml(&part).map_err(err)?.attr("name").map(String::from).ok_or_else(|| "La tabla dinámica no tiene nombre".into())
     }
+    /// Where the data of pivot table `k` starts, from its corner.
+    fn pivot_data(&mut self, l: &Workbook, i: usize, k: usize, d: &Definition) -> R<(u32, u32)> {
+        let part = l.sheets[i].pivot_parts.get(k).cloned().ok_or("No se encuentra la tabla dinámica")?;
+        let x = self.package.xml(&part).map_err(err)?;
+        let first = |a: &str, or: usize| x.child("location").and_then(|q| q.num::<u32>(a)).unwrap_or(or as u32);
+        Ok((first("firstDataRow", 1 + d.columns.len()), first("firstDataCol", d.rows.len().max(1))))
+    }
     /// Keeps the buttons of pivot table `k` as its fields are now.
     fn note_buttons(&mut self, l: &mut Workbook, i: usize, k: usize, name: &str, d: &Definition) {
         let names = crate::pivot::fields(l, d);
         let f = |x: &usize| names.get(*x).cloned().unwrap_or_default();
-        let mut v: Vec<String> = d.values.iter().map(|x| crate::labels::label_for(x.1.name(), &f(&x.0))).collect();
+        let mut v: Vec<String> = crate::pivot::titles(l, d);
         v.extend(d.rows.iter().chain(&d.columns).chain(&d.filters).map(f));
         let part = l.sheets[i].pivot_parts[k].clone();
         let h = std::sync::Arc::make_mut(&mut l.sheets[i]);
@@ -102,12 +117,15 @@ impl Editor {
         if !suits(kind) {
             return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
         }
+        self.takes_charts(l, i)?;
         let name = self.pivot_name(l, i, k)?;
         let source = format!("{}!{name}", crate::functions::quote_sheet(&l.sheets[i].name));
-        let r = plotted(at, &d);
+        let data = self.pivot_data(l, i, k, &d)?;
+        let (r, columns) = plotted(&l.sheets[i], at, &d, data);
+        let g = chart_of_pivot(l, &l.sheets[i], r, &columns, kind)?;
         self.whole(l, (i, r), |s, l| {
             s.note_buttons(l, i, k, &name, &d);
-            let o = s.unrecorded(|s| s.insert_chart(l, i, r, kind))?;
+            let o = s.unrecorded(|s| s.add_chart(l, i, r, &g))?;
             let part = s.chart_part(l, i, o)?;
             ooxml::parts::edit(&mut s.package, &part, |a| {
                 let pre = a.root.prefix().to_string();
@@ -169,7 +187,8 @@ impl Editor {
         }
         let name = self.pivot_name(l, i, k)?;
         let d = self.read_pivot(l, i, k)?;
-        let r = plotted(l.sheets[i].pivots[k], &d);
+        let data = self.pivot_data(l, i, k, &d)?;
+        let (r, columns) = plotted(&l.sheets[i], l.sheets[i].pivots[k], &d, data);
         self.note_buttons(l, i, k, &name, &d);
         let here = l.sheets[i].name.clone();
         let mut found = vec![];
@@ -178,7 +197,7 @@ impl Editor {
                 let Content::Chart(g) = &x.content else { continue };
                 let Some((n, sheet)) = g.pivot.as_deref().map(source_name) else { continue };
                 if n.eq_ignore_ascii_case(&name) && sheet.is_none_or(|s| s.eq_ignore_ascii_case(&here)) {
-                    found.push((j, o, crate::edit_chart::with_data(l, g, i, r, None)?));
+                    found.push((j, o, with_series(g, chart_of_pivot(l, &l.sheets[i], r, &columns, ooxml::chart::preset::kind_of(g))?)));
                 }
             }
         }
@@ -192,13 +211,41 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pivot::Function;
+    use crate::pivot::{Data, Function};
 
     #[test]
     fn names_of_the_source() {
         assert_eq!(source_name("[Libro1.xlsx]Hoja 1!Tabla"), ("Tabla", Some("Hoja 1".to_string())));
         assert_eq!(source_name("'Mi ''hoja'''!T"), ("T", Some("Mi 'hoja'".to_string())));
         assert_eq!(source_name("T"), ("T", None));
+    }
+
+    /// By years and months, without the totals nor the row of the years.
+    #[test]
+    fn groups_of_columns() {
+        let mut q = crate::blank::template("Datos");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let rows = [["Código", "Año", "Mes", "Ventas"], ["7", "2025", "ene", "1"], ["7", "2025", "feb", "2"], ["8", "2026", "ene", "3"], ["8", "2026", "mar", "4"]];
+        e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+        let mut d = Definition::fresh(0, Range::read("A1:D5").unwrap());
+        (d.rows, d.columns, d.values) = (vec![0], vec![1, 2], vec![Data::new(3, Function::Sum)]);
+        let series = |l: &Workbook, i: usize| match &l.sheets[0].objects[i].content {
+            Content::Chart(g) => g.series().map(|s| (s.name.clone(), s.categories.clone(), s.values.clone())).collect::<Vec<_>>(),
+            _ => panic!(),
+        };
+        let (j, _) = e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 0, 5)).unwrap();
+        let o = e.insert_pivot_chart(&mut l, 0, j, 0).unwrap();
+        let v = series(&l, o);
+        assert_eq!(v.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["ene", "feb", "ene", "mar"]);
+        assert_eq!((&v[0].1[..], &v[0].2[..]), (&["7".to_string(), "8".into()][..], &[Some(1.), None][..]));
+        // Two values: one series for each, in each month. The years alone, which are numbers.
+        d.values.push(Data::new(3, Function::Count));
+        e.change_pivot(&mut l, 0, j, &d).unwrap();
+        assert_eq!(series(&l, o).len(), 8);
+        (d.columns, d.values) = (vec![1], vec![Data::new(3, Function::Sum)]);
+        e.change_pivot(&mut l, 0, j, &d).unwrap();
+        assert_eq!(series(&l, o).iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["2025", "2026"]);
     }
 
     #[test]
@@ -209,7 +256,7 @@ mod tests {
         let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"], ["Norte", "5"]];
         e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
         let mut d = Definition::fresh(0, Range::read("A1:B4").unwrap());
-        (d.rows, d.values) = (vec![0], vec![(1, Function::Sum)]);
+        (d.rows, d.values) = (vec![0], vec![Data::new(1, Function::Sum)]);
         let (j, _) = e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 0, 4)).unwrap();
         let o = e.insert_pivot_chart(&mut l, 0, j, 0).unwrap();
         let g = |l: &Workbook| match &l.sheets[0].objects[o].content {

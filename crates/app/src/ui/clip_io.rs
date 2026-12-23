@@ -155,6 +155,10 @@ impl App {
         if !shapes && !text.is_none_or(just_a_link) {
             return false;
         }
+        let here = matches!(self.view(), Some(View::Word(_) | View::Sheet(_)));
+        if shapes && here && c.read(clip::SHAPES).is_some_and(|b| self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
+            return true;
+        }
         match c.image() {
             Some(b) => {
                 self.values_only = false;
@@ -163,6 +167,24 @@ impl App {
             }
             None => false,
         }
+    }
+    /// Shapes copied in RustyImpress or RustyDraw, as shapes in the line of the text. False if some
+    /// of them cannot be: then they go as a picture, whole.
+    fn paste_drawing(&mut self, b: &[u8]) -> bool {
+        use document::edit::NewGraphic;
+        if !matches!(self.view(), Some(View::Word(_))) {
+            return false;
+        }
+        let Some(q) = clip::guarded(|| presentation::edit::Editor::clip_as_drawing(b).ok()) else { return false };
+        if self.prepare_word().is_err() {
+            return false;
+        }
+        let Some(room) = self.tabs.get(self.current).and_then(|p| if let View::Word(v) = &p.view { v.editor() } else { None }).map(|e| e.room_in_line().map(|v| (v * 12700.) as i64)) else { return false };
+        let Some(d) = clip::guarded(|| odf::slides::to_writer::for_writer(&q, room[0], room[1]).ok()) else { return false };
+        let pictures = d.pictures.into_iter().map(|p| (p.data, p.ext, p.kind)).collect();
+        let g = NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, names: odf::slides::to_writer::NAME };
+        self.edit_word(|e, s| e.insert_graphic(s, &g));
+        true
     }
     /// A table from another program (spreadsheet, web page, RustyWriter) goes into cells with
     /// its values and format; what was copied here keeps its own way (formulas, paste special).
@@ -175,6 +197,10 @@ impl App {
             }
         }
         if !c.has(clip::HTML) {
+            // Copied from a slide, a chart has some text to tell it apart.
+            if text.is_some() && !self.values_only && c.has(clip::SHAPES) {
+                return c.read(clip::SHAPES).is_some_and(|b| self.paste_chart(&b) || self.paste_sheet_drawing(&b));
+            }
             return text.is_none() && self.paste_picture_from(None, c);
         }
         let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) else { return false };
@@ -252,22 +278,24 @@ impl App {
 
     /// Ctrl+C on a chart or picture of a sheet: the picture as it is, or the chart drawn.
     pub(super) fn copy_sheet_object(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
-        let fonts = &mut self.fonts;
-        let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
-        let i = v.selected?;
-        let h = v.sheet()?;
-        let o = h.objects.get(i)?;
-        let [_, _, w, hh] = ::spreadsheet::objects::bbox(&h, &o.anchor);
-        let r: Arc<dyn Render> = match &o.content {
-            ::spreadsheet::Content::Image(d) => Arc::new(Image(d.clone())),
-            ::spreadsheet::Content::Chart(g) => {
-                let (w, hh) = (w as f32, hh as f32);
-                let commands = render::charts::draw(&v.workbook.drawn_chart(g, v.idx), 0., 0., w, hh, fonts);
-                Arc::new(Picture { commands, area: [0., 0., w, hh], ppi: 96. })
+        if self.chart_in_sheet() {
+            self.copy_sheet_chart()?;
+            if cut {
+                self.sheet_cmd(Action::RemoveObject);
             }
-            _ => return Some(None),
+            return Some(Some(WindowCommand::Copy(String::new())));
+        }
+        let v = self.sheet_view()?;
+        let i = v.selected?;
+        let picture = match &v.sheet()?.objects.get(i)?.content {
+            ::spreadsheet::Content::Image(d) => Some(d.data.clone()),
+            _ => None,
         };
-        self.outgoing = Some(r);
+        match picture {
+            Some(d) => self.offer(Image(d)),
+            None if self.copy_sheet_shape(i, cut) => {}
+            None => return Some(None),
+        }
         if cut {
             self.sheet_cmd(Action::RemoveObject);
         }
@@ -278,8 +306,10 @@ impl App {
 impl App {
     /// Ctrl+C on a picture chosen in RustyWriter: the picture, not the (empty) text selection.
     pub(super) fn copy_writer_object(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
-        let (b, _) = self.selected_image()?;
-        self.outgoing = Some(Arc::new(Image(Arc::new(b))));
+        if !self.copy_writer_chart() {
+            let (b, _) = self.selected_image()?;
+            self.outgoing = Some(Arc::new(Image(Arc::new(b))));
+        }
         if cut {
             self.make(Action::WriterLayout(super::writer_layout::Am::DeleteObject));
         }

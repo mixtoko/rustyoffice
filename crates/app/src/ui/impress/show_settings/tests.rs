@@ -110,3 +110,47 @@ fn rehearsal_records_the_time_of_each_slide() {
     let e = b.app.slides().unwrap().editor.as_mut().unwrap();
     assert_eq!((e.advance(0), e.advance(1)), (None, None));
 }
+
+#[test]
+fn a_kiosk_only_moves_by_itself_and_starts_again() {
+    let mut b = four();
+    b.app.make(Action::Impress(Op::Extra(OpX::ShowSettings)));
+    b.app.dialog_action(Act::Toggle(KIOSK));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(RESTART, "0");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+    b.app.dialog.as_mut().unwrap().set(RESTART, "30");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let s = settings(&mut b);
+    assert_eq!((s.kiosk, s.looping), (Some(30_000), true));
+
+    b.app.key(Key::F5, Mods::default(), None);
+    let mut px = vec![0u32; 320 * 180];
+    let mut paint = |b: &mut Bench| b.app.paint_show(&mut Canvas::new(&mut px, 320, 180), 320, 180, 1.);
+    paint(&mut b);
+    let place = |b: &Bench| b.app.show.as_ref().map(|p| p.i);
+    for k in [Key::Right, Key::Enter, Key::Char(' '), Key::End, Key::Char('b')] {
+        b.app.key(k, Mods::default(), None);
+    }
+    b.app.show_click(100., 100.);
+    b.app.show_wheel(1.);
+    b.app.show_right_click(100., 100.);
+    let p = b.app.show.as_ref().unwrap();
+    assert!((p.i, p.click) == (0, 0) && p.menu.is_none() && p.screen.is_none());
+    // Taken by a link to the third slide and left there.
+    b.app.go_to_show_slide(2);
+    paint(&mut b);
+    assert_eq!(place(&b), Some(2));
+    assert!(b.app.show.as_ref().unwrap().abandoned_at().is_some());
+    paint(&mut b);
+    assert_eq!(place(&b), Some(2));
+    let p = b.app.show.as_mut().unwrap();
+    p.arrival.as_mut().unwrap().1 -= Duration::from_secs(31);
+    p.extra.used = None;
+    paint(&mut b);
+    assert_eq!(place(&b), Some(0));
+    b.app.key(Key::Esc, Mods::default(), None);
+    assert!(b.app.show.is_none());
+}

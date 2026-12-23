@@ -1,5 +1,6 @@
 //! Commands of a sheet that change many cells at once, and what its view shows: the menus and
 //! dialogs over `spreadsheet::sheet_extras`.
+use ooxml::light_sort::LightSort as _;
 use super::calc_tools::CalcAct;
 use super::dialog::form::{Form, Item, Values};
 use super::dialog::Act;
@@ -131,7 +132,7 @@ impl App {
     fn names_menu(&self) -> Vec<bar::Choice> {
         let Some(View::Sheet(v)) = self.view() else { return vec![] };
         let mut names: Vec<(usize, &::spreadsheet::Name)> = v.workbook.names.iter().enumerate().filter(|(k, n)| *k <= u16::MAX as usize && !n.name.starts_with('_') && n.sheet.is_none_or(|s| s == v.idx)).collect();
-        names.sort_by_key(|n| n.1.name.to_lowercase());
+        names.light_sort_by_key(|n| n.1.name.to_lowercase());
         names.truncate(MAX_NAMES);
         names.into_iter().map(|(k, n)| op(n.name.clone(), "", order(More::Name(k as u16)))).collect()
     }
@@ -203,7 +204,7 @@ impl App {
         let mut names = vec![crate::lang::tr("Todas las hojas").to_string()];
         names.extend(from.sheets.iter().map(|h| h.name.clone()));
         let one = from.sheets.len() == 1;
-        let items = vec![Item::Choice(1, "Hoja", names, one as usize), Item::Note("Con sus fórmulas y formatos, detrás de la hoja actual.")];
+        let items = vec![Item::Choice(1, crate::lang::trc("menú", "Hoja"), names, one as usize), Item::Note("Con sus fórmulas y formatos, detrás de la hoja actual.")];
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let which: Vec<usize> = match v.choice(1) {
                 0 => (0..from.sheets.len()).collect(),

@@ -1,4 +1,6 @@
 //! PPTX to the model.
+use ooxml::light_sort::LightSort as _;
+use super::language::Lang;
 use super::model::*;
 use super::Zip;
 use ooxml::theme::Theme;
@@ -36,8 +38,13 @@ struct Reader<'z, 'b> {
     default: Option<Node>,
     shapes: usize,
     charts: crate::chart::Budget,
+    diagrams: ooxml::smartart::Budget,
     /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
     hatch_actual: Option<String>,
+    /// The fill of the group being read, for the shapes that take it (`a:grpFill`).
+    group_fill: Option<Fill>,
+    /// The box of that group.
+    group_box: Rect,
     /// The part of each slide, for the links to them.
     slide_parts: Vec<String>,
     /// Table styles of the file.
@@ -47,7 +54,7 @@ struct Reader<'z, 'b> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), hatch_actual: None, slide_parts: vec![], table_styles: None, area: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -57,20 +64,20 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     (l.p.width, l.p.height) = (size("cx", 12_192_000), size("cy", 6_858_000));
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
+    l.p.scale = super::extras::read_scale(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
     l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
-    if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
-        l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
-        l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
-    }
-    let ids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| pres.rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
+    let (core, own) = (l.z.read("docProps/core.xml"), l.z.read(ooxml::custom::PART));
+    l.p.about = crate::text::properties::Data::of_parts(core.as_deref(), own.as_deref());
+    let (ids, sizes): (Vec<String>, Vec<_>) = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| Some((pres.rels.get(s.rel("id")?)?.target.clone(), super::page_sizes::from_pptx(s)))).take(5000).unzip();
     l.slide_parts = ids.clone();
     l.table_styles = l.of_kind(&pres, "tableStyles");
     // One ODP master for each layout in use, and one for each master without slides.
     let mut layouts: Vec<String> = vec![];
     let mut masters: Vec<String> = vec![];
     let mut repeats = ooxml::Repeats::default();
+    let mut let_go = std::collections::HashSet::new();
     for d in &ids {
         let part = if repeats.too_many(d) { None } else { l.part(d) };
         let Some(s) = part else {
@@ -93,7 +100,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         let c = l.layers(Some(s.clone()), &layout);
         let mut lam = l.slide(&c, master);
         let mut parts: Vec<String> = s.rels.values().filter(|r| r.kind == "comments" && !r.external).map(|r| r.target.clone()).collect();
-        parts.sort_unstable();
+        parts.light_sort();
         for d in parts {
             let who: Vec<_> = ["commentAuthors", "authors"].into_iter().filter_map(|k| l.of_kind(&pres, k)).flat_map(|a| super::comments::authors(&a.node)).collect();
             if let Some(c) = l.part(&d) {
@@ -101,6 +108,13 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
             }
         }
         l.p.slides.push(lam);
+        // Nobody else looks at them, and all together they may be many times the file. One that is
+        // read again is kept: thousands of slides could share it.
+        for r in s.rels.values().filter(|r| matches!(r.kind.as_str(), "notesSlide" | "comments")).map(|r| &r.target).chain([d]) {
+            if let_go.insert(r.clone()) {
+                l.parts.remove(r);
+            }
+        }
     }
     let all: Vec<String> = pres.node.child("sldMasterIdLst").into_iter().flat_map(|x| x.all_items("sldMasterId")).filter_map(|s| pres.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(200).collect();
     // The one a presentation without slides or with damaged ones would get is made below.
@@ -124,8 +138,15 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if l.p.masters.is_empty() {
         l.p.masters.push(Master { name: "Predeterminado".into(), body: vec![Level::default(); 9], ..Default::default() });
     }
+    let document = (l.p.width, l.p.height);
+    for (s, size) in l.p.slides.iter_mut().zip(sizes) {
+        s.size = size.filter(|t| *t != document);
+    }
     if l.p.slides.is_empty() {
         l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
+    }
+    for (s, name) in l.p.slides.iter_mut().zip(sections(&pres.node)) {
+        s.section = name;
     }
     // Slide show settings, with the slides by their relationship ids as read above.
     let rids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
@@ -134,7 +155,16 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if let Some(m) = l.of_kind(&pres, "notesMaster") {
         l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
     }
+    super::language::settle(&mut l.p);
     Ok(l.p)
+}
+
+/// The alternative text and the title of a shape or group, from its `cNvPr`.
+fn labels(c: Option<&Node>, f: &mut Shape) {
+    f.description = c.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
+    if let Some(t) = c.and_then(|c| c.attr("title")).filter(|t| !t.trim().is_empty()) {
+        f.extras.push(("title".into(), t.to_string()));
+    }
 }
 
 /// Theme with the colours in the order given by the master's colour map.
@@ -147,6 +177,7 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
             }
         }
     }
+    r.unmapped = t.colors.first_chunk().copied();
     r
 }
 
@@ -263,10 +294,12 @@ impl<'z, 'b> Reader<'z, 'b> {
         let f = n.children.iter().find(|h| matches!(&*h.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill"))?;
         Some(match &*f.name {
             "noFill" => Fill::Nothing,
+            // That of the group it is in; LibreOffice gives it to each shape too.
+            "grpFill" => self.group_fill.clone().unwrap_or(Fill::Nothing),
             "solidFill" => Fill::Solid(color(&c.theme, f, ph)?),
             "gradFill" => {
                 let mut stops: Vec<(f32, Color)> = f.child("gsLst").into_iter().flat_map(|l| l.all_items("gs")).take(50).filter_map(|g| Some(((g.num::<f32>("pos").unwrap_or(0.) / 100_000.).clamp(0., 1.), color(&c.theme, g, ph)?))).collect();
-                stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+                stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
                 if stops.is_empty() {
                     return None;
                 }
@@ -277,7 +310,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
                     ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
                 };
-                Fill::Gradient(Gradient { stops, angle, radial, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
+                Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
                 let m = f.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(rels, i))?;
@@ -295,10 +328,17 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let exact = self.hatch_actual.take();
                 match super::hatch::from_pattern(f.attr("prst").unwrap_or(""), fg, bg, exact.as_deref()) {
                     Some(h) => Fill::Trama(h),
-                    None => {
-                        self.p.warnings.insert("las tramas de relleno se ven como color liso".into());
-                        Fill::Solid(fg)
-                    }
+                    None => match self.z.pattern(f.attr("prst").unwrap_or(""), fg.rgb, bg.map(|c| c.rgb)) {
+                        Some(name) => {
+                            let own = self.z.natural_size(&name);
+                            let tile = Node::read(render::pattern::TILE.as_bytes()).ok().map(|t| super::pictures::from_pptx(&t, own));
+                            Fill::Image { middle: self.p.middle(&name), tile, alpha: fg.alpha }
+                        }
+                        None => {
+                            self.p.warnings.insert("las tramas de relleno se ven como color liso".into());
+                            Fill::Solid(fg)
+                        }
+                    },
                 }
             }
             _ => return None,
@@ -307,16 +347,23 @@ impl<'z, 'b> Reader<'z, 'b> {
 
     fn line(&self, ln: &Node, c: &Layers, ph: Option<u32>) -> Option<Line> {
         if ln.child("noFill").is_some() {
-            return Some(Line { color: None, width: 0, dash: DashStyle::Solid, begin: None, end: None });
+            return Some(Line::default());
         }
         let col = ln.child("solidFill").and_then(|f| color(&c.theme, f, ph)).or_else(|| ln.path(&["gradFill", "gsLst", "gs"]).and_then(|g| color(&c.theme, g, ph)));
         let dash = match ln.child("prstDash").and_then(|d| d.attr("val")) {
-            Some("sysDot" | "dot") => DashStyle::Point,
-            Some("dash" | "sysDash") => DashStyle::Dash,
-            Some("dashDot" | "sysDashDot" | "lgDashDot" | "lgDashDotDot" | "sysDashDotDot") => DashStyle::DashDot,
-            Some("lgDash") => DashStyle::LongDash,
-            _ => DashStyle::Solid,
+            Some(n) => DASHES.iter().find(|d| d.1 == n).map_or(DashStyle::Solid, |d| d.0),
+            None => ln.child("custDash").map_or(DashStyle::Solid, custom_dash),
         };
+        let size = |k: &str| {
+            let one = |a: &str| match ln.child(k).and_then(|e| e.attr(a)) {
+                Some("sm") => -1,
+                Some("lg") => 1,
+                _ => 0,
+            };
+            [one("w"), one("len")]
+        };
+        let cap = ln.attr("cap").and_then(|c| CAPS.iter().position(|x| x.0 == c)).map(|c| c as u8);
+        let join = JOINS.iter().position(|j| ln.child(j).is_some()).map(|j| j as u8);
         let arrowhead = |k: &str| {
             Some(match ln.child(k)?.attr("type")? {
                 "triangle" => ArrowHead::Triangle,
@@ -327,10 +374,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                 _ => return None,
             })
         };
-        if col.is_none() && ln.attr("w").is_none() && arrowhead("headEnd").is_none() && arrowhead("tailEnd").is_none() && ln.child("prstDash").is_none() {
+        if col.is_none() && ln.attr("w").is_none() && arrowhead("headEnd").is_none() && arrowhead("tailEnd").is_none() && ln.child("prstDash").or(ln.child("custDash")).is_none() {
             return None;
         }
-        Some(Line { color: Some(col.unwrap_or(Color::from_rgb(0))), width: ln.num::<i64>("w").unwrap_or(9525).clamp(0, 20_116_800), dash, begin: arrowhead("headEnd"), end: arrowhead("tailEnd") })
+        Some(Line { color: Some(col.unwrap_or(Color::from_rgb(0))), width: ln.num::<i64>("w").unwrap_or(9525).clamp(0, 20_116_800), dash, begin: arrowhead("headEnd"), end: arrowhead("tailEnd"), heads: [size("headEnd"), size("tailEnd")], cap, join })
     }
 
     /// Theme fill or line by its index (`fillRef`, `lnRef`, `bgRef`).
@@ -400,7 +447,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         for (layer, allowed) in [(c.master.clone(), show_master_shapes), (c.layout.clone(), true)] {
             let Some(layer) = layer.filter(|_| allowed) else { continue };
             if let Some(a) = layer.node.path(&["cSld", "spTree"]) {
-                let only = Layers { slide: None, layout: if Rc::ptr_eq(&layer, c.layout.as_ref().unwrap_or(&layer)) && c.layout.is_some() { c.layout.clone() } else { None }, master: c.master.clone(), theme: c.theme.clone(), format: c.format.clone() };
+                let only = Layers { slide: Some(layer.clone()), layout: if Rc::ptr_eq(&layer, c.layout.as_ref().unwrap_or(&layer)) && c.layout.is_some() { c.layout.clone() } else { None }, master: c.master.clone(), theme: c.theme.clone(), format: c.format.clone() };
                 self.tree(a, &layer, &only, &mut shapes, Step::default(), 0, true);
             }
         }
@@ -417,8 +464,12 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let mut f = f;
                     f.placeholder = Some(Bookmark { class: k, idx: None });
                     f.empty = !matches!(k, Class::Date | Class::Footer | Class::Number);
+                    if let Some(t) = &mut f.text {
+                        // As with the styles below: other programs do not know the font of PowerPoint.
+                        super::table_style::each_letter(t, |l| _ = l.font.get_or_insert_with(|| c.theme.minor.clone()));
+                    }
                     if f.empty {
-                        f.text = f.text.map(|t| Body { paragraphs: vec![], ..t });
+                        f.text.iter_mut().for_each(|t| t.paragraphs.clear());
                     }
                     master_def.shapes.insert(0, f);
                 }
@@ -458,6 +509,15 @@ impl<'z, 'b> Reader<'z, 'b> {
         master_def.subtitle = levels(bs, &ext_s, 0, c, self);
         let def = self.default.clone();
         master_def.other = levels(def.as_ref(), &[os.cloned()], 0, c, self);
+        // What nobody says is that of PowerPoint, which other programs do not know.
+        let master = &mut master_def;
+        for n in [&mut master.title, &mut master.subtitle, &mut master.other].into_iter().chain(&mut master.body) {
+            n.end.font.get_or_insert_with(|| c.theme.minor.clone());
+            n.end.size.get_or_insert(18.);
+            if n.end.color.is_none() {
+                n.end.color = c.theme.by_name("tx1").map(Color::from_rgb);
+            }
+        }
         master_def
     }
 
@@ -470,6 +530,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         if let Some(a) = s.node.path(&["cSld", "spTree"]) {
             self.tree(a, &s, c, &mut l.shapes, Step::default(), 0, false);
+            super::glue::from_sites(&mut l.shapes);
         }
         let master_def = self.p.masters.get(master).cloned().unwrap_or_default();
         for f in &mut l.shapes {
@@ -479,6 +540,10 @@ impl<'z, 'b> Reader<'z, 'b> {
         let two = s.node.all_items("AlternateContent").map(|a| ["Choice", "Fallback"].map(|k| a.child(k).and_then(|f| f.child("transition")))).find(|v| v.iter().any(Option::is_some));
         if let Some(t) = s.node.child("transition").or_else(|| two.and_then(|v| v[1].or(v[0]))) {
             l.transition = transition(t);
+            let fancy = t.children.iter().chain(two.and_then(|v| v[0]).into_iter().flat_map(|t| &t.children)).any(|e| !known_transition(&e.name));
+            if fancy {
+                self.p.warnings.insert("algunas transiciones se cambian por un fundido".into());
+            }
             let dur = two.and_then(|v| v[0]).and_then(|t| t.num::<u32>("dur"));
             let snd = [Some(t), two.and_then(|v| v[0])].into_iter().flatten().find_map(|t| t.child("sndAc")?.child("stSnd")?.child("snd"));
             if let Some((snd, k)) = snd.and_then(|e| Some((e, self.sound(&s.rels, e.rel("embed")?, e.attr("name").unwrap_or_default())?))) {
@@ -490,12 +555,16 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         let (animaciones, approx) = super::animations::from_pptx(&s.node, &mut Effects { r: self, rels: &s.rels, theme: &c.theme });
         l.animations = animaciones;
+        super::media::set_plays(&mut l.shapes, &super::media::plays(&s.node));
         if approx {
             self.p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
         if let Some(n) = self.of_kind(&s, "notesSlide") {
-            let cn = Layers { slide: None, layout: None, master: None, theme: c.theme.clone(), format: c.format.clone() };
+            let cn = Layers { slide: Some(n.clone()), layout: None, master: None, theme: c.theme.clone(), format: c.format.clone() };
             if let Some(a) = n.node.path(&["cSld", "spTree"]) {
+                if a.children.iter().any(|s| ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"].iter().any(|k| s.is(k)) && placeholder_of(s).is_none()) {
+                    self.p.warnings.insert("las formas dibujadas en las páginas de notas se pierden".into());
+                }
                 for sp in a.all_items("sp").filter(|sp| placeholder_of(sp).is_some_and(|m| m.2 == "body")) {
                     if let Some(tx) = sp.child("txBody") {
                         let b = self.body(tx, &cn, None, false, None, &[]);
@@ -525,7 +594,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     }
                 }
                 "graphicFrame" => {
-                    if let Some(f) = self.frame(s, part, c, step) {
+                    if let Some(f) = self.frame(s, part, c, step, depth) {
                         o.push(f);
                     }
                 }
@@ -538,16 +607,27 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let (sx, sy) = (if cw > 0. { ew / cw } else { 1. }, if ch > 0. { eh / ch } else { 1. });
                     let interior = Step { sx: sx * step.sx, sy: sy * step.sy, dx: step.dx + step.sx * (ox - cx * sx), dy: step.dy + step.sy * (oy - cy * sy) };
                     let mut children = vec![];
+                    let fill = s.child("grpSpPr").and_then(|p| self.fill(p, c, &part.rels, None));
+                    let place = |v: f64, k: f64, d: f64| super::read_odp::emu(v * k + d);
+                    let all = Rect { x: place(ox, step.sx, step.dx), y: place(oy, step.sy, step.dy), w: place(ew, step.sx, 0.), h: place(eh, step.sy, 0.), ..bbox(x) };
+                    // Its fill may be that of the group it is in.
+                    let own = s.path(&["grpSpPr", "grpFill"]).is_none();
+                    let outer = (std::mem::replace(&mut self.group_fill, fill), self.group_box);
+                    if own {
+                        self.group_box = all;
+                    }
                     self.tree(s, part, c, &mut children, interior, depth + 1, from_master);
+                    (self.group_fill, self.group_box) = outer;
                     if children.is_empty() {
                         continue;
                     }
-                    let own = bbox(x);
-                    let place = |v: f64, k: f64, d: f64| super::read_odp::emu(v * k + d);
-                    super::groups::turn(&mut children, &Rect { x: place(ox, step.sx, step.dx), y: place(oy, step.sy, step.dy), w: place(ew, step.sx, 0.), h: place(eh, step.sy, 0.), ..own });
+                    super::groups::turn(&mut children, &all);
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
                     f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
+                    labels(s.path(&["nvGrpSpPr", "cNvPr"]), &mut f);
+                    f.look.held = s.child("nvGrpSpPr").map(super::look::locks_of).unwrap_or_default();
+                    f.hidden = is_hidden(s.path(&["nvGrpSpPr", "cNvPr"]));
                     f.click = s.path(&["nvGrpSpPr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
                     f.bbox = super::read_odp::box_of(&children);
                     f.kind = Kind::Group(children);
@@ -570,17 +650,23 @@ impl<'z, 'b> Reader<'z, 'b> {
         let mut f = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
         let nv = s.children.iter().find(|h| h.name.starts_with("nv"))?;
         let cnv = nv.child("cNvPr");
-        if cnv.is_some_and(|c| matches!(c.attr("hidden"), Some("1" | "true"))) {
-            return None;
-        }
+        f.hidden = is_hidden(cnv);
         f.name = cnv.and_then(|c| c.attr("name")).unwrap_or("").into();
-        f.description = cnv.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
         f.id = cnv.and_then(|c| c.num::<u32>("id"));
         f.extras = super::extras::read_shape(nv);
-        if let Some(t) = cnv.and_then(|c| c.attr("title")).filter(|t| !t.trim().is_empty()) {
-            f.extras.push(("title".into(), t.to_string()));
-        }
+        labels(cnv, &mut f);
         f.look = super::look::from_pptx(s, nv, &c.theme);
+        if super::look::loses(s) {
+            self.p.warnings.insert("algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)".into());
+        }
+        if f.look.outline.is_some() {
+            self.p.warnings.insert(super::SHAPED_PICTURE.into());
+        } else if s.is("pic") && s.path(&["spPr", "custGeom"]).is_some() {
+            self.p.warnings.insert("las imágenes recortadas con una forma libre quedan rectangulares".into());
+        }
+        if cnv.is_some_and(|n| n.child("hlinkHover").is_some()) {
+            self.lost_action();
+        }
         f.click = cnv.and_then(|n| n.child("hlinkClick")).and_then(|h| self.link(&part.rels, h));
         self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
         if s.is("cxnSp") {
@@ -589,6 +675,15 @@ impl<'z, 'b> Reader<'z, 'b> {
             let side = |k: &str| c.and_then(|c| c.child(k)).and_then(|e| Some((e.num::<u32>("id")?, e.num::<u32>("idx").unwrap_or(0))));
             let e = Link { begin: side("stCxn"), end: side("endCxn") };
             if e.begin.is_some() || e.end.is_some() {
+                f.link = Some(e);
+            }
+        }
+        // A connector with a label is a shape that says it there.
+        if let Some(k) = f.extras.iter().position(|e| e.0 == "ends") {
+            let v = f.extras.remove(k).1;
+            let mut v = v.split(',').map(|e| e.split_once(':').and_then(|(id, k)| Some((id.parse().ok()?, k.parse::<u32>().ok()? % 4))));
+            let e = Link { begin: v.next().flatten(), end: v.next().flatten() };
+            if s.is("sp") && (e.begin.is_some() || e.end.is_some()) {
                 f.link = Some(e);
             }
         }
@@ -626,7 +721,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let v = |k: &str| num::<f64>(r, k).unwrap_or(0.) / 100_000.;
                 f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
                 if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
-                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video });
+                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video, play: Default::default() });
                     if f.clip.is_none() {
                         self.p.warnings.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
                     }
@@ -638,7 +733,12 @@ impl<'z, 'b> Reader<'z, 'b> {
             _ => {
                 let geo = sppr.iter().find_map(|p| p.0.children.iter().find(|h| matches!(&*h.name, "prstGeom" | "custGeom")));
                 f.kind = match geo {
-                    Some(g) if g.is("custGeom") => Kind::Custom(paths(g)),
+                    Some(g) if g.is("custGeom") => {
+                        let size = (f.bbox.w as f64, f.bbox.h as f64);
+                        let guides = render::geometry::sized_guides(g, size.0 as f32, size.1 as f32);
+                        f.area = text_area(g, &guides, size).map(Box::new);
+                        Kind::Custom(paths(g, &guides))
+                    }
                     Some(g) => {
                         let prst = g.attr("prst").unwrap_or("rect").to_string();
                         let aj = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse::<i64>().ok()?))).collect();
@@ -646,6 +746,8 @@ impl<'z, 'b> Reader<'z, 'b> {
                             let aj: Vec<(String, i64)> = aj;
                             if let Some(a) = aj.first().filter(|a| prst.ends_with("Connector3") && matches!(a.0.as_str(), "adj" | "adj1")) {
                                 f.extras.push(("bend".into(), a.1.to_string()));
+                            } else if prst.ends_with(['4', '5']) && !aj.is_empty() {
+                                f.extras.push(("bends".into(), aj.iter().take(3).map(|a| a.1.to_string()).collect::<Vec<_>>().join(",")));
                             }
                             Kind::Connector(prst)
                         } else {
@@ -656,6 +758,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 };
             }
         }
+        let of_group = sppr.iter().find_map(|p| p.0.children.iter().find(|h| h.name.ends_with("Fill"))).is_some_and(|h| h.is("grpFill"));
         // Fill: its own, the inherited one or the one from the shape style.
         self.area = Some([f.bbox.w, f.bbox.h]);
         let blip = if s.is("pic") { None } else { s.child("blipFill").map(|b| wrap(b.clone())) };
@@ -672,6 +775,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                 r
             }
         };
+        if let (true, Some(Fill::Gradient(g))) = (of_group, &mut f.fill) {
+            *g = g.section(&self.group_box, &f.bbox);
+        }
         self.area = None;
         if f.fill.is_none() && !s.is("pic") {
             if let Some(r) = style("fillRef") {
@@ -699,7 +805,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             }
         }
         if f.line.is_none() && f.placeholder.is_none() {
-            f.line = Some(Line { color: None, width: 0, dash: DashStyle::Solid, begin: None, end: None });
+            f.line = Some(Line::default());
         }
         if f.fill.is_none() && f.placeholder.is_none() && !s.is("pic") {
             f.fill = Some(Fill::Nothing);
@@ -720,18 +826,20 @@ impl<'z, 'b> Reader<'z, 'b> {
                 cu.paragraphs.clear();
             }
             if cu.warp.is_some() {
+                // Its shadow and its outline are those of the shape.
+                super::table_style::each_letter(&mut cu, |l| (l.shadow, l.outline) = (None, None));
                 // The paint of a fontwork is that of its letters (of the first one that has it).
                 let rpr = tx.all_items("p").flat_map(|p| p.children.iter()).filter(|r| r.is("r")).filter_map(|r| r.child("rPr"));
                 let color = cu.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { l.color } else { None });
                 let painted: Vec<&Node> = rpr.collect();
                 f.fill = painted.iter().find_map(|r| self.fill(r, c, &part.rels, None)).or(Some(Fill::Solid(color.unwrap_or(Color::from_rgb(0)))));
-                f.line = painted.iter().find_map(|r| r.child("ln")).and_then(|l| self.line(l, c, None)).or(Some(Line { color: None, width: 0, dash: DashStyle::Solid, begin: None, end: None }));
+                f.line = painted.iter().find_map(|r| r.child("ln")).and_then(|l| self.line(l, c, None)).or(Some(Line::default()));
                 if let Some(d) = painted.iter().find_map(|r| super::look::shadow_of(r, &c.theme)) {
                     f.look.shadow = Some(d);
                 }
             }
             if !cu.paragraphs.is_empty() || f.placeholder.is_some() {
-                f.text = Some(cu);
+                f.text = Some(Box::new(cu));
             }
         } else if f.placeholder.is_some() {
             f.empty = true;
@@ -739,12 +847,15 @@ impl<'z, 'b> Reader<'z, 'b> {
         Some(f)
     }
 
-    fn frame(&mut self, s: &Node, part: &Part, c: &Layers, step: Step) -> Option<Shape> {
+    fn frame(&mut self, s: &Node, part: &Part, c: &Layers, step: Step, depth: usize) -> Option<Shape> {
         let x = s.child("xfrm")?;
         let mut f = Shape::fresh(Kind::Group(vec![]));
         f.bbox = step.carries(bbox(x));
         f.name = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
         f.click = s.path(&["nvGraphicFramePr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
+        f.hidden = is_hidden(s.path(&["nvGraphicFramePr", "cNvPr"]));
+        labels(s.path(&["nvGraphicFramePr", "cNvPr"]), &mut f);
+        f.look.held = s.child("nvGraphicFramePr").map(super::look::locks_of).unwrap_or_default();
         let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
             f.kind = Kind::Table(self.table(t, c, &part.rels));
@@ -754,20 +865,34 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(p) = d.find("pic") {
             let mut g = self.shape(p, part, c, Step::default(), false)?;
             g.bbox = f.bbox;
+            g.look.held = f.look.held;
             self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
             return Some(g);
         }
         if let Some(g) = d.child("chart") {
             let path = g.rel("id").and_then(|i| part.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
             if let Some(o) = path.and_then(|p| super::charts::from_part(self.z, &p, &c.theme, &mut self.charts, (f.bbox.w, f.bbox.h))) {
-                f.description = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
                 f.kind = Kind::Chart(self.p.charts.len());
                 self.p.charts.push(o);
                 return Some(f);
             }
             self.p.warnings.insert("algún gráfico no se puede convertir".into());
-        } else if d.child("relIds").is_some() {
-            self.p.warnings.insert("los diagramas SmartArt no se convierten".into());
+        } else if let Some(r) = d.child("relIds") {
+            let size = (f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.);
+            let read = ooxml::smartart::read(r, &mut self.diagrams, &mut |p| self.z.read(p), &|i| part.rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), size);
+            if let Some(mut a) = read {
+                ooxml::smartart::settle(&mut a.tree);
+                let own = Part { node: Node::default(), rels: a.part.map(|p| self.rels_path(&p)).unwrap_or_default() };
+                let mut children = vec![];
+                self.tree(&a.tree, &own, c, &mut children, Step { sx: 1., sy: 1., dx: f.bbox.x as f64, dy: f.bbox.y as f64 }, depth + 1, false);
+                if !children.is_empty() {
+                    self.p.warnings.insert("los diagramas SmartArt se convierten en grupos de formas".into());
+                    f.bbox = super::read_odp::box_of(&children);
+                    f.kind = Kind::Group(children);
+                    return Some(f);
+                }
+            }
+            self.p.warnings.insert("algún diagrama SmartArt no se puede convertir".into());
         } else {
             self.p.warnings.insert("algún objeto incrustado no se convierte".into());
         }
@@ -801,6 +926,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let m = |k: &str, d: i64| p.num::<i64>(k).unwrap_or(d);
                     ce.body.margins = Some([m("marL", 91_440), m("marT", 45_720), m("marR", 91_440), m("marB", 45_720)]);
                     ce.body.anchor = p.attr("anchor").map(anchor);
+                    turned(p, &mut ce.body);
+                    if ["lnTlToBr", "lnBlToTr"].iter().any(|k| p.child(k).and_then(|l| self.line(l, c, None)).is_some_and(|l| l.color.is_some())) {
+                        self.p.warnings.insert("las líneas diagonales de las celdas se pierden".into());
+                    }
                     for (i, k) in ["lnL", "lnR", "lnT", "lnB"].iter().enumerate() {
                         ce.borders[i] = p.child(k).and_then(|l| self.line(l, c, None));
                     }
@@ -858,7 +987,11 @@ impl<'z, 'b> Reader<'z, 'b> {
             for r in &p.children {
                 match &*r.name {
                     "r" => {
-                        let mut l = self.letter(r.child("rPr"), c, r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| self.link(&c.slide.as_ref()?.rels, h)));
+                        let click = r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| self.link(&c.slide.as_ref()?.rels, h));
+                        let mut l = self.letter(r.child("rPr"), c, click);
+                        if r.child("rPr").is_some_and(|x| x.child("hlinkMouseOver").is_some()) {
+                            self.lost_action();
+                        }
                         if l.link.is_some() {
                             l.color = l.color.or_else(|| c.theme.by_name("hlink").map(Color::from_rgb));
                             l.underline = l.underline.or(Some(Under::SIMPLE));
@@ -885,7 +1018,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let field = match r.attr("type") {
                             Some("slidenum") => Some(Field::Number),
                             Some("slidecount") => Some(Field::Count),
-                            Some(x) if x.starts_with("datetime") => Some(if matches!(x, "datetime10" | "datetime11" | "datetime12" | "datetime13") { Field::Hour } else { Field::Date }),
+                            Some(x) if x.starts_with("datetime") => super::dates::of_pptx(x).map(|n| if super::dates::is_time(n) { Field::Hour(n) } else { Field::Date(n) }),
                             Some("slidename") => Some(Field::PageName),
                             Some("author") => Some(Field::Author),
                             Some(k) => FILE_PARTS.iter().position(|p| p.0 == k).map(Field::File),
@@ -904,8 +1037,16 @@ impl<'z, 'b> Reader<'z, 'b> {
         cu
     }
 
-    fn link(&self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
-        super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part))
+    fn link(&mut self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
+        let link = super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part));
+        // That of a video plays it.
+        if link.is_none() && !matches!(h.attr("action"), Some("ppaction://media" | "ppaction://noaction")) {
+            self.lost_action();
+        }
+        link
+    }
+    fn lost_action(&mut self) {
+        self.p.warnings.insert("algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)".into());
     }
 
     fn ppr(&mut self, p: &Node, c: &Layers) -> Paragraph {
@@ -924,14 +1065,14 @@ impl<'z, 'b> Reader<'z, 'b> {
                 c: b.attr("char").unwrap_or("•").chars().next().map(String::from).unwrap_or_default(),
                 font: p.child("buFont").and_then(|f| f.attr("typeface")).map(|f| self.font(f, c)),
                 color: p.child("buClr").and_then(|x| color(&c.theme, x, None)),
-                size: p.child("buSzPct").and_then(|x| x.num::<f32>("val")).map(|v| v / 100_000.),
+                size: BulletSize::from_pptx(p),
             });
         } else if let Some(b) = p.child("buAutoNum") {
-            v = Some(Bullet::Num { kind: b.attr("type").unwrap_or("arabicPeriod").into(), start: b.num("startAt").unwrap_or(1) });
+            v = Some(Bullet::Num { kind: b.attr("type").unwrap_or("arabicPeriod").into(), start: b.num("startAt").unwrap_or(1), color: p.child("buClr").and_then(|x| color(&c.theme, x, None)), size: BulletSize::from_pptx(p) });
         } else if let Some(b) = p.child("buBlip") {
             // Its part, which `name_bullets` left there.
             v = Some(match self.z.exists(&b.text).then(|| self.p.middle(&b.text)).filter(|_| !b.text.is_empty()) {
-                Some(middle) => Bullet::Image { middle, height: None, size: p.child("buSzPct").and_then(|x| x.num::<f32>("val")).map(|v| v / 100_000.) },
+                Some(middle) => Bullet::Image { middle, height: None, size: BulletSize::from_pptx(p) },
                 None => Bullet::CharProps { c: "•".into(), font: None, color: None, size: None },
             });
         }
@@ -945,10 +1086,20 @@ impl<'z, 'b> Reader<'z, 'b> {
             bullet: v,
             margin_left: p.num("marL"),
             indent: p.num("indent"),
+            margin_right: p.num("marR"),
             line_spacing: spacing("lnSpc"),
             before: spacing("spcBef"),
             after: spacing("spcAft"),
             rtl: p.attr("rtl").map(|v| matches!(v, "1" | "true")),
+            tabs: p.child("tabLst").map(|l| {
+                let kind = |t: &Node| match t.attr("algn") {
+                    Some("ctr") => TabKind::Center,
+                    Some("r") => TabKind::Right,
+                    Some("dec") => TabKind::Decimal,
+                    _ => TabKind::Left,
+                };
+                l.all_items("tab").take(MAX_TABS).filter_map(|t| Some((t.num::<Emu>("pos")?, kind(t)))).collect()
+            }),
             ..Default::default()
         }
     }
@@ -964,8 +1115,13 @@ impl<'z, 'b> Reader<'z, 'b> {
     fn letter(&self, r: Option<&Node>, c: &Layers, link: Option<String>) -> Char {
         let Some(r) = r else { return Char { link, ..Default::default() } };
         let on = |k: &str| r.attr(k).map(|v| matches!(v, "1" | "true"));
+        let outline = r.child("noFill").is_some() && r.child("ln").is_some_and(|l| l.child("noFill").is_none());
+        let paint = r.child("solidFill").or_else(|| r.path(&["gradFill", "gsLst", "gs"])).or_else(|| r.path(&["ln", "solidFill"]).filter(|_| outline));
+        let latin = r.child("latin").and_then(|l| l.attr("typeface")).filter(|f| !f.is_empty());
+        // Those of the theme are often left blank: then it is the main one.
+        let other = |k: &str| r.child(k).and_then(|l| l.attr("typeface")).filter(|f| !f.is_empty() && !f.starts_with('+') && Some(*f) != latin).map(|f| self.font(f, c));
         Char {
-            font: r.child("latin").and_then(|l| l.attr("typeface")).filter(|f| !f.is_empty()).map(|f| self.font(f, c)),
+            font: latin.map(|f| self.font(f, c)),
             size: r.num::<f32>("sz").map(|s| s / 100.).filter(|s| *s > 0.),
             bold: on("b"),
             italic: on("i"),
@@ -982,9 +1138,14 @@ impl<'z, 'b> Reader<'z, 'b> {
             }),
             spacing: r.num::<f32>("spc").filter(|s| s.is_finite()).map(|s| (s / 100.).clamp(-200., 200.)),
             fill: r.child("highlight").and_then(|h| color(&c.theme, h, None)).map(|c| c.rgb),
-            color: r.child("solidFill").and_then(|f| color(&c.theme, f, None)),
+            color: paint.and_then(|f| color(&c.theme, f, None)),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,
+            lang: r.attr("lang").and_then(Lang::new),
+            outline: outline.then_some(true),
+            shadow: r.child("effectLst").map(|e| e.child("outerShdw").is_some()),
+            asian: other("ea"),
+            complex: other("cs"),
         }
     }
 }
@@ -1010,6 +1171,11 @@ fn body_props(b: &Node, cu: &mut Body, inherited: bool) {
             cu.anchor = Some(anchor(a));
         }
     }
+    cu.centered |= matches!(b.attr("anchorCtr"), Some("1" | "true"));
+    if let Some(a) = b.num::<f64>("rot").filter(|a| a.is_finite() && !inherited) {
+        cu.turn = (a / 60_000.) % 360.;
+    }
+    cu.upright |= !inherited && matches!(b.attr("upright"), Some("1" | "true"));
     if cu.wrap.is_none() || !inherited {
         if let Some(w) = b.attr("wrap") {
             cu.wrap = Some(w != "none");
@@ -1024,19 +1190,37 @@ fn body_props(b: &Node, cu: &mut Body, inherited: bool) {
             cu.warp = Some(TextWarp { preset: w.attr("prst").unwrap_or_default().into(), adj, ..Default::default() });
         }
     }
-    if !inherited && matches!(b.attr("vert"), Some("vert" | "eaVert" | "vert270" | "wordArtVert")) {
-        cu.vertical = true;
-        cu.upwards = b.attr("vert") == Some("vert270");
+    if !cu.vertical {
+        turned(b, cu);
     }
     if cu.fitting.is_none() || !inherited {
         if let Some(n) = b.child("normAutofit") {
-            cu.fitting = Some(Wrap::Shrink(n.num::<f32>("fontScale").map_or(1., |v| (v / 100_000.).clamp(0.01, 1.))));
+            cu.fitting = Some(Wrap::Shrink(n.num::<f32>("fontScale").map_or(1., |v| (v / 100_000.).clamp(0.01, 1.)), n.num::<f32>("lnSpcReduction").map_or(0., |v| (v / 100_000.).clamp(0., 0.9))));
         } else if b.child("spAutoFit").is_some() {
             cu.fitting = Some(Wrap::Shape);
         } else if b.child("noAutofit").is_some() {
             cu.fitting = Some(Wrap::Nothing);
         }
     }
+}
+
+/// Which way the text of a `bodyPr` or of a cell reads.
+fn turned(b: &Node, cu: &mut Body) {
+    if matches!(b.attr("vert"), Some("vert" | "eaVert" | "vert270" | "wordArtVert" | "wordArtVertRtl" | "mongolianVert")) {
+        cu.vertical = true;
+        cu.upwards = b.attr("vert") == Some("vert270");
+        cu.way = VERTICAL.into_iter().find(|v| b.attr("vert") == Some(v));
+    }
+}
+fn is_hidden(cnv: Option<&Node>) -> bool {
+    cnv.is_some_and(|c| matches!(c.attr("hidden"), Some("1" | "true")))
+}
+/// The nearest to a dash of its own (`a:custDash`): lengths are thousandths of a percent of the width.
+fn custom_dash(d: &Node) -> DashStyle {
+    let v: Vec<(f64, f64)> = d.all_items("ds").take(8).map(|s| ["d", "sp"].map(|k| s.num::<f64>(k).unwrap_or(0.) / 100_000.)).map(|[d, s]| (d, s)).collect();
+    let long = v.iter().map(|x| x.0).fold(0., f64::max);
+    let dots = v.iter().filter(|x| x.0 < long * 0.5).count() as u32;
+    v.first().map_or(DashStyle::Solid, |f| nearest_dash(dots, long, f.1))
 }
 
 fn bbox(x: &Node) -> Rect {
@@ -1073,14 +1257,23 @@ impl Step {
     }
 }
 
-/// `custGeom` paths (guides with formulas are taken as zero).
-pub(super) fn paths(g: &Node) -> Vec<Path> {
-    let mut v = vec![];
+/// Where the text of a `custGeom` goes, if it is not the whole shape.
+fn text_area(g: &Node, v: &HashMap<String, f64>, (w, h): (f64, f64)) -> Option<[f64; 4]> {
+    let r = g.child("rect").filter(|_| w > 0. && h > 0.)?;
+    let n = |k: &str, whole: f64| r.attr(k).map(|t| render::geometry::guide_value(v, t) / whole).filter(|x| x.is_finite());
+    let a = [n("l", w)?, n("t", h)?, 1. - n("r", w)?, 1. - n("b", h)?].map(|x| x.clamp(-1., 1.));
+    (a.iter().any(|x| x.abs() > 1e-4) && a[0] + a[2] < 1. && a[1] + a[3] < 1.).then_some(a)
+}
+
+/// `custGeom` paths, with their guides already worked out.
+pub(super) fn paths(g: &Node, v: &HashMap<String, f64>) -> Vec<Path> {
+    let val = |n: &Node, k: &str| n.attr(k).map_or(0., |t| render::geometry::guide_value(v, t));
+    let mut o = vec![];
     for p in g.child("pathLst").into_iter().flat_map(|l| l.all_items("path")).take(100) {
         let w = p.num::<f64>("w").unwrap_or(0.);
         let h = p.num::<f64>("h").unwrap_or(0.);
         let mut cmds = vec![];
-        let pt = |n: &Node| (n.num::<f64>("x").unwrap_or(0.), n.num::<f64>("y").unwrap_or(0.));
+        let pt = |n: &Node| (val(n, "x"), val(n, "y"));
         let mut pos = (0., 0.);
         for c in p.children.iter().take(60_000) {
             let pts: Vec<(f64, f64)> = c.all_items("pt").map(pt).collect();
@@ -1102,7 +1295,7 @@ pub(super) fn paths(g: &Node) -> Vec<Path> {
                     pos = *b;
                 }
                 ("arcTo", _) => {
-                    let n = |k: &str| c.num::<f64>(k).unwrap_or(0.);
+                    let n = |k: &str| val(c, k);
                     let (rx, ry, a0, b) = (n("wR"), n("hR"), (n("stAng") / 60_000.).to_radians(), (n("swAng") / 60_000.).to_radians());
                     let (cx, cy) = (pos.0 - rx * a0.cos(), pos.1 - ry * a0.sin());
                     super::geometry::arc(cx, cy, rx, ry, a0, b, &mut cmds);
@@ -1112,19 +1305,25 @@ pub(super) fn paths(g: &Node) -> Vec<Path> {
                 _ => {}
             }
         }
-        // Without its own size, the path is in the shape's EMU: the size is taken from its points.
-        let (w, h) = if w > 0. && h > 0. {
-            (w, h)
-        } else {
-            let mut m = (1f64, 1f64);
-            for c in &cmds {
-                if let Cmd::M(x, y) | Cmd::L(x, y) = c {
-                    m = (m.0.max(*x), m.1.max(*y));
-                }
-            }
-            m
-        };
-        v.push(Path { w, h, cmds, fill: p.attr("fill") != Some("none"), line: !matches!(p.attr("stroke"), Some("0" | "false")) });
+        // Without its own size, the path is in the EMU of the shape.
+        let size = |own: f64, k: &str| if own > 0. { own } else { v.get(k).copied().unwrap_or(0.).max(1.) };
+        o.push(Path { w: size(w, "w"), h: size(h, "h"), cmds, fill: p.attr("fill") != Some("none"), line: !matches!(p.attr("stroke"), Some("0" | "false")), shade: p.attr("fill").map_or(0., super::outlines::shade_of) });
+    }
+    o
+}
+
+/// For each slide, the name of the section that starts there (`p14:sectionLst`). The first slides
+/// may be in none.
+fn sections(pres: &Node) -> Vec<Option<String>> {
+    let ids: Vec<Option<&str>> = pres.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).take(5000).map(|s| s.attr("id")).collect();
+    let mut v = vec![None; ids.len()];
+    let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find_map(|e| e.child("sectionLst"))) else { return v };
+    let at: HashMap<&str, usize> = ids.iter().enumerate().filter_map(|(k, i)| Some(((*i)?, k))).collect();
+    for s in l.all_items("section").take(5000) {
+        let first = s.child("sldIdLst").and_then(|l| l.all_items("sldId").filter_map(|i| at.get(i.attr("id")?)).min());
+        if let Some(k) = first {
+            v[*k] = Some(s.attr("name").unwrap_or("").chars().take(200).collect());
+        }
     }
     v
 }
@@ -1144,6 +1343,10 @@ impl super::animations::Source for Effects<'_, '_, '_> {
     }
 }
 
+/// Whether the transition is one there is in ODF, or is not one at all.
+fn known_transition(n: &str) -> bool {
+    ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb", "sndAc", "extLst"].contains(&n)
+}
 fn transition(t: &Node) -> Option<Transition> {
     let dur_ms = t.num::<u32>("dur").or_else(|| match t.attr("spd") {
         Some("slow") => Some(1000),
@@ -1156,8 +1359,7 @@ fn transition(t: &Node) -> Option<Transition> {
     let (name, attrs) = match e {
         Some(e) => {
             // A `p14:` transition with no equivalent becomes a fade.
-            let known = ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb"].contains(&&*e.name);
-            if known {
+            if known_transition(&e.name) {
                 let attrs = ["dir", "orient", "thruBlk", "spokes"].iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.to_string()))).collect();
                 (e.name.to_string(), attrs)
             } else {
@@ -1166,10 +1368,11 @@ fn transition(t: &Node) -> Option<Transition> {
         }
         None => (String::new(), vec![]),
     };
-    if name.is_empty() && auto_ms.is_none() {
+    let no_click = matches!(t.attr("advClick"), Some("0" | "false"));
+    if name.is_empty() && auto_ms.is_none() && !no_click {
         return None;
     }
-    Some(Transition { name, attrs, dur_ms, auto_ms, sound: None })
+    Some(Transition { name, attrs, dur_ms, auto_ms, no_click, sound: None })
 }
 
 /// Node that contains another one, to read a loose fill as if it were `spPr`.

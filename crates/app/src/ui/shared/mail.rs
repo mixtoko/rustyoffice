@@ -17,6 +17,11 @@ impl App {
         if self.tabs.get(self.current).is_none_or(|p| p.is_loading) || !self.confirm_cell(0, 0) {
             return;
         }
+        if !self.marks_ask_mail() {
+            self.send_mail_now();
+        }
+    }
+    pub(in crate::ui) fn send_mail_now(&mut self) {
         match self.mail_copy() {
             Ok(f) => {
                 let id = self.tabs[self.current].id;
@@ -24,7 +29,7 @@ impl App {
                 let send = self.sender.clone();
                 std::thread::spawn(move || {
                     // No window opens in the tests.
-                    let r = if cfg!(test) { Ok(()) } else { crate::platform::compose_mail(&f) };
+                    let r = if cfg!(test) { Ok(()) } else { crate::outside::compose_mail(&f) };
                     send(Event::Shared(Message::Mail(id, f, r)));
                 });
             }

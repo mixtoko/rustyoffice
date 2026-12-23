@@ -1,4 +1,5 @@
 //! Word styles: inheritance and application of properties.
+use ooxml::light_sort::LightSort as _;
 use crate::*;
 use ooxml::theme::{hex, mix, Theme};
 use ooxml::xml::Node;
@@ -255,16 +256,9 @@ impl Styles {
                         c.lang = n;
                     }
                 }
+                "overline" => c.overline = line_kind(v).map(|k| (k, x.attr("color").and_then(hex))),
                 "u" => {
-                    c.underline = match v {
-                        None | Some("none") => None,
-                        Some("double") => Some(Underline::Double),
-                        Some("thick") => Some(Underline::Thick),
-                        Some(s) if s.starts_with("dotted") => Some(Underline::Points),
-                        Some(s) if s.to_ascii_lowercase().contains("dash") || s.starts_with("dot") => Some(Underline::Dashed),
-                        Some(s) if s.starts_with("wav") => Some(Underline::Wave),
-                        _ => Some(Underline::Simple),
-                    };
+                    c.underline = line_kind(v);
                     c.underline_color = if x.attr("themeColor").is_some() { color(x, &self.theme) } else { x.attr("color").and_then(hex) };
                 }
                 "color" => c.color = color(x, &self.theme),
@@ -351,7 +345,10 @@ impl Styles {
                 "pageBreakBefore" => p.page_break_before = x.active(),
                 "widowControl" => p.widow_control = x.active(),
                 "outlineLvl" => p.outline = x.num::<u8>("val").filter(|n| *n < 9),
-                "framePr" => p.drop_cap = crate::typography::drop_cap(x),
+                "framePr" => {
+                    p.drop_cap = crate::typography::drop_cap(x);
+                    p.frame = crate::typography::frame(x).filter(|_| p.drop_cap.is_none()).map(Into::into);
+                }
                 "suppressAutoHyphens" => p.no_hyphenation = x.active(),
                 "suppressLineNumbers" => p.no_line_numbers = x.active(),
                 "bidi" => p.rtl = x.active(),
@@ -383,7 +380,7 @@ impl Styles {
                             },
                         });
                     }
-                    p.tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+                    p.tabs.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
                     p.tabs.truncate(200);
                 }
                 "numPr" => {
@@ -400,5 +397,18 @@ impl Styles {
                 _ => {}
             }
         }
+    }
+}
+
+/// The kind of an underline or overline, by its name.
+fn line_kind(v: Option<&str>) -> Option<Underline> {
+    match v {
+        None | Some("none") => None,
+        Some("double") => Some(Underline::Double),
+        Some("thick") => Some(Underline::Thick),
+        Some(s) if s.starts_with("dotted") => Some(Underline::Points),
+        Some(s) if s.to_ascii_lowercase().contains("dash") || s.starts_with("dot") => Some(Underline::Dashed),
+        Some(s) if s.starts_with("wav") => Some(Underline::Wave),
+        _ => Some(Underline::Simple),
     }
 }

@@ -6,6 +6,8 @@ use document::Underline;
 use ooxml::xml::Node;
 use std::sync::Arc;
 
+mod stacked;
+
 /// Size of the small capitals.
 const SMALL: f32 = 0.8;
 
@@ -68,6 +70,7 @@ struct Paragraph {
     /// The picture that takes the place of the bullet, with its width and height.
     picture: Option<(Arc<Vec<u8>>, f32, f32)>,
     left: f32,
+    right: f32,
     indent: f32,
     before: f32,
     after: f32,
@@ -195,7 +198,8 @@ impl Slide<'_, '_> {
         };
         let link = r.and_then(|r| r.child("hlinkClick")).and_then(|h| crate::link::target(h, &self.rels));
         let fill = |d: &&Node| {
-            let s = d.child("solidFill").or_else(|| d.child("gradFill").and_then(|g| g.path(&["gsLst", "gs"])))?;
+            // Of hollow letters, that of their outline.
+            let s = d.child("solidFill").or_else(|| d.path(&["gradFill", "gsLst", "gs"])).or_else(|| d.child("noFill").and(d.path(&["ln", "solidFill"])))?;
             self.theme.color_alpha(s, None).map(|(c, a)| if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c })
         };
         let cut = if h.color.is_some() { lvl[..own_items].iter().filter(|n| n.child("defRPr").is_some()).count() + r.is_some() as usize } else { usize::MAX };
@@ -268,7 +272,10 @@ impl Slide<'_, '_> {
                     shown.unwrap_or_else(|| original.to_string())
                 }
                 // Automatic dates show today's, as when the presentation is shown.
-                "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => r.attr("type").and_then(crate::edit::date_field).unwrap_or_default(),
+                "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => {
+                    let language = rpr.into_iter().chain(lvl.iter().filter_map(|n| n.child("defRPr"))).find_map(|r| r.attr("lang"));
+                    r.attr("type").and_then(|t| crate::dates::shown(t, language)).unwrap_or_default()
+                }
                 "fld" => r.child("t").map_or(String::new(), |t| t.text.clone()),
                 "br" => {
                     pieces.push(Piece::Break);
@@ -352,6 +359,7 @@ impl Slide<'_, '_> {
         }
         let final_ = self.letter(p.child("endParaRPr").filter(|_| letters.is_empty()), h, &lvl, own_items, scale.0);
         let (left, indent) = (length("marL"), length("indent"));
+        let right = length("marR").max(0.);
         // Bullet: the first layer that says something wins.
         let bullet = all_items.iter().find_map(|d| d.children.iter().find(|x| matches!(&*x.name, "buNone" | "buChar" | "buAutoNum" | "buBlip")));
         let bullet_node = bullet;
@@ -422,7 +430,8 @@ impl Slide<'_, '_> {
             Ok(p) => Ok((p - scale.1).max(0.1)),
             x => x,
         };
-        let tabs: Vec<f32> = child("tabLst").map(|t| t.all_items("tab").map(|t| emu(t, "pos")).collect()).unwrap_or_default();
+        // Where each stops, and which part of the text up to the next one goes before it.
+        let tabs: Vec<(f32, f32)> = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), match t.attr("algn") { Some("r" | "dec") => 1., Some("ctr") => 0.5, _ => 0. })).collect()).unwrap_or_default();
         let tab = Some(length("defTabSz")).filter(|t| *t > 1.).unwrap_or(72.);
         let align = match all_items.iter().find_map(|d| d.attr("algn")) {
             Some("ctr") => 1,
@@ -442,8 +451,8 @@ impl Slide<'_, '_> {
             ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
         });
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
-        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
-        q.distribute(width, &tabs, tab);
+        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
+        q.distribute((width - q.right).max(1.), &tabs, tab);
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
                 l.asc = l.asc.max((x.face.ascent + x.face.line_gap) * x.size + x.rise.max(0.));
@@ -509,8 +518,28 @@ impl Slide<'_, '_> {
     pub(crate) fn text(&mut self, tx: &Node, h: &Inheritance, bbox: [f32; 4], o: &mut Batch, paints: bool) -> f32 {
         let body = |k: &str| h.bodies.iter().find_map(|c| c.attr(k));
         let margin = |k: &str, d: f32| h.bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 500.);
+        if let Some(rtl) = body("vert").and_then(|v| ["wordArtVert", "wordArtVertRtl"].iter().position(|k| *k == v)) {
+            if paints {
+                let (l, t) = (margin("lIns", 7.2), margin("tIns", 3.6));
+                let (w, a) = ((bbox[2] - l - margin("rIns", 7.2)).max(1.), (bbox[3] - t - margin("bIns", 3.6)).max(1.));
+                let anchor = match body("anchor") {
+                    Some("ctr") => 0.5,
+                    Some("b") => 1.,
+                    _ => 0.,
+                };
+                self.m.text_scale = fit_scale(&h.bodies).0 .0;
+                let mut d = Batch::default();
+                self.stacked(tx, h, [bbox[0] + l, bbox[1] + t, w, a], anchor, rtl == 1, &mut d);
+                if let Some(turn) = body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite() && *r != 0.) {
+                    d.rotate(bbox[0] + bbox[2] / 2., bbox[1] + bbox[3] / 2., turn / 60_000. % 360.);
+                }
+                o.put(d);
+            }
+            // The text does not say how high the box is.
+            return if paints { bbox[3] } else { 0. };
+        }
         let rotation = match body("vert") {
-            Some("vert" | "eaVert" | "wordArtVert") => 90.,
+            Some("vert" | "eaVert" | "mongolianVert") => 90.,
             Some("vert270") => -90.,
             _ => 0.,
         };
@@ -520,9 +549,13 @@ impl Slide<'_, '_> {
         let (ml, mt, mr, mb) = (margin("lIns", 7.2), margin("tIns", 3.6), margin("rIns", 7.2), margin("bIns", 3.6));
         // When rotated, the margins are still those of the page.
         let (ml, mt, mr, mb) = if rotation == 90. { (mt, mr, mb, ml) } else if rotation == -90. { (mb, ml, mt, mr) } else { (ml, mt, mr, mb) };
-        let (x, y, w, a) = (x + ml, y + mt, (w - ml - mr).max(1.), (a - mt - mb).max(0.));
-        let (mut scale, search) = fit_scale(&h.bodies);
         let free = body("wrap") == Some("none");
+        let (w, a) = (w - ml - mr, a - mt - mb);
+        // Margins wider than the box move the middle of a text that does not need its width.
+        let x = x + ml + if free { (w - 1.).min(0.) / 2. } else { 0. };
+        let y = y + mt + if free && body("anchor") == Some("ctr") { a.min(0.) / 2. } else { 0. };
+        let (w, a) = (w.max(1.), a.max(0.));
+        let (mut scale, search) = fit_scale(&h.bodies);
         let cols = body("numCol").and_then(|c| c.parse::<usize>().ok()).unwrap_or(1).clamp(1, 16);
         let stub = if cols > 1 { margin("spcCol", 0.).max(0.) } else { 0. };
         let wc = ((w - stub * (cols - 1) as f32) / cols as f32).max(1.);
@@ -571,8 +604,8 @@ impl Slide<'_, '_> {
             _ => 0.,
         };
         let more = ps.iter().flat_map(|p| p.lines.iter().map(|l| l.width + p.left)).fold(0f32, f32::max);
-        // Centred in its box even if the text is not.
-        let dx = if is_true(body("anchorCtr")) && more < w { (w - more) / 2. } else { 0. };
+        // Centred in its box even if the text is not: all together, as wide as its longest line.
+        let side = if is_true(body("anchorCtr")) && more < w { (w - more) / 2. } else { 0. };
         let mut d = Batch::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         let y0 = y + if cols == 1 { (a - total) * if total > a && anchor == 0.5 { 0.5 } else if total > a { 0. } else { anchor } } else { 0. };
@@ -586,6 +619,12 @@ impl Slide<'_, '_> {
                 yy = y;
             }
             let (p, l) = (&ps[i], &line_para(&ps, i, j));
+            // Each line is placed below in the whole width: already centred, or at the other end.
+            let dx = match p.align {
+                1 => 0.,
+                2 => -side,
+                _ => side,
+            };
             let xc = x + dx + (wc + stub) * col as f32;
             if j == 0 {
                 began = (d.cmds.len(), yy);
@@ -599,8 +638,10 @@ impl Slide<'_, '_> {
             }
             yy += al;
         }
-        if rotation != 0. {
-            d.rotate(cx, cy, rotation);
+        // Besides, the text may have a turn of its own inside the shape.
+        let turn = rotation + body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
+        if turn != 0. {
+            d.rotate(cx, cy, turn);
         }
         o.put(d);
         total + mt + mb
@@ -655,7 +696,7 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
 }
 
 impl Paragraph {
-    fn distribute(&mut self, width: f32, tabs: &[f32], tab: f32) {
+    fn distribute(&mut self, width: f32, tabs: &[(f32, f32)], tab: f32) {
         let v = self.bullet.as_ref().map_or(0., |(l, f)| self.picture.as_ref().map_or(f.width * l.size + l.size * 0.25, |p| p.1));
         // With a bullet the text starts at the margin; if it does not fit, after the bullet.
         let first_line = if self.bullet.is_some() { (self.left + self.indent + v).max(if self.indent < 0. { self.left } else { 0. }) } else { self.left + self.indent };
@@ -671,7 +712,16 @@ impl Paragraph {
                     (x, is_blank) = (left, true);
                 }
                 Piece::Tab => {
-                    let a = tabs.iter().copied().find(|t| *t > x + 0.5).unwrap_or(((x + 0.5) / tab).floor() * tab + tab);
+                    let (stop, before) = tabs.iter().copied().find(|t| t.0 > x + 0.5).unwrap_or((((x + 0.5) / tab).floor() * tab + tab, 0.));
+                    let mut a = stop;
+                    if before > 0. {
+                        let (mut all, mut text) = (0., 0.);
+                        for p in &self.pieces[i + 1..] {
+                            let Piece::Word { useful, width, .. } = p else { break };
+                            (text, all) = (all + useful, all + width);
+                        }
+                        a = (stop - text * before).max(x);
+                    }
                     l.pieces.push((x, i, a - x));
                     x = a;
                 }
@@ -703,6 +753,7 @@ impl Paragraph {
     fn paint(&self, l: &Line, (first_line, nl, edit): (bool, usize, bool), x: f32, w: f32, y: f32, al: f32, f: &mut Fonts, o: &mut Batch) {
         let base = y + al - l.desc * self.inter.map_or(1., |k| if k < 1. { k } else { 1. });
         let begin = l.pieces.first().map_or(0., |q| q.0);
+        let w = w - self.right;
         let excess = w - l.width;
         // `algn` says the side that is seen; here it counts from where the paragraph starts.
         let align = if self.rtl && self.align % 2 == 0 { 2 - self.align } else { self.align };

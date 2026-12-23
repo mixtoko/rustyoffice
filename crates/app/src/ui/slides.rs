@@ -7,7 +7,7 @@ use super::*;
 use presentation::anim::play::Timeline;
 use presentation::animation::{self, Animation, Steps};
 use presentation::transition::{Direction, Kind, Transition};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 #[path = "show_effects.rs"]
@@ -16,6 +16,8 @@ mod effects;
 mod play;
 #[path = "show_sound.rs"]
 pub(crate) mod sound;
+#[path = "show_media.rs"]
+mod media;
 #[path = "show_triggers.rs"]
 mod triggers;
 #[path = "show_extra.rs"]
@@ -103,7 +105,7 @@ pub(super) struct SlideShow {
     /// The show has its own window on another screen; the main window shows the console.
     pub(super) separate: bool,
     /// Logical size of the show screen, for the menu.
-    size: (f32, f32),
+    pub(super) size: (f32, f32),
     /// Since when the current step is shown, and after how long it goes on by itself.
     pub(super) arrival: Option<((usize, usize), Instant, Option<Duration>)>,
     change: bool,
@@ -114,6 +116,7 @@ pub(super) struct SlideShow {
     /// Trigger clicks played: (slide, trigger shape, click position where they were played).
     fired: Vec<(usize, u32, usize)>,
     sound: sound::Player,
+    media: media::Media,
 }
 /// A shape, or one paragraph of its text.
 type Part = (u32, Option<u32>);
@@ -121,6 +124,8 @@ struct Anim {
     k: usize,
     page: Page,
     ranges: HashMap<Part, ((usize, usize), [f32; 4])>,
+    /// Animated shapes that are inside a group: the closest one that is in `ranges`.
+    within: HashMap<u32, u32>,
     /// The slide's clicks, then the trigger clicks not yet played.
     steps: Steps,
     /// The trigger shape of each of the last clicks of `steps`.
@@ -129,6 +134,8 @@ struct Anim {
     fired: usize,
     /// What each effect does over time, by its place in the slide.
     timelines: HashMap<u32, Arc<Timeline>>,
+    /// Clips that are not seen in the show.
+    hidden: HashSet<u32>,
 }
 /// Something in progress.
 struct Step {
@@ -153,6 +160,15 @@ impl SlideShow {
             Some(_) => true,
         }
     }
+    /// The show waits for an answer: its menu or a question is open.
+    pub(super) fn asks(&self) -> bool {
+        self.menu.is_some() || self.extra.question.is_some()
+    }
+    /// Sounds playing and where the pointer is, for the tests of the console.
+    #[cfg(test)]
+    pub(super) fn now(&self) -> (usize, (f32, f32)) {
+        (self.sound.voices.len(), self.mouse)
+    }
     pub(super) fn at_end(&self) -> bool {
         self.i >= self.order.len()
     }
@@ -176,11 +192,11 @@ impl App {
     pub(super) fn paint_notes(&mut self, _o: &mut [Command], _t: &Theme) {}
     /// There is a transition halfway in this window: painting has to go on.
     pub(super) fn animating(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.step.is_some() && !p.with_console())
+        self.show.as_ref().is_some_and(|p| p.step.is_some() && p.screen.is_none() && !p.with_console())
     }
     /// The same, for the show's own window on another screen.
     pub(super) fn separate_animating(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.step.is_some() && p.separate)
+        self.show.as_ref().is_some_and(|p| p.step.is_some() && p.screen.is_none() && p.separate)
     }
     /// Starts from the first one or from the one in view.
     pub(super) fn present(&mut self, from_here: bool) -> Option<WindowCommand> {
@@ -227,6 +243,7 @@ impl App {
             extra: Default::default(),
             fired: vec![],
             sound: Default::default(),
+            media: Default::default(),
         });
         self.setup_show(from_here);
         if let Some(k) = self.show.as_ref().and_then(|p| p.order.get(p.i).copied()) {
@@ -270,10 +287,18 @@ impl App {
         let Some(e) = v.editor.as_mut() else { return 0 };
         let mut steps = e.effects(k);
         let triggers = e.triggers(k);
-        if steps.is_empty() && triggers.is_empty() {
+        let hidden = media::hidden(v, k, &triggers);
+        if steps.is_empty() && triggers.is_empty() && hidden.is_empty() {
             return 0;
         }
-        let Ok((page, shapes)) = e.draw(k, f) else { return 0 };
+        let Some(e) = v.editor.as_mut() else { return 0 };
+        let Ok((page, shapes)) = e.draw_every(k, f) else { return 0 };
+        // Of the shapes inside groups, only those that do something.
+        let acts: HashSet<u32> = steps.iter().flatten().map(|a| a.id).chain(triggers.iter().flat_map(|(t, v)| v.iter().flatten().map(|a| a.id).chain([*t]))).collect();
+        let parents: HashMap<u32, u32> = shapes.iter().filter_map(|f| Some((f.id, f.within?))).collect();
+        let shapes: Vec<_> = shapes.into_iter().filter(|f| f.within.is_none() || acts.contains(&f.id)).collect();
+        let kept: HashSet<u32> = shapes.iter().map(|f| f.id).collect();
+        let within = shapes.iter().filter(|f| f.within.is_some()).filter_map(|f| Some((f.id, std::iter::successors(f.within, |g| parents.get(g).copied()).find(|g| kept.contains(g))?))).collect();
         let mut ranges: HashMap<Part, ((usize, usize), [f32; 4])> = shapes.iter().map(|f| ((f.id, None), (f.commands, f.bbox))).collect();
         ranges.extend(shapes.iter().flat_map(|f| f.paragraphs.iter().map(|p| ((f.id, Some(p.0)), (p.1, p.2)))));
         let mut trig = vec![];
@@ -282,7 +307,7 @@ impl App {
             steps.extend(clicks);
         }
         let timelines = e.timelines(k, f).into_iter().map(|(n, t)| (n, Arc::new(t))).collect();
-        let mut a = Anim { k, page, ranges, steps, trig, fired: fired.len(), timelines };
+        let mut a = Anim { k, page, ranges, within, steps, trig, fired: fired.len(), timelines, hidden };
         triggers::replay(&mut a, &fired);
         let n = a.main();
         if let Some(p) = self.show.as_mut() {
@@ -445,6 +470,10 @@ impl App {
                 _ => None,
             };
         }
+        if p.extra.kiosk.is_some() {
+            p.extra.used = Some(Instant::now());
+            return if k == Key::Esc { self.end_show() } else { None };
+        }
         if m.ctrl {
             use ink::{PenCmd, Tool};
             match k {
@@ -489,6 +518,7 @@ impl App {
     pub(super) fn show_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         let p = self.show.as_mut()?;
         p.mouse = (x, y);
+        p.extra.used = Some(Instant::now());
         if p.extra.question.is_some() {
             return self.question_click(x, y);
         }
@@ -513,13 +543,16 @@ impl App {
         if let Some(r) = self.link_click(x, y) {
             return r;
         }
+        if self.show.as_ref().is_some_and(|p| p.extra.kiosk.is_some()) {
+            return None;
+        }
         self.move_show(1)
     }
     pub(super) fn show_right_click(&mut self, x: f32, y: f32) {
         if let Some(p) = self.show.as_mut() {
             p.mouse = (x, y);
             p.moved_at = Instant::now();
-            if p.extra.question.is_none() {
+            if p.extra.question.is_none() && p.extra.kiosk.is_none() {
                 p.menu = Some(ShowMenu { x, y, sub: None });
             }
         }
@@ -531,10 +564,11 @@ impl App {
         let still = p.moved_at.elapsed() >= CURSOR_IDLE;
         p.mouse = (x, y);
         p.moved_at = Instant::now();
+        p.extra.used = Some(p.moved_at);
         drawn || p.laser || p.menu.is_some() || p.extra.question.is_some() || still
     }
     pub(super) fn show_wheel(&mut self, dy: f64) {
-        if dy == 0. {
+        if dy == 0. || self.show.as_ref().is_some_and(|p| p.extra.kiosk.is_some()) {
             return;
         }
         // The wheel does not exit.
@@ -553,8 +587,9 @@ impl App {
         let now = Instant::now();
         let clock = p.with_console().then(|| p.console.next_tick(now));
         let cursor = (!self.show_cursor_hidden() && p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
+        let clip = p.media.next().into_iter().chain(p.sound.next()).min();
         let only = p.arrival.and_then(|(_, t, d)| Some(t + d?));
-        [clock, cursor, only, p.extra.next_tick()].into_iter().flatten().min()
+        [clock, cursor, only, clip, p.extra.next_tick(), p.abandoned_at()].into_iter().flatten().min()
     }
     /// The screens are to be swapped; asks once.
     pub(super) fn take_show_change(&mut self) -> bool {
@@ -602,6 +637,7 @@ impl App {
     /// Slides with a timing go on by themselves: after it, the next step (effect or slide).
     fn auto_advance(&mut self) {
         self.rehearsal_tick();
+        self.media_tick();
         let Some(p) = self.show.as_ref() else { return };
         let (pos, k) = ((p.i, p.click), p.order.get(p.i).copied());
         // The first effects of a slide can start by themselves when it comes in (once).
@@ -627,6 +663,10 @@ impl App {
             }
             return;
         }
+        if p.abandoned_at().is_some_and(|t| t <= Instant::now()) {
+            self.go_to_show_slide(0);
+            return;
+        }
         let still = !p.busy() && p.screen.is_none() && p.menu.is_none();
         if still && p.arrival.is_some_and(|(_, t, d)| d.is_some_and(|d| t.elapsed() >= d)) {
             if self.preview_over() {
@@ -643,9 +683,10 @@ impl App {
         self.auto_advance();
         let Some(p) = self.show.as_mut() else { return false };
         p.size = (w as f32 / e, h as f32 / e);
-        let (current, click) = (p.order.get(p.i).copied(), p.click);
-        // Images are prepared once and then only blended or moved.
-        if self.prepare_step(w, h) {
+        let (current, click, seen) = (p.order.get(p.i).copied(), p.click, p.screen.is_none());
+        // Images are prepared once and then only blended or moved. A black or white screen hides
+        // what is moving too.
+        if seen && self.prepare_step(w, h) {
             if !self.show_frame(l) {
                 self.show_overlay(l, e);
                 return true;
@@ -912,7 +953,13 @@ impl App {
             let before = self.area(self.mouse.0, self.mouse.1);
             self.mouse = (x, y);
             let c = if self.area(x, y).is_some() { Cursor::Hand } else { self.pen_cursor(x, y) };
-            return (self.ink_move(x, y) || before != self.area(x, y), c);
+            // The laser pointer of the show follows the pointer over the slide.
+            let laser = self.show.as_ref().is_some_and(|p| p.laser);
+            let at = if laser { self.console_to_show(x, y) } else { None };
+            if let (true, Some(p)) = (laser, self.show.as_mut()) {
+                p.mouse = at.unwrap_or((-1., -1.));
+            }
+            return (self.ink_move(x, y) || laser || before != self.area(x, y), c);
         }
         let redraw = self.show_mouse_move(x, y);
         if self.show.as_ref().is_some_and(|p| p.extra.ink.tool.is_some() && p.menu.is_none()) {

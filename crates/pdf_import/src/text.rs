@@ -31,6 +31,22 @@ pub struct Line {
     pub first_word: f64,
     /// The first word has ended (a space came after it).
     first_done: bool,
+    /// Its pieces were joined here.
+    joints: Vec<Joint>,
+    /// The space between its letters, if it was written with them apart ("T I T L E").
+    pub apart: Option<f64>,
+}
+
+/// Where a run was joined to a line.
+#[derive(Debug, Clone, Copy)]
+struct Joint {
+    /// The gap between both, at size 1, and the length of the line before it.
+    gap: f64,
+    before: f64,
+    /// The space that was put there: its span and byte.
+    space: Option<(usize, usize)>,
+    /// A letter or two on each side.
+    small: bool,
 }
 
 #[derive(Debug)]
@@ -49,6 +65,33 @@ impl Line {
     }
     fn last_char(&self) -> Option<char> {
         self.spans.last().and_then(|s| s.text.chars().last())
+    }
+    /// Letters written one by one with a gap between them are words, not letters with spaces: only
+    /// where the gap is clearly wider does a word end.
+    fn close_up(&mut self) {
+        let mut gaps: Vec<f64> = self.joints.iter().filter(|j| j.small).map(|j| j.gap).collect();
+        if gaps.len() < 3 || gaps.len() * 5 < self.joints.len() * 4 {
+            return;
+        }
+        gaps.sort_by(f64::total_cmp);
+        let usual = gaps[gaps.len() / 2];
+        let limit = usual + 0.1;
+        let words = gaps.last().is_some_and(|g| *g > limit);
+        let space = self.spans.first().map_or(0.25, |s| s.space);
+        let letters = self.spans.iter().flat_map(|s| s.text.chars());
+        let (named, all) = letters.filter(|c| *c != ' ').fold((0, 0), |n, c| (n.0 + usize::from(c.is_alphabetic()), n.1 + 1));
+        // As wide as a space, or figures in columns: they may be on their own.
+        if !(0.15..0.7).contains(&usual) || !words && (usual > 0.9 * space && usual < 1.1 * space || named * 2 < all) {
+            return;
+        }
+        for (k, at) in self.joints.iter().rev().filter(|j| j.gap <= limit).filter_map(|j| j.space) {
+            if let Some(s) = self.spans.get_mut(k).filter(|s| s.text[at..].starts_with(' ')) {
+                s.text.remove(at);
+                s.ems -= s.space;
+            }
+        }
+        self.first_word = self.joints.iter().find(|j| j.gap > limit).map_or(self.width, |j| j.before);
+        self.apart = Some(usual * self.size);
     }
     fn push(&mut self, text: &str, r: &Run) {
         // Spaces cut from the start.
@@ -93,7 +136,7 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
     let mut out: Vec<Line> = vec![];
     for r in runs {
         // The same text drawn again a hair away (a fake bold): once is enough.
-        let dup = out.iter_mut().rev().take(4).find(|l| l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()) && (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size);
+        let dup = out.iter_mut().rev().take(4).find(|l| (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size && l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()));
         if let Some(l) = dup {
             if l.spans.len() == 1 {
                 l.spans[0].strong = true;
@@ -107,6 +150,10 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
                 let l = &mut out[i];
                 let starts = r.text.starts_with(' ');
                 let spaced = g > 0.15 * r.size.min(l.size) && !starts && l.last_char() != Some(' ');
+                let few = |t: &str| t.chars().nth(2).is_none();
+                let small = few(&r.text) && l.joints.last().map_or_else(|| l.spans.iter().all(|s| few(&s.text)), |j| j.small);
+                let space = l.spans.last().filter(|_| spaced).map(|s| (l.spans.len() - 1, s.text.len()));
+                l.joints.push(Joint { gap: g / l.size, before: l.width, space, small });
                 if spaced {
                     if let Some(s) = l.spans.last_mut() {
                         s.text.push(' ');
@@ -131,7 +178,7 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
             None => {
                 let text = r.text.trim_start();
                 let lead = r.width * (1. - text.chars().count() as f64 / r.text.chars().count().max(1) as f64);
-                let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: ascent(&r) * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' ') };
+                let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: ascent(&r) * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' '), joints: vec![], apart: None };
                 l.push(text, &r);
                 out.push(l);
             }
@@ -148,6 +195,8 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
                 s.ems -= gone * s.space;
             }
         }
+        l.close_up();
+        l.joints = vec![];
         l.spans.retain(|s| !s.text.is_empty());
     }
     out.retain(|l| !l.spans.is_empty());
@@ -268,6 +317,38 @@ mod tests {
         assert!(bs[1].justify);
     }
 
+    #[test]
+    fn letters_written_apart_are_words() {
+        let f = Rc::new(Font::fallback());
+        // Each letter is 5 wide: those of a word are `by` apart, and the words `more`.
+        let line = |t: &str, by: f64, more: f64| {
+            let mut x = 10.;
+            let mut v = vec![];
+            for c in t.chars() {
+                if c == ' ' {
+                    x += more - by;
+                    continue;
+                }
+                v.push(run(x, 20., &c.to_string(), 10., &f));
+                x += 5. + by;
+            }
+            let l = lines(v).remove(0);
+            (l.spans.iter().map(|s| s.text.as_str()).collect::<String>(), l.apart, l.first_word, l.spans[0].ems)
+        };
+        let (t, apart, first, ems) = line("ANNUAL REPORT 26", 2., 9.);
+        assert_eq!((t.as_str(), first), ("ANNUAL REPORT 26", 6. * 7. - 2.));
+        assert!((apart.unwrap() - 2.).abs() < 1e-6 && (ems - 16. * 0.5).abs() < 1e-6, "{apart:?} {ems}");
+        // As far as a space is wide, or more.
+        assert_eq!(line("BIG TITLE", 5., 15.).0, "BIG TITLE");
+        assert_eq!(line("MENU", 4., 0.).0, "MENU");
+        // Nothing says that these are not letters or figures on their own.
+        assert_eq!(line("abcd", 5., 0.).0, "a b c d");
+        assert_eq!(line("12345", 4., 0.).0, "1 2 3 4 5");
+        assert_eq!(line("ab", 2., 0.).0, "a b");
+        // Words are not touched.
+        let words: Vec<Run> = ["one", "two", "x", "y", "six"].iter().enumerate().map(|(i, t)| run(10. + 18. * i as f64, 20., t, 10., &f)).collect();
+        assert_eq!(lines(words)[0].spans[0].text, "one two x y six");
+    }
     #[test]
     fn fake_bold_and_superscripts() {
         let f = Rc::new(Font::fallback());

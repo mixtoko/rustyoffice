@@ -46,8 +46,8 @@ pub(super) struct Job {
     /// Notes of each slide.
     pub notes: Arc<Vec<presentation::Notes>>,
     pub notes_page: presentation::NotesPage,
-    /// Of a redacted document: places covered, and pictures left.
-    pub redacted: Option<(usize, usize)>,
+    /// Of a redacted document.
+    pub redacted: Option<super::impress::redact::Redaction>,
     /// Text of each slide, for the outline.
     pub topics: Arc<Vec<Topic>>,
     pub marks: Marks,
@@ -74,6 +74,7 @@ impl App {
     /// Opens the PDF export options; the file is chosen afterwards.
     pub(super) fn request_pdf(&mut self) -> Option<WindowCommand> {
         self.signing.plain_export();
+        self.pdf_saves = None;
         self.confirm_cell(0, 0);
         self.open_print(super::print::Mode::Pdf);
         None
@@ -126,7 +127,7 @@ impl App {
         let c = Arc::new(AtomicBool::new(false));
         (p.conversion, p.note, p.pdf) = (Some(c.clone()), None, true);
         p.printing = matches!(t.target, Target::Printer(..));
-        let (id, file, redacted) = (p.id, p.title.clone(), t.redacted);
+        let (id, file, redacted) = (p.id, p.title.clone(), t.redacted.clone());
         let thread = move || {
             let prints = matches!(t.target, Target::Visor);
             let to_lp = matches!(t.target, Target::Printer(..));
@@ -146,6 +147,7 @@ impl App {
     pub(super) fn export_pdf(&mut self, path: PathBuf) -> Option<WindowCommand> {
         if let Some(t) = self.pdf_job(path) {
             self.run_job(t);
+            self.pdf_begins();
         }
         None
     }
@@ -160,6 +162,11 @@ impl App {
             }
             _ => self.basic_job(Target::File(path.clone()))?,
         };
+        // The original stays as it is, also when it is a PDF.
+        if t.redacted.is_some() && self.tabs.iter().any(|p| same_file(&p.path, &path)) {
+            self.notify("Ese archivo está abierto: elige otro para el PDF censurado");
+            return None;
+        }
         self.with_marks_known(path, t)
     }
     /// For the command line.
@@ -183,15 +190,16 @@ impl App {
     pub fn export_was_cut(&self) -> Option<&str> {
         self.tabs.first().and_then(|p| p.note.as_deref()).filter(|n| n.ends_with(crate::lang::tr(CUT)))
     }
-    pub(super) fn pdf_done(&mut self, id: u64, r: Result<(PathBuf, bool), String>, prints: bool) {
+    pub(super) fn pdf_done(&mut self, id: u64, r: Result<(PathBuf, bool), String>, prints: bool) -> Option<WindowCommand> {
         if let (true, Ok((f, _))) = (prints, &r) {
             if !self.password_printed(id, f) {
-                return;
+                return None;
             }
         }
         let signed = self.signing.exported(id);
         let redacted = self.redaction_done(id);
-        let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
+        let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return None };
+        let done = r.is_ok();
         p.conversion = None;
         p.note = Some(match r {
             Ok((f, cut)) => {
@@ -199,7 +207,7 @@ impl App {
                 if signed {
                     trf!("Exportado y firmado en {}{}", f.file_name().unwrap_or_default().to_string_lossy(), rest)
                 } else if prints {
-                    match libreoffice::open_external(f.as_os_str()) {
+                    match crate::outside::open(f.as_os_str()) {
                         Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", rest),
                         Err(e) => e,
                     }
@@ -209,9 +217,14 @@ impl App {
             }
             Err(e) => format!("PDF: {e}"),
         });
+        let following = self.pdf_saved(id, done);
+        self.print_ended(id, done).or(following)
     }
 }
 
+fn same_file(a: &Path, b: &Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
 /// First text of a page, to name its bookmark.
 fn first_text(p: &Page) -> Option<String> {
     let t = p.texts.iter().map(|t| t.shape.text.trim()).find(|t| !t.is_empty())?;
@@ -230,6 +243,7 @@ pub enum Sent {
 pub(super) type Done = (PathBuf, bool, Sent);
 
 pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String> {
+    let t = super::impress::redact::applied(t, c)?;
     let (font, sheets, cut) = match t.origin {
         Origin::Pages(p, h) => (p, h, false),
         Origin::Workbook { workbook, edited, sheets, only } => {
@@ -300,7 +314,10 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         })).collect();
     }
     let mut f = Fonts::default();
-    let source = Source::new(font.clone(), t.notes, t.notes_page, &t.topics, selected, t.content, t.comments, &mut f);
+    let mut source = Source::new(font.clone(), t.notes, t.notes_page, &t.topics, selected, t.content, t.comments, &mut f);
+    if let Some(s) = &t.sheets {
+        source.for_paper(s);
+    }
     if source.count() == 0 && !c.load(Relaxed) {
         return Err(if t.comments == Comments::Only { "no hay comentarios en esas páginas".into() } else { "no hay nada que imprimir".into() });
     }
@@ -321,7 +338,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
     if let Target::Printer(e, prog) = &t.target {
         use super::printer::Failure;
         // Where the program prints by itself, there is no PDF to make.
-        match crate::platform::own_print(e, pages, &|| c.load(Relaxed)) {
+        match prog.allowed().then(|| crate::platform::own_print(e, pages, &|| c.load(Relaxed))).flatten() {
             Some(Ok(job)) => return Ok((PathBuf::new(), cut, Sent::Printer(e.printer.clone(), job))),
             Some(Err(Failure::Before(m))) if prog.falls_back() => refused = Some(m),
             Some(Err(Failure::Before(m) | Failure::Midway(m))) => return Err(m),

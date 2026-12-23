@@ -246,10 +246,10 @@ fn f6_goes_round_the_bars() {
     let f = t.state().focus().unwrap();
     assert_eq!(label(&f), "Archivo");
     // The keyboard's button is outlined in the picture.
-    assert!(matches!(b.app.access.pane, Some((Pane::Top, Action::FileMenu))));
+    assert!(matches!(b.app.access.pane, Some((Pane::Top, Action::Menus(menus::Go::Top(0))))));
     b.app.key(Key::Right, Mods::default(), None);
     let t = tree(&mut b);
-    assert_eq!(label(&t.state().focus().unwrap()), "Abrir");
+    assert_eq!(label(&t.state().focus().unwrap()), "Editar");
     b.app.key(Key::Left, Mods::default(), None);
     b.app.key(Key::Enter, Mods::default(), None);
     let t = tree(&mut b);
@@ -311,4 +311,23 @@ fn text_fields_take_values() {
     b.app.access_action(ActionRequest { action: Ax::SetValue, target_tree: TreeId::ROOT, target_node: node, data: Some(ActionData::Value("uno".into())) });
     let t = tree(&mut b);
     assert_eq!(t.state().focus().unwrap().value().as_deref(), Some("uno"));
+}
+
+/// The guide of F1: the search has the focus, and the sentences of the steps are read as well as their buttons.
+#[test]
+fn the_guide_is_read() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.key(Key::F1, Mods::default(), None);
+    let t = tree(&mut b);
+    let s = t.state();
+    assert!(matches!(s.focus().expect("focus").role(), Role::TextInput | Role::SearchInput), "{:?}", s.focus().unwrap().role());
+    let mut v = vec![];
+    every(s.root(), &mut v);
+    let said: Vec<String> = v.iter().map(|n| if label(n).is_empty() { n.value().unwrap_or_default() } else { label(n) }).collect();
+    for w in ["Guía de uso", "Fijar la fila de títulos", "Ver > Inmovilizar la primera fila", "2. Para fijar más"] {
+        assert!(said.iter().any(|x| x.starts_with(w)), "{w}: {said:?}");
+    }
+    crate::a11y::set_on(false);
 }

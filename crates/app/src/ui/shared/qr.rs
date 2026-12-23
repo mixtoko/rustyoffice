@@ -27,9 +27,7 @@ fn picture(text: &str, level: usize) -> Result<Vec<u8>, String> {
     let side = (n * SCALE) as u32;
     let dark = |x: u32| x as i32 / SCALE as i32 - BORDER as i32;
     let i = image::GrayImage::from_fn(side, side, |x, y| image::Luma([if q.get_module(dark(x), dark(y)) { 0 } else { 255 }]));
-    let mut v = vec![];
-    i.write_to(&mut std::io::Cursor::new(&mut v), image::ImageFormat::Png).map_err(|e| e.to_string())?;
-    Ok(v)
+    render::image_write::png(&i, side, side, image::ExtendedColorType::L8).ok_or_else(|| "Es demasiado largo para un código QR".into())
 }
 
 struct Ask(usize);

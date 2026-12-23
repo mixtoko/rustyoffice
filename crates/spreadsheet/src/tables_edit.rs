@@ -1,5 +1,6 @@
 //! Editing Excel tables: making them, their options, totals, size and names, and what typing in
 //! their header or right next to them does.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Axis2, Content, Editor, R};
 use crate::eval::Value;
 use crate::filter::{Criterion, Filter};
@@ -7,7 +8,7 @@ use crate::labels::label;
 use crate::recalc::Pos;
 use crate::tables::{self, Total};
 use crate::{areas, Kind, Name, Range, Sheet, Table, Workbook, MAX_COLS, MAX_ROWS};
-use ooxml::tree::{Child, Tree};
+use ooxml::tree::{Child, Elem, Tree};
 use ooxml::xml::Node;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -104,6 +105,16 @@ pub(crate) fn qualify(l: &Workbook, i: usize, at: (u32, u32), x: String) -> Stri
     tables::rewrite(&x, &mut |n, v| n.is_empty().then(|| format!("{}{}", t.name, tables::write_body(v, None)))).unwrap_or(x)
 }
 
+/// Whether a typed formula reads a table there is not, or a column of «this» one out of any.
+pub(crate) fn no_table(l: &Workbook, x: &str) -> bool {
+    let mut no = false;
+    tables::rewrite(x, &mut |n, _| {
+        no |= !l.sheets.iter().flat_map(|h| &h.tables).any(|t| t.name.to_lowercase() == n.to_lowercase());
+        None
+    });
+    no
+}
+
 /// First free part with that prefix.
 fn free_part(q: &ooxml::Package, base: &str) -> String {
     (1..).map(|i| format!("{base}{i}.xml")).find(|p| !q.exists(p)).unwrap_or_default()
@@ -166,7 +177,7 @@ impl Editor {
                 v.extend((r.c0..=r.c1).flat_map(|c| g.readers(&(i, f, c))));
             }
         }
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         v.into_iter().for_each(|p| g.change(l, p));
         old
@@ -183,6 +194,18 @@ impl Editor {
         Self::typed_formula(l, i, f, c, x.to_string())
     }
 
+    /// The styles of tables take their colours from the theme, and a new workbook has none:
+    /// LibreOffice would put its own.
+    fn with_theme(&mut self) -> R<()> {
+        let from = self.workbook_part.clone();
+        if !self.package.relationships(&from).values().any(|r| r.kind == "theme") {
+            let t = ooxml::theme::Theme::default();
+            let part = free_part(&self.package, "xl/theme/theme");
+            let xml = ooxml::theme::xml("Office", &t.colors, &t.major, &t.minor);
+            ooxml::parts::add_part(&mut self.package, &from, &part, xml.into_bytes(), "theme", "application/vnd.openxmlformats-officedocument.theme+xml").map_err(err)?;
+        }
+        Ok(())
+    }
     /// Makes a table of `r`. With `header`, its first row has the names of the columns;
     /// otherwise a row with names is put on top. Returns its name.
     pub fn create_table(&mut self, l: &mut Workbook, i: usize, r: Range, header: bool, style: Option<&str>) -> R<String> {
@@ -233,6 +256,7 @@ impl Editor {
             let names: Vec<(u32, u32, Content)> = columns.iter().enumerate().map(|(k, n)| (r.f0, r.c0 + k as u32, text(n))).collect();
             s.put(l, i, names)?;
             let n = columns.len();
+            s.with_theme()?;
             let part = free_part(&s.package, "xl/tables/table");
             let t = Table {
                 name: name.clone(),
@@ -356,11 +380,15 @@ impl Editor {
     /// Writes the formulas that change with `f`, given the sheet and cell of each (the sheet is
     /// `usize::MAX` for defined names) and its text.
     fn rewrite_everywhere(&mut self, l: &mut Workbook, f: &dyn Fn(usize, (u32, u32), &str) -> Option<String>) -> R<()> {
+        self.rewrite_formulas(l, false, f)
+    }
+    /// The same; with `every`, also those that have no brackets.
+    fn rewrite_formulas(&mut self, l: &mut Workbook, every: bool, f: &dyn Fn(usize, (u32, u32), &str) -> Option<String>) -> R<()> {
         let mut all = vec![];
         for (j, h) in l.sheets.iter().enumerate() {
             let mut v = vec![];
             for (row, col, _) in &h.formulas {
-                let Some(t) = h.formula(*row, *col as u32).filter(|t| t.contains('[')) else { continue };
+                let Some(t) = h.formula(*row, *col as u32).filter(|t| every || t.contains('[')) else { continue };
                 if let Some(n) = f(j, (*row, *col as u32), &t) {
                     v.push((*row, *col as u32, Some(Content::rewritten(n)), None));
                 }
@@ -397,6 +425,73 @@ impl Editor {
         for n in names {
             self.write_names(l, Some(&(n.name.clone(), n.sheet)), Some(&n))?;
         }
+        self.put_rewritten(l, all)
+    }
+    /// Rewrites with `f` what names the table `name` and is not in a cell: validations, conditional
+    /// formats, links, charts, and with `source` the pivot tables that take their data from it.
+    fn rewrite_parts(&mut self, l: &mut Workbook, name: &str, f: &dyn Fn(&str) -> Option<String>, source: &dyn Fn(&mut Elem)) -> R<()> {
+        // Letters with accents can be written as `&#241;`: when in doubt, look.
+        let mentions = |s: &str| tables::mentions(s, name) || s.contains("&#");
+        let fix = |root: &mut Elem| {
+            let mut changed = false;
+            root.walk_mut(&mut |e| {
+                if crate::structure::has_formula(e) {
+                    if let Some(n) = f(&e.text()) {
+                        e.set_text(&n);
+                        changed = true;
+                    }
+                }
+                let k = match e.local() {
+                    "cfvo" if e.attr("type").as_deref() == Some("formula") => "val",
+                    "hyperlink" => "location",
+                    _ => "",
+                };
+                if let Some(n) = e.attr(k).filter(|_| !k.is_empty()).and_then(|t| f(&t)) {
+                    e.set_attr(k, &n);
+                    changed = true;
+                }
+                if e.is("worksheetSource") && e.attr("ref").is_none() && e.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(name)) {
+                    source(e);
+                    changed = true;
+                }
+            });
+            changed
+        };
+        self.dump(l)?;
+        let mut any = false;
+        for part in self.parts.clone() {
+            let s = crate::chunks::text(&self.package.part(&part).map_err(err)?).map_err(err)?;
+            if !["dataValidation", "conditionalFormatting", "hyperlink"].iter().any(|x| s.contains(x)) || !mentions(&s) {
+                continue;
+            }
+            let (n, changed) = crate::dump::around(&s, |a, _| Ok(fix(&mut a.root)), |x, _, o| {
+                o.push_str(x);
+                Ok(())
+            })
+            .map_err(err)?;
+            if changed {
+                self.package.set(&part, n.into_bytes());
+                any = true;
+            }
+        }
+        let parts: Vec<String> = self.package.names().filter(|n| n.ends_with(".xml") && (n.starts_with("xl/charts/chart") || n.starts_with("xl/pivotcache/pivotcachedefinition"))).map(String::from).collect();
+        for part in parts {
+            let b = self.package.part(&part).map_err(err)?;
+            if !mentions(&String::from_utf8_lossy(&b)) {
+                continue;
+            }
+            // One that is damaged stays as it came.
+            let Ok(mut a) = Tree::read(&b) else { continue };
+            if fix(&mut a.root) {
+                self.package.set(&part, a.write());
+                any = true;
+            }
+        }
+        if any { self.reread(l) } else { Ok(()) }
+    }
+    /// Writes formulas that say the same in another way, also in the headers of tables.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn put_rewritten(&mut self, l: &mut Workbook, all: Vec<(usize, Vec<(u32, u32, Option<Content>, Option<u16>)>)>) -> R<()> {
         self.renaming = true;
         let r = self.change_unrecorded(l, all);
         self.renaming = false;
@@ -433,7 +528,7 @@ impl Editor {
                 let mut v = l.sheets[i].tables.clone();
                 v[k].name = name.clone();
                 s.swap_tables(l, i, v);
-                s.rewrite_everywhere(l, &|_, _, f| tables::renamed(f, &t, false, &name, None))?;
+                s.rewrite_formulas(l, true, &|_, _, f| tables::renamed(f, &t, false, &name, None))?;
             }
             if x.header != t.header {
                 s.switch_header(l, i, k, x.header)?;
@@ -456,6 +551,9 @@ impl Editor {
             s.swap_tables(l, i, v);
             if filtered && !x.filter_buttons {
                 s.show_table_rows(l, i, k);
+            }
+            if name != t.name {
+                s.rewrite_parts(l, &t.name, &|f| tables::renamed(f, &t, false, &name, None), &|e| e.set_attr("name", &name))?;
             }
             Ok(())
         })
@@ -511,7 +609,7 @@ impl Editor {
         if !start.is_empty() {
             let g = self.take_graph(l);
             start.extend(g.affected(l, &start));
-            start.sort_unstable();
+            start.light_sort();
             start.dedup();
             self.graph = Some(g);
             self.recompute(l, &start, &mut vec![]);
@@ -658,23 +756,29 @@ impl Editor {
             if t.filter.as_ref().is_some_and(|g| !g.criteria.is_empty()) {
                 s.show_table_rows(l, i, k);
             }
-            s.bake(l, i, &t)?;
-            s.rewrite_everywhere(l, &|h, at, f| tables::to_a1(f, &t, (h != i).then_some(sheet.as_str()), at, h == i && t.range.contains(at.0, at.1)))?;
+            s.bake(l, i, &t, t.range, false)?;
+            s.rewrite_formulas(l, true, &|h, at, f| tables::to_a1(f, &t, (h != i).then_some(sheet.as_str()), at, h == i && t.range.contains(at.0, at.1)))?;
             s.drop_part(l, i, &t)?;
             let mut v = l.sheets[i].tables.clone();
             v.remove(k);
             s.swap_tables(l, i, v);
-            s.tidy_slicers(l)
+            s.tidy_slicers(l)?;
+            s.rewrite_parts(l, &t.name, &|f| tables::to_a1(f, &t, Some(&sheet), (0, 0), false), &|e| {
+                e.remove_attr("name");
+                e.set_attr("ref", &t.range.a1());
+                e.set_attr("sheet", &sheet);
+            })
         })
     }
     /// Removes the part of a table and what points to it.
     fn drop_part(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
         let sheet = self.parts[i].clone();
-        let rel = self.package.relationships(&sheet).into_iter().find(|(_, r)| r.kind == "table" && r.target.eq_ignore_ascii_case(&t.part)).map(|x| x.0);
-        if let Some(rel) = rel {
+        // Whatever kind they say they are: all of those that point to it go with the part.
+        let rels: Vec<String> = self.package.relationships(&sheet).into_iter().filter(|(_, r)| r.target.eq_ignore_ascii_case(&t.part)).map(|x| x.0).collect();
+        if !rels.is_empty() {
             self.tail(l, i, |a, _| {
                 if let Some(p) = a.root.child_mut("tableParts") {
-                    p.children.retain(|x| !matches!(x, Child::E(e) if e.attr("r:id").or_else(|| e.attr("id")).as_deref() == Some(rel.as_str())));
+                    p.children.retain(|x| !matches!(x, Child::E(e) if e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|i| rels.iter().any(|r| *r == *i))));
                     let n = p.elems().count();
                     p.set_attr("count", &n.to_string());
                     if n == 0 {
@@ -686,14 +790,14 @@ impl Editor {
         }
         crate::structure::remove_part(&mut self.package, &sheet, &t.part).map_err(err)
     }
-    /// The look of the table's style as formats of its cells.
-    pub(crate) fn bake(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
+    /// The look of the table's style as formats of its cells, those of `r`. With `mark`, each new
+    /// format says the one the cell had.
+    pub(crate) fn bake(&mut self, l: &mut Workbook, i: usize, t: &Table, r: Range, mark: bool) -> R<()> {
         let theme = l.styles.theme.clone();
         if t.style.as_deref().and_then(crate::table_styles::index).is_none() {
             return Ok(());
         }
         let mut memo = crate::edit::Memo::new();
-        let r = t.range;
         self.unrecorded(|s| {
             s.style_with(l, i, r, &mut |s, l, base, f, c| {
                 let Some(x) = crate::table_styles::look(t, &theme, f, c) else { return Ok(base) };
@@ -719,7 +823,8 @@ impl Editor {
                 if v.is_empty() {
                     return Ok(base);
                 }
-                s.restyled(l, &mut memo, base, v)
+                let new = s.restyled(l, &mut memo, base, v)?;
+                if mark { s.marked(l, &mut memo, new, base) } else { Ok(new) }
             })
         })
     }
@@ -827,7 +932,7 @@ fn cut(t: &Table, en: u32, n: i64) -> Option<Cut> {
     let mut refilter = false;
     if let Some(g) = &mut x.filter {
         g.range = Range { c0: x.range.c0, c1: x.range.c1, ..g.range };
-        g.criteria = std::mem::take(&mut g.criteria)
+        g.criteria = ooxml::light_sort::small_map(std::mem::take(&mut g.criteria)
             .into_iter()
             .filter_map(|(c, y)| {
                 if n > 0 {
@@ -836,8 +941,7 @@ fn cut(t: &Table, en: u32, n: i64) -> Option<Cut> {
                 let gone = c >= en && c < en + k;
                 refilter |= gone;
                 (!gone).then_some((if c >= en { c - k } else { c }, y))
-            })
-            .collect();
+            }));
     }
     Some(Cut { table: x, new, refilter })
 }
@@ -853,7 +957,7 @@ impl Editor {
             }
             if n < 0 {
                 let out = |j: usize| (en..en + n.unsigned_abs() as u32).contains(&(t.range.c0 + j as u32));
-                self.rewrite_everywhere(l, &|h, at, f| tables::without_columns(f, t, h == i && t.range.contains(at.0, at.1), &out))?;
+                self.rewrite_formulas(l, true, &|h, at, f| tables::without_columns(f, t, h == i && t.range.contains(at.0, at.1), &out))?;
                 if (0..t.columns.len()).all(out) {
                     self.show_table_rows(l, i, k);
                     gone.push(t.part.clone());
@@ -911,29 +1015,6 @@ impl Editor {
         }
         Ok(())
     }
-}
-
-/// The workbook ready for OpenDocument, which has no tables of its own: their style stays as
-/// formats of the cells and the formulas get references to cells. `None` if it has no tables.
-pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
-    let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
-    if !q.names().any(|n| n.starts_with("xl/tables/")) {
-        return Ok(None);
-    }
-    let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
-    if l.sheets.iter().all(|h| h.tables.is_empty()) {
-        return Ok(None);
-    }
-    let mut e = Editor::from_package(q).map_err(err)?;
-    for i in 0..l.sheets.len() {
-        let sheet = l.sheets[i].name.clone();
-        for k in 0..l.sheets[i].tables.len() {
-            let t = l.sheets[i].tables[k].clone();
-            e.bake(&mut l, i, &t)?;
-            e.rewrite_everywhere(&mut l, &|h, at, f| tables::to_a1(f, &t, (h != i).then_some(sheet.as_str()), at, h == i && t.range.contains(at.0, at.1)))?;
-        }
-    }
-    e.bytes(&l).map(Some)
 }
 
 /// The tables after typing `v`, the formulas their new rows get and the names their new columns

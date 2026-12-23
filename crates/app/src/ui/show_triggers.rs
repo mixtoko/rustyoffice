@@ -9,6 +9,8 @@ impl SlideShow {
         let click = self.click;
         let effects = self.anim.as_ref().filter(|a| a.k == k).and_then(|a| a.steps.get(click).cloned()).unwrap_or_default();
         self.click += 1;
+        let (orders, effects): (Vec<_>, Vec<_>) = effects.into_iter().partition(|x| matches!(x.effect, animation::Effect::Media(_)));
+        self.media.ask(self.i, &orders);
         // Those that go on until the slide ends keep playing where they were.
         let mut plays = match self.step.take().map(|s| s.run) {
             Some(Run::Effects { scene: Some(s), .. }) => s.carried(),
@@ -40,11 +42,11 @@ pub(super) fn replay(a: &mut Anim, fired: &[(u32, usize)]) {
 /// The trigger shape under a point of the slide (page units), if it still has clicks to play.
 pub(super) fn trigger_at(a: &Anim, x: f32, y: f32) -> Option<u32> {
     // The topmost one: the last drawn.
-    let mut best: Option<(usize, u32)> = None;
+    let mut best: Option<((usize, std::cmp::Reverse<usize>), u32)> = None;
     for t in &a.trig {
-        let Some(((i0, _), [bx, by, bw, bh])) = a.ranges.get(&(*t, None)).copied() else { continue };
-        if x >= bx && x <= bx + bw && y >= by && y <= by + bh && best.is_none_or(|b| i0 > b.0) {
-            best = Some((i0, *t));
+        let Some(((i0, i1), [bx, by, bw, bh])) = a.ranges.get(&(*t, None)).copied() else { continue };
+        if x >= bx && x <= bx + bw && y >= by && y <= by + bh && best.is_none_or(|b| (i0, std::cmp::Reverse(i1)) > b.0) {
+            best = Some(((i0, std::cmp::Reverse(i1)), *t));
         }
     }
     best.map(|b| b.1)
@@ -65,6 +67,15 @@ impl App {
         let s = (tw / pw).min(th / ph);
         let (ox, oy) = ((tw - pw * s) / 2., (th - ph * s) / 2.);
         let Some(t) = trigger_at(a, (x - ox) / s, (y - oy) / s) else { return false };
+        // A button that only plays a clip can be used again and again.
+        let mut left = a.trig.iter().enumerate().filter(|x| *x.1 == t);
+        if let (Some((j, _)), None) = (left.next(), left.next()) {
+            let orders = &a.steps[a.main() + j];
+            if orders.iter().all(|x| matches!(x.effect, animation::Effect::Media(_))) {
+                p.media.ask(p.i, orders);
+                return true;
+            }
+        }
         p.fired.push((k, t, p.click));
         // Built again with that click where the show is.
         self.show_steps(k);
@@ -84,7 +95,7 @@ mod tests {
         let mut ranges = HashMap::new();
         ranges.insert((7, None), ((10, 20), [100., 100., 50., 50.]));
         ranges.insert((8, None), ((30, 40), [120., 120., 50., 50.]));
-        Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, steps, trig, fired: 0, timelines: HashMap::new() }
+        Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, within: HashMap::new(), steps, trig, fired: 0, timelines: HashMap::new(), hidden: Default::default() }
     }
     fn one(id: u32) -> Vec<Animation> {
         vec![Animation { id, effect: animation::Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 1, para: None, node: 0 }]

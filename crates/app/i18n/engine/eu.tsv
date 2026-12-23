@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	Fitxategia ez da kalkulu-orri bat.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Orri-izen batzuk laburtu egin dira edo Excel-ek onartzen ez dituen zeinuak galdu dituzte.
 Alguna hoja llega a la última fila.	Orriren bat azken errenkadara iristen da.
 Se omitió el formato de algunas celdas vacías.	Gelaxka huts batzuen formatua alde batera utzi da.
+La hoja es demasiado grande: faltan celdas.	Orria handiegia da: gelaxkak falta dira.
 La hoja es demasiado grande: faltan filas.	Orria handiegia da: errenkadak falta dira.
 No se conservan algunas filas ocultas vacías.	Ezkutuko errenkada huts batzuk ez dira gordetzen.
 Se omitió el formato de algunas filas vacías.	Errenkada huts batzuen formatua alde batera utzi da.
@@ -260,7 +261,6 @@ no es una presentación ni un dibujo	ez da aurkezpen edo marrazki bat
 la forma «{}» se ve como un rectángulo	“{}” forma laukizuzen gisa ikusten da
 el tamaño de la página no cabe en el motor y se ha ajustado	orriaren tamaina ez da motorrean sartzen eta doitu egin da
 solo se convierten las primeras 5000 diapositivas	lehen 5000 diapositibak soilik bihurtzen dira
-las páginas con otro tamaño usan el de la primera	beste tamaina bateko orriek lehenengoarena erabiltzen dute
 algunas animaciones se cambian por la más parecida	animazio batzuen ordez antzekoena erabiltzen da
 hay demasiadas formas en una diapositiva	forma gehiegi daude diapositiba batean
 los objetos 3D no se convierten	3D objektuak ez dira bihurtzen
@@ -276,7 +276,7 @@ alguna imagen enlazada o dañada no se convierte	estekatutako edo hondatutako ir
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	fitxategitik kanpo estekatutako bideoak eta soinuak beren irudi finkoan geratzen dira
 los objetos incrustados se convierten en imágenes	objektu kapsulatuak irudi bihurtzen dira
 algún gráfico no se puede convertir	diagramaren bat ezin da bihurtu
-los diagramas SmartArt no se convierten	SmartArt diagramak ez dira bihurtzen
+los diagramas SmartArt se convierten en grupos de formas	SmartArt diagramak forma-talde bihurtzen dira
 algún objeto incrustado no se convierte	objektu kapsulaturen bat ez da bihurtzen
 los estilos de tabla se aproximan	taula-estiloak gutxi gorabeherakoak dira
 el SVG define entidades propias	SVGak entitate propioak definitzen ditu
@@ -295,11 +295,12 @@ Hay contenido incrustado de otro formato que no se ve.	Ikusten ez den beste form
 Las ecuaciones se convierten en texto sencillo.	Ekuazioak testu soil bihurtzen dira.
 Las formas de dibujo no se guardan en ODT.	Marrazki-formak ez dira ODTn gordetzen.
 Algún gráfico no se pudo guardar en ODT.	Diagramaren bat ezin izan da ODTn gorde.
-Los diagramas SmartArt no se guardan en ODT.	SmartArt diagramak ez dira ODTn gordetzen.
+Los diagramas SmartArt se guardan como grupos de formas.	SmartArt diagramak forma-talde gisa gordetzen dira.
 El documento está anidado demasiado hondo.	Dokumentua sakonegi habiaratuta dago.
 El documento es demasiado grande.	Dokumentua handiegia da.
 No es un documento de texto ODF.	Ez da ODF testu-dokumentu bat.
-Las macros no se ejecutan ni se conservan al guardar.	Makroak ez dira exekutatzen eta ez dira mantentzen gordetzean.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Makroak ez dira exekutatzen, eta OpenDocument formatu berean gordetzean soilik mantentzen dira.
+Las macros no se han podido conservar.	Ezin izan dira makroak mantendu.
 Los índices se ven como texto: no se actualizan.	Aurkibideak testu gisa ikusten dira: ez dira eguneratzen.
 Las formas de dibujo no se ven.	Marrazki-formak ez dira ikusten.
 Los objetos incrustados se ven como imagen fija.	Objektu kapsulatuak irudi finko gisa ikusten dira.
@@ -371,7 +372,7 @@ las formas copiadas usan algo que no se puede pegar aquí	kopiatutako formek hem
 formas demasiado anidadas, no visibles	forma habiaratuegiak, ez dira ikusten
 hay demasiadas formas: no se ven todas	forma gehiegi daude: ez dira guztiak ikusten
 trazos a mano, no visibles	eskuz egindako trazuak, ez dira ikusten
-SmartArt: se ven sus textos, no su forma	SmartArt: haren testuak ikusten dira, ez forma
+algún diagrama SmartArt no se puede convertir	SmartArt diagramaren bat ezin da bihurtu
 objeto incrustado, no visible	objektu kapsulatua, ez da ikusten
 la forma {} se ve como un rectángulo	{} forma laukizuzen gisa ikusten da
 lo que se escribe debe ser una sola palabra, sin espacios	idazten denak hitz bakarra izan behar du, zuriunerik gabe
@@ -469,6 +470,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	{} funtzioa ez da existitzen
 {} todavía no se puede escribir en RustyOffice	{} ezin da oraindik RustyOffice-n idatzi
 la fórmula no está bien escrita	formula ez dago ondo idatzita
+La fórmula lee una tabla que no existe	Formulak existitzen ez den taula bat irakurtzen du
 La celda de la fórmula tiene que tener una fórmula	Formularen gelaxkak formula bat izan behar du
 La celda variable tiene que tener un valor, no una fórmula	Gelaxka aldagarriak balio bat izan behar du, ez formula bat
 Escribe el valor buscado	Idatzi helburuko balioa
@@ -563,7 +565,6 @@ Grupo de formas	Formen taldea
 {} no visible	{}: ez da ikusten
 Rango no válido	Barruti baliogabea
 Esta hoja tiene notas que RustyOffice no sabe mover	Orri honek RustyOffice-k mugitzen ez dakien oharrak ditu
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Errenkada solteen talde gehiegi dira: ordenatu lehenik zutabe horren arabera, edo kendu iragazkia
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	CSV batean oraindik ezin da errenkadarik txertatu edo kendu: gorde Excel gisa
 Son demasiadas de una vez	Gehiegi dira aldi berean
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Orria babestuta dago: blokeatutako gelaxkak daude ezabatuko litzatekeenean
@@ -727,7 +728,7 @@ Alguna forma de dibujo no se ve.	Marrazki-formaren bat ez da ikusten.
 El documento tiene demasiadas formas: algunas no se ven.	Dokumentuak forma gehiegi ditu: batzuk ez dira ikusten.
 Algún dibujo de LibreOffice no se ve.	LibreOffice-ren marrazkiren bat ez da ikusten.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Bihurtu ezin diren eragiketa anizkoitzak daude: haien azken balioa geratzen da.
-Los grupos de formas de Excel no se guardan en ODS.	Excel-en forma-taldeak ez dira ODSn gordetzen.
+Los grupos de formas se guardan en ODS como formas sueltas.	Forma-taldeak forma solte gisa gordetzen dira ODSn.
 El número de intervalos va de 1 a 1000	Tarte kopurua 1 eta 1000 artekoa da
 El periodo va de 2 a la cantidad de números	Periodoa 2 eta zenbaki kopuruaren artekoa da
 Hacen falta al menos dos columnas con varios números	Gutxienez hainbat zenbaki dituzten bi zutabe behar dira
@@ -822,7 +823,6 @@ el PDF estaba dañado y se ha leído como se ha podido	PDFa hondatuta zegoen eta
 el PDF está dañado: {}	PDFa hondatuta dago: {}
 el PDF está protegido con contraseña	PDFa pasahitz bidez babestuta dago
 el PDF usa algo que no se puede leer: {}	PDFak irakurri ezin den zerbait erabiltzen du: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	PDFaren orriak tamaina desberdinekoak dira eta guztiak handienean jarri dira
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	PDFaren orriren bat marrazki batek onartzen duena baino handiagoa da eta ez da osorik sartzen
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	PDFaren letra batzuk instalatutako letra-tipo batekin ikusten dira, beren letra-tipoaren ordez
 algunos degradados y tramas del PDF se convierten en colores lisos	PDFaren gradiente eta eredu batzuk kolore lau bihurtzen dira
@@ -831,7 +831,6 @@ no es un archivo PDF	ez da PDF fitxategi bat
 una parte del contenido del PDF no se ha podido leer	PDFaren edukiaren zati bat ezin izan da irakurri
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	PDFaren orri batek objektu gehiegi ditu: batzuk kanpoan utzi dira
 algunas imágenes del PDF no se han podido leer	PDFaren irudi batzuk ezin izan dira irakurri
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	PDFaren JPEG 2000, JBIG2 eta fax-irudiak ez dira inportatzen
 falta el catálogo del documento	dokumentuaren katalogoa falta da
 no tiene páginas	ez du orririk
 un cifrado distinto del estándar	estandarra ez den zifratze bat
@@ -927,7 +926,7 @@ ese idioma no vale	hizkuntza horrek ez du balio
 La alineación vertical de la página no se guarda en RTF.	Orriaren lerrokatze bertikala ez da RTFn gordetzen.
 Las formas de dibujo no se guardan en RTF.	Marrazki-formak ez dira RTFn gordetzen.
 Algún gráfico no se pudo guardar en RTF.	Diagramaren bat ezin izan da RTFn gorde.
-Los diagramas SmartArt no se guardan en RTF.	SmartArt diagramak ez dira RTFn gordetzen.
+Algún diagrama SmartArt no se pudo guardar.	SmartArt diagramaren bat ezin izan da gorde.
 El formato de los campos de combinación no se guarda en RTF.	Konbinazio-eremuen formatua ez da RTFn gordetzen.
 Alguna forma de dibujo no se guarda en RTF.	Marrazki-formaren bat ez da RTFn gordetzen.
 Alguna forma de un grupo no se guarda en RTF.	Talde bateko formaren bat ez da RTFn gordetzen.
@@ -957,3 +956,131 @@ ese texto no está en el documento	testu hori ez dago dokumentuan
 selecciona lo que hay que censurar	hautatu zentsuratu beharrekoa
 no hay nada marcado para censurar	ez dago ezer zentsuratzeko markatuta
 escribe el texto que hay que censurar	idatzi zentsuratu beharreko testua
+El número de columnas va de 1 a 100	Zutabe kopurua 1etik 100era doa
+Ese alto no vale para los botones	Altuera horrek ez du balio botoietarako
+La tabla no tiene subtotales	Taulak ez du subtotalik
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Taula batek ezin du subtotalik izan: jarri guztirakoen errenkada bat edo bihurtu lehenbizi barruti
+ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago aldatu
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	gelaxka konbinatuak, baliozkotze-arauak eta baldintzazko formatuak ez dira gordetzen
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta beste programek ez dute irekitzen: gorde ezazu konpontzeko
+el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
+algunas anotaciones del PDF no se entienden y no se muestran	PDFaren ohar batzuk ez dira ulertzen eta ez dira erakusten
+algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	PDFaren betetako eremu batzuek ez dute esaten nola marrazten diren eta ez dira erakusten
+el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	PDFak ohar gehiegi ditu: batzuk kanpoan utzi dira
+el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	PDFak XFA inprimaki bat du, eta ez da ulertzen: beste programentzat dakarrena ikusten da
+los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	PDFaren orriei erantsitako fitxategi, soinu, bideo eta 3D objektuak ez dira gordetzen
+los enlaces del PDF no se conservan	PDFaren estekak ez dira gordetzen
+el formulario no queda como se ha rellenado	inprimakia ez da geratzen bete den bezala
+ese valor no es para ese campo	balio hori ez da eremu horretarako
+no hay letras para escribir ese texto en el formulario	ez dago testu hori inprimakian idazteko letrarik
+quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	inprimakiaren eremu bat ez da osorik ulertzen eta ezin da aldatu zerbait galdu gabe
+los permisos del PDF no dejan rellenar el formulario	PDFaren baimenek ez dute inprimakia betetzen uzten
+el cifrado del PDF no se puede escribir	PDFaren zifratzea ezin da idatzi
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Denbora-lerroek datak 1900etik zenbatzen dituen liburua behar dute
+Una escala de tiempo necesita un campo que solo tenga fechas	Denbora-lerro batek data soilik duen eremua behar du
+Todos los periodos	Aldi guztiak
+Los grupos de un campo no se entienden	Eremu baten taldeak ez dira ulertzen
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Segmentazio batek taula dinamiko hau eta beste batzuk iragazten ditu: kendu taldeak aldatu aurretik
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Segmentazio batek jada egongo ez litzatekeen talde-eremu bat erabiltzen du: kendu lehenago
+Cada tramo tiene que ser mayor que cero	Tarte bakoitzak zero baino handiagoa izan behar du
+El final de los grupos va antes que el principio	Taldeen amaiera hasiera baino lehenago dago
+Elige al menos una forma de agrupar	Aukeratu gutxienez taldekatzeko modu bat
+Ese campo tiene grupos hechos a mano: quítalos antes	Eremu horrek eskuz egindako taldeak ditu: kendu lehenago
+Ese campo ya es un grupo: agrupa el de sus datos	Eremu hori taldea da jada: taldekatu bere datuena
+Esos grupos no se entienden	Talde horiek ez dira ulertzen
+Saldrían demasiados grupos: elige tramos más grandes	Talde gehiegi aterako lirateke: aukeratu tarte handiagoak
+Un campo agrupado no tiene ninguna fecha ni número	Taldekatutako eremu batek ez du datarik ez zenbakirik
+Un campo agrupado por fechas tiene números que no son fechas	Dataka taldekatutako eremu batek datak ez diren zenbakiak ditu
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Taldekatutako eremu batek testuak edo erroreak ditu bere data edo zenbakien artean: zuzendu edo banandu
+tiene unos grupos que no se entienden	ulertzen ez diren taldeak ditu
+no se ha podido leer el diccionario personal	ezin izan da hiztegi pertsonala irakurri
+el diccionario personal está lleno	hiztegi pertsonala beteta dago
+Ese libro no está en la lista	Liburu hori ez dago zerrendan
+Ese nombre de hoja no puede ser	Orri-izen hori ez da posible
+no se pudo leer entero	ezin izan da osorik irakurri
+son demasiadas celdas	gelaxka gehiegi dira
+Ese enlace ya no existe	Esteka hori ez da existitzen jada
+Hay fórmulas de ese libro sin valor: actualízalas antes	Liburu horretako formula batzuek ez dute baliorik: eguneratu lehenago
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Definitutako izen batzuek liburu hori irakurtzen dute: aldatu edo kendu lehenago
+Ese no es el nombre de un libro	Hori ez da liburu baten izena
+Solo se leen libros de este equipo, no de la red	Ordenagailu honetako liburuak bakarrik irakurtzen dira, ez sarekoak
+Escribe el enlace en una celda	Idatzi esteka gelaxka batean
+Este libro ya lee demasiados libros	Liburu honek liburu gehiegi irakurtzen ditu jada
+No existe ese libro	Liburu hori ez da existitzen
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Orri honek RustyOfficek aldatzen ez dakien goiburuko marrazki bat du
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	ODS batek irudi bakarra gordetzen du goiburuko edo orri-oin bakoitzean.
+escribe el texto que tiene que salir	idatzi agertu behar den testua
+no hay nada con ese nombre	ez dago ezer izen horrekin
+no se pueden leer las propiedades	ezin dira propietateak irakurri
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Barruan beste eremu batzuk dituzten baldintzapeko testuak testu soil bihurtzen dira ODTn.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Zenbaki- edo data-formatua duten erabiltzaile-eremuak testu gisa geratzen dira ODTn.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Dokumentuaren berezko XML datuak (customXml) ez dira ODTn gordetzen.
+elige un vídeo o un sonido	hautatu bideo bat edo soinu bat
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	balioak diferentzia, metatu edo beste elementu baten ehuneko gisa erakusten ditu
+se ordena por los valores de una sola columna	zutabe bakar baten balioen arabera ordenatzen da
+se ordena por un valor que no tiene	ez duen balio baten arabera ordenatzen da
+tiene un valor de un campo que no existe	existitzen ez den eremu bateko balioa du
+usa una función que no se conoce aquí	hemen ezagutzen ez den funtzio bat erabiltzen du
+Una tabla dinámica admite 256 valores como mucho	Taula dinamiko batek gehienez 256 balio onartzen ditu
+tiene más de 256 valores	256 balio baino gehiago ditu
+ahí no se puede marcar	hor ezin da markatu
+hay una marca de censura cuyo sitio no se sabe	zentsura-marka baten lekua ez da ezagutzen
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Goiburuetako irudiren bat ez da gorde: denen artean gehiegi hartzen dute.
+El espacio entre las celdas de una tabla no se guarda en ODT.	Taula bateko gelaxken arteko tartea ez da ODTn gordetzen.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Testua inguruan duten taulak testuko beren lekuan gordetzen dira, inguruko testurik gabe.
+Los cambios de formato registrados se guardan ya aceptados.	Erregistratutako formatu-aldaketak onartuta gordetzen dira.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Formatuak ez dituen eremuak erakusten duten testu gisa gordetzen dira.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Gelaxka batean bakarrik ez dauden formulak emaitza gisa gordetzen dira ODTn.
+El espacio entre las celdas de una tabla no se guarda en RTF.	Taula bateko gelaxken arteko tartea ez da RTFn gordetzen.
+algunas transiciones se cambian por un fundido	trantsizio batzuen ordez iraungitzea erabiltzen da
+algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	efektu batzuk galtzen dira (islak, erliebeak, barruko itzalak edo bi tonuko irudiak)
+las líneas diagonales de las celdas se pierden	gelaxken lerro diagonalak galtzen dira
+hay imágenes que no se muestran: entre todas ocupan demasiado	irudi batzuk ez dira erakusten: denen artean gehiegi hartzen dute
+El mínimo es mayor que el máximo	Minimoa maximoa baino handiagoa da
+Los controles de esta hoja no se pueden cambiar aquí	Orri honetako kontrolak ezin dira hemen aldatu
+No se puede poner ese control	Kontrol hori ezin da jarri
+Un CSV no guarda controles: guárdalo como Excel u ODS	CSV batek ez ditu kontrolak gordetzen: gorde Excel edo ODS gisa
+ese control ya no está	kontrol hori ez dago jada
+La hoja tiene controles que RustyOffice no sabe mover	Orriak RustyOfficek mugitzen ez dakien kontrolak ditu
+las animaciones no se leen	animazioak ez dira irakurtzen
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	esteken ekintza batzuk galtzen dira (sagua gainetik pasatzean, makroak, programak edo aurkezpen pertsonalizatuak)
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Gelaxken ereduak eta gradienteak kolore lau gisa gordetzen dira ODSn.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak beren multzokoak bezala gordetzen dira ODSn.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Babestutako orri bateko baimendutako barrutiak ez dira ODSn gordetzen.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Babestutako orri batean egin daitekeena zati batean soilik gordetzen da ODSn: ordenatzea, formatua ematea eta baimendutako barrutiak ez.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	PDFaren letra batzuk ikusten dira, baina fitxategiak ez du esaten zein diren: ezin dira bilatu, ezta zuzendu ere
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	PDFaren letrak falta dira: fitxategiak ez dakar haien marrazkia, ez eta zein diren ere
+la selección coge solo una parte de una sección con nombre: selecciónala entera	hautapenak izendun sekzio baten zati bat baino ez du hartzen: hautatu osorik
+las columnas no van dentro de una tabla: selecciona también texto de fuera	zutabeak ez doaz taula baten barruan: hautatu kanpoko testua ere
+la tabla es demasiado grande	taula handiegia da
+las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraztutako formak galtzen dira
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Liburuaren taula-estilo propioak ez dira ODSn gordetzen: taula estilorik gabe itzultzen da.
+el cuadro donde sigue el texto tiene que estar vacío	testuak jarraitzen duen koadroak hutsik egon behar du
+el documento ya tiene demasiados cuadros enlazados	dokumentuak lotutako koadro gehiegi ditu dagoeneko
+elige otro cuadro, no el mismo	aukeratu beste koadro bat, ez bera
+ese cuadro ya está enlazado con otros	koadro hori beste batzuekin lotuta dago dagoeneko
+ese cuadro ya sigue en otro: quita antes su enlace	koadro horrek beste batean jarraitzen du dagoeneko: kendu lehenago lotura
+este cuadro no sigue en otro	koadro honek ez du beste batean jarraitzen
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	bi koadroek testu berean egon behar dute: biak dokumentuan, edo biak goiburu edo oin berean
+no se encuentra el cuadro	ez da koadroa aurkitu
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	testu-koadroak eta testudun formak bakarrik lotzen dira, talde batean ez daudenak
+son demasiados cuadros enlazados para cambiarlos a la vez	lotutako koadro gehiegi dira aldi berean aldatzeko
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Testu-koadroak ez diren formen arteko loturak ez dira ODTn gordetzen.
+hay demasiados campos	eremu gehiegi daude
+los datos no tienen ningún campo «{}»	datuek ez dute «{}» eremurik
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	posizioa babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	tamaina babestuta dago: Posizioa, tamaina eta efektuak atalean kentzen da (F4)
+Un campo calculado solo puede ir en los valores	Eremu kalkulatu bat balioetan bakarrik joan daiteke
+Escribe el nombre del campo	Idatzi eremuaren izena
+Ese campo no es calculado	Eremu hori ez da kalkulatua
+La fórmula de un campo calculado no está bien escrita	Eremu kalkulatu baten formula ez dago ondo idatzita
+La fórmula de un campo calculado se usa a sí misma	Eremu kalkulatu baten formulak bere burua erabiltzen du
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Eremu kalkulatu baten formulak taulako eremua ez den zerbait erabiltzen du
+La tabla dinámica tiene demasiados campos	Taula dinamikoak eremu gehiegi ditu
+Otro campo calculado usa este: quita antes el otro	Beste eremu kalkulatu batek hau erabiltzen du: kendu lehenago bestea
+Un campo calculado no puede usar los grupos de otro	Eremu kalkulatu batek ezin ditu beste baten taldeak erabili
+Ya hay un campo que se llama así	Badago izen hori duen eremu bat
+tiene un campo calculado en el sitio de una columna	eremu kalkulatu bat du zutabe baten lekuan
+las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	ertz biribilduak edo beste forma bat duten irudiak laukizuzen ikusten dira beste programetan
+las imágenes recortadas con una forma libre quedan rectangulares	forma libre batekin moztutako irudiak laukizuzen geratzen dira

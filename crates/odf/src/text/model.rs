@@ -3,6 +3,8 @@
 //! Each format is read into this model and written from it: that way each format's rules live in
 //! a single place and the round trip can be checked. Measurements in points; colours as `RRGGBB`.
 //! Tab positions count from the page margin, as in Word.
+use ooxml::light_sort::LightSort as _;
+use std::collections::{HashMap, HashSet};
 pub use super::typography::{DropCap, LineNumbering};
 
 /// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
@@ -17,6 +19,23 @@ pub enum Sub {
     Dashed,
     Wave,
     Words,
+    LongDash,
+    DotDash,
+    DotDotDash,
+    DoubleWave,
+    ThickPoints,
+    ThickDashed,
+    ThickLongDash,
+    ThickDotDash,
+    ThickDotDotDash,
+    ThickWave,
+}
+/// Letters that stand out of the paper or go into it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Relief {
+    No,
+    Raised,
+    Sunken,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Vert {
@@ -37,6 +56,8 @@ pub struct PropC {
     pub underline: Option<Sub>,
     /// `RRGGBB` or `auto`, which is that of the text.
     pub underline_color: Option<String>,
+    pub overline: Option<Sub>,
+    pub overline_color: Option<String>,
     /// 0 no strikethrough, 1 single, 2 double.
     pub strike: Option<u8>,
     pub vertical: Option<Vert>,
@@ -57,6 +78,11 @@ pub struct PropC {
     pub lang: Option<String>,
     pub shape_outline: Option<bool>,
     pub shadow: Option<bool>,
+    pub relief: Option<Relief>,
+    /// Marks over or under each letter, by Word's name.
+    pub emphasis: Option<&'static str>,
+    /// Around the text. `Some(None)` is none, on purpose.
+    pub border: Option<Option<Border>>,
     /// Complex scripts (Arabic, Hebrew...): size, bold, italic and language of their own.
     pub size_complex: Option<f32>,
     pub bold_complex: Option<bool>,
@@ -67,12 +93,12 @@ impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropC, said: &[&PropC]) {
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()
@@ -99,6 +125,8 @@ pub enum TabKind {
     Center,
     Right,
     Decimal,
+    /// Takes away the one its style has here, as Word says it.
+    Clear,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tab {
@@ -120,6 +148,12 @@ pub struct Border {
     pub color: String,
     /// Spacing from the text.
     pub space: f32,
+}
+impl Border {
+    /// What it takes: a double one is two lines and the space between them.
+    pub fn whole(&self) -> f32 {
+        if self.style == BorderStyle::Double { 3. * self.width } else { self.width }
+    }
 }
 /// Top, bottom, left, right. `Some(None)` is an explicit "no border".
 pub type Borders = [Option<Option<Border>>; 4];
@@ -147,6 +181,8 @@ pub struct PropP {
     pub outline: Option<u8>,
     pub rtl: Option<bool>,
     pub drop_cap: Option<DropCap>,
+    /// The frame of Word it is in, until they are joined.
+    pub frame: Option<Box<super::frames::Frame>>,
     pub hyphenate: Option<bool>,
     pub line_numbers: Option<bool>,
 }
@@ -193,6 +229,8 @@ pub enum NumFormat {
     RomanUpper,
     Bullet,
     Nothing,
+    /// Any other of Word's, by its name.
+    Other(&'static str),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Continue {
@@ -225,6 +263,9 @@ pub struct List {
     pub name: Option<String>,
     pub levels: Vec<Level>,
 }
+
+/// The list of what says that it is in none, unlike its style (`numId` 0).
+pub const NO_LIST: usize = usize::MAX;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListRef {
@@ -259,6 +300,8 @@ pub enum RefShow {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Field {
     Page,
+    /// With a format of its own, by Word's name.
+    PageAs(&'static str),
     Pages,
     /// With Word's picture (`\@ "dd/MM/yyyy"`), if it has one.
     Date(Option<String>),
@@ -270,6 +313,10 @@ pub enum Field {
     Author,
     File,
     Words,
+    /// When the document was made (`CREATEDATE`) or, with `true`, saved (`SAVEDATE`).
+    Made(bool, Option<String>),
+    /// Another property of the document, by Word's name of the field (`properties`).
+    Info(&'static str),
     /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
     Sequence(String),
     /// A cross-reference to a bookmark: `REF`, `PAGEREF`, `text:bookmark-ref`.
@@ -284,6 +331,15 @@ pub enum Field {
     Merge(String),
     /// The next record of the mail merge: `NEXT`, `text:database-next`.
     Next,
+    /// A property the document makes up: `DOCPROPERTY`, `text:user-defined`. Like the next one, with
+    /// the format its value is shown in, as Excel's code.
+    Property(String, Option<String>),
+    /// A user field: `DOCVARIABLE`, `text:user-field-get`.
+    Variable(String, Option<String>),
+    /// Text that depends on a condition: `IF`, `text:conditional-text`.
+    If(Box<ooxml::condition::Condition>),
+    /// One of OpenDocument that `IF` does not have, with its two texts.
+    OdfCondition(Box<[String; 3]>),
     /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
     /// the cell's `table:formula`.
     Formula(String),
@@ -357,6 +413,7 @@ pub struct Image {
     pub description: String,
     /// Washed out, as a picture watermark.
     pub washout: bool,
+    pub look: ooxml::picture::Look,
 }
 /// A chart, already translated for the format it goes to.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -380,6 +437,15 @@ pub struct TextBox {
     pub blocks: Vec<Block>,
     /// Its height is only the least one.
     pub grows: bool,
+    /// Its text goes on in another one, or comes from it.
+    pub link: Option<BoxLink>,
+}
+/// The place of a text box in a chain of them. The first one has all the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BoxLink {
+    pub chain: u32,
+    /// 0 is the first one.
+    pub seq: u32,
 }
 /// A drawing shape or a group of them, as in a presentation. In `shape`, `id` numbers the shapes
 /// that have text, which is in `texts` with the formatting of the document, and pictures point into
@@ -435,6 +501,10 @@ pub struct Form {
     pub kind: FormKind,
     /// A field from before the content controls (`FORMTEXT`…).
     pub old: bool,
+    /// Of the old text ones: what it starts with and its most letters.
+    pub first: String,
+    pub max: Option<u32>,
+    pub help: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -462,8 +532,28 @@ pub enum Ins {
     CommentEnd(usize),
     ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
     ChangeEnd(usize),
+    /// Text whose format has been changed with tracking, until `FormatEnd`. They do not nest.
+    FormatStart(Box<FormatChange>),
+    FormatEnd,
     /// An equation (MathML in ODF, OMML in Word).
     Formula(Box<equations::Equation>),
+}
+
+/// Who changed a format and what it was: the style of characters and what was set by hand. `None` if
+/// the file does not say it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FormatChange {
+    pub author: String,
+    pub date: String,
+    pub before: Option<(Option<String>, PropC)>,
+}
+/// The same of a paragraph, which was in the same list.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ParagraphChange {
+    pub author: String,
+    pub date: String,
+    pub style: Option<String>,
+    pub pp: PropP,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -474,6 +564,7 @@ pub struct Paragraph {
     pub pc: PropC,
     pub list: Option<ListRef>,
     pub ins: Vec<Ins>,
+    pub before: Option<Box<ParagraphChange>>,
 }
 impl Paragraph {
     pub fn text(&self) -> String {
@@ -564,6 +655,11 @@ pub struct Row {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Table {
     pub width: Option<f32>,
+    /// What it takes of the text, in percent, if it is said that way.
+    pub percent: Option<f32>,
+    /// For who cannot see it.
+    pub title: String,
+    pub description: String,
     pub align: Option<Align>,
     pub indent: Option<f32>,
     pub columns: Vec<f32>,
@@ -571,6 +667,10 @@ pub struct Table {
     pub background: Option<String>,
     /// Room above and below, which Word's do not have.
     pub space: [f32; 2],
+    /// Between its cells, which ODF's do not have.
+    pub cell_spacing: Option<f32>,
+    /// With text around it.
+    pub float: Option<super::floating_tables::Float>,
     /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).
     pub rtl: bool,
 }
@@ -612,8 +712,16 @@ pub struct HeaderSet {
     pub first_line: Option<Vec<Block>>,
     pub even_pages: Option<Vec<Block>>,
 }
+/// The name of a page style, without what cannot be in one.
+pub fn page_style_name(n: &str) -> Option<String> {
+    let n: String = n.chars().filter(|c| !c.is_control()).take(200).collect();
+    let n = n.trim();
+    (!n.is_empty()).then(|| n.to_string())
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {
+    /// Name of its style, as it is shown. Word has none: a DOCX made here says it in `ro:page`.
+    pub style_name: Option<String>,
     pub width: f32,
     pub height: f32,
     pub horizontal: bool,
@@ -625,6 +733,10 @@ pub struct Page {
     pub header: HeaderSet,
     pub footer: HeaderSet,
     pub page_num_start: Option<u32>,
+    /// It starts in an odd page (`true`) or in an even one, leaving one empty if needed.
+    pub side: Option<bool>,
+    /// Room for the binding, besides the left margin.
+    pub gutter: f32,
     pub columns: u32,
     pub column_gap: f32,
     /// A line between the columns.
@@ -639,10 +751,17 @@ pub struct Page {
     /// Width of each column and the gap after it, when they differ.
     pub col_widths: Vec<(f32, f32)>,
 }
+impl Page {
+    /// The width of the text, without its margins.
+    pub fn text_width(&self) -> f32 {
+        self.width - self.margin[1] - self.margin[3] - self.gutter
+    }
+}
 impl Default for Page {
     fn default() -> Page {
         // A4 with LibreOffice's margins.
         Page {
+            style_name: None,
             width: 595.3,
             height: 841.9,
             horizontal: false,
@@ -652,6 +771,8 @@ impl Default for Page {
             header: Default::default(),
             footer: Default::default(),
             page_num_start: None,
+            side: None,
+            gutter: 0.,
             columns: 1,
             column_gap: 36.,
             col_separator: false,
@@ -677,6 +798,9 @@ pub struct Comment {
     pub initials: String,
     pub date: String,
     pub blocks: Vec<Block>,
+    /// The comment it answers, and whether it is resolved.
+    pub parent: Option<usize>,
+    pub done: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -691,6 +815,12 @@ pub struct Doc {
     pub media: Vec<(String, Vec<u8>)>,
     pub title: Option<String>,
     pub author: Option<String>,
+    /// The other properties, by their name in `docProps/core.xml` (`properties`).
+    pub core: Vec<(&'static str, String)>,
+    /// The margins of the even pages are those of the odd ones in a mirror.
+    pub mirrored: bool,
+    /// Changes are being recorded.
+    pub recording: bool,
     pub default_tab: Option<f32>,
     pub warnings: Vec<String>,
     /// The space after a paragraph and the one before the next add up, instead of the larger one.
@@ -711,13 +841,21 @@ pub struct Doc {
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
+    /// The database registered in LibreOffice that its fields come from, when they do not say the
+    /// file: its name, the table and the kind of table.
+    pub merge_database: Option<[String; 3]>,
+    /// The user fields, and the properties the document makes up.
+    pub variables: Vec<ooxml::custom::Variable>,
+    pub properties: Vec<ooxml::custom::Property>,
     /// Only its form fields can be changed.
     pub forms_only: bool,
     /// Of the footnotes and of the endnotes.
     pub note_numbers: [NoteNumbers; 2],
     /// Bibliographic sources, and whether they are cited by number.
     pub sources: Vec<ooxml::bibliography::Source>,
-    pub numbered_citations: bool,
+    pub citation_style: ooxml::bibliography::Style,
+    /// Name and style sheet of a style of Word that is not written here.
+    pub foreign_citations: Option<(String, String)>,
 }
 /// Data file of the mail merge.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -736,13 +874,112 @@ pub struct HyphenSettings {
     pub no_caps: bool,
 }
 impl Doc {
+    /// The comment that starts the thread of the number `k`, if it is an answer: Word has only
+    /// one level of them.
+    pub fn thread(&self, k: usize) -> Option<usize> {
+        let up = |i: usize| self.comments.get(i)?.parent.filter(|p| *p < self.comments.len());
+        let mut top = up(k)?;
+        for _ in 0..1000 {
+            match up(top) {
+                Some(p) => top = p,
+                None => return (top != k).then_some(top),
+            }
+        }
+        None
+    }
+    /// What ODF does not have, made with what it has.
+    pub fn fit_odf(&mut self) {
+        let mut lost = false;
+        // The formula is of a cell: anywhere else, only its result stays.
+        let mut settle = |p: &mut Paragraph| {
+            for i in &mut p.ins {
+                if let Ins::Field { field: Field::Formula(_), text, pc } = i {
+                    *i = Ins::Text { t: std::mem::take(text), style: None, pc: pc.clone() };
+                    lost = true;
+                }
+            }
+        };
+        fn alone(c: &Cell) -> bool {
+            let seen = |i: &&Ins| !matches!(i, Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd) && !matches!(i, Ins::Text { t, .. } if t.is_empty());
+            matches!(&c.blocks[..], [Block::P(p)] if p.ins.iter().filter(seen).count() == 1)
+        }
+        let all = |b: &mut [Block], settle: &mut dyn FnMut(&mut Paragraph)| {
+            each_block(b, true, &mut |b, free| match b {
+                Block::P(p) if free => settle(p),
+                Block::T(t) => {
+                    // Every row takes the whole grid: the room that a row leaves is an empty cell.
+                    let wide = |r: &Row| r.cells.iter().map(|c| c.span.max(1)).sum::<u32>();
+                    let n = t.rows.iter().map(wide).max().unwrap_or(0).max(t.columns.len() as u32);
+                    for r in &mut t.rows {
+                        let left = n - wide(r);
+                        if left > 0 {
+                            r.cells.push(Cell { span: left, blocks: vec![Block::P(Paragraph::default())], ..Default::default() });
+                        }
+                    }
+                }
+                _ => {}
+            }, &alone);
+        };
+        for s in &mut self.sections {
+            all(&mut s.blocks, &mut settle);
+            for h in [&mut s.page.header, &mut s.page.footer] {
+                for b in [&mut h.normal, &mut h.first_line, &mut h.even_pages].into_iter().flatten() {
+                    all(b, &mut settle);
+                }
+            }
+        }
+        if lost {
+            self.warn("Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.");
+        }
+    }
     pub fn warn(&mut self, s: &str) {
         if !self.warnings.iter().any(|a| a == s) {
             self.warnings.push(s.to_string());
         }
     }
+    /// The styles that give a list, their own or that of an ancestor. All at once: looking for each
+    /// one among thousands, for each paragraph, would take minutes.
+    pub fn styles_in_lists(&self) -> HashSet<String> {
+        if self.styles.iter().all(|s| s.list.is_none_or(|l| l.0 == NO_LIST)) {
+            return HashSet::new();
+        }
+        let by_id = self.by_id();
+        let gives = |s: &&&Style| {
+            let mut at = Some(**s);
+            for _ in 0..40 {
+                match at {
+                    Some(x) if x.list.is_none() => at = x.parent.as_deref().and_then(|p| by_id.get(p)).copied(),
+                    _ => break,
+                }
+            }
+            at.and_then(|x| x.list).is_some_and(|l| l.0 != NO_LIST)
+        };
+        by_id.values().filter(gives).map(|s| s.id.clone()).collect()
+    }
     pub fn style(&self, id: &str) -> Option<&Style> {
         self.styles.iter().find(|e| e.id == id)
+    }
+    /// The same for who asks many times.
+    pub(super) fn by_id(&self) -> HashMap<&str, &Style> {
+        self.styles.iter().rev().map(|s| (s.id.as_str(), s)).collect()
+    }
+    /// The outline level that each style gives, its own or that of an ancestor.
+    pub fn outlines(&self) -> HashMap<String, u8> {
+        if self.styles.iter().all(|s| s.pp.outline.is_none()) {
+            return HashMap::new();
+        }
+        let by_id = self.by_id();
+        let level = |s: &Style| {
+            let mut at = Some(s);
+            for _ in 0..=32 {
+                match at {
+                    Some(x) if x.pp.outline.is_none() => at = x.parent.as_deref().and_then(|p| by_id.get(p)).copied(),
+                    _ => break,
+                }
+            }
+            at?.pp.outline
+        };
+        by_id.values().filter_map(|s| Some((s.id.clone(), level(s)?))).collect()
     }
     /// Text of all the body paragraphs, to check conversions.
     pub fn texts(&self) -> Vec<String> {
@@ -783,8 +1020,34 @@ impl Doc {
         let (mut n, mut v) = (0, vec![]);
         self.sections.iter().for_each(|s| walk(&s.blocks, &mut n, &mut v));
         v.retain(|t| !t.is_empty());
-        v.sort_unstable();
+        v.light_sort();
         (n, v)
+    }
+}
+/// Every block, also those inside others. `free` is false for what is `alone` in its cell.
+fn each_block(b: &mut [Block], free: bool, f: &mut dyn FnMut(&mut Block, bool), alone: &dyn Fn(&Cell) -> bool) {
+    for x in b {
+        f(x, free);
+        match x {
+            Block::T(t) => {
+                for c in t.rows.iter_mut().flat_map(|r| &mut r.cells) {
+                    let free = !alone(c);
+                    each_block(&mut c.blocks, free, f, alone);
+                }
+            }
+            Block::Index(x) => each_block(&mut x.blocks, true, f, alone),
+            Block::P(p) => {
+                for i in &mut p.ins {
+                    match i {
+                        Ins::Note { body, .. } => each_block(body, true, f, alone),
+                        Ins::TextBox(b) => each_block(&mut b.blocks, true, f, alone),
+                        Ins::Figure(b) => b.texts.iter_mut().for_each(|t| each_block(&mut t.1, true, f, alone)),
+                        _ => {}
+                    }
+                }
+            }
+            Block::Open(_) | Block::Close(_) => {}
+        }
     }
 }
 fn texts(b: &[Block], v: &mut Vec<String>) {

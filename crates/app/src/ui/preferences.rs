@@ -8,6 +8,9 @@ use ::ooxml::regional::Regional;
 /// Choices for the recovery interval, in minutes (0 = never).
 const MINUTES: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
 
+#[path = "fill_lists.rs"]
+mod fill_lists;
+
 pub(super) struct Pref {
     pub name: TextField,
     minutes: u32,
@@ -20,7 +23,7 @@ pub(super) struct Pref {
     lang: String,
     /// Installed dictionaries, as `es-ES`.
     langs: Vec<String>,
-    inches: bool,
+    units: settings::Units,
     font: String,
     size: f32,
     check: bool,
@@ -30,6 +33,8 @@ pub(super) struct Pref {
     /// `None`: the system's.
     ui_lang: Option<crate::lang::Lang>,
     ui_lang_before: Option<crate::lang::Lang>,
+    /// How far down it is, when it does not fit in the window.
+    pub scroll: f32,
 }
 /// Text of the interface language choice: each language by its own name.
 fn ui_lang_text(l: Option<crate::lang::Lang>) -> String {
@@ -57,6 +62,14 @@ fn size_text(t: f32) -> String {
     format!("{t}").replace('.', ",")
 }
 
+fn unit_text(u: settings::Units) -> &'static str {
+    match u {
+        settings::Units::Cm => "Centímetros",
+        settings::Units::Mm => "Milímetros",
+        settings::Units::Inches => "Pulgadas",
+        settings::Units::Points => "Puntos (pt)",
+    }
+}
 impl App {
     pub(super) fn open_preferences(&mut self) {
         // Another window of the suite may have changed them.
@@ -81,7 +94,7 @@ impl App {
             libre_keys: a.value(keys::KEY) == Some("libreoffice"),
             lang,
             langs,
-            inches: a.units() == settings::Units::Inches,
+            units: a.units(),
             font: a.font(),
             size: a.size(),
             check,
@@ -89,6 +102,7 @@ impl App {
             regional: crate::regional::saved(&a),
             ui_lang: crate::lang::from_settings(&a),
             ui_lang_before: crate::lang::from_settings(&a),
+            scroll: 0.,
         };
         self.common.dialog = Some(Dialog::Preferences(Box::new(p)));
         self.focus = Some(FieldId::Common);
@@ -110,6 +124,7 @@ impl App {
                 let (kind, text) = if o == Op::FontMenu { (picker::Kind::Font, p.font.clone()) } else { (picker::Kind::Size, size_text(p.size)) };
                 return self.open_picker(kind, picker::Target::Preference, c, &text);
             }
+            Op::MenuUnits => settings::Units::ALL.iter().enumerate().map(|(i, u)| op(mark(*u == p.units, crate::lang::tr(unit_text(*u)).to_string()), "", Action::Common(Op::PrefUnits(i as u8)))).collect(),
             Op::MenuRegional => std::iter::once(None)
                 .chain(Regional::ALL.map(Some))
                 .enumerate()
@@ -129,6 +144,9 @@ impl App {
         if o == Op::PrefsAccept {
             return self.accept_preferences();
         }
+        if o == Op::PrefsLists {
+            return self.open_fill_lists();
+        }
         let Some(p) = self.pref() else { return };
         match o {
             Op::PrefAuto => p.auto = !p.auto,
@@ -137,7 +155,7 @@ impl App {
             Op::PrefsTheme(t) => p.theme = t.min(2),
             Op::PrefsContrast => p.contrast = !p.contrast,
             Op::PrefsKeys => p.libre_keys = !p.libre_keys,
-            Op::PrefInches(s) => p.inches = s,
+            Op::PrefUnits(i) => p.units = settings::Units::ALL[i as usize % 4],
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
             Op::Regional(i) => p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied()),
@@ -169,7 +187,7 @@ impl App {
             a.set("recuperacion_minutos", p.minutes.to_string());
             a.set("guardar_automaticamente", if p.auto { "si" } else { "no" });
             a.set("idioma", &p.lang);
-            a.set("unidades", if p.inches { "pulgadas" } else { "cm" });
+            a.set("unidades", p.units.key());
             a.set("fuente", &p.font);
             a.set("tam", p.size.to_string());
             match p.regional {
@@ -191,7 +209,14 @@ impl App {
                 a.remove(keys::KEY);
             }
         });
+        let name = settings::user_name();
+        for t in &mut self.tabs {
+            if let View::Word(v) = &mut t.view {
+                v.sign_as(&name);
+            }
+        }
         impress::units::forget();
+        measures::forget();
         self.libre_keys.set(Some(p.libre_keys));
         super::tools::contrast::set(p.contrast);
         // The interface speaks the new language from the next frame (RUSTYOFFICE_LANG still wins).
@@ -244,20 +269,33 @@ impl App {
 
     pub(super) fn paint_preferences(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(Dialog::Preferences(p)) = &self.common.dialog else { return };
-        let (name, minutes, auto, theme, lang, inches, font, size, check, autoc, regional) =
-            (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.inches, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
+        let (name, minutes, auto, theme, lang, units, font, size, check, autoc, regional) =
+            (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
         let (contrast, libre_keys) = (p.contrast, p.libre_keys);
         const ROW_H: f32 = 36.;
         let ui_lang = p.ui_lang;
         // The label column fits the longest label (German ones run long).
-        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Idioma de la interfaz", "Configuración regional"];
+        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar"];
         let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
         // The other languages only have those of LibreOffice.
         let choose_keys = ui_lang.unwrap_or_else(crate::lang::system_default) == crate::lang::Lang::Es;
-        let (w, h) = (412. + col, 56. + if choose_keys { 13. } else { 12. } * ROW_H + 66.);
+        // And the right one the longest check box.
+        let checks = ["Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
+        let right = checks.iter().map(|s| self.width(s, SIZE, false) + 68.).fold(412f32, f32::max);
+        let (w, h) = (right + col, 56. + if choose_keys { 14. } else { 13. } * ROW_H + 66.);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
-        let row = |i: f32| y + 56. + i * ROW_H;
+        // In a low window the rows scroll, between the title and the buttons.
+        let shown = h.min((ah - 8.).max(10.));
+        let (view, most) = ([x, y + 46., w, shown - 46. - 56.], h - shown);
+        let Some(Dialog::Preferences(p)) = &mut self.common.dialog else { return };
+        p.scroll = p.scroll.clamp(0., most);
+        let scroll = p.scroll;
+        let from = self.areas.len();
+        if most > 0. {
+            o.push(Command::Clip { x: view[0], y: view[1], w: view[2], h: view[3] });
+        }
+        let row = |i: f32| y + 56. + i * ROW_H - scroll;
         let tag = |a: &mut App, o: &mut Vec<Command>, s: &str, i: f32| {
             a.label(o, s, xl, row(i) + 13., SIZE, t.text, false);
         };
@@ -283,8 +321,7 @@ impl App {
         self.dialog_check(o, "Autocorrección al escribir", xc, row(7.), autoc, Action::Common(Op::PrefsAutocorrect), t);
         // Units and new documents.
         tag(self, o, "Unidades", 8.);
-        let w1 = self.radio(o, "Centímetros", xc, row(8.), !inches, Action::Common(Op::PrefInches(false)), t);
-        self.radio(o, "Pulgadas", xc + w1 + 8., row(8.), inches, Action::Common(Op::PrefInches(true)), t);
+        self.dropdown(o, unit_text(units), xc, row(8.), 190., Action::Common(Op::MenuUnits), t);
         tag(self, o, "Letra de los nuevos", 9.);
         self.dropdown(o, &font, xc, row(9.), 190., Action::Common(Op::FontMenu), t);
         self.dropdown(o, &size_text(size), xc + 198., row(9.), 70., Action::Common(Op::MenuSize), t);
@@ -294,10 +331,18 @@ impl App {
         // Numbers, dates and function names in spreadsheets.
         tag(self, o, "Configuración regional", 11.);
         self.dropdown(o, &regional_text(regional), xc, row(11.), 300., Action::Common(Op::MenuRegional), t);
+        tag(self, o, "Listas para rellenar", 12.);
+        self.dialog_button(o, "Editar las listas…", xc, row(12.) - 1., false, Action::Common(Op::PrefsLists), t);
         if choose_keys {
-            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(12.), libre_keys, Action::Common(Op::PrefsKeys), t);
+            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(13.), libre_keys, Action::Common(Op::PrefsKeys), t);
         }
-        let yb = y + h - 46.;
+        if most > 0. {
+            o.push(Command::EndClip);
+            self.keep_in_sight(from, view);
+            let g = (view[3] * view[3] / (view[3] + most)).max(16.);
+            o.push(Command::Rect { x: x + w - 7., y: view[1] + (view[3] - g) * scroll / most, w: 4., h: g, color: t.muted });
+        }
+        let yb = y + shown - 46.;
         let mut bx = x + w - 20.;
         for (s, a, primary) in [("Cancelar", Op::Close, false), ("Aceptar", Op::PrefsAccept, true)] {
             bx -= self.width(s, SIZE, false) + 28.;
@@ -339,9 +384,10 @@ mod tests {
         b.action(Action::Common(Op::Minutes(3)));
         b.action(Action::Common(Op::PrefAuto));
         b.action(Action::Common(Op::PrefsTheme(1)));
-        b.action(Action::Common(Op::PrefInches(true)));
+        b.action(Action::Common(Op::MenuUnits));
+        b.action(Action::Common(Op::PrefUnits(2)));
         let Some(Dialog::Preferences(p)) = &b.app.common.dialog else { panic!() };
-        assert_eq!((p.name.text.as_str(), p.minutes, p.auto, p.theme, p.inches), ("Ana", 5, true, 1, true));
+        assert_eq!((p.name.text.as_str(), p.minutes, p.auto, p.theme, p.units), ("Ana", 5, true, 1, settings::Units::Inches));
         // Esc cancels without touching anything.
         b.key(Key::Esc, false);
         assert!(b.app.common.dialog.is_none() && !b.app.dark);

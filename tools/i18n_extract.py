@@ -10,7 +10,8 @@ placeholders and spaces that differ. A table named like `pt-BR.tsv` is a
 regional overlay of `pt.tsv`: it only holds the lines that differ, so it is
 never short of keys. The help of the spreadsheet functions
 (crates/spreadsheet/src/help/<lang>.txt) is checked against the catalogue too:
-functions without help or with other arguments.
+functions without help or with other arguments. So is the guide of F1
+(crates/app/i18n/guide/<lang>.txt): the same sentences, with the same gaps.
 
 Usage:
   tools/i18n_extract.py            missing entries, ready to paste into en.tsv,
@@ -34,7 +35,7 @@ FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
 OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs', 'crates/presentation/src/anim/presets.rs',
          'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs',
-         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs']
+         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs', 'crates/presentation/src/designs.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}
@@ -46,7 +47,7 @@ SI_UI = {'tr', 'trf'}
 # Warnings and errors the other crates write in Spanish: `lang::message` translates them.
 DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
 # `signatures` only writes developer errors: the app says what failed in its own words.
-SIN_MENSAJES = ('app', 'fuzz', 'testdir', 'signatures')
+SIN_MENSAJES = ('app', 'fuzz', 'testdir', 'interop', 'signatures')
 FRASE = re.compile(r'[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para)\b')
 
 # Key combinations: `lang::shortcut` translates them key by key (`tecla::Mayús`).
@@ -350,6 +351,31 @@ def leer_ignorar():
     return {l.rstrip('\n').replace('\\n', '\n') for l in open(IGNORAR, encoding='utf-8') if l.strip() and not l.startswith('#')}
 
 
+# The guide of F1: es.txt says how it is written.
+DIR_GUIA = os.path.join(DIR_TABLAS, 'guide')
+
+
+def revisar_guia():
+    """Problems of the translations of the guide: list of (language, Spanish line, problem)."""
+    def lineas(codigo):
+        with open(os.path.join(DIR_GUIA, codigo + '.txt'), encoding='utf-8') as f:
+            return [r.split('\t')[0] for r in f.read().splitlines() if r and not r.startswith(('#', '\t'))]
+    es = lineas('es')
+    mal = []
+    codigos = sorted(f[:-4] for f in os.listdir(DIR_GUIA) if f.endswith('.txt') and f != 'es.txt')
+    for codigo in codigos:
+        otra = lineas(codigo)
+        if len(otra) != len(es):
+            mal.append((codigo, '', f'{len(otra)} lines instead of {len(es)}'))
+        for a, b in zip(es, otra):
+            if a[0] != b[0] and (a[0] in '=*' or b[0] in '=*') or a[0] == '=' and a != b:
+                mal.append((codigo, a, f'other kind of line: {b}'))
+                break
+            if len(re.findall(r'\{[^}]*\}', a)) != len(re.findall(r'\{\d*\}', b)):
+                mal.append((codigo, a, 'placeholders differ'))
+    return mal, len(codigos)
+
+
 def main():
     ui, plantillas = extraer()
     tabla, ignorar = leer_tabla(), leer_ignorar()
@@ -396,6 +422,10 @@ def main():
     for codigo, funcion, problema in mal:
         print(f'help/{codigo}\t{funcion}\t# {problema}')
     print(f'# function help: {len(mal)} problems; {funciones} functions, {tablas} tables', file=sys.stderr)
+    mal, n = revisar_guia()
+    for codigo, es, problema in mal:
+        print(f'guide/{codigo}\t{es}\t# {problema}')
+    print(f'# guide: {len(mal)} problems; {n} languages', file=sys.stderr)
     claves_en = {es for es, _, _ in lineas_tabla(TABLA)}
     for codigo, ruta in otros_idiomas():
         mal = revisar_idioma(codigo, ruta, claves_en)

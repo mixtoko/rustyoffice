@@ -121,7 +121,7 @@ struct Options {
     check_seeds: bool,
 }
 
-const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption and signatures)] [--mem-mb MB] [--heavy-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary plain metafile odf pdf signatures";
+const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption and signatures)] [--mem-mb MB] [--heavy-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary plain metafile picture clipboard odf pdf signatures, and typing if built with --features typing";
 
 fn options() -> Result<Options, String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -241,9 +241,10 @@ fn replay(o: &Options) -> ExitCode {
         let base = LIVE.load(Relaxed);
         let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| r.run(o.target, &b)));
         let took = t.elapsed();
+        let hidden = o.target.name() == "typing" && PANIC.lock().is_ok_and(|p| p.is_some());
         match res {
-            Ok(ok) => println!("{}: {} in {took:.1?}, peak heap {} MB", p.display(), if ok { "read" } else { "rejected" }, (PEAK.load(Relaxed) - base) >> 20),
-            Err(_) => {
+            Ok(ok) if !hidden => println!("{}: {} in {took:.1?}, peak heap {} MB", p.display(), if ok { "read" } else { "rejected" }, (PEAK.load(Relaxed) - base) >> 20),
+            _ => {
                 bad = true;
                 let m = PANIC.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
                 println!("{}: PANIC at {} in {took:.1?}", p.display(), short(&m, 2000));
@@ -380,13 +381,15 @@ fn child(o: &Options) -> ExitCode {
             let _ = std::fs::write(&saved, &input);
             println!("fuzz: HEAVY target={name} seed={seed} iteration={it}: {} MB of heap for {} KB of input; input {}", used >> 20, input.len() >> 10, saved.display());
         }
+        // The app lives through a panic in one of its threads: nobody sees it, but it is one.
+        let hidden = o.target.name() == "typing" && PANIC.lock().is_ok_and(|p| p.is_some());
         match res {
-            Ok(true) => {
+            Ok(true) if !hidden => {
                 accepted += 1;
                 f.keep(input);
             }
-            Ok(false) => {}
-            Err(_) => {
+            Ok(false) if !hidden => {}
+            _ => {
                 panics += 1;
                 let m = PANIC.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
                 let at = m.split('\t').next().unwrap_or("").to_string();
@@ -430,7 +433,7 @@ fn supervise(o: &Options) -> ExitCode {
     let mut seed = o.seed.unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 & 0xFFFF_FFFF));
     let start = Instant::now();
     let end = start + Duration::from_secs(o.seconds);
-    let (mut total, mut children, mut problems) = (0u64, 0u32, 0u32);
+    let (mut total, mut children, mut problems, mut panics) = (0u64, 0u32, 0u32, 0u64);
     loop {
         let left = end.saturating_duration_since(Instant::now()).as_secs();
         if left == 0 && children > 0 {
@@ -451,7 +454,10 @@ fn supervise(o: &Options) -> ExitCode {
                 return ExitCode::from(2);
             }
         };
-        let done = std::fs::read_to_string(&stats).ok().and_then(|s| s.split_whitespace().next().and_then(|n| n.parse::<u64>().ok()));
+        let written = std::fs::read_to_string(&stats).unwrap_or_default();
+        let number = |i: usize| written.split_whitespace().nth(i).and_then(|n| n.parse::<u64>().ok());
+        let done = number(0);
+        panics += number(2).unwrap_or(0);
         if status.success() {
             total += done.unwrap_or(0);
             break;
@@ -474,8 +480,8 @@ fn supervise(o: &Options) -> ExitCode {
         // Another seed: the same one would find the same input again.
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) >> 16;
     }
-    println!("fuzz: SUMMARY target={name} inputs={total} seconds={:.0} children={children} hangs/crashes={problems} work={}", start.elapsed().as_secs_f64(), o.work.display());
-    if problems > 0 {
+    println!("fuzz: SUMMARY target={name} inputs={total} seconds={:.0} children={children} panics={panics} hangs/crashes={problems} work={}", start.elapsed().as_secs_f64(), o.work.display());
+    if problems > 0 || panics > 0 {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS

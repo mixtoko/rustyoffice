@@ -1,0 +1,158 @@
+= writer
+* Einen Briefkopf einfügen | Kopfzeile, Logo, Briefpapier
+Name und Anschrift eingeben.
+Wenn er nur für die erste Seite ist, {} ankreuzen.
+* Seiten nummerieren | Seitenzahl, Fußzeile
+{} oder {} wählen.
+* Ab der zweiten Seite nummerieren | Deckblatt ohne Nummer, Seitenversatz
+Die Nummer in die Fußzeile setzen.
+{} ankreuzen: Das Deckblatt bleibt ohne Nummer.
+Damit die zweite Seite die 1 ist, 0 bei {} eingeben.
+* Ein Inhaltsverzeichnis erstellen | Index, Gliederung
+Jeder Überschrift ihre Vorlage geben: {} 1, {} 2…
+Den Cursor an die Stelle setzen und {} wählen.
+Nach Änderungen an den Überschriften aktualisieren.
+* Überschriften nummerieren | Kapitelnummerierung, Liste mit mehreren Ebenen, 1.1
+Jeder Überschrift ihre Vorlage geben: {} 1, {} 2…
+* Eine Seite ins Querformat drehen | Ausrichtung, Seitenvorlage
+Auswählen, was auf diese Seite kommt.
+{} wählen.
+* In Spalten schreiben | Zeitung, Rundbrief
+Um in der nächsten Spalte weiterzuschreiben:
+* Einen Brief an viele Personen schreiben | Serienbrief, Seriendruck, Datenbankfelder
+Auf {} klicken und die Tabelle mit den Daten suchen.
+Den Cursor in den Text setzen und auf die nötigen Felder klicken.
+Unter {} ein Dokument oder PDF wählen.
+* Etiketten oder Karten drucken | Aufkleber, Visitenkarten
+* Einen Text gemeinsam überarbeiten | Änderungen verfolgen, nachverfolgen, Überprüfung, Kommentare
+Ab hier wird jede Änderung markiert.
+Um etwas anzumerken, ohne den Text zu ändern:
+Jede Änderung annehmen oder ablehnen.
+* Zwei Fassungen vergleichen | Unterschiede zwischen Dokumenten
+Die neue Fassung öffnen, dann die alte auswählen.
+* Eine Fußnote einfügen | Endnote, Verweis
+Den Cursor hinter das Wort setzen.
+Um die Nummern oder den Platz zu ändern:
+* Tabellenüberschriften wiederholen | Kopfzeile der Tabelle auf jeder Seite
+Den Cursor in die Tabelle setzen.
+{} ankreuzen.
+* Text um ein Bild fließen lassen | Umlauf, Textumbruch, Verankerung
+Mit der rechten Maustaste auf das Bild klicken und {} wählen.
+{} wählen und das Bild an seinen Platz ziehen.
+* Ohne Farben und Schriften einfügen | direkte Formatierung löschen, unformatierter Text
+Falls schon eingefügt, den Text auswählen.
+* Daten vor dem Senden schwärzen | Zensur, anonymisieren
+Die Stelle auswählen und {} wählen.
+Im selben Menü {} wählen.
+= calc
+* Die Zeile mit den Überschriften fixieren | Fenster fixieren, einfrieren
+Um mehr zu fixieren, in die erste Zelle gehen, die sich bewegen soll.
+* Auf eine Seite drucken | anpassen, Skalierung, verkleinern
+{} wählen und 1 bei {} eingeben.
+{} bei einer langen Liste leer lassen.
+* Überschriften beim Drucken wiederholen | Wiederholungszeilen, Drucktitel
+Bei {} 1:1 eingeben.
+* Nur einen Teil drucken | Druckbereich
+Die Zellen auswählen.
+* Nur bestimmte Zeilen sehen | AutoFilter
+In die Liste gehen.
+Auf den Pfeil einer Spalte klicken und angekreuzt lassen, was zu sehen sein soll.
+* Eine Liste sortieren | alphabetisch, nach Datum
+In die Liste gehen.
+{} ankreuzen und die Spalte wählen.
+* Nach dem Wert einfärben | bedingte Formatierung, Ampeln
+Die Zellen auswählen.
+Bedingung und Farbe wählen.
+* In der Zelle aus einer Liste wählen | Dropdown, Gültigkeit, Datenüberprüfung
+Die Zellen auswählen.
+Bei {} die Option {} wählen.
+Bei {} die Werte eingeben oder den Bereich, in dem sie stehen.
+* Etwas in einer anderen Tabelle nachschlagen | {}, {}, {}
+{} suchen: Sie braucht den Wert, die Spalte zum Suchen und die Spalte mit dem Ergebnis.
+* Eine Liste zusammenfassen | Pivot-Tabelle, Datenpilot
+In die Liste gehen.
+Die Felder nach {}, {} und {} ziehen.
+* Ein Diagramm erstellen | Grafik, Balken, Linien
+Die Daten mit ihren Überschriften auswählen.
+Zum Ändern doppelt auf das Diagramm klicken.
+* Führende Nullen behalten | Postleitzahl, Telefonnummer, Textformat
+Die Zellen vor dem Eingeben auswählen.
+{} wählen.
+* Vor- und Nachnamen trennen | Text in Spalten
+Die Spalte auswählen.
+Ankreuzen, was sie trennt.
+* Doppelte Zeilen entfernen | Duplikate, eindeutig
+In die Liste gehen.
+* Formeln schützen | Zellen sperren, Blattschutz, Kennwort
+Die Zellen auswählen, die geändert werden dürfen.
+Unter {} das Häkchen bei {} entfernen.
+= impress
+* Notizen für den Vortrag schreiben | Sprechernotizen, Notizseite
+Unter die Folie schreiben.
+Zum Drucken {} bei {} wählen.
+* Die Notizen beim Vortrag lesen | Referentenansicht, Presenter Console, zwei Bildschirme
+C drücken: Notizen, Uhr und nächste Folie sind zu sehen.
+* Folien nummerieren | Foliennummer, Datum, Fußzeile
+{} ankreuzen und auf {} klicken.
+* Das Aussehen aller Folien ändern | Design, Vorlage, Hintergrund
+Um nur Farben oder Schriften zu ändern:
+* Das Logo auf alle Folien setzen | Folienmaster, Masterfolie
+Um zu den Folien zurückzukehren:
+* Etwas beim Klicken erscheinen lassen | Animation, Eingangseffekt
+Das Objekt auswählen und den Effekt wählen.
+* Den Folienwechsel animieren | Übergang, Überblendung
+Den Effekt wählen und dann {}.
+* Von selbst laufen lassen | automatisch, Kiosk, Schleife, Anzeigedauern
+Die Folien im eigenen Tempo durchgehen: Die Zeit jeder Folie wird gespeichert.
+{} ankreuzen.
+* Ein Video oder Musik einfügen | Audio, Medien, Film
+Bei ausgewähltem Objekt angeben, wann es beginnt und endet.
+* Folien aus einer anderen Präsentation holen | importieren, wiederverwenden
+{} wählen.
+* Zu einer anderen Folie springen | Schaltfläche, Interaktion, Hyperlink
+Das Objekt auswählen, das als Schaltfläche dient.
+{} wählen.
+* Von 16:9 zu 4:3 wechseln | Foliengröße, Format
+Die Größe wählen und {} ankreuzen.
+* Mehrere auf ein Blatt drucken | Handzettel
+Bei {} wählen, wie viele auf eine Seite kommen.
+* Einige Folien überspringen | ausblenden, individuelle Präsentation
+Um mehrere Fassungen davon zu haben:
+* Die Reihenfolge ändern | Folien verschieben, Foliensortierung
+An ihren Platz ziehen.
+= draw
+* Zwei Formen mit einer Linie verbinden | Verbinder, Organigramm, Flussdiagramm
+Von einer Form zur anderen ziehen: Die Linie folgt ihnen, wenn sie sich bewegen.
+* Ein PDF ausfüllen | Formular
+* PDFs verbinden oder Seiten entfernen | zusammenführen, kombinieren, teilen
+Das erste öffnen.
+Um die sichtbare Seite zu entfernen:
+* Ein PDF signieren | digitale Signatur, unterschreiben, Zertifikat
+* Als Bild speichern | PNG, JPG, SVG
+* Formen ausrichten und verteilen | Abstand
+Mehrere mit Umschalt und Klick auswählen.
+* Etwas nach vorn oder hinten setzen | Anordnung, in den Vordergrund
+* Mehrere Formen zusammen verschieben | gruppieren
+Mit Umschalt und Klick auswählen.
+Um nur eine zu ändern:
+* In eine Form schreiben | Text, Beschriftung
+Doppelt auf die Form klicken und schreiben.
+* Mit einem Verlauf oder Bild füllen | Fläche, Schraffur, Transparenz
+Die Form auswählen.
+* Maßstäblich zeichnen | Bemaßung, Maße, Plan
+Bei {} zum Beispiel 1 : 100 eingeben.
+Zum Messen ziehen.
+* Das Papier ändern | Größe, A3, Querformat
+* Mit Ebenen arbeiten | ausblenden, sperren
+* Genau platzieren | Raster, Hilfslinien, Position und Größe
+* Formen verbinden oder ausschneiden | vereinigen, subtrahieren, Schnittmenge
+Zwei auswählen und {} oder {} wählen.
+= writer calc impress draw
+* Als PDF speichern | exportieren, PDF/A
+Die Seiten wählen und auf {} klicken.
+* Suchen und ersetzen | austauschen
+* Ein Passwort setzen | Kennwort, verschlüsseln, Datei schützen
+Aufschreiben: Ohne Passwort lässt sich die Datei nicht öffnen.
+* Die Rechtschreibung prüfen | Wörterbuch, Sprache
+Fehlt die Sprache, herunterladen.
+* Einen Befehl finden oder sein Tastenkürzel ändern | Tastatur anpassen

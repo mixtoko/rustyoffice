@@ -17,7 +17,7 @@ pub(super) struct State {
     /// Colour of the title bar.
     dark: Option<bool>,
     /// What the menu bar was made for.
-    menu: Option<(u8, bool)>,
+    menu: Option<crate::ui::menubar::Stamp>,
     /// Input methods are allowed.
     ime: bool,
 }
@@ -31,6 +31,10 @@ impl State {
             self.right = crate::platform::click_is_right(self.held);
         }
         if self.right { MouseButton::Right } else { b }
+    }
+    /// The menu bar is put again after the next frame: another window may have changed it.
+    pub fn forget_menu(&mut self) {
+        self.menu = None;
     }
     /// Steps of zoom of a pinch: one for every tenth.
     fn steps(&mut self, delta: f64) -> i32 {
@@ -55,7 +59,6 @@ impl<P: Screen> Frame<P> {
         if !crate::platform::THROUGH_WINDOW {
             return;
         }
-        crate::platform::set_unsaved(self.app.unsaved());
         // Not in a password: the input method would show it and could learn it. On a Mac it stays,
         // because the accents of a dead key come through it; what is composed is drawn as dots.
         let ime = cfg!(target_os = "macos") || !self.app.in_password();

@@ -1,5 +1,7 @@
 //! DOCX to the neutral model.
+use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
+use super::marks::add_tabs;
 use super::model::*;
 use super::odt_read::extension;
 use ooxml::{Package, Relationships};
@@ -43,6 +45,8 @@ struct L<'b, 'p> {
     said: HashMap<String, std::rc::Rc<(PropP, PropC)>>,
     /// Before Word 2013 the indent of a table is that of its text, not of its edge.
     indent_of_text: bool,
+    /// The last tracked change of format, while text may go on with it.
+    last_format: Option<FormatChange>,
     tables: usize,
     abstract_nums: HashMap<String, usize>,
     /// numId → list, changed start values and whether it has its own numbering.
@@ -60,6 +64,7 @@ struct L<'b, 'p> {
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
     charts: crate::chart::Budget,
+    diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
     theme: Option<ooxml::theme::Theme>,
@@ -68,6 +73,10 @@ struct L<'b, 'p> {
     next_change: usize,
     headers: HashMap<String, Vec<Block>>,
     default_style: Option<String>,
+    /// All the tab stops of each style.
+    tabs: HashMap<String, Vec<Tab>>,
+    /// The outline level that each style of paragraph gives, by its name and by its identifier.
+    chapters: HashMap<String, Option<u8>>,
     text_width: f32,
     even_pages: bool,
     /// The alphabetical index being read: whether it has letter headings, and its blocks.
@@ -97,6 +106,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         default_table: None,
         said: HashMap::new(),
         indent_of_text: true,
+        last_format: None,
         tables: 0,
         abstract_nums: HashMap::new(),
         nums: HashMap::new(),
@@ -106,13 +116,14 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         next_inst: 1,
         notes: HashMap::new(),
         endnotes: HashMap::new(),
-        notes_rels: HashMap::new(),
-        endnote_rels: HashMap::new(),
+        notes_rels: Default::default(),
+        endnote_rels: Default::default(),
         comments: HashMap::new(),
         open_comments: Default::default(),
         marks: HashMap::new(),
         media: HashMap::new(),
         charts: Default::default(),
+        diagrams: Default::default(),
         theme_path: None,
         theme: None,
         theme_fonts: (None, None),
@@ -120,6 +131,8 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         next_change: 1,
         headers: HashMap::new(),
         default_style: None,
+        tabs: HashMap::new(),
+        chapters: HashMap::new(),
         text_width: 451.,
         even_pages: false,
         index: None,
@@ -129,9 +142,11 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     l.prepare();
     if let Some(s) = body.child("w:sectPr") {
         let p = l.basic_page(s);
-        l.text_width = (p.width - p.margin[1] - p.margin[3]).max(72.);
+        l.text_width = p.text_width().max(72.);
     }
-    if let Some(s) = body.elems().find_map(|c| if c.is("w:sectPr") { Some(c) } else { c.path(&["w:pPr", "w:sectPr"]) }) {
+    // Of the first section that says something of its notes: elsewhere they are of the document.
+    let notes = |s: &&E| s.child("w:footnotePr").or(s.child("w:endnotePr")).is_some();
+    if let Some(s) = body.elems().filter_map(|c| if c.is("w:sectPr") { Some(c) } else { c.path(&["w:pPr", "w:sectPr"]) }).find(notes) {
         super::references::docx_note_numbers(s, &mut l.doc);
     }
     let mut blocks = vec![];
@@ -148,8 +163,20 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     for s in &mut l.doc.sections {
         s.page.background = color.map(|c| c.to_ascii_uppercase());
         super::typography::join_drop_caps(&mut s.blocks);
+        let width = s.page.text_width().max(72.);
+        let zones = [&mut s.page.header, &mut s.page.footer].into_iter().flat_map(|z| [z.normal.as_mut(), z.first_line.as_mut(), z.even_pages.as_mut()]).flatten();
+        for v in std::iter::once(&mut s.blocks).chain(zones) {
+            super::frames::join(v, &l.doc.styles, l.doc.default_rp.size.unwrap_or(10.), width);
+        }
     }
     Ok(l.doc)
+}
+
+/// Whether a data part says something: Word saves many with all their fields empty.
+fn has_data(x: &ooxml::xml::Node) -> bool {
+    let mut some = false;
+    x.walk(&mut |x| some |= !x.text.trim().is_empty() || x.has_attributes());
+    some
 }
 
 impl L<'_, '_> {
@@ -159,6 +186,20 @@ impl L<'_, '_> {
     }
     fn of_kind(&self, t: &str) -> Option<String> {
         self.rels.values().find(|r| r.kind == t && !r.external).map(|r| r.target.clone())
+    }
+
+    /// Answers and resolved comments, which Word keeps in a part of their own.
+    fn threads(&mut self, comments: &E) {
+        let Some(ext) = self.of_kind("commentsExtended").and_then(|p| self.xml(&p)) else { return };
+        let of: HashMap<&str, usize> = comments
+            .children("w:comment")
+            .filter_map(|c| Some((c.children("w:p").last()?.attr("w14:paraId")?, *self.comments.get(c.attr("w:id")?)?)))
+            .collect();
+        for x in ext.children("w15:commentEx") {
+            let Some(&i) = x.attr("w15:paraId").and_then(|p| of.get(p)) else { continue };
+            self.doc.comments[i].done = matches!(x.attr("w15:done"), Some("1" | "true"));
+            self.doc.comments[i].parent = x.attr("w15:paraIdParent").and_then(|p| of.get(p)).copied().filter(|p| *p != i);
+        }
     }
 
     fn merge_source(&mut self, s: &E) {
@@ -178,6 +219,8 @@ impl L<'_, '_> {
         }
         if let Some(s) = self.of_kind("settings").and_then(|p| self.xml(&p)) {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
+            self.doc.mirrored = s.child("w:mirrorMargins").is_some_and(active);
+            self.doc.recording = s.child("w:trackRevisions").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
             let compat = |k: &str| s.child("w:compat").and_then(|c| c.child(k)).is_some_and(active);
@@ -190,15 +233,25 @@ impl L<'_, '_> {
             self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
+            self.doc.merge_database = s.attr("ro:database").map(|b| [b.to_string(), s.attr("ro:table").unwrap_or_default().to_string(), s.attr("ro:table-type").unwrap_or("table").to_string()]);
+            if s.child("w:docVars").is_some() {
+                self.doc.variables = self.of_kind("settings").and_then(|p| self.q.xml(&p).ok()).map(|n| ooxml::custom::variables(&n)).unwrap_or_default();
+            }
             self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
-        custom.sort_unstable();
+        custom.light_sort();
+        let mut found = false;
         for p in custom.iter().take(200) {
-            if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
+            let x = self.q.xml(p).ok();
+            if x.as_ref().is_none_or(|x| !x.is("Sources") && has_data(x)) {
+                self.doc.warn("Los datos XML propios del documento (customXml) no se guardan en ODT.");
+            }
+            if let Some(x) = x.filter(|x| x.is("Sources") && !found) {
+                found = true;
                 self.doc.sources = ooxml::bibliography::read(&x);
-                self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == ooxml::bibliography::Style::Ieee);
-                break;
+                self.doc.citation_style = ooxml::bibliography::Style::of(x.attr("StyleName"), x.attr("SelectedStyle")).unwrap_or_default();
+                self.doc.foreign_citations = ooxml::bibliography::foreign_style(x.attr("StyleName"), x.attr("SelectedStyle"));
             }
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
@@ -207,6 +260,7 @@ impl L<'_, '_> {
         if let Some(s) = self.of_kind("styles").and_then(|p| self.xml(&p)) {
             self.styles(&s);
         }
+        self.settle_styles();
         if let Some(x) = self.of_kind("footnotes").and_then(|p| self.xml(&p)) {
             let s = x.children("w:footnote").find(|n| n.attr("w:type") == Some("separator")).and_then(|n| n.path(&["w:p", "w:pPr", "w:spacing"]));
             self.doc.note_gap = s.filter(|s| s.attr("w:lineRule") == Some("exact")).and_then(|s| s.attr("w:line")).and_then(tw);
@@ -239,7 +293,7 @@ impl L<'_, '_> {
                         author: c.attr("w:author").unwrap_or("").into(),
                         initials: c.attr("w:initials").unwrap_or("").into(),
                         date: c.attr("w:date").unwrap_or("").trim_end_matches('Z').into(),
-                        blocks: vec![],
+                        ..Default::default()
                     };
                     self.doc.comments.push(k);
                     let i = self.doc.comments.len() - 1;
@@ -248,12 +302,13 @@ impl L<'_, '_> {
                     self.comments.insert(c.attr("w:id").unwrap_or("").to_string(), i);
                 }
                 self.rels = saved_ones;
+                self.threads(&x);
             }
         }
+        self.doc.properties = ooxml::custom::read(&mut self.q);
         let core = self.q.relationships("").values().find(|r| r.kind == "core-properties").map(|r| r.target.clone());
         if let Some(c) = core.and_then(|p| self.xml(&p)) {
-            self.doc.title = c.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
-            self.doc.author = c.child("dc:creator").map(|t| t.text()).filter(|t| !t.is_empty());
+            super::properties::read_core(&c, &mut self.doc);
         }
     }
 
@@ -288,6 +343,9 @@ impl L<'_, '_> {
             let pp = e.child("w:pPr").map(para_props_of).unwrap_or_default();
             let list = e.path(&["w:pPr", "w:numPr"]).and_then(|n| {
                 let num = val(n, "w:numId")?;
+                if num == "0" {
+                    return Some((NO_LIST, 0));
+                }
                 let (l, _) = self.nums.get(num)?;
                 Some((*l, val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8)))
             });
@@ -303,6 +361,51 @@ impl L<'_, '_> {
                 list,
             });
         }
+    }
+
+    /// The styles say all their tab stops, those they inherit included, and who gives a level is noted.
+    fn settle_styles(&mut self) {
+        add_tabs(&mut self.doc.default_pp.tabs, &[]);
+        let base = self.doc.default_pp.tabs.clone().unwrap_or_default();
+        let at: HashMap<String, usize> = self.doc.styles.iter().enumerate().rev().map(|(i, s)| (s.id.clone(), i)).collect();
+        for i in 0..self.doc.styles.len() {
+            // From the first of its ancestors that is not done yet.
+            let mut chain = vec![i];
+            while let Some(p) = self.doc.styles[chain[chain.len() - 1]].parent.as_ref().and_then(|p| at.get(p)).filter(|p| chain.len() < 40 && !chain.contains(p) && !self.tabs.contains_key(&self.doc.styles[**p].id)) {
+                chain.push(*p);
+            }
+            for k in chain.into_iter().rev() {
+                let s = &mut self.doc.styles[k];
+                if self.tabs.contains_key(&s.id) {
+                    continue;
+                }
+                let above = s.parent.as_ref().and_then(|p| self.tabs.get(p)).unwrap_or(&base);
+                add_tabs(&mut s.pp.tabs, above);
+                let all = s.pp.tabs.as_ref().unwrap_or(above).clone();
+                self.tabs.insert(s.id.clone(), all);
+            }
+        }
+        let levels = self.doc.outlines();
+        for s in self.doc.styles.iter().rev().filter(|s| s.kind == StyleKind::Paragraph) {
+            for k in [&s.id, &s.name] {
+                self.chapters.insert(k.to_ascii_lowercase(), levels.get(&s.id).copied());
+            }
+        }
+    }
+    /// The kind of a field, also of those that name a style of the document.
+    fn kind(&self, instr: &str) -> Option<Field> {
+        let found = field_kind(instr);
+        if found.is_some() || !instr.trim_start().get(..8).is_some_and(|k| k.eq_ignore_ascii_case("STYLEREF")) {
+            return found;
+        }
+        let w = ooxml::word_fields::words(instr);
+        if w.iter().skip(2).any(|x| x.starts_with('\\') && x != "\\*") {
+            return None;
+        }
+        let name = w.get(1)?;
+        let named = |n: &str| self.chapters.get(&n.to_ascii_lowercase()).copied();
+        // Word writes the names in the language of its menus.
+        named(name).or_else(|| named(&format!("heading {}", name.rsplit(' ').next()?.parse::<u8>().ok()?)))?.map(Field::Chapter)
     }
 
     fn font(&self, r: &E, k: &str, theme: &str) -> Option<String> {
@@ -334,6 +437,16 @@ impl L<'_, '_> {
                 "w:vanish" => c.hidden = Some(active(x)),
                 "w:outline" => c.shape_outline = Some(active(x)),
                 "w:shadow" => c.shadow = Some(active(x)),
+                "w:emboss" | "w:imprint" => {
+                    let kind = if x.is("w:emboss") { Relief::Raised } else { Relief::Sunken };
+                    if active(x) {
+                        c.relief = Some(kind);
+                    } else {
+                        c.relief.get_or_insert(Relief::No);
+                    }
+                }
+                "w:em" => c.emphasis = x.attr("w:val").and_then(super::looks::word_emphasis),
+                "w:bdr" => c.border = Some(border_of(x)),
                 "w:color" => c.color = x.attr("w:val").map(|v| if v == "auto" { "auto".into() } else { v.to_ascii_uppercase() }).filter(|v| v == "auto" || v.len() == 6),
                 "w:sz" => c.size = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).map(|v| (v / 2.).clamp(1., 1638.)),
                 "w:highlight" => {
@@ -347,16 +460,11 @@ impl L<'_, '_> {
                 "w:position" => c.raise = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 2.),
                 "w:u" => {
                     c.underline_color = x.attr("w:color").filter(|f| f.len() == 6 || *f == "auto").map(|f| if f == "auto" { f.to_string() } else { f.to_ascii_uppercase() });
-                    c.underline = Some(match x.attr("w:val").unwrap_or("single") {
-                        "none" => Sub::No,
-                        "double" => Sub::Double,
-                        "thick" => Sub::Thick,
-                        "dotted" | "dottedHeavy" => Sub::Points,
-                        "dash" | "dashLong" | "dotDash" | "dotDotDash" | "dashedHeavy" | "dashLongHeavy" => Sub::Dashed,
-                        "wave" | "wavyHeavy" | "wavyDouble" => Sub::Wave,
-                        "words" => Sub::Words,
-                        _ => Sub::Simple,
-                    })
+                    c.underline = Some(super::looks::word_underline(x.attr("w:val").unwrap_or("single")))
+                }
+                "ro:overline" => {
+                    c.overline = Some(super::looks::word_underline(x.attr("w:val").unwrap_or("single")));
+                    c.overline_color = x.attr("w:color").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
                 }
                 "w:vertAlign" => {
                     c.vertical = Some(match x.attr("w:val") {
@@ -392,16 +500,7 @@ impl L<'_, '_> {
                 let mut v = Level { text: format!("%{}.", k + 1), left: 36. * (k + 1) as f32, ..Default::default() };
                 if let Some(lv) = lv {
                     v.start = val(lv, "w:start").and_then(|s| s.parse().ok()).unwrap_or(1);
-                    v.format = match val(lv, "w:numFmt").unwrap_or("decimal") {
-                        "bullet" => NumFormat::Bullet,
-                        "decimalZero" => NumFormat::DecimalZero,
-                        "lowerLetter" => NumFormat::LowerLetter,
-                        "upperLetter" => NumFormat::UpperLetter,
-                        "lowerRoman" => NumFormat::RomanLower,
-                        "upperRoman" => NumFormat::RomanUpper,
-                        "none" => NumFormat::Nothing,
-                        _ => NumFormat::Decimal,
-                    };
+                    v.format = NumFormat::from_word(lv.child("w:numFmt").or_else(|| lv.path(&["mc:AlternateContent", "mc:Fallback", "w:numFmt"])).and_then(|f| f.attr("w:val")).unwrap_or("decimal"));
                     v.text = val(lv, "w:lvlText").unwrap_or("").to_string();
                     if v.format == NumFormat::Bullet {
                         // The circle of Word is an o of Courier New: RTF keeps it as it is.
@@ -484,6 +583,7 @@ impl L<'_, '_> {
             p.margin = [v("w:top", 72.), v("w:right", 72.), v("w:bottom", 72.), v("w:left", 72.)];
             p.header_dist = v("w:header", 36.);
             p.footer_dist = v("w:footer", 36.);
+            p.gutter = v("w:gutter", 0.).min(p.width / 2.);
         }
         if let Some(c) = s.child("w:cols") {
             p.columns = c.attr("w:num").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
@@ -491,8 +591,9 @@ impl L<'_, '_> {
             p.col_separator = matches!(c.attr("w:sep"), Some("1" | "true" | "on"));
         }
         p.rtl = s.child("w:bidi").is_some_and(active);
+        p.style_name = s.attr("ro:page").and_then(super::model::page_style_name);
         p.page_num_start = s.child("w:pgNumType").and_then(|n| n.attr("w:start")).and_then(|v| v.parse().ok());
-        p.page_num_format = s.child("w:pgNumType").and_then(|n| n.attr("w:fmt")).filter(|f| super::odt_write::odf_format(f).is_some() && *f != "decimal").map(String::from);
+        p.page_num_format = s.child("w:pgNumType").and_then(|n| n.attr("w:fmt")).filter(|f| super::looks::odf_number(f).is_some_and(|x| x != "1" && !x.is_empty())).map(String::from);
         if let Some(b) = s.child("w:pgBorders") {
             let v = table_borders(b);
             let from_page = b.attr("w:offsetFrom") == Some("page");
@@ -500,7 +601,7 @@ impl L<'_, '_> {
             for (k, m) in [(0, p.margin[0]), (1, p.margin[2]), (2, p.margin[3]), (3, p.margin[1])] {
                 if let Some(Some(mut l)) = v[k].clone() {
                     if from_page {
-                        l.space = (m - l.space - l.width).max(0.);
+                        l.space = (m - l.space - l.whole()).max(0.);
                     }
                     p.borders[k] = Some(l);
                 }
@@ -560,6 +661,14 @@ impl L<'_, '_> {
             }
         }
         let continuous = val(s, "w:type") == Some("continuous");
+        if s.child("w:sectPrChange").is_some() {
+            self.doc.warn(FORMAT_CHANGES);
+        }
+        p.side = match val(s, "w:type") {
+            Some("oddPage") => Some(true),
+            Some("evenPage") => Some(false),
+            _ => None,
+        };
         Section { page: p, continuous, blocks }
     }
 
@@ -589,7 +698,8 @@ impl L<'_, '_> {
                 }
                 // Word needs a paragraph to close the section after a table or a named section; that one is not visible.
                 let only_closer = s.is_some() && p.ins.is_empty() && match blocks.last() {
-                    Some(Block::T(_)) => true,
+                    // One with text around it hangs from the next paragraph.
+                    Some(Block::T(t)) => t.float.is_none(),
                     Some(Block::Close(_)) => super::named_sections::any_visible(&*blocks),
                     _ => false,
                 };
@@ -696,19 +806,33 @@ impl L<'_, '_> {
             r.pp = para_props_of(pr);
             if let Some(n) = pr.child("w:numPr") {
                 let level = val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8);
-                if let Some(num) = val(n, "w:numId").filter(|n| *n != "0") {
-                    r.list = self.in_list(num, level);
-                }
-            } else if let Some((l, level)) = r.style.as_deref().and_then(|s| self.doc.style(s)).and_then(|s| s.list) {
-                // Numbering set by the style: it is left in the style.
-                let _ = (l, level);
+                r.list = match val(n, "w:numId") {
+                    Some("0") => Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }),
+                    Some(num) => self.in_list(num, level),
+                    // The numbering set by the style is left in the style.
+                    None => None,
+                };
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;
+                if m.child("w:rPrChange").is_some() {
+                    self.doc.warn(FORMAT_CHANGES);
+                }
+            }
+            if let Some(x) = pr.child("w:pPrChange") {
+                r.before = self.paragraph_change(pr, x);
+                if r.before.is_none() {
+                    self.doc.warn(FORMAT_CHANGES);
+                }
             }
         }
+        self.last_format = None;
         if r.style.is_none() {
             r.style = self.default_style.clone();
+        }
+        if r.pp.tabs.is_some() {
+            let of_style = r.style.as_ref().and_then(|s| self.tabs.get(s)).or(self.doc.default_pp.tabs.as_ref());
+            add_tabs(&mut r.pp.tabs, of_style.map_or(&[], |t| t));
         }
         let mut ins = vec![];
         self.inline(p, &mut ins);
@@ -728,7 +852,10 @@ impl L<'_, '_> {
                 "w:pPr" | "w:proofErr" | "w:permStart" | "w:permEnd" | "w:rPr" => {}
                 "w:r" => self.run(x, o),
                 "w:hyperlink" => {
-                    let d = x.attr("r:id").and_then(|id| self.rels.get(id)).map(|r| r.target.clone()).or_else(|| x.attr("w:anchor").map(|a| format!("#{a}"))).unwrap_or_default();
+                    let mut d = x.attr("r:id").and_then(|id| self.rels.get(id)).map(|r| r.target.clone()).unwrap_or_default();
+                    if let Some(a) = x.attr("w:anchor").filter(|a| !a.is_empty() && !d.contains('#')) {
+                        d = format!("{d}#{a}");
+                    }
                     o.push(Ins::LinkStart(d));
                     self.inline(x, o);
                     o.push(Ins::LinkEnd);
@@ -737,9 +864,17 @@ impl L<'_, '_> {
                     let instr = x.attr("w:instr").unwrap_or("");
                     let mut v = vec![];
                     self.inline(x, &mut v);
-                    self.warn_merge(instr);
-                    match field_kind(instr).filter(|k| !self.in_index(k)) {
-                        Some(c) => {
+                    if self.in_instr() {
+                        self.nested(instr, &v);
+                        continue;
+                    }
+                    let known = self.kind(instr).is_some();
+                    self.warn_field(instr, known);
+                    match self.kind(instr).filter(|k| !self.in_index(k)) {
+                        Some(mut c) => {
+                            if let Field::Property(_, f) | Field::Variable(_, f) = &mut c {
+                                *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
+                            }
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                             o.push(Ins::Field { field: c, text: texts(&v), pc });
                         }
@@ -809,7 +944,51 @@ impl L<'_, '_> {
         }
     }
 
+    /// What a paragraph was like before a tracked change, if it is only its format.
+    fn paragraph_change(&mut self, now: &E, x: &E) -> Option<Box<ParagraphChange>> {
+        let was = x.child("w:pPr");
+        let list = |p: Option<&E>| p.and_then(|p| p.child("w:numPr")).map(|n| (val(n, "w:numId").map(String::from), val(n, "w:ilvl").unwrap_or("0").to_string()));
+        if list(Some(now)) != list(was) {
+            return None;
+        }
+        let style = was.and_then(|p| val(p, "w:pStyle")).map(String::from).or_else(|| self.default_style.clone());
+        let mut pp = was.map(para_props_of).unwrap_or_default();
+        if pp.tabs.is_some() {
+            let of_style = style.as_ref().and_then(|s| self.tabs.get(s)).or(self.doc.default_pp.tabs.as_ref());
+            add_tabs(&mut pp.tabs, of_style.map_or(&[], |t| t));
+        }
+        let (author, date) = who(x);
+        Some(Box::new(ParagraphChange { author, date, style, pp }))
+    }
     fn run(&mut self, r: &E, o: &mut Vec<Ins>) {
+        let Some(x) = r.child("w:rPr").and_then(|x| x.child("w:rPrChange")) else { return self.run_inside(r, o) };
+        let simple = |x: &E| match x.n.as_str() {
+            "w:br" => matches!(x.attr("w:type"), None | Some("textWrapping")),
+            n => matches!(n, "w:rPr" | "w:t" | "w:delText" | "w:tab" | "w:ptab" | "w:cr" | "w:noBreakHyphen" | "w:softHyphen" | "w:sym" | "w:lastRenderedPageBreak"),
+        };
+        if !self.fields.is_empty() || !r.elems().all(simple) {
+            self.doc.warn(FORMAT_CHANGES);
+            return self.run_inside(r, o);
+        }
+        let (author, date) = who(x);
+        let f = FormatChange { author, date, before: Some(x.child("w:rPr").map(|x| self.rp_of(x)).unwrap_or_default()) };
+        // Word cuts the text in many pieces: those that go on with the same change are only one.
+        let goes_on = matches!(o.last(), Some(Ins::FormatEnd)) && self.last_format.as_ref() == Some(&f);
+        if goes_on {
+            o.pop();
+        } else {
+            o.push(Ins::FormatStart(Box::new(f.clone())));
+        }
+        let n = o.len();
+        self.run_inside(r, o);
+        if o.len() == n && !goes_on {
+            o.pop();
+            return;
+        }
+        o.push(Ins::FormatEnd);
+        self.last_format = Some(f);
+    }
+    fn run_inside(&mut self, r: &E, o: &mut Vec<Ins>) {
         let (style, pc) = r.child("w:rPr").map(|x| self.rp_of(x)).unwrap_or_default();
         for x in r.elems() {
             match x.n.as_str() {
@@ -852,10 +1031,11 @@ impl L<'_, '_> {
                             c.result = true;
                             c.from = o.len();
                             let instr = c.instr.clone();
-                            let kind = field_kind(&instr).filter(|k| !self.in_index(k));
+                            let kind = self.kind(&instr).filter(|k| !self.in_index(k));
                             let Some(c) = self.fields.last_mut() else { continue };
+                            let known = kind.is_some() || c.form.is_some();
                             c.kind = kind;
-                            self.warn_merge(&instr);
+                            self.warn_field(&instr, known);
                             let Some(c) = self.fields.last_mut() else { continue };
                             if let Some(f) = &c.form {
                                 o.push(Ins::FormStart(Box::new(f.clone())));
@@ -870,20 +1050,27 @@ impl L<'_, '_> {
                     Some("end") => {
                         if let Some(c) = self.fields.pop() {
                             self.closed_index = super::references::word_index(&c.instr).or(self.closed_index.take());
-                            if let Some(f) = c.form {
+                            if self.in_instr() {
+                                // Part of the instruction of another: nothing of it is seen.
+                                let from = if c.result { c.from.min(o.len()) } else { o.len() };
+                                let v: Vec<Ins> = o.drain(from..).collect();
+                                self.nested(&c.instr, &v);
+                            } else if let Some(f) = c.form {
                                 if !c.result {
                                     o.push(Ins::FormStart(Box::new(f)));
                                 }
                                 o.push(Ins::FormEnd);
                             } else if c.link {
                                 o.push(Ins::LinkEnd);
-                            } else if let Some(t) = c.kind.clone().or_else(|| if c.result { None } else { field_kind(&c.instr) }) {
+                            } else if let Some(t) = c.kind.clone().or_else(|| if c.result { None } else { self.kind(&c.instr) }) {
                                 let from = if c.result { c.from.min(o.len()) } else { o.len() };
                                 let v: Vec<Ins> = o.drain(from..).collect();
                                 let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or(pc.clone());
                                 // Whatever is not result text stays.
-                                let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. })).cloned().collect();
-                                o.push(Ins::Field { field: t, text: texts(&v), pc });
+                                let whole = matches!(t, Field::If(_));
+                                let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. }) && !(whole && matches!(i, Ins::Field { .. }))).cloned().collect();
+                                let text = if whole { super::user_fields::shown(&v) } else { texts(&v) };
+                                o.push(Ins::Field { field: t, text, pc });
                                 o.extend(rest);
                             } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
                                 set_text(o, t, style.clone(), pc.clone());
@@ -894,8 +1081,8 @@ impl L<'_, '_> {
                 },
                 "w:instrText" => {
                     if let Some(c) = self.fields.last_mut().filter(|c| !c.result) {
-                        if c.instr.len() < 4096 {
-                            c.instr.push_str(&x.text());
+                        if c.instr.len() < ooxml::condition::MAX_INSTRUCTION {
+                            c.instr.push_str(&ooxml::condition::unmarked(&x.text()));
                         }
                     }
                 }
@@ -962,8 +1149,37 @@ impl L<'_, '_> {
         }
     }
     /// ODF has no switches for merge fields (text before and after, capitals).
+    /// A field inside the instruction of another, which takes it as a part.
+    fn nested(&mut self, instr: &str, v: &[Ins]) {
+        if let Some(c) = self.fields.last_mut() {
+            let t = ooxml::condition::nested(instr, &super::user_fields::shown(v));
+            if c.instr.len() + t.len() < ooxml::condition::MAX_INSTRUCTION {
+                c.instr.push_str(&t);
+            } else {
+                // Without a part it would say another thing: none of it is read.
+                c.instr = "?".repeat(ooxml::condition::MAX_INSTRUCTION + 1);
+            }
+        }
+    }
+    /// `known`: the field stays as one, or as a link.
+    fn warn_field(&mut self, instr: &str, known: bool) {
+        self.warn_merge(instr);
+        let name = instr.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
+        // The last ones are around an object, or say how it is seen.
+        if !known && !self.in_instr() && super::references::word_index(instr).is_none() && !name.is_empty() && !matches!(name.as_str(), "PAGEREF" | "REF" | "TOC" | "EMBED" | "SHAPE" | "MACROBUTTON" | "QUOTE" | "SYMBOL" | "HYPERLINK" | "IF" | "DOCVARIABLE") {
+            self.doc.warn("Los campos que el formato no tiene se guardan como el texto que enseñan.");
+        }
+    }
     fn warn_merge(&mut self, instr: &str) {
+        if let Some(Field::If(c)) = super::user_fields::word_field(instr) {
+            if !super::user_fields::fits_odf(&c) {
+                self.doc.warn("Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.");
+            }
+        }
         let v = ooxml::word_fields::words(instr);
+        if v.first().is_some_and(|f| f.eq_ignore_ascii_case("DOCVARIABLE")) && super::user_fields::with_picture(&v) {
+            self.doc.warn("Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.");
+        }
         if v.first().is_some_and(|f| f.eq_ignore_ascii_case("MERGEFIELD")) && v.iter().skip(2).any(|w| !w.eq_ignore_ascii_case("\\*") && !w.eq_ignore_ascii_case("MERGEFORMAT") && !w.eq_ignore_ascii_case("\\m")) {
             self.doc.warn("El formato de los campos de combinación no se guarda en ODT.");
         }
@@ -999,7 +1215,7 @@ impl L<'_, '_> {
         let ext = frame.child("wp:extent");
         let width = ext.and_then(|e| e.attr("cx")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
         let height = ext.and_then(|e| e.attr("cy")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
-        let description = frame.child("wp:docPr").and_then(|p| p.attr("descr")).unwrap_or("").to_string();
+        let description = frame.child("wp:docPr").and_then(|p| p.attr("descr").filter(|d| !d.is_empty()).or(p.attr("title"))).unwrap_or("").to_string();
         let name = frame.child("wp:docPr").and_then(|p| p.attr("name")).unwrap_or("");
         let anchor = if frame.is("wp:anchor") {
             let pos = |k: &str| frame.child(k);
@@ -1058,7 +1274,8 @@ impl L<'_, '_> {
                 Some(d) => self.medium_at(d)?,
                 None => self.middle(b.attr("r:embed")?)?,
             };
-            let washout = super::typography::dml_washout(b);
+            let look = super::typography::dml_look(b);
+            let washout = look.washed();
             // Cropped, turned or with a border, it is more than a picture.
             let pic = gd.child("pic:pic")?;
             let cut = pic.path(&["pic:blipFill", "a:srcRect"]).is_some_and(|r| r.a.iter().any(|a| a.1.trim_end_matches('%').parse::<f64>().is_ok_and(|v| v != 0.)));
@@ -1071,22 +1288,28 @@ impl L<'_, '_> {
                     return Some(f);
                 }
             }
-            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout }));
+            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }));
         }
         if let Some(w) = gd.child("wps:wsp") {
-            if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]).filter(|_| shapes::is_text_box(w)) {
+            let text = w.path(&["wps:txbx", "w:txbxContent"]);
+            let link = super::linked::of_word(w);
+            if (text.is_some() || link.is_some_and(|l| l.seq > 0)) && shapes::is_text_box(w) {
                 let fields = std::mem::take(&mut self.fields);
-                let blocks = self.blocks(t);
+                let blocks = text.map(|t| self.blocks(t)).unwrap_or_default();
                 self.fields = fields;
                 let sp = w.child("wps:spPr");
-                let background = sp.and_then(|s| s.child("a:solidFill")).and_then(|f| f.child("a:srgbClr")).and_then(|c| c.attr("val")).map(|v| v.to_ascii_uppercase());
+                let fill = sp.and_then(|s| s.child("a:solidFill"));
+                let background = fill.and_then(|f| f.child("a:srgbClr")).and_then(|c| c.attr("val")).map(|v| v.to_ascii_uppercase()).or_else(|| self.theme_color(fill?));
                 let border = sp.and_then(|s| s.child("a:ln")).filter(|l| l.child("a:noFill").is_none() && l.child("a:solidFill").is_some()).map(|l| Border {
                     width: l.attr("w").and_then(emu).unwrap_or(0.75),
                     style: BorderStyle::Simple,
-                    color: l.find("a:srgbClr").and_then(|c| c.attr("val")).unwrap_or("000000").to_ascii_uppercase(),
+                    color: l.find("a:srgbClr").and_then(|c| c.attr("val")).map(|c| c.to_ascii_uppercase()).or_else(|| self.theme_color(l.child("a:solidFill")?)).unwrap_or_else(|| "000000".into()),
                     space: 0.,
                 });
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some() })));
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
+            }
+            if w.child("wps:linkedTxbx").is_some() {
+                self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
             }
             return self.figure(w, (width, height), anchor, name, description);
         }
@@ -1097,20 +1320,39 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false, look: Default::default() }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
             }
             self.doc.warn("Algún gráfico no se pudo guardar en ODT.");
         } else if gd.attr("uri").is_some_and(|u| u.contains("diagram")) {
-            self.doc.warn("Los diagramas SmartArt no se guardan en ODT.");
+            if let Some(f) = self.smartart(gd, (width, height), anchor, name, description) {
+                self.doc.warn("Los diagramas SmartArt se guardan como grupos de formas.");
+                return Some(f);
+            }
+            self.doc.warn("Algún diagrama SmartArt no se pudo guardar.");
         } else {
             self.doc.warn("Las formas de dibujo no se guardan en ODT.");
         }
         None
     }
 
+    fn smartart(&mut self, gd: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
+        let ids = super::formulas::node(gd)?;
+        let (rels, q) = (&self.rels, &mut self.q);
+        let a = ooxml::smartart::read(ids.find("relIds")?, &mut self.diagrams, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), size)?;
+        self.read_theme();
+        let group = dom::read(ooxml::smartart::to_word(&a.tree, self.theme.as_ref()?, size).as_bytes()).ok()?;
+        // Its pictures are those of its own part.
+        let own = a.part.map(|p| self.q.relationships(&p));
+        let before = own.map(|r| std::mem::replace(&mut self.rels, r));
+        let f = self.figure(&group, size, anchor, name, description);
+        if let Some(r) = before {
+            self.rels = r;
+        }
+        f
+    }
     fn painted_chart(&mut self, gd: &E, size: (f32, f32)) -> Option<usize> {
         let path = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?.target.clone();
         self.read_theme();
@@ -1124,6 +1366,12 @@ impl L<'_, '_> {
         let path = r.target.clone();
         self.read_theme();
         super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
+    }
+    /// A colour of the theme (`a:solidFill`), as it is seen.
+    fn theme_color(&mut self, fill: &E) -> Option<String> {
+        fill.child("a:schemeClr")?;
+        self.read_theme();
+        self.theme.as_ref()?.color_dml(&super::formulas::node(fill)?).map(|c| format!("{c:06X}"))
     }
     fn read_theme(&mut self) {
         if self.theme.is_none() {
@@ -1146,11 +1394,14 @@ impl L<'_, '_> {
             let fields = std::mem::take(&mut self.fields);
             let blocks = self.blocks(t);
             self.fields = fields;
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: None, background: None, border: None, blocks, grows: false })));
+            let on = |k: &str| !matches!(shape.attr(k), Some("f" | "false"));
+            let background = on("filled").then(|| shape.attr("fillcolor").map_or("FFFFFF".into(), |c| vml_color(c).unwrap_or_else(|| "FFFFFF".into())));
+            let border = on("stroked").then(|| Border { width: shape.attr("strokeweight").and_then(length).unwrap_or(0.75).clamp(0., 100.), style: BorderStyle::Simple, color: shape.attr("strokecolor").and_then(vml_color).unwrap_or_else(|| "000000".into()), space: 0. });
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, blocks, grows: false, link: None })));
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false, look: Default::default() })))
     }
 
     // ---------- Tables ----------
@@ -1160,6 +1411,10 @@ impl L<'_, '_> {
         let pr = t.child("w:tblPr");
         let mut bt: [Option<Option<Border>>; 6] = Default::default();
         let chain = self.table_chain(pr.and_then(|p| val(p, "w:tblStyle")));
+        let changed = |x: &E, k: &str| x.child(&format!("w:{k}Pr")).is_some_and(|p| p.child(&format!("w:{k}PrChange")).is_some());
+        if changed(t, "tbl") || t.children("w:tr").any(|r| changed(r, "tr") || r.children("w:tc").any(|c| changed(c, "tc"))) {
+            self.doc.warn(FORMAT_CHANGES);
+        }
         let look = table_styles::Look::read(pr.and_then(|p| p.child("w:tblLook")));
         let mut margins = [None; 4];
         for s in &chain {
@@ -1178,8 +1433,16 @@ impl L<'_, '_> {
             }
         }
         let usual = [0., 0., 5.4, 5.4];
-        let fill = margins.iter().any(Option::is_some).then(|| [0, 1, 2, 3].map(|k| margins[k].unwrap_or(usual[k])));
+        // Said also when the file does not: elsewhere the usual is no margin.
+        let fill = Some([0, 1, 2, 3].map(|k| margins[k].unwrap_or(usual[k])));
         if let Some(pr) = pr {
+            if let Some(p) = pr.child("w:tblpPr") {
+                // The place is that of the letters of the first cell, before Word 2013.
+                r.float = Some(super::floating_tables::Float::from_word(p, if self.indent_of_text { fill.map_or(5.4, |m| m[2]) } else { 0. }));
+            }
+            let text = |k: &str| val(pr, k).unwrap_or("").chars().take(4000).collect();
+            (r.title, r.description) = (text("w:tblCaption"), text("w:tblDescription"));
+            r.cell_spacing = pr.child("w:tblCellSpacing").filter(|s| s.attr("w:type") != Some("pct")).and_then(|s| s.attr("w:w")).and_then(tw).filter(|v| *v > 0.).map(|v| v.min(1000.));
             if let Some(b) = pr.child("w:tblBorders") {
                 for (i, x) in table_borders(b).into_iter().enumerate() {
                     if x.is_some() {
@@ -1188,6 +1451,11 @@ impl L<'_, '_> {
                 }
             }
             if let Some(w) = pr.child("w:tblW") {
+                r.percent = w.attr("w:w").filter(|_| w.attr("w:type") == Some("pct")).and_then(|v| match v.strip_suffix('%') {
+                    Some(v) => v.trim().parse::<f32>().ok(),
+                    None => v.trim().parse::<f32>().ok().map(|v| v / 50.),
+                });
+                r.percent = r.percent.filter(|v| *v > 0. && *v <= 100.);
                 r.width = match w.attr("w:type") {
                     Some("pct") => w.attr("w:w").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).map(|v| if w.attr("w:w").is_some_and(|s| s.ends_with('%')) { v / 100. } else { v / 5000. } * self.text_width),
                     Some("dxa") | None => w.attr("w:w").and_then(tw).filter(|v| *v > 0.),
@@ -1291,30 +1559,34 @@ impl L<'_, '_> {
     }
 }
 
-/// A VML text path (watermark or old WordArt), with its place on the page.
-fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
+/// `#rrggbb`, `#rgb` or one of the usual names, as `RRGGBB`.
+fn vml_color(c: &str) -> Option<String> {
+    // A theme colour says its number after it: `#4472c4 [3204]`.
+    let c = c.split_whitespace().next()?;
+    Some(match c.strip_prefix('#') {
+        Some(h) if h.bytes().all(|b| b.is_ascii_hexdigit()) && h.len() == 6 => h.to_ascii_uppercase(),
+        Some(h) if h.bytes().all(|b| b.is_ascii_hexdigit()) && h.len() == 3 => h.chars().flat_map(|x| [x, x]).collect::<String>().to_ascii_uppercase(),
+        Some(_) => return None,
+        None => match c {
+            "black" => "000000",
+            "white" => "FFFFFF",
+            "gray" | "grey" => "808080",
+            "silver" => "C0C0C0",
+            "red" => "FF0000",
+            "green" => "008000",
+            "lime" => "00FF00",
+            "blue" => "0000FF",
+            "navy" => "000080",
+            "yellow" => "FFFF00",
+            _ => return None,
+        }
+        .into(),
+    })
+}
+/// Where a floating VML shape is; `None` if it goes in the line.
+fn vml_anchor(shape: &E, style: &str) -> Option<Anchor> {
     let datum = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).map(|x| x.1.trim());
-    let text: String = t.attr("string").unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();
-    let font = t.attr("style").unwrap_or("").split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == "font-family")).map(|x| x.1.trim().trim_matches(['"', '\'']).to_string()).filter(|f| !f.is_empty()).unwrap_or_else(|| "Calibri".into());
-    let color = match shape.attr("fillcolor").unwrap_or("silver").trim() {
-        c if c.starts_with('#') && c.len() == 7 => c[1..].to_ascii_uppercase(),
-        c if c.starts_with('#') && c.len() == 4 => c[1..].chars().flat_map(|x| [x, x]).collect::<String>().to_ascii_uppercase(),
-        "black" => "000000".into(),
-        "gray" | "grey" => "808080".into(),
-        "red" => "FF0000".into(),
-        "blue" => "0000FF".into(),
-        _ => "C0C0C0".into(),
-    };
-    let opacity = shape.child("v:fill").and_then(|f| f.attr("opacity")).and_then(|o| {
-        let o = o.trim();
-        let x = if let Some(f) = o.strip_suffix('f') { f.parse::<f32>().ok()? / 65536. } else if let Some(p) = o.strip_suffix('%') { p.parse::<f32>().ok()? / 100. } else { o.parse::<f32>().ok()? };
-        x.is_finite().then_some(x.clamp(0., 1.))
-    });
-    let rotation = datum("rotation").and_then(|r| r.trim_end_matches("fd").parse::<f32>().ok()).filter(|g| g.is_finite()).map_or(0., |g| {
-        let g = (-g).rem_euclid(360.);
-        if g > 180. { g - 360. } else { g }
-    });
-    let anchor = (datum("position") == Some("absolute")).then(|| {
+    (datum("position") == Some("absolute")).then(|| {
         let rel = |k: &str| datum(k).unwrap_or("text");
         let al = |k: &str| match datum(k) {
             Some("center") => Some(1),
@@ -1337,12 +1609,34 @@ fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
             },
             h_align: al("mso-position-horizontal").map(|k| [HAlign::Left, HAlign::Center, HAlign::Right][k]),
             v_align: al("mso-position-vertical").map(|k| [VAlign::Top, VAlign::Center, VAlign::Bottom][k]),
-            fitting: if datum("z-index").is_some_and(|z| z.starts_with('-')) { Wrap::Behind } else { Wrap::InFront },
+            fitting: match shape.child("w10:wrap").and_then(|w| w.attr("type")) {
+                Some("square" | "tight" | "through") => Wrap::Square,
+                Some("topAndBottom") => Wrap::TopAndBottom,
+                _ if datum("z-index").is_some_and(|z| z.starts_with('-')) => Wrap::Behind,
+                _ => Wrap::InFront,
+            },
             side: WrapSide::Both,
             margin: [0.; 4],
             depth: None,
         }
+    })
+}
+/// A VML text path (watermark or old WordArt), with its place on the page.
+fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
+    let datum = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).map(|x| x.1.trim());
+    let text: String = t.attr("string").unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();
+    let font = t.attr("style").unwrap_or("").split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == "font-family")).map(|x| x.1.trim().trim_matches(['"', '\'']).to_string()).filter(|f| !f.is_empty()).unwrap_or_else(|| "Calibri".into());
+    let color = shape.attr("fillcolor").and_then(vml_color).unwrap_or_else(|| "C0C0C0".into());
+    let opacity = shape.child("v:fill").and_then(|f| f.attr("opacity")).and_then(|o| {
+        let o = o.trim();
+        let x = if let Some(f) = o.strip_suffix('f') { f.parse::<f32>().ok()? / 65536. } else if let Some(p) = o.strip_suffix('%') { p.parse::<f32>().ok()? / 100. } else { o.parse::<f32>().ok()? };
+        x.is_finite().then_some(x.clamp(0., 1.))
     });
+    let rotation = datum("rotation").and_then(|r| r.trim_end_matches("fd").parse::<f32>().ok()).filter(|g| g.is_finite()).map_or(0., |g| {
+        let g = (-g).rem_euclid(360.);
+        if g > 180. { g - 360. } else { g }
+    });
+    let anchor = vml_anchor(shape, style);
     let watermark = shape.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject"));
     Label { text, font, color, opacity: opacity.unwrap_or(1.), rotation, width, height, anchor, watermark }
 }
@@ -1411,17 +1705,28 @@ fn texts(v: &[Ins]) -> String {
         .collect()
 }
 
+/// Author and date of a tracked change.
+fn who(x: &E) -> (String, String) {
+    (x.attr("w:author").unwrap_or("").into(), x.attr("w:date").unwrap_or("").trim_end_matches('Z').into())
+}
+/// Said once, however many there are.
+pub(super) const FORMAT_CHANGES: &str = "Los cambios de formato registrados se guardan ya aceptados.";
+/// The format of a date.
+fn picture(instr: &str) -> Option<String> {
+    let w = ooxml::word_fields::words(instr);
+    w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).cloned()
+}
 fn field_kind(instr: &str) -> Option<Field> {
     if let Some(f) = instr.trim_start().strip_prefix('=') {
         return Some(Field::Formula(f.trim().chars().take(500).collect()));
     }
     let p = instr.split_whitespace().next()?.to_ascii_uppercase();
     Some(match p.as_str() {
-        "PAGE" => Field::Page,
+        "PAGE" => super::properties::number_switch(instr).map_or(Field::Page, Field::PageAs),
+        "CREATEDATE" | "SAVEDATE" => Field::Made(p == "SAVEDATE", picture(instr)),
         "NUMPAGES" | "SECTIONPAGES" => Field::Pages,
         "DATE" | "TIME" => {
-            let w = ooxml::word_fields::words(instr);
-            let picture = w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).cloned();
+            let picture = picture(instr);
             if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
         }
         "TITLE" => Field::Title,
@@ -1434,8 +1739,10 @@ fn field_kind(instr: &str) -> Option<Field> {
             }
             Field::Chapter(level)
         }
+        "INFO" => return instr.trim_start().get(4..).map(str::trim_start).filter(|r| !r.get(..4).is_some_and(|n| n.eq_ignore_ascii_case("INFO"))).and_then(field_kind),
         "SUBJECT" => Field::Subject,
-        "AUTHOR" | "LASTSAVEDBY" => Field::Author,
+        "AUTHOR" => Field::Author,
+        k if super::properties::word_field(k).is_some() => Field::Info(super::properties::word_field(k)?),
         "FILENAME" => Field::File,
         "NUMWORDS" => Field::Words,
         "MERGEFIELD" => Field::Merge(ooxml::word_fields::words(instr).into_iter().nth(1).filter(|n| !n.starts_with('\\') && !n.is_empty())?),
@@ -1446,7 +1753,8 @@ fn field_kind(instr: &str) -> Option<Field> {
             let (main, sub) = ooxml::word_fields::parse_xe(instr)?;
             Field::IndexEntry { main, sub }
         }
-        _ => return None,
+        // One that ODF cannot say is what it shows, with the fields that has.
+        _ => return super::user_fields::word_field(instr).filter(|f| !matches!(f, Field::If(c) if !super::user_fields::fits_odf(c))),
     })
 }
 /// The name of a sequence, as a safe identifier for both formats.
@@ -1455,27 +1763,28 @@ pub(super) fn sequence_name(s: &str) -> Option<String> {
     (!n.is_empty()).then_some(n)
 }
 fn field_link(instr: &str) -> Option<String> {
-    let mut p = instr.split_whitespace();
-    if !p.next()?.eq_ignore_ascii_case("HYPERLINK") {
+    let w = ooxml::word_fields::words(instr);
+    let mut w = w.iter();
+    if !w.next()?.eq_ignore_ascii_case("HYPERLINK") {
         return None;
     }
-    let rest: Vec<&str> = p.collect();
-    let mut i = 0;
-    let mut anchor = false;
-    while i < rest.len() {
-        match rest[i] {
-            "\\l" => anchor = true,
-            s if s.starts_with('\\') => {
-                i += 1;
+    let (mut to, mut inside) = (String::new(), None);
+    while let Some(x) = w.next() {
+        match x.to_ascii_lowercase().as_str() {
+            "\\l" => inside = w.next().filter(|a| !a.is_empty()),
+            // The tip and the window.
+            "\\o" | "\\t" => {
+                w.next();
             }
-            s => {
-                let u = s.trim_matches('"').to_string();
-                return Some(if anchor { format!("#{u}") } else { u });
-            }
+            s if s.starts_with('\\') && s.len() == 2 => {}
+            _ if to.is_empty() => to = x.trim_matches('"').to_string(),
+            _ => {}
         }
-        i += 1;
     }
-    None
+    if let Some(a) = inside.filter(|_| !to.contains('#')) {
+        to = format!("{to}#{a}");
+    }
+    (!to.is_empty()).then_some(to)
 }
 
 /// Bullets from symbol fonts (Unicode private use area) to normal characters.
@@ -1539,6 +1848,7 @@ pub fn para_props_of(p: &E) -> PropP {
                                 "right" | "end" => TabKind::Right,
                                 "decimal" => TabKind::Decimal,
                                 "left" | "start" => TabKind::Left,
+                                "clear" => TabKind::Clear,
                                 _ => return None,
                             };
                             let fill = match t.attr("w:leader") {
@@ -1577,23 +1887,25 @@ fn table_borders(b: &E) -> [Option<Option<Border>>; 6] {
     let mut r: [Option<Option<Border>>; 6] = Default::default();
     for (i, ks) in [["w:top", "w:top"], ["w:bottom", "w:bottom"], ["w:left", "w:start"], ["w:right", "w:end"], ["w:insideH", "w:insideH"], ["w:insideV", "w:insideV"]].iter().enumerate() {
         if let Some(x) = b.child(ks[0]).or(b.child(ks[1])) {
-            let v = x.attr("w:val").unwrap_or("single");
-            r[i] = Some(if matches!(v, "nil" | "none") {
-                None
-            } else {
-                Some(Border {
-                    width: x.attr("w:sz").and_then(|s| s.parse::<f32>().ok()).map_or(0.5, |s| (s / 8.).max(0.25)),
-                    style: match v {
-                        "double" | "triple" | "thinThickSmallGap" | "thickThinSmallGap" => BorderStyle::Double,
-                        "dotted" => BorderStyle::Points,
-                        "dashed" | "dotDash" | "dashSmallGap" => BorderStyle::Dashed,
-                        _ => BorderStyle::Simple,
-                    },
-                    color: x.attr("w:color").filter(|c| c.len() == 6).unwrap_or("000000").to_ascii_uppercase(),
-                    space: x.attr("w:space").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.),
-                })
-            });
+            r[i] = Some(border_of(x));
         }
     }
     r
+}
+fn border_of(x: &E) -> Option<Border> {
+    let v = x.attr("w:val").unwrap_or("single");
+    if matches!(v, "nil" | "none") {
+        return None;
+    }
+    Some(Border {
+        width: x.attr("w:sz").and_then(|s| s.parse::<f32>().ok()).map_or(0.5, |s| (s / 8.).max(0.25)),
+        style: match v {
+            "double" | "triple" | "thinThickSmallGap" | "thickThinSmallGap" => BorderStyle::Double,
+            "dotted" => BorderStyle::Points,
+            "dashed" | "dotDash" | "dashSmallGap" => BorderStyle::Dashed,
+            _ => BorderStyle::Simple,
+        },
+        color: x.attr("w:color").filter(|c| c.len() == 6).unwrap_or("000000").to_ascii_uppercase(),
+        space: x.attr("w:space").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.),
+    })
 }

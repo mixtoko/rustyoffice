@@ -1,10 +1,15 @@
 //! Compact model of an Excel workbook, read-only.
 pub mod parse;
+use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;
 pub mod protection;
 pub mod names;
 pub mod pages;
 pub mod header_footer;
+pub mod logos;
+pub mod controls;
+mod controls_edit;
+mod controls_move;
 pub mod catalog;
 mod help;
 pub mod wizard;
@@ -13,6 +18,7 @@ pub mod split;
 pub mod fill;
 pub mod sort_options;
 mod sheet_copy;
+pub mod shape_copy;
 mod sheet_import;
 pub mod sheet_extras;
 pub mod conditional;
@@ -21,10 +27,12 @@ pub mod labels;
 mod report_labels;
 pub mod sparklines;
 pub mod validation;
+mod chart_caches;
 pub mod edit_chart;
 pub mod rich;
 pub mod records;
 pub mod calculation;
+pub mod books;
 #[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;
@@ -34,21 +42,29 @@ pub mod paste;
 pub mod tabs;
 pub mod data;
 pub mod csv;
+mod csv_save;
+pub mod csv_reading;
 mod csv_values;
 pub mod clip_table;
 pub mod pivot;
 pub mod outline;
+pub mod subtotals;
+pub mod merging;
 pub mod goal;
 mod pivot_edit;
 mod pivot_layout;
 mod places;
 pub use pivot_edit::Target;
+mod in_place;
 mod inherit;
+mod insert_format;
 pub mod input;
 pub mod styles;
 pub mod eval;
 pub mod functions;
 mod reader;
+mod row;
+pub(crate) use row::Row;
 pub mod arrays;
 mod arrays_edit;
 mod metadata;
@@ -79,10 +95,14 @@ pub mod autoformat;
 pub mod table_styles;
 pub mod tables;
 mod tables_edit;
+mod tables_ods;
 pub mod pivot_charts;
 pub mod slicers;
 mod slicers_edit;
-pub use tables_edit::{for_ods, Settings as TableSettings};
+pub mod slicer_styles;
+pub mod timelines;
+pub use tables_edit::Settings as TableSettings;
+pub use tables_ods::for_ods;
 pub use slicers_edit::Of;
 pub mod trace;
 pub mod areas;
@@ -122,13 +142,6 @@ pub struct Cell {
     pub style: u16,
     pub kind: Kind,
     pub formula: bool,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Row {
-    pub num: u32,
-    pub begin: u32,
-    pub style: Option<u16>,
 }
 
 /// Range with both ends included.
@@ -202,9 +215,14 @@ pub struct Axis {
     /// (start, end excluded, size, start position)
     runs: Vec<(u32, u32, f32, f64)>,
 }
+/// Whether an axis of a chart leaves its format to its cells.
+fn is_linked(a: &ooxml::chart::Axis) -> bool {
+    a.linked || a.format.as_deref().is_none_or(|f| f == "General")
+}
+
 impl Axis {
     pub fn new(default: f64, mut t: Vec<(u32, u32, f32)>) -> Axis {
-        t.sort_by_key(|x| x.0);
+        t.light_sort_by_key(|x| x.0);
         let mut e = Axis { default, runs: Vec::with_capacity(t.len()) };
         for (a, b, s) in t {
             let a = a.max(e.runs.last().map_or(0, |x| x.1));
@@ -235,6 +253,16 @@ impl Axis {
             v.push((x.max(b + 1), y, t));
         }
         v.retain(|t| t.0 < t.1);
+        *self = Axis::new(self.default, v);
+    }
+    /// The size of its own that `i` has, if it has one.
+    pub(crate) fn own(&self, i: u32) -> Option<f32> {
+        let k = self.runs.partition_point(|t| t.0 <= i);
+        k.checked_sub(1).map(|k| self.runs[k]).filter(|t| i < t.1).map(|t| t.2)
+    }
+    /// From `a` to `b`, both included, have the usual size again.
+    pub(crate) fn clear(&mut self, a: u32, b: u32) {
+        let v = self.list().flat_map(|(x, y, t)| [(x, y.min(a), t), (x.max(b + 1), y, t)]).filter(|t| t.0 < t.1).collect();
         *self = Axis::new(self.default, v);
     }
     pub fn pos(&self, i: u32) -> f64 {
@@ -281,11 +309,34 @@ pub struct Link {
 
 #[derive(Clone, Debug)]
 pub enum Content {
-    Image(Arc<Vec<u8>>),
+    Image(Picture),
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
+    /// Shapes and pictures of a group or of a SmartArt, each with its box as parts of the whole.
+    Group(Arc<Vec<([f32; 4], Content)>>),
     Slicer(Arc<slicers::Slicer>),
     Other(String),
+}
+/// A picture: its bytes, and how it is shown.
+#[derive(Clone, Debug, Default)]
+pub struct Picture {
+    pub data: Arc<Vec<u8>>,
+    /// Part hidden on the left, top, right and bottom.
+    pub crop: [f32; 4],
+    pub look: ooxml::picture::Look,
+    /// For who cannot see it.
+    pub description: String,
+}
+impl Picture {
+    pub fn new(data: Arc<Vec<u8>>) -> Picture {
+        Picture { data, ..Picture::default() }
+    }
+}
+impl std::ops::Deref for Picture {
+    type Target = Vec<u8>;
+    fn deref(&self) -> &Vec<u8> {
+        &self.data
+    }
 }
 /// Position in cells plus offset in pixels.
 #[derive(Clone, Copy, Debug, Default)]
@@ -360,10 +411,14 @@ pub struct Sheet {
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
     pub height: Axis,
+    /// Height of the rows of the file that do not say it, when those that are not in it are hidden.
+    pub(crate) listed_height: Option<f32>,
     /// Rows the user gave a height to.
     pub(crate) fixed_heights: Vec<u32>,
     pub width: Axis,
     pub merged: Vec<Range>,
+    /// Check boxes, buttons and lists over the cells.
+    pub controls: Arc<Vec<controls::Control>>,
     pub conditional: Vec<conditional::CfRule>,
     pub validations: Vec<validation::Validation>,
     /// Sparklines, by cell.
@@ -430,11 +485,13 @@ impl Default for Sheet {
             no_value: Default::default(),
             arrays: Default::default(),
             data_tables: vec![],
+            controls: Default::default(),
             scenarios: vec![],
             formulas: vec![],
             bases: Default::default(),
             col_styles: vec![],
             height: Axis::new(20., vec![]),
+            listed_height: None,
             fixed_heights: vec![],
             width: Axis::new(64., vec![]),
             merged: vec![],
@@ -476,10 +533,6 @@ impl Default for Sheet {
 }
 
 impl Sheet {
-    fn row_range(&self, i: usize) -> &[Cell] {
-        let end = self.rows.get(i + 1).map_or(self.cells.len(), |f| f.begin as usize);
-        &self.cells[self.rows[i].begin as usize..end]
-    }
     pub fn row(&self, f: u32) -> &[Cell] {
         self.row_index(f).map_or(&[], |i| self.row_range(i))
     }
@@ -516,7 +569,7 @@ impl Sheet {
             return x.style;
         }
         if let Some(i) = self.row_index(f) {
-            if let Some(e) = self.rows[i].style {
+            if let Some(e) = self.rows[i].style() {
                 return e;
             }
         }
@@ -540,8 +593,9 @@ impl Sheet {
     pub fn link(&self, f: u32, c: u32) -> Option<&str> {
         self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
     }
+    /// Counting every row, also those that share their cells: it goes through the rows.
     pub fn num_cells(&self) -> usize {
-        self.cells.len()
+        self.rows.iter().map(|r| r.len()).sum()
     }
 }
 
@@ -590,6 +644,8 @@ pub struct Print {
     /// The ones of even pages and of the first page, if they have their own.
     pub even: Option<header_footer::Pair>,
     pub first: Option<header_footer::Pair>,
+    /// The pictures of their zones.
+    pub logos: std::sync::Arc<logos::Logos>,
     /// The number of its first page; without it, they go on from the sheet before.
     pub first_page: Option<u32>,
     /// Manual breaks: the row or column starts a page.
@@ -624,7 +680,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
@@ -666,6 +722,8 @@ pub struct Workbook {
     pub workbook_keys: key::Keys,
     pub warnings: Vec<String>,
     pub calculation: calculation::Calculation,
+    /// Other workbooks that the formulas read.
+    pub books: Arc<books::Books>,
 }
 
 #[derive(Clone, Debug)]
@@ -744,23 +802,36 @@ impl Workbook {
     /// The chart as it is drawn: the axes that say nothing write their numbers as their cells do.
     pub fn drawn_chart(&self, g: &Chart, sheet: usize) -> Chart {
         let mut g = self.refreshed_chart(g, sheet);
-        for second in [false, true] {
-            let axis = if second { &g.y2 } else { &g.y };
-            if axis.format.as_deref().is_some_and(|f| f != "General") {
-                continue;
-            }
-            let of = g.groups.iter().filter(|q| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct);
-            let code = of.flat_map(|q| &q.series).find_map(|s| {
-                let r = s.refs[2].as_deref()?;
-                let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
-                let r = Range::read(r)?;
-                self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())
-            });
-            if let Some(code) = code.filter(|c| c != "General" && c != "@") {
-                (if second { &mut g.y2 } else { &mut g.y }).format = Some(code);
+        self.axes_as_cells(&mut g, sheet);
+        g
+    }
+    /// The axes without a format of their own take that of their cells.
+    pub fn axes_as_cells(&self, g: &mut Chart, sheet: usize) {
+        let codes = self.axis_formats(g, sheet);
+        for (axis, code) in [&mut g.x, &mut g.y, &mut g.y2].into_iter().zip(codes) {
+            if let Some((_, code)) = code.filter(|x| x.1 != axis.format.as_deref().unwrap_or("General")) {
+                (axis.format, axis.linked) = (Some(code), true);
             }
         }
-        g
+    }
+    /// The format that the X, Y and second Y axes take from their cells, and the cell it is of:
+    /// only for those that leave it to them.
+    pub(crate) fn axis_formats(&self, g: &Chart, sheet: usize) -> [Option<((usize, u32, u32), String)>; 3] {
+        let of = |axis: &ooxml::chart::Axis, groups: &dyn Fn(&ooxml::chart::Group) -> bool, k: usize| {
+            let refs = g.groups.iter().filter(|q| groups(q)).flat_map(|q| &q.series).filter_map(|s| s.refs[k].as_deref());
+            is_linked(axis).then(|| self.source_format(refs, sheet)).flatten()
+        };
+        let y = |second: bool| move |q: &ooxml::chart::Group| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct;
+        [of(&g.x, &|_| g.groups.iter().any(|q| q.kind.is_xy()), 1), of(&g.y, &y(false), 2), of(&g.y2, &y(true), 2)]
+    }
+    /// The first cell there is that begins one of those references, and its format.
+    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize) -> Option<((usize, u32, u32), String)> {
+        refs.find_map(|r| {
+            let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
+            let r = Range::read(r)?;
+            let code = self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())?;
+            Some(((h, r.f0, r.c0), if code == "@" { "General".into() } else { code }))
+        })
     }
     pub fn sheet_index(&self, n: &str) -> Option<usize> {
         self.sheets.iter().position(|h| h.name == n).or_else(|| {
@@ -862,7 +933,7 @@ impl Workbook {
     fn shown_formula(&self, h: &Sheet, f: u32, c: u32, x: String) -> String {
         let i = self.sheets.iter().position(|s| std::ptr::eq(&**s, h)).unwrap_or(0);
         let x = if h.arrays.at(f, c).is_none() { arrays::mark_single(self, i, (f, c), &x).unwrap_or(x) } else { x };
-        format!("={}", functions::to_local(&x))
+        format!("={}", self.books.local(&x))
     }
     /// Like `editable`, but writing it as it is into the cell leaves it the same.
     pub fn edit_text(&self, h: &Sheet, f: u32, c: u32) -> String {

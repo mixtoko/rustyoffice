@@ -47,6 +47,18 @@ impl SheetView {
         if areas.is_empty() {
             areas.push(self.content_range(h, f)?);
         }
+        // Whole columns or rows go as far as there is something, not to the end of the sheet.
+        if areas.iter().any(|r| r.f1 >= MAX_ROWS - 1 || r.c1 >= MAX_COLS - 1) {
+            let there = self.content_range(h, f)?;
+            for r in &mut areas {
+                if r.f1 >= MAX_ROWS - 1 {
+                    r.f1 = there.f1.max(r.f0);
+                }
+                if r.c1 >= MAX_COLS - 1 {
+                    r.c1 = there.c1.max(r.c0);
+                }
+            }
+        }
         let useful = ((im.paper.0 - im.margin[0] - im.margin[1]).max(50.), (im.paper.1 - im.margin[2] - im.margin[3]).max(50.));
         let room = if im.headings { HEADINGS } else { (0., 0.) };
         let dispatch = |r: &Range, k: f32| {
@@ -105,6 +117,10 @@ impl SheetView {
         for o in &h.objects {
             let ((_, x), (_, y)) = (ends(o.anchor, h, false), ends(o.anchor, h, true));
             until(h.height.index((y - 1.).max(0.), MAX_ROWS), h.width.index((x - 1.).max(0.), MAX_COLS));
+        }
+        for c in h.controls.iter().filter(|c| c.printed) {
+            let b = spreadsheet::controls::place(h, c);
+            until(h.height.index((b[1] + b[3] - 1.).max(0.), MAX_ROWS), h.width.index((b[0] + b[2] - 1.).max(0.), MAX_COLS));
         }
         Some(Range { f0: 0, c0: 0, f1: fi?, c1: co? })
     }

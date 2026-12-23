@@ -47,6 +47,7 @@ pub struct Keys {
     file: Secret,
     aes: Aes,
     dictionary: String,
+    asks: bool,
 }
 
 /// Password as the format wants it. Of SASLprep, the part that does not need Unicode tables:
@@ -111,6 +112,10 @@ impl std::fmt::Debug for Keys {
 }
 
 impl Keys {
+    /// Whether a password is asked for to open the file.
+    pub fn asks(&self) -> bool {
+        self.asks
+    }
     /// `open` is asked to open the file; `owner` lifts the restrictions. Without `open` anyone
     /// opens it. Without `owner` a random one is used, so opening it never gives full rights
     /// by accident.
@@ -147,7 +152,7 @@ impl Keys {
             hex(&oe),
             hex(&perms)
         );
-        Ok(Keys { file, aes, dictionary })
+        Ok(Keys { file, aes, dictionary, asks: !open.is_empty() })
     }
     /// The `/Encrypt` dictionary, which is written as it is.
     pub fn dictionary(&self) -> &str {
@@ -155,14 +160,7 @@ impl Keys {
     }
     /// A string or a stream encrypted: its own random vector and then the data, padded.
     pub fn seal(&self, data: &[u8]) -> Result<Vec<u8>> {
-        let pad = 16 - data.len() % 16;
-        let mut v = Vec::with_capacity(16 + data.len() + pad);
-        v.extend_from_slice(&random(16)?);
-        v.extend_from_slice(data);
-        v.resize(v.len() + pad, pad as u8);
-        let (iv, body) = v.split_at_mut(16);
-        self.aes.cbc_encrypt(iv, body);
-        Ok(v)
+        seal(&self.aes, data)
     }
     /// The key of the file, for the tests of whoever writes with it.
     #[doc(hidden)]
@@ -171,7 +169,18 @@ impl Keys {
     }
 }
 
-fn unseal(key: &[u8], sealed: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn seal(aes: &Aes, data: &[u8]) -> Result<Vec<u8>> {
+    let pad = 16 - data.len() % 16;
+    let mut v = Vec::with_capacity(16 + data.len() + pad);
+    v.extend_from_slice(&random(16)?);
+    v.extend_from_slice(data);
+    v.resize(v.len() + pad, pad as u8);
+    let (iv, body) = v.split_at_mut(16);
+    aes.cbc_encrypt(iv, body);
+    Ok(v)
+}
+
+pub(crate) fn unseal(key: &[u8], sealed: &[u8]) -> Option<Vec<u8>> {
     if sealed.len() < 32 || sealed.len() % 16 != 0 {
         return None;
     }

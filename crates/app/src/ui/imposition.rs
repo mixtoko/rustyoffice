@@ -3,6 +3,8 @@
 use render::{Fonts, Command};
 use layout::{Page, PageLink, PageList};
 use presentation::{Notes, NotesPage};
+use super::poster::Tiles;
+use super::sheets::Sheets;
 use std::sync::Arc;
 
 /// Pages shared between threads; those of a workbook are drawn as they are asked for.
@@ -124,12 +126,12 @@ pub fn fit(p: (f32, f32), c: [f32; 4]) -> (f32, f32, f32) {
     (k, c[0] + (c[2] - p.0 * k) / 2., c[1] + (c[3] - p.1 * k) / 2.)
 }
 
-/// Header, date, footer and number of the notes page `i`, on A4.
+/// Header, date, footer and number of the notes of slide `i` of those in `page`, on A4.
 pub fn notes_edges(page: &NotesPage, i: usize, f: &mut Fonts) -> Vec<Command> {
     let (w, h) = A4;
     let (size, face) = (11., f.find(page.font.as_deref().unwrap_or("Carlito"), false, false));
     let date = page.date.then(presentation::edit::today_date).unwrap_or_default();
-    let number = if page.number { (i + 1).to_string() } else { String::new() };
+    let number = if page.number { (page.numbers.get(i).copied().unwrap_or(i) as i64 + page.first).to_string() } else { String::new() };
     let mut o = vec![];
     for (t, right, y) in [(&page.header, false, 34.), (&date, true, 34.), (&page.footer, false, h - 26.), (&number, true, h - 26.)] {
         if !t.is_empty() {
@@ -173,7 +175,7 @@ pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: 
                 let room = b[3].max(h - 54. - b[1]);
                 r.paint(&mut p.commands, b[0], b[1], 0x202020, 0..((room / r.step) as usize).min(r.len()));
             }
-            p.commands.extend(notes_edges(page, i, f));
+            p.commands.extend(notes_edges(page, selected[i], f));
         }
         Content::Booklet(_) => {
             // Three: one column with lines beside to write on. Four or six: two columns.
@@ -242,6 +244,8 @@ pub struct Source {
     pub comments: Comments,
     /// Pages written for the occasion: the outline, or the comments.
     extra: Vec<Page>,
+    /// Each page on several sheets.
+    tiles: Option<Tiles>,
 }
 impl Source {
     pub fn new(font: Pages, notes: Arc<Vec<Notes>>, page: NotesPage, topics: &[Topic], selected: Vec<usize>, content: Content, comments: Comments, f: &mut Fonts) -> Source {
@@ -250,20 +254,31 @@ impl Source {
             (_, Comments::End | Comments::Only) => comment_pages(font.ready().unwrap_or(&[]), &selected, f),
             _ => vec![],
         };
-        Source { font, notes, page, selected, content, comments, extra }
+        Source { font, notes, page, selected, content, comments, extra, tiles: None }
     }
     fn own(&self) -> usize {
         if self.content == Content::Outline || self.comments == Comments::Only { 0 } else { self.content.how_many(self.selected.len()) }
     }
     pub fn count(&self) -> usize {
+        self.tiles.as_ref().map_or_else(|| self.whole(), Tiles::count)
+    }
+    fn whole(&self) -> usize {
         self.own() + self.extra.len()
+    }
+    /// Splits the pages, if that is how they go on the paper.
+    pub fn for_paper(&mut self, s: &Sheets) {
+        self.tiles = None;
+        self.tiles = s.poster.map(|p| Tiles::new(p, s.size(), (0..self.whole()).filter_map(|i| self.size(i))));
     }
     /// They are the pages of the document, all of them and just as they are.
     pub fn as_is(&self) -> bool {
-        self.content == Content::Pages && matches!(self.comments, Comments::No | Comments::Notes) && self.selected.len() == self.font.len() && self.selected.iter().enumerate().all(|(k, i)| k == *i)
+        self.tiles.is_none() && self.content == Content::Pages && matches!(self.comments, Comments::No | Comments::Notes) && self.selected.len() == self.font.len() && self.selected.iter().enumerate().all(|(k, i)| k == *i)
     }
     /// Size of a page that comes out, without making it.
     pub fn size(&self, i: usize) -> Option<(f32, f32)> {
+        if let Some(t) = &self.tiles {
+            return (i < t.count()).then(|| t.size());
+        }
         let n = self.own();
         if i >= n {
             return self.extra.get(i - n).map(|p| (p.width, p.height));
@@ -275,10 +290,17 @@ impl Source {
     }
     /// Pages of the document that go on that one.
     pub fn used_by(&self, i: usize) -> &[usize] {
+        let i = self.tiles.as_ref().map_or(Some(i), |t| t.page_of(i)).unwrap_or(usize::MAX);
         let n = self.content.per_page();
         if i >= self.own() { &[] } else { &self.selected[(i * n).min(self.selected.len())..((i + 1) * n).min(self.selected.len())] }
     }
     pub fn page(&self, i: usize, f: &mut Fonts) -> Option<Page> {
+        match &self.tiles {
+            Some(t) => t.sheet(i, &self.whole_page(t.page_of(i)?, f)?, f),
+            None => self.whole_page(i, f),
+        }
+    }
+    fn whole_page(&self, i: usize, f: &mut Fonts) -> Option<Page> {
         let n = self.own();
         if i >= n {
             return self.extra.get(i - n).cloned();
@@ -465,6 +487,13 @@ mod tests {
         assert!((p.links[0].bbox[2] - look.slide[2] * A4.0 / look.size.0).abs() < 0.1);
         let texts = p.commands.iter().filter(|o| matches!(o, Command::Text { .. })).count();
         assert!(texts > 3, "las notas van debajo, en varias líneas");
+        // The number is that of the slide, whatever else is printed.
+        let number = |look: &NotesPage, selected: &[usize], i: usize, f: &mut Fonts| {
+            let p = output(&d, &notes, look, selected, Content::Notes, i, f).unwrap();
+            p.commands.iter().rev().find_map(|o| if let Command::Text { shape, .. } = o { Some(shape.text.to_string()) } else { None }).unwrap()
+        };
+        assert_eq!(number(&look, &[2, 5], 1, &mut f), "6");
+        assert_eq!(number(&NotesPage { first: 10, numbers: vec![0, 3, 4], ..look.clone() }, &[1, 2], 0, &mut f), "13");
         // Six per page: 7 give 2 pages, the second with a single slide.
         let c = Content::Booklet(6);
         assert_eq!((c.how_many(7), c.place(6)), (2, 1));

@@ -2,6 +2,7 @@
 //! first slide, custom shows, timings), previewing a slide's effects from the animation pane,
 //! rehearsing timings, and window orders decided away from an input (entering or leaving full
 //! screen when a preview or a show started from a dialog begins or ends).
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use presentation::edit::ShowRange;
 
@@ -21,6 +22,10 @@ pub(in crate::ui) struct ShowExtra {
     /// Slides do not go on by their timings.
     pub manual: bool,
     pub rehearsal: Option<Rehearsal>,
+    /// Nobody changes the slide but with its links; without use for this long, back to the first.
+    pub kiosk: Option<Duration>,
+    /// Last click or movement.
+    pub used: Option<Instant>,
     /// The slide a jump left.
     pub last: Option<usize>,
     /// What is drawn over the slides.
@@ -52,6 +57,18 @@ impl ShowExtra {
     }
 }
 
+impl SlideShow {
+    /// When a kiosk left on a slide that does not go on by itself starts again.
+    pub(in crate::ui) fn abandoned_at(&self) -> Option<Instant> {
+        let wait = self.extra.kiosk?;
+        let (_, since, only) = self.arrival?;
+        if only.is_some() || (self.i, self.click) == (0, 0) || self.extra.question.is_some() {
+            return None;
+        }
+        Some(self.extra.used.map_or(since, |u| u.max(since)) + wait)
+    }
+}
+
 impl App {
     /// Applies the presentation's show settings to the show just started.
     pub(super) fn setup_show(&mut self, from_here: bool) {
@@ -63,6 +80,7 @@ impl App {
         let Some(s) = v.editor.as_mut().map(|e| e.show_settings()) else { return };
         let hidden_items: Vec<bool> = (0..n).map(|i| v.hidden(i)).collect();
         let Some(p) = self.show.as_mut() else { return };
+        p.extra.kiosk = s.kiosk.map(|ms| Duration::from_millis(ms.max(1000).into()));
         (p.extra.looping, p.extra.manual, p.extra.pause) = (s.looping, !s.use_timings, Duration::from_secs(s.pause.into()));
         if from_here {
             return;
@@ -83,6 +101,7 @@ impl App {
         if self.present(true).is_some() {
             if let Some(p) = self.show.as_mut() {
                 p.extra.preview = true;
+                p.extra.kiosk = None;
                 p.extra.pending = Some(true);
             }
         }
@@ -106,7 +125,7 @@ impl App {
     pub(in crate::ui) fn start_rehearsal(&mut self) -> Option<WindowCommand> {
         let o = self.present(false)?;
         if let Some(p) = self.show.as_mut() {
-            (p.extra.looping, p.i) = (false, 0);
+            (p.extra.looping, p.i, p.extra.kiosk) = (false, 0, None);
             p.extra.rehearsal = Some(Rehearsal { times: HashMap::new(), current: None });
         }
         Some(o)
@@ -143,7 +162,7 @@ impl App {
         let View::Slides(v) = &mut x.view else { return };
         let Some(e) = v.editor.as_mut() else { return };
         let mut list: Vec<(usize, u64)> = times.into_iter().collect();
-        list.sort_unstable();
+        list.light_sort();
         // Whole seconds, at least one.
         let r = e.group(|e| {
             for (k, ms) in &list {
@@ -168,35 +187,6 @@ impl App {
         o.push(Command::Overlay { x: 20., y: th - 64., w, h: 40., color: 0, alpha: 0.7 });
         self.label(o, &s, 36., th - 44., 18., 0xFFFFFF, false);
     }
-    /// Clips of the slide shown and their place on screen (centre and size).
-    fn clips_shown(&mut self) -> Vec<(presentation::edit::MediaClip, f32, f32, f32, f32)> {
-        let Some(p) = self.show.as_ref() else { return vec![] };
-        let (Some(k), (tw, th)) = (p.order.get(p.i).copied(), p.size) else { return vec![] };
-        let Some(v) = self.show_view() else { return vec![] };
-        let (sw, sh) = v.sizes();
-        let s = (tw / sw.max(1.)).min(th / sh.max(1.));
-        let (ox, oy) = ((tw - sw * s) / 2., (th - sh * s) / 2.);
-        v.clips(k).iter().map(|c| (c.clone(), ox + (c.bbox[0] + c.bbox[2] / 2.) * s, oy + (c.bbox[1] + c.bbox[3] / 2.) * s, c.bbox[2] * s, c.bbox[3] * s)).collect()
-    }
-    /// The play marks over the clips in the show.
-    pub(super) fn media_overlay(&mut self, o: &mut Vec<Command>) {
-        for (c, x, y, w, h) in self.clips_shown() {
-            crate::ui::impress::media_view::play_mark(o, x, y, crate::ui::impress::media_view::mark_radius(w, h), c.video);
-        }
-    }
-    /// A click on a clip in the show plays it with the system's player instead of going on.
-    pub(super) fn media_click(&mut self, x: f32, y: f32) -> Option<Option<WindowCommand>> {
-        let (c, ..) = self.clips_shown().into_iter().find(|(_, cx, cy, w, h)| (x - cx).abs() <= w / 2. && (y - cy).abs() <= h / 2.)?;
-        let v = self.show_view()?;
-        let r = v.editor.as_mut().and_then(|e| e.media_bytes(&c.part)).ok_or_else(|| "no se puede leer el vídeo o sonido".to_string()).and_then(|b| crate::ui::impress::media_file::write_clip(&c.part, &b));
-        Some(match r {
-            Ok(f) => Some(WindowCommand::OpenExternal(f)),
-            Err(e) => {
-                self.notify(e);
-                None
-            }
-        })
-    }
     /// In a preview, whether its slide has played all its effects (and so the show ends).
     pub(super) fn preview_over(&mut self) -> bool {
         let Some(p) = self.show.as_ref().filter(|p| p.extra.preview) else { return false };
@@ -212,10 +202,14 @@ impl App {
     }
     /// A window order the show decided while painting or from a dialog.
     pub fn show_command(&mut self) -> Option<WindowCommand> {
-        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()) {
+        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()).or_else(|| self.ask_form_copy()) {
             return Some(o);
         }
-        match self.show.as_mut()?.extra.pending.take()? {
+        let p = self.show.as_mut()?;
+        if !p.media.open.is_empty() {
+            return Some(WindowCommand::OpenExternal(p.media.open.remove(0)));
+        }
+        match p.extra.pending.take()? {
             true => Some(WindowCommand::Fullscreen(true)),
             false => self.end_show(),
         }

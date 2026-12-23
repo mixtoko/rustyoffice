@@ -41,14 +41,30 @@ to eight while it derives keys).
 | `svg` | `odf::slides::svg_import::import`, then `to_pptx` and the editor draws the page | `crates/fuzz/seeds/*.svg` and SVG in code |
 | `plain` | `document::plain::to_docx` as text, Markdown and web page, and `from_document` back; the same bytes pasted as a web page, and opened and written as CSV | Texts in code |
 | `encryption` | `encryption::office::decrypt_checked` / `decrypt`, `encryption::odf::decrypt`, with the right password and a wrong one; `encryption::modify`: read, check, change and remove the password to modify | Agile OOXML, ODF per entry and whole package, all with low work factors (`encrypt_with_spin`, `encrypt_with_cost`); the Standard-encrypted LibreOffice test file; files with a password to modify |
-| `slides` | ODP through `odf::slides::to_pptx`; `presentation::read`; the editor's animation list, effects and pane edits; `odf::slides::from_pptx` | A deck with every animation effect and transitions, Fontwork bends (as PPTX and ODP), the `odf` test files |
+| `slides` | ODP through `odf::slides::to_pptx`; `presentation::read`; the first slide taken to another file; the editor's animation list, effects and pane edits; `odf::slides::from_pptx` | A deck with every animation effect and transitions, Fontwork bends (as PPTX and ODP), the `odf` test files |
 | `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`, switching the totals and buttons of tables, and clicking and removing slicers; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes, tables with structured references, totals and filters (as XLSX and ODS), a table and a pivot table with slicers, spilled formulas, workbooks with repeated names and sheets, the `binary` test file |
 | `docx` | `document::Document::read`, `layout::layout`, `odf::text::from_docx` | Fields of every kind, drop caps, line numbering, named sections, WordArt; the `binary` test file |
 | `odf` | `odf::sheets`, `odf::text` and `odf::slides` in both directions, twice; `ooxml::chart::read` | A sheet with a chart of each kind, a pivot chart, a text and a slide with one, in ODF and in Office |
 | `metafile` | `render::metafile`: size, commands, painted whole and cropped, and expanded for a PDF | An EMF with EMF+ records, and an EMF and a WMF with a record of each kind |
+| `picture` | `render::image_read` and `render::orientation`: size, EXIF orientation, the picture turned upright (JPEG by its blocks) and decoded | JPEG in each orientation, in grey, with halved colour and restart marks, and PNG with EXIF data |
+| `clipboard` | Shapes and charts copied by another window: `presentation::edit::Editor::paste_bytes` and `clip_as_drawing`, `ClippedChart` and the chart in a sheet; what is pasted is saved and read again | A chart of each kind with its workbook, and shapes with a picture |
+| `redact` | `pdf::redact::redact` and the PDF of what is left, for two pages that only differ under the redacted areas: both have to be the same file, byte for byte | Not files: the numbers a page with text, shapes, gradients, pictures and areas is made from |
 | `signatures` | `signatures::verify` with a trusted root, and `signatures::strip`, on packages; `signatures::pkcs12::open` with the right password and an empty one, then `signatures::sign` and a check that the result verifies | ODT, ODT signed twice (RSA and ECDSA) and DOCX signed with the test keys, a signature laid out by LibreOffice, and the test .p12 files (AES/PBKDF2, RC2-40 with 3DES, 3DES with RC2-128, PBMAC1, EC); a package whose directory declares a signature of 350 MB |
 | `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `xlsb::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .xlsb, .ppt, .rtf) |
-| `pdf` | `pdf_import::Document::open` (with no password and with the seeds' one), `pdf_import::convert`, then `odf::slides::to_pptx` and the editor draws the first page | A PDF written by hand without compression (fonts, forms, images, shadings, inline images), the LibreOffice PDFs of the import tests, one of them encrypted, and `pdf_import::hostile` (files that once took gigabytes or minutes: long `ToUnicode`, streams without `endstream`, object streams, nested forms, huge images, numbers at the end of the integers; embedded fonts, tangled clipping paths, patterns inside themselves, fax and JBIG2 images...) |
+| `pdf` | `pdf_import::Document::open` (with no password and with the seeds' one), `pdf_import::convert`, then `odf::slides::to_pptx`, the first page is taken to another drawing and the editor draws it; the form is filled in (`pdf_import::forms::fill`), and nothing else may change | A PDF written by hand without compression (fonts, forms, images, shadings, inline images), the LibreOffice PDFs of the import tests, one of them encrypted, and `pdf_import::hostile` (files that once took gigabytes or minutes: long `ToUnicode`, streams without `endstream`, object streams, nested forms, huge images, numbers at the end of the integers; embedded fonts, tangled clipping paths, patterns inside themselves, fax and JBIG2 images...), a filled-in form with the marks of a reviewer, fields that lead to themselves, and that form encrypted in each way there is |
+| `typing` | A person typing in the app without a window (`crates/app/src/ui/typing.rs`): a new document of each kind, or a file with something in it (CSV and TSV too); text, keys, shortcuts, clicks and drags over what was typed, zoom, and the buttons that insert, remove, sort, merge and add up cells. At the end everything is undone, which must leave what there was, and redone; then it is saved, opened again and compared | Scripts in code (`crates/fuzz/src/typing.rs`) |
+
+`typing` needs the whole app, so it is only there when the fuzzer is built with it:
+
+```sh
+cargo run --profile fuzz -p fuzz --features typing -j8 -- typing --seconds 600
+```
+
+Its inputs are text, one step a line, and most are made from scratch instead of by mutation: one
+that fails can be read, cut by hand and given to `--replay`. It has a home folder of its own (in
+`/dev/shm`, removed at the end), no window, a clipboard in memory, no D-Bus (file pickers would open
+in the desktop through it) and an empty `PATH`, so it cannot open a browser, print or download. A panic in any thread
+counts, also one the app would live through. The interface language is part of the script.
 
 ## Mutators
 
@@ -87,6 +103,8 @@ Files in the work directory:
   (printed as `HEAVY`). Not an error by itself, but worth a look: a small file should not make
   the reader allocate what it declares.
 - `TARGET.current`, `TARGET.stats`: state of the running child (removed at the end).
+
+The last line (`SUMMARY`) counts the panics, hangs and crashes; with any of them the exit code is 1.
 
 For each finding: minimise it if easy, fix the parser (a graceful error or a clamped value,
 never a panic), and add a regression `#[test]` to the crate that owns the parser, building the

@@ -11,6 +11,14 @@ pub(super) struct Choice {
     pub shortcut: &'static str,
     /// Without a command it is a separator line.
     pub order: Option<Action>,
+    /// Nothing to do it on: seen, but not chosen.
+    pub off: bool,
+}
+impl Choice {
+    /// Greyed out unless it can be done.
+    pub fn only_if(self, can: bool) -> Choice {
+        Choice { off: !can, ..self }
+    }
 }
 #[derive(Clone, Debug)]
 pub(super) enum List {
@@ -20,19 +28,61 @@ pub(super) enum List {
     /// RustyDraw's shape gallery, on a group.
     Gallery(u8),
 }
+/// Under the squares of the grid of a new table: a table of any other size.
+const GRID_MORE: usize = 64;
+const NEW_TABLE: Action = Action::Dialog(super::dialog::Act::Open(super::dialog::Open::NewTable));
 #[derive(Clone, Debug)]
 pub(super) struct Menu {
     pub x: f32,
     pub y: f32,
     pub what: List,
-    /// Option highlighted with the keyboard.
+    /// Option highlighted with the keyboard, or the one that has another menu open.
     pub which: Option<usize>,
+    /// The menu this one was opened from, which is still seen behind it.
+    pub up: Option<Box<Menu>>,
+    /// Which one of the menu bar it is.
+    pub top: Option<super::menus::Go>,
 }
+impl Menu {
+    pub fn new(x: f32, y: f32, what: List) -> Menu {
+        Menu { x, y, what, which: None, up: None, top: None }
+    }
+    /// The first of those that are open.
+    pub fn root(&self) -> &Menu {
+        self.up.as_ref().map_or(self, |m| m.root())
+    }
+}
+/// Before the entries that can have a check mark, while they do not.
+pub(super) const NO_MARK: &str = "     ";
 pub(super) fn op(text: impl Into<String>, shortcut: &'static str, order: Action) -> Choice {
-    Choice { text: text.into(), shortcut, order: Some(order) }
+    Choice { text: text.into(), shortcut, order: Some(order), off: false }
 }
 pub(super) fn rule() -> Choice {
     Choice::default()
+}
+/// A menu laid out: its box, and its entries in columns of `by`.
+#[derive(Default)]
+struct MenuBox {
+    c: Rect,
+    v: Vec<Choice>,
+    ws: Vec<f32>,
+    by: usize,
+    /// Room for the check marks in the entries that have none.
+    indent: f32,
+    squeezed: bool,
+}
+impl MenuBox {
+    fn row(&self, i: usize) -> Rect {
+        let (Some(q), n) = (self.v.get(i), i / self.by.max(1)) else { return self.c };
+        let y: f32 = self.v[n * self.by..i].iter().map(row_height).sum();
+        [self.c[0] + self.ws[..n].iter().sum::<f32>() + 3., self.c[1] + 4. + y, self.ws[n] - 6., row_height(q)]
+    }
+}
+fn row_height(x: &Choice) -> f32 {
+    if x.order.is_some() { ROW_H } else { 9. }
+}
+fn marked(x: &Choice) -> bool {
+    x.text.starts_with(NO_MARK) || x.text.starts_with("✓ ")
 }
 /// Menus and boxes whose text comes from the document (style and font names): not translated.
 pub(super) fn is_document_cmd(a: Option<Action>) -> bool {
@@ -236,7 +286,7 @@ impl App {
         if e.paragraph.is_some() {
             v.push(I(Icon::Justify, e.align == 3, Action::HAlign(3)));
             v.extend(super::writer_layout::direction::buttons(e.rtl).map(|(s, on, a)| T(s, on, a)));
-            v.extend([Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
+            v.extend([Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu)]);
         } else {
             v.extend([
                 I(Icon::Fit, e.wrap_text, Action::WrapText),
@@ -262,10 +312,34 @@ impl App {
                 }
             }
         }
-        for b in v {
-            if x > aw - 30. {
-                break;
+        for b in &mut v {
+            if let L(s, w, a) = b {
+                if !is_document_cmd(Some(*a)) {
+                    *w = w.max(self.width(s, SIZE, false) + 26.);
+                }
             }
+        }
+        // What does not fit goes into a «»» menu, from the end.
+        let widths: Vec<f32> = v
+            .iter()
+            .map(|b| match b {
+                I(..) => 29.,
+                T(s, _, a) => (self.width(format_letter(s, *a), SIZE, false) + 14.).max(26.) + 1.,
+                L(_, w, _) => w + 2.,
+                More(_) => 14.,
+                Separator => 7.,
+            })
+            .collect();
+        let what: Vec<Option<(Action, bool)>> = v
+            .iter()
+            .map(|b| match b {
+                I(_, on, a) | T(_, on, a) => Some((*a, *on)),
+                L(_, _, a) | More(a) => Some((*a, false)),
+                Separator => None,
+            })
+            .collect();
+        let out = self.fit_bar(&widths, &what, aw, |_| false);
+        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: FORMAT_BAR_HEIGHT - 16., color: t.line });
@@ -317,32 +391,83 @@ impl App {
                 }
             }
         }
+        self.more_buttons(o, x, m, t);
         if let Some(a) = self.help.as_mut().filter(|a| a.0 == "Estilo del párrafo" && e.paragraph.is_none()) {
             a.0 = "Estilo de la celda";
+        }
+    }
+    /// Which buttons of a bar do not fit, from the end: they are kept for its "»" menu, which takes
+    /// 30 points. Those that `stay` go last.
+    pub(super) fn fit_bar(&mut self, widths: &[f32], what: &[Option<(Action, bool)>], aw: f32, stay: impl Fn(Action) -> bool) -> Vec<bool> {
+        let mut used: f32 = widths.iter().sum();
+        let mut out = vec![false; widths.len()];
+        self.hidden.clear();
+        if used <= aw - 12. {
+            return out;
+        }
+        for last in [false, true] {
+            for i in (0..widths.len()).rev() {
+                if used <= aw - 12. - 30. {
+                    break;
+                }
+                if out[i] || what[i].is_some_and(|w| stay(w.0)) != last {
+                    continue;
+                }
+                out[i] = true;
+                used -= widths[i];
+            }
+        }
+        self.hidden = (0..widths.len()).filter(|i| out[*i]).filter_map(|i| what[i]).collect();
+        out
+    }
+    /// The "»" of a bar, if something did not fit.
+    pub(super) fn more_buttons(&mut self, o: &mut Vec<Command>, x: f32, m: f32, t: &Theme) {
+        if !self.hidden.is_empty() {
+            let c = self.checkbox(o, x, 28., false, Action::HiddenButtons, t);
+            self.label(o, "»", c[0] + 14., m, 16., t.text, true);
+        }
+    }
+    /// The buttons outside the toolbar that only show a sign say what they do too.
+    pub(super) fn help_of_signs(&mut self, ah: f32) {
+        if self.help.is_some() || self.modal() {
+            return;
+        }
+        let Some((c, a)) = self.areas.iter().rev().find(|z| inside(z.0, self.mouse.0, self.mouse.1)).copied() else { return };
+        let name = matches!(a, Action::Dialog(super::dialog::Act::Name(_)));
+        if name || matches!(a, Action::Close(_) | Action::TabList | Action::Zoom(_) | Action::Shared(super::shared::Cmd::Zoom(_)) | Action::NewSheet | Action::ScrollSheetTabs(_) | Action::WriterLayout(super::writer_layout::Am::RulerTab)) {
+            let y = c[1] + c[3];
+            // Those at the foot of the window have it above.
+            self.help = Some((super::access::tooltip(a), c[0], if y + 32. > ah { c[1] - 34. } else { y }));
+            self.help_keys = self.keys_of(a);
         }
     }
     /// What the button under the mouse does.
     pub(super) fn paint_help(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         let keys = std::mem::take(&mut self.help_keys);
-        let Some((s, x, y)) = self.help.take().filter(|a| !a.0.is_empty() && self.menu.is_none()) else { return };
-        let mut s = std::borrow::Cow::Borrowed(crate::lang::tr(s));
-        if !keys.is_empty() {
-            s = format!("{s} ({})", crate::lang::shortcut(keys)).into();
-        }
-        let w = self.raw_width(&s, 13., false) + 14.;
+        let name = self.tab_name_under().filter(|_| self.menu.is_none() && !self.modal());
+        let (s, x, y) = if let Some((s, x)) = name {
+            self.help = None;
+            (s, x, TAB_HEIGHT - 6.)
+        } else {
+            let Some((s, x, y)) = self.help.take().filter(|a| !a.0.is_empty() && self.menu.is_none()) else { return };
+            let s = crate::lang::tr(s);
+            (if keys.is_empty() { s.to_string() } else { format!("{s} ({})", crate::lang::shortcut(keys)) }, x, y)
+        };
+        // The name of a file can be longer than the window.
+        let w = (self.raw_width(&s, 13., false) + 14.).min(aw - 6.);
         let x = x.min(aw - w - 4.).max(2.);
         #[cfg(test)]
         {
             self.help_box = Some([x, y + 8., w, 22.]);
         }
         o.push(Command::Rect { x, y: y + 8., w, h: 22., color: t.text });
-        self.raw_label(o, &s, x + 7., y + 19., 13., t.bar, false);
+        self.raw_clipped(o, &s, x + 7., y + 19., w - 13., 13., t.bar);
     }
 
     // ---------- Menus ----------
 
     pub(super) fn open_menu(&mut self, x: f32, y: f32, v: Vec<Choice>) {
-        self.menu = Some(Menu { x, y, what: List::Options(v), which: None });
+        self.menu = Some(Menu::new(x, y, List::Options(v)));
         // Whatever drops down from it opens in the same place.
         self.menu_pos = (x, y);
     }
@@ -378,6 +503,7 @@ impl App {
                 v.extend(self.tools_file_menu());
                 v.extend(self.password_menu());
                 v.extend(self.signing_menu());
+                v.extend(self.form_menu());
                 if !self.tabs.is_empty() {
                     v.extend([rule(), op("Ver con LibreOffice", "", Action::Libreoffice), op("Cerrar", "Ctrl+W", Action::CloseCurrent)]);
                     v.extend(self.close_options());
@@ -385,11 +511,15 @@ impl App {
                 v
             }
             Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) => return self.pick_for_command(a),
+            Action::HiddenButtons => {
+                let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { NO_MARK }, crate::lang::tr(s));
+                self.hidden.iter().map(|(a, on)| op(mark(*on, super::impress::hidden_name(*a).unwrap_or(help(*a))), "", *a)).collect()
+            }
             Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
             Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).collect(),
             Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
             Action::StylesMenu => match self.view() {
-                Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u8))).collect(),
+                Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u16))).collect(),
                 Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },
@@ -410,7 +540,7 @@ impl App {
             }
             Action::PageMenu => self.page_options(),
             Action::TableMenu => {
-                self.menu = Some(Menu { x, y, what: List::Grid, which: None });
+                self.menu = Some(Menu::new(x, y, List::Grid));
                 return;
             }
             _ => return,
@@ -453,67 +583,152 @@ impl App {
         v
     }
     pub(super) fn paint_menu(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
-        let Some(m) = self.menu.clone() else { return };
+        self.menu_levels.clear();
+        let Some(menu) = self.menu.take() else { return };
         // Clicking outside closes it.
+        let under = self.areas.len();
         self.areas.push(([0., 0., aw, ah], Action::CloseMenu));
+        // The menus of the bar do not go over it, where there is room.
+        let from = menu.root();
+        let top = if from.top.is_some() && ah - from.y > 150. { from.y } else { 2. };
+        let mut chain = vec![&menu];
+        while let Some(m) = chain[chain.len() - 1].up.as_deref() {
+            chain.push(m);
+        }
+        chain.reverse();
+        // Each goes beside the entry that opened it or, without room there, over its menu.
+        let mut lists: Vec<(MenuBox, bool)> = vec![];
+        for (i, m) in chain.iter().enumerate() {
+            let mut b = self.measure_menu(m, aw, ah, top);
+            let mut over = false;
+            if let Some(((p, _), which)) = lists.last().zip(chain.get(i.wrapping_sub(1)).and_then(|m| m.which)) {
+                let row = p.row(which);
+                let [_, _, w, h] = b.c;
+                let y = (row[1] - 4.).min(ah - h - 2.).max(top.min(ah - h - 2.)).max(2.);
+                let right = p.c[0] + p.c[2] - 2.;
+                let x = if right + w <= aw { right } else if p.c[0] - w + 2. >= 0. { p.c[0] - w + 2. } else { over = true; (aw - w - 4.).min(row[0] + 24.).max(2.) };
+                b.c = [x, y, w, h];
+            }
+            // One that would be half covered is not shown, and one it covers whole neither.
+            let covers = |a: Rect| a[0] < b.c[0] + b.c[2] - 2.5 && b.c[0] < a[0] + a[2] - 2.5 && a[1] < b.c[1] + b.c[3] && b.c[1] < a[1] + a[3];
+            for l in &mut lists {
+                l.1 &= !over && !covers(l.0.c);
+            }
+            lists.push((b, true));
+        }
+        if menu.root().top.is_some() {
+            // The other titles of the menu bar, to go from one to another.
+            let free = |c: Rect| lists.iter().all(|(l, seen)| !seen || c[1] + c[3] <= l.c[1] || l.c[1] + l.c[3] <= c[1] || c[0] + c[2] <= l.c[0] || l.c[0] + l.c[2] <= c[0]);
+            let titles: Vec<(Rect, Action)> = self.areas[..under].iter().filter(|z| matches!(z.1, Action::Menus(_)) && free(z.0)).copied().collect();
+            self.areas.extend(titles);
+        }
+        for (i, (m, (b, seen))) in chain.iter().zip(lists).enumerate() {
+            if !seen {
+                continue;
+            }
+            self.menu_levels.push((self.areas.len(), b.c));
+            if i > 0 && matches!(m.what, List::Options(_)) {
+                // Its edges are not those of the menu under it.
+                self.areas.push((b.c, Action::MenuOff));
+            }
+            self.draw_menu(o, m, b, i + 1 == chain.len(), aw, ah, t);
+        }
+        self.menu = Some(menu);
+    }
+    /// How a menu is laid out, where it was opened.
+    fn measure_menu(&mut self, m: &Menu, aw: f32, ah: f32, top: f32) -> MenuBox {
+        let v = match &m.what {
+            List::Options(v) => v,
+            List::Grid => return MenuBox { c: [m.x.min(aw - 196.).max(2.), m.y.min(ah - 244.).max(2.), 192., 242.], ..Default::default() },
+            List::Gallery(k) => return MenuBox { c: super::impress::gallery_frame(m.x, m.y, *k, aw, ah), ..Default::default() },
+        };
+        let mut v = v.clone();
+        // The real shortcuts, in this language.
+        for x in &mut v {
+            x.shortcut = self.shown_keys(x.order, x.shortcut);
+        }
+        // With check marks, the entries that cannot have one line up with those that can.
+        let indent = if v.iter().any(marked) { self.raw_width(NO_MARK, SIZE, false) } else { 0. };
+        let mut widths: Vec<f32> = v
+            .iter()
+            .map(|x| {
+                let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
+                let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
+                tw + a + 32. + if marked(x) { 0. } else { indent }
+            })
+            .collect();
+        let h: f32 = v.iter().map(row_height).sum::<f32>() + 8.;
+        // In two columns if it does not fit vertically.
+        let cols = (h / (ah - top - 6.)).ceil().max(1.);
+        let by = ((v.len() as f32 / cols).ceil() as usize).max(1);
+        let h = v.chunks(by).map(|c| c.iter().map(row_height).sum::<f32>()).fold(0., f32::max) + 8.;
+        let columns = |widths: &[f32]| -> Vec<f32> { widths.chunks(by).map(|c| c.iter().copied().fold(120., f32::max)).collect() };
+        let mut ws = columns(&widths);
+        // Wider than the window: without the shortcuts and, if that is not enough, squeezed.
+        if ws.iter().sum::<f32>() > aw - 6. {
+            for (x, w) in v.iter_mut().zip(&mut widths) {
+                if !x.shortcut.is_empty() {
+                    *w -= self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24.;
+                    x.shortcut = "";
+                }
+            }
+            ws = columns(&widths);
+        }
+        let squeeze = ((aw - 6.) / ws.iter().sum::<f32>()).min(1.);
+        ws.iter_mut().for_each(|w| *w *= squeeze);
+        let whole: f32 = ws.iter().sum();
+        let c = [m.x.min(aw - whole - 4.).max(2.), if m.y + h > ah { (ah - h - 2.).max(2.) } else { m.y }, whole, h];
+        MenuBox { c, v, ws, by, indent, squeezed: squeeze < 1. }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn draw_menu(&mut self, o: &mut Vec<Command>, m: &Menu, b: MenuBox, last: bool, aw: f32, ah: f32, t: &Theme) {
         let frame = |o: &mut Vec<Command>, c: Rect| {
             o.push(Command::Overlay { x: c[0] + 2., y: c[1] + 3., w: c[2], h: c[3], color: 0, alpha: 0.18 });
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         };
-        match m.what {
-            List::Options(mut v) => {
-                // The real shortcuts, in this language.
-                for x in &mut v {
-                    x.shortcut = self.shown_keys(x.order, x.shortcut);
-                }
-                let mut w = 120f32;
-                for x in &v {
-                    let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
-                    let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
-                    w = w.max(tw + a + 32.);
-                }
-                let height = |x: &Choice| if x.order.is_some() { ROW_H } else { 9. };
-                let h: f32 = v.iter().map(height).sum::<f32>() + 8.;
-                // In two columns if it does not fit vertically.
-                let cols = (h / (ah - 8.)).ceil().max(1.);
-                let by = (v.len() as f32 / cols).ceil() as usize;
-                let h = v.chunks(by.max(1)).map(|c| c.iter().map(height).sum::<f32>()).fold(0., f32::max) + 8.;
-                let (x, y) = (m.x.min(aw - w * cols - 4.).max(2.), if m.y + h > ah { (ah - h - 2.).max(2.) } else { m.y });
-                frame(o, [x, y, w * cols, h]);
-                for (k, group) in v.chunks(by.max(1)).enumerate() {
-                    let (x, mut yy) = (x + k as f32 * w, y + 4.);
-                    for (i, q) in group.iter().enumerate() {
-                        let Some(a) = q.order else {
+        match &m.what {
+            List::Options(_) => {
+                frame(o, b.c);
+                for (i, q) in b.v.iter().enumerate() {
+                    let c = b.row(i);
+                    let (x, w, yy) = (c[0] - 3., c[2] + 6., c[1]);
+                    let Some(a) = q.order else {
+                        // At the edge of a column it would part nothing.
+                        if i % b.by > 0 && i % b.by + 1 < b.by && i + 1 < b.v.len() {
                             o.push(Command::Rect { x: x + 8., y: yy + 4., w: w - 16., h: 1. / self.e, color: t.line });
-                            yy += 9.;
-                            continue;
-                        };
-                        let c = [x + 3., yy, w - 6., ROW_H];
-                        if inside(c, self.mouse.0, self.mouse.1) || m.which == Some(k * by + i) {
-                            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
                         }
-                        // The keyboard's entry, visible as such.
-                        if m.which == Some(k * by + i) {
-                            o.extend(render::frame(c[0], c[1], c[2], c[3], 1.5, t.accent));
-                        }
-                        if is_document_cmd(q.order) {
-                            self.raw_label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
-                        } else {
-                            self.label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
-                        }
-                        if !q.shortcut.is_empty() {
-                            let k = crate::lang::shortcut(q.shortcut);
-                            let a = self.width(&k, 13., false);
-                            self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
-                        }
-                        self.areas.push((c, a));
-                        yy += ROW_H;
+                        continue;
+                    };
+                    if !q.off && (inside(c, self.mouse.0, self.mouse.1) || m.which == Some(i)) {
+                        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
                     }
+                    // The keyboard's entry, visible as such.
+                    if last && m.which == Some(i) {
+                        o.extend(render::frame(c[0], c[1], c[2], c[3], 1.5, t.accent));
+                    }
+                    // Off, but still to be read.
+                    let off = half(t.line, t.muted);
+                    let color = if q.off { off } else { t.text };
+                    let tx = x + 14. + if marked(q) { 0. } else { b.indent };
+                    if b.squeezed {
+                        let s = if is_document_cmd(q.order) { q.text.as_ref() } else { crate::lang::tr(&q.text) }.to_string();
+                        self.raw_clipped(o, &s, tx, yy + ROW_H / 2., x + w - 8. - tx, SIZE, color);
+                    } else if is_document_cmd(q.order) {
+                        self.raw_label(o, &q.text, tx, yy + ROW_H / 2., SIZE, color, false);
+                    } else {
+                        self.label(o, &q.text, tx, yy + ROW_H / 2., SIZE, color, false);
+                    }
+                    if !q.shortcut.is_empty() {
+                        let k = crate::lang::shortcut(q.shortcut);
+                        let a = self.width(&k, 13., false);
+                        self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., if q.off { off } else { t.muted }, false);
+                    }
+                    self.areas.push((c, if q.off { Action::MenuOff } else { a }));
                 }
             }
             List::Grid => {
-                let c = [m.x.min(aw - 196.).max(2.), m.y, 192., 214.];
+                let c = b.c;
                 frame(o, c);
                 let mut size = (0, 0);
                 for f in 0..8u8 {
@@ -525,6 +740,10 @@ impl App {
                         self.areas.push((q, Action::Table(f + 1, k + 1)));
                     }
                 }
+                // Chosen with the keyboard.
+                if let (0, Some(w)) = (size.0, m.which.filter(|w| *w < GRID_MORE)) {
+                    size = ((w / 8 + 1) as u8, (w % 8 + 1) as u8);
+                }
                 for f in 0..8u8 {
                     for k in 0..8u8 {
                         let (x, y) = (c[0] + 9. + k as f32 * 22., c[1] + 31. + f as f32 * 22.);
@@ -533,34 +752,79 @@ impl App {
                         o.extend(render::frame(x, y, 19., 19., 1., if on { t.accent } else { t.line }));
                     }
                 }
+                let k = [c[0] + 6., c[1] + 210., c[2] - 12., 26.];
+                if inside(k, self.mouse.0, self.mouse.1) || m.which == Some(GRID_MORE) {
+                    o.push(Command::Rect { x: k[0], y: k[1], w: k[2], h: k[3], color: t.over });
+                    if m.which == Some(GRID_MORE) {
+                        o.extend(render::frame(k[0], k[1], k[2], k[3], 1.5, t.accent));
+                    }
+                }
+                self.label(o, "Más…", k[0] + 6., k[1] + 13., SIZE, t.text, false);
+                self.areas.push((k, NEW_TABLE));
                 let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
             }
-            List::Gallery(k) => self.paint_shape_gallery(o, m.x, m.y, k, aw, ah, t),
+            List::Gallery(k) => self.paint_shape_gallery(o, b.c[0], b.c[1], *k, aw, ah, t),
         }
     }
-    /// Keys while a menu is open. Returns the chosen command.
+    /// Pressing outside a list that has dropped down closes it; if that is on another button, the
+    /// button is pressed as well. Returns what is pressed.
+    pub(super) fn under_list(&mut self, a: Option<Action>, x: f32, y: f32) -> Option<Action> {
+        let picker = Action::Picker(super::picker::Op::Close);
+        let opener = match a {
+            Some(Action::CloseMenu) => self.menu.as_ref().map(|m| m.root()).map_or(self.menu_pos, |m| (m.x, m.y)),
+            Some(o) if o == picker => self.picker.below().unwrap_or((0., 0.)),
+            _ => return a,
+        };
+        let Some(k) = self.areas.iter().position(|z| Some(z.1) == a) else { return a };
+        let Some(&(c, under)) = self.areas[..k].iter().rev().find(|z| inside(z.0, x, y)) else { return a };
+        // Its own button only closes it, and so does the document.
+        if (c[0], c[1] + c[3] + 1.) == opener || self.dialog.is_none() && inside(self.content, x, y) {
+            return a;
+        }
+        self.menu = None;
+        self.areas.truncate(k);
+        Some(under)
+    }
+    /// Keys while a menu is open. Returns the chosen command; the menu is still there.
     pub(super) fn menu_key(&mut self, k: Key) -> Option<Action> {
         let m = self.menu.as_mut()?;
         let List::Options(v) = &m.what else {
-            if k == Key::Esc {
-                self.menu = None;
+            if matches!(m.what, List::Grid) {
+                // A size, row by row, and what is under them.
+                let w = m.which;
+                match (k, w) {
+                    (Key::Down, None) | (Key::Right, None) => m.which = Some(0),
+                    (Key::Up, None) => m.which = Some(GRID_MORE),
+                    (Key::Down, Some(i)) => m.which = Some((i + 8).min(GRID_MORE)),
+                    (Key::Up, Some(GRID_MORE)) => m.which = Some(GRID_MORE - 8),
+                    (Key::Up, Some(i)) if i >= 8 => m.which = Some(i - 8),
+                    (Key::Right, Some(i)) if i < GRID_MORE && i % 8 < 7 => m.which = Some(i + 1),
+                    (Key::Left, Some(i)) if i < GRID_MORE && i % 8 > 0 => m.which = Some(i - 1),
+                    (Key::Enter, Some(GRID_MORE)) => return Some(NEW_TABLE),
+                    (Key::Enter, Some(i)) => return Some(Action::Table((i / 8 + 1) as u8, (i % 8 + 1) as u8)),
+                    (Key::Esc | Key::Left, _) => self.menu = m.up.take().map(|u| *u),
+                    _ => {}
+                }
+                return None;
+            }
+            if matches!(k, Key::Esc | Key::Left) {
+                self.menu = m.up.take().map(|u| *u);
             }
             return None;
         };
         let n = v.len() as i32;
-        let step = |i: i32, d: i32| (1..=n).map(|k| (i + d * k).rem_euclid(n)).find(|i| v[*i as usize].order.is_some()).map(|i| i as usize);
+        let step = |i: i32, d: i32| (1..=n).map(|k| (i + d * k).rem_euclid(n)).find(|i| v[*i as usize].order.is_some() && !v[*i as usize].off).map(|i| i as usize);
         match k {
             Key::Down => m.which = step(m.which.map_or(-1, |c| c as i32), 1),
             Key::Up => m.which = step(m.which.map_or(n, |c| c as i32), -1),
             Key::Home => m.which = step(-1, 1),
             Key::End => m.which = step(n, -1),
             Key::Enter => {
-                let a = m.which.and_then(|i| v[i].order);
-                self.menu = None;
-                return a;
+                return m.which.and_then(|i| v[i].order);
             }
-            Key::Esc => self.menu = None,
+            // Back to the menu it came from.
+            Key::Esc => self.menu = m.up.take().map(|u| *u),
             _ => {}
         }
         None
@@ -573,13 +837,15 @@ impl App {
         self.areas.clear();
         o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.35 });
         let widths: Vec<f32> = p.buttons.iter().map(|b| self.width(b.0, SIZE, false) + 32.).collect();
-        let w = (self.width(&p.text, 17., false) + 48.).max(self.width(&p.detail, SIZE, false) + 48.).max(widths.iter().sum::<f32>() + 60.).clamp(320f32.min(aw - 10.), (aw - 10.).max(320f32.min(aw)));
-        let h = 138.;
+        let w = (self.width(&p.text, 17., false) + 48.).max(p.detail.lines().map(|s| self.width(s, SIZE, false)).fold(0., f32::max) + 48.).max(widths.iter().sum::<f32>() + 60.).clamp(320f32.min(aw - 10.), (aw - 10.).max(320f32.min(aw)));
+        let h = 138. + p.detail.lines().count().saturating_sub(1) as f32 * 20.;
         let (x, y) = ((aw - w) / 2., ((ah - h) / 2.).max(2.));
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
         self.clipped(o, &p.text, x + 24., y + 32., w - 48., 17., t.text);
-        self.clipped(o, &p.detail, x + 24., y + 60., w - 48., SIZE, t.muted);
+        for (i, s) in p.detail.lines().enumerate() {
+            self.clipped(o, s, x + 24., y + 60. + i as f32 * 20., w - 48., SIZE, t.muted);
+        }
         let mut bx = x + w - 20.;
         for (i, (s, a)) in p.buttons.iter().enumerate().rev() {
             bx -= widths[i];
@@ -695,6 +961,10 @@ pub(crate) struct Appearance {
     pub rtl: Option<bool>,
 }
 
+/// The colour between two.
+pub(super) fn half(a: u32, b: u32) -> u32 {
+    ((a >> 1) & 0x7F7F7F) + ((b >> 1) & 0x7F7F7F)
+}
 pub(super) fn help(a: Action) -> &'static str {
     match a {
         Action::WriterLayout(super::writer_layout::Am::RulerTab) => "Tipo de tabulación que pone la regla",
@@ -715,6 +985,9 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::HAlign(_) => "Justificar",
         Action::WrapText => "Ajustar el texto a la celda",
         Action::Merge => "Combinar o separar celdas",
+        Action::HiddenButtons => "Más menús",
+        Action::TabList => "Todos los documentos abiertos",
+        Action::Image => "Insertar imagen",
         Action::FormatMenu => "Formato de número",
         Action::Format(3) if ::ooxml::regional::current().currency != "€" => "Moneda",
         Action::Format(3) => "Euros",

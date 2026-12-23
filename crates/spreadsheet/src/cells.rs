@@ -1,5 +1,6 @@
 //! Operations on pieces of a sheet: insert and remove cells moving the rest, several ranges at
 //! once, sizes of rows and columns, and filling by copying.
+use ooxml::light_sort::LightSort as _;
 use crate::areas::{bounds, inside, intersect};
 use crate::edit::{err, Axis2, Clipboard, Content, Editor, MAX_CELLS, R};
 use crate::functions;
@@ -57,7 +58,7 @@ fn is_column(r: Range) -> bool {
 impl Sheet {
     /// Style of a cell that does not exist: that of its row or its column.
     fn base_style(&self, f: u32, c: u32) -> u16 {
-        let row = self.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| self.rows[k].style);
+        let row = self.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| self.rows[k].style());
         row.or_else(|| self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map(|e| e.2)).unwrap_or(0)
     }
     /// The range without the rows and columns after the last one in use.
@@ -142,7 +143,7 @@ impl Editor {
             x.formula = x.formula.map(|t| fix(&t, true, &name, &op).unwrap_or(t));
             moved.push((nf, nc, Some(x), Some(h.style(f, c))));
         }
-        moved.sort_by_key(|x| (x.0, x.1));
+        moved.light_sort_by_key(|x| (x.0, x.1));
         let gone: Vec<Change> = h
             .in_range(zone)
             .map(|(f, c)| (f, c.col as u32))
@@ -254,7 +255,7 @@ impl Editor {
         }
         // Old-style notes repeat their cell in a separate drawing.
         for p in dangling(q, &part, "vmlDrawing") {
-            let Ok(mut a) = Tree::read(&q.part(&p).map_err(err)?) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
+            let Ok(mut a) = Tree::read(&ooxml::form_controls::well_formed(q.part(&p).map_err(err)?)) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
             let cell = |e: &ooxml::tree::Elem| {
                 let n = |k: &str| e.child(k)?.text().trim().parse::<u32>().ok();
                 Some((n("Row")?, n("Column")?))
@@ -315,7 +316,7 @@ impl Editor {
         let mut what = g.affected(l, &start);
         self.graph = Some(g);
         what.extend(start);
-        what.sort_unstable();
+        what.light_sort();
         what.dedup();
         let asked = std::mem::replace(&mut self.computing, true);
         self.recompute(l, &what, &mut vec![]);
@@ -483,7 +484,7 @@ impl Editor {
             h.fixed_heights.retain(|f| !touched.contains(f));
             if own {
                 h.fixed_heights.extend(&touched);
-                h.fixed_heights.sort_unstable();
+                h.fixed_heights.light_sort();
             }
             for (f, t) in &heights {
                 h.previous_heights.remove(f);
@@ -534,17 +535,11 @@ impl Editor {
             Ok(())
         })
     }
-    /// Widths that follow from the last change: undone with it or left as they are, without a step of their own.
+    /// Widths that follow from the last change: undone with it, without a step of their own.
     pub fn grow_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
-        let csv = self.is_csv();
-        for (a, b, w) in v {
-            let w = w.clamp(0., 1790.);
-            Arc::make_mut(&mut l.sheets[i]).width.set(*a, *b, w);
-            if !csv {
-                self.k[i].cols.push((*a, *b, Some(w), None));
-            }
-        }
+        let v: Vec<(u32, u32, f32)> = v.iter().map(|(a, b, w)| (*a, *b, w.clamp(0., 1790.))).collect();
+        self.widths_after(l, i, &v);
         Ok(())
     }
     /// Hides several spans of rows or columns, or brings back the hidden ones with their size.

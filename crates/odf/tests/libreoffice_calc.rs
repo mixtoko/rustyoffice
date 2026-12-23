@@ -204,3 +204,116 @@ fn data_tables_and_scenarios() {
         assert_eq!(s.iter().map(|s| (s.name.as_str(), s.cells.clone())).collect::<Vec<_>>(), ours.sheets[0].scenarios.iter().map(|s| (s.name.as_str(), s.cells.clone())).collect::<Vec<_>>(), "{what}");
     }
 }
+
+/// Another workbook: LibreOffice reads the cells we keep of it, and we the ones it keeps.
+#[test]
+#[ignore]
+fn other_workbooks() {
+    let dir = std::env::temp_dir().join(format!("calc-lo-books-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let other = edited(|_, _| {});
+    std::fs::write(dir.join("otro libro.xlsx"), &other).unwrap();
+    let at = dir.join("[otro libro.xlsx]Hoja1").display().to_string();
+    let x = edited(|e, l| {
+        e.write(l, 0, vec![(0, 3, format!("='{at}'!B2*2")), (1, 3, format!("=SUMA('{at}'!$B$2:$B$6)")), (2, 3, format!("='{at}'!A6"))]).unwrap();
+        let t = l.asked_of(0).take(&book(&other)).unwrap();
+        e.update_books(l, vec![(0, None, t)]).unwrap();
+    });
+    for (how, l) in Lo::new("books").trips(&x) {
+        let see = |f: u32| l.visible(&l.sheets[0], f, 3);
+        assert_eq!((see(0), see(1), see(2)), ("20".into(), "75".into(), "Oeste".into()), "{how}");
+        assert_eq!((l.sheets.len(), l.books.list.len()), (1, 1), "{how}");
+        // LibreOffice may write the way there from the folder of the file.
+        let path = |p: &str| p.trim_start_matches("../").trim_start_matches('/').to_string();
+        assert_eq!(path(&l.books.path_text(0)), path(&dir.join("otro libro.xlsx").display().to_string()), "{how}");
+        assert!(l.editable(&l.sheets[0], 0, 3).ends_with("[otro libro.xlsx]Hoja1'!B2*2"), "{how}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[path = "../src/sheets/controls_sample_tests.rs"]
+mod sample;
+/// LibreOffice finds in our ODS the controls of the sheet, with their cells, and writes them again.
+#[test]
+#[ignore]
+fn form_controls() {
+    use spreadsheet::controls::{Kind, State};
+    let lo = Lo::new("controls");
+    let ods = odf::sheets::from_xlsx(&sample::controls_sample()).unwrap().bytes;
+    let l = book(&odf::sheets::to_xlsx(&lo.convert(&ods, "ods", "ods")).unwrap().bytes);
+    let v = &l.sheets[0].controls;
+    let kinds: Vec<Kind> = v.iter().map(|c| c.kind).collect();
+    assert_eq!(kinds, [Kind::Check, Kind::Check, Kind::Radio, Kind::Radio, Kind::Button, Kind::Label, Kind::Group, Kind::Drop, Kind::List, Kind::Spin, Kind::Scroll]);
+    assert_eq!((0..4).map(|k| l.control_state(0, k)).collect::<Vec<_>>(), [State::On, State::Off, State::Off, State::On]);
+    assert_eq!(l.control_choice(0, &v[7]), 3);
+    assert_eq!(l.control_items(0, &v[8], 0, 9), ["uno", "dos", "tres"]);
+    assert_eq!((v[0].text.as_str(), v[10].value), ("Pagado & más", [5, 1, 10]));
+}
+/// The controls made here are found by LibreOffice in our XLSX and in our ODS, with their cells.
+#[test]
+#[ignore]
+fn controls_made_here() {
+    use spreadsheet::controls::{Control, Kind, State, KINDS};
+    let mut q = spreadsheet::blank::template("Datos");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.write(&mut l, 0, [(0, "uno"), (1, "dos"), (2, "tres")].map(|(f, t)| (f, 5, t.to_string())).to_vec()).unwrap();
+    for (k, kind) in KINDS.into_iter().enumerate() {
+        let n = k as u32;
+        let bar = matches!(kind, Kind::Spin | Kind::Scroll);
+        let list = matches!(kind, Kind::List | Kind::Drop);
+        let c = Control {
+            kind,
+            text: if n < 3 { format!("n.º {n} & <más>") } else { String::new() },
+            link: if kind == Kind::Group { String::new() } else { format!("$H${}", n + 1) },
+            source: if list { "$F$1:$F$3".into() } else { String::new() },
+            value: if bar { [0, 0, 40] } else { [0; 3] },
+            step: if bar { [2, 5] } else { [1, 10] },
+            anchor: [1, 0, 3 * n, 0, if kind == Kind::Scroll { 4 } else { 2 }, 0, 3 * n + if kind == Kind::Scroll { 1 } else { 2 }, 0],
+            ..Default::default()
+        };
+        e.insert_control(&mut l, 0, c).unwrap();
+    }
+    e.press_control(&mut l, 0, 0).unwrap();
+    e.press_control(&mut l, 0, 1).unwrap();
+    for (k, n) in [(3, 2), (4, 3), (5, 6), (6, 9)] {
+        assert!(e.set_control(&mut l, 0, k, n).unwrap());
+    }
+    // And moved with their rows.
+    e.insert(&mut l, 0, spreadsheet::edit::Axis2::Rows, 1, 2).unwrap();
+    let x = e.bytes(&l).unwrap();
+    for (how, l) in Lo::new("controls-new").trips(&x) {
+        let v = &l.sheets[0].controls;
+        if how.ends_with("xlsx") {
+            // LibreOffice writes only the check boxes there.
+            assert_eq!((v[0].kind, l.control_state(0, 0)), (Kind::Check, State::On), "{how}");
+            continue;
+        }
+        assert_eq!(v.iter().map(|c| c.kind).collect::<Vec<_>>(), KINDS, "{how}");
+        assert_eq!((l.control_state(0, 0), l.control_state(0, 1)), (State::On, State::On), "{how}");
+        assert_eq!((v[0].text.as_str(), l.control_choice(0, &v[3]), l.control_choice(0, &v[4])), ("n.º 0 & <más>", 2, 3), "{how}");
+        assert_eq!(l.control_items(0, &v[3], 0, 9), ["uno", "", "", "dos", "tres"], "{how}");
+        assert_eq!([5, 6].map(|k| (l.control_number(0, &v[k]), v[k].value[2], v[k].step[0])), [(Some(6.), 40, 2), (Some(9.), 40, 2)], "{how}");
+        assert_eq!((v[6].step[1], v[1].anchor[2]), (5, 5), "{how}");
+    }
+}
+
+/// LibreOffice has no calculated fields: it opens the workbook with the values that were there,
+/// and the other tables and values are kept.
+#[test]
+#[ignore]
+fn calculated_field() {
+    use spreadsheet::pivot::{Data, Definition, Function};
+    let x = edited(|e, l| {
+        let mut d = Definition::fresh(0, Range::read("A1:B6").unwrap());
+        d.rows = vec![0];
+        let k = d.set_calculated(l, None, "Con IVA", "=Ventas*2+1", ooxml::regional::current()).unwrap();
+        d.values = vec![Data::new(1, Function::Sum), Data::new(k, Function::Sum)];
+        e.create_pivot(l, &d, spreadsheet::Target::Cell(0, 0, 4)).unwrap();
+    });
+    for (how, l) in Lo::new("calculated").trips(&x) {
+        // Each total from the sums, not adding its cells.
+        let totals: Vec<String> = [4, 5, 6].map(|c| l.visible(&l.sheets[0], 6, c)).into();
+        assert_eq!(totals[1..], ["75", "151"], "{how}: {totals:?}");
+    }
+}

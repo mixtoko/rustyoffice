@@ -1,6 +1,8 @@
 //! Pivot tables inside the workbook: create, refresh, change, collapse and remove.
 //! They are saved like Excel's, with their cache marked to be recalculated on opening.
-use crate::pivot::{compute, fields, Calc, Definition, Function, Item, Mark};
+use crate::pivot::{compute, fields, Calc, Definition, Item, Mark};
+#[cfg(test)]
+use crate::pivot::{Data, Function};
 use crate::edit::{err, Content, Editor, R};
 use crate::structure::{remove_part, WORKBOOK};
 use crate::dump::insert;
@@ -13,6 +15,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
 use std::sync::Arc;
 
+/// Most cells looked at to widen the columns of a pivot table.
+const MAX_FITTED: usize = 50_000;
 const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const KIND: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
@@ -53,16 +57,14 @@ pub(crate) fn item_of(name: &str, v: Option<&str>) -> Item {
 }
 
 /// The number of a date like `2024-03-01T00:00:00`.
-fn date(s: &str) -> Option<f64> {
+pub(crate) fn date(s: &str) -> Option<f64> {
     let (day, time) = s.split_once('T').unwrap_or((s, "0:0:0"));
     let mut d = day.splitn(3, '-').map(|x| x.parse::<i64>().ok());
     let (y, m, d) = (d.next()??, d.next()??, d.next()??);
     if !(1900..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
         return None;
     }
-    // Days from the civil calendar, counted from 1 March of year 0.
-    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
-    let days = y * 365 + y / 4 - y / 100 + y / 400 + (m * 153 + 2) / 5 + d - 1 - 693_899;
+    let days = crate::timelines::day(y, m as u32, d as u32);
     let mut t = time.trim_end_matches('Z').split(':').map(|x| x.parse::<f64>().ok());
     let t = t.next()?? * 3600. + t.next().flatten().unwrap_or(0.) * 60. + t.next().flatten().unwrap_or(0.);
     Some(days as f64 + t / 86400.)
@@ -92,6 +94,17 @@ impl Editor {
         self.saved(l, sheet, k)?.def
     }
 
+    /// The code of a number format of the workbook.
+    fn number_code(&mut self, id: u32) -> Option<String> {
+        if id < 164 {
+            return ooxml::format::builtin(id).map(String::from);
+        }
+        let book = self.workbook_part.clone();
+        let part = self.package.relationships(&book).values().find(|r| r.kind == "styles")?.target.clone();
+        let n = self.package.xml(&part).ok()?;
+        let f = n.child("numFmts")?.all_items("numFmt").find(|f| f.num::<u32>("numFmtId") == Some(id))?.attr("formatCode").map(String::from);
+        f
+    }
     /// Writes the cells of the table at `anchor`, clearing whatever was in `before`. Returns its location without the filters.
     fn set_cells(&mut self, l: &mut Workbook, i: usize, anchor: (u32, u32), before: Option<(usize, Range)>, calc: &Calc, d: &Definition) -> R<Range> {
         let (custom, before) = (before.map(|a| a.0), before.map(|a| a.1));
@@ -131,6 +144,9 @@ impl Editor {
                 (!k.eq_ignore_ascii_case("general") && !k.is_empty()).then_some((field, k))
             })
             .collect();
+        // Those that the values bring of their own.
+        let numbers: BTreeSet<u32> = calc.cells.iter().filter_map(|x| x.3.number).collect();
+        let numbers: HashMap<u32, String> = numbers.into_iter().filter_map(|n| Some((n, self.number_code(n)?))).collect();
         let mut styles: HashMap<Mark, u16> = HashMap::new();
         let mut v: BTreeMap<(u32, u32), (Content, u16)> = BTreeMap::new();
         if let Some(a) = before {
@@ -143,7 +159,7 @@ impl Editor {
                 Some(e) => *e,
                 None => {
                     let mut e = 0;
-                    if let Some(k) = m.format.and_then(|c| formats.get(&c)) {
+                    if let Some(k) = m.format.and_then(|c| formats.get(&c)).or_else(|| numbers.get(&m.number?)) {
                         e = self.derive(l, e, &Restyle::Format(k.clone()))?;
                     }
                     if m.bold {
@@ -163,7 +179,27 @@ impl Editor {
         let r = self.change_unrecorded(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]);
         Arc::make_mut(&mut l.sheets[i]).pivots = saved_ones;
         r?;
+        self.fit_pivot(l, i, all)?;
         Ok(Range { f0: all.f0 + calc.page_idx, ..all })
+    }
+    /// Widens the columns of a pivot table to what they show, as Excel does: labels and totals too.
+    fn fit_pivot(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
+        let mut widths: BTreeMap<u32, f32> = BTreeMap::new();
+        let h = l.sheets[i].clone();
+        for (f, x) in h.in_range(r).filter(|x| x.1.kind != Kind::Blank).take(MAX_FITTED) {
+            let c = x.col as u32;
+            let n = widths.entry(c).or_default();
+            let t = l.visible(&h, f, c);
+            *n = n.max(t.chars().count() as f32 * 7.).max(crate::reader::pixels(&t));
+        }
+        for (c, n) in widths {
+            let w = (n + 14.).min(320.);
+            // A hidden column stays so.
+            if w > h.width.size(c) as f32 && h.width.size(c) > 0. {
+                self.unrecorded(|s| s.width(l, i, c, c, w))?;
+            }
+        }
+        Ok(())
     }
 
     /// Creates a pivot table. Returns the sheet and the cell where it ends up.
@@ -171,6 +207,9 @@ impl Editor {
         if self.is_csv() {
             return Err("Guarda antes el CSV como Excel para hacer tablas dinámicas".into());
         }
+        let mut d = d.clone();
+        d.drop_lost_values();
+        let d = &d;
         check(l, d)?;
         let calc = compute(l, d)?;
         let focus = match target {
@@ -183,27 +222,11 @@ impl Editor {
                 Target::Cell(h, f, c) => (h, (f, c)),
             };
             let location = s.set_cells(l, i, anchor, None, &calc, d)?;
-            if target == Target::NewSheet {
-                // A new sheet gets columns wide enough for the labels, like Calc does.
-                let mut widths: BTreeMap<u32, usize> = BTreeMap::new();
-                for (_, c, x, _) in &calc.cells {
-                    if let crate::eval::Value::Txt(t) = x {
-                        let n = widths.entry(*c).or_default();
-                        *n = (*n).max(t.chars().count());
-                    }
-                }
-                for (c, n) in widths {
-                    let w = (n as f32 * 7. + 14.).min(320.);
-                    if w > l.sheets[i].width.size(c) as f32 {
-                        s.unrecorded(|s| s.width(l, i, c, c, w))?;
-                    }
-                }
-            }
             let base = crate::labels::label("TablaDinámica");
             let name = (1..).map(|n| format!("{base}{n}")).find(|n| !s.pivot_names().contains(n)).unwrap_or_default();
             let (cache, id) = s.new_cache(l, d, &calc)?;
             let part = free(&s.package, "xl/pivotTables/pivotTable");
-            let x = table_xml(&name, id, d, &fields(l, d), &calc, location);
+            let x = table_xml(&name, id, d, &fields(l, d), &crate::pivot::titles(l, d), &calc, location);
             let sheet = s.parts[i].clone();
             add_part(&mut s.package, &sheet, &part, x.into_bytes(), "pivotTable", &format!("{KIND}.pivotTable+xml")).map_err(err)?;
             relate(&mut s.package, &part, &cache, "pivotCacheDefinition")?;
@@ -228,7 +251,7 @@ impl Editor {
         add_part(&mut self.package, &workbook, &part, Vec::new(), "pivotCacheDefinition", &format!("{KIND}.pivotCacheDefinition+xml")).map_err(err)?;
         let rid = self.package.relationships(&workbook).iter().find(|(_, r)| r.target.eq_ignore_ascii_case(&part)).map(|(k, _)| k.clone()).unwrap_or_default();
         let rr = add_part(&mut self.package, &part, &records, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?;
-        self.package.set(&part, xml_cache(l, d, calc, &rr).into_bytes());
+        self.package.set(&part, xml_cache(l, d, calc, &rr)?.into_bytes());
         edit(&mut self.package, &workbook, |a| {
             let pre = a.root.prefix().to_string();
             let n = |x: &str| if pre.is_empty() { x.to_string() } else { format!("{pre}:{x}") };
@@ -295,23 +318,37 @@ impl Editor {
     /// formats of this one count its items by their place, and gets only the items it lacked.
     pub(crate) fn write_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition, extra: &[usize]) -> R<()> {
         let g = self.saved(l, sheet, k)?;
+        let mut d = d.clone();
+        d.drop_lost_values();
+        let d = &d;
         check(l, d)?;
         let mut calc = compute(l, d)?;
         let mut sliced = self.sliced(l, &g.part, d);
         sliced.extend(extra);
         for c in &sliced {
-            calc.items.entry(*c).or_insert_with(|| crate::pivot::items(l, d, *c));
+            if !calc.raw.contains_key(c) {
+                calc.items.entry(*c).or_insert_with(|| crate::pivot::items(l, d, *c));
+            }
         }
         let before = Range { f0: g.location.f0.saturating_sub(g.page_idx), ..g.location };
         // Another table with the same cache needs it as it is.
-        let shared = l.sheets.iter().flat_map(|h| h.pivot_parts.clone()).filter(|p| *p != g.part).any(|p| self.package.relationships(&p).values().any(|r| r.target.eq_ignore_ascii_case(&g.cache)));
+        let others: Vec<String> = l.sheets.iter().flat_map(|h| h.pivot_parts.clone()).filter(|p| *p != g.part && self.package.relationships(p).values().any(|r| r.target.eq_ignore_ascii_case(&g.cache))).collect();
+        let shared = !others.is_empty();
+        // The groups are of the cache: with others the table needs one of its own.
+        let none = (BTreeMap::new(), vec![]);
+        let regrouped = (&d.grouped, &d.extra) != g.def.as_ref().map_or((&none.0, &none.1), |o| (&o.grouped, &o.extra));
+        self.keep_slicers(l, &g, d, shared && regrouped)?;
         self.whole(l, (sheet, g.location), |s, l| {
             let location = s.set_cells(l, sheet, (before.f0, before.c0), Some((k, before)), &calc, d)?;
-            let names = fields(l, d);
+            let (names, titles) = (fields(l, d), crate::pivot::titles(l, d));
             let mut counted = None;
-            let cache = if !sliced.is_empty() {
-                counted = Some(s.extend_cache(&g.cache, &calc.items)?);
-                g.cache.clone()
+            if !sliced.is_empty() && !(shared && regrouped) {
+                let was = s.group_lists(&g.cache, d);
+                let now = s.extend_cache(l, &g.cache, d, &calc, &s.timed(l, &g.part, d))?;
+                for p in &others {
+                    s.move_groups(p, &was, &now)?;
+                }
+                counted = Some(now);
             } else if shared {
                 let (c, id) = s.new_cache(l, d, &calc)?;
                 edit(&mut s.package, &g.part, |a| {
@@ -328,7 +365,9 @@ impl Editor {
                     Ok(())
                 })
                 .map_err(err)?;
-                c
+                if !sliced.is_empty() {
+                    counted = Some(s.extend_cache(l, &c, d, &calc, &s.timed(l, &g.part, d))?);
+                }
             } else {
                 // The previous one is rebuilt, and its records are left empty.
                 let old = s.package.relationships(&g.cache).into_iter().find(|r| r.1.kind == "pivotCacheRecords");
@@ -342,13 +381,11 @@ impl Editor {
                         add_part(&mut s.package, &g.cache, &p, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?
                     }
                 };
-                s.package.set(&g.cache, xml_cache(l, d, &calc, &rid).into_bytes());
-                g.cache.clone()
-            };
-            let _ = cache;
+                s.package.set(&g.cache, xml_cache(l, d, &calc, &rid)?.into_bytes());
+            }
             edit(&mut s.package, &g.part, |a| {
                 let pre = a.root.prefix().to_string();
-                let same = |o: &Definition| (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed) && (o.subtotals, o.total_rows, o.total_columns) == (d.subtotals, d.total_rows, d.total_columns);
+                let same = |o: &Definition| !regrouped && (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed, &o.order, &o.top) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed, &d.order, &d.top) && (o.subtotals, o.total_rows, o.total_columns) == (d.subtotals, d.total_rows, d.total_columns);
                 if let Some(c) = counted.as_ref().filter(|_| g.def.as_ref().is_ok_and(same)) {
                     hide_items(a, d, &calc, c);
                     for n in ["rowItems", "colItems"] {
@@ -362,7 +399,7 @@ impl Editor {
                 for n in ["pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "pivotHierarchies", "filters", "rowHierarchiesUsage", "colHierarchiesUsage"] {
                     while a.root.remove(n) {}
                 }
-                let x = xml_fields(d, &names, &calc, counted.as_ref());
+                let x = xml_fields(d, &names, &titles, &calc, counted.as_ref()) + &crate::pivot::filters_xml(d);
                 let x = if pre.is_empty() { x } else { with_prefix(&x, &pre) };
                 let e = a.from_text(&format!("<r xmlns=\"{M}\">{x}</r>"));
                 let order = ["location", "pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "pivotHierarchies", "pivotTableStyleInfo", "filters", "rowHierarchiesUsage", "colHierarchiesUsage", "extLst"];
@@ -379,9 +416,78 @@ impl Editor {
             })
             .map_err(err)?;
             Arc::make_mut(&mut l.sheets[sheet]).pivots[k] = location;
+            s.sync_spans(l, &g.part, d)?;
             s.sync_slicers(l, sheet, k, d)?;
             s.follow_pivot(l, sheet, k)
         })
+    }
+    /// A slicer of a field that is going to stop being there, or that would have to filter tables
+    /// that no longer share their fields, stops the change.
+    fn keep_slicers(&self, l: &Workbook, g: &Saved, d: &Definition, apart: bool) -> R<()> {
+        let Ok(old) = &g.def else { return Ok(()) };
+        let names = fields(l, d);
+        for o in l.sheets.iter().flat_map(|h| &h.objects) {
+            let crate::Content::Slicer(s) = &o.content else { continue };
+            let crate::slicers::Source::Pivot { parts, field, .. } = &s.source else { continue };
+            if !parts.contains(&g.part) {
+                continue;
+            }
+            if apart && parts.len() > 1 {
+                return Err("Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos".into());
+            }
+            let lower = field.trim().to_lowercase();
+            if old.extra.iter().any(|x| x.name.to_lowercase() == lower) && !names.iter().any(|n| n.to_lowercase() == lower) {
+                return Err("Una segmentación usa un campo de grupos que ya no estaría: quítala antes".into());
+            }
+        }
+        Ok(())
+    }
+    /// The items, by their keys, of the fields in groups as a cache has them.
+    fn group_lists(&mut self, cache: &str, d: &Definition) -> Shared {
+        let Ok(c) = self.package.xml(cache) else { return Shared::new() };
+        let all = c.child("cacheFields").into_iter().flat_map(|x| x.all_items("cacheField")).enumerate();
+        all.filter(|(f, _)| d.by(*f).is_some()).filter_map(|(f, x)| Some((f, x.child("fieldGroup")?.child("groupItems")?.children.iter().map(|x| item_cache(x).key()).collect()))).collect()
+    }
+    /// The groups of a cache are no longer in the place they were: another table that uses it
+    /// counts them again.
+    fn move_groups(&mut self, part: &str, was: &Shared, now: &Shared) -> R<()> {
+        let moved: Vec<(usize, &Vec<String>, &Vec<String>)> = was.iter().filter_map(|(f, a)| Some((*f, a, now.get(f)?))).filter(|x| x.1 != x.2).collect();
+        if moved.is_empty() {
+            return Ok(());
+        }
+        edit(&mut self.package, part, |a| {
+            for (f, was, now) in &moved {
+                let place = places(now);
+                let Some(list) = a.root.child_mut("pivotFields").and_then(|x| x.elems_mut().filter(|e| e.is("pivotField")).nth(*f)).and_then(|e| e.child_mut("items")) else { continue };
+                let mut left: BTreeSet<usize> = (0..now.len()).collect();
+                let mut model = None;
+                list.children.retain_mut(|x| {
+                    let Child::E(e) = x else { return true };
+                    let Some(k) = e.attr("x").and_then(|k| k.parse::<usize>().ok()) else { return true };
+                    let to = was.get(k).and_then(|k| place.get(k.as_str())).copied().filter(|k| left.remove(k));
+                    if let Some(k) = to {
+                        e.set_attr("x", &k.to_string());
+                        model.get_or_insert_with(|| e.clone());
+                    }
+                    to.is_some()
+                });
+                if let Some(mut e) = model {
+                    e.remove_attr("h");
+                    e.remove_attr("sd");
+                    let end = list.children.iter().position(|x| matches!(x, Child::E(x) if x.attr("t").is_some_and(|t| t != "data"))).unwrap_or(list.children.len());
+                    let fresh = left.iter().map(|k| {
+                        let mut e = e.clone();
+                        e.set_attr("x", &k.to_string());
+                        Child::E(e)
+                    });
+                    list.children.splice(end..end, fresh.collect::<Vec<_>>());
+                }
+                let n = list.elems().count();
+                list.set_attr("count", &n.to_string());
+            }
+            Ok(())
+        })
+        .map_err(err)
     }
     /// Collapses or expands the item in that cell.
     pub fn toggle_pivot_item(&mut self, l: &mut Workbook, sheet: usize, f: u32, c: u32) -> R<()> {
@@ -400,6 +506,21 @@ impl Editor {
             s.insert(key);
         }
         self.change_pivot(l, sheet, k, &d)
+    }
+    /// The field that a cell of a table is of: one of its items, or its title.
+    pub fn pivot_field_at(&mut self, l: &Workbook, sheet: usize, f: u32, c: u32) -> R<Option<usize>> {
+        let k = Self::pivot_at(l, sheet, f, c).ok_or("Ahí no hay ninguna tabla dinámica")?;
+        let g = self.saved(l, sheet, k)?;
+        let d = g.def.clone()?;
+        let calc = compute(l, &d)?;
+        let corner = (g.location.f0.saturating_sub(g.page_idx), g.location.c0);
+        if let Some(x) = f.checked_sub(corner.0).zip(c.checked_sub(corner.1)).and_then(|p| calc.labels.get(&p)) {
+            return Ok(Some(x.0));
+        }
+        let text = l.visible(&l.sheets[sheet], f, c).to_string();
+        let names = fields(l, &d);
+        let field = d.on_axes().find(|x| names.get(*x).is_some_and(|n| !n.is_empty() && *n == text));
+        Ok(field)
     }
     /// Removes the table and what it wrote.
     pub fn remove_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize) -> R<()> {
@@ -466,6 +587,9 @@ fn check(l: &Workbook, d: &Definition) -> R<()> {
             return Err("Cada columna del origen necesita un título distinto en su primera fila".into());
         }
     }
+    if !d.sound() {
+        return Err("Los grupos de un campo no se entienden".into());
+    }
     if d.rows.is_empty() && d.columns.is_empty() && d.values.is_empty() {
         return Err("Pon al menos un campo en filas, columnas o valores".into());
     }
@@ -483,7 +607,7 @@ fn relate(q: &mut ooxml::Package, from: &str, a: &str, kind: &str) -> R<String> 
         q.set(&r, format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>").into_bytes());
     }
     edit(q, &r, |x| {
-        let used: BTreeSet<String> = x.root.elems().filter_map(|e| e.attr("Id")).collect();
+        let used = ooxml::parts::used_ids(&x.root);
         let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
         let pre = x.root.prefix().to_string();
         let mut e = x.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
@@ -528,6 +652,15 @@ fn with_prefix(x: &str, pre: &str) -> String {
     x.replace("</", "\u{1}").replace('<', &format!("<{pre}:")).replace('\u{1}', &format!("</{pre}:"))
 }
 
+/// The same with its namespace, to read it by itself.
+pub(crate) fn in_main(x: &str, pre: &str) -> String {
+    let p = pre.trim_end_matches(':');
+    if p.is_empty() {
+        return x.replacen("<fieldGroup", &format!("<fieldGroup xmlns=\"{M}\""), 1);
+    }
+    with_prefix(x, p).replacen(":fieldGroup", &format!(":fieldGroup xmlns:{p}=\"{M}\""), 1)
+}
+
 /// Where each item is in the cache.
 fn places(keys: &[String]) -> HashMap<&str, usize> {
     keys.iter().enumerate().rev().map(|(k, x)| (x.as_str(), k)).collect()
@@ -557,6 +690,26 @@ fn hide_items(a: &mut Tree, d: &Definition, calc: &Calc, counted: &Shared) {
             e.set_attr("multipleItemSelectionAllowed", "1");
         }
         let Some(list) = e.child_mut("items") else { continue };
+        if d.by(i).is_some() {
+            // The groups may be others: all of them are written again, in their order.
+            let folded = |k: &str| d.collapsed.get(&i).is_some_and(|h| h.contains(k));
+            list.children.retain(|x| matches!(x, Child::E(x) if x.attr("t").is_some_and(|t| t != "data")));
+            let all = keys.iter().enumerate().map(|(k, key)| {
+                let mut e = blank.clone();
+                e.set_attr("x", &k.to_string());
+                if hidden(key) {
+                    e.set_attr("h", "1");
+                }
+                if folded(key) {
+                    e.set_attr("sd", "0");
+                }
+                Child::E(e)
+            });
+            list.children.splice(0..0, all.collect::<Vec<_>>());
+            let n = list.elems().count();
+            list.set_attr("count", &n.to_string());
+            continue;
+        }
         let mut seen = BTreeSet::new();
         for x in list.elems_mut() {
             let Some(k) = x.attr("x").and_then(|k| k.parse::<usize>().ok()) else { continue };
@@ -598,7 +751,7 @@ fn hide_items(a: &mut Tree, d: &Definition, calc: &Calc, counted: &Shared) {
 }
 
 /// Fields, axes and values of the table, in XML.
-fn xml_fields(d: &Definition, names: &[String], calc: &Calc, counted: Option<&Shared>) -> String {
+fn xml_fields(d: &Definition, names: &[String], titles: &[String], calc: &Calc, counted: Option<&Shared>) -> String {
     let mut o = String::new();
     let _ = write!(o, "<pivotFields count=\"{}\">", names.len());
     for (i, _) in names.iter().enumerate() {
@@ -615,12 +768,20 @@ fn xml_fields(d: &Definition, names: &[String], calc: &Calc, counted: Option<&Sh
         if let Some(e) = axis {
             let _ = write!(o, " axis=\"{e}\"");
         }
-        if d.values.iter().any(|v| v.0 == i) {
+        if d.values.iter().any(|v| v.field == i) {
             o.push_str(" dataField=\"1\"");
         }
         o.push_str(" compact=\"0\" outline=\"0\" showAll=\"0\"");
+        if d.calculated(i).is_some() {
+            o.push_str(" dragToRow=\"0\" dragToCol=\"0\" dragToPage=\"0\" defaultSubtotal=\"0\"/>");
+            continue;
+        }
         if axis == Some("axisPage") {
             o.push_str(" multipleItemSelectionAllowed=\"1\"");
+        }
+        let sorted = matches!(axis, Some("axisRow" | "axisCol"));
+        if sorted {
+            o.push_str(crate::pivot::sort_attrs(d, i));
         }
         let items = calc.items.get(&i).filter(|_| axis.is_some() || counted.is_some() || d.hidden.get(&i).is_some_and(|h| !h.is_empty()));
         let sub = d.subtotals && axis != Some("axisPage");
@@ -631,7 +792,10 @@ fn xml_fields(d: &Definition, names: &[String], calc: &Calc, counted: Option<&Sh
             Some(v) => {
                 let _ = write!(o, "><items count=\"{}\">", v.len() + sub as usize);
                 let place = counted.and_then(|c| c.get(&i)).map(|c| places(c));
-                for (k, it) in v.iter().enumerate() {
+                let back = sorted && d.order.get(&i).is_some_and(|o| o.descending && o.by.is_none());
+                for n in 0..v.len() {
+                    let k = if back { v.len() - 1 - n } else { n };
+                    let it = &v[k];
                     let k = place.as_ref().and_then(|p| p.get(it.key().as_str()).copied()).unwrap_or(k);
                     let _ = write!(o, "<item x=\"{k}\"");
                     let c = it.key();
@@ -646,7 +810,11 @@ fn xml_fields(d: &Definition, names: &[String], calc: &Calc, counted: Option<&Sh
                 if sub {
                     o.push_str("<item t=\"default\"/>");
                 }
-                o.push_str("</items></pivotField>");
+                o.push_str("</items>");
+                if sorted {
+                    o.push_str(&crate::pivot::sort_scope(d, i));
+                }
+                o.push_str("</pivotField>");
             }
             None => o.push_str("/>"),
         }
@@ -675,21 +843,12 @@ fn xml_fields(d: &Definition, names: &[String], calc: &Calc, counted: Option<&Sh
         o.push_str("</pageFields>");
     }
     if !d.values.is_empty() {
-        let _ = write!(o, "<dataFields count=\"{}\">", d.values.len());
-        for (c, f) in &d.values {
-            let name = crate::labels::label_for(f.name(), &names[*c]);
-            let _ = write!(o, "<dataField name=\"{}\" fld=\"{c}\"", escape(&name));
-            if *f != Function::Sum {
-                let _ = write!(o, " subtotal=\"{}\"", f.xml());
-            }
-            o.push_str(" baseField=\"0\" baseItem=\"0\"/>");
-        }
-        o.push_str("</dataFields>");
+        o.push_str(&crate::pivot::data_xml(d, titles));
     }
     o
 }
 
-fn table_xml(name: &str, cache: u32, d: &Definition, names: &[String], calc: &Calc, u: Range) -> String {
+fn table_xml(name: &str, cache: u32, d: &Definition, names: &[String], titles: &[String], calc: &Calc, u: Range) -> String {
     let mut o = String::from(HEADER);
     let _ = write!(
         o,
@@ -708,8 +867,10 @@ fn table_xml(name: &str, cache: u32, d: &Definition, names: &[String], calc: &Ca
         let _ = write!(o, " rowPageCount=\"{}\" colPageCount=\"1\"", calc.page_idx - 1);
     }
     o.push_str("/>");
-    o.push_str(&xml_fields(d, names, calc, None));
-    o.push_str("<pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\"/></pivotTableDefinition>");
+    o.push_str(&xml_fields(d, names, titles, calc, None));
+    o.push_str("<pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\"/>");
+    o.push_str(&crate::pivot::filters_xml(d));
+    o.push_str("</pivotTableDefinition>");
     o
 }
 
@@ -743,7 +904,7 @@ pub(crate) fn shared_attrs(v: &[Item]) -> Vec<(&'static str, String)> {
 }
 
 /// Cache without records: Excel rebuilds it on opening, and LibreOffice reads the source.
-fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str) -> String {
+fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str) -> R<String> {
     let names = fields(l, d);
     let sheet = &l.sheets[d.sheet].name;
     let mut o = String::from(HEADER);
@@ -751,18 +912,25 @@ fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str) -> String
     let _ = write!(o, "<cacheSource type=\"worksheet\"><worksheetSource ref=\"{}\" sheet=\"{}\"/></cacheSource>", d.origin.a1(), escape(sheet));
     let _ = write!(o, "<cacheFields count=\"{}\">", names.len());
     for (i, n) in names.iter().enumerate() {
-        let _ = write!(o, "<cacheField name=\"{}\" numFmtId=\"0\">", escape(n));
-        match calc.items.get(&i) {
+        let dates = !d.units(i).is_empty();
+        let _ = write!(o, "<cacheField name=\"{}\" numFmtId=\"{}\"{}>", escape(n), if dates { 14 } else { 0 }, if i >= d.width() { " databaseField=\"0\"" } else { "" });
+        if let Some(f) = d.calculated(i) {
+            o.truncate(o.len() - 1);
+            let _ = write!(o, " formula=\"{}\"/>", escape(f));
+            continue;
+        }
+        match calc.raw.get(&i).or_else(|| calc.items.get(&i).filter(|_| d.by(i).is_none())) {
             Some(v) => {
                 o.push_str("<sharedItems");
-                for (k, v) in shared_attrs(v) {
+                for (k, v) in if dates { crate::timelines::date_attrs(v, l.f1904) } else { shared_attrs(v) } {
                     let _ = write!(o, " {k}=\"{v}\"");
                 }
                 let _ = write!(o, " count=\"{}\">", v.len());
                 for x in v {
                     let _ = match x {
+                        Item::Num(n) if dates && *n >= 1. => write!(o, "<d v=\"{}\"/>", crate::timelines::iso_time(if l.f1904 { n + 1462. } else { *n })),
                         Item::Num(n) => write!(o, "<n v=\"{n}\"/>"),
-                        Item::Txt(t) => write!(o, "<s v=\"{}\"/>", escape(t)),
+                        Item::Txt(t) | Item::Group(_, t) => write!(o, "<s v=\"{}\"/>", escape(t)),
                         Item::Log(b) => write!(o, "<s v=\"{}\"/>", if *b { "VERDADERO" } else { "FALSO" }),
                         Item::Error(e) => write!(o, "<s v=\"{}\"/>", crate::ERRORS.get(*e as usize).map_or("#N/A", |x| x.0)),
                         Item::Empty => write!(o, "<m/>"),
@@ -770,12 +938,14 @@ fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str) -> String
                 }
                 o.push_str("</sharedItems>");
             }
-            None => o.push_str("<sharedItems/>"),
+            None if i < d.width() => o.push_str("<sharedItems/>"),
+            None => {}
         }
+        o.push_str(&crate::pivot::group_xml(d, i, calc.raw.get(&d.column(i)).map_or(&[][..], |v| v), calc, l.f1904)?);
         o.push_str("</cacheField>");
     }
     o.push_str("</cacheFields></pivotCacheDefinition>");
-    o
+    Ok(o)
 }
 
 /// Understands a saved table, if it is one of those that can be rebuilt.
@@ -801,29 +971,35 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<Definition,
         _ => return Err("La tabla dinámica no dice de dónde salen sus datos".into()),
     };
     let cfs: Vec<&Node> = c.child("cacheFields").map(|x| x.all_items("cacheField").collect()).unwrap_or_default();
-    if cfs.iter().any(|f| f.attr("formula").is_some() || f.child("fieldGroup").is_some() || f.attr("databaseField") == Some("0")) {
-        return no("tiene campos calculados o agrupados");
+    if c.child("calculatedItems").is_some() {
+        return no("tiene elementos calculados");
     }
     let mut d = Definition::fresh(sheet, origin);
     // The fields of the cache have to be the columns of the source, by their header.
     let names = fields(l, &d);
-    if cfs.len() != names.len() || cfs.iter().zip(&names).any(|(f, n)| !f.attr("name").unwrap_or("").trim().eq_ignore_ascii_case(n)) {
+    if cfs.len() < names.len() || cfs.iter().zip(&names).any(|(f, n)| !f.attr("name").unwrap_or("").trim().eq_ignore_ascii_case(n)) {
         return no("no coincide con los títulos de su origen");
     }
-    let items: Vec<Vec<Item>> = cfs.iter().map(|f| f.child("sharedItems").map(|s| s.children.iter().map(item_cache).collect()).unwrap_or_default()).collect();
+    let moved = if l.f1904 { 1462. } else { 0. };
+    let item = |n: &Node| match item_cache(n) {
+        Item::Num(v) if &*n.name == "d" => Item::Num(v - moved),
+        x => x,
+    };
+    let items: Vec<Vec<Item>> = cfs.iter().take(names.len()).map(|f| f.child("sharedItems").map(|s| s.children.iter().map(item).collect()).unwrap_or_default()).collect();
+    let items = match crate::pivot::read_groups(&mut d, &cfs, items, l.f1904) {
+        Ok(x) => x,
+        Err(m) => return no(m),
+    };
+    let columns = names.len();
+    let names = fields(l, &d);
     let table_fields: Vec<&Node> = t.child("pivotFields").map(|x| x.all_items("pivotField").collect()).unwrap_or_default();
     let axis = |n: &str| -> Vec<usize> { t.child(n).map(|x| x.all_items("field").filter_map(|f| f.num::<i64>("x")).filter(|x| *x >= 0).map(|x| x as usize).filter(|x| *x < names.len()).collect()).unwrap_or_default() };
     d.rows = axis("rowFields");
     d.columns = axis("colFields");
     let pages: Vec<(usize, Option<usize>)> = t.child("pageFields").map(|x| x.all_items("pageField").filter_map(|p| Some((p.num::<usize>("fld").filter(|f| *f < names.len())?, p.num::<usize>("item")))).collect()).unwrap_or_default();
     d.filters = pages.iter().map(|p| p.0).collect();
-    for x in t.child("dataFields").map(|x| x.all_items("dataField").collect::<Vec<_>>()).unwrap_or_default() {
-        if x.attr("showDataAs").is_some_and(|s| s != "normal") {
-            return no("enseña los valores como porcentajes o diferencias");
-        }
-        let f = x.num::<usize>("fld").filter(|f| *f < names.len()).ok_or("Un valor de la tabla dinámica usa un campo que no existe")?;
-        let fun = x.attr("subtotal").map_or(Some(Function::Sum), Function::from_xml).ok_or_else(|| "Esta tabla dinámica usa una función que no se conoce aquí".to_string())?;
-        d.values.push((f, fun));
+    if let Err(m) = crate::pivot::read_values(l, &mut d, t, columns) {
+        return no(m);
     }
     d.total_rows = !matches!(t.attr("rowGrandTotals"), Some("0" | "false"));
     d.total_columns = !matches!(t.attr("colGrandTotals"), Some("0" | "false"));
@@ -860,6 +1036,16 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<Definition,
             }
         }
     }
+    // A filter between dates leaves out what is not in it, also the rows that came after it.
+    for (c, span) in crate::timelines::filters(t) {
+        if c < columns {
+            d.between.insert(c, span);
+            if !d.grouped.contains_key(&c) {
+                let hidden = crate::timelines::outside(&crate::pivot::raw_items(l, &d, c, usize::MAX), span);
+                d.hidden.entry(c).or_default().extend(hidden);
+            }
+        }
+    }
     d.hidden.retain(|_, s| !s.is_empty());
     if d.rows.is_empty() && d.columns.is_empty() && d.values.is_empty() {
         return no("está vacía");
@@ -885,7 +1071,7 @@ mod tests {
     fn def() -> Definition {
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
         d.rows = vec![0];
-        d.values = vec![(2, Function::Sum)];
+        d.values = vec![Data::new(2, Function::Sum)];
         d
     }
     #[test]
@@ -963,16 +1149,40 @@ fn for_other_apps() {
     let (mut l, mut e) = workbook(SALES);
     let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
     d.rows = vec![0, 1];
-    d.values = vec![(2, Function::Sum), (3, Function::Count)];
+    d.values = vec![Data::new(2, Function::Sum), Data::new(3, Function::Count)];
     d.filters = vec![3];
     d.hidden.insert(3, ["4".to_string()].into());
     e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
     let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
     d.rows = vec![1];
     d.columns = vec![0];
-    d.values = vec![(2, Function::Average)];
+    d.values = vec![Data::new(2, Function::Average)];
     e.create_pivot(&mut l, &d, Target::Cell(0, 9, 0)).unwrap();
     std::fs::write(std::env::var("DINAMICA").unwrap(), e.bytes(&l).unwrap()).unwrap();
+}
+
+/// A thousand rows by the days of a year, as parts of the total, the row and the column.
+/// `cargo test --release -p spreadsheet time_percentages -- --ignored --nocapture`
+#[cfg(test)]
+#[test]
+#[ignore]
+fn time_percentages() {
+    use crate::pivot::Show;
+    let rows: Vec<String> = std::iter::once("a;b;v".to_string()).chain((0..100_000u64).map(|i| {
+        let x = i.wrapping_mul(2654435761) % 1_000_003;
+        format!("c{};{};{}", x % 1000, x / 1000 % 365, x % 990 + 10)
+    })).collect();
+    let (l, _) = crate::pivot::tests::workbook(&rows.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+    let mut d = Definition::fresh(0, Range { f0: 0, c0: 0, f1: 100_000, c1: 2 });
+    (d.rows, d.columns) = (vec![0], vec![1]);
+    d.values = [Show::OfTotal, Show::OfRow, Show::OfColumn].map(|show| Data { show, ..Data::new(2, Function::Sum) }).into();
+    // Without the percentages, to know what they add.
+    if std::env::var("PLAIN").is_ok() {
+        d.values.iter_mut().for_each(|v| v.show = Show::Plain);
+    }
+    let t = std::time::Instant::now();
+    let c = compute(&l, &d).unwrap();
+    println!("{:?} ({} cells)", t.elapsed(), c.cells.len());
 }
 
 /// `cargo test --release -p spreadsheet time_pivot -- --ignored --nocapture`
@@ -996,10 +1206,17 @@ fn time_pivot() {
     let mut d = Definition::fresh(0, Range { f0: 0, c0: 0, f1: 100_000, c1: 4 });
     d.rows = vec![0, 1];
     d.columns = vec![2];
-    d.values = vec![(3, Function::Sum), (4, Function::Average)];
+    d.values = vec![Data::new(3, Function::Sum), Data::new(4, Function::Average)];
     let t = std::time::Instant::now();
     let c = compute(&l, &d).unwrap();
     println!("calcular: {:?} ({} celdas)", t.elapsed(), c.cells.len());
+    if std::env::var("GRUPOS").is_ok() {
+        d.group_numbers(&l, 3, None, None, 100.).unwrap();
+        d.rows = vec![0, 3];
+        let t = std::time::Instant::now();
+        compute(&l, &d).unwrap();
+        return println!("calcular por tramos: {:?}", t.elapsed());
+    }
     let t = std::time::Instant::now();
     e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
     println!("crear en hoja nueva: {:?}", t.elapsed());

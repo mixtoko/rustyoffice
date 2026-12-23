@@ -16,12 +16,15 @@ pub enum Done {
     Pdf(PathBuf, usize),
     /// Folder and how many PDFs.
     Folder(PathBuf, usize),
+    /// Folder and what was written.
+    Mail(PathBuf, mail::Written),
 }
 pub(super) enum Target {
     Document,
     Pdf(PathBuf),
     /// Folder and the field that names each file.
     Folder(PathBuf, String),
+    Mail(PathBuf, mail::Mail),
 }
 
 /// Reads an Excel workbook, an ODS sheet or a CSV. With several sheets, the requested one or the first visible.
@@ -68,7 +71,7 @@ pub(super) fn load(path: &Path, sheet: Option<&str>) -> Result<Loaded, String> {
 }
 
 /// Pages of an in-memory document.
-fn pages(b: Vec<u8>, f: &mut Fonts) -> Result<Vec<Page>, String> {
+pub(super) fn pages(b: Vec<u8>, f: &mut Fonts) -> Result<Vec<Page>, String> {
     let e = |e: ooxml::Error| e.to_string();
     let mut q = ooxml::Package::from_bytes(b).map_err(e)?;
     let part = q.primary().map_err(e)?;
@@ -136,6 +139,10 @@ pub(super) fn generate(id: u64, p: Template, d: Arc<Data>, rows: Vec<usize>, tar
                     advance(total);
                     Ok(Done::Folder(dir, total))
                 }
+                Target::Mail(dir, m) => {
+                    let w = mail::write(&m, &dir, &p, &d, &rows, &stop, &advance)?;
+                    Ok(Done::Mail(dir, w))
+                }
             }
         }))
         .unwrap_or_else(|_| Err("hay algo en el documento que no se puede combinar".into()));
@@ -150,7 +157,7 @@ pub(super) fn generate(id: u64, p: Template, d: Arc<Data>, rows: Vec<usize>, tar
 /// Window dialogs, on their own thread.
 pub(crate) fn dialog(p: Request, em: EventSender) {
     std::thread::spawn(move || {
-        let mut d = rfd::FileDialog::new();
+        let mut d = crate::outside::FileDialog::new();
         if let Some(c) = &p.folder {
             d = d.set_directory(c);
         }
@@ -158,6 +165,7 @@ pub(crate) fn dialog(p: Request, em: EventSender) {
             What::Data => d.set_title("Datos para combinar").add_filter("Hojas de cálculo y CSV", &["xlsx", "xlsm", "ods", "csv", "tsv", "tab", "txt"]).pick_file(),
             What::Pdf => d.set_title("Guardar el PDF combinado").set_file_name(&p.name).add_filter("PDF", &["pdf"]).save_file(),
             What::Folder => d.set_title("Carpeta para los PDF").pick_folder(),
+            What::Mail => d.set_title(crate::lang::tr("Carpeta para los borradores")).pick_folder(),
             What::Document => None,
         };
         if let Some(r) = r {

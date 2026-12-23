@@ -1,6 +1,8 @@
 //! What hangs from a sheet when it is copied: its drawings with their charts and pictures,
 //! and its notes. Each part gets a copy of its own; pictures are shared.
-use crate::structure::{fix_tree, Op};
+use ooxml::light_sort::LightSort as _;
+use crate::structure::{fix, fix_tree, Op};
+use ooxml::form_controls::{has_controls, well_formed};
 use ooxml::parts::{add_type, rels_path};
 use ooxml::tree::{Child, Elem, Tree};
 use ooxml::{Error, Package};
@@ -55,7 +57,7 @@ impl Copier<'_> {
         if ids.is_empty() {
             return Ok(());
         }
-        ids.sort();
+        ids.light_sort();
         // The full type of each one: its last segment is not enough to write it.
         let types: HashMap<String, String> =
             self.q.xml(&rels_path(from))?.all_items("Relationship").filter_map(|x| Some((x.attr("Id")?.to_string(), x.attr("Type")?.to_string()))).collect();
@@ -99,6 +101,20 @@ impl Copier<'_> {
                 let _ = fix_tree(&mut a.root, false, self.names.0, &Op::Rename(self.names.1.into()));
             }
             b = a.write();
+        }
+        // And its controls change the cells of the copy.
+        if from.ends_with(".vml") && has_controls(&b) {
+            if let Ok(mut a) = Tree::read(&well_formed(b.clone())) {
+                let op = Op::Rename(self.names.1.into());
+                a.root.walk_mut(&mut |e| {
+                    if e.local().starts_with("Fmla") && !e.is("FmlaMacro") {
+                        if let Some(n) = fix(&e.text(), false, self.names.0, &op) {
+                            e.set_text(&n);
+                        }
+                    }
+                });
+                b = a.write();
+            }
         }
         let new = free_name(self.q, from);
         self.q.set(&new, b);

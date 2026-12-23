@@ -6,6 +6,7 @@
 //! the tabs, the bars, the open menu or dialog (a modal layer starts at an area that covers the
 //! whole window), the fields with their text and cursor, and the document (`doc`). Nothing of
 //! this runs while no screen reader is on (`crate::a11y::on`).
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use accesskit::{Action as Ax, ActionData, ActionRequest, Affine, HasPopup, Live, Node, NodeId, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
 use std::cell::RefCell;
@@ -200,7 +201,7 @@ pub(crate) fn simple_tree(title: &str, areas: &[(Rect, String)], focus: Option<u
             items.push((d.rect, b.add(id, n)));
         }
     }
-    items.sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
+    items.light_sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
     let mut root = Node::new(Role::Window);
     root.set_label(title);
     root.set_transform(Affine::scale(notes.size.2.max(0.1) as f64));
@@ -217,7 +218,7 @@ pub(crate) fn simple_target(r: &ActionRequest) -> Option<(f32, f32)> {
 
 /// Areas that are not controls: the backdrops of dialogs and menus, the scroll bars.
 fn ignored(a: Action) -> bool {
-    matches!(a, Action::Bar(_) | Action::CloseMenu) || format!("{a:?}").contains("Nothing")
+    matches!(a, Action::Bar(_) | Action::CloseMenu | Action::MenuOff) || format!("{a:?}").contains("Nothing")
 }
 /// What a button is called: its tooltip, or what it does when it shows only a symbol.
 pub(super) fn tooltip(a: Action) -> &'static str {
@@ -226,6 +227,8 @@ pub(super) fn tooltip(a: Action) -> &'static str {
         Action::NewSheet => "Insertar hoja",
         Action::Size(-1) => "Letra más pequeña",
         Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Rect" => "Cuadro de nombre",
+        Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Menu" => "Nombres",
+        Action::Shared(shared::Cmd::Zoom(_)) => "Zoom",
         Action::Close(_) => "Cerrar",
         Action::CloseSearch => "Cerrar la búsqueda",
         Action::Next(1) => "Siguiente",
@@ -259,7 +262,7 @@ fn toggles(a: Action) -> bool {
     matches!(a, Action::Bold | Action::Italic | Action::Underline | Action::Strike | Action::HAlign(_) | Action::ListText(_) | Action::WrapText | Action::Merge | Action::Herr(tools::Hr::Choice(_)))
 }
 fn opens_menu(a: Action) -> bool {
-    matches!(a, Action::FileMenu | Action::StylesMenu | Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) | Action::BordersMenu | Action::ChartMenu | Action::FormatMenu | Action::LineSpacingMenu | Action::InsertMenu | Action::TableMenu | Action::PageMenu | Action::RecentMenu(_)) || format!("{a:?}").contains("Menu")
+    matches!(a, Action::Menus(menus::Go::Top(_) | menus::Go::Sub(..) | menus::Go::More) | Action::FileMenu | Action::StylesMenu | Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) | Action::BordersMenu | Action::ChartMenu | Action::FormatMenu | Action::LineSpacingMenu | Action::InsertMenu | Action::TableMenu | Action::PageMenu | Action::RecentMenu(_)) || format!("{a:?}").contains("Menu")
 }
 fn plain(s: &str) -> String {
     s.replace(['▾', '✓'], "").split_whitespace().collect::<Vec<_>>().join(" ")
@@ -394,7 +397,7 @@ impl App {
             items[group(d.rect)].push((d.rect, b.add(id, n)));
         }
         for v in items.iter_mut() {
-            v.sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
+            v.light_sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
         }
         let mut out = vec![];
         let names = ["Documentos", "Barra principal", if matches!(self.view(), Some(View::Slides(_))) { "Barra de diapositivas" } else { "Barra de formato" }, "Barra de fórmulas", "", "Barra de estado"];
@@ -527,7 +530,7 @@ impl App {
             let id = b.id(("label", k, &d.s, d.rect[0] as i32, d.rect[1] as i32));
             items.push((d.rect, b.add(id, n)));
         }
-        items.sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
+        items.light_sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
         let mut n = Node::new(Role::Dialog);
         n.set_modal();
         let name = if generic { self.dialog.as_ref().map(|d| crate::lang::tr(&d.access_title()).to_string()) } else { None };
@@ -548,6 +551,8 @@ impl App {
         let mut children = vec![];
         let mut focus = None;
         let mut taken = vec![false; l.areas.len()];
+        // Not those of the menus it was opened from, which are still in view.
+        let own = self.menu_levels.last().map_or(0, |l| l.0);
         for (i, c) in v.iter().enumerate() {
             let Some(a) = c.order else { continue };
             let text = if bar::is_document_cmd(c.order) { c.text.clone() } else { crate::lang::tr(&c.text).to_string() };
@@ -562,10 +567,18 @@ impl App {
             if !keys.is_empty() {
                 n.set_keyboard_shortcut(crate::lang::shortcut(keys));
             }
-            n.add_action(Ax::Click);
             let id = b.id(("menu item", i, &c.text));
+            if c.off {
+                n.set_disabled();
+                children.push(b.add(id, n));
+                continue;
+            }
+            if opens_menu(a) {
+                n.set_has_popup(HasPopup::Menu);
+            }
+            n.add_action(Ax::Click);
             // Its area: the first one not taken with its command.
-            if let Some(k) = l.areas.iter().enumerate().position(|(k, &z)| !taken[k] && self.areas[z].1 == a) {
+            if let Some(k) = l.areas.iter().enumerate().position(|(k, &z)| !taken[k] && z >= own && self.areas[z].1 == a) {
                 taken[k] = true;
                 let r = self.areas[l.areas[k]].0;
                 n.set_bounds(bounds(r));
@@ -578,6 +591,9 @@ impl App {
         }
         let _ = notes;
         let mut n = Node::new(Role::Menu);
+        if let Some(s) = self.menu_name(m) {
+            n.set_label(s);
+        }
         n.set_children(children);
         b.add(MENU, n);
         Some((MENU, focus.unwrap_or(MENU)))
@@ -725,7 +741,7 @@ impl App {
             Role::PasswordInput
         } else if f == FieldId::Search {
             Role::SearchInput
-        } else if value.contains('\n') || matches!(f, FieldId::Notes | FieldId::Story) {
+        } else if value.contains('\n') || f == FieldId::Notes {
             Role::MultilineTextInput
         } else {
             Role::TextInput

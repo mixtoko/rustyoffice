@@ -54,13 +54,27 @@ fn inherits_position_font_and_color() {
     assert!(g.commands.iter().any(|o| matches!(o, Command::Rect { w, color: 0, .. } if *w == 1.)), "la forma suelta del patrón sí sale");
 }
 #[test]
+fn text_ends_or_is_centred_at_its_tab_stop() {
+    let t = "<a:p><a:pPr><a:tabLst><a:tab pos='1270000' algn='ctr'/><a:tab pos='2286000' algn='r'/></a:tabLst></a:pPr><a:r><a:t>a\tcoffee\t1.50</a:t></a:r></a:p>";
+    let p = make(&shape("", &xf(""), t), "");
+    let v: Vec<_> = p.pages[0].commands.iter().filter_map(|o| if let Command::Text { x, size, shape, .. } = o { Some((*x, x + shape.width * size)) } else { None }).collect();
+    let [a, word, price] = v[..] else { panic!("{v:?}") };
+    assert!(((word.0 + word.1) / 2. - a.0 - 100.).abs() < 0.5 && (price.1 - a.0 - 180.).abs() < 0.5, "{v:?}");
+}
+#[test]
 fn rotations_and_groups() {
     let t = "<a:p><a:r><a:t>Giro</a:t></a:r></a:p>";
     let p = make(&shape("", &xf("rot='5400000'"), t), "");
     let Some(Command::Text { rotation, x, y, .. }) = p.pages[0].commands.iter().find(|o| matches!(o, Command::Text { .. })) else { panic!() };
+    let x = &{ *x };
     assert_eq!(*rotation, 270.);
     // The top left corner moves to the top right.
     assert!((200. ..250.).contains(x) && (50. ..70.).contains(y), "{x} {y}");
+    // The text may turn on its own inside a shape that does not.
+    let p = make(&shape("", &xf(""), t).replace("<a:bodyPr/>", "<a:bodyPr rot='5400000'/>"), "");
+    let Some(Command::Text { rotation, x: own_x, .. }) = p.pages[0].commands.iter().find(|o| matches!(o, Command::Text { .. })) else { panic!() };
+    assert_eq!(*rotation, 270.);
+    assert!((own_x - *x).abs() < 0.1, "{own_x} {x}");
     let g = format!("<p:grpSp><p:nvGrpSpPr/><p:grpSpPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='1270000' cy='1270000'/><a:chOff x='1270000' y='1270000'/><a:chExt cx='2540000' cy='1270000'/></a:xfrm></p:grpSpPr>{}</p:grpSp>", shape("", &(xf("") + "<a:solidFill><a:srgbClr val='FF0000'/></a:solidFill>"), t));
     let p = make(&g, "");
     assert!(p.pages[0].commands.iter().any(|o| matches!(o, Command::Rect { x: 0., y: 0., w: 100., h: 100., color: 0xFF0000 })));
@@ -162,4 +176,18 @@ fn right_to_left_brackets_in_runs_of_their_own_and_physical_sides() {
     assert_eq!((g(open, '('), g(close, ')')), (latin.glyphs[1].id, latin.glyphs[0].id));
     // Without `algn`, on the left, as LibreOffice has it.
     assert!(at("דהו").x < 120.);
+}
+/// `anchorCtr` centres the text as a block: what was already centred stays where it was.
+#[test]
+fn text_centred_in_its_box_whatever_its_alignment() {
+    let centre = |algn: &str| {
+        let t = format!("<a:p><a:pPr algn='{algn}'/><a:r><a:t>Hola</a:t></a:r></a:p>");
+        let p = make(&shape("", &xf(""), &t).replace("<a:bodyPr/>", "<a:bodyPr anchorCtr='1'/>"), "");
+        let t = &p.pages[0].texts[0];
+        t.x + t.w / 2.
+    };
+    // The box goes from 100 to 300.
+    for algn in ["l", "ctr", "r", "just"] {
+        assert!((centre(algn) - 200.).abs() < 0.5, "{algn}: {}", centre(algn));
+    }
 }

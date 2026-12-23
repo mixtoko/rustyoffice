@@ -19,11 +19,12 @@ fn png() -> Arc<Vec<u8>> {
     Arc::new([&[0x89, b'P', b'N', b'G', 13, 10, 26, 10][..], &[0; 16]].concat())
 }
 fn image(alt: &str, data: Arc<Vec<u8>>) -> Run {
-    let o = Object { width: 100., height: 50., anchor: None, drawing: Drawing::Image { data, clip: [0.; 4] }, alt: alt.into() };
+    let o = Object { width: 100., height: 50., anchor: None, drawing: Drawing::Image { data, clip: [0.; 4], look: Default::default() }, alt: alt.into() };
     Run { prop: Arc::default(), content: RunContent::Object(Arc::new(o)) }
 }
 fn book(d: &Document, cover: bool) -> (Vec<String>, HashMap<String, String>, Vec<u8>) {
     let b = write(d, &EpubOptions { title: "Libro <1>".into(), author: "Ana".into(), lang: "es-ES".into(), cover, modified: 1_766_361_600 }).unwrap();
+    testdir::package::check("the book", &b);
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b.clone())).unwrap();
     let mut names = vec![];
     let mut files = HashMap::new();
@@ -199,4 +200,13 @@ fn alternative_text_is_read_from_word() {
         }
     });
     assert_eq!(alt, ["Un perro en la playa"]);
+}
+
+/// The quotes of the font closed the `style` attribute.
+#[test]
+fn text_with_a_font_of_its_own() {
+    let mut d = Document::default();
+    d.sections.push(Section { blocks: vec![para("Normal", None, vec![run("a", |_| {}), run("b", |c| c.font = "O'Neil & \"Hijos\"".into())])], ..Default::default() });
+    let (_, files, _) = book(&d, false);
+    assert!(files.values().any(|x| x.contains("<span style=\"font-family: 'ONeil  Hijos', sans-serif;\">b</span>")), "{files:?}");
 }

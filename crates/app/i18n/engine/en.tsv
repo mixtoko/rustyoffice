@@ -223,6 +223,7 @@ El archivo no es una hoja de cálculo.	The file is not a spreadsheet.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Some sheet names were shortened or lost characters that Excel does not allow.
 Alguna hoja llega a la última fila.	Some sheet reaches the last row.
 Se omitió el formato de algunas celdas vacías.	The formatting of some empty cells was left out.
+La hoja es demasiado grande: faltan celdas.	The sheet is too large: cells are missing.
 La hoja es demasiado grande: faltan filas.	The sheet is too large: rows are missing.
 No se conservan algunas filas ocultas vacías.	Some empty hidden rows are not kept.
 Se omitió el formato de algunas filas vacías.	The formatting of some empty rows was left out.
@@ -267,7 +268,6 @@ no es una presentación ni un dibujo	not a presentation or a drawing
 la forma «{}» se ve como un rectángulo	the shape “{}” is shown as a rectangle
 el tamaño de la página no cabe en el motor y se ha ajustado	the page size is out of range and was adjusted
 solo se convierten las primeras 5000 diapositivas	only the first 5000 slides are converted
-las páginas con otro tamaño usan el de la primera	pages of another size use that of the first one
 algunas animaciones se cambian por la más parecida	some animations are replaced with the closest one
 hay demasiadas formas en una diapositiva	there are too many shapes on a slide
 los objetos 3D no se convierten	3D objects are not converted
@@ -283,7 +283,7 @@ alguna imagen enlazada o dañada no se convierte	some linked or damaged picture 
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	videos and sounds linked outside the file become a still picture
 los objetos incrustados se convierten en imágenes	embedded objects are converted to pictures
 algún gráfico no se puede convertir	a chart cannot be converted
-los diagramas SmartArt no se convierten	SmartArt diagrams are not converted
+los diagramas SmartArt se convierten en grupos de formas	SmartArt diagrams are converted to groups of shapes
 algún objeto incrustado no se convierte	some embedded object is not converted
 los estilos de tabla se aproximan	table styles are approximated
 el SVG define entidades propias	the SVG defines its own entities
@@ -303,11 +303,12 @@ Hay contenido incrustado de otro formato que no se ve.	There is embedded content
 Las ecuaciones se convierten en texto sencillo.	Equations are converted to plain text.
 Las formas de dibujo no se guardan en ODT.	Drawing shapes are not saved in ODT.
 Algún gráfico no se pudo guardar en ODT.	A chart could not be saved in ODT.
-Los diagramas SmartArt no se guardan en ODT.	SmartArt diagrams are not saved in ODT.
+Los diagramas SmartArt se guardan como grupos de formas.	SmartArt diagrams are saved as groups of shapes.
 El documento está anidado demasiado hondo.	The document is nested too deep.
 El documento es demasiado grande.	The document is too large.
 No es un documento de texto ODF.	Not an ODF text document.
-Las macros no se ejecutan ni se conservan al guardar.	Macros do not run and are not kept when saving.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Macros do not run, and are only kept when saving in the same OpenDocument format.
+Las macros no se han podido conservar.	The macros could not be kept.
 Los índices se ven como texto: no se actualizan.	Indexes are shown as text: they do not update.
 Las formas de dibujo no se ven.	Drawing shapes are not shown.
 Los objetos incrustados se ven como imagen fija.	Embedded objects are shown as still pictures.
@@ -381,7 +382,7 @@ las formas copiadas usan algo que no se puede pegar aquí	the copied shapes use 
 formas demasiado anidadas, no visibles	shapes nested too deep, not shown
 hay demasiadas formas: no se ven todas	there are too many shapes: not all are shown
 trazos a mano, no visibles	hand-drawn strokes, not shown
-SmartArt: se ven sus textos, no su forma	SmartArt: its text is shown, not its shape
+algún diagrama SmartArt no se puede convertir	some SmartArt diagram cannot be converted
 objeto incrustado, no visible	embedded object, not shown
 la forma {} se ve como un rectángulo	the shape {} is shown as a rectangle
 # Spelling and dictionaries
@@ -481,6 +482,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	there is no function called {}
 {} todavía no se puede escribir en RustyOffice	{} cannot be typed in RustyOffice yet
 la fórmula no está bien escrita	the formula is not written correctly
+La fórmula lee una tabla que no existe	The formula reads a table that does not exist
 La celda de la fórmula tiene que tener una fórmula	The formula cell must contain a formula
 La celda variable tiene que tener un valor, no una fórmula	The variable cell must contain a value, not a formula
 Escribe el valor buscado	Type the target value
@@ -575,7 +577,6 @@ Grupo de formas	Group of shapes
 {} no visible	{} not shown
 Rango no válido	Invalid range
 Esta hoja tiene notas que RustyOffice no sabe mover	This sheet has notes that RustyOffice cannot move
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Too many separate groups of rows: sort by that column first, or remove the filter
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Rows cannot be inserted or deleted in a CSV yet: save it as Excel
 Son demasiadas de una vez	Too many at once
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	The sheet is protected: there are locked cells in what would be deleted
@@ -745,7 +746,7 @@ El documento tiene demasiadas formas: algunas no se ven.	The document has too ma
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Some LibreOffice drawing is not shown.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Some multiple operations cannot be translated: their last value stays.
-Los grupos de formas de Excel no se guardan en ODS.	Groups of Excel shapes are not saved in ODS.
+Los grupos de formas se guardan en ODS como formas sueltas.	Groups of shapes are saved in ODS as separate shapes.
 El número de intervalos va de 1 a 1000	The number of intervals goes from 1 to 1000
 El periodo va de 2 a la cantidad de números	The period goes from 2 to the count of numbers
 Hacen falta al menos dos columnas con varios números	At least two columns with several numbers are needed
@@ -841,7 +842,6 @@ el PDF estaba dañado y se ha leído como se ha podido	the PDF was damaged and h
 el PDF está dañado: {}	the PDF is damaged: {}
 el PDF está protegido con contraseña	the PDF is protected with a password
 el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	the pages of the PDF are of different sizes and have all been given the largest one
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	some page of the PDF is larger than a drawing can be and does not fit whole
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	some letters of the PDF are shown with an installed font instead of their own
 algunos degradados y tramas del PDF se convierten en colores lisos	some gradients and patterns of the PDF become plain colours
@@ -850,7 +850,6 @@ no es un archivo PDF	it is not a PDF file
 una parte del contenido del PDF no se ha podido leer	part of the content of the PDF could not be read
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	a page of the PDF has too many objects: some have been left out
 algunas imágenes del PDF no se han podido leer	some images of the PDF could not be read
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000, JBIG2 and fax images of the PDF are not imported
 falta el catálogo del documento	the document catalogue is missing
 no tiene páginas	it has no pages
 un cifrado distinto del estándar	an encryption other than the standard one
@@ -951,7 +950,7 @@ ese idioma no vale	that language is not valid
 La alineación vertical de la página no se guarda en RTF.	Vertical page alignment is not saved in RTF.
 Las formas de dibujo no se guardan en RTF.	Drawing shapes are not saved in RTF.
 Algún gráfico no se pudo guardar en RTF.	A chart could not be saved in RTF.
-Los diagramas SmartArt no se guardan en RTF.	SmartArt diagrams are not saved in RTF.
+Algún diagrama SmartArt no se pudo guardar.	Some SmartArt diagram could not be saved.
 El formato de los campos de combinación no se guarda en RTF.	The format of merge fields is not saved in RTF.
 Alguna forma de dibujo no se guarda en RTF.	Some drawing shape is not saved in RTF.
 Alguna forma de un grupo no se guarda en RTF.	Some shape of a group is not saved in RTF.
@@ -978,3 +977,131 @@ la tabla no cabe en una diapositiva	the table does not fit on a slide
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	a CSV file only keeps values: save it as a workbook (.xlsx)
 Debajo de la lista hay otras cosas: no cabe otro registro	there is something below the list: no room for another record
 la fila ya no está	the row is no longer there
+El número de columnas va de 1 a 100	The number of columns goes from 1 to 100
+Ese alto no vale para los botones	That height is not valid for the buttons
+La tabla no tiene subtotales	The table has no subtotals
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
+ese título no puede cambiar más de nivel	that heading cannot change level any further
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	this file was written by an earlier version and other programs do not open it: save it to repair it
+el gráfico copiado no se entiende	the copied chart cannot be read
+algunas anotaciones del PDF no se entienden y no se muestran	some annotations of the PDF are not understood and are not shown
+algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	some filled-in fields of the PDF do not say how they are drawn and are not shown
+el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	the PDF has too many annotations: some have been left out
+el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	the PDF has an XFA form, which is not understood: what it carries for other programs is shown
+los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	files, sounds, videos and 3D objects attached to the pages of the PDF are not kept
+los enlaces del PDF no se conservan	the links of the PDF are not kept
+el formulario no queda como se ha rellenado	the form does not end up as it was filled in
+ese valor no es para ese campo	that value is not for that field
+no hay letras para escribir ese texto en el formulario	there are no letters to write that text in the form
+quien firmó el PDF no permite cambiarlo	whoever signed the PDF does not allow changing it
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	a field of the form is not fully understood and cannot be changed without losing something
+los permisos del PDF no dejan rellenar el formulario	the permissions of the PDF do not let the form be filled in
+el cifrado del PDF no se puede escribir	the encryption of the PDF cannot be written
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
+Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
+Todos los periodos	All Periods
+Los grupos de un campo no se entienden	The groups of a field cannot be understood
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	A slicer filters this pivot table and others at once: remove it before changing the groups
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	A slicer uses a field of groups that would no longer be there: remove it first
+Cada tramo tiene que ser mayor que cero	Each interval has to be greater than zero
+El final de los grupos va antes que el principio	The end of the groups comes before the start
+Elige al menos una forma de agrupar	Choose at least one way to group
+Ese campo tiene grupos hechos a mano: quítalos antes	That field has groups made by hand: remove them first
+Ese campo ya es un grupo: agrupa el de sus datos	That field is already a group: group the one with its data
+Esos grupos no se entienden	Those groups cannot be understood
+Saldrían demasiados grupos: elige tramos más grandes	There would be too many groups: choose bigger intervals
+Un campo agrupado no tiene ninguna fecha ni número	A grouped field has no dates or numbers
+Un campo agrupado por fechas tiene números que no son fechas	A field grouped by dates has numbers that are not dates
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	A grouped field has texts or errors among its dates or numbers: correct them or ungroup it
+tiene unos grupos que no se entienden	it has groups that cannot be understood
+no se ha podido leer el diccionario personal	the personal dictionary could not be read
+el diccionario personal está lleno	the personal dictionary is full
+Ese libro no está en la lista	That workbook is not in the list
+Ese nombre de hoja no puede ser	That sheet name is not possible
+no se pudo leer entero	it could not be read whole
+son demasiadas celdas	there are too many cells
+Ese enlace ya no existe	That link no longer exists
+Hay fórmulas de ese libro sin valor: actualízalas antes	Some formulas of that workbook have no value: update them first
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Some defined names read that workbook: change or remove them first
+Ese no es el nombre de un libro	That is not the name of a workbook
+Solo se leen libros de este equipo, no de la red	Only workbooks of this computer are read, not of the network
+Escribe el enlace en una celda	Write the link in a cell
+Este libro ya lee demasiados libros	This workbook already reads too many workbooks
+No existe ese libro	That workbook does not exist
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	This sheet has a header drawing that RustyOffice cannot change
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	An ODS only keeps one picture in each header or footer.
+escribe el texto que tiene que salir	type the text to show
+no hay nada con ese nombre	there is nothing with that name
+no se pueden leer las propiedades	the properties cannot be read
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Conditional texts with other fields inside become plain text in ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	User fields with a number or date format become plain text in ODT.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	The document's own XML data (customXml) is not saved in ODT.
+elige un vídeo o un sonido	choose a video or a sound
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	shows its values as differences, running totals or percentages of another item
+se ordena por los valores de una sola columna	is sorted by the values of a single column
+se ordena por un valor que no tiene	is sorted by a value it does not have
+tiene un valor de un campo que no existe	has a value from a field that does not exist
+usa una función que no se conoce aquí	uses a function that is not known here
+Una tabla dinámica admite 256 valores como mucho	A pivot table takes 256 values at most
+tiene más de 256 valores	has more than 256 values
+ahí no se puede marcar	that cannot be marked
+hay una marca de censura cuyo sitio no se sabe	there is a redaction mark whose place is not known
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Some header pictures were not saved: together they take up too much.
+El espacio entre las celdas de una tabla no se guarda en ODT.	The space between the cells of a table is not saved in ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tables with text around them are saved in their place in the text, without text around.
+Los cambios de formato registrados se guardan ya aceptados.	Tracked formatting changes are saved as already accepted.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Fields that the format does not have are saved as the text they show.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formulas that are not alone in a cell are saved in ODT as their result.
+El espacio entre las celdas de una tabla no se guarda en RTF.	The space between the cells of a table is not saved in RTF.
+algunas transiciones se cambian por un fundido	some transitions are replaced with a fade
+algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	some effects are lost (reflections, bevels, inner shadows or two-tone pictures)
+las líneas diagonales de las celdas se pierden	the diagonal lines of cells are lost
+hay imágenes que no se muestran: entre todas ocupan demasiado	some pictures are not shown: together they take up too much
+El mínimo es mayor que el máximo	The minimum is greater than the maximum
+Los controles de esta hoja no se pueden cambiar aquí	The controls of this sheet cannot be changed here
+No se puede poner ese control	That control cannot be inserted
+Un CSV no guarda controles: guárdalo como Excel u ODS	A CSV does not keep controls: save it as Excel or ODS
+ese control ya no está	that control is no longer there
+La hoja tiene controles que RustyOffice no sabe mover	The sheet has controls that RustyOffice cannot move
+las animaciones no se leen	animations are not read
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	some link actions are lost (on mouse over, macros, programs or custom shows)
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	The patterns and gradients of the cells are saved in ODS as a plain colour.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	The icons chosen one by one in a conditional format are saved in ODS as those of their set.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	The ranges with permission of a protected sheet are not saved in ODS.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	What can be done in a protected sheet is saved in ODS only in part: not sorting, formatting or the ranges with permission.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	some letters of the PDF are shown, but the file does not say which they are: they cannot be searched or corrected
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	letters of the PDF are missing: the file neither has their drawing nor says which they are
+la selección coge solo una parte de una sección con nombre: selecciónala entera	the selection takes only a part of a named section: select the whole of it
+las columnas no van dentro de una tabla: selecciona también texto de fuera	columns do not go inside a table: select text outside it too
+la tabla es demasiado grande	the table is too large
+las formas dibujadas en las páginas de notas se pierden	the shapes drawn on the notes pages are lost
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	The workbook's own table styles are not saved in ODS: the table comes back without a style.
+el cuadro donde sigue el texto tiene que estar vacío	the box where the text goes on has to be empty
+el documento ya tiene demasiados cuadros enlazados	the document already has too many linked boxes
+elige otro cuadro, no el mismo	choose another box, not the same one
+ese cuadro ya está enlazado con otros	that box is already linked to others
+ese cuadro ya sigue en otro: quita antes su enlace	that box already goes on in another: remove its link first
+este cuadro no sigue en otro	this box does not go on in another
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	both boxes have to be in the same text: both in the document, or both in the same header or footer
+no se encuentra el cuadro	the box cannot be found
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	only text boxes and shapes with text can be linked, and not those in a group
+son demasiados cuadros enlazados para cambiarlos a la vez	there are too many linked boxes to change them at once
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Links between shapes that are not text boxes are not saved in ODT.
+hay demasiados campos	there are too many fields
+los datos no tienen ningún campo «{}»	the data has no field “{}”
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	the position is protected: this is turned off in Position, size and effects (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	the size is protected: this is turned off in Position, size and effects (F4)
+Un campo calculado solo puede ir en los valores	A calculated field can only go in the values
+Escribe el nombre del campo	Type the name of the field
+Ese campo no es calculado	That field is not a calculated one
+La fórmula de un campo calculado no está bien escrita	The formula of a calculated field is not well written
+La fórmula de un campo calculado se usa a sí misma	The formula of a calculated field uses itself
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	The formula of a calculated field uses something that is not a field of the table
+La tabla dinámica tiene demasiados campos	The pivot table has too many fields
+Otro campo calculado usa este: quita antes el otro	Another calculated field uses this one: remove that one first
+Un campo calculado no puede usar los grupos de otro	A calculated field cannot use the groups of another one
+Ya hay un campo que se llama así	There is already a field with that name
+tiene un campo calculado en el sitio de una columna	it has a calculated field in the place of a column
+las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	pictures with rounded corners or another shape look rectangular in other programs
+las imágenes recortadas con una forma libre quedan rectangulares	pictures cut with a freehand shape become rectangular

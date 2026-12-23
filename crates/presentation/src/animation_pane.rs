@@ -4,7 +4,7 @@
 //! (also the ones not understood here); only the click and group nodes around them, and the
 //! trigger sequences, are rebuilt from the start of each effect (on click, with the previous one,
 //! after the previous one).
-use crate::animation::{click_xml, duration, effect_of, children_of, children_of_mut, primary, delay, targets_of, trigger_of, Effect, Start, Texts};
+use crate::animation::{click_xml, duration, effect_of, children_of, children_of_mut, primary, delay, targets_of, trigger_of, Call, Effect, Start, Texts, every_shape, own_id};
 use crate::anim::options::{self, Options};
 use ooxml::tree::{insert, Tree, Elem, Child};
 use std::collections::{BTreeMap, BTreeSet};
@@ -56,12 +56,17 @@ pub(crate) struct Item {
     pub trig: Option<String>,
 }
 
-/// `cNvPr` id to (top-level shape tree id, name).
+/// `cNvPr` id to (tree id of its shape, name).
 fn targets(root: &Elem) -> BTreeMap<String, (u32, String)> {
     let mut m = BTreeMap::new();
-    let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) else { return m };
-    for f in t.elems().filter(|e| !e.is("nvGrpSpPr") && !e.is("grpSpPr")) {
+    for f in every_shape(root) {
         let name = f.elems().next().and_then(|nv| nv.child("cNvPr")).and_then(|c| c.attr("name")).unwrap_or_default();
+        if f.is("grpSp") {
+            if let Some(id) = own_id(f) {
+                m.entry(id).or_insert((f.id, name));
+            }
+            continue;
+        }
         f.walk(&mut |e| {
             if e.is("cNvPr") {
                 if let Some(id) = e.attr("id") {
@@ -136,8 +141,7 @@ fn sequences(root: &Elem) -> Vec<(Option<String>, &Elem, &Elem)> {
 
 /// Level and whether it has text, for each paragraph of a shape (`cNvPr` id).
 pub(crate) fn paragraphs_of(root: &Elem, spid: &str) -> Vec<(u8, bool)> {
-    let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) else { return vec![] };
-    let shape = t.elems().find(|f| f.elems().next().and_then(|nv| nv.child("cNvPr")).and_then(|c| c.attr("id")).as_deref() == Some(spid));
+    let shape = every_shape(root).into_iter().find(|f| own_id(f).as_deref() == Some(spid));
     let Some(body) = shape.and_then(|f| f.child("txBody")) else { return vec![] };
     body.elems()
         .filter(|p| p.is("p"))
@@ -216,9 +220,8 @@ pub fn list(root: &Elem) -> Vec<PaneEffect> {
 
 /// The slide's top-level shapes with their names, which can start effects.
 pub fn shape_names(root: &Elem) -> Vec<(u32, String)> {
-    let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) else { return vec![] };
-    t.elems()
-        .filter(|e| !e.is("nvGrpSpPr") && !e.is("grpSpPr") && !e.is("extLst"))
+    every_shape(root)
+        .into_iter()
         .filter_map(|f| {
             let c = f.elems().next()?.child("cNvPr")?;
             c.attr("id")?;
@@ -281,6 +284,9 @@ pub fn set_effect(a: &mut Tree, k: usize, effect: Effect, output: bool) -> R<()>
     let p = a.root.prefix().to_string();
     edit(a, |v, tree, n| {
         let old = &v.get(k).ok_or("no hay ese efecto")?.ef;
+        if matches!(old.child("cTn").and_then(effect_of), Some((Effect::Media(_), _))) {
+            return Err(CANNOT.into());
+        }
         let key = block_key(old, &v[k].trig);
         let paragraphs = targets_of(old).into_iter().next().is_some_and(|t| t.1.is_some());
         let todos: Vec<usize> = if paragraphs { (0..v.len()).filter(|j| block_key(&v[*j].ef, &v[*j].trig) == key).collect() } else { vec![k] };
@@ -392,13 +398,10 @@ pub fn set_text_build(a: &mut Tree, k: usize, level: Option<u8>) -> R<()> {
 }
 
 /// Moves effect `k` (with the rest of its paragraph build) to the sequence started by a click on
-/// `trigger` (a top-level shape's tree id), or back to the slide's clicks.
+/// `trigger` (a shape's tree id), or back to the slide's clicks.
 pub fn set_trigger(a: &mut Tree, k: usize, trigger: Option<u32>) -> R<()> {
     let spid = match trigger {
-        Some(t) => {
-            let tree = a.root.child("cSld").and_then(|c| c.child("spTree")).ok_or("diapositiva sin formas")?;
-            Some(crate::animation::ids_of(tree, &[t]).into_iter().next().ok_or("esa forma no se puede usar")?)
-        }
+        Some(t) => Some(crate::animation::own_ids(&a.root, &[t]).into_iter().next().ok_or("esa forma no se puede usar")?),
         None => None,
     };
     edit(a, |v, _, _| {
@@ -440,6 +443,48 @@ fn block(v: &[Item], k: usize) -> R<Vec<usize>> {
     let key = block_key(&x.ef, &x.trig);
     let paragraphs = targets_of(&x.ef).into_iter().next().is_some_and(|t| t.1.is_some());
     Ok(if paragraphs { (0..v.len()).filter(|j| block_key(&v[*j].ef, &v[*j].trig) == key).collect() } else { vec![k] })
+}
+
+/// The first effect of the slide's clicks that plays the clip `spid`: its position, start and
+/// whether it is the one the slide comes in with.
+pub(crate) fn plays(root: &Elem, spid: &str) -> Option<(usize, Start)> {
+    let v = primary(root).and_then(children_of).and_then(flat)?;
+    let k = v.iter().position(|(e, _)| e.child("cTn").and_then(effect_of).is_some_and(|x| x.0 == Effect::Media(Call::Play)) && targets_of(e).iter().any(|t| t.0 == spid))?;
+    Some((k, v[k].1))
+}
+/// Plays the clip `spid`, of that length, in the slide's clicks: as the first thing (`first`) or
+/// after what there is. The effect that already did goes (`None`: only that).
+pub(crate) fn set_plays(a: &mut Tree, spid: &str, start: Option<(Start, bool)>, length: u32) -> R<()> {
+    if !editable(&a.root) {
+        return Err(CANNOT.into());
+    }
+    let was = plays(&a.root, spid);
+    if was.is_none() && start.is_none() {
+        return Ok(());
+    }
+    let p = a.root.prefix().to_string();
+    let s = ooxml::tree::escape(spid);
+    edit(a, |v, tree, n| {
+        // Where it was, unless it has to be the first or no longer is.
+        let old = was.map(|(k, _)| (k, v.remove(k)));
+        let Some((start, first)) = start else { return Ok(()) };
+        let main = v.iter().position(|x| x.trig.is_some()).unwrap_or(v.len());
+        let at = match &old {
+            _ if first => 0,
+            Some((k, _)) if *k > 0 => (*k).min(main),
+            _ => main,
+        };
+        let ef = match old {
+            Some((_, x)) => x.ef,
+            None => {
+                let (a, b) = (*n, *n + 1);
+                *n += 2;
+                tree.from_text(&format!("<{p}:par><{p}:cTn id=\"{a}\" presetID=\"1\" presetClass=\"mediacall\" presetSubtype=\"0\" fill=\"hold\" nodeType=\"afterEffect\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst><{p}:cmd type=\"call\" cmd=\"playFrom(0.0)\"><{p}:cBhvr><{p}:cTn id=\"{b}\" dur=\"{}\" fill=\"hold\"/><{p}:tgtEl><{p}:spTgt spid=\"{s}\"/></{p}:tgtEl></{p}:cBhvr></{p}:cmd></{p}:childTnLst></{p}:cTn></{p}:par>", length.max(1)))
+            }
+        };
+        v.insert(at, Item { ef, start, trig: None });
+        Ok(())
+    })
 }
 
 /// Repeats, rewinding, smooth ends and text by words or letters of effect `k`.
@@ -588,7 +633,7 @@ fn edit(a: &mut Tree, f: impl FnOnce(&mut Vec<Item>, &mut Tree, &mut u32) -> R<(
         return Err(CANNOT.into());
     }
     let seqs: Vec<(Option<String>, u32, u32, Vec<Start>)> = sequences(&a.root).into_iter().map(|(t, s, l)| (t, s.id, l.id, flat(l).map(|v| v.into_iter().map(|x| x.1).collect()).unwrap_or_default())).collect();
-    if seqs.is_empty() {
+    if seqs.is_empty() && a.root.child_mut("timing").and_then(crate::animation::root_list).is_none() {
         return Err("esta diapositiva no tiene animaciones".into());
     }
     let main_seq = seqs.iter().find(|s| s.0.is_none()).map(|s| s.1);
@@ -758,7 +803,7 @@ pub(crate) fn sync_build_list(a: &mut Tree) {
             }
         });
     }
-    let with_text: BTreeSet<String> = a.root.child("cSld").and_then(|c| c.child("spTree")).into_iter().flat_map(|t| t.elems()).filter(|f| f.is("sp") && f.child("txBody").is_some()).filter_map(|f| f.elems().next()?.child("cNvPr")?.attr("id")).collect();
+    let with_text: BTreeSet<String> = every_shape(&a.root).into_iter().filter(|f| f.is("sp") && f.child("txBody").is_some()).filter_map(own_id).collect();
     let already: BTreeSet<(String, String)> = t.child("bldLst").into_iter().flat_map(|l| l.elems()).filter_map(|b| Some((b.attr("spid")?, b.attr("grpId")?))).collect();
     let missing: Vec<(String, String)> = used.iter().filter(|u| with_text.contains(&u.0) && !already.contains(*u)).cloned().collect();
     let new_ones: Vec<Elem> = missing.iter().map(|u| {

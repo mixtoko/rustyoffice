@@ -64,6 +64,20 @@ fn page_borders_columns_and_watermark_round_trip() {
     assert!(!r.is_empty() && r.iter().all(|r| r.watermark && r.text == "BORRADOR" && (r.rotation - 45.).abs() < 0.1 && (r.opacity - 0.5).abs() < 0.01 && r.color == 0xC0C0C0 && &*r.font == "Carlito"), "{r:?}");
 }
 
+/// Word does not take more than 31 points from the text: beyond, it goes from the edge of the paper.
+#[test]
+fn wide_padding_of_a_page_border() {
+    let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>Hola</text:p>", "<style:master-page style:name=\"Standard\" style:page-layout-name=\"pm1\"/>")).unwrap();
+    let st = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    let layout = "<style:page-layout style:name=\"pm1\"><style:page-layout-properties fo:page-width=\"595pt\" fo:page-height=\"842pt\" fo:margin=\"24pt\" fo:border=\"4.5pt double #7f6000\" style:border-line-width=\"1.5pt 1.5pt 1.5pt\" fo:padding=\"42pt\"/></style:page-layout>";
+    let (a, b) = (st.find("<style:page-layout style:name=\"pm1\"").unwrap(), st.rfind("</style:page-layout>").unwrap() + "</style:page-layout>".len());
+    q.set("styles.xml", format!("{}{layout}{}", &st[..a], &st[b..]).into_bytes());
+    let d = open(&to_docx(&q.write().unwrap()).unwrap().bytes);
+    let s = &d.sections[0];
+    assert!(!s.text_borders && s.margin.iter().all(|m| (m - 70.5).abs() < 0.1), "{:?}", s.margin);
+    assert!(s.borders.iter().flatten().all(|b| (b.space - 24.).abs() < 0.6), "{:?}", s.borders);
+}
+
 #[test]
 fn libreoffice_watermark() {
     // As LibreOffice writes it (Format > Watermark).
@@ -159,4 +173,51 @@ fn captions_via_odt() {
     document::paragraphs(&open(&v).sections[0].blocks, &mut |p| t.push(p.text()));
     assert!(t.iter().any(|t| t == "Tabla 1: Ventas"), "{t:?}");
     assert!(t.iter().any(|t| t == "Tabla 1: Ventas\t1"), "{t:?}");
+}
+
+/// The page styles of an ODT keep their names; one that is changed apart gets another.
+#[test]
+fn names_of_page_styles() {
+    use document::edit::Editor;
+    let autos = r#"<style:style style:name="P1" style:family="paragraph" style:master-page-name="Primera"/><style:style style:name="P2" style:family="paragraph" style:master-page-name="Tapa_20_y_20_más"/><style:style style:name="P3" style:family="paragraph" style:master-page-name="Apaisada"/>"#;
+    let body = r#"<text:p text:style-name="P2">Tapa</text:p><text:p text:style-name="P1">Uno</text:p><text:p text:style-name="P3">Dos</text:p>"#;
+    let master_pages = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/><style:master-page style:name="Tapa_20_y_20_más" style:display-name="Tapa &amp; &quot;más&quot;" style:page-layout-name="pm1"/><style:master-page style:name="Primera" style:page-layout-name="pm1" style:next-style-name="Resto"><style:header><text:p>A</text:p></style:header></style:master-page><style:master-page style:name="Resto" style:page-layout-name="pm1"><style:header><text:p>B</text:p></style:header></style:master-page><style:master-page style:name="Apaisada" style:page-layout-name="pm2"/>"#;
+    let docx = crate::text::to_docx(&odt("", autos, body, master_pages)).unwrap().bytes;
+    let names = |b: &[u8]| -> Vec<String> { part(b, "styles.xml").split("<style:master-page ").skip(1).map(|x| x.split(" style:page-layout-name").next().unwrap().to_string()).collect() };
+    let same = ["style:name=\"Tapa_20__26__20__22_m_e1_s_22_\" style:display-name=\"Tapa &amp; &quot;más&quot;\"", "style:name=\"Resto\"", "style:name=\"Apaisada\""];
+    let b = crate::text::from_docx(&docx).unwrap().bytes;
+    assert_eq!(names(&b), same);
+    // Again, after going through the editor.
+    let mut e = Editor::new(crate::text::to_docx(&b).unwrap().bytes).unwrap();
+    let s = e.start();
+    e.write((s, s), "x", &[]).unwrap();
+    let d = PageSetup::from_section(&e.doc.sections[0]);
+    e.page_format((s, s), &PageSetup { margin: [70., 60., 50., 40.], ..d }).unwrap();
+    assert_eq!(names(&crate::text::from_docx(&e.bytes().unwrap()).unwrap().bytes), same);
+    // Two of the same name that are not alike.
+    let mut q = ooxml::Package::from_bytes(docx).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap().replace("ro:page=\"Apaisada\"", "ro:page=\"Resto\"");
+    q.set("word/document.xml", x.into_bytes());
+    assert_eq!(names(&crate::text::from_docx(&q.write().unwrap()).unwrap().bytes)[2], "style:name=\"Resto_20_3\" style:display-name=\"Resto 3\"");
+}
+
+#[test]
+fn overlines_round_trip() {
+    use document::edit::{CharFormat, TextPos};
+    use document::Underline;
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "abcd", &[]).unwrap();
+    let lines = [(Underline::Simple, None), (Underline::Double, Some(0xFF0000)), (Underline::Wave, None), (Underline::Dashed, Some(0x0000FF))];
+    let at = |i: usize| TextPos { p: s.0.p, i: i as u32 };
+    for (i, l) in lines.iter().enumerate() {
+        e.format_value((at(i), at(i + 1)), &[CharFormat::Overline(Some(*l))]).unwrap();
+    }
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let x = part(&o.bytes, "content.xml");
+    assert!(x.contains("style:text-overline-style=\"solid\" style:text-overline-type=\"double\"") && x.contains("style:text-overline-color=\"#FF0000\""), "{x}");
+    let d = open(&to_docx(&o.bytes).unwrap().bytes);
+    let mut v = vec![];
+    document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().map(|c| c.prop.overline)));
+    assert_eq!(v, lines.map(Some));
 }

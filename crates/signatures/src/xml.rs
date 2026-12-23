@@ -4,6 +4,7 @@
 //! DOCTYPE (so no entities other than the five predefined ones and no defaulted attributes),
 //! UTF-8 only, no duplicate attributes, every prefix bound, one root. Anything else is an error
 //! and makes the signature fail; nothing is guessed. Depth and counts are bounded.
+use ooxml::light_sort::LightSort as _;
 use crate::Error;
 use std::borrow::Cow;
 
@@ -240,7 +241,7 @@ impl<'a> Parser<'a> {
                 v.push((p.clone(), u.clone()));
             }
         }
-        v.sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
+        v.light_sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
         v
     }
 

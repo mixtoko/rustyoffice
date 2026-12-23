@@ -173,6 +173,16 @@ impl App {
             v.choose(r);
             return Ok(String::new());
         }
+        // Several ranges of this sheet, as LibreOffice (`~`) or Excel (`,`) write them.
+        if t.contains([';', ',', '~']) {
+            let all: Option<Vec<_>> = t.split([';', ',', '~']).map(|x| names::range_of(&v.workbook, x.trim(), v.idx).filter(|r| r.0 == v.idx).map(|r| r.1)).collect();
+            if let Some(all) = all {
+                let last = all[all.len() - 1];
+                v.go_to_cell(last.f0, last.c0);
+                v.choose_many(&all);
+                return Ok(String::new());
+            }
+        }
         if v.workbook.name(t, v.idx).is_some() {
             return Err(trf!("«{}» no se refiere a un rango", t));
         }
@@ -208,7 +218,7 @@ struct Manager {
 }
 impl Manager {
     fn reread(&mut self, l: &::spreadsheet::Workbook) {
-        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, format!("={}", ::spreadsheet::functions::to_spanish(&n.formula)))).collect();
+        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, format!("={}", l.books.local(&n.formula)))).collect();
     }
     fn scope(&self, h: Option<usize>) -> String {
         match h {
@@ -277,7 +287,7 @@ impl Content for Manager {
                     ],
                 ),
             ],
-            vec![Control::Button { id: ADD, text: "Añadir".into() }, Control::Button { id: CHANGE, text: "Cambiar".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }],
+            vec![Control::Button { id: ADD, text: "Añadir".into() }, Control::Button { id: CHANGE, text: "Modificar".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }],
         ]
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {

@@ -8,6 +8,12 @@ fn cnvpr(s: &mut Elem) -> Option<&mut Elem> {
     s.elems_mut().find(|e| e.local().starts_with("nv"))?.child_mut("cNvPr")
 }
 
+/// Longest text under the pointer.
+const MAX_TIP: usize = 255;
+fn clean_tip(t: &str) -> String {
+    t.chars().map(|c| if c.is_control() { ' ' } else { c }).take(MAX_TIP).collect::<String>().trim().to_string()
+}
+
 impl Editor {
     /// What the target of a drawn link does, if its slide is still there.
     pub fn action_of(&self, target: &str) -> Option<ClickAction> {
@@ -36,6 +42,19 @@ impl Editor {
         let h = cnvpr(sites_mut(&mut s).into_iter().next()?)?.child("hlinkClick")?.clone();
         self.target_of(&part, &x.1, &h)
     }
+    /// What a click action of a shape says under the pointer.
+    pub fn click_tip(&mut self, i: usize, id: u32) -> Option<String> {
+        self.load(i).ok()?;
+        let x = self.d(i)?.x.as_deref()?;
+        let mut s = scoped(&x.0)?.elems().find(|e| e.id == id)?.clone();
+        cnvpr(sites_mut(&mut s).into_iter().next()?)?.child("hlinkClick")?.attr("tooltip")
+    }
+    /// The same of the link at a place of a body.
+    pub fn link_tip(&mut self, i: usize, body: u32, pos: BodyPos) -> Option<String> {
+        self.load(i).ok()?;
+        let x = self.d(i)?.x.as_deref()?;
+        text_edit::link_at(x.0.root.find(body)?, pos)?.0.attr("tooltip")
+    }
     /// The attributes of an `a:hlinkClick` that does `c`: relationship and action.
     fn link_attrs(&mut self, i: usize, c: &ClickAction) -> R<(String, String)> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
@@ -60,6 +79,11 @@ impl Editor {
     }
     /// What a click on these shapes does in the show; nothing if `None`.
     pub fn set_click_action(&mut self, i: usize, ids: &[u32], c: Option<&ClickAction>) -> R<()> {
+        self.set_click_action_and_tip(i, ids, c, None)
+    }
+    /// The same with what is read under the pointer: that it had if `None`.
+    pub fn set_click_action_and_tip(&mut self, i: usize, ids: &[u32], c: Option<&ClickAction>, tip: Option<&str>) -> R<()> {
+        let new_tip = tip.map(clean_tip);
         self.make(None, |e| {
             let attrs = c.map(|c| e.link_attrs(i, c)).transpose()?;
             let x = e.touch(i)?;
@@ -73,9 +97,13 @@ impl Editor {
                     if c.child("hlinkClick").and_then(|h| h.attr("action")).is_some_and(|a| a.starts_with("ppaction://media")) {
                         return Err("el vídeo y el sonido ya usan el clic para reproducirse".into());
                     }
+                    let tip = new_tip.clone().or_else(|| c.child("hlinkClick").and_then(|h| h.attr("tooltip"))).filter(|t| !t.is_empty());
                     c.remove("hlinkClick");
                     let Some((id, action)) = &attrs else { continue };
                     let mut h = x.0.new(&format!("{pa}:hlinkClick"));
+                    if let Some(t) = tip {
+                        h.set_attr("tooltip", &t);
+                    }
                     h.set_attr(&format!("{r}:id"), id);
                     if !action.is_empty() {
                         h.set_attr("action", action);
@@ -89,11 +117,17 @@ impl Editor {
     }
     /// Puts a link on a stretch of text (`None` takes it away), as one step to undo.
     pub fn link(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, target: Option<&ClickAction>) -> R<u32> {
+        self.link_and_tip(i, shape, body, from, until, target, None)
+    }
+    /// The same with what is read under the pointer: that it had if `None`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn link_and_tip(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, target: Option<&ClickAction>, tip: Option<&str>) -> R<u32> {
+        let tip = tip.map(clean_tip);
         self.make(None, |e| {
             let attrs = target.map(|c| e.link_attrs(i, c)).transpose()?;
             let x = e.touch(i)?;
             let r = prefix(&mut x.0.root, RNS, "r");
-            let f = TextFormat::Link(attrs.map(|(id, action)| (format!("{r}:id"), id, action)));
+            let f = TextFormat::Link(attrs.map(|(id, action)| (format!("{r}:id"), id, action, tip)));
             let c = Self::body(&mut x.0, shape, body)?;
             with_body(&mut x.0, c, |a, t, p| text_edit::format_value(a, t, from, until, &f, p)).ok_or("el texto ya no está")?;
             Ok(c)
@@ -125,7 +159,30 @@ impl Editor {
         }
         Ok(())
     }
+    /// On saving: what is no slide and leads to one that is not there, as the button of a master
+    /// that goes to the first one, is written without the link. What it was goes to `aside`.
+    pub(super) fn without_dead_links(&mut self, current: &HashSet<String>, aside: &mut Vec<(String, Option<Change>)>) {
+        let owners: Vec<String> = self.q.names().filter(|n| n.ends_with(".rels")).map(|n| n.trim_end_matches(".rels").replacen("_rels/", "", 1)).collect();
+        for p in owners.into_iter().filter(|p| !current.contains(p) && *p != key(&self.pres_part)) {
+            let rp = key(&rels_path(&p));
+            if !self.q.relationships(&p).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) {
+                continue;
+            }
+            let mut read = |n: &str| self.q.part(n).ok().and_then(|b| Tree::read(&b).ok());
+            let (Some(mut xml), Some(mut rels)) = (read(&p), read(&rp)) else { continue };
+            drop_dead_links(&mut xml, &mut rels, dir_of(&p), current);
+            for (n, t) in [(p, xml), (rp, rels)] {
+                let before = self.q.changes.get(&n).cloned();
+                // A part that is not in the file yet keeps the capitals of its name.
+                let name = before.as_ref().map_or_else(|| n.clone(), |c| c.0.clone());
+                self.q.set(&name, t.write());
+                aside.push((n, before));
+            }
+        }
+    }
 }
+/// A part changed in the package.
+type Change = (String, Option<Arc<Vec<u8>>>);
 /// Takes away the links to slides that are not in `current`. Returns whether there were any.
 pub(super) fn drop_dead_links(xml: &mut Tree, rels: &mut Tree, dir: &str, current: &HashSet<String>) -> bool {
     let dead: Vec<String> = list_rels(rels, dir).into_iter().filter(|(_, r)| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))).map(|r| r.0).collect();
@@ -190,6 +247,12 @@ mod tests {
         assert_eq!(e.link_range(0, body, p(1)), Some((ClickAction::Slide(1), p(0), p(3))));
         assert_eq!(e.link_range(0, body, p(6)), Some((ClickAction::Jump(2), p(4), p(7))));
         assert_eq!(targets(&mut e, 0), [ClickAction::Slide(1), ClickAction::Jump(2)]);
+        // Its tooltip stays when the target changes, and goes when it is emptied.
+        e.link_and_tip(0, id, body, p(0), p(3), Some(&ClickAction::Slide(1)), Some("<uno> & \"dos\"")).unwrap();
+        e.link(0, id, body, p(0), p(3), Some(&ClickAction::Slide(0))).unwrap();
+        assert_eq!((e.link_tip(0, body, p(1)).as_deref(), e.link_tip(0, body, p(5))), (Some("<uno> & \"dos\""), None));
+        e.link_and_tip(0, id, body, p(0), p(3), Some(&ClickAction::Slide(1)), Some(" ")).unwrap();
+        assert_eq!(e.link_tip(0, body, p(1)), None);
         e.link(0, id, body, p(0), p(7), None).unwrap();
         assert_eq!(targets(&mut e, 0), []);
     }

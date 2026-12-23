@@ -2,6 +2,8 @@
 //! the media part (`a:videoFile`/`a:audioFile` and `p14:media`). The editor leaves them as they
 //! are; this finds them, so they can be marked and played, and inserts new ones the same way.
 use super::*;
+use crate::animation::{self, Start};
+use crate::animation_pane as pane;
 
 /// Relationship from a clip's picture to its media part (PowerPoint 2010).
 const MEDIA_REL: &str = "http://schemas.microsoft.com/office/2007/relationships/media";
@@ -17,6 +19,105 @@ pub struct MediaClip {
     /// Part with the media inside the package.
     pub part: String,
     pub video: bool,
+}
+
+/// When a clip starts in the show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MediaStart {
+    /// A click on it: it is always possible, and the only way when nothing else is said.
+    #[default]
+    OnIt,
+    /// By itself, when its slide comes in.
+    Auto,
+    /// Among the slide's effects.
+    Effect(Start),
+}
+/// `numSld` of a sound that goes on until the show ends.
+pub const ALL_SLIDES: u32 = 999;
+
+/// How a clip plays in the show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MediaPlay {
+    pub start: MediaStart,
+    /// Again and again until it is stopped.
+    pub looping: bool,
+    /// Slides it plays on, with its own (1: it stops when the slide goes).
+    pub slides: u32,
+    /// It is not seen on the slide during the show.
+    pub hide: bool,
+}
+impl Default for MediaPlay {
+    fn default() -> Self {
+        MediaPlay { start: MediaStart::OnIt, looping: false, slides: 1, hide: false }
+    }
+}
+
+/// How the clip `spid` (a `cNvPr` id) plays.
+fn play_of(root: &Elem, spid: &str) -> MediaPlay {
+    let start = match pane::plays(root, spid) {
+        None => MediaStart::OnIt,
+        // The first effect plays by itself unless it waits for a click.
+        Some((0, s)) if s != Start::Click => MediaStart::Auto,
+        Some((_, s)) => MediaStart::Effect(s),
+    };
+    let list = root.child("timing").and_then(|t| t.child("tnLst")).and_then(|l| l.child("par")).and_then(animation::children_of);
+    let node = list.and_then(|l| l.elems().find(|e| animation::clip_of(e).as_deref() == Some(spid))).and_then(|e| e.child("cMediaNode"));
+    let Some(m) = node else { return MediaPlay { start, ..Default::default() } };
+    MediaPlay {
+        start,
+        looping: m.child("cTn").and_then(|c| c.attr("repeatCount")).is_some_and(|r| r == "indefinite" || r.parse::<u32>().is_ok_and(|n| n > 1000)),
+        slides: m.attr("numSld").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, ALL_SLIDES),
+        hide: m.attr("showWhenStopped").is_some_and(|v| matches!(v.as_str(), "0" | "false")),
+    }
+}
+/// Writes how the clip `spid` plays, changing only what is different.
+fn set_play(a: &mut Tree, spid: &str, video: bool, p: &MediaPlay, length: u32) -> R<()> {
+    let was = play_of(&a.root, spid);
+    if was == *p {
+        return Ok(());
+    }
+    let pre = a.root.prefix().to_string();
+    if a.root.child_mut("timing").and_then(animation::root_list).is_none() {
+        if a.root.child("timing").is_some_and(|t| t.child("tnLst").is_some()) {
+            return Err("esta diapositiva tiene animaciones que aquí no se saben cambiar".into());
+        }
+        a.root.remove("timing");
+        let t = a.from_text(&format!("<{pre}:timing><{pre}:tnLst><{pre}:par><{pre}:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><{pre}:childTnLst/></{pre}:cTn></{pre}:par></{pre}:tnLst></{pre}:timing>"));
+        ooxml::tree::insert(&mut a.root, t, &["cSld", "clrMapOvr", "transition", "timing", "extLst"]);
+    }
+    // The node first: without it, a list left without effects would go.
+    let n = animation::first_free_id(&a.root)?;
+    let has = a.root.child_mut("timing").and_then(animation::root_list).is_some_and(|l| l.elems().any(|e| animation::clip_of(e).as_deref() == Some(spid)));
+    if !has {
+        let (k, s) = (if video { "video" } else { "audio" }, ooxml::tree::escape(spid));
+        // A sound can be told to stop.
+        let end = if video { String::new() } else { format!("<{pre}:endCondLst><{pre}:cond evt=\"onStopAudio\" delay=\"0\"><{pre}:tgtEl><{pre}:sldTgt/></{pre}:tgtEl></{pre}:cond></{pre}:endCondLst>") };
+        let e = a.from_text(&format!("<{pre}:{k}><{pre}:cMediaNode vol=\"80000\"><{pre}:cTn id=\"{n}\" fill=\"hold\" display=\"0\"><{pre}:stCondLst><{pre}:cond delay=\"indefinite\"/></{pre}:stCondLst>{end}</{pre}:cTn><{pre}:tgtEl><{pre}:spTgt spid=\"{s}\"/></{pre}:tgtEl></{pre}:cMediaNode></{pre}:{k}>"));
+        a.root.child_mut("timing").and_then(animation::root_list).ok_or("no se puede")?.children.push(Child::E(e));
+    }
+    let l = a.root.child_mut("timing").and_then(animation::root_list).ok_or("no se puede")?;
+    let m = l.elems_mut().find(|e| animation::clip_of(e).as_deref() == Some(spid)).and_then(|e| e.child_mut("cMediaNode")).ok_or("no se puede")?;
+    if p.slides != was.slides {
+        match p.slides {
+            0 | 1 => m.remove_attr("numSld"),
+            n => m.set_attr("numSld", &n.min(ALL_SLIDES).to_string()),
+        }
+    }
+    if p.hide != was.hide {
+        if p.hide { m.set_attr("showWhenStopped", "0") } else { m.remove_attr("showWhenStopped") }
+    }
+    if p.looping != was.looping {
+        let c = m.child_mut("cTn").ok_or("no se puede")?;
+        if p.looping { c.set_attr("repeatCount", "indefinite") } else { c.remove_attr("repeatCount") }
+    }
+    if p.start == was.start {
+        return Ok(());
+    }
+    pane::set_plays(a, spid, match p.start {
+        MediaStart::OnIt => None,
+        MediaStart::Auto => Some((Start::AfterPrevious, true)),
+        MediaStart::Effect(s) => Some((s, false)),
+    }, length)
 }
 
 fn emu(e: Option<&Elem>, k: &str) -> f32 {
@@ -69,7 +170,7 @@ impl Editor {
         let pp = self.free_part("ppt/media", "imagen", "png");
         self.q.set(&pp, poster);
         self.added.push((pp.clone(), "image/png".into()));
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(i);
         let k = (sw * 0.6 / size.0.max(1.)).min(sh * 0.6 / size.1.max(1.)).min(1.);
         let (cw, ch) = (size.0 * k, size.1 * k);
         let xf = super::xfrm_xml([(sw - cw) / 2., (sh - ch) / 2., cw, ch]);
@@ -89,6 +190,25 @@ impl Editor {
                 let k = if video { "videoFile" } else { "audioFile" };
                 format!("<{p}:pic><{p}:nvPicPr><{p}:cNvPr id=\"{n}\" name=\"{name}\"><{a}:hlinkClick {r}:id=\"\" action=\"ppaction://media\"/></{p}:cNvPr><{p}:cNvPicPr><{a}:picLocks noChangeAspect=\"1\"/></{p}:cNvPicPr><{p}:nvPr><{a}:{k} {r}:link=\"{link}\"/><{p}:extLst><{p}:ext uri=\"{{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}}\"><p14:media xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" {r}:embed=\"{embed}\"/></{p}:ext></{p}:extLst></{p}:nvPr></{p}:nvPicPr><{p}:blipFill><{a}:blip {r}:embed=\"{img}\"/><{a}:stretch><{a}:fillRect/></{a}:stretch></{p}:blipFill><{p}:spPr>{xf}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom></{p}:spPr></{p}:pic>")
             })
+        })
+    }
+    /// How the clip `shape` of slide `i` plays in the show.
+    pub fn media_play(&mut self, i: usize, shape: u32) -> MediaPlay {
+        let Ok(x) = self.xml(i) else { return Default::default() };
+        let root = &x.0.root;
+        animation::own_ids(root, &[shape]).first().map(|s| play_of(root, s)).unwrap_or_default()
+    }
+    pub fn set_media_play(&mut self, i: usize, shape: u32, p: &MediaPlay) -> R<()> {
+        let clip = self.media(i).into_iter().find(|c| c.shape == shape).ok_or("elige un vídeo o un sonido")?;
+        if self.media_play(i, shape) == *p {
+            return Ok(());
+        }
+        // What comes after it waits this long.
+        let length = self.media_bytes(&clip.part).and_then(|b| super::media_length::of(&b)).unwrap_or(1);
+        self.make(None, |e| {
+            let a = &mut e.touch(i)?.0;
+            let id = animation::own_ids(&a.root, &[shape]).into_iter().next().ok_or("elige un vídeo o un sonido")?;
+            set_play(a, &id, clip.video, p, length)
         })
     }
     /// The bytes of a media part, if it is not too big.
@@ -123,5 +243,74 @@ mod tests {
         // One undo per clip.
         e.undo(false);
         assert_eq!(e.media(0).len(), 1);
+    }
+
+    fn slide(e: &mut Editor) -> String {
+        let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+        String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap()
+    }
+
+    #[test]
+    fn how_a_clip_plays() {
+        use crate::animation::{Call, Effect};
+        let mut e = Editor::blank();
+        let song = e.insert_media(0, b"ID3 a song".to_vec(), "mp3", "audio/mpeg", "song.mp3", b"\x89PNG\r\n\x1a\n".to_vec(), (200., 120.)).unwrap();
+        let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (200., 120.)).unwrap();
+        let shape = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+        assert_eq!(e.media_play(0, song), MediaPlay::default());
+        e.set_effect(0, &[shape], Some((Effect::Fade, false))).unwrap();
+        let all = MediaPlay { start: MediaStart::Auto, looping: true, slides: ALL_SLIDES, hide: true };
+        e.set_media_play(0, song, &all).unwrap();
+        let after = MediaPlay { start: MediaStart::Effect(Start::AfterPrevious), ..Default::default() };
+        e.set_media_play(0, film, &after).unwrap();
+        let mut f = Editor::new(e.bytes().unwrap()).unwrap();
+        let c = f.media(0);
+        assert_eq!((f.media_play(0, c[0].shape), f.media_play(0, c[1].shape)), (all, after));
+        // By itself first, then the click with its effect and the film after it.
+        let s = f.effects(0);
+        assert_eq!(s.iter().map(|c| c.iter().map(|a| a.effect).collect::<Vec<_>>()).collect::<Vec<_>>(), [vec![Effect::Media(Call::Play)], vec![Effect::Fade, Effect::Media(Call::Play)]]);
+        assert_eq!((s[0][0].start, s[1][1].ini_ms), (Start::AfterPrevious, 500));
+        assert!(animation::visible(&s, c[1].shape, 0), "a clip is seen before it plays");
+        let x = slide(&mut f);
+        assert!(x.contains("numSld=\"999\"") && x.contains("showWhenStopped=\"0\"") && x.contains("repeatCount=\"indefinite\"") && x.contains("onStopAudio"), "{x}");
+        assert!(x.contains("evt=\"onBegin\"") && x.contains("cmd=\"playFrom(0.0)\""), "{x}");
+        // Every node has its own number.
+        let ids: Vec<&str> = x.split("<p:cTn id=\"").skip(1).filter_map(|t| t.split('"').next()).collect();
+        assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), ids.len(), "{x}");
+        // Another start moves it; the rest stays.
+        let click = MediaPlay { start: MediaStart::Effect(Start::Click), ..all };
+        f.set_media_play(0, c[0].shape, &click).unwrap();
+        assert_eq!((f.media_play(0, c[0].shape), f.effects(0).len()), (click, 2));
+        f.set_media_play(0, c[0].shape, &MediaPlay::default()).unwrap();
+        assert_eq!((f.media_play(0, c[0].shape), f.effects(0).len()), (MediaPlay::default(), 1));
+        f.undo(false);
+        assert_eq!(f.media_play(0, c[0].shape), click);
+        // Nothing is left of a clip that goes.
+        let ids: Vec<u32> = c.iter().map(|c| c.shape).collect();
+        f.delete_shapes(0, &ids).unwrap();
+        let x = slide(&mut f);
+        assert!(!x.contains("cMediaNode") && !x.contains("p:cmd") && x.contains("presetID=\"10\""), "{x}");
+    }
+
+    #[test]
+    fn what_others_say_of_a_clip_is_kept() {
+        let mut e = Editor::blank();
+        let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (200., 120.)).unwrap();
+        e.set_media_play(0, film, &MediaPlay { looping: true, ..Default::default() }).unwrap();
+        // Muted, full screen and with its volume, as PowerPoint writes it.
+        e.touch(0).unwrap().0.root.walk_mut(&mut |x| {
+            if x.is("video") {
+                x.set_attr("fullScrn", "1");
+            }
+            if x.is("cMediaNode") {
+                x.set_attr("mute", "1");
+                x.set_attr("vol", "35000");
+            }
+        });
+        e.set_media_play(0, film, &MediaPlay { start: MediaStart::Auto, looping: false, slides: 1, hide: true }).unwrap();
+        let x = slide(&mut e);
+        assert!(x.contains("fullScrn=\"1\"") && x.contains("mute=\"1\"") && x.contains("vol=\"35000\"") && !x.contains("repeatCount"), "{x}");
+        // Not a clip, or not there.
+        assert!(e.set_media_play(0, 9999, &MediaPlay::default()).is_err());
     }
 }

@@ -183,15 +183,30 @@ impl Inner {
         let fields = spreadsheet::header_footer::Fields { page: p.number, pages: self.plan.len(), date: &self.date, time: &self.time, file: &self.file, sheet: &h.name };
         // The first one is that of each sheet; even or odd, by its number.
         let (header, footer) = im.header_footer(p.first, p.number);
+        let kind = if p.first && im.first.is_some() { 2 } else { usize::from(im.even.is_some() && p.number.is_multiple_of(2)) };
         let usual = self.workbook.styles.font(self.workbook.styles.style(0)).name.to_string();
         for (s, foot) in [(header, false), (footer, true)] {
             for (k, runs) in spreadsheet::header_footer::printed_runs(s, &fields).into_iter().enumerate() {
-                if runs.iter().all(|r| r.text.trim().is_empty()) {
+                let logo = im.logos.get(spreadsheet::logos::place(kind, foot, k)).filter(|_| runs.iter().any(|r| r.picture));
+                if logo.is_none() && runs.iter().all(|r| r.text.trim().is_empty()) {
                     continue;
                 }
                 // Shaped and by lines: height, width and pieces of each one.
                 let mut lines: Vec<(f32, f32, Vec<_>)> = vec![];
+                // The picture: its line, and how far in it.
+                let mut picture = None;
                 for r in &runs {
+                    if let (true, Some(g)) = (r.picture, logo) {
+                        if lines.is_empty() {
+                            lines.push((0., 0., vec![]));
+                        }
+                        let n = lines.len() - 1;
+                        picture = Some((n, lines[n].1, g));
+                        lines[n].1 += g.size.0;
+                    }
+                    if r.text.is_empty() {
+                        continue;
+                    }
                     let size = r.size.unwrap_or(10.);
                     let face = f.find(r.font.as_deref().unwrap_or(&usual), r.bold, r.italic);
                     for (j, l) in r.text.split('\n').enumerate() {
@@ -208,14 +223,19 @@ impl Inner {
                 }
                 lines.truncate(6);
                 // The header hangs from its margin and the footer stands on its own.
-                let mut y = if foot { im.paper.1 - im.margin[5] - lines.iter().map(|l| l.0 * 1.2).sum::<f32>() } else { im.margin[4] - lines[0].0 * 0.4 };
-                for (height, wide, pieces) in lines {
-                    y += height * 1.2;
+                // A picture stands on the line of the text, and makes room for itself above it.
+                let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.2.size.1 - height * 0.8).max(0.));
+                let mut y = if foot { im.paper.1 - im.margin[5] - lines.iter().enumerate().map(|(n, l)| l.0 * 1.2 + above(n, l.0)).sum::<f32>() } else { im.margin[4] - lines[0].0 * 0.4 };
+                for (n, (height, wide, pieces)) in lines.into_iter().enumerate() {
+                    y += height * 1.2 + above(n, height);
                     let x0 = match k {
                         0 => im.margin[0],
                         1 => (im.paper.0 - wide) / 2.,
                         _ => im.paper.0 - im.margin[1] - wide,
                     };
+                    if let Some((_, x, g)) = picture.filter(|g| g.0 == n) {
+                        page.commands.push(Command::Image { x: x0 + x, y: y - g.size.1, w: g.size.0, h: g.size.1, data: g.data.clone(), clip: [0.; 4] });
+                    }
                     for (x, size, r, shape) in pieces {
                         let (color, x, w) = (r.color.unwrap_or(0), x0 + x, shape.width * size);
                         page.commands.push(Command::Text { x, y, size, color, shape, rotation: 0. });
@@ -316,6 +336,19 @@ mod tests {
             assert!(start.elapsed().as_secs() < 60);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
+    }
+
+    /// With the whole sheet or whole columns selected, only what is written is printed.
+    #[test]
+    fn whole_columns_end_where_the_content_does() {
+        let (l, _) = workbook(vec![(0, 0, "a".into()), (1, 1, "b".into())]);
+        let with = |l: &Workbook, only| SheetPages::new(l.clone(), true, &[0], "x", &AtomicBool::new(false), only);
+        let (rows, cols) = (spreadsheet::MAX_ROWS - 1, spreadsheet::MAX_COLS - 1);
+        for (f1, c1) in [(rows, cols), (rows, 1), (1, cols)] {
+            let p = with(&l, Some(Range { f0: 0, c0: 0, f1, c1 }));
+            assert_eq!(p.inner.plan.iter().map(|p| p.range).collect::<Vec<_>>(), [Range { f0: 0, c0: 0, f1: 1, c1: 1 }]);
+        }
+        assert_eq!(with(&l, Some(Range { f0: 0, c0: 7, f1: rows, c1: 7 })).inner.plan.len(), 0);
     }
 
     /// Across and then down if the sheet says so, and no page for zeros that are not seen.

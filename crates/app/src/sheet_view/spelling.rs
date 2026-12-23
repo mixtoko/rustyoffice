@@ -3,14 +3,14 @@
 //! does not fit is checked in the next frame, so scrolling never waits for it.
 use crate::text::{Line, Run};
 use crate::word_view::spelling::{default_lang, wavy, SharedStr, Verdict};
+use ::spellcheck::FastBuildHasher;
 use render::Command;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hash, Hasher};
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-type FastBuildHasher = BuildHasherDefault<::spellcheck::FastHasher>;
 /// Misspelled words of a text, as byte ranges.
 pub type Marks = Arc<[(u32, u32)]>;
 /// Longest cell text that is checked as you look at it (F7 checks them all).
@@ -191,7 +191,7 @@ pub fn underline_misspelled(er: &SheetMisspellings, m: &Marks, ls: &[Line], runs
                 let (xa, xb) = (xa.min(xb), xa.max(xb));
                 // As the words of the line in a sheet that is mirrored afterwards.
                 let (xa, xb) = if mirrored { (2. * x + l.width - xb, 2. * x + l.width - xa) } else { (xa, xb) };
-                wavy(o, xa, xb, base + t.size * 0.16, px);
+                o.push(wavy(xa, xb, base + t.size * 0.16, px));
                 er.seen.borrow_mut().push(SeenWord { bbox: [xa, base - t.size, xb - xa, t.size * 1.3], row: cell.0, col: cell.1, a: a as u32, b: b as u32 });
             }
         }

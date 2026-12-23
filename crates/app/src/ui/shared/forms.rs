@@ -63,6 +63,9 @@ impl App {
         // A field that is selected ends where the next one can begin.
         e.form_at(e.normalized(v.current_selection()?).0)
     }
+    fn cursor_at(&self, p: document::edit::TextPos) -> bool {
+        matches!(self.view(), Some(View::Word(v)) if v.current_selection() == Some((p, p)))
+    }
     fn forms_only(&self) -> bool {
         matches!(self.view(), Some(View::Word(v)) if v.editor().is_some_and(|e| e.forms_only()))
     }
@@ -127,6 +130,8 @@ impl App {
                 true
             }
             Key::Down if !m.alt => false,
+            // After a field that is not typed in, a space is what follows it.
+            Key::Char(' ') if !only && here.as_ref().is_some_and(|f| self.cursor_at(f.end)) => false,
             Key::Down | Key::Char(' ') => match here.filter(|f| !f.kind.typed() || k == Key::Down) {
                 Some(f) => {
                     self.use_form(&f, self.form_place());
@@ -324,19 +329,25 @@ mod tests {
         b.key(Key::Right, false);
         write(&mut b, " ");
         new(&mut b, New::Check);
-        assert_eq!(text(&b), "N: Ana  ☐ ");
-        // The space bar ticks it, and Tab goes round.
+        assert_eq!(text(&b), "N: Ana  ☐");
+        // Once it is chosen the space bar ticks it, and Tab goes round.
+        b.key(Key::Tab, false);
+        b.key(Key::Tab, false);
         b.key(Key::Char(' '), false);
-        assert_eq!(text(&b), "N: Ana  ☒ ");
+        assert_eq!(text(&b), "N: Ana  ☒");
         b.key(Key::Tab, false);
         write(&mut b, "Eva");
-        assert_eq!(text(&b), "N: Eva  ☒ ");
+        assert_eq!(text(&b), "N: Eva  ☒");
         // A click on it, where it is on the page.
         b.key(Key::Tab, false);
         let Some(View::Word(v)) = b.app.view() else { panic!() };
         let (x, y) = v.cursor_screen().unwrap();
         b.click(x - 4., y);
-        assert_eq!(text(&b), "N: Eva  ☐ ");
+        assert_eq!(text(&b), "N: Eva  ☐");
+        // Right after it, a space is the start of its label.
+        b.key(Key::End, false);
+        write(&mut b, " Sí");
+        assert_eq!(text(&b), "N: Eva  ☐ Sí");
     }
     #[test]
     fn lists_and_dates() {

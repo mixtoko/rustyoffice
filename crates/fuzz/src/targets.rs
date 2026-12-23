@@ -22,17 +22,26 @@ pub enum Target {
     Binary,
     /// WMF, EMF and EMF+ pictures, played to commands and painted.
     Metafile,
+    /// Photos and other pictures as they are put in a document: EXIF orientation, turned upright.
+    Picture,
+    /// Shapes and charts copied in another window.
+    Clipboard,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
     /// Plain text, Markdown and web pages, read as documents and written back.
     Plain,
     /// PDF import of RustyDraw: the file, its pages as an ODG, and that ODG as the editor reads it.
     Pdf,
+    /// Redacted pages: what is under the areas does not change the PDF (`redact.rs`).
+    Redact,
     /// Signed ODF and OOXML packages (XML-DSig, XAdES, certificates) and .p12 files.
     Signatures,
+    /// Somebody typing in a new document of each kind, saved and opened again (`typing.rs`).
+    #[cfg(feature = "typing")]
+    Typing,
 }
 
-pub const ALL: [Target; 11] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf, Target::Pdf, Target::Signatures];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -44,14 +53,19 @@ impl Target {
             Target::Docx => "docx",
             Target::Binary => "binary",
             Target::Metafile => "metafile",
+            Target::Picture => "picture",
+            Target::Clipboard => "clipboard",
             Target::Odf => "odf",
             Target::Plain => "plain",
             Target::Pdf => "pdf",
+            Target::Redact => "redact",
             Target::Signatures => "signatures",
+            #[cfg(feature = "typing")]
+            Target::Typing => "typing",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
-        ALL.into_iter().find(|t| t.name() == n)
+        ALL.iter().copied().find(|t| t.name() == n)
     }
     /// Seconds after which an input counts as a hang. Encrypted files may legitimately ask for
     /// up to ten million rounds of key derivation (the limit of [MS-OFFCRYPTO], and the cap of
@@ -72,15 +86,22 @@ impl Target {
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
+            Target::Picture => seeds::pictures(),
+            Target::Clipboard => seeds::clipboard(),
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
             Target::Pdf => seeds::pdf(),
+            Target::Redact => (0..8u8).map(|k| (0..200).map(|i| (i as u8).wrapping_mul(37 + k * 2).wrapping_add(k)).collect()).collect(),
             Target::Signatures => seeds::signatures(),
+            #[cfg(feature = "typing")]
+            Target::Typing => crate::typing::seeds(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
     fn dict(self) -> &'static [&'static str] {
         match self {
+            #[cfg(feature = "typing")]
+            Target::Typing => &[],
             Target::Svg => &[
                 "M0 0",
                 "M1e308 1e308L-1e308-1e308",
@@ -275,6 +296,20 @@ impl Target {
                 "Table1[[#Totals],[Luz]]",
                 "Table1[#All]",
                 "Table1[[[[[",
+                "[1]Hoja1!A1",
+                "'[2]Hoja 1'!A1:C9",
+                "[1]Hoja1:H!A1",
+                "[99999]H!A1",
+                "[1]!nombre",
+                "of:=['file:///d/o.xlsx'#$Hoja1.A1:.C3]",
+                "of:=[''#$H.A1]",
+                "'file:///d/o.xlsx'#$Hoja1",
+                "file:///d/o.xlsx",
+                "../../o.ods",
+                "http://x.com/o.ods",
+                "\\\\srv\\o.xlsx",
+                "externalLinkPath",
+                "refreshError",
                 "Table1['[']'#'@]",
                 "TableStyleMedium2",
                 "table:display-filter-buttons",
@@ -318,7 +353,12 @@ impl Target {
                 "textButtonPour",
                 "val -99999999999",
             ],
-            Target::Binary | Target::Metafile => &[],
+            Target::Clipboard => &[
+                "c:pt", "c:ptCount", "c:numCache", "c:strCache", "c:f", "c:ser", "c:barChart", "c:pieChart", "c:scatterChart", "c:bubbleChart", "c:surfaceChart", "c:valAx", "c:crossAx", "c:externalData", "c:userShapes",
+                "c:pivotSource", "c:extLst", "mc:AlternateContent", "Sheet1!$A$1:$XFD$1048576", "[1]Hoja!$A$1", "NaN", "INF", "r:id", "r:embed", "rId1",
+            ],
+            Target::Binary | Target::Metafile | Target::Picture => &[],
+            Target::Redact => &[],
             Target::Pdf => &[
                 " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
                 "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
@@ -361,6 +401,10 @@ impl Target {
     }
     /// One mutation, of the kind the input looks like.
     pub fn mutate_once(self, r: &mut Rng, b: &mut Vec<u8>, other: &[u8]) {
+        #[cfg(feature = "typing")]
+        if self == Target::Typing {
+            return crate::typing::mutate(r, b);
+        }
         let zip = b.starts_with(b"PK\x03\x04");
         let cfb = b.starts_with(&binary::CFB_MAGIC);
         let k = r.below(10);
@@ -369,6 +413,7 @@ impl Target {
         }
         match self {
             Target::Svg => mutate::xml(r, b, self.dict()),
+            Target::Redact => mutate::bytes(r, b, other),
             Target::Plain if k < 5 => mutate::xml(r, b, self.dict()),
             Target::Pdf if k < 4 => {
                 // A token of the format somewhere, in place of a few bytes or between them.
@@ -377,6 +422,7 @@ impl Target {
                 let t = r.pick(self.dict()).as_bytes();
                 b.splice(at..cut, t.iter().copied());
             }
+            Target::Clipboard if b.starts_with(mutate::CLIPPED) => mutate::clipped(r, b, other, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
             _ if cfb => mutate::compound(r, b, other, self.dict()),
             _ => mutate::bytes(r, b, other),
@@ -384,19 +430,60 @@ impl Target {
     }
 }
 
-/// What every target keeps between inputs: the fonts (loading them is slow).
-pub struct Runner {
-    fonts: render::Fonts,
+/// The home of who types: neither the settings nor the dictionaries, templates and recovery
+/// copies of whoever runs the fuzzer, nor a way to their desktop.
+#[cfg(feature = "typing")]
+struct Home(std::path::PathBuf);
+#[cfg(feature = "typing")]
+impl Home {
+    fn new() -> Home {
+        // In memory if possible: each document is written to the disk for good.
+        let shm = std::path::PathBuf::from("/dev/shm");
+        let exe = std::env::current_exe().expect("the fuzzer has a path");
+        let base = if shm.is_dir() { &shm } else { exe.parent().unwrap_or(&shm) };
+        let home = base.join(format!("typing-home-{}", std::process::id()));
+        std::fs::create_dir_all(&home).expect("the home is made");
+        for k in ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"] {
+            std::env::set_var(k, &home);
+        }
+        for k in ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "AT_SPI_BUS_ADDRESS"] {
+            std::env::remove_var(k);
+        }
+        // File pickers go through D-Bus, which without an address is looked for in the runtime
+        // folder; the windows already open listen there too.
+        std::env::set_var("XDG_RUNTIME_DIR", &home);
+        std::env::set_var("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}", home.join("no-bus").display()));
+        // Nor is there a browser, a mail program, LibreOffice, a printer or `curl` to be found.
+        std::env::set_var("PATH", home.join("no-programs"));
+        Home(home)
+    }
+}
+#[cfg(feature = "typing")]
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
-impl Default for Runner {
-    fn default() -> Self {
-        Runner { fonts: render::Fonts::default() }
-    }
+/// What every target keeps between inputs: the fonts (loading them is slow).
+#[derive(Default)]
+pub struct Runner {
+    fonts: render::Fonts,
+    #[cfg(feature = "typing")]
+    typist: Option<(rustyoffice::typing::Typist, Home)>,
 }
 
 /// At most this many slides or sheets are looked at one by one.
 const MAX_EACH: usize = 16;
+
+/// What is written must open in other programs. With `from`, only if what it was made from did:
+/// an edited file keeps the parts it brought, good or bad.
+#[track_caller]
+fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
+    if from.is_none_or(|f| testdir::package::problems(f).is_empty()) {
+        testdir::package::check(what, b);
+    }
+}
 
 fn plain(b: &[u8]) -> bool {
     use document::plain::{from_document, to_docx, Format};
@@ -421,6 +508,23 @@ fn pasted(html: &str) {
 }
 /// The same bytes as a CSV: opened as a workbook, and written again.
 fn table(b: &[u8]) {
+    // Imported with options: the types of the columns and the cuts come from the file itself.
+    {
+        use spreadsheet::csv::{self, ColumnKind};
+        let (mut o, _) = csv::detect(b);
+        let at = |i: usize| b.get(i).copied().unwrap_or(0) as usize;
+        o.kinds = (0..6).map(|i| ColumnKind::ALL[at(i) % ColumnKind::ALL.len()]).collect();
+        (o.point, o.join) = (at(6) % 2 == 1, at(7) % 2 == 1);
+        let sample = csv::decode_with(&b[..b.len().min(64 << 10)], o.code);
+        let cuts = csv::suggest_cuts(&sample, 0);
+        for cuts in [None, Some(cuts), Some((0..9).map(|i| at(i) as u32).collect())] {
+            o.cuts = cuts;
+            if let Ok((l, mut e)) = csv::import(b, &o, "t") {
+                let r = e.bytes(&l).map(|_| ());
+                assert!(r.is_ok(), "an imported CSV is not saved: {r:?} {:?} {:?} {:?}", o.cuts, o.kinds, String::from_utf8_lossy(&b[..b.len().min(300)]));
+            }
+        }
+    }
     let text = spreadsheet::csv::decode(b.to_vec());
     let mut l = spreadsheet::csv::read(text, "t".into());
     let mut e = spreadsheet::edit::Editor::from_csv(b.to_vec(), false);
@@ -431,6 +535,13 @@ fn table(b: &[u8]) {
 }
 
 impl Runner {
+    #[cfg(feature = "typing")]
+    fn typing(&mut self, b: &[u8]) -> bool {
+        let Ok(s) = std::str::from_utf8(b) else { return false };
+        let (typist, home) = self.typist.get_or_insert_with(|| (Default::default(), Home::new()));
+        typist.run(s, &home.0)
+    }
+
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
     pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
@@ -442,19 +553,44 @@ impl Runner {
             Target::Docx => self.docx(b),
             Target::Binary => self.binary(b),
             Target::Metafile => self.metafile(b),
+            Target::Picture => picture(b),
+            Target::Clipboard => self.clipboard(b),
             Target::Odf => odf(b),
             Target::Plain => plain(b),
             Target::Pdf => self.pdf(b),
+            Target::Redact => crate::redact::run(b, &mut self.fonts),
             Target::Signatures => signatures(b),
+            #[cfg(feature = "typing")]
+            Target::Typing => self.typing(b),
         }
     }
 
+    /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing.
+    fn clipboard(&mut self, b: &[u8]) -> bool {
+        use presentation::edit::{ClippedChart, Editor};
+        let mut e = Editor::blank();
+        let ok = e.paste_bytes(0, b).is_ok();
+        if ok {
+            let b = e.bytes().expect("what was pasted is saved");
+            whole("shapes pasted", None, &b);
+            let mut q = ooxml::Package::from_bytes(b).expect("and it is a package");
+            let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).expect("that is read");
+        }
+        if let Ok(q) = Editor::clip_as_drawing(b) {
+            shapes_in_a_sheet(&q);
+        }
+        if let Some(c) = ClippedChart::read(b) {
+            chart_everywhere(&c);
+        }
+        ok
+    }
     fn svg(&mut self, b: &[u8]) -> bool {
         // As a picture of a document.
         self.metafile(b);
         let Ok(im) = odf::slides::svg_import::import(b) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
+        whole("SVG to PPTX", None, &pptx.bytes);
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
         e.draw(0, &mut self.fonts).is_ok()
     }
@@ -463,32 +599,46 @@ impl Runner {
         // As the app opens it: with no password, then with the seed's; the pages as an ODG for the editor.
         let installed = |n: &str| n.starts_with("Liberation");
         let o = pdf_import::Options { installed: Some(&installed), ..Default::default() };
+        let mut password = None;
         let doc = match pdf_import::Document::open(b.to_vec(), None) {
             Ok(d) => d,
             Err(pdf_import::Error::Password { .. }) => match pdf_import::Document::open(b.to_vec(), Some(seeds::PDF_PASSWORD)) {
-                Ok(d) => d,
+                Ok(d) => {
+                    password = Some(seeds::PDF_PASSWORD);
+                    d
+                }
                 Err(_) => return false,
             },
             Err(_) => return false,
         };
+        if doc.has_form() {
+            fill_form(b, password);
+        }
         let n = doc.page_count().min(MAX_EACH);
         let c = pdf_import::convert(&doc, 0..n, &o);
         let Ok(pptx) = odf::slides::to_pptx(&c.odg) else { return false };
+        whole("PDF to PPTX", None, &pptx.bytes);
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
+        taken_to_another(&mut e, true);
         e.draw(0, &mut self.fonts).is_ok()
     }
 
     fn slides(&mut self, b: &[u8]) -> bool {
         let pptx = match odf::kind(b) {
             Some(odf::Kind::Presentation | odf::Kind::Drawing) => match odf::slides::to_pptx(b) {
-                Ok(c) => c.bytes,
+                Ok(c) => {
+                    whole("ODP to PPTX", Some(b), &c.bytes);
+                    c.bytes
+                }
                 Err(_) => return false,
             },
             _ => b.to_vec(),
         };
         let Ok(mut q) = Package::from_bytes(pptx.clone()) else { return false };
         let ok = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).is_ok();
+        lighter(&pptx);
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
+            taken_to_another(&mut e, testdir::package::problems(&pptx).is_empty());
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
                 let list = e.animation_list(i);
@@ -516,10 +666,14 @@ impl Runner {
                     e.undo(false);
                 }
             }
-            let _ = e.bytes();
+            if let Ok(b) = e.bytes() {
+                whole("an edited PPTX", Some(&pptx), &b);
+            }
         }
         // Back to ODP: the animations and transitions written from what PPTX says.
-        let _ = odf::slides::from_pptx(&pptx);
+        if let Ok(c) = odf::slides::from_pptx(&pptx) {
+            whole("PPTX to ODP", Some(&pptx), &c.bytes);
+        }
         ok
     }
 
@@ -529,10 +683,22 @@ impl Runner {
         let Ok(n) = q.xml(&part) else { return false };
         let Ok(d) = document::Document::read(&mut q, &part, &n, &mut Default::default()) else { return false };
         let _ = layout::layout(&d, &mut self.fonts);
+        lighter(b);
         // What saving an edited copy does with it.
-        let _ = odf::text::from_docx(b);
+        if let Ok(c) = odf::text::from_docx(b) {
+            whole("DOCX to ODT", Some(b), &c.bytes);
+        }
         if let Ok(r) = odf::text::to_rtf(b, &mut |_, _| None) {
-            let _ = binary::rtf::to_docx(&r.bytes);
+            if let Ok(c) = binary::rtf::to_docx(&r.bytes) {
+                whole("RTF of a DOCX to DOCX", None, &c.bytes);
+            }
+        }
+        if d.linked_boxes {
+            let r = document::redact::redact(&d);
+            let _ = layout::layout(&r.doc, &mut self.fonts);
+            if let Ok(e) = document::edit::Editor::new(b.to_vec()) {
+                linked_boxes(e, b);
+            }
         }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
@@ -543,8 +709,9 @@ impl Runner {
                     let _ = e.remove_named_section(at, &s.name);
                 }
                 let _ = layout::layout_editable(&e.doc, &mut self.fonts);
-                let b = e.bytes().expect("an edited document is saved");
-                document::edit::Editor::new(b).expect("an edited document is read again");
+                let saved = e.bytes().expect("an edited document is saved");
+                whole("an edited DOCX", Some(b), &saved);
+                document::edit::Editor::new(saved).expect("an edited document is read again");
             }
         }
         true
@@ -572,6 +739,7 @@ impl Runner {
         let _ = binary::kind(b);
         if b.starts_with(b"PK") {
             let Ok(c) = binary::xlsb::to_xlsx(b) else { return false };
+            whole("XLSB to XLSX", Some(b), &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
             }
@@ -584,6 +752,7 @@ impl Runner {
         }
         for c in [binary::doc::to_docx(b), binary::rtf::to_docx(b)].into_iter().flatten() {
             ok = true;
+            whole("DOC or RTF to DOCX", None, &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 if let Some((part, n)) = q.primary().ok().and_then(|p| q.xml(&p).ok().map(|n| (p, n))) {
                     let _ = document::Document::read(&mut q, &part, &n, &mut Default::default());
@@ -592,12 +761,14 @@ impl Runner {
         }
         if let Ok(c) = binary::xls::to_xlsx(b) {
             ok = true;
+            whole("XLS to XLSX", None, &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
             }
         }
         if let Ok(c) = binary::ppt::to_pptx(b) {
             ok = true;
+            whole("PPT to PPTX", None, &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {});
             }
@@ -640,6 +811,78 @@ fn signatures(b: &[u8]) -> bool {
             false
         }
     }
+}
+/// The shapes of a slide over the cells of a workbook.
+fn shapes_in_a_sheet(pptx: &[u8]) {
+    use odf::slides::to_sheet::{for_sheet, Reference as From};
+    use spreadsheet::shape_copy::{LooseShape, Reference};
+    let Ok(s) = for_sheet(pptx) else { return };
+    let references = s.references.into_iter().map(|(id, r)| (id, match r {
+        From::Picture(ext, b) => Reference::Picture(ext, b),
+        From::Link(to) => Reference::Link(to),
+    }));
+    let shape = LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) };
+    let mut q = spreadsheet::blank::template("Data");
+    let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).expect("a new workbook is read");
+    let mut e = spreadsheet::edit::Editor::from_package(q).expect("and edited");
+    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape).is_ok() {
+        let b = e.bytes(&l).expect("a workbook with pasted shapes is saved");
+        whole("shapes pasted in a sheet", None, &b);
+    }
+}
+
+/// The chart that arrived, in a sheet and in a document.
+fn chart_everywhere(c: &presentation::edit::ClippedChart) {
+    let mut q = spreadsheet::blank::template("A");
+    let Ok(mut l) = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}) else { return };
+    let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) else { return };
+    let _ = e.copy_of_chart(&mut l, 0, (0, 0), (100., 100.), &c.xml, None);
+    if e.paste_chart(&mut l, 0, (0, 0), (100., 100.), &c.xml, "Data", c.description.as_deref()).is_ok() {
+        let b = e.bytes(&l).expect("a workbook with a pasted chart is saved");
+        whole("a pasted chart", None, &b);
+        let m = spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(b).expect("and it is a package"), &mut |_| {}).expect("that is read");
+        assert_eq!(m.sheets.len(), 2, "with the sheet of its data");
+    }
+}
+
+/// The lighter copy of a document of Office: all of it can be read again.
+fn lighter(b: &[u8]) {
+    let Ok(mut q) = Package::from_bytes(b.to_vec()) else { return };
+    let o = render::lighter::Options { dpi: Some(96), drop_hidden: true };
+    if render::lighter::lighter(&mut q, &o, &[]).is_ok_and(|r| r.changed > 0) {
+        let b = q.write().expect("a lighter copy is written");
+        Package::from_bytes(b).expect("a lighter copy is read");
+    }
+}
+
+/// What inserting a picture does with it, and then drawing it.
+fn picture(b: &[u8]) -> bool {
+    use render::{image_read, orientation};
+    let Some((w, h)) = image_read::dimensions(b) else { return false };
+    let _ = image_read::color_type(b);
+    if w as u64 * h as u64 > render::canvas::MAX_PIXELS {
+        return true;
+    }
+    let o = orientation::of(b);
+    let r = orientation::upright(b.to_vec());
+    if r != b {
+        assert_eq!(orientation::of(&r), 1, "it would be turned again");
+        let size = image_read::dimensions(&r).expect("a turned picture is read");
+        assert_eq!(size, if o > 4 { (h, w) } else { (w, h) });
+        assert!(image_read::decode(&r).is_some(), "a turned picture is decoded");
+    } else {
+        // With other colours, which reads it whole and writes it again.
+        let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
+        let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), look.into());
+        // Cropped in a slide, and then in a lighter copy.
+        let mut e = presentation::edit::Editor::blank();
+        let ext = if b.starts_with(b"\x89PNG") { "png" } else { "jpeg" };
+        if let Ok(id) = e.insert_image(0, b.to_vec(), ext, w, h) {
+            let _ = e.set_crop(0, id, [0.2, 0.1, 0.3, 0.], [10., 10., 100., 50.]);
+            lighter(&e.bytes().expect("a slide with a picture is saved"));
+        }
+    }
+    true
 }
 
 fn encryption(b: &[u8]) -> bool {
@@ -705,12 +948,19 @@ fn odf(b: &[u8]) -> bool {
         for k in 0..3 {
             if let Ok(c) = from(k, b) {
                 ok = true;
-                let _ = to(&c.bytes);
+                whole("OOXML to ODF", Some(b), &c.bytes);
+                if let Some((_, again)) = to(&c.bytes) {
+                    whole("ODF of an OOXML to OOXML", Some(&c.bytes), &again);
+                }
             }
         }
         return ok;
     }
     let Some((k, office)) = to(b) else { return false };
+    whole("ODF to OOXML", Some(b), &office);
+    if odf::text::is_master(b) {
+        chapters(b);
+    }
     let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
     for n in 1..=8 {
         for folder in ["xl", "word", "ppt"] {
@@ -720,8 +970,64 @@ fn odf(b: &[u8]) -> bool {
             }
         }
     }
-    let _ = from(k, &office);
+    if let Ok(c) = from(k, &office) {
+        whole("OOXML of an ODF to ODF", Some(&office), &c.bytes);
+        // The macros of the file go on in the new one, byte by byte: as good as they came.
+        if let Ok(m) = odf::macros::carry(std::io::Cursor::new(b), &c.bytes) {
+            if testdir::package::problems(b).is_empty() {
+                whole("ODF with the macros it had", Some(&c.bytes), &m.bytes);
+            }
+        }
+    }
     true
+}
+
+/// Text boxes that go on in others: unlinked, linked again and taken away one by one.
+fn linked_boxes(mut e: document::edit::Editor, b: &[u8]) {
+    use document::edit::TextPos;
+    let mut boxes = vec![];
+    for s in &e.doc.sections {
+        document::paragraphs(&s.blocks, &mut |p| {
+            for i in 0..p.chunks.len().min(40) as u32 {
+                boxes.extend(e.object_at(TextPos { p: p.id, i }));
+            }
+        });
+    }
+    boxes.truncate(8);
+    let at = (e.start(), e.start());
+    for (k, id) in boxes.iter().enumerate() {
+        let _ = e.box_links(*id);
+        let _ = e.unlink_box(at, *id);
+        if let Some(next) = boxes.get(k + 1) {
+            let _ = e.link_boxes(at, *id, *next);
+        }
+        let _ = e.shape_text(*id);
+    }
+    for id in &boxes {
+        let _ = e.delete_object((e.start(), e.start()), *id);
+    }
+    let saved = e.bytes().expect("an edited document is saved");
+    whole("a DOCX with its boxes edited", Some(b), &saved);
+    document::edit::Editor::new(saved).expect("an edited document is read again");
+}
+
+/// A master document with something in the place of its chapters: another text, and its own.
+fn chapters(b: &[u8]) {
+    let Ok(all) = odf::text::chapters(b) else { return };
+    let found: Vec<bool> = (0..all.len().min(12)).map(|k| k % 3 != 2).collect();
+    let Ok(c) = odf::text::master_to_docx(b, &found) else { return };
+    whole("a master to OOXML", Some(b), &c.bytes);
+    let Ok(mut e) = document::edit::Editor::new(c.bytes.clone()) else { return };
+    let new = document::edit::Editor::blank().bytes().unwrap_or_default();
+    let v = found.iter().enumerate().filter(|x| *x.1).filter_map(|(k, _)| {
+        let b = if k % 2 == 0 { new.clone() } else { c.bytes.clone() };
+        Some((odf::text::chapter_mark(k), Package::from_bytes(b).ok()?))
+    });
+    if e.join_documents(v.collect()).is_ok() {
+        if let Ok(b) = e.bytes() {
+            whole("a master with its chapters", Some(&c.bytes), &b);
+        }
+    }
 }
 
 /// Everything that is done with a chart: draw it, change it and write it.
@@ -743,8 +1049,30 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
     }
 }
 
+/// Whether a sheet names a table, or another part, before its list of them, such as in the text of a
+/// cell: nobody reads it there, and it stays when the table goes.
+fn stray_table(xlsx: &[u8]) -> bool {
+    let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
+    testdir::package::parts(xlsx).is_ok_and(|v| {
+        v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
+            // Nothing among the cells refers to another part.
+            let cells = place(b, b"<sheetData").zip(place(b, b"</sheetData>")).and_then(|(i, j)| b.get(i..j)).unwrap_or_default();
+            place(cells, b"r:id=").is_some() || place(b, b"tablePart ").is_some_and(|i| place(b, b"tableParts").is_none_or(|j| i < j))
+        })
+    })
+}
+/// Saves an edited workbook, and checks it if the one that was opened was `good`.
+#[track_caller]
+fn whole_book(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good: bool) {
+    if let Ok(b) = e.bytes(l) {
+        if good {
+            testdir::package::check("an edited XLSX", &b);
+        }
+    }
+}
+
 /// Clicks on the slicers, changes what they filter and removes them.
-fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
+fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     for i in 0..l.sheets.len().min(3) {
         let list: Vec<usize> = (0..l.sheets[i].objects.len()).filter(|o| l.slicer(i, *o).is_some()).take(6).collect();
         if list.is_empty() {
@@ -758,20 +1086,83 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
             let _ = e.choose_slicer(&mut l, i, *o, 0, false);
             let _ = e.choose_slicer(&mut l, i, *o, 1, true);
             let _ = e.clear_slicer(&mut l, i, *o);
+            for level in spreadsheet::timelines::LEVELS {
+                let _ = e.time_level(&mut l, i, *o, level);
+                let steps = l.slicer(i, *o).map(|s| s.periods().0).unwrap_or_default();
+                if let Some(p) = steps.get(steps.len() / 2) {
+                    let _ = e.choose_span(&mut l, i, *o, Some(p.span), level == spreadsheet::timelines::Level::Days);
+                }
+            }
         }
         let _ = e.insert(&mut l, i, spreadsheet::edit::Axis2::Columns, 1, -1);
-        let _ = e.bytes(&l);
+        whole_book(e, &l, good);
         for o in list.iter().rev() {
             let _ = e.remove_object(&mut l, i, *o);
         }
-        let _ = e.bytes(&l);
+        whole_book(e, &l, good);
     }
 }
+
+/// Refreshes the pivot tables, changes the groups of their fields and undoes it.
+fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
+    for i in 0..l.sheets.len().min(3) {
+        for k in 0..l.sheets[i].pivots().len().min(3) {
+            let Ok(d) = e.read_pivot(&l, i, k) else { continue };
+            let _ = e.refresh_pivot(&mut l, i, k);
+            whole_book(e, &l, good);
+            let mut n = d.clone();
+            for field in d.rows.iter().chain(&d.columns).take(4) {
+                n.order.insert(*field, spreadsheet::pivot::Order { descending: field % 2 == 0, by: (field % 3 > 0).then_some(0) });
+                n.top.insert(*field, spreadsheet::pivot::Top { count: 2, smallest: field % 2 == 1, by: 0 });
+            }
+            n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
+            let _ = e.change_pivot(&mut l, i, k, &n);
+            whole_book(e, &l, good);
+            let mut n = d.clone();
+            let names = spreadsheet::pivot::fields(&l, &d);
+            let quoted = |k: usize| names.get(k).map_or("1".into(), |n| format!("'{}'", n.replace('\'', "''")));
+            let made = n.set_calculated(&l, None, "Nuevo campo", &format!("={}/(1+{})", quoted(0), quoted(names.len() - 1)), ooxml::regional::current());
+            if let Ok(f) = made {
+                n.values.push(spreadsheet::pivot::Data::new(f, spreadsheet::pivot::Function::Sum));
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                whole_book(e, &l, good);
+            }
+            for f in 0..names.len().min(40) {
+                let _ = d.calculated_text(&l, f, ooxml::regional::current());
+            }
+            for field in 0..names.len().min(6) {
+                let mut n = d.clone();
+                n.ungroup(&l, field);
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                let column = n.column(field);
+                let done = match n.groupable(&l, column) {
+                    Some((true, ..)) => n.group_dates(&l, column, &ooxml::groups::UNITS.iter().map(|u| u.0).skip(field % 3).step_by(2).collect(), None, None, 1.),
+                    Some((false, min, max)) => n.group_numbers(&l, column, None, None, (max - min) / 7.),
+                    None => continue,
+                };
+                if done.is_ok() {
+                    let _ = e.change_pivot(&mut l, i, k, &n);
+                    whole_book(e, &l, good);
+                }
+            }
+            while e.undo(&mut l, false).is_some() {}
+            whole_book(e, &l, good);
+        }
+    }
+}
+
+/// Cells of a workbook that is only read.
+const MAX_CELLS: usize = 1 << 19;
+/// Controls of a workbook that is changed: each change goes through all of them, and there are many.
+const MAX_CONTROLS: usize = 1000;
 
 fn sheets(b: &[u8]) -> bool {
     let xlsx = match odf::kind(b) {
         Some(odf::Kind::Sheet) => match odf::sheets::to_xlsx(b) {
-            Ok(c) => c.bytes,
+            Ok(c) => {
+                whole("ODS to XLSX", Some(b), &c.bytes);
+                c.bytes
+            }
             Err(_) => return false,
         },
         _ => b.to_vec(),
@@ -785,11 +1176,69 @@ fn sheets(b: &[u8]) -> bool {
             }
         }
     }
+    // A million rows with a formula take a second for each of the things done below: it is not
+    // what is looked for here.
+    if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {
+        return true;
+    }
+    let good = testdir::package::problems(&xlsx).is_empty() && !stray_table(&xlsx);
     // Saving: styles and panes are written back from what was read.
     if let Ok(q) = Package::from_bytes(xlsx.clone()) {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
+            whole_book(&mut e, &l, good);
+            slicers(&mut e, l.clone(), good);
+        }
+    }
+    // A click on each control, and all of them saved.
+    if (1..=MAX_CONTROLS).contains(&l.sheets.iter().map(|h| h.controls.len()).sum::<usize>()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            let mut l = l.clone();
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                for (k, c) in l.sheets[i].controls.clone().iter().enumerate().take(20) {
+                    let _ = (spreadsheet::controls::place(&l.sheets[i], c), l.control_items(i, c, l.control_choice(i, c), 20), l.control_number(i, c));
+                    let _ = e.press_control(&mut l, i, k);
+                    let _ = e.set_control(&mut l, i, k, k as i64);
+                }
+            }
             let _ = e.bytes(&l);
-            slicers(&mut e, l.clone());
+            // Rows and columns through them, their sheet with another name, and one more, changed
+            // and removed.
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                use spreadsheet::edit::Axis2;
+                let _ = (e.insert(&mut l, i, Axis2::Rows, 2, 3), e.insert(&mut l, i, Axis2::Columns, 1, -1), e.insert(&mut l, i, Axis2::Rows, 1, -2));
+                let _ = e.rename(&mut l, i, &format!("Otra {i}"));
+                let kinds = spreadsheet::controls::KINDS;
+                let mut c = spreadsheet::controls::Control { kind: kinds[i % kinds.len()], link: "$A$1".into(), text: "<a> &".into(), anchor: [0, 1, 2, 3, 2, 1, 5, 3], ..Default::default() };
+                if let Ok(k) = e.insert_control(&mut l, i, c.clone()) {
+                    c.source = "$B$1:$B$9".into();
+                    let _ = (e.change_control(&mut l, i, k, &c), e.remove_control(&mut l, i, 0));
+                }
+            }
+            if let Ok(b) = e.bytes(&l) {
+                let _ = Package::from_bytes(b).ok().map(|mut q| spreadsheet::Workbook::from_package(&mut q, &mut |_| {}));
+            }
+        }
+    }
+    // The links to other workbooks: as if they led to this one, somewhere else, and broken.
+    if !l.books.is_empty() {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            let mut l = l.clone();
+            let _ = (l.far_uses(), l.far_waiting());
+            for k in 0..l.books.list.len().min(MAX_EACH) {
+                let _ = l.books.path_text(k);
+                if let Ok(t) = l.asked_of(k).take(&l) {
+                    let _ = e.update_books(&mut l, vec![(k, (k == 1).then(|| "/x/y.xlsx".into()), t)]);
+                }
+            }
+            e.place_books(&mut l, std::path::Path::new("/a/b"));
+            let _ = e.bytes(&l);
+            let _ = e.break_book(&mut l, 0);
+            let _ = e.bytes(&l);
+        }
+    }
+    if l.sheets.iter().any(|h| !h.pivots().is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            pivots(&mut e, l.clone(), good);
         }
     }
     // The tables, as Table Design and their filter buttons change them.
@@ -807,9 +1256,53 @@ fn sheets(b: &[u8]) -> bool {
                     let _ = e.table_to_range(&mut l, i, 0);
                 }
             }
-            let _ = e.bytes(&l);
+            whole_book(&mut e, &l, good);
         }
     }
-    let _ = odf::sheets::from_xlsx(&xlsx);
+    if let Ok(c) = odf::sheets::from_xlsx(&xlsx) {
+        whole("XLSX to ODS", Some(&xlsx), &c.bytes);
+    }
     true
+}
+
+/// Fills in the first fields of a form, all at once and as whoever writes in them would.
+/// A slide or page taken to another file twice, which is then saved and opened.
+fn taken_to_another(from: &mut presentation::edit::Editor, good: bool) {
+    let mut e = presentation::edit::Editor::blank();
+    e.own_sizes = true;
+    if e.import_slides(from, &[0], 1, true).is_err() {
+        return;
+    }
+    let _ = e.import_slides(from, &[0], 2, true);
+    let n = e.num();
+    if let Ok(b) = e.bytes() {
+        if good {
+            testdir::package::check("slides taken to another file", &b);
+        }
+        let again = presentation::edit::Editor::new(b).expect("a file with slides of another cannot be opened");
+        assert_eq!(again.num(), n);
+    }
+}
+
+fn fill_form(b: &[u8], password: Option<&str>) {
+    use pdf_import::forms::{self, Kind, Value};
+    let Ok(form) = forms::read(b, password) else { return };
+    let changes: Vec<(u32, Value)> = form.fields.iter().filter(|f| !f.read_only).take(MAX_EACH).map(|f| (f.id, match &f.kind {
+        Kind::Text { most, .. } => Value::Text("Ada (ñ) Ω".chars().take(most.unwrap_or(9)).collect()),
+        Kind::Check => Value::On(f.value != Value::On(true)),
+        Kind::Radio { options, .. } | Kind::List { options, .. } => Value::Chosen(options.iter().enumerate().last().map(|x| x.0).into_iter().collect()),
+    })).collect();
+    let shapes = |s: &str, _: pdf_import::field_look::Face| Some((s.chars().count() as f64 / 2., "0 0 m 0.4 0 l 0.4 0.7 l h\n".to_string()));
+    if let Ok(out) = forms::fill(b, password, &changes, &shapes) {
+        assert!(out.starts_with(b), "filling in a form changed the file it had");
+        assert!(!form.forbidden, "filling in a form that may not be");
+        // Comparing is reading it all twice: only the small ones.
+        if b.len() < 1 << 16 {
+            if let Err(e) = pdf_import::check_kept(b, &out, password) {
+                panic!("filling in a form: {e}");
+            }
+        }
+        // What was filled in can be filled in again.
+        assert!(forms::fill(&out, password, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
+    }
 }

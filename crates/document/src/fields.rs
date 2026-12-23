@@ -1,6 +1,7 @@
 //! Fields whose value is worked out when the document is shown or printed, not taken from what
 //! was saved: date, time, author, title, subject and file name.
-use ooxml::regional::{Conventions, Regional};
+use ooxml::custom::{self, Kind, Property, Variable};
+use ooxml::regional::{Conventions, Language, Regional};
 use std::sync::Arc;
 
 /// A field that is updated by itself.
@@ -15,6 +16,11 @@ pub enum LiveField {
     FileName { path: bool },
     /// `STYLEREF`: the text of the heading of the page, or of the last one before it.
     StyleRef(StyleRef),
+    /// `DOCPROPERTY`: a property the document makes up for itself, or one of the usual ones.
+    Property(String),
+    /// `DOCVARIABLE`: a variable of the document, OpenDocument's user field. `formatted` with a
+    /// picture (`\#`, `\@`).
+    Variable { name: String, formatted: bool },
 }
 
 /// The paragraphs a `STYLEREF` looks for.
@@ -70,6 +76,62 @@ pub struct FieldData {
     pub author: String,
     /// Full path of the file, once it is known.
     pub path: Option<Arc<str>>,
+    /// Its own properties and its variables, if some field shows them.
+    pub custom: Arc<Custom>,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Custom {
+    pub properties: Vec<Property>,
+    pub variables: Vec<Variable>,
+}
+impl Custom {
+    /// From the package of a document whose main part is `part`.
+    pub fn read(q: &mut ooxml::Package, part: &str) -> Custom {
+        let settings = q.relationships(part).into_values().find(|r| r.kind == "settings" && !r.external);
+        let variables = settings.and_then(|r| q.xml(&r.target).ok()).map(|n| custom::variables(&n)).unwrap_or_default();
+        Custom { properties: custom::read(q), variables }
+    }
+}
+impl FieldData {
+    /// The text a property shows; `cached` is the one the file had.
+    fn property(&self, name: &str, cached: &str, language: &str) -> Option<String> {
+        let Some(p) = self.custom.properties.iter().find(|p| custom::same(&p.name, name)) else {
+            let v = match name.to_lowercase().as_str() {
+                "title" => &self.title,
+                "subject" => &self.subject,
+                "author" => &self.author,
+                _ => return None,
+            };
+            return (!v.trim().is_empty()).then(|| v.clone());
+        };
+        let had = !cached.trim().is_empty();
+        Some(match p.kind {
+            Kind::Text => p.value.clone(),
+            Kind::Number => {
+                let v = p.value.trim();
+                // With the format it had, if it is the same number.
+                if had && ooxml::word_fields::parse_number(cached) == v.parse().ok() {
+                    return Some(cached.into());
+                }
+                v.replace('.', &names(language).decimal.to_string())
+            }
+            // Each program writes these its own way.
+            Kind::YesNo | Kind::Date if had => cached.into(),
+            Kind::YesNo => if p.value == "true" { "Y" } else { "N" }.into(),
+            Kind::Date => {
+                let (y, m, d) = custom::date(&p.value)?;
+                format_date(days(y, m, d)? * 86_400, &default_picture(language, false), language)
+            }
+        })
+    }
+    /// What `DOCPROPERTY` or `DOCVARIABLE` gives, without looking at what it showed.
+    pub fn of(&self, instr: &str, language: &str) -> Option<String> {
+        match parse(instr)? {
+            LiveField::Property(n) => self.property(&n, "", language),
+            LiveField::Variable { name, .. } => custom::find(&self.custom.variables, &name).map(|v| v.compared().into()),
+            _ => None,
+        }
+    }
 }
 
 /// The live field of an instruction (`DATE \@ "dd/MM/yyyy"`), if it is one.
@@ -88,6 +150,14 @@ pub fn parse(instr: &str) -> Option<LiveField> {
         "AUTHOR" => LiveField::Author,
         "TITLE" => LiveField::Title,
         "SUBJECT" => LiveField::Subject,
+        "DOCPROPERTY" | "DOCVARIABLE" => {
+            let n = ooxml::word_fields::words(t).into_iter().nth(1).filter(|n| !n.starts_with('\\'))?;
+            let n = custom::name(&n);
+            if n.is_empty() {
+                return None;
+            }
+            if name == "DOCPROPERTY" { LiveField::Property(n) } else { LiveField::Variable { name: n, formatted: t.contains("\\#") || t.contains("\\@") } }
+        }
         "STYLEREF" => LiveField::StyleRef(StyleRef::parse(t)?),
         "FILENAME" => LiveField::FileName { path: t.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\p")) },
         _ => return None,
@@ -121,9 +191,7 @@ impl Field {
         let or_cached = |s: &str| if s.trim().is_empty() { self.cached.clone() } else { s.to_string() };
         let s = match &self.kind {
             LiveField::Date { picture, time } => {
-                let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_secs()) as i64;
-                let p = picture.clone().unwrap_or_else(|| default_picture(language, *time));
-                format_date(secs + ooxml::local_utc_offset(secs), &p, language)
+                now_as(&picture.clone().unwrap_or_else(|| default_picture(language, *time)), language)
             }
             LiveField::Author => or_cached(&d.author),
             LiveField::Title => or_cached(&d.title),
@@ -134,6 +202,13 @@ impl Field {
                 None => self.cached.clone(),
             },
             LiveField::StyleRef(_) => return self.cached.clone(),
+            LiveField::Property(n) => d.property(n, &self.cached, language).unwrap_or_else(|| self.cached.clone()),
+            LiveField::Variable { name, formatted } => match custom::find(&d.custom.variables, name) {
+                // Written in its format, which changing the value takes away.
+                Some(v) if (*formatted || v.typed.is_some()) && !self.cached.trim().is_empty() => self.cached.clone(),
+                Some(v) => v.value.clone(),
+                None => self.cached.clone(),
+            },
         };
         self.with_case(s)
     }
@@ -169,6 +244,44 @@ fn default_picture(language: &str, time: bool) -> String {
     }
 }
 
+/// The forms a date is usually written in a language, as Word's pictures, the short one first.
+pub fn date_pictures(language: &str) -> Vec<String> {
+    // What Calc has quoted with `"` and its months in lower case.
+    let word = |s: &str| s.replace('m', "M").replace('"', "'");
+    let cv = names(language);
+    let (short, long) = (word(cv.short_date), word(cv.long_date));
+    let month_first = long.starts_with('M');
+    let year_first = long.starts_with('y');
+    let with_weekday = match cv.language {
+        _ if year_first => format!("{long}, dddd"),
+        Language::Fr | Language::It | Language::Nl => format!("dddd {long}"),
+        _ => format!("dddd, {long}"),
+    };
+    let month_and_year = match cv.language {
+        Language::Eu => "yyyy'(e)ko 'MMMM".into(),
+        _ if long.contains("' de 'yyyy") => "MMMM' de 'yyyy".to_string(),
+        _ => "MMMM yyyy".into(),
+    };
+    let abbreviated = if month_first { "MMM d, yyyy" } else if year_first { "yyyy MMM d" } else { "d MMM yyyy" };
+    let time = if language.to_ascii_lowercase().replace('_', "-") == "en-us" { "h:mm am/pm" } else { "H:mm" };
+    let day_and_month = match &long {
+        l if year_first => l.split_once("'M").map_or_else(|| "MMMM d".into(), |x| format!("M{}", x.1)),
+        l => l.trim_end_matches('y').trim_end_matches(' ').trim_end_matches(',').trim_end_matches("' de '").to_string(),
+    };
+    let mut v: Vec<String> = vec![];
+    for p in [short.clone(), short.replace("yyyy", "yy"), long, with_weekday, day_and_month, month_and_year, abbreviated.into(), "yyyy-MM-dd".into(), format!("{short} {time}")] {
+        if !v.contains(&p) {
+            v.push(p);
+        }
+    }
+    v
+}
+/// The date and time of now in one of those forms.
+pub fn now_as(picture: &str, language: &str) -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_secs()) as i64;
+    format_date(secs + ooxml::local_utc_offset(secs), picture, language)
+}
+
 /// Local seconds since 1970 as Word's date picture says: `d dd ddd dddd M MM MMM MMMM yy yyyy
 /// h hh H HH m mm s ss am/pm AM/PM` and literal text between quotes.
 pub fn format_date(local: i64, picture: &str, language: &str) -> String {
@@ -202,12 +315,20 @@ pub fn format_date(local: i64, picture: &str, language: &str) -> String {
                 3 => cv.days_short[from_sunday].to_string(),
                 _ => cv.days[from_sunday].to_string(),
             }),
-            'M' => out.push_str(&match n {
-                1 => month.to_string(),
-                2 => format!("{month:02}"),
-                3 => cv.months_short[(month - 1) as usize].to_string(),
-                _ => month_name(&c, i).to_string(),
-            }),
+            'M' => {
+                let m = match n {
+                    1 => month.to_string(),
+                    2 => format!("{month:02}"),
+                    3 => cv.months_short[(month - 1) as usize].to_string(),
+                    _ => month_name(&c, i).to_string(),
+                };
+                // «22 d'abril».
+                if cv.language == Language::Ca && n > 3 && out.ends_with(" de ") && m.starts_with(['a', 'o']) {
+                    out.truncate(out.len() - 2);
+                    out.push('\'');
+                }
+                out.push_str(&m);
+            }
             'y' | 'Y' => out.push_str(&if n <= 2 { format!("{:02}", year.rem_euclid(100)) } else { format!("{year:04}") }),
             'h' | 'H' => {
                 let h = if ch == 'h' || ampm { (hour + 11) % 12 + 1 } else { hour };
@@ -301,6 +422,20 @@ mod tests {
         assert_eq!(format_date(t, "MMMM", "ja-JP"), "December");
         assert_eq!((default_picture("de-DE", false), default_picture("en-US", false), default_picture("ja", false)), ("dd.MM.yyyy".into(), "M/d/yyyy".into(), "dd/MM/yyyy".into()));
         assert_eq!(format_date(t, "h:mm AM/PM", "en-US"), "2:05 PM");
+    }
+    #[test]
+    fn the_usual_forms_of_a_date() {
+        // 22-12-2026, a Tuesday, at 9:05.
+        let t = 20_809 * 86_400 + 9 * 3600 + 5 * 60;
+        let all = |l: &str| date_pictures(l).iter().map(|p| format_date(t, p, l)).collect::<Vec<_>>().join(" | ");
+        assert_eq!(all("es-ES"), "22/12/2026 | 22/12/26 | 22 de diciembre de 2026 | martes, 22 de diciembre de 2026 | 22 de diciembre | diciembre de 2026 | 22 dic 2026 | 2026-12-22 | 22/12/2026 9:05");
+        assert_eq!(all("en-US"), "12/22/2026 | 12/22/26 | December 22, 2026 | Tuesday, December 22, 2026 | December 22 | December 2026 | Dec 22, 2026 | 2026-12-22 | 12/22/2026 9:05 am");
+        assert_eq!(all("de-DE"), "22.12.2026 | 22.12.26 | 22. Dezember 2026 | Dienstag, 22. Dezember 2026 | 22. Dezember | Dezember 2026 | 22 Dez 2026 | 2026-12-22 | 22.12.2026 9:05");
+        assert_eq!(all("fr-FR"), "22/12/2026 | 22/12/26 | 22 décembre 2026 | mardi 22 décembre 2026 | 22 décembre | décembre 2026 | 22 déc. 2026 | 2026-12-22 | 22/12/2026 9:05");
+        assert_eq!(all("pl-PL"), "22.12.2026 | 22.12.26 | 22 grudnia 2026 | wtorek, 22 grudnia 2026 | 22 grudnia | grudzień 2026 | 22 gru 2026 | 2026-12-22 | 22.12.2026 9:05");
+        assert_eq!(all("eu-ES"), "2026/12/22 | 26/12/22 | 2026(e)ko abenduaren 22(a) | 2026(e)ko abenduaren 22(a), asteartea | abenduaren 22(a) | 2026(e)ko abendua | 2026 abe. 22 | 2026-12-22 | 2026/12/22 9:05");
+        let april = days(2026, 4, 3).unwrap() * 86_400;
+        assert_eq!((format_date(april, "d' de 'MMMM' de 'yyyy", "ca-ES"), format_date(t, "d' de 'MMMM", "ca-ES")), ("3 d'abril de 2026".into(), "22 de desembre".into()));
     }
     #[test]
     fn days_there_and_back() {

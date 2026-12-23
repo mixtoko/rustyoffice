@@ -1,7 +1,8 @@
 //! Paragraphs of the texts of shapes: line spacing, space before and after, indents, bullets and
 //! numbers to choose, superscript and subscript.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
-use super::objects::{cm, from_cm, obj, trim, OpO};
+use super::super::measures;
+use super::objects::{cm, obj, trim, OpO};
 use super::*;
 use presentation::edit::{NUMBERS, SIGNS};
 use presentation::{ParaInfo, Spacing};
@@ -131,7 +132,7 @@ impl Content for Paragraph {
             }
             Act::Choose(FIRST, k) => {
                 if self.first == 0 && k > 0 {
-                    d.set(FIRST_VALUE, "0,63");
+                    d.set(FIRST_VALUE, &cm(0.63 * measures::CM));
                 }
                 self.first = k as usize;
             }
@@ -142,6 +143,7 @@ impl Content for Paragraph {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let changed = |id: u8| !self.was.iter().any(|w| w.0 == id && w.1 == d.text(id).trim());
         let value = |id: u8, max: f64| number(d.text(id)).filter(|v| (0.0..=max).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), 0, trim(max as f32)));
+        let length = |id: u8| measures::between(d.text(id), 0. ..=100. * measures::CM);
         let mut v = vec![];
         // The list first: it sets indents of its own, which the ones written here change.
         if self.list != self.before.2 || self.list > SIGNS.len() && changed(START) {
@@ -165,9 +167,9 @@ impl Content for Paragraph {
         if line.is_some() || before.is_some() || after.is_some() {
             v.push(ParaFormat::Spacing { line, before, after });
         }
-        let left = if changed(LEFT) { Some(from_cm(value(LEFT, 100.)?)) } else { None };
+        let left = if changed(LEFT) { Some(length(LEFT)?) } else { None };
         let first = if self.first != self.before.1 || self.first > 0 && changed(FIRST_VALUE) {
-            let x = from_cm(value(FIRST_VALUE, 100.)?);
+            let x = length(FIRST_VALUE)?;
             Some([0., x, -x][self.first % 3])
         } else {
             None
@@ -224,6 +226,57 @@ mod tests {
         b.paint();
         let p = b.app.slides().unwrap().current_paragraph().unwrap();
         assert!(p.bullet == 0 && p.before != Spacing::Points(6.));
+    }
+    #[test]
+    fn the_buttons_of_the_direction_only_with_text_to_the_left() {
+        let mut b = bench();
+        let rtl = |b: &mut Bench| {
+            b.paint();
+            b.app.slides().unwrap().appearance().rtl
+        };
+        assert_eq!(rtl(&mut b), None);
+        b.app.make(Action::WriterLayout(crate::ui::writer_layout::Am::Direction(true)));
+        assert_eq!(rtl(&mut b), Some(true));
+        b.app.make(Action::WriterLayout(crate::ui::writer_layout::Am::Direction(false)));
+        assert_eq!(rtl(&mut b), None);
+        b.app.make(Action::All);
+        b.write("\u{5e9}\u{5dc}\u{5d5}\u{5dd}");
+        assert_eq!(rtl(&mut b), Some(false));
+    }
+    #[test]
+    fn the_cursor_in_text_from_right_to_left() {
+        let mut b = bench();
+        b.app.make(Action::All);
+        // Two words of four letters.
+        b.write("\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{5e2}\u{5d5}\u{5dc}\u{5dd}");
+        let place = |b: &mut Bench, i: usize| {
+            b.paint();
+            let tv = b.app.slides().unwrap().current_text_view().unwrap();
+            super::super::paint::cursor_pos(tv, BodyPos { p: 0, i }).unwrap().0
+        };
+        for rtl in [false, true] {
+            b.app.make(Action::WriterLayout(crate::ui::writer_layout::Am::Direction(rtl)));
+            // Each letter further to the left than the one before.
+            let xs: Vec<f32> = [0, 2, 4, 6, 8, 9, 11, 13, 15, 17].map(|i| place(&mut b, i)).to_vec();
+            assert!(xs.windows(2).all(|x| x[0] > x[1] + 0.5), "{rtl} {xs:?}");
+            // A click at each place, and past both ends, goes to it.
+            let v = b.app.slides().unwrap();
+            let (id, h) = (v.text.as_ref().unwrap().shape, v.current_text_view().unwrap().checkpoints[0].clone());
+            let y = h.y + h.h / 2.;
+            for (i, x) in [0, 2, 4, 6, 8, 9, 11, 13, 15, 17].into_iter().zip(&xs).skip(1).take(8) {
+                assert_eq!(v.pos_at(id, *x, y).i, i, "{rtl} {xs:?}");
+            }
+            let ends = [v.pos_at(id, xs[9] - 30., y).i, v.pos_at(id, xs[0] + 30., y).i];
+            assert_eq!(ends, if rtl { [17, 0] } else { [0, 17] });
+        }
+        // What is chosen is marked from its left.
+        b.app.make(Action::All);
+        let mut o = vec![];
+        let v = b.app.slides().unwrap();
+        let f = v.shape(v.text.as_ref().unwrap().shape).unwrap().clone();
+        v.text_marks(&mut o, &f);
+        let marks: Vec<f32> = o.iter().filter_map(|c| if let render::Command::Overlay { w, .. } = c { Some(*w) } else { None }).collect();
+        assert!(!marks.is_empty() && marks.iter().all(|w| *w > 0.), "{marks:?}");
     }
     #[test]
     fn superscript_with_the_keyboard() {

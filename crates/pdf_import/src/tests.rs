@@ -638,70 +638,90 @@ fn sized_pdf(pages: &[(&str, f64, f64)]) -> Vec<u8> {
 fn pages_of(pages: &[(&str, f64, f64)]) -> Converted {
     to_odg(sized_pdf(pages), None, &Options::default()).unwrap()
 }
-/// Size of the drawing and place of the square of each page.
-fn placed(c: &Converted) -> (String, Vec<String>) {
-    let s = part(&c.odg, "styles.xml");
-    let size = s.split("fo:page-width=\"").nth(1).unwrap().split("/>").next().unwrap().replace("\" fo:page-height=\"", " ").replace('"', "");
-    let x = content_of(&c.odg);
-    let at = |s: &str, k: &str| s.split(&format!("svg:{k}=\"")).nth(1).unwrap().split('"').next().unwrap().to_string();
-    let squares = x.split("<draw:rect ").skip(1).map(|r| ["x", "y", "width", "height"].map(|k| at(r, k)).join(" ")).collect();
-    (size, squares)
+/// Size of each page and place of its square.
+fn placed(c: &Converted) -> Vec<(String, String)> {
+    let (s, x) = (part(&c.odg, "styles.xml"), content_of(&c.odg));
+    let at = |s: &str, k: &str| s.split(&format!("{k}=\"")).nth(1).unwrap().split('"').next().unwrap().to_string();
+    let page = |p: &str| {
+        let m = at(p, "draw:master-page-name");
+        let l = at(s.split(&format!("<style:master-page style:name=\"{m}\"")).nth(1).unwrap(), "style:page-layout-name");
+        let l = s.split(&format!("<style:page-layout style:name=\"{l}\"")).nth(1).unwrap();
+        (format!("{} {}", at(l, "fo:page-width"), at(l, "fo:page-height")), ["svg:x", "svg:y", "svg:width", "svg:height"].map(|k| at(p, k)).join(" "))
+    };
+    x.split("<draw:page ").skip(1).map(page).collect()
 }
-const DIFFER: &str = "las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor";
+fn is(size: &str, square: &str) -> (String, String) {
+    (size.into(), square.into())
+}
 const OVERSIZE: &str = "alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera";
 
 #[test]
-fn pages_of_different_sizes_take_the_largest() {
-    // Portrait and landscape: the widest and the tallest, each page from its top left corner.
-    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 842 595]", 842., 0.)]);
-    assert_eq!(placed(&c), ("842pt 842pt".into(), vec!["585pt 832pt 10pt 10pt".into(), "832pt 585pt 10pt 10pt".into()]));
-    assert_eq!(c.warnings, [DIFFER]);
+fn each_page_keeps_its_size() {
+    let v = [("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 842 595]", 842., 0.), ("/MediaBox[0 0 595 842]", 595., 0.)];
+    let c = pages_of(&v);
+    let (tall, wide) = (is("595pt 842pt", "585pt 832pt 10pt 10pt"), is("842pt 595pt", "832pt 585pt 10pt 10pt"));
+    assert_eq!(placed(&c), [tall.clone(), wide, tall.clone()]);
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    // One master, repeated for the other size, and the pages come out of the editor's PPTX as they were.
+    assert_eq!(part(&c.odg, "styles.xml").matches("<style:master-page ").count(), 2);
     let p = odf::slides::to_pptx(&c.odg).unwrap();
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
-
-    // The first page alone, shown before the rest, is already of the final size.
-    let doc = Document::open(sized_pdf(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 842 595]", 842., 0.)]), None).unwrap();
-    assert_eq!(placed(&convert(&doc, 0..1, &Options::default())), ("842pt 842pt".into(), vec!["585pt 832pt 10pt 10pt".into()]));
+    let pres = part(&p.bytes, "ppt/presentation.xml");
+    assert_eq!((pres.matches("<ro:page ").count(), pres.matches("<p:sldMasterId ").count()), (3, 1));
+    // The first page alone, shown before the rest, is of the same size.
+    let doc = Document::open(sized_pdf(&v), None).unwrap();
+    assert_eq!(placed(&convert(&doc, 0..1, &Options::default())), [tall]);
 }
 
 #[test]
 fn a_rotated_page_counts_as_it_is_shown() {
     // A quarter turn clockwise: the lower right corner goes to the lower left.
-    let turned = ("/MediaBox[0 0 595 842]/Rotate 90", 595., 0.);
-    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), turned]);
-    assert_eq!(placed(&c), ("842pt 842pt".into(), vec!["585pt 832pt 10pt 10pt".into(), "0pt 585pt 10pt 10pt".into()]));
-    assert_eq!(c.warnings, [DIFFER]);
-    // Turned, it is the same size as a landscape one: nothing to tell.
-    let c = pages_of(&[("/MediaBox[0 0 842 595]", 842., 0.), turned]);
-    assert_eq!(placed(&c).0, "842pt 595pt");
-    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 595 842]/Rotate 90", 595., 0.)]);
+    assert_eq!(placed(&c), [is("595pt 842pt", "585pt 832pt 10pt 10pt"), is("842pt 595pt", "0pt 585pt 10pt 10pt")]);
 }
 
 #[test]
 fn an_absurd_page_does_not_enlarge_the_others() {
     let a4 = ("/MediaBox[0 0 595 842]", 595., 0.);
     for absurd in ["/MediaBox[0 0 900000 900000]", "/MediaBox[0 0 4033 10]", "/MediaBox[0 0 10 500000]/Rotate 270"] {
-        for pages in [[a4, (absurd, 10., 0.), a4], [(absurd, 10., 0.), a4, a4]] {
-            let c = pages_of(&pages);
-            let (size, squares) = placed(&c);
-            assert_eq!(size, "595pt 842pt", "{absurd}");
-            assert_eq!(squares.iter().filter(|s| *s == "585pt 832pt 10pt 10pt").count(), 2, "{squares:?}");
-            assert_eq!(c.warnings, [OVERSIZE], "{absurd}");
-        }
+        let c = pages_of(&[a4, (absurd, 10., 0.), a4]);
+        let v = placed(&c);
+        assert_eq!((&v[0], &v[2]), (&is("595pt 842pt", "585pt 832pt 10pt 10pt"), &v[0]), "{absurd}");
+        assert!(v[1].0.starts_with("4032pt "), "{absurd}");
+        assert_eq!(c.warnings, [OVERSIZE], "{absurd}");
     }
-    // Only absurd ones: as large as a drawing can be.
-    let c = pages_of(&[("/MediaBox[0 0 900000 800]", 10., 790.)]);
-    assert_eq!((placed(&c).0.as_str(), &c.warnings[..]), ("4032pt 800pt", &[OVERSIZE.to_string()][..]));
-    // The largest that fits counts.
-    assert_eq!(placed(&pages_of(&[a4, ("/MediaBox[0 0 4032 4032]", 10., 0.)])).0, "4032pt 4032pt");
+    assert_eq!(placed(&pages_of(&[("/MediaBox[0 0 900000 800]", 10., 790.)]))[0].0, "4032pt 800pt");
 }
 
 #[test]
-fn a_difference_nobody_sees_is_not_told() {
-    // Under a millimetre: the largest too, without a word.
-    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 597 841]", 597., 0.)]);
-    assert_eq!(placed(&c).0, "597pt 842pt");
-    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
-    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 598 842]", 598., 0.)]);
-    assert_eq!(c.warnings, [DIFFER]);
+fn letters_of_type_3_fonts_are_drawn() {
+    let open = |letter: &[u8], content: &[u8]| {
+        let d = Document::open(crate::hostile::drawn_font(letter, content), None).unwrap();
+        let items = d.items(0, &Default::default()).0;
+        (items, convert(&d, 0..1, &Default::default()).warnings)
+    };
+    let of = |v: &[Item]| {
+        let paths: Vec<_> = v.iter().filter_map(|i| if let Item::Path(p) = i { Some((p.fill.unwrap().rgb, crate::content::bbox_of(&p.segs).unwrap().map(|x| x.round()))) } else { None }).collect();
+        let texts: String = v.iter().filter_map(|i| if let Item::Text(r) = i { Some(r.text.as_str()) } else { None }).collect();
+        (texts, paths)
+    };
+    // The colour of the text, not its own; the one with a known name is still text.
+    let (v, w) = open(b"10 0 0 0 10 10 d1 1 0 0 rg 0 0 9 9 re f", b"0 1 0 rg 3 3 5 5 re BT 0 0 1 rg /F 20 Tf 50 700 Td (abc) Tj ET f");
+    let (texts, paths) = of(&v);
+    assert_eq!(texts, "a");
+    // And the path that was being made goes on.
+    assert_eq!(paths, [(0xFF, [70., 74., 88., 92.]), (0xFF, [3., 784., 8., 789.])]);
+    assert!(w.iter().any(|x| x.contains("no dice cuáles son")) && w.iter().any(|x| x.contains("fuente instalada")) && !w.iter().any(|x| x.contains("faltan letras")), "{w:?}");
+    // The size of the text, whatever the units of the font; what has no width takes no room.
+    let size = v.iter().find_map(|i| if let Item::Text(r) = i { Some(r.size) } else { None });
+    assert_eq!(size, Some(20.));
+    assert_eq!(of(&open(b"10 0 d0 0 0 9 9 re f", b"BT /F 20 Tf 50 700 Td (b b) Tj ET").0).1[1].1[0], 70.);
+    let (v, _) = open(b"10 0 d0 0 0 9 9 re f", b"BT /F 20 Tf 50 700 Td (ba) Tj ET");
+    assert_eq!(v.iter().find_map(|i| if let Item::Text(r) = i { Some(r.x) } else { None }), Some(70.));
+    // With its own colours.
+    let (v, _) = open(b"10 0 d0 1 0 0 rg 0 0 9 9 re f", b"BT 0 0 1 rg /F 20 Tf 50 700 Td (b) Tj ET 0 0 1 1 re f");
+    assert_eq!(of(&v).1.iter().map(|p| p.0).collect::<Vec<_>>(), [0xFF0000, 0xFF]);
+    // One written with itself ends.
+    let (v, w) = open(b"10 0 d0 BT /F 5 Tf (bbbb) Tj ET", b"BT /F 20 Tf 50 700 Td (bb) Tj ET");
+    assert!(v.is_empty() && w.iter().any(|x| x.contains("faltan letras")), "{w:?}");
 }

@@ -101,9 +101,17 @@ fn damaged() -> Vec<(String, Vec<u8>)> {
     vec![("damaged picture".into(), picture), ("damaged shape".into(), shape)]
 }
 
+/// Whether it is said on opening it, as the program does.
+fn seen(b: &[u8]) -> bool {
+    let mut q = Package::from_bytes(b.to_vec()).unwrap();
+    Document::from_package(&mut q).unwrap();
+    super::mend::damaged(&mut q)
+}
+
 #[test]
 fn saved_documents_are_valid() {
     for (what, b, _) in saved() {
+        assert!(!seen(&b), "{what}");
         testdir::package::check(&what, &b);
     }
 }
@@ -111,6 +119,7 @@ fn saved_documents_are_valid() {
 #[test]
 fn what_is_mended_loses_nothing() {
     for (what, b) in damaged() {
+        assert!(seen(&b), "{what}: not said on opening");
         assert!(!testdir::package::problems(&b).is_empty(), "{what}: it is not damaged");
         let mut e = Editor::new(b.clone()).unwrap();
         let before = format!("{:?}", e.doc.sections);
@@ -121,17 +130,21 @@ fn what_is_mended_loses_nothing() {
         let plain = |b: &[u8]| part(b, MAIN).replace(&wp, "").replace("R&amp;D", "R&D");
         assert_eq!(plain(&b), plain(&r), "{what}");
         let mut again = Editor::new(r.clone()).unwrap();
-        assert!(!again.mend(), "{what}");
+        assert!(!again.mend() && !seen(&r), "{what}");
         assert_eq!(format!("{:?}", again.doc.sections), before, "{what}");
         assert_eq!(part(&again.bytes().unwrap(), MAIN), part(&r, MAIN), "{what}");
     }
+}
+
+fn header() -> HeaderText {
+    HeaderText { zones: ["Cabecera".into(), String::new(), String::new()], ..Default::default() }
 }
 
 #[test]
 fn headers_and_notes_too() {
     let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     let (mut e, s) = start();
-    e.set_header_footer(s, false, "Cabecera", false).unwrap();
+    e.set_header_text(s, false, &header()).unwrap();
     let b = e.bytes().unwrap();
     let mut q = Package::from_bytes(b).unwrap();
     let rels = "word/_rels/document.xml.rels";
@@ -161,7 +174,7 @@ fn elsewhere(note: bool) -> (Editor, Selection) {
         let s = e.insert_note(s, false).unwrap();
         return (e, s);
     }
-    e.set_header_footer(s, false, "Cabecera", false).unwrap();
+    e.set_header_text(s, false, &header()).unwrap();
     let mut p = 0;
     for z in e.doc.sections[0].headers.iter().flatten() {
         paragraphs(z, &mut |q| p = q.id);
@@ -220,7 +233,7 @@ fn a_picture_left_without_its_file_gets_it_back() {
         q.set(main, all.replace("</Relationships>", &(picture.replace("rId1", "rId77") + "</Relationships>")).into_bytes());
         q.delete(&own);
         let b = q.write().unwrap();
-        assert!(!testdir::package::problems(&b).is_empty());
+        assert!(!testdir::package::problems(&b).is_empty() && seen(&b));
         let mut e = Editor::new(b).unwrap();
         assert!(e.mend());
         let b = e.bytes().unwrap();

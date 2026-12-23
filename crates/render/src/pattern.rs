@@ -1,6 +1,6 @@
 //! The patterns of a `pattFill` that are not made of lines (`hatch`): eight by eight points
 //! of the colour in front over the one behind, repeated.
-use render::Color;
+use crate::Color;
 use std::sync::Arc;
 
 /// Points of a pattern, a row in each number, the left one in the highest bit.
@@ -48,10 +48,10 @@ const TIMES: u32 = 8;
 const SCALE: u32 = 2;
 
 /// How the picture is repeated: each point is a pixel of 96 per inch.
-pub(crate) const TILE: &str = "<tile sx='50000' sy='50000' algn='tl'/>";
+pub const TILE: &str = "<tile sx='50000' sy='50000' algn='tl'/>";
 
 /// The pattern as a picture; `None` if it is not one of these.
-pub(crate) fn picture(prst: &str, front: Color, behind: Option<Color>) -> Option<Arc<Vec<u8>>> {
+pub fn picture(prst: &str, front: Color, behind: Option<Color>) -> Option<Arc<Vec<u8>>> {
     let rows = points(prst)?;
     let side = 8 * TIMES * SCALE;
     let color = |c: Color| [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255];
@@ -60,7 +60,7 @@ pub(crate) fn picture(prst: &str, front: Color, behind: Option<Color>) -> Option
         let (x, y) = (i % side / SCALE % 8, i / side / SCALE % 8);
         if rows[y as usize] >> (7 - x) & 1 == 1 { on } else { off }
     });
-    render::metafile::png_of(side, side, px.collect(), behind.is_none()).map(Arc::new)
+    crate::metafile::png_of(side, side, px.collect(), behind.is_none()).map(Arc::new)
 }
 
 #[cfg(test)]
@@ -82,7 +82,7 @@ mod tests {
     #[test]
     fn a_pattern_is_a_picture_with_both_colours() {
         let b = picture("lgCheck", 0xFF0000, Some(0x0000FF)).unwrap();
-        assert_eq!(render::canvas::image_size(&b).map(|s| (s.0, s.1)), Some((128, 128)));
+        assert_eq!(crate::canvas::image_size(&b).map(|s| (s.0, s.1)), Some((128, 128)));
         assert!(picture("lgCheck", 0, None).is_some() && picture("none", 0, None).is_none());
     }
 }

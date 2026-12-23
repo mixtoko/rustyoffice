@@ -30,7 +30,7 @@ pub struct LineNumbering {
 fn tw(v: f32) -> i64 {
     (v * 20.).round() as i64
 }
-fn twips(s: &str) -> Option<f32> {
+pub(super) fn twips(s: &str) -> Option<f32> {
     s.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v / 20.)
 }
 fn on(x: &E) -> bool {
@@ -47,6 +47,7 @@ pub fn docx_paragraph(x: &E, r: &mut PropP) {
             let distance = x.attr("w:hSpace").and_then(twips).unwrap_or(0.).clamp(0., 200.);
             r.drop_cap = Some(DropCap { lines, letters: 0, distance });
         }
+        "w:framePr" => r.frame = super::frames::read(x).map(Box::new),
         "w:suppressAutoHyphens" => r.hyphenate = Some(!on(x)),
         "w:suppressLineNumbers" => r.line_numbers = Some(!on(x)),
         _ => {}
@@ -197,6 +198,7 @@ pub fn split_drop_cap(p: &Paragraph) -> Option<(Paragraph, Paragraph)> {
         pc: PropC::default(),
         list: None,
         ins: cap,
+        before: None,
     };
     Some((frame, rest))
 }
@@ -270,6 +272,24 @@ pub fn odt_paragraph(p: &E, r: &mut PropP) {
         }
     }
 }
+/// A background with padding but no border: in Word only a border keeps it away from the text, so
+/// it has one that is not seen.
+pub fn odt_padding(p: &E, background: Option<&str>, borders: Option<Borders>) -> Option<Borders> {
+    let Some(color) = background else { return borders };
+    let mut all = borders.unwrap_or_default();
+    for (b, k) in all.iter_mut().zip(["fo:padding-top", "fo:padding-bottom", "fo:padding-left", "fo:padding-right"]) {
+        let space = p.attr(k).or(p.attr("fo:padding")).and_then(length).unwrap_or(0.).clamp(0., 31.);
+        if space > 0. && !matches!(b, Some(Some(_))) {
+            *b = Some(Some(Border { width: UNSEEN, style: BorderStyle::Simple, color: color.into(), space }));
+        }
+    }
+    all.iter().any(Option::is_some).then_some(all)
+}
+const UNSEEN: f32 = 0.25;
+/// Whether a border is one of those.
+pub fn unseen(b: &Border, background: Option<&str>) -> bool {
+    b.width == UNSEEN && b.style == BorderStyle::Simple && background.is_some_and(|c| c.eq_ignore_ascii_case(&b.color))
+}
 /// `fo:hyphenate` is a text property in ODF.
 pub fn odt_hyphenate(t: Option<&E>) -> Option<bool> {
     t?.attr("fo:hyphenate").map(|v| v == "true")
@@ -309,7 +329,9 @@ pub fn odt_columns(c: &E, width: f32) -> Vec<(f32, f32)> {
         })
         .collect();
     let total: f32 = cols.iter().map(|c| c.0).sum();
-    if cols.len() < 2 || total <= 0. {
+    // With a gap of their own, columns of the same share are all as wide.
+    let even = c.attr("fo:column-gap").is_some() && cols.iter().all(|x| (x.0 - cols[0].0).abs() < total * 1e-4);
+    if cols.len() < 2 || total <= 0. || even {
         return vec![];
     }
     let v: Vec<(f32, f32)> = cols
@@ -402,9 +424,10 @@ pub fn settle_hyphenation(d: &mut Doc) {
 // ---------- Picture watermark ----------
 
 /// Word's washout in DrawingML.
-pub const DML_WASHOUT: Option<&str> = Some("<a:lum bright=\"70000\" contrast=\"-70000\"/>");
-pub fn dml_washout(blip: &E) -> bool {
-    blip.child("a:lum").is_some_and(|l| l.attr("bright").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0) > 0 && l.attr("contrast").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0) < 0)
+pub const DML_WASHOUT: &str = "<a:lum bright=\"70000\" contrast=\"-70000\"/>";
+/// Brightness, colours and transparency of an `a:blip`.
+pub fn dml_look(blip: &E) -> ooxml::picture::Look {
+    ooxml::picture::Look::said(|e, k| blip.child(&format!("a:{e}")).map(|e| e.attr(k).unwrap_or("").to_string()))
 }
 /// A VML picture: Word's picture watermark sits behind the text, centred on the page.
 pub fn vml_picture(shape: &E, style: &str, mut im: Image) -> Image {

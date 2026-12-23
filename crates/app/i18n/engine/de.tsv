@@ -222,6 +222,7 @@ El archivo no es una hoja de cálculo.	Die Datei ist kein Tabellendokument.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Einige Tabellennamen wurden gekürzt oder haben Zeichen verloren, die Excel nicht zulässt.
 Alguna hoja llega a la última fila.	Ein Tabellenblatt reicht bis zur letzten Zeile.
 Se omitió el formato de algunas celdas vacías.	Die Formatierung einiger leerer Zellen wurde ausgelassen.
+La hoja es demasiado grande: faltan celdas.	Das Tabellenblatt ist zu groß: Es fehlen Zellen.
 La hoja es demasiado grande: faltan filas.	Das Tabellenblatt ist zu groß: Es fehlen Zeilen.
 No se conservan algunas filas ocultas vacías.	Einige leere ausgeblendete Zeilen werden nicht beibehalten.
 Se omitió el formato de algunas filas vacías.	Die Formatierung einiger leerer Zeilen wurde ausgelassen.
@@ -266,7 +267,6 @@ no es una presentación ni un dibujo	weder eine Präsentation noch eine Zeichnun
 la forma «{}» se ve como un rectángulo	die Form „{}“ wird als Rechteck angezeigt
 el tamaño de la página no cabe en el motor y se ha ajustado	die Seitengröße liegt außerhalb des zulässigen Bereichs und wurde angepasst
 solo se convierten las primeras 5000 diapositivas	nur die ersten 5000 Folien werden umgewandelt
-las páginas con otro tamaño usan el de la primera	Seiten in einer anderen Größe verwenden die der ersten
 algunas animaciones se cambian por la más parecida	einige Animationen werden durch die ähnlichste ersetzt
 hay demasiadas formas en una diapositiva	auf einer Folie gibt es zu viele Formen
 los objetos 3D no se convierten	3D-Objekte werden nicht umgewandelt
@@ -282,7 +282,7 @@ alguna imagen enlazada o dañada no se convierte	ein verknüpftes oder beschädi
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	außerhalb der Datei verknüpfte Videos und Töne bleiben ein Standbild
 los objetos incrustados se convierten en imágenes	eingebettete Objekte werden in Bilder umgewandelt
 algún gráfico no se puede convertir	ein Diagramm kann nicht umgewandelt werden
-los diagramas SmartArt no se convierten	SmartArt-Diagramme werden nicht umgewandelt
+los diagramas SmartArt se convierten en grupos de formas	SmartArt-Diagramme werden in Formgruppen umgewandelt
 algún objeto incrustado no se convierte	ein eingebettetes Objekt wird nicht umgewandelt
 los estilos de tabla se aproximan	Tabellenformatvorlagen werden angenähert
 el SVG define entidades propias	das SVG definiert eigene Entitäten
@@ -302,11 +302,12 @@ Hay contenido incrustado de otro formato que no se ve.	Es gibt eingebetteten Inh
 Las ecuaciones se convierten en texto sencillo.	Formeln werden in einfachen Text umgewandelt.
 Las formas de dibujo no se guardan en ODT.	Zeichenformen werden nicht in ODT gespeichert.
 Algún gráfico no se pudo guardar en ODT.	Ein Diagramm konnte nicht in ODT gespeichert werden.
-Los diagramas SmartArt no se guardan en ODT.	SmartArt-Diagramme werden nicht in ODT gespeichert.
+Los diagramas SmartArt se guardan como grupos de formas.	SmartArt-Diagramme werden als Formgruppen gespeichert.
 El documento está anidado demasiado hondo.	Das Dokument ist zu tief verschachtelt.
 El documento es demasiado grande.	Das Dokument ist zu groß.
 No es un documento de texto ODF.	Kein ODF-Textdokument.
-Las macros no se ejecutan ni se conservan al guardar.	Makros werden weder ausgeführt noch beim Speichern beibehalten.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Makros werden nicht ausgeführt und bleiben nur beim Speichern im selben OpenDocument-Format erhalten.
+Las macros no se han podido conservar.	Die Makros konnten nicht beibehalten werden.
 Los índices se ven como texto: no se actualizan.	Verzeichnisse werden als Text angezeigt: Sie werden nicht aktualisiert.
 Las formas de dibujo no se ven.	Zeichenformen werden nicht angezeigt.
 Los objetos incrustados se ven como imagen fija.	Eingebettete Objekte werden als Standbilder angezeigt.
@@ -380,7 +381,7 @@ las formas copiadas usan algo que no se puede pegar aquí	die kopierten Formen v
 formas demasiado anidadas, no visibles	Formen zu tief verschachtelt, nicht angezeigt
 hay demasiadas formas: no se ven todas	es gibt zu viele Formen: Nicht alle werden angezeigt
 trazos a mano, no visibles	Freihandstriche, nicht angezeigt
-SmartArt: se ven sus textos, no su forma	SmartArt: Der Text wird angezeigt, nicht die Form
+algún diagrama SmartArt no se puede convertir	ein SmartArt-Diagramm kann nicht umgewandelt werden
 objeto incrustado, no visible	eingebettetes Objekt, nicht angezeigt
 la forma {} se ve como un rectángulo	die Form {} wird als Rechteck angezeigt
 # Spelling and dictionaries
@@ -480,6 +481,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	es gibt keine Funktion namens {}
 {} todavía no se puede escribir en RustyOffice	{} kann in RustyOffice noch nicht eingegeben werden
 la fórmula no está bien escrita	die Formel ist nicht korrekt geschrieben
+La fórmula lee una tabla que no existe	Die Formel liest eine Tabelle, die es nicht gibt
 La celda de la fórmula tiene que tener una fórmula	Die Formelzelle muss eine Formel enthalten
 La celda variable tiene que tener un valor, no una fórmula	Die variable Zelle muss einen Wert enthalten, keine Formel
 Escribe el valor buscado	Geben Sie den Zielwert ein
@@ -574,7 +576,6 @@ Grupo de formas	Formengruppe
 {} no visible	{} nicht angezeigt
 Rango no válido	Ungültiger Bereich
 Esta hoja tiene notas que RustyOffice no sabe mover	Dieses Blatt hat Notizen, die hier nicht verschoben werden können
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Zu viele getrennte Zeilengruppen: Sortieren Sie zuerst nach dieser Spalte oder entfernen Sie den Filter
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	In einer CSV-Datei können noch keine Zeilen eingefügt oder entfernt werden: Speichern Sie sie als Excel-Datei
 Son demasiadas de una vez	Zu viele auf einmal
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Das Blatt ist geschützt: In dem, was gelöscht würde, gibt es gesperrte Zellen
@@ -744,7 +745,7 @@ El documento tiene demasiadas formas: algunas no se ven.	Das Dokument enthält z
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Eine LibreOffice-Zeichnung wird nicht angezeigt.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Einige Mehrfachoperationen sind nicht übertragbar: Ihr letzter Wert bleibt.
-Los grupos de formas de Excel no se guardan en ODS.	Gruppen von Excel-Formen werden nicht in ODS gespeichert.
+Los grupos de formas se guardan en ODS como formas sueltas.	Formgruppen werden in ODS als einzelne Formen gespeichert.
 El número de intervalos va de 1 a 1000	Die Anzahl der Intervalle reicht von 1 bis 1000
 El periodo va de 2 a la cantidad de números	Der Zeitraum reicht von 2 bis zur Anzahl der Zahlen
 Hacen falta al menos dos columnas con varios números	Mindestens zwei Spalten mit mehreren Zahlen sind nötig
@@ -840,7 +841,6 @@ el PDF estaba dañado y se ha leído como se ha podido	das PDF war beschädigt u
 el PDF está dañado: {}	das PDF ist beschädigt: {}
 el PDF está protegido con contraseña	das PDF ist mit einem Kennwort geschützt
 el PDF usa algo que no se puede leer: {}	das PDF verwendet etwas, das nicht gelesen werden kann: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	die Seiten des PDF sind unterschiedlich groß und wurden alle auf die größte Seitengröße gesetzt
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	mindestens eine PDF-Seite ist größer, als eine Zeichnung erlaubt, und passt nicht ganz hinein
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	einige Buchstaben des PDF werden mit einer installierten statt mit ihrer eigenen Schrift angezeigt
 algunos degradados y tramas del PDF se convierten en colores lisos	einige Verläufe und Muster des PDF werden zu einfarbigen Flächen
@@ -849,7 +849,6 @@ no es un archivo PDF	es ist keine PDF-Datei
 una parte del contenido del PDF no se ha podido leer	ein Teil des PDF-Inhalts konnte nicht gelesen werden
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	eine Seite des PDF hat zu viele Objekte: Einige wurden weggelassen
 algunas imágenes del PDF no se han podido leer	einige Bilder des PDF konnten nicht gelesen werden
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG-2000-, JBIG2- und Faxbilder des PDF werden nicht importiert
 falta el catálogo del documento	der Dokumentkatalog fehlt
 no tiene páginas	es hat keine Seiten
 un cifrado distinto del estándar	eine andere als die Standardverschlüsselung
@@ -950,7 +949,7 @@ ese idioma no vale	diese Sprache ist ungültig
 La alineación vertical de la página no se guarda en RTF.	Die vertikale Seitenausrichtung wird in RTF nicht gespeichert.
 Las formas de dibujo no se guardan en RTF.	Zeichnungsformen werden in RTF nicht gespeichert.
 Algún gráfico no se pudo guardar en RTF.	Ein Diagramm konnte nicht in RTF gespeichert werden.
-Los diagramas SmartArt no se guardan en RTF.	SmartArt-Diagramme werden in RTF nicht gespeichert.
+Algún diagrama SmartArt no se pudo guardar.	Ein SmartArt-Diagramm konnte nicht gespeichert werden.
 El formato de los campos de combinación no se guarda en RTF.	Das Format der Seriendruckfelder wird in RTF nicht gespeichert.
 Alguna forma de dibujo no se guarda en RTF.	Eine Zeichnungsform wird in RTF nicht gespeichert.
 Alguna forma de un grupo no se guarda en RTF.	Eine Form einer Gruppe wird in RTF nicht gespeichert.
@@ -977,3 +976,131 @@ la tabla no cabe en una diapositiva	die Tabelle passt nicht auf eine Folie
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	eine CSV-Datei enthält nur Werte: als Arbeitsmappe (.xlsx) speichern
 Debajo de la lista hay otras cosas: no cabe otro registro	unter der Liste steht etwas anderes: kein Platz für einen weiteren Datensatz
 la fila ya no está	die Zeile ist nicht mehr da
+El número de columnas va de 1 a 100	Die Anzahl der Spalten geht von 1 bis 100
+Ese alto no vale para los botones	Diese Höhe ist für die Schaltflächen nicht zulässig
+La tabla no tiene subtotales	Die Tabelle hat keine Teilergebnisse
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Eine Tabelle kann keine Teilergebnisse haben: Fügen Sie eine Ergebniszeile hinzu oder wandeln Sie sie zuerst in einen Bereich um
+ese título no puede cambiar más de nivel	diese Überschrift kann ihre Ebene nicht weiter ändern
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	verbundene Zellen, Gültigkeitsregeln und bedingte Formate werden nicht gespeichert
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	diese Datei wurde von einer früheren Version geschrieben und andere Programme öffnen sie nicht: Speichere sie, um sie zu reparieren
+el gráfico copiado no se entiende	das kopierte Diagramm ist nicht lesbar
+algunas anotaciones del PDF no se entienden y no se muestran	einige Anmerkungen des PDF werden nicht verstanden und nicht angezeigt
+algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	einige ausgefüllte Felder des PDF geben nicht an, wie sie gezeichnet werden, und werden nicht angezeigt
+el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	das PDF hat zu viele Anmerkungen: einige wurden weggelassen
+el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	das PDF hat ein XFA-Formular, das nicht verstanden wird: gezeigt wird, was es für andere Programme enthält
+los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	Dateien, Töne, Videos und 3D-Objekte, die an den Seiten des PDF hängen, bleiben nicht erhalten
+los enlaces del PDF no se conservan	die Links des PDFs bleiben nicht erhalten
+el formulario no queda como se ha rellenado	das Formular entspricht nicht dem, was ausgefüllt wurde
+ese valor no es para ese campo	dieser Wert passt nicht zu diesem Feld
+no hay letras para escribir ese texto en el formulario	es gibt keine Schrift, um diesen Text in das Formular zu schreiben
+quien firmó el PDF no permite cambiarlo	wer das PDF signiert hat, erlaubt keine Änderungen
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	ein Feld des Formulars wird nicht ganz verstanden und kann nicht ohne Verlust geändert werden
+los permisos del PDF no dejan rellenar el formulario	die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
+el cifrado del PDF no se puede escribir	die Verschlüsselung des PDF kann nicht geschrieben werden
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Zeitachsen brauchen eine Arbeitsmappe, die Datumswerte ab 1900 zählt
+Una escala de tiempo necesita un campo que solo tenga fechas	Eine Zeitachse braucht ein Feld, das nur Datumswerte enthält
+Todos los periodos	Alle Zeiträume
+Los grupos de un campo no se entienden	Die Gruppen eines Felds sind nicht verständlich
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Ein Datenschnitt filtert diese Pivot-Tabelle und weitere zugleich: Entfernen Sie ihn, bevor Sie die Gruppen ändern
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Ein Datenschnitt verwendet ein Gruppenfeld, das es nicht mehr gäbe: Entfernen Sie ihn zuerst
+Cada tramo tiene que ser mayor que cero	Jeder Abschnitt muss größer als null sein
+El final de los grupos va antes que el principio	Das Ende der Gruppen liegt vor dem Anfang
+Elige al menos una forma de agrupar	Wählen Sie mindestens eine Gruppierung
+Ese campo tiene grupos hechos a mano: quítalos antes	Dieses Feld hat von Hand angelegte Gruppen: Entfernen Sie sie zuerst
+Ese campo ya es un grupo: agrupa el de sus datos	Dieses Feld ist bereits eine Gruppe: Gruppieren Sie das Feld mit seinen Daten
+Esos grupos no se entienden	Diese Gruppen sind nicht verständlich
+Saldrían demasiados grupos: elige tramos más grandes	Es entstünden zu viele Gruppen: Wählen Sie größere Abschnitte
+Un campo agrupado no tiene ninguna fecha ni número	Ein gruppiertes Feld enthält weder Datumswerte noch Zahlen
+Un campo agrupado por fechas tiene números que no son fechas	Ein nach Datum gruppiertes Feld enthält Zahlen, die keine Datumswerte sind
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Ein gruppiertes Feld enthält Texte oder Fehler zwischen seinen Datumswerten oder Zahlen: Korrigieren Sie sie oder heben Sie die Gruppierung auf
+tiene unos grupos que no se entienden	sie enthält Gruppen, die nicht verständlich sind
+no se ha podido leer el diccionario personal	das persönliche Wörterbuch konnte nicht gelesen werden
+el diccionario personal está lleno	das persönliche Wörterbuch ist voll
+Ese libro no está en la lista	Diese Arbeitsmappe ist nicht in der Liste
+Ese nombre de hoja no puede ser	Dieser Blattname ist nicht möglich
+no se pudo leer entero	konnte nicht vollständig gelesen werden
+son demasiadas celdas	es sind zu viele Zellen
+Ese enlace ya no existe	Diese Verknüpfung gibt es nicht mehr
+Hay fórmulas de ese libro sin valor: actualízalas antes	Einige Formeln dieser Arbeitsmappe haben keinen Wert: Aktualisieren Sie sie zuerst
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Einige definierte Namen lesen diese Arbeitsmappe: Ändern oder entfernen Sie sie zuerst
+Ese no es el nombre de un libro	Das ist nicht der Name einer Arbeitsmappe
+Solo se leen libros de este equipo, no de la red	Es werden nur Arbeitsmappen dieses Rechners gelesen, nicht aus dem Netzwerk
+Escribe el enlace en una celda	Schreiben Sie die Verknüpfung in eine Zelle
+Este libro ya lee demasiados libros	Diese Arbeitsmappe liest bereits zu viele andere
+No existe ese libro	Diese Arbeitsmappe gibt es nicht
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Dieses Blatt hat eine Kopfzeilenzeichnung, die RustyOffice nicht ändern kann
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Eine ODS-Datei speichert nur ein Bild je Kopf- oder Fußzeile.
+escribe el texto que tiene que salir	geben Sie den anzuzeigenden Text ein
+no hay nada con ese nombre	es gibt nichts mit diesem Namen
+no se pueden leer las propiedades	die Eigenschaften können nicht gelesen werden
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Bedingte Texte, die andere Felder enthalten, werden in ODT zu einfachem Text.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Benutzerfelder mit Zahlen- oder Datumsformat werden in ODT zu Text.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Die eigenen XML-Daten des Dokuments (customXml) werden in ODT nicht gespeichert.
+elige un vídeo o un sonido	wählen Sie ein Video oder einen Ton aus
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	zeigt ihre Werte als Differenzen, laufende Summen oder Prozentsätze eines anderen Elements
+se ordena por los valores de una sola columna	ist nach den Werten einer einzelnen Spalte sortiert
+se ordena por un valor que no tiene	ist nach einem Wert sortiert, den sie nicht hat
+tiene un valor de un campo que no existe	hat einen Wert aus einem Feld, das es nicht gibt
+usa una función que no se conoce aquí	verwendet eine hier unbekannte Funktion
+Una tabla dinámica admite 256 valores como mucho	Eine Pivot-Tabelle nimmt höchstens 256 Werte auf
+tiene más de 256 valores	hat mehr als 256 Werte
+ahí no se puede marcar	dort kann nicht markiert werden
+hay una marca de censura cuyo sitio no se sabe	die Lage einer Schwärzungsmarke ist unbekannt
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Einige Bilder der Kopfzeilen wurden nicht gespeichert: Zusammen sind sie zu groß.
+El espacio entre las celdas de una tabla no se guarda en ODT.	Der Abstand zwischen den Zellen einer Tabelle wird in ODT nicht gespeichert.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen mit Textumlauf werden an ihrer Stelle im Text gespeichert, ohne Umlauf.
+Los cambios de formato registrados se guardan ya aceptados.	Aufgezeichnete Formatänderungen werden als bereits angenommen gespeichert.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Felder, die das Format nicht kennt, werden als der angezeigte Text gespeichert.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formeln, die nicht allein in einer Zelle stehen, werden in ODT als ihr Ergebnis gespeichert.
+El espacio entre las celdas de una tabla no se guarda en RTF.	Der Abstand zwischen den Zellen einer Tabelle wird in RTF nicht gespeichert.
+algunas transiciones se cambian por un fundido	einige Übergänge werden durch eine Überblendung ersetzt
+algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	einige Effekte gehen verloren (Spiegelungen, Abschrägungen, innere Schatten oder zweifarbige Bilder)
+las líneas diagonales de las celdas se pierden	die diagonalen Linien der Zellen gehen verloren
+hay imágenes que no se muestran: entre todas ocupan demasiado	einige Bilder werden nicht gezeigt: zusammen sind sie zu groß
+El mínimo es mayor que el máximo	Das Minimum ist größer als das Maximum
+Los controles de esta hoja no se pueden cambiar aquí	Die Steuerelemente dieses Blatts können hier nicht geändert werden
+No se puede poner ese control	Dieses Steuerelement kann nicht eingefügt werden
+Un CSV no guarda controles: guárdalo como Excel u ODS	CSV speichert keine Steuerelemente: als Excel oder ODS speichern
+ese control ya no está	dieses Steuerelement gibt es nicht mehr
+La hoja tiene controles que RustyOffice no sabe mover	Das Blatt enthält Steuerelemente, die RustyOffice nicht verschieben kann
+las animaciones no se leen	Animationen werden nicht gelesen
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	einige Aktionen der Links gehen verloren (beim Darüberfahren mit der Maus, Makros, Programme oder benutzerdefinierte Präsentationen)
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Muster und Farbverläufe der Zellen werden in ODS als einfarbige Fläche gespeichert.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Einzeln gewählte Symbole einer bedingten Formatierung werden in ODS als die ihres Satzes gespeichert.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Die freigegebenen Bereiche eines geschützten Blatts werden in ODS nicht gespeichert.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Was in einem geschützten Blatt erlaubt ist, wird in ODS nur teilweise gespeichert: Sortieren, Formatieren und freigegebene Bereiche nicht.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	einige Buchstaben der PDF-Datei werden angezeigt, aber die Datei gibt nicht an, welche es sind: Sie lassen sich weder suchen noch korrigieren
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	in der PDF-Datei fehlen Buchstaben: Die Datei enthält weder ihre Form noch die Angabe, welche es sind
+la selección coge solo una parte de una sección con nombre: selecciónala entera	die Auswahl enthält nur einen Teil eines benannten Bereichs: wähle ihn ganz aus
+las columnas no van dentro de una tabla: selecciona también texto de fuera	Spalten gehen nicht innerhalb einer Tabelle: wähle auch Text außerhalb aus
+la tabla es demasiado grande	die Tabelle ist zu groß
+las formas dibujadas en las páginas de notas se pierden	die auf den Notizenseiten gezeichneten Formen gehen verloren
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Die eigenen Tabellenformate der Arbeitsmappe werden in ODS nicht gespeichert: Die Tabelle kommt ohne Format zurück.
+el cuadro donde sigue el texto tiene que estar vacío	das Textfeld, in dem der Text weitergeht, muss leer sein
+el documento ya tiene demasiados cuadros enlazados	das Dokument hat bereits zu viele verknüpfte Textfelder
+elige otro cuadro, no el mismo	wählen Sie ein anderes Textfeld, nicht dasselbe
+ese cuadro ya está enlazado con otros	dieses Textfeld ist bereits mit anderen verknüpft
+ese cuadro ya sigue en otro: quita antes su enlace	dieses Textfeld geht bereits in einem anderen weiter: entfernen Sie zuerst die Verknüpfung
+este cuadro no sigue en otro	dieses Textfeld geht in keinem anderen weiter
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	beide Textfelder müssen im selben Text sein: beide im Dokument oder beide in derselben Kopf- oder Fußzeile
+no se encuentra el cuadro	das Textfeld wurde nicht gefunden
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	nur Textfelder und Formen mit Text lassen sich verknüpfen, und nicht die in einer Gruppe
+son demasiados cuadros enlazados para cambiarlos a la vez	es sind zu viele verknüpfte Textfelder, um sie auf einmal zu ändern
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Verknüpfungen zwischen Formen, die keine Textfelder sind, werden nicht in ODT gespeichert.
+hay demasiados campos	es gibt zu viele Felder
+los datos no tienen ningún campo «{}»	die Daten haben kein Feld „{}“
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	die Position ist geschützt: das wird in Position, Größe und Effekte (F4) aufgehoben
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	die Größe ist geschützt: das wird in Position, Größe und Effekte (F4) aufgehoben
+Un campo calculado solo puede ir en los valores	Ein berechnetes Feld kann nur bei den Werten stehen
+Escribe el nombre del campo	Geben Sie den Namen des Feldes ein
+Ese campo no es calculado	Dieses Feld ist kein berechnetes
+La fórmula de un campo calculado no está bien escrita	Die Formel eines berechneten Feldes ist nicht richtig geschrieben
+La fórmula de un campo calculado se usa a sí misma	Die Formel eines berechneten Feldes verwendet sich selbst
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Die Formel eines berechneten Feldes verwendet etwas, das kein Feld der Tabelle ist
+La tabla dinámica tiene demasiados campos	Die Pivot-Tabelle hat zu viele Felder
+Otro campo calculado usa este: quita antes el otro	Ein anderes berechnetes Feld verwendet dieses: Entfernen Sie zuerst das andere
+Un campo calculado no puede usar los grupos de otro	Ein berechnetes Feld kann die Gruppen eines anderen nicht verwenden
+Ya hay un campo que se llama así	Es gibt bereits ein Feld mit diesem Namen
+tiene un campo calculado en el sitio de una columna	sie hat ein berechnetes Feld an der Stelle einer Spalte
+las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	Bilder mit abgerundeten Ecken oder einer anderen Form erscheinen in anderen Programmen rechteckig
+las imágenes recortadas con una forma libre quedan rectangulares	mit einer freien Form zugeschnittene Bilder werden rechteckig

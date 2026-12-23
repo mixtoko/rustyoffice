@@ -37,11 +37,29 @@ pub(super) enum Tool {
     PivotField(u16, u8),
     /// New slicers.
     Slicers,
+    /// New timelines.
+    Timelines,
+    /// A step of a timeline: the object and its place.
+    Period(u16, u16),
+    /// The list of kinds of step of a timeline, and one of them.
+    TimeLevels(u16),
+    TimeLevel(u16, u8),
     /// A button of a slicer: the object and its place.
     Slicer(u16, u16),
     ClearSlicer(u16),
+    /// A control over the cells, and one of its list.
+    Control(u16),
+    Choose(u16, u32),
+    /// A new one, of the list of kinds.
+    NewControl(u8),
+    EditControl(u16),
+    RemoveControl(u16),
+    /// Gives them the keyboard.
+    UseControls,
     /// Its buttons, a view up or down.
     ScrollSlicer(u16, bool),
+    /// The settings of the slicer that is chosen.
+    SlicerSettings,
 }
 /// The menus.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -52,6 +70,7 @@ pub(super) enum Group {
     Shapes,
     Sparklines,
     Compute,
+    Controls,
 }
 
 fn cmd(t: Tool) -> Action {
@@ -68,6 +87,7 @@ impl App {
             menu("Rastrear fórmulas", Group::Trace),
             menu("Calcular y analizar", Group::Compute),
             menu("Insertar forma", Group::Shapes),
+            menu("Insertar control", Group::Controls),
             menu("Minigráficos", Group::Sparklines),
             menu("Saltos de página", Group::Breaks),
             op("Formato de tabla…", "", cmd(Tool::Autoformat)),
@@ -101,6 +121,7 @@ impl App {
                 v.extend([rule(), op("Editar la forma…", "", cmd(Tool::EditShape))]);
                 v
             }
+            Group::Controls => self.control_entries(),
             Group::Compute => vec![
                 op("Consolidar…", "", cmd(Tool::Consolidate)),
                 op("Escenarios…", "", cmd(Tool::Scenarios)),
@@ -138,6 +159,10 @@ impl App {
             "table-design" => Tool::Table(1),
             "pivot-chart" => Tool::Table(3),
             "slicers" => Tool::Slicers,
+            "timelines" => Tool::Timelines,
+            "slicer-settings" => Tool::SlicerSettings,
+            "controls-menu" => super::controls::MENU_OF,
+            "use-controls" => Tool::UseControls,
             "compute-menu" => Tool::Menu(Group::Compute),
             _ => return,
         };
@@ -177,9 +202,15 @@ impl App {
             Tool::Table(k) => self.table_tool(k),
             Tool::PivotChart(k, change) => self.pivot_chart(k, change),
             Tool::PivotField(n, b) => self.pivot_field(n as usize, b as usize),
-            Tool::Slicers => self.open_slicers(),
+            Tool::Slicers => self.open_slicers(false),
+            Tool::Timelines => self.open_slicers(true),
+            Tool::Period(n, k) => self.choose_periods(n as usize, k as usize, k as usize, self.ctrl_pressed),
+            Tool::TimeLevels(n) => self.time_levels(n),
+            Tool::TimeLevel(n, k) => self.time_level(n as usize, k),
             Tool::Slicer(n, k) => self.slicer_click(n as usize, k as usize),
             Tool::ClearSlicer(n) => self.clear_slicer(n as usize),
+            Tool::Control(_) | Tool::Choose(..) | Tool::NewControl(_) | Tool::EditControl(_) | Tool::RemoveControl(_) | Tool::UseControls => self.control_tool(t),
+            Tool::SlicerSettings => self.open_slicer_settings(),
             Tool::ScrollSlicer(n, down) => {
                 if let Some(v) = self.sheet_view() {
                     v.scroll_slicer(n as usize, if down { 1 } else { -1 }, true);

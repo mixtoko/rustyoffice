@@ -20,7 +20,10 @@ pub(crate) enum Op {
     PrefsTheme(u8),
     PrefsContrast,
     PrefsKeys,
-    PrefInches(bool),
+    /// The lists of the user that the fill handle continues.
+    PrefsLists,
+    MenuUnits,
+    PrefUnits(u8),
     MenuMinutes,
     Minutes(u8),
     LangMenu,
@@ -39,6 +42,9 @@ pub(crate) enum Op {
     Builtin(u8),
     Own(u16),
     TemplatesFolder,
+    /// What new documents start with, and one of that list: 0 is the blank one.
+    MenuStart,
+    Start(u16),
     SaveTemplate,
     TemplateAccept,
     // Recovery.
@@ -78,10 +84,12 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsKeys | Op::PrefInches(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
-            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang => self.drop_down_preference(o),
+            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits => self.drop_down_preference(o),
             Op::Templates => self.open_templates(None),
             Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
+            Op::MenuStart => self.menu_start(),
+            Op::Start(i) => self.choose_start(i),
             Op::TemplatesFolder => return self.templates_folder(),
             Op::SaveTemplate => self.ask_template_name(),
             Op::TemplateAccept => self.save_template(),
@@ -114,6 +122,11 @@ impl App {
         let r = match k {
             Key::Esc => self.common_op(Op::Close),
             Key::Enter => accept.and_then(|o| self.common_op(o)),
+            Key::Tab if matches!(d, Dialog::Templates(_)) => {
+                self.menu_start();
+                self.first_entry();
+                None
+            }
             Key::Char('v') if m.ctrl => self.common_field().map(|_| WindowCommand::Paste),
             Key::Char('c' | 'x') if m.ctrl => {
                 let c = self.common_field()?;
@@ -139,6 +152,11 @@ impl App {
         match &mut self.common.dialog {
             Some(Dialog::Templates(g)) => {
                 g.shift(dy as f32);
+                true
+            }
+            Some(Dialog::Preferences(p)) => {
+                // Painting keeps it within what there is.
+                p.scroll += dy.signum() as f32 * 60.;
                 true
             }
             Some(_) => true,
@@ -289,7 +307,7 @@ impl App {
             }
         }))
         .unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe leer".into()))?;
-        let id = self.next;
+        let id = self.program.next_number();
         self.add_tab(title, r.0);
         if let Some(p) = self.tabs.last_mut() {
             p.editor = r.1;
@@ -305,18 +323,7 @@ impl App {
     pub(super) fn from_template(&mut self, path: &Path) {
         let base = path.file_stem().map_or("Sin título".into(), |s| s.to_string_lossy().into_owned());
         let title = self.free_title(&base);
-        let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-        let r = (|| {
-            use std::io::Read;
-            let f = std::fs::File::open(path).map_err(|e| trf!("No se puede leer la plantilla: {}", e))?;
-            let mut b = vec![];
-            f.take(templates::MAX_TEMPLATE + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
-            if b.len() as u64 > templates::MAX_TEMPLATE {
-                return Err("La plantilla es demasiado grande.".to_string());
-            }
-            let (b, ext) = templates::to_document(b, &ext)?;
-            self.tab_from_bytes(title.clone(), ext, b).map(|_| ())
-        })();
+        let r = templates::read(path).and_then(|(b, ext)| self.tab_from_bytes(title.clone(), ext, b));
         if let Err(e) = r {
             self.add_tab(title, View::Error(e));
         }

@@ -5,6 +5,9 @@ use crate::ui::file::Prompt;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum Op {
     SaveCopy,
+    /// Asks how to make the pictures lighter, and then for the file.
+    Lighter,
+    SaveLighter,
     SaveAll,
     CloseAll,
     /// Reads the file again; if there are changes, asks before losing them.
@@ -15,11 +18,19 @@ pub(in crate::ui) enum Op {
     Recent,
     /// A text document as an EPUB book.
     ExportEpub,
+    /// The outline of a text document as a new presentation, and the other way round.
+    OutlineToSlides,
+    OutlineToText,
 }
 #[derive(Default)]
 pub(in crate::ui) struct State {
     /// What is being written is a copy, and the tab stays with its own file.
     pub copying: bool,
+    /// What the last file written could not take.
+    pub lost: Vec<String>,
+    /// The next file is written with lighter pictures; and whether it was, once written.
+    pub lighter: Option<super::lighter::Ready>,
+    pub lightened: Option<bool>,
     /// Tab in view when saving all of them began.
     back: Option<u64>,
 }
@@ -30,15 +41,19 @@ impl App {
         let Some(p) = self.tabs.get(self.current).filter(|p| matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_))) else { return };
         let at = v.iter().position(|o| o.order == Some(Action::SaveAs)).map_or(v.len(), |i| i + 1);
         let own = |o| Action::Shared(Cmd::File(o));
-        let mut more = vec![op("Guardar una copia…", "", own(Op::SaveCopy))];
+        let mut more = vec![op("Guardar una copia…", "", own(Op::SaveCopy)), op("Guardar una copia más ligera…", "", own(Op::Lighter))];
         if self.tabs.iter().filter(|p| p.is_modified()).count() > 1 {
             more.push(op("Guardar todo", "", own(Op::SaveAll)));
         }
         if !p.path.as_os_str().is_empty() {
-            more.push(if p.is_modified() { op("Volver a la versión guardada…", "", own(Op::Reload)) } else { op("Recargar", if matches!(p.view, View::Slides(_)) { "" } else { "F5" }, own(Op::Reload)) });
+            more.push(if p.is_modified() { op("Volver a la versión guardada…", "", own(Op::Reload)) } else { op("Recargar", if matches!(p.view, View::Slides(_) | View::Word(_)) { "" } else { "F5" }, own(Op::Reload)) });
         }
         if matches!(&p.view, View::Word(v) if v.slides.is_none()) {
             more.push(op("Exportar a EPUB…", "", own(Op::ExportEpub)));
+            more.push(op("Crear una presentación con el esquema", "", own(Op::OutlineToSlides)));
+        }
+        if matches!(&p.view, View::Slides(v) if !v.is_drawing()) {
+            more.push(op("Enviar el esquema a RustyWriter", "", own(Op::OutlineToText)));
         }
         more.push(op("Enviar por correo…", "", Action::Shared(Cmd::Mail)));
         v.splice(at..at, more);
@@ -52,6 +67,8 @@ impl App {
     pub(super) fn files_op(&mut self, o: Op) -> Option<WindowCommand> {
         match o {
             Op::SaveCopy => return self.save_as_for(SavePurpose::Copy),
+            Op::Lighter => self.ask_lighter(),
+            Op::SaveLighter => return self.save_as_for(SavePurpose::Lighter),
             Op::SaveAll => {
                 self.shared.files.back = self.tabs.get(self.current).map(|p| p.id);
                 return self.save_all();
@@ -61,6 +78,8 @@ impl App {
             Op::Revert => self.revert(),
             Op::Recent => self.open_recent(),
             Op::ExportEpub => return self.request_epub(),
+            Op::OutlineToSlides => self.outline_to_slides(),
+            Op::OutlineToText => self.outline_to_text(),
         }
         None
     }

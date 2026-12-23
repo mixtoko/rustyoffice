@@ -1,5 +1,6 @@
 //! Drawing shapes that need more than a flat rectangle, ellipse or preset outline: custom
 //! geometry, adjust values, turns, flips, gradients, dashes, arrowheads and see-through colours.
+use ooxml::light_sort::LightSort as _;
 use crate::Drawing;
 use ooxml::theme::{Color, Theme};
 use ooxml::xml::Node;
@@ -45,12 +46,21 @@ pub struct Shadow {
     pub color: Color,
     pub alpha: f32,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum Fill {
     Solid(Color, f32),
     /// Position, colour and opacity; degrees as in DrawingML (0 to the right, 90 downwards).
     Gradient { stops: Vec<(f32, Color, f32)>, angle: f32, radial: bool },
     Picture(Arc<Vec<u8>>),
+}
+impl std::fmt::Debug for Fill {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Fill::Solid(c, a) => write!(f, "Solid({c:?}, {a:?})"),
+            Fill::Gradient { stops, angle, radial } => write!(f, "Gradient({stops:?}, {angle:?}, {radial})"),
+            Fill::Picture(b) => write!(f, "Picture({:?})", crate::Bytes(b)),
+        }
+    }
 }
 #[derive(Clone, Debug)]
 pub struct Line {
@@ -113,7 +123,7 @@ pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl
             let (c, a) = theme.color_alpha(s, None)?;
             Some(((s.num::<f32>("pos").filter(|p| p.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 1.), c, a as f32))
         }).collect();
-        stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+        stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         if stops.is_empty() {
             return None;
         }

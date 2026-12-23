@@ -7,6 +7,7 @@ use std::time::Duration;
 
 mod dictionaries;
 mod others;
+mod own_words;
 
 const MAX_SUGG: usize = 5;
 /// Longest wait for the suggestions before opening the menu without them.
@@ -35,6 +36,8 @@ pub(super) enum Oo {
     AutocorrectOptions,
     /// Tools > Languages and Dictionaries.
     Dictionaries,
+    /// Those of the personal dictionary.
+    OwnWords,
     Nothing,
 }
 
@@ -97,6 +100,16 @@ impl Spelling {
         let mut auto_ = super::autocorrect::Auto::default();
         auto_.rules = rules;
         Spelling { rev, word: None, in_menu: None, panel: None, autocorrect: auto, auto: auto_, langs: vec![], fields, seen: vec![] }
+    }
+}
+
+impl Spelling {
+    /// With the dictionaries of another window: each is loaded once, and a word ignored or added
+    /// in one is so in all.
+    pub fn share(&mut self, o: &Spelling) {
+        self.rev = o.rev.clone();
+        self.fields.rev = Some(o.rev.clone());
+        self.autocorrect = o.autocorrect;
     }
 }
 
@@ -164,7 +177,14 @@ impl App {
         // A panic while the checker is taken must not leave it unusable.
         self.spell.rev.lock().unwrap_or_else(|e| e.into_inner())
     }
+    pub(super) fn reread_spell_settings(&mut self) {
+        let (_, auto, rules) = read_settings();
+        self.spell.autocorrect = auto;
+        self.spell.auto.rules = rules;
+        self.spell.auto.forget_tables();
+    }
     pub(super) fn save_spell_settings(&self) {
+        self.program.ask(windows::Ask::Settings(self.window));
         if let Some(p) = settings() {
             let _ = p.parent().map(std::fs::create_dir_all);
             let on = |b: bool| if b { "si" } else { "no" };
@@ -272,6 +292,7 @@ impl App {
             Some(s) => s.iter().enumerate().map(|(i, s)| op(s.clone(), "", Action::Spell(Oo::Change(i as u8)))).collect(),
         };
         v.extend([rule(), op("Ignorar todo", "", Action::Spell(Oo::IgnoreAll)), op("Añadir al diccionario", "", Action::Spell(Oo::Add)), rule(), op("Ortografía…", "F7", Action::Spell(Oo::Check))]);
+        v.extend(self.misspelled_link());
         v
     }
     /// The chosen word, if it still belongs to the tab in view.
@@ -291,6 +312,7 @@ impl App {
                 op(mark(active, "Revisar al escribir"), "", Action::Spell(Oo::Activate)),
                 op(mark(false, "Idioma del documento…"), "", Action::Spell(Oo::LangMenu)),
                 op(mark(false, "Idiomas y diccionarios…"), "", Action::Spell(Oo::Dictionaries)),
+                op(mark(false, "Palabras añadidas…"), "", Action::Spell(Oo::OwnWords)),
                 rule(),
                 op(mark(auto, "Autocorrección al escribir"), "", Action::Spell(Oo::Autocorrect)),
                 op(mark(false, "Opciones de autocorrección…"), "", Action::Spell(Oo::AutocorrectOptions)),
@@ -370,6 +392,7 @@ impl App {
             }
             Oo::AutocorrectOptions => self.open_autocorrect_options(),
             Oo::Dictionaries => self.open_dictionaries(),
+            Oo::OwnWords => self.open_own_words(),
             Oo::LangMenu => {
                 self.spell.langs = ::spellcheck::available();
                 let current = self.chosen_lang().unwrap_or_default();
@@ -629,9 +652,11 @@ impl App {
         let (selected, message) = (p.selected, p.message);
         let word = self.spell.word.as_ref().map(|p| (p.word.clone(), p.lang.clone(), p.sugg.clone()));
         let c = self.content;
+        // Under the find box.
+        let find = if self.query.is_none() { 0. } else if self.replacement.is_some() { 80. } else { 46. };
         let n = word.as_ref().and_then(|p| p.2.as_ref()).map_or(1, |s| s.len().max(1));
         let height = if word.is_some() { 170. + n as f32 * 24. } else { 96. };
-        let (x, y) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10.);
+        let (x, y) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10. + find);
         // What lands on the panel does not reach the document.
         self.areas.push(([x, y, WIDTH, height], Action::Spell(Oo::Nothing)));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
@@ -783,6 +808,24 @@ mod tests {
         assert_eq!(vw(&mut b).marked(), ["casaa"]);
         b.key(Key::Char('z'), true);
         assert_eq!(text(&mut b), "hola camion mundo casaa");
+        // One that is a link can still be followed, copied and removed.
+        let link = |b: &Bench| {
+            let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("sin menú") };
+            v.iter().any(|o| o.order == Some(Action::Writer(super::super::writer::Extra::CopyLink)))
+        };
+        b.paint();
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        assert!(!link(&b));
+        b.app.menu = None;
+        b.app.make(Action::All);
+        b.app.edit_word(|e, s| e.set_link(s, "https://example.org", ""));
+        b.paint();
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        assert!(link(&b));
+        b.app.menu = None;
+        b.app.make(Action::Undo);
         // Outside a marked word the usual menu appears.
         b.paint();
         let c = b.app.content;

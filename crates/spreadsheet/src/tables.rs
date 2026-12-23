@@ -269,6 +269,11 @@ fn specials(l: Language) -> [&'static str; 5] {
         Language::De => ["#Alle", "#Daten", "#Kopfzeilen", "#Ergebnisse", "#Diese Zeile"],
         Language::It => ["#Tutti", "#Dati", "#Intestazioni", "#Totali", "#Questa riga"],
         Language::Pt | Language::PtBr => ["#Tudo", "#Dados", "#Cabeçalhos", "#Totais", "#Esta Linha"],
+        Language::Gl => ["#Todo", "#Datos", "#Cabeceiras", "#Totais", "#Esta fila"],
+        // As LibreOffice, which keeps the English ones in Basque.
+        Language::Eu => SPECIALS,
+        Language::Nl => ["#Alles", "#Gegevens", "#Kopteksten", "#Totalen", "#Deze rij"],
+        Language::Pl => ["#Wszystko", "#Dane", "#Główki", "#Sumy", "#Ten wiersz"],
         Language::Ca => ["#Tot", "#Dades", "#Capçaleres", "#Totals", "#Aquesta fila"],
     }
 }
@@ -430,13 +435,31 @@ pub(crate) fn to_file(t: &str, cv: &Conventions) -> Option<String> {
 /// Rewrites the structured references of a formula; `f` gets the table name and the parts and
 /// says what to put instead, if anything changes.
 pub(crate) fn rewrite(formula: &str, f: &mut dyn FnMut(&str, &[Part]) -> Option<String>) -> Option<String> {
-    if !formula.contains('[') {
+    rewrite_named(formula, None, f)
+}
+/// Whether token `k` is a word on its own, which can be the name of a table: not a function, nor
+/// a name of some sheet.
+fn alone(v: &[Token], k: usize) -> bool {
+    matches!(&v[k], Token::Ident(t) if !t.contains(['!', '\'', '['])) && !matches!(v.get(k + 1), Some(Token::Op("("))) && !matches!(k.checked_sub(1).map(|j| &v[j]), Some(Token::Ident(p)) if p.ends_with('!'))
+}
+/// [`rewrite`], which also gives `f` the name of the table `bare` when it is on its own, as in
+/// `ROWS(Table1)`: with no parts.
+fn rewrite_named(formula: &str, bare: Option<&str>, f: &mut dyn FnMut(&str, &[Part]) -> Option<String>) -> Option<String> {
+    if !formula.contains('[') && !bare.is_some_and(|n| mentions(formula, n)) {
         return None;
     }
     let mut o = String::with_capacity(formula.len() + 8);
     let mut changed = false;
-    for x in tokens(formula) {
+    let all = tokens(formula);
+    for (k, x) in all.iter().enumerate() {
         if let Token::Ident(t) = x {
+            if bare.is_some_and(|n| n.eq_ignore_ascii_case(t)) && alone(&all, k) {
+                if let Some(new) = f(t, &[]) {
+                    o.push_str(&new);
+                    changed = true;
+                    continue;
+                }
+            }
             if let Some((n, body)) = split_ref(t) {
                 if let Some(v) = parse_body(body, Language::En) {
                     if let Some(new) = f(n, &v) {
@@ -452,6 +475,12 @@ pub(crate) fn rewrite(formula: &str, f: &mut dyn FnMut(&str, &[Part]) -> Option<
     changed.then_some(o)
 }
 
+/// Whether the text has that name in it, in capitals or not.
+pub(crate) fn mentions(text: &str, name: &str) -> bool {
+    let (t, n) = (text.as_bytes(), name.as_bytes());
+    !n.is_empty() && t.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
+}
+
 /// The name of a reference: the table's, or that of the table the cell is in if it has none.
 fn names_table(n: &str, t: &Table, here: bool) -> bool {
     if n.is_empty() { here } else { n.eq_ignore_ascii_case(&t.name) }
@@ -459,9 +488,12 @@ fn names_table(n: &str, t: &Table, here: bool) -> bool {
 
 /// A formula after renaming a table, or a column of it from `old` to `new`.
 pub(crate) fn renamed(formula: &str, t: &Table, here: bool, name: &str, column: Option<(&str, &str)>) -> Option<String> {
-    rewrite(formula, &mut |n, v| {
+    rewrite_named(formula, Some(&t.name), &mut |n, v| {
         if !names_table(n, t, here) {
             return None;
+        }
+        if v.is_empty() {
+            return (n != name).then(|| name.to_string());
         }
         let mut v = v.to_vec();
         let mut changed = !n.is_empty() && n != name;
@@ -484,7 +516,7 @@ pub(crate) fn renamed(formula: &str, t: &Table, here: bool, name: &str, column: 
 /// columns that started or ended in one keeps those that are left.
 pub(crate) fn without_columns(formula: &str, t: &Table, here: bool, gone: &dyn Fn(usize) -> bool) -> Option<String> {
     let place = |c: &str| t.column(c).map(|c| (c - t.range.c0) as usize);
-    rewrite(formula, &mut |n, v| {
+    rewrite_named(formula, Some(&t.name), &mut |n, v| {
         if !names_table(n, t, here) {
             return None;
         }
@@ -521,21 +553,39 @@ pub(crate) fn without_columns(formula: &str, t: &Table, here: bool, gone: &dyn F
 /// A formula with each reference to the table replaced by its cells (`$B$2:$B$9`, or `B5` for
 /// the row of the cell), as seen from cell `at` of sheet `here`.
 pub(crate) fn to_a1(formula: &str, t: &Table, own_sheet: Option<&str>, at: (u32, u32), here: bool) -> Option<String> {
-    rewrite(formula, &mut |n, v| {
-        if !names_table(n, t, here) {
-            return None;
-        }
-        let r = resolve(t, v, at)?;
-        let row = v.contains(&Part::Special(THIS_ROW));
-        let corner = |f: u32, c: u32| if row { format!("{}{}", letters(c), f + 1) } else { format!("${}${}", letters(c), f + 1) };
-        let mut s = corner(r.f0, r.c0);
-        if !r.is_single() {
-            s = format!("{s}:{}", corner(r.f1, r.c1));
-        }
-        Some(match own_sheet {
-            Some(h) => format!("{}!{s}", crate::functions::quote_sheet(h)),
-            None => s,
-        })
+    all_to_a1(formula, at, &|n| names_table(n, t, here).then_some((t, own_sheet)))
+}
+/// The same for every table `find` knows by its name (none, for the one the cell is in), which
+/// says its sheet if it is another one.
+pub(crate) fn all_to_a1<'a>(formula: &str, at: (u32, u32), find: &dyn Fn(&str) -> Option<(&'a Table, Option<&'a str>)>) -> Option<String> {
+    let v = tokens(formula);
+    let mut o = String::with_capacity(formula.len() + 8);
+    let mut changed = false;
+    for (k, x) in v.iter().enumerate() {
+        let new = match x {
+            Token::Ident(t) => match split_ref(t) {
+                Some((n, body)) => parse_body(body, Language::En).and_then(|p| in_cells(&find(n)?, &p, at)),
+                // The name on its own is all its data.
+                None => alone(&v, k).then(|| find(t)).flatten().and_then(|t| in_cells(&t, &[], at)),
+            },
+            _ => None,
+        };
+        changed |= new.is_some();
+        o.push_str(new.as_deref().unwrap_or(x.text()));
+    }
+    changed.then_some(o)
+}
+fn in_cells((t, own_sheet): &(&Table, Option<&str>), v: &[Part], at: (u32, u32)) -> Option<String> {
+    let r = resolve(t, v, at)?;
+    let row = v.contains(&Part::Special(THIS_ROW));
+    let corner = |f: u32, c: u32| if row { format!("{}{}", letters(c), f + 1) } else { format!("${}${}", letters(c), f + 1) };
+    let mut s = corner(r.f0, r.c0);
+    if !r.is_single() {
+        s = format!("{s}:{}", corner(r.f1, r.c1));
+    }
+    Some(match own_sheet {
+        Some(h) => format!("{}!{s}", crate::functions::quote_sheet(h)),
+        None => s,
     })
 }
 
@@ -590,12 +640,19 @@ pub fn valid_name(n: &str) -> bool {
 
 /// Turns the header texts into valid, distinct column names.
 pub(crate) fn column_names(v: Vec<String>, base: &str) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
+    let mut out: Vec<String> = Vec::with_capacity(v.len());
+    // Those there are, and the number each one that is repeated goes for: a table may have as
+    // many columns as a sheet.
+    let (mut taken, mut next) = (std::collections::HashSet::new(), std::collections::HashMap::new());
     for (k, t) in v.into_iter().enumerate() {
         let t = t.trim().chars().take(255).collect::<String>();
         let t = if t.is_empty() { format!("{base}{}", k + 1) } else { t };
-        let taken = |n: &str| out.iter().any(|x| x.to_lowercase() == n.to_lowercase());
-        let n = if taken(&t) { (2..).map(|i| format!("{t}{i}")).find(|n| !taken(n)).unwrap_or_default() } else { t };
+        let mut n = t.clone();
+        while !taken.insert(n.to_lowercase()) {
+            let i = next.entry(t.to_lowercase()).or_insert(1u32);
+            *i += 1;
+            n = format!("{t}{i}");
+        }
         out.push(n);
     }
     out
@@ -604,6 +661,15 @@ pub(crate) fn column_names(v: Vec<String>, base: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_of_columns() {
+        let names = |v: &[&str]| column_names(v.iter().map(|s| s.to_string()).collect(), "Col");
+        assert_eq!(names(&["a", "A", "a2", "", "a", " b "]), ["a", "A2", "a22", "Col4", "a3", "b"]);
+        // As many as a sheet has, all the same: it took minutes.
+        let v = column_names(vec!["x".into(); 16_384], "Col");
+        assert_eq!((v[0].as_str(), v[16_383].as_str()), ("x", "x16384"));
+    }
     use ooxml::regional::Regional;
 
     fn table() -> Table {
@@ -661,6 +727,9 @@ mod tests {
         assert_eq!(renamed(f, &t, false, "Ventas", Some(("uds", "Cantidad"))).unwrap(), "SUM(Ventas[Cantidad])+Ventas[[#This Row],[Cantidad]]*Otra[Uds]");
         assert_eq!(renamed("[[#This Row],[Uds]]*2", &t, true, "Ventas", Some(("Uds", "N"))).unwrap(), "[[#This Row],[N]]*2");
         assert_eq!(renamed("SUM(A1:A3)", &t, false, "X", None), None);
+        // The name on its own too, but not a function, a name of a sheet, a text or a longer name.
+        assert_eq!(renamed("ROWS(ventas)+Ventas()+Hoja1!Ventas&\"Ventas\"+Ventas2", &t, false, "Pedidos", None).unwrap(), "ROWS(Pedidos)+Ventas()+Hoja1!Ventas&\"Ventas\"+Ventas2");
+        assert_eq!(renamed("ROWS(Ventas)", &t, false, "Ventas", Some(("Uds", "N"))), None);
         let a = |f: &str, at| to_a1(f, &t, None, at, false).unwrap();
         assert_eq!(a("SUM(Ventas[Uds])", (0, 0)), "SUM($D$3:$D$9)");
         assert_eq!(a("Ventas[[#This Row],[Precio total]]*2", (4, 7)), "C5*2");
@@ -678,6 +747,8 @@ mod tests {
         assert_eq!(f("SUM(Ventas[[Producto]:[Uds]])", &[2]).unwrap(), "SUM(Ventas[[Producto]:[Precio total]])");
         assert_eq!(f("SUM(Ventas[[#All],[Producto]:[Uds]])", &[0, 1]).unwrap(), "SUM(Ventas[[#All],[Uds]])");
         assert_eq!(f("SUM(Ventas[[Producto]:[Uds]])", &[1]), None);
+        assert_eq!(f("ROWS(Ventas)", &[0, 1, 2]).unwrap(), "ROWS(#REF!)");
+        assert_eq!(f("ROWS(Ventas)", &[0]), None);
         assert_eq!(f("ROWS(Ventas[#All])+Otra[Uds]", &[0, 1, 2]).unwrap(), "ROWS(#REF!)+Otra[Uds]");
     }
 

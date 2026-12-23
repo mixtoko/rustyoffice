@@ -36,6 +36,54 @@ fn sound(b: &[u8]) -> Vec<String> {
 }
 
 #[test]
+fn a_chart_that_came_with_a_slide_leaves_with_it() {
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::RING, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let mut o = Editor::blank();
+    o.insert_chart(0, &g, book, &mut Fonts::default()).unwrap();
+    let mut e = Editor::blank();
+    let charts = |e: &mut Editor| sound(&e.bytes().unwrap()).iter().filter(|n| n.contains("chart") || n.contains("embeddings")).count();
+    e.import_slides(&mut o, &[0], 1, false).unwrap();
+    let with = charts(&mut e);
+    assert!(with >= 2, "the chart and its workbook");
+    assert!(e.undo(false));
+    assert_eq!(charts(&mut e), 0, "undone");
+    assert!(e.undo(true));
+    assert_eq!(charts(&mut e), with, "done again");
+    e.delete_slide(1).unwrap();
+    assert_eq!(charts(&mut e), 0, "deleted");
+}
+#[test]
+fn a_pasted_shape_brings_nothing_else_of_its_slide() {
+    let mut e = Editor::blank();
+    e.set_notes(0, "a note").unwrap();
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::RING, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let mut f = Fonts::default();
+    e.insert_chart(0, &g, book, &mut f).unwrap();
+    e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+    let id = e.draw(0, &mut f).unwrap().1.iter().find(|s| s.bbox == [10., 10., 50., 50.]).unwrap().id;
+    let names = |e: &mut Editor| sound(&e.bytes().unwrap()).into_iter().collect::<HashSet<_>>();
+    let before = names(&mut e);
+    e.duplicate_shapes(0, &[(id, [10., 10., 50., 50.], 0.)], 1, (5., 5.), 0.).unwrap();
+    let c = e.copy(0, &[(id, [10., 10., 50., 50.])]).unwrap();
+    e.paste(0, &c).unwrap();
+    assert_eq!(names(&mut e), before);
+}
+#[test]
+fn an_undone_master_is_not_in_the_file() {
+    let mut e = Editor::blank();
+    e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    let before = sound(&e.bytes().unwrap());
+    e.ensure_masters();
+    e.copy_master(MASTER).unwrap();
+    assert!(sound(&e.bytes().unwrap()).len() > before.len());
+    // Back to before the masters were looked at.
+    assert!(e.undo(false) && e.undo(false));
+    assert_eq!(sound(&e.bytes().unwrap()).len(), before.len());
+}
+#[test]
 fn slides_come_with_their_design() {
     let mut e = Editor::blank();
     let mut o = other();
@@ -132,4 +180,162 @@ fn masters_are_added_named_and_deleted() {
     assert_eq!(masters(&mut r, Class::Master).len(), 2);
     while e.undo(false) {}
     assert_eq!((masters(&mut e, Class::Master).len(), e.is_modified()), (1, false));
+}
+
+#[test]
+fn a_design_takes_the_place_of_the_one_there_is() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    for l in [1, 3, 5] {
+        e.new_slide(Some(e.num() - 1), l).unwrap();
+    }
+    // A slide without its text: it does not come back.
+    let (_, v) = e.draw(1, &mut f).unwrap();
+    e.delete_shapes(1, &[v[1].id]).unwrap();
+    let names: Vec<_> = (0..4).map(|i| e.layout_of(i).map(|k| e.layouts()[k].clone())).collect();
+    let steps = e.done.len();
+    let mut o = Editor::from_package(crate::designs::designed(2, "Calibri")).unwrap();
+    e.apply_design(&mut o, None).unwrap();
+    assert_eq!(e.done.len(), steps + 1);
+    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 6));
+    assert_eq!((0..4).map(|i| e.layout_of(i).map(|k| e.layouts()[k].clone())).collect::<Vec<_>>(), names);
+    let theme = crate::designs::DESIGNS[2].colors;
+    assert_eq!(e.colors_and_fonts(0).unwrap(), (theme, "Calibri".into(), "Calibri".into()));
+    let (p, v) = e.draw(1, &mut f).unwrap();
+    assert_eq!(v.len(), 1);
+    assert!(p.commands.iter().any(|c| matches!(c, Command::Rect { color, .. } if *color == theme[4]) || matches!(c, Command::Figure(_))));
+    let b = e.bytes().unwrap();
+    sound(&b);
+    let mut r = Editor::new(b.clone()).unwrap();
+    assert_eq!((r.num(), masters(&mut r, Class::Master).len(), masters(&mut r, Class::Theme).len()), (4, 1, 1));
+    // Only for one: two masters.
+    let mut o = Editor::from_package(crate::designs::designed(7, "Calibri")).unwrap();
+    e.apply_design(&mut o, Some(&[2])).unwrap();
+    assert_eq!(masters(&mut e, Class::Master).len(), 2);
+    assert_ne!(e.colors_and_fonts(0), e.colors_and_fonts(2));
+    sound(&e.bytes().unwrap());
+    assert!(e.undo(false) && e.undo(false));
+    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 6));
+    assert_ne!(e.colors_and_fonts(0).unwrap().0, theme);
+    sound(&e.bytes().unwrap());
+}
+#[test]
+fn the_text_of_a_table_is_read_on_a_dark_design() {
+    let mut f = Fonts::default();
+    let mut e = Editor::from_package(crate::designs::designed(1, "Calibri")).unwrap();
+    let t = e.chart_theme(0, &mut f).unwrap();
+    let c = crate::designs::DESIGNS[1].colors;
+    // The text of the slide is light; "dark 1" is still the dark one.
+    assert_eq!((t.by_name("tx1"), t.by_name("dk1"), t.by_name("lt1")), (Some(c[1]), Some(c[0]), Some(c[1])));
+}
+#[test]
+fn colors_and_letters_by_hand() {
+    let mut e = Editor::blank();
+    let mut c = e.colors_and_fonts(0).unwrap().0;
+    c[4] = 0x123456;
+    e.set_colors_and_fonts("Mine", c, "Georgia", "Arial").unwrap();
+    let mut r = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(r.colors_and_fonts(0).unwrap(), (c, "Georgia".into(), "Arial".into()));
+    assert!(e.undo(false));
+    assert_ne!(e.colors_and_fonts(0).unwrap().0, c);
+}
+#[test]
+fn a_long_text_gets_smaller_in_a_new_presentation() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    let id = e.draw(1, &mut f).unwrap().1[1].id;
+    let long = "A sentence long enough to take more than a whole line of the slide, twice over.\n".repeat(9);
+    e.write(1, id, 0, BodyPos::default(), BodyPos::default(), &long, &[]).unwrap();
+    assert!(e.refit(1, id, &mut f).unwrap());
+    let t = e.draw_shape(1, id, &mut f).unwrap().1.text.unwrap();
+    assert!(t.scale < 1. && t.height <= t.bbox[3] + 1., "{} {}", t.scale, t.height);
+}
+#[test]
+fn a_new_chart_follows_the_colors() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    let theme = e.chart_theme(0, &mut f).unwrap();
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::COLUMNS, &["A", "B", "C"], &["a", "b", "c", "d"], &theme);
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let id = e.insert_chart(0, &g, book, &mut f).unwrap();
+    let mut c = theme.colors;
+    c[4] = 0x123456;
+    e.set_colors_and_fonts("Mine", c, "Arial", "Arial").unwrap();
+    assert_eq!(e.chart(0, id, &mut f).unwrap().0.series().next().unwrap().color, Some(0x123456));
+}
+
+/// A master with a button that goes to a slide, as templates have: the slide may not come to another
+/// file, or may be deleted, and no link leads to where there is nothing.
+#[test]
+fn the_buttons_of_a_master_lead_somewhere() {
+    let mut o = other();
+    o.ensure_masters();
+    let master = o.entries()[0].part.clone();
+    let mut q = Package::from_bytes(o.bytes().unwrap()).unwrap();
+    let slide = q.relationships("ppt/presentation.xml").into_values().find(|r| r.kind == "slide" && r.target.ends_with("slide1.xml")).unwrap().target;
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let xml = text(&mut q, &master);
+    let button = "<p:sp><p:nvSpPr><p:cNvPr id=\"900\" name=\"Home\"><a:hlinkClick r:id=\"rIdHome\" action=\"ppaction://hlinksldjump\"/></p:cNvPr><p:cNvSpPr/><p:nvPr userDrawn=\"1\"/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"500000\" cy=\"500000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:sp>";
+    assert!(xml.contains("</p:spTree>"));
+    q.set(&master, xml.replace("</p:spTree>", &format!("{button}</p:spTree>")).into_bytes());
+    let rels = rels_path(&master);
+    let r = text(&mut q, &rels).replace("</Relationships>", &format!("<Relationship Id=\"rIdHome\" Type=\"{REL}/slide\" Target=\"/{slide}\"/></Relationships>"));
+    q.set(&rels, r.into_bytes());
+    let file = q.write().unwrap();
+    sound(&file);
+    let buttons = |b: &[u8]| {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        let names: Vec<String> = q.names().filter(|n| n.starts_with("ppt/slidemasters/slidemaster")).map(String::from).collect();
+        let v: Vec<String> = names.iter().map(|n| text(&mut q, n)).collect();
+        (v.iter().filter(|x| x.contains("name=\"Home\"")).count(), v.iter().filter(|x| x.contains("hlinksldjump")).count())
+    };
+    // To another file: the button comes, and leads nowhere.
+    let mut e = Editor::blank();
+    let mut from = Editor::new(file.clone()).unwrap();
+    e.import_slides(&mut from, &[1], 1, true).unwrap();
+    for _ in 0..2 {
+        let b = e.bytes().unwrap();
+        sound(&b);
+        testdir::package::check("slides with the button of their master", &b);
+        assert_eq!(buttons(&b), (1, 0));
+    }
+    // Here: as long as its slide is there; back if the slide comes back.
+    let mut e = Editor::new(file).unwrap();
+    assert_eq!(buttons(&e.bytes().unwrap()), (1, 1));
+    let k = e.state.slides.iter().position(|d| key(&d.part) == key(&slide)).unwrap();
+    e.delete_slide(k).unwrap();
+    let b = e.bytes().unwrap();
+    sound(&b);
+    testdir::package::check("a presentation without the slide of the button", &b);
+    assert_eq!(buttons(&b), (1, 0));
+    assert!(e.undo(false));
+    assert_eq!(buttons(&e.bytes().unwrap()), (1, 1));
+}
+
+/// Files whose lists are inside of others: the relationships that nobody asked to remove stay,
+/// and the new ones do not take an identifier that is already there.
+#[test]
+fn lists_inside_of_lists() {
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let wrap = |s: &str, name: &str| {
+        let i = s.find(&format!("<{name}")).unwrap();
+        let open = &s[i..=i + s[i..].find('>').unwrap()];
+        format!("{}{open}{}</{name}>", &s[..i], &s[i..])
+    };
+    let file = Editor::blank().bytes().unwrap();
+    let mut q = Package::from_bytes(file.clone()).unwrap();
+    let x = wrap(&text(&mut q, "ppt/presentation.xml"), "p:presentation");
+    q.set("ppt/presentation.xml", x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    testdir::package::check("a list of slides inside of another", &e.bytes().unwrap());
+
+    let mut q = Package::from_bytes(file).unwrap();
+    let n = "ppt/slides/_rels/slide1.xml.rels";
+    let x = wrap(&text(&mut q, n), "Relationships");
+    q.set(n, x.into_bytes());
+    let mut o = Editor::new(q.write().unwrap()).unwrap();
+    let mut e = Editor::blank();
+    e.import_slides(&mut o, &[0], 1, true).unwrap();
+    testdir::package::check("relationships inside of others", &e.bytes().unwrap());
 }

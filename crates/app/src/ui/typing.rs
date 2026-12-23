@@ -1,0 +1,593 @@
+//! Somebody typing, without a window: what the `typing` target of the fuzzer does. Not in the
+//! program (see the feature `typing`).
+//!
+//! A script is text, so that one that fails can be read and cut by hand. Its first line says the
+//! new document, the language of the interface, how it is saved, whether a screen reader is on and
+//! whether it begins with a file that says something: `docx es odt`, `xlsx en ods reader file`.
+//! `csv es csv` and `tsv es tsv` always begin with one. Each of the others is a step:
+//! `t:` types what follows, `k:` presses a key (`^` with Control, `+` with Shift, `!` with Alt),
+//! `c:x,y` clicks, `m:n,x,y,drag` presses the mouse `n` times that far from the cursor and moves
+//! it with the button held, `a:` does what a button does (see `ACTIONS`), `p:` pastes cells (`|`
+//! between rows), `b:` draws a text box to type in and `s:` saves.
+//!
+//! At the end everything is undone, which leaves what there was, and redone, which leaves what
+//! there is; and what is saved, read again, says what is on screen.
+use super::impress::{Op, OpD};
+use super::*;
+use crate::clip;
+use crate::lang::{self, Lang};
+use std::collections::HashMap;
+use std::sync::mpsc::{channel, Receiver};
+use std::time::{Duration, Instant};
+
+const SIZE: (usize, usize) = (760, 480);
+/// Longest script, in steps, and longest text of one.
+const MAX_STEPS: usize = 400;
+const MAX_TEXT: usize = 400;
+/// Undoing and redoing: more than the steps any editor keeps.
+const MAX_UNDO: usize = 2000;
+/// Steps from which an editor may have forgotten the first ones.
+const KEPT: usize = 490;
+/// What the CSV and TSV begin with, and the sheets that begin with a file.
+const CELLS_FILE: &str = "zone;n;note\nSouth;2;a\nEast;7;b\nSouth;3;ñu\nWest;5;c\nEast;1;d\n";
+/// The text of the other files.
+const TEXT_FILE: &str = "Straße\nk:Enter\nt:€“ßx";
+/// What `a:` does. Not here: what chooses files, prints, sends or opens other programs.
+const ACTIONS: &[(&str, Action)] = &[
+    ("rows", Action::Rows(1)),
+    ("rows-below", Action::Rows(2)),
+    ("no-rows", Action::Rows(-1)),
+    ("columns", Action::Columns(1)),
+    ("columns-right", Action::Columns(2)),
+    ("no-columns", Action::Columns(-1)),
+    ("sort", Action::Sort(false)),
+    ("sort-down", Action::Sort(true)),
+    ("sort-table", Action::SortNow(false, true)),
+    ("sort-selected", Action::SortNow(false, false)),
+    ("merge", Action::Merge),
+    ("merge-first", Action::MergeNow(false)),
+    ("merge-all", Action::MergeNow(true)),
+    ("subtotals", Action::Data(data::DataAction::Subtotals)),
+    ("sheet", Action::NewSheet),
+    ("sum", Action::Sum),
+    ("table", Action::Table(2, 3)),
+    ("table-row", Action::TableCells(false, false)),
+    ("table-column", Action::TableCells(true, false)),
+    ("table-no-row", Action::TableCells(false, true)),
+    ("table-no-column", Action::TableCells(true, true)),
+    ("no-table", Action::RemoveTable),
+    ("zoom+", Action::Zoom(1)),
+    ("zoom-", Action::Zoom(-1)),
+];
+/// Cells and text of a sheet looked at after it is read back.
+const CELLS: (u32, u32) = (60, 30);
+
+/// Keeps from one script to the next what is slow to load.
+#[derive(Default)]
+pub struct Typist {
+    fonts: Fonts,
+    px: Vec<u32>,
+    /// The files to begin with, by extension.
+    files: HashMap<String, Vec<u8>>,
+    /// The text being typed has page breaks.
+    breaks: bool,
+}
+
+struct Desk {
+    app: App,
+    rx: Receiver<Event>,
+    clipboard: clip::Memory,
+}
+
+impl Typist {
+    /// Types a script in a new document and saves it in `dir`, then opens it again. False if it
+    /// is not a script. It panics if the file is not written, not read or says something else.
+    pub fn run(&mut self, script: &str, dir: &Path) -> bool {
+        let mut lines = script.lines();
+        let head: Vec<&str> = lines.next().unwrap_or_default().split(' ').collect();
+        let [kind, language, ext, ..] = head[..] else { return false };
+        let Some(language) = Lang::ALL.into_iter().find(|l| l.code() == language) else { return false };
+        if !matches!((kind, ext), ("docx", "docx" | "odt") | ("xlsx", "xlsx" | "ods") | ("pptx", "pptx" | "odp") | ("odg", "odg") | ("csv", "csv" | "xlsx" | "ods") | ("tsv", "tsv" | "xlsx" | "ods")) {
+            return false;
+        }
+        let from_file = head[3..].contains(&"file") || matches!(kind, "csv" | "tsv");
+        crate::settings::keep_in_memory();
+        lang::set_global(language);
+        crate::a11y::set_on(head[3..].contains(&"reader"));
+        let path = dir.join(format!("typed.{ext}"));
+        // The one of the script before.
+        let _ = std::fs::remove_file(&path);
+
+        let mut d = if from_file {
+            let b = self.file(kind, ext, dir);
+            // A CSV may be saved as something else.
+            let from = if matches!(kind, "csv" | "tsv") { path.with_extension(kind) } else { path.clone() };
+            if std::fs::write(&from, b).is_err() {
+                return false;
+            }
+            self.open(&from)
+        } else {
+            self.new_one(kind)
+        };
+        let start = d.state();
+        for (i, s) in lines.take(MAX_STEPS).enumerate() {
+            // Not every key is drawn, as when somebody types fast; what is clicked has been.
+            if i % 3 == 0 || s.starts_with(['a', 'b', 'c', 'm']) {
+                d.paint(&mut self.px);
+            }
+            d.step(s, &path);
+        }
+        d.paint(&mut self.px);
+        d.finish_cell();
+        let end = d.state();
+        let n = d.undo_all(false, MAX_UNDO);
+        if n < KEPT {
+            same("undone", &start, &d.state());
+        }
+        d.paint(&mut self.px);
+        // Not what the script left undone.
+        d.undo_all(true, n);
+        same("redone", &end, &d.state());
+        d.paint(&mut self.px);
+        d.save(&path);
+        d.paint(&mut self.px);
+        let before = d.said();
+        self.breaks = ext == "odt" && d.breaks();
+        self.fonts = std::mem::take(&mut d.app.fonts);
+        drop(d);
+
+        let mut d = self.open(&path);
+        d.paint(&mut self.px);
+        let after = d.said();
+        if matches!(ext, "csv" | "tsv") {
+            // A CSV does not say what is a number: `2.5` typed as text is read as one, and shown
+            // with the comma of the language. And one with many digits is written whole, though
+            // the cell shows it rounded.
+            let round = |s: &str| s.trim().parse::<f64>().ok().filter(|x| x.is_finite()).map_or(s.trim_end().to_string(), |x| format!("{x:.8e}"));
+            let plain = |v: Vec<String>| v.iter().map(|s| s.replace(',', ".").split('\t').map(round).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>();
+            same("read", &plain(before), &plain(after));
+        } else if self.breaks {
+            // In ODF a page break ends its paragraph.
+            let words = |v: Vec<String>| v.iter().flat_map(|s| s.split_whitespace()).map(str::to_string).collect::<Vec<_>>();
+            same("read", &words(before), &words(after));
+        } else {
+            // The spaces of a formula that is only its text are not kept, and ODF writes in its own
+            // way a reference to several sheets and the logical values.
+            let one = |s: &str| match s.starts_with('=') {
+                true if s.split_once('!').is_some_and(|x| x.0.contains(':')) => "=several sheets".to_string(),
+                _ if s.contains('=') => s.replace("()", "").split(' ').filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" "),
+                _ => s.to_string(),
+            };
+            let cells = matches!(kind, "xlsx" | "csv" | "tsv");
+            let formula = |v: Vec<String>| if cells { v.iter().map(|s| s.split('\t').map(one).collect::<Vec<_>>().join("\t")).collect() } else { v };
+            same("read", &formula(before), &formula(after));
+        }
+        // And it can be gone on with.
+        d.step("k:End", &path);
+        d.step("t:x", &path);
+        d.paint(&mut self.px);
+        self.fonts = std::mem::take(&mut d.app.fonts);
+        let _ = std::fs::remove_file(&path);
+        true
+    }
+    fn new_one(&mut self, kind: &str) -> Desk {
+        let mut d = Desk::new(std::mem::take(&mut self.fonts));
+        match kind {
+            "docx" => d.app.new_document(),
+            "xlsx" => d.app.new_workbook(),
+            "pptx" => d.app.new_presentation(),
+            _ => d.app.new_drawing(),
+        }
+        d.paint(&mut self.px);
+        if kind == "pptx" {
+            // In the title.
+            let _ = d.app.prepare_slides();
+            d.paint(&mut self.px);
+            d.click_shape(0);
+        }
+        d
+    }
+    fn open(&mut self, path: &Path) -> Desk {
+        let mut d = Desk::new(std::mem::take(&mut self.fonts));
+        d.app.open(path.to_path_buf());
+        // It asks how to read a CSV whose lines are not alike.
+        d.app.accept_csv();
+        let since = Instant::now();
+        while d.app.is_loading() && since.elapsed() < Duration::from_secs(60) {
+            if let Ok(e) = d.rx.recv_timeout(Duration::from_secs(1)) {
+                d.app.handle_event(e);
+            }
+        }
+        match d.app.view() {
+            Some(View::Error(e) | View::Foreign(e)) => panic!("what was saved is not read: {e}"),
+            Some(View::Loading) | None => panic!("what was saved is not read"),
+            _ => {}
+        }
+        d.paint(&mut self.px);
+        if d.app.slides().is_some() {
+            let _ = d.app.prepare_slides();
+            d.paint(&mut self.px);
+            // The first click chooses it and the second goes into its text.
+            for _ in 0..2 {
+                d.click_shape(0);
+                d.paint(&mut self.px);
+            }
+        }
+        d
+    }
+    /// A file that says something, to begin with it.
+    fn file(&mut self, kind: &str, ext: &str, dir: &Path) -> Vec<u8> {
+        match kind {
+            "csv" => return CELLS_FILE.into(),
+            "tsv" => return CELLS_FILE.replace(';', "\t").into(),
+            _ => {}
+        }
+        if let Some(b) = self.files.get(ext) {
+            return b.clone();
+        }
+        let path = dir.join(format!("first.{ext}"));
+        let mut d = self.new_one(kind);
+        if kind == "xlsx" {
+            d.step(&format!("p:{}", CELLS_FILE.trim_end().replace(';', "\t").replace('\n', "|")), &path);
+        } else {
+            for s in format!("b:\nt:{TEXT_FILE}").lines() {
+                d.paint(&mut self.px);
+                d.step(s, &path);
+            }
+        }
+        d.save(&path);
+        self.fonts = std::mem::take(&mut d.app.fonts);
+        let b = std::fs::read(&path).unwrap_or_default();
+        let _ = std::fs::remove_file(&path);
+        self.files.insert(ext.into(), b.clone());
+        b
+    }
+}
+
+#[track_caller]
+fn same(what: &str, before: &[String], after: &[String]) {
+    if let Some((i, (a, b))) = before.iter().zip(after).enumerate().find(|(_, (a, b))| a != b) {
+        panic!("{what}: line {i} was {a:?} and is {b:?}");
+    }
+    if before.len() != after.len() {
+        panic!("{what}: there were {} lines and there are {}", before.len(), after.len());
+    }
+}
+
+impl Desk {
+    fn new(fonts: Fonts) -> Desk {
+        let (tx, rx) = channel();
+        let tx = std::sync::Mutex::new(tx);
+        let em: EventSender = Arc::new(move |e| {
+            let _ = tx.lock().map(|t| t.send(e));
+        });
+        let mut app = App::fresh(em, false);
+        app.fonts = fonts;
+        Desk { app, rx, clipboard: Default::default() }
+    }
+    fn paint(&mut self, px: &mut Vec<u32>) {
+        while let Ok(e) = self.rx.try_recv() {
+            self.app.handle_event(e);
+        }
+        px.resize(SIZE.0 * SIZE.1, 0);
+        self.app.paint(px, SIZE.0, SIZE.1, 1.);
+        if crate::a11y::on() {
+            let _ = self.app.access_tree();
+        }
+    }
+    fn step(&mut self, s: &str, path: &Path) {
+        let Some((what, v)) = s.split_once(':') else { return };
+        let xy = |v: &str| v.split_once(',').and_then(|(x, y)| Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))).filter(|p| p.0.is_finite() && p.1.is_finite());
+        match what {
+            "t" => {
+                for c in v.chars().take(MAX_TEXT) {
+                    let o = self.app.key(Key::Char(c.to_lowercase().next().unwrap_or(c)), Mods::default(), Some(c.encode_utf8(&mut [0; 4])));
+                    self.answer(o);
+                }
+            }
+            "k" => {
+                if let Some((k, m)) = key(v) {
+                    let o = self.app.key(k, m, None);
+                    self.answer(o);
+                }
+            }
+            "c" => {
+                if let Some((x, y)) = xy(v) {
+                    self.click(x, y);
+                }
+            }
+            "m" => {
+                let n: Vec<f32> = v.split(',').map_while(|x| x.parse().ok()).filter(|x: &f32| x.is_finite()).collect();
+                if let [times, dx, dy, drag] = n[..] {
+                    self.mouse_near(times.clamp(1., 3.) as u32, (dx, dy), drag);
+                }
+            }
+            "a" => {
+                if let Some((_, a)) = ACTIONS.iter().find(|a| a.0 == v) {
+                    // The question that a button of these answers.
+                    self.app.prompt = None;
+                    let o = self.app.make(*a);
+                    self.answer(o);
+                    if v == "subtotals" {
+                        self.app.key(Key::Enter, Mods::default(), None);
+                    }
+                }
+            }
+            "p" => {
+                let mut c = clip::Memory(Some(clip::Offer::new(v.replace('|', "\n"), None)));
+                self.app.paste_from(&mut c);
+            }
+            "b" => self.text_box(),
+            "s" => self.save(path),
+            _ => {}
+        }
+    }
+    /// What the window would do: of all of it, only the clipboard, that is one of its own here.
+    fn answer(&mut self, o: Option<WindowCommand>) {
+        match o {
+            Some(WindowCommand::Copy(s)) => {
+                let extra = self.app.take_extra();
+                if !s.is_empty() || extra.is_some() {
+                    self.clipboard = clip::Memory(Some(clip::Offer::new(s, extra)));
+                }
+            }
+            Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
+            _ => {}
+        }
+    }
+    fn click(&mut self, x: f32, y: f32) {
+        self.app.move_to(x, y);
+        let o = self.app.press(x, y, Mods::default(), 1);
+        self.answer(o);
+        let o = self.app.release(x, y);
+        self.answer(o);
+    }
+    /// Where the cursor is, or the cell chosen.
+    fn cursor(&mut self) -> Option<(f32, f32)> {
+        if self.app.is_editing() {
+            let c = self.app.tabs.get(self.app.current)?.cell.as_ref()?.field.clone();
+            let [x, y, w, h] = self.app.drawn_fields.iter().find(|e| matches!(e.0, FieldId::Cell | FieldId::Formula)).map(|e| e.1.bbox)?;
+            let before = c.text[..c.cur].chars().count() as f32 * 7.;
+            return Some((x + before.min(w), y + h / 2.));
+        }
+        match self.app.tabs.get(self.app.current).map(|t| &t.view)? {
+            View::Word(v) => v.cursor_screen(),
+            View::Sheet(_) => {
+                let (_, r, _) = self.app.active()?;
+                let [x, y, w, h] = self.app.sheet_view()?.bbox(r);
+                Some((x + w / 2., y + h / 2.))
+            }
+            View::Slides(v) => {
+                let t = v.text.as_ref()?;
+                let f = v.shape(t.shape)?;
+                let (x, y, h) = impress::paint::cursor_pos(v.current_text_view()?, t.cur)?;
+                Some(v.to_screen(Some(f), (x, y + h / 2.)))
+            }
+            _ => None,
+        }
+    }
+    fn mouse_near(&mut self, times: u32, by: (f32, f32), drag: f32) {
+        let Some((x, y)) = self.cursor() else { return };
+        let (x, y) = (x + by.0, y + by.1);
+        // On the document: the buttons have their own steps.
+        let [x0, y0, w, h] = self.app.content;
+        if !(x0..x0 + w).contains(&x) || !(y0..y0 + h).contains(&y) {
+            return;
+        }
+        self.app.move_to(x, y);
+        for n in 1..=times {
+            let o = self.app.press(x, y, Mods::default(), n);
+            self.answer(o);
+            if n == times && drag != 0. {
+                self.app.move_to(x + drag / 2., y);
+                self.app.move_to(x + drag, y);
+            }
+            let o = self.app.release(if n == times { x + drag } else { x }, y);
+            self.answer(o);
+        }
+    }
+    /// The cell being written is left as with Enter, or as it was if that is not a formula.
+    fn finish_cell(&mut self) {
+        self.app.prompt = None;
+        self.app.confirm_cell(0, 0);
+        if self.app.is_editing() {
+            self.app.cancel_cell();
+        }
+    }
+    /// Undoes or redoes everything there is, or so many steps; how many.
+    fn undo_all(&mut self, redo: bool, steps: usize) -> usize {
+        for n in 0..steps {
+            let Some(t) = self.app.tabs.get(self.app.current) else { return n };
+            let can = match &t.view {
+                View::Sheet(_) => t.editor.as_ref().map(|e| e.can()),
+                View::Word(v) => v.editor().map(|e| e.can()),
+                View::Slides(v) => v.editor.as_ref().map(|e| e.can()),
+                _ => None,
+            };
+            if !can.is_some_and(|c| if redo { c.1 } else { c.0 }) {
+                return n;
+            }
+            self.app.make(if redo { Action::Redo } else { Action::Undo });
+        }
+        assert!(steps < MAX_UNDO);
+        steps
+    }
+    /// What it says, and of a sheet its formulas and merged cells too.
+    fn state(&mut self) -> Vec<String> {
+        let mut o = self.said();
+        if let Some(View::Sheet(v)) = self.app.view() {
+            for h in &v.workbook.sheets {
+                o.push(format!("{} {:?}", h.name, h.merged));
+                o.extend((0..CELLS.0).flat_map(|r| (0..CELLS.1).filter_map(move |c| Some(format!("{r},{c} {}", h.formula(r, c)?)))));
+            }
+        }
+        o
+    }
+    fn breaks(&mut self) -> bool {
+        match self.app.view() {
+            Some(View::Word(v)) => v.document().is_some_and(|d| document::plain::from_document(d, document::plain::Format::Text, None, "").0.contains(&0xc)),
+            _ => false,
+        }
+    }
+    fn click_shape(&mut self, i: usize) {
+        let Some(v) = self.app.slides() else { return };
+        let Some(f) = v.shapes().get(i).cloned() else { return };
+        let (x, y) = v.to_screen(Some(&f), (f.bbox[0] + f.bbox[2] / 2., f.bbox[1] + f.bbox[3] / 2.));
+        self.click(x, y);
+    }
+    fn text_box(&mut self) {
+        match self.app.slides() {
+            None => return,
+            Some(v) if v.drawing.is_none() => {
+                self.app.make(Action::Impress(Op::TextBox));
+                return;
+            }
+            Some(_) => {}
+        }
+        self.app.make(Action::Impress(Op::Drawing(OpD::Herr(8))));
+        let [x, y, w, h] = self.app.content;
+        let (a, b) = ((x + w * 0.4, y + h * 0.3), (x + w * 0.7, y + h * 0.5));
+        self.app.move_to(a.0, a.1);
+        self.app.press(a.0, a.1, Mods::default(), 1);
+        self.app.move_to(b.0, b.1);
+        self.app.release(b.0, b.1);
+    }
+    fn save(&mut self, path: &Path) {
+        if let Err(e) = self.app.convert_to(path) {
+            panic!("it is not saved: {e}");
+        }
+    }
+    /// What the document says: its paragraphs, its cells or the texts of its slides.
+    fn said(&mut self) -> Vec<String> {
+        let _ = match self.app.view() {
+            Some(View::Word(_)) => self.app.load_word(),
+            Some(View::Slides(_)) => self.app.load_slides(),
+            _ => Ok(()),
+        };
+        let current = self.app.current;
+        match self.app.tabs.get_mut(current).map(|t| &mut t.view) {
+            Some(View::Word(v)) => {
+                let Some(d) = v.document() else { panic!("the document cannot be edited") };
+                let (t, _) = document::plain::from_document(d, document::plain::Format::Text, None, "");
+                // A page break (`\f`) is not text in ODF, but something of the paragraph after it:
+                // there may be an empty one more, or less.
+                String::from_utf8_lossy(&t).split(['\u{c}', '\n']).filter(|l| !l.is_empty()).map(str::to_string).collect()
+            }
+            Some(View::Sheet(v)) => v
+                .workbook
+                .sheets
+                .iter()
+                .flat_map(|h| (0..CELLS.0).map(move |r| (h, r)))
+                .map(|(h, r)| (0..CELLS.1).map(|c| v.workbook.visible(h, r, c)).collect::<Vec<_>>().join("\t").trim_end_matches('\t').to_string())
+                .collect(),
+            Some(View::Slides(v)) => {
+                // Always the same one: the texts read are those of the slide in view.
+                if v.current != 0 {
+                    v.leave_text();
+                    v.current = 0;
+                }
+                self.paint(&mut vec![]);
+                let Some(View::Slides(v)) = self.app.tabs.get_mut(current).map(|t| &mut t.view) else { return vec![] };
+                let bodies: Vec<u32> = v.shapes().iter().flat_map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text))).map(|t| t.body).filter(|b| *b != 0).collect();
+                let i = v.current;
+                let Some(e) = v.editor.as_mut() else { panic!("the slides cannot be edited") };
+                // Of the others only that they are there: the shapes known are those in view.
+                let mut o = vec![format!("{} slides", e.num())];
+                if i == 0 {
+                    o.extend(bodies.iter().filter_map(|b| e.lines_of(i, *b)).flatten().filter(|l| !l.is_empty()));
+                }
+                o
+            }
+            _ => vec![],
+        }
+    }
+}
+
+fn key(v: &str) -> Option<(Key, Mods)> {
+    let name = v.trim_start_matches(['^', '+', '!']);
+    let mods = &v[..v.len() - name.len()];
+    let m = Mods { ctrl: mods.contains('^'), shift: mods.contains('+'), alt: mods.contains('!') };
+    // Nothing is printed, nor are files chosen, nor another document made or this one closed: that
+    // is not of the document.
+    if m.ctrl && matches!(name.to_ascii_lowercase().as_str(), "o" | "p" | "s" | "g" | "n" | "w" | "Tab" | "tab") {
+        return None;
+    }
+    Some((
+        match name {
+            "Enter" => Key::Enter,
+            "Tab" => Key::Tab,
+            "Esc" => Key::Esc,
+            "Backspace" => Key::Backspace,
+            "Delete" => Key::Delete,
+            "Left" => Key::Left,
+            "Right" => Key::Right,
+            "Up" => Key::Up,
+            "Down" => Key::Down,
+            "Home" => Key::Home,
+            "End" => Key::End,
+            "PageUp" => Key::PageUp,
+            "PageDown" => Key::PageDown,
+            "F2" => Key::F2,
+            s => Key::Char(s.chars().next().filter(|c| s.len() == c.len_utf8())?),
+        },
+        m,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(s: &str) {
+        let dir = testdir::TempDir::new("typing");
+        assert!(Typist::default().run(s, dir.path()), "{s}");
+    }
+
+    #[test]
+    fn short_words_in_every_document() {
+        for kind in ["docx es docx", "docx en odt", "xlsx es xlsx", "xlsx de ods", "pptx fr pptx", "pptx es odp", "odg es odg"] {
+            run(&format!("{kind}\nb:\nt:Plan B y \nk:Enter\nt:HOla  \"mundo\" 1/2 (c) - x\nk:+Home\nk:^c\nk:End\nk:^v\nk:^z\nk:^y\ns:\nk:Backspace"));
+        }
+    }
+    #[test]
+    fn undone_and_redone() {
+        for kind in ["csv es csv", "tsv es tsv", "xlsx es xlsx file", "xlsx es ods file", "xlsx es xlsx"] {
+            run(&format!("{kind}\np:x\ty|3\t4\na:rows\nk:^z\na:rows\na:sort\na:merge-all\nk:^z\na:columns\na:subtotals\nk:^z\nk:^y\na:no-rows"));
+        }
+        for kind in ["docx es docx file", "docx es odt file", "pptx es pptx file", "pptx es odp file", "odg es odg file"] {
+            run(&format!("{kind}\nt:año\nk:Enter\nm:2,-8,0,0\nt:é\na:zoom+\nm:3,-4,0,0\nk:^z\nm:1,-30,0,25\nk:Delete\nk:^y"));
+        }
+    }
+    /// Each closed the program or hung it.
+    #[test]
+    fn found_before() {
+        for s in [
+            // The cursor went back from the header to where it had been, inside a letter now.
+            "docx es docx\nt:abcdefghij 12345\nm:2,-20,-49,0\nk:^Home\nt:año\nk:Esc\nm:1,-8,0,0\nt:»»»»»»»\nk:+Home\nk:+Enter",
+            "docx gl docx\nt:o中14\nc:317,160\nt:===col·l(6\nm:3,-36,-49,0\nk:Enter\nk:^Home\nt:I.e. =>domingob;»i.e.\nm:2,-134,0,-101\nk:+Home\nk:^+End\nk:+Enter",
+            // A filter on columns without anything.
+            "xlsx es xlsx\nk:Enter\nt:*\nk:Right\na:columns\nk:^z\nk:^+l",
+            // The cells of a CSV were lost when its first change was undone.
+            "csv es ods\na:no-rows\nk:^z",
+            "csv it xlsx\na:rows\nk:^z\na:rows",
+            // A separator in the only column there is.
+            "csv it csv\nk:^a\na:merge-all\nt:l\nt:,",
+            "tsv pt tsv\nk:^a\na:merge-first\nt:-\nt:;",
+            // What a merged range covers.
+            "xlsx fr ods\nk:+Right\na:merge\np:a\tb|1\t2",
+            "docx es odt\nt:1) a\nk:Enter\nk:Up\nk:Enter\nk:Tab\nk:^+Home\nk:Backspace",
+            "pptx es odp\nt: a ",
+            "xlsx pl ods\nt:=1/0:n",
+            "csv de ods\nt:=E:A!A1",
+        ] {
+            run(s);
+        }
+    }
+    #[test]
+    fn not_a_script() {
+        let mut t = Typist::default();
+        for s in ["", "docx", "docx es pdf", "docx xx docx", "txt es txt"] {
+            assert!(!t.run(s, Path::new("/nowhere")));
+        }
+    }
+}

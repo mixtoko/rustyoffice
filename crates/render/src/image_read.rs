@@ -13,6 +13,7 @@ use zune_core::options::DecoderOptions;
 /// The most a decoded picture may take, as `image::Limits::default()`.
 const MAX_ALLOC: u64 = 512 << 20;
 
+// With the bytes in a `Vec`, as TIFF uses it: with a slice there would be another copy of all its code.
 type Jpeg = zune_jpeg::JpegDecoder<ZCursor<Vec<u8>>>;
 
 fn jpeg_options() -> DecoderOptions {
@@ -64,6 +65,14 @@ pub fn format(b: &[u8]) -> Option<ImageFormat> {
     image::guess_format(b).ok()
 }
 
+/// Width, height and the colours as `color_type` gives them, reading only what is needed.
+pub fn header(b: &[u8]) -> Option<(u32, u32, ExtendedColorType)> {
+    match format(b)? {
+        ImageFormat::Jpeg => jpeg(b).map(|(_, w, h, c)| (w, h, jpeg_color(c))),
+        f => other(f, b).map(|d| (d.dimensions().0, d.dimensions().1, d.original_color_type())),
+    }
+}
+
 /// Width and height, reading only what is needed for them.
 pub fn dimensions(b: &[u8]) -> Option<(u32, u32)> {
     match format(b)? {
@@ -90,7 +99,9 @@ pub fn decode(b: &[u8]) -> Option<DynamicImage> {
                 return None;
             }
             // A height given after the data (DNL) gets a buffer for the highest it may be.
-            let most = (MAX_ALLOC / (w as u64 * n)).min(u16::MAX as u64) as usize;
+            // One of few bytes cannot be that high.
+            let of_data = if h == 0 { (b.len() as u64 * 4000 / w as u64).max(1) } else { u64::MAX };
+            let most = (MAX_ALLOC / (w as u64 * n)).min(u16::MAX as u64).min(of_data) as usize;
             d.set_options(jpeg_options().set_max_height(most).jpeg_set_out_colorspace(c));
             let px = d.decode().ok()?;
             let (w, h) = d.dimensions().map(|(w, h)| (w as u32, h as u32))?;

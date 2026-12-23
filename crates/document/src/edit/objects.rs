@@ -33,6 +33,8 @@ pub struct ObjectInfo {
     pub fill: Option<u32>,
     /// Cropped fractions: left, top, right and bottom.
     pub clip: [f32; 4],
+    /// Brightness, colours and transparency of a picture.
+    pub look: ooxml::picture::Look,
     pub alt_text: String,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +56,7 @@ pub struct NewShape {
     pub shape_outline: Option<(f32, u32)>,
     pub text: String,
     pub width: f32,
+    /// Of a line that goes up, negative.
     pub height: f32,
     /// Where: from the left edge of the page (or the column, if none) and from the top of the
     /// paragraph.
@@ -108,6 +111,19 @@ fn color_of(x: Option<&Elem>) -> Option<u32> {
 pub(super) const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 
+/// A drawing made elsewhere, to put in the line.
+pub struct NewGraphic<'a> {
+    pub graphic: &'a str,
+    pub name: &'a str,
+    pub description: Option<&'a str>,
+    /// In EMU.
+    pub size: (i64, i64),
+    /// Data, extension and content type.
+    pub pictures: Vec<(Vec<u8>, String, &'a str)>,
+    /// What the relationships of the pictures are called in it, before their number.
+    pub names: &'a str,
+}
+
 impl Editor {
     /// `w:drawing` element at that position of a paragraph.
     pub fn object_at(&self, s: TextPos) -> Option<u32> {
@@ -128,7 +144,7 @@ impl Editor {
     fn drawing(&self, id: u32) -> Option<&Elem> {
         self.root(id).find(id).filter(|e| e.is("drawing"))
     }
-    pub fn alt_text_test(&self, id: u32) -> Option<String> {
+    pub fn alt_text(&self, id: u32) -> Option<String> {
         frame(self.drawing(id)?)?.child("docPr")?.attr("descr")
     }
     pub fn object_info(&self, id: u32) -> Option<ObjectInfo> {
@@ -153,6 +169,7 @@ impl Editor {
             border: color_of(ln).map(|c| (ln.map_or(0.75, |l| from_emu(l, "w").max(0.25)), c)),
             fill: color_of(sp),
             clip,
+            look: f.and_then(|f| f.child("blipFill")).and_then(|b| b.child("blip")).map(ooxml::picture::Look::of_elem).unwrap_or_default(),
             alt_text: m.child("docPr").and_then(|d| d.attr("descr")).unwrap_or_default(),
         })
     }
@@ -458,10 +475,19 @@ impl Editor {
         })
     }
 
+    pub fn set_picture_look(&mut self, sel: Selection, id: u32, look: ooxml::picture::Look) -> R<Selection> {
+        self.with_drawing(sel, id, |e, d| {
+            let b = frame_mut(d).and_then(figure_mut).and_then(|f| f.child_mut("blipFill")).and_then(|b| b.child_mut("blip")).ok_or("eso no es una imagen")?;
+            look.put(&mut e.tree, b);
+            Ok(())
+        })
+    }
+
     /// Inserts a floating shape or text box next to the cursor.
     pub fn insert_shape(&mut self, sel: Selection, f: &NewShape) -> R<Selection> {
         let n = self.max_docpr() + 1;
-        let (w, h) = (f.width.clamp(4., 2000.), f.height.clamp(if f.kind == ShapeKind::Line { 0. } else { 4. }, 2000.));
+        let (w, h) = (f.width.clamp(4., 2000.), if f.kind == ShapeKind::Line { f.height.abs().min(2000.) } else { f.height.clamp(4., 2000.) });
+        let flip = if f.kind == ShapeKind::Line && f.height < 0. { " flipV=\"1\"" } else { "" };
         let geo = match f.kind {
             ShapeKind::Rectangle | ShapeKind::TextBox => "rect",
             ShapeKind::Rounded => "roundRect",
@@ -493,7 +519,7 @@ impl Editor {
             _ => "Forma",
         };
         let xml = format!(
-            "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\"><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{behind}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rel_x}\"><wp:posOffset>{pos_x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>{pos_y}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}<wp:docPr id=\"{n}\" name=\"{name} {n}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{WPS}\"><wps:wsp>{}<wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"{geo}\"><a:avLst/></a:prstGeom>{fill}{ln}</wps:spPr>{paragraphs}{body}</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>",
+            "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\"><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{behind}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rel_x}\"><wp:posOffset>{pos_x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>{pos_y}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}<wp:docPr id=\"{n}\" name=\"{name} {n}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{WPS}\"><wps:wsp>{}<wps:spPr><a:xfrm{flip}><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"{geo}\"><a:avLst/></a:prstGeom>{fill}{ln}</wps:spPr>{paragraphs}{body}</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>",
             251_658_240 + n,
             if f.kind == ShapeKind::Line { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" },
             cx = emu(w),
@@ -501,6 +527,34 @@ impl Editor {
             rel_x = if f.x.is_some() { "page" } else { "column" },
             pos_x = emu(f.x.unwrap_or(0.).clamp(-2000., 4000.)),
             pos_y = emu(f.y.clamp(-4000., 4000.)),
+        );
+        self.insert_drawing(sel, &xml)
+    }
+    /// Room for something put in the line, in points: that of the text of the first section.
+    pub fn room_in_line(&self) -> [f32; 2] {
+        [self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(36.), 600.]
+    }
+    /// Puts a drawing (`a:graphic`) in the line. Its pictures, each with its extension and type,
+    /// are named in it with `names` and their number.
+    pub fn insert_graphic(&mut self, sel: Selection, g: &NewGraphic) -> R<Selection> {
+        let part = self.part_at(sel.1.p);
+        let dir = part.rsplit_once('/').map_or("word", |d| d.0).to_string();
+        self.q.refresh();
+        let mut graphic = g.graphic.to_string();
+        // From the last one: the name of the first starts that of the tenth.
+        for (i, (data, ext, kind)) in g.pictures.iter().enumerate().rev() {
+            let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/imagen{n}.{ext}"))).unwrap_or(1);
+            let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), data.clone(), "image", kind).map_err(err)?;
+            graphic = graphic.replace(&format!("r:embed=\"{}{i}\"", g.names), &format!("r:embed=\"{rel}\""));
+        }
+        let n = self.max_docpr() + 1;
+        let name = if g.name.is_empty() { format!("Dibujo {n}") } else { g.name.to_string() };
+        let xml = format!(
+            "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{}\" cy=\"{}\"/><wp:docPr id=\"{n}\" name=\"{}\"{}/>{graphic}</wp:inline></w:drawing>",
+            g.size.0.max(0),
+            g.size.1.max(0),
+            ooxml::tree::escape(&name),
+            g.description.map_or(String::new(), |d| format!(" descr=\"{}\"", ooxml::tree::escape(d))),
         );
         self.insert_drawing(sel, &xml)
     }
@@ -565,6 +619,7 @@ impl Editor {
         }
         let p = self.paragraph_of(id).ok_or("no se encuentra el párrafo del objeto")?;
         self.step(sel, false, |e| {
+            e.hand_over(id)?;
             let (pp, i, mut x) = e.place(p)?;
             open_alternate(&mut x, id);
             Self::take_drawing(&mut x, id).ok_or("no se encuentra el objeto")?;
@@ -623,7 +678,7 @@ impl Editor {
     }
     /// Text of a shape or a text box, with one paragraph per line.
     pub fn shape_text(&self, id: u32) -> Option<String> {
-        let f = figure(frame(self.drawing(id)?)?)?;
+        let f = figure(frame(self.drawing(self.text_owner(id))?)?)?;
         let c = f.child("txbx")?.child("txbxContent")?;
         let mut v = vec![];
         for p in c.elems().filter(|x| x.is("p")) {
@@ -640,6 +695,7 @@ impl Editor {
     /// Changes the text of a shape, keeping the format of the first paragraph and of its first run.
     pub fn set_shape_text(&mut self, sel: Selection, id: u32, text: &str) -> R<Selection> {
         let t: String = text.chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
+        let id = self.text_owner(id);
         self.with_drawing(sel, id, |e, d| {
             let f = frame_mut(d).and_then(figure_mut).filter(|f| f.is("wsp")).ok_or("solo las formas llevan texto")?;
             if f.child("txbx").is_none() {

@@ -40,6 +40,38 @@ pub(crate) struct LaidTable {
     pub rtl: bool,
 }
 
+impl LaidTable {
+    /// The cells of a row, with the row at the top.
+    pub fn page_cells(&self, i: usize) -> Vec<crate::PageCell> {
+        let f = &self.rows[i];
+        let above = i.checked_sub(1).map_or(&[][..], |k| &self.rows[k].cells);
+        // Sorted, so that a row of many cells does not look at all of them for each one: where a
+        // line goes down, and how far the lines under the row above reach, by where they start.
+        let mut down: Vec<f32> = f.cells.iter().flat_map(|q| [q.borders[3].map(|_| q.x), q.borders[1].map(|_| q.x + q.w)]).flatten().collect();
+        down.sort_by(f32::total_cmp);
+        let ruled = |x: f32| down.get(down.partition_point(|v| *v <= x - 0.5)).is_some_and(|v| *v < x + 0.5);
+        let mut under: Vec<(f32, f32)> = above.iter().filter(|q| q.borders[2].is_some()).map(|q| (q.x, q.x + q.w - 0.5)).collect();
+        under.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut far = f32::MIN;
+        under.iter_mut().for_each(|q| {
+            far = far.max(q.1);
+            q.1 = far;
+        });
+        let cell = |(j, c): (usize, &LaidCell)| {
+            let height = self.rows[i..].iter().take(c.spans.max(1)).map(|f| f.height).sum();
+            let over = || under[..under.partition_point(|q| q.0 < c.x + c.w - 0.5)].last().is_some_and(|q| c.x < q.1);
+            let bare = if c.union == UnionV::Continue {
+                [false; 4]
+            } else {
+                let last = i + c.spans.max(1) >= self.rows.len();
+                [c.borders[0].is_none() && !over(), j + 1 == f.cells.len() && !ruled(c.x + c.w), last && c.borders[2].is_none(), !ruled(c.x)]
+            };
+            crate::PageCell { bbox: [self.x + c.x, 0., c.w, height], bare }
+        };
+        f.cells.iter().enumerate().map(cell).collect()
+    }
+}
+
 /// Longest line of the text of a turned cell that decides the height of its row.
 const LONGEST: f32 = 250.;
 
@@ -131,58 +163,8 @@ struct Fit {
 const ADDED: usize = 256;
 
 impl Engine<'_> {
-    fn widths(&mut self, t: &Table, disp: f32) -> Vec<f32> {
-        let n = t
-            .rows
-            .iter()
-            .map(|f| f.before + f.cells.iter().map(|c| c.columns).sum::<usize>())
-            .max()
-            .unwrap_or(1)
-            .clamp(1, 1000);
-        let mut v = t.grid.clone();
-        v.resize(n.max(v.len()), 0.);
-        v.truncate(n);
-        if v.iter().any(|w| *w < 1.) {
-            // No usable grid: the cell widths are used.
-            let mut p = vec![0f32; n];
-            for f in &t.rows {
-                let mut c = f.before;
-                for k in &f.cells {
-                    // Columns beyond the 1000 laid out have no width of their own.
-                    if let (1, Some(w), Some(x)) = (k.columns, k.width, p.get_mut(c)) {
-                        *x = x.max(w);
-                    }
-                    c += k.columns;
-                }
-            }
-            for (a, b) in v.iter_mut().zip(p) {
-                if *a < 1. {
-                    *a = b;
-                }
-            }
-            let in_use: f32 = v.iter().sum();
-            let missing = v.iter().filter(|w| **w < 1.).count();
-            if missing > 0 {
-                let w = ((disp - in_use) / missing as f32).max(20.);
-                v.iter_mut().filter(|w| **w < 1.).for_each(|x| *x = w);
-            }
-        }
-        let sum: f32 = v.iter().sum();
-        let wants = match t.width {
-            TableWidth::Auto => sum,
-            TableWidth::Points(p) if t.fixed_layout || (p - sum).abs() > sum * 0.02 => p,
-            TableWidth::Points(_) => sum,
-            TableWidth::Fraction(k) => disp * k,
-        };
-        // A table that goes far off the page is shrunk so it can be read whole.
-        let wants = if wants > disp * 1.35 { disp } else { wants };
-        let k = if sum > 0. { wants / sum } else { 1. };
-        v.iter_mut().for_each(|w| *w *= k);
-        v
-    }
-
     pub(crate) fn measure_table(&mut self, t: &Table, disp: f32) -> LaidTable {
-        let an = self.widths(t, disp);
+        let an = t.column_widths(disp);
         let total: f32 = an.iter().sum();
         let x = match t.align {
             Align::Center => (disp - total) / 2.,

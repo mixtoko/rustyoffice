@@ -1,7 +1,9 @@
 //! Sounds of effects and transitions in the show. They are WAV files from the document, checked by
 //! their content and written to the private folder of clips, played by a small program of the
-//! system. Only a real window plays them: never a test or a screenshot.
+//! system (on Windows, by the system itself). Only a real window plays them: never a test or a
+//! screenshot.
 use super::*;
+#[cfg(not(windows))]
 use std::process::{Child, Command as Program, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -11,39 +13,280 @@ pub(crate) fn allow() {
     AUDIBLE.store(true, Ordering::Relaxed);
 }
 
-/// Programs that play a WAV and end, the first one there is.
-#[cfg(not(target_os = "macos"))]
-const PLAYERS: [(&str, &[&str]); 3] = [("pw-play", &[]), ("paplay", &[]), ("aplay", &["-q"])];
+/// Programs that play a sound and end, the first one there is, and whether they only know WAV (one
+/// that does not say so plays anything else as noise).
+#[cfg(not(any(windows, target_os = "macos")))]
+const PLAYERS: [(&str, &[&str], bool); 3] = [("pw-play", &[], false), ("paplay", &[], false), ("aplay", &["-q"], true)];
 #[cfg(target_os = "macos")]
-const PLAYERS: [(&str, &[&str]); 1] = [("afplay", &[])];
+const PLAYERS: [(&str, &[&str], bool); 1] = [("afplay", &[], false)];
+
+#[cfg(not(windows))]
+fn start(f: &str) -> Option<Run> {
+    let wav = f.ends_with(".wav");
+    PLAYERS.iter().filter(|p| wav || !p.2).find_map(|(p, a, _)| Program::new(p).args(*a).arg(f).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()).map(Run::Child)
+}
+#[cfg(windows)]
+fn start(f: &str) -> Option<Run> {
+    crate::platform::sound_win::Sound::start(f).map(Run::System)
+}
+/// What plays a sound.
+enum Run {
+    #[cfg(not(windows))]
+    Child(Child),
+    /// It only answers to the thread that started it, which is also the one that has to drop it.
+    #[cfg(windows)]
+    System(crate::platform::sound_win::Sound),
+    /// In the tests, whether it ends well at once; `None` goes on.
+    #[cfg(test)]
+    Fake(Option<bool>, #[allow(dead_code)] Closing),
+}
+impl Run {
+    /// If it has ended, whether it did well.
+    fn ended(&mut self) -> Option<bool> {
+        match self {
+            #[cfg(not(windows))]
+            Run::Child(c) => match c.try_wait() {
+                Ok(None) => None,
+                Ok(Some(s)) => Some(s.success()),
+                Err(_) => Some(false),
+            },
+            #[cfg(windows)]
+            Run::System(s) => s.ended(),
+            #[cfg(test)]
+            Run::Fake(e, _) => *e,
+        }
+    }
+    /// Stops it at once, from any thread. On Windows its own one does, when told that it is over.
+    #[cfg(not(windows))]
+    fn stop(&mut self) {
+        match self {
+            Run::Child(c) => {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+            #[cfg(test)]
+            Run::Fake(..) => {}
+        }
+    }
+}
+/// What the tests count instead of playing: programs started.
+#[cfg(test)]
+#[derive(Default)]
+pub(super) struct Fake {
+    pub started: std::sync::atomic::AtomicUsize,
+    /// Those that were closed, and by the thread that started them.
+    pub closed: std::sync::atomic::AtomicUsize,
+}
+#[cfg(test)]
+struct Closing(Arc<Fake>, std::thread::ThreadId);
+#[cfg(test)]
+impl Drop for Closing {
+    fn drop(&mut self) {
+        self.0.closed.fetch_add((std::thread::current().id() == self.1) as usize, Ordering::Relaxed);
+    }
+}
+/// Whether there is somebody to hear it.
+pub(super) fn audible() -> bool {
+    AUDIBLE.load(Ordering::Relaxed)
+}
 
 /// The sound that is playing. A new one takes its place, and it ends with the show.
 #[derive(Default)]
 pub(super) struct Player {
-    child: Option<Child>,
+    effect: Option<Playing>,
     /// Sounds asked for: what a test can look at.
     pub asked: usize,
+    /// Sound clips of the slides.
+    pub voices: Vec<Voice>,
+    #[cfg(test)]
+    pub fake: Option<Arc<Fake>>,
+}
+/// Shorter than this, a sound is not started again and again: it would be a program each time.
+const MIN_LOOP: std::time::Duration = std::time::Duration::from_millis(200);
+/// A program that does not know a sound says so before this.
+const UNSURE: std::time::Duration = std::time::Duration::from_secs(3);
+/// Sound clips that may play at the same time.
+const MAX_VOICES: usize = 8;
+/// How often a player is looked at while it plays.
+const LOOK: std::time::Duration = std::time::Duration::from_millis(30);
+
+/// A sound clip that is playing, in a thread of its own that starts it again if it loops.
+pub(super) struct Voice {
+    /// The media part it comes from.
+    pub part: String,
+    #[cfg(test)]
+    pub looping: bool,
+    /// Slides it still has, with the one in view.
+    pub slides: u32,
+    /// Its file, and whether somebody clicked on the clip itself.
+    file: String,
+    clicked: bool,
+    begun: std::time::Instant,
+    line: Playing,
+}
+/// A sound in a thread of its own, that ends when this goes.
+struct Playing(Arc<Line>);
+impl std::ops::Deref for Playing {
+    type Target = Line;
+    fn deref(&self) -> &Line {
+        &self.0
+    }
+}
+impl Playing {
+    fn begin(line: Line, f: String, looping: bool) -> std::io::Result<Playing> {
+        let line = Arc::new(line);
+        let l = line.clone();
+        std::thread::Builder::new().name("clip".into()).spawn(move || {
+            l.run(&f, looping);
+            // Here, and not in the thread of the window.
+            l.child.lock().unwrap_or_else(|e| e.into_inner()).take();
+        })?;
+        Ok(Playing(line))
+    }
+}
+#[derive(Default)]
+struct Line {
+    over: AtomicBool,
+    /// These programs do not know this kind of sound.
+    refused: AtomicBool,
+    child: std::sync::Mutex<Option<Run>>,
+    #[cfg(test)]
+    fake: Option<Arc<Fake>>,
+}
+impl Line {
+    fn start(&self, f: &str) -> Option<Run> {
+        #[cfg(test)]
+        if let Some(k) = &self.fake {
+            k.started.fetch_add(1, Ordering::Relaxed);
+            // As the players do: no MIDI, and an empty WAV ends at once.
+            return Some(Run::Fake(if f.ends_with(".mid") { Some(false) } else { f.ends_with(".wav").then_some(true) }, Closing(k.clone(), std::thread::current().id())));
+        }
+        start(f)
+    }
+    /// Plays the file until it ends, or until it is told to stop.
+    fn run(&self, f: &str, looping: bool) {
+        let mut played = false;
+        loop {
+            let begun_at = std::time::Instant::now();
+            // Counted by looks and not by the clock: a machine that stops for a while says nothing
+            // of the sound.
+            let mut looks = 0;
+            let begun = {
+                let mut c = self.child.lock().unwrap_or_else(|e| e.into_inner());
+                if self.over.load(Ordering::Acquire) {
+                    return;
+                }
+                *c = self.start(f);
+                c.is_some()
+            };
+            let good = begun && loop {
+                std::thread::sleep(LOOK);
+                looks += 1;
+                if self.over.load(Ordering::Acquire) {
+                    return;
+                }
+                let mut c = self.child.lock().unwrap_or_else(|e| e.into_inner());
+                match c.as_mut().map(Run::ended) {
+                    Some(None) => {}
+                    Some(Some(good)) => break good,
+                    None => break false,
+                }
+            };
+            if self.over.load(Ordering::Acquire) {
+                return;
+            }
+            // The show decides whether the desktop opens it: a file of others may ask for hundreds.
+            if !good && !played && LOOK.saturating_mul(looks) < UNSURE {
+                self.refused.store(true, Ordering::Release);
+            }
+            played = true;
+            if !good || !looping || begun_at.elapsed() < MIN_LOOP {
+                self.over.store(true, Ordering::Release);
+                return;
+            }
+        }
+    }
+}
+impl Drop for Playing {
+    fn drop(&mut self) {
+        self.0.over.store(true, Ordering::Release);
+        // Not on Windows: it would wait for a file that is still being opened.
+        #[cfg(not(windows))]
+        if let Some(c) = self.0.child.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            c.stop();
+        }
+    }
 }
 impl Player {
     fn play(&mut self, wav: &[u8]) {
         self.asked += 1;
-        if !AUDIBLE.load(Ordering::Relaxed) {
+        if !audible() {
             return;
         }
-        self.stop();
+        self.effect = None;
         let Ok(f) = crate::ui::impress::media_file::write_clip("sound.wav", wav) else { return };
-        self.child = PLAYERS.iter().find_map(|(p, a)| Program::new(p).args(*a).arg(&f).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok());
+        self.effect = Playing::begin(Line::default(), f, false).ok();
     }
-    fn stop(&mut self) {
-        if let Some(mut c) = self.child.take() {
-            let _ = c.kill();
-            let _ = c.wait();
+    /// Whether that clip is playing.
+    pub fn plays(&mut self, part: &str) -> bool {
+        self.voices.retain(|v| !v.line.over.load(Ordering::Acquire) || v.line.refused.load(Ordering::Acquire));
+        self.voices.iter().any(|v| v.part == part && !v.line.over.load(Ordering::Acquire))
+    }
+    /// Files of the sounds that could not be played here, once, and whether they were clicked.
+    pub fn refused(&mut self) -> Vec<(String, bool)> {
+        let mut out = vec![];
+        self.voices.retain(|v| {
+            let r = v.line.refused.load(Ordering::Acquire);
+            if r {
+                out.push((v.file.clone(), v.clicked));
+            }
+            !r
+        });
+        out
+    }
+    /// When to look again whether the sounds just started are known: for a moment only.
+    pub fn next(&self) -> Option<std::time::Instant> {
+        let some = self.voices.iter().any(|v| v.line.refused.load(Ordering::Acquire) || !v.line.over.load(Ordering::Acquire) && v.begun.elapsed() < UNSURE * 2);
+        some.then(|| std::time::Instant::now() + std::time::Duration::from_millis(200))
+    }
+    /// Plays a clip, from its beginning if it already was.
+    pub fn clip(&mut self, part: &str, bytes: &[u8], looping: bool, slides: u32, clicked: bool) -> Result<(), String> {
+        self.hush(part);
+        // Refused here, before anything else, if it is not what it says.
+        let f = crate::ui::impress::media_file::write_clip(part, bytes)?;
+        if self.voices.len() >= MAX_VOICES {
+            self.voices.remove(0);
         }
+        #[cfg(not(test))]
+        let (line, heard) = (Line::default(), audible());
+        #[cfg(test)]
+        let (line, heard) = (Line { fake: self.fake.clone(), ..Default::default() }, self.fake.is_some());
+        let line = if heard { Playing::begin(line, f.clone(), looping).map_err(|e| e.to_string())? } else { Playing(Arc::new(line)) };
+        self.voices.push(Voice {
+            part: part.into(),
+            #[cfg(test)]
+            looping,
+            slides: slides.max(1),
+            file: f,
+            clicked,
+            begun: std::time::Instant::now(),
+            line,
+        });
+        Ok(())
     }
-}
-impl Drop for Player {
-    fn drop(&mut self) {
-        self.stop();
+    /// Stops a clip.
+    pub fn hush(&mut self, part: &str) {
+        self.voices.retain(|v| v.part != part);
+    }
+    /// Another slide is in view: the clips that were only for the ones before stop.
+    pub fn next_slide(&mut self) {
+        self.voices.retain_mut(|v| {
+            // 999 is until the end, however many slides there are.
+            if v.slides != presentation::edit::ALL_SLIDES {
+                v.slides -= 1;
+            }
+            v.slides > 0
+        });
     }
 }
 

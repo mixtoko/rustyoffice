@@ -82,7 +82,16 @@ impl App {
         let panel = self.herr.special_chars.take();
         match self.view() {
             Some(View::Word(_)) => {
-                self.in_word(|v, f| v.write(f, &s));
+                self.in_word(|v, f| {
+                    if let Some(e) = v.editor_mut() {
+                        e.close_step();
+                    }
+                    let r = v.write(f, &s);
+                    if let Some(e) = v.editor_mut() {
+                        e.close_step();
+                    }
+                    r
+                });
             }
             // As if typed: a cell starts or goes on being written, a shape's text too.
             Some(View::Sheet(_)) => {
@@ -129,6 +138,19 @@ impl App {
                 }
             }
             Key::Char('v') if m.ctrl => return Some(Some(WindowCommand::Paste)),
+            // Of the document: the panel is only to look for them.
+            Key::Char('z') if m.ctrl && !m.alt => {
+                let panel = self.herr.special_chars.take();
+                let r = self.make(if m.shift { Action::Redo } else { Action::Undo });
+                self.herr.special_chars = panel;
+                return Some(r);
+            }
+            Key::Char('y') if m.ctrl && !m.alt && !m.shift => {
+                let panel = self.herr.special_chars.take();
+                let r = self.make(Action::Redo);
+                self.herr.special_chars = panel;
+                return Some(r);
+            }
             _ => {
                 let before = p.query.text.clone();
                 p.query.key(k, m, text);
@@ -224,6 +246,46 @@ mod tests {
             b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
         }
         b.paint();
+    }
+
+    /// One in the middle of what is typed is undone alone.
+    #[test]
+    fn undone_without_what_was_typed() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "ab");
+        b.app.make(Action::Herr(Hr::SpecialChars));
+        write(&mut b, "U+3A9");
+        b.app.key(Key::Enter, Mods::default(), None);
+        b.app.make(Action::Herr(Hr::ClosePanel));
+        write(&mut b, "cd");
+        for left in ["abΩcd", "abΩ", "ab"] {
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            let mut t = String::new();
+            document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| t.push_str(&p.text()));
+            assert_eq!(t, left);
+            b.app.make(Action::Undo);
+        }
+    }
+
+    #[test]
+    fn undone_with_the_panel_open() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "ab");
+        b.app.make(Action::Herr(Hr::SpecialChars));
+        write(&mut b, "U+3A9");
+        b.app.key(Key::Enter, Mods::default(), None);
+        let text = |b: &mut Bench| {
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            v.editor().unwrap().logical(v.cursor_pos().unwrap().p)
+        };
+        assert_eq!(text(&mut b), "abΩ");
+        b.key(Key::Char('z'), true);
+        assert_eq!(text(&mut b), "ab");
+        b.key(Key::Char('y'), true);
+        assert_eq!(text(&mut b), "abΩ");
+        assert!(b.app.herr.special_chars.as_ref().is_some_and(|p| p.query.text == "U+3A9"));
     }
 
     #[test]

@@ -45,12 +45,30 @@ fn made_saved_and_read_again() {
     assert!(t.contains("ref=\"A1:C4\"") && t.contains("<autoFilter ref=\"A1:C4\"/>") && t.contains("TableStyleMedium2"), "{t}");
     let types = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
     assert!(types.contains("/xl/tables/table1.xml") && types.contains("table+xml"));
+    // The colours of its style: other programs have others when the workbook has no theme.
+    let theme = q.part("xl/theme/theme1.xml").unwrap();
+    assert!(String::from_utf8(theme).unwrap().contains("<a:accent1><a:srgbClr val=\"4472C4\"/>") && types.contains("theme+xml"));
+    assert_eq!(q.names().filter(|n| n.contains("theme")).count(), 1);
     // Undone, nothing is left.
     e.undo(&mut l, false);
     e.undo(&mut l, false);
     assert!(l.sheets[0].tables.is_empty());
     let (m, ..) = reread(&l, &mut e);
     assert!(m.sheets[0].tables.is_empty());
+}
+
+/// Another program would say that the file is broken.
+#[test]
+fn a_table_that_is_not_there_is_not_read() {
+    let (mut l, mut e) = sales();
+    for f in ["=[@Uds]", "=[@]", "=Otra[Uds]", "=SUMA(Tabla1[Uds];Otra[#Todo])"] {
+        assert!(e.write(&mut l, 0, vec![(6, 0, f.into())]).is_err(), "{f}");
+    }
+    e.write(&mut l, 0, vec![(1, 3, "=[@Uds]*2".into()), (6, 0, "=SUMA(tabla1[Uds])".into())]).unwrap();
+    assert_eq!((shown(&l, "D2"), shown(&l, "A7")), ("4".into(), "6".into()));
+    // Pasted with others, it stays as text.
+    e.paste_text(&mut l, 0, (9, 0), "=Otra[Uds]\t=1+1").unwrap();
+    assert_eq!((shown(&l, "A10"), shown(&l, "B10")), ("=Otra[Uds]".into(), "2".into()));
 }
 
 #[test]
@@ -162,9 +180,10 @@ fn totals_row() {
 #[test]
 fn back_to_a_range() {
     let (mut l, mut e) = sales();
-    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (1, 4, "=Tabla1[[#This Row],[Uds]]*2".into())]).unwrap();
+    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (1, 4, "=Tabla1[[#This Row],[Uds]]*2".into()), (7, 0, "=FILAS(Tabla1)".into())]).unwrap();
     e.table_to_range(&mut l, 0, 0).unwrap();
     assert!(l.sheets[0].tables.is_empty());
+    assert_eq!((l.sheets[0].formula(7, 0).as_deref(), shown(&l, "A8")), (Some("ROWS($A$2:$C$4)"), "3".into()));
     assert_eq!(l.sheets[0].formula(6, 0).as_deref(), Some("SUM($B$2:$B$4)"));
     assert_eq!(shown(&l, "A7"), "6");
     // The look stays as formats.
@@ -380,4 +399,95 @@ fn typing_below_a_big_table() {
     eprintln!("worst keystroke below the table: {worst:?}");
     assert_eq!(l.sheets[0].tables[0].range.f1, n + 20);
     assert_eq!(l.sheets[0].formula(n + 5, 3).as_deref(), Some("Tabla1[[#This Row],[Uds]]*Tabla1[[#This Row],[Precio]]"));
+}
+
+/// The styles are in the file, and in its list of kinds, but the workbook does not point to them:
+/// the new ones take their place, and are not said twice.
+#[test]
+fn styles_that_the_workbook_does_not_name() {
+    let (l, mut e) = sales();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let rels = "xl/_rels/workbook.xml.rels";
+    let x = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    let i = x[..x.find("styles.xml").unwrap()].rfind("<Relationship ").unwrap();
+    let end = i + x[i..].find("/>").unwrap() + 2;
+    q.set(rels, format!("{}{}", &x[..i], &x[end..]).into_bytes());
+    let mut q = ooxml::Package::from_bytes(q.write().unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    testdir::package::check("without its table", &e.bytes(&l).unwrap());
+}
+/// A relationship with a kind that is not known, but that points to the table.
+#[test]
+fn a_table_with_a_strange_relationship() {
+    let (l, mut e) = sales();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let rels = "xl/worksheets/_rels/sheet1.xml.rels";
+    let x = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    assert!(x.contains("relationships/table\""));
+    q.set(rels, x.replace("http://schemas.openxmlformats.org/officeDocument/2006/relationships/table\"", "strange\"").into_bytes());
+    let mut q = ooxml::Package::from_bytes(q.write().unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    assert_eq!(l.sheets[0].tables.len(), 1);
+    let mut e = Editor::from_package(q).unwrap();
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    testdir::package::check("without its table", &e.bytes(&l).unwrap());
+}
+
+#[test]
+fn the_name_on_its_own_follows_the_table() {
+    use crate::validation::{Class, Validation};
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(6, 0, "=FILAS(tabla1)".into())]).unwrap();
+    e.define_name(&mut l, None, "Todo", None, "Tabla1").unwrap();
+    let v = Validation { class: Class::Own, f1: "ROWS(Tabla1)>E1".into(), ..Default::default() };
+    e.validate(&mut l, 0, Range::read("E1:E3").unwrap(), Some(v)).unwrap();
+    e.tail(&mut l, 0, |a, pre| {
+        for x in Tree::read(b"<r><conditionalFormatting sqref=\"F1:F2\"><cfRule type=\"expression\" priority=\"1\"><formula>F1&gt;ROWS(Tabla1)</formula></cfRule></conditionalFormatting></r>").unwrap().root.elems() {
+            assert!(pre.is_empty());
+            let at = a.root.children.iter().position(|c| matches!(c, ooxml::tree::Child::E(e) if e.is("dataValidations"))).unwrap();
+            a.root.children.insert(at, ooxml::tree::Child::E(x.clone()));
+        }
+        Ok(())
+    })
+    .unwrap();
+    // A pivot table that takes its data from the table.
+    let mut d = crate::pivot::Definition::fresh(0, Range::read("A1:C4").unwrap());
+    d.rows = vec![0];
+    d.values = vec![crate::pivot::Data::new(1, crate::pivot::Function::Sum)];
+    e.create_pivot(&mut l, &d, crate::pivot_edit::Target::NewSheet).unwrap();
+    e.dump(&l).unwrap();
+    let cache: String = e.package.names().find(|n| n.starts_with("xl/pivotcache/pivotcachedefinition") && n.ends_with(".xml")).unwrap().into();
+    let mut a = Tree::read(&e.package.part(&cache).unwrap()).unwrap();
+    a.root.walk_mut(&mut |x| {
+        if x.is("worksheetSource") {
+            x.remove_attr("ref");
+            x.remove_attr("sheet");
+            x.set_attr("name", "Tabla1");
+        }
+    });
+    e.package.set(&cache, a.write());
+
+    let mut s = Settings::of(&l.sheets[0].tables[0]);
+    s.name = "Compras".into();
+    e.set_table(&mut l, 0, 0, &s).unwrap();
+    let check = |l: &Workbook, e: &mut Editor, n: &str| {
+        assert_eq!(l.sheets[0].formula(6, 0), Some(format!("ROWS({n})").into()));
+        assert_eq!(shown(l, "A7"), "3");
+        assert_eq!(l.names.iter().find(|x| x.name == "Todo").unwrap().formula, n);
+        assert_eq!(l.sheets[0].validations[0].f1, format!("ROWS({n})>E1"));
+        let x = String::from_utf8(e.package.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        assert!(x.contains(&format!("F1&gt;ROWS({n})")), "{x}");
+        assert_eq!(e.read_pivot(l, 1, 0).unwrap().origin, Range::read("A1:C4").unwrap());
+    };
+    check(&l, &mut e, "Compras");
+    let (l2, mut e2, _) = reread(&l, &mut e);
+    check(&l2, &mut e2, "Compras");
+    e.undo(&mut l, false);
+    assert_eq!(l.sheets[0].validations[0].f1, "ROWS(Tabla1)>E1");
+    // As normal cells, what named it names its cells.
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    assert_eq!(l.sheets[0].validations[0].f1, "ROWS(Hoja1!$A$2:$C$4)>E1");
+    assert_eq!(e.read_pivot(&l, 1, 0).unwrap().origin, Range::read("A1:C4").unwrap());
 }

@@ -81,15 +81,33 @@ pub fn instance_path(id: &str) -> Option<PathBuf> {
 
 /// Without winit's default menu: its Quit would end the program without asking to save.
 /// Command-Q then arrives as a key, and the app asks as it does with Control-Q elsewhere.
-pub fn prepare_event_loop(b: &mut winit::event_loop::EventLoopBuilder<Event>) -> &mut winit::event_loop::EventLoopBuilder<Event> {
+pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
     use winit::platform::macos::EventLoopBuilderExtMacOS;
     b.with_default_menu(false)
+}
+/// winit says itself on which window files are dropped.
+pub fn listen_drops(_: &ActiveEventLoop, _: impl Fn(usize, crate::ui::Event) + Send + 'static) {}
+pub fn surface(_: &Window) -> Option<usize> {
+    None
 }
 pub fn attributes(a: WindowAttributes, _: &ActiveEventLoop, _: &'static str) -> WindowAttributes {
     a
 }
+/// Where the pointer is in the window, in its pixels.
+pub fn pointer(w: &Window) -> Option<(f64, f64)> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let Ok(RawWindowHandle::AppKit(h)) = w.window_handle().map(|h| h.as_raw()) else { return None };
+    // SAFETY: the view of a live window, on the thread of the event loop.
+    let (x, y) = unsafe { super::app_mac::pointer_in(h.ns_view.as_ptr()) }?;
+    let s = w.scale_factor();
+    // Cocoa counts from the bottom.
+    Some((x * s, w.inner_size().height as f64 - y * s))
+}
 pub fn request_token(_: &Window) -> bool {
     false
+}
+pub fn token_for_another(_: &Window) -> Option<winit::event_loop::AsyncRequestSerial> {
+    None
 }
 pub fn token_received(_: winit::window::ActivationToken) {}
 pub fn activation(_: &ActiveEventLoop, w: &Window, _: String) -> bool {

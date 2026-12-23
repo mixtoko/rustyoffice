@@ -2,12 +2,17 @@
 //! page size and the layer set. They are kept in the undo state (`State::doc`) and written into
 //! `presentation.xml` only when saving. Also page names (`p:cSld name`).
 use super::*;
+use ooxml::drawing_scale::Scale;
 
 /// Extension URI and namespace of RustyOffice's ODF attributes (as in `odf::slides::extras`).
 pub(crate) const ODF_URI: &str = "urn:rustyoffice:odf";
 /// Smallest and largest page side, in points (as PowerPoint allows).
 const MIN_SIDE: f32 = 72.;
 const MAX_SIDE: f32 = 4032.;
+
+pub(super) fn valid(w: f32, h: f32) -> bool {
+    [w, h].iter().all(|v| v.is_finite() && (MIN_SIDE..=MAX_SIDE).contains(v))
+}
 
 /// A drawing layer: whether its shapes are shown, printed and can be changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,14 +28,19 @@ pub struct Layer {
 pub(crate) struct Doc {
     pub size: Option<(f32, f32)>,
     pub layers: Option<Vec<Layer>>,
+    pub scale: Option<Scale>,
     pub guides: Option<Vec<Guide>>,
     /// Number of the first slide.
     pub first: Option<i64>,
 }
 
-/// Layers carried in `p:presentation`'s extension.
+/// Our extension of `p:presentation`.
+fn own_ext(pres: &Elem) -> Option<&Elem> {
+    pres.child("extLst")?.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI))?.child("layers")
+}
+/// Layers carried in it.
 pub(crate) fn layers_in(pres: &Elem) -> Vec<Layer> {
-    let Some(e) = pres.child("extLst").and_then(|l| l.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI))).and_then(|e| e.child("layers")) else { return vec![] };
+    let Some(e) = own_ext(pres) else { return vec![] };
     e.elems().filter(|l| l.is("layer")).take(256).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?, visible: l.attr("visible").as_deref() != Some("0"), printable: l.attr("printable").as_deref() != Some("0"), locked: l.attr("locked").as_deref() == Some("1") })).collect()
 }
 
@@ -47,12 +57,13 @@ impl Editor {
         (self.reader.width, self.reader.height) = (w, h);
         self.reader.first = self.state.doc.as_ref().and_then(|d| d.first).unwrap_or_else(|| self.pres.root.attr("firstSlideNum").and_then(|v| v.parse().ok()).unwrap_or(1));
         let l = self.layers();
-        self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect() };
+        self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect(), scale: self.scale(), no_marks: false };
     }
     /// Writes the state's settings into a copy of `presentation.xml` that is being saved.
     pub(crate) fn apply_doc(&self, pres: &mut Tree) {
-        let Some(d) = self.state.doc.as_deref() else { return };
-        if let Some((w, h)) = d.size {
+        // Also when all the pages have ended up with another size.
+        let size = Some(self.sizes()).filter(|s| self.state.doc.as_ref().is_some_and(|d| d.size.is_some()) || *s != (self.reader.width, self.reader.height));
+        if let Some((w, h)) = size {
             if let Some(s) = pres.root.child_mut("sldSz") {
                 s.set_attr("cx", &emu(w));
                 s.set_attr("cy", &emu(h));
@@ -60,6 +71,7 @@ impl Editor {
                 s.remove_attr("type");
             }
         }
+        let Some(d) = self.state.doc.as_deref() else { return };
         match d.first {
             Some(1) => pres.root.remove_attr("firstSlideNum"),
             Some(n) => pres.root.set_attr("firstSlideNum", &n.to_string()),
@@ -68,7 +80,8 @@ impl Editor {
         if let Some(v) = &d.guides {
             glue::write_guides(pres, v);
         }
-        if let Some(layers) = &d.layers {
+        if d.layers.is_some() || d.scale.is_some() {
+            let (layers, scale) = (self.layers(), self.scale());
             let pp = pres.root.prefix().to_string();
             let n = |l: &str| if pp.is_empty() { l.to_string() } else { format!("{pp}:{l}") };
             if pres.root.child("extLst").is_none() {
@@ -76,11 +89,13 @@ impl Editor {
                 insert(&mut pres.root, e, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
             }
             let xml_escape = ooxml::tree::escape;
+            let kept = scale != Scale::default();
+            let scale = if kept { format!(" scale=\"{}\"", scale.written()) } else { String::new() };
             let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8)).collect();
-            let ext = pres.from_text(&format!("<{}><ro:layers xmlns:ro=\"{ODF_URI}\">{v}</ro:layers></{}>", n("ext uri=\"urn:rustyoffice:odf\""), n("ext")));
+            let ext = pres.from_text(&format!("<{}><ro:layers xmlns:ro=\"{ODF_URI}\"{scale}>{v}</ro:layers></{}>", n("ext uri=\"urn:rustyoffice:odf\""), n("ext")));
             let l = pres.root.child_mut("extLst").expect("extLst");
             l.children.retain(|h| !matches!(h, Child::E(e) if e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI)));
-            if !layers.is_empty() {
+            if !layers.is_empty() || kept {
                 l.children.push(Child::E(ext));
             }
         }
@@ -99,13 +114,25 @@ impl Editor {
     }
     /// Changes the size of every page, in points; shapes stay where they are.
     pub fn poner_tamano(&mut self, w: f32, h: f32) -> R<()> {
-        if !(w.is_finite() && h.is_finite()) || !(MIN_SIDE..=MAX_SIDE).contains(&w) || !(MIN_SIDE..=MAX_SIDE).contains(&h) {
+        if !valid(w, h) {
             return Err("ese tamaño de página no vale".into());
         }
-        if (w, h) == self.sizes() {
+        if (w, h) == self.sizes() && !self.mixed_sizes() {
             return Ok(());
         }
-        self.change_doc(|d| d.size = Some((w, h)))
+        self.make(None, |e| {
+            let mut d = e.state.doc.as_deref().cloned().unwrap_or_default();
+            d.size = Some((w, h));
+            e.state.doc = Some(Arc::new(d));
+            e.state.generation += 1;
+            // None has its own any more.
+            for s in e.state.slides.iter_mut().filter(|s| s.size.is_some()) {
+                Arc::make_mut(s).size = None;
+            }
+            Ok(())
+        })?;
+        self.sync_doc();
+        Ok(())
     }
     /// The drawing's layers that are not standard ones with their usual settings.
     pub fn layers(&self) -> Vec<Layer> {
@@ -113,6 +140,16 @@ impl Editor {
             Some(v) => v,
             None => layers_in(&self.pres.root),
         }
+    }
+    /// Scale of the drawing, and the unit of its dimension lines.
+    pub fn scale(&self) -> Scale {
+        self.state.doc.as_ref().and_then(|d| d.scale).unwrap_or_else(|| own_ext(&self.pres.root).and_then(|e| Scale::read(&e.attr("scale")?)).unwrap_or_default())
+    }
+    pub fn set_scale(&mut self, s: Scale) -> R<()> {
+        if s == self.scale() {
+            return Ok(());
+        }
+        self.change_doc(|d| d.scale = Some(s))
     }
     pub fn poner_capas(&mut self, layers: Vec<Layer>) -> R<()> {
         self.change_doc(|d| d.layers = Some(layers))
@@ -126,7 +163,7 @@ impl Editor {
     pub fn poner_nombre_pagina(&mut self, i: usize, name: &str) -> R<()> {
         let name: String = name.chars().filter(|c| !c.is_control()).take(200).collect();
         let name = name.trim();
-        if name.is_empty() && self.nombre_pagina(i).is_none() {
+        if self.nombre_pagina(i).unwrap_or_default() == name {
             return Ok(());
         }
         let another = (0..self.num()).filter(|k| *k != i).find(|k| !name.is_empty() && self.nombre_pagina(*k).as_deref() == Some(name));
@@ -327,5 +364,21 @@ mod tests {
         assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, rotation, .. } if &*shape.text == "2,50 cm" && (rotation - 90.).abs() < 0.1)));
         assert!(e.undo(false) && e.undo(false));
         assert!(!e.undo(false), "one step to insert it");
+    }
+    #[test]
+    fn the_scale_is_kept_with_the_layers() {
+        let mut e = Editor::blank_drawing();
+        let s = Scale::read("1:50 m").unwrap();
+        e.set_scale(s).unwrap();
+        let r = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!((r.scale(), r.layers().len(), r.reader.layers.scale), (s, 0, s));
+        e.poner_capas(vec![Layer { name: "A".into(), visible: false, printable: true, locked: false }]).unwrap();
+        let mut r = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!((r.scale(), r.layers().len()), (s, 1));
+        r.set_scale(Scale::default()).unwrap();
+        let r = Editor::new(r.bytes().unwrap()).unwrap();
+        assert_eq!((r.scale(), r.layers().len()), (Scale::default(), 1));
+        assert!(e.undo(false) && e.undo(false));
+        assert_eq!(e.scale(), Scale::default());
     }
 }

@@ -9,17 +9,21 @@ const MAX_CELLS: usize = 100_000;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HtmlRun {
+    /// With `\n` where a line breaks and, in a cell, [`PARAGRAPH`] where another paragraph starts.
     pub text: String,
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
     pub strike: bool,
+    pub overline: bool,
     pub link: Option<String>,
     /// Superscript (1) or subscript (-1).
     pub raised: i8,
     /// Program text, in a fixed-width font.
     pub code: bool,
 }
+/// Between two paragraphs of a cell.
+pub const PARAGRAPH: char = '\u{2029}';
 /// The list an item belongs to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HtmlList {
@@ -36,8 +40,25 @@ pub enum HtmlBlock {
         list: Option<HtmlList>,
         chunks: Vec<HtmlRun>,
     },
-    /// Rows of cells, each with its text.
-    Table(Vec<Vec<Vec<HtmlRun>>>),
+    /// Rows of cells, one for each column.
+    Table(Vec<Vec<HtmlCell>>),
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HtmlCell {
+    pub chunks: Vec<HtmlRun>,
+    pub merge: Merge,
+}
+/// How a cell takes part in those that are merged.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Merge {
+    #[default]
+    Alone,
+    /// The first one: the columns it takes, and whether it goes on below.
+    First(u16, bool),
+    /// Goes on from the row above, with the same columns.
+    Up(u16),
+    /// Taken by the one on its left.
+    Left,
 }
 
 #[derive(Clone, Default)]
@@ -45,6 +66,7 @@ struct Style {
     bold: bool,
     italic: bool,
     underline: bool,
+    overline: bool,
     strike: bool,
     link: Option<String>,
     raised: i8,
@@ -138,7 +160,7 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), cell: None, pre: false, hidden: None };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), cell: None, next_paragraph: false, pre: false, hidden: None };
     let mut r = html;
     while !r.is_empty() && l.v.len() < MAX_BLOCKS {
         if let Some(c) = r.strip_prefix("<!--") {
@@ -171,6 +193,18 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
     l.v
 }
 
+/// Without the spaces and the line breaks at the end.
+fn trim_end(v: &mut Vec<HtmlRun>) {
+    while let Some(u) = v.last_mut() {
+        u.text.truncate(u.text.trim_end().len());
+        if !u.text.is_empty() {
+            break;
+        }
+        v.pop();
+    }
+    v.retain(|t| !t.text.is_empty());
+}
+
 struct Reader {
     v: Vec<HtmlBlock>,
     current: Vec<HtmlRun>,
@@ -178,8 +212,10 @@ struct Reader {
     title: Option<u8>,
     /// Open lists: numbered or not.
     lists: Vec<bool>,
-    table: Option<Vec<Vec<Vec<HtmlRun>>>>,
+    table: Option<Vec<Vec<HtmlCell>>>,
     cell: Option<Vec<HtmlRun>>,
+    /// What comes next in the cell is another paragraph.
+    next_paragraph: bool,
     /// Columns of the widest row of the table.
     wide: usize,
     /// Cells that the tables from here on may have.
@@ -210,7 +246,7 @@ impl Reader {
                 }
                 if !l.is_empty() {
                     let e = self.stack.last().cloned().unwrap_or_default();
-                    self.current.push(HtmlRun { text: l.into(), bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, link: e.link, raised: e.raised, code: true });
+                    self.current.push(HtmlRun { text: l.into(), bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: true });
                 }
             }
             if s.ends_with('\n') {
@@ -232,25 +268,28 @@ impl Reader {
         }
         let target = if self.cell.is_some() { self.cell.as_mut() } else { Some(&mut self.current) };
         let Some(d) = target else { return };
-        if d.is_empty() || d.last().is_some_and(|t| t.text.ends_with(['\n', ' '])) {
+        if self.next_paragraph && !x.trim().is_empty() {
+            if let Some(u) = d.last_mut() {
+                u.text.truncate(u.text.trim_end().len());
+                u.text.push(PARAGRAPH);
+            }
+            self.next_paragraph = false;
+        }
+        if d.is_empty() || d.last().is_some_and(|t| t.text.ends_with(['\n', ' ', PARAGRAPH])) {
             x = x.trim_start().to_string();
         }
         if x.is_empty() {
             return;
         }
         let e = self.stack.last().cloned().unwrap_or_default();
-        let new = HtmlRun { text: x, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, link: e.link, raised: e.raised, code: e.code };
+        let new = HtmlRun { text: x, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: e.code };
         match d.last_mut() {
             Some(u) if HtmlRun { text: String::new(), ..u.clone() } == HtmlRun { text: String::new(), ..new.clone() } => u.text.push_str(&new.text),
             _ => d.push(new),
         }
     }
     fn close_paragraph(&mut self) {
-        if let Some(u) = self.current.last_mut() {
-            let t = u.text.trim_end().to_string();
-            u.text = t;
-        }
-        self.current.retain(|t| !t.text.is_empty());
+        trim_end(&mut self.current);
         if self.current.is_empty() {
             return;
         }
@@ -275,8 +314,13 @@ impl Reader {
                 _ => return,
             }
             self.wide = self.wide.max(k + 1);
-            if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()) {
-                f.push(vec![]);
+            if let Some([.., above, f]) = self.table.as_deref_mut() {
+                let merge = match above.get(k).map(|c| c.merge) {
+                    Some(Merge::First(n, _) | Merge::Up(n)) => Merge::Up(n),
+                    Some(Merge::Left) => Merge::Left,
+                    _ => Merge::Alone,
+                };
+                f.push(HtmlCell { chunks: vec![], merge });
             }
         }
     }
@@ -297,13 +341,15 @@ impl Reader {
         let block = matches!(n, "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "pre" | "section" | "article" | "header" | "footer" | "ul" | "ol" | "table" | "tr");
         if block && self.cell.is_none() {
             self.close_paragraph();
+        } else if block && self.cell.as_ref().is_some_and(|c| !c.is_empty()) {
+            self.next_paragraph = true;
         }
         match n {
             "br" => {
-                let d = if self.cell.is_some() { self.cell.as_mut() } else { None };
-                match d {
-                    Some(c) => c.push(HtmlRun { text: " ".into(), ..Default::default() }),
-                    None => self.close_paragraph(),
+                // At the start of a paragraph there is no line to end.
+                let d = self.cell.as_mut().unwrap_or(&mut self.current);
+                if let Some(u) = d.last_mut().filter(|_| !self.next_paragraph) {
+                    u.text.push('\n');
                 }
                 return;
             }
@@ -355,7 +401,9 @@ impl Reader {
             }
             "td" | "th" => {
                 if closes {
-                    let c = self.cell.take().unwrap_or_default();
+                    let mut c = self.cell.take().unwrap_or_default();
+                    trim_end(&mut c);
+                    self.next_paragraph = false;
                     self.taken(false);
                     let (cols, rows) = std::mem::replace(&mut self.span, (1, 1));
                     let k = self.table.as_ref().and_then(|t| t.last()).map_or(64, |f| f.len());
@@ -363,8 +411,9 @@ impl Reader {
                     let fits = k < 64 && self.fits(end, false);
                     if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()).filter(|_| fits) {
                         self.wide = self.wide.max(end);
-                        f.push(c);
-                        f.resize(end, vec![]);
+                        let merge = if end > k + 1 || rows > 1 { Merge::First((end - k) as u16, rows > 1) } else { Merge::Alone };
+                        f.push(HtmlCell { chunks: c, merge });
+                        f.resize(end, HtmlCell { chunks: vec![], merge: Merge::Left });
                         if self.down.len() < end {
                             self.down.resize(end, 0);
                         }
@@ -376,6 +425,7 @@ impl Reader {
                         self.table.as_mut().map(|t| t.push(vec![]));
                     }
                     self.cell = Some(vec![]);
+                    self.next_paragraph = false;
                     let n_of = |a: &str| attribute(tag, a).and_then(|v| v.trim().parse::<u16>().ok()).unwrap_or(1).clamp(1, 1000);
                     self.span = (n_of("colspan"), n_of("rowspan"));
                     if n == "th" {
@@ -425,6 +475,9 @@ impl Reader {
             if st.contains("text-decoration:underline") || st.contains("text-decoration-line:underline") {
                 e.underline = true;
             }
+            if st.contains("text-decoration") && st.contains("overline") {
+                e.overline = true;
+            }
             if st.contains("line-through") {
                 e.strike = true;
             }
@@ -444,7 +497,7 @@ mod tests {
         let h = "<html><head><style>p{}</style></head><body><!--StartFragment--><h1>Título</h1><p>Hola <b>negrita</b> y <span style=\"font-style: italic\">cursiva</span> &amp; <a href=\"https://x.es\">enlace</a><a href=\"javascript:x\">malo</a></p>\
                  <ul><li>uno</li><li>dos</li></ul><ol><li>tres</li></ol><table><tr><th>A</th><td>B</td></tr><tr><td>C</td><td>D &lt;</td></tr></table><p>fin<br>línea</p><script>alert(1)</script><!--EndFragment--></body></html>";
         let v = read(h);
-        assert_eq!(v.len(), 8, "{v:#?}");
+        assert_eq!(v.len(), 7, "{v:#?}");
         assert!(matches!(&v[0], HtmlBlock::Paragraph { title: Some(0), .. }));
         let HtmlBlock::Paragraph { chunks, .. } = &v[1] else { panic!() };
         let t: Vec<(&str, bool, bool, Option<&str>)> = chunks.iter().map(|t| (t.text.as_str(), t.bold, t.italic, t.link.as_deref())).collect();
@@ -453,9 +506,8 @@ mod tests {
         assert!(matches!(&v[4], HtmlBlock::Paragraph { list: Some(HtmlList { numbered: true, .. }), .. }));
         let HtmlBlock::Table(t) = &v[5] else { panic!() };
         assert_eq!(t.len(), 2);
-        assert!(t[0][0][0].bold && t[1][1][0].text == "D <");
-        assert!(matches!(&v[6], HtmlBlock::Paragraph { chunks, .. } if chunks[0].text == "fin"));
-        assert!(matches!(&v[7], HtmlBlock::Paragraph { chunks, .. } if chunks[0].text == "línea"));
+        assert!(t[0][0].chunks[0].bold && t[1][1].chunks[0].text == "D <");
+        assert!(matches!(&v[6], HtmlBlock::Paragraph { chunks, .. } if chunks[0].text == "fin\nlínea"));
     }
     #[test]
     fn reads_nested_lists_code_spans_and_hidden_parts() {
@@ -469,8 +521,13 @@ mod tests {
         assert_eq!(v[5..9].iter().map(text).collect::<Vec<_>>(), ["x {", "  y", "}", "m2"]);
         assert!(matches!(&v[8], HtmlBlock::Paragraph { chunks, .. } if chunks[1].raised == 1));
         let HtmlBlock::Table(t) = &v[9] else { panic!("{v:?}") };
-        let rows: Vec<String> = t.iter().map(|f| f.iter().map(|c| c.first().map_or("-", |r| r.text.as_str())).collect()).collect();
+        let rows: Vec<String> = t.iter().map(|f| f.iter().map(|c| c.chunks.first().map_or("-", |r| r.text.as_str())).collect()).collect();
         assert_eq!(rows, ["12-3", "-456"]);
+        assert_eq!([t[0][0].merge, t[0][1].merge, t[0][2].merge, t[1][0].merge, t[1][1].merge], [Merge::First(1, true), Merge::First(2, false), Merge::Left, Merge::Up(1), Merge::Alone]);
+        // Several paragraphs in a cell.
+        let v = read("<table><tr><td><p>a <b>b</b></p><p>c<br>d<br></p></td></tr></table>");
+        let HtmlBlock::Table(t) = &v[0] else { panic!("{v:?}") };
+        assert_eq!(t[0][0].chunks.iter().map(|r| r.text.as_str()).collect::<String>(), "a b\u{2029}c\nd");
     }
     #[test]
     fn tables_do_not_grow_without_limit() {

@@ -1,7 +1,9 @@
 //! RustyDraw: fill styles of the chosen shapes, and the page dialog (name, size and orientation).
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
+use super::super::measures::{self, show as cm};
 use super::*;
+use ooxml::drawing_scale::{Scale, Unit};
 use presentation::edit::{FillStyle, HATCHES};
 
 /// Entries of the fill menu, in order; `None` is a separator.
@@ -25,7 +27,7 @@ const FILLS: [Option<(&str, FillStyle)>; 16] = [
 ];
 
 /// Page sizes offered, in millimetres, portrait.
-pub(super) const SIZES: [(&str, f32, f32); 6] = [("A3", 297., 420.), ("A4", 210., 297.), ("A5", 148., 210.), ("Carta", 215.9, 279.4), ("Legal", 215.9, 355.6), ("Pantalla 16:9", 190.5, 338.67)];
+pub(super) const SIZES: [(&str, f32, f32); 10] = [("A0", 841., 1189.), ("A1", 594., 841.), ("A2", 420., 594.), ("A3", 297., 420.), ("A4", 210., 297.), ("A5", 148., 210.), ("A6", 105., 148.), ("Carta", 215.9, 279.4), ("Legal", 215.9, 355.6), ("Pantalla 16:9", 190.5, 338.67)];
 const PT_MM: f32 = 72. / 25.4;
 
 fn cmd(c: DrawCmd) -> Action {
@@ -51,14 +53,15 @@ impl App {
         }
         let Some(v) = self.slides() else { return };
         let i = v.current;
-        let (w, h) = v.sizes();
+        let ((w, h), v_num) = (v.sizes(), v.num());
         let Some(e) = v.editor.as_mut() else { return };
         let name = e.nombre_pagina(i).unwrap_or_default();
         let (a, b) = (w.min(h) / PT_MM, w.max(h) / PT_MM);
         let size = SIZES.iter().position(|s| (s.1 - a).abs() < 1. && (s.2 - b).abs() < 1.).unwrap_or(SIZES.len());
-        let d = PageDialog { size, landscape: w > h };
-        let cm = |x: f32| format!("{:.2}", x / PT_MM / 10.).replace('.', ",");
-        self.open_dialog(Box::new(d), vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h))], NAME);
+        let several = v_num > 1 && i < presentation::edit::MASTER;
+        let scale = e.scale();
+        let d = PageDialog { unit: scale.unit, size, landscape: w > h, was: (size, w > h, w, h), scope: several.then_some(Scope::This) };
+        self.open_dialog(Box::new(d), vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h)), (PAPER, scale.paper.to_string()), (REAL, scale.real.to_string())], NAME);
     }
 }
 
@@ -67,21 +70,43 @@ const SIZE: u8 = 11;
 const ORIENTATION: u8 = 12;
 const WIDTH: u8 = 13;
 const HEIGHT: u8 = 14;
+const SCOPE: u8 = 15;
+const PAPER: u8 = 16;
+const REAL: u8 = 17;
+const UNIT: u8 = 18;
+
+/// The pages the size is for.
+#[derive(Clone, Copy, PartialEq)]
+enum Scope {
+    This,
+    All,
+}
 
 struct PageDialog {
     /// Index in `SIZES`, or its length for a custom size.
     size: usize,
     landscape: bool,
+    /// Both as the dialog opened, and the size the page had.
+    was: (usize, bool, f32, f32),
+    /// Of the dimension lines.
+    unit: Unit,
+    /// Nothing to choose with only one page, or on a master.
+    scope: Option<Scope>,
 }
 
 impl PageDialog {
     /// Size in points of the choice.
     fn size(&self, d: &Dialog) -> Result<(f32, f32), String> {
+        // Not touched: the exact size, not the rounded one that is offered.
+        let (size, landscape, w, h) = self.was;
+        if (self.size, self.landscape) == (size, landscape) && (self.size < SIZES.len() || (d.text(WIDTH), d.text(HEIGHT)) == (cm(w).as_str(), cm(h).as_str())) {
+            return Ok((w, h));
+        }
         let (w, h) = match SIZES.get(self.size) {
             Some(s) => (s.1 * PT_MM, s.2 * PT_MM),
             None => {
-                let n = |id| super::super::dialog::number(d.text(id)).map(|x| x as f32 * 10. * PT_MM).ok_or_else(|| "el ancho y el alto van en centímetros".to_string());
-                return Ok((n(WIDTH)?, n(HEIGHT)?));
+                let n = |id, was, what| measures::kept(d.text(id), was).ok_or_else(|| trf!("{}: escribe un número", crate::lang::tr(what)));
+                return Ok((n(WIDTH, self.was.2, "Ancho")?, n(HEIGHT, self.was.3, "Alto")?));
             }
         };
         Ok(if self.landscape { (h, w) } else { (w, h) })
@@ -107,12 +132,19 @@ impl Content for PageDialog {
         } else {
             v.push(vec![Control::Label(units::label("Ancho (cm)")), Control::TextField { id: WIDTH, width: 80. }, Control::Label(units::label("Alto (cm)")), Control::TextField { id: HEIGHT, width: 80. }]);
         }
+        if let Some(s) = self.scope {
+            v.push(vec![Control::Label("Aplicar a".into()), Control::Dropdown { id: SCOPE, width: 180., options: vec!["Esta página".into(), "Todas las páginas".into()], selected: s as usize }]);
+        }
+        let units = Unit::ALL.iter().map(|u| u.name().to_string()).collect();
+        v.push(vec![Control::Label("Escala".into()), Control::TextField { id: PAPER, width: 60. }, Control::Label(":".into()), Control::TextField { id: REAL, width: 80. }, Control::Label("Unidad de las cotas".into()), Control::Dropdown { id: UNIT, width: 70., options: units, selected: self.unit as usize }]);
         v.push(vec![Control::Muted("Las formas se quedan donde están".into())]);
         v
     }
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(SIZE, k) => self.size = (k as usize).min(SIZES.len()),
+            Act::Choose(SCOPE, k) => self.scope = Some(if k == 0 { Scope::This } else { Scope::All }),
+            Act::Choose(UNIT, k) => self.unit = Unit::ALL[k as usize % Unit::ALL.len()],
             Act::Choose(ORIENTATION, k) => self.landscape = k == 1,
             _ => {}
         }
@@ -120,16 +152,24 @@ impl Content for PageDialog {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let (w, h) = self.size(d)?;
         let name = d.text(NAME).to_string();
+        let scope = self.scope;
+        let whole = |id| d.text(id).trim().parse::<u32>().ok();
+        let scale = whole(PAPER).zip(whole(REAL)).and_then(|(a, b)| Scale::new(a, b, self.unit)).ok_or("la escala son dos números enteros, como 1 : 100")?;
         app.with_slides(|v, _| {
             let i = v.current;
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            let before = e.sizes();
+            let sizes = |e: &Editor| (e.sizes(), e.size_of(i), e.mixed_sizes());
+            let before = sizes(e);
             // One undo step, all or nothing.
             let r = e.group(|e| {
-                e.poner_tamano(w, h)?;
+                match scope {
+                    Some(Scope::This) => e.set_page_size(&[i], w, h)?,
+                    _ => e.poner_tamano(w, h)?,
+                }
+                e.set_scale(scale)?;
                 e.poner_nombre_pagina(i, &name)
             });
-            if r.is_err() && e.sizes() != before {
+            if r.is_err() && sizes(e) != before {
                 e.undo(false);
             }
             r

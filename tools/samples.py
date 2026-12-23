@@ -337,7 +337,7 @@ def informe(ruta):
         p(r("Yearly energy is the sum over every array of its peak power ") + r("P", "<w:i/>") +
           r(", its equivalent sun hours ") + r("H", "<w:i/>") + r(" and the inverter efficiency η:")),
         ecuaciones()[1],
-        p(r("2.1 Outlook for 2027"), "Heading2"),
+        p(r("3.1 Outlook for 2027"), "Heading2"),
         p(r("The board will ask the assembly to approve a third site and a second battery. If both go ahead, "
             "Helios will cover the yearly electricity use of every member household for the first time.")),
     ]

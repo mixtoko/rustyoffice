@@ -1,5 +1,6 @@
 //! Data tools: fill series, sort by several columns, remove duplicates
 //! and split a text into columns.
+use ooxml::light_sort::LightSort;
 use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::{compare, cell_value, Value};
@@ -165,7 +166,7 @@ impl Editor {
         }
         let positions: Vec<u32> = (f0..=r.f1).filter(|f| !h.filtered(*f)).collect();
         let mut rows: Vec<(u32, Vec<Value>)> = positions.iter().map(|&f| (f, keys.iter().map(|k| cell_value(l, h, f, k.0)).collect())).collect();
-        rows.sort_by(|a, b| {
+        rows.light_sort_by(|a, b| {
             for (k, (_, desc)) in keys.iter().enumerate() {
                 let o = order(&a.1[k], &b.1[k]);
                 // Empty ones go last in descending order too.
@@ -182,6 +183,9 @@ impl Editor {
     }
     /// Puts in each row of `positions` the matching row `de`, within the columns of `r`.
     pub(crate) fn put_back(&mut self, l: &mut Workbook, i: usize, r: Range, positions: &[u32], de: &[u32]) -> R<()> {
+        if self.order_cells(l, i, r, positions, de)? {
+            return Ok(());
+        }
         let h = &l.sheets[i];
         let mut v = vec![];
         for (k, &f) in positions.iter().enumerate() {
@@ -189,12 +193,17 @@ impl Editor {
             if d == Some(f) {
                 continue;
             }
-            for c in r.c0..=r.c1 {
+            // Only the columns that one of the two rows has: a sheet may be wide only in some row.
+            let cells = |f: u32| h.in_range(Range { f0: f, f1: f, ..r }).map(|x| x.1.col as u32);
+            let mut columns: Vec<u32> = cells(f).chain(d.filter(|d| *d != f).into_iter().flat_map(cells)).collect();
+            columns.sort_unstable();
+            columns.dedup();
+            if v.len() as u64 > MAX_CELLS {
+                break;
+            }
+            for c in columns {
                 match d {
                     Some(d) => {
-                        if h.cell(d, c).is_none() && h.cell(f, c).is_none() {
-                            continue;
-                        }
                         let mut x = Self::content(l, i, d, c);
                         x.formula = x.formula.map(|t| functions::shift(&t, f as i64 - d as i64, 0));
                         v.push((f, c, Some(x), Some(h.style(d, c))));

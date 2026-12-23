@@ -10,8 +10,64 @@ pub enum Paint {
     Solid(Color, f32),
     Linear { a: (f32, f32), b: (f32, f32), stops: Vec<GradientStop> },
     Radial { center: (f32, f32), radio: f32, stops: Vec<GradientStop> },
+    /// From a rectangle inside a box out to its sides. The matrix takes the unit square to the box,
+    /// as that of a picture; `focus` (left, top, right, bottom) is the rectangle, in that square.
+    Rectangular { m: [f32; 6], focus: [f32; 4], stops: Vec<GradientStop> },
     /// The matrix takes the unit square to its place: x = m0·u + m2·v + m4, y = m1·u + m3·v + m5.
-    Image { data: Arc<Vec<u8>>, clip: [f32; 4], m: [f32; 6], alpha: f32 },
+    Image { data: Arc<Vec<u8>>, clip: [f32; 4], m: [f32; 6], alpha: f32, look: crate::look::Filter },
+}
+impl Paint {
+    /// Lighter (`k` above 0) or darker (below). A picture stays as it is.
+    pub fn shaded(mut self, k: f32) -> Paint {
+        match &mut self {
+            Paint::Solid(c, _) => *c = shaded(*c, k),
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter_mut().for_each(|s| s.1 = shaded(s.1, k)),
+            Paint::Image { .. } => {}
+        }
+        self
+    }
+    /// The colours of a gradient.
+    pub fn stops(&self) -> Option<&[GradientStop]> {
+        match self {
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => Some(stops),
+            _ => None,
+        }
+    }
+    /// A rectangular gradient as straight ones, one towards each side, for the formats that have
+    /// no other: the outline of each and where its colours start and end, between `t0` and `t1` of
+    /// the way out. They touch but do not overlap; with `under`, for opaque colours, the first ones
+    /// go on under the others and no line is seen where they meet. What is inside `focus` is
+    /// left out, and the sides it is already at.
+    pub fn sides(m: &[f32; 6], focus: &[f32; 4], t0: f32, t1: f32, under: bool) -> Vec<([(f32, f32); 4], (f32, f32), (f32, f32))> {
+        let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+        let [l, t, r, b] = *focus;
+        let (cu, cv) = ((l + r) / 2., (t + b) / 2.);
+        // The four corners of the rectangle that is that part of the way out.
+        let ring = |k: f32| [(l - l * k, t - t * k), (r + (1. - r) * k, t - t * k), (r + (1. - r) * k, b + (1. - b) * k), (l - l * k, b + (1. - b) * k)];
+        let (inner, outer) = (ring(t0), ring(t1));
+        let axis = [((cu, t), (cu, 0.)), ((r, cv), (1., cv)), ((cu, b), (cu, 1.)), ((l, cv), (0., cv))];
+        // Above and below first, which do not touch each other; the ones on the sides, over them.
+        [0, 2, 1, 3]
+            .into_iter()
+            .filter(|k| axis[*k].0 != axis[*k].1)
+            .map(|k| {
+                let n = (k + 1) % 4;
+                let v = match (under, k) {
+                    (true, 0 | 2) => [(outer[k].0, inner[k].1), outer[k], outer[n], (outer[n].0, inner[n].1)],
+                    _ => [inner[k], outer[k], outer[n], inner[n]],
+                };
+                (v.map(|p| at(p.0, p.1)), at(axis[k].0 .0, axis[k].0 .1), at(axis[k].1 .0, axis[k].1 .1))
+            })
+            .collect()
+    }
+}
+/// The colour mixed with white (`k` above 0) or black (below).
+pub fn shaded(c: Color, k: f32) -> Color {
+    let end = if k > 0. { 255. } else { 0. };
+    [16, 8, 0].iter().fold(0, |o, b| {
+        let v = (c >> b & 255) as f32;
+        o | ((v + (end - v) * k.abs().min(1.)).round() as Color) << b
+    })
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Stroke {
@@ -29,13 +85,19 @@ pub struct Figure {
 }
 
 impl Figure {
+    /// Only a picture, not turned nor cut by its outline.
+    pub fn is_upright_picture(&self) -> bool {
+        let (Some(Paint::Image { m: [w, a, b, h, x, y], .. }), [(c, true)]) = (&self.fill, &self.contours[..]) else { return false };
+        let near = |p: (f32, f32), q: (f32, f32)| (p.0 - q.0).abs() < 0.05 && (p.1 - q.1).abs() < 0.05;
+        *a == 0. && *b == 0. && *w > 0. && *h > 0. && c.len() == 4 && c.iter().zip([(*x, *y), (x + w, *y), (x + w, y + h), (*x, y + h)]).all(|(p, q)| near(*p, q))
+    }
     /// Moves all the points.
     pub fn transform(&mut self, f: &dyn Fn((f32, f32)) -> (f32, f32)) {
         self.contours.iter_mut().flat_map(|c| &mut c.0).for_each(|p| *p = f(*p));
         match &mut self.fill {
             Some(Paint::Linear { a, b, .. }) => (*a, *b) = (f(*a), f(*b)),
             Some(Paint::Radial { center, .. }) => *center = f(*center),
-            Some(Paint::Image { m, .. }) => {
+            Some(Paint::Image { m, .. } | Paint::Rectangular { m, .. }) => {
                 let (o, u, v) = (f((m[4], m[5])), f((m[0] + m[4], m[1] + m[5])), f((m[2] + m[4], m[3] + m[5])));
                 *m = [u.0 - o.0, u.1 - o.1, v.0 - o.0, v.1 - o.1, o.0, o.1];
             }
@@ -111,4 +173,26 @@ pub(crate) fn stroke_outline(c: &[(Vec<(f32, f32)>, bool)], thickness: f32, p: D
         }
     }
     o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sides_of_a_rectangular_gradient_fill_its_box() {
+        let area = |v: &[(f32, f32); 4]| (0..4).map(|i| v[i].0 * v[(i + 1) % 4].1 - v[(i + 1) % 4].0 * v[i].1).sum::<f32>().abs() / 2.;
+        let m = [200., 0., 0., 100., 10., 20.];
+        for focus in [[0.5, 0.5, 0.5, 0.5], [0.2, 0.3, 0.6, 0.4], [0., 0., 0., 0.], [1., 0., 1., 0.]] {
+            let inside = (focus[2] - focus[0]) * (focus[3] - focus[1]) * 20_000.;
+            // In bands, as when the opacity changes: they fill the box and never overlap.
+            let all: f32 = (0..4).flat_map(|i| Paint::sides(&m, &focus, i as f32 / 4., (i + 1) as f32 / 4., false)).map(|s| area(&s.0)).sum();
+            assert!((all + inside - 20_000.).abs() < 1., "{focus:?}: {all} {inside}");
+            for (v, a, b) in Paint::sides(&m, &focus, 0., 1., true) {
+                assert!(a != b && v.iter().all(|p| (9.9..=210.1).contains(&p.0) && (19.9..=120.1).contains(&p.1)), "{focus:?}");
+            }
+        }
+        // From a corner there are only two ways out.
+        assert_eq!(Paint::sides(&m, &[0., 0., 0., 0.], 0., 1., true).len(), 2);
+    }
 }

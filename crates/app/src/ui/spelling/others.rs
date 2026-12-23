@@ -47,7 +47,7 @@ impl App {
             if base < e.bbox[1] || base - e.size > e.bbox[1] + e.bbox[3] {
                 continue;
             }
-            crate::word_view::spelling::wavy(o, xa, xb, base + e.size * 0.16, 1.);
+            o.push(crate::word_view::spelling::wavy(xa, xb, base + e.size * 0.16, 1.));
             let place = match notes {
                 Some(i) => Place::Notes { i, a, b },
                 None => Place::TextField { a, b },
@@ -412,6 +412,15 @@ mod tests {
         assert_eq!(e.iter().map(|e| e.word.as_str()).collect::<Vec<_>>(), ["casaa"]);
         let (q, x0, x1) = misspelling_spans(&page_idx, &e[0])[0];
         let p = v.to_screen(None, ((x0 + x1) / 2., page_idx.texts[q].y + page_idx.texts[q].h / 2.));
+        // Its line goes under a shape put over it.
+        let (v, fu) = b.app.slides_and_fonts().unwrap();
+        v.editor.as_mut().unwrap().insert_shape(0, 0, f.bbox).unwrap();
+        let page_idx = v.edited_page(fu).unwrap();
+        let over = v.shapes().last().unwrap().commands;
+        let o = v.underline(&page_idx, 1.);
+        assert!(o.len() == 1 && o[0].1.len() == 1 && o[0].0 <= over.0 && over.1 > over.0, "{} {over:?}", o[0].0);
+        v.editor.as_mut().unwrap().undo(false);
+        b.paint();
         b.app.right_click(p.0, p.1);
         wait_sugg(&mut b);
         assert_eq!(word(&b), Some("casaa"));

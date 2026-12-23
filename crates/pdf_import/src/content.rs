@@ -59,6 +59,8 @@ const TALL_SEG: usize = 20;
 const FREE_TALL: f64 = 3000.;
 /// Things left out of a page for that from which no more are cut by a path.
 const MAX_REFUSED: usize = 64;
+/// Letters of Type 3 fonts drawn one by one as shapes, in the whole document.
+const MAX_DRAWN: usize = 40_000;
 const PLAIN: &str = "gradients become plain colours";
 const CLIP: &str = "clipping is not exact";
 
@@ -66,9 +68,11 @@ pub type M = [f64; 6];
 pub const ID: M = [1., 0., 0., 1., 0., 0.];
 
 /// `a` then `b`.
+#[inline(always)]
 pub fn mul(a: &M, b: &M) -> M {
     [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]]
 }
+#[inline(always)]
 pub fn apply(m: &M, x: f64, y: f64) -> (f64, f64) {
     (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
 }
@@ -169,6 +173,8 @@ pub enum Item {
     Text(Run),
     Path(PathItem),
     Image(ImageItem),
+    /// The text after it is not of the paragraphs before it.
+    Break,
 }
 
 #[derive(Clone)]
@@ -197,6 +203,15 @@ struct State {
     mode: i64,
 }
 
+/// How many letters of each kind there are.
+#[derive(Clone, Copy, Default)]
+pub struct Letters {
+    pub all: usize,
+    pub unknown: usize,
+    pub lost: usize,
+    pub replaced: usize,
+}
+
 pub struct Interp<'a> {
     f: &'a File,
     embed: &'a RefCell<Embed>,
@@ -222,6 +237,14 @@ pub struct Interp<'a> {
     base: M,
     /// Patterns being drawn, one inside another.
     tiles: usize,
+    /// A letter of a Type 3 font is being drawn, and it takes the colour of the text.
+    drawing: bool,
+    uncoloured: bool,
+    /// Letters nobody says which they are, letters that are not in the file, letters of Type 3
+    /// fonts seen with an installed one, and all of them.
+    pub letters: Letters,
+    /// Something asked to be multiplied with what is below it (a marker pen).
+    pub multiplied: bool,
 }
 
 /// How much the sides of a path go up and down.
@@ -292,35 +315,42 @@ fn num(o: &Obj) -> f64 {
     o.as_f64().unwrap_or(0.)
 }
 
+impl State {
+    /// How a page or an appearance starts.
+    fn new(ctm: M, page: [f64; 4]) -> State {
+        let black = Paint { rgb: 0, alpha: 1. };
+        State {
+            ctm,
+            fill_space: Rc::new(Space::Gray),
+            stroke_space: Rc::new(Space::Gray),
+            fill: black,
+            stroke: black,
+            width: 1.,
+            dash: vec![],
+            cap: 0,
+            join: 0,
+            clip: Some(page),
+            region: None,
+            pattern: None,
+            font: None,
+            own: None,
+            size: 0.,
+            char_space: 0.,
+            word_space: 0.,
+            scale: 1.,
+            leading: 0.,
+            rise: 0.,
+            mode: 0,
+        }
+    }
+}
+
 impl<'a> Interp<'a> {
     pub fn new(f: &'a File, embed: &'a RefCell<Embed>, ctm: M, page: [f64; 4]) -> Interp<'a> {
-        let black = Paint { rgb: 0, alpha: 1. };
         Interp {
             f,
             embed,
-            st: State {
-                ctm,
-                fill_space: Rc::new(Space::Gray),
-                stroke_space: Rc::new(Space::Gray),
-                fill: black,
-                stroke: black,
-                width: 1.,
-                dash: vec![],
-                cap: 0,
-                join: 0,
-                clip: Some(page),
-                region: None,
-                pattern: None,
-                font: None,
-                own: None,
-                size: 0.,
-                char_space: 0.,
-                word_space: 0.,
-                scale: 1.,
-                leading: 0.,
-                rise: 0.,
-                mode: 0,
-            },
+            st: State::new(ctm, page),
             stack: vec![],
             path: vec![],
             start: (0., 0.),
@@ -338,6 +368,10 @@ impl<'a> Interp<'a> {
             page,
             base: ctm,
             tiles: 0,
+            drawing: false,
+            uncoloured: false,
+            letters: Default::default(),
+            multiplied: false,
         }
     }
 
@@ -345,7 +379,7 @@ impl<'a> Interp<'a> {
         let segs = match &i {
             Item::Path(p) => Some(&p.segs),
             Item::Image(i) => i.shape.as_ref(),
-            Item::Text(_) => None,
+            Item::Text(_) | Item::Break => None,
         };
         let n = segs.map_or(0, |s| s.len());
         if let Some(s) = segs.filter(|s| Rc::strong_count(s) > 1) {
@@ -708,6 +742,8 @@ impl<'a> Interp<'a> {
     fn op(&mut self, k: &[u8], o: &[Obj], res: Option<&Rc<Dict>>, depth: usize) {
         let n = |i: usize| o.get(i).map(num).unwrap_or(0.);
         match k {
+            b"d1" => self.uncoloured = self.drawing,
+            b"CS" | b"cs" | b"SC" | b"SCN" | b"sc" | b"scn" | b"G" | b"g" | b"RG" | b"rg" | b"K" | b"k" | b"sh" if self.uncoloured => {}
             b"q" => {
                 if self.stack.len() < MAX_SAVES {
                     self.stack.push(self.st.clone());
@@ -737,10 +773,13 @@ impl<'a> Interp<'a> {
                         let g = self.f.resolve(g);
                         let d = g.as_dict()?;
                         let get = |k: &[u8]| d.get(k).and_then(|x| self.f.resolve(x).as_f64());
-                        Some([get(b"ca"), get(b"CA"), get(b"LW")])
+                        let blend = d.get(b"BM").map(|x| self.f.resolve(x));
+                        let blend = blend.as_deref().and_then(|x| x.as_name().or_else(|| x.as_array()?.first()?.as_name()));
+                        Some(([get(b"ca"), get(b"CA"), get(b"LW")], matches!(blend, Some(b"Multiply" | b"Darken"))))
                     })
                 });
-                if let Some([fill, stroke, width]) = read.flatten() {
+                if let Some(([fill, stroke, width], multiplied)) = read.flatten() {
+                    self.multiplied |= multiplied;
                     if let Some(a) = fill {
                         self.st.fill.alpha = a.clamp(0., 1.) as f32;
                     }
@@ -893,13 +932,13 @@ impl<'a> Interp<'a> {
             b"T*" => self.next_line(0., -self.st.leading),
             b"Tj" => {
                 if let Some(s) = o.first().and_then(|x| x.as_str()) {
-                    self.show(s);
+                    self.show(s, res, depth);
                 }
             }
             b"'" => {
                 self.next_line(0., -self.st.leading);
                 if let Some(s) = o.first().and_then(|x| x.as_str()) {
-                    self.show(s);
+                    self.show(s, res, depth);
                 }
             }
             b"\"" => {
@@ -907,13 +946,13 @@ impl<'a> Interp<'a> {
                 self.st.char_space = n(1);
                 self.next_line(0., -self.st.leading);
                 if let Some(s) = o.get(2).and_then(|x| x.as_str()) {
-                    self.show(s);
+                    self.show(s, res, depth);
                 }
             }
             b"TJ" => {
                 for x in o.first().and_then(|x| x.as_array()).unwrap_or(&[]) {
                     match x {
-                        Obj::Str(s) => self.show(s),
+                        Obj::Str(s) => self.show(s, res, depth),
                         x => {
                             let adj = -num(x) / 1000. * self.st.size * self.st.scale;
                             self.tm = mul(&[1., 0., 0., 1., adj, 0.], &self.tm);
@@ -963,7 +1002,7 @@ impl<'a> Interp<'a> {
         found.unwrap_or_else(|| Rc::new(Font::fallback()))
     }
 
-    fn show(&mut self, s: &[u8]) {
+    fn show(&mut self, s: &[u8], res: Option<&Rc<Dict>>, depth: usize) {
         let Some(font) = self.st.font.clone() else { return };
         let mut glyphs = std::mem::take(&mut self.glyphs);
         let own = self.st.own.clone();
@@ -973,10 +1012,12 @@ impl<'a> Interp<'a> {
         let visible = !matches!(self.st.mode, 3 | 7);
         let paint = if matches!(self.st.mode, 1 | 5) { self.st.stroke } else { self.st.fill };
         let fm = font.matrix;
-        let em = if font.type3 { (fm[3].abs() * 1000.).clamp(0.01, 100.) } else { 1. };
+        let em = font.em;
         let strong = matches!(self.st.mode, 2 | 6) && self.st.width * self.scale() > 0.01 * fs.abs() * self.scale() && self.st.stroke.rgb == self.st.fill.rgb;
         let mut run: Option<Run> = None;
-        for g in &glyphs {
+        // Drawn once the text is there: which, and where.
+        let mut shapes: Vec<(Obj, M)> = vec![];
+        for (k, g) in glyphs.iter().enumerate() {
             let trm = mul(&[fs * th, 0., 0., fs, 0., self.st.rise], &mul(&self.tm, &self.st.ctm));
             let (x, y) = (trm[4], trm[5]);
             let tx = (g.width * fs + self.st.char_space + if g.space { self.st.word_space } else { 0. }) * th;
@@ -991,6 +1032,26 @@ impl<'a> Interp<'a> {
             let angle = trm[1].atan2(trm[0]);
             if !(0.1..=5000.).contains(&size) || !angle.is_finite() || !step.is_finite() {
                 continue;
+            }
+            let known = !g.text.chars().any(|c| matches!(c, '\u{e000}'..='\u{f8ff}'));
+            self.letters.all += 1;
+            self.letters.unknown += usize::from(!known);
+            self.letters.replaced += usize::from(font.type3 && !g.text.trim().is_empty());
+            if g.text.is_empty() && font.source.is_none() && g.width != 0. {
+                match font.drawings.as_ref().zip(s.get(k)).map(|(d, c)| d.letters.get(c)) {
+                    // A name without a drawing is a space.
+                    Some(None) => {}
+                    Some(Some(o)) if shapes.len() < MAX_ITEMS => {
+                        self.letters.unknown += 1;
+                        shapes.push((o.clone(), mul(&fm, &trm)));
+                        // The text goes on after it.
+                        if let Some(r) = run.take() {
+                            self.push_run(r);
+                        }
+                        continue;
+                    }
+                    _ => self.letters.lost += usize::from(!g.space),
+                }
             }
             if self.text + g.text.len() > MAX_PAGE_TEXT {
                 self.warn("too many objects");
@@ -1022,6 +1083,42 @@ impl<'a> Interp<'a> {
             self.push_run(r);
         }
         self.glyphs = glyphs;
+        if !shapes.is_empty() {
+            self.draw_letters(&font, shapes, paint, res, depth);
+        }
+    }
+
+    /// Letters of a Type 3 font that nobody says which they are: they are seen, as shapes.
+    fn draw_letters(&mut self, font: &Font, shapes: Vec<(Obj, M)>, paint: Paint, res: Option<&Rc<Dict>>, depth: usize) {
+        if self.drawing || depth >= MAX_FORMS {
+            self.letters.lost += shapes.len();
+            return;
+        }
+        let res = font.drawings.as_ref().and_then(|d| d.resources.as_ref()).or(res);
+        let saved = (self.st.clone(), std::mem::take(&mut self.stack), self.tm, self.tlm, self.base, std::mem::take(&mut self.path), self.start, std::mem::take(&mut self.pending_clip));
+        (self.st.stroke, self.st.width, self.st.dash) = (paint, 1., vec![]);
+        self.st.fill = paint;
+        let clean = self.st.clone();
+        self.drawing = true;
+        for (o, m) in shapes {
+            let drawn = self.embed.borrow().drawn;
+            if drawn >= MAX_DRAWN || !self.f.spend(TILE_WORK) {
+                self.warn("too many objects");
+                break;
+            }
+            self.embed.borrow_mut().drawn += 1;
+            let Some(data) = self.f.decode_shared(&o) else { continue };
+            self.st = clean.clone();
+            self.st.ctm = m;
+            self.base = m;
+            self.uncoloured = false;
+            self.run(&data, res, depth + 1);
+            self.stack.clear();
+            self.path.clear();
+            self.pending_clip = false;
+        }
+        (self.drawing, self.uncoloured) = (false, false);
+        (self.st, self.stack, self.tm, self.tlm, self.base, self.path, self.start, self.pending_clip) = saved;
     }
 
     fn push_run(&mut self, mut r: Run) {
@@ -1052,32 +1149,56 @@ impl<'a> Interp<'a> {
                     self.warn("forms nested too deep");
                     return;
                 }
-                let Some(data) = self.f.decode_shared(&xr) else { return };
-                let saved = (self.st.clone(), self.stack.len(), self.tm, self.tlm, self.base);
-                let m: Vec<f64> = s.dict.get(b"Matrix").and_then(|a| a.as_array()).map(|a| a.iter().map(num).collect()).unwrap_or_default();
-                if m.len() == 6 && m.iter().all(|v| v.is_finite()) {
-                    self.st.ctm = mul(&[m[0], m[1], m[2], m[3], m[4], m[5]], &self.st.ctm);
-                }
-                self.base = self.st.ctm;
-                let bb: Vec<f64> = s.dict.get(b"BBox").map(|x| self.f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().map(num).collect())).unwrap_or_default();
-                if bb.len() == 4 {
-                    let p = [self.t(bb[0], bb[1]), self.t(bb[2], bb[1]), self.t(bb[2], bb[3]), self.t(bb[0], bb[3])];
-                    let edge = [Seg::M(p[0].0, p[0].1), Seg::L(p[1].0, p[1].1), Seg::L(p[2].0, p[2].1), Seg::L(p[3].0, p[3].1), Seg::Z];
-                    if let Some(b) = bbox_of(&edge).filter(|b| b.iter().all(|v| v.is_finite())) {
-                        self.add_clip(&edge, b);
-                    }
-                }
-                let own = s.dict.get(b"Resources").and_then(|r| self.f.resources_of(s, r));
-                let r = own.as_ref().or(res).cloned();
-                self.run(&data, r.as_ref(), depth + 1);
-                self.st = saved.0;
-                self.stack.truncate(saved.1);
-                self.tm = saved.2;
-                self.tlm = saved.3;
-                self.base = saved.4;
+                self.form(&xr, s, res, depth);
             }
             _ => {}
         }
+    }
+
+    /// Something drawn over the page with a state of its own: content, or a form (`Err`), with
+    /// its space to the page and its transparency.
+    pub fn over_page(&mut self, what: Result<&[u8], &Obj>, m: &M, alpha: f32) {
+        self.st = State::new(*m, self.page);
+        (self.st.fill.alpha, self.st.stroke.alpha) = (alpha, alpha);
+        self.stack.clear();
+        self.path.clear();
+        self.pending_clip = false;
+        (self.tm, self.tlm, self.base) = (ID, ID, *m);
+        match what {
+            Ok(content) => self.run(content, None, 0),
+            Err(form) => {
+                let x = self.f.resolve(form);
+                if let Some(s) = x.as_stream() {
+                    self.form(form, s, None, 0);
+                }
+            }
+        }
+    }
+
+    fn form(&mut self, xr: &Obj, s: &Rc<Stream>, res: Option<&Rc<Dict>>, depth: usize) {
+        let Some(data) = self.f.decode_shared(xr) else { return };
+        let saved = (self.st.clone(), self.stack.len(), self.tm, self.tlm, self.base);
+        let m: Vec<f64> = s.dict.get(b"Matrix").and_then(|a| a.as_array()).map(|a| a.iter().map(num).collect()).unwrap_or_default();
+        if m.len() == 6 && m.iter().all(|v| v.is_finite()) {
+            self.st.ctm = mul(&[m[0], m[1], m[2], m[3], m[4], m[5]], &self.st.ctm);
+        }
+        self.base = self.st.ctm;
+        let bb: Vec<f64> = s.dict.get(b"BBox").map(|x| self.f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().map(num).collect())).unwrap_or_default();
+        if bb.len() == 4 {
+            let p = [self.t(bb[0], bb[1]), self.t(bb[2], bb[1]), self.t(bb[2], bb[3]), self.t(bb[0], bb[3])];
+            let edge = [Seg::M(p[0].0, p[0].1), Seg::L(p[1].0, p[1].1), Seg::L(p[2].0, p[2].1), Seg::L(p[3].0, p[3].1), Seg::Z];
+            if let Some(b) = bbox_of(&edge).filter(|b| b.iter().all(|v| v.is_finite())) {
+                self.add_clip(&edge, b);
+            }
+        }
+        let own = s.dict.get(b"Resources").and_then(|r| self.f.resources_of(s, r));
+        let r = own.as_ref().or(res).cloned();
+        self.run(&data, r.as_ref(), depth + 1);
+        self.st = saved.0;
+        self.stack.truncate(saved.1);
+        self.tm = saved.2;
+        self.tlm = saved.3;
+        self.base = saved.4;
     }
 
     fn image(&mut self, s: Rc<Stream>, res: Option<&Rc<Dict>>) {

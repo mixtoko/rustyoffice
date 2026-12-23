@@ -6,23 +6,37 @@ use super::{Frame, Screen};
 impl<P: Screen> Frame<P> {
     /// After a click or a key: PRIMARY follows whether something is selected.
     pub(super) fn selection_changed(&mut self) {
-        if self.clipboard.has_primary() {
+        if self.clipboard.borrow().has_primary() {
             let has = self.app.has_text_selection();
-            self.clipboard.selection_changed(has);
+            // Nothing selected here does not undo what is selected in another window.
+            if !has && self.primary.get() != self.number {
+                return;
+            }
+            self.primary.set(if has { self.number } else { 0 });
+            self.clipboard.borrow_mut().selection_changed(has);
         }
     }
     /// Middle click: pastes what is selected here or in another program where the pointer is.
     /// False where it does not paste, so the click keeps its other uses (closing a tab).
     pub(super) fn paste_primary(&mut self, x: f32, y: f32) -> bool {
-        if !self.clipboard.has_primary() {
+        if !self.clipboard.borrow().has_primary() {
             return false;
         }
         // Ours is taken before the click moves the cursor away from it.
-        let own = if self.clipboard.owns_primary() { self.app.primary_text() } else { None };
+        // That of another window of the program, `Shell` left it here.
+        let own = match self.primary_there.take() {
+            None if self.clipboard.borrow().owns_primary() && self.primary.get() == self.number => self.app.primary_text(),
+            t => t,
+        };
         if !self.app.place_for_primary_paste(x, y) {
             return false;
         }
-        let t = own.or_else(|| self.clipboard.read_primary());
+        let t = match own {
+            // Reading our own through the desktop would wait for ourselves.
+            None if self.clipboard.borrow().owns_primary() => None,
+            None => self.clipboard.borrow_mut().read_primary(),
+            t => t,
+        };
         if let Some(t) = t {
             self.app.paste(&t);
         }
@@ -32,9 +46,9 @@ impl<P: Screen> Frame<P> {
     /// Another program asked for the text selected here.
     #[cfg(all(unix, not(target_os = "macos")))]
     pub(super) fn answer_primary(&mut self) {
-        if self.clipboard.has_primary() {
+        if self.clipboard.borrow().has_primary() {
             let t = self.app.primary_text();
-            self.clipboard.answer_primary(t);
+            self.clipboard.borrow_mut().answer_primary(t);
         }
     }
 }
@@ -52,7 +66,8 @@ impl<P: Screen> Frame<P> {
             Ok(RawWindowHandle::Xcb(h)) => h.window.get(),
             _ => return false,
         };
-        let Some(c) = self.clipboard.x11() else { return false };
+        let mut c = self.clipboard.borrow_mut();
+        let Some(c) = c.x11() else { return false };
         c.activate(id, startup_id);
         true
     }

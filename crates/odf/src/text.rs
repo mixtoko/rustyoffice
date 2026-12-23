@@ -5,27 +5,45 @@ mod charts;
 mod docx_write;
 mod docx_read;
 pub(crate) mod dom;
+mod floating_tables;
 mod formulas;
+mod frames;
 mod forms;
+mod indents;
+mod linked;
+mod looks;
+mod marks;
+mod master;
+pub use master::{chapter_mark, chapters, is_master, master_to_docx, Chapter};
+pub(crate) mod properties;
 mod model;
 mod named_sections;
-mod odt_write;
+pub(crate) mod odt_write;
 mod references;
 mod rtf_write;
 mod odt_read;
 mod typography;
+mod user_fields;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod linked_tests;
 #[cfg(test)]
 mod tests_rtl;
 #[cfg(test)]
 mod page_tests;
 #[cfg(test)]
+mod part_columns_tests;
+#[cfg(test)]
 mod fidelity_tests;
 #[cfg(test)]
 mod tests_typography;
 #[cfg(test)]
+mod tests_indents;
+#[cfg(test)]
 mod tests_shapes;
+#[cfg(test)]
+mod tests_roundtrip;
 #[cfg(test)]
 mod tests_sections;
 #[cfg(test)]
@@ -34,8 +52,10 @@ mod tests_tools;
 mod tests_format;
 #[cfg(test)]
 mod references_tests;
+#[cfg(test)]
+mod user_fields_tests;
 use crate::{Converted, ConvResult};
-pub(crate) use odt_read::{base64, extension};
+pub(crate) use odt_read::{base64, clip_of, extension};
 
 /// ODT (or its template, or a `.fodt`) to DOCX, in memory.
 pub fn to_docx(odf: &[u8]) -> ConvResult {
@@ -47,11 +67,15 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let mut doc = docx_read::read(ooxml)?;
+    doc.fit_odf();
     let bytes = odt_write::write(&doc)?;
     let roundtrip = odt_read::read(&bytes).map_err(|e| format!("El ODT escrito no se puede releer: {e}"))?;
     let (before, after) = (doc.shapes(), roundtrip.shapes());
     if after.0 < before.0 {
         doc.warn("Alguna forma de dibujo no se guarda en ODT.");
+    }
+    if doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks)) {
+        doc.warn(floating_tables::IN_PLACE);
     }
     if roundtrip.texts() != doc.texts() || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
@@ -59,6 +83,7 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     Ok(Converted { bytes, warnings: doc.warnings })
 }
 
+pub use looks::rtf_number;
 pub use rtf_write::language_of;
 
 /// Paints a chart, at that size in points, as a PNG.

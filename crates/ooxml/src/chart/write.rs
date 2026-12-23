@@ -25,7 +25,7 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
     fill_colors(&mut g);
     let mut o = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"{NAMESPACE}\" xmlns:a=\"{DML}\" xmlns:r=\"{REL}\"><c:roundedCorners val=\"0\"/><c:chart>");
     if let Some(t) = &g.title {
-        o += &title(t, g.title_ref.as_deref());
+        o += &title(t, g.title_ref.as_deref(), &g.title_font);
     }
     flag(&mut o, "autoTitleDeleted", g.title.is_none() && g.no_title);
     o += "<c:plotArea><c:layout/>";
@@ -37,16 +37,13 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
     o += &axes(&g);
     o += "</c:plotArea>";
     if let Some(p) = g.legend {
-        o += &legend(p);
+        o += &legend(p, &g.legend_font);
     }
     let _ = write!(o, "<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", blanks(g.blanks));
     if g.transparent {
         o += "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>";
     }
-    if g.text.is_some() || g.size.is_some() {
-        let size = g.size.map(|s| format!(" sz=\"{}\"", (s * 100.) as u32)).unwrap_or_default();
-        let _ = write!(o, "<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr{size}>{}</a:defRPr></a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>", g.text.map(fill).unwrap_or_default());
-    }
+    o += &g.font.text_format();
     if let Some(id) = data {
         let _ = write!(o, "<c:externalData r:id=\"{}\"><c:autoUpdate val=\"0\"/></c:externalData>", escape(id));
     }
@@ -66,7 +63,7 @@ pub fn fill_colors(g: &mut Chart) {
                         s.point_colors.push((k, base.palette(k)));
                     }
                 }
-                s.point_colors.sort_by_key(|p| p.0);
+                s.point_colors.light_sort_by_key(|p| p.0);
             } else if s.color.is_none() {
                 s.color = Some(base.palette(i));
             }
@@ -90,22 +87,25 @@ pub(super) fn legend_pos(p: Pos) -> &'static str {
         Pos::Bottom => "b",
     }
 }
-pub(super) fn legend(p: Pos) -> String {
-    format!("<c:legend><c:legendPos val=\"{}\"/><c:overlay val=\"0\"/></c:legend>", legend_pos(p))
+pub(super) fn legend(p: Pos, font: &Font) -> String {
+    format!("<c:legend><c:legendPos val=\"{}\"/><c:overlay val=\"0\"/>{}</c:legend>", legend_pos(p), font.text_format())
 }
 
 /// The text of a title: written by hand or taken from a cell.
-pub(super) fn title_text(t: &str, cell: Option<&str>) -> String {
+pub(super) fn title_text(t: &str, cell: Option<&str>, font: &Font) -> String {
     match cell {
         Some(f) => format!("<c:tx>{}</c:tx>", strings(Some(f), std::iter::once(t), 1)),
         None => {
-            let p: String = t.lines().map(|l| format!("<a:p><a:r><a:rPr lang=\"en-US\"/><a:t>{}</a:t></a:r></a:p>", escape(l))).collect();
+            let run = font.run("rPr", " lang=\"en-US\"");
+            let par = if font.is_empty() { String::new() } else { format!("<a:pPr>{}</a:pPr>", font.run("defRPr", "")) };
+            let p: String = t.lines().map(|l| format!("<a:p>{par}<a:r>{run}<a:t>{}</a:t></a:r></a:p>", escape(l))).collect();
             format!("<c:tx><c:rich><a:bodyPr/><a:lstStyle/>{p}</c:rich></c:tx>")
         }
     }
 }
-pub(super) fn title(t: &str, cell: Option<&str>) -> String {
-    format!("<c:title>{}<c:overlay val=\"0\"/></c:title>", title_text(t, cell))
+pub(super) fn title(t: &str, cell: Option<&str>, font: &Font) -> String {
+    let own = if cell.is_some() { font.text_format() } else { String::new() };
+    format!("<c:title>{}<c:overlay val=\"0\"/>{own}</c:title>", title_text(t, cell, font))
 }
 
 /// Texts with the cells they come from or, without them, on their own.
@@ -229,6 +229,9 @@ fn label_body(l: &Labels, kind: Kind, grouping: Grouping, looks: &str) -> String
         let _ = write!(o, "<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", escape(f));
     }
     o += looks;
+    if !looks.contains("txPr") {
+        o += &l.font.text_format();
+    }
     if let Some(p) = l.pos.and_then(|p| place(p, kind, grouping)) {
         let _ = write!(o, "<c:dLblPos val=\"{p}\"/>");
     }
@@ -247,7 +250,7 @@ pub(super) fn labels(s: &Series, kind: Kind, grouping: Grouping, looks: &str) ->
     }
     let mut o = String::from("<c:dLbls>");
     let mut points: Vec<_> = s.point_labels.iter().collect();
-    points.sort_by_key(|p| p.0);
+    points.light_sort_by_key(|p| p.0);
     for (i, l) in points {
         let body = l.as_ref().map_or("<c:delete val=\"1\"/>".into(), |l| label_body(l, kind, grouping, looks));
         let _ = write!(o, "<c:dLbl><c:idx val=\"{i}\"/>{body}</c:dLbl>");
@@ -346,7 +349,7 @@ pub(super) fn point(i: usize, s: &Series, kind: Kind) -> String {
 /// Numbers of those points, in order.
 pub(super) fn own_points(s: &Series) -> Vec<usize> {
     let mut v: Vec<usize> = s.point_colors.iter().map(|p| p.0).chain(s.point_explosion.iter().map(|p| p.0)).collect();
-    v.sort_unstable();
+    v.light_sort();
     v.dedup();
     v
 }
@@ -533,9 +536,9 @@ pub(super) fn scaling(a: &Axis) -> String {
 pub(super) fn grid(tag: &str, c: Color) -> String {
     format!("<c:{tag}><c:spPr><a:ln w=\"9525\">{}</a:ln></c:spPr></c:{tag}>", fill(c))
 }
-pub(super) fn format(f: Option<&str>) -> String {
-    let f = f.unwrap_or("General");
-    format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"{}\"/>", escape(f), (f == "General") as u8)
+pub(super) fn format(a: &Axis) -> String {
+    let f = a.format.as_deref().unwrap_or("General");
+    format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"{}\"/>", escape(f), (a.linked || f == "General") as u8)
 }
 pub(super) fn ticks(t: Ticks) -> &'static str {
     match t {
@@ -565,13 +568,14 @@ pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), seco
         o += &grid("minorGridlines", 0xF2F2F2);
     }
     if let Some(t) = &a.title {
-        o += &title(t, None);
+        o += &title(t, None, &a.title_font);
     }
-    o += &format(a.format.as_deref());
+    o += &format(a);
     let _ = write!(
         o,
-        "<c:majorTickMark val=\"none\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"{}\"/><c:crossAx val=\"{other}\"/><c:crosses val=\"{}\"/>",
+        "<c:majorTickMark val=\"none\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"{}\"/>{}<c:crossAx val=\"{other}\"/><c:crosses val=\"{}\"/>",
         ticks(a.ticks),
+        a.font.turned_format(a.turn),
         if a.at_end { "max" } else { "autoZero" }
     );
     if tag == "valAx" {

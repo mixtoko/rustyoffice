@@ -2,7 +2,8 @@
 //! shapes. Only what is touched is changed, so shapes that differ keep what they had.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
-use super::objects::{cm, from_cm, trim};
+use super::super::measures;
+use super::objects::{cm, trim};
 use super::*;
 use presentation::edit::{LineChange, ARROWHEADS, DASHES};
 use presentation::{FillLook, LineLook};
@@ -223,7 +224,7 @@ impl Content for AreaDialog {
             0 | AS_IS => {}
             1 => v.push(color("Color", COLOR, Some(self.colors[0]))),
             2 => {
-                v.push(vec![tag("Tipo"), Control::Dropdown { id: RADIAL, width: 190., options: list(&["Lineal", "Radial"]), selected: self.radial as usize }]);
+                v.push(vec![tag("Tipo"), Control::Dropdown { id: RADIAL, width: 190., options: vec![crate::lang::tr("Lineal").into(), crate::lang::trc("degradado", "Radial").into()], selected: self.radial as usize }]);
                 v.push(color(if self.radial { "Color del centro" } else { "Primer color" }, COLOR, Some(self.colors[0])));
                 v.push(color(if self.radial { "Color del borde" } else { "Segundo color" }, SECOND, Some(self.colors[1])));
                 if !self.radial {
@@ -231,7 +232,7 @@ impl Content for AreaDialog {
                 }
             }
             _ => {
-                v.push(vec![tag("Tipo"), Control::Dropdown { id: LINES, width: 190., options: list(&["Líneas", "Líneas cruzadas"]), selected: self.crossed as usize }]);
+                v.push(vec![tag("Tipo"), Control::Dropdown { id: LINES, width: 190., options: vec![crate::lang::trc("menú", "Líneas").into(), crate::lang::tr("Líneas cruzadas").into()], selected: self.crossed as usize }]);
                 v.push(color("Color de las líneas", COLOR, Some(self.colors[0])));
                 v.push(color("Color de fondo", BACK, self.back));
                 v.push(field("Ángulo (°)", ANGLE));
@@ -270,7 +271,7 @@ impl Content for AreaDialog {
         let same = |id: u8| self.was.iter().any(|w| w.0 == id && w.1 == d.text(id).trim());
         let distance = match self.first {
             FillLook::Hatch { distance, .. } if same(DISTANCE) => distance,
-            _ if self.kind == 3 => from_cm(n(DISTANCE, 0.02, 10.)? as f64),
+            _ if self.kind == 3 => measures::between(d.text(DISTANCE), 0.02 * measures::CM..=10. * measures::CM)?,
             _ => 0.,
         };
         let fill = match self.kind {

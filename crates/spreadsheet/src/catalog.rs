@@ -2,6 +2,7 @@
 //! What is shown (name, arguments, help) follows the locale: [`Function::name`] and company.
 //! Arguments and help in other languages are in `help/<lang>.txt` (see `help.rs`), in this same order.
 //! Names in other languages come from `names/<lang>.txt`, parsed only for the language in use.
+use ooxml::light_sort::LightSort as _;
 use ooxml::regional::Language;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -668,7 +669,13 @@ pub(crate) fn strip_accents(s: &str) -> String {
             'Í' | 'í' | 'Ì' | 'ì' | 'Î' | 'î' | 'Ï' | 'ï' => 'I',
             'Ó' | 'ó' | 'Ò' | 'ò' | 'Ô' | 'ô' | 'Ö' | 'ö' | 'Õ' | 'õ' => 'O',
             'Ú' | 'ú' | 'Ù' | 'ù' | 'Û' | 'û' | 'Ü' | 'ü' => 'U',
-            'Ç' | 'ç' => 'C',
+            'Ç' | 'ç' | 'Ć' | 'ć' => 'C',
+            'Ą' | 'ą' => 'A',
+            'Ę' | 'ę' => 'E',
+            'Ł' | 'ł' => 'L',
+            'Ń' | 'ń' => 'N',
+            'Ś' | 'ś' => 'S',
+            'Ź' | 'ź' | 'Ż' | 'ż' => 'Z',
             c => c.to_uppercase().next().unwrap_or(c),
         })
         .collect()
@@ -681,13 +688,17 @@ struct LocalNames {
     by_name: HashMap<String, usize>,
 }
 fn local_names(l: Language) -> &'static LocalNames {
-    static T: [OnceLock<LocalNames>; 6] = [const { OnceLock::new() }; 6];
+    static T: [OnceLock<LocalNames>; 10] = [const { OnceLock::new() }; 10];
     let (k, source) = match l {
         Language::Fr => (0, include_str!("names/fr.txt")),
         Language::De => (1, include_str!("names/de.txt")),
         Language::It => (2, include_str!("names/it.txt")),
         Language::Pt => (3, include_str!("names/pt.txt")),
         Language::PtBr => (4, include_str!("names/pt-BR.txt")),
+        Language::Gl => (6, include_str!("names/gl.txt")),
+        Language::Eu => (7, include_str!("names/eu.txt")),
+        Language::Nl => (8, include_str!("names/nl.txt")),
+        Language::Pl => (9, include_str!("names/pl.txt")),
         Language::Ca | Language::Es | Language::En => (5, include_str!("names/ca.txt")),
     };
     T[k].get_or_init(|| {
@@ -732,7 +743,9 @@ pub fn by_name(n: &str, cv: &ooxml::regional::Conventions) -> Option<&'static Fu
         Language::Es => by_es_name(u).or_else(|| by_en_name(u)),
         l => {
             let i = index();
-            local_names(l).by_name.get(&strip_accents(u)).map(|k| &i.every[*k]).or_else(|| by_en_name(u))
+            let f = local_names(l).by_name.get(&strip_accents(u)).map(|k| &i.every[*k]).or_else(|| by_en_name(u));
+            // Those of the other program people know there.
+            f.or_else(|| by_es_name(u).filter(|_| matches!(l, Language::Gl | Language::Eu)))
         }
     }
 }
@@ -763,7 +776,7 @@ pub fn suggestions(p: &str, max: usize) -> Vec<&'static Function> {
         .filter(|(_, f)| f.calculable() && if l == Language::En { f.english.starts_with(&p) } else { strip_accents(f.name_in(l)).starts_with(&p) })
         .map(|(i, f)| (POPULAR.iter().position(|x| *x == f.english).unwrap_or(usize::MAX), i, f))
         .collect();
-    v.sort_by_key(|x| (x.0, x.1));
+    v.light_sort_by_key(|x| (x.0, x.1));
     v.into_iter().take(max).map(|x| x.2).collect()
 }
 

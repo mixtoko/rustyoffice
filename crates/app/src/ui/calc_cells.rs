@@ -170,7 +170,9 @@ impl App {
                 _ => {}
             }
         }
-        self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side));
+        if self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side)).is_some() {
+            self.grow_columns(&v);
+        }
     }
     pub(super) fn optimal_widths(&mut self, v: &[(u32, u32)]) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
@@ -361,7 +363,7 @@ impl App {
         if matches!(self.dnd, Drag::Bar { .. } | Drag::TextField(_) | Drag::WriterLayout | Drag::Text | Drag::Impress) {
             return x;
         }
-        let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::ArrowHead | Drag::Split { .. } | Drag::Break);
+        let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::ArrowHead | Drag::Split { .. } | Drag::Break | Drag::Control { .. });
         if v.rtl() && (dragging || inside(v.body(), x, y) || inside(v.view_area(), x, y)) { v.mirror_x(x) } else { x }
     }
     /// Sizes and hiding, for the right button on the headers.

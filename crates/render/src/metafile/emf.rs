@@ -432,6 +432,7 @@ fn font(d: &[u8]) -> Font {
     Font {
         name: name.split('\0').next().unwrap_or("").to_string(),
         height: i32_(d, 12),
+        width: i32_(d, 16).abs(),
         angle: i32_(d, 20),
         bold: u32_(d, 28) >= 600,
         italic: flag(32),

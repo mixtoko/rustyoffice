@@ -1,6 +1,7 @@
 //! Copies set apart, and the format painter.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
-use super::objects::{cm, from_cm, trim};
+use super::super::measures::{self, CM};
+use super::objects::{cm, trim};
 use super::*;
 use presentation::GlyphInfo;
 
@@ -117,7 +118,7 @@ impl App {
 
 impl Content for Duplicate {
     fn title(&self) -> String {
-        "Duplicar".into()
+        crate::lang::trc("forma", "Duplicar").into()
     }
     fn width(&self) -> f32 {
         420.
@@ -128,7 +129,8 @@ impl Content for Duplicate {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let n = |id: u8, a: f64, b: f64| number(d.text(id)).filter(|v| (a..=b).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), trim(a as f32), trim(b as f32)));
-        let (copies, x, y, turn) = (n(COPIES, 1., 100.)?.round() as usize, from_cm(n(RIGHT, -140., 140.)?), from_cm(n(DOWN, -140., 140.)?), n(TURN, -360., 360.)? as f32);
+        let away = |id: u8| measures::between(d.text(id), -140. * CM..=140. * CM);
+        let (copies, x, y, turn) = (n(COPIES, 1., 100.)?.round() as usize, away(RIGHT)?, away(DOWN)?, n(TURN, -360., 360.)? as f32);
         app.with_slides(|v, f| {
             v.ensure(f);
             let s = v.placed();

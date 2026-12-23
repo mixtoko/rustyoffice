@@ -160,6 +160,22 @@ fn lists_styles_and_new_tables() {
     xml(&mut f);
 }
 
+/// A page break in a cell is a step of its own, not the end of what was being typed.
+#[test]
+fn a_break_in_a_cell_is_undone_alone() {
+    let mut e = editor_with(&p("uno"));
+    let at = pos_at(&e, 0, 3);
+    let s = e.insert_table((at, at), 1, 1).unwrap();
+    let s = e.write(s, "celda", &[]).unwrap();
+    let c = s.1.p;
+    for b in ["\u{c}", "\u{b}"] {
+        e.write((TextPos { p: c, i: 5 }, TextPos { p: c, i: 5 }), b, &[]).unwrap();
+        assert_ne!(e.logical(c), "celda");
+        e.undo(false).unwrap();
+        assert_eq!(e.logical(c), "celda");
+    }
+}
+
 #[test]
 fn paste_and_replace() {
     let mut e = editor_with(&format!("{}{}", p("Casa casa"), p("otra <w:b/>").replace("<w:b/>", "CASA")));
@@ -297,23 +313,27 @@ fn paper_per_section() {
     }
     assert_eq!(m(&e, 0), (612., 792., 72.));
 }
+/// A header with this on the left and on the right.
+fn header(left: &str, right: &str) -> HeaderText {
+    HeaderText { zones: [left.into(), String::new(), right.into()], more: false }
+}
 #[test]
 fn new_header_and_footer() {
     let mut e = editor_with("<w:p><w:r><w:t>uno</w:t></w:r></w:p>");
     let i = e.start();
-    assert_eq!(e.area(i.p, true), (String::new(), false, false));
-    e.set_header_footer((i, i), false, "Informe <2026> & más", false).unwrap();
-    e.set_header_footer((i, i), true, "Pie", true).unwrap();
+    assert_eq!(e.header_text(i.p, true), Default::default());
+    e.set_header_text((i, i), false, &header("Informe <2026> & más", "")).unwrap();
+    e.set_header_text((i, i), true, &header("Pie", "\u{E000}")).unwrap();
     let other = Editor::new(e.bytes().unwrap()).unwrap();
     for e in [&e, &other] {
         let p = e.start().p;
-        assert_eq!(e.area(p, false), ("Informe <2026> & más".into(), false, false));
-        assert_eq!(e.area(p, true), ("Pie".into(), true, false));
+        assert_eq!(e.header_text(p, false), header("Informe <2026> & más", ""));
+        assert_eq!(e.header_text(p, true), header("Pie", "\u{E000}"));
     }
-    e.set_header_footer((i, i), true, "", false).unwrap();
-    assert_eq!(e.area(i.p, true), (String::new(), false, false));
+    e.set_header_text((i, i), true, &header("", "")).unwrap();
+    assert_eq!(e.header_text(i.p, true), Default::default());
     e.undo(false).unwrap();
-    assert_eq!(e.area(i.p, true).0, "Pie");
+    assert_eq!(e.header_text(i.p, true).zones[0], "Pie");
     e.bytes().unwrap();
 }
 #[test]
@@ -631,7 +651,7 @@ fn links_bookmarks_and_references() {
     assert_eq!(e.bookmarks().iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), ["inicio_del_texto"]);
     assert!(e.set_bookmark((pos_at(&e, 0, 0), pos_at(&e, 0, 0)), "inicio del texto").is_err());
     e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", None).unwrap();
-    assert!(texts(&e)[1].starts_with("Ver la web de antes"));
+    assert!(texts(&e)[1].starts_with("VerAquí"), "{:?}", texts(&e));
     e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", Some(7)).unwrap();
     assert!(texts(&e)[1].starts_with("7Ver"));
     let x = xml(&mut e);
@@ -640,6 +660,34 @@ fn links_bookmarks_and_references() {
     assert!(texts(&e)[1].starts_with("\u{1}7Ver"), "{:?}", texts(&e));
 }
 
+#[test]
+fn an_index_takes_the_empty_paragraph_it_was_asked_for_in() {
+    let t = |s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr>{s}</w:p>");
+    let mut e = editor_with(&format!("{}{}{}", p("Portada"), t(""), t("<w:r><w:t>Uno</w:t></w:r>")));
+    let at = pos_at(&e, 1, 0);
+    let s = e.insert_toc((at, at), &|_| Some(2)).unwrap();
+    assert_eq!(texts(&e).iter().filter(|x| x.is_empty()).count(), 0, "{:?}", texts(&e));
+    assert_eq!(e.logical(s.1.p), "Uno");
+    e.undo(false).unwrap();
+    assert_eq!(texts(&e), ["Portada", "", "Uno"]);
+    // At the end there would be nowhere to write.
+    let mut e = editor_with(&format!("{}{}", t("<w:r><w:t>Uno</w:t></w:r>"), t("")));
+    let at = pos_at(&e, 1, 0);
+    e.insert_toc((at, at), &|_| Some(2)).unwrap();
+    assert_eq!(texts(&e).last().map(String::as_str), Some(""));
+}
+#[test]
+fn merged_cells_and_breaks_from_a_web_page() {
+    let mut e = editor_with(&p("x"));
+    let s = (e.start(), e.start());
+    e.paste_html(s, "<p>a<br>b</p><table><tr><td rowspan=2>1</td><td colspan=2>2</td></tr><tr><td><p>4</p><p>5</p></td><td>6</td></tr></table>").unwrap();
+    let v = texts(&e);
+    assert!(v.contains(&"a\nb".to_string()) && ["4", "5", "6"].iter().all(|x| v.contains(&x.to_string())), "{v:?}");
+    let x = xml(&mut e);
+    assert!(x.contains("w:gridSpan w:val=\"2\"") && x.matches("<w:tc>").count() == 5, "{x}");
+    let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
+    assert_eq!(t.rows.len(), 2);
+}
 #[test]
 fn toc_with_headings() {
     let t = |n: u8, s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"{n}\"/></w:pPr><w:r><w:t>{s}</w:t></w:r></w:p>");
@@ -815,7 +863,7 @@ fn note_after_comment_without_comment() {
 fn from_the_header() {
     let mut e = editor_with(&p("Cuerpo"));
     let s = (e.start(), e.start());
-    e.set_header_footer(s, false, "Arriba", false).unwrap();
+    e.set_header_text(s, false, &header("Arriba", "")).unwrap();
     let z = e.doc.sections[0].headers[0].clone().unwrap();
     let mut id = 0;
     paragraphs(&z, &mut |p| id = p.id);
@@ -1116,4 +1164,294 @@ fn a_page_break_starts_a_paragraph() {
     e.page_break((at, at)).unwrap();
     let x = xml(&mut e);
     assert!(x.find("w:br ").unwrap() < x.find("Heading1").unwrap() && x.matches("Heading1").count() == 1, "{x}");
+}
+
+/// The last paragraph of a section carries its settings, and typing in it is still local.
+#[test]
+fn typing_where_a_section_ends_is_local() {
+    let end = |t: &str| format!("<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"9000\" w:h=\"9000\"/></w:sectPr></w:pPr>{t}</w:p>");
+    let mut e = editor_with(&[p("uno"), end("<w:r><w:t>dos</w:t></w:r>"), end(""), p("tres")].concat());
+    e.take_change();
+    for (s, i, n) in [(0, 1, 3), (1, 0, 0)] {
+        let Block::Paragraph(q) = &e.doc.sections[s].blocks[i] else { panic!() };
+        let at = TextPos { p: q.id, i: n };
+        let r = e.write((at, at), "x", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(s, i));
+        e.insert_note(r, false).unwrap();
+        e.take_change();
+        e.write(r, "y", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(s, i));
+    }
+    let sizes: Vec<f32> = e.doc.sections.iter().map(|s| s.width).collect();
+    assert_eq!((sizes.len(), sizes[0], sizes[1]), (3, 450., 450.));
+}
+
+/// A column break leaves what comes after it in another paragraph, as a page break does, and what
+/// is inserted fits in the column.
+#[test]
+fn a_leaflet_in_columns() {
+    let mut e = editor_with(&p("uno"));
+    e.columns((e.start(), e.start()), 3).unwrap();
+    let s = e.column_break((pos_at(&e, 0, 3), pos_at(&e, 0, 3))).unwrap();
+    let s = e.write(s, "dos", &[]).unwrap();
+    e.paragraphs_with(s, &ParaFormat::Style("+heading 1".into())).unwrap();
+    let styles: Vec<bool> = e.doc.sections[0].blocks.iter().map(|b| matches!(b, Block::Paragraph(p) if p.prop.outline == Some(0))).collect();
+    assert_eq!((texts(&e), styles), (vec!["uno".to_string(), "\u{b}dos".into()], vec![false, true]));
+    let column = e.text_width(s.1.p);
+    let all = e.doc.sections[0].width - e.doc.sections[0].margin[1] - e.doc.sections[0].margin[3];
+    assert!(column > 72. && column < all / 3., "{column}");
+    let s = e.insert_image(s, b"\x89PNG\r\n\x1a\nnada".to_vec(), "png", 4000, 4000).unwrap();
+    let x = xml(&mut e);
+    let cx: f32 = x.split("cx=\"").nth(1).and_then(|t| t.split('"').next()).unwrap().parse().unwrap();
+    assert!((cx / 12700. - column).abs() < 0.1, "{cx}");
+    // Going back from the top of the column takes the break away.
+    let s = TextPos { i: 1, ..s.1 };
+    e.delete_forward(s, -1, false).unwrap();
+    assert!(texts(&e)[1].starts_with("dos"));
+}
+
+#[test]
+fn a_change_of_only_spaces_is_not_shown_as_a_paragraph_mark() {
+    let mut e = tracking(&p("uno"));
+    e.write((pos_at(&e, 0, 3), pos_at(&e, 0, 3)), "  ", &[]).unwrap();
+    assert_eq!(e.list_changes().iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["··"]);
+}
+
+/// What is put in a cell fits in it.
+#[test]
+fn a_picture_fits_in_its_cell() {
+    let cell = |w: u32, t: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr>{t}</w:tc>");
+    let table = |a: &str, b: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"6000\"/></w:tblGrid><w:tr>{}{}</w:tr></w:tbl>", cell(2000, a), cell(6000, b));
+    let mut e = editor_with(&format!("{}{}", table(&p("foto"), &format!("{}{}", table(&p("dentro"), &p("")), p("nombre"))), p("fin")));
+    let ids: Vec<(u32, String)> = {
+        let mut v = vec![];
+        all_paragraphs(&e.doc, &mut |p| v.push((p.id, p.text())));
+        v
+    };
+    let id = |t: &str| ids.iter().find(|x| x.1 == t).unwrap().0;
+    let (photo, inner, name) = (e.text_width(id("foto")), e.text_width(id("dentro")), e.text_width(id("nombre")));
+    assert!((photo - 100. + 10.8).abs() < 0.1 && (name - 300. + 10.8).abs() < 0.1, "{photo} {name}");
+    // The one inside is as its own grid says, but not wider than the cell with much.
+    assert!(inner < name && inner > 20., "{inner}");
+    let s = TextPos { p: id("foto"), i: 4 };
+    e.insert_image((s, s), b"\x89PNG\r\n\x1a\nnada".to_vec(), "png", 900, 900).unwrap();
+    let x = xml(&mut e);
+    let cx: f32 = x.split("cx=\"").nth(1).and_then(|t| t.split('"').next()).unwrap().parse().unwrap();
+    assert!((cx / 12700. - photo).abs() < 0.1, "{cx}");
+}
+
+/// A table in a cell of another, forty times: the width is found in one go down.
+#[test]
+fn the_width_of_a_cell_inside_many() {
+    let mut e = editor_with("<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"1000\"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>");
+    let s = std::mem::take(&mut e.doc.sections[0].blocks);
+    let Block::Table(outer) = s[0].clone() else { panic!() };
+    let Block::Paragraph(q) = &outer.rows[0].cells[0].blocks[0] else { panic!() };
+    // Every table takes the whole width: each level loses the margins of its cell.
+    let nested = |levels: usize| {
+        let mut b = vec![Block::Paragraph(Paragraph { id: 9999, ..q.clone() })];
+        for _ in 0..levels {
+            let mut t = outer.clone();
+            t.rows[0].cells[0].blocks = b;
+            b = vec![s[1].clone(), Block::Table(t)];
+        }
+        b
+    };
+    let one = |w: f32| (w * 0.75 - 10.8).max(4.);
+    let t = std::time::Instant::now();
+    for levels in [1, 2, 40] {
+        let w = (0..levels).fold(450., |w, _| one(w));
+        assert!((super::edit::room_in_cell(&nested(levels), 9999, 450.) - w).abs() < 0.1, "{levels}");
+    }
+    assert!(t.elapsed().as_secs() < 40);
+}
+
+#[test]
+fn places_inside_a_letter_and_past_the_end() {
+    let mut e = editor_with("<w:p><w:r><w:t></w:t></w:r></w:p>");
+    let s = e.start();
+    e.write((s, s), "a»é", &[]).unwrap();
+    let at = |i| TextPos { i, ..s };
+    assert_eq!([0, 1, 2, 3, 4, 5, 9].map(|i| e.whole_letters(at(i)).i), [0, 1, 1, 3, 3, 5, 5]);
+    e.write((at(2), at(4)), "ñ", &[]).unwrap();
+    assert_eq!(e.logical(s.p), "añé");
+    e.delete((at(4), at(2))).unwrap();
+    assert_eq!(e.logical(s.p), "aé");
+    // The same as in its text as a whole, also beside what is not text.
+    let e = editor_with("<w:p><w:r><w:tab/><w:t>é</w:t><w:tab/><w:br/><w:t>a</w:t></w:r><w:r><w:t>»</w:t><w:tab/></w:r></w:p>");
+    let s = e.start();
+    let t = e.logical(s.p);
+    for i in 0..t.len() + 3 {
+        let near = (0..=i.min(t.len())).rev().find(|i| t.is_char_boundary(*i)).unwrap();
+        assert_eq!(e.whole_letters(TextPos { i: i as u32, ..s }).i as usize, near, "{i}");
+    }
+}
+
+/// At the start of a paragraph a table goes before it, so one can be put above a title.
+#[test]
+fn a_table_goes_before_the_paragraph_that_starts_there() {
+    let shape = |i: u32| {
+        let mut e = editor_with(&format!("{}{}", p("Uno"), p("Dos")));
+        let at = pos_at(&e, 0, i);
+        e.insert_table((at, at), 1, 1).unwrap();
+        e.doc.sections[0].blocks.iter().map(|b| if let Block::Paragraph(p) = b { p.text() } else { "tabla".into() }).collect::<Vec<_>>()
+    };
+    assert_eq!(shape(0), ["tabla", "Uno", "Dos"]);
+    assert_eq!(shape(3), ["Uno", "tabla", "Dos"]);
+}
+
+#[test]
+fn replies_follow_one_another() {
+    let mut e = editor_with(&p("Hola mundo"));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 4));
+    e.set_comment(s, "Pregunta").unwrap();
+    for t in ["Una", "Dos", "Tres"] {
+        let last = e.doc.comments.len() - 1;
+        e.reply(s, last, t).unwrap();
+    }
+    let ids: Vec<String> = e.doc.comments.iter().map(|c| c.id.clone()).collect();
+    let x = xml(&mut e);
+    for m in ["commentRangeStart", "commentRangeEnd", "commentReference"] {
+        let at: Vec<usize> = ids.iter().map(|i| x.find(&format!("<w:{m} w:id=\"{i}\"")).unwrap()).collect();
+        assert!(at.is_sorted(), "{m}: {x}");
+    }
+    assert!(e.doc.comments[1..].iter().all(|c| c.parent == Some(0)));
+}
+
+/// Typing in a paragraph with a comment, a field, a control or a picture reads only it (the debug
+/// build compares it with reading everything), and not when the rest depends on it.
+#[test]
+fn paragraphs_with_more_than_text_are_read_alone() {
+    let r = |t: &str| format!("<w:r><w:t xml:space=\"preserve\">{t}</w:t></w:r>");
+    let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType=\"{t}\"/></w:r>");
+    let field = |i: &str| format!("{}<w:r><w:instrText>{i}</w:instrText></w:r>{}{}{}", fc("begin"), fc("separate"), r("7"), fc("end"));
+    let start = "<w:commentRangeStart w:id=\"0\"/>";
+    let end = "<w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r>";
+    let shape = "<w:r><w:pict><v:rect xmlns:v=\"urn:schemas-microsoft-com:vml\" style=\"width:40pt;height:20pt\"/></w:pict></w:r>";
+    let sdt = format!("<w:sdt><w:sdtPr><w:tag w:val=\"a\"/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", r("ctl"));
+    let simple = format!("<w:fldSimple w:instr=\" PAGE \">{}</w:fldSimple>", r("1"));
+    let equation = "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:r><m:t>x</m:t></m:r></m:oMath>";
+    let table = |x: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:p>{x}</w:p></w:tc><w:tc>{}</w:tc></w:tr></w:tbl>", p("otra"));
+    let type_in = |body: &str, comment: bool| {
+        let mut e = editor_with(&[p("cero"), body.to_string(), p("fin")].concat());
+        if comment {
+            let s = (pos_at(&e, 1, 1), pos_at(&e, 1, 3));
+            e.set_comment(s, "Pregunta").unwrap();
+        }
+        e.take_change();
+        let mut alone = vec![];
+        for i in [0, 1, 2, 4] {
+            let at = pos_at(&e, 1, i);
+            e.write((at, at), "x", &[]).unwrap();
+            assert_eq!(e.take_change(), Change::Paragraph(0, 1), "{body}");
+            alone.push(e.reread_alone);
+        }
+        alone.iter().all(|a| *a)
+    };
+    for x in [field(" PAGE "), field(" REF a "), field(" DATE "), shape.into(), sdt, simple, equation.into(), field(" PAGE ") + shape] {
+        let x = format!("{}{x}{}", r("uno "), r(" dos"));
+        assert!(type_in(&format!("<w:p>{x}</w:p>"), false), "{x}");
+        assert!(type_in(&table(&x), false), "in a table: {x}");
+    }
+    assert!(type_in(&p("uno dos"), true), "a comment");
+    // One that goes on in the next paragraph, and one that comes from the one before.
+    let two = |a: &str, b: &str| format!("<w:p>{}{a}{}</w:p><w:p>{}{b}{}</w:p>", r("uno "), r("dos"), r("tres "), r("cuatro"));
+    assert!(!type_in(&two(&(fc("begin") + "<w:r><w:instrText> REF a </w:instrText></w:r>" + &fc("separate")), &fc("end")), false));
+    assert!(!type_in(&two(start, end), false));
+}
+
+/// Paragraphs and tables with notes are read alone too (the debug build compares it with reading
+/// everything): Enter and Backspace around a note do not move the others.
+#[test]
+fn paragraphs_with_notes_are_read_alone() {
+    let cell = |t: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>{}</w:tc>", p(t));
+    let tbl = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr>{}</w:tr></w:tbl>", cell("celda"));
+    let mut e = editor_with(&[p("cero"), p("uno dos"), tbl, p("tres")].concat());
+    for (n, i, end) in [(3, 4, false), (2, 5, false), (1, 7, true), (1, 3, false), (0, 4, false)] {
+        let at = pos_at(&e, n, i);
+        let s = e.insert_note((at, at), end).unwrap();
+        e.write(s, &format!("nota {n}"), &[]).unwrap();
+    }
+    e.take_change();
+    let marks = |e: &Editor| e.doc.notes.iter().map(|n| n.mark.clone()).collect::<Vec<_>>();
+    let before = (marks(&e), xml(&mut e));
+    assert_eq!(before.0, ["1", "2", "i", "3", "4"]);
+    for i in [0, 2, 3, 4, 6, 8] {
+        let at = pos_at(&e, 1, i);
+        let s = e.write((at, at), "x", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(0, 1));
+        let s = e.split(s).unwrap();
+        assert_eq!(e.take_change(), Change::Split(0, 1), "{i}");
+        e.delete_forward(s.1, -1, false).unwrap();
+        assert_eq!(e.take_change(), Change::Join(0, 1), "{i}");
+        assert_eq!(marks(&e), before.0);
+        (0..3).for_each(|_| assert!(e.undo(false).is_some()));
+        e.take_change();
+    }
+    // In the text of a note, which is saved.
+    for (i, block) in [(1, 1), (4, 3)] {
+        let id = e.doc.notes[i].blocks[0..1].iter().map(|b| if let Block::Paragraph(p) = b { p.id } else { 0 }).next().unwrap();
+        let at = TextPos { p: id, i: e.len(id) };
+        e.write((at, at), " más", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(0, block));
+        assert!(e.reread_alone, "{i}");
+        let o = Editor::new(e.bytes().unwrap()).unwrap();
+        assert!(matches!(&o.doc.notes[i].blocks[0], Block::Paragraph(p) if p.text().ends_with(" más")));
+        e.undo(false).unwrap();
+        e.take_change();
+    }
+    let at = pos_at(&e, 2, 2);
+    e.write((at, at), "x", &[]).unwrap();
+    assert_eq!(e.take_change(), Change::Paragraph(0, 2));
+    e.undo(false).unwrap();
+    // Enter and Backspace in a cell and in a note.
+    e.take_change();
+    let note = e.doc.notes[3].blocks.iter().map(|b| if let Block::Paragraph(p) = b { p.id } else { 0 }).next().unwrap();
+    for (s, block) in [(pos_at(&e, 2, 2), 2), (TextPos { p: note, i: 3 }, 2)] {
+        let s = e.split((s, s)).unwrap();
+        assert_eq!((e.take_change(), e.reread_alone), (Change::Block(0, block), true));
+        let s = e.write(s, "y", &[]).unwrap();
+        assert_eq!((e.take_change(), e.reread_alone), (Change::Paragraph(0, block), true));
+        let s = e.delete((TextPos { i: 0, ..s.1 }, s.1)).unwrap();
+        let s = e.delete_forward(s.1, -1, false).unwrap();
+        e.take_change();
+        assert!(e.reread_alone);
+        // Several in a row: an empty paragraph is cut in two.
+        let end = TextPos { i: e.len(s.1.p), p: s.1.p };
+        let mut at = (end, end);
+        for _ in 0..3 {
+            at = e.split(at).unwrap();
+            assert_eq!((e.take_change(), e.reread_alone), (Change::Block(0, block), true));
+        }
+        (0..3).for_each(|_| assert!(e.undo(false).is_some()));
+        (0..4).for_each(|_| assert!(e.undo(false).is_some()));
+        assert_eq!((marks(&e), xml(&mut e)), before);
+        e.take_change();
+    }
+    e.write((at, at), "x", &[]).unwrap();
+    e.undo(false).unwrap();
+    assert_eq!((marks(&e), xml(&mut e)), before);
+    // Without the note, those after it count one less.
+    let (a, b) = (pos_at(&e, 1, 3), pos_at(&e, 1, 4));
+    e.delete((a, b)).unwrap();
+    assert_eq!(marks(&e), ["1", "i", "2", "3"]);
+}
+
+#[test]
+fn typing_after_hiding_the_selection() {
+    for (from, to, seen) in [((0, 4), (0, 7), "uno x tres"), ((0, 8), (0, 12), "uno dos x"), ((0, 0), (0, 12), "x"), ((0, 8), (1, 6), "uno dos x")] {
+        for backwards in [false, true] {
+            let mut e = editor_with(&[p("uno dos tres"), p("cuatro")].concat());
+            let (a, b) = (pos_at(&e, from.0, from.1), pos_at(&e, to.0, to.1));
+            let s = if backwards { (b, a) } else { (a, b) };
+            let s = e.format_value(s, &[CharFormat::Hidden(true)]).unwrap();
+            assert_eq!(s, (a, a));
+            e.write(s, "x", &[]).unwrap();
+            assert_eq!(texts(&e)[0], seen);
+            let x = xml(&mut e);
+            assert!(x.contains("vanish"), "{x}");
+            (0..2).for_each(|_| assert!(e.undo(false).is_some()));
+            assert_eq!(texts(&e), ["uno dos tres", "cuatro"]);
+        }
+    }
 }

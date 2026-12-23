@@ -1,7 +1,8 @@
 //! Charts whose data is in the sheets: making them from a range, and changing them.
+use crate::dump::STYLE;
 use crate::edit::{err, Editor, R};
 use crate::objects::anchor;
-use crate::{letters, Content, Kind as Cell, Range, Sheet, Workbook};
+use crate::{areas, letters, Content, Kind as Cell, Range, Sheet, Workbook};
 use ooxml::chart::{edit::update, preset, Axis, Chart, Group, Pos, Series};
 use ooxml::tree::Tree;
 use ooxml::xml::Node;
@@ -45,9 +46,14 @@ struct Cells<'a> {
     r: Range,
     /// Each row is a series.
     sideways: bool,
+    /// Rows or columns of the series, if not all of the range.
+    only: &'a [u32],
 }
 impl Cells<'_> {
     fn at(&self, s: u32, p: u32) -> (u32, u32) {
+        if let Some(&n) = self.only.get(s as usize) {
+            return if self.sideways { (n, self.r.c0 + p) } else { (self.r.f0 + p, n) };
+        }
         if self.sideways { (self.r.f0 + s, self.r.c0 + p) } else { (self.r.f0 + p, self.r.c0 + s) }
     }
     fn is_text(&self, s: u32, p: u32) -> bool {
@@ -81,11 +87,37 @@ pub fn by_rows(r: Range, kind: usize) -> bool {
 
 /// The chart of a range. `kind` is one of `objects::CHARTS`.
 pub fn chart(l: &Workbook, h: &Sheet, r: Range, kind: usize, rows: Option<bool>) -> R<Chart> {
+    chart_of(l, h, r, &[], kind, rows, false)
+}
+/// That of a pivot table: these columns of the range, the first one with the names of the points
+/// and the first row with those of the series, though they may be numbers.
+pub(crate) fn chart_of_pivot(l: &Workbook, h: &Sheet, r: Range, columns: &[u32], kind: usize) -> R<Chart> {
+    chart_of(l, h, r, columns, kind, Some(false), true)
+}
+/// The chart of columns that are not together, but have the same rows, or the other way round.
+pub(crate) fn chart_of_many(l: &Workbook, h: &Sheet, v: &[Range], kind: usize) -> R<Chart> {
+    let (rows, columns) = (areas::spans(v, true), areas::spans(v, false));
+    let count = |s: &[(u32, u32)]| s.iter().map(|x| (x.1 - x.0 + 1) as u64).sum::<u64>();
+    let cells: u64 = areas::disjoint(v).iter().map(|r| (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64).sum();
+    let r = Range { f0: rows[0].0, f1: rows[rows.len() - 1].1, c0: columns[0].0, c1: columns[columns.len() - 1].1 };
+    if cells != count(&rows) * count(&columns) || rows.len() > 1 && columns.len() > 1 {
+        return Err("Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas".into());
+    }
+    let sideways = rows.len() > 1;
+    let apart = if sideways { &rows } else { &columns };
+    if apart.len() == 1 {
+        return chart(l, h, r, kind, None);
+    }
+    let only: Vec<u32> = apart.iter().flat_map(|x| x.0..=x.1).take(MAX_SERIES as usize + 2).collect();
+    chart_of(l, h, r, &only, kind, Some(sideways), false)
+}
+fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: Option<bool>, named: bool) -> R<Chart> {
     let sideways = rows.unwrap_or_else(|| by_rows(r, kind));
-    let v = Cells { l, h, r, sideways };
+    let v = Cells { l, h, r, sideways, only };
     let xy = matches!(kind, preset::SCATTER | preset::BUBBLES);
     // Everything in terms of series (s) and points (p).
     let (ns, np) = if sideways { (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1) } else { (r.c1 - r.c0 + 1, r.f1 - r.f0 + 1) };
+    let ns = if only.is_empty() { ns } else { only.len() as u32 };
     if xy && ns < 2 {
         return Err("Para un gráfico de dispersión hacen falta dos columnas: X e Y".into());
     }
@@ -94,12 +126,12 @@ pub fn chart(l: &Workbook, h: &Sheet, r: Range, kind: usize, rows: Option<bool>)
     }
     // The first series is the categories if it holds texts, dates or an empty corner.
     let corner = h.cell(r.f0, r.c0).is_none_or(|x| x.kind == Cell::Blank);
-    let header = np > 1 && (0..ns).any(|s| v.is_text(s, 0)) && (0..ns).all(|s| v.is_text(s, 0) || s == 0);
+    let header = named || np > 1 && (0..ns).any(|s| v.is_text(s, 0)) && (0..ns).all(|s| v.is_text(s, 0) || s == 0);
     let p0 = header as u32;
     let first = |s: u32| (p0..np).take(200).any(|p| v.is_text(s, p) || v.is_date(s, p));
     // Names before X and Y, as a table of places would have.
     let skip = (kind == preset::BUBBLES && ns > 3 && first(0)) as u32;
-    let cat = ns > 1 && (xy || header && corner || first(0));
+    let cat = ns > 1 && (named || xy || header && corner || first(0));
     let s0 = skip + cat as u32;
     let numbers = (s0..ns).any(|s| (p0..np).any(|p| v.number(s, p).is_some()));
     if !numbers {
@@ -165,7 +197,10 @@ fn shape_is_round(kind: usize) -> bool {
 pub fn with_data(l: &Workbook, g: &Chart, sheet: usize, r: Range, rows: Option<bool>) -> R<Chart> {
     let h = l.sheets.get(sheet).ok_or("No hay esa hoja")?;
     let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-    let new = chart(l, h, r, preset::kind_of(g), rows)?;
+    Ok(with_series(g, chart(l, h, r, preset::kind_of(g), rows)?))
+}
+/// The chart with the data of another one.
+pub(crate) fn with_series(g: &Chart, new: Chart) -> Chart {
     let mut o = g.clone();
     let mut fresh: Vec<Series> = new.groups.into_iter().flat_map(|q| q.series).collect();
     let total = fresh.len();
@@ -193,7 +228,7 @@ pub fn with_data(l: &Workbook, g: &Chart, sheet: usize, r: Range, rows: Option<b
         (o.title, o.title_ref) = (new.title, new.title_ref);
         o.no_title = o.title.is_none();
     }
-    Ok(o)
+    o
 }
 
 impl Editor {
@@ -213,6 +248,40 @@ impl Editor {
         let id = id.ok_or("este gráfico no se puede cambiar")?;
         let r = self.package.relationships(&d);
         r.get(&id).filter(|r| !r.external).map(|r| r.target.clone()).ok_or_else(|| "no se encuentra el gráfico".into())
+    }
+    /// Writes in the axes that take their format from their cells the one these have: LibreOffice
+    /// shows what the file says. What another program wrote stays, unless its cell has changed.
+    pub(crate) fn sync_axes(&mut self, l: &Workbook) {
+        for (i, h) in l.sheets.iter().enumerate() {
+            for (k, o) in h.objects.iter().enumerate() {
+                let Content::Chart(g) = &o.content else { continue };
+                let old = [&g.x, &g.y, &g.y2];
+                let mut new = l.axis_formats(g, i);
+                for (x, old) in new.iter_mut().zip(old) {
+                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).and_then(|k| k.cells.get(&(p.1, p.2))).is_some_and(|b| b & STYLE != 0);
+                    // Without code in the file, or with one that is no longer that of the cell.
+                    *x = x.take().filter(|x| restyled(&x.0) || !old.linked && x.1 != "General");
+                }
+                if new.iter().all(Option::is_none) {
+                    continue;
+                }
+                // A chart that cannot be written keeps what it had.
+                let Ok(part) = self.chart_part(l, i, k) else { continue };
+                let theme = &l.styles.theme;
+                let Ok(b) = self.package.part(&part) else { continue };
+                let Ok(mut m) = Node::read(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };
+                for (axis, x) in [&mut m.x, &mut m.y, &mut m.y2].into_iter().zip(new) {
+                    if let Some((_, code)) = x {
+                        axis.linked = code != "General";
+                        axis.format = Some(code);
+                    }
+                }
+                // As it was if nothing changes.
+                if let Ok(b) = update(&b, &m, theme) {
+                    self.package.set(&part, b);
+                }
+            }
+        }
     }
     /// Leaves the chart as `g` says, in one step.
     pub fn set_chart(&mut self, l: &mut Workbook, i: usize, k: usize, g: &Chart) -> R<()> {
@@ -278,6 +347,23 @@ mod tests {
         assert_eq!(of(&l, k).title.as_deref(), Some("Resumen"));
     }
     #[test]
+    fn columns_that_are_not_together() {
+        let (mut l, mut e) = book();
+        let r = |s: &str| Range::read(s).unwrap();
+        let k = e.insert_chart_of(&mut l, 0, &[r("D1:D5"), r("A1:A1"), r("A2:A5")], preset::PIE).unwrap();
+        let g = of(&l, k);
+        let s = g.series().next().unwrap();
+        assert_eq!((s.name.as_str(), &s.categories[..2], &s.values[..2]), ("Otros", &["M1".to_string(), "M2".into()][..], &[Some(3.), Some(5.)][..]));
+        assert_eq!(s.refs[2].as_deref(), Some("'Datos'!$D$2:$D$5"));
+        // Rows, and in ranges that do not match.
+        let k = e.insert_chart_of(&mut l, 0, &[r("A1:C1"), r("A3:C3")], preset::COLUMNS).unwrap();
+        assert_eq!(of(&l, k).series().map(|s| s.name.clone()).collect::<Vec<_>>(), ["M2"]);
+        assert!(e.insert_chart_of(&mut l, 0, &[r("A1:A5"), r("C2:C5")], preset::PIE).is_err());
+        assert!(e.insert_chart_of(&mut l, 0, &[], preset::PIE).is_err());
+        let m = saved(&l, &mut e);
+        assert_eq!(of(&m, 0).series().next().unwrap().values, of(&l, 0).series().next().unwrap().values);
+    }
+    #[test]
     fn other_data_and_other_way_round() {
         let (mut l, mut e) = book();
         let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 2).unwrap();
@@ -301,11 +387,135 @@ mod tests {
         let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 2).unwrap();
         let mut g = of(&l, k);
         assert_eq!(l.drawn_chart(&g, 0).y.format.as_deref(), Some("#,##0.0"));
+        // The file says it, for LibreOffice, and the axis goes on following its cells.
+        let mut m = saved(&l, &mut e);
+        assert_eq!((of(&m, 0).y.format.as_deref(), of(&m, 0).y.linked, of(&m, 0).x.format.as_deref()), (Some("#,##0.0"), true, Some("General")));
+        let mut e2 = Editor::new(e.bytes(&l).unwrap(), false).unwrap();
+        for f in ["0.00", "General"] {
+            e2.style(&mut m, 0, Range::read("B2:B5").unwrap(), &|_, _| vec![crate::Restyle::Format(f.into())]).unwrap();
+            assert_eq!(m.drawn_chart(&of(&m, 0), 0).y.format.as_deref(), Some(f));
+            assert_eq!(of(&saved(&m, &mut e2), 0).y.format.as_deref(), Some(f));
+        }
         // The one of the axis itself goes first, and what is edited does not change.
         g.y.format = Some("0%".into());
         assert_eq!(l.drawn_chart(&g, 0).y.format.as_deref(), Some("0%"));
         g.y.format = Some("General".into());
         assert_eq!(l.refreshed_chart(&g, 0).y.format.as_deref(), Some("General"));
+    }
+    /// The cells of the chart have formulas, and what changes is what they ask for: opened again, so
+    /// that nothing is known to be of this session.
+    #[test]
+    fn what_is_saved_follows_the_formulas() {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, vec![(0, 5, "Doble".into()), (1, 5, "=H2*2".into()), (2, 5, "=F2+1".into()), (1, 7, "5".into())]).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range::read("F1:F3").unwrap(), preset::COLUMNS).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        assert_eq!(of(&l, k).groups[0].series[0].values, [Some(10.), Some(11.)]);
+        e.write(&mut l, 0, vec![(1, 7, "50".into())]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let n = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+        let x = String::from_utf8(q.part(&n).unwrap()).unwrap();
+        assert!(x.contains(">100<") && x.contains(">101<") && !x.contains(">11<"), "{x}");
+    }
+    /// The file says what the chart shows, and not what its cells had when it was made.
+    #[test]
+    fn what_is_saved_follows_the_cells() {
+        let (mut l, mut e) = book();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::COLUMNS).unwrap();
+        let x = |e: &mut Editor, l: &Workbook| {
+            let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+            let n = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+            String::from_utf8(q.part(&n).unwrap()).unwrap()
+        };
+        let first = x(&mut e, &l);
+        assert_eq!(x(&mut e, &l), first);
+        e.write(&mut l, 0, vec![(0, 1, "Compras".into()), (1, 1, "77".into()), (2, 1, "".into())]).unwrap();
+        let now = of(&saved(&l, &mut e), k);
+        let s = &now.groups[0].series[0];
+        assert_eq!((s.name.as_str(), s.values[0], s.values[1]), ("Compras", Some(77.), None));
+        assert!(x(&mut e, &l).contains(">Compras<") && !x(&mut e, &l).contains(">Ventas<"));
+        // With rows out of sight it is left as it was.
+        e.show_rows(&mut l, 0, true, &[(2, 2)], false).unwrap();
+        e.write(&mut l, 0, vec![(1, 1, "88".into())]).unwrap();
+        assert!(x(&mut e, &l).contains(">77<"));
+    }
+    /// A small file whose chart asks thousands of times for thousands of cells.
+    #[test]
+    fn a_chart_that_asks_for_too_many_cells_does_not_hang_the_saving() {
+        for long in [1, 30_000] {
+            let (mut l, mut e) = book();
+            e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::COLUMNS).unwrap();
+            e.write(&mut l, 0, (0..100).map(|f| (f, 5, "x".repeat(long))).collect()).unwrap();
+            let part = e.package.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+            let x = String::from_utf8(e.package.part(&part).unwrap()).unwrap();
+            let sheet = l.sheets[0].name.clone();
+            let one = format!("<c:tx><c:strRef><c:f>'{sheet}'!$F$1:$F$20000</c:f><c:strCache><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>was</c:v></c:pt></c:strCache></c:strRef></c:tx>");
+            let at = x.find("<c:ser>").unwrap();
+            let ser = format!("<c:ser><c:idx val=\"9\"/><c:order val=\"9\"/>{one}</c:ser>");
+            e.package.set(&part, [&x[..at], &ser.repeat(4000), &x[at..]].concat().into_bytes());
+            let t = testdir::CpuTimer::start();
+            e.refresh_charts(&l).unwrap();
+            assert!(t.elapsed().as_secs_f64() < 20., "{:?}", t.elapsed());
+            let y = e.package.part(&part).unwrap();
+            assert!(y.len() < 100 << 20, "{}", y.len());
+            // The first ones follow their cells and the last ones are as they were.
+            let y = String::from_utf8(y).unwrap();
+            assert!(y.contains("<c:ptCount val=\"20000\"/>") && y.matches("<c:v>was</c:v>").count() > 3000);
+        }
+    }
+    /// How long the charts take of a saving.
+    #[test]
+    #[ignore = "it measures"]
+    fn the_cost_of_the_charts() {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, (0..2000).flat_map(|f| (0..6).map(move |c| (f, c, if f == 0 { format!("C{c}") } else { (f * 7 + c).to_string() }))).collect()).unwrap();
+        for k in 0..30 {
+            e.insert_chart(&mut l, 0, Range::read(["A1:F13", "A1:F100"][k % 2]).unwrap(), preset::COLUMNS).unwrap();
+        }
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        e = Editor::from_package(q).unwrap();
+        for k in 0..6 {
+            // First outside the charts and then in all of them.
+            e.write(&mut l, 0, vec![(1, if k < 3 { 9 } else { 1 }, k.to_string())]).unwrap();
+            e.dump(&l).unwrap();
+            let t = testdir::CpuTimer::start();
+            e.refresh_charts(&l).unwrap();
+            let charts = t.elapsed();
+            let t = testdir::CpuTimer::start();
+            e.bytes(&l).unwrap();
+            eprintln!("30 charts: {charts:?} of a saving of {:?}", t.elapsed() + charts);
+        }
+    }
+    /// Opened from a file: the charts whose cells change follow them, wherever these are, and so
+    /// do all of them when rows move.
+    #[test]
+    fn an_opened_workbook_follows_its_cells_too() {
+        let (mut l, mut e) = book();
+        e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::COLUMNS).unwrap();
+        let b = e.bytes(&l).unwrap();
+        let after = |f: &dyn Fn(&mut Editor, &mut Workbook)| {
+            let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q).unwrap();
+            f(&mut e, &mut l);
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let n = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+            (String::from_utf8(q.part(&n).unwrap()).unwrap(), e.package.changes.values().any(|c| c.0 == n))
+        };
+        let (was, changed) = after(&|e, l| e.write(l, 0, vec![(20, 9, "1".into())]).map(|_| ()).unwrap());
+        assert!(!changed);
+        assert!(after(&|e, l| e.write(l, 0, vec![(1, 1, "777".into())]).map(|_| ()).unwrap()).0.contains(">777<"));
+        // Through a formula, and with rows that go.
+        let formula = after(&|e, l| {
+            e.write(l, 0, vec![(1, 1, "=J30*2".into())]).unwrap();
+            e.write(l, 0, vec![(29, 9, "333".into())]).unwrap();
+        });
+        assert!(formula.0.contains(">666<"));
+        let gone = after(&|e, l| e.remove_rows(l, 0, 1, 1).unwrap());
+        assert!(gone.1 && gone.0 != was);
     }
     #[test]
     fn every_kind_from_its_cells() {

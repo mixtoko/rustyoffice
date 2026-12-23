@@ -1,0 +1,81 @@
+//! What Excel says about a sheet that ODF has no words for: how it is printed (draft, black and
+//! white, comments, errors), the view it is seen in and that it is hidden from the list of hidden
+//! sheets. It goes in `ro:` attributes, or as items of the settings, that other programs skip.
+use ooxml::xml::Node;
+
+fn on(v: Option<&str>) -> bool {
+    matches!(v, Some("1" | "true"))
+}
+
+/// What goes inside `style:print`, and the attributes of `style:page-layout-properties`.
+pub(super) fn odf(setup: Option<&Node>) -> (bool, String) {
+    let Some(p) = setup else { return (false, String::new()) };
+    let mut o = String::new();
+    for (xlsx, odf) in [("draft", "draft"), ("blackAndWhite", "black-and-white")] {
+        if on(p.attr(xlsx)) {
+            o.push_str(&format!(" ro:{odf}=\"true\""));
+        }
+    }
+    let comments = p.attr("cellComments");
+    if comments == Some("asDisplayed") {
+        o.push_str(" ro:comments=\"as-displayed\"");
+    }
+    if let Some(e) = ERRORS.iter().find(|e| p.attr("errors") == Some(e)) {
+        o.push_str(&format!(" ro:errors=\"{e}\""));
+    }
+    (matches!(comments, Some("asDisplayed" | "atEnd")), o)
+}
+const ERRORS: [&str; 3] = ["blank", "dash", "NA"];
+
+/// The attributes of `pageSetup` for a `style:page-layout-properties`.
+pub(super) fn xlsx(p: &Node) -> String {
+    let mut o = String::new();
+    if on(p.attr("ro:black-and-white")) {
+        o.push_str(" blackAndWhite=\"1\"");
+    }
+    if on(p.attr("ro:draft")) {
+        o.push_str(" draft=\"1\"");
+    }
+    if p.attr("print").is_some_and(|v| v.split_whitespace().any(|x| x == "annotations")) {
+        o.push_str(if p.attr("ro:comments") == Some("as-displayed") { " cellComments=\"asDisplayed\"" } else { " cellComments=\"atEnd\"" });
+    }
+    if let Some(e) = ERRORS.iter().find(|e| p.attr("ro:errors") == Some(e)) {
+        o.push_str(&format!(" errors=\"{e}\""));
+    }
+    o
+}
+
+/// How a sheet is seen.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub(super) enum View {
+    #[default]
+    Normal,
+    /// With its page breaks, as LibreOffice has it for the whole workbook.
+    Breaks,
+    /// The pages as they are printed, that only Excel has.
+    Pages,
+}
+impl View {
+    pub(super) fn of(v: Option<&Node>) -> View {
+        match v.and_then(|v| v.attr("view")) {
+            Some("pageBreakPreview") => View::Breaks,
+            Some("pageLayout") => View::Pages,
+            _ => View::Normal,
+        }
+    }
+    /// Its item in the settings.
+    pub(super) fn item(self) -> Option<&'static str> {
+        match self {
+            View::Normal => None,
+            View::Breaks => Some("ShowPageBreakPreview"),
+            View::Pages => Some("ShowPageLayout"),
+        }
+    }
+    pub(super) fn xlsx(self) -> &'static str {
+        match self {
+            View::Normal => "",
+            View::Breaks => " view=\"pageBreakPreview\"",
+            View::Pages => " view=\"pageLayout\"",
+        }
+    }
+}

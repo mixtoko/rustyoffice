@@ -17,19 +17,25 @@ mod embedded;
 mod glue;
 mod fields;
 mod groups;
+pub(crate) use groups::mirrored_turn;
 mod guides;
 mod hatch;
+pub(crate) mod language;
 mod links;
-mod look;
+pub(crate) mod look;
 pub(crate) mod outlines;
+pub(crate) mod page_sizes;
 pub(crate) mod pictures;
 mod table_style;
 pub(crate) mod read_odp;
 pub(crate) mod read_pptx;
 pub(crate) mod model;
 mod show;
+pub mod to_sheet;
+pub mod to_writer;
 mod notes_master;
 mod media;
+mod dates;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -38,6 +44,8 @@ mod objects_tests;
 mod designs_tests;
 #[cfg(test)]
 mod fidelity_tests;
+#[cfg(test)]
+mod round_trip_tests;
 #[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]
@@ -63,10 +71,18 @@ pub fn to_pptx(odf: &[u8]) -> ConvResult {
     Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
 
+/// Said of pictures cut with a shape: kept, but only seen by RustyOffice.
+const SHAPED_PICTURE: &str = "las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas";
+/// Whether a warning is that one, as it comes out of here.
+pub fn is_shaped_picture(w: &str) -> bool {
+    w.trim_end_matches('.').eq_ignore_ascii_case(SHAPED_PICTURE)
+}
+
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(ooxml)?;
-    let p = read_pptx::read(&mut z)?;
+    let mut p = read_pptx::read(&mut z)?;
+    fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, false)?;
     Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
@@ -76,6 +92,7 @@ pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     drawing_warnings(&mut p);
+    fields::name_by_title(&mut p);
     let bytes = write_odp::write(&p, &mut z, true)?;
     Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
@@ -124,7 +141,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
         return Err("El archivo es demasiado grande.".into());
     }
     let mut root = dom::read(odf)?;
-    if root.n != "office:document" {
+    if !root.is("office:document") {
         return Err("No es un dibujo ni una presentación de ODF.".into());
     }
     let mut images = vec![];
@@ -137,7 +154,8 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     }
     let package = w.finish().map_err(|e| e.to_string())?.into_inner();
     let mut z = Zip::from_bytes(&package)?;
-    let p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
+    let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
+    p.about = crate::text::properties::Data::of_flat(odf);
     let bytes = write_pptx::write(&p, &mut z)?;
     Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
@@ -145,7 +163,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
 /// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
 /// the `xlink:href` of its element, as in a packaged ODF.
 pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
-    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.n == "office:binary-data")) {
+    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.is("office:binary-data"))) {
         if let dom::Node::E(b) = e.h.remove(i) {
             if let Some(data) = crate::text::base64(&b.text()).filter(|d| !d.is_empty()) {
                 *total += data.len();
@@ -153,7 +171,7 @@ pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u
                     return Err("El archivo tiene demasiadas imágenes incrustadas.".into());
                 }
                 let n = format!("Pictures/plano{}.{}", outside.len() + 1, crate::text::extension(&data).unwrap_or("png"));
-                e.a.retain(|(k, _)| k != "xlink:href");
+                e.a.retain(|(k, _)| &**k != "xlink:href");
                 e.a.push(("xlink:href".into(), n.clone()));
                 outside.push((n, data));
             }
@@ -177,24 +195,45 @@ fn capitalize(s: String) -> String {
 
 /// Source ZIP: reads parts with limits and copies entries without decompressing them.
 pub(crate) struct Zip<'b> {
-    z: zip::ZipArchive<Cursor<&'b [u8]>>,
+    z: ooxml::Archive<'b>,
     pub names: Vec<String>,
     remaining: u64,
+    /// Pictures that were not in it: a pattern drawn, by what it is.
+    made: Vec<(String, Vec<u8>)>,
 }
+
+/// Most patterns drawn as pictures.
+const MAX_MADE: usize = 200;
 
 impl<'b> Zip<'b> {
     pub(crate) fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
-        let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
+        let z = ooxml::archive(b).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
         let mut names = vec![];
         for i in 0..z.len().min(100_000) {
             if let Some(Ok(n)) = z.name_for_index(i) {
                 names.push(n.to_string());
             }
         }
-        Ok(Zip { z, names, remaining: 2 << 30 })
+        Ok(Zip { z, names, remaining: 2 << 30, made: vec![] })
+    }
+    /// The pattern as a picture to repeat, and the name it goes by from here on.
+    pub fn pattern(&mut self, prst: &str, front: render::Color, behind: Option<render::Color>) -> Option<String> {
+        // No entry of a file can be called so.
+        let name = format!("\0{prst} {front:06x} {behind:06x?}.png");
+        if !self.made.iter().any(|m| m.0 == name) {
+            let b = Some(self.made.len()).filter(|n| *n < MAX_MADE).and_then(|_| render::pattern::picture(prst, front, behind))?;
+            self.made.push((name.clone(), b.to_vec()));
+        }
+        Some(name)
+    }
+    fn made(&self, n: &str) -> Option<&Vec<u8>> {
+        self.made.iter().find(|m| m.0 == n).map(|m| &m.1)
     }
     /// Contents of a part (without the leading slash), or nothing if it is missing, encrypted or huge.
     pub fn read(&mut self, n: &str) -> Option<Vec<u8>> {
+        if let Some(b) = self.made(n) {
+            return Some(b.clone());
+        }
         let n = n.trim_start_matches('/');
         let i = self.z.index_for_name(n).or_else(|| self.names.iter().position(|x| x.eq_ignore_ascii_case(n)).and_then(|k| self.z.index_for_name(&self.names[k].clone())))?;
         let e = self.z.by_index(i).ok()?;
@@ -216,6 +255,11 @@ impl<'b> Zip<'b> {
     }
     /// Copies an entry to the output ZIP under another name, without decompressing it.
     pub fn copy(&mut self, n: &str, a: &str, w: &mut zip::ZipWriter<Cursor<Vec<u8>>>) -> bool {
+        if let Some(b) = self.made(n) {
+            // It is a PNG: there is nothing left to compress.
+            let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            return w.start_file(a, stored).is_ok() && std::io::Write::write_all(w, b).is_ok();
+        }
         let Some(i) = self.z.index_for_name(n.trim_start_matches('/')) else { return false };
         match self.z.by_index_raw(i) {
             Ok(e) if !e.encrypted() => w.raw_copy_file_rename(e, a).is_ok(),
@@ -224,10 +268,11 @@ impl<'b> Zip<'b> {
     }
     /// Natural size of an image in EMU, from its header and its resolution (96 dpi if it does not say).
     pub fn natural_size(&mut self, n: &str) -> Option<(i64, i64)> {
-        let i = self.z.index_for_name(n)?;
-        let e = self.z.by_index(i).ok()?;
-        let mut b = Vec::new();
-        e.take(4 << 20).read_to_end(&mut b).ok()?;
+        let mut b = self.made(n).cloned().unwrap_or_default();
+        if b.is_empty() {
+            let i = self.z.index_for_name(n)?;
+            self.z.by_index(i).ok()?.take(4 << 20).read_to_end(&mut b).ok()?;
+        }
         if ooxml::parts::is_svg(&b) {
             let (w, h) = render::metafile::size(&b)?;
             return Some(((w * 9_525.) as i64, (h * 9_525.) as i64));
@@ -274,7 +319,7 @@ pub(crate) fn dimensions(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
             let m = b[i + 1];
             let len = be16(i + 2)? as usize;
             if m == 0xE0 && b.get(i + 4..i + 9) == Some(b"JFIF\0") {
-                let (u, x, y) = (b[i + 11], be16(i + 12)? as f64, be16(i + 14)? as f64);
+                let (u, x, y) = (*b.get(i + 11)?, be16(i + 12)? as f64, be16(i + 14)? as f64);
                 if x > 1. && y > 1. && (u == 1 || u == 2) {
                     let f = if u == 2 { 2.54 } else { 1. };
                     (dx, dy) = (x * f, y * f);

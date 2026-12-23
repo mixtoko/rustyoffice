@@ -3,6 +3,8 @@
 use crate::catalog::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 #[cfg(all(unix, not(target_os = "macos")))]
 use fontconfig::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+use ooxml::fast_hash::FastMap;
+use ooxml::light_sort::LightSort;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -86,10 +88,21 @@ impl Face {
             data,
         })
     }
+    /// Whether its letters are seen bold and italic, of their own or synthesised.
+    pub fn bold_italic(&self) -> (bool, bool) {
+        let at = self.font().attributes();
+        (self.fake_bold || self.weight.map_or(at.weight().0 >= 600, |w| w >= 600.), self.fake_italic || at.style() != swash::Style::Normal)
+    }
     pub fn font(&self) -> FontRef<'_> {
         FontRef { data: self.data.bytes(), offset: self.offset, key: self.cache }
     }
-    fn has(&self, c: char) -> bool {
+    /// Average width of its letters, relative to the font size.
+    pub fn average_width(&self) -> f32 {
+        let m = self.font().metrics(&[]);
+        m.average_width / (m.units_per_em as f32).max(1.)
+    }
+    /// Whether it draws `c` itself.
+    pub fn has(&self, c: char) -> bool {
         self.font().charmap().map(c) != 0
     }
     pub fn variations(&self) -> impl Iterator<Item = (&'static str, f32)> {
@@ -247,6 +260,21 @@ macro_rules! bundled {
     };
 }
 
+/// A bundled face that few documents use, deflated by `build.rs`: inflated the first time, in one
+/// or two milliseconds.
+macro_rules! rare {
+    ($f:literal) => {{
+        static FACE: OnceLock<Vec<u8>> = OnceLock::new();
+        &FACE.get_or_init(|| inflate(include_bytes!(concat!(env!("OUT_DIR"), "/", $f, ".z"))))[..]
+    }};
+}
+fn inflate(z: &[u8]) -> Vec<u8> {
+    let mut o = Vec::with_capacity(3 * z.len());
+    // It is in the program itself: it cannot be wrong.
+    let _ = std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(z), &mut o);
+    o
+}
+
 type FaceKey = (String, bool, bool);
 
 /// Characters of numbers, dates and times. Shaped once each per face: a sheet has thousands
@@ -279,8 +307,13 @@ pub fn no_fallback(c: char) -> bool {
     carlito.is_some_and(|f| f.charmap().map(c) != 0) || has_symbol(c)
 }
 
+/// Whether `c` is shown as an emoji on its own; others are only before U+FE0F.
+fn is_emoji(c: char) -> bool {
+    matches!(c, '\u{1f1e6}'..='\u{1f1ff}' | '\u{1f300}'..='\u{1f64f}' | '\u{1f680}'..='\u{1f6ff}' | '\u{1f900}'..='\u{1faff}')
+}
+
 pub struct Fonts {
-    faces: HashMap<FaceKey, Arc<Face>>,
+    faces: FastMap<FaceKey, Arc<Face>>,
     /// The last ones that `find` gave, by the name as it was asked for: a sheet or a slide asks
     /// for the same few again and again, once for each text.
     recent: [Option<(FaceKey, Arc<Face>)>; 4],
@@ -289,11 +322,15 @@ pub struct Fonts {
     near: HashMap<StandIn, Arc<Face>>,
     /// The bundled symbol font, regular and bold, opened on first use.
     symbols: [Option<Arc<Face>>; 2],
+    /// The font of emoji, or that there is none, once looked for.
+    emoji: Option<Option<Arc<Face>>>,
     cx: ShapeContext,
-    shapes: HashMap<u64, HashMap<Box<str>, Arc<Shape>>>,
+    shapes: FastMap<u64, FastMap<Box<str>, Arc<Shape>>>,
     /// Per face: the glyph of each character of `FAST_CHARS`, if they never affect each other.
-    fast: HashMap<u64, Box<Fast>>,
+    fast: FastMap<u64, Box<Fast>>,
     num_shapes: usize,
+    /// The fonts carried by documents that `shapes` keeps in memory.
+    own: Vec<Arc<Face>>,
     /// Requested fonts that are missing, with the one used in their place.
     pub substituted: BTreeSet<(String, String)>,
     pub(crate) charts: crate::charts::Cache,
@@ -303,16 +340,18 @@ pub struct Fonts {
 impl Default for Fonts {
     fn default() -> Self {
         Fonts {
-            faces: HashMap::new(),
+            faces: Default::default(),
             recent: Default::default(),
             oldest: 0,
             reserved: HashMap::new(),
             near: HashMap::new(),
             symbols: [None, None],
+            emoji: None,
             cx: ShapeContext::with_max_entries(16),
-            shapes: HashMap::new(),
-            fast: HashMap::new(),
+            shapes: Default::default(),
+            fast: Default::default(),
             num_shapes: 0,
+            own: vec![],
             substituted: BTreeSet::new(),
             charts: Default::default(),
             fontwork: Default::default(),
@@ -326,6 +365,8 @@ fn fc() -> Option<&'static Fontconfig> {
     FC.get_or_init(Fontconfig::new).as_ref()
 }
 
+/// Marks the shapes that go right to left.
+const RTL: u64 = 1 << 63;
 /// Families drawn with the bundled fonts, whatever is installed.
 const BUNDLED_FAMILIES: [&str; 4] = ["Calibri", "Cambria", "Carlito", "Caladea"];
 /// More families than this are not listed.
@@ -337,7 +378,7 @@ pub fn families() -> Vec<String> {
     let mut v = installed();
     v.extend(BUNDLED_FAMILIES.map(String::from));
     v.retain(|f| !f.trim().is_empty() && f.len() <= MAX_FONT_NAME && !f.starts_with('.') && !f.contains(char::is_control));
-    v.sort_by_cached_key(|f| f.to_lowercase());
+    v.light_sort_by_cached_key(|f| f.to_lowercase());
     v.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
     v.truncate(MAX_FAMILIES);
     v
@@ -408,7 +449,7 @@ impl Fonts {
                     (false, false) => bundled!("Carlito-Regular.ttf"),
                     (true, false) => bundled!("Carlito-Bold.ttf"),
                     (false, true) => bundled!("Carlito-Italic.ttf"),
-                    _ => bundled!("Carlito-BoldItalic.ttf"),
+                    _ => rare!("Carlito-BoldItalic"),
                 },
                 "Carlito",
             ),
@@ -416,8 +457,8 @@ impl Fonts {
                 match (b, i) {
                     (false, false) => bundled!("Caladea-Regular.ttf"),
                     (true, false) => bundled!("Caladea-Bold.ttf"),
-                    (false, true) => bundled!("Caladea-Italic.ttf"),
-                    _ => bundled!("Caladea-BoldItalic.ttf"),
+                    (false, true) => rare!("Caladea-Italic"),
+                    _ => rare!("Caladea-BoldItalic"),
                 },
                 "Caladea",
             ),
@@ -567,6 +608,18 @@ impl Fonts {
         r
     }
 
+    /// A font of emoji: the first plain one that has them draws a face as an odd black sign.
+    fn emoji(&mut self, c: char) -> Option<Arc<Face>> {
+        self.emoji
+            .get_or_insert_with(|| {
+                candidates(false).iter().filter(|m| m.family.as_deref().is_some_and(|f| f.to_ascii_lowercase().contains("emoji"))).find_map(|m| {
+                    Some(Arc::new(Face::fresh(open(m.path.as_deref()?)?, m.index, m.family.clone()?, false, false)?))
+                })
+            })
+            .clone()
+            .filter(|f| f.has(c))
+    }
+
     pub fn shape_text(&mut self, face: &Arc<Face>, text: &str) -> Arc<Shape> {
         self.shape_kern(face, text, true)
     }
@@ -578,14 +631,44 @@ impl Fonts {
         }
         let f = Arc::new(self.shape_text_uncached(face, text, kern));
         if text.len() <= 64 {
-            if self.num_shapes > 20_000 {
-                self.shapes.clear();
-                self.num_shapes = 0;
-            }
-            self.num_shapes += 1;
-            self.shapes.entry(key).or_default().insert(text.into(), f.clone());
+            self.keep_shape(key, face, text, &f);
         }
         f
+    }
+
+    fn keep_shape(&mut self, key: u64, face: &Arc<Face>, text: &str, f: &Arc<Shape>) {
+        if self.num_shapes > 20_000 {
+            self.shapes.clear();
+            self.own.clear();
+            self.num_shapes = 0;
+        }
+        if matches!(face.data, Data::Owned(_)) && !self.own.iter().any(|o| o.key == face.key) {
+            self.forget_closed();
+            self.own.push(face.clone());
+        }
+        self.num_shapes += 1;
+        self.shapes.entry(key).or_default().insert(text.into(), f.clone());
+    }
+    /// Lets go of the fonts of documents that are no longer open: those held only by the shapes
+    /// kept here (one reference each) and by `own`.
+    pub fn forget_closed(&mut self) {
+        let Fonts { own, shapes, fast, num_shapes, .. } = self;
+        own.retain(|c| {
+            let keys = [c.key, !c.key, c.key ^ RTL, !c.key ^ RTL];
+            let kept: usize = keys.iter().filter_map(|k| shapes.get(k)).map(HashMap::len).sum();
+            let open = Arc::strong_count(c) > kept + 1;
+            if !open {
+                keys.iter().for_each(|k| drop(shapes.remove(k)));
+                fast.remove(&c.key);
+                *num_shapes = num_shapes.saturating_sub(kept);
+            }
+            open
+        });
+    }
+
+    /// The fonts carried by documents that are kept here.
+    pub fn own(&self) -> &[Arc<Face>] {
+        &self.own
     }
 
     /// One run of `text` in `face`, as `shape_text_uncached` shapes it, without fallbacks.
@@ -654,7 +737,6 @@ impl Fonts {
         if !rtl {
             return self.shape_kern(face, text, kern);
         }
-        const RTL: u64 = 1 << 63;
         let key = if kern { face.key } else { !face.key } ^ RTL;
         if let Some(f) = self.shapes.get(&key).and_then(|m| m.get(text)) {
             return f.clone();
@@ -663,12 +745,7 @@ impl Fonts {
         let mirrored: String = text.chars().map(|c| crate::bidi::mirror(c).filter(|m| m.len_utf8() == c.len_utf8()).unwrap_or(c)).collect();
         let f = Arc::new(self.shape_runs(face, text, &mirrored, kern, true));
         if text.len() <= 64 {
-            if self.num_shapes > 20_000 {
-                self.shapes.clear();
-                self.num_shapes = 0;
-            }
-            self.num_shapes += 1;
-            self.shapes.entry(key).or_default().insert(text.into(), f.clone());
+            self.keep_shape(key, face, text, &f);
         }
         f
     }
@@ -723,6 +800,18 @@ impl Fonts {
             let common = c.is_whitespace() || c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}');
             let s = c.script();
             let s = if matches!(s, Script::Common | Script::Inherited | Script::Unknown) { None } else { Some(s) };
+            let emoji = (is_emoji(c) && !face.has(c) || c > '\u{a8}' && text[end..].starts_with('\u{fe0f}')).then(|| self.emoji(c)).flatten();
+            if let Some(f) = emoji {
+                let k = faces.iter().position(|x| x.key == f.key).unwrap_or_else(|| {
+                    faces.push(f);
+                    faces.len() - 1
+                });
+                match runs.last_mut() {
+                    Some(u) if u.2 == k => u.1 = end,
+                    _ => runs.push((i, end, k, Script::Latin)),
+                }
+                continue;
+            }
             if let Some(u) = runs.last_mut() {
                 // A space after a fallback run stays in it only if that face has one: the
                 // symbols face has none, and `✓ ` drew a missing-glyph box.
@@ -830,6 +919,18 @@ mod tests {
     }
     use super::*;
     #[test]
+    fn rare_faces_are_whole() {
+        let mut f = Fonts::default();
+        for n in ["Calibri", "Cambria"] {
+            for (b, i) in [(true, false), (false, true), (true, true)] {
+                let c = f.find(n, b, i);
+                assert_eq!((c.fake_bold, c.fake_italic), (false, false), "{n}");
+                assert!(f.width(&c, "Hola") > 1., "{n}");
+            }
+        }
+        assert_eq!(rare!("Carlito-BoldItalic"), include_bytes!("../fonts/Carlito-BoldItalic.ttf"));
+    }
+    #[test]
     fn calibri_is_carlito() {
         let mut f = Fonts::default();
         let c = f.find("Calibri", true, false);
@@ -855,6 +956,22 @@ mod tests {
         assert_eq!(font_name(&n).len(), MAX_FONT_NAME);
         assert_eq!(font_name(&format!("a{}", "ñ".repeat(200))).len(), 255);
     }
+    /// All the parts of an emoji go to the same font, one of colours if there is one.
+    #[test]
+    fn emoji_have_their_font() {
+        let mut f = Fonts::default();
+        let c = f.find("Carlito", false, false);
+        if f.emoji('🙂').is_none() {
+            return;
+        }
+        let g = f.shape_text(&c, "a 🙂 b 👍🏽 ❤️");
+        assert_eq!(g.faces.len(), 2);
+        assert!(g.faces[1].family.to_lowercase().contains("emoji"));
+        let of = |s: &str| g.glyphs.iter().filter(|q| s.contains(&g.text[q.byte as usize..].chars().next().unwrap().to_string())).all(|q| q.face == 1);
+        assert!(of("🙂👍🏽❤"));
+        // In macOS only the font of emoji has it.
+        assert!(cfg!(target_os = "macos") || !f.shape_text(&c, "❤").faces.last().unwrap().family.to_lowercase().contains("emoji"));
+    }
     #[test]
     fn positions() {
         let mut f = Fonts::default();
@@ -875,6 +992,27 @@ mod tests {
         for t in ["", "\n", "日本", "שלום", "😀", "\u{301}", "\0"] {
             f.shape_text(&c, t);
         }
+    }
+    #[test]
+    fn fonts_of_closed_documents_are_let_go() {
+        let mut f = Fonts::default();
+        let own = || Fonts::embedded(include_bytes!("../fonts/Carlito-Regular.ttf").to_vec(), "Own", false, false, None).unwrap();
+        let open = own();
+        let kept = f.shape_text(&open, "still open");
+        let mut closed = vec![];
+        for _ in 0..5 {
+            let c = own();
+            closed.push(Arc::downgrade(&c));
+            for t in ["Some text", "12,5"] {
+                f.shape_text(&c, t);
+                f.shape_kern(&c, t, false);
+                f.shape_dir(&c, t, true, true);
+            }
+        }
+        // Only the last one, until another comes.
+        assert_eq!(closed.iter().filter(|c| c.strong_count() > 0).count(), 1);
+        assert_eq!((f.own.len(), f.fast.len(), f.num_shapes), (2, 1, 7));
+        assert!(Arc::ptr_eq(&kept, &f.shape_text(&open, "still open")));
     }
     #[test]
     fn included_symbols() {

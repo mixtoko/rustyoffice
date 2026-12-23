@@ -158,7 +158,7 @@ const TABS: f32 = 150.;
 const ROW: f32 = 26.;
 
 /// Box of the gallery when it opens at (x, y), group `cat`.
-fn frame(x: f32, y: f32, cat: u8, aw: f32, ah: f32) -> Rect {
+pub(in crate::ui) fn frame(x: f32, y: f32, cat: u8, aw: f32, ah: f32) -> Rect {
     let rows = LIBRARY.iter().map(|g| g.1.len().div_ceil(COLS)).max().unwrap_or(1) as f32;
     let _ = cat;
     let w = TABS + COLS as f32 * CELL + 16.;
@@ -170,6 +170,7 @@ fn frame(x: f32, y: f32, cat: u8, aw: f32, ah: f32) -> Rect {
 pub(in crate::ui) fn preview(o: &mut Vec<Command>, prst: &str, c: Rect, fill: u32, line: u32) {
     let Some(v) = render::geometry::preset(prst, &|_| None, c[2], c[3]) else { return };
     for t in v {
+        let fill = t.tint(fill);
         let contours = t.contours.into_iter().map(|(p, closed)| (p.into_iter().map(|q| (c[0] + q.0, c[1] + q.1)).collect(), closed)).collect();
         let fill = t.fill.then_some(Paint::Solid(fill, 1.));
         let stroke = t.line.then_some(Stroke { thickness: 1., color: line, alpha: 1., dash: Dash::Solid });
@@ -186,7 +187,7 @@ impl App {
         }
         let button = self.areas.iter().find(|z| z.1 == Action::Impress(Op::Drawing(OpD::ShapesMenu))).map(|z| z.0);
         let (x, y) = button.map_or(self.menu_pos, |c| (c[0], c[1] + c[3] + 1.));
-        self.menu = Some(bar::Menu { x, y, what: bar::List::Gallery(cat), which: None });
+        self.menu = Some(bar::Menu::new(x, y, bar::List::Gallery(cat)));
         self.menu_pos = (x, y);
     }
     pub(in crate::ui) fn paint_shape_gallery(&mut self, o: &mut Vec<Command>, x: f32, y: f32, cat: u8, aw: f32, ah: f32, t: &Theme) {

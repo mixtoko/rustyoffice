@@ -43,6 +43,45 @@ fn relationships_in(e: &Elem) -> Vec<String> {
     v
 }
 
+/// A part, mended, and whether it had to be.
+fn mended(q: &mut Package, n: &str) -> Option<(bool, Tree)> {
+    let mut t = Tree::read(&q.part(n).ok()?).ok()?;
+    Some((t.mend(KNOWN), t))
+}
+/// What is said of a document that would be mended on saving.
+pub const DAMAGED: &str = "este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo";
+
+/// Whether a document just read is one of those that [`Editor::mend`] mends. It is looked at closely
+/// only if there is some sign of it, so it costs nothing with the others.
+pub fn damaged(q: &mut Package) -> bool {
+    let loose = ooxml::xml::loose_amps_seen();
+    q.refresh();
+    let Ok(part) = q.primary() else { return false };
+    let rels = q.relationships(&part);
+    let has = |b: &[u8], s: &str| b.windows(s.len()).any(|w| w == s.as_bytes());
+    // Only this editor names what it adds from the root of the package.
+    let ours = q.part(&ooxml::parts::rels_path(&part)).is_ok_and(|b| has(&b, "Target=\"/"));
+    if !loose && !ours {
+        return false;
+    }
+    let others: Vec<&str> = rels.values().filter(|r| !r.external && matches!(r.kind.as_str(), "footnotes" | "endnotes" | "header" | "footer")).map(|r| r.target.as_str()).collect();
+    for n in others {
+        let Some((bad, t)) = mended(q, n) else { continue };
+        if bad {
+            return true;
+        }
+        let used = relationships_in(&t.root);
+        if !used.is_empty() {
+            let own = q.relationships(n);
+            if used.iter().any(|r| !own.contains_key(r) && rels.contains_key(r)) {
+                return true;
+            }
+        }
+    }
+    let bare = q.head(&part, 4096).is_ok_and(|b| !has(&b, "xmlns:wp="));
+    (loose || bare) && mended(q, &part).is_some_and(|x| x.0)
+}
+
 impl Editor {
     /// Makes valid the text, headers, footers, notes and comments as they will be written. `true` if
     /// there was something to mend, and so a reason to save although nothing has been edited.
@@ -115,7 +154,7 @@ impl Editor {
             self.q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
         }
         let v = ooxml::parts::edit(&mut self.q, &r, |a| {
-            let mut used: HashSet<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
+            let mut used = ooxml::parts::used_ids(&a.root);
             let pre = a.root.prefix().to_string();
             let mut v = vec![];
             for (id, e) in found {

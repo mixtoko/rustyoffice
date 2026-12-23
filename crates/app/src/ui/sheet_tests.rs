@@ -479,8 +479,24 @@ fn csv_is_edited_as_a_workbook() {
     b.go_to("C2");
     b.enter("=SUMA(B2:B4)");
     b.key(Key::Char('s'), true);
-    assert!(b.note().contains("valores"), "{}", b.note());
-    assert!(std::fs::read_to_string(&path).unwrap().contains("12/01/2026;9;20\n"));
+    assert!(b.app.prompt.as_ref().is_some_and(|p| p.detail.contains("valores") && p.buttons.len() == 4));
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("20\n"));
+    b.key(Key::Esc, false);
+    b.key(Key::Char('s'), true);
+    let Some(WindowCommand::SaveAs { name, .. }) = b.app.reply(Action::SaveSheetAs("ods")) else { panic!("asks where") };
+    assert_eq!(name, "v.ods");
+    b.key(Key::Char('s'), true);
+    b.app.reply(Action::KeepCsv);
+    assert_eq!((b.note(), std::fs::read_to_string(&path).unwrap()), ("Guardado".into(), "fecha;unidades;\n12/01/2026;9;20\n03/02/2026;1;\n05/11/2026;10;\n".into()));
+    // Only once, unless there is something else to lose.
+    b.go_to("B2");
+    b.enter("8");
+    b.key(Key::Char('s'), true);
+    assert!(b.app.prompt.is_none() && std::fs::read_to_string(&path).unwrap().contains("12/01/2026;8;19\n"));
+    b.go_to("A1");
+    b.action(Action::Bold);
+    b.key(Key::Char('s'), true);
+    assert!(b.app.prompt.is_some());
 }
 #[test]
 fn enter_goes_back_to_where_the_row_began() {
@@ -538,4 +554,128 @@ fn filter_is_in_the_data_menu() {
     let mut v = vec![];
     b.app.data_options(&mut v);
     assert!(v.iter().any(|c| c.order == Some(Action::Filter)));
+}
+#[test]
+fn undoing_gives_a_widened_column_its_width_back() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("123456789");
+    b.go_to("A1");
+    let width = |b: &Bench| b.sheet().sheet().unwrap().width.size(0);
+    let before = width(&b);
+    b.action(Action::Format(3));
+    let wide = width(&b);
+    assert!(wide > before);
+    b.app.sheet_undo(false);
+    assert_eq!((width(&b), b.value("A1").as_str()), (before, "123456789"));
+    b.app.sheet_undo(true);
+    assert_eq!(width(&b), wide);
+    b.app.sheet_undo(false);
+    b.app.sheet_undo(false);
+    assert_eq!(b.value("A1"), "");
+}
+#[test]
+fn filter_buttons_leave_titles_readable() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Importe total facturado", "10", "20"] {
+        b.enter(t);
+    }
+    b.go_to("A1");
+    let width = |b: &Bench| b.sheet().sheet().unwrap().width.size(0);
+    let before = width(&b);
+    b.app.toggle_filter();
+    b.paint();
+    assert!(b.sheet().sheet().unwrap().filter.is_some() && width(&b) > before + 18.);
+    b.app.sheet_undo(false);
+    assert!(b.sheet().sheet().unwrap().filter.is_none() && width(&b) == before);
+}
+
+#[test]
+fn sum_finds_what_to_add() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Concepto\tBase\tTotal", "Silla\t10\t12", "Mesa\t20\t24"] {
+        for x in t.split('\t') {
+            b.write(x);
+            b.key(Key::Tab, false);
+        }
+        b.key(Key::Enter, false);
+    }
+    // Over a blank row.
+    b.go_to("B5");
+    b.action(Action::Sum);
+    b.key(Key::Enter, false);
+    assert_eq!((b.value("B5"), b.app.tabs[0].cell.is_none()), ("30".into(), true));
+    b.key(Key::Char('z'), true);
+    let choose = |b: &mut Bench, r: &str| b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(r).unwrap());
+    // Several blank cells: each its own, and none where there is only text.
+    choose(&mut b, "A4:C4");
+    b.action(Action::Sum);
+    assert_eq!((b.value("A4"), b.value("B4"), b.value("C4")), ("".into(), "30".into(), "36".into()));
+    // The totals never go over something: here, under those there are.
+    choose(&mut b, "A1:C3");
+    b.action(Action::Sum);
+    assert_eq!((b.value("B4"), b.value("B5"), b.value("C5")), ("30".into(), "30".into(), "36".into()));
+    // With the last column blank the rows are added too, and the corner.
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    choose(&mut b, "B2:D4");
+    b.action(Action::Sum);
+    assert_eq!(["B4", "C4", "D2", "D3", "D4"].map(|c| b.value(c)), ["30", "36", "22", "44", "66"]);
+    b.key(Key::Char('z'), true);
+    choose(&mut b, "B2:D2");
+    b.action(Action::Sum);
+    assert_eq!(["B4", "D2", "D3"].map(|c| b.value(c)), ["", "22", ""]);
+}
+
+#[test]
+fn merging_asks_what_stays() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Recreo", "largo"] {
+        b.enter(t);
+    }
+    let choose = |b: &mut Bench, r: &str| b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(r).unwrap());
+    choose(&mut b, "A1:B2");
+    b.action(Action::Merge);
+    assert!(b.app.prompt.is_some() && b.sheet().sheet().unwrap().merged.is_empty());
+    b.app.make(Action::MergeNow(true));
+    assert_eq!((b.value("A1"), b.sheet().sheet().unwrap().merged.len()), ("Recreo largo".into(), 1));
+    // Pressed again, it unmerges without asking.
+    b.app.prompt = None;
+    b.action(Action::Merge);
+    assert!(b.app.prompt.is_none() && b.sheet().sheet().unwrap().merged.is_empty());
+}
+
+/// Rows, subtotals and merged cells in a CSV, from its first change on.
+#[test]
+fn a_csv_takes_rows_subtotals_and_merged_cells() {
+    let dir = testdir::TempDir::new("sheet-csv-rows");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("v.csv");
+    std::fs::write(&path, "zona;n\n\"Sur\";2\nEste; 7\n\"Sur\";+5,5\n").unwrap();
+    let mut b = Bench::new();
+    let open = |b: &mut Bench| {
+        b.app.open(path.clone());
+        b.wait();
+    };
+    open(&mut b);
+    b.go_to("A3");
+    b.app.make(Action::Rows(1));
+    b.enter("Norte");
+    b.key(Key::Char('s'), true);
+    assert_eq!((b.note(), std::fs::read_to_string(&path).unwrap()), ("Guardado".into(), "zona;n\n\"Sur\";2\nNorte;\nEste; 7\n\"Sur\";+5,5\n".into()));
+    b.go_to("A1");
+    b.app.make(Action::Data(super::data::DataAction::Subtotals));
+    b.key(Key::Enter, false);
+    assert_eq!((b.value("A3"), b.value("B3"), b.value("B8")), ("Total Este".into(), "7".into(), "7,5".into()));
+    b.key(Key::Char('z'), true);
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1:B1").unwrap());
+    b.app.make(Action::Merge);
+    b.app.reply(Action::MergeNow(false));
+    b.key(Key::Char('s'), true);
+    assert!(b.app.prompt.as_ref().is_some_and(|p| p.detail.contains("combinadas")));
+    b.app.reply(Action::KeepCsv);
+    assert!(std::fs::read_to_string(&path).unwrap().starts_with("zona;\n\"Sur\";2\n"));
 }

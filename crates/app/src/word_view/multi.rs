@@ -1,6 +1,7 @@
 //! Several selections at once: with Ctrl, one more each time; with Alt, a block of lines cut by the
 //! same two columns. The main selection is the last one, and the others go with it: as soon as it is
 //! somewhere else, they are gone.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use document::edit::{Selection, TextPos};
 use std::collections::HashMap;
@@ -42,7 +43,7 @@ impl WordView {
     pub fn press_more(&mut self, x: f32, y: f32, times: u32) {
         let mut v = self.more().to_vec();
         v.extend(self.ordered_sel());
-        v.sort();
+        v.light_sort();
         self.press(x, y, false, times);
         self.set_ranges(v, None);
     }
@@ -113,7 +114,7 @@ impl WordView {
     pub(super) fn ranges_text(&self) -> String {
         let mut v = self.more().to_vec();
         v.extend(self.ordered_sel());
-        v.sort();
+        v.light_sort();
         v.iter().map(|(a, b)| self.text_of(*a, *b)).collect::<Vec<_>>().join("\n")
     }
     /// What they add to the words and characters selected.
@@ -155,10 +156,10 @@ impl WordView {
                 let t = &self.pages[p.page_idx].texts[p.txt];
                 let (a, b) = (t.source.begin, t.until());
                 if a <= s.i && (s.i < b || end && s.i == b) {
-                    return Some(Pos { byte: if t.source.fixed { (s.i > a) as usize } else { (s.i - a) as usize }, ..*p });
+                    return Some(Pos { byte: t.byte_of(s.i), ..*p });
                 }
                 if b <= s.i {
-                    last = Some(Pos { byte: if t.source.fixed { 1 } else { (b - a) as usize }, ..*p });
+                    last = Some(Pos { byte: t.byte_of(b), ..*p });
                 }
             }
             last

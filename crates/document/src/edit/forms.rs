@@ -6,7 +6,6 @@ use crate::fields::format_date;
 
 pub(super) const PROTECTED: &str = "el documento está protegido: solo se pueden rellenar sus campos";
 const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
-const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 /// Order of the properties of a content control.
 const SDT_ORDER: &[&str] = &["rPr", "alias", "tag", "id", "lock", "placeholder", "temporary", "showingPlcHdr", "dataBinding", "checkbox", "comboBox", "date", "dropDownList", "text", "richText"];
 const MAX_ITEMS: usize = 500;
@@ -226,7 +225,7 @@ impl Editor {
             let Some(k) = self.order.get(&p.id) else { return };
             v.extend(Self::form_spans(p).into_iter().map(|(id, a, b)| (*k, a, b, id, p.id)));
         });
-        v.sort_unstable();
+        v.light_sort();
         // Of each field, its first stretch.
         let mut seen = HashSet::new();
         v.retain(|x| seen.insert(x.3));
@@ -571,7 +570,9 @@ impl Editor {
             // An old field ends in a run of its own; a control is already an item of the paragraph.
             let cut = c.len() - f.legacy as usize;
             let (i, parent) = c[..cut].split_last().ok_or("aquí no se puede escribir")?;
-            let run = e.run(s, None);
+            // The label of a box is as big as the box; the text of other fields may be a prompt in grey.
+            let look = matches!(f.kind, FormKind::Check(_)).then(|| format_at(&x, &e.fonts(at.p), at.i)).flatten();
+            let run = e.run(s, look.as_ref());
             x.at_path_mut(parent).ok_or("aquí no se puede escribir")?.children.insert(i + 1, Child::E(run));
             e.set_paragraph(pp, k, x);
             let d = TextPos { p: at.p, i: at.i + s.len() as u32 };
@@ -631,7 +632,8 @@ impl Editor {
             _ => format!("<w:r><w:rPr><w:color w:val=\"808080\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(&self.form_hint)),
         };
         let sdt = self.xml(&format!("<w:sdt><w:sdtPr>{named}<w:id w:val=\"{id}\"/>{own}</w:sdtPr><w:sdtContent>{content}</w:sdtContent></w:sdt>"));
-        if matches!(kind, FormKind::Check(_)) {
+        let check = matches!(kind, FormKind::Check(_));
+        if check {
             self.declare_w14(at.p);
         }
         self.step((at, at), false, |e| {
@@ -639,7 +641,7 @@ impl Editor {
             let mut f = e.fonts(at.p);
             let last = at.i == len(&f);
             let mut v = vec![sdt];
-            if last {
+            if last && !check {
                 // Somewhere to go on writing after the field.
                 v.push(e.run(" ", None));
             }
@@ -652,8 +654,9 @@ impl Editor {
                 put_at(&mut e.tree, &mut x, &mut f, at.i, v);
             }
             e.set_paragraph(pp, k, x);
-            let shown = if matches!(kind, FormKind::Check(_)) { 3 } else { e.form_hint.len() as u32 };
-            Ok((at, TextPos { i: at.i + shown, ..at }))
+            // Nothing is written in a checkbox: what comes next is its label.
+            let end = TextPos { i: at.i + if check { 3 } else { e.form_hint.len() as u32 }, ..at };
+            Ok((if check { end } else { at }, end))
         })
     }
     /// The options and the name of a content control.
@@ -691,16 +694,7 @@ impl Editor {
             Some(i) => &mut self.others[i].tree.root,
             None => &mut self.tree.root,
         };
-        if root.attr("xmlns:w14").is_none() {
-            root.set_attr("xmlns:w14", W14);
-        }
-        if root.attr("xmlns:mc").is_none() {
-            root.set_attr("xmlns:mc", MC);
-        }
-        let v = root.attr("Ignorable").unwrap_or_default();
-        if !v.split_whitespace().any(|x| x == "w14") {
-            root.set_attr("mc:Ignorable", format!("{v} w14").trim());
-        }
+        ignorable(root, "w14", W14);
     }
 }
 fn list_items(v: &[String]) -> String {

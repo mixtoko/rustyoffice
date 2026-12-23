@@ -2,8 +2,8 @@
 use super::*;
 use ::spreadsheet::{letters, Range};
 
-/// Comment lines: one field each.
-const LINES: u8 = 8;
+/// Rows of the field for a comment.
+const LINES: usize = 8;
 const MAX_NOTES: usize = 40;
 
 /// Standalone menu commands, with no dialog.
@@ -32,7 +32,7 @@ fn name(c: (u32, u32)) -> String {
 
 impl App {
     /// Entries of a cell's menu for its comment and its link.
-    pub(super) fn note_options(&mut self, v: &mut Vec<bar::Choice>) {
+    pub(in super::super) fn note_options(&mut self, v: &mut Vec<bar::Choice>) {
         let Some((_, _, p)) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let opener = |a: Open| Action::Dialog(Act::Open(a));
@@ -44,10 +44,16 @@ impl App {
             v.push(op("Insertar comentario…", "Ctrl+Alt+C", opener(Open::Note)));
         }
         if h.link(p.0, p.1).is_some() {
-            v.extend([op("Editar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)), op("Quitar hipervínculo", "", cmd(Cmd::RemoveLink))]);
+            v.extend([op("Editar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)), op("Copiar la dirección del enlace", "", Action::Herr(tools::Hr::CopyLink)), op("Quitar hipervínculo", "", cmd(Cmd::RemoveLink))]);
         } else {
             v.push(op("Insertar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)));
         }
+    }
+    /// Where the link of the active cell goes; a mail address, as it is read.
+    pub(in super::super) fn cell_link_address(&mut self) -> Option<String> {
+        let (_, _, p) = self.active()?;
+        let h = self.sheet_view()?.sheet()?;
+        h.link(p.0, p.1).map(|d| d.strip_prefix("mailto:").unwrap_or(d).to_string())
     }
     /// Sheet shortcuts that open dialogs.
     pub(in super::super) fn sheet_shortcut(&mut self, k: Key, m: Mods) -> bool {
@@ -81,15 +87,11 @@ impl App {
             return self.warn("La hoja está protegida");
         }
         let before = h.comments.get(&p).cloned().unwrap_or_default();
-        // Whatever does not fit in the lines goes into the last one.
-        let mut lines: Vec<String> = before.split('\n').map(String::from).collect();
-        if lines.len() > LINES as usize {
-            let rest = lines.split_off(LINES as usize - 1).join(" ");
-            lines.push(rest);
+        self.open_dialog(Box::new(Note { sheet, cell: p, before: before.clone() }), vec![], 1);
+        // To go on writing: chosen, what there was would go with the first letter.
+        if let Some(d) = &mut self.dialog {
+            d.set(1, &before);
         }
-        let fields = (0..LINES).map(|i| (i + 1, lines.get(i as usize).cloned().unwrap_or_default())).collect();
-        let focus = (lines.len().clamp(1, LINES as usize)) as u8;
-        self.open_dialog(Box::new(Note { sheet, cell: p, before }), fields, focus);
     }
     pub(super) fn open_link(&mut self) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
@@ -154,16 +156,10 @@ impl Content for Note {
         440.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut f: Vec<Vec<Control>> = (1..=LINES).map(|i| vec![Control::TextField { id: i, width: 400. }]).collect();
-        f.push(vec![Control::Muted("Tab pasa a la línea siguiente. Sin texto, se borra.".into())]);
-        f
+        vec![vec![Control::Lines { id: 1, width: 400., rows: LINES }], vec![Control::Muted("Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.".into())]]
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let mut v: Vec<&str> = (1..=LINES).map(|i| d.text(i).trim_end()).collect();
-        while v.last().is_some_and(|x| x.is_empty()) {
-            v.pop();
-        }
-        let s = v.join("\n");
+        let s = d.text(1).trim_end().to_string();
         if s == self.before.trim_end() {
             return Ok(());
         }

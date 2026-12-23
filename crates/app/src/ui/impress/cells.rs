@@ -1,7 +1,8 @@
 //! Tables on slides: choosing several cells by dragging over them, merging and splitting, and the
 //! dialog of style, borders, fill and margins.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
-use super::objects::{cm, from_cm, obj, trim, OpO};
+use super::super::measures;
+use super::objects::{cm, obj, trim, OpO};
 use super::*;
 use ooxml::table_styles::{self, ACCENTS, FAMILIES};
 use presentation::edit::{Border, CellChange, CellRange, TableLook};
@@ -104,6 +105,9 @@ struct TableFormat {
     some: Option<usize>,
     /// The style is one of those offered.
     known: bool,
+    /// Those that the presentation brings: identifier and name.
+    others: Vec<(String, String)>,
+    /// `FAMILIES` and then `others`.
     family: usize,
     accent: usize,
     flags: [bool; 6],
@@ -217,9 +221,11 @@ impl App {
         let i = v.current;
         let Some(look) = v.editor.as_mut().and_then(|e| e.table_look(i, id)) else { return };
         let style = table_styles::of(&look.style);
-        let (family, accent) = style.map_or((0, 0), |s| (FAMILIES.iter().position(|f| f.1 == s.0).unwrap_or(0), s.1));
+        let others = v.editor.as_ref().map(|e| e.own_table_styles()).unwrap_or_default();
+        let other = others.iter().position(|o| o.0.eq_ignore_ascii_case(&look.style)).map(|k| FAMILIES.len() + k);
+        let (family, accent) = style.map_or((other.unwrap_or(0), 0), |s| (FAMILIES.iter().position(|f| f.1 == s.0).unwrap_or(0), s.1));
         let margins = first.map_or([7.2, 3.6, 7.2, 3.6], |c| c.text.frame.insets);
-        let what = TableFormat { page: page as usize % 2, id, range, some, known: style.is_some(), family, accent, flags: look.flags, before: look, clean: true, fill_on: false, fill: Some(0xDDEBF7), lines: 0, width: 3, ink: 0, anchor: 0 };
+        let what = TableFormat { page: page as usize % 2, id, range, some, known: style.is_some() || other.is_some(), others, family, accent, flags: look.flags, before: look, clean: true, fill_on: false, fill: Some(0xDDEBF7), lines: 0, width: 3, ink: 0, anchor: 0 };
         self.open_dialog(Box::new(what), (0..4).map(|k| (MARGIN + k as u8, cm(margins[k]))).collect(), if page % 2 == 0 { FAMILY } else { FILL_ON });
     }
     /// Entries of a table in the right-click menu, after rows and columns.
@@ -252,7 +258,7 @@ impl Content for TableFormat {
         let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
         let mut v = vec![vec![Control::Tabs { id: TABS, options: vec!["Estilo", "Celdas"], selected: self.page }]];
         if self.page == 0 {
-            v.push(vec![tag("Estilo"), Control::Dropdown { id: FAMILY, width: 200., options: list(&FAMILIES.map(|f| f.0)), selected: self.family }]);
+            v.push(vec![tag("Estilo"), Control::Dropdown { id: FAMILY, width: 200., options: list(&FAMILIES.map(|f| f.0)).into_iter().chain(self.others.iter().map(|o| o.1.clone())).collect(), selected: self.family }]);
             if self.family < 4 {
                 let names = (1..ACCENTS.len()).map(|k| trf!("Énfasis {}", k)).chain([crate::lang::tr("Texto").to_string()]).collect();
                 v.push(vec![tag("Color del tema"), Control::Dropdown { id: ACCENT, width: 200., options: names, selected: self.accent }]);
@@ -290,7 +296,7 @@ impl Content for TableFormat {
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
             Act::Choose(TABS, k) => self.page = k as usize % 2,
-            Act::Choose(FAMILY, k) => (self.family, self.known) = (k as usize % FAMILIES.len(), true),
+            Act::Choose(FAMILY, k) => (self.family, self.known) = ((k as usize).min(FAMILIES.len() + self.others.len() - 1), true),
             Act::Choose(ACCENT, k) => (self.accent, self.known) = (k as usize % ACCENTS.len(), true),
             Act::Toggle(CLEAN) => self.clean = !self.clean,
             Act::Toggle(FILL_ON) => self.fill_on = !self.fill_on,
@@ -304,7 +310,11 @@ impl Content for TableFormat {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let style = if self.known { table_styles::id(FAMILIES[self.family].1, self.accent) } else { self.before.style.clone() };
+        let style = match FAMILIES.get(self.family) {
+            _ if !self.known => self.before.style.clone(),
+            Some(f) => table_styles::id(f.1, self.accent),
+            None => self.others.get(self.family - FAMILIES.len()).map(|o| o.0.clone()).unwrap_or_default(),
+        };
         // The same style written in another way (small letters) is not a change.
         let style = if style.eq_ignore_ascii_case(&self.before.style) { self.before.style.clone() } else { style };
         let look = TableLook { style, flags: self.flags };
@@ -321,7 +331,7 @@ impl Content for TableFormat {
         for k in 0..4 {
             let s = d.text(MARGIN + k as u8).trim();
             if s != cm(first[k]) {
-                c.margins[k] = Some(from_cm(number(s).filter(|v| (0.0..=100.).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", s, 0, 100))?));
+                c.margins[k] = Some(measures::between(s, 0. ..=100. * measures::CM)?);
             }
         }
         let (id, range, clean, changed) = (self.id, self.range, self.clean, look != self.before);
@@ -349,7 +359,7 @@ impl Content for Split {
         320.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        vec![vec![tag("Filas"), Control::TextField { id: ROWS, width: 70. }], vec![tag("Columnas"), Control::TextField { id: COLS, width: 70. }]]
+        vec![vec![tag("Filas"), Control::TextField { id: ROWS, width: 70. }], vec![tag(crate::lang::trc("menú", "Columnas")), Control::TextField { id: COLS, width: 70. }]]
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let n = |id: u8| number(d.text(id)).filter(|v| (1.0..=50.).contains(v)).map(|v| v.round() as usize).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), 1, 50));

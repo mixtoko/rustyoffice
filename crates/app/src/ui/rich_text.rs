@@ -48,16 +48,18 @@ pub(super) fn typed(c: &CellEdit) -> Option<Typed> {
 
 /// Writes the texts of a replacement; those with several formats change only in their pieces.
 #[allow(clippy::type_complexity)]
-pub(super) fn replaced(e: &mut Editor, v: &mut SheetView, sheet: usize, items: Vec<(u32, u32, Option<(String, Option<(Vec<(usize, usize, String)>, String)>)>)>, look: &search::Format) -> Result<(), String> {
+/// A cell that is replaced: its new text, if it changes, and the pieces of one with several formats.
+pub(super) type Replaced = (u32, u32, Option<(String, Option<(Vec<(usize, usize, String)>, String)>)>);
+pub(super) fn replaced(e: &mut Editor, l: &mut ::spreadsheet::Workbook, sheet: usize, items: Vec<Replaced>, look: &search::Format) -> Result<(), String> {
     let items = items
         .into_iter()
         .map(|(f, c, t)| {
             let Some((new, pieces)) = t else { return (f, c, None) };
-            let rich = pieces.and_then(|(p, shown)| e.rich_replaced(&v.workbook, sheet, f, c, &shown, &p));
+            let rich = pieces.and_then(|(p, shown)| e.rich_replaced(l, sheet, f, c, &shown, &p));
             (f, c, Some(rich.filter(|r| r.text() == new).map_or(Typed::Plain(new), Typed::Rich)))
         })
         .collect();
-    e.replace_cells(&mut v.workbook, sheet, items, look)
+    e.replace_cells(l, sheet, items, look)
 }
 
 fn restyle(c: &letters::Change) -> Option<Restyle> {
@@ -71,7 +73,7 @@ fn restyle(c: &letters::Change) -> Option<Restyle> {
         Strike(n) => Restyle::Strike(n > 0),
         Color(c) => Restyle::Color(c),
         Position(p) => Restyle::Position(p),
-        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) => return None,
+        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) => return None,
     })
 }
 
@@ -287,6 +289,7 @@ impl App {
             italic: f.italic,
             underline: f.underline.then_some(document::Underline::Simple),
             underline_color: None,
+            overline: None,
             strike: f.strike as u8,
             color: f.color,
             fill: None,

@@ -22,8 +22,10 @@ mod ui;
 mod launcher;
 mod libreoffice;
 mod modify;
+mod outside;
 mod package;
 mod pdf_open;
+mod master;
 mod templates;
 mod platform;
 mod recent;
@@ -39,6 +41,8 @@ mod window;
 mod x11_clipboard;
 mod sheet_view;
 mod word_view;
+#[cfg(feature = "typing")]
+pub use ui::typing;
 
 use component::Component;
 use ui::{App, EventSender, Event};
@@ -114,7 +118,7 @@ pub const DARK: Theme = Theme {
     warning: 0x5E4A14,
 };
 
-/// There is a real window: recent files are recorded and other components are opened.
+/// There is a real window: recent files are recorded, other components are opened and `outside` lets through.
 /// Screenshots, PDF export and tests touch none of that.
 pub static IN_DESKTOP_SESSION: AtomicBool = AtomicBool::new(false);
 
@@ -268,9 +272,10 @@ fn help() -> &'static str {
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
 /// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
-/// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none), `P:FILE`
+/// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
+/// several with `;`), `P:FILE`
 /// saves the window as it is now, and `V:FILE` the slide show's own window, as with a second screen.
-fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>)) {
+fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>) -> Option<ui::WindowCommand>) {
     use ui::{Mods, Key, WindowCommand};
     let n = Mods::default();
     // `n:` needs what a screen reader sees.
@@ -285,7 +290,11 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
-        paint(app, None);
+        if let Some(o) = paint(app, None) {
+            // Asked for by work that ended in the background.
+            say!("asks for {o:?}");
+            dialog = Some(o);
+        }
         lat.extend(t.map(|t| t.elapsed()));
         t = Some(std::time::Instant::now());
         let o = match (k.trim(), xy) {
@@ -323,7 +332,9 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     Some(WindowCommand::SaveAs { id, purpose, .. }) => purpose.answer(id, Some(f)),
                     Some(WindowCommand::Image(id)) => ui::Event::Image(id, f),
                     Some(WindowCommand::Media(id) | WindowCommand::Sound(id)) => ui::Event::Media(id, f),
-                    Some(WindowCommand::Files(id, what)) => ui::Event::Files(id, what, vec![f]),
+                    Some(WindowCommand::Files(id, what)) => ui::Event::Files(id, what, v.split(';').map(Into::into).collect()),
+                    Some(WindowCommand::Certificate { id, .. }) => ui::Event::Signatures(id, ui::signing::Message::Certificate(f)),
+                    Some(WindowCommand::Merge(r)) => ui::merge_file(r, f),
                     _ => ui::Event::Open(vec![f]),
                 })
             }
@@ -372,6 +383,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     "Enter" | "Intro" => Key::Enter,
                     "Tab" => Key::Tab,
                     "Esc" => Key::Esc,
+                    "F1" => Key::F1,
                     "F2" => Key::F2,
                     "Left" | "Izq" => Key::Left,
                     "Right" | "Der" => Key::Right,
@@ -431,10 +443,23 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
     }
 }
 
-/// `--pdf` and `--convert`: the PDF goes through the print engine, the rest through Save As.
+/// `--pdf` and `--convert`.
 fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
-    settings::keep_in_memory();
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
+    if pdf {
+        keeps_documents(output, &[b"%PDF"])?;
+    }
+    let lost = convert(file.as_ref(), output.as_ref(), pdf)?;
+    if !lost.is_empty() {
+        eprintln!("{}", trf!("Puede faltar algo: {}", formats::joined(&lost)));
+    }
+    Ok(())
+}
+
+/// Writes a file in the format of `output`: a PDF goes through the print engine, the rest through
+/// Save As. Returns what that format could not take.
+pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> Result<Vec<String>, String> {
+    settings::keep_in_memory();
     let output = std::path::absolute(output).map_err(|e| e.to_string())?;
     let pdf = pdf || output.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
     let (tx, rx) = std::sync::mpsc::channel();
@@ -473,7 +498,7 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
     if let Some(n) = app.export_was_cut() {
         eprintln!("{n}");
     }
-    app.result()
+    app.result().map(|_| vec![])
 }
 
 /// Waits, a minute at most, for the check of the signatures of the files just read.
@@ -490,12 +515,31 @@ fn wait_signatures(app: &mut App, rx: &std::sync::mpsc::Receiver<ui::Event>) {
 
 fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> {
     let b = render::canvas::rgb8(px);
-    image::save_buffer(output, &b, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())
+    let kind = image::ExtendedColorType::Rgb8;
+    let jpeg = [".jpg", ".jpeg"].iter().any(|e| output.to_ascii_lowercase().ends_with(e));
+    let b = if jpeg { render::image_write::jpeg(&b, w as u32, h as u32, kind, 75) } else { render::image_write::png(&b, w as u32, h as u32, kind) };
+    std::fs::write(output, b.unwrap_or_default()).map_err(|e| e.to_string())
+}
+
+/// Whether `output` can be written: with the two files the other way round, a document would be lost
+/// under its own picture. Over nothing, an empty file or one that starts as `kinds` do, it can.
+fn keeps_documents(output: &str, kinds: &[&[u8]]) -> Result<(), String> {
+    use std::io::Read;
+    if !std::fs::metadata(output).is_ok_and(|m| m.is_file() && m.len() > 0) {
+        return Ok(());
+    }
+    let mut b = vec![];
+    let _ = std::fs::File::open(output).and_then(|f| f.take(8).read_to_end(&mut b));
+    if kinds.iter().any(|k| b.starts_with(k)) {
+        return Ok(());
+    }
+    Err(trf!("{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.", output))
 }
 
 fn screenshot(a: &[String]) -> Result<(), String> {
-    settings::keep_in_memory();
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
+    keeps_documents(output, &[b"\x89PNG", b"\xff\xd8\xff"])?;
+    settings::keep_in_memory();
     let op = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).map(String::as_str);
     let num = |n: &str| op(n).and_then(|s| s.parse::<f32>().ok());
     let c = match op("--component") {
@@ -527,7 +571,10 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         l.paint(&mut px, w, h, e);
         say!("lanzador listo en {:.1?}", t.elapsed());
         if let Some(g) = op("--script") {
-            script(&mut l, g, &mut |l, _| l.paint(&mut px, w, h, e));
+            script(&mut l, g, &mut |l, _| {
+                l.paint(&mut px, w, h, e);
+                None
+            });
         }
         l.paint(&mut px, w, h, e);
         return save_png(&px, w, h, output);
@@ -572,13 +619,16 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     if let Some(g) = op("--script") {
         // Background results (previews, printers) arrive between steps.
         script(&mut app, g, &mut |a, shot| {
+            let mut asked = None;
             while let Ok(ev) = rx.try_recv() {
-                a.handle_event(ev);
+                asked = a.handle_event(ev).or(asked);
             }
+            // What a dialog asks of the window: a file, or where to leave one.
+            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_))));
             // Waits for background work (e.g. reading mail merge data) between steps.
             while a.is_loading() {
                 let Ok(x) = rx.recv() else { break };
-                a.handle_event(x);
+                asked = a.handle_event(x).or(asked);
             }
             if matches!(shot, Some((_, true))) {
                 a.separate_show(true);
@@ -589,6 +639,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
             if let Some(e) = shot.and_then(|(f, _)| save_png(&px, w, h, f).err()) {
                 say!("{e}");
             }
+            asked
         });
         wait(&mut app, &mut px)?;
         while let Ok(ev) = rx.try_recv() {
@@ -742,5 +793,22 @@ mod tests {
         assert_eq!(english_flags(v(&["--captura", "a.docx", "o.png", "--componente", "rustycalc", "--tam", "800x600"])), v(&["--screenshot", "a.docx", "o.png", "--component", "rustycalc", "--size", "800x600"]));
         assert_eq!(english_flags(v(&["--nuevo", "--", "--nuevo"])), v(&["--new", "--", "--nuevo"]));
         assert_eq!(english_flags(v(&["--new", "--dark"])), v(&["--new", "--dark"]));
+    }
+
+    #[test]
+    fn a_document_is_not_lost_under_its_picture() {
+        let d = testdir::TempDir::new("cli-order");
+        let path = |n: &str, b: &[u8]| {
+            std::fs::write(d.join(n), b).unwrap();
+            d.join(n).to_string_lossy().into_owned()
+        };
+        let (csv, png) = (path("a.csv", b"a,b\n1,2\n"), d.join("o.png").to_string_lossy().into_owned());
+        for e in [screenshot(&[png.clone(), csv.clone()]), to_file(&[path("b.pdf", b"%PDF-1.7"), csv.clone()], true)] {
+            assert!(e.is_err_and(|e| e.contains("a.csv")));
+        }
+        assert_eq!(std::fs::read(&csv).unwrap(), b"a,b\n1,2\n");
+        for ok in [png, path("old.png", b"\x89PNG\r\n"), path("old.jpg", b"\xff\xd8\xff\xe0"), path("empty", b"")] {
+            assert_eq!(keeps_documents(&ok, &[b"\x89PNG", b"\xff\xd8\xff"]), Ok(()));
+        }
     }
 }

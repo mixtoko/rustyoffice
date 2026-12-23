@@ -7,6 +7,10 @@ use winit::keyboard::ModifiersState;
 use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::{Window, WindowAttributes};
 
+#[cfg(all(target_os = "linux", target_env = "gnu", target_pointer_width = "64"))]
+#[path = "relocations.rs"]
+mod relocations;
+
 fn xdg(var: &str, default: &str) -> Option<PathBuf> {
     let d = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute());
     d.or_else(|| std::env::var_os("HOME").filter(|h| !h.is_empty()).map(|h| PathBuf::from(h).join(default)))
@@ -35,6 +39,8 @@ pub fn at_start() {
     unsafe {
         libc::mallopt(libc::M_ARENA_MAX, 2)
     };
+    #[cfg(all(target_os = "linux", target_env = "gnu", target_pointer_width = "64"))]
+    relocations::let_go();
 }
 /// Before the process ends. Inside an AppImage the files live in a mount that disappears
 /// when the first process ends: the windows it opened must end first.
@@ -108,7 +114,7 @@ pub fn instance_path(id: &str) -> Option<PathBuf> {
     std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join(format!("{id}.sock")))
 }
 
-pub fn prepare_event_loop(b: &mut winit::event_loop::EventLoopBuilder<crate::ui::Event>) -> &mut winit::event_loop::EventLoopBuilder<crate::ui::Event> {
+pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
     b
 }
 /// Window name (Wayland app_id, X11 WM_CLASS) and the launcher's activation token.
@@ -128,6 +134,12 @@ pub fn request_token(w: &Window) -> bool {
     use winit::platform::startup_notify::WindowExtStartupNotify;
     w.request_activation_token().is_ok()
 }
+/// Asks for one to bring another window of the program forward. X11 needs none.
+pub fn token_for_another(w: &Window) -> Option<winit::event_loop::AsyncRequestSerial> {
+    use winit::platform::startup_notify::WindowExtStartupNotify;
+    surface(w)?;
+    w.request_activation_token().ok()
+}
 /// The window that opens, or the one that gets the files, will use it to come forward.
 pub fn token_received(t: winit::window::ActivationToken) {
     winit::platform::startup_notify::set_activation_token_env(t);
@@ -140,6 +152,37 @@ pub fn activation(e: &ActiveEventLoop, w: &Window, t: String) -> bool {
         return unsafe { crate::activation::activation(d.display.as_ptr(), s.surface.as_ptr(), t) }.is_some();
     }
     false
+}
+/// Where the pointer is in a window of X11, in its pixels, while files are dropped on it: winit
+/// does not say. The connection is opened only for this.
+pub fn pointer(w: &Window) -> Option<(f64, f64)> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use x11rb::protocol::xproto::ConnectionExt;
+    let id = match w.window_handle().map(|h| h.as_raw()) {
+        Ok(RawWindowHandle::Xlib(h)) => h.window as u32,
+        Ok(RawWindowHandle::Xcb(h)) => h.window.get(),
+        _ => return None,
+    };
+    x11rb::xcb_ffi::load_libxcb().ok()?;
+    let (c, _) = x11rb::xcb_ffi::XCBConnection::connect(None).ok()?;
+    let p = c.query_pointer(id).ok()?.reply().ok()?;
+    p.same_screen.then_some((p.win_x as f64, p.win_y as f64))
+}
+/// Listens for files dropped on the windows of the program, which winit does not do on Wayland:
+/// `f` gets the surface they are over (`surface`) and what happens.
+pub fn listen_drops(e: &ActiveEventLoop, f: impl Fn(usize, crate::ui::Event) + Send + 'static) {
+    if let Ok(RawDisplayHandle::Wayland(d)) = e.display_handle().map(|d| d.as_raw()) {
+        // SAFETY: the connection lives until `exiting`, which ends the process.
+        unsafe { crate::dnd::listen(d.display.as_ptr(), f) }
+    }
+}
+/// What `listen_drops` calls a window.
+pub fn surface(w: &Window) -> Option<usize> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match w.window_handle().map(|h| h.as_raw()) {
+        Ok(RawWindowHandle::Wayland(s)) => Some(s.surface.as_ptr() as usize),
+        _ => None,
+    }
 }
 /// Control, the key for shortcuts.
 pub fn ctrl(m: ModifiersState) -> bool {
@@ -167,15 +210,12 @@ pub fn external_documents(_: EventSender) {}
 #[derive(Default)]
 pub struct Clipboard(Option<crate::clipboard::Wayland>, crate::x11_clipboard::Lazy);
 impl Clipboard {
-    /// Once the window exists. Also listens for files dropped on it, which winit does not do on Wayland.
+    /// Once there is a window.
     pub fn connect(&mut self, e: &ActiveEventLoop, _: &Window, sender: EventSender) {
         match e.display_handle().map(|d| d.as_raw()) {
             Ok(RawDisplayHandle::Wayland(d)) => {
                 // SAFETY: the connection lives until `exiting`, which ends the process.
-                unsafe {
-                    self.0 = Some(crate::clipboard::Wayland::listen(d.display.as_ptr(), sender.clone()));
-                    crate::dnd::listen(d.display.as_ptr(), sender);
-                }
+                unsafe { self.0 = Some(crate::clipboard::Wayland::listen(d.display.as_ptr(), sender)) }
             }
             // Nothing is opened yet: the first copy, paste or selection does it.
             Ok(RawDisplayHandle::Xlib(_) | RawDisplayHandle::Xcb(_)) => self.1.enable(sender),

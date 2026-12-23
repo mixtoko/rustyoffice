@@ -224,7 +224,7 @@ pub(crate) struct Cache {
 }
 const MAX_GLYPHS: usize = 4096;
 
-fn outline(c: &mut Cache, face: &Face, id: u16) -> Arc<Contours> {
+pub(crate) fn outline(c: &mut Cache, face: &Face, id: u16) -> Arc<Contours> {
     if let Some(o) = c.glyphs.get(&(face.key, id)) {
         return o.clone();
     }
@@ -285,6 +285,22 @@ fn outline(c: &mut Cache, face: &Face, id: u16) -> Arc<Contours> {
     let v = Arc::new(v);
     c.glyphs.insert((face.key, id), v.clone());
     v
+}
+
+/// A line of text as closed paths, at a size of 1 with y upwards and the baseline at 0, and its
+/// width. `None` if some of its characters are in no font.
+pub fn text_outline(f: &mut Fonts, family: &str, bold: bool, italic: bool, text: &str) -> Option<(f32, Contours)> {
+    let face = f.find(family, bold, italic);
+    let shape = f.shape_line(&face, text, None);
+    let mut v = vec![];
+    for g in &shape.glyphs {
+        if g.id == 0 {
+            return None;
+        }
+        let glyph = outline(&mut f.fontwork, shape.faces.get(g.face as usize)?, g.id);
+        v.extend(glyph.iter().map(|(p, closed)| (p.iter().map(|(x, y)| (x + g.x, y + g.y)).collect(), *closed)));
+    }
+    Some((shape.width, v))
 }
 
 /// A path measured along its length.

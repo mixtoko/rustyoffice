@@ -54,13 +54,15 @@ pub enum RefShow {
     CaptionText,
 }
 /// What updating the document did.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Updated {
     /// Fields whose text changed.
     pub fields: usize,
     /// References to something that is no longer there: they keep their text.
     pub broken: usize,
     pub indexes: usize,
+    /// The style of the citations, when it is not one written here: they are left as they are.
+    pub foreign_style: Option<String>,
 }
 
 /// The instruction of a field of a paragraph.
@@ -254,6 +256,15 @@ impl Editor {
         Ok(name)
     }
 
+    /// How the number of each page is written, in order from the first one: `i`, `ii`, `1`… The
+    /// pages that indexes and references are given count from 1. Without this, they are written
+    /// as they are.
+    pub fn lend_page_labels(&mut self, v: Vec<String>) {
+        self.page_labels = v;
+    }
+    pub(super) fn page_label(&self, n: usize) -> String {
+        n.checked_sub(1).and_then(|i| self.page_labels.get(i)).cloned().unwrap_or_else(|| n.to_string())
+    }
     /// Cross-reference at the cursor; `link` makes it lead to its target.
     pub fn insert_cross_reference(&mut self, sel: Selection, t: &RefTarget, show: RefShow, link: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
         let (a, b) = self.target_span(t, show)?;
@@ -282,6 +293,12 @@ impl Editor {
         })
     }
 
+    /// The text between the ends of a bookmark, if there is any.
+    pub(super) fn bookmark_text(&self, name: &str) -> Option<String> {
+        let n = name.to_lowercase();
+        let z = self.pointed(&HashSet::from([n.clone()])).remove(&n)?;
+        Some(z.text.chars().take(MAX_TEXT).collect::<String>()).filter(|t| !t.trim().is_empty())
+    }
     /// The bookmarks asked for (in lower case), with their text and what they hold.
     fn pointed(&self, wanted: &HashSet<String>) -> HashMap<String, Pointed> {
         let mut m: HashMap<String, Pointed> = HashMap::new();
@@ -349,7 +366,7 @@ impl Editor {
         let Some(z) = known.get(&name.to_lowercase()).filter(|z| !name.starts_with("_Ref") || z.note.is_some() || !z.text.trim().is_empty()) else { return Some(None) };
         let text = |s: &str| Some(s.chars().take(MAX_TEXT).collect::<String>()).filter(|s| !s.trim().is_empty());
         Some(match kind.as_str() {
-            "PAGEREF" => page(z.p).map(|n| n.to_string()),
+            "PAGEREF" => page(z.p).map(|n| self.page_label(n)),
             "NOTEREF" => z.note.as_ref().and_then(|(f, id)| self.doc.notes.iter().position(|n| n.final_ == *f && n.id == *id)).map(|i| self.mark_on_page(i, page)),
             _ if has("\\w") => self.full_number(z.p),
             _ if has("\\r") || has("\\n") => self.paragraph(z.p).and_then(item_number),
@@ -495,8 +512,9 @@ impl Editor {
         *changed += n;
         let mut pending = values;
         set_results(self, &mut x, &mut |i| {
-            let k = pending.iter().position(|v| v.0.trim() == i.trim() && v.1.is_some())?;
-            pending[k].1.take()
+            // In order: the same field may be there twice, and only one of them be out of date.
+            let k = pending.iter().position(|v| v.0.trim() == i.trim())?;
+            pending.remove(k).1
         });
         self.set_paragraph(pp, k, x);
         Ok(())
@@ -510,7 +528,7 @@ impl Editor {
     pub fn step_mark(&self) -> u64 {
         self.next
     }
-    fn steps_since(&self, mark: u64) -> usize {
+    pub(super) fn steps_since(&self, mark: u64) -> usize {
         self.done.iter().rev().take_while(|s| s.id >= mark).count()
     }
     /// Joins the steps made since the mark into one.
@@ -521,6 +539,8 @@ impl Editor {
     }
     /// Several operations as a single undo step; if one fails, none stays.
     pub fn as_one<T>(&mut self, f: impl FnOnce(&mut Editor) -> R<T>) -> R<T> {
+        // What was being typed before is not part of it.
+        self.close_step();
         let mark = self.step_mark();
         let r = f(self);
         if r.is_ok() {
@@ -542,6 +562,7 @@ impl Editor {
             let (z, n) = e.update_citations(s)?;
             s = e.valid(z);
             done.fields += n;
+            done.foreign_style = e.foreign_citation_style();
             if e.has_toc() {
                 let o = e.toc_options().unwrap_or_default();
                 s = e.put_toc(s, &o, page)?;

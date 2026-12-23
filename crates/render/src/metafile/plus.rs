@@ -495,7 +495,7 @@ impl Plus {
         };
         for l in lines {
             let at = apply(&m, (x, y));
-            p.letters(l.trim_end(), &font, &face, em, at, angle, None, align, (c, a), None);
+            p.letters(l.trim_end(), &font, &face, em, at, (angle, 1.), None, align, (c, a), None);
             y += line;
         }
     }
@@ -517,12 +517,12 @@ impl Plus {
         let step = options & 4 != 0;
         if step {
             if let Some(q) = v.first() {
-                p.letters(&t, &font, &face, em, apply(&m, *q), angle, None, 24, (c, a), None);
+                p.letters(&t, &font, &face, em, apply(&m, *q), (angle, 1.), None, 24, (c, a), None);
             }
             return;
         }
         for (l, q) in t.chars().zip(v) {
-            p.letters(l.encode_utf8(&mut [0; 4]), &font, &face, em, apply(&m, q), angle, None, 24, (c, a), None);
+            p.letters(l.encode_utf8(&mut [0; 4]), &font, &face, em, apply(&m, q), (angle, 1.), None, 24, (c, a), None);
         }
     }
 }
@@ -579,7 +579,7 @@ fn read_brush(d: &[u8]) -> Option<Brush> {
         2 => {
             let i = if u32_(d, 8) & 2 != 0 { 40 } else { 16 };
             let (b, _) = read_image(from(d, i))?;
-            let c = crate::image_read::decode(&b)?.thumbnail(1, 1).into_rgb8();
+            let c = crate::image_write::resized(crate::image_read::decode(&b)?, 1, 1).into_rgb8();
             let q = c.pixels().next()?;
             Some(Brush::Solid(u32::from_be_bytes([0, q[0], q[1], q[2]]), 1.))
         }

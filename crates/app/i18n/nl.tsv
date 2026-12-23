@@ -60,7 +60,7 @@ Cancelar	Annuleren
 Cerrar	Sluiten
 Convirtiendo con LibreOffice…	Converteren met LibreOffice…
 Datos ▾	Gegevens ▾
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	Het bestand is gewijzigd en kan niet worden gelezen: u ziet de vorige versie (F5 probeert het opnieuw)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	Het bestand is gewijzigd en kan niet worden gelezen: u ziet de vorige versie
 El archivo no existe.	Het bestand bestaat niet.
 El archivo tiene algo que RustyOffice no sabe leer.	Het bestand bevat iets wat RustyOffice niet kan lezen.
 Eliminar hoja	Werkblad verwijderen
@@ -92,6 +92,7 @@ Se ha cancelado la conversión para volver a leer el archivo	De conversie is gea
 Sin resultados	Geen resultaten
 Sin vista propia	Geen eigen weergave
 Suelta para abrir	Zet neer om te openen
+Suelta para abrir, o una imagen para insertarla aquí	Zet neer om te openen, of een afbeelding om die hier in te voegen
 Tema claro	Licht thema
 Tema oscuro	Donker thema
 Toda la hoja	Hele werkblad
@@ -208,7 +209,7 @@ La hoja está protegida	Het werkblad is beveiligd
 Mostrar comentario	Opmerking weergeven
 Ocultar comentario	Opmerking verbergen
 Quitar el hipervínculo	Hyperlink verwijderen
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab gaat naar de volgende regel. Zonder tekst wordt de opmerking verwijderd.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter begint een nieuwe regel en Ctrl+Enter accepteert. Zonder tekst wordt het verwijderd.
 Texto       	Tekst    
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Een website (https://…), een e-mailadres (ana@…) of een plaats in de werkmap (#Blad2!A1).
 2 colores	2 kleuren
@@ -837,7 +838,6 @@ Blanco	Wit
 Color del contorno	Lijnkleur
 Cuadro de texto	Tekstvak
 Diapositiva nueva	Nieuwe dia
-Diapositiva nueva (Ctrl+M)	Nieuwe dia (Ctrl+M)
 Duplicar	Dupliceren
 Enviar al fondo	Naar achtergrond
 Gris	Grijs
@@ -1086,7 +1086,6 @@ Las hojas se guardarán así como CSV	De werkbladen worden zo als CSV opgeslagen
 No hay nada que leer con estas opciones	Met deze opties valt er niets te lezen
 Opciones al guardar como CSV	Opties voor opslaan als CSV
 Otro	Overig
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Klik op een kolomkop, of druk op de spatiebalk, om het type te wijzigen. ← → kiezen een kolom.
 Separador:	Scheidingsteken:
 Simples '	Enkel '
 Tabulador	Tab
@@ -1182,7 +1181,6 @@ El grosor va de 0,25 a 20 puntos	De dikte loopt van 0,25 tot 20 punten
 Elipse	Ellips
 En línea con el texto (como carácter)	In de tekstregel (als teken)
 Ese tamaño no cabe en una página	Dat formaat past niet op een pagina
-Ese tamaño no vale	Dat formaat is ongeldig
 Esta imagen no se puede girar	Deze afbeelding kan niet worden gedraaid
 Estrecho	Nauw
 Flecha	Pijl
@@ -1720,7 +1718,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Die indeling ka
 Guardar sin contraseña	Opslaan zonder wachtwoord
 «{}» se guardará sin contraseña	“{}” wordt zonder wachtwoord opgeslagen
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Een document met een wachtwoord kan niet als sjabloon worden opgeslagen: sjablonen worden niet versleuteld. Verwijder eerst het wachtwoord.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Die indeling kan niet worden versleuteld: iedereen zal ze kunnen lezen.
 Hacer los PDF sin contraseña	PDF's zonder wachtwoord maken
 Los PDF combinados quedarán sin contraseña	De samengevoegde PDF's krijgen geen wachtwoord
 Conector curvo	Gebogen verbinding
@@ -1819,7 +1816,6 @@ Página	Pagina
 Sin transparencia	Geen transparantie
 Transparencia del 50 %	50 % transparantie
 Transparencia del 75 %	75 % transparantie
-el ancho y el alto van en centímetros	de breedte en hoogte zijn in centimeters
 Estilo de relleno…	Vulstijl…
 Página…	Pagina…
 Líneas horizontales	Horizontale lijnen
@@ -2111,7 +2107,6 @@ Separadores alfabéticos	Alfabetische scheidingen
 Subentrada (opcional)	Subitem (optioneel)
 Índice alfabético	Alfabetische index
 Guiones seguidos como máximo (0: sin límite)	Maximumaantal opeenvolgende afbreekstreepjes (0: onbeperkt)
-La zona va de 0 a 5 cm	De zone loopt van 0 tot 5 cm
 Los guiones seguidos van de 0 a 99	Opeenvolgende afbreekstreepjes lopen van 0 tot 99
 No separar palabras en MAYÚSCULAS	Woorden in HOOFDLETTERS niet afbreken
 Opciones de separación silábica	Opties voor woordafbreking
@@ -2119,13 +2114,9 @@ Zona de separación (cm)	Afbreekzone (cm)
 Opciones de separación silábica…	Opties voor woordafbreking…
 Actualizar fórmulas	Formules bijwerken
 Ancho (cm; vacío: automático)	Breedte (cm; leeg: automatisch)
-Autoformato de tabla	AutoOpmaak voor tabel
-Autoformato de tabla…	AutoOpmaak voor tabel…
 Dividir tabla	Tabel splitsen
-El ancho va de 0,5 a 100 cm	De breedte loopt van 0,5 tot 100 cm
 Formato del número	Getalopmaak
 Fórmula…	Formule…
-La sangría va de -20 a 50 cm	De inspringing loopt van -20 tot 50 cm
 No hay fórmulas en las tablas	Er zijn geen formules in de tabellen
 Permitir que las filas se partan entre páginas	Rijen over pagina's laten splitsen
 Pon el cursor en una celda de una tabla	Plaats de cursor in een cel van een tabel
@@ -2142,7 +2133,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	Het object staat in
 El texto va	De tekst loopt
 En el lado más ancho	Aan de breedste zijde
 Horizontal: desde	Horizontaal: vanaf
-La distancia va de -70 a 140 cm	De afstand loopt van -70 tot 140 cm
 Margen	Marge
 Solo antes (a la izquierda)	Alleen ervoor (links)
 Solo después (a la derecha)	Alleen erna (rechts)
@@ -2484,7 +2474,6 @@ Antes	Voor
 Capítulo	Hoofdstuk
 Después	Na
 Escribe la viñeta	Typ het opsommingsteken
-La sangría va de 0 a 50 cm	De inspringing loopt van 0 tot 50 cm
 Lista a medida	Aangepaste lijst
 Lista a medida…	Aangepaste lijst…
 Nivel {}	Niveau {}
@@ -3206,7 +3195,6 @@ Elige una forma	Kies een vorm
 Escribe los anchos así: 5; 8,5	Voer de breedten zo in: 5; 8,5
 Falta el ancho de alguna columna	De breedte van een kolom ontbreekt
 Insertar una forma	Vorm invoegen
-La separación va de 0 a 50 cm	De tussenruimte loopt van 0 tot 50 cm
 Las columnas van de 1 a {}	Kolommen lopen van 1 tot {}
 Las notas empiezan en un número de 1 a 9999	Noten beginnen bij een nummer van 1 tot 9999
 Alto de la fila (cm; vacío: el del texto)	Rijhoogte (cm; leeg: die van de tekst)
@@ -3221,7 +3209,6 @@ Entre las filas	Tussen rijen
 Grosor (puntos)	Dikte (punten)
 Interiores	Binnen
 Lados	Zijden
-Las medidas van de 0,1 a 50 cm	Afmetingen lopen van 0,1 tot 50 cm
 Sin línea	Geen lijn
 Bordes…	Randen…
 Distribuir columnas	Kolommen verdelen
@@ -3533,7 +3520,6 @@ Trama	Arcering
 Invertir el orden	Volgorde omkeren
 Ver de cerca lo elegido	Inzoomen op selectie
 Imagen JPG	JPG-afbeelding
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument heeft geen slicers: het filter wordt opgeslagen, de knoppen niet
 Segmentación de datos…	Slicer…
 Tipo de gráfico dinámico	Type draaidiagram
 Ese tipo de gráfico no vale para una tabla dinámica	Dat diagramtype is niet geschikt voor een draaitabel
@@ -3544,6 +3530,8 @@ Pluma	Pen
 ✓ Pluma	✓ Pen
 Ir a la diapositiva…	Ga naar dia…
 Mover al final	Naar het einde verplaatsen
+Subir un puesto	Eén plaats omhoog
+Bajar un puesto	Eén plaats omlaag
 Mover al principio	Naar het begin verplaatsen
 Propiedades de la diapositiva…	Dia-eigenschappen…
 Eso no es un archivo	Dat is geen bestand
@@ -3697,3 +3685,568 @@ no hay nada que exportar	er is niets om te exporteren
 Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Waarschuwing: het document bevat tekst die is gemarkeerd om te censureren, en in deze PDF wordt die niet afgedekt
 Hay texto marcado para censurar	Er is tekst gemarkeerd om te censureren
 Sitios tapados: {}	Afgedekte plaatsen: {}
+Ajustes de la segmentación	Slicerinstellingen
+Ajustes de la segmentación…	Slicerinstellingen…
+Al final y atenuados	Laatst en gedimd
+En su sitio y atenuados	Op hun plaats en gedimd
+Como los demás	Zoals de andere
+Alto de los botones	Knophoogte
+Mostrar el título	Titel weergeven
+Valores sin datos	Waarden zonder gegevens
+Elige antes una segmentación pulsando en su título	Kies eerst een slicer door op de titel te klikken
+El número de columnas va de 1 a 100	Het aantal kolommen ligt tussen 1 en 100
+en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	in PPTX hebben alle dia's dezelfde grootte: andere programma's tonen afwijkende dia's met de grootte van de rest
+Aplicar a	Toepassen op
+En todas las secciones del documento	In alle secties van het document
+Ordenar antes por esa columna	Eerst op die kolom sorteren
+Quitar los subtotales	Subtotalen verwijderen
+Varias de esas celdas tienen datos	Meerdere van die cellen bevatten gegevens
+Al combinarlas queda una sola celda.	Na het samenvoegen blijft er één cel over.
+Dejar solo el primero	Alleen de eerste behouden
+Juntar los textos	Teksten samenvoegen
+Guardar como CSV	Opslaan als CSV
+Guardar como Excel…	Opslaan als Excel…
+Guardar como ODS…	Opslaan als ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Een CSV bewaart niet alles van dit werkblad
+Milímetros	Millimeters
+Puntos (pt)	Punten (pt)
+Pegar con el diseño de aquí	Plakken met het ontwerp van hier
+Claro 1	Licht 1
+Claro 2	Licht 2
+Oscuro 1	Donker 1
+Oscuro 2	Donker 2
+Énfasis 4	Accent 4
+Énfasis 5	Accent 5
+Énfasis 6	Accent 6
+Hipervínculo visitado	Gevolgde hyperlink
+Colores y fuentes	Kleuren en lettertypen
+Conjunto	Set
+De otra presentación…	Uit een andere presentatie…
+Escribe el nombre de una fuente	Typ de naam van een lettertype
+Fuente de los títulos	Lettertype van titels
+Fuente del texto	Lettertype van tekst
+No se ha aplicado el diseño: {}	Het ontwerp is niet toegepast: {}
+Solo en las {} diapositivas elegidas	Alleen op de {} gekozen dia's
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Ontwerp van de hele presentatie, met kleuren, lettertypen en model
+Diseños de diapositiva…	Diaontwerpen…
+Diseños de diapositiva	Diaontwerpen
+Banda	Band
+Lateral	Zijkant
+Esquina	Hoek
+Noche	Nacht
+Límites de las tablas	Tabelbegrenzingen
+En toda la tabla	In de hele tabel
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	De citaten blijven zoals ze waren: de stijl ‘{}’ kan niet worden bijgewerkt
+Debajo	Eronder
+Encima	Erboven
+Escala de tiempo…	Tijdlijn…
+Ajustes de la escala de tiempo	Tijdlijninstellingen
+Campos con fechas para filtrar por periodos	Datumvelden om op periode te filteren
+Estilo nuevo con el color	Nieuwe stijl met de kleur
+Estilo propio	Eigen stijl
+Insertar escala de tiempo	Tijdlijn invoegen
+La tabla dinámica no tiene ningún campo que solo tenga fechas	De draaitabel heeft geen veld met alleen datums
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument heeft geen slicers of tijdlijnen: het filter wordt opgeslagen, de knoppen niet
+Trimestres	Kwartalen
+Años	Jaren
+Meses	Maanden
+Días	Dagen
+Unidad de las cotas	Eenheid van maatlijnen
+la escala son dos números enteros, como 1 : 100	de schaal bestaat uit twee gehele getallen, zoals 1 : 100
+Anteriores	Vorige
+Siguientes	Volgende
+Campo sin nombre	Veld zonder naam
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Maak de wijzigingen ongedaan voordat u het formulier invult: het wordt opgeslagen in de PDF zoals die is
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	De PDF is ondertekend en de handtekeningen kunnen ongeldig worden. Sla nogmaals op om hem toch te wijzigen.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	De PDF is ondertekend: door wijzigingen kunnen de handtekeningen ongeldig worden.
+El PDF no tiene campos que rellenar	De PDF heeft geen velden om in te vullen
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Het bestand is gewijzigd: open het opnieuw voordat u het invult
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	Het formulier van de PDF is XFA, dat RustyOffice niet kan invullen
+El formulario tiene algo que RustyOffice no sabe leer	Het formulier bevat iets dat RustyOffice niet kan lezen
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Deze PDF is een formulier: vul het in met Bestand > PDF-formulier invullen…
+Rellenar el formulario del PDF…	PDF-formulier invullen…
+Formulario guardado en el PDF	Formulier opgeslagen in de PDF
+Guardando el formulario…	Formulier opslaan…
+Guardar en este PDF	Opslaan in deze PDF
+Copia guardada en «{}»	Kopie opgeslagen in ‘{}’
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Deze PDF is alleen-lezen of staat in een map waarin u niet kunt schrijven: hij wordt opgeslagen in een kopie.
+Está en {}	In {}
+El PDF abierto sigue como estaba.	De geopende PDF blijft zoals hij was.
+No hay nada que guardar: los campos están como en el PDF	Er is niets om op te slaan: de velden zijn zoals in de PDF
+Se ha guardado «{}»	‘{}’ is opgeslagen
+ese archivo está abierto en otra pestaña	dat bestand is geopend in een ander tabblad
+una copia va en otro archivo	een kopie hoort in een ander bestand
+ya existe {}	{} bestaat al
+{} relleno	{} ingevuld
+Marcar	Selecteren
+No se puede rellenar: {}	Kan niet worden ingevuld: {}
+Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe
+Rellenar «{}»	“{}” invullen
+Los permisos del PDF no dejan rellenar el formulario	De machtigingen van de PDF staan het invullen van het formulier niet toe
+el archivo ha cambiado mientras se rellenaba	het bestand is gewijzigd tijdens het invullen
+«{}» admite {} caracteres como mucho	“{}” staat maximaal {} tekens toe
+* Hay que rellenarlo	* Verplicht
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dit formulier berekent of controleert sommige velden met scripts, die RustyOffice niet uitvoert: controleer die waarden zelf.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Er zijn velden die hier niet kunnen worden ingevuld: die blijven zoals ze zijn.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Er is ook een XFA-formulier, dat bij het opslaan wordt verwijderd omdat het de oude waarden zou houden.
+menú::Hoja	Blad
+menú::Columnas	Kolommen
+menú::Conector	Verbinding
+Agrupar y esquema	Groeperen en overzicht
+Asistente de funciones…	Functie-assistent…
+Aumentar la sangría	Inspringing vergroten
+Autosuma	AutoSom
+Conector con flecha	Verbinding met pijl
+Diseño de esta página	Indeling van deze pagina
+Formato de página…	Pagina-opmaak…
+Girar y voltear	Draaien of spiegelen
+Grupo	Groep
+Gráfico	Diagram
+Lista de varios niveles y otros estilos	Lijst met meerdere niveaus en andere stijlen
+Listas	Lijsten
+Línea de cota	Maatlijn
+Marca de agua…	Watermerk…
+Mostrar u ocultar	Tonen of verbergen
+Propiedades de celda	Celeigenschappen
+Reducir la sangría	Inspringing verkleinen
+Rellenar celdas	Cellen vullen
+Seleccionar	Selecteren
+Series con opciones…	Reeksen met opties…
+Tipo de conector	Type verbinding
+Insertar tabla	Tabel invoegen
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	De formule hangt af van haar eigen cel (kringverwijzing) en kan niet worden berekend
+el nombre de esa plantilla no se puede guardar	de naam van dat sjabloon kan niet worden opgeslagen
+Todos los documentos abiertos	Alle geopende documenten
+Empieza en blanco: no se ha podido usar su plantilla ({})	Leeg begonnen: het sjabloon kon niet worden gebruikt ({})
+En blanco	Leeg
+Los nuevos empiezan con	Nieuwe beginnen met
+es de otra aplicación	het hoort bij een andere toepassing
+A su tamaño	Op ware grootte
+Cartel	Poster
+Marcas de corte	Snijtekens
+Solape	Overlap
+{} hojas a lo ancho	{} vellen breed
+Palabras añadidas…	Toegevoegde woorden…
+No has añadido ninguna palabra.	U hebt geen woorden toegevoegd.
+Palabras añadidas	Toegevoegde woorden
+Quitada: {}	Verwijderd: {}
+Quitar la palabra	Woord verwijderen
+Se añaden con el botón derecho sobre una palabra subrayada.	Klik met rechts op een onderstreept woord om het toe te voegen.
+Se dan por buenas en todos los idiomas	In alle talen goedgekeurd
+Datos del gráfico	Grafiekgegevens
+Los datos del gráfico están en la hoja «{}»	De gegevens van de grafiek staan op het blad ‘{}’
+el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
+Blanco y negro	Zwart-wit
+Brillo (%)	Helderheid (%)
+Colores	Kleuren
+Contraste (%)	Contrast (%)
+Esa imagen ya no está	Die afbeelding is er niet meer
+Escribe un número de {0} a {1}	Typ een getal van {0} tot {1}
+Formato de imagen	Afbeelding opmaken
+Formato de imagen…	Afbeelding opmaken…
+Los de la imagen	Die van de afbeelding
+Parte que se oculta por cada lado, en % de la imagen:	Verborgen deel aan elke kant, in % van de afbeelding:
+de -100 a 100	van -100 tot 100
+eso no es una imagen	dat is geen afbeelding
+no puede quedar sin nada que ver	er moet iets van zichtbaar blijven
+Guardar una copia más ligera…	Kleinere kopie opslaan…
+Guardar una copia más ligera	Kleinere kopie opslaan
+220 puntos por pulgada (para imprimir)	220 punten per inch (om af te drukken)
+150 puntos por pulgada (para la pantalla)	150 punten per inch (voor het scherm)
+96 puntos por pulgada (para el correo)	96 punten per inch (voor e-mail)
+Dejar la que tienen	Laten zoals het is
+Resolución de las imágenes	Resolutie van de afbeeldingen
+Quitar lo que está recortado	Bijgesneden delen verwijderen
+Las imágenes ocupan	De afbeeldingen beslaan
+En la copia ocuparán	In de kopie beslaan ze
+{} (cambian {} de {})	{} ({} van {} veranderen)
+Las imágenes no se pueden aligerar más con estas opciones	Met deze opties kunnen de afbeeldingen niet kleiner worden
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopie opgeslagen in {0}: de afbeeldingen gaan van {1} naar {2}
+Calculando…	Bezig met berekenen…
+Aún se está calculando	De berekening loopt nog
+Este documento no tiene imágenes	Dit document bevat geen afbeeldingen
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopie opgeslagen, maar in die indeling worden de afbeeldingen niet kleiner
+Agrupar el campo…	Veld groeperen…
+Desagrupar el campo	Groepering van veld opheffen
+Agrupar un campo	Een veld groeperen
+Agrupar…	Groeperen…
+Cada	Elke
+Cada cuántos días	Dagen per groep
+Desde	Van
+Hasta	Tot
+Escribe una fecha	Typ een datum
+Ese campo no está agrupado	Dat veld is niet gegroepeerd
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Zet de cursor op een veld van de rijen, de kolommen of de filters
+Solo se agrupan los campos que tienen únicamente fechas o números	Alleen velden met uitsluitend datums of getallen kunnen worden gegroepeerd
+Vacío: el primero	Leeg: de eerste
+Vacío: el último	Leeg: de laatste
+Horas	Uren
+Minutos	Minuten
+Segundos	Seconden
+Márgenes de las celdas…	Celmarges…
+Márgenes de las celdas	Celmarges
+Fecha fija o con otra forma…	Vaste datum of andere notatie…
+Que se actualice sola	Automatisch bijwerken
+Texto en horizontal	Tekst horizontaal
+Texto girado hacia arriba	Tekst omhoog gedraaid
+Texto girado hacia abajo	Tekst omlaag gedraaid
+Insertar páginas de un archivo…	Pagina's uit bestand invoegen…
+Insertar páginas de un archivo	Pagina's uit bestand invoegen
+Insertar páginas	Pagina's invoegen
+Dibujos y PDF	Tekeningen en PDF
+Ese archivo no tiene páginas	Dat bestand heeft geen pagina's
+Elige alguna página	Kies een pagina
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	Het bestand is gelezen, maar er is iets anders geopend: vraag de pagina's opnieuw aan
+Leyendo el archivo…	Bestand lezen…
+Espera a que acabe de guardarse el formulario	Wacht tot het formulier is opgeslagen
+El formulario de «{}» se está guardando	Het formulier van ‘{}’ wordt opgeslagen
+Si se cierra ahora, se pierde lo que has rellenado.	Als u nu sluit, gaat verloren wat u hebt ingevuld.
+Se cerrará cuando acabe de guardarse el formulario	Wordt gesloten zodra het formulier is opgeslagen
+El formulario no se ha guardado	Het formulier is niet opgeslagen
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	leest andere werkmappen: de opgeslagen waarden worden getoond (Bewerken > Koppelingen met andere werkmappen)
+1 libro actualizado	1 werkmap bijgewerkt
+{} libros actualizados	{} werkmappen bijgewerkt
+Actualizar todos	Alles bijwerken
+Cambiar el origen…	Bron wijzigen…
+El archivo es demasiado grande	Het bestand is te groot
+El vínculo ha cambiado mientras se leía	De koppeling is gewijzigd tijdens het lezen
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Staat op een andere computer in het netwerk: wordt niet gelezen. De waarden blijven bewaard.
+Leyendo los otros libros…	De andere werkmappen worden gelezen…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	De andere werkmappen worden alleen gelezen bij het bijwerken. Doe dat als u dit document vertrouwt.
+Ninguna fórmula lee otro libro.	Geen enkele formule leest een andere werkmap.
+No es una hoja de cálculo	Het is geen spreadsheet
+No se ha podido leer «{}»: {}	‘{}’ kon niet worden gelezen: {}
+Romper el vínculo	Koppeling verbreken
+Tiene contraseña: ábrelo antes en otra pestaña	Het heeft een wachtwoord: open het eerst in een ander tabblad
+Vínculos con otros libros	Koppelingen met andere werkmappen
+Vínculos con otros libros…	Koppelingen met andere werkmappen…
+Ya se están leyendo otros libros	Er worden al andere werkmappen gelezen
+sin leer	niet gelezen
+valores guardados	opgeslagen waarden
+{} fórmulas	{} formules
+«{}» ya no tiene la hoja «{}»	‘{}’ heeft het blad ‘{}’ niet meer
+Tamaño de la imagen (mm)	Afmeting van afbeelding (mm)
+Campos de usuario y propiedades…	Gebruikersvelden en eigenschappen…
+Texto según una condición…	Voorwaardelijke tekst…
+Campos de usuario y propiedades	Gebruikersvelden en eigenschappen
+Texto según una condición	Voorwaardelijke tekst
+Campo de usuario	Gebruikersveld
+Condición	Voorwaarde
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Kies eerst de gegevens bij ‘Afdruk samenvoegen…’, of maak een gebruikersveld
+Escribe el texto que tiene que salir	Typ de tekst die moet verschijnen
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Deze tekst bevat andere velden: hier kan hij niet worden gewijzigd
+No hay nada con ese nombre	Er is niets met die naam
+Nuevo…	Nieuw…
+Ponerlo en el texto	In de tekst invoegen
+Propiedad	Eigenschap
+Propiedad del documento	Documenteigenschap
+Se guarda como	Bewaard als
+Si el campo	Als het veld
+Solo cambiar su valor	Alleen de waarde wijzigen
+Texto si no	Tekst anders
+Texto si se cumple	Tekst indien waar
+Valor (nada: vacío)	Waarde (niets: leeg)
+es distinto de	is niet gelijk aan
+Nueva ventana	Nieuw venster
+Cerrar la ventana	Venster sluiten
+No se ha guardado: ese archivo está abierto en otra ventana	Niet opgeslagen: dat bestand is in een ander venster geopend
+Mover el documento a otra ventana	Document naar ander venster verplaatsen
+Mover a otra ventana	Naar ander venster verplaatsen
+Ventana nueva	Nieuw venster
+No se puede mover el documento mientras hay algo en marcha con él	Het document kan niet worden verplaatst terwijl er nog iets mee bezig is
+No se ha movido: la otra ventana tiene un diálogo abierto	Niet verplaatst: het andere venster heeft een dialoogvenster open
+El PDF de «{}» todavía se está haciendo	De pdf van ‘{}’ wordt nog gemaakt
+«{}» todavía se está combinando	‘{}’ wordt nog samengevoegd
+«{}» se está firmando	‘{}’ wordt ondertekend
+Si se cierra ahora, no se termina.	Als u nu sluit, wordt het niet voltooid.
+Si se cierra ahora, se queda sin firmar.	Als u nu sluit, wordt het niet ondertekend.
+No terminarlo	Niet voltooien
+Se cerrará cuando esté terminado	Wordt gesloten zodra het klaar is
+Se cerrará cuando esté firmado	Wordt gesloten zodra het is ondertekend
+Empieza	Begint
+Al acabar la presentación	Aan het einde van de presentatie
+Al pasar de diapositiva	Bij de volgende dia
+Al pulsar sobre él	Als erop wordt geklikt
+Elige antes un audio o un vídeo	Kies eerst een audio of video
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Video's openen in de speler van het systeem, die bepaalt wanneer ze stoppen en of ze herhalen.
+Ocultarlo durante la presentación	Verbergen tijdens de presentatie
+Repetir hasta que se pare	Herhalen tot het wordt gestopt
+Reproducción del audio	Audio afspelen
+Reproducción del vídeo	Video afspelen
+Reproducción del audio o vídeo…	Audio of video afspelen…
+Se para	Stopt
+Se verá mientras solo empiece al pulsar sobre él.	Het blijft zichtbaar zolang het alleen begint als erop wordt geklikt.
+Solo, al llegar a la diapositiva	Vanzelf, als de dia verschijnt
+Tras varias diapositivas	Na meerdere dia's
+escribe cuántas diapositivas, con esta	typ hoeveel dia's, deze meegerekend
+Parar	Stoppen
+Reproducir	Afspelen
+Reproducir o parar	Afspelen of stoppen
+Ordenar el campo…	Veld sorteren…
+% de la columna	% van de kolom
+% de la fila	% van de rij
+% del total	% van het totaal
+Cuántos	Hoeveel
+El valor	De waarde
+Escribe cuántos elementos quieres, de 1 en adelante	Typ hoeveel items u wilt, 1 of meer
+Los mayores	De grootste
+Los menores	De kleinste
+Mostrar como	Weergeven als
+Opciones del valor	Waardeopties
+Ordenar por	Sorteren op
+Ordenar un campo	Veld sorteren
+Pon antes el campo en las filas o en las columnas	Zet het veld eerst in de rijen of kolommen
+Según	Volgens
+Su nombre	De naam
+Un campo ya se llama así: elige otro título	Een veld heet al zo: kies een andere titel
+Vacío: el de siempre	Leeg: de gewone
+Crear una presentación con el esquema	Presentatie maken van het overzicht
+Enviar el esquema a RustyWriter	Overzicht naar RustyWriter sturen
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Het document heeft geen koppen: elke Kop 1 wordt een dia, en de koppen eronder en de lijsten worden de opsommingstekens
+Solo se han pasado las primeras {} diapositivas	Alleen de eerste {} dia's zijn gemaakt
+La presentación no tiene títulos ni viñetas que pasar	De presentatie heeft geen titels of opsommingen om te sturen
+no hay dónde dejar el archivo	er is geen plek om het bestand neer te zetten
+Eje vertical	Verticale as
+Etiquetas de datos	Gegevenslabels
+Todo el gráfico	Hele diagram
+Título del eje horizontal	Titel van horizontale as
+Título del eje secundario	Titel van secundaire as
+Título del eje vertical	Titel van verticale as
+1 fórmula	1 formule
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	De presentatie start zelf te veel video's of geluiden: klik op de ontbrekende
+RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice voert geen macro’s uit: deze knop doet niets
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Als u een cel met een ervan sleept, worden de volgende geschreven.
+Ancho fijo	Vaste breedte
+Buscar en todas las hojas (Alt+S)	In alle bladen zoeken (Alt+S)
+Columnas en las letras:	Kolommen bij tekens:
+Editar las listas…	Lijsten bewerken…
+Hojas	Bladen
+Listas para rellenar	Vullijsten
+Los días y los meses ya están. También sirven para ordenar.	Dagen en maanden zijn er al. Ze dienen ook om te sorteren.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Klik op een kolomtitel om het type te kiezen. Met het toetsenbord: ← → en spatie.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Klik tussen twee tekens om een kolom te plaatsen of te verwijderen, en op de titel voor het type.
+Una lista en cada línea, con sus textos separados por comas:	Eén lijst per regel, met de teksten gescheiden door komma's:
+Una lista necesita al menos dos textos: {}	Een lijst heeft minstens twee teksten nodig: {}
+Estándar	Standaard
+Fecha (AMD)	Datum (JMD)
+Fecha (DMA)	Datum (DMJ)
+Fecha (MDA)	Datum (MDJ)
+ese archivo está abierto en otra ventana	dat bestand is in een ander venster geopend
+Láser	Laser
+✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Sleep over wat gecensureerd moet worden; Esc om te stoppen
+El texto de las imágenes no se busca: márcalo arrastrando	Tekst in afbeeldingen wordt niet doorzocht: markeer die door te slepen
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Er staan censuurmarkeringen op een model: verwijder ze daar en zet ze op de pagina’s
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	De gemarkeerde gebieden verbergen niets: wat eronder staat is zichtbaar en kan worden gekopieerd
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Wat is afgedekt staat nog in andere regels of koppelingen: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Pagina’s die als afbeelding gaan, omdat iets niet met zekerheid kon worden verwijderd: {}
+Zona marcada para censurar: no tapa nada	Gebied gemarkeerd om te censureren: verbergt niets
+no se puede censurar	kan niet worden gecensureerd
+Censurar	Censureren
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Gecensureerde PDF exporteren, gemarkeerde pagina’s als afbeelding…
+Marcar zonas arrastrando	Gebieden markeren door te slepen
+Ese archivo está abierto: elige otro para el PDF censurado	Dat bestand is geopend: kies een ander voor de gecensureerde PDF
+En el archivo se ve y se puede copiar.	In het bestand is het zichtbaar en te kopiëren.
+Enviar igualmente	Toch verzenden
+Hay zonas marcadas para censurar	Er zijn gebieden gemarkeerd om te censureren
+Cambiar…	Wijzigen…
+Asignar	Toewijzen
+Cambiar los atajos de teclado	Sneltoetsen wijzigen
+Cambiar los atajos de teclado…	Sneltoetsen wijzigen…
+Como de fábrica	Herstellen
+Todos como de fábrica	Alles herstellen
+Esa tecla no puede ser un atajo	Die toets kan geen sneltoets zijn
+Ese atajo no se puede quitar	Die sneltoets kan niet worden verwijderd
+No caben más atajos propios	Er is geen ruimte voor meer eigen sneltoetsen
+Pulsa la combinación, o Esc para dejarlo	Druk op de combinatie, of op Esc om te annuleren
+Pulsar otro atajo	Andere sneltoets indrukken
+{}: ahora es de «{}», que se quedará sin él	{}: is nu van ‘{}’, die hem kwijtraakt
+{}: está libre	{}: vrij
+Alt y una letra abre los menús: añade Ctrl	Alt en een letter opent de menu’s: voeg Ctrl toe
+Con esa tecla hacen falta Ctrl y Alt	Die toets heeft Ctrl en Alt nodig
+Hace falta Ctrl o una tecla de función	Ctrl of een functietoets is nodig
+Bandas	Strepen
+Cuadrícula clara	Licht raster
+Cuadrícula y encabezado	Raster en kop
+Estilo de tabla	Tabelstijl
+en el documento	in het document
+tecla::Izquierda	Links
+tecla::Derecha	Rechts
+tecla::Inicio	Home
+tecla::Fin	End
+tecla::Retroceso	Backspace
+tecla::Espacio	Spatie
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
+Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	het lettertype {} van de PDF heeft geen ‘{}’: die regel wordt geschreven met {}, dat erop lijkt
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	Het origineel wordt niet gewijzigd. Een nieuwe PDF bevat uw correcties; een ODG-tekening kunt u bovendien later verder bewerken.
+Guardar como ODG…	Opslaan als ODG…
+{} corregido	{} gecorrigeerd
+¿Cómo quieres guardar este PDF?	Hoe wilt u deze PDF opslaan?
+Apellidos	Achternaam
+Código postal	Postcode
+Elegir archivo…	Bestand kiezen…
+Insertar un campo…	Veld invoegen…
+País	Land
+Provincia	Provincie
+Copiar la dirección del enlace	Linkadres kopiëren
+Insertar leyenda…	Bijschrift invoegen…
+Color de fondo de la celda…	Achtergrondkleur van de cel…
+Sombreado: otro color…	Arcering: andere kleur…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Sleep het op zijn plaats en klik ernaast om het te gebruiken
+Barra de desplazamiento	Schuifbalk
+Botón de opción	Keuzerondje
+Casilla de verificación	Selectievakje
+Celda vinculada	Gekoppelde cel
+Celdas de la lista	Cellen van de lijst
+Control de número	Kringveld
+Cuadro de grupo	Groepsvak
+Cuadro de lista	Keuzelijst
+Editar el control	Besturingselement bewerken
+Editar el control…	Besturingselement bewerken…
+Incremento	Stap
+Incremento por página	Stap per pagina
+La celda dice VERDADERO o FALSO.	De cel zegt WAAR of ONWAAR.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	De cel zegt welke van de groep is gekozen: 1, 2, 3…
+La celda dice el número.	De cel zegt het getal.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	De cel zegt welke regel van de lijst is gekozen: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	De lijst is leeg: de cellen kiest u in Besturingselement bewerken
+Opción	Optie
+Usar los controles con el teclado	Besturingselementen met het toetsenbord gebruiken
+vacía: ninguna	leeg: geen
+Insertar control	Besturingselement invoegen
+Más…	Meer…
+Codificación: {}	Codering: {}
+Fechas: {}	Datums: {}
+Hay fechas que parecen {} y se han quedado como texto	Sommige datums lijken {} en zijn tekst gebleven
+Lo que has cambiado en la hoja se pierde.	Wat je in het blad hebt gewijzigd, gaat verloren.
+Puede haber acentos mal leídos	Sommige accenten zijn mogelijk verkeerd gelezen
+Separador: {}	Scheidingsteken: {}
+Todo está en una columna: puede que el separador sea otro	Alles staat in één kolom: het scheidingsteken is misschien een ander
+Volver a leer	Opnieuw lezen
+¿Volver a leer «{}»?	‘{}’ opnieuw lezen?
+Hay conceptos repetidos, cada uno en su porción.	Er zijn herhaalde categorieën, elk met een eigen punt.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Er zijn herhaalde categorieën, elk met een eigen punt: maak eerst een draaitabel om ze op te tellen (Gegevens)
+Súmalos antes con una tabla dinámica.	Tel ze eerst op met een draaitabel.
+{}: escribe un número entre 1 y {}	{}: typ een getal tussen 1 en {}
+No se puede volver a leer el archivo: {}	Het bestand kan niet opnieuw worden gelezen: {}
+Insertar tabla a medida…	Tabel op maat invoegen…
+Copiado como imagen	Gekopieerd als afbeelding
+Este objeto no se puede copiar	Dit object kan niet worden gekopieerd
+Este objeto solo se puede copiar como imagen: no se ha cortado	Dit object kan alleen als afbeelding worden gekopieerd: het is niet geknipt
+1 imagen	1 afbeelding
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Iedereen kan de kopie lezen. Een pdf beveilig je met een eigen wachtwoord op het tabblad Beveiliging, bij het exporteren.
+Cualquiera podrá leerlos.	Iedereen kan ze lezen.
+Proteger el tamaño	Grootte beschermen
+Proteger la posición	Positie beschermen
+Posición y tamaño protegidos	Positie en grootte beschermd
+Posición y tamaño sin proteger	Positie en grootte niet meer beschermd
+Quitar la protección de posición y tamaño	Bescherming van positie en grootte opheffen
+Proteger posición y tamaño	Positie en grootte beschermen
+Campo calculado…	Berekend veld…
+Campo calculado	Berekend veld
+Cambiar la fórmula…	Formule wijzigen…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Het wordt berekend met de sommen van de andere velden in elke cel van de tabel. Een naam met spaties mag tussen enkele aanhalingstekens staan.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} bestaat al en is een ander soort bestand: het wordt niet overschreven. Eerst komt het document en daarna het resultaat.
+Guía de uso	Gebruikershandleiding
+No hay ningún tema con esas palabras	Geen onderwerp met die woorden
+Cierra antes el cuadro que hay debajo	Sluit eerst het venster eronder
+Abre antes un documento de {}	Open eerst een document van {}
+Ahora no se puede: haz antes lo que dicen los pasos	Dat kan nu niet: doe eerst wat de stappen zeggen
+Suprarrayado	Bovenstrepen
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word kent geen bovenstreping en laat die niet zien. In ODT toont LibreOffice die ook.
+índice::Entrada	Item
+obra::Libro	Boek
+texto::Líneas	Regels
+movimiento::Dirección	Richting
+forma::Duplicar	Dupliceren
+degradado::Radial	Radiaal
+menú::Líneas	Lijnen
+forma::Combinar	Combineren
+vertical::Medio	Midden
+Enlazar con…	Koppelen aan…
+Quitar enlace	Koppeling verwijderen
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Klik op het lege tekstvak waar de tekst verdergaat. Esc stopt ermee.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Daar staat geen vak. Klik op een leeg vak of druk op Esc om te stoppen.
+Borradores de correo…	E-mailconcepten…
+Borradores de correo	E-mailconcepten
+Adjunto, en DOCX	Als bijlage, in DOCX
+Adjunto, en ODT	Als bijlage, in ODT
+Adjunto, en PDF	Als bijlage, in PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Concepten opgeslagen in {}: {}. Er is niets verzonden
+El documento va	Het document gaat
+Elegir carpeta…	Map kiezen…
+En el texto del mensaje	In de tekst van het bericht
+Escribe el asunto	Typ het onderwerp
+Ese campo no tiene direcciones de correo en los registros elegidos	Dat veld heeft geen e-mailadressen in de gekozen records
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Afbeeldingen, kop- en voetteksten gaan alleen mee als het een bijlage is.
+Nombre del adjunto	Naam van de bijlage
+Poner un campo…	Veld invoegen…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice verzendt niets: het bewaart in een map een concept (.eml) voor elk record. Open ze met je e-mailprogramma, kijk ze na en verstuur ze van daaruit.
+Sin dirección válida: {} (registros {})	Zonder geldig adres: {} (records {})
+la carpeta ya tiene demasiados borradores de lo mismo	de map heeft al te veel concepten van hetzelfde
+Carpeta para los borradores	Map voor de concepten
+Hacer los borradores sin contraseña	Concepten zonder wachtwoord maken
+Los borradores de correo quedarán sin contraseña	De e-mailconcepten krijgen geen wachtwoord
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	een hoofddocument wordt niet gewijzigd: gebruik Opslaan als om een ander document te maken
+Capítulos con problemas: {}	Hoofdstukken met problemen: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Hoofdstukken die niet worden geopend omdat ze niet in de map van het hoofddocument staan: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Het hoofddocument wordt niet gewijzigd: bij het opslaan ontstaat een ander document, met alle hoofdstukken erin
+Faltan capítulos: {}	Ontbrekende hoofdstukken: {}
+No se encuentra la carpeta del documento maestro.	De map van het hoofddocument is niet gevonden.
+Solo se abren los primeros {} capítulos	Alleen de eerste {} hoofdstukken worden geopend
+es otro documento maestro	het is een ander hoofddocument
+los capítulos son demasiado grandes	de hoofdstukken zijn te groot
+no se ha podido traer todo	niet alles kon worden overgenomen
+solo se pide una sección de ese archivo	er wordt maar een sectie van dat bestand gevraagd
+tiene contraseña	het heeft een wachtwoord
+Texto emergente	Scherminfo
+Modo quiosco	Kioskmodus
+Vuelve al principio sin uso (s)	Begint opnieuw bij inactiviteit (s)
+escribe un tiempo entre 1 y {} segundos	typ een tijd tussen 1 en {} seconden
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In de kioskmodus wisselen klikken en toetsen niet van dia: alleen de tijden en de koppelingen. Esc beëindigt.
+Título 1	Kop 1
+Título 2	Kop 2
+Título 3	Kop 3
+Título 4	Kop 4
+Título 5	Kop 5
+Título 6	Kop 6
+Título {}	Kop {}
+Índice {}	Inhoudsopgave {}
+estilo::Subtítulo	Ondertitel
+estilo::Cita	Citaat
+estilo::Figura	Figuur
+Cita destacada	Duidelijk citaat
+Cuerpo del texto	Platte tekst (basis)
+Sin espaciado	Geen afstand
+Párrafo de lista	Lijstalinea
+Texto de nota al pie	Voetnoottekst
+Texto de nota final	Eindnoottekst
+Texto de comentario	Tekst van opmerking
+Referencia de comentario	Verwijzing naar opmerking
+Título de índice	Kop van inhoudsopgave
+Texto en negrita	Zwaar
+Énfasis sutil	Subtiele benadrukking
+Énfasis intenso	Intensieve benadrukking
+Referencia sutil	Subtiele verwijzing
+Referencia intensa	Intensieve verwijzing
+Título del libro	Titel van boek
+Fuente de párrafo predeterminada	Standaardalinea-lettertype
+Referencia de nota al pie	Voetnootmarkering
+Referencia de nota final	Eindnootmarkering
+Texto de globo	Ballontekst
+Título (base)	Kop (basis)
+Contenido de la tabla	Tabelinhoud
+Título de la tabla	Tabelkop
+Contenido del marco	Frame-inhoud
+Llamada de nota al pie	Voetnootanker
+Llamada de nota final	Eindnootanker
+Caracteres de nota al pie	Voetnoottekens
+Caracteres de nota final	Eindnoottekens
+Texto preformateado	Vooraf opgemaakte tekst
+Diapositiva de título	Titeldia
+Título y objetos	Titel en inhoud
+Encabezado de sección	Sectiekop
+Dos objetos	Twee inhouden
+Solo el título	Alleen titel

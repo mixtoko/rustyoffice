@@ -1,7 +1,7 @@
 //! The rulers of RustyWriter: the margins of the page, and the indents and tab stops of the
 //! paragraph with the cursor, to see them and to move them with the mouse. What is dragged is
 //! only drawn; the document changes once, on release. Hidden, they do nothing at all.
-use super::super::dialog::paragraph::measure;
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::settings::Units;
 use crate::word_view::RuledPage;
@@ -91,6 +91,10 @@ impl Ruler {
         let on = !self.on();
         self.on = Some(on);
         (self.para, self.drag) = (None, None);
+        // The settings are of the whole process: a test that hides the rulers would hide them from the others.
+        if cfg!(test) {
+            return;
+        }
         // Not being able to remember it is no reason to bother.
         let _ = crate::settings::change(|a| a.set(KEY, if on { "si" } else { "no" }));
     }
@@ -116,11 +120,13 @@ fn cursor_for(g: Grab) -> Cursor {
         _ => Cursor::Hand,
     }
 }
-/// Quarters of a centimetre, or sixteenths of an inch.
+/// Quarters of a centimetre, sixteenths of an inch, whole millimetres or six points.
 fn snapped(v: f32, u: Units, free: bool) -> f32 {
     let step = match u {
         Units::Cm => u.points() / 4.,
         Units::Inches => u.points() / 16.,
+        Units::Mm => u.points(),
+        Units::Points => 6.,
     };
     if free { v } else { (v / step).round() * step }
 }
@@ -183,7 +189,7 @@ impl Dragging {
                 stop.pos = snap(was + dx).clamp(0., (self.page.width - sides.0).max(0.));
                 v.retain(|t| (t.pos - stop.pos).abs() >= 0.5);
                 v.push(stop);
-                v.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+                v.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
                 Moved::Tabs(v, Some(stop.pos))
             }
             Grab::Margin(_) => Moved::Nothing,
@@ -194,11 +200,11 @@ impl Dragging {
 /// Labels every so many units and marks between them, so that they are never on top of each
 /// other: units per label and marks per label.
 fn steps(px: f32, u: Units) -> (f32, usize) {
-    let label = [1., 2., 5., 10., 20.].into_iter().find(|n| n * px >= 26.).unwrap_or(50.);
+    let label = [1., 2., 5., 10., 20., 50., 100., 200.].into_iter().find(|n| n * px >= 26.).unwrap_or(500.);
     let marks = if label > 1. {
-        if label == 2. { 2 } else { 5 }
+        if matches!(label, 2. | 20. | 200.) { 2 } else { 5 }
     } else {
-        let most = if u == Units::Cm { [4, 2] } else { [8, 4] };
+        let most = if u == Units::Inches { [8, 4] } else { [4, 2] };
         most.into_iter().find(|n| px / *n as f32 >= 6.).unwrap_or(2)
     };
     (label, marks)
@@ -306,7 +312,7 @@ impl App {
         }
         let r = &mut self.writer_layout.ruler;
         let (para, sides) = para.map_or((None, (0., 0.)), |(p, s)| (Some(p), s));
-        r.drag = Some(Dragging { tab: self.tabs.get(self.current).map_or(0, |t| t.id), grab, from: (x, y), at: (x, y), free: self.ctrl_pressed, page, sides, para, kind: KINDS[r.kind], units: crate::settings::current().units() });
+        r.drag = Some(Dragging { tab: self.tabs.get(self.current).map_or(0, |t| t.id), grab, from: (x, y), at: (x, y), free: self.ctrl_pressed, page, sides, para, kind: KINDS[r.kind], units: measures::unit() });
         self.dnd = Drag::WriterLayout;
     }
     pub(super) fn ruler_cancel(&mut self) {
@@ -397,7 +403,7 @@ impl App {
                 Moved::Nothing => {}
             }
         }
-        let u = crate::settings::current().units();
+        let u = measures::unit();
         let m = page.margin;
         let origin = para.as_ref().map_or(m[3], |(p, s)| p.place(*s, 0.));
         self.paint_scale(o, across, false, (page.x, page.k), page.width, (m[3], page.width - m[1]), origin, u, t);
@@ -435,7 +441,7 @@ impl App {
             if inside([c[0], c[1], c[2], c[3]], x0.max(c[0]), y0.max(c[1])) {
                 o.push(Command::Line { x0, y0, x1, y1, thickness: 1., color: t.accent, dash: render::Dash::Dashed });
             }
-            let s = format!("{} {}", measure(v, u), u.symbol());
+            let s = format!("{} {}", measures::show_in(v, u), u.symbol());
             let w = self.raw_width(&s, 12., false) + 12.;
             let (x, y) = if level { (c[0] + 6., p + 4.) } else { (p + 6., c[1] + 6.) };
             o.push(Command::Rect { x, y, w, h: 20., color: t.bar });
@@ -572,7 +578,7 @@ mod tests {
     }
     #[test]
     fn numbers_never_touch() {
-        for u in [Units::Cm, Units::Inches] {
+        for u in Units::ALL {
             for zoom in [0.25, 0.5, 1., 2., 5.] {
                 let px = u.points() * zoom * 96. / 72.;
                 let (label, marks) = steps(px, u);

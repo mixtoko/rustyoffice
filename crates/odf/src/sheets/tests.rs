@@ -153,6 +153,24 @@ fn a_full_row_repeated_to_the_end() {
     assert!(!x.warnings.iter().any(|w| w.contains("faltan filas")), "{:?}", x.warnings);
 }
 
+/// Found by the fuzzer: 4 KB with a thousand rows of 16,384 equal cells took half a gigabyte, and
+/// the sheet that came out was too large to be read.
+#[test]
+fn many_full_rows() {
+    let row = |c: u32| format!("<table:table-row table:number-rows-repeated=\"3\"><table:table-cell office:value-type=\"float\" office:value=\"7\" table:number-columns-repeated=\"{c}\"/></table:table-row>");
+    let read = |c: u32, n: usize| to_xlsx(&ods("", &format!("<table:table table:name=\"H\">{}</table:table>", row(c).repeat(n)), "", "")).unwrap();
+    let x = read(404_040, 1000);
+    assert!(x.warnings.iter().any(|w| w.contains("faltan celdas")), "{:?}", x.warnings);
+    let mut q = Package::from_bytes(x.bytes).unwrap();
+    assert!(q.part("xl/worksheets/sheet1.xml").unwrap().len() < 300 << 20);
+    // A sheet of a thousand columns of zeros is whole, and so are some full rows.
+    for (c, n) in [(1000, 400), (16_384, 20)] {
+        let x = read(c, n);
+        assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+        assert_eq!(workbook(&x.bytes).sheets[0].used, (n as u32 * 3, c));
+    }
+}
+
 /// The same sheet thousands of times in the list of an XLSX: 15 KB took more than 1 GB.
 #[test]
 fn a_sheet_listed_thousands_of_times() {
@@ -975,7 +993,7 @@ fn automatic_row_heights() {
     assert!(h(2) > 200., "{}", h(2));
     let saved = from_xlsx(&x.bytes).unwrap().bytes;
     let c = String::from_utf8(Package::from_bytes(saved).unwrap().part("content.xml").unwrap()).unwrap();
-    assert!(c.contains("use-optimal-row-height=\"true\"") && !c.contains("use-optimal-row-height=\"false\""), "{c}");
+    assert!(!c.contains("use-optimal-row-height=\"false\""), "{c}");
 }
 
 #[test]
@@ -1091,4 +1109,122 @@ fn how_it_is_computed_survives_ods() {
     let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
     let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
     assert_eq!(l.calculation, c);
+}
+
+/// Of the conditions of one format LibreOffice applies the first that is met.
+#[test]
+fn the_first_condition_of_a_format_wins() {
+    let two = |more: &str| format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="H"><table:table-row><table:table-cell office:value-type="float" office:value="5"/></table:table-row><calcext:conditional-formats><calcext:conditional-format calcext:target-range-address="H.A1:H.A9"><calcext:condition calcext:apply-style-name="a" calcext:value="&gt;1" calcext:base-cell-address="H.A1"/><calcext:condition calcext:apply-style-name="b" calcext:value="&gt;2" calcext:base-cell-address="H.A1"/>{more}</calcext:conditional-format></calcext:conditional-formats></table:table></office:spreadsheet></office:body></office:document>"#);
+    let stops = |x: String| String::from_utf8(Package::from_bytes(to_xlsx(x.as_bytes()).unwrap().bytes).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap().matches("stopIfTrue=\"1\"").count();
+    assert_eq!(stops(two("")), 1);
+    // A scale is painted besides.
+    assert_eq!(stops(two(r##"<calcext:color-scale><calcext:color-scale-entry calcext:value="0" calcext:type="minimum" calcext:color="#ff0000"/><calcext:color-scale-entry calcext:value="0" calcext:type="maximum" calcext:color="#00ff00"/></calcext:color-scale>"##)), 0);
+}
+
+/// A format with very many conditions takes a time in proportion to them.
+#[test]
+fn a_format_with_very_many_conditions() {
+    let n = 300_000;
+    let one = r#"<calcext:condition calcext:value="&gt;1"/>"#;
+    let x = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="H"><table:table-row><table:table-cell/></table:table-row><calcext:conditional-formats><calcext:conditional-format calcext:target-range-address="H.A1:H.A9">{}</calcext:conditional-format></calcext:conditional-formats></table:table></office:spreadsheet></office:body></office:document>"#, one.repeat(n));
+    let t = std::time::Instant::now();
+    let b = to_xlsx(x.as_bytes()).unwrap().bytes;
+    assert!(t.elapsed().as_secs() < 40, "{:?}", t.elapsed());
+    let h = String::from_utf8(Package::from_bytes(b).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert_eq!((h.matches("<cfRule").count(), h.matches("stopIfTrue=\"1\"").count()), (n, n - 1));
+}
+
+/// The crop, the brightness, the colours and the description of a picture go to ODS and back.
+#[test]
+fn picture_look_round_trip() {
+    use ooxml::picture::{Look, Tone};
+    use spreadsheet::edit::Editor;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let png = crate::text::base64("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=").unwrap();
+    let looks = [Look { bright: 0.2, contrast: 0.4, tone: Tone::Grey, alpha: 0.6 }, Look { tone: Tone::BlackWhite, ..Look::default() }, Look::default()];
+    for (k, look) in looks.iter().enumerate() {
+        e.insert_image(&mut l, 0, (k as u32 * 12, 0), png.clone(), "png", (200, 100)).unwrap();
+        let p = spreadsheet::Picture { look: *look, crop: [[0.25, 0., 0.1, 0.5], [0.; 4], [0., 0.3, 0., 0.]][k], description: format!("Foto <{k}>"), ..Editor::picture(&l, 0, k).unwrap().clone() };
+        e.set_picture(&mut l, 0, k, &p).unwrap();
+    }
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    for k in 0..3 {
+        let (a, b) = (Editor::picture(&l, 0, k).unwrap(), Editor::picture(&m, 0, k).unwrap());
+        assert!(a.crop.iter().zip(b.crop).all(|(x, y)| (x - y).abs() < 0.01), "{:?} {:?}", a.crop, b.crop);
+        assert_eq!(&a.description, &b.description);
+        assert!((a.look.bright - b.look.bright).abs() < 0.003);
+        assert_eq!(Look { bright: 0., ..a.look }, Look { bright: 0., ..b.look });
+    }
+}
+#[test]
+fn what_a_merged_range_covers_is_kept() {
+    let t = r#"<table:table table:name="H"><table:table-row><table:table-cell office:value-type="string" table:number-columns-spanned="3" table:number-rows-spanned="1"><text:p>a</text:p></table:table-cell><table:covered-table-cell office:value-type="string"><text:p>b</text:p></table:covered-table-cell><table:covered-table-cell table:formula="of:=1+1" office:value-type="float" office:value="2"/><table:table-cell office:value-type="string"><text:p>c</text:p></table:table-cell></table:table-row></table:table>"#;
+    let check = |b: &[u8]| {
+        let l = workbook(b);
+        let h = &l.sheets[0];
+        assert_eq!([0, 1, 2, 3].map(|c| l.visible(h, 0, c)), ["a", "b", "2", "c"]);
+        assert_eq!((h.merged.len(), h.formula(0, 2).as_deref()), (1, Some("1+1")));
+    };
+    let x = to_xlsx(&ods("", t, "", "")).unwrap().bytes;
+    check(&x);
+    let o = from_xlsx(&x).unwrap().bytes;
+    check(&to_xlsx(&o).unwrap().bytes);
+}
+
+/// Rows keep their height in ODS, said once and not row by row, and what floats its cells and size.
+#[test]
+fn row_heights_go_both_ways() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
+    let point = |tag: &str, col: u32, row: u32| format!("<xdr:{tag}><xdr:col>{col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:{tag}>");
+    let shape = |id: u32| format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"{id}\" name=\"S\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"9\" cy=\"9\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp><xdr:clientData/>");
+    let drawing = format!(
+        "<xdr:wsDr xmlns:xdr=\"{D}/spreadsheetDrawing\" xmlns:a=\"{D}/main\"><xdr:twoCellAnchor>{}{}{}</xdr:twoCellAnchor><xdr:oneCellAnchor>{}<xdr:ext cx=\"1270000\" cy=\"2540000\"/>{}</xdr:oneCellAnchor></xdr:wsDr>",
+        point("from", 1, 3), point("to", 3, 5000), shape(2), point("from", 5, 9000), shape(3)
+    );
+    let cell = |r: u32, more: &str| format!("<row r=\"{r}\"{more}><c r=\"A{r}\"><v>1</v></c></row>");
+    let rows: String = [(1, ""), (2, " ht=\"30\" customHeight=\"1\""), (3, " hidden=\"1\""), (4, " ht=\"18.2\""), (6000, "")].iter().map(|r| cell(r.0, r.1)).collect();
+    let book = |formats: &[&str]| {
+        let mut q = Package::new(&[
+            ("_rels/.rels", &format!("<Relationships><Relationship Id=\"r\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+            ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><sheets>{}</sheets></workbook>", (0..formats.len()).map(|i| format!("<sheet name=\"H{i}\" sheetId=\"{}\" r:id=\"r{i}\"/>", i + 1)).collect::<String>())),
+            ("xl/_rels/workbook.xml.rels", &format!("<Relationships>{}<Relationship Id=\"s\" Type=\"{R}/styles\" Target=\"styles.xml\"/></Relationships>", (0..formats.len()).map(|i| format!("<Relationship Id=\"r{i}\" Type=\"{R}/worksheet\" Target=\"worksheets/s{i}.xml\"/>")).collect::<String>())),
+            ("xl/styles.xml", &format!("<styleSheet xmlns=\"{M}\"><fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><cellXfs><xf/></cellXfs></styleSheet>")),
+            ("xl/drawings/d.xml", &drawing),
+        ]);
+        for (i, f) in formats.iter().enumerate() {
+            q.set(&format!("xl/worksheets/s{i}.xml"), format!("<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\"><sheetFormatPr {f}/><sheetData>{rows}</sheetData><drawing r:id=\"d\"/></worksheet>").into_bytes());
+            q.set(&format!("xl/worksheets/_rels/s{i}.xml.rels"), format!("<Relationships><Relationship Id=\"d\" Type=\"{R}/drawing\" Target=\"../drawings/d.xml\"/></Relationships>").into_bytes());
+        }
+        q.write().unwrap()
+    };
+    // The first one gives the height of the rows that say nothing; the others tell theirs.
+    let x = book(&["defaultRowHeight=\"15\"", "defaultRowHeight=\"14.4\"", "defaultRowHeight=\"20\" customHeight=\"1\"", "defaultRowHeight=\"15\" zeroHeight=\"1\"", "defaultRowHeight=\"15\""]);
+    let o = from_xlsx(&x).unwrap();
+    let content = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(content.matches("<table:table-row").count() < 100);
+    let back = to_xlsx(&o.bytes).unwrap();
+    assert!(o.warnings.is_empty() && back.warnings.is_empty(), "{:?} {:?}", o.warnings, back.warnings);
+    let (a, b) = (workbook(&x), workbook(&back.bytes));
+    // Those that are not in the file are hidden, not those that only do not say their height.
+    assert_eq!([0, 4, 5999, 6000].map(|r| a.sheets[3].height.size(r)), [20., 0., 20., 0.]);
+    for (h, k) in a.sheets.iter().zip(&b.sheets) {
+        for r in [0, 1, 2, 3, 4, 100, 4999, 5000, 5998, 5999, 6000, 900_000] {
+            assert!((h.height.size(r) - k.height.size(r)).abs() < 0.01, "{} {r}: {} {}", h.name, h.height.size(r), k.height.size(r));
+        }
+        let places = |s: &spreadsheet::Sheet| {
+            let mut v: Vec<_> = s.objects.iter().map(|o| match o.anchor {
+                spreadsheet::Anchor::TwoCell(a, b) => (a.row, a.col, b.row, b.col, 0.),
+                spreadsheet::Anchor::OneCell(a, w, h) => (a.row, a.col, 0, 0, (w + h).round()),
+            }).collect();
+            v.sort_by_key(|p| p.0);
+            v
+        };
+        assert_eq!(places(h).len(), 2);
+        assert_eq!(places(h), places(k), "{}", h.name);
+    }
 }

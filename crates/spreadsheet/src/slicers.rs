@@ -1,6 +1,7 @@
 //! Slicers of Excel: a box over the sheet with a button for each value of a column of a table, or
 //! of a field of a pivot table, that filters it when clicked. What is chosen is not kept here: it
 //! is the filter of the table, or the hidden items of the pivot table.
+use ooxml::light_sort::LightSort as _;
 use crate::filter::{Filter, Memo, Sieve};
 use crate::pivot::Item;
 use crate::{Content, Table, Workbook};
@@ -54,11 +55,42 @@ pub struct Slicer {
     pub source: Source,
     pub descending: bool,
     pub cross: Cross,
+    /// It is a timeline.
+    pub time: Option<crate::timelines::Time>,
     /// Name of its cache, and parts of the slicer and of the cache.
     pub(crate) cache: String,
     pub(crate) part: String,
     pub(crate) cache_part: String,
 }
+/// What can be changed of a slicer once it is made.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub caption: String,
+    pub show_caption: bool,
+    pub columns: u32,
+    /// Height of its buttons in pixels.
+    pub row: f64,
+    pub style: Option<String>,
+    pub descending: bool,
+    pub cross: Cross,
+}
+impl Settings {
+    pub fn of(s: &Slicer) -> Settings {
+        Settings { caption: s.caption.clone(), show_caption: s.show_caption, columns: s.columns, row: s.row, style: s.style.clone(), descending: s.descending, cross: s.cross }
+    }
+}
+/// Most columns of buttons, and the smallest and largest height of one in pixels.
+pub const MAX_COLUMNS: u32 = 100;
+pub const ROW_LIMITS: (f64, f64) = (8., 400.);
+/// The style of a slicer that names none.
+pub const DEFAULT_STYLE: &str = "SlicerStyleLight1";
+/// How many built-in styles there are of each kind.
+const STYLES: [(&str, usize); 3] = [("Light", 6), ("Dark", 6), ("Other", 2)];
+/// The names of the built-in styles, with the place of their kind (light, dark, other) and their number.
+pub fn styles() -> impl Iterator<Item = (String, usize, usize)> {
+    STYLES.iter().enumerate().flat_map(|(k, (n, count))| (1..=*count).map(move |i| (format!("SlicerStyle{n}{i}"), k, i)))
+}
+
 /// A button.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -81,7 +113,7 @@ impl Slicer {
             v.reverse();
         }
         match self.cross {
-            Cross::AtBottom => v.sort_by_key(|x| !x.data),
+            Cross::AtBottom => v.light_sort_by_key(|x| !x.data),
             Cross::InPlace => {}
             Cross::None => v.iter_mut().for_each(|x| x.data = true),
         }
@@ -168,7 +200,7 @@ impl Workbook {
                 v[k].1.data = others.passes(f);
             }
         }
-        v.sort_by(|x, y| x.0.cmp(&y.0).then_with(|| x.1.key.cmp(&y.1.key)));
+        v.light_sort_by(|x, y| x.0.cmp(&y.0).then_with(|| x.1.key.cmp(&y.1.key)));
         (v.into_iter().map(|x| x.1).collect(), missing)
     }
     /// Columns of a table, to choose the slicers from.
@@ -177,9 +209,9 @@ impl Workbook {
     }
 }
 
-/// Whether an XLSX has slicers, without reading it.
+/// Whether an XLSX has slicers or timelines, without reading it.
 pub fn any(b: &[u8]) -> bool {
-    Package::from_bytes(b.to_vec()).is_ok_and(|q| q.names().any(|n| n.starts_with("xl/slicers/")))
+    Package::from_bytes(b.to_vec()).is_ok_and(|q| q.names().any(|n| n.starts_with("xl/slicers/") || n.starts_with("xl/timelines/")))
 }
 
 fn yes(s: Option<&str>, by_default: bool) -> bool {
@@ -194,12 +226,14 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
     q.refresh();
     let targets = |q: &mut Package, from: &str, kind: &str| -> Vec<String> {
         let mut v: Vec<String> = q.relationships(from).into_values().filter(|r| r.kind == kind && !r.external).map(|r| r.target).collect();
-        v.sort();
+        v.light_sort();
         v.truncate(MAX_SLICERS);
         v
     };
     let mut caches: HashMap<String, (String, Node)> = HashMap::new();
-    for p in targets(q, workbook, "slicerCache") {
+    let mut parts_of = targets(q, workbook, "slicerCache");
+    parts_of.extend(targets(q, workbook, "timelineCache"));
+    for p in parts_of {
         if let Ok(n) = q.xml(&p) {
             caches.insert(n.attr("name").unwrap_or_default().to_lowercase(), (p, n));
         }
@@ -221,18 +255,20 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
         if !l.sheets[i].objects.iter().any(|o| matches!(o.content, Content::Slicer(_))) {
             continue;
         }
-        let mut found: HashMap<String, (String, Node)> = HashMap::new();
-        for p in targets(q, part, "slicer") {
-            let Ok(n) = q.xml(&p) else { continue };
-            for s in n.children.into_iter().filter(|s| s.is("slicer")).take(MAX_SLICERS) {
-                found.insert(s.attr("name").unwrap_or_default().to_lowercase(), (p.clone(), s));
+        let mut found: HashMap<(bool, String), (String, Node)> = HashMap::new();
+        for (time, kind) in [(false, "slicer"), (true, "timeline")] {
+            for p in targets(q, part, kind) {
+                let Ok(n) = q.xml(&p) else { continue };
+                for s in n.children.into_iter().filter(|s| s.is(kind)).take(MAX_SLICERS) {
+                    found.insert((time, s.attr("name").unwrap_or_default().to_lowercase()), (p.clone(), s));
+                }
             }
         }
         let h = Arc::make_mut(&mut l.sheets[i]);
         let mut lost = false;
         for o in &mut h.objects {
             let Content::Slicer(s) = &mut o.content else { continue };
-            let Some((p, n)) = found.get(&s.name.to_lowercase()).filter(|_| left > 0) else {
+            let Some((p, n)) = found.get(&(s.time.is_some(), s.name.to_lowercase())).filter(|_| left > 0) else {
                 o.content = Content::Other("Objeto no compatible".into());
                 lost = true;
                 continue;
@@ -241,13 +277,17 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
             let s = Arc::make_mut(s);
             s.caption = n.attr("caption").unwrap_or(&s.name).to_string();
             s.show_caption = yes(n.attr("showCaption"), true);
-            s.columns = n.num::<u32>("columnCount").unwrap_or(1).clamp(1, 100);
-            s.row = (n.num::<u32>("rowHeight").unwrap_or(ROW) as f64 / EMU).clamp(8., 400.);
+            s.columns = n.num::<u32>("columnCount").unwrap_or(1).clamp(1, MAX_COLUMNS);
+            s.row = (n.num::<u32>("rowHeight").unwrap_or(ROW) as f64 / EMU).clamp(ROW_LIMITS.0, ROW_LIMITS.1);
             s.style = n.attr("style").map(String::from);
             s.first = n.num("startItem").unwrap_or(0);
             s.cache = n.attr("cache").unwrap_or_default().to_string();
             s.part = p.clone();
-            if let Some((p, c)) = caches.get(&s.cache.to_lowercase()) {
+            let cache = caches.get(&s.cache.to_lowercase());
+            if s.time.is_some() {
+                crate::timelines::read(s, n, cache.map(|c| &c.1));
+            }
+            if let Some((p, c)) = cache {
                 s.cache_part = p.clone();
                 source(q, s, c, &pivots);
             }
@@ -257,6 +297,8 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
         }
     }
     // Numbers of the fields of pivot tables, as their column shows them.
+    // Each slicer of a field in groups has all of them: not without end.
+    let mut room = crate::pivot::MAX_IN_ALL;
     let mut known: HashMap<String, Option<(crate::pivot::Definition, String)>> = HashMap::new();
     for i in 0..l.sheets.len() {
         for o in 0..l.sheets[i].objects.len() {
@@ -270,8 +312,23 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
             });
             let Some((d, cache)) = d else { continue };
             let Some(c) = crate::pivot::fields(l, d).iter().position(|n| n.eq_ignore_ascii_case(field.trim())) else { continue };
-            let list: Vec<(Item, bool)> = shared_items(q, cache, field).into_iter().map(|x| (x, true)).collect();
+            let list: Vec<(Item, bool)> = shared_items(q, cache, field, false).into_iter().map(|x| (x, true)).collect();
             let mut items = (**items).clone();
+            if let Some(t) = &s.time {
+                // What the pivot table shows is what counts, whatever the cache of the timeline says.
+                let (days, out) = d.days(l, c);
+                items = s.of_items(&days, Some(&out));
+                if !d.spans(l, c, t.span) {
+                    if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
+                        Arc::make_mut(x).time = Some(crate::timelines::Time { span: None, ..t.clone() });
+                    }
+                }
+            }
+            if s.time.is_none() && d.by(c).is_some() && room > 0 {
+                // In the order of the groups and by their names here.
+                items = s.of_items(&crate::pivot::items_with_data(l, d, c).into_iter().map(|x| (x.0, x.1 == Some(true))).collect::<Vec<_>>(), d.hidden.get(&c));
+                room = room.saturating_sub(items.len());
+            }
             l.name_items(d, c, &list, &mut items);
             if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
                 Arc::make_mut(x).source = Source::Pivot { parts: parts.clone(), field: field.clone(), items: Arc::new(items) };
@@ -296,30 +353,43 @@ fn source(q: &mut Package, s: &mut Slicer, c: &Node, pivots: &HashMap<(u32, Stri
         }
         return;
     }
-    let Some(t) = c.path(&["data", "tabular"]) else { return };
-    view(s, t);
-    let parts: Vec<String> = c.child("pivotTables").into_iter().flat_map(|p| p.all_items("pivotTable")).filter_map(|p| pivots.get(&(p.num("tabId")?, p.attr("name")?.to_lowercase())).cloned()).take(MAX_SLICERS).collect();
+    let tabular = c.path(&["data", "tabular"]);
+    if s.time.is_none() {
+        let Some(t) = tabular else { return };
+        view(s, t);
+    }
+    // Each table once, however many times it is named.
+    let mut seen = std::collections::HashSet::new();
+    let parts: Vec<String> = c.child("pivotTables").into_iter().flat_map(|p| p.all_items("pivotTable")).filter_map(|p| pivots.get(&(p.num("tabId")?, p.attr("name")?.to_lowercase())).cloned()).filter(|p| seen.insert(p.clone())).take(MAX_SLICERS).collect();
     let Some(first) = parts.first() else { return };
     let field = c.attr("sourceName").unwrap_or_default().to_string();
-    let shared = q.relationships(first).into_values().find(|r| r.kind == "pivotCacheDefinition").map(|r| shared_items(q, &r.target, &field)).unwrap_or_default();
-    let mut v: Vec<(Item, bool, bool)> = t
-        .child("items")
+    let shared = q.relationships(first).into_values().find(|r| r.kind == "pivotCacheDefinition").map(|r| shared_items(q, &r.target, &field, s.time.is_none())).unwrap_or_default();
+    let mut v: Vec<(Item, bool, bool)> = tabular
+        .and_then(|t| t.child("items"))
         .into_iter()
         .flat_map(|x| x.all_items("i"))
         .take(MAX_ITEMS)
         .filter_map(|i| Some((shared.get(i.num::<usize>("x")?)?.clone(), yes(i.attr("s"), false), !yes(i.attr("nd"), false))))
         .collect();
-    v.sort_by(|a, b| a.0.compare(&b.0));
+    v.light_sort_by(|a, b| a.0.compare(&b.0));
     let mut v: Vec<Entry> = v.into_iter().map(|(x, selected, data)| Entry { text: x.text(), key: x.key(), selected, data }).collect();
-    s.order(&mut v);
+    if let Some(t) = &s.time {
+        // Its cache only says from when to when: the dates are those of the pivot table.
+        let mut dates: Vec<&Item> = shared.iter().filter(|x| matches!(x, Item::Num(_))).take(MAX_ITEMS).collect();
+        dates.light_sort_by(|a, b| a.compare(b));
+        let out = t.span.map(|x| crate::timelines::outside(&shared, x)).unwrap_or_default();
+        v = dates.into_iter().map(|x| Entry { text: x.text(), key: x.key(), selected: !out.contains(&x.key()), data: true }).collect();
+    } else {
+        s.order(&mut v);
+    }
     s.source = Source::Pivot { parts, field, items: Arc::new(v) };
 }
-/// The items a pivot cache has of a field.
-pub(crate) fn shared_items(q: &mut Package, cache: &str, field: &str) -> Vec<Item> {
+/// The items a pivot cache has of a field: with `groups`, those of its groups if it has them.
+pub(crate) fn shared_items(q: &mut Package, cache: &str, field: &str, groups: bool) -> Vec<Item> {
     let Ok(n) = q.xml(cache) else { return vec![] };
     n.child("cacheFields")
         .and_then(|f| f.all_items("cacheField").find(|f| f.attr("name").is_some_and(|n| n.trim().eq_ignore_ascii_case(field.trim()))))
-        .and_then(|f| f.child("sharedItems"))
+        .and_then(|f| f.child("fieldGroup").filter(|_| groups).and_then(|g| g.child("groupItems")).or_else(|| f.child("sharedItems")))
         .map(|s| s.children.iter().take(MAX_ITEMS * 10).map(crate::pivot_edit::item_cache).collect())
         .unwrap_or_default()
 }

@@ -2,6 +2,7 @@
 //! as LibreOffice Calc does. The index of a column is built once (when typing starts in it)
 //! and bounded: only rows near the one being typed and a limited number of distinct texts,
 //! so a key never costs a scan of the whole column.
+use ooxml::light_sort::LightSort as _;
 use crate::{Workbook, Range, Kind, MAX_ROWS};
 
 /// Rows looked at above and below the row being typed.
@@ -15,6 +16,8 @@ const MAX_LEN: usize = 255;
 pub struct ColumnIndex {
     /// Lowercased text and the text as written, sorted by the first; one per lowercased text.
     entries: Vec<(String, String)>,
+    /// Some are a single letter: a column of shifts, sizes or answers, where each letter is whole.
+    codes: bool,
 }
 
 impl ColumnIndex {
@@ -43,7 +46,8 @@ impl ColumnIndex {
         }
         dedup(&mut entries);
         entries.truncate(MAX_ENTRIES);
-        ColumnIndex { entries }
+        let codes = entries.iter().any(|e| e.0.chars().nth(1).is_none());
+        ColumnIndex { entries, codes }
     }
     pub fn len(&self) -> usize {
         self.entries.len()
@@ -52,19 +56,20 @@ impl ColumnIndex {
         self.entries.is_empty()
     }
     /// The first text, in alphabetical order, that starts with `typed` (any case) and is
-    /// longer than it.
+    /// longer than it. None if `typed` is already one of them: a column of `T` and `N` under a
+    /// title `Turno` is filled with letters.
     pub fn complete(&self, typed: &str) -> Option<&str> {
-        if typed.is_empty() {
+        if typed.is_empty() || self.codes && typed.chars().nth(1).is_none() {
             return None;
         }
         let low = typed.to_lowercase();
         let i = self.entries.partition_point(|e| e.0.as_str() < low.as_str());
-        self.entries[i..].iter().take_while(|e| e.0.starts_with(&low)).find(|e| e.0.len() > low.len()).map(|e| e.1.as_str())
+        self.entries.get(i).filter(|e| e.0.starts_with(&low) && e.0.len() > low.len()).map(|e| e.1.as_str())
     }
 }
 
 fn dedup(v: &mut Vec<(String, String)>) {
-    v.sort_unstable();
+    v.light_sort();
     v.dedup_by(|a, b| a.0 == b.0);
 }
 
@@ -101,6 +106,12 @@ mod tests {
         assert_eq!(x.complete("pera"), None, "nothing left to add");
         assert_eq!(x.complete("me"), None, "another column");
         assert_eq!(x.complete(""), None);
+        let l = book(&[(0, 0, "Turno"), (1, 0, "t"), (2, 0, "N")]);
+        assert_eq!(ColumnIndex::build(&l, 0, 0, 10).complete("T"), None, "it is there as it is");
+        // Nor a letter among letters: an `L` under `Luis`.
+        let l = book(&[(0, 0, "Luis"), (1, 0, "M")]);
+        let x = ColumnIndex::build(&l, 0, 0, 10);
+        assert_eq!((x.complete("l"), x.complete("lu")), (None, Some("Luis")));
         // The row being typed is not its own suggestion.
         assert_eq!(ColumnIndex::build(&l, 0, 0, 2).complete("p"), None);
     }
@@ -121,6 +132,6 @@ mod tests {
         let x = ColumnIndex::build(&l, 0, 0, 60);
         assert_eq!(x.len(), 50);
         assert_eq!(x.complete("le"), None, "too far from the row being typed");
-        assert_eq!(x.complete("texto 4"), Some("Texto 40"));
+        assert_eq!((x.complete("texto 4"), x.complete("texto 49 "), x.complete("texto")), (None, None, Some("Texto 0")));
     }
 }

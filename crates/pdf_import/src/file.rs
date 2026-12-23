@@ -33,6 +33,9 @@ const MAX_SAMPLES: u64 = 8 << 30;
 const SAMPLES_PER_BYTE: u64 = 256;
 /// Memory for the text of the fonts (`ToUnicode`), for the whole document.
 const MAX_FONT_TEXT: usize = 128 << 20;
+/// Bytes of the notes on the pages, for the whole document (with some for each note).
+const MAX_NOTES: usize = 8 << 20;
+const NOTE_SIZE: usize = 256;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Entry {
@@ -73,7 +76,10 @@ pub struct File {
     /// Set by whoever asked for the conversion to stop it.
     pub cancel: RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>,
     max_samples: u64,
+    /// Time left for JPEG 2000 pictures.
+    pub jpx_time: Cell<std::time::Duration>,
     font_text: Cell<usize>,
+    notes: Cell<usize>,
     /// A budget ran out: part of the document was left out.
     pub exhausted: Cell<bool>,
     /// Something in the objects read was dropped or guessed.
@@ -85,6 +91,8 @@ pub struct File {
     reading: RefCell<Vec<u32>>,
     crypt: Option<Decryptor>,
     encrypt_obj: Option<u32>,
+    /// The permissions are there, and a method that is known.
+    crypt_told: bool,
     /// The cross-reference had to be rebuilt.
     pub rebuilt: bool,
     /// Offsets of the cross-reference sections read, newest first (with the streams of
@@ -143,7 +151,9 @@ impl File {
             samples: Cell::new(0),
             cancel: RefCell::new(None),
             max_samples,
+            jpx_time: Cell::new(crate::jpx::TIME),
             font_text: Cell::new(0),
+            notes: Cell::new(0),
             exhausted: Cell::new(false),
             lossy: Cell::new(false),
             max_inflated: Cell::new(MAX_INFLATED),
@@ -151,16 +161,26 @@ impl File {
             reading: Default::default(),
             crypt: None,
             encrypt_obj: None,
+            crypt_told: true,
             rebuilt: false,
             chain: vec![],
         };
-        if !f.read_xref() || f.root().is_none() {
+        let good = f.read_xref();
+        // The catalog may be in a stream, which is encrypted: the key goes first.
+        let opened = if good { f.open_crypt(password) } else { Ok(()) };
+        if let Err(Error::Password(wrong)) = opened {
+            return Err(Error::Password(wrong));
+        }
+        if !good || f.root().is_none() {
+            (f.crypt, f.encrypt_obj) = (None, None);
             f.rebuild();
+            f.open_crypt(password)?;
+        } else {
+            opened?;
         }
         if f.root().is_none() {
             return Err(Error::Damaged("falta el catálogo del documento".into()));
         }
-        f.open_crypt(password)?;
         Ok(f)
     }
 
@@ -444,6 +464,7 @@ fn trailer_part(d: Dict) -> Dict {
         let v = num(b"V", 0);
         let r = num(b"R", 2);
         let mut length = (num(b"Length", 40).clamp(40, 256) / 8) as usize;
+        let guessed = Cell::new(false);
         let method = |name: Option<&[u8]>| -> (Method, Option<usize>) {
             let Some(name) = name else { return (Method::None, None) };
             if name == b"Identity" {
@@ -456,9 +477,13 @@ fn trailer_part(d: Dict) -> Dict {
                 Some(b"AESV2") => (Method::Aes128, l),
                 Some(b"AESV3") => (Method::Aes256, l),
                 Some(b"None") => (Method::None, l),
-                _ => (Method::Rc4, l),
+                m => {
+                    guessed.set(guessed.get() || m != Some(b"V2"));
+                    (Method::Rc4, l)
+                }
             }
         };
+        let p = d.get(b"P").and_then(|p| self.resolve(p).as_i64());
         let (strings, streams) = if v >= 4 {
             let (a, la) = method(d.get(b"StrF").and_then(|o| o.as_name()).or(Some(b"Identity")));
             let (b, lb) = method(d.get(b"StmF").and_then(|o| o.as_name()).or(Some(b"Identity")));
@@ -482,12 +507,14 @@ fn trailer_part(d: Dict) -> Dict {
             u: s(b"U"),
             oe: s(b"OE"),
             ue: s(b"UE"),
-            p: num(b"P", -1) as i32,
+            p: p.unwrap_or(-1) as i32,
+            perms: s(b"Perms"),
             encrypt_metadata: d.get(b"EncryptMetadata") != Some(&Obj::Bool(false)),
             strings,
             streams,
             id,
         };
+        let told = p.is_some() && !guessed.get();
         drop(e);
         let tried = match Decryptor::open(&h, "") {
             Ok(x) => Ok(x),
@@ -501,6 +528,7 @@ fn trailer_part(d: Dict) -> Dict {
             Err(e) => Err(Error::Unsupported(e.to_string())),
         };
         self.crypt = Some(tried?);
+        self.crypt_told = told;
         // What was read before knowing the key was read encrypted.
         self.cache.borrow_mut().clear();
         self.streams.borrow_mut().clear();
@@ -539,6 +567,23 @@ fn trailer_part(d: Dict) -> Dict {
     /// Whether the file is encrypted (and opened).
     pub fn encrypted(&self) -> bool {
         self.crypt.is_some()
+    }
+
+    /// Whether the permissions of an encrypted file let its form be filled in.
+    pub fn may_fill(&self) -> bool {
+        self.crypt.as_ref().is_none_or(|c| self.crypt_told && c.may_fill())
+    }
+    /// Whether it is the object that says how the file is encrypted.
+    pub fn is_encrypt(&self, n: u32) -> bool {
+        self.encrypt_obj == Some(n)
+    }
+    /// An object as it goes in the file, with number `n`: encrypted if the rest is.
+    pub fn seal(&self, o: &Obj, n: u32, g: u16) -> Result<Obj, Error> {
+        match &self.crypt {
+            Some(_) if !self.crypt_told || self.is_encrypt(n) => Err(Error::Unsupported("el cifrado del PDF no se puede escribir".into())),
+            Some(c) => seal(c, o, n, g, 0),
+            None => Ok(o.clone()),
+        }
     }
 
     pub fn resolve<'a>(&self, o: &'a Obj) -> Res<'a> {
@@ -660,6 +705,19 @@ fn trailer_part(d: Dict) -> Dict {
             self.decrypt_strings(v, n, g, 1);
         }
     }
+    /// Whether every string of an object, as it is in the file, can be decrypted whole.
+    fn whole_strings(&self, o: &Obj, n: u32, g: u16, depth: usize) -> bool {
+        let Some(c) = &self.crypt else { return true };
+        if depth > crate::object::MAX_DEPTH {
+            return false;
+        }
+        match o {
+            Obj::Str(s) => c.is_whole(n, g, s, true),
+            Obj::Array(a) => a.iter().all(|x| self.whole_strings(x, n, g, depth + 1)),
+            Obj::Dict(d) => d.0.iter().all(|x| is_signature(d) && x.0 == b"Contents" || self.whole_strings(&x.1, n, g, depth + 1)),
+            _ => true,
+        }
+    }
     fn decrypt_strings(&self, o: &mut Obj, n: u32, g: u16, depth: usize) {
         let Some(c) = &self.crypt else { return };
         if Some(n) == self.encrypt_obj || depth > crate::object::MAX_DEPTH {
@@ -668,7 +726,10 @@ fn trailer_part(d: Dict) -> Dict {
         match o {
             Obj::Str(s) => *s = c.decrypt(n, g, s, true),
             Obj::Array(a) => a.iter_mut().for_each(|x| self.decrypt_strings(x, n, g, depth + 1)),
-            Obj::Dict(d) => d.0.iter_mut().for_each(|x| self.decrypt_strings(&mut x.1, n, g, depth + 1)),
+            Obj::Dict(d) => {
+                let signature = is_signature(d);
+                d.0.iter_mut().filter(|x| !(signature && x.0 == b"Contents")).for_each(|x| self.decrypt_strings(&mut x.1, n, g, depth + 1));
+            }
             _ => {}
         }
     }
@@ -722,6 +783,30 @@ fn trailer_part(d: Dict) -> Dict {
             self.lossy.set(true);
         }
         o
+    }
+
+    /// Whether all that object `n` says is understood: writing it again loses nothing.
+    pub fn faithful(&self, n: u32) -> bool {
+        let (was, cut) = (self.lossy.replace(false), self.exhausted.replace(false));
+        let o = match self.xref.get(&n).copied() {
+            Some(Entry::At(off)) if off != usize::MAX => {
+                // `object_at` does not tell numbers written oddly.
+                let mut l = Lexer::new(&self.data, off);
+                l.token();
+                let g = match l.token() {
+                    Some(Tok::Obj(Obj::Int(g))) => g.clamp(0, 65535) as u16,
+                    _ => 0,
+                };
+                l.token();
+                l.object(0).filter(|o| !l.odd && !l.lossy && !l.cut && !self.is_encrypt(n) && self.whole_strings(o, n, g, 0))
+            }
+            Some(Entry::In(s, k)) => self.in_stream(s, k, n),
+            _ => None,
+        };
+        let good = o.is_some() && !self.lossy.get() && !self.exhausted.get();
+        self.lossy.set(was);
+        self.exhausted.set(cut);
+        good
     }
 
     fn tick(&self) -> u64 {
@@ -840,6 +925,10 @@ fn trailer_part(d: Dict) -> Dict {
     pub fn spend_font_text(&self, n: usize) {
         self.charge(&self.font_text, n, MAX_FONT_TEXT);
     }
+    /// Counts a note with `n` bytes of text; false once the document has too many.
+    pub fn spend_note(&self, n: usize) -> bool {
+        self.charge(&self.notes, n.saturating_add(NOTE_SIZE), MAX_NOTES)
+    }
     fn charge(&self, c: &Cell<usize>, n: usize, max: usize) -> bool {
         let v = c.get().saturating_add(n);
         c.set(v.min(max));
@@ -885,7 +974,12 @@ fn trailer_part(d: Dict) -> Dict {
         }
         // What came out counts, also when it failed.
         let mut used = 0;
-        let r = filters::decode_counting(&s.raw, &s.dict, filters::MAX_OUTPUT.min(left), &mut used).ok();
+        let r = filters::decode_counting(&s.raw, &s.dict, filters::plain_limit(s.raw.len()).min(left), &mut used);
+        if r == Err(filters::Error::TooLarge) {
+            // It is left out: that is told.
+            self.exhausted.set(true);
+        }
+        let r = r.ok();
         self.inflated.set(self.inflated.get().saturating_add(used));
         r
     }
@@ -893,6 +987,36 @@ fn trailer_part(d: Dict) -> Dict {
 
 fn t_get(d: &Dict, k: &[u8]) -> Option<i64> {
     d.get(k).and_then(|o| o.as_i64()).filter(|v| *v >= 0)
+}
+
+/// A signature: its `/Contents` is never encrypted.
+fn is_signature(d: &Dict) -> bool {
+    d.get(b"ByteRange").is_some()
+}
+
+/// An object with its strings, and the data if it is a stream, encrypted for number `n`.
+pub(crate) fn seal(c: &Decryptor, o: &Obj, n: u32, g: u16, depth: usize) -> Result<Obj, Error> {
+    let code = |b: &[u8], string| c.encrypt(n, g, b, string).map_err(|_| Error::Unsupported("el cifrado del PDF no se puede escribir".into()));
+    let dict = |d: &Dict| -> Result<Dict, Error> {
+        let signature = is_signature(d);
+        let one = |(k, v): &(Vec<u8>, Obj)| Ok((k.clone(), if signature && k == b"Contents" { v.clone() } else { seal(c, v, n, g, depth + 1)? }));
+        Ok(Dict(d.0.iter().map(one).collect::<Result<_, Error>>()?))
+    };
+    if depth > crate::object::MAX_DEPTH {
+        return Err(Error::TooLarge);
+    }
+    Ok(match o {
+        Obj::Str(s) => Obj::Str(code(s, true)?),
+        Obj::Array(a) => Obj::Array(a.iter().map(|x| seal(c, x, n, g, depth + 1)).collect::<Result<_, _>>()?),
+        Obj::Dict(d) => Obj::Dict(dict(d)?),
+        Obj::Stream(s) => {
+            let raw = code(&s.raw, false)?;
+            let mut d = dict(&s.dict)?;
+            d.insert(b"Length", Obj::Int(raw.len() as i64));
+            Obj::Stream(Rc::new(Stream { dict: d, raw }))
+        }
+        o => o.clone(),
+    })
 }
 
 /// A stream whose filters say `/Crypt` with `/Identity`: not encrypted.

@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: alfa.** La v0.4.4-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: alfa.** La v0.5.0-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
@@ -41,7 +41,7 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `
 
 ## Por qué RustyOffice
 - **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en unos 0,3 segundos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
-- **Ligera.** Un solo programa de 35 MB para toda la suite, una descarga de 17 MB y unas decenas de megas de memoria con un documento abierto.
+- **Ligera.** Un solo programa de 34 MB para toda la suite, una descarga de 17 MB y unas decenas de megas de memoria con un documento abierto.
 - **Guardar sin perder nada.** Los cambios se aplican sobre el archivo original: lo que RustyOffice no entiende se copia byte a byte, el archivo nuevo se vuelve a leer para comprobarlo antes de sustituir al anterior, y el cambio es atómico. Si otro programa lo modificó mientras tanto, pregunta antes.
 - **Tus archivos, tal cual.** Los formatos de Word, Excel y PowerPoint son los propios, no una importación.
 
@@ -51,28 +51,28 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `
 
 | Archivo | | Ventana en pantalla | Documento listo | Memoria (PSS) | CPU en reposo |
 |---|---|---:|---:|---:|---:|
-| Informe, 2 páginas (docx) | **RustyOffice** | **0,01 s** | **0,04 s** | **19 MB** | 0 |
-| | LibreOffice | 2,24 s | 2,45 s | 589 MB | 0 |
-| 300 páginas (docx) | **RustyOffice** | **0,01 s** | **0,08 s** | **37 MB** | 0 |
-| | LibreOffice | 2,20 s | 3,76 s | 600 MB | 0 |
-| 100.000 filas (xlsx) | **RustyOffice** | **0,01 s** | **0,27 s** | **47 MB** | 0 |
-| | LibreOffice | 2,09 s | 2,28 s | 608 MB | 0 |
-| Presentación, 4 diapositivas (pptx) | **RustyOffice** | **0,01 s** | **0,03 s** | **20 MB** | 0 |
-| | LibreOffice | 1,04 s | 1,24 s | 507 MB | 0 |
-| 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,01 s** | **0,07 s** | **45 MB** | 0 |
-| | LibreOffice | 1,08 s | 1,30 s | 554 MB | 1 |
+| Informe, 2 páginas (docx) | **RustyOffice** | **0,01 s** | **0,04 s** | **22 MB** | 0 |
+| | LibreOffice | 2,45 s | 2,65 s | 592 MB | 1 |
+| 300 páginas (docx) | **RustyOffice** | **0,01 s** | **0,08 s** | **40 MB** | 0 |
+| | LibreOffice | 2,38 s | 3,99 s | 602 MB | 1 |
+| 100.000 filas (xlsx) | **RustyOffice** | **0,01 s** | **0,31 s** | **49 MB** | 0 |
+| | LibreOffice | 2,32 s | 2,47 s | 611 MB | 1 |
+| Presentación, 4 diapositivas (pptx) | **RustyOffice** | **0,01 s** | **0,03 s** | **22 MB** | 0 |
+| | LibreOffice | 1,22 s | 1,42 s | 510 MB | 0 |
+| 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,01 s** | **0,07 s** | **48 MB** | 0 |
+| | LibreOffice | 1,27 s | 1,47 s | 555 MB | 1 |
 
-| Tamaño | RustyOffice 0.4.0-alpha | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice 0.5.0-alpha | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
 | Descarga | 16,2 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 33,8 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Instalado | 32,9 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
 
-El 22 de diciembre de 2026, en un Intel Core i9-12900K (24 hilos) con 94 GB de RAM y un SSD SATA, EndeavourOS con Linux 7.2.15; LibreOffice 26.8.3 del paquete de Arch y RustyOffice 0.3.0-alpha; los tiempos no se han vuelto a tomar con la 0.4.0-alpha. La máquina no hacía nada más (carga media por debajo de 0,5). Antes de medir se saca el binario de RustyOffice de la caché de páginas, para que se lea como uno instalado.
+El 22 de diciembre de 2026, en un Intel Core i9-12900K (24 hilos) con 94 GB de RAM y un SSD SATA, EndeavourOS con Linux 7.2.15; LibreOffice 26.8.3 del paquete de Arch y RustyOffice 0.4.0-alpha. La máquina no hacía nada más (carga media por debajo de 0,5). Antes de medir se saca el binario de RustyOffice de la caché de páginas, para que se lea como uno instalado.
 
-[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 7. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `tools/bench.sh`; los otros salen de `tools/samples.py`.
+[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 5. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `tools/bench.sh`; los otros salen de `tools/samples.py`.
 </details>
 
 ## Qué hace
@@ -88,7 +88,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Tablas con fórmulas, orden y autoformato; imágenes, formas, gráficos y ecuaciones con el texto alrededor.
 - Control de cambios con una lista para revisarlos, comentarios, comparar y combinar versiones.
 - Índice general y alfabético, leyendas, referencias cruzadas, notas al pie, citas y bibliografía.
-- Combinar correspondencia, sobres y etiquetas.
+- Estilos de tabla, cuadros de texto enlazados, documentos maestros, combinar correspondencia (también en borradores de correo), sobres y etiquetas.
 
 [Todo lo que hace RustyWriter](docs/features.es.md#rustywriter)
 
@@ -99,7 +99,8 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 
 523 funciones con recálculo, formato de celdas, formato condicional, gráficos, tablas dinámicas, filtros, ordenar e inmovilizar paneles.
 
-- Matrices dinámicas, `LAMBDA`, tablas con referencias estructuradas, segmentaciones y gráficos dinámicos.
+- Matrices dinámicas, `LAMBDA`, tablas con referencias estructuradas, segmentaciones, escalas de tiempo y gráficos dinámicos.
+- Controles de formulario sobre las celdas, y vínculos a otros libros que solo se actualizan cuando lo pides.
 - Formato condicional, minigráficos, validación de datos, 11 tipos de gráfico, filtros y orden por varias columnas.
 - Buscar objetivo, solver, escenarios, subtotales, consolidar y estadística.
 - Nombres de función, separadores, fechas y moneda como se escriben en cada una de 17 configuraciones regionales; el archivo no cambia.
@@ -130,7 +131,8 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pegados a sus formas.
 
 - Conectores, líneas de cota, curvas, capas, puntos de adhesión y reglas.
-- **Abre archivos PDF para editarlos**: el texto en cuadros editables, los trazados como formas y las imágenes como imágenes.
+- **Abre archivos PDF para editarlos**: el texto en cuadros editables, los trazados como formas y las imágenes como imágenes. Los PDF se pueden unir.
+- **Rellena formularios PDF** y **censura** dibujos y PDF: lo que había bajo las zonas marcadas no está en el archivo nuevo.
 - Exporta a PDF, PNG, JPG y SVG.
 
 [Todo lo que hace RustyDraw](docs/features.es.md#rustydraw)
@@ -140,12 +142,15 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Exportar a PDF** con marcadores, enlaces, PDF/A, PDF/UA para lectores de pantalla, formularios y contraseñas.
 - **Archivos con contraseña** y **firmas digitales**, en formatos de Office y OpenDocument.
 - **Imprimir** con vista previa, folletos y varias páginas por hoja.
+- Una **barra de menús** en el orden de LibreOffice, varias ventanas y atajos que se pueden cambiar.
 - **Copias de recuperación**, guardado automático, plantillas, y buscar y reemplazar con formatos y expresiones regulares.
 - **Texto de derecha a izquierda**, Fontwork, SVG, exportar a EPUB y RTF, códigos QR.
 - **Lectores de pantalla**, manejo con el teclado y temas de alto contraste.
 - **[Interfaz en doce idiomas](#idiomas)**: español, inglés, francés, alemán, italiano, portugués (Portugal y Brasil), neerlandés, polaco, catalán, gallego y euskera.
 
 [Todo lo que comparten los programas](docs/features.es.md#en-todos-los-programas)
+
+**¿Cómo se hace…?** Pulsa F1 en cualquier programa o [lee aquí la guía](docs/guide.es.md).
 
 | Tema oscuro | |
 |---|---|
@@ -169,7 +174,7 @@ La interfaz está en **doce idiomas**. RustyOffice arranca en el del sistema; se
 | **Gallego** | ✓ | en español | ortografía, división de palabras y sinónimos | España |
 | **Euskera** | ✓ | en español | el del sistema, si lo hay | España |
 
-También se pueden descargar, desde *Herramientas > Idiomas y diccionarios*, los diccionarios de aragonés, checo, croata, danés, eslovaco, esloveno, griego, húngaro, noruego, occitano, rumano, ruso, sueco y ucraniano. El árabe, el hebreo, el persa y el urdu se escriben de derecha a izquierda en todas las aplicaciones.
+También se pueden descargar, desde *Herramientas > Idioma > Idiomas y diccionarios*, los diccionarios de aragonés, checo, croata, danés, eslovaco, esloveno, griego, húngaro, noruego, occitano, rumano, ruso, sueco y ucraniano. El árabe, el hebreo, el persa y el urdu se escriben de derecha a izquierda en todas las aplicaciones.
 
 ## Descargar
 Los paquetes preliminares están en la [página de versiones](https://github.com/mixtoko/rustyoffice/releases). `SHA256SUMS` lleva la suma de comprobación de cada archivo. Ningún paquete cambia tus programas predeterminados: los programas solo aparecen en "Abrir con".
@@ -234,7 +239,7 @@ RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 - Los PDF etiquetados solo se declaran PDF/UA si todas las imágenes tienen texto alternativo, y no se han pasado por un validador de PDF/UA; las diapositivas se etiquetan como párrafos en el orden en que se dibujan. Los formularios PDF no se crean en los PDF/A (sus fuentes no van incrustadas) y las fechas son campos de texto. Los libros EPUB no llevan fuentes incrustadas, ni ecuaciones en MathML, ni gráficos (solo su texto alternativo).
-- Al importar un PDF, el texto se dibuja con las fuentes que lleva dentro, que casi siempre traen solo las letras usadas en el documento: las demás letras que se escriban salen con la fuente instalada de ese nombre o una parecida. Las fuentes Type 3 y las de escrituras de derecha a izquierda e índicas se sustituyen por instaladas. Los degradados de malla o de función y las tramas repetidas cientos de veces pasan a colores lisos, no se aplican las máscaras de transparencia de grupos enteros, las imágenes JPEG 2000 se quedan fuera y un dibujo tiene un solo tamaño de página, así que las páginas de distinto tamaño se ponen todas en el mayor, con su contenido arriba a la izquierda.
+- Al importar un PDF, el texto se dibuja con las fuentes que lleva dentro, que casi siempre traen solo las letras usadas en el documento: las demás letras que se escriban salen con la fuente instalada de ese nombre o una parecida. Las fuentes Type 3 que dicen qué letras dibujan y las de escrituras de derecha a izquierda e índicas se sustituyen por instaladas. Los degradados de malla o de función y las tramas repetidas cientos de veces pasan a colores lisos, y no se aplican las máscaras de transparencia de grupos enteros.
 
 ## Contribuir
 Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/<idioma>.tsv` (`tools/i18n_extract.py` dice qué le falta a cada idioma).

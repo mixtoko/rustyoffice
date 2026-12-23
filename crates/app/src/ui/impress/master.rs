@@ -4,7 +4,7 @@
 use super::more::Mode;
 use super::*;
 use presentation::animation::{Start, EMPHASIS};
-use presentation::edit::{MasterKind, Background, MASTER, THEMES};
+use presentation::edit::{MasterKind, Background, MASTER};
 
 /// Orders of the master view, the background and the designs.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -15,10 +15,11 @@ pub(in crate::ui) enum OpP {
     BackgroundImage,
     /// The background of the slide in view, for every slide (through the master).
     BackgroundAll,
-    ThemeMenu,
+    /// Colours and letters of the theme.
+    Colors,
+    /// The gallery of designs.
+    Designs,
     Theme(u8),
-    /// The last `n` menus of the toolbar, which did not fit.
-    Extra(u8),
     /// Header and footer dialog.
     Footer,
     /// The slide goes on by itself after so many seconds (0: only on click).
@@ -37,8 +38,8 @@ pub(super) const TAIL_MENUS: [(&str, Op); 6] = [("Organizar", Op::ArrangeMenu), 
 pub(super) fn help(o: OpP) -> &'static str {
     match o {
         OpP::BackgroundMenu => "Fondo de la diapositiva",
-        OpP::ThemeMenu => "Colores y fuentes de toda la presentación",
-        OpP::Extra(_) => "Más menús",
+        OpP::Colors => "Colores y fuentes de toda la presentación",
+        OpP::Designs => "Diseño de toda la presentación, con sus colores, fuentes y patrón",
         _ => "",
     }
 }
@@ -126,7 +127,7 @@ impl SlidesView {
         let x = self.editor.as_ref()?.masters().get(k)?;
         Some(match x.class {
             MasterKind::Master => trf!("Patrón: {}", x.name),
-            _ => trf!("Diseño: {}", x.name),
+            _ => trf!("Diseño: {}", super::layout_name(&x.name)),
         })
     }
     /// Masters and layouts in the panel, with where each thumbnail goes.
@@ -200,18 +201,12 @@ impl SlidesView {
         painter.paint(l, &o, e, 0., 0.);
         l.pop_clip();
     }
-    /// A master or layout drawn, for its thumbnail.
-    fn master_page(&mut self, i: usize, f: &mut Fonts) -> Option<Arc<Page>> {
-        let show = self.show(i);
-        if let Some(h) = self.sheet.as_ref().filter(|h| h.i == i && h.show == show) {
-            return Some(h.page.clone());
-        }
-        if let Some(p) = self.finished.get(&show) {
-            return Some(p.clone());
-        }
+    /// A master or layout drawn, for its thumbnail, with the prompts of its placeholders: without
+    /// them those of a plain design are all blank.
+    fn master_page(&mut self, i: usize, f: &mut Fonts) -> Option<Page> {
         let e = self.editor.as_mut()?;
-        let p = Arc::new(catch_unwind(AssertUnwindSafe(|| e.draw(i, f))).ok()?.ok()?.0);
-        self.store_done(show, p.clone());
+        let (mut p, shapes) = catch_unwind(AssertUnwindSafe(|| e.draw(i, f))).ok()?.ok()?;
+        p.commands.extend(shapes.into_iter().flat_map(|s| s.track));
         Some(p)
     }
     /// The master or layout under a point of the panel.
@@ -261,13 +256,12 @@ impl App {
         let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let fonts = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return true };
-        let (sw, sh) = v.sizes();
-        let h = ((super::more::PNG_WIDTH as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
         let n = v.num();
         let mut finished = 0;
         let mut failure = None;
         for i in 0..n {
             let Some(p) = v.page(i, fonts) else { continue };
+            let h = ((super::more::PNG_WIDTH as f32 * p.height / p.width.max(1.)).round() as usize).clamp(1, 8000);
             let target = dir.join(format!("{base}-{}.png", i + 1));
             match super::more::save_png(&Map::from_page(&p, super::more::PNG_WIDTH, h, 0xFFFFFF, &mut self.painter), &target) {
                 Ok(()) => finished += 1,
@@ -310,7 +304,8 @@ impl App {
             "fondo-todas" => Op::Master(OpP::BackgroundAll),
             "tema" => Op::Master(OpP::Theme(n)),
             "menu-fondo" => Op::Master(OpP::BackgroundMenu),
-            "menu-tema" => Op::Master(OpP::ThemeMenu),
+            "menu-tema" => Op::Master(OpP::Colors),
+            "disenos" => Op::Master(OpP::Designs),
             "menu-diseno" => Op::LayoutMenu,
             "pie" => Op::Master(OpP::Footer),
             "png-todas" => Op::Master(OpP::PngAll),
@@ -365,10 +360,10 @@ impl App {
                     background_on_all(e, i, Background::Color(c))
                 });
             }
-            OpP::ThemeMenu => {
-                let v = THEMES.iter().enumerate().map(|(k, t)| op(format!("{} · {} / {}", crate::lang::tr(t.0), t.2, t.3), "", Action::Impress(Op::Master(OpP::Theme(k as u8))))).collect();
-                self.menu_op(Op::Master(OpP::ThemeMenu), v);
+            OpP::Colors => {
+                self.open_colors();
             }
+            OpP::Designs => self.open_designs(),
             OpP::Footer => self.open_footer(),
             OpP::Progress(s) => {
                 let ms = (s > 0).then_some(s as u32 * 1000);
@@ -398,11 +393,6 @@ impl App {
                 let Some(id) = self.affected().first().copied() else { return None };
                 let start = [Start::Click, Start::WithPrevious, Start::AfterPrevious][k as usize % 3];
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_start(v.current, id, start));
-            }
-            OpP::Extra(n) => {
-                let drawing = self.is_current_drawing();
-                let v = if drawing { self.drawing_bar_rest(n as usize) } else { TAIL_MENUS[TAIL_MENUS.len().saturating_sub(n as usize)..].iter().map(|(s, o)| op(*s, "", Action::Impress(*o))).collect() };
-                self.menu_op(Op::Master(o), v);
             }
             OpP::Theme(k) => {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_theme(k as usize));
@@ -481,7 +471,7 @@ impl App {
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
         let my = n[1] + (n[3] - 30.) / 2.;
         let mut x = n[0] + 10.;
-        for (s, a) in [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::ThemeMenu))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))] {
+        for (s, a) in [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::Colors))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))] {
             x += self.dialog_button(o, s, x, my, false, a, t) + 8.;
         }
         let w = self.width("Cerrar vista de patrón", SIZE, false) + 28.;

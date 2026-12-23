@@ -1,4 +1,5 @@
 //! DrawingML chart part to ODF chart.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::sheets::formulas::{address_to_odf, addresses, read_ref_odf};
 use crate::sheets::{col_letters, escaped, numbers, short};
@@ -7,7 +8,7 @@ use ooxml::theme::{tint, Color, Theme};
 use std::collections::HashMap;
 use std::fmt::Write;
 
-const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:chartooo=\"http://openoffice.org/2010/chart\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"";
+const NS: &str = "xmlns:ro=\"urn:rustyoffice:odf\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:chartooo=\"http://openoffice.org/2010/chart\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"";
 
 /// Automatic styles of the chart, each one once.
 #[derive(Default)]
@@ -42,7 +43,7 @@ impl Styles {
             return n.clone();
         }
         let name = format!("N{}", self.codes.len() + 1);
-        let r = numbers::to_odf(&name, code).map(|x| {
+        let r = numbers::style(&name, code).map(|x| {
             self.xml += &x;
             name
         });
@@ -238,12 +239,12 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         Some(t) => {
             let own = title_text(t).or_else(|| single.then(|| series[0].n.child("tx").map(name_of)).flatten());
             if let Some(s) = own {
-                x += &w.title(&s, Some(t), 13., false);
+                x += &w.title(&s, Some(t), 18., false);
             }
         }
         None if single && !flag(ch, "autoTitleDeleted").unwrap_or(false) => {
             if let Some(s) = series[0].n.child("tx").map(name_of).filter(|s| !s.is_empty()) {
-                x += &w.title(&s, None, 13., false);
+                x += &w.title(&s, None, 18., false);
             }
         }
         None => {}
@@ -280,12 +281,16 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     if base == Kind::Stock && first.child("upDownBars").is_some() {
         p += " chart:japanese-candle-stick=\"true\"";
     }
-    if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(false)) {
+    if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(part.child("roundedCorners").is_some())) {
         p += " chart:interpolation=\"cubic-spline\"";
     }
     if base.is_round() {
         let a = first.child("firstSliceAng").and_then(|a| a.num::<f64>("val")).filter(|a| a.is_finite()).unwrap_or(0.);
         let _ = write!(p, " chart:angle-offset=\"{}\"", (90. - a).rem_euclid(360.).round() as i64);
+        // ODF has rings with one hole only.
+        if let Some(h) = first.child("holeSize").and_then(|h| h.num::<u32>("val")).filter(|h| (1..=90).contains(h) && *h != 50) {
+            let _ = write!(p, " ro:hole-size=\"{h}\"");
+        }
     }
     let blanks = val(ch, "dispBlanksAs").and_then(|v| to_left(BLANKS, v)).unwrap_or("leave-gap");
     let _ = write!(p, " chart:include-hidden-cells=\"{}\" chart:auto-position=\"true\" chart:auto-size=\"true\" chart:treat-empty-cells=\"{blanks}\"", !flag(ch, "plotVisOnly").unwrap_or(true));
@@ -405,9 +410,13 @@ impl W<'_> {
     fn font(&self, own: Option<&Node>, size: f64) -> String {
         // The run comes after the defaults, and says more.
         let of = |n: &Node| -> Vec<Node> { n.find("defRPr").into_iter().chain(n.find("r").and_then(|r| r.child("rPr"))).cloned().collect() };
-        let v: Vec<Node> = self.text.map(of).into_iter().flatten().chain(own.map(of).into_iter().flatten()).collect();
+        let mut v: Vec<Node> = self.text.map(of).into_iter().flatten().collect();
+        let common = v.len();
+        v.extend(own.map(of).into_iter().flatten());
         let last = |k: &str| v.iter().rev().find_map(|n| n.attr(k));
-        let size = last("sz").and_then(|s| s.parse::<f64>().ok()).filter(|s| (100. ..=40_000.).contains(s)).map_or(size, |s| s / 100.);
+        let points = |v: &[Node]| v.iter().rev().find_map(|n| n.attr("sz")).and_then(|s| s.parse::<f64>().ok()).filter(|s| (100. ..=40_000.).contains(s)).map(|s| s / 100.);
+        // A title is larger than the rest unless it says its size.
+        let size = points(&v[common..]).or(points(&v[..common]).map(|s| if size > 10. { s * 1.2 } else { s })).unwrap_or(size);
         let mut o = format!(" fo:font-size=\"{0}pt\" style:font-size-asian=\"{0}pt\" style:font-size-complex=\"{0}pt\"", short(size));
         if let Some(b) = last("b") {
             o += if matches!(b, "1" | "true") { " fo:font-weight=\"bold\"" } else { " fo:font-weight=\"normal\"" };
@@ -418,7 +427,12 @@ impl W<'_> {
         if let Some((c, _)) = v.iter().rev().find_map(|n| n.child("solidFill")).and_then(|f| self.color(f)) {
             let _ = write!(o, " fo:color=\"{}\"", hex(c));
         }
-        if let Some(f) = v.iter().rev().find_map(|n| n.child("latin")).and_then(|l| l.attr("typeface")).filter(|f| !f.starts_with('+') && !f.is_empty()) {
+        let name = v.iter().rev().find_map(|n| n.child("latin")).and_then(|l| l.attr("typeface")).map(|f| match f {
+            "+mn-lt" => &*self.theme.minor,
+            "+mj-lt" => &*self.theme.major,
+            f => f,
+        });
+        if let Some(f) = name.filter(|f| !f.starts_with('+') && !f.is_empty()) {
             let _ = write!(o, " fo:font-family=\"{}\"", escaped(&format!("'{}'", ooxml::theme::font_name(f).replace('\'', ""))));
         }
         o
@@ -430,7 +444,11 @@ impl W<'_> {
     }
     fn title(&mut self, s: &str, n: Option<&Node>, size: f64, upright: bool) -> String {
         let t = n.map(|n| n.child("tx").filter(|t| t.child("rich").is_some()).or(n.child("txPr")).unwrap_or(n));
-        let text = self.font(t, size);
+        let mut text = self.font(t, size);
+        // Office makes bold the titles that do not say it.
+        if !text.contains(" fo:font-weight=") {
+            text += " fo:font-weight=\"bold\"";
+        }
         let turn = Self::rotation(t).unwrap_or(if upright { 90 } else { 0 });
         let g = self.looks(n.and_then(|n| n.child("spPr")));
         let style = self.st.name(&format!(" chart:auto-position=\"true\" style:rotation-angle=\"{turn}\""), &g, &text, None);
@@ -636,7 +654,9 @@ impl W<'_> {
             if let Some(size) = size {
                 domains.extend(self.column(ys, None));
                 domains.extend(xs.and_then(|v| self.column(v, None)));
-                self.column(size, title)
+                // Sizes that are in no cell cannot be named, and without them there is no series.
+                let typed = matches!(self.data, Data::Sheets(_)) && formula(size).is_none();
+                self.column(if typed { ys } else { size }, title)
             } else {
                 domains.extend(xs.and_then(|v| self.column(v, None)));
                 self.column(ys, title)
@@ -681,7 +701,7 @@ impl W<'_> {
         if varied {
             own.extend(0..count.min(1_000));
         }
-        own.sort_unstable();
+        own.light_sort();
         own.dedup();
         let mut next = 0;
         let skip = |x: &mut String, k: usize| {

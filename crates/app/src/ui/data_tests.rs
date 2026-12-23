@@ -4,7 +4,7 @@ use super::tests::Bench;
 use super::*;
 
 impl Bench {
-    fn type_chars(&mut self, s: &str) {
+    pub(super) fn type_chars(&mut self, s: &str) {
         for c in s.chars() {
             let t = c.to_string();
             self.app.key(Key::Char(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));
@@ -20,7 +20,7 @@ impl Bench {
         let v = self.data_workbook();
         v.workbook.visible(&v.sheet().unwrap(), f, c)
     }
-    fn a(&mut self, a1: &str) {
+    pub(super) fn a(&mut self, a1: &str) {
         let c = self.data_workbook().bbox(::spreadsheet::Range::read(a1).unwrap());
         self.click(c[0] + c[2] / 2., c[1] + c[3] / 2.);
     }
@@ -83,8 +83,230 @@ fn pivot_table_from_menu() {
     b.action(Action::Dialog(super::dialog::Act::DataMenu));
     b.action(Action::Data(DataAction::Pivot));
     b.action(Action::Data(DataAction::DFunction(0)));
+    b.paint();
+    b.app.dialog_action(super::dialog::Act::Choose(1, 1));
+    b.key(Key::Enter, false);
+    b.paint();
     b.action(Action::Data(DataAction::Accept));
     assert_eq!((b.cell("B1"), b.cell("B5")), ("Cuenta de Ventas".into(), "4".into()));
+}
+
+/// Parts of the total, sorted by value and only the biggest ones.
+#[test]
+fn pivot_values_from_the_panel_and_the_menu() {
+    use super::dialog::Act;
+    let mut b = Bench::table();
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    b.key(Key::Char('3'), false);
+    b.key(Key::Down, false);
+    b.key(Key::Char('4'), false);
+    // It is not on an axis.
+    b.key(Key::Char('o'), false);
+    assert!(b.app.dialog.is_none());
+    b.action(Action::Data(DataAction::DFunction(0)));
+    b.paint();
+    b.app.dialog_action(Act::Choose(2, 1));
+    b.key(Key::Enter, false);
+    b.key(Key::Up, false);
+    b.paint();
+    b.action(Action::Data(DataAction::DOrder));
+    b.paint();
+    for a in [Act::Choose(1, 1), Act::Toggle(2), Act::Choose(3, 1)] {
+        b.app.dialog_action(a);
+    }
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(4, "2");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().map(|d| d.note.clone()));
+    b.paint();
+    b.key(Key::Enter, false);
+    let column = |b: &Bench, c: &str| (1..6).map(|f| b.cell(&format!("{c}{f}"))).collect::<Vec<_>>().join("|");
+    let two = (column(&b, "A"), column(&b, "B"));
+    assert_eq!(two, ("Region|Sur|Norte|Total general|".to_string(), "Suma de Ventas|57,14%|42,86%|100,00%|".into()));
+    // All of them again, from the table.
+    b.a("A2");
+    b.app.pivot_order();
+    b.paint();
+    b.app.dialog_action(Act::Choose(3, 0));
+    b.key(Key::Enter, false);
+    assert_eq!(column(&b, "A").split('|').count(), 5);
+    assert_ne!(column(&b, "A"), two.0);
+    b.key(Key::Char('z'), true);
+    assert_eq!((column(&b, "A"), column(&b, "B")), two);
+}
+
+/// A calculated field: made in the panel, changed there, and made from the table itself.
+#[test]
+fn calculated_field_from_the_panel_and_the_menu() {
+    let mut b = Bench::table();
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    b.key(Key::Char('3'), false);
+    let fill = |b: &mut Bench, name: &str, formula: &str| {
+        let d = b.app.dialog.as_mut().expect("the dialog");
+        d.set(1, name);
+        d.set(2, formula);
+        b.key(Key::Enter, false);
+        b.paint();
+    };
+    b.action(Action::Data(DataAction::DFormula(true)));
+    fill(&mut b, "Doble", "=Nada*2");
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    fill(&mut b, "Doble", "=Ventas*2");
+    assert!(b.app.dialog.is_none());
+    // It is chosen: the same button changes it.
+    b.action(Action::Data(DataAction::DFormula(true)));
+    fill(&mut b, "Triple", "=Ventas*3");
+    b.action(Action::Data(DataAction::Accept));
+    let total = |b: &Bench, c: &str| (1..9).map(|f| b.cell(&format!("{c}{f}"))).filter(|t| !t.is_empty()).last().unwrap();
+    let three = total(&b, "B").replace(',', ".").parse::<f64>().unwrap();
+    assert!(b.cell("B1").contains("Triple") && three > 0., "{}", b.cell("B1"));
+    b.a("A2");
+    b.action(Action::Data(DataAction::DFormula(true)));
+    fill(&mut b, "Nueve", "=Triple*3");
+    let nine = total(&b, "C").replace(',', ".").parse::<f64>().unwrap();
+    assert_eq!(nine, three * 3.);
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.cell("C2"), "");
+}
+
+/// Dates in groups from the panel, and changed later from the table itself.
+#[test]
+fn pivot_groups_from_the_panel_and_the_menu() {
+    let mut b = Bench::table();
+    b.a("A2");
+    for s in ["05/11/2024", "20/12/2024", "03/01/2025", "07/01/2025"] {
+        b.type_chars(s);
+    }
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    b.key(Key::Char('3'), false);
+    b.key(Key::Down, false);
+    b.key(Key::Char('4'), false);
+    // The second one is of numbers: tens.
+    b.key(Key::Char('g'), false);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(3), "10");
+    b.key(Key::Esc, false);
+    assert!(b.app.dialog.is_none() && matches!(b.app.data.panel, Some(Panel::Pivot(_))));
+    b.key(Key::Up, false);
+    // Months and years are proposed for dates.
+    b.action(Action::Data(DataAction::DGroups(true)));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+    assert_eq!((p.def.rows.clone(), p.def.extra.len()), (vec![2, 0], 1));
+    b.paint();
+    b.key(Key::Enter, false);
+    let column = |b: &Bench, c: &str| (1..9).map(|f| b.cell(&format!("{c}{f}"))).collect::<Vec<_>>().join("|");
+    assert_eq!(column(&b, "A"), "Años|2024||2024 Total|2025|2025 Total|Total general|");
+    assert_eq!(column(&b, "B"), "Region|nov|dic||ene||||".trim_end_matches('|').to_string() + "|||");
+    // From a month of the table: only by quarters.
+    b.a("B2");
+    b.app.pivot_groups(true);
+    b.paint();
+    for id in [10, 11, 12] {
+        b.action(Action::Dialog(super::dialog::Act::Toggle(id)));
+    }
+    b.key(Key::Enter, false);
+    assert_eq!((b.app.dialog.is_none(), column(&b, "A")), (true, "Region|T1|T4|Total general||||".to_string()));
+    b.a("A2");
+    b.app.pivot_groups(false);
+    b.paint();
+    assert_eq!(b.cell("A2"), "05/11/2024");
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.cell("A2"), "T1");
+    // Texts do not go in groups.
+    b.app.sheet_view().unwrap().go_to_sheet(0);
+    b.paint();
+    b.a("A3");
+    b.type_chars("mañana");
+    b.app.sheet_view().unwrap().go_to_sheet(1);
+    b.paint();
+    b.a("A2");
+    b.app.pivot_groups(true);
+    b.paint();
+    assert!(b.app.dialog.is_none() && b.cell("A2") == "T1");
+}
+
+/// Grouped before they are in the table: the years go with the months, or those of all of them
+/// would be together.
+#[test]
+fn dates_grouped_before_they_are_placed() {
+    let mut b = Bench::table();
+    b.a("A2");
+    for s in ["05/01/2024", "20/12/2024", "03/01/2025", "07/01/2025"] {
+        b.type_chars(s);
+    }
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    b.action(Action::Data(DataAction::DGroups(true)));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    let rows = |b: &Bench| {
+        let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+        (p.def.rows.clone(), p.def.columns.clone())
+    };
+    assert_eq!(rows(&b), (vec![], vec![]));
+    b.key(Key::Char('3'), false);
+    assert_eq!(rows(&b), (vec![2, 0], vec![]));
+    // Moved, only that one: the years may stay where they are.
+    b.key(Key::Char('2'), false);
+    assert_eq!(rows(&b), (vec![2], vec![0]));
+}
+
+/// A comment is one field: its lines, and the long ones in several rows.
+#[test]
+fn a_comment_of_several_lines() {
+    let mut b = Bench::table();
+    b.action(Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Note)));
+    b.paint();
+    let write = |b: &mut Bench, s: &str| s.chars().for_each(|c| {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    });
+    let long = "palabras ".repeat(30);
+    write(&mut b, "uno");
+    b.key(Key::Enter, false);
+    write(&mut b, &long);
+    b.paint();
+    let drawn = |b: &Bench| b.app.drawn_fields.iter().find(|e| e.0 == FieldId::Dialog(1)).unwrap().1.clone();
+    let rows = drawn(&b).wrap;
+    assert!(rows.len() > 3 && rows[1] == 4, "{rows:?}");
+    // Up goes to the row above, not to the line above.
+    b.key(Key::Up, false);
+    let cur = |b: &Bench| b.app.dialog.as_ref().unwrap().fields[&1].cur;
+    assert_eq!(super::impress::wrap::row_of(&rows, cur(&b)), rows.len() - 2);
+    b.key(Key::Home, false);
+    assert_eq!(cur(&b), rows[rows.len() - 2]);
+    // The mouse finds the same rows.
+    let e = drawn(&b);
+    b.click(e.bbox[0] + 1., e.y0 + e.step * 2.5);
+    assert_eq!(cur(&b), rows[2]);
+    // More rows than are seen: the cursor stays in sight.
+    b.app.key(Key::End, Mods { ctrl: true, ..Default::default() }, None);
+    for _ in 0..12 {
+        b.key(Key::Enter, false);
+    }
+    write(&mut b, "fin");
+    b.paint();
+    let e = drawn(&b);
+    let y = e.y0 + (e.wrap.len() as f32 - 0.5) * e.step;
+    assert!(y > e.bbox[1] && y < e.bbox[1] + e.bbox[3]);
+    b.key(Key::Enter, true);
+    assert!(b.app.dialog.is_none());
+    let text = format!("uno\n{long}{}fin", "\n".repeat(12));
+    let v = b.data_workbook();
+    assert_eq!(v.sheet().unwrap().comments.values().next().cloned(), Some(text.clone()));
+    // Opened again, nothing is chosen, and accepting changes nothing.
+    b.action(Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Note)));
+    b.paint();
+    assert_eq!((b.app.dialog.as_ref().unwrap().text(1).to_string(), cur(&b)), (text.clone(), text.len()));
 }
 
 #[test]
@@ -114,8 +336,9 @@ fn group_collapse_and_subtotals() {
     assert!(matches!(b.app.data.panel, Some(Panel::Subtotals(_))));
     b.key(Key::Enter, false);
     assert!(b.app.data.panel.is_none());
-    assert_eq!((b.cell("A3"), b.cell("B3")), ("Norte Total".into(), "10".into()));
-    assert_eq!((b.cell("A10"), b.cell("B10")), ("Total general".into(), "42".into()));
+    assert_eq!((b.cell("A3"), b.cell("B3")), ("Total Este".into(), "7".into()));
+    let last = (4..12).find(|f| b.cell(&format!("A{f}")) == "Total general").unwrap();
+    assert_eq!(b.cell(&format!("B{last}")), "42");
     b.key(Key::Char('z'), true);
     assert_eq!(b.cell("A3"), "Sur");
 }
@@ -132,15 +355,52 @@ fn import_ambiguous_csv() {
     b.action(Action::Data(DataAction::Focus(1)));
     b.app.key(Key::Char('2'), Mods::default(), Some("2"));
     b.action(Action::Data(DataAction::CsvOption(2)));
-    for _ in 0..3 {
-        b.action(Action::Data(DataAction::CsvKind(0)));
-    }
+    // Its title opens the list of types.
+    b.paint();
+    b.action(Action::Data(DataAction::CsvKind(0)));
+    assert!(b.app.menu.is_some());
+    b.action(Action::Data(DataAction::CsvKindIs(0, 4)));
     b.action(Action::Data(DataAction::Accept));
     assert!(b.app.data.panel.is_none());
     assert_eq!((b.cell("A1"), b.cell("A2"), b.cell("B2")), ("fecha".into(), "04/03/2024".into(), "1,5".into()));
     // An ordinary CSV opens as always.
     b.open("bien.csv", b"a;b\n1;2\n");
     assert!(b.app.data.panel.is_none());
+}
+
+#[test]
+fn import_with_fixed_width() {
+    let mut b = Bench::new();
+    b.app.data.import = true;
+    b.open("ancho.csv", b"0001 ana 20261231 5-\n0002 eva 20260105 7\n");
+    b.action(Action::Data(DataAction::CsvSep(8)));
+    b.paint();
+    let cuts = |b: &Bench| match &b.app.data.panel {
+        Some(Panel::Csv(p)) => p.cuts_now(),
+        _ => panic!("no dialog"),
+    };
+    assert_eq!(cuts(&b), [5, 9, 18]);
+    let kind = |b: &mut Bench, c: u16, k: u8| {
+        b.action(Action::Data(DataAction::CsvKind(c)));
+        b.action(Action::Data(DataAction::CsvKindIs(c, k)));
+        assert!(b.app.menu.is_none());
+    };
+    kind(&mut b, 1, 1);
+    // A column less and back: its type goes on with it, and those behind keep theirs.
+    kind(&mut b, 2, 5);
+    kind(&mut b, 3, 2);
+    b.action(Action::Data(DataAction::CsvCut(5)));
+    b.action(Action::Data(DataAction::CsvCut(5)));
+    b.paint();
+    // Typed in the field.
+    b.action(Action::Data(DataAction::Focus(2)));
+    for c in "18 9, 5 0".chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    assert_eq!(cuts(&b), [5, 9, 18]);
+    b.action(Action::Data(DataAction::Accept));
+    assert!(b.app.data.panel.is_none());
+    assert_eq!([b.cell("A1"), b.cell("B1"), b.cell("C1"), b.cell("D1"), b.cell("D2")], ["0001", "ana", "31/12/2026", "-5", "7"]);
 }
 
 #[test]

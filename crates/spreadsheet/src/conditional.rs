@@ -1,4 +1,5 @@
 //! Conditional formatting.
+use ooxml::light_sort::LightSort as _;
 use crate::styles::Dxf;
 use crate::parse::Expr;
 use crate::eval::{compare, compile, today, cell_value, Cache, Ctx, Value};
@@ -31,7 +32,8 @@ enum Class {
     Errors(bool),
     Duplicates(bool),
     TopBottom { n: f64, pct: bool, bottom: bool },
-    Media { over: bool, same: bool },
+    /// `off`: so many standard deviations away from it.
+    Media { over: bool, same: bool, off: f64 },
     TimePeriod(String),
     ColorScale(Vec<(Threshold, Color)>),
     Bar(Box<Bar>),
@@ -75,6 +77,8 @@ struct Summary {
     sorted: Vec<f64>,
     /// Sum of all of them.
     sum: f64,
+    /// Their standard deviation, as that of all there is.
+    deviation: f64,
     repeated: HashMap<String, u32>,
 }
 #[derive(Clone, Debug)]
@@ -206,7 +210,8 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
     }
     for r in n.all_items("cfRule") {
         *order += 1;
-        let formulas: Vec<&str> = r.all_items("formula").map(|f| f.text.trim()).collect();
+        let own: Vec<String> = r.all_items("formula").map(|f| crate::arrays::known_names(f.text.trim().into())).collect();
+        let formulas: Vec<&str> = own.iter().map(|f| f.as_str()).collect();
         let on = |k: &str, d: bool| r.attr(k).map_or(d, |x| x == "1" || x == "true");
         let kind = r.attr("type").unwrap_or("");
         let class = (|| {
@@ -231,9 +236,7 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
                     pct: on("percent", false),
                     bottom: on("bottom", false),
                 },
-                "aboveAverage" if r.attr("stdDev").is_none() => {
-                    Class::Media { over: on("aboveAverage", true), same: on("equalAverage", false) }
-                }
+                "aboveAverage" => Class::Media { over: on("aboveAverage", true), same: on("equalAverage", false), off: r.num::<u32>("stdDev").unwrap_or(0) as f64 },
                 "timePeriod" => Class::TimePeriod(r.attr("timePeriod")?.into()),
                 "colorScale" => {
                     let e = r.child("colorScale")?;
@@ -284,7 +287,7 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
 }
 
 pub fn sort(v: &mut [CfRule]) {
-    v.sort_by_key(|r| r.priority);
+    v.light_sort_by_key(|r| r.priority);
 }
 
 impl CfRule {
@@ -309,6 +312,10 @@ impl CfRule {
             }
             r.sorted.sort_by(f64::total_cmp);
             r.sum = r.sorted.iter().sum();
+            if matches!(self.class, Some(Class::Media { off, .. }) if off > 0.) {
+                let n = r.sorted.len() as f64;
+                r.deviation = (r.sorted.iter().map(|x| (x - r.sum / n).powi(2)).sum::<f64>() / n).sqrt();
+            }
             r
         })
     }
@@ -404,10 +411,10 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
                 let k = k.min(o.len());
                 k > 0 && if *bottom { y <= o[k - 1] } else { y >= o[o.len() - k] }
             }),
-            Class::Media { over, same } => num.is_some_and(|y| {
+            Class::Media { over, same, off } => num.is_some_and(|y| {
                 let s = r.summary(l, h);
-                let m = s.sum / s.sorted.len() as f64;
-                *same && y == m || if *over { y > m } else { y < m }
+                let m = s.sum / s.sorted.len() as f64 + if *over { off * s.deviation } else { -off * s.deviation };
+                *same && *off == 0. && y == m || if *over { y > m } else { y < m }
             }),
             Class::TimePeriod(p) => num.is_some_and(|y| {
                 let d = y.floor() - today(l.f1904);

@@ -33,6 +33,8 @@ pub(in crate::ui) enum OpO {
     /// Into the chosen group, to edit its shapes, and out of it.
     EnterGroup,
     LeaveGroup,
+    /// The place and the size of what is chosen protected, or no longer.
+    Protect,
     /// Same size for the rows (or columns) chosen.
     Even(bool),
     ClickAction,
@@ -60,12 +62,9 @@ pub(super) fn help(o: OpO) -> &'static str {
         _ => "",
     }
 }
-/// Points in the unit in use (centimetres), as the dialogs show them.
+/// Points in the unit in use, as the dialogs show them.
 pub(super) fn cm(pt: f32) -> String {
-    trim(pt / super::units::unit().points())
-}
-pub(super) fn from_cm(v: f64) -> f32 {
-    v as f32 * super::units::unit().points()
+    super::super::measures::show(pt)
 }
 /// A number with two decimals at most.
 pub(super) fn trim(v: f32) -> String {
@@ -93,6 +92,7 @@ impl App {
             OpO::Merge => self.merge_cells(),
             OpO::Split => self.split_cell(0, 0),
             OpO::SplitDialog => self.open_split(),
+            OpO::Protect => self.protect_objects(),
             OpO::Even(rows) => self.even_lines(rows),
             OpO::EnterGroup => self.group_order(true),
             OpO::LeaveGroup => self.group_order(false),
@@ -145,6 +145,7 @@ impl App {
             "paso-rejilla" => OpO::Snap(SnapCmd::Step),
             "dividir-lineas" => OpO::Curve(CurveCmd::Apart),
             "conectar-lineas" => OpO::Curve(CurveCmd::Together),
+            "proteger" => OpO::Protect,
             "accion" => OpO::ClickAction,
             "entrar-grupo" => OpO::EnterGroup,
             "salir-grupo" => OpO::LeaveGroup,
@@ -162,11 +163,16 @@ impl App {
         if f.look.crop.is_some() && v.sel.len() == 1 {
             o.push(op("Recortar", "", obj(OpO::Crop)));
             o.push(op("Cambiar imagen…", "", super::deck::deck(DeckCmd::ChangePicture)));
+            o.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
+        }
+        if v.is_clip(id) {
+            o.push(op("Reproducción del audio o vídeo…", "", Action::Impress(Op::Extra(OpX::MediaOptions))));
         }
         if v.text.is_some() {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
         }
         o.push(op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(PLACE))));
+        o.push(super::protect::entry(v));
         o.push(super::stroke::draw_names::entry());
         // The menu of a table is long enough.
         if !f.cells.is_empty() {
@@ -240,6 +246,5 @@ mod tests {
     #[test]
     fn numbers_of_the_dialogs() {
         assert_eq!((cm(72.), cm(28.3465), trim(-0.001)), ("2,54".into(), "1".into(), "0".to_string()));
-        assert!((from_cm(2.54) - 72.).abs() < 0.001);
     }
 }

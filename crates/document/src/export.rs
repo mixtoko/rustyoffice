@@ -88,7 +88,7 @@ fn is_safe_link(d: &str) -> bool {
     l.starts_with("http://") || l.starts_with("https://") || l.starts_with("mailto:") || l.starts_with('#')
 }
 
-/// A paragraph between two positions, with bold, italic, underline, strikethrough and links.
+/// A paragraph between two positions, with bold, italic, underline, overline, strikethrough and links.
 pub fn paragraph_html(p: &Paragraph, from: usize, until: usize) -> String {
     let mut o = String::new();
     let mut q = 0;
@@ -118,6 +118,10 @@ pub fn paragraph_html(p: &Paragraph, from: usize, until: usize) -> String {
         }
         let mut opener = String::new();
         let mut closes = String::new();
+        if t.prop.overline.is_some() {
+            opener.push_str("<span style=\"text-decoration:overline\">");
+            closes.push_str("</span>");
+        }
         for (on, et) in [(t.prop.bold, "b"), (t.prop.italic, "i"), (t.prop.underline.is_some() && e.is_none(), "u"), (t.prop.strike, "s")] {
             if on {
                 opener.push_str(&format!("<{et}>"));

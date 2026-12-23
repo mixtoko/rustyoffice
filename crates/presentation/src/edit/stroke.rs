@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 /// End of a connector glued to a shape: the shape (its element in the slide tree) and the
 /// connection site, with the OOXML rectangle convention: 0 top, 1 left, 2 bottom, 3 right; from
-/// 4 on, a glue point of its own (`glue_site`).
+/// 4 on, a glue point of its own (`glue_site`); plus `FIXED`, a side chosen by hand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Union {
     pub shape: u32,
@@ -46,6 +46,12 @@ impl Xf {
             _ => (self.x + self.w, cy),
         };
         self.rotated(p)
+    }
+    /// The side of the page a connection looks to, which is another one if the shape is turned.
+    fn seen(&self, k: u8) -> u8 {
+        // Clockwise: top, right, bottom, left.
+        let quarters = (self.rot / 90.).round() as i32;
+        (k as i32 - quarters).rem_euclid(4) as u8
     }
     /// Ends of a line drawn in this box: its flips say which corner is the start.
     pub fn ends(&self) -> [(f32, f32); 2] {
@@ -120,7 +126,7 @@ pub(super) fn set_xf(a: &mut Tree, s: &mut Elem, g: Xf, pa: &str) {
     }
 }
 /// `cNvPr id` of a shape.
-fn cnv(e: &Elem) -> Option<u32> {
+pub(super) fn cnv(e: &Elem) -> Option<u32> {
     e.elems().find(|h| h.local().starts_with("nv"))?.child("cNvPr")?.attr("id")?.parse().ok()
 }
 /// Absolute place of every shape with a `cNvPr id`, inside groups too (group rotation is not
@@ -152,15 +158,10 @@ fn boxes_by_cnv(t: &Elem) -> HashMap<u32, Xf> {
     m
 }
 /// Glued ends of a connector: (`stCxn`, `endCxn`) as (`cNvPr id`, site).
-fn joins_of(e: &Elem) -> [Option<(u32, u8)>; 2] {
-    let c = e.child("nvCxnSpPr").and_then(|n| n.child("cNvCxnSpPr"));
+fn joins_of(e: &Elem, sites: &label::Sites) -> [Option<(u32, u8)>; 2] {
     let own = glue::joins_attr(e);
-    [("stCxn", own[0]), ("endCxn", own[1])].map(|(k, own)| {
-        let u = c?.child(k)?;
-        // Other sites of other shapes are taken as a side.
-        let idx: u8 = u.attr("idx").and_then(|i| i.parse().ok()).unwrap_or(0) % 4;
-        Some((u.attr("id")?.parse().ok()?, idx + 4 * own))
-    })
+    let [a, b] = label::glued(e, sites);
+    [a.map(|u| (u.0, u.1 + 4 * own[0])), b.map(|u| (u.0, u.1 + 4 * own[1]))]
 }
 /// Site of `g` closest to `p`.
 fn nearest_site(g: &Xf, p: (f32, f32)) -> u8 {
@@ -173,29 +174,78 @@ fn nearest_site(g: &Xf, p: (f32, f32)) -> u8 {
     }).unwrap_or(0)
 }
 
-/// Moves the glued ends of every connector of a slide to their shapes, choosing on each
-/// shape the site that faces the other end. A shape that is gone ungLues that end.
+/// Moves the glued ends of the connectors of a slide whose shapes have moved, choosing on each
+/// shape the site that faces the other end unless the side is kept. A shape that is gone lets go
+/// of that end.
 pub(crate) fn reconnect(a: &mut Tree) {
+    reconnect_all_of(a, &[]);
+}
+/// Where the file says that the ends of a connector are: some shapes have sites that are not in
+/// the middle of a side.
+fn true_site(c: &Elem, end: usize, g: &Xf, sites: &[(f64, f64)]) -> Option<(f32, f32)> {
+    let u = c.child("nvCxnSpPr")?.child("cNvCxnSpPr")?.child(["stCxn", "endCxn"][end])?;
+    let (x, y) = *sites.get(u.attr("idx")?.parse::<usize>().ok()?)?;
+    let (x, y) = (if g.fh { 1. - x } else { x } as f32, if g.fv { 1. - y } else { y } as f32);
+    Some(g.rotated((g.x + x * g.w, g.y + y * g.h)))
+}
+/// The same, and those of `fresh` in any case.
+fn reconnect_all_of(a: &mut Tree, fresh: &[u32]) {
     let Some(t) = scoped(a) else { return };
     // Those out of the group being edited are still there.
     let bboxes = boxes_by_cnv(tree_of(&a.root).unwrap_or(t));
     let glue: HashMap<u32, Vec<(f32, f32)>> = t.elems().filter_map(|e| Some((cnv(e)?, glue::glue_of(e)))).filter(|g| !g.1.is_empty()).collect();
-    let mut changes = vec![];
-    for c in t.elems().filter(|e| e.is("cxnSp")) {
-        let u = joins_of(c);
+    let own_sites = label::sites_of(&a.root);
+    let (mut changes, mut shifted) = (vec![], vec![]);
+    for c in t.elems().filter(|e| matches!(e.local(), "cxnSp" | "sp")) {
+        let u = joins_of(c, &own_sites);
         if u.iter().all(Option::is_none) {
             continue;
         }
         let Some(g) = xf_of(c) else { continue };
         let [mut p0, mut p1] = g.ends();
         let targets = u.map(|x| x.and_then(|(id, _)| bboxes.get(&id).copied().map(|g| (id, g))));
+        // Nothing it is glued to has moved, or both together: it goes as it did.
+        if !fresh.contains(&c.id) && (0..2).all(|k| u[k].is_none() || targets[k].is_some()) {
+            let moved = |k: usize, p: (f32, f32)| {
+                let ((id, g), at) = (targets[k]?, u[k]?.1);
+                let by = |q: (f32, f32)| (q.0 - p.0, q.1 - p.1);
+                let own = glue.get(&id).and_then(|v| Some(g.site(at, v)?.0));
+                if at >= 4 && at < glue::FIXED && own.is_none() {
+                    // That point is gone.
+                    return Some([(f32::NAN, 0.); 2]);
+                }
+                let side = by(own.unwrap_or_else(|| g.position(at % 4)));
+                Some([side, own_sites.get(&id).and_then(|s| true_site(c, k, &g, s)).map_or(side, by)])
+            };
+            let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.1 && (a.1 - b.1).abs() < 0.1;
+            let (d0, d1) = (moved(0, p0), moved(1, p1));
+            let free = |d: Option<[(f32, f32); 2]>| d.is_none_or(|d| d.iter().any(|d| near(*d, (0., 0.))));
+            if free(d0) && free(d1) {
+                continue;
+            }
+            if let (Some(d0), Some(d1)) = (d0, d1) {
+                if let Some(by) = d0.into_iter().find(|a| d1.iter().any(|b| near(*a, *b))) {
+                    shifted.push((c.id, Xf { x: g.x + by.0, y: g.y + by.1, ..g }));
+                    continue;
+                }
+            }
+        }
+        let kind = connector::preset_of(c).and_then(|p| connector::ConnectorKind::of_preset(&p)).unwrap_or_default();
+        // Glued to the same side of both, which is never the nearest: somebody wanted it so.
+        // The sides as they are seen, with their shapes turned.
+        let seen = |ends: [Option<(u32, u8)>; 2]| [0, 1].map(|k| Some(targets[k]?.1.seen(ends[k]?.1)));
+        let round = connector::same_side(seen(u)).filter(|_| kind != connector::ConnectorKind::Straight && targets.iter().all(Option::is_some));
         // First guess each end from the other shape's centre (or the free end).
         let scan = |k: usize, p: (f32, f32)| targets[k].map_or(p, |(_, g)| g.center());
         // The one of its own it was put on, or the side that faces `p`.
         let place = |end: usize, id: u32, g: &Xf, p: (f32, f32)| {
+            // A side chosen by hand is kept.
+            if let Some((_, k)) = u[end].filter(|x| x.1 >= glue::FIXED) {
+                return (g.position(k % 4), k);
+            }
             let own = u[end].and_then(|x| g.site(x.1, glue.get(&id)?));
             own.unwrap_or_else(|| {
-                let k = nearest_site(g, p);
+                let k = u[end].filter(|_| round.is_some()).map_or_else(|| nearest_site(g, p), |x| x.1 % 4);
                 (g.position(k), k)
             })
         };
@@ -217,36 +267,40 @@ pub(crate) fn reconnect(a: &mut Tree) {
             p0 = p;
             positions[0] = Some((id, k));
         }
-        let kind = connector::preset_of(c).and_then(|p| connector::ConnectorKind::of_preset(&p)).unwrap_or_default();
-        let routed = connector::route(kind, p0, p1, positions[0].map(|s| s.1), positions[1].map(|s| s.1));
-        changes.push((c.id, routed, positions));
+        let sites = seen(positions);
+        let (mut g, prst) = connector::route(kind, p0, p1, sites[0], sites[1]);
+        let mut bend = None;
+        if let Some(side) = connector::same_side(sites).filter(|_| kind != connector::ConnectorKind::Straight) {
+            let (box_, v) = connector::around(kind, p0, p1, side, connector::out_of(c, side));
+            (g, bend) = (box_, Some(v));
+        }
+        changes.push((c.id, (g, prst, bend), positions));
     }
-    if changes.is_empty() {
+    if changes.is_empty() && shifted.is_empty() {
         return;
     }
     let pa = prefix(&mut a.root, A, "a");
+    for (id, g) in shifted {
+        let Some(mut f) = scoped(a).and_then(|t| t.elems().find(|e| e.id == id)).cloned() else { continue };
+        set_xf(a, &mut f, g, &pa);
+        label::place(&mut f);
+        if let Some(d) = scoped_mut(a).and_then(|t| t.elems_mut().find(|e| e.id == id)) {
+            *d = f;
+        }
+    }
     let pp = a.root.prefix().to_string();
-    for (id, (g, prst), positions) in changes {
+    for (id, (g, prst, bend), positions) in changes {
         let Some(mut f) = scoped(a).and_then(|t| t.elems().find(|e| e.id == id)).cloned() else { continue };
         if connector::preset_of(&f).is_some_and(|p| p != prst && !matches!(p.as_str(), "line" | "straightConnector1")) {
             connector::set_preset(&mut f, &prst);
         }
         set_xf(a, &mut f, g, &pa);
-        if let Some(c) = f.child_mut("nvCxnSpPr").and_then(|n| n.child_mut("cNvCxnSpPr")) {
-            for (k, s) in ["stCxn", "endCxn"].into_iter().zip(positions) {
-                match (s, c.child_mut(k)) {
-                    (Some((cid, idx)), Some(e)) => {
-                        e.set_attr("id", &cid.to_string());
-                        e.set_attr("idx", &(idx % 4).to_string());
-                    }
-                    (None, _) => {
-                        c.remove(k);
-                    }
-                    _ => {}
-                }
-            }
+        if let Some(v) = bend {
+            connector::set_bend(a, &mut f, v, &pa);
         }
-        glue::set_joins(a, &mut f, positions.map(|p| p.map_or(0, |p| p.1 / 4)), &pp);
+        label::glue_ends(a, &mut f, positions.map(|p| p.map(|(id, k)| (id, k % 4))), &own_sites, &pa, &pp);
+        label::place(&mut f);
+        glue::set_joins(a, &mut f, positions.map(|p| p.map_or(glue::FIXED / 4, |p| p.1 / 4)), &pp);
         if let Some(d) = scoped_mut(a).and_then(|t| t.elems_mut().find(|e| e.id == id)) {
             *d = f;
         }
@@ -359,7 +413,8 @@ impl Editor {
         let cnvs = self.cnv_of(i, &ids)?;
         let mut k = cnvs.into_iter();
         let glue: Vec<Option<(u32, u8)>> = joins.iter().map(|u| u.and_then(|u| Some((k.next().flatten()?, u.position % 4)))).collect();
-        let own: Vec<String> = joins.iter().map(|u| u.map_or(0, |u| u.position / 4)).map(|k| if k == 0 { String::new() } else { k.to_string() }).collect();
+        let own = [0, 1].map(|k| joins[k].map_or(glue::FIXED / 4, |u| u.position / 4));
+        let sites = label::sites_of(&self.xml(i)?.0.root);
         let connector = glue.iter().any(Option::is_some);
         let g = Xf::from_ends(a, b);
         let arrowheads = arrowheads.map(|p| ARROWHEADS.iter().find(|x| x.1 == p).map_or("none", |x| x.1));
@@ -369,6 +424,7 @@ impl Editor {
                 let mut c = String::new();
                 for (k, u) in ["stCxn", "endCxn"].iter().zip(&glue) {
                     if let Some((id, idx)) = u {
+                        let idx = sites.get(id).map_or(*idx as usize, |s| ooxml::shapes::site_of_side(s, *idx));
                         c += &format!("<{a}:{k} id=\"{id}\" idx=\"{idx}\"/>");
                     }
                 }
@@ -378,11 +434,17 @@ impl Editor {
                         ln += &format!("<{a}:{k} type=\"{t}\" w=\"lg\" len=\"lg\"/>");
                     }
                 }
-                let own = if own.iter().all(String::is_empty) { format!("<{p}:nvPr/>") } else { format!("<{p}:nvPr><{p}:extLst><{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" joins=\"{1}\"/></{p}:ext></{p}:extLst></{p}:nvPr>", page::ODF_URI, own.join(",")) };
+                let own = match glue::joins_text(own) {
+                    t if t.is_empty() => format!("<{p}:nvPr/>"),
+                    t => format!("<{p}:nvPr><{p}:extLst><{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\"{t}/></{p}:ext></{p}:extLst></{p}:nvPr>", page::ODF_URI),
+                };
                 let (name, geo) = if connector || geo.is_some() { ("Conector", geo.unwrap_or("straightConnector1")) } else if arrowheads.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
                 Ok(format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr>{c}</{p}:cNvCxnSpPr>{own}</{p}:nvCxnSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom><{a}:ln w=\"19050\">{ln}</{a}:ln></{p}:spPr>{}</{p}:cxnSp>", xfrm_txt(a, g), style(p, a, 1, 0, "tx1")))
             },
-            reconnect,
+            |x| {
+                let last = scoped(x).and_then(|t| t.elems().filter(|e| e.is("cxnSp")).last()).map(|e| e.id);
+                reconnect_all_of(x, last.as_slice());
+            },
         )
     }
     /// Moves the ends of a line. `joins`: what each end is glued to now (`None`, free).
@@ -390,6 +452,7 @@ impl Editor {
         if !valid(a) || !valid(b) {
             return Err("ese sitio no vale".into());
         }
+        self.free(i, &[id])?;
         let ids: Vec<u32> = joins.iter().flatten().map(|u| u.shape).collect();
         let cnvs = self.cnv_of(i, &ids)?;
         let mut k = cnvs.into_iter();
@@ -402,35 +465,18 @@ impl Editor {
                 return Err("no es una línea".into());
             }
             set_xf(&mut x.0, &mut f, Xf::from_ends(a, b), &pa);
-            if f.is("cxnSp") {
-                let pre = f.prefix().to_string();
-                let nv = f.child("nvCxnSpPr").is_some();
-                if nv {
-                    if f.child("nvCxnSpPr").and_then(|n| n.child("cNvCxnSpPr")).is_none() {
-                        let c = x.0.new(&format!("{pre}{}cNvCxnSpPr", if pre.is_empty() { "" } else { ":" }));
-                        insert(f.child_mut("nvCxnSpPr").expect("nv"), c, &["cNvPr", "cNvCxnSpPr", "nvPr"]);
-                    }
-                    let mut new_ones = vec![];
-                    for (k, u) in ["stCxn", "endCxn"].iter().zip(&glue) {
-                        if let Some((cid, idx)) = u {
-                            let mut el = x.0.new(&format!("{pa}:{k}"));
-                            el.set_attr("id", &cid.to_string());
-                            el.set_attr("idx", &idx.to_string());
-                            new_ones.push(el);
-                        }
-                    }
-                    let c = f.child_mut("nvCxnSpPr").and_then(|n| n.child_mut("cNvCxnSpPr")).expect("cNvCxnSpPr");
-                    c.remove("stCxn");
-                    c.remove("endCxn");
-                    for el in new_ones {
-                        insert(c, el, &["cxnSpLocks", "stCxn", "endCxn", "extLst"]);
-                    }
-                }
-            }
             let pp = x.0.root.prefix().to_string();
-            glue::set_joins(&mut x.0, &mut f, joins.map(|u| u.map_or(0, |u| u.position / 4)), &pp);
+            if label::is_connector(&f) {
+                let sites = label::sites_of(&x.0.root);
+                // Round the shapes no more, or now.
+                if let Some(p) = connector::preset_of(&f).filter(|_| label::glued(&f, &sites) != [glue[0], glue[1]]) {
+                    connector::set_preset(&mut f, &p);
+                }
+                label::glue_ends(&mut x.0, &mut f, [glue[0], glue[1]], &sites, &pa, &pp);
+            }
+            glue::set_joins(&mut x.0, &mut f, joins.map(|u| u.map_or(glue::FIXED / 4, |u| u.position / 4)), &pp);
             *Self::shape_mut(&mut x.0, id)? = f;
-            reconnect(&mut x.0);
+            reconnect_all_of(&mut x.0, &[id]);
             Ok(())
         })
     }
@@ -479,6 +525,7 @@ impl Editor {
     }
     /// Flips shapes horizontally or vertically.
     pub fn flip_shapes(&mut self, i: usize, ids: &[u32], horizontal: bool) -> R<()> {
+        self.free(i, ids)?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -565,6 +612,7 @@ impl Editor {
         if shapes.len() < 2 {
             return Err("para agrupar hacen falta dos formas o más".into());
         }
+        self.free(i, &shapes.iter().map(|s| s.0).collect::<Vec<_>>())?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pp = x.0.root.prefix().to_string();
@@ -621,6 +669,7 @@ impl Editor {
     }
     /// Takes the shapes out of a group, where the group showed them. Returns them.
     pub fn ungroup(&mut self, i: usize, id: u32) -> R<Vec<u32>> {
+        self.free(i, &[id])?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -647,7 +696,7 @@ impl Editor {
         let Ok(x) = self.xml(i) else { return [None, None] };
         let Some(t) = scoped(&x.0) else { return [None, None] };
         let Some(c) = t.elems().find(|e| e.id == id) else { return [None, None] };
-        joins_of(c).map(|u| {
+        joins_of(c, &label::sites_of(&x.0.root)).map(|u| {
             let (cid, position) = u?;
             let shape = t.elems().find(|e| cnv(e) == Some(cid))?.id;
             Some(Union { shape, position })
@@ -659,7 +708,7 @@ impl Editor {
 #[path = "stroke_tests.rs"]
 mod tests;
 #[path = "connector.rs"]
-mod connector;
+pub(super) mod connector;
 pub use connector::ConnectorKind;
 #[path = "fill.rs"]
 mod fill;

@@ -68,7 +68,7 @@ pub(crate) fn a1_row(t: &str) -> Option<(u32, bool)> {
         return None;
     }
     let n: u32 = r.parse().ok()?;
-    (1..=MAX_ROWS).contains(&n).then_some((n - 1, r.len() != t.len()))
+    (1..=MAX_ROWS).contains(&n).then(|| (n - 1, r.len() != t.len()))
 }
 /// Removes the quotes and the `!` from a sheet name.
 pub(crate) fn sheet_name(t: &str) -> String {
@@ -275,8 +275,8 @@ impl<'a> Parser<'a> {
             }
             Token::Op(_) => return None,
             Token::Ident(t) if t.ends_with('!') => {
-                // Another workbook, or several sheets at once.
-                if t.contains(['[', ':']) {
+                // Several sheets at once, or a name of another workbook.
+                if t.contains(['[', ':']) && crate::books::split(&sheet_name(t)).is_none() {
                     return None;
                 }
                 if matches!(self.v.get(self.i), Some(Token::Error(_))) {
@@ -578,5 +578,14 @@ mod dependency_tests {
         for f in ["Hoja2!A1", "'Mi hoja'!A1", "\"a\"&A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "A1:B2:C3", "A1:INDEX(B1:B9,2)", "A1:", ":A1", "ZZZZ1", "A0", "A"] {
             assert!(simple_deps(0, f, false, &mut Deps::default()).is_none(), "{f}");
         }
+    }
+}
+
+#[cfg(test)]
+mod row_tests {
+    #[test]
+    fn there_is_no_row_zero() {
+        assert_eq!(super::a1_row("0"), None);
+        assert_eq!(super::a1_row("$1"), Some((0, true)));
     }
 }

@@ -2,6 +2,7 @@
 //! ODG again keeps it: each shape's ODF-only attributes (its layer, its exact hatch) in an
 //! extension of its `p:nvPr`, and the drawing's layer set in an extension of `p:presentation`.
 //! PowerPoint skips extensions it does not know, so a PPTX written from them stays valid.
+use ooxml::drawing_scale::Scale;
 use super::dom::{xml_escape, El};
 use super::model::Layer;
 use ooxml::xml::Node;
@@ -10,7 +11,7 @@ use ooxml::xml::Node;
 pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`).
-pub const KEYS: [&str; 5] = ["layer", "hatch", "measure", "glue", "joins"];
+pub const KEYS: [&str; 7] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends"];
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).
@@ -22,6 +23,10 @@ pub fn shape_ext(extras: &[(String, String)]) -> String {
     if attrs.is_empty() {
         return String::new();
     }
+    ext(&attrs)
+}
+/// `p:extLst` with some attributes, each after a space.
+pub fn ext(attrs: &str) -> String {
     format!("<p:extLst><p:ext uri=\"{URI}\"><ro:odf xmlns:ro=\"{URI}\"{attrs}/></p:ext></p:extLst>")
 }
 
@@ -37,17 +42,26 @@ pub fn get<'a>(extras: &'a [(String, String)], k: &str) -> Option<&'a str> {
 }
 
 /// `p:extLst` for `p:presentation` with the layer set, or nothing.
-pub fn layers_ext(layers: &[Layer]) -> String {
-    if layers.is_empty() {
+pub fn layers_ext(layers: &[Layer], scale: Scale) -> String {
+    let kept = scale != Scale::default();
+    if layers.is_empty() && !kept {
         return String::new();
     }
     let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8)).collect();
-    format!("<p:extLst><p:ext uri=\"{URI}\"><ro:layers xmlns:ro=\"{URI}\">{v}</ro:layers></p:ext></p:extLst>")
+    let scale = if kept { format!(" scale=\"{}\"", scale.written()) } else { String::new() };
+    format!("<p:extLst><p:ext uri=\"{URI}\"><ro:layers xmlns:ro=\"{URI}\"{scale}>{v}</ro:layers></p:ext></p:extLst>")
 }
 
+fn own_ext(pres: &Node) -> Option<&Node> {
+    pres.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(URI))?.child("layers")
+}
+/// The scale carried in `p:presentation`.
+pub fn read_scale(pres: &Node) -> Scale {
+    own_ext(pres).and_then(|e| Scale::read(e.attr("scale")?)).unwrap_or_default()
+}
 /// The layer set carried in `p:presentation`.
 pub fn read_layers(pres: &Node) -> Vec<Layer> {
-    let Some(e) = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(URI))).and_then(|e| e.child("layers")) else { return vec![] };
+    let Some(e) = own_ext(pres) else { return vec![] };
     let on = |l: &Node, k: &str| l.attr(k) != Some("0");
     e.all_items("layer").take(MAX_LAYERS).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?.chars().take(200).collect(), visible: on(l, "visible"), printable: on(l, "printable"), locked: l.attr("locked") == Some("1") })).collect()
 }
@@ -107,7 +121,7 @@ mod tests {
         assert_eq!(get(&extras, "hatch"), Some("45 0.1cm 2"));
         assert!(shape_ext(&[]).is_empty());
         let layers = vec![Layer { name: "Capa 1".into(), visible: false, printable: true, locked: true }, Layer { name: "layout".into(), visible: true, printable: false, locked: false }];
-        let p = Node::read(format!("<p:presentation xmlns:p=\"p\"><p:sldSz cx=\"1\" cy=\"1\"/>{}</p:presentation>", layers_ext(&layers)).as_bytes()).unwrap();
+        let p = Node::read(format!("<p:presentation xmlns:p=\"p\"><p:sldSz cx=\"1\" cy=\"1\"/>{}</p:presentation>", layers_ext(&layers, Scale::default())).as_bytes()).unwrap();
         assert_eq!(read_layers(&p), layers);
         let set = layer_set_xml(&layers);
         assert!(set.starts_with("<draw:layer-set><draw:layer draw:name=\"layout\" draw:display=\"screen\"/>"), "{set}");

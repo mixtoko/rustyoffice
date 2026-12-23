@@ -1,6 +1,7 @@
 //! Engine side of the Function Wizard: function lists by category and search, splitting a
 //! typed call into its arguments, building it back and computing a formula without writing it.
 //! Everything follows the engine locale (names, separator, decimals).
+use ooxml::light_sort::LightSort as _;
 use crate::catalog::{self, strip_accents, Function};
 use crate::eval::{Ctx, Value};
 use crate::{functions, Workbook, Range};
@@ -29,7 +30,7 @@ pub fn list(category: Option<char>, search: &str, l: Language) -> Vec<&'static F
         };
         v.push((rank, name, f));
     }
-    v.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    v.light_sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
     v.into_iter().map(|x| x.2).collect()
 }
 
@@ -150,7 +151,8 @@ pub fn evaluate(l: &Workbook, sheet: usize, cell: (u32, u32), formula: &str) -> 
         return Err(String::new());
     }
     let h = l.sheets.get(sheet).ok_or_else(String::new)?;
-    let file = functions::from_local_with(t, &|n| l.defined(n))?;
+    let near = l.books.typed(t, &mut |_| Err(String::new()))?;
+    let file = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
     // A range on its own shows its first values, as LibreOffice does in the wizard.
     if let Some(r) = Range::read(&file).filter(|r| (r.f0, r.c0) != (r.f1, r.c1) && !file.contains(['(', '+', '&'])) {
         let target = file.rsplit_once('!').and_then(|(s, _)| l.sheet_index(s.trim_matches('\''))).map_or(&**h, |i| &*l.sheets[i]);

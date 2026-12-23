@@ -2,6 +2,7 @@
 use super::*;
 use super::calc_cells::CellsOp;
 use ::spreadsheet::edit::{Editor, Axis2};
+use ::spreadsheet::merging::{at_stake, Keep};
 use ::spreadsheet::styles::{HAlign, VAlign};
 use ::spreadsheet::{letters, Restyle, Range, Kind, MAX_COLS, MAX_ROWS};
 
@@ -54,6 +55,16 @@ impl App {
     }
     /// Runs a change on the workbook and refreshes what is shown.
     pub(super) fn edit<T>(&mut self, f: impl FnOnce(&mut Editor, &mut SheetView) -> Result<T, String>) -> Option<T> {
+        let mut out = None;
+        self.edit_boxed(Box::new(|e, v| {
+            out = Some(f(e, v)?);
+            Ok(())
+        }));
+        out
+    }
+    /// One copy of the code for the many changes there are.
+    #[allow(clippy::type_complexity)]
+    fn edit_boxed(&mut self, f: Box<dyn FnOnce(&mut Editor, &mut SheetView) -> Result<(), String> + '_>) -> Option<()> {
         if !self.can_edit() {
             return None;
         }
@@ -185,8 +196,14 @@ impl App {
                 self.array_hint(c.sheet, f, col);
                 return false;
             }
+            // Also with nothing changed: the other workbook could not be read before, as when this
+            // one had no folder yet.
+            self.read_typed_books(&text);
             if !same {
                 self.grow_columns(&[Range::single(f, col)]);
+                if text.starts_with('=') && self.sheet_view().is_some_and(|v| v.workbook.is_circular(c.sheet, f, col)) {
+                    self.notify("La fórmula depende de su propia celda (referencia circular) y no se puede calcular");
+                }
             }
         }
         self.mark();
@@ -345,6 +362,10 @@ impl App {
             v.selected = Some(i);
             if times == 2 && self.on_shape() {
                 self.edit_shape();
+                return Some(Drag::No);
+            }
+            if times == 2 && self.chosen_slicer().is_some() {
+                self.open_slicer_settings();
                 return Some(Drag::No);
             }
             return Some(Drag::Object { i, size });
@@ -517,10 +538,15 @@ impl App {
         }
     }
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
-    fn grow_columns(&mut self, r: &[Range]) {
+    pub(super) fn grow_columns(&mut self, r: &[Range]) {
         let mut f = std::mem::take(&mut self.fonts);
-        let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).filter(|x| !x.1.is_empty()).collect()).unwrap_or_default();
+        let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).collect()).unwrap_or_default();
         self.fonts = f;
+        self.widen(v);
+    }
+    /// Gives those columns of those sheets their width, as part of the last change.
+    pub(super) fn widen(&mut self, mut v: Vec<(usize, Vec<(u32, u32, f32)>)>) {
+        v.retain(|x| !x.1.is_empty());
         if v.is_empty() {
             return;
         }
@@ -541,7 +567,7 @@ impl App {
         if a == Action::Image {
             return self.request_sheet_image();
         }
-        if matches!(a, Action::Merge | Action::Sort(_) | Action::SortNow(..) | Action::Chart(_)) && self.several() {
+        if matches!(a, Action::Merge | Action::MergeNow(_) | Action::Sort(_) | Action::SortNow(..)) && self.several() {
             return None;
         }
         let (sheet, r, (f, c)) = self.active()?;
@@ -592,7 +618,22 @@ impl App {
                 });
             }
             Action::Merge => {
-                self.edit_group(|e, l, i| e.merge(l, i, r));
+                let v = self.sheet_view()?;
+                let several = v.chosen_sheets().iter().any(|i| v.workbook.sheets.get(*i).is_some_and(|h| at_stake(h, r) > 0));
+                if several && self.can_edit() {
+                    self.prompt = Some(file::Prompt {
+                        de: Some(self.tabs[self.current].id),
+                        text: "Varias de esas celdas tienen datos".into(),
+                        detail: "Al combinarlas queda una sola celda.".into(),
+                        buttons: vec![("Dejar solo el primero", Action::MergeNow(false)), ("Juntar los textos", Action::MergeNow(true)), ("Cancelar", Action::Cancelled)],
+                    });
+                    return None;
+                }
+                let on = h.merged.iter().any(|m| ::spreadsheet::areas::inside(*m, r));
+                self.edit_group(|e, l, i| if on { e.merge(l, i, r) } else { e.merge_keeping(l, i, r, Keep::First) });
+            }
+            Action::MergeNow(all) => {
+                self.edit_group(|e, l, i| e.merge_keeping(l, i, r, if all { Keep::Joined } else { Keep::First }));
             }
             Action::Backspace => {
                 let ranges = self.ranges();
@@ -615,7 +656,7 @@ impl App {
                 }
                 let (axis, en) = (if rows { Axis2::Rows } else { Axis2::Columns }, if d == 2 { en + n } else { en });
                 self.internal = None;
-                self.edit_group(|e, l, i| e.insert(l, i, axis, en, n as i64));
+                self.edit_group(|e, l, i| e.insert_formatted(l, i, axis, en, n));
             }
             Action::Hide(rows, hidden) => {
                 self.hide_spans(rows, hidden);
@@ -638,13 +679,20 @@ impl App {
                 }
                 self.edit(|e, v| e.sort(&mut v.workbook, sheet, z, c, desc));
             }
+            // One of a pivot table goes with it, and leaves its totals out.
+            Action::Chart(kind) if ::spreadsheet::pivot_charts::suits(kind as usize) && self.on_pivot().is_some() => self.pivot_chart(kind, false),
             Action::Chart(kind) => {
                 // With a single cell, all the data around it.
-                let z = if (r.f0, r.c0) == (r.f1, r.c1) { whole_block(&h, f, c) } else { r };
-                let i = self.edit(|e, v| e.insert_chart(&mut v.workbook, sheet, z, kind as usize))?;
+                let z = match self.ranges() {
+                    v if v.len() > 1 => v,
+                    _ if (r.f0, r.c0) == (r.f1, r.c1) => vec![whole_block(&h, f, c)],
+                    _ => vec![r],
+                };
+                let i = self.edit(|e, v| e.insert_chart_of(&mut v.workbook, sheet, &z, kind as usize))?;
                 let v = self.sheet_view()?;
                 v.reveal_object(i);
                 v.selected = Some(i);
+                self.tell_repeated_slices(i);
             }
             Action::RemoveObject => {
                 let i = self.sheet_view()?.selected?;
@@ -690,6 +738,9 @@ impl App {
     /// Keys specific to a sheet. Returns whether it was one of them.
     pub(super) fn sheet_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         let Some((sheet, r, (_, c))) = self.active() else { return false };
+        if self.control_key(k, m) {
+            return true;
+        }
         if let Some(i) = self.sheet_view().and_then(|v| v.selected) {
             let d = match k {
                 Key::Delete | Key::Backspace => {
@@ -865,14 +916,21 @@ impl App {
             v.extend(self.writer_context());
             return self.open_menu(x, y, v);
         }
+        if self.control_menu(x, y) {
+            return;
+        }
         // The menu opens at the mouse; the sheet is asked where it has it.
         let (sx, rtl) = (self.sheet_x(x, y), self.sheet_rtl());
         let Some(vh) = self.sheet_view() else { return };
         if let Some((i, _)) = vh.object_at(sx, y) {
             vh.selected = Some(i);
-            let mut v = self.object_options(i);
+            v.push(rule());
+            v.extend(self.object_options(i));
             if self.on_shape() {
                 v.push(op("Editar la forma…", "", Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::EditShape))));
+            }
+            if self.chosen_slicer().is_some() {
+                v.push(super::slicers::settings_entry());
             }
             v.push(op("Eliminar", "Supr", Action::RemoveObject));
             return self.open_menu(x, y, v);
@@ -934,28 +992,39 @@ impl App {
         let only_look = a.is_empty() && !look.empty();
         let Some(master) = self.master() else { return };
         let Some(v) = self.sheet_view() else { return };
-        let Some(h) = v.sheet() else { return };
-        let sheet = v.idx;
+        // One in another sheet is seen before it is changed.
+        if !all && !v.matches.is_empty() && !v.is_here() {
+            v.next(1);
+            return;
+        }
         let positions: Vec<_> = if all { v.matches.clone() } else { v.matches.get(v.which).copied().into_iter().collect() };
         let total = positions.len();
-        let new_items: Vec<_> = positions
-            .into_iter()
-            .filter(|(f, c)| only_look || !super::arrays::filled(&h, *f, *c))
-            .filter_map(|(f, c)| {
-                if only_look {
-                    return Some((f, c, None));
-                }
-                let t = v.workbook.edit_text(&h, f, c);
-                // With nothing written to look for, all of the cell.
-                let (n, k) = if master.no_text() { (a.clone(), 1) } else { master.replace(&t, &a) };
-                // In a text with several formats, only its pieces change.
-                let pieces = h.cell(f, c).filter(|_| !master.no_text()).and_then(|x| v.workbook.rich_runs(x)).map(|_| (master.replacements(&t, &a), t.clone()));
-                (n != t || k > 0 && !look.empty()).then(|| (f, c, (n != t).then_some((n, pieces))))
-            })
-            .collect();
-        let n = new_items.len();
+        let item = |i: usize, f: u32, c: u32| -> Option<super::rich_text::Replaced> {
+            let h = v.workbook.sheets.get(i)?;
+            if only_look {
+                return Some((f, c, None));
+            }
+            if super::arrays::filled(h, f, c) {
+                return None;
+            }
+            let t = v.workbook.edit_text(h, f, c);
+            // With nothing written to look for, all of the cell.
+            let (n, k) = if master.no_text() { (a.clone(), 1) } else { master.replace(&t, &a) };
+            // In a text with several formats, only its pieces change.
+            let pieces = h.cell(f, c).filter(|_| !master.no_text()).and_then(|x| v.workbook.rich_runs(x)).map(|_| (master.replacements(&t, &a), t.clone()));
+            (n != t || k > 0 && !look.empty()).then(|| (f, c, (n != t).then_some((n, pieces))))
+        };
+        // All the sheets change in one step.
+        let mut new_items: std::collections::BTreeMap<usize, Vec<_>> = Default::default();
+        for (i, f, c) in positions {
+            if let Some(x) = item(i, f, c) {
+                new_items.entry(i).or_default().push(x);
+            }
+        }
+        let sheets: Vec<usize> = new_items.keys().copied().collect();
+        let n = new_items.values().map(Vec::len).sum::<usize>();
         let place = v.matches.get(v.which).copied();
-        if n > 0 && self.edit(|e, v| super::rich_text::replaced(e, v, sheet, new_items, &look)).is_none() {
+        if n > 0 && self.edit(|e, v| e.on_sheets(&mut v.workbook, &sheets, &|e, l, i| super::rich_text::replaced(e, l, i, new_items.get(&i).cloned().unwrap_or_default(), &look))).is_none() {
             return;
         }
         if n < total {
@@ -976,22 +1045,28 @@ impl App {
     fn autosum(&mut self, r: Range, (f, c): (u32, u32)) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let num = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind == Kind::Num);
-        if (r.f0, r.c0) != (r.f1, r.c1) && r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 {
-            // A total below each selected column.
+        let single = (r.f0, r.c0) == (r.f1, r.c1) || h.merged_at(f, c) == Some(r);
+        if !single && r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 {
             let sum = local_sum();
-            let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("={sum}({})", Range { c0: c, c1: c, ..r }.a1()))).collect();
-            self.edit_group(|e, l, i| e.write(l, i, v.clone()));
+            let v: Vec<_> = totals(&h, r).into_iter().map(|(f, c, z)| (f, c, format!("={sum}({})", z.a1()))).collect();
+            if !v.is_empty() {
+                self.edit_group(|e, l, i| e.write(l, i, v.clone()));
+            }
             return;
         }
-        let mut a = f;
-        while a > 0 && num(a - 1, c) {
-            a -= 1;
-        }
-        let mut b = c;
-        while b > 0 && num(f, b - 1) {
-            b -= 1;
-        }
-        let t = if a < f { Range { f0: a, c0: c, f1: f - 1, c1: c }.a1() } else if b < c { Range { f0: f, c0: b, f1: f, c1: c - 1 }.a1() } else { String::new() };
+        let blank = |f: u32, c: u32| h.cell(f, c).is_none_or(|x| x.kind == Kind::Blank);
+        let t = above(&h, f, c).or_else(|| {
+            let mut e = c;
+            while e > 0 && blank(f, e - 1) {
+                e -= 1;
+            }
+            let mut b = e;
+            while b > 0 && num(f, b - 1) {
+                b -= 1;
+            }
+            (b < e).then(|| Range { f0: f, c0: b, f1: f, c1: c - 1 })
+        });
+        let t = t.map_or(String::new(), |t| t.a1());
         if self.start_cell(Some(&format!("={}({t})", local_sum()))) {
             if let Some(e) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
                 let n = e.field.text.len() - 1;
@@ -999,6 +1074,49 @@ impl App {
             }
         }
     }
+}
+
+/// The numbers over a cell, down to it: blank cells between them and the cell are skipped.
+fn above(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Range> {
+    let kind = |f: u32| h.cell(f, c).map_or(Kind::Blank, |x| x.kind);
+    let mut e = f;
+    while e > 0 && kind(e - 1) == Kind::Blank {
+        e -= 1;
+    }
+    let mut a = e;
+    while a > 0 && kind(a - 1) == Kind::Num {
+        a -= 1;
+    }
+    (a < e).then(|| Range { f0: a, c0: c, f1: f - 1, c1: c })
+}
+/// Where the totals of a selection go and what each one adds: in the last row if it is blank,
+/// and otherwise in the first blank one below. Columns without numbers have none. If the last
+/// column is blank, the rows are added there, and with both blank, everything.
+fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Range)> {
+    let blank = |f: u32| h.in_range(Range { f0: f, f1: f, ..r }).all(|x| x.1.kind == Kind::Blank);
+    if r.c0 < r.c1 && h.in_range(Range { c0: r.c1, ..r }).all(|x| x.1.kind == Kind::Blank) {
+        let data = Range { c1: r.c1 - 1, ..r };
+        let mut rows: Vec<u32> = h.in_range(data).filter(|x| x.1.kind == Kind::Num).map(|x| x.0).collect();
+        rows.dedup();
+        if !rows.is_empty() {
+            let across = |f: u32| (f, r.c1, Range { f0: f, f1: f, ..data });
+            let mut v: Vec<_> = rows.into_iter().map(across).collect();
+            if r.f0 < r.f1 && blank(r.f1) {
+                v.extend(totals(h, data));
+                v.push(across(r.f1));
+            }
+            return v;
+        }
+    }
+    if r.f0 == r.f1 && blank(r.f0) {
+        return (r.c0..=r.c1).filter_map(|c| Some((r.f0, c, above(h, r.f0, c)?))).collect();
+    }
+    let (end, at) = if r.f0 < r.f1 && blank(r.f1) { (r.f1 - 1, Some(r.f1)) } else { (r.f1, (r.f1 + 1..MAX_ROWS).find(|f| blank(*f))) };
+    let Some(at) = at else { return vec![] };
+    let mut with: Vec<u32> = h.in_range(Range { f1: end, ..r }).filter(|x| x.1.kind == Kind::Num).map(|x| x.1.col as u32).collect();
+    with.sort_unstable();
+    with.dedup();
+    with.into_iter().map(|c| (at, c, Range { f0: r.f0, c0: c, f1: end, c1: c })).collect()
 }
 
 pub(super) const SIZES: [f32; 18] = [6., 8., 9., 10., 11., 12., 14., 16., 18., 20., 22., 24., 28., 32., 36., 48., 60., 72.];

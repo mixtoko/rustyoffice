@@ -1,6 +1,5 @@
 //! Device-independent bitmaps (DIB) of the records, and PNG for the painter.
 use super::{from, u16_, u32_};
-use std::io::Cursor;
 
 /// Most pixels of all the bitmaps of a metafile.
 pub const MAX_PIXELS: usize = 64_000_000;
@@ -60,16 +59,13 @@ impl Bitmap {
 
 /// PNG file of these pixels (four bytes each).
 pub fn png(w: u32, h: u32, px: Vec<u8>, alpha: bool) -> Option<Vec<u8>> {
-    use image::ImageEncoder;
-    let mut o = vec![];
-    let e = image::codecs::png::PngEncoder::new_with_quality(Cursor::new(&mut o), image::codecs::png::CompressionType::Fast, image::codecs::png::FilterType::Up);
+    let write = |px: &[u8], kind| crate::image_write::png_with(px, w, h, kind, image::codecs::png::CompressionType::Fast, image::codecs::png::FilterType::Up);
     if alpha {
-        e.write_image(&px, w, h, image::ExtendedColorType::Rgba8).ok()?;
+        write(&px, image::ExtendedColorType::Rgba8)
     } else {
         let rgb: Vec<u8> = px.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
-        e.write_image(&rgb, w, h, image::ExtendedColorType::Rgb8).ok()?;
+        write(&rgb, image::ExtendedColorType::Rgb8)
     }
-    Some(o)
 }
 
 /// Bytes the header and the palette take, when the pixels come right after them.

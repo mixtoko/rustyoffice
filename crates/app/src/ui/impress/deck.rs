@@ -24,6 +24,8 @@ const NAMES: u8 = 15;
 pub(in crate::ui) enum DeckCmd {
     /// Asks for a presentation to take slides from.
     Import,
+    /// Asks for a drawing or PDF to take pages from.
+    Pages,
     /// Asks for the pictures of an album.
     Album,
     Summary,
@@ -48,6 +50,8 @@ pub(in crate::ui) enum DeckCmd {
     GoTo,
     /// Takes the picked slides to the start or the end.
     MoveTo(bool),
+    /// The picked slides one place back (`true`) or on.
+    MoveOne(bool),
 }
 pub(super) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
@@ -60,6 +64,10 @@ pub(super) fn slide_menu() -> [bar::Choice; 5] {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum FilesFor {
     Slides,
+    /// Pages of another drawing or of a PDF.
+    Pages,
+    /// The design of another presentation.
+    Design,
     Album,
     /// Sheets of another workbook.
     Sheets,
@@ -118,6 +126,10 @@ struct Import {
     design: bool,
     /// The last one touched in the list.
     last: usize,
+    /// They are pages of a drawing.
+    pages: bool,
+    /// What was lost reading the file.
+    warnings: Vec<String>,
 }
 struct Album {
     pictures: Vec<PathBuf>,
@@ -129,6 +141,11 @@ struct Rename {
     i: usize,
 }
 
+/// A file whose slides or pages are brought, with what was lost reading it.
+fn read_import(path: &Path) -> Result<(Editor, Vec<String>), String> {
+    catch_unwind(AssertUnwindSafe(|| crate::formats::read(path).and_then(|x| Ok((Editor::new(x.0)?, x.1))))).unwrap_or_else(|_| Err("no se ha podido leer".into()))
+}
+
 impl App {
     pub(super) fn deck_cmd(&mut self, c: DeckCmd) -> Option<WindowCommand> {
         if let Err(e) = self.prepare_slides() {
@@ -138,6 +155,7 @@ impl App {
         let id = self.tabs.get(self.current)?.id;
         match c {
             DeckCmd::Import => return Some(WindowCommand::Files(id, FilesFor::Slides)),
+            DeckCmd::Pages => return Some(WindowCommand::Files(id, FilesFor::Pages)),
             DeckCmd::Album => return Some(WindowCommand::Files(id, FilesFor::Album)),
             DeckCmd::Summary => {
                 let title = crate::lang::tr("Resumen").to_string();
@@ -184,12 +202,17 @@ impl App {
             DeckCmd::Shapes => self.open_shape_search(),
             DeckCmd::Properties => self.open_slide_properties(),
             DeckCmd::GoTo => self.open_go_to_slide(),
-            DeckCmd::MoveTo(start) => {
+            DeckCmd::MoveTo(back) | DeckCmd::MoveOne(back) => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
                     let p = v.picked();
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    let gap = if start { 0 } else { e.num() };
+                    let gap = match (c, back) {
+                        (DeckCmd::MoveOne(_), true) => p[0].saturating_sub(1),
+                        (DeckCmd::MoveOne(_), false) => p[p.len() - 1] + 2,
+                        (_, true) => 0,
+                        (_, false) => e.num(),
+                    };
                     let at = e.move_slides(&p, gap)?;
                     v.extra.picked = if p.len() > 1 { (at..at + p.len()).collect() } else { vec![] };
                     v.go_to(at)
@@ -290,6 +313,9 @@ impl App {
         if what == FilesFor::Sheets {
             return files.first().map_or((), |f| self.open_sheets_of(f));
         }
+        if what == FilesFor::Link && self.slides().is_none() {
+            return files.into_iter().next().map_or((), |f| self.give_dialog(id, Box::new(f)));
+        }
         if self.slides().is_none() || files.is_empty() {
             return;
         }
@@ -298,6 +324,8 @@ impl App {
             FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Styles => {}
             FilesFor::Slides => self.open_import(&files[0]),
+            FilesFor::Pages => self.read_pages(id, files.into_iter().next().unwrap_or_default()),
+            FilesFor::Design => self.design_from(&files[0]),
             FilesFor::Album => {
                 let mut pictures = files;
                 pictures.truncate(MAX_PICTURES);
@@ -309,20 +337,50 @@ impl App {
         if let Err(e) = self.prepare_slides() {
             return self.notify(e);
         }
-        let read = catch_unwind(AssertUnwindSafe(|| crate::formats::read(path).and_then(|x| Editor::new(x.0)))).unwrap_or_else(|_| Err("no se ha podido leer".into()));
+        let read = read_import(path);
+        self.choose_import(file_name(path), read, false);
+    }
+    /// Asks which slides or pages of a file just read come.
+    fn choose_import(&mut self, name: String, read: Result<(Editor, Vec<String>), String>, pages: bool) {
         match read {
-            Ok(mut from) if from.num() > 0 => {
+            Ok((mut from, warnings)) if from.num() > 0 => {
                 let titles = (0..from.num()).map(|i| from.title(i)).collect();
                 let at = self.slides().map_or(0, |v| if v.in_master() { v.num() } else { v.current + 1 });
                 let all = write_range(&(0..from.num()).collect::<Vec<_>>());
-                self.open_dialog(Box::new(Import { from, name: file_name(path), titles, at, design: true, last: 0 }), vec![(RANGE, all)], RANGE);
+                self.open_dialog(Box::new(Import { from, name, titles, at, design: true, last: 0, pages, warnings }), vec![(RANGE, all)], RANGE);
             }
-            Ok(_) => self.notify("Esa presentación no tiene diapositivas"),
+            Ok(_) => self.notify(if pages { "Ese archivo no tiene páginas" } else { "Esa presentación no tiene diapositivas" }),
             Err(e) => {
                 let e = e.strip_prefix(crate::formats::FOREIGN).unwrap_or(&e).to_string();
                 self.notify(trf!("No se puede importar: {}", e));
             }
         }
+    }
+    /// Reads a drawing or PDF to take pages from; a long one takes its time.
+    fn read_pages(&mut self, id: u64, path: PathBuf) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        self.notify("Leyendo el archivo…");
+        let em = self.sender.clone();
+        std::thread::spawn(move || {
+            let read = read_import(&path);
+            em(Event::Pages(id, file_name(&path), Box::new(read)));
+        });
+    }
+    /// The file `read_pages` was reading.
+    pub(in crate::ui) fn pages_read(&mut self, id: u64, name: String, read: Result<(Editor, Vec<String>), String>) {
+        let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
+        self.tabs[i].note = None;
+        // Something else was started meanwhile: a dialog does not come up over it.
+        if i != self.current || self.dialog.is_some() {
+            self.tabs[i].note = Some("El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas".into());
+            return;
+        }
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        self.choose_import(name, read, true);
     }
     /// The slides picked, to paste them in another window.
     pub(super) fn slides_out(&mut self) -> Option<Vec<u8>> {
@@ -342,13 +400,15 @@ impl App {
     /// Slides copied here or in another window, after the one in view. `None` if it is not that.
     pub(super) fn paste_slides_from(&mut self, b: &[u8]) -> Option<bool> {
         let b = b.strip_prefix(MAGIC)?;
+        // "Without format": with the design of this presentation.
+        let design = !std::mem::take(&mut self.values_only);
         let r = self.with_slides(|v, _| {
             let at = if v.in_master() { v.num() } else { v.current + 1 };
-            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let e = v.editor_for_import().ok_or("no se puede editar")?;
             let made = catch_unwind(AssertUnwindSafe(|| {
                 let mut from = Editor::new(b.to_vec())?;
                 let all: Vec<usize> = (0..from.num()).collect();
-                e.import_slides(&mut from, &all, at, true)
+                e.import_slides(&mut from, &all, at, design)
             }))
             .unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
             v.show_new(made);
@@ -375,22 +435,22 @@ fn read_picture(path: &Path, f: &mut Fonts) -> Result<AlbumPicture, String> {
 
 impl Content for Import {
     fn title(&self) -> String {
-        "Importar diapositivas".into()
+        if self.pages { "Insertar páginas" } else { "Importar diapositivas" }.into()
     }
     fn width(&self) -> f32 {
         560.
     }
     fn button(&self) -> Option<&'static str> {
-        Some("Importar")
+        Some(if self.pages { "Insertar" } else { "Importar" })
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let picked = parse_range(d.text(RANGE), self.titles.len()).unwrap_or_default();
-        let options = self.titles.iter().enumerate().map(|(k, t)| format!("{}{}. {}", if picked.contains(&k) { "✓ " } else { "     " }, k + 1, if t.is_empty() { crate::lang::tr("Sin título") } else { t })).collect();
+        let options = self.titles.iter().enumerate().map(|(k, t)| format!("{}{}. {}", if picked.contains(&k) { "✓ " } else { "     " }, k + 1, if !t.is_empty() { t } else if self.pages { crate::lang::tr("Página") } else { crate::lang::tr("Sin título") })).collect();
         vec![
             vec![Control::Muted(self.name.clone())],
             vec![Control::List { id: LIST, width: 528., rows: 11, options, selected: self.last }],
-            vec![Control::Label("Diapositivas".into()), Control::TextField { id: RANGE, width: 220. }, Control::Muted(trf!("{} de {}", picked.len(), self.titles.len()))],
-            vec![Control::Checkbox { id: DESIGN, text: "Conservar su diseño".into(), on: self.design }],
+            vec![Control::Label(if self.pages { "Páginas" } else { "Diapositivas" }.into()), Control::TextField { id: RANGE, width: 220. }, Control::Muted(trf!("{} de {}", picked.len(), self.titles.len()))],
+            if self.pages { vec![] } else { vec![Control::Checkbox { id: DESIGN, text: "Conservar su diseño".into(), on: self.design }] },
         ]
     }
     fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
@@ -415,17 +475,25 @@ impl Content for Import {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let p = parse_range(d.text(RANGE), self.titles.len()).ok_or_else(|| trf!("Escribe números del 1 al {}, como «1-3, 5»", self.titles.len()))?;
         if p.is_empty() {
-            return Err("Elige alguna diapositiva".into());
+            return Err(if self.pages { "Elige alguna página" } else { "Elige alguna diapositiva" }.into());
         }
         let (at, design) = (self.at, self.design);
         let from = &mut self.from;
         app.with_slides(|v, _| {
-            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let e = v.editor_for_import().ok_or("no se puede editar")?;
             let made = catch_unwind(AssertUnwindSafe(|| e.import_slides(from, &p, at, design))).unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
             v.show_new(made);
             Ok(())
         })
-        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())?;
+        if let Some(p) = app.tabs.get_mut(app.current) {
+            for w in std::mem::take(&mut self.warnings) {
+                if !p.warnings.contains(&w) {
+                    p.warnings.push(w);
+                }
+            }
+        }
+        Ok(())
     }
 }
 impl Content for Album {
@@ -440,7 +508,7 @@ impl Content for Album {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         vec![
-            vec![Control::Muted(trf!("{} imágenes", self.pictures.len()))],
+            vec![Control::Muted(if self.pictures.len() == 1 { "1 imagen".into() } else { trf!("{} imágenes", self.pictures.len()) })],
             vec![Control::Label("Imágenes en cada diapositiva".into()), Control::Dropdown { id: PER_SLIDE, width: 80., options: ["1", "2", "4"].map(String::from).to_vec(), selected: [1, 2, 4].iter().position(|n| *n == self.per_slide).unwrap_or(0) }],
             vec![Control::Checkbox { id: NAMES, text: "Poner el nombre debajo".into(), on: self.names }],
         ]

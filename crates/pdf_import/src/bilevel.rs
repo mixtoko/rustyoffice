@@ -1,5 +1,6 @@
 //! Black and white pictures of scanned documents: CCITT fax (groups 3 and 4) and JBIG2, to
 //! rows of packed bits as PDF gives them (0 is black).
+use ooxml::light_sort::LightSort;
 use crate::file::File;
 use crate::filters::Codec;
 use crate::object::{Dict, Obj, Stream};
@@ -118,7 +119,7 @@ impl Plan {
             v.push(s);
         }
         // They are decoded in the order of their numbers, not in that of the file.
-        v.sort_by_key(|s| s.number);
+        v.light_sort_by_key(|s| s.number);
         v.iter().all(|s| self.takes_segment(s))
     }
 

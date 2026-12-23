@@ -2,6 +2,20 @@
 use super::*;
 use crate::merge::{xml_fields, instruction, label, FieldView, Origin, Template};
 
+/// Where each run and each simple field of a paragraph starts in its text.
+fn starts(p: &Elem, f: &[Font]) -> HashMap<u32, u32> {
+    let ends: HashMap<u32, u32> = runs(f).filter(|(_, x)| x.id != 0).map(|(a, x)| (x.id, a + x.len)).collect();
+    let (mut at, mut m) = (0, HashMap::new());
+    p.walk(&mut |x| {
+        if let Some(e) = ends.get(&x.id) {
+            at = *e;
+        } else if matches!(x.local(), "r" | "fldSimple") {
+            m.insert(x.id, at);
+        }
+    });
+    m
+}
+
 impl Editor {
     /// Inserts a merge field at the cursor. It shows as «Nombre» until it is merged.
     pub fn insert_merge_field(&mut self, sel: Selection, name: &str) -> R<Selection> {
@@ -61,11 +75,17 @@ impl Editor {
         let mut ahead = 0;
         self.tree.root.walk(&mut |e| {
             let Some(p) = by.get(&e.id).filter(|_| e.is("p")) else { return };
-            for c in xml_fields(e) {
+            let v_of = xml_fields(e);
+            let empty = v_of.iter().any(|c| c.field.condition.is_some() && c.texts.is_empty());
+            let starts = if empty { starts(e, &p.fonts) } else { HashMap::new() };
+            for c in v_of {
                 let mut r: Option<(u32, u32)> = None;
                 for (a, f) in runs(&p.fonts).filter(|x| x.1.len > 0 && c.texts.contains(&x.1.id)) {
                     let b = a + f.len;
                     r = Some(r.map_or((a, b), |r| (r.0.min(a), r.1.max(b))));
+                }
+                if c.field.condition.is_some() {
+                    r = r.or_else(|| starts.get(&c.first).map(|a| (*a, *a)));
                 }
                 let next = c.field.next;
                 if let Some((a, b)) = r {
@@ -76,11 +96,21 @@ impl Editor {
         });
         v
     }
+    /// The same, with the conditions looking at what the document keeps now.
+    pub fn merge_fields_now(&mut self) -> Vec<FieldView> {
+        let mut v = self.merge_fields();
+        if v.iter().any(|f| f.field.condition.is_some()) {
+            let own = self.custom_data();
+            crate::merge::refresh_conditions(v.iter_mut().map(|f| &mut f.field), own);
+        }
+        v
+    }
     /// The document as it is, prepared to generate one copy per record.
     pub fn merge_template(&mut self) -> R<Template> {
         self.mend();
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
+        self.parsed_parts();
         let b = self.q.write().map_err(err)?;
         Template::fresh(b, &self.part, &self.tree)
     }

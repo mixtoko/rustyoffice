@@ -42,6 +42,12 @@ pub(super) struct CalcState {
     pub drop_place: bool,
 }
 
+impl CalcState {
+    pub(super) fn forget_settings(&mut self) {
+        self.autoinput = None;
+    }
+}
+
 /// Where the text of the formula bar starts: after the Name Box and the fx button.
 pub(super) const FORMULA_X: f32 = 160.;
 
@@ -87,6 +93,7 @@ impl App {
     pub(super) fn fill_copy(&mut self, from: Range, to: Range) {
         let Some((sheet, ..)) = self.active() else { return };
         if from != to && self.edit(|e, v| e.fill_copy(&mut v.workbook, sheet, from, to)).is_some() {
+            self.grow_columns(&[to]);
             if let Some(v) = self.sheet_view() {
                 v.choose(to);
             }

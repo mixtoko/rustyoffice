@@ -1,6 +1,7 @@
 //! One laid-out page as SVG, for RustyDraw's export. Text stays text (with the font name, not
 //! the glyphs), images go inside as data URIs, and fills, gradients, strokes and clips are kept.
 use render::figure::{Figure, Paint};
+use render::look::{adjusted, Budget};
 use render::{Command, Dash};
 use layout::Page;
 use std::fmt::Write;
@@ -84,6 +85,7 @@ pub(super) fn from_page(p: &Page) -> String {
     );
     let mut defs = 0usize;
     let mut open = 0usize;
+    let mut looks = Budget::default();
     let mut id = || {
         defs += 1;
         format!("d{defs}")
@@ -126,8 +128,34 @@ pub(super) fn from_page(p: &Page) -> String {
                         s.push_str("</radialGradient></defs>\n");
                         format!("url(#{i})")
                     }
-                    Some(Paint::Image { data, m, alpha, .. }) => {
-                        // The image clipped by the outline.
+                    Some(Paint::Rectangular { m, focus, stops }) => {
+                        // SVG has none: a straight one towards each side, cut by the outline.
+                        let i = id();
+                        let _ = writeln!(s, "<defs><clipPath id=\"{i}\"><path clip-rule=\"evenodd\" d=\"{}\"/></clipPath></defs><g clip-path=\"url(#{i})\">", path(f));
+                        let opaque = stops.iter().all(|q| q.2 >= 1.);
+                        let quad = |v: [(f32, f32); 4]| v.map(|p| format!("{},{}", n(p.0), n(p.1))).join(" ");
+                        if let Some((_, c, al)) = stops.first() {
+                            let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+                            let [l, t, r, b] = *focus;
+                            let _ = writeln!(s, "<polygon points=\"{}\" fill=\"{}\" fill-opacity=\"{}\"/>", quad([at(l, t), at(r, t), at(r, b), at(l, b)]), color(*c), n(*al));
+                        }
+                        for (v, a, b) in Paint::sides(m, focus, 0., 1., opaque) {
+                            let i = id();
+                            let _ = write!(s, "<defs><linearGradient id=\"{i}\" gradientUnits=\"userSpaceOnUse\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\">", n(a.0), n(a.1), n(b.0), n(b.1));
+                            for (t, c, al) in stops {
+                                let _ = write!(s, "<stop offset=\"{}\" stop-color=\"{}\" stop-opacity=\"{}\"/>", n(*t), color(*c), n(*al));
+                            }
+                            let _ = writeln!(s, "</linearGradient></defs><polygon points=\"{}\" fill=\"url(#{i})\"/>", quad(v));
+                        }
+                        s.push_str("</g>\n");
+                        "none".to_string()
+                    }
+                    Some(Paint::Image { data, clip: r, m, alpha, look }) => {
+                        let data = &adjusted(data, looks.allows(data, *look));
+                        // The image clipped by the outline; what is cropped lies out of it.
+                        let (vw, vh) = ((1. - r[0] - r[2]).max(0.001), (1. - r[1] - r[3]).max(0.001));
+                        let (u, v) = ([m[0] / vw, m[1] / vw], [m[2] / vh, m[3] / vh]);
+                        let m = [u[0], u[1], v[0], v[1], m[4] - r[0] * u[0] - r[1] * v[0], m[5] - r[0] * u[1] - r[1] * v[1]];
                         let i = id();
                         let _ = writeln!(s, "<defs><clipPath id=\"{i}\"><path d=\"{}\"/></clipPath></defs>", path(f));
                         let _ = writeln!(
@@ -146,10 +174,12 @@ pub(super) fn from_page(p: &Page) -> String {
             }
             Command::Text { x, y, size, color: c, shape, rotation } => {
                 let family = shape.faces.first().map_or("sans-serif", |c| c.family.as_str());
+                let (bold, italic) = shape.faces.first().map_or((false, false), |c| c.bold_italic());
+                let look = [(bold, " font-weight=\"bold\""), (italic, " font-style=\"italic\"")].into_iter().filter(|l| l.0).map(|l| l.1).collect::<String>();
                 let rot = if *rotation != 0. { format!(" transform=\"rotate({} {} {})\"", n(-rotation), n(*x), n(*y)) } else { String::new() };
                 let _ = writeln!(
                     s,
-                    "<text x=\"{}\" y=\"{}\" font-family=\"{}\" font-size=\"{}\" fill=\"{}\" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\" xml:space=\"preserve\"{rot}>{}</text>",
+                    "<text x=\"{}\" y=\"{}\" font-family=\"{}\"{look} font-size=\"{}\" fill=\"{}\" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\" xml:space=\"preserve\"{rot}>{}</text>",
                     n(*x), n(*y), xml_escape(family), n(*size), color(*c), n(shape.width * size), xml_escape(&shape.text)
                 );
             }
@@ -193,6 +223,30 @@ mod tests {
         assert_eq!(base64(b"f"), "Zg==");
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+    /// Cropped, with its own look: the file goes changed and whole, and what is cropped lies out.
+    #[test]
+    fn a_picture_with_its_look() {
+        use ooxml::picture::{Look, Tone};
+        let d = Arc::new(render::image_write::png(&[200, 100, 50].repeat(16), 4, 4, image::ExtendedColorType::Rgb8).unwrap());
+        let grey = Look { tone: Tone::Grey, ..Look::default() }.into();
+        let c = render::look::command([10., 20., 30., 40.], d.clone(), [0.5, 0., 0., 0.2], grey);
+        let s = from_page(&Page { width: 100., height: 100., commands: vec![c], ..Default::default() });
+        assert!(s.contains("matrix(60 0 0 50 -20 20)"), "{s}");
+        assert!(s.contains(&base64(&adjusted(&d, grey))) && !s.contains(&base64(&d)));
+    }
+    #[test]
+    fn bold_and_italic_letters() {
+        let mut f = render::Fonts::default();
+        let mut svg = |bold, italic| {
+            let face = f.find("Carlito", bold, italic);
+            let shape = f.shape_text(&face, "Hola");
+            from_page(&Page { width: 100., height: 100., commands: vec![Command::Text { x: 1., y: 9., size: 12., color: 0, shape, rotation: 0. }], ..Default::default() })
+        };
+        for (b, i) in [(false, false), (true, false), (false, true), (true, true)] {
+            let s = svg(b, i);
+            assert_eq!((s.contains("font-weight=\"bold\""), s.contains("font-style=\"italic\"")), (b, i), "{s}");
+        }
     }
     #[test]
     fn page_as_svg() {

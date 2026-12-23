@@ -1,6 +1,7 @@
 //! Signatures of OOXML packages (ECMA-376 part 2, 13; MS-OFFCRYPTO 2.5.2): the parts under
 //! `_xmlsignatures/` reached from the package's origin relationship, each an XML-DSig signature
 //! whose `Manifest` lists the parts signed, as Microsoft Office and LibreOffice write them.
+use ooxml::light_sort::LightSort as _;
 use crate::crypto::Hash;
 use crate::dsig::{self, esc, Problem, Reference, Resolver, Selector, Transform, DSIG, XADES};
 use crate::package::{self, Package};
@@ -106,7 +107,7 @@ fn relationship_transform(b: &[u8], sel: &[Selector]) -> Result<(Vec<u8>, Vec<(S
     let picked = |r: &(String, String, String, String)| sel.iter().any(|s| matches!(s, Selector::Id(i) if *i == r.0) || matches!(s, Selector::Type(t) if *t == r.1));
     let seen: Vec<(String, bool)> = rels.iter().filter(|r| !UNSIGNED_RELS.contains(&r.1.as_str())).map(|r| (r.0.clone(), picked(r))).collect();
     rels.retain(picked);
-    rels.sort_by(|a, b| a.0.cmp(&b.0));
+    rels.light_sort_by(|a, b| a.0.cmp(&b.0));
     let mut s = format!("<Relationships xmlns=\"{RELS_NS}\">");
     for (id, ty, target, mode) in rels {
         s.push_str(&format!("<Relationship Id=\"{}\" Target=\"{}\" TargetMode=\"{}\" Type=\"{}\"></Relationship>", esc(&id), esc(&target), esc(&mode), esc(&ty)));
@@ -459,10 +460,10 @@ fn drop_elements(xml: &[u8], tag: &str, drop: impl Fn(&Element) -> bool) -> Resu
 pub fn strip(b: Vec<u8>) -> Result<Vec<u8>, Error> {
     let pkg = Package::open(&b)?;
     let gone: Vec<String> = pkg.names.iter().filter(|n| n.to_ascii_lowercase().starts_with("_xmlsignatures/")).cloned().collect();
+    drop(pkg);
     if gone.is_empty() {
         return Ok(b);
     }
-    drop(pkg);
     let mut q = ooxml::Package::from_bytes(b).map_err(|e| Error::Malformed(e.to_string()))?;
     for n in &gone {
         q.delete(n);

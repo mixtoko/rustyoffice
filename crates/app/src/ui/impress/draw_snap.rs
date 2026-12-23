@@ -1,4 +1,4 @@
-//! While moving shapes their edges and centres snap to the grid, to the guides, or to those of
+//! While moving, drawing or sizing shapes their edges and centres snap to the grid, to the guides, or to those of
 //! the other shapes and of the page, with a line where they meet; and, in RustyDraw, rulers (centimetres or inches) along the top and
 //! the left of the canvas, marking the extent of the chosen shapes.
 use super::*;
@@ -47,7 +47,7 @@ fn order(c: SnapCmd) -> Action {
 pub(in crate::ui) struct Snaps {
     /// Snap to the grid, and show it.
     pub grid: bool,
-    /// Moving shapes snaps to the others and to the page; off by default, as in LibreOffice.
+    /// Shapes snap to the others and to the page; off by default, as in LibreOffice.
     pub shapes: bool,
     pub hide_guides: bool,
     /// Lines of the snap under way, in page points: vertical or not, and where.
@@ -148,6 +148,31 @@ impl SlidesView {
             _ => v,
         }
     }
+    /// The edge of another shape or of the page near `v`, for what is being drawn or sized.
+    fn edge_near(&self, vertical: bool, v: f32) -> Option<f32> {
+        if !self.extra.snaps.shapes || self.grid() {
+            return None;
+        }
+        let (sw, sh) = self.sizes();
+        let shapes = self.shapes();
+        // As when moving: a page with thousands only snaps to the first ones.
+        let others = shapes.iter().filter(|f| !self.sel.contains(&f.id)).take(2000).map(|f| f.bbox);
+        let edges = others.flat_map(|[x, y, w, h]| if vertical { [x, x + w] } else { [y, y + h] });
+        let near = edges.chain([0., if vertical { sw } else { sh }]).min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()))?;
+        ((near - v).abs() <= self.reach()).then_some(near)
+    }
+    /// A coordinate on the edge of another shape, or else where `snap_axis` says.
+    pub(in crate::ui) fn snap_edge(&self, vertical: bool, v: f32) -> f32 {
+        let s = self.snap_axis(vertical, v);
+        if s != v { s } else { self.edge_near(vertical, v).unwrap_or(v) }
+    }
+    /// A corner of what is being drawn, with the lines to show for the edges it is on.
+    pub(in crate::ui) fn snap_corner(&mut self, p: (f32, f32)) -> (f32, f32) {
+        let q = (self.snap_edge(true, p.0), self.snap_edge(false, p.1));
+        let on = [(true, q.0), (false, q.1)];
+        self.extra.snaps.marks = on.into_iter().filter(|(vertical, at)| self.edge_near(*vertical, *at) == Some(*at)).collect();
+        q
+    }
     /// Starts moving the guide under the mouse, or a new one from a ruler.
     pub(in crate::ui) fn guide_grab(&self, x: f32, y: f32) -> Option<Gesture> {
         let [lx, ly, ..] = self.position.canvas;
@@ -233,7 +258,7 @@ impl SlidesView {
         for (_, g) in self.shown_guides().iter().enumerate().filter(|g| Some(g.0) != moving) {
             line(o, g.vertical, g.at, 0x4FA3A5);
         }
-        if matches!(self.gesture, Gesture::Move { .. }) {
+        if matches!(self.gesture, Gesture::Move { .. } | Gesture::Create { .. }) {
             for (vertical, at) in &self.extra.snaps.marks {
                 line(o, *vertical, *at, 0xD9622B);
             }
@@ -272,11 +297,11 @@ impl SlidesView {
         }
         o.push(Command::Rect { x: lx, y: ly + RULER - 1., w: lw, h: 1., color: t.line });
         o.push(Command::Rect { x: lx + RULER - 1., y: ly, w: 1., h: lh, color: t.line });
-        // Numbers every 1, 2, 5 or 10 cm, never closer than 36 pixels; ticks every one
-        // (or every number) if they are at least 5 pixels apart.
+        // Numbers every 1, 2, 5 or 10 units, never closer than 36 pixels; ticks every one
+        // (or ten to a number, or one) if they are at least 5 pixels apart.
         let cm = units::unit().points() * s.k;
-        let step = [1., 2., 5., 10., 20., 50.].into_iter().find(|p| p * cm >= 36.).unwrap_or(100.);
-        let minor = if cm >= 5. { 1. } else { step };
+        let step = [1., 2., 5., 10., 20., 50., 100., 200., 500.].into_iter().find(|p| p * cm >= 36.).unwrap_or(1000.);
+        let minor = if cm >= 5. { 1. } else if step >= 10. && step / 10. * cm >= 5. { step / 10. } else { step };
         let face = f.find("Carlito", false, false);
         let size = 9.;
         for horizontal in [true, false] {
@@ -313,6 +338,41 @@ impl SlidesView {
 mod tests {
     use super::*;
     use crate::ui::tests::Bench;
+
+    #[test]
+    fn what_is_drawn_or_sized_sticks_to_the_shapes_around() {
+        let mut b = Bench::new();
+        b.app.new_drawing();
+        b.app.prepare_slides().unwrap();
+        b.app.with_slides(|v, _| v.editor.as_mut().unwrap().insert_geometry(0, "x", "rect", [100., 100., 200., 150.])).unwrap();
+        b.paint();
+        let drag = |b: &mut Bench, from: (f32, f32), to: (f32, f32)| {
+            let s = b.app.slides().unwrap().position;
+            let at = |p: (f32, f32)| (s.ox + p.0 * s.k, s.oy + p.1 * s.k);
+            let (a, z) = (at(from), at(to));
+            b.app.press(a.0, a.1, Mods::default(), 1);
+            b.app.move_to(z.0, z.1);
+            b.app.release(z.0, z.1);
+            b.paint();
+            let v = b.app.slides().unwrap();
+            v.shape(v.sel[0]).unwrap().bbox
+        };
+        let near = |a: [f32; 4], z: [f32; 4]| assert!(a.iter().zip(z).all(|(a, z)| (a - z).abs() < 0.1), "{a:?} {z:?}");
+        b.app.make(order(SnapCmd::Shapes));
+        // The next room of a plan: no crack between them.
+        b.app.make(Action::Impress(Op::Drawing(OpD::Herr(5))));
+        let r = drag(&mut b, (302., 101.5), (400., 248.5));
+        near(r, [300., 100., 100., 150.]);
+        // Its lower handle: away, and back to the lower edge of the other one.
+        let r = drag(&mut b, (350., 250.), (350., 300.));
+        near(r, [300., 100., 100., 200.]);
+        let r = drag(&mut b, (350., 300.), (350., 252.));
+        near(r, [300., 100., 100., 150.]);
+        // Not with it turned off.
+        b.app.make(order(SnapCmd::Shapes));
+        let r = drag(&mut b, (350., 250.), (350., 252.));
+        near(r, [300., 100., 100., 152.]);
+    }
 
     #[test]
     fn guides_grid_and_snapping_in_impress_too() {

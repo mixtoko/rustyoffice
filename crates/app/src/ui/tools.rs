@@ -12,7 +12,7 @@ mod keyboard;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Hr {
-    /// Find option: match case (0), whole words (1) or regular expression (2).
+    /// Find option: match case (0), whole words (1), regular expression (2) or all the sheets (3).
     Choice(u8),
     /// Shows or hides the list of every result.
     FindAll,
@@ -26,15 +26,18 @@ pub(super) enum Hr {
     Character(char),
     /// Closes the open panel.
     ClosePanel,
-    /// Hyperlinks in slides and drawings.
+    /// Hyperlinks in slides and drawings; copying it, also in the cells of a sheet.
     Link,
     OpenLink,
+    CopyLink,
     RemoveLink,
 }
 
 #[derive(Default)]
 pub(super) struct Tools {
     pub options: Options,
+    /// Searches all the sheets of a workbook.
+    pub everywhere: bool,
     /// Why the regular expression being typed is not valid.
     pub failure: Option<RegexError>,
     pub list: Option<List>,
@@ -91,12 +94,17 @@ impl App {
             v.search = o;
             v.format = f;
         }
+        let everywhere = self.herr.everywhere;
+        if let Some(v) = self.sheet_view() {
+            v.everywhere = everywhere;
+        }
     }
     pub(super) fn tools_op(&mut self, h: Hr) -> Option<WindowCommand> {
         match h {
             Hr::Choice(i) => {
                 let o = &mut self.herr.options;
                 match i {
+                    3 => self.herr.everywhere = !self.herr.everywhere,
                     0 => o.caps = !o.caps,
                     1 => o.word = !o.word,
                     _ => o.regex = !o.regex,
@@ -119,10 +127,14 @@ impl App {
             Hr::Character(c) => self.insert_char(c),
             Hr::ClosePanel => self.herr.special_chars = None,
             Hr::Link => self.open_slide_link(),
+            Hr::CopyLink => return self.slide_link_address().or_else(|| self.cell_link_address()).map(WindowCommand::Copy),
             Hr::OpenLink => return self.go_to_slide_link(),
             Hr::RemoveLink => self.remove_slide_link(),
         }
         None
+    }
+    fn several_sheets(&self) -> bool {
+        matches!(self.view(), Some(View::Sheet(v)) if v.workbook.sheets.iter().filter(|h| !h.hidden).count() > 1)
     }
     fn go_to_result(&mut self, k: usize) {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -182,6 +194,7 @@ impl App {
                 Key::Char('c') => Hr::Choice(0),
                 Key::Char('w') => Hr::Choice(1),
                 Key::Char('r') => Hr::Choice(2),
+                Key::Char('s') if self.several_sheets() => Hr::Choice(3),
                 Key::Enter => Hr::FindAll,
                 Key::Char('f') => return Some(self.shared_cmd(shared::Cmd::FindFormat)),
                 _ => return None,
@@ -223,7 +236,10 @@ impl App {
     pub(super) fn option_buttons(&mut self, o: &mut Vec<Command>, right: f32, y: f32, t: &Theme) -> f32 {
         let b = self.herr.options;
         let format = !self.shared.format.empty();
-        let buttons = [("Aa", b.caps, "Distinguir mayúsculas (Alt+C)"), ("«ab»", b.word, "Solo palabras completas (Alt+W)"), (".*", b.regex, "Expresiones regulares (Alt+R)"), ("A¶", format, "Buscar por formato y estilo (Alt+F)")];
+        let mut buttons = vec![("Aa", b.caps, "Distinguir mayúsculas (Alt+C)"), ("«ab»", b.word, "Solo palabras completas (Alt+W)"), (".*", b.regex, "Expresiones regulares (Alt+R)"), ("A¶", format, "Buscar por formato y estilo (Alt+F)")];
+        if self.several_sheets() {
+            buttons.push((crate::lang::tr("Hojas"), self.herr.everywhere, "Buscar en todas las hojas (Alt+S)"));
+        }
         let widths: Vec<f32> = buttons.iter().map(|x| self.raw_width(x.0, 13., false) + 12.).collect();
         let total: f32 = widths.iter().sum::<f32>() + 2. * widths.len() as f32;
         let mut bx = right - total;
@@ -240,7 +256,11 @@ impl App {
                 self.help = Some((help, self.mouse.0, self.mouse.1));
             }
             self.raw_label(o, s, bx + 6., y + 13., 13., t.text, false);
-            self.areas.push((c, if i == 3 { Action::Shared(shared::Cmd::FindFormat) } else { Action::Herr(Hr::Choice(i as u8)) }));
+            self.areas.push((c, match i {
+                3 => Action::Shared(shared::Cmd::FindFormat),
+                4 => Action::Herr(Hr::Choice(3)),
+                _ => Action::Herr(Hr::Choice(i as u8)),
+            }));
             bx += w + 2.;
         }
         total
@@ -283,9 +303,10 @@ impl App {
         let outside = (String::new(), String::new());
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => {
-                let Some(&(f, c)) = v.matches.get(k) else { return outside };
-                let Some(h) = v.sheet() else { return outside };
-                (format!("{}{}", ::spreadsheet::letters(c), f + 1), v.workbook.visible(&h, f, c))
+                let Some(&(i, f, c)) = v.matches.get(k) else { return outside };
+                let Some(h) = v.workbook.sheets.get(i) else { return outside };
+                let cell = format!("{}{}", ::spreadsheet::letters(c), f + 1);
+                (if v.everywhere { format!("{} {cell}", h.name) } else { cell }, v.workbook.visible(h, f, c))
             }
             Some(View::Word(v)) => {
                 let Some((i, r)) = v.matches.get(k) else { return outside };
@@ -364,6 +385,111 @@ mod tests {
             c.insert("");
         }
         write(b, s);
+    }
+
+    /// Results in all the sheets, one after another, and replaced in one step.
+    #[test]
+    fn all_the_sheets() {
+        let mut b = Bench::table();
+        b.a("F1");
+        b.type_chars("Norte lejano");
+        b.action(Action::NewSheet);
+        b.a("B3");
+        b.type_chars("al norte");
+        b.a("A1");
+        find(&mut b, "norte");
+        let state = |b: &Bench| match b.app.view() {
+            Some(View::Sheet(v)) => (v.matches.len(), v.which, v.idx),
+            _ => panic!("not a sheet"),
+        };
+        assert_eq!(state(&b).0, 1);
+        let here = state(&b).2;
+        alt(&mut b, Key::Char('s'));
+        let (n, _, _) = state(&b);
+        assert!(n >= 3, "{n}");
+        // It does not leave the sheet until it is asked to, and comes back around.
+        assert_eq!(state(&b).2, here);
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..n {
+            b.action(Action::Next(1));
+            seen.insert((state(&b).2, state(&b).1));
+        }
+        assert_eq!(seen.len(), n);
+        assert_eq!(seen.iter().map(|x| x.0).collect::<std::collections::BTreeSet<_>>().len(), 2);
+        b.action(Action::Herr(Hr::FindAll));
+        assert!(b.app.result_row(0).0.contains(' '), "{:?}", b.app.result_row(0));
+        b.action(Action::Herr(Hr::FindAll));
+        // Looking at another sheet does not move away from it.
+        b.action(Action::Sheet(here));
+        assert_eq!(state(&b).2, here);
+        b.action(Action::ReplaceField);
+        write(&mut b, "Sur");
+        // One by one: that of another sheet is shown first, and changed the second time.
+        let (all, _, _) = state(&b);
+        b.action(Action::Replace(false));
+        // It was the only one here: the next one is shown.
+        assert_eq!((state(&b).0, state(&b).2), (all - 1, 1 - here));
+        b.action(Action::Sheet(here));
+        b.action(Action::Replace(false));
+        assert_eq!((state(&b).0, state(&b).2), (all - 1, 1 - here));
+        b.action(Action::Replace(false));
+        assert_eq!(state(&b).0, all - 2);
+        b.action(Action::Undo);
+        b.action(Action::Undo);
+        assert_eq!(state(&b).0, all);
+        b.action(Action::Sheet(here));
+        b.action(Action::Replace(true));
+        let text = |b: &Bench, i: usize, a: &str| {
+            let Some(View::Sheet(v)) = b.app.view() else { panic!("not a sheet") };
+            let (f, c) = ::spreadsheet::cell_ref(a).unwrap();
+            v.workbook.visible(&v.workbook.sheets[i], f, c)
+        };
+        let other = 1 - here;
+        assert_eq!((text(&b, here, "B3"), text(&b, other, "F1")), ("al Sur".into(), "Sur lejano".into()));
+        b.action(Action::CloseSearch);
+        b.key(Key::Char('z'), true);
+        assert_eq!((text(&b, here, "B3"), text(&b, other, "F1")), ("al norte".into(), "Norte lejano".into()));
+    }
+
+    /// Ten sheets of 100,000 rows. SHEETS=1 looks only in the first one, NONE=1 in none.
+    /// `cargo test --release -p app time_all_the_sheets -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn time_all_the_sheets() {
+        let line = |i: usize| format!("{i};Cliente {};{}.5;Zona {};2026-01-05\n", i * 7919 % 9000, i % 977, i % 13);
+        let mut l = ::spreadsheet::csv::read((0..100_000).map(line).collect(), "a".into());
+        l.sheets = vec![l.sheets[0].clone(); 10];
+        let mut b = Bench::new();
+        b.app.add_tab("a".into(), View::Sheet(Box::new(crate::sheet_view::SheetView::fresh(l))));
+        if std::env::var("NONE").is_ok() {
+            return;
+        }
+        find(&mut b, "");
+        if std::env::var("SHEETS").is_err() {
+            b.app.tools_op(Hr::Choice(3));
+        }
+        let t = std::time::Instant::now();
+        write(&mut b, "Cliente 777");
+        println!("eleven keys, painted: {:?}", t.elapsed());
+        let (l, sheets, p) = match b.app.view() {
+            Some(View::Sheet(v)) => (v.workbook.clone(), v.searched(), b.app.master_of("Cliente 777").unwrap()),
+            _ => panic!("not a sheet"),
+        };
+        let t = std::time::Instant::now();
+        let n = crate::sheet_view::found(&l, &sheets, &p, &Default::default());
+        println!("the search: {:?}, {} found", t.elapsed(), n.len());
+        let t = std::time::Instant::now();
+        if let Some(View::Sheet(v)) = b.app.tabs.last_mut().map(|t| &mut t.view) {
+            v.set_matches(n);
+            v.next(1);
+        }
+        b.paint();
+        println!("its results: {:?}", t.elapsed());
+        let t = std::time::Instant::now();
+        b.app.searching = None;
+        b.app.replacement = Some(TextField::new("Otro"));
+        b.app.replace(true);
+        println!("all replaced: {:?}", t.elapsed());
     }
 
     #[test]

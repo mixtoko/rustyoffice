@@ -12,6 +12,7 @@ pub mod edit;
 pub mod compare;
 mod numbering;
 pub mod blank;
+pub mod eml;
 pub mod export;
 pub mod epub;
 pub mod plain;
@@ -35,6 +36,10 @@ mod index_tests;
 mod references_tests;
 #[cfg(test)]
 mod table_grid_tests;
+#[cfg(test)]
+mod part_columns_tests;
+#[cfg(test)]
+mod overline_tests;
 #[cfg(test)]
 mod sections_tests;
 #[cfg(test)]
@@ -93,6 +98,8 @@ pub struct PropC {
     pub underline: Option<Underline>,
     /// Without one, that of the text.
     pub underline_color: Option<Color>,
+    /// Line above the letters and its own colour. Word has none: here it is an element of our own.
+    pub overline: Option<(Underline, Option<Color>)>,
     pub strike: bool,
     pub double_strike: bool,
     pub color: Option<Color>,
@@ -179,6 +186,7 @@ impl Default for PropC {
             italic: false,
             underline: None,
             underline_color: None,
+            overline: None,
             strike: false,
             double_strike: false,
             color: None,
@@ -267,6 +275,8 @@ pub struct PropP {
     pub outline: Option<u8>,
     /// This paragraph is the frame of a drop cap for the next one.
     pub drop_cap: Option<typography::DropCap>,
+    /// It goes in a box of its own, with those next to it that have the same one.
+    pub frame: Option<Arc<typography::Frame>>,
     /// `w:suppressAutoHyphens`: never hyphenated.
     pub no_hyphenation: bool,
     /// `w:suppressLineNumbers`: its lines are not numbered.
@@ -297,6 +307,7 @@ impl Default for PropP {
             num: None,
             outline: None,
             drop_cap: None,
+            frame: None,
             no_hyphenation: false,
             no_line_numbers: false,
             rtl: false,
@@ -368,6 +379,29 @@ impl RunContent {
     }
 }
 impl Paragraph {
+    /// The place itself in `logical`, or the nearest one before it that is not inside a letter nor
+    /// past the end.
+    pub fn whole_letters(&self, i: usize) -> usize {
+        let mut begin = 0;
+        for t in &self.chunks {
+            let RunContent::Text(s) = &t.content else {
+                if i <= begin {
+                    return i;
+                }
+                begin += 1;
+                continue;
+            };
+            if i < begin + s.len() {
+                let mut k = i - begin;
+                while !s.is_char_boundary(k) {
+                    k -= 1;
+                }
+                return begin + k;
+            }
+            begin += s.len();
+        }
+        i.min(begin)
+    }
     /// All the content: what is not text takes one control character.
     pub fn logical(&self) -> String {
         self.chunks
@@ -377,6 +411,7 @@ impl Paragraph {
                 RunContent::Tab => "\t",
                 RunContent::LineBreak => "\n",
                 RunContent::PageBreak => "\u{c}",
+                RunContent::ColumnBreak => "\u{b}",
                 _ => "\u{1}",
             })
             .collect()
@@ -456,6 +491,58 @@ pub struct Table {
     /// Room above and below, which only the tables of ODF have.
     pub space: [f32; 2],
 }
+impl Table {
+    /// Width of each column of the grid where there is `disp` for the text.
+    pub fn column_widths(&self, disp: f32) -> Vec<f32> {
+        let n = self
+            .rows
+            .iter()
+            .map(|f| f.before + f.cells.iter().map(|c| c.columns).sum::<usize>())
+            .max()
+            .unwrap_or(1)
+            .clamp(1, 1000);
+        let mut v = self.grid.clone();
+        v.resize(n.max(v.len()), 0.);
+        v.truncate(n);
+        if v.iter().any(|w| *w < 1.) {
+            // No usable grid: the cell widths are used.
+            let mut p = vec![0f32; n];
+            for f in &self.rows {
+                let mut c = f.before;
+                for k in &f.cells {
+                    // Columns beyond the 1000 laid out have no width of their own.
+                    if let (1, Some(w), Some(x)) = (k.columns, k.width, p.get_mut(c)) {
+                        *x = x.max(w);
+                    }
+                    c += k.columns;
+                }
+            }
+            for (a, b) in v.iter_mut().zip(p) {
+                if *a < 1. {
+                    *a = b;
+                }
+            }
+            let in_use: f32 = v.iter().sum();
+            let missing = v.iter().filter(|w| **w < 1.).count();
+            if missing > 0 {
+                let w = ((disp - in_use) / missing as f32).max(20.);
+                v.iter_mut().filter(|w| **w < 1.).for_each(|x| *x = w);
+            }
+        }
+        let sum: f32 = v.iter().sum();
+        let wants = match self.width {
+            TableWidth::Auto => sum,
+            TableWidth::Points(p) if self.fixed_layout || (p - sum).abs() > sum * 0.02 => p,
+            TableWidth::Points(_) => sum,
+            TableWidth::Fraction(k) => disp * k,
+        };
+        // A table that goes far off the page is shrunk so it can be read whole.
+        let wants = if wants > disp * 1.35 { disp } else { wants };
+        let k = if sum > 0. { wants / sum } else { 1. };
+        v.iter_mut().for_each(|w| *w *= k);
+        v
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelativeTo {
@@ -513,11 +600,20 @@ pub struct Object {
     /// Alternative text, for readers that cannot see it.
     pub alt: String,
 }
-#[derive(Clone, Debug)]
+/// The place of a text box among those whose text goes on from one to the next. The first one has
+/// all the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BoxLink {
+    pub id: u32,
+    /// 0 is the first one.
+    pub seq: u32,
+}
+#[derive(Clone)]
 pub enum Drawing {
-    Image { data: Arc<Vec<u8>>, clip: [f32; 4] },
+    /// Its bytes, the part hidden on each side, and its brightness and colours.
+    Image { data: Arc<Vec<u8>>, clip: [f32; 4], look: ooxml::picture::Look },
     Chart(Box<Chart>),
-    Rect { blocks: Vec<Block>, background: Option<Color>, border: Option<(f32, Color)>, margin: [f32; 4], vertical: Vertical, ellipse: bool },
+    Rect { blocks: Vec<Block>, background: Option<Color>, border: Option<(f32, Color)>, margin: [f32; 4], vertical: Vertical, ellipse: bool, linked: Option<BoxLink> },
     Line { thickness: f32, color: Color, rise: bool },
     /// Pieces with their position (x, y, width, height) inside the group.
     Group(Vec<([f32; 4], Drawing)>),
@@ -534,6 +630,35 @@ pub enum Drawing {
     Turned(Box<Drawing>, i8),
     /// A box that is made taller if its text does not fit.
     Grows(Box<Drawing>),
+}
+/// The bytes of a picture, told from others without writing them all: what is read is compared at
+/// each key as it is shown here.
+pub(crate) struct Bytes<'a>(pub &'a [u8]);
+impl std::fmt::Debug for Bytes<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let (parts, rest) = self.0.as_chunks::<8>();
+        let mix = |h: u64, v: u64| (h.rotate_left(5) ^ v).wrapping_mul(0x517c_c1b7_2722_0a95);
+        let h = parts.iter().fold(0, |h, p| mix(h, u64::from_le_bytes(*p)));
+        write!(f, "{} bytes {:x}", self.0.len(), rest.iter().fold(h, |h, b| mix(h, *b as u64)))
+    }
+}
+impl std::fmt::Debug for Drawing {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Drawing::Image { data, clip, look } => write!(f, "Image({:?}, {clip:?}, {look:?})", Bytes(data)),
+            Drawing::Chart(c) => write!(f, "Chart({c:?})"),
+            Drawing::Rect { blocks, background, border, margin, vertical, ellipse, linked } => write!(f, "Rect({blocks:?}, {background:?}, {border:?}, {margin:?}, {vertical:?}, {ellipse}, {linked:?})"),
+            Drawing::Line { thickness, color, rise } => write!(f, "Line({thickness:?}, {color:?}, {rise})"),
+            Drawing::Group(v) => write!(f, "Group({v:?})"),
+            Drawing::Art(a) => write!(f, "Art({a:?})"),
+            Drawing::Figure { geometry, background, border, inside } => write!(f, "Figure({geometry:?}, {background:?}, {border:?}, {inside:?})"),
+            Drawing::Label(l) => write!(f, "Label({l:?})"),
+            Drawing::Stub(t) => write!(f, "Stub({t:?})"),
+            Drawing::Washout(d) => write!(f, "Washout({d:?})"),
+            Drawing::Turned(d, n) => write!(f, "Turned({d:?}, {n})"),
+            Drawing::Grows(d) => write!(f, "Grows({d:?})"),
+        }
+    }
 }
 
 /// Text drawn as a shape: a watermark or WordArt.
@@ -676,6 +801,8 @@ pub struct Document {
     pub shows_headings: bool,
     /// Definitions of the lists, to write them as such in other formats.
     pub lists: Arc<Numbering>,
+    /// The text of some box goes on in another one.
+    pub linked_boxes: bool,
 }
 impl Document {
     /// Text of some comments to show it on hover.

@@ -28,11 +28,37 @@ pub(super) fn table_options() -> Vec<bar::Choice> {
 impl App {
     pub fn new_document(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Documento {}", n))).unwrap_or(1);
+        self.begin(crate::templates::Kind::Writer, trf!("Documento {}", n), App::blank_document);
+    }
+    /// Tells a document its name and its properties, for the fields that show them. One never saved
+    /// goes by the name of its tab, and by who uses the program.
+    pub(super) fn tell_word(p: &mut super::Tab, f: &mut Fonts) {
+        let View::Word(v) = &mut p.view else { return };
+        let Some(e) = v.editor_mut() else { return };
+        let mut now = e.doc.field_data.clone();
+        let path = p.path.to_string_lossy();
+        now.path = Some(if path.is_empty() { p.title.as_str().into() } else { (&*path).into() });
+        match &p.props {
+            Some(x) => (now.title, now.subject, now.author) = (x.0.title.clone(), x.0.subject.clone(), x.0.author.clone()),
+            None if path.is_empty() && now.author.is_empty() => now.author = crate::settings::user_name(),
+            None => {}
+        }
+        if now == e.doc.field_data {
+            return;
+        }
+        e.doc.field_data = now;
+        let mut shown = false;
+        document::all_paragraphs(&e.doc, &mut |p| shown |= p.chunks.iter().any(|t| matches!(t.content, document::RunContent::Field(_))));
+        if shown {
+            v.relayout(f);
+        }
+    }
+    fn blank_document(&mut self, title: String) {
         let mut v = WordView::fresh(vec![]);
         let e = Editor::from_package(crate::templates::blank_document(&crate::settings::current())).unwrap_or_else(|_| Editor::blank());
         v.set_editor(e, &mut self.fonts);
         v.to_start();
-        self.add_tab(trf!("Documento {}", n), View::Word(Box::new(v)));
+        self.add_tab(title, View::Word(Box::new(v)));
     }
     /// Prepares editing when the cursor is placed. If it cannot, the reason is recorded.
     pub(super) fn prepare_word(&mut self) -> Result<(), String> {
@@ -111,7 +137,10 @@ impl App {
         }
     }
     pub(super) fn edit_word(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) {
-        self.in_word(|v, f| v.edit(f, op));
+        self.edit_word_boxed(Box::new(op));
+    }
+    fn edit_word_boxed(&mut self, op: crate::word_view::Operation) {
+        self.in_word(|v, f| v.edit_boxed(f, op));
     }
     pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
         if matches!(a, Action::Copy | Action::Cut) {
@@ -223,7 +252,20 @@ impl App {
         if v.slides.is_some() {
             return false;
         }
-        // Without a cursor, keys move the page.
+        // Without a cursor, keys move the page; what is typed needs one, and so do the ends of the text.
+        if !v.with_cursor() {
+            let types = matches!(k, Key::Char(c) if c != ' ') && !m.ctrl && !m.alt && text.is_some_and(|t| t.chars().any(|c| !c.is_control()));
+            if !(types || k == Key::Enter && !m.ctrl || m.ctrl && matches!(k, Key::Home | Key::End)) {
+                return false;
+            }
+            if let Err(e) = self.prepare_word() {
+                if let Some(p) = self.tabs.get_mut(self.current) {
+                    p.note = Some(e);
+                }
+                return false;
+            }
+        }
+        let Some(View::Word(v)) = self.view() else { return false };
         if !v.with_cursor() {
             return false;
         }

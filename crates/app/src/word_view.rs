@@ -13,7 +13,7 @@ mod find_format;
 mod forms;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
-pub use edit::{ColumnBorder, NavChanges, ObjectView};
+pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation};
 pub use ruler::RuledPage;
 use crate::{Rect, Theme};
 use render::{Canvas, Command, Painter};
@@ -70,6 +70,8 @@ pub struct WordView {
     dropping: Option<Pos>,
     /// Spaces, tabs and ends of paragraph are shown.
     pub marks: bool,
+    /// Hint the edges of the cells without lines.
+    pub cell_edges: bool,
     /// What the zoom follows, and pages in a row (0 or 1: one under another).
     shades: forms::Shades,
     fit: Option<Fit>,
@@ -115,7 +117,7 @@ impl WordView {
         self.cap.push(y);
         self.width = self.pages.iter().map(|g| g.width).fold(0., f32::max);
     }
-    fn k(&self) -> f32 {
+    pub(crate) fn k(&self) -> f32 {
         self.zoom * PX_PER_PT
     }
     pub fn set_zoom(&mut self, z: f32) {
@@ -222,6 +224,18 @@ impl WordView {
             l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
             l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
             l.push_clip(dx, dy, w * e, h * e);
+            if self.cell_edges {
+                // Below everything: a line of the document covers them.
+                let seen = ((ay - y) / k, (ay + ah - y) / k);
+                let mut hints = vec![];
+                for c in g.tables.iter().flat_map(|t| &t.cells).filter(|c| c.bbox[1] <= seen.1 && c.bbox[1] + c.bbox[3] >= seen.0) {
+                    let [x, y, w, h] = c.bbox;
+                    let sides = [[x, y, x + w, y], [x + w, y, x + w, y + h], [x, y + h, x + w, y + h], [x, y, x, y + h]];
+                    let bare = sides.into_iter().zip(c.bare).filter(|s| s.1);
+                    hints.extend(bare.map(|([x0, y0, x1, y1], _)| Command::Line { x0, y0, x1, y1, thickness: 0.5, color: 0xB8C4D0, dash: render::Dash::Dashed }));
+                }
+                p.paint(l, &hints, k * e, dx, dy);
+            }
             let lines = if (self.extra - 12.) * k >= 50. { more::balloon_lines(g, k) } else { vec![] };
             if lines.is_empty() {
                 p.paint(l, &g.commands, k * e, dx, dy);
@@ -313,15 +327,18 @@ impl WordView {
     fn pos_with(&self, x: f32, y: f32, editable: bool) -> Option<Pos> {
         let (page_idx, x, y) = self.in_page(x, y)?;
         let far = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
-        let (txt, t) = self.pages[page_idx]
-            .texts
-            .iter()
-            .enumerate()
-            .filter(|t| (!editable || t.1.source.p != 0) && self.accepts(t.1.source.p))
-            .min_by(|(_, a), (_, b)| {
+        let g = &self.pages[page_idx];
+        let within = |b: &[f32; 4], x: f32, y: f32| x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3];
+        let nearest = |cell: Option<&[f32; 4]>| {
+            let texts = g.texts.iter().enumerate().filter(|t| (!editable || t.1.source.p != 0) && self.accepts(t.1.source.p));
+            texts.filter(|(_, t)| cell.is_none_or(|b| within(b, t.x + 0.5, t.y + t.h / 2.))).min_by(|(_, a), (_, b)| {
                 let d = |t: &PageText| far(y, t.y, t.h) * 100. + far(x, t.x, t.w);
                 d(a).total_cmp(&d(b))
-            })?;
+            })
+        };
+        // In the empty part of a cell, its text, even if that of the one beside is nearer.
+        let cell = g.tables.iter().filter(|t| within(&t.bbox, x, y)).flat_map(|t| &t.cells).map(|c| &c.bbox).find(|b| within(b, x, y));
+        let (txt, t) = cell.and_then(|b| nearest(Some(b))).or_else(|| nearest(None))?;
         Some(Pos { page_idx, txt, byte: self.byte_at(t, x, y) })
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool, times: u32) {
@@ -507,6 +524,16 @@ impl WordView {
         if n > 0 {
             self.which = (self.which as i32 + d).rem_euclid(n) as usize;
             self.show();
+            self.select_match();
+        }
+    }
+    /// The cursor goes to the result it is at, so it stays there once the search is closed.
+    fn select_match(&mut self) {
+        let Some((i, v)) = self.matches.get(self.which) else { return };
+        let (Some(a), Some(b)) = (v.first(), v.last()) else { return };
+        let s = (Pos { page_idx: *i, txt: a.0, byte: a.1 }, Pos { page_idx: *i, txt: b.0, byte: b.2 });
+        if self.position(s.0).is_some() && self.position(s.1).is_some() {
+            self.sel = Some(s);
         }
     }
     fn show(&mut self) {

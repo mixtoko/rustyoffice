@@ -2,6 +2,8 @@
 //! before its limit was added. The tests check that they no longer do, and the fuzzer starts
 //! from them.
 use crate::odg::NS;
+use crate::object::{Dict, Obj, Stream};
+use encryption::pdf_read::{Decryptor, Handler, Method};
 use std::io::Write;
 
 fn zlib(b: &[u8]) -> Vec<u8> {
@@ -72,6 +74,29 @@ pub fn streams_without_end(n: usize) -> Vec<u8> {
     }
     b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
     b
+}
+
+/// A content that grows to `mb` megabytes, packed twice: a few kilobytes.
+pub fn packed_twice(mb: usize) -> Vec<u8> {
+    let data = zlib(&zlib(&b"0 0 1 1 re f\n".repeat((mb << 20) / 13)));
+    let objects = [
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/Contents 4 0 R>>".to_vec(),
+        stream("/Filter[/FlateDecode/FlateDecode]", &data),
+    ];
+    assemble(&objects, "")
+}
+
+/// A page whose content is the same stream, of `kb` kilobytes, `n` times.
+pub fn same_content(n: usize, kb: usize) -> Vec<u8> {
+    let objects = [
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
+        format!("<</Type/Page/Parent 2 0 R/Contents[{}]>>", "4 0 R ".repeat(n)).into_bytes(),
+        stream("/Filter/FlateDecode", &zlib(&vec![b' '; kb << 10])),
+    ];
+    assemble(&objects, "")
 }
 
 /// Object streams of 16 MB each once decompressed, found by rebuilding the cross-reference.
@@ -240,6 +265,15 @@ pub fn tint_images(images: usize, side: usize) -> Vec<u8> {
     page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), more)
 }
 
+/// A page that writes `content` with a Type 3 font: `a` is drawn by `letter`, `b` too but its name
+/// says nothing, and `c` has no drawing.
+pub fn drawn_font(letter: &[u8], content: &[u8]) -> Vec<u8> {
+    page("0 0 612 792", "/Font<</F 5 0 R>>", content, vec![
+        b"<</Type/Font/Subtype/Type3/FontBBox[0 0 10 10]/FontMatrix[0.1 0 0 0.1 0 0]/FirstChar 97/LastChar 99/Widths[10 10 10]/Encoding<</Differences[97/a/g2/g3]>>/CharProcs<</a 6 0 R/g2 6 0 R>>/Resources<</Font<</F 5 0 R>>>>>>".to_vec(),
+        stream("/Filter/FlateDecode", &zlib(letter)),
+    ])
+}
+
 /// A font of squares, each as big as its number says: `a`, `b`... and the last one for nothing.
 pub fn squares(glyphs: u16) -> Vec<u8> {
     let p = |x, y| fontfile::Point { x, y, on: true };
@@ -404,6 +438,93 @@ pub fn jbig2_dictionaries(n: usize) -> Vec<u8> {
     jbig2_page(&shared, &[])
 }
 
+/// The start of a coded JPEG 2000 picture: its size, that of its tiles, its components, and its
+/// coding style (layers, levels, width and height of its blocks, style, precincts).
+fn jpx_head((w, h): (u32, u32), (tw, th): (u32, u32), n: u16, (layers, levels, side, style): (u16, u8, u8, u8), precincts: &[u8]) -> Vec<u8> {
+    let mut b = vec![0xFF, 0x4F, 0xFF, 0x51];
+    b.extend((38 + 3 * n).to_be_bytes());
+    b.extend([0, 0]);
+    for x in [w, h, 0, 0, tw, th, 0, 0] {
+        b.extend(x.to_be_bytes());
+    }
+    b.extend(n.to_be_bytes());
+    b.extend([7, 1, 1].repeat(n as usize));
+    b.extend(jpx_style((layers, levels, side, style), precincts));
+    // One step for each band, without quantization.
+    let steps = 1 + 3 * levels as usize;
+    b.extend([0xFF, 0x5C]);
+    b.extend((3 + steps as u16).to_be_bytes());
+    b.push(0x40);
+    b.extend(vec![0x48; steps]);
+    b
+}
+fn jpx_style((layers, levels, side, style): (u16, u8, u8, u8), precincts: &[u8]) -> Vec<u8> {
+    let mut b = vec![0xFF, 0x52];
+    b.extend((12 + precincts.len() as u16).to_be_bytes());
+    b.push(!precincts.is_empty() as u8);
+    b.push(0);
+    b.extend(layers.to_be_bytes());
+    b.extend([0, levels, side, side, style, 1]);
+    b.extend(precincts);
+    b
+}
+/// The first part of the first tile, with something in its header.
+fn jpx_part(header: &[u8], data: &[u8]) -> Vec<u8> {
+    let mut b = vec![0xFF, 0x90, 0, 10, 0, 0];
+    b.extend((14 + header.len() as u32 + data.len() as u32).to_be_bytes());
+    b.extend([0, 1]);
+    b.extend(header);
+    b.extend([0xFF, 0x93]);
+    b.extend(data);
+    b
+}
+/// A page with a coded picture of that size `times` times (each its own object).
+fn jpx_page((w, h): (u32, u32), data: &[u8], times: usize) -> Vec<u8> {
+    let names: String = (0..times).map(|k| format!("/I{k} {} 0 R", 5 + k)).collect();
+    let content: String = (0..times).map(|k| format!("q 600 0 0 600 0 0 cm /I{k} Do Q\n")).collect();
+    let image = stream(&format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/Filter[/FlateDecode/JPXDecode]"), &zlib(data));
+    page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), vec![image; times])
+}
+
+/// JPEG 2000 pictures of a few bytes that ask for gigabytes, each in its way: tiles, blocks,
+/// layers, precincts, and a style that only the header of a tile gives.
+pub fn jpx_large() -> Vec<(&'static str, Vec<u8>)> {
+    let (big, small) = ((5600, 5600), (64, 64));
+    let usual = (1, 5, 4, 0);
+    let file = |size, tile, n, style, precincts: &[u8], header: &[u8]| {
+        let mut b = jpx_head(size, tile, n, style, precincts);
+        b.extend(jpx_part(header, &[0; 64]));
+        jpx_page(size, &b, 1)
+    };
+    vec![
+        ("tiles of a pixel", file(big, (1, 1), 3, usual, &[], &[])),
+        ("blocks of 4 by 4 in 32 layers", file(big, big, 3, (32, 5, 0, 0), &[], &[])),
+        ("precincts of a sample", file(big, big, 3, (1, 1, 4, 0), &[0x11, 0x11], &[])),
+        ("a style in the header of a tile", file(big, big, 3, usual, &[], &jpx_style((32, 5, 0, 0), &[]))),
+        ("many components", file(small, small, 16_000, usual, &[], &[])),
+        ("a size that is not that of the page", {
+            let mut b = jpx_head((1 << 20, 1 << 20), (1 << 20, 1 << 20), 3, usual, &[]);
+            b.extend(jpx_part(&[], &[0; 64]));
+            jpx_page(small, &b, 1)
+        }),
+    ]
+}
+
+/// JPEG 2000 pictures of `side` by `side` with `len` bytes of noise, that ask for many passes.
+pub fn jpx_noise(side: u32, len: usize, times: usize) -> Vec<u8> {
+    let mut b = jpx_head((side, side), (side, side), 3, (1, 5, 4, 0), &[]);
+    let mut x = 1u32;
+    let noise: Vec<u8> = (0..len)
+        .map(|_| {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            // (Without what looks like a marker.)
+            (x >> 24) as u8 & 0xFE
+        })
+        .collect();
+    b.extend(jpx_part(&[], &noise));
+    jpx_page((side, side), &b, times)
+}
+
 /// `fonts` fonts of two bytes on one program, each used with the last code there is.
 pub fn last_codes(fonts: usize) -> Vec<u8> {
     let names: String = (0..fonts).map(|k| format!("/F{k} {} 0 R", 8 + k)).collect();
@@ -497,9 +618,211 @@ pub fn drawings(part: u16) -> Vec<(&'static str, Vec<u8>)> {
 /// Text for [`embedded_font`]: letters, a joined pair and one with no meaning.
 pub const EMBEDDED: &[u8] = b"BT /F 20 Tf 72 700 Td (abc abc) Tj /G 20 Tf 0 -40 Td <00010002001D> Tj ET";
 
+/// A page with a form (a line of text, a box to tick, two options, a list and a paragraph) and
+/// the marks of a reviewer. Not hostile: where the fuzzer starts from for them.
+pub fn form() -> Vec<u8> {
+    let text = |rect: &str, more: &str| format!("<</Type/Annot/Subtype/Widget/F 4/P 3 0 R/Rect[{rect}]{more}>>").into_bytes();
+    let look = |w: u32, h: u32, c: &str| stream(&format!("/Type/XObject/Subtype/Form/BBox[0 0 {w} {h}]/Resources<</Font<</Helv 20 0 R>>/ExtGState<</M<</BM/Multiply>>>>>>"), c.as_bytes());
+    let content = b"BT /Helv 12 Tf 72 700 Td (Name:) Tj 0 -30 Td (Agree:) Tj 0 -120 Td (Some words to mark here) Tj ET";
+    let mut o = vec![
+        b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R 7 0 R 10 0 R 13 0 R 15 0 R]/DA(/Helv 0 Tf 0 g)/DR<</Font<</Helv 20 0 R/ZaDb 21 0 R>>>>/CO[5 0 R]>>>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/Resources<</Font<</Helv 20 0 R>>>>/Contents 4 0 R/Annots[5 0 R 7 0 R 11 0 R 12 0 R 13 0 R 15 0 R 16 0 R 17 0 R 18 0 R 19 0 R]>>".to_vec(),
+        stream("", content),
+        text("120 695 300 712", "/FT/Tx/T(name)/TU(Your name)/V(Ada Lovelace)/MaxLen 40/DA(/Helv 12 Tf 0 0 1 rg)/AP<</N 6 0 R>>/AA<</K<</S/JavaScript/JS(app.alert\\(1\\))>>>>"),
+        look(180, 17, "/Tx BMC q 1 1 178 15 re W n BT /Helv 12 Tf 0 0 1 rg 2 4 Td (Ada Lovelace) Tj ET Q EMC"),
+        text("120 665 134 679", "/FT/Btn/T(agree)/V/Yes/AS/Yes/DA(/ZaDb 0 Tf 0 g)/MK<</CA(4)/BC[0]>>/AP<</N<</Yes 8 0 R/Off 9 0 R>>>>"),
+        look(14, 14, "0.5 0.5 13 13 re S 3 3 m 11 11 l 3 11 m 11 3 l S"),
+        look(14, 14, "0.5 0.5 13 13 re S"),
+        b"<</FT/Btn/Ff 49152/T(size)/V/B/Kids[11 0 R 12 0 R]>>".to_vec(),
+        text("200 665 214 679", "/Parent 10 0 R/AS/Off/MK<</CA(l)/BC[0]>>/AP<</N<</A 8 0 R/Off 9 0 R>>>>"),
+        text("220 665 234 679", "/Parent 10 0 R/AS/B/MK<</CA(l)/BC[0]>>/AP<</N<</B 8 0 R/Off 9 0 R>>>>"),
+        text("120 635 300 652", "/FT/Ch/Ff 131072/T(country)/Opt[[(es)(Spain)][(pt)(Portugal)](France)]/V(pt)/DA(/Helv 0 Tf 0 g)/AP<</N 14 0 R>>"),
+        look(180, 17, "BT /Helv 11 Tf 0 g 2 4 Td (Portugal) Tj ET"),
+        text("72 400 300 500", "/FT/Tx/Ff 4096/T(notes)/Q 1/V<FEFF00410020006C006F006E0067002020AC>/MK<</BG[.9]/BC[0 0 1]/R 0>>/BS<</W 2/S/S>>/DA(/Helv 10 Tf 0 g)"),
+        b"<</Type/Annot/Subtype/Highlight/F 4/Rect[72 546 108 562]/C[1 1 0]/T(Ada)/M(D:20261222103000+01'00')/Contents(Check\nthis)/QuadPoints[72 562 108 562 72 546 108 546]/AP<</N 22 0 R>>/Popup 18 0 R>>".to_vec(),
+        b"<</Type/Annot/Subtype/Ink/Rect[300 300 400 400]/C[1 0 0]/BS<</W 2>>/InkList[[300 300 350 400 400 300][310 310 390 310]]>>".to_vec(),
+        b"<</Type/Annot/Subtype/Popup/Rect[500 500 600 600]/Parent 16 0 R>>".to_vec(),
+        b"<</Type/Annot/Subtype/Circle/Rect[400 100 500 200]/C[0 0 1]/IC[0 1 0]/CA .5/Border[0 0 3 [4 2]]>>".to_vec(),
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>".to_vec(),
+        b"<</Type/Font/Subtype/Type1/BaseFont/ZapfDingbats>>".to_vec(),
+    ];
+    o.push(stream("/Type/XObject/Subtype/Form/BBox[72 546 108 562]/Resources<</ExtGState<</M<</BM/Multiply>>>>>>", b"/M gs 1 1 0 rg 72 546 36 16 re f"));
+    assemble(&o, "")
+}
+
+/// How a file is protected: revision, method, bytes of the key, and whether the objects that can
+/// go in a compressed one are there.
+pub type Way = (&'static str, i64, Method, usize, bool);
+pub const WAYS: [Way; 9] = [
+    ("RC4, 40 bits", 2, Method::Rc4, 5, false),
+    ("RC4, 128 bits", 3, Method::Rc4, 16, false),
+    ("RC4 with crypt filters", 4, Method::Rc4, 16, false),
+    ("AES-128", 4, Method::Aes128, 16, false),
+    ("AES-128, packed", 4, Method::Aes128, 16, true),
+    ("AES-256, revision 5", 5, Method::Aes256, 32, false),
+    ("AES-256", 6, Method::Aes256, 32, false),
+    ("AES-256, packed", 6, Method::Aes256, 32, true),
+    ("RC4, 128 bits, packed", 3, Method::Rc4, 16, true),
+];
+
+/// The file `b` protected with two passwords, the user's and the owner's, and permissions `p`.
+pub fn protected(b: &[u8], (_, r, method, length, packed): Way, passwords: [&str; 2], p: i32) -> Vec<u8> {
+    use crate::write::{stream, write};
+    let id = b"0123456789abcdef";
+    let h = Handler::sample(r, length, method, passwords, p, id);
+    let key = Decryptor::open(&h, passwords[0]).expect("its password");
+    let f = crate::file::File::open(b.to_vec(), None).expect("a file");
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02X}")).collect::<String>();
+    let mut numbers: Vec<u32> = f.entries().keys().copied().filter(|n| *n > 0).collect();
+    numbers.sort_unstable();
+    let last = numbers.last().copied().unwrap_or(0);
+    let (mut o, mut rows) = (b"%PDF-1.7\n".to_vec(), std::collections::BTreeMap::new());
+    let mut put = |n: u32, body: &[u8]| {
+        rows.insert(n, (1u8, o.len() as u32, 0u8));
+        o.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        o.extend_from_slice(body);
+        o.extend_from_slice(b"\nendobj\n");
+    };
+    let sealed = |x: &Obj, n: u32| {
+        let mut v = vec![];
+        match crate::file::seal(&key, x, n, 0, 0).expect("it can be encrypted") {
+            Obj::Stream(s) => stream(&s, &mut v),
+            x => write(&x, &mut v),
+        }.expect("it can be written");
+        v
+    };
+    let (mut head, mut inside, mut within) = (String::new(), vec![], vec![]);
+    for n in numbers {
+        let Some(x) = f.get(n) else { continue };
+        if packed && !matches!(*x, Obj::Stream(_)) {
+            head += &format!("{n} {} ", inside.len());
+            write(&x, &mut inside).expect("it can be written");
+            inside.push(b' ');
+            within.push(n);
+        } else {
+            put(n, &sealed(&x, n));
+        }
+    }
+    let (encrypt, pack) = (last + 1, last + 2);
+    let filters = match method {
+        _ if r < 4 => String::new(),
+        m => format!("/CF<</StdCF<</CFM/{}/AuthEvent/DocOpen/Length {length}>>>>/StmF/StdCF/StrF/StdCF", match m { Method::Rc4 => "V2", Method::Aes128 => "AESV2", _ => "AESV3" }),
+    };
+    let more = if r > 4 { format!("/OE<{}>/UE<{}>/Perms<{}>", hex(&h.oe), hex(&h.ue), hex(&h.perms)) } else { String::new() };
+    put(encrypt, format!("<</Filter/Standard/V {}/R {r}/Length {}/P {p}/O<{}>/U<{}>{more}{filters}>>", h.v, length * 8, hex(&h.o), hex(&h.u)).as_bytes());
+    let trailer = format!("/Root 1 0 R/Encrypt {encrypt} 0 R/ID[<{0}><{0}>]", hex(id));
+    if packed {
+        let dict = Dict(vec![(b"Type".to_vec(), Obj::Name(b"ObjStm".to_vec())), (b"N".to_vec(), Obj::Int(within.len() as i64)), (b"First".to_vec(), Obj::Int(head.len() as i64))]);
+        put(pack, &sealed(&Obj::Stream(std::rc::Rc::new(Stream { dict, raw: [head.as_bytes(), &inside].concat() })), pack));
+        rows.extend(within.iter().enumerate().map(|(k, n)| (*n, (2, pack, k as u8))));
+    }
+    let at = o.len();
+    if packed {
+        rows.insert(pack + 1, (1, at as u32, 0));
+        let index: String = rows.keys().map(|n| format!("{n} 1 ")).collect();
+        let data: Vec<u8> = rows.values().flat_map(|(t, a, k)| [&[*t][..], &a.to_be_bytes(), &[*k]].concat()).collect();
+        o.extend_from_slice(format!("{} 0 obj\n<</Type/XRef/Size {}/W[1 4 1]/Index[{index}]{trailer}/Length {}>>stream\n", pack + 1, pack + 2, data.len()).as_bytes());
+        o.extend_from_slice(&data);
+        o.extend_from_slice(b"\nendstream\nendobj\n");
+    } else {
+        o.extend_from_slice(b"xref\n0 1\n0000000000 65535 f \n");
+        for (n, (_, a, _)) in &rows {
+            o.extend_from_slice(format!("{n} 1\n{a:010} 00000 n \n").as_bytes());
+        }
+        o.extend_from_slice(format!("trailer\n<</Size {}{trailer}>>\n", encrypt + 1).as_bytes());
+    }
+    o.extend_from_slice(format!("startxref\n{at}\n%%EOF\n").as_bytes());
+    o
+}
+
+/// Fields and annotations that lead to themselves, and one list of them for many pages.
+pub fn tangled_annotations(pages: usize, annots: usize) -> Vec<u8> {
+    let kids: String = (0..pages).map(|k| format!("{} 0 R ", k + 8)).collect();
+    let mut o = vec![
+        b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R 5 0 R]/NeedAppearances true>>>>".to_vec(),
+        format!("<</Type/Pages/Kids[{kids}]/Count {pages}/MediaBox[0 0 612 792]>>").into_bytes(),
+        format!("[{}]", "4 0 R 5 0 R 6 0 R ".repeat(annots / 3)).into_bytes(),
+        b"<</Subtype/Widget/Rect[0 0 100 100]/FT/Tx/Parent 5 0 R/Kids[5 0 R 4 0 R]/T(a)/V 4 0 R/AP<</N 7 0 R>>>>".to_vec(),
+        b"<</Subtype/Widget/Rect[0 0 100 100]/Parent 4 0 R/Kids[4 0 R 5 0 R]/T(b)/AP<</N<</On 7 0 R>>>>/AS/On/MK 5 0 R/Opt 3 0 R>>".to_vec(),
+        format!("<</Subtype/Highlight/Rect[0 0 612 792]/Contents({})/QuadPoints[{}]>>", "note ".repeat(4000), "0 700 600 700 0 600 600 600 ".repeat(200)).into_bytes(),
+        stream("/Subtype/Form/BBox[0 0 10 10]/Resources<</XObject<</X 7 0 R>>>>", b"0 0 10 10 re f /X Do"),
+    ];
+    o.extend((0..pages).map(|_| b"<</Type/Page/Parent 2 0 R/Annots 3 0 R>>".to_vec()));
+    assemble(&o, "")
+}
+
+/// The same annotation many times on each page, compressed with its list and what it points to
+/// (object 7) in a few kilobytes.
+fn repeated(annotation: &str, more: &str, content: &[u8], pages: usize, times: usize) -> Vec<u8> {
+    let list = format!("[{}]", "6 0 R ".repeat(times));
+    let inside = format!("{list} {annotation} {more}");
+    let head = format!("5 0 6 {} 7 {} ", list.len() + 1, list.len() + annotation.len() + 2);
+    let kids: String = (0..pages).map(|k| format!("{} 0 R ", k + 8)).collect();
+    let mut o = vec![
+        (1, b"<</Type/Catalog/Pages 2 0 R>>".to_vec()),
+        (2, format!("<</Type/Pages/Kids[{kids}]/Count {pages}/MediaBox[0 0 612 792]>>").into_bytes()),
+        (3, stream("/Filter/FlateDecode", &zlib(content))),
+        (4, stream(&format!("/Type/ObjStm/N 3/First {}/Filter/FlateDecode", head.len()), &zlib(format!("{head}{inside}").as_bytes()))),
+    ];
+    o.extend((0..pages).map(|k| (k + 8, b"<</Type/Page/Parent 2 0 R/Contents 3 0 R/Annots 5 0 R>>".to_vec())));
+    // Without a cross-reference: it is looked for.
+    let mut b = b"%PDF-1.7\n".to_vec();
+    for (n, x) in o {
+        b.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        b.extend_from_slice(&x);
+        b.extend_from_slice(b"\nendobj\n");
+    }
+    b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
+    b
+}
+/// Annotations that take long to read each time: `size` is that of what they hold.
+pub fn slow_annotations(size: usize, pages: usize, times: usize) -> Vec<(&'static str, Vec<u8>)> {
+    let highlight = |more: &str| format!("<</Subtype/Highlight/Rect[0 0 9 9]{more}>>");
+    let utf16 = format!("<FEFF001B{}>", "0061".repeat(size));
+    let path = format!("0 0 m {}f", "1 1 l 2 9 l ".repeat(size / 400));
+    vec![
+        ("a list of numbers that ends badly", repeated(&highlight("/QuadPoints 7 0 R"), &format!("[{}null]", "0 ".repeat(40_000 - 1)), b"", pages, times)),
+        ("lines by hand without points", repeated("<</Subtype/Ink/Rect[0 0 9 9]/InkList 7 0 R>>", &format!("[{}]", "[]".repeat(5000)), b"", pages, times)),
+        ("a note that is all language", repeated(&highlight("/Contents 7 0 R"), &utf16, b"", pages, times)),
+        ("an author with a long name", repeated(&highlight("/Contents(a)/T 7 0 R/M 7 0 R/CreationDate 7 0 R"), &format!("({})", "a".repeat(size)), b"", pages, times)),
+        ("markers on a long path", repeated(&highlight(""), "0", path.as_bytes(), pages, times)),
+    ]
+}
+
+/// `n` fields that share a list of options, a long text and the page they are in.
+pub fn heavy_fields(n: usize, options: usize, value: usize) -> Vec<u8> {
+    let refs: String = (0..n).map(|k| format!("{} 0 R ", k + 10)).collect();
+    let mut objs = vec![(5, format!("[{refs}]")), (6, format!("[{}]", "[(a)(b)]".repeat(options))), (7, format!("({})", "a b ".repeat(value / 4)))];
+    objs.extend((0..n).map(|k| {
+        let what = if k % 2 == 0 { "/FT/Ch/Opt 6 0 R/V 7 0 R" } else { "/FT/Tx/Ff 4096/V 7 0 R" };
+        (k + 10, format!("<</Subtype/Widget/Rect[0 0 90 90]/T(f{k}){what}>>"))
+    }));
+    let (mut head, mut body) = (String::new(), String::new());
+    for (n, o) in &objs {
+        head += &format!("{n} {} ", body.len());
+        body += &format!("{o} ");
+    }
+    let mut b = b"%PDF-1.7\n".to_vec();
+    for (n, x) in [
+        (1, b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields 5 0 R>>>>".to_vec()),
+        (2, b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec()),
+        (3, b"<</Type/Page/Parent 2 0 R/Annots 5 0 R>>".to_vec()),
+        (4, stream(&format!("/Type/ObjStm/N {}/First {}/Filter/FlateDecode", objs.len(), head.len()), &zlib((head + &body).as_bytes()))),
+    ] {
+        b.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        b.extend_from_slice(&x);
+        b.extend_from_slice(b"\nendobj\n");
+    }
+    b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
+    b
+}
+
 /// All of them, as the fuzzer's seeds (in sizes that keep it fast).
 pub fn all() -> Vec<Vec<u8>> {
     vec![
+        form(),
+        tangled_annotations(20, 60),
         cid_widths(),
         long_to_unicode(),
         streams_without_end(3000),
@@ -529,6 +852,9 @@ pub fn all() -> Vec<Vec<u8>> {
         jbig2_table(1 << 20),
         jbig2_hidden_table(1 << 20),
         jbig2_dictionaries(200),
+        jpx_noise(64, 600, 1),
+        jpx_page((60, 44), include_bytes!("../tests/fixtures/color.jp2"), 1),
+        jpx_page((60, 44), include_bytes!("../tests/fixtures/grey.j2k"), 1),
         last_codes(300),
         through_a_zigzag(1400, 3000, "0 0 612 792 re f\n"),
         through_a_zigzag(1400, 1000, "/S sh\n"),
@@ -536,5 +862,53 @@ pub fn all() -> Vec<Vec<u8>> {
         through_a_zigzag(6000, 20, "0 0 612 792 re f 0 300 m 612 310 l S\n"),
         empty_tiles(2000),
         missing_cids(4),
+        drawn_font(b"10 0 0 0 10 10 d1 1 0 0 rg 0 0 9 9 re f", b"BT 0 0 1 rg /F 20 Tf 50 700 Td (abcab) Tj ET"),
+        // Letters written with themselves, and a drawing used again and again.
+        drawn_font(b"10 0 d0 BT /F 5 Tf (bbbb) Tj ET", &b"BT /F 20 Tf 50 700 Td (bbbbbbbb) Tj ET ".repeat(200)),
+        packed_twice(40),
+        same_content(600, 512),
     ]
+    .into_iter()
+    .chain(jpx_large().into_iter().map(|(_, b)| b))
+    .chain([heavy_fields(20, 30, 400)])
+    .chain(WAYS.map(|w| protected(&form(), w, ["", "owner"], -4)))
+    .chain(slow_annotations(20_000, 3, 20).into_iter().map(|(_, b)| b))
+    .collect()
+}
+
+/// The same file with a `/Size` lower than the objects its table has, as a table or a stream.
+pub fn short_size(b: &[u8], size: u32, stream: bool) -> Vec<u8> {
+    let f = crate::file::File::open(b.to_vec(), None).expect("a good file");
+    let mut at: Vec<(u32, usize)> = f.entries().iter().filter_map(|(n, e)| if let crate::file::Entry::At(o) = e { Some((*n, *o)).filter(|x| x.1 != usize::MAX) } else { None }).collect();
+    at.sort_unstable();
+    let last = at.last().map_or(0, |x| x.0);
+    let mut root = vec![];
+    crate::write::write(f.trailer.get(b"Root").expect("a catalog"), &mut root).expect("a reference");
+    let root = String::from_utf8_lossy(&root).into_owned();
+    let mut out = b[..f.chain[0]].to_vec();
+    let x = out.len();
+    let place = |n: u32| at.iter().find(|a| a.0 == n).map(|a| a.1);
+    if stream {
+        let mut rows = vec![];
+        for n in 0..=last + 1 {
+            let o = if n > last { Some(x) } else { place(n) };
+            rows.push(o.is_some() as u8);
+            rows.extend_from_slice(&(o.unwrap_or(0) as u32).to_be_bytes());
+            rows.extend_from_slice(&[0, 0]);
+        }
+        out.extend_from_slice(format!("{} 0 obj\n<</Type/XRef/Size {size}/W[1 4 2]/Index[0 {}]/Root {root}/Length {}>>stream\n", last + 1, last + 2, rows.len()).as_bytes());
+        out.extend_from_slice(&rows);
+        out.extend_from_slice(b"\nendstream\nendobj\n");
+    } else {
+        out.extend_from_slice(format!("xref\n0 {}\n", last + 1).as_bytes());
+        for n in 0..=last {
+            match place(n) {
+                Some(o) => out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes()),
+                None => out.extend_from_slice(b"0000000000 65535 f \n"),
+            }
+        }
+        out.extend_from_slice(format!("trailer\n<</Size {size}/Root {root}>>\n").as_bytes());
+    }
+    out.extend_from_slice(format!("startxref\n{x}\n%%EOF\n").as_bytes());
+    out
 }

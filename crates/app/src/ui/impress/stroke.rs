@@ -2,9 +2,10 @@
 //! freehand lines, shapes and text; line style, flips, alignment and snap to grid. Zoom,
 //! rotation and groups are the editor's own (`more`), shared with RustyImpress. A drawing is a presentation-like document whose pages are slides without
 //! placeholders, so pages, undo, saving and printing are the ones RustyImpress has.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use render::Dash;
-use presentation::edit::{Union, DASHES};
+use presentation::edit::{Union, DASHES, FIXED};
 
 /// Grid step: half a centimetre, in points.
 pub(in crate::ui) const GRID: f32 = 72. / 2.54 * 0.5;
@@ -61,26 +62,17 @@ pub(in crate::ui) enum OpD {
     /// Commands of `draw_cmds`.
     Tool(draw_cmds::DrawCmd),
 }
-/// The end of the bar of drawings, which goes into "»" when it does not fit. Its last seven are buttons of text format.
-const TAIL: [Action; 17] = [
-    Action::Impress(Op::ArrangeMenu),
-    Action::Impress(Op::Drawing(OpD::AlignMenu)),
-    Action::Impress(Op::Drawing(OpD::Grid)),
-    Action::Bold,
-    Action::Italic,
-    Action::Underline,
-    Action::MenuColor(false),
-    Action::FontsMenu,
-    Action::MenuSize,
-    Action::Impress(Op::Drawing(OpD::ArrowheadsMenu)),
-    Action::Letters(letters::Op::Menu),
-    Action::HAlign(0),
-    Action::HAlign(1),
-    Action::HAlign(2),
-    Action::HAlign(3),
-    Action::ListText(false),
-    Action::ListText(true),
-];
+/// The end of the bar of drawings: format of the text.
+const TAIL: [Action; 7] = [Action::Letters(letters::Op::Menu), Action::HAlign(0), Action::HAlign(1), Action::HAlign(2), Action::HAlign(3), Action::ListText(false), Action::ListText(true)];
+/// Name in the "»" menu of the buttons whose help says more than that.
+pub(super) fn hidden_name(d: OpD) -> Option<&'static str> {
+    Some(match d {
+        OpD::AlignMenu => "Alinear",
+        OpD::ArrowheadsMenu => "Puntas",
+        OpD::Grid => "Ajustar a la rejilla",
+        _ => return None,
+    })
+}
 pub(super) fn help(d: OpD) -> &'static str {
     match d {
         OpD::Herr(k) => match TOOLS.get(k as usize) {
@@ -91,6 +83,7 @@ pub(super) fn help(d: OpD) -> &'static str {
             Some(Herr::Freehand) => "Línea a mano alzada",
             Some(Herr::Rect) => "Rectángulo",
             Some(Herr::Ellipse) => "Elipse",
+            Some(Herr::Shape) => "Forma",
             Some(Herr::Text) => "Cuadro de texto",
             _ => "",
         },
@@ -224,7 +217,7 @@ pub(in crate::ui) fn distribute(bboxes: &[(u32, [f32; 4])], horizontal: bool) ->
     }
     let (a, l) = if horizontal { (0, 2) } else { (1, 3) };
     let mut v = bboxes.to_vec();
-    v.sort_by(|p, q| (p.1[a] + p.1[l] / 2.).total_cmp(&(q.1[a] + q.1[l] / 2.)));
+    v.light_sort_by(|p, q| (p.1[a] + p.1[l] / 2.).total_cmp(&(q.1[a] + q.1[l] / 2.)));
     let begin = v[0].1[a];
     let end = v[v.len() - 1].1[a] + v[v.len() - 1].1[l];
     let busy: f32 = v.iter().map(|c| c.1[l]).sum();
@@ -269,21 +262,18 @@ impl SlidesView {
     }
     /// The edges a handle moves, on the guides or the grid.
     pub(super) fn snap_box(&self, c: [f32; 4], handle: u8) -> [f32; 4] {
-        if !self.grid() && self.guides().is_empty() {
-            return c;
-        }
         let (mut x0, mut y0, mut x1, mut y1) = (c[0], c[1], c[0] + c[2], c[1] + c[3]);
         if matches!(handle, 0 | 6 | 7) {
-            x0 = self.snap_axis(true, x0);
+            x0 = self.snap_edge(true, x0);
         }
         if matches!(handle, 2..=4) {
-            x1 = self.snap_axis(true, x1);
+            x1 = self.snap_edge(true, x1);
         }
         if matches!(handle, 0..=2) {
-            y0 = self.snap_axis(false, y0);
+            y0 = self.snap_edge(false, y0);
         }
         if matches!(handle, 4..=6) {
-            y1 = self.snap_axis(false, y1);
+            y1 = self.snap_edge(false, y1);
         }
         [x0, y0, (x1 - x0).max(1.), (y1 - y0).max(1.)]
     }
@@ -297,7 +287,7 @@ impl SlidesView {
         if self.sel.len() != 1 || self.text.is_some() {
             return None;
         }
-        let f = self.shape(self.sel[0]).filter(|f| f.line)?;
+        let f = self.shape(self.sel[0]).filter(|f| f.line && !f.lock.any())?;
         let e = self.screen_endpoints(f);
         let k = e.iter().position(|p| (p.0 - x).abs() <= 6. && (p.1 - y).abs() <= 6.)?;
         let end = ends(f);
@@ -316,6 +306,18 @@ impl SlidesView {
         let f = self.shape_to_connect(p, except)?;
         let k = nearest_site(f, p);
         Some((Union { shape: f.id, position: k }, shape_pos(f, k)))
+    }
+    /// An end dropped somewhere on a shape goes to the side that suits it; one dropped on the very
+    /// point stays there when the shapes move, as the branches of an organization chart need.
+    fn as_dropped(&self, joins: &mut [Option<Union>; 2], end: usize, at: (f32, f32), site: (f32, f32)) {
+        let near = (at.0 - site.0).hypot(at.1 - site.1) * self.position.k <= 10.;
+        if near {
+            joins[end] = joins[end].map(|u| if u.position < 4 { Union { position: u.position + FIXED, ..u } } else { u });
+        } else if let [Some(a), Some(b)] = *joins {
+            if a.position % 4 == b.position % 4 && joins[end].is_some_and(|u| u.position < 4) {
+                joins[end] = joins[end].map(|u| Union { position: (u.position + 2) % 4, ..u });
+            }
+        }
     }
     /// Marks of the drawing tools: grid and what is being drawn.
     pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
@@ -477,7 +479,7 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.flip_shapes(v.current, &ids, h));
             }
             OpD::AlignMenu => {
-                let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(*n, "", od(OpD::Align(k as u8)))).collect();
+                let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(crate::lang::trc("vertical", n), "", od(OpD::Align(k as u8)))).collect();
                 v.extend([rule(), op("Distribuir en horizontal", "", od(OpD::Distribute(true))), op("Distribuir en vertical", "", od(OpD::Distribute(false)))]);
                 v.extend(curve_edit::size_items());
                 self.menu_op(Op::Drawing(d), v);
@@ -546,7 +548,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         v.leave_text();
         v.sel.clear();
-        let p = v.snap((sx, sy));
+        let p = if v.tool() == Some(Herr::Connector) { v.snap((sx, sy)) } else { v.snap_corner((sx, sy)) };
         v.gesture = match v.tool() {
             Some(Herr::Freehand) => Gesture::Freehand { points: vec![(sx, sy)] },
             Some(_) => Gesture::Create { from: p, until: p },
@@ -557,7 +559,9 @@ impl App {
     pub(super) fn drawing_drag(&mut self, sx: f32, sy: f32) -> Cursor {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return Cursor::Arrow };
         let k = v.position.k.max(0.01);
-        let p = v.snap((sx, sy));
+        // The ends of a line look for the glue points of a shape, not for its edges.
+        let glued = matches!(v.gesture, Gesture::Endpoint { .. }) || v.tool() == Some(Herr::Connector);
+        let p = if glued { v.snap((sx, sy)) } else { v.snap_corner((sx, sy)) };
         let (shift, linear) = (v.extra.mods.shift && v.tool() != Some(Herr::Connector), matches!(v.tool(), Some(Herr::Line | Herr::Arrow)));
         match &mut v.gesture {
             Gesture::Create { from, until } => *until = if shift { transform::straight(*from, p, linear) } else { p },
@@ -606,9 +610,11 @@ impl App {
                 if herr == Herr::Connector {
                     if let Some((u, q)) = v.union_at(from, None) {
                         (joins[0], a) = (Some(u), q);
+                        v.as_dropped(&mut joins, 0, from, q);
                     }
                     if let Some((u, q)) = v.union_at(until, None).filter(|x| Some(x.0.shape) != joins[0].map(|u| u.shape)) {
                         (joins[1], b) = (Some(u), q);
+                        v.as_dropped(&mut joins, 1, until, q);
                     }
                 }
                 let text = herr == Herr::Text;
@@ -681,7 +687,9 @@ impl App {
                 joins[side as usize] = None;
                 if connector {
                     if let Some((u, q)) = v.union_at(point, Some(id)) {
-                        (joins[side as usize], point) = (Some(u), q);
+                        let at = std::mem::replace(&mut point, q);
+                        joins[side as usize] = Some(u);
+                        v.as_dropped(&mut joins, side as usize, at, q);
                     }
                 }
                 let (a, b) = if side == 0 { (point, other) } else { (other, point) };
@@ -704,7 +712,7 @@ impl App {
             if let Some(i) = v.thumb_at(x, y) {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
-                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), op("Insertar páginas de un archivo…", "", deck::deck(deck::DeckCmd::Pages)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
             }
         } else {
             v.panel_focus = false;
@@ -720,7 +728,11 @@ impl App {
                     o.push(op("Estilo de relleno…", "", od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))));
                     o.push(op("Capa…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))));
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
-                    o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
+                    if multiline {
+                        o.push(op("Agrupar", "", Action::Impress(Op::Group)));
+                    } else if v.shape(id).is_some_and(|f| f.group) {
+                        o.push(op("Desagrupar", "", Action::Impress(Op::Ungroup)));
+                    }
                     o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
                     o.extend(self.shape_options(id));
                     if multiline {
@@ -742,17 +754,6 @@ impl App {
             self.menu_pos = (x, y);
             self.open_menu(x, y, o);
         }
-    }
-    /// The entries of the bar that do not fit, the last `n`, for its "»" menu.
-    pub(super) fn drawing_bar_rest(&self, n: usize) -> Vec<bar::Choice> {
-        let name = |a: Action| match a {
-            Action::Impress(Op::ArrangeMenu) => "Organizar",
-            Action::Impress(Op::Drawing(OpD::AlignMenu)) => "Alinear",
-            Action::Impress(Op::Drawing(OpD::ArrowheadsMenu)) => "Puntas",
-            Action::Impress(Op::Drawing(_)) => "Ajustar a la rejilla",
-            _ => crate::ui::bar::help(a),
-        };
-        TAIL[TAIL.len().saturating_sub(n)..].iter().map(|a| op(name(*a), "", *a)).collect()
     }
     /// Toolbar of the drawings.
     pub(in crate::ui) fn drawing_bar(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
@@ -811,11 +812,18 @@ impl App {
             L(if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() }, 44., Action::MenuSize),
             L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
         ]);
-        v.extend(TAIL[10..].iter().map(|a| match a {
+        v.extend(TAIL.iter().map(|a| match a {
             Action::HAlign(k) => A([Icon::Left, Icon::Center, Icon::Right, Icon::Justify][*k as usize % 4], e.align == *k as _, *a),
             Action::ListText(n) => A(if *n { Icon::Numbers } else { Icon::Bullets }, e.list == if *n { 2 } else { 1 }, *a),
             _ => D("x²", e.position != 0, *a),
         }));
+        for b in &mut v {
+            if let L(s, w, a) = b {
+                if !bar::is_document_cmd(Some(*a)) {
+                    *w = w.max(self.width(s, SIZE, false) + 26.);
+                }
+            }
+        }
         let widths: Vec<f32> = v
             .iter()
             .map(|b| match b {
@@ -827,22 +835,18 @@ impl App {
                 L(_, w, _) => w + 2.,
             })
             .collect();
-        let rest: Vec<usize> = (0..v.len()).map(|k| v[k..].iter().filter(|b| !matches!(b, Separator)).count()).collect();
+        let what: Vec<Option<(Action, bool)>> = v
+            .iter()
+            .map(|b| match b {
+                I(_, a) | L(_, _, a) => Some((*a, false)),
+                A(_, on, a) | D(_, on, a) => Some((*a, *on)),
+                H(h) => Some((od(OpD::Herr(TOOLS.iter().position(|x| x == h).unwrap_or(0) as u8)), herr == *h)),
+                Separator => None,
+            })
+            .collect();
+        let out = self.fit_bar(&widths, &what, aw, |_| false);
         let mut x = 6.;
-        for (k, b) in v.into_iter().enumerate() {
-            // What does not fit goes into a "»" menu.
-            if rest[k] <= TAIL.len() && !matches!(b, Separator) && x + widths[k..].iter().sum::<f32>() > aw - 6. && x + widths[k] + 31. > aw - 4. {
-                let a = Action::Impress(Op::Master(super::OpP::Extra(rest[k] as u8)));
-                let c = self.checkbox(o, x, 28., false, a, t);
-                self.label(o, "»", c[0] + 14., m, 16., t.text, true);
-                if inside(c, self.mouse.0, self.mouse.1) {
-                    self.help = Some(("Más menús", c[0], c[1] + c[3]));
-                }
-                break;
-            }
-            if x > aw - 30. {
-                break;
-            }
+        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             let (c, a) = match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
@@ -940,6 +944,7 @@ impl App {
                 }
             }
         }
+        self.more_buttons(o, x, m, t);
     }
 }
 
@@ -1015,6 +1020,7 @@ pub(in crate::ui) fn simplify(v: &[(f32, f32)], tol: f32) -> Vec<(f32, f32)> {
 
 #[path = "draw_export.rs"]
 mod draw_export;
+pub(super) use draw_export::extent;
 #[path = "draw_layers.rs"]
 mod draw_layers;
 #[path = "draw_page.rs"]
@@ -1028,7 +1034,7 @@ pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]
 mod draw_cmds;
 pub(in crate::ui) use draw_cmds::connector_distance;
-pub(in crate::ui) use draw_cmds::DrawCmd;
+pub(in crate::ui) use draw_cmds::{view_items, DrawCmd};
 #[path = "draw_svg.rs"]
 mod draw_svg;
 #[path = "draw_snap.rs"]
@@ -1049,18 +1055,12 @@ mod tests {
         assert!(b.app.is_current_drawing());
         b.paint();
         let has = |b: &crate::ui::tests::Bench, a: Action| b.app.areas.iter().any(|x| x.1 == a);
-        let rest = b.app.areas.iter().find_map(|x| match x.1 {
-            Action::Impress(Op::Master(super::super::OpP::Extra(n))) => Some(n),
-            _ => None,
-        });
-        match rest {
-            Some(n) => {
-                let v = b.app.drawing_bar_rest(n as usize);
-                assert!(v.len() == n as usize && v.iter().all(|c| !c.text.is_empty()));
-                assert_eq!(v.last().unwrap().order, Some(Action::ListText(true)));
-                assert!(has(&b, Action::MenuSize) || v.iter().any(|c| c.order == Some(Action::MenuSize)));
-            }
-            None => assert!(has(&b, Action::ListText(true))),
+        // Every button is in the bar or in the "»" menu, with a name.
+        b.app.menu = None;
+        let hidden = b.app.hidden.clone();
+        assert_eq!(has(&b, Action::HiddenButtons), !hidden.is_empty());
+        for a in [Action::MenuSize, Action::ListText(true)] {
+            assert!(has(&b, a) != hidden.iter().any(|h| h.0 == a), "{a:?}");
         }
         // The lists of a dialog are walked from what they have chosen.
         b.app.make(Action::Impress(Op::Drawing(OpD::Tool(draw_cmds::DrawCmd::PageDialog))));

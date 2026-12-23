@@ -42,7 +42,7 @@ impl SlidesView {
     }
     /// Where the marks of the slide in view are, on screen.
     fn comment_marks(&mut self) -> Vec<(usize, Rect)> {
-        if self.in_master() || self.drawing.is_some() && self.editor.is_none() {
+        if self.in_master() {
             return vec![];
         }
         let c = self.comments_of(self.current);
@@ -262,6 +262,7 @@ impl Content for Comments {
             v.exit_master();
             v.extra.mode = Mode::Normal;
         }
+        v.extra.picked.clear();
         v.go_to(i)?;
         let list = v.comments_of(i);
         let Some(c) = list.get(k).cloned() else { return Ok(()) };

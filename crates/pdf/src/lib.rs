@@ -1,6 +1,7 @@
 //! Writes already laid-out pages into a PDF with text that can be searched and copied.
 mod archive;
 mod options;
+pub mod redact;
 mod fonts;
 pub mod tags;
 pub mod forms;
@@ -8,6 +9,7 @@ pub use tags::{Structure, Role};
 pub use forms::{FormField, FieldKind};
 pub use encryption::pdf as lock;
 pub use options::{Quality, Images, Bookmark, Note, Options};
+use render::look::{Budget, Filter};
 use render::{Figure, Command, Dash, Paint};
 use layout::{Page, PageList};
 use std::collections::{BTreeMap, HashMap};
@@ -136,9 +138,7 @@ impl Writer {
             (d.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect(), "DeviceRGB", image::ExtendedColorType::Rgb8)
         };
         if let Some(q) = quality {
-            let mut j = vec![];
-            let e = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, q.clamp(1, 100));
-            if image::ImageEncoder::write_image(e, &c, w, h, kind).is_ok() {
+            if let Some(j) = render::image_write::jpeg(&c, w, h, kind, q.clamp(1, 100)) {
                 return self.finish_stream(&format!("{dict}/ColorSpace/{space}/Filter/DCTDecode"), &j);
             }
         }
@@ -192,16 +192,22 @@ impl Writer {
     }
 }
 
-type ImageKey = (usize, [u32; 4], u32, u32);
+type ImageKey = (usize, [u32; 4], u32, u32, Filter);
+/// Gradients that fade made into pictures of a good size: any other is a small one.
+const MANY_FADES: usize = 100;
+
 struct State<'a> {
     w: Writer,
     op: &'a Options,
     /// Object and height of each page, reserved in advance for internal links.
     pages: Vec<(usize, f32)>,
     fonts: Vec<Font>,
-    by_key: HashMap<u64, usize>,
+    by_key: ooxml::fast_hash::FastMap<u64, usize>,
     /// By the address of its data, which is kept so that no other image can take it.
     images: HashMap<ImageKey, (Arc<Vec<u8>>, Option<(usize, bool)>)>,
+    looks: Budget,
+    /// Gradients already made into a picture.
+    fades: HashMap<Vec<u32>, usize>,
     /// Fonts of the metafiles, if there are any.
     metafile_fonts: Option<Box<render::Fonts>>,
     /// For an archive, how the notes look.
@@ -266,7 +272,7 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
     let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), fades: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     if archive {
@@ -427,7 +433,7 @@ impl State<'_> {
                 }
                 Command::Image { x, y, w, h: a, data, clip } if *w > 0. && *a > 0. => {
                     let r = clip.map(|v| v.clamp(0., 0.99));
-                    let Some((id, whole)) = self.image(data, r, *w, *a) else {
+                    let Some((id, whole)) = self.image(data, r, *w, *a, Filter::default()) else {
                         let _ = writeln!(s, "q .91 .91 .91 rg {} {} {} {} re f Q", n(*x), n(h - y - a), n(*w), n(*a));
                         continue;
                     };
@@ -601,10 +607,53 @@ impl State<'_> {
                 }
                 s.push_str("Q\n");
             }
-            Some(Paint::Image { data, clip, m, alpha }) => {
+            // In pieces side by side a line would be seen where they meet: a picture.
+            Some(Paint::Rectangular { m, focus, stops }) if stops.iter().any(|q| q.2 != stops[0].2) => {
+                let id = self.fading(m, focus, stops);
+                drawings.insert(id, ());
+                let e = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
+                let (o, x, y) = (e(0., 1.), e(1., 1.), e(0., 0.));
+                s.push_str("q ");
+                path(s);
+                let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
+            }
+            Some(Paint::Rectangular { m, focus, stops }) if !stops.is_empty() => {
+                s.push_str("q ");
+                path(s);
+                s.push_str("W* n ");
+                let space = if self.w.grey { "DeviceGray" } else { "DeviceRGB" };
+                if focus[2] > focus[0] && focus[3] > focus[1] {
+                    // Inside, all of the first colour.
+                    let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
+                    s.push_str("q ");
+                    overlay(s, stops[0].2);
+                    paint_at(s, stops[0].1, false, self.w.grey);
+                    s.push(' ');
+                    for (k, q) in [at(focus[0], focus[1]), at(focus[2], focus[1]), at(focus[2], focus[3]), at(focus[0], focus[3])].into_iter().enumerate() {
+                        digits(s, &[q.0, q.1]);
+                        s.push_str(if k == 0 { "m " } else { "l " });
+                    }
+                    s.push_str("f Q ");
+                }
+                let function = self.function(stops);
+                for (v, a, b) in Paint::sides(m, focus, 0., 1., stops[0].2 >= 1.) {
+                    let o = self.w.object(&format!("<</ShadingType 2/ColorSpace/{space}/Coords[{} {} {} {}]/Function {function}/Extend[true true]>>", n(a.0), n(h - a.1), n(b.0), n(h - b.1)));
+                    shadows.push(o);
+                    s.push_str("q ");
+                    for (k, q) in v.iter().enumerate() {
+                        digits(s, &[q.0, h - q.1]);
+                        s.push_str(if k == 0 { "m " } else { "l " });
+                    }
+                    s.push_str("W n ");
+                    overlay(s, stops[0].2);
+                    let _ = write!(s, "/S{o} sh Q ");
+                }
+                s.push_str("Q\n");
+            }
+            Some(Paint::Image { data, clip, m, alpha, look }) => {
                 let (w, a) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
                 let r = clip.map(|v| v.clamp(0., 0.99));
-                if let Some((id, whole)) = self.image(data, r, w, a) {
+                if let Some((id, whole)) = self.image(data, r, w, a, *look) {
                     drawings.insert(id, ());
                     // With a crop, the unit square is only part of the whole image.
                     let (kx, ky) = if whole { (1. / (1. - r[0] - r[2]).max(0.01), 1. / (1. - r[1] - r[3]).max(0.01)) } else { (1., 1.) };
@@ -634,6 +683,37 @@ impl State<'_> {
             path(s);
             s.push_str("S Q\n");
         }
+    }
+    /// A rectangular gradient whose opacity changes, as a picture of its whole box.
+    fn fading(&mut self, m: &[f32; 6], focus: &[f32; 4], stops: &[render::figure::GradientStop]) -> usize {
+        let side = |a: f32, b: f32| (a.hypot(b) * 1.5).clamp(32., 600.) as u32;
+        let (w, h) = (side(m[0], m[1]), side(m[2], m[3]));
+        let key: Vec<u32> = [w, h].into_iter().chain(focus.iter().map(|v| v.to_bits())).chain(stops.iter().flat_map(|q| [q.0.to_bits(), q.1, q.2.to_bits()])).collect();
+        if let Some(id) = self.fades.get(&key) {
+            return *id;
+        }
+        // A file may bring thousands, all different.
+        let most = if self.fades.len() < MANY_FADES { 600 } else { 48 };
+        let (w, h) = (w.min(most), h.min(most));
+        let table: Vec<[u8; 4]> = (0..=1023).map(|i| {
+            let (c, a) = render::figure::color_at(stops, i as f32 / 1023.);
+            [(c >> 16) as u8, (c >> 8) as u8, c as u8, (a.clamp(0., 1.) * 255.).round() as u8]
+        }).collect();
+        let [l, t, r, b] = *focus;
+        // How far out it is between the focus and each side.
+        let out = |v: f32, a: f32, b: f32| if v < a { (a - v) / a } else if v > b { (v - b) / (1. - b) } else { 0. };
+        let mut px = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            let down = out((y as f32 + 0.5) / h as f32, t, b);
+            for x in 0..w {
+                let k = out((x as f32 + 0.5) / w as f32, l, r).max(down).clamp(0., 1.);
+                px.extend(table[(k * 1023.).round() as usize]);
+            }
+        }
+        self.unseen_pixels(&mut px);
+        let id = self.w.image_rgba(w, h, &px, None);
+        self.fades.insert(key, id);
+        id
     }
     /// Colour function of a gradient.
     fn function(&mut self, v: &[render::figure::GradientStop]) -> String {
@@ -684,7 +764,7 @@ impl State<'_> {
                 last.1
             } else {
                 let k = *self.by_key.entry(face.key).or_insert_with(|| {
-                    self.fonts.push(Font::fresh(face, &mut self.w));
+                    self.fonts.push(Font::fresh(face, &mut self.w, self.op.only_seen));
                     self.fonts.len() - 1
                 });
                 last = (face.key, k);
@@ -777,30 +857,41 @@ impl State<'_> {
         s.push_str(if span { ">]TJ EMC ET\n" } else { ">]TJ ET\n" });
     }
     /// Object of the image, and whether it is embedded whole.
-    fn image(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {
+    fn image(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32, look: Filter) -> Option<(usize, bool)> {
         let jpeg = d.starts_with(&[0xFF, 0xD8]);
         let dpi = self.op.images.dpi.clamp(36, 1200) as f32;
         let (pw, ph) = ((w / 72. * dpi).clamp(1., 6000.) as u32, (h / 72. * dpi).clamp(1., 6000.) as u32);
-        let as_is = jpeg && self.op.images.quality == Quality::Lossless && !self.w.grey;
-        let k = if as_is { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
+        let as_is = look.is_plain() && jpeg && self.op.images.quality == Quality::Lossless && !self.w.grey;
+        let k = if as_is { (Arc::as_ptr(d) as usize, [0; 4], 0, 0, look) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph, look) };
         if let Some(i) = self.images.get(&k) {
             return i.1;
         }
+        let allowed = self.looks.allows(d, look);
+        if allowed != look {
+            return self.image(d, r, w, h, allowed);
+        }
         // A JPEG that is not oversized is not recompressed: it would lose quality for nothing.
-        let fits = || render::canvas::image_dims(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
-        let direct = as_is || jpeg && fits();
-        let i = self.new_image(d, r, pw, ph, direct);
+        let header = render::image_read::header(d);
+        let fits = || header.is_some_and(|(iw, ih, _)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
+        let direct = as_is || look.is_plain() && jpeg && fits();
+        let i = header.and_then(|h| self.new_image(d, h, r, pw, ph, direct, look));
         self.images.insert(k, (d.clone(), i));
         i
     }
-    fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool) -> Option<(usize, bool)> {
+    /// Pixels that are not seen at all still have a colour in the file.
+    fn unseen_pixels(&self, p: &mut [u8]) {
+        if self.op.only_seen {
+            p.chunks_exact_mut(4).filter(|p| p[3] == 0).for_each(|p| p.fill(0));
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn new_image(&mut self, d: &[u8], (iw, ih, colors): (u32, u32, image::ExtendedColorType), r: [f32; 4], pw: u32, ph: u32, direct: bool, look: Filter) -> Option<(usize, bool)> {
         use image::{DynamicImage, ExtendedColorType as C};
-        let (iw, ih) = render::canvas::image_dims(d)?;
         if iw == 0 || ih == 0 || iw as u64 * ih as u64 > 100_000_000 {
             return None;
         }
         if direct {
-            let space = match render::image_read::color_type(d)? {
+            let space = match colors {
                 // A print JPEG (CMYK) is shown as RGB, but it is not RGB inside.
                 _ if !matches!(jpeg_components(d), Some(1 | 3)) => None,
                 C::Rgb8 if self.w.grey => None,
@@ -815,11 +906,12 @@ impl State<'_> {
         let im = render::image_read::decode(d)?;
         let quality = match self.op.images.quality {
             Quality::Jpeg(q) => Some(q),
-            // A photo that has to be made grey would be huge without loss.
-            Quality::Lossless => (self.w.grey && d.starts_with(&[0xFF, 0xD8])).then_some(92),
+            // A photo that has to be changed would be huge without loss.
+            Quality::Lossless => ((self.w.grey || !look.is_plain()) && d.starts_with(&[0xFF, 0xD8])).then_some(92),
         };
         if direct {
-            let p = im.into_rgba8();
+            let mut p = im.into_rgba8();
+            self.unseen_pixels(&mut p);
             return Some((self.w.image_rgba(iw, ih, &p, quality), true));
         }
         let c = |v: f32, n: u32| (v * n as f32) as u32;
@@ -827,9 +919,11 @@ impl State<'_> {
         let (cw, ch) = ((iw - x).saturating_sub(c(r[2], iw)).max(1), (ih - y).saturating_sub(c(r[3], ih)).max(1));
         let mut im: DynamicImage = if (x, y, cw, ch) == (0, 0, iw, ih) { im } else { im.crop_imm(x, y, cw, ch) };
         if cw > pw && ch > ph {
-            im = im.thumbnail_exact(pw, ph);
+            im = render::image_write::resized(im, pw, ph);
         }
-        let p = im.into_rgba8();
+        let mut p = im.into_rgba8();
+        look.apply_rgba(&mut p);
+        self.unseen_pixels(&mut p);
         Some((self.w.image_rgba(p.width(), p.height(), &p, quality), false))
     }
 }
@@ -868,6 +962,33 @@ mod tests {
         assert_eq!(jpeg_components(b"\xFF\xD8\xFF"), None);
     }
     use super::*;
+    #[test]
+    fn thousands_of_gradients_that_fade_do_not_make_a_huge_file() {
+        let figure = |k: usize| {
+            let fill = Some(Paint::Rectangular { m: [900., 0., 0., 600., 0., 0.], focus: [0.5; 4], stops: vec![(0., k as u32, 1.), (1., 0xFF, 0.)] });
+            Command::Figure(Box::new(Figure { contours: vec![(vec![(0., 0.), (90., 0.), (90., 60.), (0., 60.)], true)], fill, stroke: None }))
+        };
+        let write = |n: usize| {
+            let page = Page { width: 200., height: 200., commands: (0..n).map(figure).collect(), ..Default::default() };
+            create_with(&[page], &Options::default(), &AtomicBool::new(false)).unwrap().len()
+        };
+        let (few, many) = (write(MANY_FADES), write(3 * MANY_FADES));
+        assert!(many < few + few / 2, "{few} {many}");
+    }
+    #[test]
+    fn a_rectangular_gradient_that_fades_is_a_single_picture() {
+        let figure = |a: f32| {
+            let c = vec![(0., 0.), (90., 0.), (90., 60.), (0., 60.)];
+            let fill = Some(Paint::Rectangular { m: [90., 0., 0., 60., 0., 0.], focus: [0.5; 4], stops: vec![(0., 0xFF0000, 1.), (1., 0xFF, a)] });
+            Command::Figure(Box::new(Figure { contours: vec![(c, true)], fill, stroke: None }))
+        };
+        let write = |a: f32| {
+            let page = Page { width: 200., height: 200., commands: vec![figure(a), figure(a)], ..Default::default() };
+            String::from_utf8_lossy(&create_with(&[page], &Options::default(), &AtomicBool::new(false)).unwrap()).matches("/Subtype/Image").count()
+        };
+        // The picture and its mask, once for both.
+        assert_eq!([write(0.), write(1.)], [2, 0]);
+    }
     #[test]
     fn numbers() {
         assert_eq!([n(1.), n(-0.001), n(2.5), n(f32::NAN), n(100.)], ["1", "0", "2.5", "0", "100"]);

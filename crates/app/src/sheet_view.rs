@@ -13,7 +13,9 @@ mod decorations;
 mod shapes;
 pub mod overlay;
 pub mod spelling;
-mod slicers;
+pub mod slicers;
+pub mod controls;
+pub mod timelines;
 mod split;
 mod multi;
 mod mirror;
@@ -38,7 +40,9 @@ pub struct SheetView {
     /// The other sheets chosen with it, in order.
     group: Vec<usize>,
     est: Vec<State>,
-    pub matches: Vec<(u32, u32)>,
+    /// Search results in order: sheet, row and column. All of this sheet, unless `everywhere`.
+    pub matches: Vec<(usize, u32, u32)>,
+    pub everywhere: bool,
     /// Texts, numbers and formulas each in a colour of its own.
     pub colors: bool,
     pub which: usize,
@@ -47,6 +51,7 @@ pub struct SheetView {
     /// Charts already prepared, by sheet, number and size.
     charts: HashMap<(usize, usize), (f32, f32, Vec<Command>)>,
     slicers: slicers::Slicers,
+    pub timelines: timelines::Timelines,
     /// Conditional formatting already computed for the current sheet.
     effects: CondFormats,
     /// What the formulas of that formatting look up, for as long as the workbook is the same.
@@ -67,6 +72,9 @@ pub struct SheetView {
     pub outline_buttons: Vec<(Rect, OutlineButton)>,
     /// Images and charts in view.
     bboxes: Vec<(Rect, usize)>,
+    /// The controls in view.
+    control_boxes: Vec<(Rect, usize)>,
+    pub held: controls::Held,
     /// The selected one.
     pub selected: Option<usize>,
     /// Where it would land when released.
@@ -145,6 +153,28 @@ struct Geo {
     cap: (u32, u32),
 }
 
+/// The frame of the active cell with the sides that touch the edge of its pane moved in, where they
+/// are seen: under the headers, or the line of the frozen ones, there was nothing left of them.
+/// Lines go half to each side of where they are.
+fn whole_frame([x, y, w, h]: Rect, pane: Rect, px: f32) -> Rect {
+    let side = |a: f32, len: f32, p: f32, room: f32| {
+        let (mut from, mut to) = (a, a + len);
+        if (from - p).abs() <= 2. * px {
+            from = p + 1.;
+        }
+        // The frozen line is drawn over the last pixel.
+        if (to - p - room).abs() <= 2. * px {
+            to = p + room - px - 1.;
+        }
+        (from, to - from)
+    };
+    let ((x, w), (y, h)) = (side(x, w, pane[0], pane[2]), side(y, h, pane[1], pane[3]));
+    [x, y, w, h]
+}
+/// Room for a number with the letters another program has in place of these, which may be wider:
+/// LibreOffice shows it as `###` if it does not fit.
+const OTHER_LETTERS: f32 = 1.08;
+
 impl SheetView {
     pub fn fresh(workbook: Workbook) -> Self {
         let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
@@ -152,7 +182,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -200,6 +230,7 @@ impl SheetView {
         }
         self.charts.clear();
         self.slicers.changed();
+        self.timelines.changed();
     }
     /// The cells have changed, or are those of another sheet.
     fn forget_effects(&mut self) {
@@ -219,6 +250,7 @@ impl SheetView {
         self.forget_effects();
         self.charts.clear();
         self.slicers.changed();
+        self.timelines.changed();
         let now = self.names();
         if now != before {
             self.group.clear();
@@ -318,8 +350,11 @@ impl SheetView {
     pub fn reveal_object(&mut self, i: usize) {
         let Some(h) = self.sheet() else { return };
         let Some(o) = h.objects.get(i) else { return };
-        let c = spreadsheet::objects::bbox(&h, &o.anchor);
-        let frozen = self.geo(&h).frozen;
+        self.reveal_box(&h, spreadsheet::objects::bbox(&h, &o.anchor));
+    }
+    /// The same for a box in pixels of the sheet.
+    fn reveal_box(&mut self, h: &spreadsheet::Sheet, c: [f64; 4]) {
+        let frozen = self.geo(h).frozen;
         for (vertical, a, len, begin) in [(false, c[0], c[2], h.width.pos(frozen.1)), (true, c[1], c[3], h.height.pos(frozen.0))] {
             let (pos, vis, _) = self.bar(vertical);
             let a = a - begin;
@@ -332,16 +367,27 @@ impl SheetView {
     pub fn autofit_width(&self, c: u32, f: &mut Fonts) -> f32 {
         let Some(h) = self.sheet() else { return 64. };
         let (mut w, l) = (0f32, &self.workbook);
-        for (fi, x) in h.in_range(Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }).filter(|x| x.1.kind != Kind::Blank).take(20_000) {
-            if h.merged_at(fi, c).is_some_and(|m| m.c1 > m.c0) {
-                continue;
-            }
+        let mut measure = |x: &::spreadsheet::Cell| {
             let e = l.styles.style(x.style);
             let fu = l.styles.font(e);
             let face = f.find(&fu.name, fu.bold, fu.italic);
             let t = l.text(&h, x).formatted.text;
             let a = t.lines().take(50).map(|s| f.width(&face, s)).fold(0f32, f32::max);
-            w = w.max(a * fu.size * 96. / 72. + 7. + e.indent as f32 * 9.);
+            // A number that does not fit is not cut: it is not seen.
+            let a = if l.text(&h, x).number.is_some() { a * OTHER_LETTERS } else { a };
+            a * fu.size * 96. / 72. + 7. + e.indent as f32 * 9.
+        };
+        for (fi, x) in h.in_range(Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }).filter(|x| x.1.kind != Kind::Blank).take(20_000) {
+            if h.merged_at(fi, c).is_some_and(|m| m.c1 > m.c0) {
+                continue;
+            }
+            w = w.max(measure(x));
+        }
+        // The titles of a filter, with room for their button.
+        for (_, g) in filters(&h).filter(|(_, g)| c >= g.range.c0 && c <= g.range.c1) {
+            if let Some(x) = h.cell(g.range.f0, c).filter(|x| x.kind != Kind::Blank) {
+                w = w.max(measure(x) + FILTER_ROOM);
+            }
         }
         if w == 0. { 64. } else { w.ceil().clamp(16., 1000.) }
     }
@@ -376,6 +422,7 @@ impl SheetView {
             self.forget_effects();
             self.charts.clear();
             self.slicers.changed();
+        self.timelines.changed();
         }
     }
     pub fn adjacent_sheet(&mut self, d: i32) {
@@ -472,6 +519,7 @@ impl SheetView {
         self.spell.start();
         self.buttons.clear();
         self.bboxes.clear();
+        self.control_boxes.clear();
         if self.effects.len() > 100_000 {
             self.effects.clear();
         }
@@ -583,6 +631,11 @@ impl SheetView {
     #[allow(clippy::too_many_arguments)]
     fn area(&mut self, h: &Arc<Sheet>, vf: &Spans, vc: &Spans, xd: &dyn Fn(f64) -> f32, yd: &dyn Fn(f64) -> f32, z: f32, f: &mut Fonts, o: &mut Vec<Command>, t: &Theme) {
         let px = 1. / self.e;
+        // Whole pages on paper, a pane of the window on screen.
+        let pane = match o.last() {
+            Some(Command::Clip { x, y, w, h }) => [*x, *y, *w, *h],
+            _ => self.area,
+        };
         let vis = Range { f0: vf[0].0, c0: vc[0].0, f1: vf[vf.len() - 1].0, c1: vc[vc.len() - 1].0 };
         let bbox = |r: &Range| {
             let (x0, y0) = (xd(h.width.pos(r.c0)), yd(h.height.pos(r.f0)));
@@ -670,6 +723,9 @@ impl SheetView {
             paint_fill(r.f0, r.c0, b, o, true);
         }
         self.paint_under(h, &vis, xd, yd, z, f, o);
+        // The titles of filtered columns leave room for the button.
+        let headers: Vec<Range> = if paper { vec![] } else { filters(h).map(|x| x.1.range).filter(|r| r.f0 >= vis.f0 && r.f0 <= vis.f1).collect() };
+        let button = |f: u32, c: u32, b: Rect| if headers.iter().any(|r| r.f0 == f && c >= r.c0 && c <= r.c1) { button_side(b, z).map_or(0., |k| k + 2.) } else { 0. };
         // Texts. Also those of neighbouring cells outside the view that overflow into it.
         for (fi, p, q) in vf {
             let (y, y2) = (yd(*p), yd(p + q));
@@ -692,13 +748,15 @@ impl SheetView {
                 let i = v.partition_point(|y| (y.col as u32) < c);
                 let next = v[i + 1..].iter().find(full).map_or(f32::INFINITY, |n| xd(h.width.pos(n.col as u32)));
                 let ant = v[..i].iter().rev().find(full).map_or(f32::NEG_INFINITY, |n| xd(h.width.pos(n.col as u32 + 1)));
-                self.cell(h, *fi, x, [bx, y, bx2 - bx, y2 - y], (ant, next), z, effect(*fi, c), f, o);
+                let b = [bx, y, bx2 - bx, y2 - y];
+                self.cell(h, *fi, x, b, (ant, next), button(*fi, c, b), z, effect(*fi, c), f, o);
             }
         }
         for r in &comb {
             if let Some(x) = h.cell(r.f0, r.c0).filter(|x| x.kind != Kind::Blank) {
                 let b = bbox(r);
-                self.cell(h, r.f0, x, b, (b[0], b[0] + b[2]), z, effect(r.f0, r.c0), f, o);
+                let room = if r.c0 == r.c1 { button(r.f0, r.c0, b) } else { 0. };
+                self.cell(h, r.f0, x, b, (b[0], b[0] + b[2]), room, z, effect(r.f0, r.c0), f, o);
             }
         }
         // Borders.
@@ -748,9 +806,9 @@ impl SheetView {
         self.lookups = lookups;
         self.partial |= is_missing.get();
         // Search results.
-        let a = self.matches.partition_point(|x| x.0 < vis.f0);
-        let b = self.matches.partition_point(|x| x.0 <= vis.f1);
-        for (i, (fi, c)) in self.matches[a..b].iter().enumerate().filter(|(_, x)| x.1 >= vis.c0 && x.1 <= vis.c1) {
+        let a = self.matches.partition_point(|x| (x.0, x.1) < (self.idx, vis.f0));
+        let b = self.matches.partition_point(|x| (x.0, x.1) <= (self.idx, vis.f1));
+        for (i, (_, fi, c)) in self.matches[a..b].iter().enumerate().filter(|(_, x)| x.2 >= vis.c0 && x.2 <= vis.c1) {
             let b = bbox(&in_merge(*fi, *c).unwrap_or(Range { f0: *fi, c0: *c, f1: *fi, c1: *c }));
             let color = if a + i == self.which { 0xFF8C00 } else { 0xFFE000 };
             o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color, alpha: 0.3 });
@@ -778,6 +836,24 @@ impl SheetView {
                 }
             }
         }
+        for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
+            let a = spreadsheet::controls::anchor(c);
+            let ((a, b), (c0, d)) = (ends(a, h, false), ends(a, h, true));
+            let (x, y) = (xd(a), yd(c0));
+            let (w, hh) = (xd(b) - x, yd(d) - y);
+            if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 2. || hh < 2. {
+                continue;
+            }
+            let k0 = o.len();
+            self.paint_control(k, c, [x, y, w, hh], z, f, o);
+            if h.rtl {
+                mirror::commands(&mut o[k0..], [x, y, w, hh]);
+            }
+            if !paper {
+                self.control_boxes.push(([x, y, w, hh], k));
+                self.paint_held(k, [x, y, w, hh], o, t);
+            }
+        }
         if paper {
             return;
         }
@@ -790,14 +866,10 @@ impl SheetView {
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
             o.push(Command::Polygon { points: vec![(x - k, y), (x, y), (x, y + k)], color: 0xE02B20 });
         }
-        let tables = h.tables.iter().enumerate().filter_map(|(k, t)| t.filter.as_ref().map(|g| ((k as u32 + 1) << 16, g)));
-        for (tag, g) in h.filter.iter().map(|g| (0, g)).chain(tables).filter(|(_, g)| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
+        for (tag, g) in filters(h).filter(|(_, g)| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
             for c in g.range.c0.max(vis.c0)..=g.range.c1.min(vis.c1) {
                 let b = bbox(&in_merge(g.range.f0, c).unwrap_or(Range::single(g.range.f0, c)));
-                let k = (16. * z.max(0.8)).min(b[3] - 2.).min(b[2] - 2.);
-                if k < 7. || h.width.size(c) == 0. {
-                    continue;
-                }
+                let Some(k) = button_side(b, z).filter(|_| h.width.size(c) > 0.) else { continue };
                 let q = [b[0] + b[2] - k - 2., b[1] + b[3] - k - 2., k, k];
                 let active = g.criteria.contains_key(&c);
                 o.push(Command::Rect { x: q[0], y: q[1], w: k, h: k, color: if active { t.accent } else { 0xF3F4F6 } });
@@ -825,7 +897,8 @@ impl SheetView {
             if !several && (r.f0 != r.f1 || r.c0 != r.c1) {
                 o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: 0.14 });
             }
-            o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, 2., t.accent));
+            let q = whole_frame([b[0] - px, b[1] - px, b[2] + px, b[3] + px], pane, px);
+            o.extend(frame(q[0], q[1], q[2], q[3], 2., t.accent));
             if !several {
                 o.push(Command::Rect { x: b[0] + b[2] - 4., y: b[1] + b[3] - 4., w: 7., h: 7., color: 0xFFFFFF });
                 o.push(Command::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.accent });
@@ -848,7 +921,7 @@ impl SheetView {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn cell(&self, h: &Sheet, fi: u32, c: &Cell, b: Rect, lim: (f32, f32), z: f32, ef: Option<spreadsheet::conditional::Effect>, f: &mut Fonts, o: &mut Vec<Command>) {
+    fn cell(&self, h: &Sheet, fi: u32, c: &Cell, b: Rect, mut lim: (f32, f32), button: f32, z: f32, ef: Option<spreadsheet::conditional::Effect>, f: &mut Fonts, o: &mut Vec<Command>) {
         let l = &self.workbook;
         let est = l.styles.style(c.style);
         let fu = l.styles.font(est);
@@ -893,7 +966,15 @@ impl SheetView {
         }
         let pad = 2.5 * z;
         let indent = est.indent as f32 * 9. * z;
-        let width = (b[2] - 2. * pad - indent).max(1.);
+        // The text stops where the button of the filter begins, unless a number would not fit.
+        let whole = b;
+        let mut b = b;
+        let room = b[2] - button;
+        if button > 0. && est.rotation == 0 && room > 2. * button.min(12.) && (tc.number.is_none() || f.width(&base.face, &text) * base.size <= room - pad - indent) {
+            b[2] = room;
+            lim.1 = lim.1.min(b[0] + room);
+        }
+        let mut width = (b[2] - 2. * pad - indent).max(1.);
         // As it is seen: numbers on the right, and text on the side where it begins.
         let align = match est.h {
             HAlign::General if est.rotation != 0 && tc.number.is_none() => HAlign::Left,
@@ -994,6 +1075,15 @@ impl SheetView {
         }
         let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
         let mut ls = compose(&runs, wraps.then_some(width), b[3], f);
+        if wraps && b[2] < whole[2] && ls.iter().map(|l| l.height()).sum::<f32>() > b[3] {
+            // Better below the button than with a line less.
+            b = whole;
+            width = (b[2] - 2. * pad - indent).max(1.);
+            ls = compose(&runs, Some(width), b[3], f);
+        }
+        if wraps && align == HAlign::Justify {
+            ls.iter_mut().for_each(|l| l.justify(width));
+        }
         let more = |ls: &[crate::text::Line]| ls.iter().map(|l| l.width).fold(0f32, f32::max);
         if est.shrink && !wraps && more(&ls) > width {
             let k = (width / more(&ls)).max(0.1);
@@ -1012,6 +1102,10 @@ impl SheetView {
         }
         let total: f32 = ls.iter().map(|l| l.height()).sum();
         let w = more(&ls);
+        if align == HAlign::Center && w + 2. * (button + pad) <= whole[2] {
+            // It does not reach the button: in the middle of the cell.
+            bw = whole[2];
+        }
         let mut y = match est.v {
             VAlign::Top => b[1] + 0.5 * z,
             VAlign::Center => b[1] + (b[3] - total) / 2.,
@@ -1095,16 +1189,31 @@ impl SheetView {
         }
     }
 
+    #[cfg(test)]
+    pub fn commands_of_object(&mut self, i: usize) -> Vec<Command> {
+        let mut o = vec![];
+        let c = self.workbook.sheets[self.idx].objects[i].content.clone();
+        self.object(i, &c, [0., 0., 100., 80.], 1., &mut Fonts::default(), &mut o);
+        o
+    }
+    /// An object of the sheet in view drawn alone, of that size and with its corner at the origin.
+    pub fn drawn_object(&mut self, i: usize, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
+        let mut o = vec![];
+        if let Some(c) = self.sheet().and_then(|h| h.objects.get(i).map(|o| o.content.clone())) {
+            self.object(i, &c, [0., 0., w, h], 1., f, &mut o);
+        }
+        o
+    }
     fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let [x, y, w, h] = b;
         match c {
-            Content::Image(d) => o.push(Command::Image { x, y, w, h, data: d.clone(), clip: [0.; 4] }),
+            Content::Image(d) => o.push(render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look))),
             Content::Chart(g) => {
-                // Prepared at natural size and scaled with the zoom.
+                // Kept while it measures the same.
                 let k = (self.idx, i);
                 if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
                     // With what the cells say: the copy in the file may be older.
-                    let v = render::charts::draw(&self.workbook.drawn_chart(g, self.idx), 0., 0., w, h, f);
+                    let v = render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f);
                     if self.charts.len() > 60 {
                         self.charts.clear();
                     }
@@ -1117,6 +1226,7 @@ impl SheetView {
                 }
             }
             Content::Shape(s) => shapes::draw(s, b, z, f, o),
+            Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }
@@ -1384,30 +1494,63 @@ impl SheetView {
 
     /// With the find options (case, whole words, regular expressions).
     pub fn find_pattern(&mut self, p: &search::Pattern) {
-        let v = self.sheet().map(|h| self.workbook.find_pattern(&h, p, &Default::default())).unwrap_or_default();
-        self.set_matches(v);
+        self.set_matches(found(&self.workbook, &self.searched(), p, &Default::default()));
     }
-    pub fn set_matches(&mut self, v: Vec<(u32, u32)>) {
+    /// The sheets that are searched: this one, or all those in view.
+    pub fn searched(&self) -> Vec<usize> {
+        if !self.everywhere {
+            return vec![self.idx];
+        }
+        (0..self.workbook.sheets.len()).filter(|i| *i == self.idx || !self.workbook.sheets[*i].hidden).collect()
+    }
+    pub fn set_matches(&mut self, v: Vec<(usize, u32, u32)>) {
         self.matches = v;
         let cur = self.est.get(self.idx).map_or((0, 0), |s| s.cur);
-        self.which = self.matches.partition_point(|x| *x < cur);
+        self.which = self.matches.partition_point(|x| *x < (self.idx, cur.0, cur.1));
         if self.which >= self.matches.len() {
             self.which = 0;
         }
-        self.show();
+        // Another sheet waits until it is asked for.
+        if self.is_here() {
+            self.show();
+        }
+    }
+    /// Whether the result it is at is in this sheet, and so in view.
+    pub fn is_here(&self) -> bool {
+        self.matches.get(self.which).is_some_and(|x| x.0 == self.idx)
     }
     pub fn next(&mut self, d: i32) {
         let n = self.matches.len() as i32;
-        if n > 0 {
+        if d > 0 && n > 0 && !self.is_here() {
+            // The one that was waiting.
+            self.show();
+        } else if n > 0 {
             self.which = (self.which as i32 + d).rem_euclid(n) as usize;
             self.show();
         }
     }
     fn show(&mut self) {
-        if let Some((f, c)) = self.matches.get(self.which).copied() {
+        if let Some((i, f, c)) = self.matches.get(self.which).copied() {
+            if i != self.idx {
+                self.go_to_sheet(i);
+            }
             self.go_to_cell(f, c);
         }
     }
+}
+
+/// Search results in those sheets; stops as soon as `stop` is true.
+pub fn found(l: &Workbook, sheets: &[usize], p: &search::Pattern, stop: &std::sync::atomic::AtomicBool) -> Vec<(usize, u32, u32)> {
+    let mut v = vec![];
+    for i in sheets {
+        let Some(h) = l.sheets.get(*i) else { continue };
+        v.extend(l.find_pattern(h, p, stop).into_iter().map(|(f, c)| (*i, f, c)));
+        if v.len() >= search::MAX_MATCHES {
+            v.truncate(search::MAX_MATCHES);
+            break;
+        }
+    }
+    v
 }
 
 fn range(s: &State) -> Range {
@@ -1448,6 +1591,18 @@ fn stroke(o: &mut Vec<Command>, l: &Side, a: (f32, f32), b: (f32, f32), px: f32)
     }
 }
 
+/// The filters with buttons of a sheet: its own, and those of its tables with their mark.
+fn filters(h: &Sheet) -> impl Iterator<Item = (u32, &spreadsheet::filter::Filter)> {
+    let tables = h.tables.iter().enumerate().filter_map(|(k, t)| t.filter.as_ref().map(|g| ((k as u32 + 1) << 16, g)));
+    h.filter.iter().map(|g| (0, g)).chain(tables)
+}
+/// What the filter button takes of a title, at 100%.
+const FILTER_ROOM: f32 = 18.;
+/// Side of the filter button of a cell, if there is room for one.
+fn button_side(b: Rect, z: f32) -> Option<f32> {
+    Some((16. * z.max(0.8)).min(b[3] - 2.).min(b[2] - 2.)).filter(|k| *k >= 7.)
+}
+
 /// How a cell of a table looks with the table's style.
 fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_styles::Look> {
     if h.tables.is_empty() {
@@ -1455,4 +1610,19 @@ fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_s
     }
     let t = h.tables.iter().find(|t| t.range.contains(f, c))?;
     spreadsheet::table_styles::look(t, &l.styles.theme, f, c)
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+
+    #[test]
+    fn the_frame_of_a_cell_next_to_the_edge_is_whole() {
+        let pane = [40., 100., 500., 20.];
+        // The first cell of a frozen row: under the headers and over the line.
+        assert_eq!(whole_frame([39., 99., 81., 21.], pane, 1.), [41., 101., 79., 17.]);
+        // One in the middle of the pane, and a selection that goes on in another one.
+        assert_eq!(whole_frame([139., 104., 81., 10.], pane, 1.), [139., 104., 81., 10.]);
+        assert_eq!(whole_frame([139., 99., 81., 200.], pane, 1.), [139., 101., 81., 198.]);
+    }
 }

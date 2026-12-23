@@ -75,7 +75,7 @@ impl Editor {
             self.q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
         }
         let id = ooxml::parts::edit(&mut self.q, &r, |a| {
-            let used: HashSet<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
+            let used = ooxml::parts::used_ids(&a.root);
             let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
             let pre = a.root.prefix().to_string();
             let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
@@ -354,11 +354,45 @@ impl Editor {
         };
         self.insert_field_xml(sel, &instr, &res)
     }
+    /// The language of the text at a place, if it has its own.
+    pub fn language_at(&self, at: TextPos) -> Option<String> {
+        let p = self.paragraph(at.p)?;
+        let mut end = 0;
+        let here = p.chunks.iter().find(|t| {
+            if let crate::RunContent::Text(x) = &t.content {
+                end += x.len() as u32;
+            }
+            at.i <= end
+        });
+        here.into_iter().chain(p.chunks.first()).find_map(|t| crate::lang::name(t.prop.lang)).map(|l| l.to_string())
+    }
+    /// The date of today in one of Word's pictures: as text, or as a field that is updated.
+    pub fn insert_date(&mut self, sel: Selection, picture: &str, language: &str, updated: bool) -> R<Selection> {
+        let shown = crate::fields::now_as(picture, language);
+        if updated {
+            return self.insert_field_xml(sel, &format!("DATE \\@ \"{}\"", picture.replace(['"', '\\'], "")), &shown);
+        }
+        // Its own undo step, apart from what is typed before and after.
+        self.close_step();
+        let s = self.write(sel, &shown, &[])?;
+        self.close_step();
+        Ok(s)
+    }
+    /// What is typed next is not undone together with what came before.
+    pub fn close_step(&mut self) {
+        if let Some(u) = self.done.last_mut() {
+            u.opened = false;
+        }
+    }
     pub(super) fn insert_field_xml(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
         self.step(sel, false, |e| e.put_field(sel, instr, res))
     }
     /// A field in place of the selection, inside a step.
     pub(super) fn put_field(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
+        self.put_field_runs(sel, res, |e, rpr| e.field(instr, res, rpr))
+    }
+    /// The same for one made of any runs, which shows `res`.
+    pub(super) fn put_field_runs(&mut self, sel: Selection, res: &str, runs: impl FnOnce(&mut Self, Option<&Elem>) -> Vec<Elem>) -> R<Selection> {
         let a = self.delete_sel(sel)?;
         self.reread()?;
         let a = self.outside_deletion(a);
@@ -368,7 +402,7 @@ impl Editor {
         let worked_out = |c: &&Field| !super::contents::first_word(&super::references::instruction(&x, c), "HYPERLINK");
         let a = fields(&x).iter().filter(worked_out).filter_map(|c| super::references::result_span(&f, c)).find(|(b, e)| *b < a.i && a.i < *e).map_or(a, |(_, e)| TextPos { p: a.p, i: e });
         let rpr = format_at(&x, &f, a.i);
-        let v = self.field(instr, res, rpr.as_ref());
+        let v = runs(self, rpr.as_ref());
         put_at(&mut self.tree, &mut x, &mut f, a.i, v);
         self.set_paragraph(pp, k, x);
         self.reread()?;
@@ -379,9 +413,11 @@ impl Editor {
     pub fn insert_reference(&mut self, sel: Selection, name: &str, page: Option<usize>) -> R<Selection> {
         let s = self.go_to_bookmark(name).ok_or("ese marcador ya no está")?;
         match page {
-            Some(n) => self.insert_field_xml(sel, &format!("PAGEREF {name} \\h"), &n.to_string()),
+            Some(n) => self.insert_field_xml(sel, &format!("PAGEREF {name} \\h"), &self.page_label(n)),
             None => {
-                let t: String = self.paragraph(s.p).map(|p| p.text()).unwrap_or_default().trim().chars().take(200).collect();
+                // What is marked; if only a place is, its paragraph.
+                let marked = self.bookmark_text(name);
+                let t = marked.unwrap_or_else(|| self.paragraph(s.p).map(|p| p.text()).unwrap_or_default().trim().chars().take(200).collect());
                 let t = if t.is_empty() { name.to_string() } else { t };
                 self.insert_field_xml(sel, &format!("REF {name} \\h"), &t)
             }

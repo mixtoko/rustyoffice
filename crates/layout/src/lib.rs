@@ -55,6 +55,15 @@ impl PageText {
     pub fn position(&self, byte: usize) -> u32 {
         self.source.begin + if self.source.fixed { (byte > 0) as u32 } else { byte as u32 }
     }
+    /// The byte of what is shown at a position of the paragraph it spans: `position` backwards.
+    /// The end of what counts as one character goes after all it shows.
+    pub fn byte_of(&self, i: u32) -> usize {
+        match i.saturating_sub(self.source.begin) as usize {
+            0 => 0,
+            _ if self.source.fixed => self.shape.text.len().max(1),
+            n => n,
+        }
+    }
     /// Last position it spans.
     pub fn until(&self) -> u32 {
         self.source.begin + if self.source.fixed { 1 } else { self.shape.text.len() as u32 }
@@ -105,6 +114,8 @@ pub struct Page {
     pub notes: Vec<usize>,
     /// The number the page has, which may not be its place in the document.
     pub number: u32,
+    /// That number as its section writes it, such as `iv`.
+    pub label: String,
 }
 impl Page {
     pub fn text(&self) -> String {
@@ -177,6 +188,14 @@ pub struct PageTable {
     pub p: u32,
     /// The first column is on the right.
     pub rtl: bool,
+    pub cells: Vec<PageCell>,
+}
+/// A cell on a page: its box and which of its sides, top, right, bottom and left, no line is
+/// drawn on. A side shared by two cells counts in one of them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageCell {
+    pub bbox: [f32; 4],
+    pub bare: [bool; 4],
 }
 /// Content with coordinates relative to its corner.
 #[derive(Clone, Debug, Default)]
@@ -234,9 +253,16 @@ impl DrawList {
         for mut t in d.tables {
             t.bbox[0] += dx;
             t.bbox[1] += dy;
+            t.cells.iter_mut().for_each(|c| {
+                c.bbox[0] += dx;
+                c.bbox[1] += dy;
+            });
             // The rows of one table, one after another, make one box.
             match self.tables.last_mut() {
-                Some(u) if u.p == t.p && (u.bbox[1] + u.bbox[3] - t.bbox[1]).abs() < 0.5 && u.borders == t.borders => u.bbox[3] += t.bbox[3],
+                Some(u) if u.p == t.p && (u.bbox[1] + u.bbox[3] - t.bbox[1]).abs() < 0.5 && u.borders == t.borders => {
+                    u.bbox[3] += t.bbox[3];
+                    u.cells.append(&mut t.cells);
+                }
                 _ => self.tables.push(t),
             }
         }
@@ -455,6 +481,10 @@ pub fn relayout_upto(d: &Document, f: &mut Fonts, at: (usize, usize), blocks: is
     if d.notes_by_page() && h.marks.as_ref().is_none_or(|m| m.len() != d.notes.len()) {
         return Relaid::No;
     }
+    // The text of a box that goes on in another, which may be on any page.
+    if pages::linked::reaches_out(d, sec, block.saturating_sub((blocks > 0) as usize), block + 1) {
+        return Relaid::No;
+    }
     let mut m = pages::Engine::new(d, f, None);
     m.marks = h.marks.clone();
     let r = m.relayout(sec, block, more, p, h);
@@ -486,3 +516,5 @@ mod tests_fidelity;
 mod tests_notes;
 #[cfg(test)]
 mod tests_rtl;
+#[cfg(test)]
+mod tests_linked;

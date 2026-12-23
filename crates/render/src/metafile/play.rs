@@ -63,6 +63,8 @@ pub struct Font {
     pub name: String,
     /// Height of the letter if it is negative, of the whole line if it is positive.
     pub height: f64,
+    /// Average width of the letters; 0, the usual one of that height.
+    pub width: f64,
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
@@ -73,7 +75,7 @@ pub struct Font {
 }
 impl Default for Font {
     fn default() -> Font {
-        Font { name: "Arial".into(), height: 0., bold: false, italic: false, underline: false, strike: false, angle: 0., charset: 0 }
+        Font { name: "Arial".into(), height: 0., width: 0., bold: false, italic: false, underline: false, strike: false, angle: 0., charset: 0 }
     }
 }
 #[derive(Clone)]
@@ -530,7 +532,7 @@ impl<'f> Player<'f> {
             self.out.push(Command::Image { x: m[4], y: m[5], w: m[0], h: m[3], data, clip });
         } else {
             let contours = vec![([b[0], b[1], b[3], b[2]].map(|p| (f(p.0), f(p.1))).to_vec(), true)];
-            self.out.push(Command::Figure(Box::new(Figure { contours, fill: Some(Paint::Image { data, clip, m, alpha }), stroke: None })));
+            self.out.push(Command::Figure(Box::new(Figure { contours, fill: Some(Paint::Image { data, clip, m, alpha, look: Default::default() }), stroke: None })));
         }
     }
 
@@ -572,10 +574,14 @@ impl<'f> Player<'f> {
             // The font of the system.
             _ => 13. * self.base[3].abs(),
         };
+        // Taller or wider letters than usual, such as the brackets of a formula.
+        let usual = face.average_width() as f64 * em;
+        let stretch = if font.width > 0. && usual > 0. { (font.width * sx / usual).clamp(0.05, 20.) } else { 1. };
+        let stretch = if (stretch - 1.).abs() < 0.08 { 1. } else { stretch };
         let steps: Option<Vec<f64>> = advance.map(|v| v.iter().map(|d| d.abs() * sx).collect());
         let back = self.dc.opaque.then_some(self.dc.back_color);
         let o = apply(&m, at);
-        let width = self.letters(t, &font, &face, em, o, angle, steps.as_deref(), align, (color, 1.), back);
+        let width = self.letters(t, &font, &face, em, o, (angle, stretch), steps.as_deref(), align, (color, 1.), back);
         if updates && sx > 0. {
             self.dc.at = (at.0 + width / sx, at.1);
         }
@@ -585,9 +591,10 @@ impl<'f> Player<'f> {
         self.fonts.find(&font.name, font.bold, font.italic)
     }
 
-    /// Draws letters of `em` units of the output. Returns how wide they are.
+    /// Draws letters of `em` units of the output, turned and `stretch` times as wide as usual.
+    /// Returns how wide they are.
     #[allow(clippy::too_many_arguments)]
-    pub fn letters(&mut self, t: &str, font: &Font, face: &Arc<Face>, em: f64, at: P, angle: f64, steps: Option<&[f64]>, align: u32, (color, alpha): (Color, f32), back: Option<Color>) -> f64 {
+    pub fn letters(&mut self, t: &str, font: &Font, face: &Arc<Face>, em: f64, at: P, (angle, stretch): (f64, f64), steps: Option<&[f64]>, align: u32, (color, alpha): (Color, f32), back: Option<Color>) -> f64 {
         let t: String = t.chars().filter(|c| !c.is_control()).take(MAX_LETTERS).collect();
         let n = t.len();
         if t.is_empty() || !(em > 0.05 && em < 1e5) || n > self.points_left || self.mute || alpha <= 0. {
@@ -599,7 +606,9 @@ impl<'f> Player<'f> {
         if let Some(s) = steps.and_then(|s| spaced(&shape, s, em)) {
             shape = Arc::new(s);
         }
-        let w = shape.width as f64 * em;
+        // The distances that the file gives are already those of the stretched letters.
+        let along = if steps.is_some() { 1. } else { stretch };
+        let w = shape.width as f64 * em * along;
         let (up, down) = (face.ascent as f64 * em, face.descent as f64 * em);
         let dx = match align & 6 {
             6 => -w / 2.,
@@ -620,7 +629,18 @@ impl<'f> Player<'f> {
         }
         let o = place(0., 0.);
         if o.0.is_finite() && o.1.is_finite() && self.ready([o.0, o.1, o.0, o.1]) {
-            self.out.push(Command::Text { x: f(o.0), y: f(o.1), size: f(em), color, shape, rotation: f(angle) });
+            if stretch == 1. {
+                self.out.push(Command::Text { x: f(o.0), y: f(o.1), size: f(em), color, shape, rotation: f(angle) });
+            } else {
+                let mut v: Vec<Contour> = vec![];
+                for g in &shape.glyphs {
+                    let Some(face) = shape.faces.get(g.face as usize) else { continue };
+                    let letter = crate::fontwork::outline(&mut self.fonts.fontwork, face, g.id);
+                    v.extend(letter.iter().map(|(p, closed)| (p.iter().map(|p| place((g.x as f64 * along + p.0 as f64 * stretch) * em, -(g.y + p.1) as f64 * em)).collect(), *closed)));
+                }
+                self.points_left = self.points_left.saturating_sub(v.iter().map(|c| c.0.len()).sum());
+                self.paint(v, Some(&Brush::Solid(color, alpha)), None);
+            }
             for (on, y) in [(font.underline, 0.1), (font.strike, -0.28)] {
                 if on {
                     self.paint(bar(y * em, (y + 0.06) * em), Some(&Brush::Solid(color, alpha)), None);

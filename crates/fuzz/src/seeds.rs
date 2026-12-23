@@ -32,6 +32,49 @@ fn types(over: &[(&str, &str)]) -> String {
     s + "</Types>"
 }
 
+/// Photos taken with the camera on its side, with every kind of EXIF data and each way of storing them.
+pub fn pictures() -> Vec<Vec<u8>> {
+    use render::image_write;
+    let px: Vec<u8> = (0..40 * 24 * 3u32).map(|i| (i % 120 * 2 + i / 120 * 3) as u8).collect();
+    let rgb = image::ExtendedColorType::Rgb8;
+    let exif = |o: u8| [&b"II\x2A\0\x08\0\0\0\x02\0\x00\x01\x03\0\x01\0\0\0\x28\0\0\0\x12\x01\x03\0\x01\0\0\0"[..], &[o, 0, 0, 0, 0, 0, 0, 0]].concat();
+    let in_jpeg = |j: Vec<u8>, o: u8| [&j[..2], b"\xFF\xE1\0\x2E", b"Exif\0\0", &exif(o), &j[2..]].concat();
+    // The length of the segment: itself, the mark and the data.
+    assert_eq!(exif(1).len() + 8, 0x2E);
+    let jpeg = image_write::jpeg(&px, 40, 24, rgb, 85).unwrap_or_default();
+    let grey = image_write::jpeg(&px[..40 * 24], 40, 24, image::ExtendedColorType::L8, 85).unwrap_or_default();
+    let mut png = image_write::png(&px, 40, 24, rgb).unwrap_or_default();
+    // Its checksum is right, or the decoder would not go on.
+    let mut c = [&b"eXIf"[..], &exif(8)].concat();
+    let crc = !c.iter().fold(!0u32, |r, b| (0..8).fold(r ^ *b as u32, |r, _| (r >> 1) ^ if r & 1 == 1 { 0xEDB8_8320 } else { 0 }));
+    c.splice(0..0, (exif(8).len() as u32).to_be_bytes());
+    c.extend(crc.to_be_bytes());
+    png.splice(33..33, c);
+    let mut v: Vec<Vec<u8>> = (2..=8).map(|o| in_jpeg(jpeg.clone(), o)).collect();
+    v.extend([in_jpeg(grey, 6), png, include_bytes!("../../render/tests/photo_on_its_side.jpg").to_vec()]);
+    v
+}
+
+/// Copied shapes: some with a picture, and charts with their workbooks.
+pub fn clipboard() -> Vec<Vec<u8>> {
+    use ooxml::chart::{carry, preset};
+    use presentation::edit::{ClippedChart, Editor};
+    let mut v = vec![];
+    for k in 0..preset::COUNT {
+        let g = preset::sample(k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        if let Ok((xml, book)) = carry::detached(None, &g, &Default::default()) {
+            v.push(ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes());
+        }
+    }
+    let mut e = Editor::blank();
+    let picture = pictures().swap_remove(0);
+    if let (Ok(a), Ok(b)) = (e.insert_shape(0, 0, [10., 10., 90., 50.]), e.insert_image(0, picture, "jpg", 40, 24)) {
+        let c = e.copy(0, &[(a, [10., 10., 90., 50.]), (b, [0., 0., 40., 24.])]).and_then(|c| e.clip_bytes(0, &c));
+        v.extend(c);
+    }
+    v
+}
+
 /// Metafiles: one with EMF+ records, and an EMF and a WMF with a record of every kind.
 pub fn metafiles() -> Vec<Vec<u8>> {
     // Small numbers mean something wherever they fall: coordinates, counts, objects, places of
@@ -98,6 +141,7 @@ pub fn plain() -> Vec<Vec<u8>> {
         windows,
         b"\xFF\xFEh\0o\0\n\0".to_vec(),
         "Fecha;Importe;IVA;Hora\n01/02/2026;1.234,50 \u{20ac};21%;8:30\n2026-02-03;-5;\"a;\"\"b\"\"\n\";10:15:20\n".into(),
+        "0001  Ana    20261231   1.234,50-\n0002  Eva    20260105      (7,25)\n0003         2026-02-14T08:30Z   007\n".into(),
         b"---\ntitle: x\n---\n# One\n\nTwo\n===\n\ntext *a **b*** ~~c~~ `d` [e](f \"g\") [h][i] ![j](k.png) <u>l</u> $m$ &amp; https://x.es [^1]\n\n- a\n  1. b\n\n     c\n- [x] d\n\n> q\n> > r\n\n```rust\nfn\n```\n\n    code\n\n| a | b |\n|:-:|--:|\n| 1 | 2 \\| 3 |\n\n***\n<div>\nx\n</div>\n\n[i]: https://y.es\n[^1]: note\n".to_vec(),
         b"<!DOCTYPE html><html><head><meta charset='iso-8859-1'><style>p{}</style></head><body><h1 class=a>T</h1><p style='text-align:center;font-weight:bold'>a <b>b<i>c</b></i> <a href='d.html'>d</a><br>e<img src=x></p><ul><li>f<ol start=3><li>g</ol></ul><blockquote><pre><code class=language-c>h &lt; i\n</code></pre></blockquote><table><caption>j</caption><tr><th colspan=2>k<tr><td rowspan=2>l<td><p>m<p>n<tr><td><table><tr><td>o</table></table><script>if(a<b){}</script><dl><dt>p<dd>q</dl><hr><!-- r --></body></html>".to_vec(),
     ]
@@ -296,7 +340,14 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(arrays());
     v.extend(tables());
     v.extend(odd_workbooks());
+    v.extend(circles());
+    v.extend(repeated_rows());
     v.extend(slicers());
+    v.extend(timeline());
+    v.extend(links());
+    v.extend(controls());
+    v.extend(pivot_groups());
+    v.extend(pivot_values());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
 }
@@ -349,6 +400,84 @@ fn tables() -> Vec<Vec<u8>> {
     ods.into_iter().chain([xlsx]).collect()
 }
 
+/// Rows that repeat, with gaps, texts, formulas and a table over them: they share their cells.
+fn repeated_rows() -> Vec<Vec<u8>> {
+    let o = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"";
+    let number = "<table:table-cell office:value-type=\"float\" office:value=\"7\"/>";
+    let cells = format!("{number}<table:table-cell table:number-columns-repeated=\"3\"/><table:table-cell office:value-type=\"string\"><text:p>a</text:p></table:table-cell>");
+    let row = |n: u32, c: &str| format!("<table:table-row table:number-rows-repeated=\"{n}\">{c}</table:table-row>");
+    let formula = format!("{number}<table:table-cell table:formula=\"of:=SUM([.$A$1:.$A$99])\" office:value-type=\"float\" office:value=\"1\"/>");
+    let content = format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:table table:name=\"H\">{}{}{}{}</table:table><table:database-ranges><table:database-range table:name=\"T\" table:target-range-address=\"H.A9:H.E30\"/></table:database-ranges></office:spreadsheet></office:body></office:document-content>", row(40, &cells), row(1, number), row(300, &cells), row(20, &formula));
+    let ods = z(&[("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()), ("content.xml", content)]);
+    let xlsx = odf::sheets::to_xlsx(&ods).map(|x| x.bytes);
+    // Whole rows of the same, a thousand times: 4 kB that took half a gigabyte.
+    let wide = row(3, "<table:table-cell office:value-type=\"string\" table:number-columns-repeated=\"404040\"><text:p>a</text:p></table:table-cell>").repeat(1000);
+    let content = format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:table table:name=\"H\">{wide}</table:table></office:spreadsheet></office:body></office:document-content>");
+    let wide = z(&[("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()), ("content.xml", content)]);
+    std::iter::once(ods).chain(xlsx).chain([wide]).collect()
+}
+/// Formulas that depend on themselves, to be repeated, computed by hand and by themselves; they
+/// have no result, so they are computed on opening. As XLSX and ODS.
+fn circles() -> Vec<Vec<u8>> {
+    let f = |c: &str, t: &str| format!("<c r=\"{c}\"><f>{t}</f></c>");
+    // A pair, one on its own, a text that grows, one between two circles and what depends on them.
+    let rows = [
+        ["A1-B2".to_string(), "B1/10".into(), "C1+1".into(), "D1&amp;\"x\"".into()],
+        ["B1*0.1".into(), "C1+B1".into(), "(A2+D2)/2".into(), "C2/2".into()],
+        ["SUM(A1:D2)".into(), "IF(C3&gt;5,B3,C3)".into(), "B3+1".into(), "LEN(D1)".into()],
+    ];
+    let cells: String = rows.iter().enumerate().map(|(i, r)| format!("<row r=\"{0}\">{1}</row>", i + 1, r.iter().zip(["B", "C", "D", "E"]).map(|(t, c)| f(&format!("{c}{}", i + 1), t)).collect::<String>())).collect();
+    let cells = cells.replacen("<row r=\"1\">", "<row r=\"1\"><c r=\"A1\"><v>1000</v></c>", 1);
+    let mut v = vec![];
+    for calc in ["iterate=\"1\"", "calcMode=\"manual\" iterate=\"1\" iterateCount=\"32767\" iterateDelta=\"0\""] {
+        let mut q = spreadsheet::blank::template("Uno");
+        for (part, from, to) in [("xl/worksheets/sheet1.xml", "<sheetData/>", format!("<sheetData>{cells}</sheetData>")), ("xl/workbook.xml", "</sheets>", format!("</sheets><calcPr {calc}/>"))] {
+            let Ok(s) = q.part(part) else { return vec![] };
+            q.set(part, String::from_utf8_lossy(&s).replace(from, &to).into_bytes());
+        }
+        let Ok(x) = q.write() else { continue };
+        v.push(x);
+        let o = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"";
+        let own = [["[.A1]-[.B2]", "[.B1]/10", "[.C1]+1"], ["[.B1]*0.1", "([.A2]+[.D2])/2", "[.C2]/2"]];
+        let rows: String = own.iter().enumerate().map(|(i, r)| {
+            let first = if i == 0 { "<table:table-cell office:value-type=\"float\" office:value=\"1000\"/>" } else { "<table:table-cell/>" };
+            format!("<table:table-row>{first}{}</table:table-row>", r.iter().map(|t| format!("<table:table-cell table:formula=\"of:={t}\"/>")).collect::<String>())
+        }).collect();
+        let steps = if calc.contains("32767") { "table:steps=\"32767\" table:maximum-difference=\"0\"" } else { "" };
+        v.push(z(&[
+            ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()),
+            ("content.xml", format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:calculation-settings><table:iteration table:status=\"enable\" {steps}/></table:calculation-settings><table:table table:name=\"H\">{rows}</table:table></office:spreadsheet></office:body></office:document-content>")),
+            ("settings.xml", format!("{X}<office:document-settings {o}><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set></office:settings></office:document-settings>")),
+        ]));
+    }
+    // Many columns of formulas, and a chain that reads them all.
+    let first: String = (1..200u32).map(|c| f(&format!("{}1", spreadsheet::letters(c)), "1+1")).collect();
+    let chain: String = (2..60).map(|r| format!("<row r=\"{r}\">{}</row>", f(&format!("A{r}"), &format!("SUM(1:1)+A{}", if r == 59 { 2 } else { r + 1 })))).collect();
+    let mut q = spreadsheet::blank::template("Uno");
+    for (part, from, to) in [("xl/worksheets/sheet1.xml", "<sheetData/>", format!("<sheetData><row r=\"1\">{first}</row>{chain}</sheetData>")), ("xl/workbook.xml", "</sheets>", "</sheets><calcPr iterate=\"1\"/>".into())] {
+        let Ok(s) = q.part(part) else { return v };
+        q.set(part, String::from_utf8_lossy(&s).replace(from, &to).into_bytes());
+    }
+    v.extend(q.write().ok());
+    v
+}
+
+#[cfg(test)]
+mod circle_tests {
+    #[test]
+    fn they_are_repeated_when_opened() {
+        let v = super::circles();
+        assert_eq!(v.len(), 5);
+        for b in v.into_iter().take(4) {
+            let ods = String::from_utf8_lossy(&b[..100.min(b.len())]).contains("opendocument");
+            let x = if ods { odf::sheets::to_xlsx(&b).unwrap().bytes } else { b };
+            let l = spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(x).unwrap(), &mut |_| {}).unwrap();
+            assert!(l.calculation.iterate);
+            let n = l.visible(&l.sheets[0], 0, 1);
+            assert!(n.starts_with("909"), "{n}");
+        }
+    }
+}
 /// Workbooks that once hung or stopped the program: an ODS with sheets, columns of a table and
 /// ranges that repeat their name, one of these written backwards; and an XLSX with the same sheet
 /// twice in the list and turned letters taller than a row.
@@ -404,13 +533,13 @@ fn fontwork_text() -> Option<Vec<u8>> {
 
 /// A pivot table and the chart that follows it.
 fn pivot_chart() -> Option<Vec<u8>> {
-    use spreadsheet::{edit::Editor, pivot::{Definition, Function}, Range, Target, Workbook};
+    use spreadsheet::{edit::Editor, pivot::{Data, Definition, Function}, Range, Target, Workbook};
     let mut q = spreadsheet::blank::template("Datos");
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
     let mut e = Editor::from_package(q).ok()?;
     let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"], ["Norte", "5"]];
     e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).ok()?;
-    let d = Definition { rows: vec![0], values: vec![(1, Function::Sum)], ..Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }) };
+    let d = Definition { rows: vec![0], values: vec![Data::new(1, Function::Sum)], ..Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }) };
     let (k, _) = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).ok()?;
     e.insert_pivot_chart(&mut l, 0, k, 0).ok()?;
     e.bytes(&l).ok()
@@ -426,7 +555,7 @@ fn slicers() -> Vec<Vec<u8>> {
     let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
     let range = Range { f0: 0, c0: 0, f1: 4, c1: 2 };
     let mut d = pivot::Definition::fresh(0, range);
-    (d.rows, d.values) = (vec![0], vec![(2, pivot::Function::Sum)]);
+    (d.rows, d.values) = (vec![0], vec![pivot::Data::new(2, pivot::Function::Sum)]);
     let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
     let _ = e.insert_pivot_chart(&mut l, 0, 0, 0);
     let _ = e.create_table(&mut l, 0, range, true, None);
@@ -436,6 +565,122 @@ fn slicers() -> Vec<Vec<u8>> {
         let _ = e.choose_slicer(&mut l, 0, o, 1, false);
     }
     e.bytes(&l).into_iter().collect()
+}
+
+/// Pivot tables with dates, numbers and texts in groups, with slicers of them.
+fn pivot_groups() -> Vec<Vec<u8>> {
+    use ooxml::groups::Unit;
+    use spreadsheet::{edit::Editor, pivot, Of, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Zona", "Fecha", "Uds"], ["Sur", "2025-11-05", "3"], ["Norte", "", "1"], ["Oeste", "2026-04-01", "14"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 2 });
+    (d.rows, d.columns, d.values) = (vec![1], vec![2], vec![pivot::Data::new(2, pivot::Function::Sum)]);
+    let mut by_hand = d.clone();
+    let _ = d.group_dates(&l, 1, &[Unit::Months, Unit::Quarters, Unit::Years].into(), None, None, 1.);
+    let _ = d.group_numbers(&l, 2, Some(2.), Some(12.), 5.);
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    let _ = e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![1, 4] });
+    let _ = e.choose_slicer(&mut l, 0, 0, 1, false);
+    by_hand.extra.push(pivot::Extra { name: "Lado".into(), base: 0, by: pivot::By::Names([("sur".to_string(), "Abajo".to_string())].into()) });
+    (by_hand.rows, by_hand.columns) = (vec![3, 0], vec![]);
+    let _ = e.create_pivot(&mut l, &by_hand, Target::NewSheet);
+    e.bytes(&l).into_iter().collect()
+}
+
+/// Values as parts of others, sorted by them and only the biggest ones.
+fn pivot_values() -> Vec<Vec<u8>> {
+    use spreadsheet::pivot::{self, Data, Function, Order, Show, Top};
+    use spreadsheet::{edit::Editor, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Zona", "Fruta", "Uds"], ["Sur", "Uva", "3"], ["Norte", "Kiwi", "1"], ["Oeste", "Uva", "14"], ["Sur", "Kiwi", "=1/0"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 4, c1: 2 });
+    (d.rows, d.columns) = (vec![0], vec![1]);
+    d.values = [Show::Plain, Show::OfTotal, Show::OfRow, Show::OfColumn].map(|show| Data { show, ..Data::new(2, Function::Sum) }).into();
+    d.order = [(0, Order { descending: true, by: Some(0) }), (1, Order { descending: true, by: None })].into();
+    d.top = [(0, Top { count: 2, smallest: false, by: 1 }), (1, Top { count: 1, smallest: true, by: 0 })].into();
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    // A second one with calculated fields.
+    let cv = ooxml::regional::current();
+    let made = d.set_calculated(&l, None, "IVA", "=Uds*2", cv).and_then(|k| d.set_calculated(&l, None, "Con IVA", "=Uds/IVA+IF(IVA>1,1,0)", cv).map(|n| [k, n]));
+    d.values.extend(made.into_iter().flatten().map(|k| Data::new(k, Function::Sum)));
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 12, 5));
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
+    // The same value thousands of times.
+    let many = ooxml::Package::from_bytes(xlsx.clone()).ok().and_then(|mut q| {
+        const PART: &str = "xl/pivotTables/pivotTable1.xml";
+        let x = String::from_utf8(q.part(PART).ok()?).ok()?;
+        let from = x.find("<dataField ")?;
+        let one = &x[from..=from + x[from..].find('>')?];
+        q.set(PART, x.replacen(one, &one.repeat(20_000), 1).into_bytes());
+        q.write().ok()
+    });
+    ods.into_iter().chain([xlsx]).chain(many).collect()
+}
+
+/// A pivot table filtered by the timeline of its dates, and a slicer with a style of its own.
+fn timeline() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, pivot, slicers::Settings, Of, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Zona", "Fecha", "Uds"], ["Sur", "2025-11-05", "3"], ["Norte", "2026-01-31", "1"], ["Sur", "2026-04-01", "4"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 2 });
+    (d.rows, d.values) = (vec![0], vec![pivot::Data::new(2, pivot::Function::Sum)]);
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    let _ = e.insert_timelines(&mut l, 0, 0, &[1]);
+    let _ = e.choose_span(&mut l, 0, 0, Some((46_023, 46_053)), false);
+    let _ = e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0] });
+    if let Some(s) = l.slicer(0, 1).map(|s| Settings::of(s)) {
+        let _ = e.paint_slicer(&mut l, 0, 1, &s, "Estilo", 0x7030A0);
+    }
+    e.bytes(&l).into_iter().collect()
+}
+
+/// Check boxes, options, lists and bars over the cells: XLSX and ODS.
+pub fn controls() -> Vec<Vec<u8>> {
+    let mut q = spreadsheet::blank::template("Hoja1");
+    let Some(s) = q.part("xl/worksheets/sheet1.xml").ok().and_then(|b| String::from_utf8(b).ok()) else { return vec![] };
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    q.set("xl/worksheets/sheet1.xml", s.replace("</worksheet>", &format!("<legacyDrawing xmlns:r=\"{r}\" r:id=\"v\"/><controls xmlns:r=\"{r}\"><control shapeId=\"0\" r:id=\"c\"/></controls></worksheet>")).into_bytes());
+    q.set("xl/worksheets/_rels/sheet1.xml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"v\" Type=\"{r}/vmlDrawing\" Target=\"../drawings/v.vml\"/><Relationship Id=\"c\" Type=\"{r}/ctrlProp\" Target=\"../ctrlProps/c.xml\"/></Relationships>").into_bytes());
+    q.set("xl/ctrlProps/c.xml", b"<formControlPr xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\" objectType=\"CheckBox\" checked=\"Checked\" fmlaLink=\"$D$4\"/>".to_vec());
+    let shapes: String = ["Checkbox", "Radio", "Radio", "GBox", "Drop", "List", "Spin", "Scroll", "Button", "Label"].iter().enumerate().map(|(i, k)| format!("<v:shape id=\"_x0000_s{i}\"><v:textbox><div>{k}<br></div></v:textbox><x:ClientData ObjectType=\"{k}\"><x:Anchor>1, 2, {i}, 3, 3, 4, {}, 5</x:Anchor><x:FmlaLink>Hoja1!$D${}</x:FmlaLink><x:FmlaRange>$A$1:$A$3</x:FmlaRange><x:Sel>2</x:Sel><x:Checked>1</x:Checked><x:Val>3</x:Val><x:Max>9</x:Max></x:ClientData></v:shape>", i + 1, i + 1)).collect();
+    q.set("xl/drawings/v.vml", format!("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\">{shapes}</xml>").into_bytes());
+    let Ok(xlsx) = q.write() else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
+    ods.into_iter().chain([xlsx]).collect()
+}
+/// Formulas that read other workbooks, with what is kept of them, and pictures in the headers:
+/// XLSX and ODS.
+pub fn links() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Workbook};
+    let mut q = spreadsheet::blank::template("Hoja1");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let mut other = l.clone();
+    let write = |e: &mut Editor, l: &mut Workbook, v: &[&str]| e.write(l, 0, v.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect());
+    if let Ok(mut e) = Editor::from_package(spreadsheet::blank::template("Hoja1")) {
+        let _ = write(&mut e, &mut other, &["5", "dos  &", "=1/0", "TRUE"]);
+    }
+    let _ = write(&mut e, &mut l, &["='/d/[o t.xlsx]Hoja1'!A1*2", "=COUNTA('/d/[o t.xlsx]Hoja1'!A1:C9)", "=[b.ods]H!B2", "='/d/[o t.xlsx]Hoja1'!A3", "='/d/[o t.xlsx]Hoja1'!A2"]);
+    if let Ok(t) = l.asked_of(0).take(&other) {
+        let _ = e.update_books(&mut l, vec![(0, None, t)]);
+    }
+    if let Some(b) = render::image_write::png(&[90; 4 * 2 * 3], 4, 2, image::ExtendedColorType::Rgb8) {
+        let logo = |w| spreadsheet::logos::Logo { data: b.clone().into(), size: (w, w / 2.) };
+        let _ = e.headers_with_logos(&mut l, 0, ("&L&G Casa".into(), "&P&R&G".into()), None, None, vec![(0, logo(40.)), (5, logo(20.))]);
+    }
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
+    ods.into_iter().chain([xlsx]).collect()
 }
 
 /// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.
@@ -476,8 +721,84 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(tables());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
-    v.extend(sections().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
+    v.extend(sections().into_iter().chain(frames()).filter_map(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
+    v.extend(macros());
+    v.push(master());
+    let boxes = linked_boxes().expect("the seed of the linked boxes");
+    v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
+    v.push(boxes);
     v
+}
+
+/// A master document, with chapters in the text, in a list and inside another section.
+fn master() -> Vec<u8> {
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+    let s = |n: &str, more: &str| format!("<text:section text:name=\"{n}\" text:protected=\"true\"><text:section-source xlink:href=\"../{n}.odt\"{more}/><text:p>old {n}</text:p></text:section>");
+    let body = format!("<text:p>Title</text:p>{}<text:section text:name=\"in\"><text:p>x</text:p>{}</text:section><text:list><text:list-item><text:p>1</text:p>{}</text:list-item></text:list>{}", s("a", ""), s("b", ""), s("c", " text:section-name=\"X\""), s("d%20e", ""));
+    z(&[
+        ("mimetype", "application/vnd.oasis.opendocument.text-master".into()),
+        ("content.xml", format!("{X}<office:document-content {ns} office:version=\"1.3\"><office:body><office:text text:global=\"true\">{body}</office:text></office:body></office:document-content>")),
+    ])
+}
+/// Four text boxes, the text of the first one going on in the next two.
+fn linked_boxes() -> Option<Vec<u8>> {
+    use document::edit::{Editor, NewShape, ShapeKind, TextPos};
+    let mut e = Editor::blank();
+    let mut v = vec![];
+    for i in 0..4 {
+        let text = if i == 0 { "one two three four\nfive six seven\neight".into() } else { String::new() };
+        let f = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: None, text, width: 60., height: 20., x: None, y: 0. };
+        let at = e.start();
+        let s = e.insert_shape((at, at), &f).ok()?;
+        v.push(e.object_at(TextPos { p: s.0.p, i: s.0.i.checked_sub(1)? })?);
+        let at = e.start();
+        e.split((at, at)).ok()?;
+    }
+    let at = e.start();
+    e.link_boxes((at, at), v[0], v[1]).ok()?;
+    e.link_boxes((at, at), v[1], v[2]).ok()?;
+    e.bytes().ok()
+}
+
+/// A text and a sheet with macros, called by the document, by a sheet and by a shape.
+fn macros() -> Vec<Vec<u8>> {
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:dom=\"http://www.w3.org/2001/xml-events\" office:version=\"1.3\"";
+    let on = |e: &str| format!("<office:event-listeners><script:event-listener script:language=\"ooo:script\" script:event-name=\"dom:{e}\" xlink:href=\"vnd.sun.star.script:Standard.M.Main?language=Basic&amp;location=document\" xlink:type=\"simple\"/></office:event-listeners>");
+    let shape = format!("<draw:rect draw:name=\"R\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"3cm\" svg:height=\"2cm\"><svg:title>t</svg:title>{}</draw:rect>", on("click"));
+    let sheet = format!("<office:spreadsheet><table:table table:name=\"A &amp; B\">{}<table:shapes>{shape}</table:shapes><table:table-row><table:table-cell office:value-type=\"string\"><text:p>x</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>", on("select"));
+    let module = "<!DOCTYPE script:module PUBLIC \"-//OpenOffice.org//DTD OfficeDocument 1.0//EN\" \"module.dtd\"><script:module xmlns:script=\"http://openoffice.org/2000/script\" script:name=\"M\" script:language=\"StarBasic\">Sub Main&#10;End Sub</script:module>";
+    [("text", format!("<office:text><text:p>x{shape}</text:p></office:text>")), ("spreadsheet", sheet)]
+        .map(|(kind, body)| {
+            let kind = format!("application/vnd.oasis.opendocument.{kind}");
+            let entry = |p: &str, t: &str| format!("<manifest:file-entry manifest:full-path=\"{p}\" manifest:media-type=\"{t}\"/>");
+            let list = [entry("/", &kind), entry("content.xml", "text/xml"), entry("Basic/Standard/M.xml", "text/xml"), entry("Scripts/python/a.py", "")].concat();
+            z(&[
+                ("mimetype", kind),
+                ("content.xml", format!("{X}<office:document-content {ns}><office:scripts>{}</office:scripts><office:body>{body}</office:body></office:document-content>", on("load"))),
+                ("Basic/Standard/M.xml", format!("{X}{module}")),
+                ("Scripts/python/a.py", "print()".into()),
+                ("META-INF/manifest.xml", format!("{X}<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\">{list}</manifest:manifest>")),
+            ])
+        })
+        .into()
+}
+
+/// Frames of Word (of several paragraphs, as wide as their text, of the bottom of the page), user
+/// fields with the type and the format they have in OpenDocument, a condition and the name of a
+/// page style.
+fn frames() -> Option<Vec<u8>> {
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().ok()?).ok()?;
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:ro=\"urn:rustyoffice:odf\"";
+    let p = |frame: &str, t: &str| format!("<w:p><w:pPr>{frame}</w:pPr>{t}</w:p>");
+    let r = |t: &str| format!("<w:r><w:t>{t}</w:t></w:r>");
+    let a = "<w:framePr w:w=\"3600\" w:hSpace=\"180\" w:wrap=\"around\" w:vAnchor=\"page\" w:hAnchor=\"page\" w:x=\"7000\" w:y=\"1500\"/>";
+    let b = "<w:framePr w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"1\"/>";
+    let c = "<w:framePr w:w=\"7920\" w:h=\"1980\" w:hRule=\"exact\" w:vSpace=\"60\" w:wrap=\"notBeside\" w:hAnchor=\"page\" w:xAlign=\"center\" w:yAlign=\"bottom\"/>";
+    let field = "<w:fldSimple w:instr=\" DOCVARIABLE &quot;Total&quot; \" ro:format=\"#,##0.00 [$€-C0A]\"><w:r><w:t>1.234,50 €</w:t></w:r></w:fldSimple><w:fldSimple w:instr=\"IF 1 = 1 &quot;sí&quot; &quot;no&quot;\"><w:r><w:t>sí</w:t></w:r></w:fldSimple>";
+    let body = [p(a, &r("Sra. Pérez")), p(a, &r("Calle Mayor 1")), p("", &(r("Texto que va alrededor") + field)), p(b, &r("7")), p(c, &r("Sobre")), p("", &r("Fin"))].concat();
+    q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}<w:sectPr ro:page=\"Apaisada\"><w:pgSz w:w=\"16838\" w:h=\"11906\"/></w:sectPr></w:body></w:document>").into_bytes());
+    q.set("word/settings.xml", format!("<w:settings {ns}><w:docVars><w:docVar w:name=\"Total\" w:val=\"1.234,50 €\" ro:type=\"currency\" ro:currency=\"EUR\" ro:value=\"1234.5\"/></w:docVars></w:settings>").into_bytes());
+    q.write().ok()
 }
 
 /// Named sections (hidden, protected, one in another), notes that start again on each page and a
@@ -588,7 +909,7 @@ pub fn docx() -> Vec<Vec<u8>> {
         ("word/settings.xml", settings),
     ]);
     let sections = sections().expect("the seed of the named sections");
-    vec![sections, docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![sections, linked_boxes().expect("the seed of the linked boxes"), frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
@@ -652,6 +973,8 @@ pub fn pdf() -> Vec<Vec<u8>> {
         include_bytes!("../../pdf_import/tests/fixtures/libreoffice-password.pdf").to_vec(),
     ];
     v.extend(pdf_import::hostile::all());
+    // Those of `all` open without a password.
+    v.extend([3, 7].map(|k| pdf_import::hostile::protected(&pdf_import::hostile::form(), pdf_import::hostile::WAYS[k], [PDF_PASSWORD, "owner"], -4)));
     v
 }
 
@@ -975,5 +1298,10 @@ mod tests {
         assert_eq!(o.len(), 2);
         assert!(has(&o[1], "409") && has(&o[1], "textRotation") && has(&o[1], "Dos"));
         assert!(has(&pivot_chart().unwrap(), "pivotSource"));
+        let [text, sheet] = &macros()[..] else { panic!("two files with macros") };
+        let text = odf::macros::carry(std::io::Cursor::new(text), &odf::text::from_docx(&odf::text::to_docx(text).unwrap().bytes).unwrap().bytes).unwrap().bytes;
+        let sheet = odf::macros::carry(std::io::Cursor::new(sheet), &odf::sheets::from_xlsx(&odf::sheets::to_xlsx(sheet).unwrap().bytes).unwrap().bytes).unwrap().bytes;
+        assert!(has(&text, "dom:load") && has(&text, "dom:click") && has(&text, "Sub Main"));
+        assert!(has(&sheet, "dom:load") && has(&sheet, "dom:select") && has(&sheet, "print()"));
     }
 }

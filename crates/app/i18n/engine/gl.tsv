@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	O ficheiro non é unha folla de cálculo.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Algúns nomes de folla acurtáronse ou perderon signos que Excel non admite.
 Alguna hoja llega a la última fila.	Algunha folla chega á última fila.
 Se omitió el formato de algunas celdas vacías.	Omitiuse o formato dalgunhas celas baleiras.
+La hoja es demasiado grande: faltan celdas.	A folla é grande de máis: faltan celas.
 La hoja es demasiado grande: faltan filas.	A folla é grande de máis: faltan filas.
 No se conservan algunas filas ocultas vacías.	Non se conservan algunhas filas agochadas baleiras.
 Se omitió el formato de algunas filas vacías.	Omitiuse o formato dalgunhas filas baleiras.
@@ -260,7 +261,6 @@ no es una presentación ni un dibujo	non é unha presentación nin un debuxo
 la forma «{}» se ve como un rectángulo	a forma «{}» vese como un rectángulo
 el tamaño de la página no cabe en el motor y se ha ajustado	o tamaño da páxina non cabe no motor e axustouse
 solo se convierten las primeras 5000 diapositivas	só se converten as primeiras 5000 diapositivas
-las páginas con otro tamaño usan el de la primera	as páxinas con outro tamaño usan o da primeira
 algunas animaciones se cambian por la más parecida	algunhas animacións cámbianse pola máis parecida
 hay demasiadas formas en una diapositiva	hai demasiadas formas nunha diapositiva
 los objetos 3D no se convierten	os obxectos 3D non se converten
@@ -276,7 +276,7 @@ alguna imagen enlazada o dañada no se convierte	algunha imaxe ligada ou danada 
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	os vídeos e sons ligados fóra do ficheiro quedan na súa imaxe fixa
 los objetos incrustados se convierten en imágenes	os obxectos incorporados convértense en imaxes
 algún gráfico no se puede convertir	algunha gráfica non se pode converter
-los diagramas SmartArt no se convierten	os diagramas SmartArt non se converten
+los diagramas SmartArt se convierten en grupos de formas	os diagramas SmartArt convértense en grupos de formas
 algún objeto incrustado no se convierte	algún obxecto incorporado non se converte
 los estilos de tabla se aproximan	os estilos de táboa aproxímanse
 el SVG define entidades propias	o SVG define entidades propias
@@ -295,11 +295,12 @@ Hay contenido incrustado de otro formato que no se ve.	Hai contido incorporado d
 Las ecuaciones se convierten en texto sencillo.	As ecuacións convértense en texto simple.
 Las formas de dibujo no se guardan en ODT.	As formas de debuxo non se gardan en ODT.
 Algún gráfico no se pudo guardar en ODT.	Algunha gráfica non se puido gardar en ODT.
-Los diagramas SmartArt no se guardan en ODT.	Os diagramas SmartArt non se gardan en ODT.
+Los diagramas SmartArt se guardan como grupos de formas.	Os diagramas SmartArt gárdanse como grupos de formas.
 El documento está anidado demasiado hondo.	O documento está aniñado fondo de máis.
 El documento es demasiado grande.	O documento é grande de máis.
 No es un documento de texto ODF.	Non é un documento de texto ODF.
-Las macros no se ejecutan ni se conservan al guardar.	As macros non se executan nin se conservan ao gardar.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	As macros non se executan, e só se conservan ao gardar no mesmo formato de OpenDocument.
+Las macros no se han podido conservar.	Non se puideron conservar as macros.
 Los índices se ven como texto: no se actualizan.	Os índices vense como texto: non se actualizan.
 Las formas de dibujo no se ven.	As formas de debuxo non se ven.
 Los objetos incrustados se ven como imagen fija.	Os obxectos incorporados vense como imaxe fixa.
@@ -371,7 +372,7 @@ las formas copiadas usan algo que no se puede pegar aquí	as formas copiadas usa
 formas demasiado anidadas, no visibles	formas aniñadas de máis, non visibles
 hay demasiadas formas: no se ven todas	hai demasiadas formas: non se ven todas
 trazos a mano, no visibles	trazos a man, non visibles
-SmartArt: se ven sus textos, no su forma	SmartArt: vense os seus textos, non a súa forma
+algún diagrama SmartArt no se puede convertir	algún diagrama SmartArt non se pode converter
 objeto incrustado, no visible	obxecto incorporado, non visible
 la forma {} se ve como un rectángulo	a forma {} vese como un rectángulo
 lo que se escribe debe ser una sola palabra, sin espacios	o que se escribe debe ser unha soa palabra, sen espazos
@@ -469,6 +470,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	non existe a función {}
 {} todavía no se puede escribir en RustyOffice	{} aínda non se pode escribir en RustyOffice
 la fórmula no está bien escrita	a fórmula non está ben escrita
+La fórmula lee una tabla que no existe	A fórmula le unha táboa que non existe
 La celda de la fórmula tiene que tener una fórmula	A cela da fórmula ten que ter unha fórmula
 La celda variable tiene que tener un valor, no una fórmula	A cela variable ten que ter un valor, non unha fórmula
 Escribe el valor buscado	Escriba o valor buscado
@@ -563,7 +565,6 @@ Grupo de formas	Grupo de formas
 {} no visible	{} non visible
 Rango no válido	Intervalo non válido
 Esta hoja tiene notas que RustyOffice no sabe mover	Esta folla ten notas que RustyOffice non sabe mover
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Son demasiados grupos de filas soltas: ordene antes por esa columna, ou retire o filtro
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Nun CSV aínda non se poden inserir nin retirar filas: gárdeo como Excel
 Son demasiadas de una vez	Son demasiadas dunha vez
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A folla está protexida: hai celas bloqueadas no que se eliminaría
@@ -727,7 +728,7 @@ Alguna forma de dibujo no se ve.	Algunha forma de debuxo non se ve.
 El documento tiene demasiadas formas: algunas no se ven.	O documento ten demasiadas formas: algunhas non se ven.
 Algún dibujo de LibreOffice no se ve.	Algún debuxo de LibreOffice non se ve.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Hai operacións múltiplas que non se poden traducir: queda o seu último valor.
-Los grupos de formas de Excel no se guardan en ODS.	Os grupos de formas de Excel non se gardan en ODS.
+Los grupos de formas se guardan en ODS como formas sueltas.	Os grupos de formas gárdanse en ODS como formas soltas.
 El número de intervalos va de 1 a 1000	O número de intervalos vai de 1 a 1000
 El periodo va de 2 a la cantidad de números	O período vai de 2 á cantidade de números
 Hacen falta al menos dos columnas con varios números	Cómpren polo menos dúas columnas con varios números
@@ -822,7 +823,6 @@ el PDF estaba dañado y se ha leído como se ha podido	o PDF estaba danado e leu
 el PDF está dañado: {}	o PDF está danado: {}
 el PDF está protegido con contraseña	o PDF está protexido con contrasinal
 el PDF usa algo que no se puede leer: {}	o PDF usa algo que non se pode ler: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	as páxinas do PDF son de distinto tamaño e puxéronse todas no maior
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	algunha páxina do PDF é máis grande do que admite un debuxo e non cabe enteira
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algunhas letras do PDF vense cun tipo de letra instalado en lugar do seu
 algunos degradados y tramas del PDF se convierten en colores lisos	algunhas gradacións e tramas do PDF convértense en cores lisas
@@ -831,7 +831,6 @@ no es un archivo PDF	non é un ficheiro PDF
 una parte del contenido del PDF no se ha podido leer	unha parte do contido do PDF non se puido ler
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	unha páxina do PDF ten demasiados obxectos: deixáronse algúns fóra
 algunas imágenes del PDF no se han podido leer	algunhas imaxes do PDF non se puideron ler
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	as imaxes JPEG 2000, JBIG2 e de fax do PDF non se importan
 falta el catálogo del documento	falta o catálogo do documento
 no tiene páginas	non ten páxinas
 un cifrado distinto del estándar	un cifrado distinto do estándar
@@ -927,7 +926,7 @@ ese idioma no vale	ese idioma non vale
 La alineación vertical de la página no se guarda en RTF.	O aliñamento vertical da páxina non se garda en RTF.
 Las formas de dibujo no se guardan en RTF.	As formas de debuxo non se gardan en RTF.
 Algún gráfico no se pudo guardar en RTF.	Algunha gráfica non se puido gardar en RTF.
-Los diagramas SmartArt no se guardan en RTF.	Os diagramas SmartArt non se gardan en RTF.
+Algún diagrama SmartArt no se pudo guardar.	Algún diagrama SmartArt non se puido gardar.
 El formato de los campos de combinación no se guarda en RTF.	O formato dos campos de combinación non se garda en RTF.
 Alguna forma de dibujo no se guarda en RTF.	Algunha forma de debuxo non se garda en RTF.
 Alguna forma de un grupo no se guarda en RTF.	Algunha forma dun grupo non se garda en RTF.
@@ -957,3 +956,131 @@ ese texto no está en el documento	ese texto non está no documento
 selecciona lo que hay que censurar	seleccione o que hai que censurar
 no hay nada marcado para censurar	non hai nada marcado para censurar
 escribe el texto que hay que censurar	escriba o texto que hai que censurar
+El número de columnas va de 1 a 100	O número de columnas vai de 1 a 100
+Ese alto no vale para los botones	Ese alto non serve para os botóns
+La tabla no tiene subtotales	A táboa non ten subtotais
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Unha táboa non leva subtotais: póñalle unha fila de totais ou convértaa antes en intervalo
+ese título no puede cambiar más de nivel	ese título non pode cambiar máis de nivel
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	as celas combinadas, as regras de validación e os formatos condicionais non se gardan
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	este ficheiro escribiuno unha versión anterior e outros programas non o abren: gárdao para reparalo
+el gráfico copiado no se entiende	non se pode ler a gráfica copiada
+algunas anotaciones del PDF no se entienden y no se muestran	algunhas anotacións do PDF non se entenden e non se mostran
+algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	algúns campos cubertos do PDF non din como se debuxan e non se mostran
+el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	o PDF ten demasiadas anotacións: algunhas quedaron fóra
+el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	o PDF ten un formulario XFA, que non se entende: vese o que trae para os demais programas
+los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	os ficheiros, sons, vídeos e obxectos 3D anexos ás páxinas do PDF non se conservan
+los enlaces del PDF no se conservan	as ligazóns do PDF non se conservan
+el formulario no queda como se ha rellenado	o formulario non queda como se encheu
+ese valor no es para ese campo	ese valor non é para ese campo
+no hay letras para escribir ese texto en el formulario	non hai letras para escribir ese texto no formulario
+quien firmó el PDF no permite cambiarlo	quen asinou o PDF non permite cambialo
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un campo do formulario non se entende enteiro e non se pode cambiar sen perder algo
+los permisos del PDF no dejan rellenar el formulario	os permisos do PDF non deixan encher o formulario
+el cifrado del PDF no se puede escribir	o cifrado do PDF non se pode escribir
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As escalas de tempo precisan un libro que conte as datas desde 1900
+Una escala de tiempo necesita un campo que solo tenga fechas	Unha escala de tempo precisa un campo que só teña datas
+Todos los periodos	Todos os períodos
+Los grupos de un campo no se entienden	Non se entenden os grupos dun campo
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Unha segmentación filtra esta táboa dinámica e outras á vez: quítaa antes de cambiar os grupos
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Unha segmentación usa un campo de grupos que xa non estaría: quítaa antes
+Cada tramo tiene que ser mayor que cero	Cada tramo ten que ser maior ca cero
+El final de los grupos va antes que el principio	O final dos grupos vai antes ca o principio
+Elige al menos una forma de agrupar	Escolle polo menos unha forma de agrupar
+Ese campo tiene grupos hechos a mano: quítalos antes	Ese campo ten grupos feitos á man: quítaos antes
+Ese campo ya es un grupo: agrupa el de sus datos	Ese campo xa é un grupo: agrupa o dos seus datos
+Esos grupos no se entienden	Eses grupos non se entenden
+Saldrían demasiados grupos: elige tramos más grandes	Sairían demasiados grupos: escolle tramos máis grandes
+Un campo agrupado no tiene ninguna fecha ni número	Un campo agrupado non ten ningunha data nin número
+Un campo agrupado por fechas tiene números que no son fechas	Un campo agrupado por datas ten números que non son datas
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Un campo agrupado ten textos ou erros entre as súas datas ou números: corríxeos ou desagrúpao
+tiene unos grupos que no se entienden	ten uns grupos que non se entenden
+no se ha podido leer el diccionario personal	non se puido ler o dicionario persoal
+el diccionario personal está lleno	o dicionario persoal está cheo
+Ese libro no está en la lista	Ese libro non está na lista
+Ese nombre de hoja no puede ser	Ese nome de folla non pode ser
+no se pudo leer entero	non se puido ler enteiro
+son demasiadas celdas	son demasiadas celas
+Ese enlace ya no existe	Esa ligazón xa non existe
+Hay fórmulas de ese libro sin valor: actualízalas antes	Hai fórmulas dese libro sen valor: actualízaas antes
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Hai nomes definidos que len ese libro: cámbiaos ou quítaos antes
+Ese no es el nombre de un libro	Ese non é o nome dun libro
+Solo se leen libros de este equipo, no de la red	Só se len libros deste equipo, non da rede
+Escribe el enlace en una celda	Escribe a ligazón nunha cela
+Este libro ya lee demasiados libros	Este libro xa le demasiados libros
+No existe ese libro	Non existe ese libro
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Esta folla ten un debuxo de cabeceira que RustyOffice non sabe cambiar
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Un ODS só garda unha imaxe en cada cabeceira ou pé de páxina.
+escribe el texto que tiene que salir	escribe o texto que ten que saír
+no hay nada con ese nombre	non hai nada con ese nome
+no se pueden leer las propiedades	non se poden ler as propiedades
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Os textos segundo unha condición que levan outros campos dentro quedan como texto en ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Os campos de usuario con formato de número ou de data quedan como texto en ODT.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Os datos XML propios do documento (customXml) non se gardan en ODT.
+elige un vídeo o un sonido	escolle un vídeo ou un son
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	amosa os valores como diferenzas, acumulados ou porcentaxes doutro elemento
+se ordena por los valores de una sola columna	ordénase polos valores dunha soa columna
+se ordena por un valor que no tiene	ordénase por un valor que non ten
+tiene un valor de un campo que no existe	ten un valor dun campo que non existe
+usa una función que no se conoce aquí	usa unha función que aquí non se coñece
+Una tabla dinámica admite 256 valores como mucho	Unha táboa dinámica admite 256 valores como máximo
+tiene más de 256 valores	ten máis de 256 valores
+ahí no se puede marcar	aí non se pode marcar
+hay una marca de censura cuyo sitio no se sabe	hai unha marca de censura da que non se sabe o sitio
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algunha imaxe das cabeceiras non se gardou: entre todas ocupan demasiado.
+El espacio entre las celdas de una tabla no se guarda en ODT.	O espazo entre as celas dunha táboa non se garda en ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As táboas con texto arredor gárdanse no seu sitio do texto, sen texto arredor.
+Los cambios de formato registrados se guardan ya aceptados.	Os cambios de formato rexistrados gárdanse xa aceptados.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato non ten gárdanse como o texto que amosan.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que non están soas nunha cela gárdanse en ODT como o seu resultado.
+El espacio entre las celdas de una tabla no se guarda en RTF.	O espazo entre as celas dunha táboa non se garda en RTF.
+algunas transiciones se cambian por un fundido	algunhas transicións cámbianse por un esvaecemento
+algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	algúns efectos pérdense (reflexos, relevos, sombras interiores ou imaxes en dous tons)
+las líneas diagonales de las celdas se pierden	as liñas diagonais das celas pérdense
+hay imágenes que no se muestran: entre todas ocupan demasiado	hai imaxes que non se mostran: entre todas ocupan demasiado
+El mínimo es mayor que el máximo	O mínimo é maior ca o máximo
+Los controles de esta hoja no se pueden cambiar aquí	Os controis desta folla non se poden cambiar aquí
+No se puede poner ese control	Non se pode poñer ese control
+Un CSV no guarda controles: guárdalo como Excel u ODS	Un CSV non garda controis: gárdao como Excel ou ODS
+ese control ya no está	ese control xa non está
+La hoja tiene controles que RustyOffice no sabe mover	A folla ten controis que RustyOffice non sabe mover
+las animaciones no se leen	as animacións non se len
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunhas accións das ligazóns pérdense (ao pasar o rato, macros, programas ou presentacións personalizadas)
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os degradados das celas gárdanse en ODS como unha cor lisa.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse en ODS como as do seu xogo.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos con permiso dunha folla protexida non se gardan en ODS.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode facer nunha folla protexida gárdase en ODS só en parte: ordenar, dar formato e os intervalos con permiso non.
+algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algunhas letras do PDF vense, pero o ficheiro non di cales son: non se poden buscar nin corrixir
+faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	faltan letras do PDF: o ficheiro non trae o seu debuxo nin di cales son
+la selección coge solo una parte de una sección con nombre: selecciónala entera	a selección colle só unha parte dunha sección con nome: selecciónaa enteira
+las columnas no van dentro de una tabla: selecciona también texto de fuera	as columnas non van dentro dunha táboa: selecciona tamén texto de fóra
+la tabla es demasiado grande	a táboa é demasiado grande
+las formas dibujadas en las páginas de notas se pierden	as formas debuxadas nas páxinas de notas pérdense
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Os estilos de táboa propios do libro non se gardan en ODS: a táboa volve sen estilo.
+el cuadro donde sigue el texto tiene que estar vacío	o cadro onde segue o texto ten que estar baleiro
+el documento ya tiene demasiados cuadros enlazados	o documento xa ten demasiados cadros ligados
+elige otro cuadro, no el mismo	escolle outro cadro, non o mesmo
+ese cuadro ya está enlazado con otros	ese cadro xa está ligado con outros
+ese cuadro ya sigue en otro: quita antes su enlace	ese cadro xa segue noutro: quita antes a súa ligazón
+este cuadro no sigue en otro	este cadro non segue noutro
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	os dous cadros teñen que estar no mesmo texto: os dous no documento, ou os dous na mesma cabeceira ou pé
+no se encuentra el cuadro	non se atopa o cadro
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	só se ligan os cadros de texto e as formas con texto que non estean nun grupo
+son demasiados cuadros enlazados para cambiarlos a la vez	son demasiados cadros ligados para cambialos á vez
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	As ligazóns entre formas que non son cadros de texto non se gardan en ODT.
+hay demasiados campos	hai demasiados campos
+los datos no tienen ningún campo «{}»	os datos non teñen ningún campo «{}»
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	a posición está protexida: quítase en Posición, tamaño e efectos (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	o tamaño está protexido: quítase en Posición, tamaño e efectos (F4)
+Un campo calculado solo puede ir en los valores	Un campo calculado só pode ir nos valores
+Escribe el nombre del campo	Escribe o nome do campo
+Ese campo no es calculado	Ese campo non é calculado
+La fórmula de un campo calculado no está bien escrita	A fórmula dun campo calculado non está ben escrita
+La fórmula de un campo calculado se usa a sí misma	A fórmula dun campo calculado úsase a si mesma
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	A fórmula dun campo calculado usa algo que non é un campo da táboa
+La tabla dinámica tiene demasiados campos	A táboa dinámica ten demasiados campos
+Otro campo calculado usa este: quita antes el otro	Outro campo calculado usa este: quita antes o outro
+Un campo calculado no puede usar los grupos de otro	Un campo calculado non pode usar os grupos doutro
+Ya hay un campo que se llama así	Xa hai un campo que se chama así
+tiene un campo calculado en el sitio de una columna	ten un campo calculado no lugar dunha columna
+las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	as imaxes con esquinas redondeadas ou outra forma vense rectangulares noutros programas
+las imágenes recortadas con una forma libre quedan rectangulares	as imaxes recortadas cunha forma libre quedan rectangulares

@@ -95,6 +95,36 @@ fn types_inside_a_field() {
     let l = e.next_form((c.start, c.end), false).unwrap();
     assert!(e.write((TextPos { i: l.start.i + 1, ..l.start }, l.end), "x", &[]).is_err());
 }
+/// The letter of the box is not for the paragraph after it.
+#[test]
+fn a_box_keeps_its_letter() {
+    for before in ["<w:r><w:rPr><w:b/></w:rPr><w:t>Sí</w:t></w:r>", ""] {
+        let mut e = editor(&format!("<w:p>{before}</w:p>"), None);
+        let end = TextPos { i: text(&e).len() as u32, ..e.start() };
+        let s = e.insert_form((end, end), "", &FormKind::Check(false)).unwrap();
+        let s = e.split((s.1, s.1)).unwrap();
+        let s = e.write(s, "otro", &[]).unwrap();
+        e.write((s.1, s.1), " más", &[]).unwrap();
+        let x = xml(&mut e);
+        assert_eq!(x.matches("w:ascii=\"MS Gothic\"").count(), 1, "{x}");
+        assert_eq!(x.matches("<w:b/>").count() > 1, !before.is_empty(), "{x}");
+    }
+    // What else the box has is for its label.
+    let one = "<w:sdt><w:sdtPr><w14:checkbox xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"/></w:sdtPr><w:sdtContent><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\"/><w:sz w:val=\"40\"/></w:rPr><w:t>☐</w:t></w:r></w:sdtContent></w:sdt>";
+    let mut e = editor(&format!("<w:p>{one}</w:p>"), None);
+    let end = TextPos { i: text(&e).len() as u32, ..e.start() };
+    e.write((end, end), " Sí", &[]).unwrap();
+    let x = xml(&mut e);
+    assert_eq!((x.matches("MS Gothic").count(), x.matches("w:val=\"40\"").count()), (1, 2), "{x}");
+    // More of them, or of note marks, than anybody would put.
+    for many in [one.repeat(30_000), "<w:r><w:footnoteReference w:id=\"1\"/></w:r>".repeat(30_000)] {
+        let mut e = editor(&format!("<w:p>{many}</w:p>"), None);
+        let end = TextPos { i: text(&e).len() as u32, ..e.start() };
+        let s = e.split((end, end)).unwrap();
+        e.write(s, "otro", &[]).unwrap();
+        assert!(xml(&mut e).contains("otro"));
+    }
+}
 #[test]
 fn old_fields() {
     let body = format!(
@@ -166,11 +196,16 @@ fn creates_and_changes() {
     for k in [FormKind::Text, FormKind::Check(true), list, FormKind::Date { picture: "dd/MM/yyyy".into(), language: "es-ES".into() }] {
         s = e.insert_form(s, "campo", &k).unwrap();
         let f = e.form_at(s.0).unwrap();
+        // The label of a checkbox is typed after it.
+        assert_eq!(s.0 == s.1, matches!(k, FormKind::Check(_)));
+        if s.0 == s.1 {
+            s = e.write(s, " Acepto ", &[]).unwrap();
+        }
         assert_eq!((f.name.as_str(), std::mem::discriminant(&f.kind)), ("campo", std::mem::discriminant(&k)));
         let end = TextPos { i: e.len(s.1.p), ..s.1 };
         s = (end, end);
     }
-    assert_eq!(text(&e), "Escribe ☒ Escribe Escribe ");
+    assert_eq!(text(&e), "Escribe ☒ Acepto Escribe Escribe ");
     let b = e.bytes().unwrap();
     let mut e = Editor::new(b).unwrap();
     let f = e.next_form((at(&e, 7), at(&e, 7)), false).unwrap();
@@ -247,7 +282,7 @@ fn next_one_among_many_and_together() {
     let lock = "<w:lock w:val=\"contentLocked\"/>";
     let many: String = (0..N).map(|i| format!("<w:p>{}</w:p>", one(if i == 0 || i == N - 1 { "" } else { lock }, "x"))).collect();
     let e = editor(&many, None);
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let f = e.next_form((e.start(), e.start()), false).unwrap();
     assert_eq!(f.start.p, e.final_().p);
     assert_eq!(e.next_form((f.start, f.end), true).unwrap().start, e.start());

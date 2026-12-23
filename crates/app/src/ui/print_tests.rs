@@ -658,3 +658,76 @@ fn text_document_as_epub() {
     assert_eq!(b.app.tabs[0].path, r);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_wide_sheet_is_fitted_from_the_dialog() {
+    let (cups, prog) = fake_programs("ancha", "", "");
+    let mut b = Bench::new();
+    b.app.imp.programs = prog;
+    b.app.make(Action::New);
+    let cells = (0..30).flat_map(|c| (0..70).map(move |f| (f, c, "1234".to_string()))).collect();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, cells)).unwrap();
+    b.app.make(Action::Print);
+    let pages = |b: &mut Bench| {
+        until(b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.font.is_some()));
+        dialog(b).paper_sheets()
+    };
+    let all = pages(&mut b);
+    assert!(all > 4, "{all}");
+    // Sideways, the cells are shared out again and not only turned.
+    go_to(&mut b, Row::Orientation);
+    key(&mut b, Key::Right, false, None);
+    let sideways = pages(&mut b);
+    assert!(dialog(&b).landscape && !dialog(&b).paper_layout().forced, "{sideways}");
+    go_to(&mut b, Row::Fit);
+    key(&mut b, Key::Right, false, None);
+    assert!(pages(&mut b) < sideways);
+    key(&mut b, Key::Right, false, None);
+    assert_eq!(pages(&mut b), 1);
+    // Only for this time.
+    key(&mut b, Key::Esc, false, None);
+    let v = b.app.sheet_view().unwrap();
+    let p = &v.workbook.sheets[0].print;
+    assert!(p.fit.is_none() && p.paper.0 < p.paper.1);
+    let _ = std::fs::remove_dir_all(cups);
+}
+
+#[test]
+fn a_drawing_on_several_sheets() {
+    let mut b = Bench::new();
+    b.app.new_drawing();
+    b.paint();
+    let (cups, prog) = fake_programs("poster-lp", "Laser\\n", "Laser");
+    b.app.imp.programs = prog;
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.printers.is_some()));
+    assert_eq!(dialog(&b).paper_sheets(), 1);
+    go_to(&mut b, Row::PerSheet);
+    key(&mut b, Key::Right, false, None);
+    go_to(&mut b, Row::Poster);
+    assert!(!dialog(&b).rows.contains(&Row::Overlap));
+    key(&mut b, Key::Right, false, None);
+    key(&mut b, Key::Right, false, None);
+    // Two across and two down, with the row of the overlap just below.
+    let d = dialog(&b);
+    assert_eq!((d.poster.map(|p| (p.wide, p.marks)), d.per_sheet, d.paper_sheets(), d.row()), (Some((2, true)), 1, 4, Row::Poster));
+    b.paint();
+    key(&mut b, Key::Down, false, None);
+    assert_eq!(dialog(&b).row(), Row::Overlap);
+    key(&mut b, Key::Char(' '), false, Some(" "));
+    key(&mut b, Key::Right, false, None);
+    assert_eq!(dialog(&b).poster.map(|p| (p.overlap, p.marks)), Some((15, false)));
+    b.paint();
+    key(&mut b, Key::Enter, false, None);
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    assert_eq!(pdf_pages(&std::fs::read(cups.join("ultimo.pdf")).unwrap()), 4);
+    // Several pages per sheet take it away.
+    b.app.make(Action::Print);
+    go_to(&mut b, Row::Poster);
+    key(&mut b, Key::Right, false, None);
+    go_to(&mut b, Row::PerSheet);
+    key(&mut b, Key::Right, false, None);
+    assert!(dialog(&b).poster.is_none() && !dialog(&b).rows.contains(&Row::Overlap));
+    key(&mut b, Key::Esc, false, None);
+    let _ = std::fs::remove_dir_all(cups);
+}

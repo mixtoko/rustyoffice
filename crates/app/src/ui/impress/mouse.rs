@@ -12,6 +12,10 @@ impl SlidesView {
         let s = self.position;
         ((x - s.ox) / s.k, (y - s.oy) / s.k)
     }
+    /// Over the slide being edited, or around it.
+    pub(in crate::ui) fn on_page(&self, x: f32, y: f32) -> bool {
+        self.extra.mode == Mode::Normal && inside(self.position.canvas, x, y)
+    }
     /// Thumbnail under the mouse.
     pub(in crate::ui) fn thumb_at(&self, x: f32, y: f32) -> Option<usize> {
         let s = self.position;
@@ -38,8 +42,8 @@ impl SlidesView {
         if self.sel.len() != 1 || self.text.is_some() {
             return None;
         }
-        // Lines are moved by their ends, not by a box.
-        let f = self.shape(self.sel[0]).filter(|f| !f.line)?;
+        // Lines are moved by their ends, not by a box. What is protected is not held by any.
+        let f = self.shape(self.sel[0]).filter(|f| !f.line && !f.lock.size)?;
         if self.rotation_handle(f).is_some_and(|p| (p.0 - x).abs() <= 7. && (p.1 - y).abs() <= 7.) {
             return Some((f.id, ROTATION_HANDLE));
         }
@@ -82,6 +86,7 @@ impl SlidesView {
         }
         match self.shape_at(sx, sy).and_then(|id| self.shape(id)) {
             Some(f) if !f.track.is_empty() => Cursor::Text,
+            Some(f) if f.lock.place => Cursor::Arrow,
             Some(_) => Cursor::Hand,
             None => match self.guide_grab(x, y) {
                 Some(Gesture::Guide { vertical, .. }) => if vertical { Cursor::ColResize } else { Cursor::RowResize },
@@ -102,12 +107,20 @@ impl SlidesView {
         let far = |h: &presentation::Checkpoint| if sy < h.y { h.y - sy } else if sy > h.y + h.h { sy - h.y - h.h } else { 0. };
         let Some(m) = tv.checkpoints.iter().min_by(|a, b| far(a).total_cmp(&far(b))) else { return BodyPos::default() };
         let row: Vec<&presentation::Checkpoint> = tv.checkpoints.iter().filter(|h| h.para == m.para && h.line == m.line).collect();
-        for h in &row {
+        // Past the ends of the line, its start or its end, by the direction of the paragraph.
+        let rtl = tv.paragraphs.get(m.para).is_some_and(|q| q.rtl);
+        let side = |last: bool| if last { row.iter().map(|h| h.end).max() } else { row.iter().map(|h| h.begin).min() }.unwrap_or(0);
+        for (k, h) in row.iter().enumerate() {
             if sx < h.x + h.shape.width * h.size {
-                return BodyPos { p: h.para, i: if sx <= h.x { h.begin } else { h.byte_at(sx - h.x).min(h.end) } };
+                let i = match sx <= h.x {
+                    true if k == 0 => side(rtl),
+                    true => if h.shape.rtl { h.end } else { h.begin },
+                    false => h.byte_at(sx - h.x).min(h.end),
+                };
+                return BodyPos { p: h.para, i };
             }
         }
-        BodyPos { p: m.para, i: row.iter().map(|h| h.end).max().unwrap_or(0) }
+        BodyPos { p: m.para, i: side(!rtl) }
     }
     /// Starts typing in a shape.
     pub(in crate::ui) fn write_to(&mut self, id: u32, pos: Option<BodyPos>, end: BodyPos) {
@@ -234,6 +247,9 @@ impl App {
         let (v, _) = self.slides_view()?;
         if inside(s.panel, x, y) {
             v.panel_focus = true;
+            // The keys are for the slides from now on, also when it is the one in view.
+            v.leave_text();
+            v.sel.clear();
             if let Some(i) = v.thumb_at(x, y) {
                 if let Err(e) = v.pick(i, m) {
                     self.notify(e);
@@ -379,7 +395,8 @@ impl App {
                     v.gesture = Gesture::Text;
                     return None;
                 }
-                let write = (already && f.text.is_some()).then_some(id);
+                // The label of a line is typed or asked for with a double click.
+                let write = (already && f.text.is_some() && !f.line).then_some(id);
                 if !v.sel.contains(&id) {
                     v.sel = vec![id];
                 }
@@ -400,6 +417,12 @@ impl App {
         let Some((v, _)) = self.slides_view() else { return (false, Cursor::Arrow) };
         let (sx, sy) = v.to_slide(x, y);
         let c = match v.gesture.clone() {
+            // With Ctrl it is a copy that moves.
+            Gesture::Move { .. } if !still && !v.extra.mods.ctrl && v.held() => {
+                v.gesture = Gesture::Nothing;
+                self.notify(super::protect::HELD);
+                return (true, Cursor::Arrow);
+            }
             Gesture::Move { from, write, .. } => {
                 let shift = v.extra.mods.shift;
                 let d = if still { (0., 0.) } else { (sx - from.0, sy - from.1) };
@@ -574,7 +597,7 @@ impl App {
             return r;
         }
         // In the sorter, Ctrl shortcuts (new slide, duplicate) still work.
-        if let Some(r) = self.mode_key(k) {
+        if let Some(r) = self.mode_key(k, m) {
             if r || !m.ctrl {
                 return r;
             }
@@ -609,9 +632,11 @@ impl App {
                 }
                 Key::Char('d') => {
                     let (v, _) = self.slides_view().expect("vista");
-                    if v.sel.is_empty() || v.text.is_some() {
+                    if v.sel.is_empty() {
                         self.impress_op(Op::Duplicate);
                     } else {
+                        // Also the one being typed in, and not the whole slide.
+                        v.leave_text();
                         self.duplicate_apart();
                     }
                     return true;
@@ -662,7 +687,13 @@ impl App {
                 Key::Enter | Key::F2 => {
                     let Some(id) = v.sel.first().copied() else { return true };
                     let i = v.current;
-                    let Some(tv) = v.shape(id).and_then(|f| f.text.clone().or_else(|| f.cells.first().map(|c| c.text.clone()))) else { return true };
+                    let Some(tv) = v.shape(id).and_then(|f| f.text.clone().or_else(|| f.cells.first().map(|c| c.text.clone()))) else {
+                        // A chart has its dialog, as with a double click.
+                        if let Some(a) = crate::ui::dialog::edit_chart().order.filter(|_| self.chosen_chart()) {
+                            self.make(a);
+                        }
+                        return true;
+                    };
                     let end = v.editor.as_mut().map(|e| e.text_end(i, tv.body)).unwrap_or_default();
                     v.write_to(id, None, end);
                     // Enter selects all the text, as in PowerPoint.
@@ -681,6 +712,10 @@ impl App {
             }
             return true;
         }
+        if v.panel_focus && self.slides_by_key(k, m) {
+            return true;
+        }
+        let Some((v, _)) = self.slides_view() else { return false };
         let n = v.num();
         let i = v.current;
         let go_to = match k {
@@ -691,6 +726,8 @@ impl App {
             _ => None,
         };
         if let Some(j) = go_to {
+            // Several that were picked are not any more, as in the sorter: deleting would take them all.
+            v.extra.picked.clear();
             if let Err(e) = v.go_to(j) {
                 self.notify(e);
             }

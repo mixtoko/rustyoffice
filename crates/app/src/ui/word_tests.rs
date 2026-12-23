@@ -141,6 +141,52 @@ fn tables_image_and_replace() {
     assert!(t.starts_with("luego\n") && t.ends_with("pie luego"), "{t:?}");
 }
 
+/// After replacing everything or looking for a word, what is typed goes where it is seen.
+#[test]
+fn a_search_leaves_a_cursor() {
+    let mut b = Bench::doc();
+    b.typed("one two one\nlast one");
+    b.key_with(Key::Char('h'), true, false);
+    b.typed("one\tfour");
+    b.action(Action::Replace(true));
+    b.key(Key::Esc, false);
+    b.typed("X");
+    let t = b.text();
+    assert!(t.starts_with("four two four\n") && t.contains('X'), "{t:?}");
+    b.key_with(Key::Char('f'), true, false);
+    b.typed("two");
+    b.key(Key::Enter, false);
+    b.key(Key::Esc, false);
+    b.typed("Y");
+    assert!(b.text().starts_with("four Y four\n"), "{:?}", b.text());
+}
+
+/// The arrows and the page keys go from page to page, not through the footers and the notes.
+#[test]
+fn arrows_stay_in_their_text() {
+    for page_key in [false, true] {
+        let mut b = Bench::doc();
+        b.typed("one\ntwo");
+        b.action(Action::Writer(writer::Extra::Note(false)));
+        b.typed("note");
+        b.key(Key::Esc, false);
+        b.action(Action::PageBreak);
+        b.typed("three");
+        b.action(Action::OpenHeaderFooter(true));
+        b.app.dialog_action(dialog::Act::Accept);
+        assert!(b.app.dialog.is_none());
+        b.key_with(Key::Home, true, false);
+        for _ in 0..2 {
+            b.key_with(if page_key { Key::PageDown } else { Key::Down }, false, false);
+        }
+        b.typed("X");
+        assert!(b.text().contains("Xthree"), "{:?}", b.text());
+        b.key_with(Key::Up, false, false);
+        let v = b.vw();
+        assert!(v.editor().unwrap().in_body(v.current_selection().unwrap().1.p));
+    }
+}
+
 #[test]
 fn edit_an_open_one_and_save_it() {
     let data = document::edit::Editor::blank().bytes().unwrap();
@@ -150,8 +196,14 @@ fn edit_an_open_one_and_save_it() {
     let mut b = Bench::new();
     b.app.open(p.clone());
     b.wait();
-    // Without a cursor, keys do not type anything.
+    // Without a cursor, space and the arrows only move the page; letters are typed where the text begins.
+    b.typed(" ");
+    b.key(Key::Down, false);
+    assert!(!b.app.tabs[0].is_modified() && !b.vw().with_cursor());
+    b.key(Key::End, true);
     b.typed("no");
+    assert!(b.app.tabs[0].is_modified());
+    b.key(Key::Char('z'), true);
     assert!(!b.app.tabs[0].is_modified());
     let c = b.app.content;
     b.click(c[0] + c[2] / 2., c[1] + 200.);
@@ -276,7 +328,7 @@ fn pdf_and_reload() {
     let mut b = Bench::new();
     b.opened(&r);
     b.app.export(d.0.join("c.pdf"));
-    b.key_with(Key::F5, false, false);
+    b.app.make(Action::Shared(shared::Cmd::File(shared::files::Op::Reload)));
     assert!(b.app.is_loading() && b.app.tabs[0].conversion.is_none());
     b.wait();
     // A name without an extension is a PDF name, not a Word one.
@@ -313,6 +365,7 @@ fn saving_mends_a_damaged_document_that_has_not_changed() {
     let damaged = std::fs::read(&path).unwrap();
     let mut b = Bench::new();
     b.opened(&path);
+    assert_eq!(b.app.tabs[0].warnings, [document::edit::DAMAGED]);
     // Not without the password, if it asks for one.
     b.app.tabs[0].modify.locked = true;
     b.app.make(Action::Save);
@@ -320,6 +373,7 @@ fn saving_mends_a_damaged_document_that_has_not_changed() {
     assert_eq!(std::fs::read(&path).unwrap(), damaged);
     b.app.tabs[0].modify.locked = false;
     b.app.make(Action::Save);
+    assert!(b.app.tabs[0].warnings.is_empty());
     let saved = std::fs::read(&path).unwrap();
     testdir::package::check("mended", &saved);
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("Guardado"));

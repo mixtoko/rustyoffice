@@ -189,7 +189,7 @@ fn odg_to_pptx_keeps_shapes() {
     assert!(matches!(&ln.kind, Kind::Connector(p) if p == "line"));
     assert_eq!((ln.bbox.x, ln.bbox.y, ln.bbox.w, ln.bbox.h, ln.bbox.fh, ln.bbox.fv), (cm(2.), cm(12.), cm(8.), cm(1.), false, false));
     let l = ln.line.as_ref().unwrap();
-    assert_eq!((l.begin, l.end, l.dash, l.width, l.color.unwrap().rgb), (Some(ArrowHead::Triangle), Some(ArrowHead::Triangle), DashStyle::Dash, cm(0.2), 0x008000));
+    assert_eq!((l.begin, l.end, l.dash, l.width, l.color.unwrap().rgb), (Some(ArrowHead::Triangle), Some(ArrowHead::Triangle), DashStyle::ShortDash, cm(0.2), 0x008000));
 
     let cam = |n: &str| match &shape(&m, 0, n).kind {
         Kind::Custom(v) => v[0].clone(),
@@ -224,7 +224,7 @@ fn odg_to_pptx_keeps_shapes() {
     assert!(matches!(&c2.kind, Kind::Connector(p) if p == "straightConnector1"));
     assert_eq!(c2.link, Some(Link { begin: Some((id("Caja"), 3)), end: Some((id("Estrella"), 1)) }));
     let xml = part(&c.bytes, "ppt/slides/slide1.xml");
-    assert!(xml.contains(&format!("<a:stCxn id=\"{}\" idx=\"2\"/>", id("Caja"))) && xml.contains(&format!("<a:endCxn id=\"{}\" idx=\"3\"/>", id("Elipse"))), "{xml}");
+    assert!(xml.contains(&format!("<a:stCxn id=\"{}\" idx=\"2\"/>", id("Caja"))) && xml.contains(&format!("<a:endCxn id=\"{}\" idx=\"6\"/>", id("Elipse"))), "{xml}");
 }
 
 #[test]
@@ -440,4 +440,26 @@ fn hostile_inputs_do_not_crash() {
         let _ = from_pptx_drawing(&relayout(&pptx, &|_, s| regex_simple(&s, d)));
     }
     assert!(from_pptx_drawing(b"").is_err() && from_pptx_drawing(b"no es un zip").is_err());
+}
+
+/// The lighter faces of a shape go to ODP and come back.
+#[test]
+fn shades_of_paths_survive() {
+    let p = "M 0 0 L 100 0 100 50 0 50 Z N K M 0 50 L 100 50 100 100 0 100 Z N";
+    let x = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.presentation"><office:body><office:presentation><draw:page draw:name="a"><draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="4cm"><draw:enhanced-geometry svg:viewBox="0 0 100 100" draw:type="non-primitive" draw:enhanced-path="{p}"/></draw:custom-shape></draw:page></office:presentation></office:body></office:document>"#);
+    let c = to_pptx(x.as_bytes()).unwrap();
+    let mut q = ooxml::Package::from_bytes(c.bytes.clone()).unwrap();
+    let slide = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    assert_eq!(slide.matches("fill=\"lightenLess\"").count(), 1, "{slide}");
+    let mut q = ooxml::Package::from_bytes(from_pptx(&c.bytes).unwrap().bytes).unwrap();
+    let back = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(back.contains("Z K N") && back.matches("K N").count() == 1, "{back}");
+}
+
+#[test]
+fn warns_about_macros() {
+    let mut q = ooxml::Package::from_bytes(odg_with("21cm", "29.7cm")).unwrap();
+    q.set("Basic/Standard/M.xml", b"<x/>".to_vec());
+    let c = to_pptx(&q.write().unwrap()).unwrap();
+    assert!(c.warnings.iter().any(|a| a.contains("macros")), "{:?}", c.warnings);
 }

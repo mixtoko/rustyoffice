@@ -1,6 +1,9 @@
 //! Pictures of a redacted PDF: a PDF keeps the whole picture and clips it, so what was cropped, or stays
 //! out of its shape or of the page, is taken out of its pixels. Vector pictures go as pixels, without their
 //! text or anything else they carry, and are covered if they say what must not be read.
+use render::look::Filter;
+use ooxml::light_sort::LightSort as _;
+use super::Area;
 use document::redact::{clean_jpeg, Secrets};
 use image::{DynamicImage, ImageFormat};
 use layout::Page;
@@ -16,7 +19,7 @@ type Mask = Vec<Vec<(f32, f32)>>;
 const DETAIL: f32 = 3.;
 const JPEG_QUALITY: u8 = 92;
 
-pub(super) struct Pictures<'a> {
+pub struct Pictures<'a> {
     secrets: &'a Secrets,
     pub fonts: Option<Box<Fonts>>,
     /// What each one became, with the original, so that its address stays taken.
@@ -44,21 +47,21 @@ impl<'a> Pictures<'a> {
                 Command::EndClip if clips.len() > 1 => _ = clips.pop(),
                 Command::Image { x, y, w, h, data, clip: crop } => {
                     let m = [*w, 0., 0., *h, *x, *y];
-                    self.picture(data, crop, m, bounded(m, clip));
+                    self.picture(data, crop, &mut Filter::default(), m, bounded(m, clip));
                 }
                 Command::Figure(g) => {
                     let Figure { contours, fill, .. } = &mut **g;
-                    if let Some(Paint::Image { data, clip: crop, m, .. }) = fill {
+                    if let Some(Paint::Image { data, clip: crop, m, look, .. }) = fill {
                         let mut masks = bounded(*m, clip);
                         masks.push(contours.iter().map(|c| within(*m, &c.0)).collect());
-                        self.picture(data, crop, *m, masks);
+                        self.picture(data, crop, look, *m, masks);
                     }
                 }
                 _ => {}
             }
         }
     }
-    fn picture(&mut self, data: &mut Bytes, crop: &mut [f32; 4], m: [f32; 6], mut masks: Vec<Mask>) {
+    fn picture(&mut self, data: &mut Bytes, crop: &mut [f32; 4], look: &mut Filter, m: [f32; 6], mut masks: Vec<Mask>) {
         masks.retain(|k| !is_all(k));
         let size = [m[0].hypot(m[1]), m[2].hypot(m[3])];
         let points = masks.iter().flat_map(|k| k.iter().flat_map(|c| c.iter().flat_map(|p| [p.0, p.1]).chain([f32::NAN])).chain([f32::NAN]));
@@ -68,6 +71,10 @@ impl<'a> Pictures<'a> {
             self.done.insert(key.clone(), (data.clone(), r));
         }
         *crop = [0.; 4];
+        // A drawing never had it, and what covers something is never seen through.
+        if metafile::is_metafile(data) || self.done[&key].1.is_none() {
+            *look = Filter::default();
+        }
         match &self.done[&key].1 {
             Some(b) => {
                 self.seen.insert(key.0);
@@ -109,21 +116,102 @@ impl<'a> Pictures<'a> {
     }
 }
 /// The text of some commands, together: a vector picture may place each letter on its own.
-pub(super) fn said(v: &[Command]) -> String {
+pub fn said(v: &[Command]) -> String {
     v.iter().filter_map(|c| if let Command::Text { shape, .. } = c { Some(&*shape.text) } else { None }).collect()
 }
-fn black() -> Bytes {
+/// Paints black the pixels that a picture has in some areas, and what a photo spreads from them to
+/// the ones around: it is kept in squares, that share their colours. `m` places on the page what
+/// `crop` leaves. What cannot be read becomes black.
+pub(super) fn black_out(data: &mut Bytes, crop: &mut [f32; 4], m: [f32; 6], areas: &[Area], fonts: &mut Option<Box<Fonts>>) {
+    if areas.is_empty() {
+        return;
+    }
+    let inside = |b: Area, more: f32| areas.iter().any(|a| b[0] - more < a[2] && b[2] + more > a[0] && b[1] - more < a[3] && b[3] + more > a[1]);
+    // Where a part of the picture is, in fractions of what is seen of it.
+    let place = |u0: f32, v0: f32, u1: f32, v1: f32| {
+        let p = [(u0, v0), (u1, v0), (u0, v1), (u1, v1)].map(|(u, v)| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]));
+        p.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)])
+    };
+    if metafile::is_metafile(data) {
+        if !inside(place(0., 0., 1., 1.), 1.) {
+            return;
+        }
+        let side = |v: f32| (v * DETAIL).clamp(1., 3000.) as u32;
+        let f = &mut **fonts.get_or_insert_with(Default::default);
+        let png = metafile::png(data, f, side(m[0].hypot(m[1])), side(m[2].hypot(m[3])), crop.map(|v| v.clamp(0., 0.99)));
+        *data = png.map_or_else(black, Arc::new);
+        *crop = [0.; 4];
+    }
+    let c = crop.map(|v| if v.is_finite() { v.clamp(0., 0.99) } else { 0. });
+    let (sw, sh) = ((1. - c[0] - c[2]).max(0.01), (1. - c[1] - c[3]).max(0.01));
+    // All of it, also what is cropped.
+    if !inside(place(-c[0] / sw, -c[1] / sh, (1. - c[0]) / sw, (1. - c[1]) / sh), 1.) {
+        return;
+    }
+    let r = (|| {
+        let photo = image_read::format(data)? == ImageFormat::Jpeg;
+        let im = image_read::decode(data)?;
+        let (w, h) = (im.width() as usize, im.height() as usize);
+        let ((bw, bh), spread) = if photo { squares(data) } else { ((1, 1), 0) };
+        let u = |x: usize| (x as f32 / w as f32 - c[0]) / sw;
+        let v = |y: usize| (y as f32 / h as f32 - c[1]) / sh;
+        let mut any = false;
+        let photo = photo && !im.color().has_alpha();
+        let mut px = im.into_rgba8();
+        // One pixel more around each square: the crop is rounded.
+        for y in (0..h).step_by(bh) {
+            let (y0, y1) = (y.saturating_sub(1), (y + bh + 1).min(h));
+            if !inside(place(-c[0] / sw, v(y0), (1. - c[0]) / sw, v(y1)), 0.) {
+                continue;
+            }
+            for x in (0..w).step_by(bw) {
+                if inside(place(u(x.saturating_sub(1)), v(y0), u((x + bw + 1).min(w)), v(y1)), 0.) {
+                    any = true;
+                    for j in y.saturating_sub(spread)..(y + bh + spread).min(h) {
+                        let at = |x: usize| (j * w + x) * 4;
+                        let row = &mut px.as_mut()[at(x.saturating_sub(spread))..at((x + bw + spread).min(w))];
+                        row.chunks_exact_mut(4).for_each(|p| p.copy_from_slice(&[0, 0, 0, 255]));
+                    }
+                }
+            }
+        }
+        if !any {
+            return Some(None);
+        }
+        let im = DynamicImage::ImageRgba8(px);
+        written(if photo { im.into_rgb8().into() } else { im }, photo).map(Some)
+    })();
+    match r {
+        Some(None) => {}
+        Some(Some(b)) => *data = b,
+        None => (*data, *crop) = (black(), [0.; 4]),
+    }
+}
+/// The squares a JPEG is made of, in pixels, and how far beyond them their colours reach.
+fn squares(b: &[u8]) -> ((usize, usize), usize) {
+    let mut i = 2;
+    while let Some(&[0xFF, kind, hi, lo]) = b.get(i..i + 4) {
+        if kind == 0xFF {
+            i += 1;
+            continue;
+        }
+        if matches!(kind, 0xC0..=0xCF) && !matches!(kind, 0xC4 | 0xC8 | 0xCC) {
+            let n = b.get(i + 9).copied().unwrap_or(0) as usize;
+            let f = (0..n).filter_map(|k| b.get(i + 11 + k * 3));
+            let (x, y) = f.fold((1, 1), |m, f| (m.0.max(f >> 4), m.1.max(f & 15)));
+            return if (x, y) == (1, 1) { ((8, 8), 0) } else { ((x.min(4) as usize * 8, y.min(4) as usize * 8), 4) };
+        }
+        i += 2 + u16::from_be_bytes([hi, lo]) as usize;
+    }
+    ((32, 32), 4)
+}
+pub(super) fn black() -> Bytes {
     static BLACK: std::sync::OnceLock<Bytes> = std::sync::OnceLock::new();
     BLACK.get_or_init(|| written(DynamicImage::new_rgb8(1, 1), false).unwrap_or_default()).clone()
 }
 fn written(im: DynamicImage, jpeg: bool) -> Option<Bytes> {
-    let mut o = vec![];
-    if jpeg && !im.color().has_alpha() {
-        im.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut o, JPEG_QUALITY)).ok()?;
-    } else {
-        im.write_to(&mut std::io::Cursor::new(&mut o), ImageFormat::Png).ok()?;
-    }
-    Some(Arc::new(o))
+    let o = if jpeg && !im.color().has_alpha() { render::image_write::jpeg_of(im, JPEG_QUALITY) } else { render::image_write::png_of(&im) };
+    o.map(Arc::new)
 }
 
 /// Points of the page as fractions of the picture that `m` places.
@@ -169,7 +257,7 @@ fn masked(im: DynamicImage, masks: &[Mask]) -> DynamicImage {
                         }
                     }
                 }
-                x.sort_by(f32::total_cmp);
+                x.light_sort_by(f32::total_cmp);
                 for p in x.chunks_exact(2) {
                     let (a, b) = ((p[0] - 1.).floor().clamp(0., w as f32) as usize, (p[1] + 1.).ceil().clamp(0., w as f32) as usize);
                     here[a..b.max(a)].fill(true);
@@ -220,7 +308,7 @@ mod tests {
             let cropped = Command::Image { x: 10., y: 10., w: 50., h: 50., data: d.clone(), clip: [0.6, 0., 0., 0.] };
             let out = Command::Image { x: -60., y: 10., w: 100., h: 50., data: d.clone(), clip: [0.; 4] };
             let m = [100., 0., 0., 50., 20., 20.];
-            let shape = Command::Figure(Box::new(Figure { contours: vec![(vec![(80., 20.), (120., 45.), (80., 70.)], true)], fill: Some(Paint::Image { data: d.clone(), clip: [0.; 4], m, alpha: 1. }), stroke: None }));
+            let shape = Command::Figure(Box::new(Figure { contours: vec![(vec![(80., 20.), (120., 45.), (80., 70.)], true)], fill: Some(Paint::Image { data: d.clone(), clip: [0.; 4], m, alpha: 1., look: Default::default() }), stroke: None }));
             let whole = Command::Image { x: 10., y: 10., w: 50., h: 50., data: d.clone(), clip: [0.; 4] };
             let mut p = Page { width: 300., height: 300., commands: vec![cropped, out, shape, whole], ..Default::default() };
             k.clean(&mut p);

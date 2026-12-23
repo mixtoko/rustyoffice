@@ -2,7 +2,7 @@
 use super::common::{Dialog, Op};
 use super::*;
 use crate::component::Component;
-use crate::templates::{self, Sketch, Own, Kind, BUILTIN};
+use crate::templates::{self, Sketch, Own, Kind, Start, BUILTIN};
 
 const CARD: (f32, f32) = (150., 196.);
 const FIGURE_SPACE: f32 = 16.;
@@ -142,9 +142,13 @@ impl App {
                     return None;
                 }
                 let title = self.free_title(p.name);
-                let r = self.tab_from_bytes(title, p.kind.ext(), b);
-                if let Err(e) = r {
-                    self.notify(trf!("No se ha creado el documento: {}", e));
+                // The blank one RustyImpress starts with, still as it came, gives way.
+                let blank = self.current;
+                let gives_way = self.tabs.get(blank).is_some_and(|t| t.path.as_os_str().is_empty() && !t.is_modified() && matches!(t.view, View::Slides(_)) && t.title == trf!("Presentación {}", 1));
+                match self.tab_from_bytes(title, p.kind.ext(), b) {
+                    Err(e) => self.notify(trf!("No se ha creado el documento: {}", e)),
+                    Ok(_) if gives_way && p.kind == Kind::Impress => self.close(blank),
+                    Ok(_) => {}
                 }
             }
             Op::Own(i) => {
@@ -164,6 +168,59 @@ impl App {
             return None;
         }
         Some(WindowCommand::OpenExternal(d.to_string_lossy().into_owned()))
+    }
+
+    // ---------- What new documents start with ----------
+
+    /// A new document: with the chosen template or, without it or if it cannot be read, blank.
+    pub(super) fn begin(&mut self, kind: Kind, title: String, blank: impl FnOnce(&mut App, String)) {
+        let a = crate::settings::current();
+        self.begin_with(&a, kind, title, blank);
+    }
+    fn begin_with(&mut self, a: &crate::settings::Settings, kind: Kind, title: String, blank: impl FnOnce(&mut App, String)) {
+        let made = templates::start(a, kind).map(|s| {
+            let (b, ext) = templates::start_bytes(&s, a)?;
+            if Kind::from_ext(ext) != Some(kind) {
+                return Err("es de otra aplicación".into());
+            }
+            self.tab_from_bytes(title.clone(), ext, b)
+        });
+        match made {
+            Some(Ok(_)) => {}
+            None => blank(self, title),
+            Some(Err(e)) => {
+                blank(self, title);
+                self.notify(trf!("Empieza en blanco: no se ha podido usar su plantilla ({})", crate::lang::message(&e)));
+            }
+        }
+    }
+    /// The blank one, the built-in ones and the user's, for the kind in sight.
+    fn starts(&self) -> Vec<(String, Option<Start>)> {
+        let Some(Dialog::Templates(g)) = &self.common.dialog else { return vec![] };
+        let mut v = vec![(crate::lang::tr("En blanco").to_string(), None)];
+        v.extend(BUILTIN.iter().enumerate().filter(|(_, p)| p.kind == g.group).map(|(i, p)| (crate::lang::tr(p.name).to_string(), Some(Start::Builtin(i)))));
+        v.extend(g.own_templates.iter().filter(|p| p.kind == g.group).map(|p| (p.name.clone(), Some(Start::Own(p.path.clone())))));
+        v
+    }
+    fn start_now(&self, kind: Kind) -> Option<Start> {
+        templates::start(&crate::settings::current(), kind)
+    }
+    pub(super) fn menu_start(&mut self) {
+        let Some(c) = self.areas.iter().find(|z| z.1 == Action::Common(Op::MenuStart)).map(|z| z.0) else { return };
+        let Some(Dialog::Templates(g)) = &self.common.dialog else { return };
+        let now = self.start_now(g.group);
+        let v = self.starts().into_iter().enumerate().map(|(i, (s, x))| op(format!("{}{s}", if x == now { "✓ " } else { "     " }), "", Action::Common(Op::Start(i as u16)))).collect();
+        self.open_menu(c[0], c[1] + c[3] + 1., v);
+    }
+    pub(super) fn choose_start(&mut self, i: u16) {
+        let Some((_, s)) = self.starts().into_iter().nth(i as usize) else { return };
+        let Some(Dialog::Templates(g)) = &self.common.dialog else { return };
+        let kind = g.group;
+        let mut kept = Ok(());
+        let saved = crate::settings::change(|a| kept = templates::set_start(a, kind, s.as_ref()));
+        if let Err(e) = kept.and(saved) {
+            self.notify(e);
+        }
     }
 
     // ---------- Save as template ----------
@@ -290,7 +347,7 @@ impl App {
             }
             top += 40.;
         }
-        let area = [x + 12., top, w - 24., (y + h - 62. - top).max(10.)];
+        let area = [x + 12., top, w - 24., (y + h - 98. - top).max(10.)];
         let cols = (((area[2] + FIGURE_SPACE) / (CARD.0 + FIGURE_SPACE)).floor() as usize).max(1);
         let margin = (area[2] - cols as f32 * (CARD.0 + FIGURE_SPACE) + FIGURE_SPACE) / 2.;
         let rows = cards.len().div_ceil(cols) + if exts.is_empty() { 1 } else { 0 };
@@ -342,9 +399,20 @@ impl App {
         }
         if exts.is_empty() {
             let yy = area[1] + 6. + cards.len().div_ceil(cols) as f32 * (CARD.1 + FIGURE_SPACE) - from;
-            self.label(o, "Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla", area[0] + margin, yy + 12., 13., t.muted, false);
+            let hint = crate::lang::tr("Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla");
+            for (i, l) in self.lines(hint, area[2] - margin - 12., 13., 3).iter().enumerate() {
+                self.raw_label(o, l, area[0] + margin, yy + 12. + i as f32 * 17., 13., t.muted, false);
+            }
         }
         o.push(Command::EndClip);
+        // What new ones start with.
+        let now = match self.start_now(group) {
+            None => crate::lang::tr("En blanco").to_string(),
+            Some(Start::Builtin(i)) => crate::lang::tr(BUILTIN[i].name).to_string(),
+            Some(Start::Own(p)) => p.file_stem().unwrap_or_default().to_string_lossy().into_owned(),
+        };
+        let lw = self.label(o, "Los nuevos empiezan con", x + 22., y + h - 71., SIZE, t.text, false);
+        self.dropdown(o, &now, x + 34. + lw, y + h - 84., (w - lw - 56.).clamp(60., 300.), Action::Common(Op::MenuStart), t);
         let folder = templates::folder().map(|d| trf!("Tus plantillas: {}", d.display())).unwrap_or_default();
         let yb = y + h - 46.;
         let mut bx = x + w - 20.;
@@ -405,9 +473,8 @@ fn paper_sheet(o: &mut Vec<Command>, bbox: Rect, landscape: bool, background: u3
     [x, y, w, h]
 }
 fn draw_sketch(o: &mut Vec<Command>, b: Sketch, bbox: Rect, f: &mut Fonts) {
-    let landscape = matches!(b, Sketch::Expenses | Sketch::Timetable | Sketch::Light | Sketch::Dark);
-    let background = if b == Sketch::Dark { 0x1E2430 } else { PAPER };
-    let [x, y, w, h] = paper_sheet(o, bbox, landscape, background);
+    let landscape = matches!(b, Sketch::Expenses | Sketch::Timetable | Sketch::Slides(_));
+    let [x, y, w, h] = paper_sheet(o, bbox, landscape, PAPER);
     let (m, an) = (w * 0.1, w * 0.8);
     match b {
         Sketch::Letter => {
@@ -503,11 +570,9 @@ fn draw_sketch(o: &mut Vec<Command>, b: Sketch, bbox: Rect, f: &mut Fonts) {
                 rect(o, x + 6. + (w - 12.) * 0.1 + d as f32 * step + 1., y + 16. + f0 as f32 * 4.6 + 1., step - 2., n as f32 * 4.6 - 2., color);
             }
         }
-        Sketch::Light | Sketch::Dark => {
-            let (title, sub, accent) = if b == Sketch::Light { (0x404040, 0xA6A6A6, 0x1F6FD4) } else { (0xFFFFFF, 0x8C96A5, 0x4FA3E0) };
-            rect(o, x + w * 0.2, y + h * 0.36, w * 0.6, 7., title);
-            rect(o, x + w * 0.3, y + h * 0.36 + 13., w * 0.4, 3., sub);
-            rect(o, x, y + h - 4., w, 4., accent);
+        Sketch::Slides(k) => {
+            let d = &presentation::designs::DESIGNS[k as usize % presentation::designs::DESIGNS.len()];
+            super::impress::designs::sketch(o, d, &d.cover, [x, y, w, h], f, crate::settings::DEFAULT_FONT);
         }
     }
 }
@@ -625,7 +690,7 @@ mod tests {
         let mut b = Bench::new();
         b.app.start_recovery_with(crate::recovery::Store::new(d.clone()));
         b.app.open_templates(Some(Kind::Impress));
-        let dark = BUILTIN.iter().position(|p| p.sketch == Sketch::Dark).unwrap() as u8;
+        let dark = BUILTIN.iter().position(|p| p.sketch == Sketch::Slides(1)).unwrap() as u8;
         b.action(Action::Common(Op::Builtin(dark)));
         let p = &b.app.tabs[0];
         assert_eq!(p.title, "Presentación oscura 1");
@@ -638,13 +703,13 @@ mod tests {
         b.paint();
         b.app.common.recovery.activity = None;
         b.app.recovery_tick();
-        b.app.common.recovery.storage.as_mut().unwrap().wait(std::time::Duration::from_secs(5));
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(std::time::Duration::from_secs(5));
         let id = b.app.tabs[0].id;
         assert!(d.join(format!("{}-{id}.pptx", std::process::id())).exists());
         // Saving asks where, as a .pptx.
         let o = b.app.save(After::Nothing);
         assert!(matches!(&o, Some(WindowCommand::SaveAs { name, .. }) if name == "Presentación oscura 1.pptx"), "{o:?}");
-        b.app.finish_recovery();
+        b.app.finish_recovery(true);
         std::fs::remove_dir_all(&d).ok();
     }
 
@@ -670,5 +735,62 @@ mod tests {
         b.app.open(broken);
         assert!(matches!(b.app.tabs[1].view, View::Error(_)));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn new_documents_start_with_the_chosen_template() {
+        let d = testdir::TempDir::new("gallery-start");
+        std::fs::create_dir_all(&d).unwrap();
+        let (pl, ext) = templates::to_template(templates::builtin(Sketch::Letter, &Default::default()), "docx").unwrap();
+        let r = d.join(format!("Membrete.{ext}"));
+        std::fs::write(&r, &pl).unwrap();
+        let mut a = crate::settings::Settings::default();
+        let blank = |b: &mut Bench, a: &crate::settings::Settings, k| b.app.begin_with(a, k, "Nuevo 1".into(), |app, t| app.add_tab(t, View::Loading));
+        let is_blank = |b: &Bench| matches!(b.app.tabs.last().unwrap().view, View::Loading);
+        let mut b = Bench::new();
+        blank(&mut b, &a, Kind::Writer);
+        assert!(is_blank(&b));
+        // The user's own: untitled, not modified, and the file stays as it was.
+        templates::set_start(&mut a, Kind::Writer, Some(&Start::Own(r.clone()))).unwrap();
+        blank(&mut b, &a, Kind::Writer);
+        let t = b.app.tabs.last().unwrap();
+        assert!(matches!(t.view, View::Word(_)) && t.path.as_os_str().is_empty() && !t.is_modified() && t.title == "Nuevo 1");
+        assert_eq!(std::fs::read(&r).unwrap(), pl);
+        // Each kind has its own, and a built-in one goes too.
+        blank(&mut b, &a, Kind::Calc);
+        assert!(is_blank(&b));
+        let invoice = BUILTIN.iter().position(|p| p.sketch == Sketch::Invoice).unwrap();
+        templates::set_start(&mut a, Kind::Calc, Some(&Start::Builtin(invoice))).unwrap();
+        blank(&mut b, &a, Kind::Calc);
+        assert!(matches!(b.app.tabs.last().unwrap().view, View::Sheet(_)));
+        // Broken, of another kind or gone, it says so and starts blank.
+        let other = d.join("Otra.docx");
+        std::fs::write(&other, b"no es un zip").unwrap();
+        let sheet = d.join("Hoja.xlsx");
+        std::fs::write(&sheet, templates::builtin(Sketch::Invoice, &Default::default())).unwrap();
+        for bad in [other, sheet, d.join("no está.dotx"), d.to_path_buf()] {
+            templates::set_start(&mut a, Kind::Writer, Some(&Start::Own(bad.clone()))).unwrap();
+            blank(&mut b, &a, Kind::Writer);
+            assert!(is_blank(&b) && b.app.tabs.last().unwrap().note.is_some(), "{bad:?}");
+        }
+        // What the settings would change on the way is not kept.
+        let before = a.clone();
+        assert!(templates::set_start(&mut a, Kind::Writer, Some(&Start::Own(d.join("a\nb.dotx")))).is_err() && a == before);
+        templates::set_start(&mut a, Kind::Writer, None).unwrap();
+        assert_eq!(templates::start(&a, Kind::Writer), None);
+        std::fs::remove_dir_all(&d).ok();
+    }
+    #[test]
+    fn what_new_ones_start_with_is_chosen_in_the_gallery() {
+        let mut b = Bench::new();
+        b.app.open_templates(Some(Kind::Calc));
+        b.paint();
+        b.key(Key::Tab, false);
+        let m = b.app.menu.clone().expect("the list");
+        let bar::List::Options(v) = &m.what else { panic!() };
+        assert_eq!(v[0].text, format!("✓ {}", crate::lang::tr("En blanco")));
+        assert!(v.len() >= 5);
+        b.key(Key::Esc, false);
+        assert!(b.app.menu.is_none() && b.app.common.dialog.is_some());
     }
 }

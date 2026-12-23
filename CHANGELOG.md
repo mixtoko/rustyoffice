@@ -4,6 +4,151 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.5.0-alpha] - 2026-12-23
+
+Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form
+controls and links to other workbooks in sheets, pivot tables by dates, slide designs, and recovery copies of what is being typed.
+Everything the programs can put in a document is now saved in each of their formats and checked as strictly as other programs
+read it. It is almost 1 MB smaller than 0.4.4.
+
+### Fixed first
+- **Charts just inserted, pasted or duplicated in RustyImpress** were saved in a way that PowerPoint could call damaged, and so was
+  SmartArt copied again. 0.3.0 to 0.4.4 have this problem. To repair a presentation, open it, change something and save it.
+- **What was typed could be lost** in RustyWriter: in a document just opened, without a click first; after replacing everything; and
+  after a search. The arrow keys and Page Down also took the cursor from the last line of a page into its footer.
+- **Recovery copies include what is being typed** in a text box, in the notes of a slide or in a cell. Half an hour of notes typed
+  without leaving them had no copy. The copy of a CSV can be recovered.
+- `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the
+  document was lost.
+- Undoing a page break in a table cell, a «Page X of Y» or a special character no longer takes what was typed before it.
+- **Saving while typing in RustyImpress and RustyDraw** leaves the cursor where it was: what was typed next went to the end of the
+  box.
+- In the slides panel, Delete takes only what is seen chosen. After undoing a move it could take other slides; after moving to
+  another one with the keys, all those chosen before; and after a click on the slide in view, a shape of it.
+- What a merged range covers is no longer lost when opening an ODS.
+- Endnotes that a document does not say how to number are i, ii, iii in LibreOffice too, not 1, 2, 3.
+- A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
+
+### In every app
+- **A menu bar** with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and
+  with their shortcuts. On macOS they are in the bar at the top of the screen. What does not fit in a toolbar goes to a "»" menu,
+  and dialogs and long menus stay within small windows.
+- **User guide** (F1), in the twelve languages and without internet: 66 short topics, found also by the names LibreOffice and Word
+  use, with buttons that carry out their steps.
+- **Several windows** (Window > New Window): a document can be moved to another one from that menu or from its tab. With many
+  documents open the tabs scroll, and a button lists them all.
+- Tools > Change Keyboard Shortcuts, with every command. It applies at once, also in menus and tooltips.
+- Insert Table takes any number of rows and columns, and its grid works with the arrow keys.
+- Pictures: crop, brightness, contrast, greys, transparency and alternative text (right-click > Format Picture), kept between
+  formats. Photos taken with the phone on its side go in upright. A picture dropped on a document is inserted where it falls.
+- A lighter copy to send (File menu): pictures with fewer dots per inch and without what is cropped, showing what they take.
+- Posters: a page on several sheets of paper, with an overlap to glue them and crop marks.
+- Charts: font, size and colour of every text, turned labels, and copying them as charts, with their data, between the four apps.
+- SmartArt is drawn in RustyWriter and RustyCalc too, and saved in ODF as shapes. Shapes can be copied between the apps as shapes,
+  also to a sheet.
+- The macros of an OpenDocument file are kept when it is saved in the same format. They never run. Their signature is not kept.
+- New documents can start with a template, words can be taken out of the dictionary (Tools > Language > Added Words), and measures
+  are shown in the unit chosen in Preferences and typed in any other.
+- Emoji are drawn in colours if the system has a font for them.
+- Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first.
+- What a format has no place for is said on saving, and by `--convert`.
+- Less memory and work: windows take 2 to 5 MB less, and most files open and are typed in with 5 to 18 % less work. Large
+  photos are drawn with 30 % less, and slides with many big shapes over each other five times faster.
+- Many texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole.
+
+### RustyWriter
+- **The names of the styles are in the language of the interface**; they were in Spanish in all of them. Those of LibreOffice
+  and Word are shown by their name (Body Text, not `BodyText`) and can be chosen if the document uses them. Files keep the names
+  they had.
+- **Table styles** (Table > Table Style): those of the document and 30 of Word's, in the colours of its theme, with header, total
+  row and bands. Also cell margins, turned text in cells and any background colour.
+- **Linked text boxes**: the text that does not fit in one goes on in the next (right-click > Link To…).
+- **Mail merge to e-mail drafts**: an `.eml` for each record, with the document as its text or attached. RustyOffice sends nothing.
+  Letters can have conditional text, and the `IF` fields of Word are followed.
+- Master documents of LibreOffice (ODM) open with their chapters joined. The master is never written over.
+- User fields and properties of the document, and today's date as fixed text or in another format (Insert > Fields).
+- Citations and bibliography in ISO 690, MLA, Chicago and Harvard, besides APA and IEEE. Those of other styles stay as they are.
+- F5 opens the navigator, which also moves chapters one level up or down and renumbers the references to them.
+- Headers and footers in three zones of several lines, with fields, for every section. Indexes and references write page numbers as
+  their section does (i, ii, iii…).
+- Columns only for the selected text, captions from the menu of a picture, table or chart, overline, and shapes and text boxes drawn
+  on the page by dragging.
+- Frames of Word (the address of a letter or an envelope) are drawn where they say.
+- Text pasted from a web page keeps merged cells, paragraphs inside cells and line breaks.
+- Tracked changes and comments carry the name set in Preferences and the local time. ODT keeps which comments are replies and which
+  are resolved, and tracked changes of format.
+- DOCX, ODT and RTF keep much more of each other: numbers that come from styles, page styles, old forms, uncommon underlines, the
+  data of the document, shapes and pictures that are turned, and cell margins.
+- Typing in tables, footnotes and the end of a section takes about ten times less in long documents.
+
+### RustyCalc
+- **Form controls** over the cells (check boxes, options, lists, bars, buttons), seen, printed and used; they change their cell.
+  Buttons run nothing. Kept in XLSX and ODS.
+- **Links to other workbooks**: `='[prices.xlsx]Sheet1'!B2`. No other file is opened by itself: Edit > Links to Other Workbooks
+  updates them. Workbooks of the network are not read.
+- **Pivot tables**: groups by dates and by intervals, timelines, percentages of the total, the row or the column, the largest or
+  smallest items, calculated fields, pivot charts and slicer styles. Tables that come from Excel or LibreOffice with them can be
+  refreshed and changed. A date put in groups brings its years, so that months of different years do not mix.
+- **CSV files** say how they were read (separator, dates, encoding), and Change… reads them again in another way. Texts of fixed
+  width, a type for each column, and amounts as banks write them (`+1.250,00`). Those of DOS programs are read and saved with their
+  accents. Large ones open in a third less time.
+- Tables saved in ODS come back as tables, with their style and the formulas that name them. Renaming one reaches the formulas,
+  charts, validations and formats that use its name.
+- Comments are written in a field of several lines. Lists where several values can be chosen, and justified cells.
+- Find and replace in all the sheets, lists of your own for filling and sorting, charts of columns that are not together, a picture
+  in
+  the header or footer, and a sheet fitted to the width of a page when printing.
+- Subtotals sort the table first and can be taken out, AutoSum takes several columns at once, and rows put among others take their
+  format. Merging cells with data asks what to keep.
+- Between XLSX and ODS much more is kept: heights of rows, grouped rows, margins, headers and footers, conditional formats of the
+  newer Excel kinds, number formats, alignment and the way the sheet is seen.
+- Function names, their help, errors and labels in Galician, Basque, Dutch and Polish.
+- Sheets with thousands of columns, or that repeat a row a million times, open and are edited in tenths of a second. XLSB workbooks
+  with thousands of links open in about a second, not in minutes.
+
+### RustyImpress
+- **Connectors of other programs keep their sides** when a shape moves, and those of the shapes that did not move are left
+  alone: moving one box of an organisation chart routed all of them again.
+- In the slides panel and the sorter, Ctrl+A chooses all the slides, Shift with the arrows picks several and Ctrl+Shift with the
+  arrows moves them. Undo shows the slide it changes.
+- Ctrl+D while typing in a shape duplicates the shape, not the whole slide.
+- In a drawing to scale, the object format dialog (F4) shows and takes the real position and size.
+- The names of the layouts are in the language of the interface; they were in Spanish in all of them.
+- **Slide designs**: eight to start from or to give to a presentation, or the one of another presentation; and the colours and fonts
+  of the theme can be changed.
+- Presenter console: clicks, clips and the laser pointer work over it, and the notes begin at their first line. The screen no longer
+  goes off during a show, and on Windows sounds are heard with no other window.
+- Videos and sounds can start by themselves, loop, go on over the next slides and stop when told.
+- An outline goes from RustyWriter to a presentation and back (File menu).
+- Position and size of an object can be protected (F4), connectors have labels and go round the shapes they join, and the shapes of
+  a group can be animated on their own.
+- The 57 preset shapes of PowerPoint that were drawn as rectangles have their own outline. Glow, soft edges, inner shadows,
+  reflections and fills of groups are drawn, also in PDF and SVG.
+- Kiosk mode (Slide Show > Slide Show Settings): only the timings and the links change the slide, and the show starts again when
+  nobody uses it. The text under the pointer of a link can be written.
+- PPTX and ODP keep much more of each other: gradients, dashes, sections, hidden shapes, bullets, tab stops, patterns, the language
+  of the text and the format of dates. Old PPT presentations open with their links, comments, patterns and alternative texts.
+- Right-to-left text: the cursor, the clicks and the selection go where the letters are. The two buttons for the direction show only
+  where there is such text.
+- Slides exported as SVG keep the bold and the italic of their text, and curves are finer.
+
+### RustyDraw
+- **Redaction** (Tools > Redact), for drawings and PDFs: areas marked by dragging or by looking for a text, and a new PDF where what
+  was under them is not there, neither as text nor in the pictures, the fonts, the links or the metadata. A page where that is not
+  certain goes as a picture, and it is told.
+- **PDF forms** can be filled in (File > Fill In the PDF Form…) and saved in a copy or in the PDF itself. Their scripts are not run.
+  PDFs open with what was written over their pages: form fields, marker pen, stamps and notes.
+- PDFs can be joined: Page > Insert Pages from File….
+- Correcting the text of a PDF with a letter that its embedded font lacks changes the line to a similar font, instead of mixing two
+  in a word, and the words that go on to the next line keep theirs. JPEG 2000 pictures and letters that are only drawings are read,
+  and titles with their letters spaced out are words.
+- Drawing scale: dimension lines and the status bar give the real measures. Each page can have its own size, from A6 to A0.
+
+### Security
+- Limits on what small, damaged or malicious files can take in memory and time: PDF, ODS, XLSX, CSV, linked workbooks and master
+  documents. A damaged file that says impossible sizes opens. Files with charts, shapes or macros from other programs are checked
+  before they are written again.
+
 ## [0.4.4-alpha] - 2026-12-22
 
 ### Fixed
@@ -433,6 +578,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.5.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.5.0-alpha
 [0.4.4-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.4-alpha
 [0.4.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.3-alpha
 [0.4.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.2-alpha

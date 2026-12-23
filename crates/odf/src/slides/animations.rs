@@ -3,10 +3,11 @@
 //! what it does (its behaviours: masks, movements, colours…) and the preset it comes from, with its
 //! start, delay, repeats, text by words or letters and sound, on a whole shape or on one paragraph
 //! of its text. A behaviour the other format cannot say is left out, with a warning.
+use ooxml::light_sort::LightSort as _;
 use super::dom::{xml_escape, El};
 use names::Class;
 use ooxml::xml::Node;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 mod names;
@@ -60,6 +61,8 @@ enum What {
     Motion(String),
     /// Type, subtype and direction of LibreOffice, and whether it hides.
     Mask(String, String, bool, bool),
+    /// An order to a clip, as LibreOffice names it.
+    Call(&'static str),
 }
 #[derive(Clone, Debug, PartialEq)]
 struct Act {
@@ -249,6 +252,7 @@ fn pptx_act(e: &Node, src: &mut dyn Source) -> Result<Act, bool> {
             let (k, s, r) = names::wipe(f).ok_or(true)?;
             What::Mask(k.into(), s.into(), r, e.attr("transition") == Some("out"))
         }
+        "cmd" => What::Call(e.attr("cmd").and_then(names::call).ok_or(true)?),
         _ => return Err(true),
     };
     Ok(Act { clock: pptx_clock(c), what, splines: c.attr("tmFilter").map(splines).unwrap_or_default(), text: b.attr("override") == Some("childStyle") })
@@ -456,6 +460,7 @@ fn pptx_behaviour(a: &Act, tgt: &str, n: &mut Ids) -> String {
         }
         What::Motion(d) => format!("<p:animMotion origin=\"layout\" path=\"{} E\" pathEditMode=\"relative\" ptsTypes=\"\">{}</p:animMotion>", xml_escape(d), bhvr("", &["ppt_x", "ppt_y"])),
         What::Mask(k, sub, reverse, out) => format!("<p:animEffect transition=\"{}\" filter=\"{}\">{}</p:animEffect>", if *out { "out" } else { "in" }, names::filter(k, sub, *reverse).unwrap_or("fade"), bhvr("", &[])),
+        What::Call(k) => format!("<p:cmd type=\"call\" cmd=\"{}\">{}</p:cmd>", names::pptx_call(k).map_or("stop", |c| c.2), bhvr("", &[])),
     }
 }
 
@@ -532,10 +537,11 @@ fn pptx_clicks(v: &[(&Anim, u32)], n: &mut Ids, interactive: bool, media: &mut d
 }
 
 /// `p:timing` of a slide, with its shapes renamed by `ids` (model id to `cNvPr` id); empty if
-/// there is nothing to animate. `media` gives the relationship of a sound.
-pub fn to_pptx(v: &[Anim], ids: &HashMap<u32, u32>, media: &mut dyn FnMut(usize) -> String) -> String {
+/// there is nothing to animate. `texts` are the ones with text, by model id. `clips` are the videos and sounds with something to say of how
+/// they play, by `cNvPr` id; `media` gives the relationship of a sound.
+pub fn to_pptx(v: &[Anim], clips: &[(u32, super::media::Clip)], (ids, texts): (&HashMap<u32, u32>, &HashSet<u32>), media: &mut dyn FnMut(usize) -> String) -> String {
     let v: Vec<(&Anim, u32)> = v.iter().filter_map(|a| Some((a, *ids.get(&a.target)?))).filter(|(a, _)| a.trigger.is_none_or(|t| ids.contains_key(&t))).take(MAX).collect();
-    if v.is_empty() {
+    if v.is_empty() && clips.is_empty() {
         return String::new();
     }
     // `cTn` 1 is the root, 2 the main sequence.
@@ -553,15 +559,18 @@ pub fn to_pptx(v: &[Anim], ids: &HashMap<u32, u32>, media: &mut dyn FnMut(usize)
         let cond = format!("<p:cond evt=\"onClick\" delay=\"0\"><p:tgtEl><p:spTgt spid=\"{}\"/></p:tgtEl></p:cond>", ids[&t]);
         let _ = write!(s, "<p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"{id}\" restart=\"whenNotActive\" fill=\"hold\" evtFilter=\"cancelBubble\" nodeType=\"interactiveSeq\"><p:stCondLst>{cond}</p:stCondLst><p:endSync evt=\"end\" delay=\"0\"><p:rtn val=\"all\"/></p:endSync><p:childTnLst>{clicks}</p:childTnLst></p:cTn><p:nextCondLst>{cond}</p:nextCondLst></p:seq>");
     }
+    for (spid, c) in clips.iter().take(MAX) {
+        s += &super::media::pptx_node(c, *spid, n.next());
+    }
     s += "</p:childTnLst></p:cTn></p:par></p:tnLst>";
-    // Texts built paragraph by paragraph say so in the build list.
-    let mut built: Vec<(u32, u32)> = v.iter().filter(|x| x.0.para.is_some()).map(|x| (x.1, x.0.class as u32)).collect();
-    built.sort_unstable();
-    built.dedup();
+    // The build list names the shapes with text: whether they come in whole or by paragraphs.
+    let mut built: Vec<(u32, u32, bool)> = v.iter().filter(|x| texts.contains(&x.0.target)).map(|x| (x.1, x.0.class as u32, x.0.para.is_none())).collect();
+    built.light_sort();
+    built.dedup_by_key(|b| (b.0, b.1));
     if !built.is_empty() {
         s += "<p:bldLst>";
-        for (spid, g) in built {
-            let _ = write!(s, "<p:bldP spid=\"{spid}\" grpId=\"{g}\" build=\"p\"/>");
+        for (spid, g, whole) in built {
+            let _ = write!(s, "<p:bldP spid=\"{spid}\" grpId=\"{g}\" {}/>", if whole { "animBg=\"1\"" } else { "build=\"p\"" });
         }
         s += "</p:bldLst>";
     }
@@ -619,7 +628,7 @@ fn odp_attr(e: &El) -> Option<&'static str> {
 fn odp_act(e: &El) -> Option<Act> {
     let a = |k: &str| e.attr(k);
     let own = |k: &str| a(k).map(String::from);
-    let what = match e.n.as_str() {
+    let what = match &*e.n {
         "anim:set" => What::Set(odp_attr(e)?, own("smil:to")?),
         "anim:animate" => {
             let values: Vec<&str> = a("smil:values").map(|v| v.split(';').take(MAX_KEYS).collect()).unwrap_or_default();
@@ -649,6 +658,7 @@ fn odp_act(e: &El) -> Option<Act> {
             names::filter(kind, sub, reverse)?;
             What::Mask(kind.into(), sub.into(), reverse, a("smil:mode") == Some("out"))
         }
+        "anim:command" => What::Call(names::pptx_call(a("anim:command")?)?.0),
         _ => return None,
     };
     Some(Act { clock: odp_clock(e), what, splines: a("smil:keySplines").map(splines).unwrap_or_default(), text: a("anim:sub-item") == Some("text") })
@@ -662,6 +672,8 @@ fn class_of(acts: &[Act]) -> Class {
         Class::Entrance
     } else if acts.iter().any(|a| matches!(a.what, What::Motion(_))) {
         Class::Path
+    } else if acts.iter().any(|a| matches!(a.what, What::Call(_))) {
+        Class::Media
     } else {
         Class::Emphasis
     }
@@ -683,7 +695,7 @@ pub struct OdpNames<'a> {
 }
 
 fn is_par(e: &&El) -> bool {
-    matches!(e.n.as_str(), "anim:par" | "anim:iterate")
+    matches!(&*e.n, "anim:par" | "anim:iterate")
 }
 
 /// The effects of an ODP page (main sequence, then triggers); the flag says something was left
@@ -762,7 +774,11 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                         },
                         None => class_of(&acts),
                     };
-                    let preset = names::preset_id(class, ef.attr("presentation:preset-id").unwrap_or(""));
+                    let mut preset = names::preset_id(class, ef.attr("presentation:preset-id").unwrap_or(""));
+                    // LibreOffice leaves the preset of the ones it converts empty.
+                    if let Some(What::Call(k)) = acts.first().map(|a| &a.what).filter(|_| class == Class::Media) {
+                        preset = names::pptx_call(k).map_or(preset, |c| c.1);
+                    }
                     let sub = ef.attr("presentation:preset-sub-type").map_or(0, |s| names::option_id(class, preset, s));
                     let text = ef.is("anim:iterate").then(|| ef.attr("anim:iterate-type")).flatten().and_then(|t| {
                         let letters = match t {
@@ -884,6 +900,10 @@ fn odp_behaviour(a: &Act, t: &str) -> String {
             put("smil:mode", out.then(|| "out".into()));
             put("smil:direction", reverse.then(|| "reverse".into()));
             "transitionFilter"
+        }
+        What::Call(k) => {
+            put("anim:command", Some(k.to_string()));
+            "command"
         }
     };
     format!("<anim:{name}{s}/>")

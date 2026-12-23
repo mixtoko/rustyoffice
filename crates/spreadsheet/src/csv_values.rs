@@ -22,7 +22,7 @@ pub(crate) enum With {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Date {
-    order: Order,
+    pub(crate) order: Order,
     sep: u8,
     /// Two digits for the day and the month, and for the year.
     pads: [bool; 3],
@@ -30,7 +30,7 @@ pub(crate) struct Date {
     time: Option<(u8, bool, bool)>,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Order {
+pub(crate) enum Order {
     Dmy,
     Mdy,
     Ymd,
@@ -40,6 +40,13 @@ impl Look {
     /// Shown as it is with no format.
     pub fn is_plain(self) -> bool {
         matches!(self, Look::Number { decimals: 0, grouped: false, with: With::Nothing })
+    }
+    /// The same with its thousands grouped.
+    pub fn grouped(self) -> Option<Look> {
+        match self {
+            Look::Number { decimals, with, .. } if !self.is_plain() => Some(Look::Number { decimals, with, grouped: true }),
+            _ => None,
+        }
     }
     /// Format code; `None` is General.
     pub fn code(self) -> Option<String> {
@@ -98,15 +105,17 @@ fn small(t: &str) -> Option<u32> {
 }
 
 /// The value of a field and how it was written, if it is not just text. `mark` is the decimal
-/// separator of the file. Codes with leading zeros and long card or account numbers are text.
+/// separator of the file. Codes with leading zeros and long card or account numbers are text, and so are
+/// whole figures after a plus, which are phone numbers more often than amounts.
 pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
     let t = t.trim();
-    // Most text is told by its first byte: figures start with a digit, a minus or a symbol.
-    if !t.bytes().next().is_some_and(|b| b.is_ascii_digit() || matches!(b, b'-' | b'$' | 0x80..)) || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
+    // Most text is told by its first byte: figures start with a digit, a sign or a symbol.
+    if !t.bytes().next().is_some_and(|b| b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'$' | 0x80..)) || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
         return None;
     }
-    let (neg, r) = match t.strip_prefix('-') {
-        Some(r) => (true, r),
+    let plus = t.starts_with('+');
+    let (neg, r) = match t.strip_prefix(['-', '+']) {
+        Some(r) => (!plus, r),
         None => (false, t),
     };
     let mut with = With::Nothing;
@@ -124,12 +133,15 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
         n = x.trim_end();
     }
     if let Some((v, decimals, grouped)) = figure(n, mark) {
+        if plus && decimals == 0 {
+            return None;
+        }
         let v = if matches!(with, With::Percent(_)) { v / 100. } else { v };
         // What the general format shows the same has no format, so that it hides no decimals typed later.
         let general = with == With::Nothing && !grouped && !n.ends_with('0') && n.len() <= 10;
         return Some((if neg { -v } else { v }, Look::Number { decimals: if general { 0 } else { decimals }, grouped, with }));
     }
-    if neg || with != With::Nothing {
+    if neg || plus || with != With::Nothing {
         return None;
     }
     if let Some((v, two, seconds)) = time(t) {
@@ -144,6 +156,58 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
     Some((v + h.map_or(0., |x| x.1.0), Look::Date(look)))
 }
 const POWERS: [f64; 16] = [1., 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
+/// A field of only digits, with a minus and decimals or not, read from the start of `b` in one go,
+/// and its length. The same `value` gives for its text; `None` leaves the field to it.
+// In the loop that reads a file, whoever else calls it: the call costs as much as the figure.
+#[inline(always)]
+pub(crate) fn plain_figure(b: &[u8], mark: u8, sep: u8) -> Option<(f64, Look, usize)> {
+    let neg = b.first() == Some(&b'-');
+    let begin = neg as usize;
+    let (mut i, mut whole) = (begin, 0u64);
+    let digit = |i: usize| b.get(i).map(|x| x.wrapping_sub(b'0')).filter(|d| *d < 10);
+    // Seventeen at most: more than fifteen are not a number, and none of these overflows.
+    while let Some(d) = digit(i).filter(|_| i < 17) {
+        whole = whole * 10 + d as u64;
+        i += 1;
+    }
+    let int = i - begin;
+    if int == 0 || int > 1 && b[begin] == b'0' {
+        return None;
+    }
+    let mut decimals = 0;
+    if mark != sep && b.get(i) == Some(&mark) {
+        let first = i + 1;
+        i = first;
+        while let Some(d) = digit(i).filter(|_| i < 19) {
+            whole = whole * 10 + d as u64;
+            i += 1;
+        }
+        decimals = i - first;
+        if decimals == 0 {
+            return None;
+        }
+    }
+    let ends = match b.get(i) {
+        None | Some(b'\n') => true,
+        Some(b'\r') => matches!(b.get(i + 1), None | Some(b'\n')),
+        Some(x) => *x == sep,
+    };
+    if !ends || int + decimals > 15 || sep.is_ascii_digit() || sep == b'-' {
+        return None;
+    }
+    let v = if decimals == 0 { whole as f64 } else { whole as f64 / POWERS[decimals] };
+    let general = b[i - 1] != b'0' && i - begin <= 10;
+    let look = Look::Number { decimals: if general { 0 } else { decimals as u8 }, grouped: false, with: With::Nothing };
+    Some((if neg { -v } else { v }, look, i))
+}
+/// The same as `value`, sooner for what is only digits.
+#[inline(never)]
+pub(crate) fn value_of(t: &str, mark: u8) -> Option<(f64, Look)> {
+    match plain_figure(t.as_bytes(), mark, b'\n') {
+        Some((v, look, len)) if len == t.len() => Some((v, look)),
+        _ => value(t, mark),
+    }
+}
 /// Digits with their decimals, and thousands if they are grouped as they should.
 fn figure(t: &str, mark: u8) -> Option<(f64, u8, bool)> {
     let (int, dec) = match t.split_once(mark as char) {
@@ -235,13 +299,41 @@ pub(crate) fn decimal_mark(s: &str, sep: u8) -> u8 {
     }
 }
 
-/// Whether a cell still is what this field said.
-pub(crate) fn same(l: &Workbook, h: &Sheet, f: u32, x: Option<&Cell>, t: &str, mark: u8) -> bool {
+/// Whether each style shows its figures as a look does, already compared.
+#[derive(Default)]
+pub(crate) struct Formats(Vec<(u16, Look, bool)>, Vec<(u16, bool)>);
+impl Formats {
+    /// Whether a style shows its texts as they are.
+    fn texts(&mut self, l: &Workbook, style: u16) -> bool {
+        if let Some(x) = self.1.iter().rfind(|x| x.0 == style) {
+            return x.1;
+        }
+        let k = l.styles.format(style);
+        let r = k.is_general() || k.is_text();
+        self.1.push((style, r));
+        r
+    }
+    fn alike(&mut self, l: &Workbook, style: u16, look: Look) -> bool {
+        if let Some(x) = self.0.iter().rfind(|x| x.0 == style && x.1 == look) {
+            return x.2;
+        }
+        let r = l.styles.format(style).code() == look.code().as_deref().unwrap_or("General");
+        self.0.push((style, look, r));
+        r
+    }
+}
+/// Whether a cell still says what this field did, and shows it the same way.
+pub(crate) fn same(l: &Workbook, h: &Sheet, f: u32, x: Option<&Cell>, t: &str, mark: u8, formats: &mut Formats) -> bool {
     match x {
         None => t.is_empty(),
         Some(x) => match x.kind {
             Kind::Blank => t.is_empty(),
-            Kind::Num => value(t, mark).is_some_and(|v| v.0 == f64::from_bits(x.datum)),
+            Kind::Num => value_of(t, mark).is_some_and(|v| {
+                // Below a thousand there is nothing to group.
+                let twin = || v.1.grouped().filter(|_| v.0.abs() < 1000.);
+                v.0 == f64::from_bits(x.datum) && (formats.alike(l, x.style, v.1) || twin().is_some_and(|g| formats.alike(l, x.style, g)))
+            }),
+            Kind::Inline | Kind::SharedStr if formats.texts(l, x.style) && l.raw(h, x) == t => true,
             _ => l.visible(h, f, x.col as u32) == t,
         },
     }
@@ -275,5 +367,33 @@ mod tests {
             let t = format!("{int}.{dec}");
             assert_eq!(value(&t, b'.').map(|v| v.0), t.parse().ok().filter(|_| t.len() <= 16), "{t}");
         }
+    }
+    /// Reading a figure where it is gives what reading its text does, and leaves the rest.
+    #[test]
+    fn plain_figures_are_the_same_values() {
+        let numbers = ["0", "-0", "7", "-7", "10", "05", "0.5", "-0.50", "00.5", "1.", ".5", "-", "--1", "-.5", "1.2.3", "9208.34", "4483.50", "12345678.9",
+            "1234567.89", "123456789012345", "1234567890123456", "12345678901234567890123", "0.12345678901234", "0.123456789012345", "1,234", "1 ", "5%", "1e5", "2024-01-02", "", "x", "1\r"];
+        for mark in [b'.', b','] {
+            for sep in [b';', b',', b'\t'] {
+                for n in numbers {
+                    let n = if mark == b',' { n.replace('.', ",") } else { n.to_string() };
+                    if n.contains(sep as char) {
+                        continue;
+                    }
+                    for end in ["", "\n", "\r\n", ";", ",", "\t"] {
+                        let t = format!("{n}{end}{}", if end.is_empty() { "" } else { "1" });
+                        let field = t.split([sep as char, '\n']).next().unwrap_or("").trim_end_matches('\r');
+                        if let Some((v, look, len)) = plain_figure(t.as_bytes(), mark, sep) {
+                            assert_eq!(field.len(), len, "{t:?}");
+                            let slow = value(field, mark).map(|x| (x.0.to_bits(), x.1));
+                            assert_eq!(slow, Some((v.to_bits(), look)), "{t:?}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(plain_figure(b"4483.50,x", b'.', b',').is_some_and(|x| x.0 == 4483.5 && x.2 == 7));
+        assert!(plain_figure(b"-12\r\n", b'.', b',').is_some_and(|x| x.0 == -12. && x.2 == 3));
+        assert!(plain_figure(b"5012", b'.', b'0').is_none());
     }
 }

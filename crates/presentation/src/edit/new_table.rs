@@ -46,7 +46,7 @@ fn cell_xml(c: &NewCell, a: &str) -> String {
 impl Editor {
     /// Inserts a table in the middle of the slide.
     pub fn insert_table(&mut self, i: usize, rows: usize, cols: usize) -> R<u32> {
-        self.insert_cells(i, &vec![vec![NewCell::default(); cols.clamp(1, 30)]; rows.clamp(1, 50)])
+        self.insert_cells(i, &vec![vec![NewCell::default(); cols.clamp(1, MAX_TABLE.1)]; rows.clamp(1, MAX_TABLE.0)])
     }
     /// The same, with what goes in each cell. The columns are as wide as their longest text asks.
     pub fn insert_cells(&mut self, i: usize, cells: &[Vec<NewCell>]) -> R<u32> {
@@ -54,7 +54,7 @@ impl Editor {
         if cols == 0 || cells.len() > MAX_TABLE.0 || cols > MAX_TABLE.1 {
             return Err("la tabla no cabe en una diapositiva".into());
         }
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(i);
         let w = sw * 0.8;
         let h = ROW_HEIGHT * cells.len() as f32;
         let c = [(sw - w) / 2., (sh - h).max(0.) / 2., w, h];

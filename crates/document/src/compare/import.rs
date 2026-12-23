@@ -1,4 +1,5 @@
 //! Brings a piece of the other document with what it needs: styles, lists, notes, pictures and links.
+use ooxml::light_sort::LightSort as _;
 use super::atoms::{Atom, What};
 use super::resolve::is_wrapper;
 use super::side::{rels_of, Hash, Rel, Side};
@@ -426,7 +427,7 @@ impl Engine<'_> {
         if !rels.is_empty() {
             let mut t = Tree::read(b"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>").ok()?;
             let mut v: Vec<_> = rels.into_iter().collect();
-            v.sort_by(|x, y| x.0.cmp(&y.0));
+            v.light_sort_by(|x, y| x.0.cmp(&y.0));
             for (id, r) in v {
                 let target = if r.external { r.target.clone() } else { format!("/{}", self.part(&r.target, depth + 1)?) };
                 let mut x = t.new("Relationship");

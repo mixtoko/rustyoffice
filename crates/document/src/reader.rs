@@ -93,7 +93,9 @@ struct DocReader<'a> {
     open: Vec<String>,
     images: Images,
     warnings: BTreeSet<String>,
+    linked_boxes: bool,
     depth: usize,
+    diagrams: ooxml::smartart::Budget,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
     deleted: bool,
@@ -586,7 +588,7 @@ impl DocReader<'_> {
             self.images.insert(r.target.clone(), b);
         }
         match &self.images[&r.target] {
-            Some(d) => Drawing::Image { data: d.clone(), clip: [0.; 4] },
+            Some(d) => Drawing::Image { data: d.clone(), clip: [0.; 4], look: Default::default() },
             None => {
                 // A target without a short extension names no format (and may be long).
                 let ext = r.target.rsplit_once('.').map(|x| x.1).filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or("").to_uppercase();
@@ -614,6 +616,9 @@ impl DocReader<'_> {
                 clip[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
             }
         }
+        if let (Drawing::Image { look, .. }, Some(b), false) = (&mut d, blip, washout) {
+            *look = ooxml::picture::Look::of(b);
+        }
         // With a border, it goes inside a frame.
         let ln = n.path(&["spPr", "ln"]);
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| self.e.theme.color_dml(f));
@@ -627,6 +632,15 @@ impl DocReader<'_> {
         d
     }
 
+    /// Whether the text of a box goes on in another (`wps:txbx id`) or comes from one (`wps:linkedTxbx`).
+    fn box_link(&mut self, n: &Node) -> Option<BoxLink> {
+        if let Some(l) = n.child("linkedTxbx") {
+            let l = BoxLink { id: l.num("id")?, seq: l.num::<u32>("seq").filter(|s| *s > 0)? };
+            self.linked_boxes = true;
+            return Some(l);
+        }
+        Some(BoxLink { id: n.child("txbx")?.num("id")?, seq: 0 })
+    }
     fn shape(&mut self, n: &Node) -> Drawing {
         let sp = n.child("spPr");
         let t = self.e.theme.clone();
@@ -662,6 +676,7 @@ impl DocReader<'_> {
             _ => (0, margin),
         };
         let turned = |d: Drawing| if turn == 0 { d } else { Drawing::Turned(Box::new(d), turn) };
+        let linked = self.box_link(n);
         let blocks = match n.path(&["txbx", "txbxContent"]) {
             Some(x) => {
                 let fields = std::mem::take(&mut self.fields);
@@ -678,7 +693,7 @@ impl DocReader<'_> {
         // WordArt: the letters, bent, are the drawing.
         if let (Some(sp), false) = (sp, is_line) {
             if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
-                let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
+                let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
                 let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)));
                 a.warp = Some(Arc::new(w));
                 return Drawing::Art(Box::new(a));
@@ -692,13 +707,13 @@ impl DocReader<'_> {
                 })
             };
             let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)));
-            let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
-            let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty()).then(|| Box::new(turned(bbox)));
+            let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
+            let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
             return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
-            let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
+            let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
         let grows = turn == 0 && geo != "ellipse" && !blocks.is_empty() && body.is_some_and(|b| b.child("spAutoFit").is_some());
@@ -709,6 +724,7 @@ impl DocReader<'_> {
             margin,
             vertical: box_vertical(body),
             ellipse: geo == "ellipse",
+            linked,
         });
         if grows { Drawing::Grows(Box::new(bbox)) } else { bbox }
     }
@@ -739,7 +755,7 @@ impl DocReader<'_> {
                 let d = match &*s.name {
                     "wsp" | "sp" => self.shape(s),
                     "pic" => self.pic(s),
-                    "graphicFrame" => self.chart(s),
+                    "graphicFrame" => self.chart(s, (bbox[2], bbox[3])),
                     _ => self.group(s, bbox[2], bbox[3]),
                 };
                 v.push((bbox, d));
@@ -749,7 +765,24 @@ impl DocReader<'_> {
         Drawing::Group(v)
     }
 
-    fn chart(&mut self, n: &Node) -> Drawing {
+    fn smartart(&mut self, ids: &Node, (w, h): (f32, f32)) -> Option<Drawing> {
+        let rels = &self.rels;
+        let q = &mut self.q;
+        let a = ooxml::smartart::read(ids, &mut self.diagrams, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), (w, h))?;
+        let group = Node::read(ooxml::smartart::to_word(&a.tree, &self.e.theme, (w, h)).as_bytes()).ok()?;
+        // Its pictures are those of its own part.
+        let own = a.part.map(|p| self.q.relationships(&p));
+        let before = own.map(|r| std::mem::replace(&mut self.rels, r));
+        let d = self.group(&group, w, h);
+        if let Some(r) = before {
+            self.rels = r;
+        }
+        Some(d)
+    }
+    fn chart(&mut self, n: &Node, size: (f32, f32)) -> Drawing {
+        if let Some(d) = n.find("relIds").and_then(|r| self.smartart(r, size)) {
+            return d;
+        }
         let r = n.find("chart").and_then(|c| c.rel("id")).and_then(|i| self.rels.get(i)).map(|r| r.target.clone());
         match r.and_then(|r| self.q.xml(&r).ok()) {
             Some(x) => {
@@ -781,7 +814,7 @@ impl DocReader<'_> {
         } else if let Some(s) = g.child("wgp") {
             self.group(s, w, h)
         } else {
-            self.chart(g)
+            self.chart(g, (w, h))
         };
         let anchor = anchored.then(|| {
             let pos = |k: &str, d: RelativeTo| {
@@ -904,6 +937,7 @@ impl DocReader<'_> {
                 margin: [3.6, 7.2, 3.6, 7.2],
                 vertical: Vertical::Top,
                 ellipse: s.is("oval"),
+                linked: None,
             });
         }
         if let Some(t) = s.child("textpath").filter(|t| t.attr("string").is_some()) {
@@ -1455,12 +1489,13 @@ impl Document {
             }
             x.ok()
         };
-        let est = read(q, "styles", "los estilos");
+        // Without a part of styles, those that come without a name.
+        let est = read(q, "styles", "los estilos").or_else(|| extra.get("").cloned());
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
         let mut note_gap = None;
-        let mut notes_rels = [HashMap::new(), HashMap::new()];
+        let mut notes_rels = [Default::default(), Default::default()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
             let Some(x) = read(q, t, "las notas") else { continue };
             notes_rels[i] = de(t).map(|p| q.relationships(&p)).unwrap_or_default();
@@ -1519,7 +1554,9 @@ impl Document {
             open: vec![],
             images: std::mem::take(images),
             warnings,
+            linked_boxes: false,
             depth: 0,
+            diagrams: Default::default(),
             in_note: false,
             deleted: false,
             fonts: vec![],
@@ -1602,18 +1639,21 @@ impl Document {
         d.forms = l.forms;
         d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.
-        let (mut alive, mut of_headings) = (false, false);
+        let (mut alive, mut of_headings, mut own) = (false, false, false);
         all_paragraphs(&d, &mut |p| p.chunks.iter().for_each(|t| {
             if let RunContent::Field(f) = &t.content {
                 alive = true;
                 of_headings |= matches!(f.kind, crate::fields::LiveField::StyleRef(_));
+                own |= matches!(f.kind, crate::fields::LiveField::Property(_) | crate::fields::LiveField::Variable { .. });
             }
         }));
         d.shows_headings = of_headings;
         if alive {
             let p = ooxml::properties::read(l.q);
-            d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None };
+            let custom = if own { crate::fields::Custom::read(l.q, part) } else { Default::default() };
+            d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None, custom: custom.into() };
         }
+        d.linked_boxes = l.linked_boxes;
         d.warnings = l.warnings.into_iter().collect();
         d.lists = l.n.into();
         Ok(d)

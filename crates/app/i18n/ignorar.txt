@@ -115,7 +115,6 @@ Comida
 Concepto
 Condiciones: [plazo de entrega, forma de pago, garantía…]
 De:
-Diapositiva de título
 Dic
 Domingo
 Dto.
@@ -224,6 +223,7 @@ heading 2
 ☐ Urgente     ☐ Para revisar     ☐ Responder     ☐ Para su información
 echo 'no system default destination'
 Caladea
+Liberation Mono
 Liberation Sans
 Liberation Serif
 al menos
@@ -266,24 +266,8 @@ yyyy-mm-dd h:mm
 pt-BR
 Strg
 # Names written into documents, or messages already in English
-Título 1
-Título 2
-Título 3
-Título 4
-Título 5
-Título 6
 Mayús
 AvPág
-Fuente de párrafo predeterminada
-Párrafo de lista
-Referencia de nota al pie
-Texto de comentario
-Texto de nota al pie
-Texto de nota final
-Texto en negrita
-Título de índice
-Título del libro
-Título {}
 no spacing
 no encrypted entries
 no manifest
@@ -293,10 +277,7 @@ no EncryptionInfo
 no password key encryptor
 no random source: {}
 Patrón {}
-Solo el título
-Encabezado de sección
 Imagen de la diapositiva
-Título y objetos
 there is no function called {}
 Coeficiente de asimetría
 Desviación estándar
@@ -386,3 +367,20 @@ yyyy/mm/dd hh:mm
 yyyy"(e)ko "mmmm"ren "d"(a)"
 dddd, yyyy"(e)ko "mmmm"ren "d"(a)"
 słowa
+Calibri Light
+' de '
+' de 'yyyy
+MMMM' de 'yyyy
+yyyy'(e)ko 'MMMM
+Disponible en
+Disponível em
+Dispoñible en
+en ligne
+en liña
+en línea
+en línia
+no date
+Mayús+
+Retroceso
+menú
+índice

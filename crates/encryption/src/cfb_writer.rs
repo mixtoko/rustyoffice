@@ -4,6 +4,7 @@
 //! Layout: FAT and DIFAT sectors first, then the mini FAT, the directory, the mini stream and
 //! the large streams, each one contiguous. Streams under 4096 bytes go to the mini stream, as
 //! the format requires.
+use ooxml::light_sort::LightSort;
 
 const SECTOR: usize = 512;
 const MINI: usize = 64;
@@ -42,7 +43,7 @@ fn add_children<'a>(entries: &mut Vec<Entry<'a>>, children: &'a [Node<'a>]) -> u
     let name = |n: &Node<'a>| match n {
         Node::Stream(s, _) | Node::Storage(s, _) => *s,
     };
-    sorted.sort_by(|a, b| cfb_order(name(a), name(b)));
+    sorted.light_sort_by(|a, b| cfb_order(name(a), name(b)));
     let first = entries.len();
     for n in &sorted {
         let (kind, data) = match n {

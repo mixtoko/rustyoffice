@@ -1,4 +1,5 @@
 //! ODF chart to DrawingML chart part.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::sheets::formulas::{addresses, read_ref_odf, Ref};
 use crate::sheets::{color_hex, escaped, numbers, points};
@@ -233,7 +234,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         done.push((base, false));
     }
     // The first group sets the main axes.
-    done.sort_by_key(|k| k.1);
+    done.light_sort_by_key(|k| k.1);
     let axes: Vec<&Node> = area.all_items("axis").take(8).collect();
     let categories = axes.iter().find_map(|a| a.child("categories")).and_then(|c| c.attr("cell-range-address"));
     let common = area.all_items("series").find_map(|s| s.child("domain")).and_then(|d| d.attr("cell-range-address"));
@@ -357,7 +358,7 @@ impl<'a> R<'a> {
         self.props(n, "chart-properties").and_then(|p| p.attr(k)).or_else(|| self.plot.and_then(|p| p.attr(k)))
     }
     fn format(&self, n: &Node) -> String {
-        self.style(n).and_then(|s| s.attr("data-style-name")).and_then(|d| numbers::to_excel(d, &self.formats)).unwrap_or_else(|| "General".into())
+        self.style(n).and_then(|s| s.attr("data-style-name")).and_then(|d| numbers::code(d, &self.formats)).unwrap_or_else(|| "General".into())
     }
 
     /// `a:rPr`-like attributes and children of a text style, and the rotation of the text.
@@ -411,9 +412,11 @@ impl<'a> R<'a> {
             for q in t.all_items("p") {
                 // The format of its first piece, which says more than the one of the title.
                 let own: Vec<&Node> = [*t].into_iter().chain(q.child("span")).collect();
+                // Office makes bold the titles that do not say it.
+                let run = |tag: &str| Some(self.run_of(&own, tag)).map(|r| if r.contains(" b=\"") { r } else { r.replacen(&format!("<a:{tag}"), &format!("<a:{tag} b=\"0\""), 1) }).unwrap_or_default();
                 for l in text(q).lines().filter(|l| !l.trim().is_empty()).take(left) {
                     left -= 1;
-                    let _ = write!(p, "<a:p><a:pPr>{}</a:pPr><a:r>{}<a:t>{}</a:t></a:r></a:p>", self.run_of(&own, "defRPr"), self.run_of(&own, "rPr"), escaped(l));
+                    let _ = write!(p, "<a:p><a:pPr>{}</a:pPr><a:r>{}<a:t>{}</a:t></a:r></a:p>", run("defRPr"), run("rPr"), escaped(l));
                 }
             }
         }
@@ -560,7 +563,8 @@ impl<'a> R<'a> {
                 let a = self.plot.and_then(|p| p.num::<f64>("angle-offset")).filter(|a| a.is_finite()).unwrap_or(90.);
                 let _ = write!(x, "<c:firstSliceAng val=\"{}\"/>", (90. - a).rem_euclid(360.).round() as i64 % 360);
                 if kind == Kind::Ring {
-                    *x += "<c:holeSize val=\"50\"/>";
+                    let hole = self.plot.and_then(|p| p.num::<u32>("hole-size")).filter(|h| (1..=90).contains(h)).unwrap_or(50);
+                    let _ = write!(x, "<c:holeSize val=\"{hole}\"/>");
                 }
             }
             _ => {}
@@ -740,12 +744,12 @@ impl<'a> R<'a> {
                 _ => "",
             },
             Kind::Line | Kind::Scatter | Kind::Bubble | Kind::Stock => match at {
-                "top" => "t",
                 "bottom" => "b",
                 "left" => "l",
                 "right" => "r",
                 "center" => "ctr",
-                _ => "",
+                // Where LibreOffice puts them if nothing says it.
+                _ => "t",
             },
             _ => "",
         };

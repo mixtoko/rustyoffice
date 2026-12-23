@@ -1,4 +1,4 @@
-//! Help menu, About, the «Donar» button of the top bar and the donate banner.
+//! Help menu, About, the donate button of the menu bar and the donate banner.
 use super::*;
 use crate::support::{self, Piece};
 use crate::component::Component;
@@ -6,6 +6,8 @@ use crate::component::Component;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Ay {
     Menu,
+    /// What people want to do, step by step (F1).
+    Guide,
     About,
     Donate,
     Code,
@@ -32,30 +34,15 @@ fn about(c: Component, donate: Option<&str>) -> file::Prompt {
 }
 
 impl App {
-    /// Space the Help buttons take at the right end of the top bar.
-    pub(super) fn help_reserve(&mut self) -> f32 {
-        let d = if self.donate.is_some() { self.width(support::LABEL, SIZE, false) + 22. } else { 0. };
-        d + self.width("Ayuda ▾", SIZE, false) + 26.
-    }
-    /// «Donar» and «Ayuda ▾», from `end` to the right edge, if the left side leaves room.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn help_buttons(&mut self, o: &mut Vec<Command>, end: f32, left: f32, y: f32, h: f32, t: &Theme) {
-        if end < left {
-            return;
-        }
-        let mut x = end;
-        if self.donate.is_some() {
-            x += self.button(o, support::LABEL, x, y, h, Action::Help(Ay::Donate), t) + 2.;
-        }
-        self.button(o, "Ayuda ▾", x, y, h, Action::Help(Ay::Menu), t);
-    }
     /// Height of the banner, 0 if there is none.
     pub(super) fn notice_height(&mut self, aw: f32) -> f32 {
-        if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. }
+        self.csv_band_height() + if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. }
     }
     /// The banner, just above the content, which starts lower while it is there.
     pub(super) fn paint_notice(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
-        let h = self.notice_height(aw);
+        let band = self.csv_band_height();
+        let h = self.notice_height(aw) - band;
+        self.paint_csv_band(o, self.content[1] - band - h, aw, t);
         if h == 0. {
             return;
         }
@@ -70,6 +57,7 @@ impl App {
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, options(donate));
             }
+            Ay::Guide => self.open_guide(),
             Ay::About => self.prompt = Some(about(self.suite.component, donate)),
             Ay::Donate => return donate.map(|u| WindowCommand::OpenExternal(u.into())),
             Ay::Code => return support::link(support::REPOSITORY).map(|u| WindowCommand::OpenExternal(u.into())),

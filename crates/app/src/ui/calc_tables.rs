@@ -97,6 +97,7 @@ impl Content for NewTable {
         let (i, r) = dialog::form::range(app, d.text(RANGE))?;
         let (header, style) = (self.header, style_at(self.style));
         app.dialog_edit(|e, v| e.create_table(&mut v.workbook, i, r, header, style.as_deref()))?;
+        app.grow_titles(i, r);
         Ok(())
     }
 }
@@ -237,6 +238,12 @@ impl App {
             vec![op("Tabla…", k, cmd(0))]
         };
         v.push(op("Segmentación de datos…", "", Action::Data(data::DataAction::Tool(data_tools::Tool::Slicers))));
+        if self.pivot_here().is_some() {
+            v.push(op("Escala de tiempo…", "", Action::Data(data::DataAction::Tool(data_tools::Tool::Timelines))));
+        }
+        if self.chosen_slicer().is_some() {
+            v.push(slicers::settings_entry());
+        }
         if self.pivot_here().is_some() {
             v.push(op(format!("{} ▸", crate::lang::tr("Gráfico dinámico")), "", cmd(3)));
         }

@@ -60,7 +60,7 @@ Cancelar	Cancelar
 Cerrar	Pechar
 Convirtiendo con LibreOffice…	Convertendo con LibreOffice…
 Datos ▾	Datos ▾
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	O ficheiro cambiou e non se pode ler: está a ver a versión anterior (F5 volve tentalo)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	O ficheiro cambiou e non se pode ler: está a ver a versión anterior
 El archivo no existe.	O ficheiro non existe.
 El archivo tiene algo que RustyOffice no sabe leer.	O ficheiro ten algo que RustyOffice non sabe ler.
 Eliminar hoja	Eliminar folla
@@ -92,6 +92,7 @@ Se ha cancelado la conversión para volver a leer el archivo	Cancelouse a conver
 Sin resultados	Sen resultados
 Sin vista propia	Sen vista propia
 Suelta para abrir	Solte para abrir
+Suelta para abrir, o una imagen para insertarla aquí	Solte para abrir, ou unha imaxe para inserila aquí
 Tema claro	Tema claro
 Tema oscuro	Tema escuro
 Toda la hoja	Toda a folla
@@ -208,7 +209,7 @@ La hoja está protegida	A folla está protexida
 Mostrar comentario	Amosar comentario
 Ocultar comentario	Agochar comentario
 Quitar el hipervínculo	Retirar a hiperligazón
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab pasa á liña seguinte. Sen texto, elimínase.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Intro comeza outra liña e Ctrl+Intro acepta. Sen texto, bórrase.
 Texto       	Texto       
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Unha web (https://…), un correo (ana@…) ou un sitio do libro (#Folla2!A1).
 2 colores	2 cores
@@ -837,7 +838,6 @@ Blanco	Branco
 Color del contorno	Cor do contorno
 Cuadro de texto	Caixa de texto
 Diapositiva nueva	Nova diapositiva
-Diapositiva nueva (Ctrl+M)	Nova diapositiva (Ctrl+M)
 Duplicar	Duplicar
 Enviar al fondo	Enviar ao fondo
 Gris	Gris
@@ -1086,7 +1086,6 @@ Las hojas se guardarán así como CSV	As follas gardaranse así como CSV
 No hay nada que leer con estas opciones	Non hai nada que ler con estas opcións
 Opciones al guardar como CSV	Opcións ao gardar como CSV
 Otro	Outro
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Prema o título dunha columna, ou Espazo, para cambiar o seu tipo. ← → escollen columna.
 Separador:	Separador:
 Simples '	Simples '
 Tabulador	Tabulador
@@ -1182,7 +1181,6 @@ El grosor va de 0,25 a 20 puntos	O grosor vai de 0,25 a 20 puntos
 Elipse	Elipse
 En línea con el texto (como carácter)	En liña co texto (como carácter)
 Ese tamaño no cabe en una página	Ese tamaño non cabe nunha páxina
-Ese tamaño no vale	Ese tamaño non vale
 Esta imagen no se puede girar	Esta imaxe non se pode xirar
 Estrecho	Estreito
 Flecha	Frecha
@@ -1720,7 +1718,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Ese formato non
 Guardar sin contraseña	Gardar sen contrasinal
 «{}» se guardará sin contraseña	«{}» gardarase sen contrasinal
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un documento con contrasinal non se garda como modelo: os modelos non levan cifrado. Retírelle antes o contrasinal.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Ese formato non se pode cifrar: calquera poderá lelos.
 Hacer los PDF sin contraseña	Facer os PDF sen contrasinal
 Los PDF combinados quedarán sin contraseña	Os PDF combinados quedarán sen contrasinal
 Conector curvo	Conector curvo
@@ -1819,7 +1816,6 @@ Página	Páxina
 Sin transparencia	Sen transparencia
 Transparencia del 50 %	Transparencia do 50 %
 Transparencia del 75 %	Transparencia do 75 %
-el ancho y el alto van en centímetros	a largura e a altura van en centímetros
 Estilo de relleno…	Estilo de recheo…
 Página…	Páxina…
 Líneas horizontales	Liñas horizontais
@@ -2111,7 +2107,6 @@ Separadores alfabéticos	Separadores alfabéticos
 Subentrada (opcional)	Subentrada (opcional)
 Índice alfabético	Índice alfabético
 Guiones seguidos como máximo (0: sin límite)	Guións seguidos como máximo (0: sen límite)
-La zona va de 0 a 5 cm	A zona vai de 0 a 5 cm
 Los guiones seguidos van de 0 a 99	Os guións seguidos van de 0 a 99
 No separar palabras en MAYÚSCULAS	Non separar palabras en MAIÚSCULAS
 Opciones de separación silábica	Opcións de guionización
@@ -2119,13 +2114,9 @@ Zona de separación (cm)	Zona de guionización (cm)
 Opciones de separación silábica…	Opcións de guionización…
 Actualizar fórmulas	Actualizar fórmulas
 Ancho (cm; vacío: automático)	Largura (cm; baleiro: automática)
-Autoformato de tabla	Formato automático de táboa
-Autoformato de tabla…	Formato automático de táboa…
 Dividir tabla	Dividir táboa
-El ancho va de 0,5 a 100 cm	A largura vai de 0,5 a 100 cm
 Formato del número	Formato numérico
 Fórmula…	Fórmula…
-La sangría va de -20 a 50 cm	O sangrado vai de -20 a 50 cm
 No hay fórmulas en las tablas	Non hai fórmulas nas táboas
 Permitir que las filas se partan entre páginas	Permitir que as filas se partan entre páxinas
 Pon el cursor en una celda de una tabla	Poña o cursor nunha cela dunha táboa
@@ -2142,7 +2133,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	O obxecto vai en li
 El texto va	O texto vai
 En el lado más ancho	No lado máis ancho
 Horizontal: desde	Horizontal: desde
-La distancia va de -70 a 140 cm	A distancia vai de -70 a 140 cm
 Margen	Marxe
 Solo antes (a la izquierda)	Só antes (á esquerda)
 Solo después (a la derecha)	Só despois (á dereita)
@@ -2484,7 +2474,6 @@ Antes	Antes
 Capítulo	Capítulo
 Después	Despois
 Escribe la viñeta	Escriba a viñeta
-La sangría va de 0 a 50 cm	O sangrado vai de 0 a 50 cm
 Lista a medida	Lista á medida
 Lista a medida…	Lista á medida…
 Nivel {}	Nivel {}
@@ -3206,7 +3195,6 @@ Elige una forma	Escolla unha forma
 Escribe los anchos así: 5; 8,5	Escriba as larguras así: 5; 8,5
 Falta el ancho de alguna columna	Falta a largura dalgunha columna
 Insertar una forma	Inserir unha forma
-La separación va de 0 a 50 cm	A separación vai de 0 a 50 cm
 Las columnas van de 1 a {}	As columnas van de 1 a {}
 Las notas empiezan en un número de 1 a 9999	As notas comezan nun número de 1 a 9999
 Alto de la fila (cm; vacío: el del texto)	Altura da fila (cm; baleiro: a do texto)
@@ -3221,7 +3209,6 @@ Entre las filas	Entre as filas
 Grosor (puntos)	Grosor (puntos)
 Interiores	Interiores
 Lados	Lados
-Las medidas van de 0,1 a 50 cm	As medidas van de 0,1 a 50 cm
 Sin línea	Sen liña
 Bordes…	Bordos…
 Distribuir columnas	Distribuír columnas
@@ -3533,7 +3520,6 @@ Trama	Trama
 Invertir el orden	Inverter a orde
 Ver de cerca lo elegido	Ver de preto o seleccionado
 Imagen JPG	Imaxe JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument non ten segmentacións de datos: o filtro gárdase, os seus botóns non
 Segmentación de datos…	Segmentación de datos…
 Tipo de gráfico dinámico	Tipo de gráfica dinámica
 Ese tipo de gráfico no vale para una tabla dinámica	Ese tipo de gráfica non vale para unha táboa dinámica
@@ -3544,6 +3530,8 @@ Pluma	Pluma
 ✓ Pluma	✓ Pluma
 Ir a la diapositiva…	Ir á diapositiva…
 Mover al final	Mover ao final
+Subir un puesto	Subir un posto
+Bajar un puesto	Baixar un posto
 Mover al principio	Mover ao principio
 Propiedades de la diapositiva…	Propiedades da diapositiva…
 Eso no es un archivo	Iso non é un ficheiro
@@ -3697,3 +3685,568 @@ no hay nada que exportar	non hai nada que exportar
 Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Aviso: o documento ten texto marcado para censurar, e neste PDF non se tapa
 Hay texto marcado para censurar	Hai texto marcado para censurar
 Sitios tapados: {}	Lugares tapados: {}
+Ajustes de la segmentación	Axustes da segmentación
+Ajustes de la segmentación…	Axustes da segmentación…
+Al final y atenuados	Ao final e atenuados
+En su sitio y atenuados	No seu sitio e atenuados
+Como los demás	Como os demais
+Alto de los botones	Alto dos botóns
+Mostrar el título	Mostrar o título
+Valores sin datos	Valores sen datos
+Elige antes una segmentación pulsando en su título	Escolla antes unha segmentación premendo no seu título
+El número de columnas va de 1 a 100	O número de columnas vai de 1 a 100
+en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	en PPTX todas as diapositivas teñen o mesmo tamaño: outros programas verán as que tiñan outro co das demais
+Aplicar a	Aplicar a
+En todas las secciones del documento	En todas as seccións do documento
+Ordenar antes por esa columna	Ordenar antes por esa columna
+Quitar los subtotales	Retirar os subtotais
+Varias de esas celdas tienen datos	Varias desas celas teñen datos
+Al combinarlas queda una sola celda.	Ao combinalas queda unha soa cela.
+Dejar solo el primero	Deixar só o primeiro
+Juntar los textos	Xuntar os textos
+Guardar como CSV	Gardar como CSV
+Guardar como Excel…	Gardar como Excel…
+Guardar como ODS…	Gardar como ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Un CSV non garda todo o que ten esta folla
+Milímetros	Milímetros
+Puntos (pt)	Puntos (pt)
+Pegar con el diseño de aquí	Pegar co deseño de aquí
+Claro 1	Claro 1
+Claro 2	Claro 2
+Oscuro 1	Escuro 1
+Oscuro 2	Escuro 2
+Énfasis 4	Énfase 4
+Énfasis 5	Énfase 5
+Énfasis 6	Énfase 6
+Hipervínculo visitado	Hiperligazón visitada
+Colores y fuentes	Cores e tipos de letra
+Conjunto	Conxunto
+De otra presentación…	Doutra presentación…
+Escribe el nombre de una fuente	Escribe o nome dun tipo de letra
+Fuente de los títulos	Tipo de letra dos títulos
+Fuente del texto	Tipo de letra do texto
+No se ha aplicado el diseño: {}	Non se aplicou o deseño: {}
+Solo en las {} diapositivas elegidas	Só nas {} diapositivas escollidas
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Deseño de toda a presentación, coas súas cores, tipos de letra e patrón
+Diseños de diapositiva…	Deseños de diapositiva…
+Diseños de diapositiva	Deseños de diapositiva
+Banda	Banda
+Lateral	Lateral
+Esquina	Esquina
+Noche	Noite
+Límites de las tablas	Límites das táboas
+En toda la tabla	En toda a táboa
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	As citas seguen como estaban: o estilo «{}» non se pode actualizar
+Debajo	Debaixo
+Encima	Enriba
+Escala de tiempo…	Escala de tempo…
+Ajustes de la escala de tiempo	Axustes da escala de tempo
+Campos con fechas para filtrar por periodos	Campos con datas para filtrar por períodos
+Estilo nuevo con el color	Estilo novo coa cor
+Estilo propio	Estilo propio
+Insertar escala de tiempo	Inserir escala de tempo
+La tabla dinámica no tiene ningún campo que solo tenga fechas	A táboa dinámica non ten ningún campo que só teña datas
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument non ten segmentacións de datos nin escalas de tempo: o filtro gárdase, os seus botóns non
+Trimestres	Trimestres
+Años	Anos
+Meses	Meses
+Días	Días
+Unidad de las cotas	Unidade das cotas
+la escala son dos números enteros, como 1 : 100	a escala son dous números enteiros, como 1 : 100
+Anteriores	Anteriores
+Siguientes	Seguintes
+Campo sin nombre	Campo sen nome
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desfai os cambios antes de encher o formulario: gárdase no PDF tal como está
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	O PDF está asinado e as sinaturas poden deixar de ser válidas. Garda outra vez para cambialo de todos os xeitos.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	O PDF está asinado: ao cambialo, as sinaturas poden deixar de ser válidas.
+El PDF no tiene campos que rellenar	O PDF non ten campos que encher
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	O ficheiro cambiou: volve abrilo antes de enchelo
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	O formulario do PDF é XFA, que RustyOffice non sabe encher
+El formulario tiene algo que RustyOffice no sabe leer	O formulario ten algo que RustyOffice non sabe ler
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Este PDF é un formulario: énchese en Ficheiro > Encher o formulario do PDF…
+Rellenar el formulario del PDF…	Encher o formulario do PDF…
+Formulario guardado en el PDF	Formulario gardado no PDF
+Guardando el formulario…	Gardando o formulario…
+Guardar en este PDF	Gardar neste PDF
+Copia guardada en «{}»	Copia gardada en «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Este PDF é de só lectura ou está nun cartafol onde non podes escribir: gárdase nunha copia.
+Está en {}	Está en {}
+El PDF abierto sigue como estaba.	O PDF aberto segue como estaba.
+No hay nada que guardar: los campos están como en el PDF	Non hai nada que gardar: os campos están como no PDF
+Se ha guardado «{}»	Gardouse «{}»
+ese archivo está abierto en otra pestaña	ese ficheiro está aberto noutra lapela
+una copia va en otro archivo	unha copia vai noutro ficheiro
+ya existe {}	{} xa existe
+{} relleno	{} cuberto
+Marcar	Marcar
+No se puede rellenar: {}	Non se pode encher: {}
+Quien firmó el PDF no permite cambiarlo	Quen asinou o PDF non permite cambialo
+Rellenar «{}»	Encher «{}»
+Los permisos del PDF no dejan rellenar el formulario	Os permisos do PDF non deixan encher o formulario
+el archivo ha cambiado mientras se rellenaba	o ficheiro cambiou mentres se enchía
+«{}» admite {} caracteres como mucho	«{}» admite {} caracteres como máximo
+* Hay que rellenarlo	* Obrigatorio
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Este formulario calcula ou revisa algúns campos con scripts, que RustyOffice non executa: comproba ti eses valores.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ten campos que non se poden encher aquí: quedan como están.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Ten tamén un formulario XFA, que se quita ao gardar porque quedaría cos valores de antes.
+menú::Hoja	Folla
+menú::Columnas	Columnas
+menú::Conector	Conector
+Agrupar y esquema	Agrupar e esquema
+Asistente de funciones…	Asistente de funcións…
+Aumentar la sangría	Aumentar a sangría
+Autosuma	Suma automática
+Conector con flecha	Conector con frecha
+Diseño de esta página	Deseño desta páxina
+Formato de página…	Formato de páxina…
+Girar y voltear	Rotar e voltear
+Grupo	Grupo
+Gráfico	Gráfica
+Lista de varios niveles y otros estilos	Lista de varios niveis e outros estilos
+Listas	Listas
+Línea de cota	Liña de dimensión
+Marca de agua…	Marca de auga…
+Mostrar u ocultar	Amosar ou agochar
+Propiedades de celda	Propiedades da cela
+Reducir la sangría	Reducir a sangría
+Rellenar celdas	Encher celas
+Seleccionar	Seleccionar
+Series con opciones…	Series con opcións…
+Tipo de conector	Tipo de conector
+Insertar tabla	Inserir táboa
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	A fórmula depende da súa propia cela (referencia circular) e non se pode calcular
+el nombre de esa plantilla no se puede guardar	o nome dese modelo non se pode gardar
+Todos los documentos abiertos	Todos os documentos abertos
+Empieza en blanco: no se ha podido usar su plantilla ({})	Comeza en branco: non se puido usar o seu modelo ({})
+En blanco	En branco
+Los nuevos empiezan con	Os novos comezan con
+es de otra aplicación	é doutra aplicación
+A su tamaño	Ao seu tamaño
+Cartel	Cartel
+Marcas de corte	Marcas de corte
+Solape	Solapamento
+{} hojas a lo ancho	{} follas de largo
+Palabras añadidas…	Palabras engadidas…
+No has añadido ninguna palabra.	Non engadiches ningunha palabra.
+Palabras añadidas	Palabras engadidas
+Quitada: {}	Quitada: {}
+Quitar la palabra	Quitar a palabra
+Se añaden con el botón derecho sobre una palabra subrayada.	Engádense co botón dereito sobre unha palabra subliñada.
+Se dan por buenas en todos los idiomas	Danse por boas en todos os idiomas
+Datos del gráfico	Datos da gráfica
+Los datos del gráfico están en la hoja «{}»	Os datos da gráfica están na folla «{}»
+el gráfico copiado no se entiende	non se pode ler a gráfica copiada
+Blanco y negro	Branco e negro
+Brillo (%)	Brillo (%)
+Colores	Cores
+Contraste (%)	Contraste (%)
+Esa imagen ya no está	Esa imaxe xa non está
+Escribe un número de {0} a {1}	Escribe un número de {0} a {1}
+Formato de imagen	Formato da imaxe
+Formato de imagen…	Formato da imaxe…
+Los de la imagen	As da imaxe
+Parte que se oculta por cada lado, en % de la imagen:	Parte que se oculta por cada lado, en % da imaxe:
+de -100 a 100	de -100 a 100
+eso no es una imagen	iso non é unha imaxe
+no puede quedar sin nada que ver	ten que quedar algunha parte visible
+Guardar una copia más ligera…	Gardar unha copia máis lixeira…
+Guardar una copia más ligera	Gardar unha copia máis lixeira
+220 puntos por pulgada (para imprimir)	220 puntos por polgada (para imprimir)
+150 puntos por pulgada (para la pantalla)	150 puntos por polgada (para a pantalla)
+96 puntos por pulgada (para el correo)	96 puntos por polgada (para o correo)
+Dejar la que tienen	Deixar a que teñen
+Resolución de las imágenes	Resolución das imaxes
+Quitar lo que está recortado	Quitar o que está recortado
+Las imágenes ocupan	As imaxes ocupan
+En la copia ocuparán	Na copia ocuparán
+{} (cambian {} de {})	{} (cambian {} de {})
+Las imágenes no se pueden aligerar más con estas opciones	As imaxes non se poden alixeirar máis con estas opcións
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Copia gardada en {0}: as imaxes pasan de {1} a {2}
+Calculando…	Calculando…
+Aún se está calculando	Aínda se está calculando
+Este documento no tiene imágenes	Este documento non ten imaxes
+Copia guardada, pero en ese formato las imágenes no se aligeran	Copia gardada, pero nese formato as imaxes non se alixeiran
+Agrupar el campo…	Agrupar o campo…
+Desagrupar el campo	Desagrupar o campo
+Agrupar un campo	Agrupar un campo
+Agrupar…	Agrupar…
+Cada	Cada
+Cada cuántos días	Días por grupo
+Desde	Desde
+Hasta	Ata
+Escribe una fecha	Escribe unha data
+Ese campo no está agrupado	Ese campo non está agrupado
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Pon o cursor nun campo das filas, das columnas ou dos filtros
+Solo se agrupan los campos que tienen únicamente fechas o números	Só se agrupan os campos que teñen unicamente datas ou números
+Vacío: el primero	Baleiro: o primeiro
+Vacío: el último	Baleiro: o último
+Horas	Horas
+Minutos	Minutos
+Segundos	Segundos
+Márgenes de las celdas…	Marxes das celas…
+Márgenes de las celdas	Marxes das celas
+Fecha fija o con otra forma…	Data fixa ou con outro formato…
+Que se actualice sola	Que se actualice soa
+Texto en horizontal	Texto en horizontal
+Texto girado hacia arriba	Texto xirado cara arriba
+Texto girado hacia abajo	Texto xirado cara abaixo
+Insertar páginas de un archivo…	Inserir páxinas dun ficheiro…
+Insertar páginas de un archivo	Inserir páxinas dun ficheiro
+Insertar páginas	Inserir páxinas
+Dibujos y PDF	Debuxos e PDF
+Ese archivo no tiene páginas	Ese ficheiro non ten páxinas
+Elige alguna página	Escolla algunha páxina
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	O ficheiro xa está lido, pero hai outra cousa aberta: volva pedir as súas páxinas
+Leyendo el archivo…	Lendo o ficheiro…
+Espera a que acabe de guardarse el formulario	Agarde a que remate de gardarse o formulario
+El formulario de «{}» se está guardando	O formulario de «{}» estase gardando
+Si se cierra ahora, se pierde lo que has rellenado.	Se se pecha agora, pérdese o que encheu.
+Se cerrará cuando acabe de guardarse el formulario	Pecharase cando remate de gardarse o formulario
+El formulario no se ha guardado	O formulario non se gardou
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	le outros libros: vense os valores gardados (Editar > Ligazóns con outros libros)
+1 libro actualizado	1 libro actualizado
+{} libros actualizados	{} libros actualizados
+Actualizar todos	Actualizar todos
+Cambiar el origen…	Cambiar a orixe…
+El archivo es demasiado grande	O ficheiro é grande de máis
+El vínculo ha cambiado mientras se leía	A ligazón cambiou mentres se lía
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Está noutro equipo da rede: non se le. Consérvanse os seus valores.
+Leyendo los otros libros…	Lendo os outros libros…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Os outros libros só se len ao actualizar. Faino se te fías deste documento.
+Ninguna fórmula lee otro libro.	Ningunha fórmula le outro libro.
+No es una hoja de cálculo	Non é unha folla de cálculo
+No se ha podido leer «{}»: {}	Non se puido ler «{}»: {}
+Romper el vínculo	Romper a ligazón
+Tiene contraseña: ábrelo antes en otra pestaña	Ten contrasinal: ábreo antes noutra lapela
+Vínculos con otros libros	Ligazóns con outros libros
+Vínculos con otros libros…	Ligazóns con outros libros…
+Ya se están leyendo otros libros	Xa se están lendo outros libros
+sin leer	sen ler
+valores guardados	valores gardados
+{} fórmulas	{} fórmulas
+«{}» ya no tiene la hoja «{}»	«{}» xa non ten a folla «{}»
+Tamaño de la imagen (mm)	Tamaño da imaxe (mm)
+Campos de usuario y propiedades…	Campos de usuario e propiedades…
+Texto según una condición…	Texto segundo unha condición…
+Campos de usuario y propiedades	Campos de usuario e propiedades
+Texto según una condición	Texto segundo unha condición
+Campo de usuario	Campo de usuario
+Condición	Condición
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Escolle antes os datos en «Combinar correspondencia…», ou crea un campo de usuario
+Escribe el texto que tiene que salir	Escribe o texto que ten que saír
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Este texto leva outros campos dentro: aquí non se pode cambiar
+No hay nada con ese nombre	Non hai nada con ese nome
+Nuevo…	Novo…
+Ponerlo en el texto	Poñelo no texto
+Propiedad	Propiedade
+Propiedad del documento	Propiedade do documento
+Se guarda como	Gárdase como
+Si el campo	Se o campo
+Solo cambiar su valor	Só cambiar o seu valor
+Texto si no	Texto se non
+Texto si se cumple	Texto se se cumpre
+Valor (nada: vacío)	Valor (nada: baleiro)
+es distinto de	é distinto de
+Nueva ventana	Nova xanela
+Cerrar la ventana	Pechar a xanela
+No se ha guardado: ese archivo está abierto en otra ventana	Non se gardou: ese ficheiro está aberto noutra xanela
+Mover el documento a otra ventana	Mover o documento a outra xanela
+Mover a otra ventana	Mover a outra xanela
+Ventana nueva	Nova xanela
+No se puede mover el documento mientras hay algo en marcha con él	Non se pode mover o documento mentres hai unha operación en curso
+No se ha movido: la otra ventana tiene un diálogo abierto	Non se moveu: a outra xanela ten un diálogo aberto
+El PDF de «{}» todavía se está haciendo	O PDF de «{}» aínda se está facendo
+«{}» todavía se está combinando	«{}» aínda se está combinando
+«{}» se está firmando	«{}» estase asinando
+Si se cierra ahora, no se termina.	Se se pecha agora, non se remata.
+Si se cierra ahora, se queda sin firmar.	Se se pecha agora, queda sen asinar.
+No terminarlo	Non rematalo
+Se cerrará cuando esté terminado	Pecharase cando estea rematado
+Se cerrará cuando esté firmado	Pecharase cando estea asinado
+Empieza	Comeza
+Al acabar la presentación	Ao rematar a presentación
+Al pasar de diapositiva	Ao pasar de diapositiva
+Al pulsar sobre él	Ao premer nel
+Elige antes un audio o un vídeo	Escolle antes un son ou un vídeo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos ábrense no reprodutor do sistema, que decide cando parar e se repite.
+Ocultarlo durante la presentación	Ocultalo durante a presentación
+Repetir hasta que se pare	Repetir ata que se pare
+Reproducción del audio	Reprodución do son
+Reproducción del vídeo	Reprodución do vídeo
+Reproducción del audio o vídeo…	Reprodución do son ou vídeo…
+Se para	Para
+Se verá mientras solo empiece al pulsar sobre él.	Verase mentres só comece ao premer nel.
+Solo, al llegar a la diapositiva	Só, ao chegar á diapositiva
+Tras varias diapositivas	Tras varias diapositivas
+escribe cuántas diapositivas, con esta	escribe cantas diapositivas, contando esta
+Parar	Parar
+Reproducir	Reproducir
+Reproducir o parar	Reproducir ou parar
+Ordenar el campo…	Ordenar o campo…
+% de la columna	% da columna
+% de la fila	% da fila
+% del total	% do total
+Cuántos	Cantos
+El valor	O valor
+Escribe cuántos elementos quieres, de 1 en adelante	Escribe cantos elementos queres, de 1 en diante
+Los mayores	Os maiores
+Los menores	Os menores
+Mostrar como	Amosar como
+Opciones del valor	Opcións do valor
+Ordenar por	Ordenar por
+Ordenar un campo	Ordenar un campo
+Pon antes el campo en las filas o en las columnas	Pon antes o campo nas filas ou nas columnas
+Según	Segundo
+Su nombre	O seu nome
+Un campo ya se llama así: elige otro título	Un campo xa se chama así: escolle outro título
+Vacío: el de siempre	Baleiro: o de sempre
+Crear una presentación con el esquema	Crear unha presentación co esquema
+Enviar el esquema a RustyWriter	Enviar o esquema a RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	O documento non ten títulos: cada Título 1 é unha diapositiva, e os de debaixo e as listas, as súas viñetas
+Solo se han pasado las primeras {} diapositivas	Só se pasaron as primeiras {} diapositivas
+La presentación no tiene títulos ni viñetas que pasar	A presentación non ten títulos nin viñetas que pasar
+no hay dónde dejar el archivo	non hai onde deixar o ficheiro
+Eje vertical	Eixe vertical
+Etiquetas de datos	Etiquetas de datos
+Todo el gráfico	Toda a gráfica
+Título del eje horizontal	Título do eixe horizontal
+Título del eje secundario	Título do eixe secundario
+Título del eje vertical	Título do eixe vertical
+1 fórmula	1 fórmula
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A presentación pon en marcha demasiados vídeos ou sons pola súa conta: preme nos que falten
+RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice non executa macros: este botón non fai nada
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Ao arrastrar unha cela cun deles escríbense os seguintes.
+Ancho fijo	Largura fixa
+Buscar en todas las hojas (Alt+S)	Buscar en todas as follas (Alt+S)
+Columnas en las letras:	Columnas nas letras:
+Editar las listas…	Editar as listas…
+Hojas	Follas
+Listas para rellenar	Listas para encher
+Los días y los meses ya están. También sirven para ordenar.	Os días e os meses xa están. Tamén serven para ordenar.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Preme o título dunha columna para escoller o seu tipo. Co teclado, ← → e Espazo.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Preme entre dúas letras para poñer ou quitar unha columna, e o título para escoller o tipo.
+Una lista en cada línea, con sus textos separados por comas:	Unha lista en cada liña, cos textos separados por comas:
+Una lista necesita al menos dos textos: {}	Unha lista necesita polo menos dous textos: {}
+Estándar	Estándar
+Fecha (AMD)	Data (AMD)
+Fecha (DMA)	Data (DMA)
+Fecha (MDA)	Data (MDA)
+ese archivo está abierto en otra ventana	ese ficheiro está aberto noutra xanela
+Láser	Láser
+✓ Láser	✓ Láser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Arrastra sobre o que hai que censurar; Esc para rematar
+El texto de las imágenes no se busca: márcalo arrastrando	O texto das imaxes non se busca: márcao arrastrando
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Hai marcas de censura nun patrón: quítaas de aí e ponas nas páxinas
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	As zonas marcadas para censurar non tapan nada: o que hai debaixo vese e pódese copiar
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	O tapado aínda se le noutras liñas ou ligazóns: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Páxinas que van como imaxe, porque algo non se podía quitar con seguridade: {}
+Zona marcada para censurar: no tapa nada	Zona marcada para censurar: non tapa nada
+no se puede censurar	non se pode censurar
+Censurar	Censurar
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Exportar un PDF censurado, coas páxinas marcadas como imaxe…
+Marcar zonas arrastrando	Marcar zonas arrastrando
+Ese archivo está abierto: elige otro para el PDF censurado	Ese ficheiro está aberto: escolle outro para o PDF censurado
+En el archivo se ve y se puede copiar.	No ficheiro vese e pódese copiar.
+Enviar igualmente	Enviar igualmente
+Hay zonas marcadas para censurar	Hai zonas marcadas para censurar
+Cambiar…	Cambiar…
+Asignar	Asignar
+Cambiar los atajos de teclado	Cambiar os atallos de teclado
+Cambiar los atajos de teclado…	Cambiar os atallos de teclado…
+Como de fábrica	Restablecer
+Todos como de fábrica	Restablecer todos
+Esa tecla no puede ser un atajo	Esa tecla non pode ser un atallo
+Ese atajo no se puede quitar	Ese atallo non se pode quitar
+No caben más atajos propios	Non caben máis atallos propios
+Pulsa la combinación, o Esc para dejarlo	Preme a combinación, ou Esc para deixalo
+Pulsar otro atajo	Premer outro atallo
+{}: ahora es de «{}», que se quedará sin él	{}: agora é de «{}», que quedará sen el
+{}: está libre	{}: está libre
+Alt y una letra abre los menús: añade Ctrl	Alt e unha letra abre os menús: engade Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Con esa tecla fan falta Ctrl e Alt
+Hace falta Ctrl o una tecla de función	Fai falta Ctrl ou unha tecla de función
+Bandas	Bandas
+Cuadrícula clara	Grella clara
+Cuadrícula y encabezado	Grella e cabeceira
+Estilo de tabla	Estilo de táboa
+en el documento	no documento
+tecla::Izquierda	Esquerda
+tecla::Derecha	Dereita
+tecla::Inicio	Inicio
+tecla::Fin	Fin
+tecla::Retroceso	Retroceso
+tecla::Espacio	Espazo
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, co que escribas; Esc déixao.
+Aquí no se puede dibujar: empieza dentro de la página	Aquí non se pode debuxar: comeza dentro da páxina
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para unha gráfica, escolla columnas coas mesmas filas, ou filas coas mesmas columnas
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	a fonte {} do PDF non trae «{}»: esa liña escríbese con {}, que se lle parece
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	O orixinal non se cambia. Un PDF novo leva o que corrixiches; un debuxo ODG, ademais, pódese seguir editando.
+Guardar como ODG…	Gardar como ODG…
+{} corregido	{} corrixido
+¿Cómo quieres guardar este PDF?	Como queres gardar este PDF?
+Apellidos	Apelidos
+Código postal	Código postal
+Elegir archivo…	Escoller ficheiro…
+Insertar un campo…	Inserir un campo…
+País	País
+Provincia	Provincia
+Copiar la dirección del enlace	Copiar o enderezo da ligazón
+Insertar leyenda…	Inserir lenda…
+Color de fondo de la celda…	Cor de fondo da cela…
+Sombreado: otro color…	Sombreado: outra cor…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrástrao ao seu sitio e preme fóra del para comezar a usalo
+Barra de desplazamiento	Barra de desprazamento
+Botón de opción	Botón de opción
+Casilla de verificación	Caixa de verificación
+Celda vinculada	Cela vinculada
+Celdas de la lista	Celas da lista
+Control de número	Control de número
+Cuadro de grupo	Cadro de grupo
+Cuadro de lista	Cadro de lista
+Editar el control	Editar o control
+Editar el control…	Editar o control…
+Incremento	Incremento
+Incremento por página	Incremento por páxina
+La celda dice VERDADERO o FALSO.	A cela di VERDADEIRO ou FALSO.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	A cela di cal do grupo está escollida: 1, 2, 3…
+La celda dice el número.	A cela di o número.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	A cela di que liña da lista está escollida: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	A lista está baleira: as súas celas escóllense en Editar o control
+Opción	Opción
+Usar los controles con el teclado	Usar os controis co teclado
+vacía: ninguna	baleira: ningunha
+Insertar control	Inserir control
+Más…	Máis…
+Codificación: {}	Codificación: {}
+Fechas: {}	Datas: {}
+Hay fechas que parecen {} y se han quedado como texto	Hai datas que semellan {} e quedaron como texto
+Lo que has cambiado en la hoja se pierde.	O que cambiaches na folla pérdese.
+Puede haber acentos mal leídos	Pode haber acentos mal lidos
+Separador: {}	Separador: {}
+Todo está en una columna: puede que el separador sea otro	Todo está nunha columna: pode que o separador sexa outro
+Volver a leer	Volver ler
+¿Volver a leer «{}»?	Volver ler «{}»?
+Hay conceptos repetidos, cada uno en su porción.	Hai conceptos repetidos, cada un na súa porción.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Hai conceptos repetidos, cada un na súa porción: para sumalos, fai antes unha táboa dinámica (Datos)
+Súmalos antes con una tabla dinámica.	Súmaos antes cunha táboa dinámica.
+{}: escribe un número entre 1 y {}	{}: escribe un número entre 1 e {}
+No se puede volver a leer el archivo: {}	Non se pode volver ler o ficheiro: {}
+Insertar tabla a medida…	Inserir táboa a medida…
+Copiado como imagen	Copiado como imaxe
+Este objeto no se puede copiar	Este obxecto non se pode copiar
+Este objeto solo se puede copiar como imagen: no se ha cortado	Este obxecto só se pode copiar como imaxe: non se cortou
+1 imagen	1 imaxe
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Calquera poderá ler a copia. Un PDF protéxese co seu propio contrasinal na lapela Seguranza, ao exportalo.
+Cualquiera podrá leerlos.	Calquera poderá lelos.
+Proteger el tamaño	Protexer o tamaño
+Proteger la posición	Protexer a posición
+Posición y tamaño protegidos	Posición e tamaño protexidos
+Posición y tamaño sin proteger	Posición e tamaño sen protexer
+Quitar la protección de posición y tamaño	Quitar a protección de posición e tamaño
+Proteger posición y tamaño	Protexer posición e tamaño
+Campo calculado…	Campo calculado…
+Campo calculado	Campo calculado
+Cambiar la fórmula…	Cambiar a fórmula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	Calcúlase co que suman os outros campos en cada cela da táboa. Un nome con espazos pode ir entre comiñas simples.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} xa existe e é outra clase de ficheiro: non se sobrescribe. O documento vai primeiro e o resultado despois.
+Guía de uso	Guía de uso
+No hay ningún tema con esas palabras	Non hai ningún tema con esas palabras
+Cierra antes el cuadro que hay debajo	Pecha antes o cadro que hai debaixo
+Abre antes un documento de {}	Abre antes un documento de {}
+Ahora no se puede: haz antes lo que dicen los pasos	Agora non se pode: fai antes o que din os pasos
+Suprarrayado	Sobreliñado
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word non ten sobreliñado e non o amosará. En ODT vese tamén en LibreOffice.
+índice::Entrada	Entrada
+obra::Libro	Libro
+texto::Líneas	Liñas
+movimiento::Dirección	Dirección
+forma::Duplicar	Duplicar
+degradado::Radial	Radial
+menú::Líneas	Liñas
+forma::Combinar	Combinar
+vertical::Medio	Centro
+Enlazar con…	Ligar con…
+Quitar enlace	Quitar a ligazón
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Fai clic no cadro de texto baleiro onde seguirá o texto. Esc déixao.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Aí non hai ningún cadro. Fai clic nun baleiro ou preme Esc para deixalo.
+Borradores de correo…	Borradores de correo…
+Borradores de correo	Borradores de correo
+Adjunto, en DOCX	Adxunto, en DOCX
+Adjunto, en ODT	Adxunto, en ODT
+Adjunto, en PDF	Adxunto, en PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Borradores gardados en {}: {}. Non se enviou nada
+El documento va	O documento vai
+Elegir carpeta…	Escoller cartafol…
+En el texto del mensaje	No texto da mensaxe
+Escribe el asunto	Escribe o asunto
+Ese campo no tiene direcciones de correo en los registros elegidos	Ese campo non ten enderezos de correo nos rexistros escollidos
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	As imaxes, as cabeceiras e os pés só van se se adxunta.
+Nombre del adjunto	Nome do adxunto
+Poner un campo…	Poñer un campo…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice non envía nada: garda nun cartafol un borrador (.eml) para cada rexistro. Ábreos co teu programa de correo, repásaos e envíaos desde el.
+Sin dirección válida: {} (registros {})	Sen enderezo válido: {} (rexistros {})
+la carpeta ya tiene demasiados borradores de lo mismo	o cartafol xa ten demasiados borradores do mesmo
+Carpeta para los borradores	Cartafol para os borradores
+Hacer los borradores sin contraseña	Facer os borradores sen contrasinal
+Los borradores de correo quedarán sin contraseña	Os borradores de correo quedarán sen contrasinal
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	un documento mestre non se cambia: usa Gardar como para facer outro documento
+Capítulos con problemas: {}	Capítulos con problemas: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Capítulos que non se abren porque non están no cartafol do documento mestre: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	O documento mestre non se cambia: ao gardar faise outro documento, con todos os capítulos dentro
+Faltan capítulos: {}	Faltan capítulos: {}
+No se encuentra la carpeta del documento maestro.	Non se atopa o cartafol do documento mestre.
+Solo se abren los primeros {} capítulos	Só se abren os primeiros {} capítulos
+es otro documento maestro	é outro documento mestre
+los capítulos son demasiado grandes	os capítulos son demasiado grandes
+no se ha podido traer todo	non se puido traer todo
+solo se pide una sección de ese archivo	só se pide unha sección dese ficheiro
+tiene contraseña	ten contrasinal
+Texto emergente	Texto emerxente
+Modo quiosco	Modo quiosco
+Vuelve al principio sin uso (s)	Volve ao principio sen uso (s)
+escribe un tiempo entre 1 y {} segundos	escribe un tempo entre 1 e {} segundos
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	No modo quiosco non se cambia de diapositiva con clics nin teclas: só cos tempos e as ligazóns. Esc remata.
+Título 1	Título 1
+Título 2	Título 2
+Título 3	Título 3
+Título 4	Título 4
+Título 5	Título 5
+Título 6	Título 6
+Título {}	Título {}
+Índice {}	Índice {}
+estilo::Subtítulo	Subtítulo
+estilo::Cita	Cita
+estilo::Figura	Figura
+Cita destacada	Cita destacada
+Cuerpo del texto	Corpo do texto
+Sin espaciado	Sen espazado
+Párrafo de lista	Parágrafo de lista
+Texto de nota al pie	Texto de nota ao pé
+Texto de nota final	Texto de nota final
+Texto de comentario	Texto de comentario
+Referencia de comentario	Referencia de comentario
+Título de índice	Título de índice
+Texto en negrita	Texto en grosa
+Énfasis sutil	Énfase sutil
+Énfasis intenso	Énfase intensa
+Referencia sutil	Referencia sutil
+Referencia intensa	Referencia intensa
+Título del libro	Título do libro
+Fuente de párrafo predeterminada	Tipo de letra predeterminado do parágrafo
+Referencia de nota al pie	Referencia de nota ao pé
+Referencia de nota final	Referencia de nota final
+Texto de globo	Texto de globo
+Título (base)	Título (base)
+Contenido de la tabla	Contido da táboa
+Título de la tabla	Título da táboa
+Contenido del marco	Contido do marco
+Llamada de nota al pie	Áncora de nota ao pé
+Llamada de nota final	Áncora de nota final
+Caracteres de nota al pie	Caracteres de nota ao pé
+Caracteres de nota final	Caracteres de nota final
+Texto preformateado	Texto preformatado
+Diapositiva de título	Diapositiva de título
+Título y objetos	Título e contido
+Encabezado de sección	Cabeceira de sección
+Dos objetos	Dous contidos
+Solo el título	Só o título

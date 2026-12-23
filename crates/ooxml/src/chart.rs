@@ -1,16 +1,20 @@
 //! Reading DrawingML charts from the data stored in the file.
+use crate::light_sort::LightSort as _;
 use crate::format::Format;
 use crate::theme::{tint, Color, Theme};
 use crate::xml::Node;
 
 pub mod book;
+pub mod carry;
 pub mod data;
 pub mod edit;
+pub mod font;
 pub mod parts;
 pub mod preset;
 #[cfg(test)]
 mod tests;
 pub mod write;
+pub use font::Font;
 
 const MAX_POINTS: usize = 100_000;
 /// Values of all the series of a chart together, and how many series.
@@ -84,6 +88,7 @@ pub struct Labels {
     pub pos: Option<LabelPos>,
     pub format: Option<String>,
     pub separator: Option<String>,
+    pub font: Font,
 }
 impl Labels {
     pub fn any(&self) -> bool {
@@ -241,6 +246,11 @@ pub enum Ticks {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Axis {
     pub title: Option<String>,
+    pub title_font: Font,
+    /// That of the texts along it.
+    pub font: Font,
+    /// How many degrees those texts turn, to the left, from -90 to 90. `None`: as they fit.
+    pub turn: Option<f32>,
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub step: Option<f64>,
@@ -248,6 +258,8 @@ pub struct Axis {
     pub log: Option<f64>,
     pub reversed: bool,
     pub format: Option<String>,
+    /// `format` is only what its cells had when it was saved: it changes with them.
+    pub linked: bool,
     pub grid: bool,
     pub minor_grid: bool,
     pub grid_color: Option<Color>,
@@ -273,8 +285,10 @@ pub struct Chart {
     pub title_ref: Option<String>,
     /// The title was removed: the name of a single series is not used instead.
     pub no_title: bool,
+    pub title_font: Font,
     pub groups: Vec<Group>,
     pub legend: Option<Pos>,
+    pub legend_font: Font,
     /// Categories, or the horizontal numbers.
     pub x: Axis,
     pub y: Axis,
@@ -285,10 +299,8 @@ pub struct Chart {
     pub warnings: Vec<String>,
     /// Does not paint its white background.
     pub transparent: bool,
-    /// Text colour, if one was chosen.
-    pub text: Option<Color>,
-    /// Text size, in points.
-    pub size: Option<f32>,
+    /// That of all the texts that do not say theirs.
+    pub font: Font,
     /// Pivot table it shows, as `pivotSource` names it (`[Book]Sheet!Name`).
     pub pivot: Option<String>,
 }
@@ -419,7 +431,7 @@ fn index(n: &Node) -> Option<usize> {
     n.child("idx")?.num::<usize>("val").filter(|i| *i < MAX_POINTS)
 }
 
-fn labels(d: &Node) -> Option<Labels> {
+fn labels(d: &Node, theme: &Theme) -> Option<Labels> {
     if on(d, "delete") {
         return None;
     }
@@ -444,6 +456,7 @@ fn labels(d: &Node) -> Option<Labels> {
         },
         format: format.map(Into::into),
         separator: d.child("separator").map(|s| s.text.clone()).filter(|s| !s.is_empty() && s.len() < 20),
+        font: Font::of(d, theme),
     })
 }
 
@@ -515,12 +528,16 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
     let limit = |k: &str| s.and_then(|s| num(s, k));
     Axis {
         title: title(a.child("title")),
+        title_font: a.child("title").map(|t| Font::of(t, theme)).unwrap_or_default(),
+        font: Font::of(a, theme),
+        turn: a.path(&["txPr", "bodyPr"]).and_then(|b| b.num::<f32>("rot")).map(|r| -r / 60_000.).filter(|r| r.abs() <= 90.).map(|r| if r == 0. { 0. } else { r }),
         min: limit("min"),
         max: limit("max"),
         step: num(a, "majorUnit").filter(|v| *v > 0.),
         log: limit("logBase").map(|b| if (2. ..=1000.).contains(&b) { b } else { 10. }),
         reversed: s.and_then(|s| val(s, "orientation")) == Some("maxMin"),
         format: a.child("numFmt").and_then(|f| f.attr("formatCode")).map(Into::into),
+        linked: a.child("numFmt").is_some_and(|f| matches!(f.attr("sourceLinked"), Some("1" | "true")) && f.attr("formatCode").is_some_and(|c| c != "General")),
         grid: a.child("majorGridlines").is_some(),
         minor_grid: a.child("minorGridlines").is_some(),
         grid_color: a.path(&["majorGridlines", "spPr", "ln", "solidFill"]).and_then(|f| theme.color_dml(f)),
@@ -559,10 +576,10 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
     let mut g = Chart { colors: theme.colors[4..10].to_vec(), ..Default::default() };
     g.transparent = n.child("spPr").is_some_and(|s| s.child("noFill").is_some());
     g.pivot = n.path(&["pivotSource", "name"]).map(|x| x.text.trim().to_string()).filter(|x| !x.is_empty());
-    if let Some(r) = n.child("txPr").and_then(|t| t.find("defRPr")) {
-        g.text = r.child("solidFill").and_then(|f| theme.color_dml(f));
-        g.size = r.num::<f32>("sz").filter(|s| s.is_finite()).map(|s| (s / 100.).clamp(4., 60.));
-    }
+    g.font = Font::of(n, theme);
+    // Lines that do not say it are smooth, except in the files of Office 2007 and those that
+    // imitate them, which do not talk about the corners of the frame either.
+    let curved = n.child("roundedCorners").is_some();
     let Some(c) = n.child("chart") else {
         g.warnings.push("gráfico de un tipo no compatible".into());
         return g;
@@ -576,6 +593,8 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         Some("b") => Pos::Bottom,
         _ => Pos::Right,
     });
+    let font = |k: &str| c.child(k).map(|e| Font::of(e, theme)).unwrap_or_default();
+    (g.title_font, g.legend_font) = (font("title"), font("legend"));
     g.blanks = match val(c, "dispBlanksAs") {
         Some("zero") => Blanks::Zero,
         Some("span") => Blanks::Span,
@@ -646,7 +665,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                 }
             }
         }
-        let group_labels = h.child("dLbls").and_then(labels);
+        let group_labels = h.child("dLbls").and_then(|d| labels(d, theme));
         for s in h.all_items("ser") {
             if count >= MAX_SERIES || left == 0 {
                 break;
@@ -681,12 +700,12 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                     .collect(),
                 values,
                 sizes: s.child("bubbleSize").map(numbers).unwrap_or_default().into_iter().map(|v| v.unwrap_or(0.)).collect(),
-                labels: s.child("dLbls").map_or_else(|| group_labels.clone(), labels).unwrap_or_default(),
-                point_labels: s.child("dLbls").into_iter().flat_map(|d| d.all_items("dLbl")).filter_map(|d| Some((index(d)?, labels(d)))).collect(),
+                labels: s.child("dLbls").map_or_else(|| group_labels.clone(), |d| labels(d, theme)).unwrap_or_default(),
+                point_labels: s.child("dLbls").into_iter().flat_map(|d| d.all_items("dLbl")).filter_map(|d| Some((index(d)?, labels(d, theme)))).collect(),
                 line: ln.is_none_or(|l| l.child("noFill").is_none()),
                 width: ln.and_then(|l| l.num::<f32>("w")).filter(|w| *w > 0. && *w < 2e7).map(|w| w / 12_700.),
                 dashed: ln.and_then(|l| crate::chart::val(l, "prstDash")).is_some_and(|d| d != "solid"),
-                smooth: on(s, "smooth"),
+                smooth: s.child("smooth").map_or(curved, Node::active) && matches!(kind, Kind::Lines | Kind::Dispersion),
                 // Without a colour: that of the series.
                 marker: s.child("marker").map(|m| marker(m, theme)).map(|m| Marker { color: m.color.filter(|c| color != Some(*c)), ..m }),
                 explosion: num(s, "explosion").map_or(0, |v| v.clamp(0., 400.) as u32),
@@ -709,7 +728,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         }
         g.groups.push(q);
     }
-    g.warnings.sort_unstable();
+    g.warnings.light_sort();
     g.warnings.dedup();
     g
 }

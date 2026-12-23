@@ -3,6 +3,7 @@
 //! lately on top), any size, and any colour as `#RRGGBB`, `r, g, b` or from the spectrum.
 //!
 //! The installed fonts are read in another thread the first time a list of fonts opens.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::settings;
 use std::collections::HashMap;
@@ -27,6 +28,8 @@ pub(super) enum Target {
     Form(u8),
     /// Font and size of new documents, in Preferences.
     Preference,
+    /// The background of the chosen cells of a table in a document.
+    Cells,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Op {
@@ -202,7 +205,7 @@ impl Picker {
                         Row::Font(f, _) => rank(&f.to_lowercase(), &typed).map(|k| (k, r)),
                         _ => None,
                     }).collect();
-                    v.sort_by_key(|x| x.0);
+                    v.light_sort_by_key(|x| x.0);
                     self.rows.extend(v.into_iter().map(|x| x.1));
                 } else {
                     let installed = |f: &str| all.iter().any(|r| matches!(r, Row::Font(x, true) if x.eq_ignore_ascii_case(f)));
@@ -256,6 +259,12 @@ impl Picker {
     }
 }
 
+impl State {
+    /// Where what is open drops down from: below its button.
+    pub(super) fn below(&self) -> Option<(f32, f32)> {
+        self.open.as_ref().map(|p| (p.at[0], p.at[1] + p.at[3] + 1.))
+    }
+}
 impl App {
     /// Opens it for the command of a button of the format bar (or a menu entry in its place).
     pub(super) fn pick_for_command(&mut self, a: Action) {
@@ -395,6 +404,7 @@ impl App {
             }
             Target::Dialog(i) => self.dialog_picked(i, &text),
             Target::Form(i) => self.form_picked(i, &text),
+            Target::Cells => {}
             Target::Preference => match r {
                 Row::Font(f, _) => self.pick_preference(Some(f), None),
                 Row::Size(v) => self.pick_preference(None, Some(v)),
@@ -412,7 +422,7 @@ impl App {
     /// Whether a click goes on; one on anything that is not the list closes it.
     pub(super) fn picker_press(&mut self, a: Option<Action>) {
         if !matches!(a, Some(Action::Picker(_) | Action::TextField(FieldId::Picker))) {
-            if let Some(Action::Color(_, Some(c)) | Action::Dialog(dialog::Act::Color(_, Some(c)))) = a.filter(|_| self.picker.open.is_some()) {
+            if let Some(Action::Color(_, Some(c)) | Action::Dialog(dialog::Act::Color(_, Some(c))) | Action::WriterLayout(writer_layout::Am::Shade(Some(c)))) = a.filter(|_| self.picker.open.is_some()) {
                 self.used_color(c);
             }
             self.picker.open = None;
@@ -481,7 +491,7 @@ impl App {
     }
     fn picker_field(&mut self, o: &mut Vec<Command>, p: &Picker, c: Rect, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-        o.extend(render::frame(c[0], c[1], c[2], c[3], if p.wrong { 2. } else { 1. }, if p.wrong { 0xC0392B } else { t.accent }));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], if p.wrong { 2. } else { 1. }, if p.wrong { self.wrong_color() } else { t.accent }));
         let face = self.fonts.find("Carlito", false, false);
         let e = self.paint_field(o, &p.field, [c[0] + 7., c[1] + 1., c[2] - 14., c[3] - 2.], &face, SIZE, t.text, t);
         self.drawn_fields.push((FieldId::Picker, e));
@@ -607,6 +617,7 @@ fn color_action(target: Target, fill: bool, c: Option<u32>) -> Action {
     match target {
         Target::Dialog(i) => Action::Dialog(dialog::Act::Color(i, c)),
         Target::Form(i) => Action::WriterLayout(writer_layout::Am::Color(i, c)),
+        Target::Cells => Action::WriterLayout(writer_layout::Am::Shade(c)),
         Target::Command | Target::Preference => Action::Color(fill, c),
     }
 }
@@ -681,6 +692,25 @@ mod tests {
         fonts(&mut b);
         b.key(Key::Esc, false);
         assert!(b.app.picker.open.is_none() && current(&mut b).0 == "Caladea");
+    }
+    #[test]
+    fn with_a_list_open_another_button_works_at_once() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        let mut press = |a: Action| {
+            b.action(a);
+            (b.app.picker.open.is_some(), b.app.menu.is_some(), b.app.appearance().unwrap().bold)
+        };
+        assert_eq!(press(Action::MenuColor(false)), (true, false, false));
+        assert_eq!(press(Action::Bold), (false, false, true));
+        // From one list to another, and its own button closes it.
+        assert_eq!(press(Action::MenuColor(false)), (true, false, true));
+        assert_eq!(press(Action::LineSpacingMenu), (false, true, true));
+        assert_eq!(press(Action::MenuColor(false)), (true, false, true));
+        assert_eq!(press(Action::MenuColor(false)), (false, false, true));
+        assert_eq!(press(Action::LineSpacingMenu), (false, true, true));
+        assert_eq!(press(Action::LineSpacingMenu), (false, false, true));
     }
     #[test]
     fn any_size_and_color() {

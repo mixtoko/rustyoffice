@@ -1,4 +1,5 @@
 //! Sets of rectangles: what is left of a selection made of several ranges.
+use ooxml::light_sort::LightSort as _;
 use crate::Range;
 pub use crate::validation::subtract;
 
@@ -33,7 +34,7 @@ pub fn bounds(v: &[Range]) -> Option<Range> {
 /// Rows (or columns) of the ranges as sorted spans that do not touch.
 pub fn spans(v: &[Range], rows: bool) -> Vec<(u32, u32)> {
     let mut s: Vec<(u32, u32)> = v.iter().map(|r| if rows { (r.f0, r.f1) } else { (r.c0, r.c1) }).collect();
-    s.sort_unstable();
+    s.light_sort();
     let mut o: Vec<(u32, u32)> = vec![];
     for (a, b) in s {
         match o.last_mut() {
@@ -53,7 +54,7 @@ pub fn stacking(v: &[Range]) -> Option<(bool, Vec<Range>)> {
         return None;
     }
     let mut v = disjoint(v);
-    v.sort_by_key(|r| if down { r.f0 } else { r.c0 });
+    v.light_sort_by_key(|r| if down { r.f0 } else { r.c0 });
     Some((down, v))
 }
 

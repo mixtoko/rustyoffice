@@ -1,7 +1,7 @@
 //! Interface language. The source strings are Spanish; the other languages come from
 //! `i18n/<lang>.tsv` (`Spanish<TAB>translation`), looked up when a string is drawn.
-//! English is `en.tsv`, kept as text; the rest are packed by `build.rs` (translations only,
-//! deflated) and only the one in use is unpacked, on the first string drawn.
+//! `build.rs` packs them: a number for each Spanish key, the English texts as they are and the
+//! rest deflated; only the one in use is unpacked, on the first string drawn.
 //! A key a table lacks falls back to English, then to the Spanish key.
 //!
 //! Only interface chrome goes through [`tr`]: document text, cell values, file
@@ -13,9 +13,7 @@
 //! the first system language RustyOffice has (LANGUAGE, LC_ALL, LC_MESSAGES, LANG on Unix;
 //! the user's interface languages on Windows; AppleLanguages on macOS), English otherwise.
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::fmt::Display;
-use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::OnceLock;
 
@@ -123,9 +121,10 @@ pub fn engine_language() -> ooxml::regional::Language {
         Lang::Pt => Language::Pt,
         Lang::PtBr => Language::PtBr,
         Lang::Ca => Language::Ca,
-        // No function help of their own: the one their locale's formulas use.
-        Lang::Gl | Lang::Eu => Language::Es,
-        Lang::Nl | Lang::Pl => Language::En,
+        Lang::Gl => Language::Gl,
+        Lang::Eu => Language::Eu,
+        Lang::Nl => Language::Nl,
+        Lang::Pl => Language::Pl,
     }
 }
 
@@ -224,94 +223,70 @@ pub(crate) fn from_system() -> Option<String> {
     system_languages().into_iter().next()
 }
 
-/// FNV-1a: the keys are short and few, and std's SipHash costs more than the lookup.
-#[derive(Default)]
-struct Fnv(u64);
-impl Hasher for Fnv {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, b: &[u8]) {
-        let mut h = if self.0 == 0 { 0xcbf2_9ce4_8422_2325 } else { self.0 };
-        for x in b {
-            h = (h ^ *x as u64).wrapping_mul(0x100_0000_01b3);
-        }
-        self.0 = h;
-    }
-}
-type Table = HashMap<Cow<'static, str>, Cow<'static, str>, BuildHasherDefault<Fnv>>;
-
-const EN_SOURCE: &str = include_str!("../i18n/en.tsv");
-/// Warnings and errors of the other crates, which write them in Spanish.
-const EN_ENGINE: &str = include_str!("../i18n/engine/en.tsv");
-// The packed tables made by build.rs: `PACKED: &[(code, deflated lines)]`.
+include!("lang_key.rs");
+// Made by build.rs: how many entries there are, and `PACKED: &[(code, deflated texts)]`.
 include!(concat!(env!("OUT_DIR"), "/i18n_tables.rs"));
+const EN: &str = include_str!(concat!(env!("OUT_DIR"), "/i18n-en.txt"));
+/// Where each group of keys starts (one more at the end), the tag of each key, and its entry.
+const KEYS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/i18n_keys.bin"));
+const TAGS: usize = 2 * ((1 << GROUP_BITS) + 1);
+const LINES: usize = TAGS + 4 * ENTRIES;
 
-/// `\n`, `\t` and `\\` escapes, so a line of the table holds any string.
-fn unescape(s: &'static str) -> Cow<'static, str> {
-    if !s.contains('\\') {
-        return Cow::Borrowed(s);
-    }
-    let mut r = String::with_capacity(s.len());
-    let mut c = s.chars();
-    while let Some(x) = c.next() {
-        if x != '\\' {
-            r.push(x);
-            continue;
-        }
-        match c.next() {
-            Some('n') => r.push('\n'),
-            Some('t') => r.push('\t'),
-            Some(o) => r.push(o),
-            None => r.push('\\'),
-        }
-    }
-    Cow::Owned(r)
+/// The entry of a Spanish text (in one or several pieces), if the tables have it. Told by its
+/// number alone: that another text takes its place is less likely than one in a billion.
+fn entry(key: &[&str]) -> Option<usize> {
+    let u16_at = |i: usize| u16::from_le_bytes([KEYS[i], KEYS[i + 1]]) as usize;
+    let (group, tag) = group_and_tag(key_hash(key));
+    let tag = tag.to_le_bytes();
+    (u16_at(2 * group)..u16_at(2 * group + 2)).find(|i| KEYS[TAGS + 4 * i..][..4] == tag).map(|i| u16_at(LINES + 2 * i))
 }
 
-/// Lines of a table: `(Spanish, English, line number)`, without comments or blanks.
-fn entries(font: &'static str) -> impl Iterator<Item = (&'static str, &'static str, usize)> {
-    font.lines().enumerate().filter(|(_, l)| !l.is_empty() && !l.starts_with('#')).map(|(i, l)| {
-        let (es, en) = l.split_once('\t').unwrap_or((l, ""));
-        (es, en, i + 1)
-    })
+/// Whether the tables have this Spanish text, with its context if it says one.
+#[cfg(test)]
+pub(crate) fn is_known(key: &str) -> bool {
+    entry(&[key]).is_some()
 }
 
-/// The translations of a packed table, one line per entry of `en.tsv` (empty: none).
-/// Inflated once and kept for the life of the program, as the table borrows from it.
-fn unpack(packed: &[(&str, &[u8])], code: &str) -> Vec<&'static str> {
+/// The texts of a language, one per entry, with where each one ends.
+struct Texts {
+    all: Cow<'static, str>,
+    ends: Vec<u32>,
+}
+impl Texts {
+    fn new(all: Cow<'static, str>) -> Texts {
+        let mut ends = Vec::with_capacity(ENTRIES);
+        ends.extend(memchr::memchr_iter(0, all.as_bytes()).map(|i| i as u32));
+        Texts { all, ends }
+    }
+    fn get(&self, i: usize) -> Option<&str> {
+        let start = if i == 0 { 0 } else { *self.ends.get(i - 1)? as usize + 1 };
+        self.all.get(start..*self.ends.get(i)? as usize).filter(|s| !s.is_empty())
+    }
+    fn unpack(code: &str) -> Option<Texts> {
+        Some(Texts::new(Cow::Owned(inflate(PACKED.iter().find(|p| p.0 == code)?.1)?)))
+    }
+}
+pub(crate) fn inflate(z: &[u8]) -> Option<String> {
     use std::io::Read;
-    let Some((_, z)) = packed.iter().find(|p| p.0 == code) else { return vec![] };
     let mut s = String::with_capacity(z.len() * 4);
-    if flate2::read::DeflateDecoder::new(*z).take(4 << 20).read_to_string(&mut s).is_err() {
-        return vec![];
-    }
-    let s: &'static str = Box::leak(s.into_boxed_str());
-    s.split('\n').collect()
+    flate2::read::DeflateDecoder::new(z).take(4 << 20).read_to_string(&mut s).ok()?;
+    Some(s)
 }
 
-/// The table of a language other than Spanish, built on first use: its own translations over
-/// the regional base (pt for pt-BR), over English.
+/// The texts of a language other than Spanish, and the ones for what those lack (pt for pt-BR).
+struct Table(Texts, Option<Texts>);
+impl Table {
+    fn get(&self, key: &[&str]) -> Option<&str> {
+        let i = entry(key)?;
+        self.0.get(i).or_else(|| self.1.as_ref()?.get(i))
+    }
+}
+/// The table of a language other than Spanish, unpacked on first use and kept.
 fn table(l: Lang) -> &'static Table {
     static T: [OnceLock<Table>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
     T[l as usize].get_or_init(|| {
-        let mut t = Table::default();
-        t.reserve(3200);
-        // The interface goes last: its wording wins if a key is in both.
-        for (source, packed) in [(EN_ENGINE, PACKED_ENGINE), (EN_SOURCE, PACKED)] {
-            let layers: Vec<Vec<&'static str>> = match l {
-                Lang::Es | Lang::En => vec![],
-                Lang::PtBr => vec![unpack(packed, "pt"), unpack(packed, "pt-BR")],
-                l => vec![unpack(packed, l.code())],
-            };
-            for (i, (es, en, _)) in entries(source).enumerate() {
-                let v = layers.iter().rev().filter_map(|x| x.get(i).copied()).find(|x| !x.is_empty()).unwrap_or(en);
-                if !v.is_empty() {
-                    t.insert(unescape(es), unescape(v));
-                }
-            }
-        }
-        t
+        let base = if l == Lang::PtBr { Texts::unpack("pt") } else { None };
+        Table(Texts::unpack(l.code()).unwrap_or_else(|| Texts::new(Cow::Borrowed(EN))), base)
     })
 }
 
@@ -352,10 +327,7 @@ pub fn in_language(l: Lang, s: &str) -> &str {
 }
 #[inline(never)]
 fn translate(l: Lang, s: &str) -> &str {
-    match table(l).get(s) {
-        Some(en) => en,
-        None => s,
-    }
+    table(l).get(&[s]).unwrap_or(s)
 }
 
 /// A finished warning or error of any crate in the current language. Fixed texts are in the
@@ -369,15 +341,17 @@ pub fn message(s: &str) -> Cow<'_, str> {
     }
 }
 fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
-    static TEMPLATES: OnceLock<Vec<Cow<'static, str>>> = OnceLock::new();
-    if let Some(v) = table(l).get(s) {
+    // The Spanish messages with data inside, a zero after each one.
+    static TEMPLATES: OnceLock<String> = OnceLock::new();
+    if let Some(v) = table(l).get(&[s]) {
         return Cow::Borrowed(v);
     }
     if depth > 3 || s.len() > 2000 {
         return Cow::Borrowed(s);
     }
-    let mut found: Option<(&Cow<str>, Vec<&str>)> = None;
-    for t in TEMPLATES.get_or_init(|| entries(EN_ENGINE).filter(|e| e.0.contains("{}")).map(|e| unescape(e.0)).collect()) {
+    let mut found: Option<(&str, Vec<&str>)> = None;
+    let all = TEMPLATES.get_or_init(|| inflate(include_bytes!(concat!(env!("OUT_DIR"), "/i18n_templates.z"))).unwrap_or_default());
+    for t in all.split_terminator('\0') {
         // The one with most text of its own is the one that made the message.
         if found.as_ref().is_none_or(|f| f.0.len() < t.len()) {
             if let Some(v) = captures(t, s) {
@@ -445,14 +419,22 @@ pub fn trc<'a>(context: &str, s: &'a str) -> &'a str {
     if l == Lang::Es {
         return s;
     }
-    let mut k = String::with_capacity(context.len() + 2 + s.len());
-    k.push_str(context);
-    k.push_str("::");
-    k.push_str(s);
-    match table(l).get(k.as_str()) {
-        Some(en) => en,
-        None => translate(l, s),
+    table(l).get(&[context, "::", s]).unwrap_or_else(|| translate(l, s))
+}
+
+/// A style of a text, from the name `document` gives it: those of Word and LibreOffice have one in
+/// each language and those of the user (`own`) stay as they are. Only what is shown: the file
+/// keeps the name it had.
+pub fn style_name(name: &str, own: bool) -> String {
+    if own {
+        return name.into();
     }
+    for t in ["Título {}", "Índice {}"] {
+        if let Some(n) = name.strip_prefix(&t[..t.len() - 2]).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+            return tr(t).replace("{}", n);
+        }
+    }
+    trc("estilo", name).into()
 }
 
 /// Fills `{}` in order (or `{0}`, `{1}`... to reorder) with `args`; `{{` and `}}` are braces.
@@ -523,6 +505,20 @@ pub fn take_drawn() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
+
+    const EN_SOURCE: &str = include_str!("../i18n/en.tsv");
+    const EN_ENGINE: &str = include_str!("../i18n/engine/en.tsv");
+    fn unescape(s: &str) -> String {
+        s.replace("\\\\", "\0").replace("\\n", "\n").replace("\\t", "\t").replace('\0', "\\")
+    }
+    /// Lines of a table: `(Spanish, translation, line number)`, without comments or blanks.
+    fn entries(s: &str) -> impl Iterator<Item = (&str, &str, usize)> {
+        s.lines().enumerate().filter(|(_, l)| !l.is_empty() && !l.starts_with('#')).map(|(i, l)| {
+            let (es, tr) = l.split_once('\t').unwrap_or((l, ""));
+            (es, tr, i + 1)
+        })
+    }
 
     #[test]
     fn spanish_returns_same() {
@@ -589,7 +585,7 @@ mod tests {
         for l in Lang::ALL.into_iter().filter(|l| !matches!(l, Lang::Es | Lang::En)) {
             for (es, _, n) in entries(EN_ENGINE) {
                 let key = unescape(es);
-                let tr = table(l).get(&*key).unwrap_or_else(|| panic!("{} lacks engine/en.tsv line {n}", l.code()));
+                let tr = table(l).get(&[&key]).unwrap_or_else(|| panic!("{} lacks engine/en.tsv line {n}", l.code()));
                 assert_eq!(key.matches("{}").count(), tr.matches("{}").count(), "{} engine/en.tsv line {n}", l.code());
             }
         }
@@ -668,9 +664,8 @@ mod tests {
         let mut failures = vec![];
         for l in Lang::ALL.into_iter().filter(|l| !matches!(l, Lang::Es | Lang::En)) {
             let text = std::fs::read_to_string(format!("{dir}/{}.tsv", l.code())).unwrap();
-            let text: &'static str = Box::leak(text.into_boxed_str());
             let mut seen = HashMap::new();
-            for (es, tr, n) in entries(text) {
+            for (es, tr, n) in entries(&text) {
                 let at = format!("{}.tsv line {n}", l.code());
                 if !keys.contains(&es) {
                     failures.push(format!("{at}: not in en.tsv"));
@@ -691,12 +686,10 @@ mod tests {
             if l != Lang::PtBr && seen.len() != keys.len() {
                 failures.push(format!("{}.tsv: {} of {} entries", l.code(), seen.len(), keys.len()));
             }
-            let packed = unpack(PACKED, l.code());
-            assert_eq!(packed.len(), keys.len(), "{l:?}");
-            for (k, p) in keys.iter().zip(&packed) {
-                let want = entries(text).find(|e| e.0 == *k).map_or("", |e| e.1);
-                if *p != want {
-                    failures.push(format!("{}: packed copy differs for {k}", l.code()));
+            for (k, _, n) in entries(EN_SOURCE) {
+                let want = entries(&text).find(|e| e.0 == k).map(|e| unescape(e.1));
+                if want.is_some() && table(l).0.get(entry(&[&unescape(k)]).unwrap()) != want.as_deref() {
+                    failures.push(format!("{}: packed copy differs for en.tsv line {n}", l.code()));
                 }
             }
         }
@@ -707,7 +700,7 @@ mod tests {
     #[test]
     fn table_load_cost() {
         let t = testdir::CpuTimer::start();
-        let n = table(Lang::De).len();
+        let n = table(Lang::De).0.ends.len();
         let took = t.elapsed();
         eprintln!("German table: {n} entries in {took:?}");
         assert!(n >= entries(EN_SOURCE).count() - 5);
@@ -716,10 +709,27 @@ mod tests {
         }
     }
 
+    /// Every key is found by its number, and no text of another kind is.
+    #[test]
+    fn keys_by_number() {
+        let mut keys: Vec<String> = entries(EN_ENGINE).chain(entries(EN_SOURCE)).map(|e| unescape(e.0)).collect();
+        let mut found: Vec<usize> = keys.iter().map(|k| entry(&[k]).unwrap_or_else(|| panic!("{k}"))).collect();
+        keys.sort();
+        keys.dedup();
+        found.sort();
+        found.dedup();
+        assert_eq!((found.len(), keys.len()), (ENTRIES, ENTRIES));
+        assert_eq!(entry(&["papel", "::", "Horizontal"]), entry(&["papel::Horizontal"]));
+        for i in 0..200_000u32 {
+            assert_eq!(entry(&["celda ", &i.to_string()]), None);
+        }
+        assert_eq!((entry(&[]), entry(&[""])), (None, None));
+    }
+
     /// The table must load cleanly: no duplicates, no empty side, same placeholders.
     #[test]
     fn table_without_duplicates_or_gaps() {
-        let mut seen: HashMap<Cow<str>, usize> = HashMap::new();
+        let mut seen: HashMap<String, usize> = HashMap::new();
         let mut failures = vec![];
         for (es, en, n) in entries(EN_SOURCE) {
             if es.trim().is_empty() || en.trim().is_empty() {

@@ -9,6 +9,12 @@ pub(in crate::ui) struct MediaCache {
     key: Option<(usize, u64)>,
     clips: Vec<MediaClip>,
 }
+impl MediaCache {
+    /// Whether that shape is one of the clips last seen, on that slide.
+    pub(super) fn has(&self, slide: usize, shape: u32) -> bool {
+        self.key.is_some_and(|k| k.0 == slide) && self.clips.iter().any(|c| c.shape == shape)
+    }
+}
 
 /// A round play mark of radius `r` centred on `(cx, cy)`.
 pub(in crate::ui) fn play_mark(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, video: bool) {
@@ -28,7 +34,7 @@ pub(in crate::ui) fn play_mark(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, v
 }
 /// Radius of the mark for a clip of that size on screen.
 pub(in crate::ui) fn mark_radius(w: f32, h: f32) -> f32 {
-    (w.min(h) * 0.18).clamp(8., 36.)
+    (w.min(h) * 0.18).max(8.)
 }
 
 impl SlidesView {

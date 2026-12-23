@@ -1,5 +1,6 @@
 //! Sorting with the options of the Sort dialog: case sensitive, natural order (`item 2` before
 //! `item 10`), a custom order (weekdays, months) and left to right (sorting columns).
+use ooxml::light_sort::LightSort;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::{compare, cell_value, Value};
 use crate::{functions, Workbook, Range};
@@ -112,7 +113,7 @@ impl Editor {
         let sites: Vec<u32> = (a0..=a1).filter(|x| o.columns || !h.filtered(*x)).collect();
         let value = |x: u32, k: u32| if o.columns { cell_value(l, h, k, x) } else { cell_value(l, h, x, k) };
         let mut lines: Vec<(u32, Vec<Value>)> = sites.iter().map(|&x| (x, keys.iter().map(|k| value(x, k.0)).collect())).collect();
-        lines.sort_by(|a, b| {
+        lines.light_sort_by(|a, b| {
             for (k, (_, desc)) in keys.iter().enumerate() {
                 let c = compare_with(&a.1[k], &b.1[k], &o);
                 let empty = matches!(a.1[k], Value::Empty) || matches!(b.1[k], Value::Empty);

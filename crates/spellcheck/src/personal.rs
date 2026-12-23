@@ -48,30 +48,75 @@ impl Personal {
     /// Adds and saves in one go: either the whole new file is there or the old one stays.
     pub fn add(&mut self, w: &str) -> Result<(), String> {
         let w = w.trim();
-        if w.is_empty() || w.contains(['\n', '\r']) || w.len() > crate::MAX_WORD {
+        if w.is_empty() || w.starts_with('#') || w.contains(['\n', '\r']) || w.len() > crate::MAX_WORD {
             return Err("esa palabra no se puede añadir".into());
         }
         self.words.insert(w.to_string());
-        let Some(path) = self.path.clone() else { return Ok(()) };
-        // In case another window added something in the meantime.
-        let mut every: Vec<String> = read(&path).into_iter().chain(self.words.iter().cloned()).collect();
-        every.sort_unstable();
-        every.dedup();
-        let mut text = every.join("\n");
-        text.push('\n');
-        write(&path, text.as_bytes()).map_err(|e| format!("no se ha podido guardar el diccionario personal: {e}"))?;
-        self.words = every.into_iter().collect();
+        self.change(|b| {
+            if words_of(b).any(|x| x == w) {
+                return;
+            }
+            if b.last().is_some_and(|c| *c != b'\n') {
+                b.push(b'\n');
+            }
+            b.extend_from_slice(w.as_bytes());
+            b.push(b'\n');
+        })
+    }
+    /// Takes a word out and saves, in one go too.
+    pub fn remove(&mut self, w: &str) -> Result<(), String> {
+        self.change(|b| *b = b.split_inclusive(|c| *c == b'\n').filter(|l| word(l).as_deref() != Some(w)).flatten().copied().collect())?;
+        self.words.remove(w);
+        Ok(())
+    }
+    /// All of them, in alphabetical order.
+    pub fn words(&self) -> Vec<String> {
+        let mut v: Vec<(String, &String)> = self.words.iter().map(|w| (w.to_lowercase(), w)).collect();
+        v.sort_unstable();
+        v.into_iter().map(|x| x.1.clone()).collect()
+    }
+    /// Changes the file as it is now: another window may have added or taken out words, and
+    /// comments and lines that are not understood stay. One that cannot be read is not touched.
+    fn change(&mut self, f: impl FnOnce(&mut Vec<u8>)) -> Result<(), String> {
+        let Some(path) = &self.path else { return Ok(()) };
+        let mut b = bytes(path).map_err(|_| "no se ha podido leer el diccionario personal")?;
+        let before = b.clone();
+        f(&mut b);
+        if b.len() as u64 > MAX_BYTES {
+            return Err("el diccionario personal está lleno".into());
+        }
+        if b != before {
+            write(path, &b).map_err(|e| format!("no se ha podido guardar el diccionario personal: {e}"))?;
+        }
+        self.words = words_of(&b).collect();
         Ok(())
     }
 }
 
+/// The whole file; empty if there is none.
+fn bytes(r: &PathBuf) -> std::io::Result<Vec<u8>> {
+    use std::io::{Error, ErrorKind, Read};
+    let f = match std::fs::metadata(r) {
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) => return Err(e),
+        Ok(m) if !m.is_file() => return Err(Error::from(ErrorKind::InvalidInput)),
+        Ok(_) => std::fs::File::open(r)?,
+    };
+    let mut b = vec![];
+    f.take(MAX_BYTES + 1).read_to_end(&mut b)?;
+    if b.len() as u64 > MAX_BYTES { Err(Error::from(ErrorKind::InvalidData)) } else { Ok(b) }
+}
+/// The word of a line, if it has one.
+fn word(l: &[u8]) -> Option<String> {
+    let l = String::from_utf8_lossy(l);
+    let l = l.trim();
+    (!l.is_empty() && !l.starts_with('#') && l.len() <= crate::MAX_WORD).then(|| l.to_string())
+}
+fn words_of(b: &[u8]) -> impl Iterator<Item = String> + '_ {
+    b.split(|c| *c == b'\n').filter_map(word)
+}
 fn read(r: &PathBuf) -> HashSet<String> {
-    let Ok(m) = std::fs::metadata(r) else { return HashSet::new() };
-    if m.len() > MAX_BYTES {
-        return HashSet::new();
-    }
-    let b = std::fs::read(r).unwrap_or_default();
-    String::from_utf8_lossy(&b).lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#') && l.len() <= crate::MAX_WORD).map(String::from).collect()
+    bytes(r).map(|b| words_of(&b).collect()).unwrap_or_default()
 }
 
 fn write(path: &PathBuf, b: &[u8]) -> std::io::Result<()> {

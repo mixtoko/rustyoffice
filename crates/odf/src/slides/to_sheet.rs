@@ -1,0 +1,98 @@
+//! Shapes of a slide or a drawing for a workbook, over its cells.
+use super::model::*;
+use super::to_writer::{fits, seen};
+use super::write_pptx::in_sheet::{self, Target};
+use super::{read_pptx, Zip};
+
+pub enum Reference {
+    /// Its extension and its bytes.
+    Picture(String, Vec<u8>),
+    Link(String),
+}
+/// Shapes ready to go over the cells: one, or a group with all of them.
+pub struct ForSheet {
+    /// With the prefixes `xdr`, `a` and `r`, that nothing in it declares.
+    pub xml: String,
+    pub references: Vec<(String, Reference)>,
+    /// In EMU.
+    pub size: (Emu, Emu),
+}
+
+/// What there is on the first page of a PPTX. An error when something in it would be lost (a
+/// table, a chart, a video), or when it is only a picture.
+pub fn for_sheet(ooxml: &[u8]) -> Result<ForSheet, String> {
+    let lost = || "las formas copiadas usan algo que no se puede pegar aquí".to_string();
+    let mut z = Zip::from_bytes(ooxml)?;
+    let mut p = read_pptx::read(&mut z)?;
+    let mut v = std::mem::take(&mut p.slides.first_mut().ok_or_else(lost)?.shapes);
+    if !p.warnings.is_empty() || v.is_empty() || !v.iter().all(fits) || matches!(&v[..], [Shape { kind: Kind::Image { .. }, .. }]) {
+        return Err(lost());
+    }
+    let mut shape = if v.len() == 1 {
+        v.remove(0)
+    } else {
+        let b = seen(&v);
+        let mut g = Shape::fresh(Kind::Group(v));
+        g.bbox = b;
+        g
+    };
+    let origin = (shape.bbox.x, shape.bbox.y);
+    prepare(&mut shape, origin);
+    let (xml, targets) = in_sheet::shape(&shape, p.media.len()).ok_or_else(lost)?;
+    let mut references = vec![];
+    for (id, t) in targets {
+        references.push((id, match t {
+            Target::Link(to) => Reference::Link(to),
+            Target::Picture(m) => {
+                let m = p.media.get(m).ok_or_else(lost)?;
+                Reference::Picture(m.ext.to_ascii_lowercase(), z.read(&m.origin).ok_or_else(lost)?)
+            }
+        }));
+    }
+    Ok(ForSheet { xml, references, size: (shape.bbox.w.max(0), shape.bbox.h.max(0)) })
+}
+
+/// To the corner, and with the text that its fields had.
+fn prepare(s: &mut Shape, origin: (Emu, Emu)) {
+    (s.bbox.x, s.bbox.y) = (s.bbox.x.saturating_sub(origin.0), s.bbox.y.saturating_sub(origin.1));
+    for r in s.text.iter_mut().flat_map(|t| &mut t.paragraphs).flat_map(|p| &mut p.runs) {
+        if let Run::Field(_, text, look) = r {
+            *r = Run::Text(std::mem::take(text), look.clone());
+        }
+    }
+    if let Kind::Group(v) = &mut s.kind {
+        v.iter_mut().for_each(|x| prepare(x, origin));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::to_writer::tests::{page, sp, TEXT};
+    use super::*;
+
+    const AT: &str = "><a:off x=\"500000\" y=\"600000\"/><a:ext cx=\"8000000\" cy=\"2000000\"/>";
+
+    #[test]
+    fn one_shape_and_several() {
+        let one = sp(2, "", AT, TEXT);
+        let r = for_sheet(&page(&one)).unwrap();
+        assert_eq!((r.size, r.references.len()), ((8_000_000, 2_000_000), 0));
+        assert!(r.xml.starts_with("<xdr:sp>") && !r.xml.contains("p:nvPr") && r.xml.contains("<a:off x=\"0\" y=\"0\"/>") && r.xml.contains("FF0000"), "{}", r.xml);
+        assert!(r.xml.contains("a &lt; b") && r.xml.contains("arabicPeriod") && r.xml.contains("sz=\"2000\""), "{}", r.xml);
+        let two = sp(3, "", "><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1000000\" cy=\"1000000\"/>", "<a:p/>");
+        let r = for_sheet(&page(&(one + &two))).unwrap();
+        assert_eq!(r.size, (8_500_000, 2_600_000));
+        assert!(r.xml.starts_with("<xdr:grpSp>") && r.xml.matches("<xdr:sp>").count() == 2, "{}", r.xml);
+    }
+    #[test]
+    fn what_would_be_lost_is_refused() {
+        assert!(for_sheet(&page(&sp(2, "<p:ph type=\"title\"/>", AT, "<a:p/>"))).is_err());
+        assert!(for_sheet(&page("")).is_err() && for_sheet(b"PK nothing").is_err());
+        let b = page(&sp(2, "", AT, TEXT));
+        for n in (0..b.len()).step_by(7) {
+            let mut c = b.clone();
+            c[n] ^= 0x15;
+            let _ = (for_sheet(&c), for_sheet(&b[..n]));
+        }
+    }
+}

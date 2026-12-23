@@ -343,17 +343,256 @@ fn a_pasted_heading_shows_its_style_by_name() {
     assert_eq!(vw(&mut b).appearance().paragraph.as_deref(), Some("Título 2"));
 }
 
+/// After the break a paragraph ends with, the cursor is on the page where typing goes.
+#[test]
+fn the_cursor_after_a_final_page_break() {
+    let mut b = bench("uno");
+    b.app.edit_word(|e, s| {
+        let end = document::edit::TextPos { p: s.1.p, i: 3 };
+        e.write((end, end), "\u{c}", &[])
+    });
+    let v = vw(&mut b);
+    assert_eq!(v.pages.len(), 2);
+    let p = v.cursor_pos().unwrap().p;
+    let at = document::edit::TextPos { p, i: 4 };
+    v.go_to_pos((at, at));
+    assert_eq!(v.cursor_point().unwrap().0, v.pages[1].margin[3]);
+    b.key(Key::Home, false);
+    b.key(Key::End, false);
+    assert_eq!(vw(&mut b).cursor_pos().unwrap().i, 3);
+}
+
 /// Accepting the footer as it opens puts the number of the page.
 #[test]
 fn an_empty_footer_offers_the_page_number() {
     let mut b = bench("");
     b.app.make(Action::OpenHeaderFooter(true));
-    assert!(b.app.header_footer_panel.as_ref().unwrap().number);
-    b.key(Key::Enter, false);
-    b.app.make(Action::OpenHeaderFooter(true));
-    assert!(b.app.header_footer_panel.as_ref().unwrap().number);
-    b.app.mark_number();
-    b.key(Key::Enter, false);
+    b.paint();
+    b.key(Key::Tab, false);
+    let ctrl = Mods { ctrl: true, ..Default::default() };
+    b.app.key(Key::Enter, ctrl, None);
+    let shown = |b: &mut Bench| texts(b).join("|");
+    let of = |b: &mut Bench, footer| {
+        let v = vw(b);
+        let p = v.editor().unwrap().start().p;
+        v.editor().unwrap().header_text(p, footer).zones
+    };
+    assert_eq!(of(&mut b, true), ["", "\u{E000}", ""].map(String::from), "{}", shown(&mut b));
+    // Two lines in the header, in different zones.
     b.app.make(Action::OpenHeaderFooter(false));
-    assert!(!b.app.header_footer_panel.as_ref().unwrap().number);
+    b.paint();
+    write(&mut b, "Uno\nDos");
+    b.key(Key::Tab, false);
+    b.key(Key::Tab, false);
+    write(&mut b, "&[página]");
+    b.app.key(Key::Enter, ctrl, None);
+    assert_eq!(of(&mut b, false), ["Uno\nDos", "", "\u{E000}"].map(String::from));
+    // Accepting it as it opens changes nothing.
+    let v = vw(&mut b).version();
+    b.app.make(Action::OpenHeaderFooter(false));
+    b.paint();
+    b.app.key(Key::Enter, ctrl, None);
+    assert_eq!(vw(&mut b).version(), v);
+}
+
+#[test]
+fn an_opened_document_has_its_cursor_at_the_start() {
+    let d = std::env::temp_dir().join(format!("rustyoffice-cursor-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let r = d.join("c.docx");
+    std::fs::write(&r, vw(&mut bench("Hola")).with_editor_mut(|e| e.bytes()).unwrap().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(r.clone());
+    b.wait();
+    // Nothing has been clicked: the menu of the page needs to know its section.
+    b.app.make(Action::FileMenu);
+    b.app.make(Action::PageMenu);
+    assert!(matches!(&b.app.menu, Some(bar::Menu { what: bar::List::Options(v), .. }) if v.len() > 10));
+    b.app.menu = None;
+    assert_eq!(vw(&mut b).editor().unwrap().author, crate::settings::user_name());
+    vw(&mut b).sign_as(" Eva ");
+    vw(&mut b).sign_as("");
+    assert_eq!(vw(&mut b).editor().unwrap().author, "Eva");
+    // And what is typed goes to the start.
+    write(&mut b, "a");
+    assert_eq!(letters(&mut b), "aHola");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn page_down_leaves_a_page_with_little_text() {
+    let mut b = bench("uno");
+    let ctrl = Mods { ctrl: true, ..Default::default() };
+    for t in ["dos", "tres"] {
+        b.app.key(Key::Enter, ctrl, None);
+        write(&mut b, t);
+    }
+    b.app.key(Key::Home, ctrl, None);
+    let ids: Vec<u32> = vw(&mut b).pages.iter().map(|g| g.texts[0].source.p).collect();
+    let mut pages = vec![];
+    for k in [Key::PageDown, Key::PageDown, Key::PageDown, Key::PageUp, Key::PageUp, Key::PageUp] {
+        b.key(k, false);
+        let p = vw(&mut b).cursor_pos().unwrap().p;
+        pages.push(ids.iter().position(|i| *i == p).unwrap());
+    }
+    assert_eq!(pages, [1, 2, 2, 1, 0, 0]);
+}
+
+#[test]
+fn a_page_format_accepted_as_it_was_changes_nothing() {
+    let mut b = bench("uno");
+    let v = vw(&mut b).version();
+    b.app.writer_layout_cmd(Am::PageFormat);
+    accept(&mut b);
+    assert_eq!(vw(&mut b).version(), v);
+    b.app.writer_layout_cmd(Am::PageFormat);
+    set(&mut b, 4, "3");
+    accept(&mut b);
+    let m = vw(&mut b).document().unwrap().sections[0].margin;
+    assert!((m[0] - 85.05).abs() < 0.1 && m[1] == 85.05, "{m:?}");
+}
+
+#[test]
+fn the_cursor_after_a_column_break_is_in_the_next_column() {
+    let mut b = bench("uno");
+    b.app.edit_word(|e, s| e.columns(s, 3));
+    for column in 1..3 {
+        b.app.edit_word(|e, s| e.column_break(s));
+        let s = vw(&mut b).document().unwrap().sections[0].clone();
+        let w = (s.width - s.margin[1] - s.margin[3] - 2. * s.column_gap) / 3.;
+        let x = vw(&mut b).cursor_point().unwrap().0;
+        assert!((x - s.margin[3] - column as f32 * (w + s.column_gap)).abs() < 1., "{x}");
+        write(&mut b, "a");
+        assert!((vw(&mut b).cursor_point().unwrap().0 - x).abs() < 12.);
+    }
+}
+
+fn menu_orders(b: &Bench) -> Vec<Action> {
+    match &b.app.menu.as_ref().expect("a menu").what {
+        bar::List::Options(v) => v.iter().filter_map(|o| o.order.clone()).collect(),
+        _ => vec![],
+    }
+}
+
+#[test]
+fn columns_and_the_index_of_what_is_selected() {
+    let mut b = bench("");
+    for (i, t) in ["title", "one", "two", "end"].into_iter().enumerate() {
+        if i > 0 {
+            b.app.key(Key::Enter, Mods::default(), None);
+        }
+        write(&mut b, t);
+    }
+    let shift = Mods { shift: true, ..Default::default() };
+    // «one» and «two», from the end of the last.
+    b.app.key(Key::Up, Mods::default(), None);
+    b.app.key(Key::End, Mods::default(), None);
+    b.app.key(Key::Up, shift, None);
+    b.app.key(Key::Home, shift, None);
+    let v = vw(&mut b).version();
+    b.app.writer_layout_cmd(Am::Columns(2));
+    b.paint();
+    let columns = |b: &mut Bench| vw(b).document().unwrap().sections.iter().map(|s| s.columns).collect::<Vec<_>>();
+    assert_eq!(columns(&mut b), [1, 2, 1]);
+    // Side by side, below the title and above the end.
+    let place = |b: &mut Bench, s: &str| vw(b).pages[0].texts.iter().find(|t| &*t.shape.text == s).map(|t| (t.x, t.y)).unwrap();
+    let (title, one, two, end) = (place(&mut b, "title"), place(&mut b, "one"), place(&mut b, "two"), place(&mut b, "end"));
+    assert!(one.0 == title.0 && two.0 > one.0 + 100. && (one.1 - two.1).abs() < 1. && title.1 < one.1 && one.1 < end.1, "{title:?} {one:?} {two:?} {end:?}");
+    b.app.make(Action::Undo);
+    assert_eq!((columns(&mut b), vw(&mut b).version()), (vec![1], v));
+    // The index takes the place of the word selected.
+    b.app.key(Key::Home, Mods::default(), None);
+    b.app.key(Key::End, shift, None);
+    b.app.writer_layout_cmd(Am::AlphabeticalIndex);
+    accept(&mut b);
+    let t = texts(&mut b);
+    assert!(t.contains(&"Índice alfabético".to_string()) && t.iter().filter(|t| matches!(&***t, "title" | "one" | "two" | "end")).count() == 3, "{t:?}");
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b), ["title", "one", "two", "end"]);
+}
+
+#[test]
+fn a_caption_from_the_menu_of_a_picture_or_a_table() {
+    let d = testdir::TempDir::new("caption-menu");
+    let p = d.join("one.png");
+    image::RgbImage::from_pixel(40, 20, image::Rgb([0, 0, 255])).save(&p).unwrap();
+    for in_table in [false, true] {
+        let mut b = bench("");
+        if in_table {
+            b.app.make(Action::Table(2, 2));
+        }
+        let tab = b.app.tabs[0].id;
+        b.app.set_image(tab, p.clone());
+        b.paint();
+        let r = vw(&mut b).pages[0].objects[0].bbox;
+        let r = vw(&mut b).to_screen(0, r);
+        assert!(b.app.object_menu(r[0] + r[2] / 2., r[1] + r[3] / 2.));
+        assert!(menu_orders(&b).contains(&Action::WriterLayout(Am::Legend)));
+        let before = texts(&mut b);
+        b.app.writer_layout_cmd(Am::Legend);
+        set(&mut b, 1, "blue");
+        accept(&mut b);
+        let t = texts(&mut b);
+        // Right after the picture, in its cell too.
+        assert!(t.len() == before.len() + 1 && t[1].ends_with(" 1: blue") && t[1].starts_with(crate::lang::tr("Ilustración")), "{t:?}");
+        let e = vw(&mut b).editor().unwrap();
+        let caption = e.neighbor(e.start().p, 1).unwrap();
+        assert_eq!(e.in_table(caption), in_table);
+        b.app.make(Action::Undo);
+        assert_eq!(texts(&mut b), before);
+    }
+    // That of a table goes above it.
+    let mut b = bench("");
+    b.app.make(Action::Table(2, 2));
+    b.paint();
+    assert!(crate::ui::word::table_options().iter().any(|o| o.order == Some(Action::WriterLayout(Am::Legend))));
+    b.app.writer_layout_cmd(Am::Legend);
+    set(&mut b, 1, "data");
+    accept(&mut b);
+    let t = texts(&mut b);
+    assert!(t[0].starts_with(crate::lang::tr("Tabla")) && t[0].ends_with(": data"), "{t:?}");
+}
+
+#[test]
+fn any_colour_behind_a_cell() {
+    let mut b = bench("");
+    b.app.writer_layout_cmd(Am::ShadeMenu);
+    assert!(b.app.picker.open.is_none(), "outside a table");
+    b.app.make(Action::Table(2, 2));
+    b.paint();
+    b.app.writer_layout_cmd(Am::ShadeMenu);
+    b.paint();
+    for c in "#12AB34".chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.app.key(Key::Enter, Mods::default(), None);
+    let fill = |b: &mut Bench| {
+        let v = vw(b);
+        let p = v.cursor_pos().unwrap().p;
+        v.editor().unwrap().cell_text(p).unwrap().fill
+    };
+    assert_eq!(fill(&mut b), Some(0x12AB34));
+    // Again: it starts from the one it has.
+    b.app.writer_layout_cmd(Am::ShadeMenu);
+    assert!(b.app.picker.open.as_ref().unwrap().field.text.to_uppercase().contains("12AB34"));
+    b.app.make(Action::WriterLayout(Am::Shade(None)));
+    assert_eq!(fill(&mut b), None);
+}
+
+#[test]
+fn what_the_menu_does_with_a_link() {
+    use crate::ui::writer::Extra;
+    let mut b = bench("go");
+    b.app.edit_word(|e, s| e.set_link(s, "https://example.org/a?b=1", "there"));
+    b.paint();
+    let orders: Vec<Action> = b.app.writer_context().into_iter().filter_map(|o| o.order).collect();
+    for x in [Extra::Link, Extra::OpenLink, Extra::CopyLink, Extra::RemoveLink] {
+        assert!(orders.contains(&Action::Writer(x)), "{x:?}");
+    }
+    assert_eq!(b.app.make(Action::Writer(Extra::CopyLink)), Some(WindowCommand::Copy("https://example.org/a?b=1".into())));
+    assert_eq!(b.app.make(Action::Writer(Extra::OpenLink)), Some(WindowCommand::OpenExternal("https://example.org/a?b=1".into())));
+    b.app.edit_word(|e, s| e.set_link(s, "ana@example.org", ""));
+    assert_eq!(b.app.make(Action::Writer(Extra::CopyLink)), Some(WindowCommand::Copy("ana@example.org".into())));
+    b.app.make(Action::Writer(Extra::RemoveLink));
+    assert!(!b.app.writer_context().iter().any(|o| o.order == Some(Action::Writer(Extra::CopyLink))));
 }

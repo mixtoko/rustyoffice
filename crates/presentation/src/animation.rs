@@ -35,13 +35,34 @@ pub enum Effect {
     MotionPath(i16, i16),
     /// Any other motion path: `presetID`, 0 for one drawn by hand.
     Path(u16),
+    /// An order to a video or a sound.
+    Media(Call),
+}
+/// What an effect asks of a video or a sound.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Call {
+    Play,
+    /// Plays it, or stops it if it was playing.
+    Toggle,
+    Stop,
+}
+impl Call {
+    /// By the text of a `p:cmd`: `playFrom(0.0)`, `play`, `togglePause`, `resume`, `pause`, `stop`.
+    fn of(s: &str) -> Option<Call> {
+        match s.split('(').next()?.trim() {
+            "play" | "playFrom" | "resume" => Some(Call::Play),
+            "togglePause" => Some(Call::Toggle),
+            "pause" | "stop" => Some(Call::Stop),
+            _ => None,
+        }
+    }
 }
 /// The colour of an effect that takes it from the theme.
 pub const THEME: u32 = 0xFF00_0000;
 impl Effect {
-    /// Emphasis and motion paths: they do not show or hide the shape.
+    /// Emphasis, motion paths and orders to media: they do not show or hide the shape.
     pub fn emphasis(self) -> bool {
-        matches!(self, Effect::Pulse | Effect::Rotate | Effect::Emphasis(..) | Effect::Color(..)) || self.moves()
+        matches!(self, Effect::Pulse | Effect::Rotate | Effect::Emphasis(..) | Effect::Color(..) | Effect::Media(_)) || self.moves()
     }
     pub fn moves(self) -> bool {
         matches!(self, Effect::MotionPath(..) | Effect::Path(_))
@@ -132,16 +153,47 @@ pub(crate) fn effect_of(c: &Elem) -> Option<(Effect, bool)> {
             };
             return Some((e, false));
         }
+        Some("mediacall") => return Some((Effect::Media(Call::of(&first("cmd")?.attr("cmd")?)?), false)),
         _ => return None,
     };
     Some((presets::in_out(id, num("presetSubtype")), output))
 }
 
-/// `cNvPr` ids inside each top-level shape, mapped to that shape's tree id.
+/// Every shape of a slide, those of a group after it.
+pub(crate) fn every_shape(root: &Elem) -> Vec<&Elem> {
+    let mut v = vec![];
+    fn within<'a>(t: &'a Elem, v: &mut Vec<&'a Elem>) {
+        for f in t.elems().filter(|e| !matches!(e.local(), "nvGrpSpPr" | "grpSpPr" | "extLst")) {
+            v.push(f);
+            if f.is("grpSp") {
+                within(f, v);
+            }
+        }
+    }
+    if let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) {
+        within(t, &mut v);
+    }
+    v
+}
+/// `cNvPr` id of a shape.
+pub(crate) fn own_id(f: &Elem) -> Option<String> {
+    f.elems().next()?.child("cNvPr")?.attr("id")
+}
+/// The same for some shapes by their tree ids.
+pub(crate) fn own_ids(root: &Elem, shapes: &[u32]) -> BTreeSet<String> {
+    every_shape(root).into_iter().filter(|f| shapes.contains(&f.id)).filter_map(own_id).collect()
+}
+/// `cNvPr` ids of the shapes, also inside groups, mapped to their tree ids. What is inside a shape
+/// of another kind is that shape.
 pub(crate) fn shapes(root: &Elem) -> BTreeMap<String, u32> {
     let mut m = BTreeMap::new();
-    let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) else { return m };
-    for f in t.elems().filter(|e| !e.is("nvGrpSpPr") && !e.is("grpSpPr")) {
+    for f in every_shape(root) {
+        if f.is("grpSp") {
+            if let Some(id) = own_id(f) {
+                m.entry(id).or_insert(f.id);
+            }
+            continue;
+        }
         f.walk(&mut |e| {
             if e.is("cNvPr") {
                 if let Some(id) = e.attr("id") {
@@ -291,8 +343,8 @@ pub(crate) struct Texts(BTreeMap<String, Vec<String>>);
 impl Texts {
     pub fn of(root: &Elem) -> Texts {
         let mut m = BTreeMap::new();
-        for f in root.child("cSld").and_then(|c| c.child("spTree")).into_iter().flat_map(|t| t.elems()) {
-            let Some(id) = f.elems().next().and_then(|nv| nv.child("cNvPr")).and_then(|c| c.attr("id")) else { continue };
+        for f in every_shape(root) {
+            let Some(id) = own_id(f) else { continue };
             let Some(b) = f.child("txBody") else { continue };
             let v = b.elems().filter(|p| p.is("p")).map(|p| {
                 let mut s = String::new();
@@ -402,16 +454,11 @@ pub(crate) fn first_free_id(root: &Elem) -> Result<u32, String> {
 /// Adds a click at the end of the main sequence that brings in (or takes out, or emphasises)
 /// these shapes, replacing the entrance (or exit) they already had.
 pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool) -> Result<(), String> {
-    if !a.scope.is_empty() {
-        return Err("las formas de un grupo no se animan por separado".into());
-    }
     let p = a.root.prefix().to_string();
-    let t = a.root.child("cSld").and_then(|c| c.child("spTree")).ok_or("diapositiva sin formas")?;
     // cNvPr id and whether it is a shape with text, for the build list.
     let mut ids = vec![];
-    for f in t.elems().filter(|f| shape_ids.contains(&f.id)) {
-        let c = f.elems().next().and_then(|nv| nv.child("cNvPr")).and_then(|c| c.attr("id"));
-        if let Some(c) = c {
+    for f in every_shape(&a.root).into_iter().filter(|f| shape_ids.contains(&f.id)) {
+        if let Some(c) = own_id(f) {
             ids.push((c, f.is("sp") && f.child("txBody").is_some()));
         }
     }
@@ -464,8 +511,7 @@ pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool)
 /// or after it. Joining the previous effect moves it to the end of that click.
 pub(crate) fn set_start(a: &mut Tree, shape: u32, start: Start) -> Result<(), String> {
     let p = a.root.prefix().to_string();
-    let t = a.root.child("cSld").and_then(|c| c.child("spTree")).ok_or("diapositiva sin formas")?;
-    let cid = ids_of(t, &[shape]);
+    let cid = own_ids(&a.root, &[shape]);
     a.root.child("timing").ok_or("esa forma no tiene animación")?;
     let mut n = first_free_id(&a.root)?;
     let texts = Texts::of(&a.root);
@@ -606,8 +652,7 @@ pub(crate) fn put_in_group(new: &mut Elem, ef: Elem) {
 }
 /// Removes every effect of these shapes (`ids` are tree ids).
 pub(crate) fn remove(a: &mut Tree, shape_ids: &[u32]) {
-    let Some(t) = a.root.child("cSld").and_then(|c| c.child("spTree")) else { return };
-    let q = ids_of(t, shape_ids);
+    let q = own_ids(&a.root, shape_ids);
     prune(&mut a.root, &q);
 }
 
@@ -626,7 +671,25 @@ pub(crate) fn ids_of(t: &Elem, shapes: &[u32]) -> BTreeSet<String> {
 
 /// Removes effects and build entries of shapes that are gone, and whatever is left empty.
 pub(crate) fn prune(root: &mut Elem, removed: &BTreeSet<String>) {
+    // How a clip plays goes with it.
+    if let Some(l) = root.child_mut("timing").and_then(root_list) {
+        l.children.retain(|h| !matches!(h, Child::E(e) if clip_of(e).is_some_and(|s| removed.contains(&s))));
+    }
     remove_class(root, removed, None);
+    if root.child("timing").is_some_and(|t| t.child("tnLst").and_then(|l| l.child("par")).and_then(children_of).is_some_and(|l| l.elems().next().is_none())) {
+        root.children.retain(|h| !matches!(h, Child::E(e) if e.is("timing")));
+    }
+}
+/// The list of a slide's sequences, from its `timing`.
+pub(crate) fn root_list(timing: &mut Elem) -> Option<&mut Elem> {
+    timing.child_mut("tnLst")?.child_mut("par").and_then(children_of_mut)
+}
+/// `cNvPr` id of the clip a node of that list is about (`p:video` or `p:audio`).
+pub(crate) fn clip_of(e: &Elem) -> Option<String> {
+    if !e.is("video") && !e.is("audio") {
+        return None;
+    }
+    e.child("cMediaNode")?.child("tgtEl")?.child("spTgt")?.attr("spid")
 }
 
 /// Removes the effects of some shapes (`cNvPr` ids), only those of a preset class if given.

@@ -87,9 +87,10 @@ fn class_name(style: &str) -> String {
 }
 /// Font family list, with a generic fallback.
 fn family(f: &str) -> String {
-    let f = f.replace(['"', '\\', ';', '{', '}', '<', '>'], "");
+    let f = f.replace(['"', '\'', '&', '\\', ';', '{', '}', '<', '>'], "");
     let generic = if ["Times", "Georgia", "Cambria", "Serif", "Garamond", "Book"].iter().any(|k| f.contains(k)) { "serif" } else if f.contains("Mono") || f.contains("Courier") { "monospace" } else { "sans-serif" };
-    format!("\"{f}\", {generic}")
+    // Single quotes: it also goes in a `style` attribute.
+    format!("'{f}', {generic}")
 }
 
 /// Year, month, day, hour, minute and second of a time in seconds since 1970.
@@ -314,6 +315,22 @@ impl Writer<'_> {
             }
             if let Some(b) = c.background {
                 let _ = write!(style, "background-color: {};", css_color(b));
+            }
+            if let Some((k, color)) = c.overline {
+                style.push_str("text-decoration: overline;");
+                let kind = match k {
+                    Underline::Simple | Underline::Thick => "",
+                    Underline::Double => "double",
+                    Underline::Points => "dotted",
+                    Underline::Dashed => "dashed",
+                    Underline::Wave => "wavy",
+                };
+                if !kind.is_empty() {
+                    let _ = write!(style, "text-decoration-style: {kind};");
+                }
+                if let Some(k) = color {
+                    let _ = write!(style, "text-decoration-color: {};", css_color(k));
+                }
             }
             if !style.is_empty() {
                 let _ = write!(open, "<span style=\"{style}\">");

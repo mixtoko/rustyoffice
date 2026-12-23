@@ -1,5 +1,6 @@
 //! Slide sorter: every slide as a thumbnail, to reorder by dragging. The master view, which
 //! edits on the normal canvas, has its own module (`master`).
+use ooxml::light_sort::LightSort as _;
 use super::more::Mode;
 use super::*;
 
@@ -26,7 +27,7 @@ impl SlidesView {
         if !p.contains(&self.current) {
             return vec![self.current];
         }
-        p.sort_unstable();
+        p.light_sort();
         p.dedup();
         p
     }
@@ -64,6 +65,20 @@ impl SlidesView {
         }
         self.go_to(i)
     }
+    /// Scrolls the sorter to the slide in view.
+    pub(super) fn current_in_grid(&mut self) {
+        let (_, ty) = self.thumb_pos(self.current);
+        let r = &mut self.extra.grid;
+        if ty < r.area[1] {
+            r.scroll_off -= r.area[1] - ty + 14.;
+        } else if ty + r.rh > r.area[1] + r.area[3] {
+            r.scroll_off += ty + r.rh - r.area[1] - r.area[3];
+        }
+    }
+    /// The keys are for the slides: in the sorter, or in the panel after a click there.
+    pub(super) fn on_slides(&self) -> bool {
+        self.extra.mode == Mode::Sorter || self.panel_focus && self.extra.mode == Mode::Normal && self.sel.is_empty() && self.text.is_none() && self.notes_field.is_none()
+    }
     /// After a press on a thumbnail that did not drag.
     pub(in crate::ui) fn pick_released(&mut self) {
         if std::mem::take(&mut self.extra.pick_one) {
@@ -81,11 +96,11 @@ impl SlidesView {
     }
     fn measure_grid(&mut self, area: Rect) {
         let [x, y, w, h] = area;
-        let (sw, sh) = self.sizes();
+        let ratio = self.cell_ratio();
         let n = ((w - 20.) / CELL_WIDTH).floor().max(1.) as usize;
         let cw = (w - 20.) / n as f32;
         let tw = (cw - 36.).max(20.);
-        let th = tw * sh / sw.max(1.);
+        let th = tw * ratio;
         let rh = th + 40.;
         let rows = self.num().div_ceil(n);
         let r = &mut self.extra.grid;
@@ -101,10 +116,10 @@ impl SlidesView {
     fn paint_grid(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         self.measure_grid(area);
         let r = self.extra.grid;
-        let (wp, hp) = ((r.tw * e).round() as usize, (r.th * e).round() as usize);
-        if self.thumbs_width != (wp, hp) {
+        let cell = ((r.tw * e).round() as usize, (r.th * e).round() as usize);
+        if self.thumbs_width != cell {
             self.thumbnails.clear();
-            self.thumbs_width = (wp, hp);
+            self.thumbs_width = cell;
         }
         let [_, y, _, h] = area;
         l.push_clip(area[0] * e, y * e, area[2] * e, h * e);
@@ -120,29 +135,32 @@ impl SlidesView {
             }
             let show = self.show(i);
             views.push(show);
+            let (num_x, num_y) = (tx + r.tw / 2., ty + r.th + 20.);
+            let [tx, ty, tw, th] = page_sizes::within([tx, ty, r.tw, r.th], self.size_of(i));
+            let (wp, hp) = ((tw * e).round() as usize, (th * e).round() as usize);
             if !self.thumbnails.contains_key(&show) {
                 if let Some(p) = self.page(i, f) {
                     self.thumbnails.insert(show, Map::from_page(&p, wp, hp, 0xFFFFFF, painter));
                 }
             }
             if i == self.current {
-                l.rect((tx - 4.) * e, (ty - 4.) * e, (r.tw + 8.) * e, (r.th + 8.) * e, t.accent);
+                l.rect((tx - 4.) * e, (ty - 4.) * e, (tw + 8.) * e, (th + 8.) * e, t.accent);
             } else if self.is_picked(i) {
-                l.rect((tx - 3.) * e, (ty - 3.) * e, (r.tw + 6.) * e, (r.th + 6.) * e, t.accent);
+                l.rect((tx - 3.) * e, (ty - 3.) * e, (tw + 6.) * e, (th + 6.) * e, t.accent);
             } else {
-                l.rect((tx - 1.) * e, (ty - 1.) * e, (r.tw + 2.) * e, (r.th + 2.) * e, t.line);
+                l.rect((tx - 1.) * e, (ty - 1.) * e, (tw + 2.) * e, (th + 2.) * e, t.line);
             }
             if let Some(m) = self.thumbnails.get(&show) {
                 l.dump((tx * e).round() as i32, (ty * e).round() as i32, m.w, m.h, &m.px);
             }
             let hidden = self.hidden(i);
             if hidden {
-                l.overlay(tx * e, ty * e, r.tw * e, r.th * e, t.bar, 0.55);
-                o.push(Command::Line { x0: tx, y0: ty + r.th, x1: tx + r.tw, y1: ty, thickness: 1., color: t.muted, dash: render::Dash::Solid });
+                l.overlay(tx * e, ty * e, tw * e, th * e, t.bar, 0.55);
+                o.push(Command::Line { x0: tx, y0: ty + th, x1: tx + tw, y1: ty, thickness: 1., color: t.muted, dash: render::Dash::Solid });
             }
             let num = f.shape_text(&face, &(i + 1).to_string());
             let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
-            o.push(Command::Text { x: tx + (r.tw - num.width * 13.) / 2., y: ty + r.th + 20., size: 13., color, shape: num, rotation: 0. });
+            o.push(Command::Text { x: num_x - num.width * 13. / 2., y: num_y, size: 13., color, shape: num, rotation: 0. });
         }
         if let Gesture::Mini { a, moved: true, .. } = self.gesture {
             let (tx, ty) = if a < n { self.thumb_pos(a) } else { self.thumb_pos(n - 1) };
@@ -181,6 +199,47 @@ impl SlidesView {
 }
 
 impl App {
+    /// Shift with the arrows picks more slides, as with a click; with Ctrl too, moves the picked ones.
+    pub(super) fn slides_by_key(&mut self, k: Key, m: Mods) -> bool {
+        if !m.shift || m.alt {
+            return false;
+        }
+        let Some(v) = self.slides().filter(|v| v.on_slides()) else { return false };
+        let sorter = v.extra.mode == Mode::Sorter;
+        if m.ctrl {
+            let back = matches!(k, Key::Up | Key::Left);
+            if back || matches!(k, Key::Down | Key::Right) {
+                self.object_op(OpO::Deck(super::deck::DeckCmd::MoveOne(back)));
+                if let Some(v) = self.slides().filter(|_| sorter) {
+                    v.current_in_grid();
+                }
+                return true;
+            }
+            return false;
+        }
+        let row = if sorter { v.extra.grid.n.max(1) } else { 1 };
+        let (i, last) = (v.current, v.num().saturating_sub(1));
+        let to = match k {
+            Key::Left => i.saturating_sub(1),
+            Key::Right => i + 1,
+            Key::Up => i.saturating_sub(row),
+            Key::Down => i + row,
+            Key::Home => 0,
+            Key::End => last,
+            _ => return false,
+        };
+        if v.picked().len() < 2 {
+            v.extra.anchor = i;
+        }
+        if let Err(e) = v.pick(to.min(last), m) {
+            self.notify(e);
+            return true;
+        }
+        if let Some(v) = self.slides().filter(|_| sorter) {
+            v.current_in_grid();
+        }
+        true
+    }
     fn slides_mode(&mut self) -> Option<Mode> {
         self.slides().map(|v| v.extra.mode).filter(|m| !matches!(m, Mode::Normal | Mode::NotesPage))
     }
@@ -239,13 +298,16 @@ impl App {
         v.extra.grid.scroll_off = (v.extra.grid.scroll_off + dy as f32).max(0.);
         Some(())
     }
-    pub(super) fn mode_key(&mut self, k: Key) -> Option<bool> {
+    pub(super) fn mode_key(&mut self, k: Key, m: Mods) -> Option<bool> {
         let mode = self.slides_mode()?;
         if mode == Mode::Outline {
             return Some(false);
         }
         if mode == Mode::Master {
             return self.master_key(k);
+        }
+        if self.slides_by_key(k, m) {
+            return Some(true);
         }
         let v = self.slides()?;
         let (n, i, c) = (v.num(), v.current, v.extra.grid.n.max(1));
@@ -266,15 +328,7 @@ impl App {
             if let Err(e) = v.go_to(j) {
                 self.notify(e);
             }
-            // The chosen one in view.
-            let v = self.slides()?;
-            let (_, ty) = v.thumb_pos(j);
-            let r = v.extra.grid;
-            if ty < r.area[1] {
-                v.extra.grid.scroll_off -= r.area[1] - ty + 14.;
-            } else if ty + r.rh > r.area[1] + r.area[3] {
-                v.extra.grid.scroll_off += ty + r.rh - r.area[1] - r.area[3];
-            }
+            self.slides()?.current_in_grid();
             return Some(true);
         }
         match k {
@@ -398,5 +452,18 @@ mod tests {
         click(&mut b, center(2), ctrl);
         b.app.make(Action::Impress(Op::DeleteSlide));
         assert_eq!(b.app.slides().unwrap().num(), 5);
+        // Back in the normal view, the panel shows the slide in view.
+        for _ in 0..30 {
+            b.app.make(Action::Impress(Op::Duplicate));
+        }
+        b.app.slides().unwrap().current = 0;
+        b.app.make(Action::Impress(Op::Mode(0)));
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().scroll_off, 0.);
+        // After going to another one with the keys, only that one is.
+        b.app.slides().unwrap().extra.picked = vec![0, 1];
+        b.app.slides().unwrap().go_to(0).unwrap();
+        b.key(Key::PageDown, false);
+        assert_eq!(b.app.slides().unwrap().picked(), [1]);
     }
 }

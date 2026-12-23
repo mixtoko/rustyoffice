@@ -1,4 +1,5 @@
 //! Defined names: create, change and delete them, with workbook or sheet scope.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::functions::{quote_sheet, tokens, Token};
 use crate::recalc::{Graph, Pos};
@@ -40,7 +41,7 @@ pub fn visible(l: &Workbook) -> Vec<&Name> {
     // Each slicer has a name of its own that says nothing.
     let slicers: Vec<&str> = l.sheets.iter().flat_map(|h| &h.objects).filter_map(|o| if let crate::Content::Slicer(s) = &o.content { Some(&*s.cache) } else { None }).collect();
     let mut v: Vec<&Name> = l.names.iter().filter(|n| !(n.formula == "#N/A" && slicers.iter().any(|s| s.eq_ignore_ascii_case(&n.name)))).filter(|n| !n.name.starts_with(OWN) && !n.name.starts_with("_xlfn.")).collect();
-    v.sort_by_cached_key(|n| (n.name.to_lowercase(), n.sheet));
+    v.light_sort_by_cached_key(|n| (n.name.to_lowercase(), n.sheet));
     v
 }
 
@@ -106,7 +107,9 @@ impl Editor {
         if sheet.is_some_and(|h| h >= l.sheets.len()) {
             return Err("No existe esa hoja".into());
         }
-        let r = cell_ref.trim().trim_start_matches('=').trim();
+        self.name_books(l, std::iter::once(cell_ref.trim()))?;
+        let near = l.books.typed(cell_ref, &mut |_| Err("Escribe el enlace en una celda".into()))?;
+        let r = near.as_deref().unwrap_or(cell_ref).trim().trim_start_matches('=').trim();
         if r.is_empty() {
             return Err("Escribe a qué se refiere el nombre".into());
         }
@@ -123,6 +126,9 @@ impl Editor {
         let new = Name { name: name.into(), sheet, formula };
         let before = before.map(|(n, h)| (n.to_string(), h));
         self.whole(l, (l.active, Range::single(0, 0)), |s, l| {
+            let far = l.uncovered(std::iter::once(&*new.formula));
+            s.books_dirty |= !far.is_empty();
+            l.miss(far);
             s.write_names(l, before.as_ref(), Some(&new))?;
             s.recompute_names(l, &[Some(name), old.as_deref()]);
             Ok(())
@@ -220,7 +226,7 @@ impl Editor {
         let g = Graph::new(l);
         let mut what = g.affected(l, &users);
         what.extend(users);
-        what.sort_unstable();
+        what.light_sort();
         what.dedup();
         self.graph = Some(g);
         self.recompute(l, &what, &mut vec![]);

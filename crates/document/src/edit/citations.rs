@@ -1,8 +1,9 @@
 //! Citations and bibliography: the sources Word keeps in a `customXml` part, the `CITATION`
 //! fields and the `BIBLIOGRAPHY` that lists them.
+use ooxml::light_sort::LightSort;
 use super::references::instruction;
 use super::*;
-pub use ooxml::bibliography::{Citation, Source, Style as CitationStyle};
+pub use ooxml::bibliography::{Citation, STYLES as CITATION_STYLES, Source, Style as CitationStyle};
 use ooxml::bibliography as bib;
 
 fn is_bibliography(i: &str) -> bool {
@@ -16,7 +17,7 @@ impl Editor {
             return Some(i);
         }
         let mut v: Vec<String> = self.q.relationships(&self.part).into_values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target).collect();
-        v.sort_unstable();
+        v.light_sort();
         let name = v.into_iter().take(200).find(|n| self.q.xml(n).is_ok_and(|x| x.is("Sources")))?;
         self.load_part(&name)
     }
@@ -39,7 +40,17 @@ impl Editor {
     }
     pub fn citation_style(&mut self) -> CitationStyle {
         let Some(i) = self.sources_part() else { return Default::default() };
-        CitationStyle::read(&self.others[i].tree.root.attr("StyleName").unwrap_or_default())
+        let root = &self.others[i].tree.root;
+        CitationStyle::of(root.attr("StyleName").as_deref(), root.attr("SelectedStyle").as_deref()).unwrap_or_default()
+    }
+    /// The name of the style of the document when it is not one written here, such as GOST. Its
+    /// citations and its bibliography are left as they are.
+    pub fn foreign_citation_style(&mut self) -> Option<String> {
+        let i = self.sources_part()?;
+        let root = &self.others[i].tree.root;
+        let (name, sheet) = bib::foreign_style(root.attr("StyleName").as_deref(), root.attr("SelectedStyle").as_deref())?;
+        let stem = |s: &str| s.rsplit(['\\', '/']).next().unwrap_or("").trim_end_matches(".xsl").trim_end_matches(".XSL").to_string();
+        Some(if name.is_empty() { stem(&sheet) } else { name })
     }
     /// Adds a source, or changes the one with that tag.
     pub fn set_source(&mut self, sel: Selection, s: &Source) -> R<Selection> {
@@ -79,13 +90,13 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// APA or IEEE, for the whole document: its citations and its bibliography change with it.
+    /// One of `CITATION_STYLES` for the whole document: its citations and its bibliography change with it.
     pub fn set_citation_style(&mut self, sel: Selection, style: CitationStyle) -> R<Selection> {
         let k = self.new_sources_part()?;
         self.as_one(|e| {
             let s = e.step(sel, false, |e| {
                 let mut root = e.others[k].tree.root.childless();
-                if root.attr("StyleName").is_some_and(|n| CitationStyle::read(&n) == style) {
+                if root.attr("StyleName").is_some_and(|n| CitationStyle::read(&n) == Some(style)) {
                     return Ok(sel);
                 }
                 let (name, version, sheet) = style.word();
@@ -106,7 +117,17 @@ impl Editor {
             return Err("elige una fuente".into());
         }
         let instr = bib::citation_instruction(c);
+        let foreign = self.foreign_citation_style().is_some();
         self.as_one(|e| {
+            // Apart from the word it goes after.
+            let glued = sel.0 == sel.1 && e.logical(sel.1.p).get(..sel.1.i as usize).and_then(|t| t.chars().last()).is_some_and(|c| c.is_alphanumeric() || ".,;:!?…)]»”’%".contains(c));
+            let sel = if glued { e.write(sel, " ", &[])? } else { sel };
+            if foreign {
+                // Only this one is written; those there are keep their text.
+                let (sources, order, style, lang) = e.listed(&[]);
+                let t = bib::cite(c, &bib::Cited::new(&sources, &order, style, &lang));
+                return e.insert_field_xml(sel, &instr, &t);
+            }
             // Its text comes with the rest: the numbers of the others may move.
             let s = e.insert_field_xml(sel, &instr, "?")?;
             let before = e.len(s.1.p);
@@ -126,6 +147,9 @@ impl Editor {
     }
     /// Works out the citations and the bibliography again. How many fields changed.
     pub fn update_citations(&mut self, sel: Selection) -> R<(Selection, usize)> {
+        if self.foreign_citation_style().is_some() {
+            return Ok((sel, 0));
+        }
         let mut cited: Vec<(u32, Vec<String>)> = vec![];
         for x in self.body_elems() {
             let tags: Vec<String> = fields(x).iter().filter_map(|c| bib::parse_citation(&instruction(x, c))).flat_map(|c| c.items.into_iter().map(|i| i.0)).collect();
@@ -148,13 +172,12 @@ impl Editor {
         let (sources, order, style, lang) = self.listed(&cited);
         let mut n = 0;
         let r = self.step(sel, false, |e| {
-            let find = |t: &str| sources.iter().find(|s| s.tag == t).cloned();
-            let number = |t: &str| order.iter().position(|x| x == t).map_or(0, |i| i + 1);
+            let all = bib::Cited::new(&sources, &order, style, &lang);
             for p in cited.iter().map(|c| c.0).chain(in_notes) {
                 e.refresh_fields(p, &mut n, &mut |_, i| {
                     let c = bib::parse_citation(i)?;
                     // A citation of something unknown keeps the text it had.
-                    c.items.iter().any(|x| find(&x.0).is_some()).then(|| bib::cite(&c, &find, &number, style, &lang))
+                    c.items.iter().any(|x| all.find(&x.0).is_some()).then(|| bib::cite(&c, &all))
                 })?;
             }
             if let Some(z) = list {
@@ -172,7 +195,7 @@ impl Editor {
         let sources = self.sources();
         let style = self.citation_style();
         let mut sorted: Vec<&Source> = sources.iter().collect();
-        sorted.sort_by_cached_key(|s| super::alpha_index::sort_key(&bib::sort_key(s)));
+        sorted.light_sort_by_cached_key(|s| super::alpha_index::sort_key(&bib::sort_key(s, style)));
         let mut order: Vec<String> = vec![];
         if style == CitationStyle::Ieee {
             for t in cited.iter().flat_map(|c| &c.1) {
@@ -190,15 +213,18 @@ impl Editor {
     }
     fn bibliography_paragraphs(&mut self, sources: &[Source], order: &[String], style: CitationStyle, lang: &str) -> Vec<Elem> {
         let mut out = vec![];
-        for (k, s) in order.iter().filter_map(|t| sources.iter().find(|s| s.tag == *t)).enumerate() {
+        let all = bib::Cited::new(sources, order, style, lang);
+        let mut before = None;
+        for s in order.iter().filter_map(|t| all.find(t)) {
             let tab = if style == CitationStyle::Ieee { "<w:tabs><w:tab w:val=\"left\" w:pos=\"567\"/></w:tabs>" } else { "" };
             let mut p = self.xml(&format!("<w:p><w:pPr>{tab}<w:spacing w:after=\"120\"/><w:ind w:left=\"567\" w:hanging=\"567\"/></w:pPr></w:p>"));
-            for (t, italic) in bib::entry(s, k + 1, style, lang) {
+            for (t, italic) in bib::entry(s, &all, before) {
                 let rpr = italic.then(|| self.xml("<w:rPr><w:i/></w:rPr>"));
                 let r = self.run(&t, rpr.as_ref());
                 p.children.push(Child::E(r));
             }
             out.push(p);
+            before = Some(s);
         }
         if out.is_empty() {
             let mut p = self.xml("<w:p/>");
@@ -220,15 +246,26 @@ impl Editor {
         if self.find_index("Bibliographies", &is_bibliography).is_some() {
             return Ok(self.update_citations(sel)?.0);
         }
+        if sel.0 != sel.1 {
+            return self.as_one(|e| {
+                let s = e.index_room(sel)?;
+                e.insert_bibliography(s, title)
+            });
+        }
         let (body, i) = self.index_place(sel)?;
+        // A heading right above it is its title.
+        let above = self.tree.root.find(body).and_then(|b| b.children[..i.min(b.children.len())].iter().rev().find_map(|h| if let Child::E(x) = h { Some(x.id) } else { None }));
+        let titled = above.and_then(|p| self.paragraph(p)).is_some_and(|p| !p.text().trim().is_empty() && (p.prop.outline.is_some_and(|n| n < 9) || p.text().trim().to_lowercase() == title.trim().to_lowercase()));
+        let title = if titled { "" } else { title };
         let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
+        // With a style that is not written here nothing updates it later: it is written now.
+        let (sources, order, style, lang) = if self.foreign_citation_style().is_some() { self.listed(&[]) } else { Default::default() };
         self.as_one(|e| {
             let s = e.step(sel, false, |e| {
                 let mut v = e.title_paragraphs(&title, vec![], 28);
-                v.extend(e.bibliography_paragraphs(&[], &[], Default::default(), ""));
+                v.extend(e.bibliography_paragraphs(&sources, &order, style, &lang));
                 let x = e.index_control("Bibliographies", v);
-                e.subst(body, i, 0, vec![Child::E(x)]);
-                Ok(sel)
+                Ok(e.put_index(sel, body, i, vec![Child::E(x)]))
             })?;
             Ok(e.update_citations(s)?.0)
         })

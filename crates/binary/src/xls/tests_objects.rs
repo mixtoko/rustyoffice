@@ -52,7 +52,7 @@ fn rules_of_the_cells() {
     let mut q = package(&c.bytes);
     let x = part(&mut q, "xl/worksheets/sheet1.xml");
     for t in [
-        "<cfRule type=\"cellIs\" operator=\"greaterThan\" dxfId=\"0\" priority=\"1\"><formula>14</formula>",
+        "<cfRule type=\"cellIs\" operator=\"greaterThan\" stopIfTrue=\"1\" dxfId=\"0\" priority=\"1\"><formula>14</formula>",
         "<formula>B2&lt;$C2</formula>",
         "errorTitle=\"Oops\" error=\"Pick one\" promptTitle=\"Hint\" prompt=\"Yes or no\" sqref=\"A8:A10\"><formula1>&quot;Yes,No,Maybe&quot;</formula1></dataValidation>",
         "<formula1>1</formula1><formula2>10</formula2>",

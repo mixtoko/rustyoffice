@@ -1,12 +1,16 @@
 //! Pivot tables of the XLSX as `table:data-pilot-table`.
+use ooxml::light_sort::LightSort as _;
 use super::super::pivot::*;
 use super::{dir, escaped, range, range_address, Xlsx};
-use ooxml::xml::Node;
+use super::super::read_ods::date_serial;
+use ooxml::xml::{Ev, Node, Reader};
 use ooxml::{Package, Relationships};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 type Area = (u32, u32, u32, u32);
+/// Rows of the source looked at to know how its numbers are shown.
+const MAX_ROWS_LOOKED: u32 = 10_000;
 
 fn on(n: &Node, k: &str) -> bool {
     matches!(n.attr(k), Some("1" | "true"))
@@ -37,9 +41,55 @@ struct Field {
     calculated: bool,
 }
 
-fn fields(cache: &Node) -> Vec<Field> {
+/// The first number of each column of a range, which is what says how its items are shown.
+fn first_styles(xml: &mut dyn std::io::Read, r: Area) -> Vec<Option<usize>> {
+    let mut out = vec![None; (r.3 - r.1 + 1) as usize];
+    let Ok(mut l) = Reader::new(xml) else { return out };
+    let (mut row, mut at, mut left) = (0u32, None, out.len());
+    let mut next = 0u32;
+    while left > 0 {
+        match l.next() {
+            Ok(Ev::Open) => match l.name() {
+                b"row" => {
+                    row = l.attr_num::<u32>("r").map_or(row + 1, |x| x.saturating_sub(1));
+                    next = 0;
+                    if row > r.2.min(r.0.saturating_add(MAX_ROWS_LOOKED)) {
+                        break;
+                    }
+                }
+                b"c" => {
+                    let letters: Option<String> = l.attr("r").map(|x| x.chars().take_while(char::is_ascii_alphabetic).collect());
+                    let col = letters.map_or(next, |x| super::super::col_number(&x).unwrap_or(u32::MAX - 1));
+                    next = col.saturating_add(1);
+                    let plain = matches!(l.attr_bool(b"t"), None | Some(b"n"));
+                    at = (plain && row > r.0 && (r.1..=r.3).contains(&col)).then(|| ((col - r.1) as usize, l.attr_num::<usize>("s").unwrap_or(0)));
+                }
+                b"v" => {
+                    if let Some((c, s)) = at.take().filter(|x| out[x.0].is_none()) {
+                        out[c] = Some(s);
+                        left -= 1;
+                    }
+                }
+                _ => {}
+            },
+            Ok(Ev::End) | Err(_) => break,
+            _ => {}
+        }
+    }
+    out
+}
+
+/// `named` gives the names of the items of a column as the cells of its source show them.
+fn fields(cache: &Node, named: &dyn Fn(usize, &Node) -> Option<String>) -> Vec<Field> {
     let nodes: Vec<&Node> = cache.child("cacheFields").iter().flat_map(|f| f.all_items("cacheField")).take(MAX_FIELDS).collect();
-    let shared = |f: &Node| -> Vec<String> { f.child("sharedItems").map(|s| s.children.iter().take(MAX_ITEMS).map(item_name).collect()).unwrap_or_default() };
+    let shared = |i: usize| -> Vec<String> {
+        let Some(s) = nodes[i].child("sharedItems") else { return vec![] };
+        let shown: Vec<String> = s.children.iter().take(MAX_ITEMS).map(|n| named(i, n).unwrap_or_else(|| item_name(n))).collect();
+        // Two that look the same would be one: those keep their whole value.
+        let mut times: HashMap<String, usize> = HashMap::new();
+        shown.iter().for_each(|x| *times.entry(x.to_lowercase()).or_default() += 1);
+        s.children.iter().zip(shown).map(|(n, x)| if times[&x.to_lowercase()] > 1 { item_name(n) } else { x }).collect()
+    };
     nodes
         .iter()
         .enumerate()
@@ -47,10 +97,10 @@ fn fields(cache: &Node) -> Vec<Field> {
             let mut x = Field { name: f.attr("name").unwrap_or("").into(), items: vec![], groups: String::new(), calculated: f.attr("formula").is_some() };
             let group = f.child("fieldGroup").filter(|g| g.child("groupItems").is_some());
             let Some(g) = group else {
-                x.items = shared(f);
+                x.items = shared(i);
                 return x;
             };
-            x.items = g.child("groupItems").map(|s| s.children.iter().take(MAX_ITEMS).map(item_name).collect()).unwrap_or_default();
+            x.items = g.child("groupItems").map(|s| s.children.iter().take(MAX_ITEMS).map(item_name).map(|n| if n == "(blank)" { String::new() } else { n }).collect()).unwrap_or_default();
             let base = g.num::<usize>("base").filter(|b| *b < nodes.len()).unwrap_or(i);
             let source = if base == i { String::new() } else { format!(" table:source-field-name=\"{}\"", escaped(nodes[base].attr("name").unwrap_or(""))) };
             if let Some(r) = g.child("rangePr") {
@@ -61,7 +111,11 @@ fn fields(cache: &Node) -> Vec<Field> {
                 };
                 let dates = by.is_some();
                 let (a, b) = (end("autoStart", "startNum", "startDate", dates), end("autoEnd", "endNum", "endDate", dates));
-                let kind = |v: &str| if dates && v != "auto" { "date-" } else { "" };
+                // LibreOffice says that days go in groups of several by leaving the unit out.
+                let several = by == Some("days") && r.num::<f64>("groupInterval").is_some_and(|n| n > 1.);
+                let by = by.filter(|_| !several);
+                let (a, b) = (a.trim_end_matches("T00:00:00").to_string(), b.trim_end_matches("T00:00:00").to_string());
+                let kind = |v: &str| if dates && (several || v != "auto") { "date-" } else { "" };
                 let step = r.num::<f64>("groupInterval").unwrap_or(if dates { 0. } else { 1. });
                 x.groups = format!(
                     "<table:data-pilot-groups{source}{} table:{}start=\"{}\" table:{}end=\"{}\" table:step=\"{}\"/>",
@@ -73,7 +127,7 @@ fn fields(cache: &Node) -> Vec<Field> {
                     number(step)
                 );
             } else if let Some(d) = g.child("discretePr") {
-                let base_items = shared(nodes[base]);
+                let base_items = shared(base);
                 let mut members: Vec<Vec<&str>> = vec![vec![]; x.items.len()];
                 for (k, e) in d.children.iter().enumerate().take(base_items.len()) {
                     if let Some(m) = e.num::<usize>("v").and_then(|v| members.get_mut(v)) {
@@ -99,12 +153,25 @@ fn fields(cache: &Node) -> Vec<Field> {
         .collect()
 }
 
+/// Only the items with the biggest or the smallest values.
+struct Top {
+    count: u32,
+    smallest: bool,
+    by: usize,
+}
+impl Top {
+    fn read(f: &Node) -> Option<Top> {
+        let ten = f.find("top10").filter(|x| f.attr("type") == Some("count") && !on(x, "percent"))?;
+        Some(Top { count: ten.num::<f64>("val").filter(|v| *v >= 1.)? as u32, smallest: off(ten, "top"), by: f.num("iMeasureFld").unwrap_or(0) })
+    }
+}
+
 impl Xlsx {
     /// Adds the pivot tables of a sheet.
     pub(super) fn pivots(&mut self, q: &mut Package, sheet: &str, rels: &Relationships) {
         let mut parts: Vec<&str> = rels.values().filter(|r| r.kind == "pivotTable").map(|r| r.target.as_str()).collect();
         // `pivotTable10` after `pivotTable9`.
-        parts.sort_by_key(|p| (p.len(), *p));
+        parts.light_sort_by_key(|p| (p.len(), *p));
         for p in parts.into_iter().take(MAX_TABLES) {
             match self.pivot(q, sheet, p) {
                 Ok(x) => self.pivots.push_str(&x),
@@ -114,14 +181,14 @@ impl Xlsx {
     }
 
     /// Range the cache takes its data from, as an ODF address.
-    fn pivot_source(&self, q: &mut Package, cache: &Node) -> Result<String, &'static str> {
+    fn pivot_source(&self, q: &mut Package, cache: &Node) -> Result<(String, Area), &'static str> {
         const OUTSIDE: &str = "Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.";
         const GONE: &str = "El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.";
         let s = cache.child("cacheSource").ok_or(OUTSIDE)?;
         let w = s.child("worksheetSource").filter(|w| s.attr("type").is_none_or(|t| t == "worksheet") && w.rel("id").is_none()).ok_or(OUTSIDE)?;
         if let Some(r) = w.attr("ref").and_then(range) {
             let h = w.attr("sheet").and_then(|n| self.sheets.iter().find(|h| h.eq_ignore_ascii_case(n))).ok_or(GONE)?;
-            return Ok(range_address(h, &r));
+            return Ok((h.clone(), r));
         }
         let name = w.attr("name").ok_or(GONE)?;
         // A table of the workbook or a defined name.
@@ -135,7 +202,7 @@ impl Xlsx {
                 if t.attr("displayName").or(t.attr("name")).is_some_and(|n| n.eq_ignore_ascii_case(name)) {
                     let mut r = t.attr("ref").and_then(range).ok_or(GONE)?;
                     r.2 -= t.num::<u32>("totalsRowCount").unwrap_or(0).min(r.2 - r.0);
-                    return Ok(range_address(h.attr("name").unwrap_or(""), &r));
+                    return Ok((h.attr("name").unwrap_or("").into(), r));
                 }
             }
         }
@@ -143,7 +210,26 @@ impl Xlsx {
         let (h, r) = d.text.trim().rsplit_once('!').ok_or(GONE)?;
         let h = h.trim_matches('\'').replace("''", "'");
         let h = self.sheets.iter().find(|x| x.eq_ignore_ascii_case(&h)).ok_or(GONE)?;
-        Ok(range_address(h, &range(r).ok_or(GONE)?))
+        Ok((h.clone(), range(r).ok_or(GONE)?))
+    }
+
+    /// The styles of the numbers of each column of the source.
+    fn source_styles(&mut self, q: &mut Package, (sheet, r): &(String, Area)) -> Vec<Option<usize>> {
+        let part = q.primary().ok().and_then(|part| {
+            let id = q.xml(&part).ok()?.child("sheets")?.all_items("sheet").find(|h| h.attr("name") == Some(sheet))?.rel("id")?.to_string();
+            q.relationships(&part).get(&id).map(|r| r.target.clone())
+        });
+        let mut out = vec![];
+        if let Some(p) = part {
+            let _ = q.with_part(&p, |x| {
+                out = first_styles(x, *r);
+                Ok(())
+            });
+        }
+        out.iter().flatten().for_each(|s| {
+            self.class(*s);
+        });
+        out
     }
 
     #[allow(clippy::too_many_lines)]
@@ -153,11 +239,23 @@ impl Xlsx {
         let cache = q.relationships(part).values().find(|r| r.kind == "pivotCacheDefinition").map(|r| r.target.clone()).ok_or(BAD)?;
         let cache = q.xml(&cache).map_err(|_| BAD)?;
         let source = self.pivot_source(q, &cache)?;
-        let fields = fields(&cache);
+        let styles = self.source_styles(q, &source);
+        let source = range_address(&source.0, &source.1);
+        let fields = fields(&cache, &|i, n| {
+            let v = n.attr("v")?;
+            let v = match &*n.name {
+                "n" => v.parse().ok()?,
+                "d" => date_serial(v, self.f1904)?,
+                _ => return None,
+            };
+            Some(self.show((*styles.get(i)?)?.min(self.xfs.len() - 1), v)).filter(|t| !t.is_empty() && !t.starts_with('#'))
+        });
         let loc = t.child("location").ok_or(BAD)?;
         let at: Area = loc.attr("ref").and_then(range).ok_or(BAD)?;
         let own = t.child("extLst").and_then(|e| e.all_items("ext").find(|e| e.attr("uri") == Some(EXT))).and_then(|e| e.child("odf"));
-        if t.child("filters").is_some_and(|f| !f.children.is_empty()) {
+        let filters: Vec<&Node> = t.child("filters").iter().flat_map(|f| f.all_items("filter")).collect();
+        let tops: HashMap<usize, Top> = filters.iter().filter_map(|f| Some((f.num("fld")?, Top::read(f)?))).collect();
+        if tops.len() < filters.len() {
             self.warning("Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.");
         }
         let axis = |n: &str| -> Vec<Option<usize>> {
@@ -233,7 +331,7 @@ impl Xlsx {
                 match f {
                     Some(f) if !calculated(*f) => {
                         written.insert(*f);
-                        self.pivot_field(&mut o, orientation, &fields, *f, table_fields.get(*f).copied(), &values, "");
+                        self.pivot_field(&mut o, orientation, &fields, *f, table_fields.get(*f).copied(), &values, tops.get(f), "");
                     }
                     Some(_) => {}
                     None => {
@@ -252,12 +350,12 @@ impl Xlsx {
             // The position counts in the items of the table, that point to those of the cache.
             let page = item.and_then(|i| x?.child("items")?.all_items("item").nth(i)?.num::<usize>("x")).and_then(|x| fields[*f].items.get(x));
             let page = page.map(|p| format!(" table:selected-page=\"{}\"", escaped(p))).unwrap_or_default();
-            self.pivot_field(&mut o, "page", &fields, *f, x, &values, &page);
+            self.pivot_field(&mut o, "page", &fields, *f, x, &values, None, &page);
         }
         // Fields out of the axes keep their groups and hidden items.
         for (i, x) in table_fields.iter().enumerate() {
             if !written.contains(&i) && !calculated(i) && (!fields[i].groups.is_empty() || x.child("items").is_some_and(|l| l.children.iter().any(|e| on(e, "h")))) {
-                self.pivot_field(&mut o, "hidden", &fields, i, Some(x), &values, "");
+                self.pivot_field(&mut o, "hidden", &fields, i, Some(x), &values, None, "");
             }
         }
         for v in &values {
@@ -297,7 +395,7 @@ impl Xlsx {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn pivot_field(&mut self, o: &mut String, orientation: &str, fields: &[Field], i: usize, x: Option<&Node>, values: &[&Node], extra: &str) {
+    fn pivot_field(&mut self, o: &mut String, orientation: &str, fields: &[Field], i: usize, x: Option<&Node>, values: &[&Node], top: Option<&Top>, extra: &str) {
         let f = &fields[i];
         let _ = write!(o, "<table:data-pilot-field table:source-field-name=\"{}\" table:orientation=\"{orientation}\" table:used-hierarchy=\"-1\" table:function=\"auto\"{extra}", escaped(&f.name));
         if let Some(n) = x.and_then(|x| x.attr("name")).filter(|n| *n != f.name) {
@@ -343,10 +441,18 @@ impl Xlsx {
         if !m.is_empty() {
             let _ = write!(o, "<table:data-pilot-members>{m}</table:data-pilot-members>");
         }
-        let value_name = |v: usize| values.get(v).and_then(|v| fields.get(v.num::<usize>("fld")?)).map(|f| f.name.clone());
-        if on(x, "autoShow") {
-            let _ = write!(o, "<table:data-pilot-display-info table:enabled=\"true\" table:member-count=\"{}\" table:display-member-mode=\"{}\"", x.num::<u32>("itemPageCount").unwrap_or(10), if off(x, "topAutoShow") { "from-bottom" } else { "from-top" });
-            if let Some(n) = x.num::<usize>("rankBy").and_then(value_name) {
+        let value_name = |k: usize| {
+            let v = values.get(k)?;
+            let fld = v.num::<usize>("fld")?;
+            // Of several with the same column, the title says which one.
+            let title = v.attr("name").filter(|_| values.iter().position(|v| v.num("fld") == Some(fld)) != Some(k));
+            title.map(String::from).or_else(|| Some(fields.get(fld)?.name.clone()))
+        };
+        // The filter, or as Excel 2003 said it.
+        let old = on(x, "autoShow").then(|| Top { count: x.num("itemPageCount").unwrap_or(10), smallest: off(x, "topAutoShow"), by: x.num("rankBy").unwrap_or(0) });
+        if let Some(t) = top.or(old.as_ref()) {
+            let _ = write!(o, "<table:data-pilot-display-info table:enabled=\"true\" table:member-count=\"{}\" table:display-member-mode=\"{}\"", t.count, if t.smallest { "from-bottom" } else { "from-top" });
+            if let Some(n) = value_name(t.by) {
                 let _ = write!(o, " table:data-field=\"{}\"", escaped(&n));
             }
             o.push_str("/>");

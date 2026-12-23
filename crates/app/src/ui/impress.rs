@@ -15,7 +15,9 @@ mod motion_path;
 mod transition_options;
 mod sorter;
 pub(super) mod deck;
+pub(super) mod pdf_form;
 mod shape_search;
+pub(super) mod redact;
 mod slide_page;
 pub(super) mod rich;
 mod notes_text;
@@ -26,17 +28,20 @@ mod extra;
 mod show_settings;
 mod outline;
 mod notes_page;
+pub(super) mod page_sizes;
 pub(super) mod media_view;
 pub(super) mod media_file;
 mod media_insert;
+mod media_options;
 pub(super) mod placing;
 mod undo;
 pub(super) mod wrap;
 pub(crate) use media_insert::EXTENSIONS as MEDIA_EXTENSIONS;
+pub(super) mod designs;
 mod more;
 mod master;
 mod footer;
-mod paint;
+pub(super) mod paint;
 mod mouse;
 mod svg;
 mod stroke;
@@ -58,12 +63,20 @@ pub(super) mod units;
 mod beside;
 mod fontwork;
 mod transform;
-use objects::{obj, OpO};
+mod protect;
+use objects::obj;
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
 pub(super) use master::OpP;
 pub(super) use extra::OpX;
+pub(super) use objects::OpO;
+pub(super) use curve_edit::CurveCmd;
+pub(super) use deck::DeckCmd;
+pub(super) use place_shape::TEXT_BOX;
+pub(super) use stroke::draw_shapes::frame as gallery_frame;
+pub(super) use stroke::draw_snap::SnapCmd;
+pub(super) use stroke::{view_items, DrawCmd};
 
 /// Commands specific to presentations.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -113,9 +126,23 @@ pub(super) enum Op {
     /// Animation pane, show settings, outline and notes page views, media.
     Extra(OpX),
 }
+/// Name in the "»" menu of a bar of the buttons whose help says more than that.
+pub(super) fn hidden_name(a: Action) -> Option<&'static str> {
+    if a == Action::Image {
+        return Some("Imagen");
+    }
+    let Action::Impress(o) = a else { return None };
+    if let Op::Drawing(d) = o {
+        return stroke::hidden_name(d).or(Some(op_help(o)));
+    }
+    if o == Op::Extra(OpX::Obj(OpO::ListMenu)) {
+        return Some("Lista");
+    }
+    Some(master::TAIL_MENUS.iter().find(|x| x.1 == o).map_or(op_help(o), |x| x.0))
+}
 pub(super) fn op_help(o: Op) -> &'static str {
     match o {
-        Op::NewSlideMenu => "Diapositiva nueva (Ctrl+M)",
+        Op::NewSlideMenu => "Diapositiva nueva",
         Op::InsertMenu => "Insertar cuadro de texto, imagen, forma o tabla",
         Op::ArrangeMenu => "Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear",
         Op::TransitionMenu => "Transición al llegar a esta diapositiva",
@@ -318,13 +345,6 @@ impl SlidesView {
     pub(super) fn show(&self, i: usize) -> u64 {
         self.editor.as_ref().map_or(i as u64 + 1, |e| e.version(i))
     }
-    pub fn sizes(&self) -> (f32, f32) {
-        match (&self.editor, self.read_cells.first()) {
-            (Some(e), _) => e.sizes(),
-            (None, Some(p)) => (p.width, p.height),
-            _ => (960., 540.),
-        }
-    }
     pub fn hidden(&mut self, i: usize) -> bool {
         match &mut self.editor {
             Some(e) => e.hidden(i),
@@ -367,14 +387,19 @@ impl SlidesView {
         if show >= 1 && show as usize <= self.read_cells.len() {
             return self.read_cells.get(show as usize - 1).cloned();
         }
-        if let Some(h) = self.sheet.as_ref().filter(|h| h.i == i && h.show == show) {
+        // Fontwork being typed in is flat only where it is typed: here, always bent.
+        let flat = self.editor.as_ref().and_then(|e| e.flat());
+        if let Some(h) = self.sheet.as_ref().filter(|h| h.i == i && h.show == show && flat.is_none()) {
             return Some(h.page.clone());
         }
         if let Some(p) = self.finished.get(&show) {
             return Some(p.clone());
         }
         let e = self.editor.as_mut()?;
-        let p = Arc::new(catch_unwind(AssertUnwindSafe(|| e.draw(i, f))).ok()?.ok()?.0);
+        e.set_flat(None);
+        let r = catch_unwind(AssertUnwindSafe(|| e.draw(i, f)));
+        e.set_flat(flat);
+        let p = Arc::new(r.ok()?.ok()?.0);
         self.store_done(show, p.clone());
         Some(p)
     }
@@ -423,7 +448,9 @@ impl SlidesView {
         self.sheet = match r {
             Ok(Ok((p, shapes))) => {
                 let p = Arc::new(p);
-                self.store_done(show, p.clone());
+                if self.editor.as_ref().is_some_and(|e| e.flat().is_none()) {
+                    self.store_done(show, p.clone());
+                }
                 Some(Sheet { i, show, page: p, shapes })
             }
             _ => None,
@@ -465,7 +492,9 @@ impl SlidesView {
         }
         h.show = show;
         let p = h.page.clone();
-        self.store_done(show, p);
+        if self.editor.as_ref().is_some_and(|e| e.flat().is_none()) {
+            self.store_done(show, p);
+        }
     }
     /// After its text changed: the shape as tall as it, or its letters smaller, if it is set so.
     fn refit(&mut self, id: u32, f: &mut Fonts) {
@@ -491,6 +520,20 @@ impl SlidesView {
         let e = self.editor.as_mut().ok_or("no hay cambios")?;
         catch_unwind(AssertUnwindSafe(|| e.bytes())).unwrap_or_else(|_| Err("hay algo en la presentación que no se puede guardar".into()))
     }
+    /// The same with what is being typed, whose text box or notes stay open as they were.
+    pub(super) fn bytes_while_typing(&mut self) -> Result<Vec<u8>, String> {
+        self.sync_notes();
+        let e = self.editor.as_mut().ok_or("no hay cambios")?;
+        catch_unwind(AssertUnwindSafe(|| e.bytes())).unwrap_or_else(|_| Err("hay algo en la presentación que no se puede guardar".into()))
+    }
+    /// The same to save: what comes after is another step to undo, and the cursor stays where it was.
+    pub(super) fn bytes_to_save(&mut self) -> Result<Vec<u8>, String> {
+        self.sync_notes();
+        if let Some(e) = &mut self.editor {
+            e.close_group();
+        }
+        self.bytes_while_typing()
+    }
     pub(super) fn leave_text(&mut self) {
         self.text = None;
         if let Some(e) = &mut self.editor {
@@ -505,10 +548,18 @@ impl SlidesView {
             self.leave_text();
             self.sel.clear();
             self.shown_notes = None;
+            // The points of a curve are of the slide where they were put.
+            if let Some(p) = &mut self.extra.curves.pen {
+                p.restart();
+            }
         }
         self.current = i;
-        // Make its thumbnail visible.
-        let s = self.position;
+        self.show_thumbnail();
+        Ok(())
+    }
+    /// Scrolls the panel to the thumbnail of the slide in view.
+    pub(super) fn show_thumbnail(&mut self) {
+        let (i, s) = (self.current, self.position);
         if s.step > 0. {
             let y = 10. + i as f32 * s.step;
             if y < self.scroll_off {
@@ -518,7 +569,6 @@ impl SlidesView {
             }
             self.scroll_off = self.scroll_off.max(0.);
         }
-        Ok(())
     }
     /// After any change in the editor.
     fn touched(&mut self) {
@@ -574,7 +624,9 @@ impl SlidesView {
             }
         }
         if let Some(q) = tv.paragraphs.get(p) {
-            (a.align, a.list, a.rtl) = (q.align, q.bullet, Some(q.rtl));
+            // The buttons of the direction are for those who write from right to left.
+            let either = q.rtl || tv.checkpoints.iter().any(|h| h.para == p && h.shape.rtl);
+            (a.align, a.list, a.rtl) = (q.align, q.bullet, either.then_some(q.rtl));
         }
         a
     }
@@ -597,10 +649,19 @@ impl SlidesView {
     }
 }
 
+/// A layout as it is shown: those of the presentations made here have a name in each language, and
+/// with several masters theirs goes before it. The file keeps its own.
+fn layout_name(n: &str) -> String {
+    match n.rsplit_once(" · ") {
+        Some((master, layout)) => format!("{master} · {}", crate::lang::tr(layout)),
+        None => crate::lang::tr(n).into(),
+    }
+}
+
 impl App {
     pub fn new_presentation(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Presentación {}", n))).unwrap_or(1);
-        self.add_tab(trf!("Presentación {}", n), View::Slides(Box::new(SlidesView::fresh(Editor::blank()))));
+        self.begin(crate::templates::Kind::Impress, trf!("Presentación {}", n), |a, title| a.add_tab(title, View::Slides(Box::new(SlidesView::fresh(Editor::blank())))));
     }
     pub(super) fn set_slides(&mut self, i: usize, p: presentation::Presentation) {
         let Some(t) = self.tabs.get_mut(i) else { return };
@@ -667,6 +728,16 @@ impl App {
     }
     /// Changes the current presentation and shows the failure, if any.
     pub(super) fn with_slides<T>(&mut self, f: impl FnOnce(&mut SlidesView, &mut Fonts) -> Result<T, String>) -> Option<T> {
+        let mut out = None;
+        self.with_slides_boxed(Box::new(|v, fonts| {
+            out = Some(f(v, fonts)?);
+            Ok(())
+        }));
+        out
+    }
+    /// One copy of the code for the many changes there are.
+    #[allow(clippy::type_complexity)]
+    fn with_slides_boxed(&mut self, f: Box<dyn FnOnce(&mut SlidesView, &mut Fonts) -> Result<(), String> + '_>) -> Option<()> {
         if let Err(e) = self.prepare_slides() {
             self.notify(e);
             return None;
@@ -678,6 +749,14 @@ impl App {
         match r {
             Ok(x) => {
                 p.note = None;
+                if let Some(s) = v.editor.as_mut().and_then(|e| e.swapped_fonts()) {
+                    let told = trf!("la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece", s.from, s.lacking, s.to);
+                    // The note goes with the next key: it also stays in the list.
+                    if !p.warnings.contains(&told) {
+                        p.warnings.push(told.clone());
+                    }
+                    p.note = Some(told);
+                }
                 Some(x)
             }
             Err(e) => {
@@ -839,7 +918,7 @@ impl App {
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
-        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(n, "", Action::Impress(Op::New(k as u8)))).collect();
+        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(layout_name(&n), "", Action::Impress(Op::New(k as u8)))).collect();
         v.extend(deck::slide_menu());
         v
     }
@@ -891,9 +970,10 @@ impl App {
                 v.push(op("Más formas…", "", deck::deck(deck::DeckCmd::Shapes)));
                 self.menu_op(o, v);
             }
-            Op::ArrangeMenu => self.menu_op(
-                o,
-                vec![
+            Op::ArrangeMenu => {
+                let n = self.affected().len();
+                let (groups, within) = self.slides().map_or((false, false), |v| (v.sel.iter().any(|id| v.shape(*id).is_some_and(|f| f.group)), v.editor.as_ref().is_some_and(|e| e.inside_of().is_some())));
+                let v = vec![
                     op("Traer al frente", "", Action::Impress(Op::ToFront(true))),
                     op("Adelante un puesto", "Ctrl+Mayús+RePág", obj(OpO::Step(true))),
                     op("Atrás un puesto", "Ctrl+Mayús+AvPág", obj(OpO::Step(false))),
@@ -920,8 +1000,19 @@ impl App {
                     op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
-                ],
-            ),
+                ];
+                // Each one with what it needs chosen.
+                let can = |a: Option<Action>| match a {
+                    Some(Action::Impress(Op::Group)) => n > 1,
+                    Some(Action::Impress(Op::Ungroup)) => groups,
+                    Some(a) if a == obj(OpO::EnterGroup) => groups,
+                    Some(a) if a == obj(OpO::LeaveGroup) => within,
+                    Some(a) if a == curve_edit::curve(curve_edit::CurveCmd::Menu) => true,
+                    _ => n > 0,
+                };
+                let v = v.into_iter().map(|c| { let on = can(c.order); c.only_if(on) }).collect();
+                self.menu_op(o, v);
+            }
             Op::OutlineMenu => {
                 let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).chain([rule(), op("Línea…", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::DrawCmd::LineDialog))))]).collect();
                 self.menu_op(o, v);
@@ -947,6 +1038,7 @@ impl App {
             Op::Duplicate => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
+                    v.extra.curves.pen = None;
                     let p = v.picked();
                     let c = v.editor.as_mut().ok_or("no se puede editar")?.duplicate_slides(&p)?;
                     v.extra.picked = if c.len() > 1 { c.clone() } else { vec![] };
@@ -1068,6 +1160,10 @@ impl App {
                 self.undo_slides(a == Action::Redo);
             }
             Action::Copy | Action::Cut => return self.copy_slides(a == Action::Cut),
+            Action::All if self.slides().is_some_and(|v| v.on_slides()) => {
+                let v = self.slides()?;
+                v.extra.picked = (0..v.num()).collect();
+            }
             Action::All => {
                 // Just opened, there is no editor yet.
                 if let Err(e) = self.load_slides() {
@@ -1097,9 +1193,7 @@ impl App {
                 return Some(WindowCommand::Image(self.tabs[self.current].id));
             }
             Action::Table(f, c) => {
-                if let Some(id) = self.with_slides(|v, l| v.insert_object(l, placing::Fit::Width(presentation::edit::ROW_HEIGHT * f as f32), |e, i, _| e.insert_table(i, f as usize, c as usize))) {
-                    self.type_in(id);
-                }
+                self.table_on_slide(f as usize, c as usize);
             }
             Action::Color(true, c) if self.fill_cells(c) => {}
             Action::Color(true, c) => {
@@ -1133,6 +1227,14 @@ impl App {
         None
     }
     fn copy_slides(&mut self, cut: bool) -> Option<WindowCommand> {
+        let marked = self.copies_marks();
+        let r = self.copy_what_is_chosen(cut);
+        if marked && r.is_some() {
+            self.copied_marks();
+        }
+        r
+    }
+    fn copy_what_is_chosen(&mut self, cut: bool) -> Option<WindowCommand> {
         let f = &mut self.fonts;
         let v = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Slides(v)) => v,
@@ -1256,7 +1358,7 @@ impl App {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
                 let hidden = v.hidden(i);
-                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
             }
         } else {
             v.panel_focus = false;
@@ -1267,6 +1369,7 @@ impl App {
                         v.leave_text();
                         v.sel = vec![id];
                     }
+                    let group = v.shape(id).is_some_and(|f| f.group);
                     let cell = v.cell_at(id, sx, sy).map(|c| (c.row, c.col));
                     v.extra.menu_cell = cell;
                     let multiline = v.sel.len() > 1;
@@ -1278,7 +1381,11 @@ impl App {
                     }
                     o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Delante de un objeto…", "", obj(OpO::Beside(true))), op("Detrás de un objeto…", "", obj(OpO::Beside(false)))]);
                     o.extend(self.shape_options(id));
-                    o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
+                    if multiline {
+                        o.push(op("Agrupar", "", Action::Impress(Op::Group)));
+                    } else if group {
+                        o.push(op("Desagrupar", "", Action::Impress(Op::Ungroup)));
+                    }
                     o.extend([op("Animación…", "", Action::Impress(Op::AnimationMenu)), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
@@ -1326,6 +1433,9 @@ fn kind_of(k: u8) -> Kind {
 #[cfg(test)]
 #[path = "impress_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "impress/pdf_text_tests.rs"]
+mod pdf_text_tests;
 #[cfg(test)]
 #[path = "drawing_tests.rs"]
 mod drawing_tests;

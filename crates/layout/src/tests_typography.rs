@@ -116,3 +116,39 @@ fn live_fields_show_the_document_data() {
     d.field_data.title = "Informe anual".into();
     assert_eq!(words(&lay(&d)), "De Informe anual");
 }
+
+/// A frame of Word: its paragraphs go together where it says, and the text goes round them.
+#[test]
+fn frames_have_a_place_of_their_own() {
+    use document::typography::Frame;
+    let frame = Frame { h: (RelativeTo::Page, Place::Aligned(1.)), v: (RelativeTo::Page, Place::Offset(50.)), width: Some(100.), height: 0., exact: false, distance: [5., 0.], fitting: Wrap::Square };
+    let framed = |t: &str, id: u32, f: &Frame| {
+        let mut p = par_in(t, 0);
+        p.id = id;
+        p.prop.frame = Some(Arc::new(f.clone()));
+        Block::Paragraph(p)
+    };
+    let mut body = par_in(&"lorem ipsum dolor sit amet ".repeat(20), 0);
+    body.id = 9;
+    let blocks = |f: &Frame| vec![framed("Uno", 1, f), framed("Dos", 2, f), Block::Paragraph(body.clone())];
+    let p = lay(&doc(blocks(&frame)));
+    let at = |p: &[Page], id: u32| p[0].texts.iter().find(|t| t.source.p == id).map(|t| (t.x, t.y)).unwrap();
+    let (a, b) = (at(&p, 1), at(&p, 2));
+    assert!((a.0 - 200.).abs() < 0.5 && (a.1 - 50.).abs() < 2. && a.0 == b.0 && b.1 > a.1 + 8., "{a:?} {b:?}");
+    // The text starts where it would without it, and the lines beside it are shorter.
+    assert!((at(&p, 9).1 - 20.).abs() < 2.);
+    let end = |y0: f32, y1: f32| p[0].texts.iter().filter(|t| t.source.p == 9 && t.y > y0 && t.y < y1).map(|t| t.x + t.w).fold(0f32, f32::max);
+    assert!(end(50., 60.) <= 195.5 && end(100., 200.) > 210., "{} {}", end(50., 60.), end(100., 200.));
+    // As wide as its text, and nothing beside it.
+    let alone = Frame { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(0.)), width: None, height: 60., fitting: Wrap::TopAndBottom, ..frame.clone() };
+    let p = lay(&doc(blocks(&alone)));
+    assert!((at(&p, 9).1 - 80.).abs() < 2., "{:?}", at(&p, 9));
+    // In a header, at the right of the margin.
+    let mut d = doc(vec![Block::Paragraph(body.clone())]);
+    let number = Frame { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), width: None, ..frame };
+    d.sections[0].header_dist = 5.;
+    d.sections[0].headers[0] = Some(vec![framed("7", 3, &number), Block::Paragraph(par_in("Cabecera", 0))].into());
+    let p = lay(&d);
+    let t = p[0].texts.iter().find(|t| &*t.shape.text == "7").unwrap();
+    assert!((t.x + t.w - 280.).abs() < 1.5 && t.y < 10., "{} {}", t.x, t.y);
+}

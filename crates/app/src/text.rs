@@ -1,4 +1,5 @@
 //! Text with several formats on one or more lines, for cells and the interface.
+use ooxml::light_sort::LightSort as _;
 use render::{Face, Shape, Fonts, Command, Dash};
 use std::sync::Arc;
 
@@ -30,8 +31,38 @@ pub struct Line {
     pub desc: f32,
     /// Right to left: the text begins with Arabic, Hebrew... and its pieces go from right to left.
     pub rtl: bool,
+    /// Its paragraph goes on in the next line.
+    pub goes_on: bool,
 }
 impl Line {
+    /// Opens the spaces so that the text reaches `width`, if it is not the last line of its
+    /// paragraph. One with Arabic or Hebrew stays as it is.
+    pub fn justify(&mut self, width: f32) {
+        if !self.goes_on || self.rtl || self.pieces.iter().any(|p| render::bidi::has_rtl(&p.shape.text)) {
+            return;
+        }
+        // The spaces at the end of the line do not count.
+        let Some(last) = self.pieces.iter().rposition(|p| !p.shape.text.trim_end().is_empty()) else { return };
+        let Some(first) = self.pieces.iter().position(|p| !p.shape.text.trim_end().is_empty()) else { return };
+        let gap = |p: &Piece| p.shape.text.ends_with(' ');
+        let gaps = self.pieces[first..last].iter().filter(|p| gap(p)).count();
+        let p = &self.pieces[last];
+        let text = &*p.shape.text;
+        let end = p.x + p.width * p.shape.x_of(text.trim_end().len()) / p.shape.width.max(f32::MIN_POSITIVE);
+        let more = (width - end) / gaps.max(1) as f32;
+        if gaps == 0 || more <= 0. {
+            return;
+        }
+        let mut dx = 0.;
+        for (i, p) in self.pieces.iter_mut().enumerate() {
+            p.x += dx;
+            if (first..last).contains(&i) && gap(p) {
+                p.width += more;
+                dx += more;
+            }
+        }
+        self.width = width;
+    }
     pub fn height(&self) -> f32 {
         self.asc + self.desc
     }
@@ -43,7 +74,7 @@ impl Line {
     /// The same, in the order of the text.
     pub fn logical(&self) -> Vec<(usize, f32, &Arc<Shape>)> {
         let mut v: Vec<&Piece> = self.pieces.iter().collect();
-        v.sort_by_key(|p| p.at);
+        v.light_sort_by_key(|p| p.at);
         v.into_iter().map(|p| (p.run, p.x, &p.shape)).collect()
     }
     pub fn paint(&self, t: &[Run], x: f32, base: f32, o: &mut Vec<Command>) {
@@ -132,6 +163,7 @@ pub fn compose(t: &[Run], width: Option<f32>, cap: f32, f: &mut Fonts) -> Vec<Li
                     if x > 0. {
                         let u = v.last_mut().expect("hay línea");
                         u.measure(t, k);
+                        u.goes_on = true;
                         height += u.height();
                         v.push(Line::default());
                         x = 0.;
@@ -241,6 +273,35 @@ mod tests {
         assert_eq!(glyph(1), f.shape_text(&t[0].face, ")").glyphs[0].id);
         let said: String = v[0].logical().iter().map(|p| &*p.2.text).collect();
         assert_eq!(said, "תפוח (אדום) (hello world)");
+    }
+    #[test]
+    fn spaces_open_up_to_the_width() {
+        let mut f = Fonts::default();
+        let mut t = run("uno dos  tres cuatro cinco\nseis siete ocho nueve diez", &mut f);
+        t.push(Run { text: "; once doce trece".into(), underline: true, ..t[0].clone() });
+        let w = 90.;
+        let mut v = compose(&t, Some(w), 1000., &mut f);
+        let before = v.clone();
+        v.iter_mut().for_each(|l| l.justify(w));
+        assert!(v.iter().filter(|l| l.goes_on).count() >= 3 && !v.last().unwrap().goes_on);
+        for (l, b) in v.iter().zip(&before) {
+            let end = |l: &Line| l.pieces.iter().filter(|p| !p.shape.text.trim().is_empty()).map(|p| p.x + p.shape.x_of(p.shape.text.trim_end().len()) * 15.).fold(0., f32::max);
+            let words = l.pieces.iter().filter(|p| !p.shape.text.trim().is_empty()).count();
+            if l.goes_on && words > 1 {
+                assert!((end(l) - w).abs() < 0.1, "{}", end(l));
+            } else {
+                assert_eq!((end(l), l.width), (end(b), b.width));
+            }
+            assert_eq!(l.pieces[0].x, 0.);
+        }
+        // Without spaces, or in Hebrew, as it was.
+        for s in ["abcdefghijklmnopqrstuvwxyz".repeat(3), "שלום עולם שלום עולם שלום עולם".into()] {
+            let t = run(&s, &mut f);
+            let mut v = compose(&t, Some(w), 1000., &mut f);
+            let before: Vec<f32> = v.iter().map(|l| l.width).collect();
+            v.iter_mut().for_each(|l| l.justify(w));
+            assert_eq!(v.iter().map(|l| l.width).collect::<Vec<_>>(), before);
+        }
     }
     #[test]
     fn huge_word() {

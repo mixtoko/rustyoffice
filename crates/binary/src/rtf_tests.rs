@@ -247,3 +247,27 @@ fn lists_of_libreoffice_keep_their_size_and_indent() {
     let v: Vec<_> = v.iter().map(|x| (x.0.as_str(), x.1, x.2)).collect();
     assert_eq!(v[..5], [("ab", 35., 10.), ("c", 15., 10.), ("d", 71., 10.), ("e", 0., 12.), ("f", 0., 15.)]);
 }
+
+#[test]
+fn page_borders_from_the_text_or_the_paper() {
+    for (option, from) in [("", "text"), ("\\pgbrdropt32", "page")] {
+        let x = xml(&format!(r"{{\rtf1\sectd{option}\pgbrdrt\brdrs\brdrw20\brsp480 a\par}}"));
+        assert!(x.contains(&format!("<w:pgBorders w:offsetFrom=\"{from}\"><w:top w:val=\"single\"")), "{x}");
+    }
+}
+
+#[test]
+fn uncommon_looks_margins_and_data() {
+    let s = r"{\rtf1\ansi{\info{\title T}{\subject A & b}{\keywords k}{\operator Eva}{\creatim\yr2024\mo1\dy2\hr3\min4}{\revtim\yr99999\mo1\dy2}}{\*\listtable{\list{\listlevel\levelnfc0\levelstartat1{\leveltext\'02\'00.;}{\levelnumbers\'01;}\li720\fi-360}\listid7}}{\*\listoverridetable{\listoverride\listid7\ls1}}\margmirror\revisions\sectd\guttersxn400\pard\plain{\accdot x}{\embo x}{\impr x}{\chbrdr\brdrs\brdrw20\brsp20 x}\par\pard\plain\ls1\b{\b0 thin}\par{\field{\*\fldinst{ FORMTEXT }{\*\formfield{\fftype0\ffmaxlen10{\*\ffname F}{\*\ffdeftext Ana}{\*\ffhelptext Name}}}}{\fldrslt Eva}}\par}";
+    let b = to_docx(s.as_bytes()).unwrap().bytes;
+    testdir::package::check("an RTF", &b);
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let mut part = |n: &str| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap();
+    let x = part("word/document.xml");
+    for k in ["<w:em w:val=\"dot\"/>", "<w:emboss/>", "<w:imprint/>", "<w:bdr w:val=\"single\" w:sz=\"8\" w:space=\"1\"", "w:gutter=\"400\"", "<w:rPr><w:b/></w:rPr></w:pPr><w:r><w:t xml:space=\"preserve\">thin", "<w:helpText w:type=\"text\" w:val=\"Name\"/><w:textInput><w:default w:val=\"Ana\"/><w:maxLength w:val=\"10\"/>"] {
+        assert!(x.contains(k), "{k}: {x}");
+    }
+    assert!(part("word/settings.xml").contains("<w:mirrorMargins/><w:trackRevisions/>"));
+    let core = part("docProps/core.xml");
+    assert!(core.contains("<dc:subject>A &amp; b</dc:subject><cp:keywords>k</cp:keywords><cp:lastModifiedBy>Eva</cp:lastModifiedBy><dcterms:created xsi:type=\"dcterms:W3CDTF\">2024-01-02T03:04:00Z<") && !core.contains("modified"), "{core}");
+}

@@ -109,7 +109,7 @@ pub struct SpellService {
 /// Tests never touch the real configuration.
 fn personal_dict_path() -> Option<std::path::PathBuf> {
     #[cfg(test)]
-    let path = Some(testdir::shared().join("spelling/personal-dictionary.txt"));
+    let path = tests::OWN_PATH.with(|p| Some(p.clone()));
     #[cfg(not(test))]
     let path = Personal::default_path();
     path
@@ -169,12 +169,13 @@ impl SpellService {
         self.dicts.insert(key.to_string(), State::Loading);
         let (inbox, em, c, epoch) = (self.inbox.clone(), self.sender.clone(), key.to_string(), self.epoch);
         let personal = !std::mem::replace(&mut self.personal_requested, true);
+        let personal = personal.then(personal_dict_path);
         std::thread::spawn(move || {
             let t = Instant::now();
             let d = std::panic::catch_unwind(|| Dictionary::load(&c)).unwrap_or_else(|_| Err("diccionario dañado".into()));
             let mut v = vec![Arrival::Dict(c, d.map(Arc::new), t.elapsed(), epoch)];
-            if personal {
-                v.push(Arrival::Personal(Personal::load(personal_dict_path())));
+            if let Some(path) = personal {
+                v.push(Arrival::Personal(Personal::load(path)));
             }
             if let Ok(mut b) = inbox.lock() {
                 b.extend(v);
@@ -311,6 +312,16 @@ impl SpellService {
         self.version += 1;
         r
     }
+    /// The words of the personal dictionary, in order, with what other windows added.
+    pub fn own_words(&mut self) -> Vec<String> {
+        self.personal_requested = true;
+        self.personal.insert(Personal::load(personal_dict_path())).words()
+    }
+    pub fn remove_word(&mut self, w: &str) -> Result<(), String> {
+        let r = self.personal.get_or_insert_with(|| Personal::load(personal_dict_path())).remove(w);
+        self.version += 1;
+        r
+    }
     pub fn cached_suggestions(&mut self, code: &str, w: &str) -> Option<Vec<String>> {
         self.collect();
         self.suggested.get(&sugg_key(code, w)).cloned()
@@ -358,7 +369,7 @@ fn fingerprint(g: &Page) -> u64 {
 type ParaResult = Arc<[(usize, usize, Arc<str>)]>;
 /// What was found in each paragraph according to its content: a paragraph that has only moved
 /// (because the one above grew) is not split into words again.
-pub type Paragraphs = HashMap<u64, ParaResult, std::hash::BuildHasherDefault<::spellcheck::FastHasher>>;
+pub type Paragraphs = HashMap<u64, ParaResult, ::spellcheck::FastBuildHasher>;
 
 /// Finds the unknown words of a page. Also returns whether it is complete
 /// (false if it was waiting for some dictionary).
@@ -479,7 +490,7 @@ impl Misspellings {
 }
 
 /// Red wavy line from `x0` to `x1` on `y`; `px` is one screen pixel in the units drawn.
-pub fn wavy(o: &mut Vec<Command>, x0: f32, x1: f32, y: f32, px: f32) {
+pub fn wavy(x0: f32, x1: f32, y: f32, px: f32) -> Command {
     let (step, height, thickness) = (2. * px, 1.25 * px, px);
     // A long word gets at most a few hundred peaks.
     let step = step.max((x1 - x0) / 400.);
@@ -495,17 +506,18 @@ pub fn wavy(o: &mut Vec<Command>, x0: f32, x1: f32, y: f32, px: f32) {
     top.push((x1, if peak { y - height } else { y }));
     let bottom: Vec<(f32, f32)> = top.iter().rev().map(|&(x, y)| (x, y + thickness)).collect();
     top.extend(bottom);
-    o.push(Command::Polygon { points: top, color: RED });
+    Command::Polygon { points: top, color: RED }
 }
 
 /// Underlines the unknown words of a page with a red wavy line. `cursor` is where typing happens:
 /// the word that ends right there is still being typed and is not marked.
 pub(super) fn paint(er: &mut Misspellings, i: usize, g: &Page, cursor: Option<Pos>, k: f32, o: &mut Vec<Command>) {
     let end = cursor.filter(|c| c.page_idx == i).map(|c| (c.txt, c.byte));
-    paint_in(er, i, g, &|e| Some(e.b) == end, k, o);
+    paint_in(er, i, g, &|e| Some(e.b) == end, k, &mut |_, c| o.push(c));
 }
-/// Same, for any page (slides too); `skip` says which words are still being typed.
-pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspelling) -> bool, k: f32, o: &mut Vec<Command>) {
+/// Same, for any page (slides too); `skip` says which words are still being typed, and `put`
+/// gets each line with the text it goes under.
+pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspelling) -> bool, k: f32, put: &mut dyn FnMut(usize, Command)) {
     let Some(v) = er.from_page(i, g) else { return };
     for x in v {
         if skip(x) {
@@ -514,7 +526,7 @@ pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspe
         for (q, x0, x1) in misspelling_spans(g, x) {
             let t = &g.texts[q];
             // Below the baseline, which sits a quarter of the font size above the bottom edge.
-            wavy(o, x0, x1, t.y + t.h - t.size * 0.1, 1. / k);
+            put(q, wavy(x0, x1, t.y + t.h - t.size * 0.1, 1. / k));
         }
     }
 }
@@ -738,6 +750,10 @@ impl WordView {
 pub mod tests {
     use super::*;
 
+    thread_local! {
+        /// Each test has its own personal dictionary: some take the file away when they end.
+        pub static OWN_PATH: std::path::PathBuf = testdir::shared_file("spelling").join("personal-dictionary.txt");
+    }
     /// Small test dictionary, standing in for the Spanish one.
     pub fn dictionary() -> Dictionary {
         let aff = "SET UTF-8\nTRY aeoinsrtlcdmpuh\nREP 1\nREP on ón\nSFX S Y 1\nSFX S 0 s [aeiou]\n";

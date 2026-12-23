@@ -5,16 +5,20 @@
 //! The file is untrusted: sizes, counts, nesting and decompression are bounded, nothing panics
 //! and nothing is fetched. The text uses the fonts of the file, which go in the drawing
 //! (`embed`), or installed ones chosen by name and flags.
+mod annots;
 mod bilevel;
 mod clip;
 mod cmap;
 mod color;
 mod content;
 mod embed;
+pub mod field_look;
 mod file;
 mod filters;
 mod font;
+pub mod forms;
 mod image;
+mod jpx;
 mod object;
 mod odg;
 mod rebuilt;
@@ -23,8 +27,11 @@ pub mod signed;
 mod tables;
 mod text;
 mod update;
+mod write;
+#[doc(hidden)]
+pub use write::check_kept;
 
-use content::{Interp, Item, M};
+use content::{Interp, Item, Letters, M};
 use object::{Dict, Obj};
 use std::rc::Rc;
 
@@ -32,10 +39,10 @@ pub use file::MAX_FILE;
 
 /// Most pages read.
 const MAX_PAGES: usize = 20_000;
+/// Bytes of the content of a page that are the same stream once more.
+const MAX_AGAIN: usize = 16 << 20;
 /// Longest side of a page of a drawing, in points (56 inches, what the slide engine takes).
 const MAX_SIDE: f64 = 4032.;
-/// Pages that differ by less than this are of the same size: 1 mm.
-const SAME_SIZE: f64 = 72. / 25.4;
 
 #[derive(Debug, PartialEq)]
 pub enum Error {
@@ -81,6 +88,7 @@ pub fn is_pdf(b: &[u8], named: bool) -> bool {
 struct PageRef {
     resources: Option<Rc<Dict>>,
     contents: Option<Obj>,
+    annots: Option<Obj>,
     /// Visible box, in default user space.
     bbox: [f64; 4],
     rotate: i64,
@@ -121,6 +129,10 @@ impl Document {
     }
     pub fn encrypted(&self) -> bool {
         self.file.encrypted()
+    }
+    /// Whether its permissions let the form be filled in.
+    pub fn may_fill(&self) -> bool {
+        self.file.may_fill()
     }
 
     fn collect_pages(&mut self) {
@@ -171,7 +183,7 @@ impl Document {
             if is_page {
                 let media = media.unwrap_or([0., 0., 612., 792.]);
                 let bbox = crop.map(|c| content::intersect(c, media)).filter(|c| c[2] - c[0] >= 1. && c[3] - c[1] >= 1.).unwrap_or(media);
-                pages.push(PageRef { resources: res, contents: d.get(b"Contents").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
+                pages.push(PageRef { resources: res, contents: d.get(b"Contents").cloned(), annots: d.get(b"Annots").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
             } else if let Some(k) = kids.as_ref().and_then(|k| k.as_array()) {
                 for kid in k.iter().rev().take(MAX_PAGES) {
                     stack.push((kid.clone(), (res.clone(), media, crop, rotate), depth + 1));
@@ -182,6 +194,11 @@ impl Document {
         self.pages_cut = cut;
     }
 
+    /// It has a form of the kind that only some programs draw, in place of the pages.
+    fn has_xfa(&self) -> bool {
+        self.file.catalog().get(b"AcroForm").is_some_and(|a| self.file.resolve(a).as_dict().is_some_and(|d| d.get(b"XFA").is_some()))
+    }
+
     /// The size of page `i` as shown, in points.
     pub fn page_size(&self, i: usize) -> Option<(f64, f64)> {
         let p = self.pages.get(i)?;
@@ -189,24 +206,10 @@ impl Document {
         Some(if p.rotate % 180 == 0 { (w, h) } else { (h, w) })
     }
 
-    /// The size of the drawing, which has only one for all its pages: the largest width and the
-    /// largest height of the document, so that no page is cut or scaled. Pages longer than a
-    /// drawing can be do not count, unless there are no others. Also whether some page is of
-    /// another size, and whether some page does not fit.
-    fn sheet(&self) -> ((f64, f64), bool, bool) {
-        let sizes = || (0..self.pages.len()).filter_map(|i| self.page_size(i));
-        let fits = |s: &(f64, f64)| s.0 <= MAX_SIDE && s.1 <= MAX_SIDE;
-        let Some(size) = sizes().filter(fits).reduce(|a, b| (a.0.max(b.0), a.1.max(b.1))) else {
-            let first = self.page_size(0);
-            return (first.map_or((612., 792.), |s| (s.0.min(MAX_SIDE), s.1.min(MAX_SIDE))), false, first.is_some());
-        };
-        let differ = sizes().filter(fits).any(|s| size.0 - s.0 > SAME_SIZE || size.1 - s.1 > SAME_SIZE);
-        (size, differ, !sizes().all(|s| fits(&s)))
-    }
-
-    /// The items of page `i`, in points from its top left corner, and what was left out.
-    fn items(&self, i: usize, embed: &std::cell::RefCell<embed::Embed>) -> (Vec<Item>, Vec<&'static str>) {
-        let Some(p) = self.pages.get(i) else { return (vec![], vec![]) };
+    /// The items of page `i`, in points from its top left corner, the notes on it and what was
+    /// left out.
+    fn items(&self, i: usize, embed: &std::cell::RefCell<embed::Embed>) -> (Vec<Item>, Vec<annots::Note>, Vec<&'static str>, Letters) {
+        let Some(p) = self.pages.get(i) else { return Default::default() };
         let [x0, y0, x1, y1] = p.bbox;
         let (w, h) = (x1 - x0, y1 - y0);
         // Default user space to the page, y down, after the rotation.
@@ -233,9 +236,15 @@ impl Document {
                 it.run(&b, p.resources.as_ref(), 0);
             }
         } else {
+            let mut seen = std::collections::HashSet::new();
+            let mut again = 0;
             for c in contents.iter().take(10_000) {
                 if let Some(b) = f.decode_shared(c) {
-                    if data.len() + b.len() > filters::MAX_OUTPUT {
+                    if matches!(c, Obj::Ref(n, _) if !seen.insert(*n)) {
+                        again += b.len();
+                    }
+                    if data.len() + b.len() > filters::MAX_OUTPUT || again > MAX_AGAIN {
+                        it.warnings.push("too much work");
                         break;
                     }
                     data.extend_from_slice(&b);
@@ -244,7 +253,8 @@ impl Document {
             }
             it.run(&data, p.resources.as_ref(), 0);
         }
-        (std::mem::take(&mut it.items), it.warnings)
+        let notes = p.annots.as_ref().map(|a| annots::draw(f, &mut it, a, &m, p.rotate)).unwrap_or_default();
+        (std::mem::take(&mut it.items), notes, it.warnings, it.letters)
     }
 }
 
@@ -288,18 +298,14 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
     if doc.file.rebuilt {
         warn("el PDF estaba dañado y se ha leído como se ha podido");
     }
-    // Of the whole document: its first page, shown before the others are read, does not change.
-    let (sheet, differ, oversize) = doc.sheet();
-    if differ {
-        warn("las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor");
-    }
-    if oversize {
-        warn("alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera");
+    if doc.has_xfa() {
+        warn(annots::XFA);
     }
     let end = pages.end.min(doc.page_count());
     if doc.pages_cut {
         warn(TOO_MUCH);
     }
+    let mut letters = Letters::default();
     for i in pages.start..end {
         if doc.file.cancelled() {
             break;
@@ -309,22 +315,37 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
             warn(TOO_MUCH);
             break;
         }
-        let size = doc.page_size(i).unwrap_or(sheet);
-        let (items, notes) = doc.items(i, &embed);
-        for n in notes {
+        let size = doc.page_size(i).unwrap_or((612., 792.));
+        if size.0 > MAX_SIDE || size.1 > MAX_SIDE {
+            warn("alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera");
+        }
+        let (items, notes, left_out, l) = doc.items(i, &embed);
+        letters.all += l.all;
+        letters.unknown += l.unknown;
+        letters.lost += l.lost;
+        letters.replaced += l.replaced;
+        for n in left_out {
             warn(match n {
                 "gradients become plain colours" => "algunos degradados y tramas del PDF se convierten en colores lisos",
                 "clipping is not exact" => "algunos recortes del PDF son aproximados",
                 "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
                 "too much work" => TOO_MUCH,
+                n @ (annots::ATTACHED | annots::UNKNOWN | annots::VALUES | annots::MANY | annots::LINKS) => n,
                 _ => "una parte del contenido del PDF no se ha podido leer",
             });
         }
-        for n in w.page(&doc.file, &embed.borrow(), size, items) {
+        for n in w.page(&doc.file, &embed.borrow(), size, items, &notes) {
             warn(n);
         }
     }
-    if embed.borrow().full {
+    // Told before anybody tries to correct them. A bullet here and there is not worth it.
+    if letters.unknown > 20 || letters.unknown * 20 > letters.all {
+        warn("algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir");
+    }
+    if letters.lost > 0 {
+        warn("faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son");
+    }
+    if embed.borrow().full || letters.replaced > 0 {
         warn("algunas letras del PDF se ven con una fuente instalada en lugar de la suya");
     }
     if doc.file.exhausted.get() {
@@ -337,7 +358,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         // Nobody will read it.
         return Converted { odg: vec![], warnings };
     }
-    Converted { odg: w.finish(sheet, embed.into_inner().finish(&doc.file)), warnings }
+    Converted { odg: w.finish(embed.into_inner().finish(&doc.file)), warnings }
 }
 
 /// A whole PDF file as an ODG drawing.

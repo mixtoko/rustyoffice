@@ -12,7 +12,9 @@ fn chart_elem(f: &Elem) -> Option<&Elem> {
 }
 
 impl Editor {
-    fn chart_theme(&mut self, i: usize, f: &mut Fonts) -> R<Theme> {
+    /// The colours and letters a chart of the slide goes with.
+    pub fn chart_theme(&mut self, i: usize, f: &mut Fonts) -> R<Theme> {
+        self.synchronize();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
         self.q.refresh();
@@ -36,6 +38,14 @@ impl Editor {
     }
     /// Writes a chart in new parts and returns that of the chart.
     fn put_chart(&mut self, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme) -> R<String> {
+        self.place_chart(old, |q, free| parts::put(q, "ppt", old, g, book, theme, free))
+    }
+    /// One that came from somewhere else, as `carry::received` gives it.
+    pub(super) fn put_carried(&mut self, xml: Vec<u8>, book: Vec<u8>) -> R<String> {
+        self.place_chart(None, |q, free| parts::put_xml(q, "ppt", None, xml, Some(book), free))
+    }
+    #[allow(clippy::type_complexity)]
+    fn place_chart(&mut self, old: Option<&str>, put: impl FnOnce(&mut Package, &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<parts::Placed, ooxml::Error>) -> R<String> {
         self.q.refresh();
         let used = &mut self.used;
         let mut free = |_: &Package, dir: &str, base: &str, ext: &str| {
@@ -43,7 +53,7 @@ impl Editor {
             used.insert(key(&n));
             n
         };
-        let new = parts::put(&mut self.q, "ppt", old, g, book, theme, &mut free).map_err(err)?;
+        let new = put(&mut self.q, &mut free).map_err(err)?;
         self.added.extend(new.types);
         self.charts.push(new.part.clone());
         self.charts.extend(old.map(String::from));
@@ -54,7 +64,7 @@ impl Editor {
         let slide = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         let theme = self.chart_theme(i, f)?;
         let part = self.put_chart(None, g, Some(book), &theme)?;
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(i);
         let (w, h) = (sw * 0.7, sh * 0.62);
         let c = [(sw - w) / 2., (sh - h) / 2., w, h];
         self.group(|e| {
@@ -92,12 +102,23 @@ impl Editor {
             Ok(())
         })
     }
+    /// The charts a slide no longer shows stop being its own, and with that they leave the file.
+    pub(super) fn forget_charts(&mut self, i: usize) -> R<()> {
+        let dir = dir_of(&self.d(i).ok_or("no existe esa diapositiva")?.part).to_string();
+        let (xml, rels) = self.touch(i)?;
+        let mut used = HashSet::new();
+        xml.root.walk(&mut |e| used.extend(e.attr("id").filter(|_| e.is("chart"))));
+        let gone: Vec<_> = list_rels(rels, &dir).into_iter().filter(|(id, r)| r.kind == "chart" && !r.external && !used.contains(id)).collect();
+        rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| gone.iter().any(|g| g.0 == i))));
+        self.charts.extend(gone.into_iter().map(|g| g.1.target));
+        Ok(())
+    }
     /// Takes out of the package, just before writing it, the charts that are on no slide.
     pub(super) fn without_old_charts(&mut self) -> Had {
         if self.charts.is_empty() {
             return vec![];
         }
-        let slides: Vec<String> = self.state.slides.iter().chain(&self.state.masters).map(|d| d.part.clone()).collect();
+        let slides: Vec<String> = self.state.slides.iter().chain(&self.state.masters).map(|d| d.part.clone()).chain(self.layouts.iter().map(|l| l.part.clone())).collect();
         let live = slides.iter().flat_map(|p| self.q.relationships(p).into_values()).filter(|r| r.kind == "chart" && !r.external).map(|r| r.target.to_lowercase()).collect();
         let before = self.q.changes.clone();
         let gone = parts::prune(&mut self.q, &self.charts, &live);

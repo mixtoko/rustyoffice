@@ -59,6 +59,48 @@ pub(crate) fn route(kind: ConnectorKind, a: (f32, f32), b: (f32, f32), s0: Optio
     (Xf { x: c.0 - w / 2., y: c.1 - h / 2., w, h, rot: 90., fh: a.1 > c.1, fv: a.0 < c.0 }, prst)
 }
 
+/// How far from the shapes a connector goes round them, as in LibreOffice: half a centimetre.
+const ROUND: f32 = 72. / 5.08;
+
+/// The side both ends are glued to, when it is the same one: the connector goes out and comes
+/// back, as in the loops of a flowchart.
+pub(crate) fn same_side(sites: [Option<u8>; 2]) -> Option<u8> {
+    sites[0].filter(|s| sites[1].is_some_and(|t| t % 4 == s % 4)).map(|s| s % 4)
+}
+/// Box and adjust value of a connector that leaves both shapes by `side` and goes `out` points
+/// further than the one that sticks out most.
+pub(crate) fn around(kind: ConnectorKind, a: (f32, f32), mut b: (f32, f32), side: u8, out: Option<f32>) -> (Xf, i64) {
+    let along = |p: (f32, f32)| if vertical(side) { p.1 } else { p.0 };
+    // The leg is a part of the width of the box, which cannot be none.
+    if (along(b) - along(a)).abs() < 0.1 {
+        let to = along(a) + 0.1;
+        if vertical(side) { b.1 = to } else { b.0 = to }
+    }
+    let (p, q) = (along(a), along(b));
+    let out = out.unwrap_or(ROUND);
+    let edge = if side < 2 { p.min(q) - out } else { p.max(q) + out };
+    (route(kind, a, b, Some(side), Some(side)).0, ((edge - p) / (q - p) * 100_000.).round() as i64)
+}
+/// First adjust value of a connector.
+pub(crate) fn bend_of(e: &Elem) -> Option<f32> {
+    let g = e.child("spPr")?.child("prstGeom")?.child("avLst")?.elems().find(|g| g.is("gd"))?.attr("fmla")?;
+    g.strip_prefix("val ")?.trim().parse().ok().filter(|v: &f32| v.is_finite())
+}
+/// How far a connector that goes round now is from its shapes.
+pub(crate) fn out_of(e: &Elem, side: u8) -> Option<f32> {
+    let along = |p: (f32, f32)| if vertical(side) { p.1 } else { p.0 };
+    let [p, q] = xf_of(e)?.ends().map(along);
+    let edge = p + (q - p) * bend_of(e)? / 100_000.;
+    Some(if side < 2 { p.min(q) - edge } else { edge - p.max(q) }).filter(|o| (2. ..2000.).contains(o))
+}
+pub(crate) fn set_bend(a: &mut Tree, e: &mut Elem, v: i64, pa: &str) {
+    let l = a.from_text(&format!("<{pa}:avLst><{pa}:gd name=\"adj1\" fmla=\"val {v}\"/></{pa}:avLst>"));
+    if let Some(g) = e.child_mut("spPr").and_then(|s| s.child_mut("prstGeom")) {
+        g.remove("avLst");
+        g.children.push(Child::E(l));
+    }
+}
+
 /// Preset geometry of a shape element (`prstGeom prst`).
 pub(crate) fn preset_of(e: &Elem) -> Option<String> {
     e.child("spPr")?.child("prstGeom")?.attr("prst")
@@ -87,7 +129,7 @@ impl Editor {
     pub fn tipo_conector(&mut self, i: usize, id: u32) -> Option<ConnectorKind> {
         let x = self.xml(i).ok()?;
         let e = scoped(&x.0)?.elems().find(|e| e.id == id)?;
-        if !e.is("cxnSp") {
+        if !label::is_connector(e) {
             return None;
         }
         ConnectorKind::of_preset(&preset_of(e)?)
@@ -97,26 +139,28 @@ impl Editor {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
+            let own = label::sites_of(&x.0.root);
             let mut n = 0;
             for id in ids {
                 let Ok(f) = Self::shape_mut(&mut x.0, *id) else { continue };
-                if !f.is("cxnSp") || preset_of(f).and_then(|p| ConnectorKind::of_preset(&p)).is_none() {
+                if !label::is_connector(f) || preset_of(f).and_then(|p| ConnectorKind::of_preset(&p)).is_none() {
                     continue;
                 }
                 let mut f = f.clone();
                 let Some(g) = xf_of(&f) else { continue };
                 let [a, b] = g.ends();
-                let sites = joins_of(&f).map(|u| u.map(|u| u.1));
+                let sites = joins_of(&f, &own).map(|u| u.map(|u| u.1));
                 let (g, prst) = route(kind, a, b, sites[0], sites[1]);
                 set_preset(&mut f, &prst);
                 set_xf(&mut x.0, &mut f, g, &pa);
+                label::place(&mut f);
                 *Self::shape_mut(&mut x.0, *id)? = f;
                 n += 1;
             }
             if n == 0 {
                 return Err("elige antes un conector".into());
             }
-            reconnect(&mut x.0);
+            reconnect_all_of(&mut x.0, ids);
             Ok(())
         })
     }
@@ -132,6 +176,23 @@ mod tests {
     fn ends(e: &mut Editor, id: u32) -> [(f32, f32); 2] {
         let (c, rot, fh, fv) = e.site_of(0, id).unwrap();
         Xf { x: c[0], y: c[1], w: c[2], h: c[3], rot, fh, fv }.ends()
+    }
+    #[test]
+    fn a_connector_leaves_a_turned_shape_by_the_side_seen() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "a", "rect", [200., 40., 120., 40.]).unwrap();
+        let b = e.insert_geometry(0, "b", "rect", [160., 200., 120., 40.]).unwrap();
+        let c = e.insertar_conector(0, (260., 80.), (220., 200.), ["none", "triangle"], [Some(Union { shape: a, position: 2 }), Some(Union { shape: b, position: 0 })], ConnectorKind::Standard).unwrap();
+        let (_, before, ..) = e.site_of(0, c).unwrap();
+        assert_eq!((before, preset(&mut e, c).as_str()), (90., "bentConnector3"), "down, across and down");
+        let boxes = [(a, [200., 40., 120., 40.]), (b, [160., 200., 120., 40.]), (c, [220., 80., 40., 120.])];
+        let g = e.group_shapes(0, &boxes).unwrap();
+        e.rotate_shapes(0, &[(g, [160., 40., 160., 200.], 90.)]).unwrap();
+        let loose = e.ungroup(0, g).unwrap();
+        // What was the bottom of the first one looks to the left now. Half a turn is the same path.
+        let (_, rot, ..) = e.site_of(0, loose[2]).unwrap();
+        assert_eq!((rot % 180., preset(&mut e, loose[2]).as_str()), (0., "bentConnector3"), "across, down and across");
+        assert_eq!(e.joins(0, loose[2]).map(|u| u.unwrap().position), [2, 0]);
     }
     fn preset(e: &mut Editor, id: u32) -> String {
         let x = e.xml(0).unwrap();

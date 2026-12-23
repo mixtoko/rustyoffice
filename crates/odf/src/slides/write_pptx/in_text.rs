@@ -48,7 +48,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
         }
         Kind::Image { middle, clip } => {
             let Some(r) = h.image(*middle) else { return };
-            let _ = write!(x.0, "<pic:pic><pic:nvPicPr>{}<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{r}\"/>", nv("pic:cNvPr"));
+            let _ = write!(x.0, "<pic:pic><pic:nvPicPr>{}<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{r}\">{}</a:blip>", nv("pic:cNvPr"), f.look.seen.xml());
             if clip.iter().any(|v| *v != 0.) {
                 let v = |i: usize| (clip[i] * 100_000.).round() as i64;
                 let _ = write!(x.0, "<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v(0), v(1), v(2), v(3));
@@ -92,7 +92,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
                 let _ = write!(x.0, "<wps:txbx><w:txbxContent>{t}</w:txbxContent></wps:txbx>");
             }
             let mut b = Xml::default();
-            let body = Body { paragraphs: vec![], ..f.text.clone().unwrap_or_default() };
+            let body = Body { paragraphs: vec![], ..f.text.as_deref().cloned().unwrap_or_default() };
             body_inner(&mut b, &body, &mut Ctx::new(Rels::default(), &[]), false, "wps:bodyPr");
             // Only the properties: the text is in `wps:txbx`.
             x.raw(b.0.split("<a:lstStyle/>").next().unwrap_or(""));
@@ -115,4 +115,5 @@ fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
     if let Some(l) = &f.line {
         super::line(x, l, "a:ln");
     }
+    x.raw(&super::super::look::pptx_effects(&f.look));
 }

@@ -1,4 +1,5 @@
 //! Drawing of the editing view: thumbnails, slide, selection marks, notes and bar.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use render::Dash;
 
@@ -21,7 +22,7 @@ impl SlidesView {
         let canvas = [x + pw, y, (w - pw).max(1.), (h - nh).max(1.)];
         let k = ((canvas[2] - 40.) / sw).min((canvas[3] - 36.) / sh).max(0.01);
         let mw = (pw - 40.).max(20.);
-        let mh = mw * sh / sw.max(1.);
+        let mh = mw * self.cell_ratio();
         self.position = TextPos {
             panel: [x, y, pw, h],
             canvas,
@@ -40,6 +41,8 @@ impl SlidesView {
     pub fn paint(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         self.ensure(f);
         self.sync_points();
+        // Without the panel in view, undoing or moving slides does not scroll it.
+        let away = std::mem::replace(&mut self.extra.panel_away, self.extra.mode != Mode::Normal);
         if self.extra.mode == Mode::Sorter {
             return self.paint_mode(l, painter, f, area, e, t);
         }
@@ -47,6 +50,9 @@ impl SlidesView {
             return self.paint_outline(l, painter, f, area, e, t);
         }
         self.measure(area);
+        if away && !self.in_master() {
+            self.show_thumbnail();
+        }
         if self.in_master() {
             self.paint_master_panel(l, painter, f, e, t);
         } else {
@@ -77,10 +83,10 @@ impl SlidesView {
         l.rect((x + w) * e - 1., y * e, 1., h * e, t.line);
         l.push_clip(x * e, y * e, w * e, h * e);
         let (mw, mh) = s.mini;
-        let (wp, hp) = ((mw * e).round() as usize, (mh * e).round() as usize);
-        if self.thumbs_width != (wp, hp) {
+        let cell = ((mw * e).round() as usize, (mh * e).round() as usize);
+        if self.thumbs_width != cell {
             self.thumbnails.clear();
-            self.thumbs_width = (wp, hp);
+            self.thumbs_width = cell;
         }
         let n = self.num();
         let face = f.find("Carlito", false, false);
@@ -91,7 +97,8 @@ impl SlidesView {
             if ty > y + h {
                 break;
             }
-            let tx = x + 28.;
+            let [tx, ty, mw, mh] = page_sizes::within([x + 28., ty, mw, mh], self.size_of(i));
+            let (wp, hp) = ((mw * e).round() as usize, (mh * e).round() as usize);
             let show = self.show(i);
             if !self.thumbnails.contains_key(&show) {
                 if let Some(p) = self.page(i, f) {
@@ -151,9 +158,10 @@ impl SlidesView {
             _ => (0., 0.),
         };
         let mut moved: Vec<(usize, usize)> = if d != (0., 0.) { self.shapes().iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.commands).collect() } else { vec![] };
-        moved.sort_unstable();
+        moved.light_sort();
         let cmds = &page_idx.commands;
         let group = self.group_range().filter(|g| g.0 <= g.1 && g.1 <= cmds.len());
+        let mut marks = if moved.is_empty() { self.underline(&page_idx, ke / e) } else { vec![] };
         if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0), group) {
             let mut a = 0;
             let mut cmds = &cmds[..];
@@ -168,19 +176,29 @@ impl SlidesView {
                 painter.paint(l, &cmds[i0..i1], ke, x0 + d.0 * ke, y0 + d.1 * ke);
                 a = i1;
             }
-            painter.paint(l, &cmds[a..], ke, x0, y0);
+            // The red lines go with their text: under what covers it.
+            marks.retain(|m| m.0 > a && m.0 <= cmds.len());
+            if marks.is_empty() {
+                painter.paint(l, &cmds[a..], ke, x0, y0);
+            } else {
+                // All at once: what clips the page starts before the text and ends after it.
+                let mut all = Vec::with_capacity(cmds.len() - a + marks.len());
+                for (i, v) in marks {
+                    all.extend_from_slice(&cmds[a..i]);
+                    all.extend(v);
+                    a = i;
+                }
+                all.extend_from_slice(&cmds[a..]);
+                painter.paint(l, &all, ke, x0, y0);
+            }
         }
         // Sample text of empty placeholders, except where text is being typed.
         let type_text = self.text.as_ref().map(|t| t.shape);
-        for fv in self.shapes() {
-            if !fv.track.is_empty() && Some(fv.id) != type_text {
+        for (k, fv) in self.shapes().iter().enumerate() {
+            if !fv.track.is_empty() && Some(fv.id) != type_text && !covered(&self.shapes()[k..]) {
                 let dd = if self.sel.contains(&fv.id) { d } else { (0., 0.) };
                 painter.paint(l, &fv.track, ke, x0 + dd.0 * ke, y0 + dd.1 * ke);
             }
-        }
-        if d == (0., 0.) {
-            let o = self.underline(&page_idx, ke / e);
-            painter.paint(l, &o, ke, x0, y0);
         }
         l.pop_clip();
     }
@@ -207,11 +225,18 @@ impl SlidesView {
             }
             if fv.line && !type_text {
                 // A line is taken by its ends.
+                if fv.lock.any() {
+                    protect::marks(o, &self.screen_endpoints(fv), t);
+                    continue;
+                }
                 for (px, py) in self.screen_endpoints(fv) {
                     let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
                     o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
                     o.push(Command::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
                 }
+                continue;
+            }
+            if fv.line {
                 continue;
             }
             let [x, y, w, h] = fv.bbox;
@@ -223,7 +248,11 @@ impl SlidesView {
             if self.extra.crop == Some(fv.id) {
                 continue;
             }
-            if !type_text && self.gesture == Gesture::Nothing || matches!(self.gesture, Gesture::Move { .. }) && !type_text {
+            if fv.lock.size && !type_text {
+                if self.sel.len() == 1 {
+                    protect::marks(o, &self.handles(fv), t);
+                }
+            } else if !type_text && self.gesture == Gesture::Nothing || matches!(self.gesture, Gesture::Move { .. }) && !type_text {
                 for (px, py) in self.handles(fv).into_iter().filter(|_| self.sel.len() == 1) {
                     let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
                     o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
@@ -270,7 +299,7 @@ impl SlidesView {
         self.warp_marks(o);
         self.together_marks(o, d, t);
     }
-    fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
+    pub(super) fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
         let k = self.position.k;
         let (a, b) = t.range();
@@ -285,8 +314,9 @@ impl SlidesView {
                 if lo > hi || lo == hi && rest == 0. {
                     continue;
                 }
-                let x0 = h.x + if lo <= h.begin { 0. } else { h.x_of(lo) };
-                let x1 = h.x + h.x_of(hi) + rest;
+                // From right to left, it starts on the right.
+                let (from, to) = (h.x_of(lo), h.x_of(hi));
+                let (x0, x1) = if to < from { (h.x + to - rest, h.x + from) } else { (h.x + from, h.x + to + rest) };
                 let p = self.to_screen(None, (x0, h.y));
                 o.push(Command::Overlay { x: p.0, y: p.1, w: (x1 - x0) * k, h: h.h * k, color: INK, alpha: 0.3 });
             }
@@ -299,7 +329,7 @@ impl SlidesView {
     }
     /// Handle to turn a shape, above its top side. Tables do not turn.
     pub(in crate::ui) fn rotation_handle(&self, fv: &ShapeView) -> Option<(f32, f32)> {
-        if !fv.cells.is_empty() || fv.line || self.text.is_some() {
+        if !fv.cells.is_empty() || fv.line || fv.lock.any() || self.text.is_some() {
             return None;
         }
         let [x, y, w, _] = fv.bbox;
@@ -354,9 +384,9 @@ pub(in crate::ui) fn rotate(p: (f32, f32), f: &ShapeView, degrees: f32) -> (f32,
 /// Where the cursor goes: x, top and height, in slide points.
 pub(in crate::ui) fn cursor_pos(tv: &presentation::TextView, pos: BodyPos) -> Option<(f32, f32, f32)> {
     let hs = || tv.checkpoints.iter().filter(|h| h.para == pos.p);
-    let h = hs().find(|h| h.begin <= pos.i && pos.i < h.end).or_else(|| hs().filter(|h| h.end <= pos.i).last()).or_else(|| hs().next())?;
-    let x = h.x + if pos.i <= h.begin { 0. } else { h.x_of(pos.i) };
-    Some((x, h.y, h.h))
+    // They are in the order they are seen: with right-to-left text the last one is not the end.
+    let h = hs().find(|h| h.begin <= pos.i && pos.i < h.end).or_else(|| hs().filter(|h| h.end <= pos.i).max_by_key(|h| h.end)).or_else(|| hs().next())?;
+    Some((h.x + h.x_of(pos.i), h.y, h.h))
 }
 /// Where the notes' text goes, the same typing in them or not.
 fn notes_box(n: Rect, face: &Arc<render::Face>, size: f32) -> Rect {
@@ -443,7 +473,6 @@ impl App {
             I(Icon::Brush, brush, Action::Letters(letters::Op::Brush)),
             Separator,
             L("Nueva".into(), 66., p(Op::NewSlideMenu)),
-            L("Insertar".into(), 78., p(Op::InsertMenu)),
             Separator,
             L(e.font.clone(), 112., Action::FontsMenu),
             T("−", false, Action::Size(-1)),
@@ -477,27 +506,35 @@ impl App {
             L("Diseño".into(), 72., p(Op::LayoutMenu)),
             L("Animación".into(), 94., p(Op::AnimationMenu)),
             L("Transición".into(), 94., p(Op::TransitionMenu)),
-            L("Presentación".into(), 108., p(Op::Extra(super::OpX::MenuShow))),
-            L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::ViewMenu)),
         ]);
-        let v = b;
-        // The menus at the end that do not fit go into a "»" menu.
-        let end = v.len() - super::master::TAIL_MENUS.len();
-        let widths: Vec<f32> = v[end..].iter().map(|b| if let L(_, w, _) = b { *w + 2. } else { 0. }).collect();
-        let mut x = 6.;
-        for (k, b) in v.into_iter().enumerate() {
-            if k >= end {
-                let remaining: f32 = widths[k - end..].iter().sum();
-                if x + remaining > aw - 6. && x + widths[k - end] + 34. > aw - 6. {
-                    let a = p(Op::Master(super::OpP::Extra((widths.len() - (k - end)) as u8)));
-                    let c = self.checkbox(o, x, 30., false, a, t);
-                    self.label(o, "»", c[0] + 15., m, 16., t.text, true);
-                    break;
+        for b in &mut b {
+            if let L(s, w, a) = b {
+                if !bar::is_document_cmd(Some(*a)) {
+                    *w = w.max(self.width(s, SIZE, false) + 26.);
                 }
             }
-            if x > aw - 30. {
-                break;
-            }
+        }
+        let v = b;
+        let widths: Vec<f32> = v
+            .iter()
+            .map(|b| match b {
+                I(..) => 29.,
+                T(s, _, a) => (self.width(super::super::bar::format_letter(s, *a), SIZE, false) + 14.).max(26.) + 1.,
+                L(_, w, _) => w + 2.,
+                Separator => 7.,
+            })
+            .collect();
+        let what: Vec<Option<(Action, bool)>> = v
+            .iter()
+            .map(|b| match b {
+                I(_, on, a) | T(_, on, a) => Some((*a, *on)),
+                L(_, _, a) => Some((*a, false)),
+                Separator => None,
+            })
+            .collect();
+        let out = self.fit_bar(&widths, &what, aw, |_| false);
+        let mut x = 6.;
+        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             let (c, a) = match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
@@ -550,5 +587,29 @@ impl App {
                 }
             }
         }
+        self.more_buttons(o, x, m, t);
+    }
+}
+
+/// Whether the first shape has another in front over its middle, a picture put on an empty
+/// placeholder for example: its prompt would be read through it.
+fn covered(v: &[ShapeView]) -> bool {
+    let Some((f, rest)) = v.split_first() else { return false };
+    let [x, y, w, h] = f.bbox;
+    let (cx, cy) = (x + w / 2., y + h / 2.);
+    rest.iter().any(|g| !g.line && g.track.is_empty() && cx > g.bbox[0] && cx < g.bbox[0] + g.bbox[2] && cy > g.bbox[1] && cy < g.bbox[1] + g.bbox[3])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn prompts_do_not_show_through_what_covers_them() {
+        let f = |bbox, line| ShapeView { bbox, line, ..Default::default() };
+        let hole = f([0., 0., 100., 100.], false);
+        assert!(covered(&[hole.clone(), f([20., 20., 60., 60.], false)]));
+        assert!(!covered(&[hole.clone(), f([60., 60., 60., 60.], false)]));
+        assert!(!covered(&[hole.clone(), f([0., 0., 100., 100.], true)]));
+        assert!(!covered(&[hole]));
     }
 }

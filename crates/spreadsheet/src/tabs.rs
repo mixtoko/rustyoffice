@@ -21,6 +21,46 @@ impl Editor {
         let p = self.workbook_part.clone();
         edit(&mut self.package, &p, |a| Ok(f(a))).map_err(err)
     }
+    /// The file opens on the sheet that was in front when it was saved, as in other programs.
+    pub(crate) fn open_on(&mut self, active: usize) -> R<()> {
+        let part = self.workbook_part.clone();
+        let old = self.package.xml(&part).map_err(err)?.path(&["bookViews", "workbookView"]).and_then(|v| v.num::<usize>("activeTab")).unwrap_or(0);
+        if old == active || active >= self.parts.len() {
+            return Ok(());
+        }
+        self.workbook_xml(|a| {
+            if a.root.child("bookViews").is_none() {
+                let pre = a.root.name.strip_suffix("workbook").unwrap_or_default().to_string();
+                let (mut views, view) = (a.new(&format!("{pre}bookViews")), a.new(&format!("{pre}workbookView")));
+                views.children.push(Child::E(view));
+                let at = a.root.children.iter().position(|c| matches!(c, Child::E(e) if e.name.ends_with("sheets"))).unwrap_or(0);
+                a.root.children.insert(at, Child::E(views));
+            }
+            if let Some(e) = a.root.child_mut("bookViews").and_then(|v| v.child_mut("workbookView")) {
+                e.set_attr("activeTab", &active.to_string());
+            }
+        })?;
+        // Two sheets selected would be a group, and what is typed in one would go to both.
+        for (i, p) in self.parts.clone().iter().enumerate() {
+            let head = self.package.head(p, 1 << 16).map_err(err)?;
+            let end = head.windows(10).position(|w| w == b"<sheetData").unwrap_or(head.len());
+            let found = |s: &[u8]| head[..end].windows(s.len()).position(|w| w == s);
+            let selected = [&b" tabSelected=\"1\""[..], b" tabSelected=\"true\""].iter().find_map(|s| Some((found(s)?, s.len())));
+            let view = [&b"sheetView "[..], b"sheetView>", b"sheetView/"].iter().find_map(|s| found(s)).map(|x| x + 9);
+            let mut change = |at: usize, n: usize, s: &[u8]| -> R<()> {
+                let mut b = self.package.part(p).map_err(err)?;
+                b.splice(at..at + n, s.iter().copied());
+                self.package.set(p, b);
+                Ok(())
+            };
+            match (selected, view) {
+                (Some((at, n)), _) if i != active => change(at, n, b"")?,
+                (None, Some(at)) if i == active => change(at, 0, b" tabSelected=\"1\"")?,
+                _ => {}
+            }
+        }
+        Ok(())
+    }
     /// The sheet positions stored by the workbook, with a different order.
     fn permute(&mut self, fresh: &dyn Fn(usize) -> usize) -> R<()> {
         self.workbook_xml(|a| {

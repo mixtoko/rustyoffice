@@ -20,8 +20,10 @@ pub(super) fn is_text_box(w: &E) -> bool {
     let dashed = sp.child("a:ln").is_some_and(|l| l.child("a:prstDash").is_some_and(|d| d.attr("val") != Some("solid")));
     let theme = w.child("wps:style").is_some() || sp.find("a:schemeClr").is_some() || sp.find("a:alpha").is_some();
     let vertical = w.child("wps:bodyPr").is_some_and(|b| b.attr("vert").is_some_and(|v| v != "horz") || b.attr("anchor").is_some_and(|a| a != "t"));
+    let shadow = sp.child("a:effectLst").is_some_and(|e| e.child("a:outerShdw").is_some());
     let tables = || w.path(&["wps:txbx", "w:txbxContent"]).is_some_and(|t| t.child("w:tbl").is_some());
-    rect && !turned && ((plain_fill && !dashed && !theme && !vertical) || tables())
+    let linked = w.child("wps:linkedTxbx").is_some() || w.child("wps:txbx").is_some_and(|t| t.attr("id").is_some());
+    rect && !turned && (linked || (plain_fill && !dashed && !theme && !vertical && !shadow) || tables())
 }
 
 /// The shape with the names of a slide; the text of each one is left apart, numbered.

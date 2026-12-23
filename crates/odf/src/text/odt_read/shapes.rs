@@ -44,9 +44,9 @@ fn find<'a>(e: &'a E, in_group: bool, v: &mut Vec<&'a E>) {
 /// A shape as the reader of drawings wants it: numbered, and with its text only as a sign that
 /// there is some.
 fn drawing<'a>(e: &'a E, elements: &mut Vec<&'a E>) -> El {
-    let mut r = El { n: e.n.clone(), a: vec![], h: vec![] };
+    let mut r = El { n: e.n.as_str().into(), a: vec![], h: vec![] };
     let shape = is_shape(&e.n) || e.is("draw:frame");
-    r.a = e.a.iter().filter(|(k, _)| !shape || !matches!(k.as_str(), "draw:id" | "xml:id" | "draw:start-shape" | "draw:end-shape" | "draw:layer")).cloned().collect();
+    r.a = e.a.iter().filter(|(k, _)| !shape || !matches!(k.as_str(), "draw:id" | "xml:id" | "draw:start-shape" | "draw:end-shape" | "draw:layer")).map(|(k, v)| (k.as_str().into(), v.clone())).collect();
     if shape {
         r.a.push(("draw:id".into(), elements.len().to_string()));
         elements.push(e);
@@ -80,7 +80,7 @@ fn styles(root: Option<&E>, name: &str) -> El {
     r
 }
 fn copy(e: &E) -> El {
-    El { n: e.n.clone(), a: e.a.clone(), h: e.h.iter().map(|h| match h { H::E(c) => Node::E(copy(c)), H::T(t) => Node::T(t.clone()) }).collect() }
+    El { n: e.n.as_str().into(), a: e.a.iter().map(|(k, v)| (k.as_str().into(), v.clone())).collect(), h: e.h.iter().map(|h| match h { H::E(c) => Node::E(copy(c)), H::T(t) => Node::T(t.clone()) }).collect() }
 }
 
 /// Calls `g` with a shape and all those inside it.
@@ -200,6 +200,10 @@ impl<'a> Reader<'a> {
             if let Some(t) = &mut f.text {
                 t.paragraphs.clear();
             }
+            // As in frames, the title when there is no description.
+            if f.description.is_none() {
+                f.description = f.extras.iter().find(|x| x.0 == "title").map(|x| x.1.clone());
+            }
         });
         if let Some(s) = &mut self.shapes {
             (s.media, s.elements) = (media, elements);
@@ -235,7 +239,7 @@ impl<'a> Reader<'a> {
         let (mut pp, mut pc) = (PropP::default(), PropC::default());
         for s in chain.iter().rev() {
             if let Some(p) = s.child("style:paragraph-properties") {
-                let p = self.para_props_of(p, 0.);
+                let p = self.para_props_of(p, None);
                 pp.align = p.align.or(pp.align);
                 pp.left = p.left.or(pp.left);
                 pp.right = p.right.or(pp.right);

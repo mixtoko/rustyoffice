@@ -32,7 +32,7 @@ fn document_is_not_translated() {
     let d = take_drawn();
     let any = |s: &str| d.iter().any(|x| x == s);
     assert!(any("Save"), "the Save button is in English: {d:?}");
-    assert!(any("Find"), "{d:?}");
+    assert!(any("Edit"), "{d:?}");
     assert!(any("Guardar"), "the sheet tab keeps its name: {d:?}");
     assert!(any("Cancelar"), "the formula bar shows the cell as written: {d:?}");
     assert!(!any("Cancel"), "{d:?}");
@@ -43,9 +43,9 @@ fn menus_and_bar_in_english() {
     let _en = InEnglish::set();
     let mut b = Bench::new();
     b.open("a.csv", "1;2\n3;4\n".as_bytes());
-    b.action(Action::FileMenu);
+    b.action(Action::Menus(menus::Go::Top(0)));
     let d = take_drawn();
-    for s in ["File ▾", "Save As…", "Print…", "Export as PDF…", "Close", "Ctrl+Shift+S"] {
+    for s in ["File", "Save As…", "Print…", "Export as PDF…", "Close", "Ctrl+Shift+S"] {
         assert!(d.iter().any(|x| x == s), "{s} not drawn: {d:?}");
     }
     assert!(!d.iter().any(|x| x == "Guardar como…"), "{d:?}");
@@ -55,7 +55,7 @@ fn menus_and_bar_in_english() {
 fn spanish_stays_the_same() {
     let mut b = Bench::new();
     b.open("a.csv", "1;2\n".as_bytes());
-    b.action(Action::FileMenu);
+    b.action(Action::Menus(menus::Go::Top(0)));
     let d = take_drawn();
     assert!(d.iter().any(|x| x == "Guardar como…"), "{d:?}");
     assert!(d.iter().any(|x| x == "Ctrl+Mayús+S"), "{d:?}");

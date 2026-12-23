@@ -2,6 +2,7 @@
 //! points, so they stay in their place on any screen. Finished ones are part of the image of
 //! the slide, and only the one being drawn is painted over it. When the show ends they can be
 //! kept as shapes.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::dialog::{Content, Control, Dialog};
 use presentation::edit::InkStroke;
@@ -67,7 +68,7 @@ impl Ink {
     }
     pub fn take(&mut self) -> Vec<(usize, Vec<InkStroke>)> {
         let mut v: Vec<_> = std::mem::take(&mut self.slides).into_iter().filter(|s| !s.1.is_empty()).collect();
-        v.sort_by_key(|s| s.0);
+        v.light_sort_by_key(|s| s.0);
         v
     }
 }
@@ -89,7 +90,7 @@ fn place(pw: f32, ph: f32, w: f32, h: f32) -> (f32, f32, f32) {
 impl App {
     /// Paints the finished strokes of slide `k` on its image.
     pub(in crate::ui) fn ink_on_map(&mut self, k: usize, m: &mut Map) {
-        let Some((pw, ph)) = self.show.as_ref().is_some_and(|p| !p.extra.ink.on(k).is_empty()).then(|| self.show_view().map(|v| v.sizes())).flatten() else { return };
+        let Some((pw, ph)) = self.show.as_ref().is_some_and(|p| !p.extra.ink.on(k).is_empty()).then(|| self.show_view().map(|v| v.size_of(k))).flatten() else { return };
         let (s, ox, oy) = place(pw, ph, m.w as f32, m.h as f32);
         let Some(p) = self.show.as_ref() else { return };
         let o: Vec<Command> = p.extra.ink.on(k).iter().map(|t| figure(t, s, ox, oy)).collect();
@@ -100,7 +101,7 @@ impl App {
     pub(super) fn ink_overlay(&mut self, o: &mut Vec<Command>) {
         let Some(p) = self.show.as_ref().filter(|p| p.extra.ink.busy() || p.step.is_some()) else { return };
         let (tw, th) = p.size;
-        let Some((pw, ph)) = self.show_view().map(|v| v.sizes()) else { return };
+        let Some((pw, ph)) = self.show_size() else { return };
         let (s, ox, oy) = place(pw, ph, tw, th);
         let Some(p) = self.show.as_ref() else { return };
         if let (Some(Step { run: Run::Effects { .. }, .. }), Some(k)) = (&p.step, p.order.get(p.i)) {
@@ -110,7 +111,7 @@ impl App {
     }
     /// The slide point under one of the screen, or of the slide in the console.
     fn ink_point(&mut self, x: f32, y: f32, console: bool) -> Option<(f32, f32)> {
-        let (pw, ph) = self.show_view()?.sizes();
+        let (pw, ph) = self.show_size()?;
         let p = self.show.as_ref()?;
         let b = if console { p.console.slide } else { [0., 0., p.size.0, p.size.1] };
         let (s, ox, oy) = place(pw, ph, b[2], b[3]);

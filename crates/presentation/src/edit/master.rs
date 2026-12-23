@@ -64,7 +64,7 @@ impl Editor {
     pub(super) fn complete_masters(&mut self) {
         if self.state.masters.is_empty() && !self.master_info.is_empty() {
             let base = self.next_version;
-            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, fresh: false, changed: false, show: base + k as u64 })).collect();
+            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, size: None, fresh: false, changed: false, show: base + k as u64 })).collect();
             self.next_version += self.master_info.len() as u64;
             self.state.infos = Arc::new(self.master_info.clone());
         }
@@ -213,8 +213,30 @@ impl Editor {
     }
     /// Applies a built-in design (colours and fonts) to every theme of the presentation.
     pub fn set_theme(&mut self, k: usize) -> R<()> {
-        self.ensure_masters();
         let (name, colors, titles, text) = *THEMES.get(k).ok_or("no existe ese diseño")?;
+        self.set_colors_and_fonts(name, colors, titles, text)
+    }
+    /// The colours and letters of the theme of the slide in view: heading and body.
+    pub fn colors_and_fonts(&mut self, i: usize) -> Option<([u32; 12], String, String)> {
+        let k = self.master_of(i)? - MASTER;
+        let master = self.state.infos.get(k)?.master;
+        let j = self.state.infos.iter().position(|x| x.class == Class::Theme && x.master == master).or_else(|| self.state.infos.iter().position(|x| x.class == Class::Theme))?;
+        let x = self.xml(MASTER + j).ok()?;
+        let el = x.0.root.child("themeElements")?;
+        let cs = el.child("clrScheme")?;
+        let color = |n: &str| {
+            let c = cs.child(n)?.elems().next()?;
+            let v = c.attr(if c.is("sysClr") { "lastClr" } else { "val" })?;
+            u32::from_str_radix(&v, 16).ok().filter(|c| *c <= 0xFFFFFF)
+        };
+        let colors = std::array::from_fn(|k| color(COLOR_NAMES[k]).unwrap_or(THEMES[0].1[k]));
+        let font = |n: &str| el.child("fontScheme").and_then(|f| f.child(n)?.child("latin")?.attr("typeface")).unwrap_or_else(|| "Calibri".into());
+        Some((colors, font("majorFont"), font("minorFont")))
+    }
+    /// The twelve colours and the letters of the headings and the text, in every theme of the
+    /// presentation.
+    pub fn set_colors_and_fonts(&mut self, name: &str, colors: [u32; 12], titles: &str, text: &str) -> R<()> {
+        self.ensure_masters();
         let themes: Vec<usize> = (0..self.state.infos.len()).filter(|j| self.state.infos[*j].class == Class::Theme).map(|j| MASTER + j).collect();
         if themes.is_empty() {
             return Err("la presentación no tiene tema".into());

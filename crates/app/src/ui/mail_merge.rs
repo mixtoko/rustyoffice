@@ -1,5 +1,6 @@
 //! Mail merge: a panel to the right of a document to pick the data, insert fields, preview each
 //! record and generate the letters.
+mod mail;
 mod threads;
 use super::*;
 use document::merge::{Data, Origin};
@@ -39,6 +40,8 @@ pub enum What {
     Pdf,
     /// One PDF per record in a folder.
     Folder,
+    /// One e-mail draft per record in a folder.
+    Mail,
 }
 /// Dialog the window has to open.
 #[derive(Clone, PartialEq, Debug)]
@@ -48,9 +51,22 @@ pub struct Request {
     pub name: String,
     pub folder: Option<PathBuf>,
 }
+/// The answer to a request without its dialog.
+pub(crate) fn chosen(r: Request, f: PathBuf) -> Event {
+    Event::Merge(Message::Selected(r.id, r.what, f))
+}
+/// The fields of a file of data.
+pub struct Names {
+    pub path: PathBuf,
+    pub names: Result<Vec<String>, String>,
+}
 pub enum Message {
+    /// For the dialog open in that tab.
+    Names(u64, Names),
     Data { tab: u64, num: u64, r: Result<threads::Loaded, String> },
     Selected(u64, What, PathBuf),
+    /// The e-mail dialog was accepted: the folder is what is left.
+    Folder(u64),
     Progress(u64, usize, usize),
     Done(u64, Result<threads::Done, String>),
 }
@@ -79,6 +95,8 @@ pub(super) struct Panel {
     /// Index in `selected` of the previewed record.
     record: usize,
     field_name: usize,
+    /// What was last asked for the e-mail drafts.
+    mail: Option<mail::Mail>,
     work: Option<Job>,
     note: Option<String>,
     list: Rect,
@@ -104,6 +122,7 @@ impl Panel {
             from: 0,
             record: 0,
             field_name: 0,
+            mail: None,
             work: None,
             note: None,
             list: [0.; 4],
@@ -141,6 +160,10 @@ impl App {
     /// Width the panel takes to the right of the document.
     pub(super) fn mail_merge_width(&self, aw: f32) -> f32 {
         if self.merge_here() { WIDTH.min(aw * 0.45).floor() } else { 0. }
+    }
+    /// What stops the merge of a tab, if there is one under way.
+    pub(super) fn merging(&self, id: u64) -> Option<Arc<AtomicBool>> {
+        self.merge.as_ref().filter(|p| p.tab == id)?.work.as_ref().map(|t| t.stop.clone())
     }
     /// Something is being read or generated.
     pub(super) fn combining(&self) -> bool {
@@ -297,9 +320,19 @@ impl App {
             self.focus = None;
         }
     }
-    #[cfg(test)]
+    /// The data for the document that the labels dialog has just made.
     pub(super) fn load_labels_data(&mut self, path: PathBuf) {
         self.load_merge(path, None);
+    }
+    /// Reads the names of the fields of a file for the dialog that is open, in another thread.
+    pub(super) fn read_field_names(&mut self, path: PathBuf) -> bool {
+        let em = self.sender.clone();
+        let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return false };
+        let thread = move || {
+            let r = catch_unwind(AssertUnwindSafe(|| threads::load(&path, None))).unwrap_or_else(|_| Err("no se ha podido leer ese archivo".into()));
+            em(Event::Merge(Message::Names(tab, Names { path, names: r.map(|c| c.data.fields.clone()) })));
+        };
+        std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_ok()
     }
     fn load_merge(&mut self, path: PathBuf, sheet: Option<String>) {
         let em = self.sender.clone();
@@ -314,6 +347,11 @@ impl App {
         if std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_err() {
             p.loading = false;
         }
+    }
+    /// The names of the data chosen for the current document.
+    pub(super) fn merge_names(&self) -> Vec<String> {
+        let tab = self.tabs.get(self.current).map(|p| p.id);
+        self.merge.as_ref().filter(|p| Some(p.tab) == tab).and_then(|p| p.data.as_ref()).map(|d| d.fields.clone()).unwrap_or_default()
     }
     /// After the chosen records change, the preview stays on one of them.
     fn on_records_changed(&mut self) {
@@ -361,7 +399,7 @@ impl App {
         }
         let id = p.tab;
         self.fill_labels();
-        if matches!(q, What::Pdf | What::Folder) && (self.password_asks_merge(id, q) || self.marks_ask_merge(id, q)) {
+        if matches!(q, What::Pdf | What::Folder | What::Mail) && (self.password_asks_merge(id, q) || self.marks_ask_merge(id, q)) {
             return None;
         }
         let t = self.tabs.iter().find(|x| x.id == id)?;
@@ -373,6 +411,10 @@ impl App {
                 None
             }
             What::Pdf | What::Folder => Some(WindowCommand::Merge(Request { id, what: q, name: format!("{base} combinado.pdf"), folder })),
+            What::Mail => {
+                self.open_mail_dialog(&base);
+                None
+            }
             What::Data => None,
         }
     }
@@ -393,6 +435,10 @@ impl App {
             (What::Document, _) => threads::Target::Document,
             (What::Pdf, Some(r)) => threads::Target::Pdf(r),
             (What::Folder, Some(r)) => threads::Target::Folder(r, d.fields.get(field).cloned().unwrap_or_default()),
+            (What::Mail, Some(r)) => match self.merge.as_ref().and_then(|p| p.mail.clone()) {
+                Some(m) => threads::Target::Mail(r, m),
+                None => return,
+            },
             _ => return,
         };
         let stop = Arc::new(AtomicBool::new(false));
@@ -408,6 +454,7 @@ impl App {
 
     pub(super) fn merge_event(&mut self, m: Message) -> Option<WindowCommand> {
         match m {
+            Message::Names(tab, n) => self.give_dialog(tab, Box::new(n)),
             Message::Data { tab, num, r } => {
                 let p = self.merge.as_mut().filter(|p| p.tab == tab && p.num == num)?;
                 p.loading = false;
@@ -417,6 +464,7 @@ impl App {
                         (p.record, p.from, p.filter_field, p.field_name) = (0, 0, 0, 0);
                         p.filter = TextField::default();
                         p.note = c.warning.clone();
+                        p.mail = None;
                         p.sheets = c.sheets;
                         p.data = Some(c.data);
                         p.origin = Some(c.origin.clone());
@@ -444,6 +492,11 @@ impl App {
                     q => self.generate_merge(q, Some(path)),
                 }
             }
+            Message::Folder(id) => {
+                self.merge.as_ref().filter(|p| p.tab == id && p.mail.is_some())?;
+                let folder = self.tabs.iter().find(|t| t.id == id)?.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+                return Some(WindowCommand::Merge(Request { id, what: What::Mail, name: String::new(), folder }));
+            }
             Message::Progress(id, n, total) => {
                 if let Some(t) = self.merge.as_mut().filter(|p| p.tab == id).and_then(|p| p.work.as_mut()) {
                     (t.done, t.total) = (n, total);
@@ -451,6 +504,7 @@ impl App {
             }
             Message::Done(id, r) => {
                 let what = self.merge.as_mut().filter(|p| p.tab == id).and_then(|p| p.work.take()).map(|t| t.what);
+                let done = r.is_ok();
                 match r {
                     Ok(threads::Done::Document(ed, n)) => {
                         let k = (1..).find(|k| !self.tabs.iter().any(|p| p.title == format!("Combinado {k}"))).unwrap_or(1);
@@ -465,9 +519,11 @@ impl App {
                     }
                     Ok(threads::Done::Pdf(r, n)) => self.merge_note(trf!("PDF de {} páginas guardado en {}", n, name(&r))),
                     Ok(threads::Done::Folder(d, n)) => self.merge_note(trf!("{} PDF guardados en {}", n, name(&d))),
+                    Ok(threads::Done::Mail(d, w)) => self.merge_note(mail::note(&d, &w)),
                     Err(e) if e == "cancelado" => self.merge_note("Cancelado"),
-                    Err(e) => self.merge_note(format!("No se ha podido {}: {e}", if what == Some(What::Document) { "combinar" } else { "hacer el PDF" })),
+                    Err(e) => self.merge_note(format!("No se ha podido {}: {e}", if matches!(what, Some(What::Document | What::Mail)) { "combinar" } else { "hacer el PDF" })),
                 }
+                return self.print_ended(id, done);
             }
         }
         None
@@ -633,7 +689,7 @@ impl App {
         self.areas.push((c, Action::TextField(FieldId::Merge)));
         y += 30.;
         // Fixed at the bottom: preview and generate.
-        let bottom = 150. + if work.is_some() { 28. } else { 0. } + if note.is_some() { 20. } else { 0. };
+        let bottom = 182. + if work.is_some() { 28. } else { 0. } + if note.is_some() { 20. } else { 0. };
         let list_end = (y0 + height - bottom).max(y + 3. * ROW_H + 28.);
         let rows = ((list_end - 28. - y) / ROW_H).floor().max(1.) as usize;
         let list = [xi, y, wi, rows as f32 * ROW_H];
@@ -703,6 +759,9 @@ impl App {
         self.clipped(o, d.fields.get(field_name).map_or("", |s| s.as_str()), c[0] + 6., y + 12., c[2] - 22., 13., t.text);
         self.label(o, "▾", c[0] + c[2] - 12., y + 12., 11., t.muted, false);
         self.areas.push((c, Action::MailMerge(Oc::NameMenu)));
+        y += 32.;
+        let bw = self.button(o, "Borradores de correo…", xi, y, 26., Action::MailMerge(Oc::Generate(What::Mail)), t);
+        o.extend(render::frame(xi, y, bw, 26., 1. / self.e, t.line));
         y += 30.;
         if let Some((h, total, _)) = work {
             let bw = self.width("Cancelar", SIZE, false) + 20.;

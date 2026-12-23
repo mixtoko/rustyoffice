@@ -150,6 +150,7 @@ impl Editor {
                 }
                 table.children.insert(row, Child::E(n));
             }
+            table_styles::forget_places(&mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(cur, target)
         })
@@ -420,7 +421,7 @@ impl Editor {
                 h => (String::new(), h.clone()),
             }).collect();
             let num = |s: &str| s.replace('.', "").replace(',', ".").parse::<f64>().ok();
-            v.sort_by(|a, b| {
+            v.light_sort_by(|a, b| {
                 let o = match (num(&a.0), num(&b.0)) {
                     (Some(x), Some(y)) => x.total_cmp(&y),
                     _ => a.0.cmp(&b.0),
@@ -430,6 +431,7 @@ impl Editor {
             for (k, (_, h)) in ks[n.min(ks.len())..].iter().zip(v) {
                 table.children[*k] = h;
             }
+            table_styles::forget_places(&mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok((cur, cur))
         })

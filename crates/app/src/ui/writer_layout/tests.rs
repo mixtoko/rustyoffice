@@ -75,7 +75,21 @@ fn navigator_refreshes_and_jumps() {
     key(&mut b, Key::End, Mods::default());
     typed(&mut b, "s");
     assert_eq!(b.app.nav_texts(), ["Unos"]);
-    key(&mut b, Key::F5, Mods { ctrl: true, ..Default::default() });
+    // A heading and the ones below it change level together.
+    key(&mut b, Key::Enter, Mods::default());
+    typed(&mut b, "Dos");
+    b.app.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Style("+heading 2".into())));
+    b.paint();
+    b.app.writer_layout_cmd(Am::GoTo(0));
+    b.paint();
+    let levels = |b: &mut Bench| vw(b).with_editor(|e| e.titles().iter().map(|t| t.1).collect::<Vec<_>>()).unwrap();
+    assert_eq!(levels(&mut b), [0, 1]);
+    b.app.writer_layout_cmd(Am::ChapterLevel(false));
+    assert_eq!(levels(&mut b), [1, 2]);
+    b.app.writer_layout_cmd(Am::ChapterLevel(true));
+    b.app.writer_layout_cmd(Am::ChapterLevel(true));
+    assert_eq!(levels(&mut b), [0, 1]);
+    key(&mut b, Key::F5, Mods::default());
     assert!(b.app.writer_layout.nav.is_none());
 }
 
@@ -204,4 +218,55 @@ fn tables_from_menu_and_widths_by_dragging() {
     }
     b.paint();
     assert_eq!(vw(&mut b).pages[0].tables.len(), 1);
+}
+
+/// A shape is drawn by dragging, from any corner, and left chosen; a click gives its usual size.
+#[test]
+fn shapes_are_drawn_on_the_page() {
+    let mut b = bench();
+    typed(&mut b, "Texto");
+    let k = vw(&mut b).scale();
+    let at = vw(&mut b).to_screen(0, [150., 200., 0., 0.]);
+    let draw = |b: &mut Bench, a: (f32, f32), z: (f32, f32)| {
+        b.app.move_to(a.0, a.1);
+        assert!(b.app.draws_shape());
+        b.app.press(a.0, a.1, Mods::default(), 1);
+        b.app.move_to(z.0, z.1);
+        b.paint();
+        b.app.release(z.0, z.1);
+        b.paint();
+        assert!(!b.app.draws_shape());
+    };
+    b.app.writer_layout_cmd(Am::Draw(1));
+    draw(&mut b, (at[0] + 120., at[1] + 60.), (at[0], at[1]));
+    let o = vw(&mut b).pages[0].objects.clone();
+    assert_eq!(o.len(), 1);
+    let c = o[0].bbox;
+    assert!([c[0] - 150., c[1] - 200., c[2] - 120. / k, c[3] - 60. / k].iter().all(|d| d.abs() < 1.), "{c:?}");
+    assert!(b.app.object_selected() && b.app.writer_layout.dialog.is_none());
+    b.app.make(Action::Undo);
+    b.paint();
+    assert!(vw(&mut b).pages[0].objects.is_empty());
+    // A line that goes up keeps its slope, also when it is saved.
+    b.app.writer_layout_cmd(Am::Draw(5));
+    draw(&mut b, (at[0], at[1] + 50.), (at[0] + 90., at[1]));
+    let bytes = vw(&mut b).with_editor_mut(|e| e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(ooxml::Package::from_bytes(bytes).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert!(x.contains("flipV=\"1\"") && x.contains("prst=\"line\""), "{x}");
+    b.app.make(Action::Undo);
+    b.paint();
+    // A click, and the text of the box is asked for.
+    b.app.writer_layout_cmd(Am::Draw(0));
+    draw(&mut b, (at[0], at[1]), (at[0], at[1]));
+    let c = vw(&mut b).pages[0].objects[0].bbox;
+    assert!((c[2] - CM * 5.).abs() < 1. && (c[3] - CM * 3.).abs() < 1., "{c:?}");
+    assert!(b.app.writer_layout.dialog.is_some());
+    key(&mut b, Key::Esc, Mods::default());
+    // Esc leaves it, and Enter goes to the dialog.
+    b.app.writer_layout_cmd(Am::Draw(2));
+    key(&mut b, Key::Esc, Mods::default());
+    assert!(!b.app.draws_shape() && b.app.writer_layout.dialog.is_none());
+    b.app.writer_layout_cmd(Am::Draw(2));
+    key(&mut b, Key::Enter, Mods::default());
+    assert!(!b.app.draws_shape() && b.app.writer_layout.dialog.is_some());
 }

@@ -1,12 +1,13 @@
 //! Headers and footers in three zones: Excel's codes to and from something a person can read,
 //! a different one for the first page and for even pages, and what each page finally prints.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::{Print, Range, Workbook};
 use ooxml::tree::{Child, Elem, Tree};
 use std::sync::Arc;
 
 /// The fields a header can have: Excel's letter and the name shown while editing.
-pub const FIELDS: [(char, &str); 6] = [('P', "Página"), ('N', "Páginas"), ('D', "Fecha"), ('T', "Hora"), ('F', "Archivo"), ('A', "Hoja")];
+pub const FIELDS: [(char, &str); 7] = [('P', "Página"), ('N', "Páginas"), ('D', "Fecha"), ('T', "Hora"), ('F', "Archivo"), ('A', "Hoja"), ('G', "Imagen")];
 
 /// Header and footer of a kind of page.
 pub type Pair = (String, String);
@@ -172,6 +173,8 @@ pub struct Run {
     pub italic: bool,
     pub underline: bool,
     pub color: Option<u32>,
+    /// Here goes the picture of the zone.
+    pub picture: bool,
 }
 
 /// The three parts as they are printed, each with the looks its codes ask for.
@@ -194,6 +197,12 @@ pub fn printed_runs(s: &str, f: &Fields) -> [Vec<Run>; 3] {
             Piece::Code("T") => f.time,
             Piece::Code("F") => f.file,
             Piece::Code("A") => f.sheet,
+            Piece::Code("G") => {
+                if !v[k].iter().any(|r| r.picture) {
+                    v[k].push(Run { picture: true, ..look.clone() });
+                }
+                continue;
+            }
             Piece::Code(c) => {
                 match c.as_bytes()[0] {
                     b'B' => look.bold = !look.bold,
@@ -214,7 +223,7 @@ pub fn printed_runs(s: &str, f: &Fields) -> [Vec<Run>; 3] {
             }
             Piece::Text(t) => t,
         };
-        match v[k].last_mut().filter(|r| Run { text: String::new(), ..(**r).clone() } == look) {
+        match v[k].last_mut().filter(|r| !r.picture && Run { text: String::new(), ..(**r).clone() } == look) {
             Some(r) => r.text += t,
             None => v[k].push(Run { text: t.to_string(), ..look.clone() }),
         }
@@ -270,7 +279,7 @@ pub(crate) fn write(a: &mut Tree, pre: &str, p: &Print) {
         e.remove(n);
     }
     e.children.extend(new.into_iter().map(Child::E));
-    e.children.sort_by_key(|c| match c {
+    e.children.light_sort_by_key(|c| match c {
         Child::E(x) => ORDER.iter().position(|o| x.is(o)).unwrap_or(ORDER.len()),
         _ => ORDER.len(),
     });

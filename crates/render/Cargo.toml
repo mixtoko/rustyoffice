@@ -6,6 +6,7 @@ license.workspace=true
 repository.workspace=true
 [dependencies]
 ooxml.workspace=true
+pixels.workspace=true
 swash="0.2.11"
 memmap2="0.9"
 # Compressed metafiles (.wmz, .emz).
@@ -18,6 +19,8 @@ zune-core={version="0.5.5",default-features=false}
 # En Windows y macOS no hay fontconfig: se buscan las fuentes en sus carpetas (catalogo.rs).
 [target.'cfg(all(unix, not(target_os="macos")))'.dependencies]
 fontconfig="0.11"
+[build-dependencies]
+flate2={version="1",default-features=false,features=["zlib-rs"]}
 [dev-dependencies]
 testdir.workspace=true
 [lints.rust]

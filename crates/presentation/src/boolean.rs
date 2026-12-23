@@ -4,6 +4,7 @@
 //! piece comes from, and split at every crossing until they only meet at their ends. A piece
 //! belongs to the result when only one of its sides is inside of it; those left are chained, and
 //! the ones that follow each other on the same curve become a curve again.
+use ooxml::light_sort::LightSort as _;
 use crate::curve::{at, steps, stretch, Contour, Curve, Node, Pt};
 use std::collections::HashMap;
 
@@ -170,7 +171,7 @@ fn split_all(v: &mut Vec<Edge>, most: usize) -> Result<(), BoolError> {
     // Rounding a crossing may move a piece over another one, so it is looked at again; it
     // settles in two or three turns.
     for _ in 0..40 {
-        v.sort_unstable_by_key(|e| e.a.0.min(e.b.0));
+        v.light_sort_by_key(|e| e.a.0.min(e.b.0));
         let mut cuts: Vec<(u32, Grid)> = vec![];
         let mut active: Vec<u32> = vec![];
         for i in 0..v.len() {
@@ -195,7 +196,7 @@ fn split_all(v: &mut Vec<Edge>, most: usize) -> Result<(), BoolError> {
         if cuts.is_empty() {
             return Ok(());
         }
-        cuts.sort_unstable();
+        cuts.light_sort();
         cuts.dedup();
         if v.len() + cuts.len() > most {
             return Err(BoolError::TooComplex);
@@ -212,7 +213,7 @@ fn split_all(v: &mut Vec<Edge>, most: usize) -> Result<(), BoolError> {
                 own.push(((((p.0 - e.a.0) as f64 * d.0 + (p.1 - e.a.1) as f64 * d.1) / l).clamp(0., 1.), p));
                 k += 1;
             }
-            own.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+            own.light_sort_by(|a, b| a.0.total_cmp(&b.0));
             own.push((1., e.b));
             let (mut a, mut ta) = (e.a, e.ta);
             let mut first = true;

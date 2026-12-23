@@ -1,8 +1,8 @@
-//! Table > Formula, Table > Update Formulas, Table Properties, AutoFormat and splitting and
+//! Table > Formula, Table > Update Formulas, Table Properties and splitting and
 //! joining tables, in RustyWriter.
-use super::dialog::{Dialog, Target, Value};
+use super::dialog::{length, Dialog, Target, Value};
 use super::*;
-use document::edit::{TableProps, TABLE_STYLES};
+use document::edit::TableProps;
 use document::Align;
 
 /// Number pictures offered for a formula: what the list shows and Word's picture.
@@ -16,11 +16,12 @@ impl App {
             op("Actualizar fórmulas", "", Action::WriterLayout(Am::UpdateFormulas)),
             rule(),
             op("Bordes…", "", Action::WriterLayout(Am::TableBorders)),
+            op("Márgenes de las celdas…", "", Action::WriterLayout(Am::CellMargins)),
             op("Ancho de columna y alto de fila…", "", Action::WriterLayout(Am::TableSize)),
             op("Distribuir columnas", "", Action::WriterLayout(Am::Distribute(true))),
             op("Distribuir filas", "", Action::WriterLayout(Am::Distribute(false))),
             op("Propiedades de la tabla…", "", Action::WriterLayout(Am::TableProps)),
-            op("Autoformato de tabla…", "", Action::WriterLayout(Am::TableAutoFormat)),
+            op("Estilo de tabla…", "", Action::WriterLayout(Am::TableAutoFormat)),
             op("Dividir tabla", "", Action::WriterLayout(Am::SplitTable)),
             op("Unir con la tabla siguiente", "", Action::WriterLayout(Am::JoinTables)),
         ]
@@ -41,7 +42,7 @@ impl App {
                 }
             }
             Am::TableProps => self.table_props_dialog(),
-            Am::TableAutoFormat => self.autoformat_dialog(),
+            Am::TableAutoFormat => self.open_table_look(),
             Am::SplitTable => self.edit_word(|e, s| e.split_table(s)),
             Am::JoinTables => self.edit_word(|e, s| e.join_tables(s)),
             _ => {}
@@ -71,9 +72,9 @@ impl App {
             _ => 0,
         };
         let fields = vec![
-            ("Ancho (cm; vacío: automático)", Value::Text(TextField::new(&p.width.map(cm).unwrap_or_default()))),
+            ("Ancho (cm; vacío: automático)", length(p.width)),
             ("Alineación", Value::Choose(align, vec!["Izquierda".into(), "Centrada".into(), "Derecha".into()])),
-            ("Sangría desde la izquierda (cm)", Value::Text(TextField::new(&cm(p.indent)))),
+            ("Sangría desde la izquierda (cm)", length(p.indent)),
             ("Repetir la primera fila en cada página", Value::Check(p.header)),
             ("Permitir que las filas se partan entre páginas", Value::Check(p.rows_split)),
         ];
@@ -82,30 +83,11 @@ impl App {
     }
 
     pub(super) fn accept_table_props(&mut self, d: &Dialog) -> Result<(), String> {
-        let w = d.text(0);
-        let width = match w.trim() {
-            "" => None,
-            t => Some(number(t).filter(|w| (0.5..=100.).contains(w)).ok_or(crate::lang::tr("El ancho va de 0,5 a 100 cm"))? * CM),
-        };
-        let indent = number(&d.text(2)).filter(|w| (-20. ..=50.).contains(w)).ok_or(crate::lang::tr("La sangría va de -20 a 50 cm"))? * CM;
+        let width = if d.text(0).trim().is_empty() { None } else { Some(d.length(0, 0.5 * CM..=100. * CM)?) };
+        let indent = d.length(2, -20. * CM..=50. * CM)?;
         let align = [Align::Left, Align::Center, Align::Right][d.selected(1).min(2)];
         let p = TableProps { width, align, indent, header: d.is_checked(3), rows_split: d.is_checked(4) };
         self.edit_word(|e, s| e.set_table_props(s, &p));
-        Ok(())
-    }
-
-    fn autoformat_dialog(&mut self) {
-        if self.cursor_table().is_none() {
-            return;
-        }
-        let fields = vec![("Estilo", Value::Choose(0, TABLE_STYLES.iter().map(|s| crate::lang::tr(s.name).to_string()).collect()))];
-        let tab = self.layout_tab();
-        self.open_layout_dialog(Dialog::new("Autoformato de tabla", Target::TableAutoFormat, fields, tab));
-    }
-
-    pub(super) fn accept_autoformat(&mut self, d: &Dialog) -> Result<(), String> {
-        let k = d.selected(0);
-        self.edit_word(|e, s| e.autoformat_table(s, k));
         Ok(())
     }
 

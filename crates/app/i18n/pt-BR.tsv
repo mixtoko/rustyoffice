@@ -20,7 +20,7 @@ Abriendo…	Abrindo…
 Buscando…	Procurando…
 Cambiar nombre…	Renomear…
 Convirtiendo con LibreOffice…	Convertendo com o LibreOffice…
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	O arquivo foi alterado e não pode ser lido: exibindo a versão anterior (F5 tenta novamente)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	O arquivo foi alterado e não pode ser lido: exibindo a versão anterior
 El archivo no existe.	O arquivo não existe.
 El archivo tiene algo que RustyOffice no sabe leer.	O arquivo contém algo que o RustyOffice não consegue ler.
 Eliminar hoja	Excluir planilha
@@ -42,6 +42,7 @@ Preparando páginas…	Preparando as páginas…
 RustyOffice todavía no tiene vista propia para este formato.	O RustyOffice ainda não consegue exibir este formato por conta própria.
 Se ha cancelado la conversión para volver a leer el archivo	A conversão foi cancelada para recarregar o arquivo
 Suelta para abrir	Solte para abrir
+Suelta para abrir, o una imagen para insertarla aquí	Solte para abrir, ou uma imagem para inseri-la aqui
 Toda la hoja	Toda a planilha
 la fuente {} no está instalada: se usa {}	a fonte {} não está instalada: usando {}
 Guardar	Salvar
@@ -97,7 +98,7 @@ Hipervínculo de {}	Hiperlink em {}
 Insertar hipervínculo…	Inserir hiperlink…
 La hoja está protegida	A planilha está protegida
 Quitar el hipervínculo	Remover hiperlink
-Tab pasa a la línea siguiente. Sin texto, se borra.	Tab passa para a próxima linha. Sem texto, ela é excluída.
+Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.	Enter começa outra linha e Ctrl+Enter aceita. Sem texto, é excluído.
 Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um site (https://…), um e-mail (ana@…) ou um local da planilha (#Planilha2!A1).
 3 flechas grises	3 setas cinza
 4 flechas grises	4 setas cinza
@@ -238,7 +239,6 @@ Espera a que termine el PDF anterior	Aguarde o PDF anterior terminar
 hay algo en el archivo que no se puede pasar a PDF	há algo no arquivo que não pode ser convertido para PDF
 Aplicar a todas	Aplicar a todos os slides
 Diapositiva nueva	Novo slide
-Diapositiva nueva (Ctrl+M)	Novo slide (Ctrl+M)
 Duplicar	Duplicar slide
 Gris	Cinza
 Presentar desde aquí	Iniciar do slide atual
@@ -305,7 +305,6 @@ Escribe el separador, un solo carácter	Digite o separador, um único caractere
 Juntar separadores	Mesclar delimitadores
 Las hojas se guardarán así como CSV	As planilhas serão salvas assim como CSV
 Opciones al guardar como CSV	Opções ao salvar como CSV
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Clique no título de uma coluna, ou pressione Espaço, para alterar seu tipo. ← → selecionam a coluna.
 Combinar correspondencia	Mala direta
 Combinar correspondencia es para documentos de texto	A mala direta é para documentos de texto
 Combinar correspondencia…	Mala direta…
@@ -555,7 +554,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Esse formato n�
 Guardar sin contraseña	Salvar sem senha
 «{}» se guardará sin contraseña	“{}” será salvo sem senha
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Um documento com senha não pode ser salvo como modelo: os modelos não são criptografados. Remova primeiro a senha.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Esse formato não pode ser criptografado: qualquer pessoa poderá lê-los.
 Hacer los PDF sin contraseña	Criar os PDFs sem senha
 Los PDF combinados quedarán sin contraseña	Os PDFs combinados ficarão sem senha
 Cara sonriente	Rosto feliz
@@ -675,7 +673,6 @@ Cancelar la descarga	Cancelar o download
 Descarga cancelada	Download cancelado
 # Writer: alphabetical index, hyphenation options, tables and frames
 Escribe el texto de la entrada	Digite o texto da entrada
-La sangría va de -20 a 50 cm	O recuo vai de -20 a 50 cm
 Pon el cursor en una celda de una tabla	Coloque o cursor em uma célula de uma tabela
 Sangría desde la izquierda (cm)	Recuo à esquerda (cm)
 Unir con la tabla siguiente	Unir com a próxima tabela
@@ -730,7 +727,6 @@ Primera diapositiva	Primeiro slide
 Última diapositiva vista	Último slide visto
 # Fonts, letters, lists and keyboard shortcuts
 Deshacer	Desfazer
-La sangría va de 0 a 50 cm	O recuo vai de 0 a 50 cm
 Buscar siguiente	Localizar próximo
 Control de cambios	Registrar alterações
 Hoja siguiente	Próxima planilha
@@ -962,7 +958,6 @@ Por el ancho (píxeles)	Pela largura (pixels)
 {} × {} píxeles	{} × {} pixels
 Color del borde	Cor da borda
 Trama	Hachura
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados: o filtro é salvo, os seus botões não
 Pon el cursor en una tabla o en una tabla dinámica	Coloque o cursor em uma tabela ou em uma tabela dinâmica
 Pantalla 16:10	Tela 16:10
 Pantalla 4:3	Tela 4:3
@@ -1018,3 +1013,269 @@ Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el cent
 No se ha abierto: {}	Não foi aberto: {}
 Registro nuevo	Novo registro
 Registro {} de {}	Registro {} de {}
+en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	em PPTX todos os slides têm o mesmo tamanho: outros programas mostrarão os que tinham outro com o dos demais
+Guardar como CSV	Salvar como CSV
+Guardar como Excel…	Salvar como Excel…
+Guardar como ODS…	Salvar como ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Um CSV não guarda tudo o que esta planilha tem
+Hipervínculo visitado	Hiperlink visitado
+Colores y fuentes	Cores e fontes
+Escribe el nombre de una fuente	Digite o nome de uma fonte
+Fuente de los títulos	Fonte dos títulos
+Fuente del texto	Fonte do texto
+Solo en las {} diapositivas elegidas	Só nos {} slides escolhidos
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Design de toda a apresentação, com suas cores, fontes e mestre
+Diseños de diapositiva…	Designs de slide…
+Diseños de diapositiva	Designs de slide
+Banda	Faixa
+En todas las secciones del documento	Em todas as seções do documento
+Datos del gráfico	Dados do gráfico
+Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na planilha “{}”
+el gráfico copiado no se entiende	não é possível ler o gráfico copiado
+Blanco y negro	Preto e branco
+Brillo (%)	Brilho (%)
+Colores	Cores
+Contraste (%)	Contraste (%)
+Esa imagen ya no está	Essa imagem não está mais lá
+Escribe un número de {0} a {1}	Digite um número de {0} a {1}
+Formato de imagen	Formatar imagem
+Formato de imagen…	Formatar imagem…
+Los de la imagen	As da imagem
+Parte que se oculta por cada lado, en % de la imagen:	Parte ocultada em cada lado, em % da imagem:
+de -100 a 100	de -100 a 100
+eso no es una imagen	isso não é uma imagem
+no puede quedar sin nada que ver	precisa sobrar alguma parte visível
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desfaça as alterações antes de preencher o formulário: ele é salvo no PDF como está
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	O PDF está assinado e as assinaturas podem deixar de ser válidas. Salve outra vez para alterá-lo mesmo assim.
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	O arquivo mudou: abra-o novamente antes de preenchê-lo
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Este PDF é um formulário: preencha-o em Arquivo > Preencher o formulário do PDF…
+Formulario guardado en el PDF	Formulário salvo no PDF
+Guardando el formulario…	Salvando o formulário…
+Guardar en este PDF	Salvar neste PDF
+Copia guardada en «{}»	Cópia salva em “{}”
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Este PDF é somente leitura ou está em uma pasta onde você não pode escrever: ele é salvo em uma cópia.
+No hay nada que guardar: los campos están como en el PDF	Não há nada para salvar: os campos estão como no PDF
+Se ha guardado «{}»	“{}” foi salvo
+ese archivo está abierto en otra pestaña	esse arquivo está aberto em outra guia
+una copia va en otro archivo	uma cópia vai para outro arquivo
+Los permisos del PDF no dejan rellenar el formulario	As permissões do PDF não permitem preencher o formulário
+el archivo ha cambiado mientras se rellenaba	o arquivo mudou enquanto era preenchido
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Tem também um formulário XFA, que é removido ao salvar porque ficaria com os valores anteriores.
+menú::Hoja	Planilha
+Agrupar y esquema	Agrupar e estrutura de tópicos
+Aumentar la sangría	Aumentar recuo
+Autosuma	AutoSoma
+Diseño de esta página	Layout desta página
+Formato de página…	Formatar página…
+Girar y voltear	Girar ou inverter
+Línea de cota	Linha de dimensão
+Reducir la sangría	Diminuir recuo
+Escala de tiempo…	Linha do Tempo…
+Ajustes de la escala de tiempo	Configurações da Linha do Tempo
+Estilo nuevo con el color	Novo estilo com a cor
+Insertar escala de tiempo	Inserir Linha do Tempo
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados nem linhas do tempo: o filtro é salvo, os botões não
+el nombre de esa plantilla no se puede guardar	o nome desse modelo não pode ser salvo
+Todos los documentos abiertos	Todos os documentos abertos
+Empieza en blanco: no se ha podido usar su plantilla ({})	Começa em branco: não foi possível usar o modelo ({})
+En blanco	Em branco
+Los nuevos empiezan con	Os novos começam com
+es de otra aplicación	é de outro aplicativo
+A su tamaño	No tamanho original
+Cartel	Cartaz
+Marcas de corte	Marcas de corte
+Solape	Sobreposição
+{} hojas a lo ancho	{} folhas na largura
+Palabras añadidas…	Palavras adicionadas…
+No has añadido ninguna palabra.	Você não adicionou nenhuma palavra.
+Palabras añadidas	Palavras adicionadas
+Quitada: {}	Removida: {}
+Quitar la palabra	Remover palavra
+Se añaden con el botón derecho sobre una palabra subrayada.	Clique com o botão direito em uma palavra sublinhada para adicioná-la.
+Se dan por buenas en todos los idiomas	Aceitas em todos os idiomas
+Guardar una copia más ligera…	Salvar uma cópia mais leve…
+Guardar una copia más ligera	Salvar uma cópia mais leve
+220 puntos por pulgada (para imprimir)	220 pontos por polegada (para imprimir)
+150 puntos por pulgada (para la pantalla)	150 pontos por polegada (para a tela)
+96 puntos por pulgada (para el correo)	96 pontos por polegada (para e-mail)
+Dejar la que tienen	Deixar a que têm
+Resolución de las imágenes	Resolução das imagens
+Quitar lo que está recortado	Remover o que está cortado
+Las imágenes ocupan	As imagens ocupam
+En la copia ocuparán	Na cópia ocuparão
+{} (cambian {} de {})	{} (mudam {} de {})
+Las imágenes no se pueden aligerar más con estas opciones	As imagens não podem ficar mais leves com estas opções
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Cópia salva em {0}: as imagens passam de {1} para {2}
+Calculando…	Calculando…
+Aún se está calculando	Ainda está sendo calculado
+Este documento no tiene imágenes	Este documento não tem imagens
+Copia guardada, pero en ese formato las imágenes no se aligeran	Cópia salva, mas nesse formato as imagens não ficam mais leves
+Agrupar el campo…	Agrupar o campo…
+Desagrupar el campo	Desagrupar o campo
+Agrupar un campo	Agrupar um campo
+Agrupar…	Agrupar…
+Cada	A cada
+Cada cuántos días	Dias por grupo
+Desde	De
+Hasta	Até
+Escribe una fecha	Digite uma data
+Ese campo no está agrupado	Esse campo não está agrupado
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Coloque o cursor em um campo das linhas, das colunas ou dos filtros
+Solo se agrupan los campos que tienen únicamente fechas o números	Só é possível agrupar campos que têm apenas datas ou números
+Vacío: el primero	Vazio: o primeiro
+Vacío: el último	Vazio: o último
+Horas	Horas
+Minutos	Minutos
+Segundos	Segundos
+Insertar páginas de un archivo…	Inserir páginas de um arquivo…
+Insertar páginas de un archivo	Inserir páginas de um arquivo
+Ese archivo no tiene páginas	Esse arquivo não tem páginas
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	O arquivo já foi lido, mas há outra coisa aberta: peça as páginas novamente
+Leyendo el archivo…	Lendo o arquivo…
+Espera a que acabe de guardarse el formulario	Aguarde até o formulário ser salvo
+El formulario de «{}» se está guardando	O formulário de “{}” está sendo salvo
+Si se cierra ahora, se pierde lo que has rellenado.	Se fechar agora, você perde o que preencheu.
+Se cerrará cuando acabe de guardarse el formulario	Será fechado quando o formulário for salvo
+El formulario no se ha guardado	O formulário não foi salvo
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	lê outras pastas de trabalho: são mostrados os valores salvos (Editar > Vínculos com outras pastas)
+1 libro actualizado	1 pasta de trabalho atualizada
+{} libros actualizados	{} pastas de trabalho atualizadas
+El archivo es demasiado grande	O arquivo é grande demais
+El vínculo ha cambiado mientras se leía	O vínculo mudou enquanto era lido
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Está em outro computador da rede: não é lido. Seus valores são mantidos.
+Leyendo los otros libros…	Lendo as outras pastas de trabalho…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	As outras pastas só são lidas ao atualizar. Faça isso se confiar neste documento.
+Ninguna fórmula lee otro libro.	Nenhuma fórmula lê outra pasta de trabalho.
+No es una hoja de cálculo	Não é uma planilha
+No se ha podido leer «{}»: {}	Não foi possível ler “{}”: {}
+Romper el vínculo	Quebrar o vínculo
+Tiene contraseña: ábrelo antes en otra pestaña	Tem senha: abra-o antes em outra aba
+Vínculos con otros libros	Vínculos com outras pastas
+Vínculos con otros libros…	Vínculos com outras pastas…
+Ya se están leyendo otros libros	Outras pastas já estão sendo lidas
+sin leer	não lido
+valores guardados	valores salvos
+«{}» ya no tiene la hoja «{}»	“{}” não tem mais a planilha “{}”
+No se ha guardado: ese archivo está abierto en otra ventana	Não salvo: esse arquivo está aberto em outra janela
+No se puede mover el documento mientras hay algo en marcha con él	Não é possível mover o documento enquanto houver uma operação em andamento
+No se ha movido: la otra ventana tiene un diálogo abierto	Não movido: a outra janela está com uma caixa de diálogo aberta
+El PDF de «{}» todavía se está haciendo	O PDF de “{}” ainda está sendo criado
+«{}» todavía se está combinando	A mala direta de “{}” ainda está em andamento
+«{}» se está firmando	“{}” está sendo assinado
+Si se cierra ahora, se queda sin firmar.	Se fechar agora, não será assinado.
+Se cerrará cuando esté terminado	Fechará quando estiver concluído
+Se cerrará cuando esté firmado	Fechará quando estiver assinado
+Al pasar de diapositiva	Ao mudar de slide
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no reprodutor do sistema, que decide quando parar e se repete.
+Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
+Tras varias diapositivas	Após vários slides
+escribe cuántas diapositivas, con esta	escreva quantos slides, incluindo este
+Ordenar el campo…	Classificar o campo…
+% de la columna	% da coluna
+% de la fila	% da linha
+% del total	% do total
+Cuántos	Quantos
+El valor	O valor
+Escribe cuántos elementos quieres, de 1 en adelante	Digite quantos itens você quer, 1 ou mais
+Los mayores	Os maiores
+Los menores	Os menores
+Mostrar como	Mostrar como
+Opciones del valor	Opções do valor
+Ordenar por	Classificar por
+Ordenar un campo	Classificar um campo
+Pon antes el campo en las filas o en las columnas	Coloque antes o campo nas linhas ou nas colunas
+Según	De acordo com
+Su nombre	Seu nome
+Un campo ya se llama así: elige otro título	Já existe um campo com esse nome: escolha outro título
+Vacío: el de siempre	Vazio: o de sempre
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	O documento não tem títulos: cada Título 1 é um slide, e os títulos abaixo e as listas, os seus marcadores
+Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {} slides
+no hay dónde dejar el archivo	não há onde colocar o arquivo
+Etiquetas de datos	Rótulos de dados
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha vídeos ou sons demais: clique nos que faltarem
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Ao arrastar uma célula com um deles, os seguintes são escritos.
+Ancho fijo	Largura fixa
+Buscar en todas las hojas (Alt+S)	Procurar em todas as planilhas (Alt+S)
+Columnas en las letras:	Colunas nas letras:
+Editar las listas…	Editar as listas…
+Hojas	Planilhas
+Listas para rellenar	Listas de preenchimento
+Los días y los meses ya están. También sirven para ordenar.	Os dias e os meses já existem. Também servem para classificar.
+Número	Número
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Clique no título de uma coluna para escolher o tipo. Com o teclado, ← → e Espaço.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Clique entre duas letras para pôr ou tirar uma coluna, e no título para escolher o tipo.
+Una lista en cada línea, con sus textos separados por comas:	Uma lista em cada linha, com os textos separados por vírgulas:
+Una lista necesita al menos dos textos: {}	Uma lista precisa de pelo menos dois textos: {}
+Estándar	Padrão
+Fecha (AMD)	Data (AMD)
+Fecha (DMA)	Data (DMA)
+Fecha (MDA)	Data (MDA)
+ese archivo está abierto en otra ventana	esse arquivo está aberto em outra janela
+Arrastra sobre lo que hay que censurar; Esc para terminar	Arraste sobre o que deve ser ocultado; Esc para terminar
+El texto de las imágenes no se busca: márcalo arrastrando	O texto das imagens não é procurado: marque-o arrastando
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Há marcas de ocultação em um mestre: remova-as de lá e coloque-as nas páginas
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	As áreas marcadas para ocultar não cobrem nada: o que está embaixo é visível e pode ser copiado
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	O que foi coberto ainda pode ser lido em outras linhas ou links: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Páginas que vão como imagem, porque algo não podia ser removido com segurança: {}
+Zona marcada para censurar: no tapa nada	Área marcada para ocultar: não cobre nada
+no se puede censurar	não é possível ocultar
+Censurar	Ocultar
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Exportar um PDF com texto ocultado, com as páginas marcadas como imagem…
+Marcar zonas arrastrando	Marcar áreas arrastando
+Ese archivo está abierto: elige otro para el PDF censurado	Esse arquivo está aberto: escolha outro para o PDF com texto ocultado
+En el archivo se ve y se puede copiar.	No arquivo é visível e pode ser copiado.
+Enviar igualmente	Enviar mesmo assim
+Hay zonas marcadas para censurar	Há áreas marcadas para ocultar
+Cuadrícula clara	Grade clara
+Cuadrícula y encabezado	Grade e cabeçalho
+Como de fábrica	Redefinir
+Todos como de fábrica	Redefinir todos
+Pulsar otro atajo	Pressionar outro atalho
+Pulsa la combinación, o Esc para dejarlo	Pressione a combinação ou Esc para cancelar
+Alt y una letra abre los menús: añade Ctrl	Alt e uma letra abre os menus: adicione Ctrl
+la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	a fonte {} do PDF não tem “{}”: essa linha é escrita com {}, que é parecida
+El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG, además, se puede seguir editando.	O original não é alterado. Um novo PDF leva o que você corrigiu; um desenho ODG, além disso, pode continuar sendo editado.
+Guardar como ODG…	Salvar como ODG…
+¿Cómo quieres guardar este PDF?	Como você quer salvar este PDF?
+Apellidos	Sobrenome
+Código postal	CEP
+Elegir archivo…	Escolher arquivo…
+Provincia	Estado
+Copiar la dirección del enlace	Copiar o endereço do link
+Lo que has cambiado en la hoja se pierde.	O que você alterou na planilha será perdido.
+No se puede volver a leer el archivo: {}	Não é possível ler o arquivo novamente: {}
+Insertar tabla a medida…	Inserir tabela sob medida…
+{}: escribe un número entre 1 y {}	{}: digite um número entre 1 e {}
+1 imagen	1 imagem
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualquer pessoa poderá ler a cópia. Um PDF é protegido com sua própria senha na guia Segurança, ao exportá-lo.
+Cualquiera podrá leerlos.	Qualquer pessoa poderá lê-los.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} já existe e é outro tipo de arquivo: não é substituído. O documento vem primeiro e o resultado depois.
+Guía de uso	Guia de uso
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	O Word não tem linha por cima e não a mostrará. Em ODT, ela também aparece no LibreOffice.
+Enlazar con…	Vincular a…
+Quitar enlace	Remover vínculo
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Aí não há nenhuma caixa. Clique em uma vazia ou pressione Esc para cancelar.
+Borradores de correo…	Rascunhos de e-mail…
+Borradores de correo	Rascunhos de e-mail
+Borradores guardados en {}: {}. No se ha enviado nada	Rascunhos salvos em {}: {}. Nada foi enviado
+Ese campo no tiene direcciones de correo en los registros elegidos	Esse campo não tem endereços de e-mail nos registros escolhidos
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	O RustyOffice não envia nada: salva em uma pasta um rascunho (.eml) para cada registro. Abra-os com seu programa de e-mail, revise-os e envie-os a partir dele.
+Sin dirección válida: {} (registros {})	Sem endereço válido: {} (registros {})
+la carpeta ya tiene demasiados borradores de lo mismo	a pasta já tem rascunhos demais da mesma coisa
+Hacer los borradores sin contraseña	Criar os rascunhos sem senha
+Los borradores de correo quedarán sin contraseña	Os rascunhos de e-mail ficarão sem senha
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	um documento mestre não é alterado: use Salvar como para fazer outro documento
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	O documento mestre não é alterado: ao salvar é feito outro documento, com todos os capítulos dentro
+los capítulos son demasiado grandes	os capítulos são grandes demais
+solo se pide una sección de ese archivo	só se pede uma seção desse arquivo
+tiene contraseña	tem senha
+Texto emergente	Dica de tela
+Vuelve al principio sin uso (s)	Volta ao início sem uso (s)
+En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	No modo de quiosque não se muda de slide com cliques nem teclas: só com os tempos e os links. Esc termina.
+Fuente de párrafo predeterminada	Fonte de parágrafo padrão
+Contenido del marco	Conteúdo do quadro
+Título de índice	Título do sumário
+Índice {}	Sumário {}
+Diapositiva de título	Slide de título
+Encabezado de sección	Cabeçalho da seção
+Solo el título	Somente o título

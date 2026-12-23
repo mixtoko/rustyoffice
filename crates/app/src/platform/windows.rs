@@ -229,8 +229,13 @@ pub fn accept(e: &Listener) -> std::io::Result<Stream> {
     }
 }
 
-pub fn prepare_event_loop(b: &mut winit::event_loop::EventLoopBuilder<crate::ui::Event>) -> &mut winit::event_loop::EventLoopBuilder<crate::ui::Event> {
+pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
     b
+}
+/// winit says itself on which window files are dropped.
+pub fn listen_drops(_: &ActiveEventLoop, _: impl Fn(usize, crate::ui::Event) + Send + 'static) {}
+pub fn surface(_: &Window) -> Option<usize> {
+    None
 }
 /// Each component is its own app for the taskbar, though they are the same program.
 pub fn attributes(a: WindowAttributes, _: &ActiveEventLoop, id: &'static str) -> WindowAttributes {
@@ -239,8 +244,17 @@ pub fn attributes(a: WindowAttributes, _: &ActiveEventLoop, id: &'static str) ->
     unsafe { SetCurrentProcessExplicitAppUserModelID(id.as_ptr()) };
     a
 }
+/// Where the pointer is in the window, in its pixels.
+pub fn pointer(w: &Window) -> Option<(f64, f64)> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let Ok(RawWindowHandle::Win32(h)) = w.window_handle().map(|h| h.as_raw()) else { return None };
+    super::shell_win::pointer_in(h.hwnd.get() as *mut c_void)
+}
 pub fn request_token(_: &Window) -> bool {
     false
+}
+pub fn token_for_another(_: &Window) -> Option<winit::event_loop::AsyncRequestSerial> {
+    None
 }
 pub fn token_received(_: winit::window::ActivationToken) {}
 pub fn activation(_: &ActiveEventLoop, w: &Window, _: String) -> bool {

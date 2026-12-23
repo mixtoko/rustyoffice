@@ -213,6 +213,20 @@ impl Rtf<'_> {
                 self.o.push_str(k);
             }
         }
+        // The words of LibreOffice: Word has none, and leaves them out.
+        if let Some((k, c)) = p.overline {
+            self.o.push_str(match k {
+                Underline::Simple => "\\ol",
+                Underline::Double => "\\oldb",
+                Underline::Points => "\\old",
+                Underline::Dashed => "\\oldash",
+                Underline::Thick => "\\olth",
+                Underline::Wave => "\\olwave",
+            });
+            if let Some(c) = c {
+                let _ = write!(self.o, "\\olc{}", self.t.color(c));
+            }
+        }
         if let Some(c) = p.color {
             let _ = write!(self.o, "\\cf{}", self.t.color(c));
         }

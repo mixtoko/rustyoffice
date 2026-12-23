@@ -1,4 +1,5 @@
 //! Printing a sheet: fit to pages, rows and columns repeated on every page, manual page breaks.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::functions::quote_sheet;
 use crate::{letters, Workbook, Name, MAX_COLS, MAX_ROWS};
@@ -139,7 +140,7 @@ impl Editor {
             let v = if rows { &mut p.breaks.0 } else { &mut p.breaks.1 };
             if set {
                 v.push(n);
-                v.sort_unstable();
+                v.light_sort();
             } else {
                 v.retain(|x| *x != n);
             }
@@ -153,7 +154,7 @@ impl Editor {
         let max = if rows { MAX_ROWS } else { MAX_COLS };
         let old = if rows { &l.sheets[i].print.breaks.0 } else { &l.sheets[i].print.breaks.1 };
         let mut new: Vec<u32> = old.iter().copied().filter(|x| *x != from).chain((to > 0 && to < max).then_some(to)).collect();
-        new.sort_unstable();
+        new.light_sort();
         new.dedup();
         if from == to || new == *old {
             return Ok(());

@@ -1,14 +1,15 @@
 //! Connects the application with the window, the keyboard and the clipboard.
 use crate::ui::{App, Cursor, EventSender, Event, Mods, WindowCommand, Key};
+use crate::ui::moving::Moved;
+use crate::ui::windows::{Ask, Program};
 use crate::launcher::Launcher;
 use std::num::NonZeroU32;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
-use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::{Key as WinitKey, NamedKey};
 use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
 use crate::component::Component;
@@ -17,6 +18,11 @@ type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
 mod access;
 mod native;
+mod drops;
+mod shell;
+pub use shell::{component, launcher};
+#[cfg(test)]
+pub(crate) use shell::{end, place, who_asks};
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -42,7 +48,45 @@ pub trait Screen {
     fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
     fn paste(&mut self, s: &str);
     fn decimal_comma(&self) -> bool;
+    /// A step towards quitting: `WindowCommand::Quit` if nothing here is in the way; otherwise
+    /// it has asked something.
     fn quit(&mut self) -> Option<WindowCommand>;
+    /// The user closes the window.
+    fn close(&mut self) -> Option<WindowCommand> {
+        Some(WindowCommand::CloseWindow)
+    }
+    /// The user wants to quit: what was answered another time does not count.
+    fn forget_answers(&mut self) {}
+    /// It closes, and the program goes on without it.
+    fn close_down(&mut self) {}
+    /// A window more, with this number.
+    fn another(&self, _window: u64, _sender: EventSender) -> Option<Self>
+    where
+        Self: Sized,
+    {
+        None
+    }
+    /// What the windows share, for those that can be several.
+    fn program(&self) -> Option<Rc<Program>> {
+        None
+    }
+    /// Tells the others what it has open.
+    fn publish(&self) {}
+    /// A tab that comes from another window. It is given back if this one cannot have it now.
+    fn receive(&mut self, m: Box<Moved>) -> Result<(), Box<Moved>> {
+        Err(m)
+    }
+    /// The same tab, that could not go after all.
+    fn tab_back(&mut self, _: Box<Moved>) {}
+    /// Another window changed the preferences.
+    fn settings_changed(&mut self) {}
+    /// It has no document open.
+    fn empty(&self) -> bool {
+        false
+    }
+    /// The program ends, and `all` says that no window has anything unsaved: what was kept in
+    /// case it ended badly goes.
+    fn finish(&mut self, _all: bool) {}
     /// On exit: drops the documents before closing the connection.
     fn flush(&mut self);
     /// The token requested with `WindowCommand::ActivationToken` is here (or cannot be had).
@@ -132,8 +176,8 @@ pub trait Screen {
     fn menubar(&self) -> Vec<crate::ui::menubar::Menu> {
         crate::ui::menubar::basic(Component::from_id(self.id()).unwrap_or_default())
     }
-    fn menubar_stamp(&self) -> (u8, bool) {
-        (crate::lang::lang() as u8, false)
+    fn menubar_stamp(&self) -> crate::ui::menubar::Stamp {
+        (crate::lang::lang() as u8, false, 0, 0)
     }
     fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> where Self: Sized {
         crate::ui::menubar::basic_order(self, o)
@@ -218,11 +262,42 @@ impl Screen for App {
     fn quit(&mut self) -> Option<WindowCommand> {
         App::quit(self)
     }
+    fn close(&mut self) -> Option<WindowCommand> {
+        App::start_closing(self)
+    }
+    fn forget_answers(&mut self) {
+        App::forget_answers(self)
+    }
+    fn close_down(&mut self) {
+        App::close_down(self);
+        self.password_exit();
+        self.shared_exit();
+    }
+    fn another(&self, window: u64, sender: EventSender) -> Option<App> {
+        Some(App::another(self, window, sender))
+    }
+    fn program(&self) -> Option<Rc<Program>> {
+        Some(self.program.clone())
+    }
+    fn publish(&self) {
+        App::publish(self)
+    }
+    fn receive(&mut self, m: Box<Moved>) -> Result<(), Box<Moved>> {
+        self.receive_tab(m)
+    }
+    fn tab_back(&mut self, m: Box<Moved>) {
+        App::tab_back(self, m)
+    }
+    fn settings_changed(&mut self) {
+        App::settings_changed(self)
+    }
+    fn empty(&self) -> bool {
+        self.tabs.is_empty()
+    }
+    fn finish(&mut self, all: bool) {
+        self.finish_recovery(all)
+    }
     fn flush(&mut self) {
-        // The Dock of a Mac quits without coming through `quit`.
-        if !self.unsaved() {
-            self.finish_recovery();
-        }
         self.password_exit();
         self.shared_exit();
         self.tabs.clear()
@@ -296,7 +371,7 @@ impl Screen for App {
     fn menubar(&self) -> Vec<crate::ui::menubar::Menu> {
         App::menubar(self)
     }
-    fn menubar_stamp(&self) -> (u8, bool) {
+    fn menubar_stamp(&self) -> crate::ui::menubar::Stamp {
         App::menubar_stamp(self)
     }
     fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> {
@@ -307,20 +382,26 @@ impl Screen for App {
     }
 }
 
+/// One window: what it shows, and the state of its mouse, its keys and its screen.
 struct Frame<P: Screen> {
+    /// What events from other threads are addressed with (`shell::To`).
+    number: u64,
     app: P,
     sender: EventSender,
+    /// The screen does not go off during the show. Before the window: it goes first.
+    awake: Option<crate::platform::awake::Awake>,
     window: Option<(Rc<Window>, Surface)>,
-    clipboard: crate::platform::Clipboard,
+    /// The program has one, whatever the number of windows.
+    clipboard: Rc<RefCell<crate::platform::Clipboard>>,
     mods: Mods,
     mouse: (f32, f32),
     click: (Instant, (f32, f32), u32),
     button: bool,
     cursor: CursorIcon,
     title: String,
+    /// Files being dropped: they come one by one and go together.
+    dropped: Vec<std::path::PathBuf>,
     measure: Option<Instant>,
-    /// Single-instance socket, removed on exit.
-    socket: Option<PathBuf>,
     /// The slide show's own window on a second screen; the main one shows the presenter console.
     separate: Option<(Rc<Window>, Surface)>,
     presenter_mouse: (f32, f32),
@@ -330,71 +411,16 @@ struct Frame<P: Screen> {
     access: Option<crate::a11y::Adapter>,
     access_later: bool,
     native: native::State,
-}
-
-/// Opens a component's window with its files.
-pub fn component(c: Component, files: Vec<PathBuf>, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
-    run(
-        |em, dark| {
-            let mut app = App::fresh(em, dark);
-            app.suite.component = c;
-            app.start_recovery();
-            // Reading starts before the window exists.
-            files.into_iter().for_each(|a| app.open(a));
-            app
-        },
-        dark,
-        start,
-        socket,
-        listen,
-    )
-}
-/// Opens the launcher.
-pub fn launcher(dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
-    run(Launcher::new, dark, start, socket, listen)
-}
-
-fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
-    crate::ui::allow_show_sounds();
-    let mut b = EventLoop::<Event>::with_user_event();
-    let event_loop = crate::platform::prepare_event_loop(&mut b).build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
-    event_loop.set_control_flow(ControlFlow::Wait);
-    let p = std::sync::Mutex::new(event_loop.create_proxy());
-    let sender: EventSender = Arc::new(move |e| {
-        let _ = p.lock().unwrap_or_else(|e| e.into_inner()).send_event(e);
-    });
-    let app = create(sender.clone(), dark.unwrap_or(false));
-    listen(sender.clone());
-    crate::platform::external_documents(sender.clone());
-    if dark.is_none() {
-        let em = sender.clone();
-        std::thread::spawn(move || {
-            if let Some(o) = crate::system_theme() {
-                em(Event::Dark(o))
-            }
-        });
-    }
-    let mut m = Frame {
-        app,
-        sender,
-        window: None,
-        clipboard: Default::default(),
-        mods: Mods::default(),
-        mouse: (-1., -1.),
-        click: (start, (-9., -9.), 0),
-        button: false,
-        cursor: CursorIcon::Default,
-        title: String::new(),
-        measure: std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start),
-        socket,
-        separate: None,
-        presenter_mouse: (-1., -1.),
-        hidden: false,
-        access: None,
-        access_later: true,
-        native: Default::default(),
-    };
-    event_loop.run_app(&mut m).map_err(|e| e.to_string())
+    /// When it asked to wake up.
+    tick: Option<Instant>,
+    /// What it asked for about closing it or the program.
+    leaving: Option<WindowCommand>,
+    /// The higher, the later it was used.
+    used: u64,
+    /// The window whose selection is PRIMARY, for all of them, and its text when a middle click
+    /// here is about to paste it.
+    primary: Rc<Cell<u64>>,
+    primary_there: Option<String>,
 }
 
 impl<P: Screen> Frame<P> {
@@ -508,7 +534,7 @@ impl<P: Screen> Frame<P> {
                 let em = self.sender.clone();
                 let c = Component::from_id(self.app.id()).unwrap_or_default();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr("Abrir"));
+                    let mut d = crate::outside::FileDialog::new().set_title(crate::lang::tr("Abrir"));
                     // Its own formats first; the rest can be chosen too and go to their component.
                     if c != Component::Office {
                         d = d.add_filter(crate::lang::tr(c.token().kinds), c.token().extensions);
@@ -523,17 +549,17 @@ impl<P: Screen> Frame<P> {
                 // The text now; the other formats (HTML, pictures, shapes) when someone asks.
                 let extra = self.app.take_extra();
                 if !s.is_empty() || extra.is_some() {
-                    self.clipboard.copy(crate::clip::Offer::new(s, extra));
+                    self.clipboard.borrow_mut().copy(crate::clip::Offer::new(s, extra));
                 }
             }
-            Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
+            Some(WindowCommand::Paste) => self.app.paste_from(&mut *self.clipboard.borrow_mut()),
             Some(WindowCommand::OpenExternal(d)) => {
-                let _ = crate::libreoffice::open_external(std::ffi::OsStr::new(&d));
+                let _ = crate::outside::open(std::ffi::OsStr::new(&d));
             }
             Some(WindowCommand::SaveAs { id, name, folder, pdf, purpose }) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
+                    let mut d = crate::outside::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
@@ -560,7 +586,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Image(id)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_file() {
+                    if let Some(r) = crate::outside::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_file() {
                         em(Event::Image(id, r))
                     }
                 });
@@ -568,7 +594,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Media(id)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
+                    if let Some(r) = crate::outside::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
                         em(Event::Media(id, r))
                     }
                 });
@@ -576,9 +602,10 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Files(id, what)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    let d = rfd::FileDialog::new();
+                    let d = crate::outside::FileDialog::new();
                     let r = match what {
-                        crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Slides | crate::ui::FilesFor::Design => d.set_title(crate::lang::tr(if what == crate::ui::FilesFor::Slides { "Importar diapositivas" } else { "Diseños de diapositiva" })).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Pages => d.set_title(crate::lang::tr("Insertar páginas de un archivo")).add_filter(crate::lang::tr("Dibujos y PDF"), &["odg", "otg", "fodg", "pdf"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Styles => {
                             let t = crate::component::Component::Writer.token();
@@ -595,7 +622,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Certificate { id, folder }) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    let d = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir el certificado")).add_filter(crate::lang::tr("Certificados PKCS #12"), &["p12", "pfx"]);
+                    let d = crate::outside::FileDialog::new().set_title(crate::lang::tr("Elegir el certificado")).add_filter(crate::lang::tr("Certificados PKCS #12"), &["p12", "pfx"]);
                     if let Some(r) = folder.map_or(d.clone(), |f| d.set_directory(f)).pick_file() {
                         em(Event::Signatures(id, crate::ui::signing::Message::Certificate(r)))
                     }
@@ -604,7 +631,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Sound(id)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir un sonido")).add_filter(crate::lang::tr("Sonidos WAV"), &["wav"]).pick_file() {
+                    if let Some(r) = crate::outside::FileDialog::new().set_title(crate::lang::tr("Elegir un sonido")).add_filter(crate::lang::tr("Sonidos WAV"), &["wav"]).pick_file() {
                         em(Event::Media(id, r))
                     }
                 });
@@ -615,7 +642,13 @@ impl<P: Screen> Frame<P> {
                 } else if !b && self.separate.take().is_some() {
                     self.hidden = false;
                 }
+                if !b {
+                    self.awake = None;
+                }
                 if let Some((w, _)) = &self.window {
+                    if b && self.awake.is_none() {
+                        self.awake = crate::platform::awake::keep(w);
+                    }
                     w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
                     if !b {
                         w.set_cursor_visible(true);
@@ -629,7 +662,8 @@ impl<P: Screen> Frame<P> {
             }
             Some(WindowCommand::Compare { id, task, folder }) => crate::ui::compare_dialog(id, task, folder, self.sender.clone()),
             Some(WindowCommand::Merge(p)) => crate::ui::merge_dialog(p, self.sender.clone()),
-            Some(WindowCommand::Quit) => e.exit(),
+            // It concerns the other windows too: the shell sees to it next.
+            Some(o @ (WindowCommand::Leave | WindowCommand::Quit | WindowCommand::CloseWindow)) => self.leaving = Some(o),
             Some(WindowCommand::ActivationToken) => {
                 // The answer arrives in `ActivationTokenDone`.
                 if self.window.as_ref().is_none_or(|(w, _)| !crate::platform::request_token(w)) {
@@ -694,11 +728,11 @@ impl<P: Screen> Frame<P> {
     }
 }
 
-
-impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
-    fn resumed(&mut self, e: &ActiveEventLoop) {
+impl<P: Screen> Frame<P> {
+    /// Makes the window, if it has none yet.
+    fn open_window(&mut self, e: &ActiveEventLoop) -> Result<(), String> {
         if self.window.is_some() {
-            return;
+            return Ok(());
         }
         let ((w, h), (mw, mh)) = self.app.size();
         let id = self.app.id();
@@ -714,21 +748,12 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             let s = softbuffer::Surface::new(&c, w.clone()).map_err(|e| e.to_string())?;
             Ok((w, s))
         });
-        match s {
-            Ok(v) => {
-                self.access = crate::a11y::before_showing(e, &v.0, &self.sender);
-                self.access_later = self.access.is_none();
-                self.window = Some(v)
-            }
-            Err(m) => {
-                eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
-                std::process::exit(1);
-            }
-        }
-        if let Some((w, _)) = &self.window {
-            self.clipboard.connect(e, w, self.sender.clone());
-        }
+        let v = s?;
+        self.access = crate::a11y::before_showing(e, &v.0, &self.sender);
+        self.access_later = self.access.is_none();
+        self.window = Some(v);
         self.redraw();
+        Ok(())
     }
     fn user_event(&mut self, e: &ActiveEventLoop, ev: Event) {
         if let Event::Activate(t) = ev {
@@ -747,51 +772,45 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             return self.run_request(e, o);
         }
         if let Event::Quit = ev {
-            let o = self.app.quit();
-            return self.run_request(e, o);
+            return self.run_request(e, Some(WindowCommand::Leave));
         }
-        if matches!(&ev, Event::Open(_)) {
-            if let Some((w, _)) = &self.window {
-                // A minimised window takes no focus.
-                if w.is_minimized() == Some(true) {
-                    w.set_minimized(false);
-                }
-                w.focus_window();
-                if !w.has_focus() {
-                    w.request_user_attention(Some(UserAttentionType::Informational));
-                }
-            }
+        if matches!(&ev, Event::Open(_) | Event::Dropped(..)) {
+            self.come_forward(true);
         }
         let o = self.app.handle_event(ev);
         self.run_request(e, o);
     }
-    fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+    /// `notice`: asks for attention if it does not get the focus.
+    fn come_forward(&self, notice: bool) {
+        let Some((w, _)) = &self.window else { return };
+        // A minimised window takes no focus.
+        if w.is_minimized() == Some(true) {
+            w.set_minimized(false);
+        }
+        w.focus_window();
+        if notice && !w.has_focus() {
+            w.request_user_attention(Some(UserAttentionType::Informational));
+        }
+    }
+    /// Everything that had arrived is dealt with. When to wake up by itself, if ever.
+    fn settle(&mut self, e: &ActiveEventLoop) -> Option<Instant> {
+        self.give_dropped(e);
         if let Some(o) = self.app.show_command() {
             self.run_request(e, Some(o));
         }
-        // Idle means no timer at all; the presenter console asks for one tick a second.
-        e.set_control_flow(match self.app.next_tick() {
-            Some(t) => ControlFlow::WaitUntil(t),
-            None => ControlFlow::Wait,
-        });
+        self.tick = self.app.next_tick();
+        self.tick
     }
-    fn new_events(&mut self, _: &ActiveEventLoop, c: winit::event::StartCause) {
-        if let winit::event::StartCause::ResumeTimeReached { .. } = c {
-            self.set_cursor();
-            if let Some((w, _)) = &self.window {
-                w.request_redraw();
-            }
+    /// The time it had asked for has come.
+    fn wake(&mut self) {
+        self.set_cursor();
+        if let Some((w, _)) = &self.window {
+            w.request_redraw();
         }
     }
-    fn exiting(&mut self, _: &ActiveEventLoop) {
-        self.app.flush();
-        if let Some(r) = &self.socket {
-            let _ = std::fs::remove_file(r);
-        }
-        // Ends before the connection the other threads use is closed.
-        self.clipboard.release();
-        crate::platform::at_exit();
-        std::process::exit(0);
+    /// Whether the event is for this window, or for that of its slide show.
+    fn has_window(&self, id: WindowId) -> bool {
+        [&self.window, &self.separate].into_iter().flatten().any(|(w, _)| w.id() == id)
     }
     fn window_event(&mut self, e: &ActiveEventLoop, id: WindowId, ev: WindowEvent) {
         if self.separate.as_ref().is_some_and(|a| a.0.id() == id) && self.presenter_event(e, &ev) {
@@ -804,7 +823,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         let Some(ev) = self.native_event(e, ev) else { return };
         match ev {
             WindowEvent::CloseRequested => {
-                let o = self.app.quit();
+                let o = self.app.close();
                 self.run_request(e, o);
             }
             WindowEvent::Focused(true) => {
@@ -820,9 +839,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.redraw(),
             WindowEvent::DroppedFile(p) => {
-                self.app.handle_event(Event::Dragging(false));
-                self.app.handle_event(Event::Open(vec![p]));
-                self.redraw();
+                self.dropped.push(p);
             }
             // Windows, macOS and X11 say when files are dragged over; Wayland goes through `dnd`.
             WindowEvent::HoveredFile(_) | WindowEvent::HoveredFileCancelled => {
@@ -918,6 +935,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::Backspace => Key::Backspace,
                         NamedKey::Delete => Key::Delete,
                         NamedKey::Tab => Key::Tab,
+                        NamedKey::F1 => Key::F1,
                         NamedKey::F2 => Key::F2,
                         NamedKey::F4 => Key::F4,
                         NamedKey::F3 => Key::F3,

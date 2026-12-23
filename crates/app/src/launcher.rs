@@ -177,6 +177,8 @@ impl Launcher {
         let shape = self.fonts.shape_text(&c, s);
         let w = shape.width * size;
         crate::ui::access::text(s, x, y, w, size, self.areas.len());
+        #[cfg(test)]
+        crate::ui::sweep::text(s, x, y, w, size, self.areas.len());
         o.push(Command::Text { x, y: y + c.x_height * size * 0.62, size, color, shape, rotation: 0. });
         w
     }
@@ -200,6 +202,27 @@ impl Launcher {
         }
         let s = format!("{}…", s[..b].trim_end());
         self.raw_label(o, &s, x, y, size, color, bold);
+    }
+
+    /// A file name no wider than `w`: what does not fit is left out of the middle, since long names
+    /// often differ only at their end.
+    #[allow(clippy::too_many_arguments)]
+    fn clipped_name(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, w: f32, size: f32, color: u32) {
+        let c = self.fonts.find("Carlito", false, false);
+        let f = self.fonts.shape_text(&c, s);
+        let room = w / size - 0.8;
+        if f.width * size <= w || room < 4. || s.chars().count() > 300 || s.chars().any(char::is_control) {
+            return self.clipped(o, s, x, y, w, size, color, false);
+        }
+        let (mut a, mut b) = (f.byte_at(room * 0.55).min(s.len()), f.byte_at(f.width - room * 0.45).min(s.len()));
+        while !s.is_char_boundary(a) {
+            a -= 1;
+        }
+        while !s.is_char_boundary(b) {
+            b += 1;
+        }
+        let s = format!("{}…{}", s[..a].trim_end(), s[b.max(a)..].trim_start());
+        self.clipped(o, &s, x, y, w, size, color, false);
     }
 
     fn panel(&mut self, o: &mut Vec<Command>, ah: f32, t: &Theme) {
@@ -240,6 +263,10 @@ impl Launcher {
     /// Version and, if there is one, the donate link: small, at the bottom, never in the way.
     fn footer(&mut self, o: &mut Vec<Command>, ah: f32, t: &Theme) {
         let y = ah - 22.;
+        // Not over the buttons, in a low window.
+        if self.areas.iter().any(|z| z.0[1] + z.0[3] > y - 11.) {
+            return;
+        }
         let v = trf!("Versión {}", support::VERSION);
         self.label(o, &v, 22., y, 12.5, t.muted, false);
         let Some(_) = self.donate else { return };
@@ -265,8 +292,10 @@ impl Launcher {
         self.clamp_scroll();
         if self.list.is_empty() {
             let s = "Aquí saldrán los documentos que abras";
+            // Smaller if it does not fit, in the narrowest window.
             let a = self.width(s, 15.);
-            self.label(o, s, x0 + (w - a) / 2., LIST_TOP + self.list_height / 2. - 10., 15., t.muted, false);
+            let size = 15. * ((w - 24.) / a).min(1.);
+            self.label(o, s, x0 + (w - a * size / 15.) / 2., LIST_TOP + self.list_height / 2. - 10., size, t.muted, false);
             return;
         }
         o.push(Command::Clip { x: x0, y: LIST_TOP, w, h: self.list_height });
@@ -298,7 +327,7 @@ impl Launcher {
             let right_side = x0 + w - 24.;
             let name = r.path.file_name().map_or_else(|| r.path.display().to_string(), |n| n.to_string_lossy().into_owned());
             let stub = (right_side - wf - 16. - (x0 + 62.)).max(10.);
-            self.clipped(o, &name, x0 + 62., y + 18., stub, 15., if present { t.text } else { t.muted }, false);
+            self.clipped_name(o, &name, x0 + 62., y + 18., stub, 15., if present { t.text } else { t.muted });
             let place = if present { recent::folder(&r.path) } else { trf!("No está · {}", recent::folder(&r.path)) };
             self.clipped(o, &place, x0 + 62., y + 36., stub, 12.5, t.muted, false);
             if over || self.selected == Some(i) {
@@ -317,7 +346,15 @@ impl Launcher {
         }
         o.push(Command::EndClip);
         // What sticks out of the list cannot be clicked.
-        self.areas.retain(|z| !matches!(z.1, Button::Row(_) | Button::Remove(_)) || (z.0[1] + z.0[3] > LIST_TOP && z.0[1] < LIST_TOP + self.list_height));
+        let end = LIST_TOP + self.list_height;
+        self.areas.retain_mut(|(c, b)| {
+            if matches!(b, Button::Row(_) | Button::Remove(_)) {
+                let low = (c[1] + c[3]).min(end);
+                c[1] = c[1].max(LIST_TOP);
+                c[3] = low - c[1];
+            }
+            c[3] > 0.
+        });
         let total = self.list.len() as f32 * ROW_H;
         if total > self.list_height {
             let g = (self.list_height / total * self.list_height).max(24.);
@@ -419,7 +456,7 @@ impl crate::window::Screen for Launcher {
         Component::Office.id()
     }
     fn size(&self) -> ((f64, f64), (f64, f64)) {
-        ((760., 480.), (560., 340.))
+        ((760., 480.), (560., 440.))
     }
     fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         let t = self.theme();
@@ -449,6 +486,8 @@ impl crate::window::Screen for Launcher {
         }
         let mut l = Canvas::new(px, w, h);
         l.rect(0., 0., w as f32, h as f32, t.background);
+        #[cfg(test)]
+        crate::ui::sweep::painted(&o);
         self.painter.paint(&mut l, &o, e, 0., 0.);
     }
     fn partial(&self) -> bool {
@@ -462,7 +501,7 @@ impl crate::window::Screen for Launcher {
     }
     fn handle_event(&mut self, e: Event) -> Option<WindowCommand> {
         match e {
-            Event::Open(v) => {
+            Event::Open(v) | Event::Dropped(v, _) => {
                 self.dropping = false;
                 return self.distribute(v);
             }
@@ -628,6 +667,44 @@ mod tests {
         (0..n).map(|i| Recent { path: d.join(format!("oficina-lanzador-no-existe-{i}.{}", exts[i % 5])), when_text: 1_800_000_000 - i as u64 * 50_000 }).collect()
     }
 
+    #[test]
+    fn long_names_keep_their_end() {
+        let (mut l, _rx) = launcher(vec![]);
+        let mut o = vec![];
+        let mut cut = |s: &str| {
+            l.clipped_name(&mut o, s, 0., 0., 260., 15., 0);
+            let Some(Command::Text { shape, .. }) = o.pop() else { panic!() };
+            (shape.text.to_string(), shape.width * 15. <= 260.)
+        };
+        let base = "Report of the works of the second quarter for the board";
+        let ((a, fits), (b, _)) = (cut(&format!("{base} v1.docx")), cut(&format!("{base} v2.docx")));
+        assert!(fits && a.starts_with("Report of") && a.contains('…') && a.ends_with("v1.docx") && b.ends_with("v2.docx"), "{a} {b}");
+        assert_eq!(cut("short.docx").0, "short.docx");
+        cut(&"é漢".repeat(60));
+        cut(&"שלום עולם ".repeat(12));
+    }
+    /// Nothing cut, over something else or out of the window, in any language, at its smallest too.
+    #[test]
+    fn everything_whole() {
+        use crate::lang::{set_global, Lang};
+        let mut bad = vec![];
+        for (n, banner, dark) in [(0, false, false), (3, true, true), (30, true, false)] {
+            let (mut l, _rx) = launcher(list(n));
+            (l.warning, l.dark) = (banner, dark);
+            for (w, h) in [(760, 480), (560, 440), (1500, 1000)] {
+                for lang in Lang::ALL {
+                    set_global(lang);
+                    let f = crate::ui::sweep::look_at(w as f32, h as f32, || {
+                        l.paint(&mut vec![0; w * h], w, h, 1.);
+                        (l.areas.clone(), l.theme().line)
+                    });
+                    bad.extend(f.into_iter().map(|(k, d)| format!("{k} [{n} {lang:?} {w}x{h}] {d}")));
+                }
+            }
+        }
+        set_global(Lang::Es);
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
     #[test]
     fn new_and_open() {
         let (mut l, _rx) = launcher(vec![]);

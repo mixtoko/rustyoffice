@@ -1,5 +1,7 @@
 //! Paragraph: indents, spacing, how it breaks between pages, tab stops, borders, background and
 //! drop cap. Only what is touched changes, in one step, in all the selected paragraphs.
+use ooxml::light_sort::LightSort as _;
+use super::super::measures::{self, show_in as measure};
 use super::*;
 use crate::settings::Units;
 use document::edit::{DropCapSettings, ParaChange};
@@ -59,18 +61,9 @@ const STROKES: [(&str, BorderStyle); 4] = [("Simple", BorderStyle::Simple), ("Do
 const WIDTHS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.5, 2.25, 3., 6.];
 const LABEL: f32 = 140.;
 
-/// A length in the units of the settings, without them.
-pub(in super::super) fn measure(points: f32, u: Units) -> String {
-    let v = (points / u.points() * 100.).round() / 100.;
-    // Not «-0».
-    format!("{}", v + 0.).replace('.', ",")
-}
-/// A length as it is typed: with its unit, or in the ones of the settings.
-pub(in super::super) fn read_measure(s: &str, u: Units) -> Option<f32> {
-    let s = s.trim().to_lowercase();
-    let known = [("cm", 72. / 2.54), ("mm", 72. / 25.4), ("pt", 1.), ("in", 72.), ("\"", 72.), ("″", 72.)];
-    let (n, k) = known.iter().find_map(|(n, k)| s.strip_suffix(n).map(|r| (r, *k))).unwrap_or((s.as_str(), u.points()));
-    number(n).map(|v| v as f32 * k).filter(|v| v.abs() <= 1500.)
+/// What is not on a page this wide is a mistake.
+fn read_measure(s: &str, u: Units) -> Option<f32> {
+    measures::read_in(s, u).filter(|v| v.abs() <= 1500.)
 }
 fn points(v: f32) -> String {
     format!("{}", (v * 100.).round() / 100.).replace('.', ",")
@@ -106,7 +99,7 @@ impl App {
             _ => None,
         };
         let Some((p, cap)) = found else { return self.notify("Pon el cursor en el texto del documento") };
-        let units = crate::settings::current().units();
+        let units = measures::unit();
         let c = cap.unwrap_or(DropCapSettings { lines: 3, letters: 1, distance: 0. });
         let (rule, line) = match p.line_spacing {
             LineRule::Multiple(m) => ([1., 1.5, 2.].iter().position(|x| (x - m).abs() < 0.005).unwrap_or(3), points(m)),
@@ -157,7 +150,7 @@ impl Form {
         let pos = same.map_or(pos, |i| self.now.tabs.remove(i).pos);
         let (_, kind, decimal) = KINDS[self.kind];
         self.now.tabs.push(TabStop { pos, kind, decimal, leader: LEADERS[self.leader].1 });
-        self.now.tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        self.now.tabs.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
         self.stop = self.now.tabs.iter().position(|t| t.pos == pos).unwrap_or(0);
         Ok(())
     }
@@ -343,8 +336,8 @@ impl Content for Form {
             Act::Choose(SPECIAL, i) => {
                 // With nothing in it, the usual measure.
                 if self.special == 0 && i > 0 && read_measure(d.text(FIRST), self.units).is_none_or(|v| v == 0.) {
-                    let v = if self.units == Units::Cm { 1. } else { 0.5 };
-                    d.set(FIRST, &measure(v * self.units.points(), self.units));
+                    let v = if self.units == Units::Inches { 36. } else { measures::CM };
+                    d.set(FIRST, &measure(v, self.units));
                 }
                 self.special = (i as usize).min(2);
             }

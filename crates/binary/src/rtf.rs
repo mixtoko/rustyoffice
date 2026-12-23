@@ -42,6 +42,8 @@ const SHADOW: u16 = 256;
 const NO_PROOF: u16 = 512;
 const BOLD_COMPLEX: u16 = 1024;
 const ITALIC_COMPLEX: u16 = 2048;
+const RAISED: u16 = 4096;
+const SUNKEN: u16 = 8192;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 struct Chars {
@@ -51,6 +53,9 @@ struct Chars {
     size: u16,
     flags: u16,
     underline: u8,
+    /// As `underline`; only LibreOffice has words for it.
+    overline: u8,
+    over_color: u16,
     /// Superscript 1, subscript 2.
     vertical: u8,
     color: u16,
@@ -75,6 +80,9 @@ struct Chars {
     under_color: u16,
     /// Per cent; 0, as it is.
     scale: u16,
+    /// Index in `output::EMPHASIS`.
+    emphasis: u8,
+    border: Option<Border>,
 }
 
 const NOT_SAID: u8 = 10;
@@ -87,7 +95,7 @@ const RTL: u8 = 32;
 const NO_LINES: u8 = 64;
 const NO_HYPHENS: u8 = 128;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 struct Border {
     kind: &'static str,
     /// Twips.
@@ -274,6 +282,7 @@ struct Section {
     start: &'static str,
     title: bool,
     landscape: bool,
+    gutter: i32,
     first_page: Option<i32>,
     /// How its pages are numbered, if not with figures.
     format: &'static str,
@@ -283,13 +292,15 @@ struct Section {
     lines: more::Lines,
     /// Top, left, bottom, right.
     borders: [Option<Border>; 4],
+    /// They are measured from the edge of the paper and not from the text.
+    from_page: bool,
     rtl: bool,
     /// Header (all, even, first) and footer.
     areas: [Option<String>; 6],
 }
 impl Default for Section {
     fn default() -> Self {
-        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], rtl: false, areas: Default::default() }
+        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, gutter: 0, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], from_page: false, rtl: false, areas: Default::default() }
     }
 }
 
@@ -418,6 +429,7 @@ struct State {
 #[derive(Clone, Copy)]
 enum Edge {
     None,
+    Letters,
     Para(usize),
     Box,
     Cell(usize),
@@ -916,8 +928,9 @@ impl<'a> Reader<'a> {
         }
         self.ppr(&mut x, &p, of_style);
         // The size of an empty line is the one of its mark.
-        if !self.story().started {
-            let r = self.run_rpr(self.state.chars);
+        // And so does the number of a list: with the look the text has at its end.
+        if num > 0 || !self.story().started {
+            let r = self.run_rpr(Chars { change: 0, vertical: 0, ..self.state.chars });
             x.push_str(&r);
         }
         let ppr = x.len();
@@ -1393,6 +1406,7 @@ impl<'a> Reader<'a> {
         let go = |b: &mut Option<Border>| f(b.get_or_insert_with(Border::default));
         match e {
             Edge::None => {}
+            Edge::Letters => go(&mut self.state.chars.border),
             Edge::Para(k) => go(&mut self.para().borders[k]),
             Edge::Box => self.para().borders.iter_mut().for_each(go),
             Edge::Cell(k) => go(&mut self.cell_def().borders[k]),
@@ -1546,7 +1560,7 @@ impl<'a> Reader<'a> {
                 "sv" => self.state.dest = Dest::ShapeValue,
                 _ => {}
             },
-            Dest::Info => return self.info_word(w),
+            Dest::Info => return self.info_word(w, v),
             Dest::Form => return self.form_word(w, v),
             Dest::Math => return self.math_word(w, v),
             Dest::Name if matches!(self.state.opened, Opened::Math(math::Math::Run)) => return self.math_word(w, v),
@@ -1635,9 +1649,15 @@ impl<'a> Reader<'a> {
             "cf" => self.state.chars.color = v.clamp(0, 4095) as u16,
             "cb" | "chcbpat" | "highlight" => self.state.chars.background = v.clamp(0, 4095) as u16,
             "ulnone" => self.state.chars.underline = 0,
+            "olnone" => self.state.chars.overline = 0,
+            "olc" => self.state.chars.over_color = v.clamp(0, 4095) as u16,
             "ul" | "ulw" | "uldb" | "uld" | "ulth" | "uldash" | "uldashd" | "uldashdd" | "ulwave" | "ulthd" | "ulthdash" | "ulthdashd" | "ulthdashdd" | "ulhwave" | "ulldash" | "ululdbwave" | "ulthldash" => {
                 const WORDS: [&str; 17] = ["ul", "ulw", "uldb", "uld", "ulth", "uldash", "uldashd", "uldashdd", "ulwave", "ulthd", "ulthdash", "ulthdashd", "ulthdashdd", "ulhwave", "ulldash", "ululdbwave", "ulthldash"];
                 self.state.chars.underline = if on { WORDS.iter().position(|x| *x == w).map_or(1, |k| k as u8 + 1) } else { 0 };
+            }
+            "ol" | "olw" | "oldb" | "old" | "olth" | "oldash" | "oldashd" | "oldashdd" | "olwave" | "olthd" | "olthdash" | "olthdashd" | "olthdashdd" | "olhwave" | "olldash" | "ololdbwave" | "olthldash" => {
+                const WORDS: [&str; 17] = ["ol", "olw", "oldb", "old", "olth", "oldash", "oldashd", "oldashdd", "olwave", "olthd", "olthdash", "olthdashd", "olthdashdd", "olhwave", "olldash", "ololdbwave", "olthldash"];
+                self.state.chars.overline = if on { WORDS.iter().position(|x| *x == w).map_or(1, |k| k as u8 + 1) } else { 0 };
             }
             "super" => self.state.chars.vertical = on as u8,
             "sub" => self.state.chars.vertical = 2 * on as u8,
@@ -1767,7 +1787,11 @@ impl<'a> Reader<'a> {
             "trbrdrr" => self.edge = Edge::Row(3),
             "trbrdrh" => self.edge = Edge::Row(4),
             "trbrdrv" => self.edge = Edge::Row(5),
-            "brdrbtw" | "brdrbar" | "chbrdr" | "cldglu" | "cldgll" => self.edge = Edge::None,
+            "chbrdr" => {
+                self.edge = Edge::Letters;
+                self.change_border(|_| {});
+            }
+            "brdrbtw" | "brdrbar" | "cldglu" | "cldgll" => self.edge = Edge::None,
             "brdrs" | "brdrth" | "brdrhair" | "brdrsh" | "brdrdb" | "brdrdot" | "brdrdash" | "brdrdashsm" | "brdrdashd" | "brdrdashdd" | "brdrtriple" | "brdrwavy" | "brdrwavydb" | "brdremboss" | "brdrengrave" | "brdroutset" | "brdrinset" | "brdrnone" | "brdrnil" => {
                 let kind = match w {
                     "brdrth" => "thick",
@@ -1843,10 +1867,10 @@ impl<'a> Reader<'a> {
             "sectd" => {
                 let d = &self.document;
                 let areas = std::mem::take(&mut self.section.areas);
-                self.section = Section { areas, width: d.width, height: d.height, margins: d.margins, header: d.header, footer: d.footer, landscape: d.landscape, title: false, ..Section::default() };
+                self.section = Section { areas, width: d.width, height: d.height, margins: d.margins, header: d.header, footer: d.footer, landscape: d.landscape, gutter: d.gutter, title: false, ..Section::default() };
             }
-            "paperw" | "paperh" | "margl" | "margr" | "margt" | "margb" | "landscape" | "headery" | "footery" | "pgwsxn" | "pghsxn" | "marglsxn" | "margrsxn" | "margtsxn" | "margbsxn" | "lndscpsxn" => {
-                let whole = matches!(w, "paperw" | "paperh" | "margl" | "margr" | "margt" | "margb" | "landscape");
+            "paperw" | "paperh" | "margl" | "margr" | "margt" | "margb" | "landscape" | "headery" | "footery" | "pgwsxn" | "pghsxn" | "marglsxn" | "margrsxn" | "margtsxn" | "margbsxn" | "lndscpsxn" | "gutter" | "guttersxn" => {
+                let whole = matches!(w, "paperw" | "paperh" | "margl" | "margr" | "margt" | "margb" | "landscape" | "gutter");
                 for s in [Some(&mut self.section), whole.then_some(&mut self.document)].into_iter().flatten() {
                     match w {
                         "paperw" | "pgwsxn" => s.width = v,
@@ -1857,6 +1881,7 @@ impl<'a> Reader<'a> {
                         "margl" | "marglsxn" => s.margins[3] = v,
                         "headery" => s.header = v,
                         "footery" => s.footer = v,
+                        "gutter" | "guttersxn" => s.gutter = v,
                         _ => s.landscape = true,
                     }
                 }

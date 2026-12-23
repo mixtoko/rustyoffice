@@ -1,6 +1,7 @@
 //! Pictures that fill a shape again and again, and those used as bullets.
+use ooxml::light_sort::LightSort as _;
 use super::dom::{xml_escape, El};
-use super::model::{Bullet, Emu, Kind, Paragraph, Pres, Run, Shape, Tile};
+use super::model::{Bullet, BulletSize, Emu, Kind, Paragraph, Pres, Run, Shape, Tile};
 use ooxml::xml::Node;
 use std::fmt::Write as _;
 
@@ -37,12 +38,24 @@ pub(super) fn from_odf(prop: &dyn Fn(&str) -> Option<String>, own: Option<(Emu, 
     let moved = |k: &str, side: Emu| prop(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f64>().ok()).map_or(0, |p| (p.clamp(-100., 100.) / 100. * side as f64) as Emu);
     let [w, h] = size.unwrap_or_default();
     let offset = [moved("draw:fill-image-ref-point-x", w), moved("draw:fill-image-ref-point-y", h)];
-    Some(Tile { size, own: own.map(|o| [o.0, o.1]), corner: corner as u8, offset, once })
+    Some(Tile { size, own: own.map(|o| [o.0, o.1]), corner: corner as u8, offset, flip: ["x", "y"].map(|k| prop("ro:flip").is_some_and(|f| f.contains(k))), once })
 }
 
+fn flip_name(t: &Tile) -> Option<&'static str> {
+    match t.flip {
+        [true, true] => Some("xy"),
+        [true, _] => Some("x"),
+        [_, true] => Some("y"),
+        _ => None,
+    }
+}
 pub(super) fn to_odf(t: Option<&Tile>) -> String {
     let Some(t) = t else { return " style:repeat=\"stretch\"".into() };
     let mut o = format!(" style:repeat=\"{}\" draw:fill-image-ref-point=\"{}\"", if t.once { "no-repeat" } else { "repeat" }, CORNERS[t.corner as usize % 9].1);
+    // Other programs repeat it as it is.
+    if let Some(f) = flip_name(t).filter(|_| !t.once) {
+        let _ = write!(o, " ro:flip=\"{f}\"");
+    }
     if let Some(s) = t.size {
         let cm = |v: Emu| format!("{:.3}cm", v as f64 / 360_000.);
         let _ = write!(o, " draw:fill-image-width=\"{}\" draw:fill-image-height=\"{}\"", cm(s[0]), cm(s[1]));
@@ -60,7 +73,7 @@ pub(super) fn from_pptx(tile: &Node, own: Option<(Emu, Emu)>) -> Tile {
     let part = |k: &str| tile.num::<f64>(k).filter(|v| v.is_finite()).map_or(1., |v| (v / 100_000.).clamp(-100., 100.));
     let corner = tile.attr("algn").and_then(|a| CORNERS.iter().position(|c| c.0 == a)).unwrap_or(0) as u8;
     let moved = |k: &str| tile.num::<Emu>(k).unwrap_or(0).clamp(-100_000_000, 100_000_000);
-    Tile { size: own.map(|(w, h)| [(w as f64 * part("sx").abs()) as Emu, (h as f64 * part("sy").abs()) as Emu]), own: own.map(|o| [o.0, o.1]), corner, offset: [moved("tx"), moved("ty")], once: false }
+    Tile { size: own.map(|(w, h)| [(w as f64 * part("sx").abs()) as Emu, (h as f64 * part("sy").abs()) as Emu]), own: own.map(|o| [o.0, o.1]), corner, offset: [moved("tx"), moved("ty")], flip: ["x", "y"].map(|k| tile.attr("flip").is_some_and(|f| f.contains(k))), once: false }
 }
 
 /// A picture that does not fill all of its shape, by the room left at each side (`a:fillRect`).
@@ -79,7 +92,7 @@ pub(super) fn once(rect: &Node, area: [Emu; 2]) -> Option<Tile> {
         size[k] = ((1. - room) * area[k] as f64) as Emu;
         offset[k] = ((a - room * near / 2.) * area[k] as f64) as Emu;
     }
-    (size[0] > 0 && size[1] > 0).then_some(Tile { size: Some(size), own: None, corner, offset, once: true })
+    (size[0] > 0 && size[1] > 0).then_some(Tile { size: Some(size), own: None, corner, offset, flip: [false; 2], once: true })
 }
 
 /// What goes after the `a:blip` of a fill. `area`: the size of what it fills.
@@ -102,7 +115,35 @@ pub(crate) fn to_pptx(t: Option<&Tile>, area: Option<[Emu; 2]>) -> String {
         (Some(s), Some(o)) if o[k] > 0 => (s[k] as f64 / o[k] as f64 * 100_000.).round().clamp(1., 1e7) as i64,
         _ => 100_000,
     };
-    format!("<a:tile tx=\"{}\" ty=\"{}\" sx=\"{}\" sy=\"{}\" flip=\"none\" algn=\"{}\"/>", t.offset[0], t.offset[1], scale(0), scale(1), corner.0)
+    format!("<a:tile tx=\"{}\" ty=\"{}\" sx=\"{}\" sy=\"{}\" flip=\"{}\" algn=\"{}\"/>", t.offset[0], t.offset[1], scale(0), scale(1), flip_name(t).unwrap_or("none"), corner.0)
+}
+
+impl BulletSize {
+    /// `a:buSzPct` or `a:buSzPts` in the properties of a paragraph.
+    pub(super) fn from_pptx(p: &Node) -> Option<BulletSize> {
+        let v = |k: &str| p.child(k).and_then(|x| x.num::<f32>("val")).filter(|v| v.is_finite());
+        v("buSzPct").map(|v| BulletSize::Part(v / 100_000.)).or_else(|| v("buSzPts").map(|v| BulletSize::Points((v / 100.).clamp(1., 4000.))))
+    }
+    pub(super) fn pptx(self) -> String {
+        match self {
+            BulletSize::Part(s) => format!("<a:buSzPct val=\"{}\"/>", (s * 100_000.).round().clamp(25_000., 400_000.) as i64),
+            BulletSize::Points(s) => format!("<a:buSzPts val=\"{}\"/>", (s * 100.).round() as i64),
+        }
+    }
+    /// As a part of letters of `size` points.
+    pub(super) fn part(self, size: f32) -> f32 {
+        match self {
+            BulletSize::Part(s) => s,
+            BulletSize::Points(s) => (s / size.max(1.)).clamp(0.25, 4.),
+        }
+    }
+    /// ODF only has parts of the letters: the points, in an attribute that others skip.
+    pub(super) fn odf_own(self) -> String {
+        if let BulletSize::Points(s) = self { format!(" ro:size=\"{s}pt\"") } else { String::new() }
+    }
+    pub(super) fn from_odf_own(v: Option<&str>) -> Option<BulletSize> {
+        v?.strip_suffix("pt")?.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| BulletSize::Points(v.clamp(1., 4000.)))
+    }
 }
 
 /// `text:list-level-style-image`: the picture and how high it is.
@@ -116,16 +157,17 @@ fn letters(p: &Paragraph) -> f32 {
 /// A picture bullet in PPTX; `rid` is that of its picture.
 pub(super) fn bullet_pptx(b: &Bullet, letters_size: Option<f32>, p: &Paragraph, rid: &str) -> String {
     let Bullet::Image { height, size, .. } = b else { return String::new() };
-    let part = size.or(height.map(|h| h as f32 / 12_700. / (letters_size.unwrap_or_else(|| letters(p)) * BULLET)));
-    let size = part.map(|s| format!("<a:buSzPct val=\"{}\"/>", (s * 100_000.).round().clamp(25_000., 400_000.))).unwrap_or_default();
+    let part = size.map(|s| s.part(letters_size.unwrap_or_else(|| letters(p)))).or(height.map(|h| h as f32 / 12_700. / (letters_size.unwrap_or_else(|| letters(p)) * BULLET)));
+    let size = part.map(|s| size.unwrap_or(BulletSize::Part(s)).pptx()).unwrap_or_default();
     format!("{size}<a:buBlip><a:blip r:embed=\"{}\"/></a:buBlip>", xml_escape(rid))
 }
 /// The size of a picture bullet in ODF. `own`: that of the picture.
-pub(super) fn bullet_odf(height: Option<Emu>, size: Option<f32>, letters_size: Option<f32>, own: Option<(Emu, Emu)>) -> String {
-    let h = height.unwrap_or_else(|| (letters_size.unwrap_or(18.) * BULLET * size.unwrap_or(1.) * 12_700.) as Emu);
+pub(super) fn bullet_odf(height: Option<Emu>, size: Option<BulletSize>, letters_size: Option<f32>, own: Option<(Emu, Emu)>) -> String {
+    let h = height.unwrap_or_else(|| (letters_size.unwrap_or(18.) * BULLET * size.map_or(1., |s| s.part(letters_size.unwrap_or(18.))) * 12_700.) as Emu);
     let w = own.filter(|o| o.1 > 0).map_or(h, |o| (h as f64 * (o.0 as f64 / o.1 as f64).clamp(0.05, 20.)) as Emu);
     let cm = |v: Emu| format!("{:.3}cm", v as f64 / 360_000.);
-    format!(" style:vertical-pos=\"middle\" style:vertical-rel=\"line\" fo:width=\"{}\" fo:height=\"{}\"", cm(w), cm(h))
+    let own = if let Some(s @ BulletSize::Points(_)) = size { s.odf_own() } else { String::new() };
+    format!("{own} style:vertical-pos=\"middle\" style:vertical-rel=\"line\" fo:width=\"{}\" fo:height=\"{}\"", cm(w), cm(h))
 }
 
 /// Media of the presentation that are bullets.
@@ -150,7 +192,7 @@ pub(super) fn bullets(p: &Pres) -> Vec<usize> {
         of(&m.body, &mut o);
         of(&[m.title.clone(), m.subtitle.clone(), m.other.clone()], &mut o);
     }
-    o.sort_unstable();
+    o.light_sort();
     o.dedup();
     o
 }

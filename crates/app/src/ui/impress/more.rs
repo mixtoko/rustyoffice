@@ -23,6 +23,8 @@ pub(in crate::ui) enum Mode {
 /// State of the features in this module, kept together so the view stays small.
 #[derive(Default)]
 pub(in crate::ui) struct Extra {
+    /// Another view was painted last, without the panel of the normal one.
+    pub panel_away: bool,
     /// Zoom over "fit to window"; `None` is fit.
     pub zoom: Option<f32>,
     /// Scroll of a zoomed slide, in screen points.
@@ -37,6 +39,8 @@ pub(in crate::ui) struct Extra {
     /// Effects of the slide in view, by its version.
     pub effects: Option<(usize, u64, Vec<(u32, usize, bool)>)>,
     pub grid: super::sorter::Grid,
+    /// Proportions of the cells of the thumbnails.
+    pub ratio: super::page_sizes::Ratio,
     /// The slide to go back to when the master view closes.
     pub go_back: usize,
     /// Scroll of the master view's panel.
@@ -47,6 +51,9 @@ pub(in crate::ui) struct Extra {
     pub sound: Option<bool>,
     /// A dialog asked for a file to link to, and its chooser still has to open.
     pub link_file: bool,
+    /// The dialog of designs asked for a presentation: only for these slides, if it says them.
+    pub design_file: Option<Option<Vec<usize>>>,
+    pub design_only: Option<Vec<usize>>,
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
     /// The next PNG export writes every slide.
@@ -281,11 +288,12 @@ impl App {
                 let i = v.current;
                 let Some(e) = v.editor.as_mut() else { return true };
                 let current = e.layout_of(i);
-                let mut o2: Vec<bar::Choice> = e.layouts().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{n}", if current == Some(k) { "✓ " } else { "     " }), "", Action::Impress(Op::Layout(k as u8)))).collect();
+                let mut o2: Vec<bar::Choice> = e.layouts().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{}", if current == Some(k) { "✓ " } else { "     " }, super::layout_name(&n)), "", Action::Impress(Op::Layout(k as u8)))).collect();
                 o2.extend([
                     rule(),
+                    op("Diseños de diapositiva…", "", Action::Impress(Op::Master(super::OpP::Designs))),
                     op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))),
-                    op("Colores y fuentes…", "", Action::Impress(Op::Master(super::OpP::ThemeMenu))),
+                    op("Colores y fuentes…", "", Action::Impress(Op::Master(super::OpP::Colors))),
                     op("Propiedades de la diapositiva…", "", super::deck::deck(super::deck::DeckCmd::Properties)),
                     op("Editar el patrón", "", Action::Impress(Op::Mode(2))),
                 ]);
@@ -495,6 +503,7 @@ impl App {
         if v.extra.mode != Mode::Normal {
             v.extra.mode = Mode::Normal;
         }
+        v.extra.picked.clear();
         if let Err(e) = v.go_to(h.slide) {
             self.notify(e);
             return;

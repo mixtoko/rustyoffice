@@ -6,12 +6,25 @@
 //! repeated empty rows and cells cost nothing.
 use crate::ConvResult;
 
+/// What a picture measures by itself, in points: `fo:clip` is said in that size.
+fn natural(b: &[u8]) -> Option<(f64, f64)> {
+    match crate::slides::dimensions(b) {
+        Some((w, h, x, y)) => Some((w as f64 / x * 72., h as f64 / y * 72.)),
+        None => render::metafile::size(b).map(|(w, h)| (w as f64 * 0.75, h as f64 * 0.75)),
+    }
+}
+
 pub(crate) mod formulas;
+mod books;
+mod logos;
+mod controls;
 mod arrays;
+mod outline;
 mod read_ods;
 mod write_ods;
 mod pivot;
 mod protection;
+mod print_options;
 mod header_footer;
 mod color_filter;
 mod shapes;
@@ -20,6 +33,7 @@ mod sparklines;
 mod data_tables;
 mod scenarios;
 mod tables;
+mod tables_kept;
 pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;
@@ -31,6 +45,12 @@ mod tests_calc_tools;
 mod data_tools_tests;
 #[cfg(test)]
 mod tests_pivots;
+#[cfg(test)]
+mod tests_repeats;
+#[cfg(test)]
+mod tests_books;
+#[cfg(test)]
+mod tests_roundtrip;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

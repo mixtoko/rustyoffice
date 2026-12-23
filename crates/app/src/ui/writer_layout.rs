@@ -1,5 +1,6 @@
-//! Layout and structure in RustyWriter: the styles panel (F11), the navigator (Ctrl+F5),
+//! Layout and structure in RustyWriter: the styles panel (F11), the navigator (F5),
 //! floating objects and shapes, and the small dialogs they need.
+use super::measures::{show as cm, CM};
 use super::*;
 use crate::word_view::ObjectView;
 use document::edit::{Editor, Selection};
@@ -17,15 +18,20 @@ mod index_ui;
 mod references;
 mod hyphen_ui;
 mod table_tools;
+pub(super) mod table_look;
 mod autotext;
 mod drag_text;
 mod table_size;
+mod cell_ui;
+mod named_ui;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;
+mod linked_ui;
+#[cfg(test)]
+mod linked_tests;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
-mod redact_pictures;
 pub(super) mod redact_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
@@ -53,6 +59,8 @@ mod tests_typography;
 mod tools_tests;
 #[cfg(test)]
 mod references_tests;
+#[cfg(test)]
+mod style_names_tests;
 
 /// Width of the side panels.
 const PANEL_WIDTH: f32 = 260.;
@@ -70,6 +78,7 @@ pub(super) enum Am {
     RulerTab,
     /// Shows or hides spaces, tabs and ends of paragraph.
     Marks,
+    CellEdges,
     Navigator,
     Styles,
     // Styles panel.
@@ -82,6 +91,8 @@ pub(super) enum Am {
     GoTo(u32),
     Collapse(u8),
     Chapter(bool),
+    /// Its level: one up with `true`.
+    ChapterLevel(bool),
     // Objects.
     WrapMenu,
     Wrap(u8),
@@ -93,14 +104,22 @@ pub(super) enum Am {
     AltText,
     ShapeText,
     DeleteObject,
+    /// The text of the box goes on in another one, or no longer.
+    LinkBox,
+    UnlinkBox,
     ShapesMenu,
+    /// A shape with its data in a dialog, or drawn on the page.
     Shape(u8),
+    Draw(u8),
     // Tables.
     TableBefore(bool),
     Merge,
     Divide,
     CellsMenu,
     Cells(u8, u8),
+    /// Any colour for the background of the cells: to choose it, and the one chosen.
+    ShadeMenu,
+    Shade(Option<u32>),
     Sort,
     TableToText,
     TextToTable,
@@ -157,6 +176,14 @@ pub(super) enum Am {
     MoreShapes,
     AutoText,
     TableSize,
+    /// The room between the edges of the cells and their text.
+    CellMargins,
+    /// The date of today, in the form chosen.
+    Date,
+    /// The user fields and the properties of the document.
+    Named,
+    /// Text that depends on the data.
+    Condition,
     TableBorders,
     /// The same width for the columns (true), or the same height for the rows.
     Distribute(bool),
@@ -195,19 +222,36 @@ pub(super) struct WriterLayout {
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
+    pen: Option<objects::Pen>,
+    linking: Option<linked_ui::Linking>,
     autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
+    /// The edges of the cells without lines are hinted.
+    cell_edges: Option<bool>,
     /// Tab and picture that a file being asked for will replace, or be written to.
     replacing: Option<(u64, u32)>,
     saving: Option<(u64, u32)>,
     pub(super) ruler: ruler::Ruler,
 }
 const MARKS_KEY: &str = "marcas_de_formato";
+const EDGES_KEY: &str = "limites_de_las_tablas";
 impl WriterLayout {
     pub(super) fn marks(&mut self) -> bool {
         *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
+    }
+    pub(super) fn cell_edges(&mut self) -> bool {
+        *self.cell_edges.get_or_insert_with(|| crate::settings::current().value(EDGES_KEY) != Some("no"))
+    }
+    /// What the files being chosen for a picture are for.
+    pub(super) fn files_asked(&mut self) -> (&mut Option<(u64, u32)>, &mut Option<(u64, u32)>) {
+        (&mut self.replacing, &mut self.saving)
+    }
+    fn toggle_cell_edges(&mut self) {
+        let on = !self.cell_edges();
+        self.cell_edges = Some(on);
+        let _ = crate::settings::change(|a| a.set(EDGES_KEY, if on { "si" } else { "no" }));
     }
     /// One of the panels on the right is open; there is only room for one.
     fn right_panel(&self) -> bool {
@@ -235,7 +279,7 @@ impl App {
             _ => None,
         }
     }
-    fn is_word_layout(&self) -> bool {
+    pub(super) fn is_word_layout(&self) -> bool {
         matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
     }
     fn layout_tab(&self) -> u64 {
@@ -307,7 +351,7 @@ impl App {
                 let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
-                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.cell_edges(), "Límites de las tablas"), "", Action::WriterLayout(Am::CellEdges)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
                 v.extend(self.view_tools());
                 v.push(rule());
                 v.extend(self.view_options());
@@ -316,13 +360,14 @@ impl App {
             Am::Navigator => self.toggle_nav(),
             Am::Styles => self.toggle_styles(),
             Am::Marks => self.writer_layout.toggle_marks(),
+            Am::CellEdges => self.writer_layout.toggle_cell_edges(),
             Am::Rulers => self.writer_layout.ruler.toggle(),
             Am::Ruler(vertical) => self.ruler_press(vertical),
             Am::RulerTab => self.writer_layout.ruler.next_kind(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
-            Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
+            Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) | Am::ChapterLevel(_) => self.nav_cmd(a),
             Am::Focus(_) | Am::Change(..) | Am::Row(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
-            Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
+            Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::ShadeMenu | Am::Shade(_) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
             Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
             Am::TabStops => self.open_para_form(2),
             Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
@@ -337,7 +382,12 @@ impl App {
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
+            Am::LinkBox | Am::UnlinkBox => self.link_cmd(a == Am::LinkBox),
             Am::AutoText => self.autotext_cmd(),
+            Am::CellMargins => self.cell_margins_dialog(),
+            Am::Date => self.date_dialog(),
+            Am::Named => self.named_dialog(),
+            Am::Condition => self.condition_dialog(),
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
@@ -359,10 +409,11 @@ impl App {
         }
         match k {
             Key::F11 if !m.shift => self.toggle_styles(),
-            Key::F5 if m.ctrl => self.toggle_nav(),
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
+            Key::Esc if self.links_box() => self.writer_layout.linking = None,
+            Key::Esc | Key::Enter if self.draws_shape() => self.leave_pen(k == Key::Enter),
             Key::Esc if self.object_selected() => self.writer_layout.object = None,
             _ => {
                 // Typing goes back to the text.
@@ -463,13 +514,6 @@ impl App {
     }
 }
 
-/// Points in a centimetre, for the dialogs.
-const CM: f32 = 72. / 2.54;
-fn cm(v: f32) -> String {
-    let s = format!("{:.2}", v / CM);
-    let s = s.trim_end_matches('0').trim_end_matches(['.', ',']);
-    s.replace('.', ",")
-}
 fn number(s: &str) -> Option<f32> {
     s.trim().replace(',', ".").parse::<f32>().ok().filter(|v| v.is_finite())
 }

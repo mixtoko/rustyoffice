@@ -32,8 +32,16 @@ impl Default for NoteNumbering {
 /// The most columns of a section.
 pub const MAX_SECTION_COLUMNS: usize = 12;
 
-fn ends_section(x: &Elem) -> bool {
+pub(super) fn ends_section(x: &Elem) -> bool {
     x.child("pPr").is_some_and(|q| q.child("sectPr").is_some())
+}
+/// What only the first part of a section cut in several keeps: the headers are inherited by the others.
+pub(super) fn goes_on(s: &mut Elem) {
+    s.remove("titlePg");
+    s.children.retain(|h| !matches!(h, Child::E(y) if y.is("headerReference") || y.is("footerReference")));
+    if let Some(n) = s.child_mut("pgNumType") {
+        n.remove_attr("start");
+    }
 }
 fn turn(e: &mut Editor, s: &mut Elem) {
     let z = s.child("pgSz");
@@ -94,14 +102,6 @@ impl Editor {
                 let t = e.e("type", &[("val", "nextPage")]);
                 insert(s, t, SECTPR_ORDER);
             };
-            // What only the first part keeps: the headers are inherited by the others.
-            let goes_on = |s: &mut Elem| {
-                s.remove("titlePg");
-                s.children.retain(|h| !matches!(h, Child::E(y) if y.is("headerReference") || y.is("footerReference")));
-                if let Some(n) = s.child_mut("pgNumType") {
-                    n.remove_attr("start");
-                }
-            };
             let mut middle = e.tree.copy(&def);
             turn(e, &mut middle);
             if !first {
@@ -148,7 +148,7 @@ impl Editor {
         })
     }
     /// The paragraph at `i` ends a section; after anything else goes an empty one that does.
-    fn close_section(&mut self, body: u32, i: usize, mut x: Elem, s: Elem) {
+    pub(super) fn close_section(&mut self, body: u32, i: usize, mut x: Elem, s: Elem) {
         let own = x.is("p");
         let mut p = if own { x.clone() } else { self.e("p", &[]) };
         if p.child("pPr").is_none() {
@@ -188,22 +188,18 @@ impl Editor {
         }
         let line = c.line;
         let tw = |v: f32| ((v * 20.).round() as i64).to_string();
-        self.in_section(sel, |e, s| {
-            s.remove("cols");
-            let mut x = e.e("cols", &[("num", &n.to_string()), ("space", &tw(c.gap))]);
-            if line && n > 1 {
-                x.set_attr(&format!("{}:sep", e.pre), "1");
+        let mut x = self.e("cols", &[("num", &n.to_string()), ("space", &tw(c.gap))]);
+        if line && n > 1 {
+            x.set_attr(&format!("{}:sep", self.pre), "1");
+        }
+        if n > 1 && !widths.is_empty() {
+            x.set_attr(&format!("{}:equalWidth", self.pre), "0");
+            for (i, w) in widths.iter().enumerate() {
+                let k = if i + 1 < n { self.e("col", &[("w", &tw(*w)), ("space", &tw(c.gap))]) } else { self.e("col", &[("w", &tw(*w))]) };
+                x.children.push(Child::E(k));
             }
-            if n > 1 && !widths.is_empty() {
-                x.set_attr(&format!("{}:equalWidth", e.pre), "0");
-                for (i, w) in widths.iter().enumerate() {
-                    let k = if i + 1 < n { e.e("col", &[("w", &tw(*w)), ("space", &tw(c.gap))]) } else { e.e("col", &[("w", &tw(*w))]) };
-                    x.children.push(Child::E(k));
-                }
-            }
-            insert(s, x, SECTPR_ORDER);
-            Ok(())
-        })
+        }
+        self.put_columns(sel, x)
     }
 
     /// How the notes are numbered: footnotes, or endnotes.

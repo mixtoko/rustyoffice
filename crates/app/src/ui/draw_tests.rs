@@ -159,7 +159,7 @@ fn page_dialog_names_and_resizes_the_page() {
     let d = b.app.dialog.as_mut().expect("dialog open");
     d.set(10, "Planta baja");
     // A4, portrait.
-    b.app.dialog_action(Act::Choose(11, 1));
+    b.app.dialog_action(Act::Choose(11, 4));
     b.app.dialog_action(Act::Choose(12, 0));
     b.paint();
     b.app.dialog_action(Act::Accept);
@@ -170,7 +170,7 @@ fn page_dialog_names_and_resizes_the_page() {
     b.paint();
     // Custom size in centimetres.
     b.app.make(cmd(DrawCmd::PageDialog));
-    b.app.dialog_action(Act::Choose(11, 6));
+    b.app.dialog_action(Act::Choose(11, 10));
     let d = b.app.dialog.as_mut().unwrap();
     d.set(13, "30");
     d.set(14, "20,5");
@@ -179,11 +179,15 @@ fn page_dialog_names_and_resizes_the_page() {
     assert!((w - 850.4).abs() < 0.5 && (h - 581.1).abs() < 0.5, "{w}x{h}");
     // Too small: the dialog stays open.
     b.app.make(cmd(DrawCmd::PageDialog));
-    b.app.dialog_action(Act::Choose(11, 6));
+    b.app.dialog_action(Act::Choose(11, 10));
     b.app.dialog.as_mut().unwrap().set(13, "1");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_some());
     b.app.dialog_action(Act::Cancel);
+    // Accepting it as it opened is no step.
+    b.app.make(cmd(DrawCmd::PageDialog));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
     // Undo goes back, a dialog at a time.
     b.app.make(Action::Undo);
     assert!(slide(&mut b).contains("Planta baja"));

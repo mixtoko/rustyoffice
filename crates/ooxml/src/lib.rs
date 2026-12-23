@@ -1,21 +1,36 @@
 //! Common base: OOXML ZIP package, relationships, XML, theme, number formats and charts.
+pub mod fast_hash;
 pub mod key;
+pub mod light_sort;
 pub mod named_section;
 pub mod tree;
 pub mod parts;
 pub mod format;
 pub mod chart;
 pub mod shapes;
+pub mod smartart;
 pub mod theme;
 pub mod paper;
+pub mod header_pictures;
+pub mod form_controls;
+pub mod shared_parts;
+pub mod picture;
 pub mod properties;
 pub mod regional;
-pub mod xml;
 pub mod word_fields;
 pub mod bibliography;
+pub mod condition;
+pub mod custom;
 pub mod table_styles;
 mod pack;
+/// Apart, so that it is built for speed; the rest of this is built for size.
+pub use ::xml;
+pub use xml::Error;
 mod text_language;
+pub mod dos;
+pub mod drawing_scale;
+pub mod groups;
+pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 
 use std::collections::HashMap;
@@ -24,45 +39,22 @@ use std::fs::File;
 use std::io::{BufReader, Cursor, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use xml::{Reader, Node};
+use xml::{Node, Reader, TOO_LARGE_MARK};
+
+/// The functions newer than an XLS, that names them with `_xlfn.`, which an XLSX saves without it. Some
+/// programs leave it in the XLSX too, and there others do not know them so.
+const NEEDLESS_PREFIX: [&str; 15] = [
+    "IFERROR", "COUNTIFS", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "CUBEKPIMEMBER", "CUBEMEMBER", "CUBEMEMBERPROPERTY", "CUBERANKEDMEMBER", "CUBESET", "CUBESETCOUNT", "CUBEVALUE",
+    "NETWORKDAYS.INTL", "WORKDAY.INTL", "ISO.CEILING",
+];
+/// The name of one of those functions without the prefix it should not have in an XLSX.
+pub fn without_needless_prefix(name: &str) -> Option<&str> {
+    let n = name.get(..6).filter(|p| p.eq_ignore_ascii_case("_xlfn.")).and(name.get(6..))?;
+    NEEDLESS_PREFIX.iter().any(|x| x.eq_ignore_ascii_case(n)).then_some(n)
+}
 
 const MAX_PART: u64 = 512 << 20;
 const MAX_TOTAL: u64 = 1 << 30;
-
-#[derive(Debug, Clone)]
-pub enum Error {
-    Corrupt(String),
-    Protected,
-    Large,
-    Io(String),
-}
-
-impl Error {
-    pub(crate) fn from_io(e: std::io::Error) -> Error {
-        if e.to_string() == TOO_LARGE_MARK {
-            Error::Large
-        } else {
-            Error::Corrupt(format!("no se pudo descomprimir ({e})"))
-        }
-    }
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Error::Corrupt(d) => write!(f, "El archivo está dañado o no es válido: {d}."),
-            Error::Protected => write!(
-                f,
-                "El archivo tiene contraseña o usa un formato antiguo con otra extensión."
-            ),
-            Error::Large => write!(f, "El archivo es demasiado grande para abrirlo con seguridad."),
-            Error::Io(e) => write!(f, "No se pudo leer el archivo: {e}."),
-        }
-    }
-}
-impl std::error::Error for Error {}
-
-const TOO_LARGE_MARK: &str = "oficina: parte demasiado grande";
 
 struct Limited<'a, R> {
     r: R,
@@ -90,10 +82,24 @@ pub struct Relationship {
     pub target: String,
     pub external: bool,
 }
-pub type Relationships = HashMap<String, Relationship>;
+/// By Id: a damaged file may have several of a kind, and each look at them has to find the same one.
+pub type Relationships = std::collections::BTreeMap<String, Relationship>;
 
-trait Font: Read + Seek + Send {}
+/// Where a package is read from: one kind for all, so that the code that reads them is there once.
+pub trait Font: Read + Seek + Send {}
 impl<T: Read + Seek + Send> Font for T {}
+/// A ZIP file read from anywhere.
+pub type Archive<'a> = zip::ZipArchive<Box<dyn Font + 'a>>;
+/// The ZIP file in `b`.
+pub fn archive(b: &[u8]) -> zip::result::ZipResult<Archive<'_>> {
+    zip::ZipArchive::new(Box::new(Cursor::new(b)))
+}
+
+/// The size a part says it has, unless it cannot be: deflating makes nothing more than 1,032 times
+/// smaller. In a damaged file what there is gets read, and never more than any other part.
+fn believed(says: u64, compressed: u64) -> u64 {
+    says.min(compressed.saturating_mul(1040).saturating_add(1024))
+}
 
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
@@ -119,7 +125,7 @@ impl Repeats {
 }
 
 pub struct Package {
-    zip: Option<zip::ZipArchive<Box<dyn Font>>>,
+    zip: Option<Archive<'static>>,
     index: HashMap<String, usize>,
     max_part: u64,
     remaining: u64,
@@ -176,7 +182,7 @@ impl Package {
             if e.encrypted() {
                 return Err(Error::Protected);
             }
-            total = total.saturating_add(e.size());
+            total = total.saturating_add(believed(e.size(), e.compressed_size()));
             if let Ok(n) = e.name() {
                 index.insert(normal(&n), i);
             }
@@ -211,8 +217,8 @@ impl Package {
         let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(false);
         let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op| -> Result<(), zip::result::ZipError> {
             // Big parts are compressed by several threads and copied in.
-            if let Some(mut a) = Some(b).filter(|b| b.len() >= pack::LARGE).and_then(|b| pack::single(n, b)) {
-                return z.raw_copy_file(a.by_index_raw(0)?);
+            if let Some(a) = Some(b).filter(|b| b.len() >= pack::LARGE).and_then(|b| pack::single(n, b)) {
+                return z.raw_copy_file(archive(&a)?.by_index_raw(0)?);
             }
             z.start_file(n, op)?;
             Ok(z.write_all(b)?)
@@ -270,7 +276,7 @@ impl Package {
             .ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let zip = self.zip.as_mut().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let e = zip.by_index(i).map_err(|e| Error::Corrupt(e.to_string()))?;
-        if e.size() > self.max_part {
+        if believed(e.size(), e.compressed_size()) > self.max_part {
             return Err(Error::Large);
         }
         f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining })
@@ -293,6 +299,14 @@ impl Package {
         Some((crc as u64) << 32 | (len & 0xFFFF_FFFF))
     }
 
+    /// Its first bytes, without reading the rest.
+    pub fn head(&mut self, n: &str, len: u64) -> Result<Vec<u8>, Error> {
+        self.with_part(n, |r| {
+            let mut v = Vec::new();
+            r.take(len).read_to_end(&mut v).map_err(Error::from_io)?;
+            Ok(v)
+        })
+    }
     pub fn part(&mut self, n: &str) -> Result<Vec<u8>, Error> {
         self.with_part(n, |r| {
             let mut v = Vec::new();
@@ -316,36 +330,41 @@ impl Package {
 
     /// Relationships of a part; empty if it has none. `""` gives the package's own.
     pub fn relationships(&mut self, part: &str) -> Relationships {
-        let (dir, base) = part.rsplit_once('/').unwrap_or(("", part));
-        let r = if dir.is_empty() { format!("_rels/{base}.rels") } else { format!("{dir}/_rels/{base}.rels") };
-        let Ok(n) = self.xml(&r) else { return HashMap::new() };
-        // Only the attributes as the format writes them, and the first relationship of each Id:
-        // what a signature of the package covers (see crate `signatures`).
-        let mut m = HashMap::new();
-        for (id, r) in n.all_items("Relationship").filter_map(|x| {
-            let external = x.plain_attr("TargetMode") == Some("External");
-            let d = x.plain_attr("Target")?;
-            Some((
-                x.plain_attr("Id")?.to_string(),
-                Relationship {
-                    kind: x.plain_attr("Type")?.rsplit('/').next()?.to_string(),
-                    target: if external { d.into() } else { resolve(dir, d) },
-                    external,
-                },
-            ))
-        }) {
+        let mut m = Relationships::new();
+        for (id, r) in self.relationship_list(part) {
             m.entry(id).or_insert(r);
         }
         m
     }
+    /// The same as they are in the file, with those that repeat an Id.
+    fn relationship_list(&mut self, part: &str) -> Vec<(String, Relationship)> {
+        let (dir, base) = part.rsplit_once('/').unwrap_or(("", part));
+        let r = if dir.is_empty() { format!("_rels/{base}.rels") } else { format!("{dir}/_rels/{base}.rels") };
+        let Ok(n) = self.xml(&r) else { return vec![] };
+        // Only the attributes as the format writes them, and the first relationship of each Id:
+        // what a signature of the package covers (see crate `signatures`).
+        n.all_items("Relationship")
+            .filter_map(|x| {
+                let external = x.plain_attr("TargetMode") == Some("External");
+                let d = x.plain_attr("Target")?;
+                Some((
+                    x.plain_attr("Id")?.to_string(),
+                    Relationship {
+                        kind: x.plain_attr("Type")?.rsplit('/').next()?.to_string(),
+                        target: if external { d.into() } else { resolve(dir, d) },
+                        external,
+                    },
+                ))
+            })
+            .collect()
+    }
 
-    /// Main part (`officeDocument`).
+    /// Main part (`officeDocument`): the first one that is there, if the file has several.
     pub fn primary(&mut self) -> Result<String, Error> {
-        self.relationships("")
-            .into_values()
-            .find(|r| r.kind == "officeDocument")
-            .map(|r| r.target)
-            .ok_or_else(|| Error::Corrupt("falta el documento principal".into()))
+        let mut seen = std::collections::HashSet::new();
+        let v: Vec<String> = self.relationship_list("").into_iter().filter(|x| seen.insert(x.0.clone()) && x.1.kind == "officeDocument").map(|x| x.1.target).collect();
+        let there = v.iter().map(|t| normal(t)).position(|t| self.names().any(|n| n == t));
+        v.into_iter().nth(there.unwrap_or(0)).ok_or_else(|| Error::Corrupt("falta el documento principal".into()))
     }
 
     pub fn theme(&mut self, rels: &Relationships) -> theme::Theme {
@@ -494,6 +513,21 @@ pub fn is_file_link(u: &str) -> bool {
 mod tests {
     use super::*;
     use std::io::Write;
+    /// The one that is there, and always the same one, whatever the file says first.
+    #[test]
+    fn several_main_parts() {
+        let r = |id: &str, to: &str| format!("<Relationship Id=\"{id}\" Type=\"http://x/officeDocument\" Target=\"{to}\"/>");
+        for (rels, main) in [
+            (r("b", "GONE") + &r("a", "w/one.xml") + &r("c", "w/two.xml"), "w/one.xml"),
+            (r("z", "/W/Two.xml") + &r("a", "w/one.xml"), "W/Two.xml"),
+            (r("a", "w/two.xml") + &r("a", "w/one.xml"), "w/two.xml"),
+            (r("a", "GONE") + &r("b", "GONE2"), "GONE"),
+        ] {
+            let b = Package::new(&[("_rels/.rels", &format!("<Relationships>{rels}</Relationships>")), ("w/one.xml", "<a/>"), ("w/two.xml", "<a/>")]).write().unwrap();
+            let mut q = Package::from_bytes(b).unwrap();
+            assert_eq!(q.primary().unwrap(), main);
+        }
+    }
     #[test]
     fn relationships_are_read_as_written() {
         let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="t/hyperlink" Target="https://good.example/" TargetMode="External"/><x:Relationship xmlns:x="urn:x" Id="rId1" Type="t/hyperlink" Target="https://evil.example/" TargetMode="External"/><Relationship xmlns:x="urn:x" x:Id="rId2" x:Type="t/hyperlink" x:Target="https://evil.example/"/></Relationships>"#;
@@ -562,6 +596,16 @@ mod tests {
     fn ole_is_encrypted() {
         let p = tmp("o", &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0]);
         assert!(matches!(Package::open(&p), Err(Error::Protected)));
+    }
+    #[test]
+    fn a_part_that_says_an_impossible_size_is_read() {
+        let mut z = zip1();
+        // The size in the directory, after its signature, versions, flags, method, time, checksum and compressed size.
+        let i = z.windows(4).position(|w| w == b"PK\x01\x02").unwrap() + 24;
+        z[i..i + 4].copy_from_slice(&3_000_000_000u32.to_le_bytes());
+        let mut q = Package::open(&tmp("s", &z)).unwrap();
+        assert_eq!(q.part("xl/a.xml").unwrap().len(), 100_000);
+        assert_eq!((believed(100, 10), believed(1 << 40, 10)), (100, 11_424));
     }
     #[test]
     fn huge_part_is_too_large() {

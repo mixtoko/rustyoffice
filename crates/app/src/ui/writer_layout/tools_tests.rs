@@ -19,7 +19,7 @@ pub(super) fn vw(b: &mut Bench) -> &mut WordView {
     }
 }
 pub(super) fn set(b: &mut Bench, i: usize, v: &str) {
-    if let Some((_, Value::Text(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(i) {
+    if let Some((_, Value::Text(c) | Value::Length(c, ..))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(i) {
         *c = TextField::new(v);
     }
 }
@@ -118,8 +118,6 @@ fn table_formula_properties_and_styles_from_menu() {
     let s = vw(&mut b).current_selection().unwrap();
     let p = vw(&mut b).editor().unwrap().table_props(s.1.p).unwrap();
     assert!(p.header && p.align == document::Align::Center);
-    b.app.writer_layout_cmd(Am::TableAutoFormat);
-    accept(&mut b);
     b.app.writer_layout_cmd(Am::SplitTable);
     b.paint();
     let tables = vw(&mut b).document().unwrap().sections[0].blocks.iter().filter(|x| matches!(x, document::Block::Table(_))).count();

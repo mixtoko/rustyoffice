@@ -27,10 +27,12 @@ fn escaped(s: &str) -> String {
 }
 
 /// The `table` part after its root's `id`: name, range, columns, filter and options.
-/// `filter` is `None` without filter buttons; `names`, the header cells.
-pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: bool, footer: bool, filter: Option<&str>, names: &[String]) -> String {
+/// `filter` is `None` without filter buttons; `names`, the header cells; `kept`, what this program
+/// wrote of it, whose formulas count only if `formulas`.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: bool, footer: bool, filter: Option<&str>, names: &[String], kept: &super::tables_kept::Kept, formulas: bool) -> String {
     let n = escaped(name);
-    let mut o = format!(" name=\"{n}\" displayName=\"{n}\" ref=\"{}:{}\"", cell(f0, c0), cell(f1, c1));
+    let mut o = format!(" name=\"{n}\" displayName=\"{n}\" ref=\"{}:{}\"{}", cell(f0, c0), cell(f1, c1), kept.root);
     if !header {
         o.push_str(" headerRowCount=\"0\"");
     }
@@ -47,11 +49,14 @@ pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: b
     let mut taken = crate::names::Names::default();
     o.push_str(&format!("<tableColumns count=\"{}\">", c1 - c0 + 1));
     for k in 0..=(c1 - c0) {
-        let base = names.get(k as usize).map(|s| s.trim().replace(['\n', '\r'], " ")).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("Column{}", k + 1));
+        let own = names.get(k as usize).map_or("", |s| s.as_str());
+        let base = kept.name(k as usize, own).or_else(|| Some(own.trim().replace(['\n', '\r'], " ")).filter(|s| !s.is_empty())).unwrap_or_else(|| format!("Column{}", k + 1));
         let x = taken.free(base.clone(), |i| format!("{base}{i}"));
-        o.push_str(&format!("<tableColumn id=\"{}\" name=\"{}\"/>", k + 1, escaped(&x)));
+        o.push_str(&format!("<tableColumn id=\"{}\" name=\"{}\"{}", k + 1, escaped(&x), kept.column(k as usize, formulas)));
     }
-    o.push_str("</tableColumns><tableStyleInfo showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\"/></table>");
+    o.push_str("</tableColumns>");
+    o.push_str(kept.look.as_deref().unwrap_or("<tableStyleInfo showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\"/>"));
+    o.push_str("</table>");
     o
 }
 
@@ -88,9 +93,11 @@ pub(super) fn row_texts(data: &str, at: Option<usize>, c0: u32, c1: u32, shared:
     let Some(a) = at else { return v };
     let row = &data[a..];
     let row = &row[..row.find("</row>").unwrap_or(row.len())];
-    for c in row.split("<c r=\"").skip(1) {
-        let letters: String = c.chars().take_while(|x| x.is_ascii_uppercase()).collect();
-        let col = letters.bytes().fold(0u32, |n, b| n * 26 + (b - b'A' + 1) as u32).wrapping_sub(1);
+    let mut next = 0u32;
+    for c in row.split("<c").skip(1).filter(|c| c.starts_with([' ', '>', '/'])) {
+        // Without a reference it comes after the one before.
+        let col = c.strip_prefix(" r=\"").map_or(next, |c| c.bytes().take_while(u8::is_ascii_uppercase).take(3).fold(0u32, |n, b| n * 26 + (b - b'A' + 1) as u32).wrapping_sub(1));
+        next = col.wrapping_add(1);
         if col < c0 || col > c1 {
             continue;
         }
@@ -109,11 +116,13 @@ mod tests {
     #[test]
     fn names_and_parts() {
         assert!(valid_name("Tabla1") && valid_name("_x") && !valid_name("AB12") && !valid_name("1a") && !valid_name("a b"));
-        let p = part("Ventas", (0, 0, 4, 1), true, true, Some(""), &["Mes".into(), "mes".into()]);
+        let p = part("Ventas", (0, 0, 4, 1), true, true, Some(""), &["Mes".into(), "mes".into()], &Default::default(), true);
         assert!(p.contains("ref=\"A1:B5\"") && p.contains("totalsRowCount=\"1\"") && p.contains("<autoFilter ref=\"A1:B4\"/>"), "{p}");
         assert!(p.contains("name=\"Mes\"") && p.contains("name=\"mes2\""), "{p}");
         let d = "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"str\"><v>a &amp; b</v></c></row><row r=\"2\">";
         assert_eq!(row_texts(d, row_start(d, 0), 0, 2, &|i| (i == 0).then(|| "Mes".into())), ["Mes", "a & b", ""]);
+        let copy = "<row r=\"9\"><c/><c t=\"s\"><v>0</v></c><c s=\"1\"/><c><v>5</v></c></row>";
+        assert_eq!(row_texts(copy, Some(0), 0, 3, &|i| (i == 0).then(|| "Mes".into())), ["", "Mes", "", "5"]);
         assert_eq!(row_starts(d).get(&1).copied(), row_start(d, 1));
     }
 }

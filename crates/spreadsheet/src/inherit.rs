@@ -33,16 +33,42 @@ fn sort(f: &Format) -> Sort {
 pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
     let e = parse(formula.strip_prefix('=').unwrap_or(formula))?;
     let f = of(l, i, &e, 0)?;
-    // The total of whole amounts and others with cents shows the cents.
-    Some(if sort(f) == Sort::Money { with_cents_if_whole(f) } else { f.code().to_string() })
+    Some(match sort(f) {
+        // The total of whole amounts and others with cents shows the cents.
+        Sort::Money => with_cents_if_whole(f),
+        Sort::Time if is_total(&e) => beyond_a_day(f.code()),
+        _ => f.code().to_string(),
+    })
+}
+fn is_total(e: &Expr) -> bool {
+    match e {
+        Expr::F(n, _) => matches!(n.as_str(), "SUM" | "SUMIF" | "SUMIFS" | "SUBTOTAL"),
+        Expr::Bin("+" | "-", a, b) => is_total(a) || is_total(b),
+        _ => false,
+    }
+}
+/// Hours that add up to more than a day are all counted: `h:mm` becomes `[h]:mm`.
+fn beyond_a_day(code: &str) -> String {
+    let lower = code.to_ascii_lowercase();
+    if lower.contains(['[', '"', ';']) || lower.contains("am/pm") {
+        return code.into();
+    }
+    match lower.find('h') {
+        Some(i) => {
+            let n = lower[i..].bytes().take_while(|b| *b == b'h').count();
+            format!("{}[{}]{}", &code[..i], &code[i..i + n], &code[i + n..])
+        }
+        None => code.into(),
+    }
 }
 impl Workbook {
-    /// The format for the total of cells like this one, if they are amounts or percentages.
+    /// The format for the total of cells like this one, if they are amounts, percentages or hours.
     pub fn total_format(&self, style: u16) -> Option<Format> {
         let f = self.styles.format(style);
         match sort(f) {
             Sort::Money => Some(Format::parse(&with_cents_if_whole(f))),
             Sort::Percent => Some(Format::parse(f.code())),
+            Sort::Time => Some(Format::parse(&beyond_a_day(f.code()))),
             _ => None,
         }
     }
@@ -101,6 +127,8 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
         },
         Expr::F(n, v) => match n.as_str() {
             "SUM" | "MIN" | "MAX" | "AVERAGE" | "MEDIAN" | "LARGE" | "SMALL" | "ROUND" | "ROUNDUP" | "ROUNDDOWN" | "ABS" | "IFERROR" | "IFNA" | "SUMIFS" | "AVERAGEIFS" | "MAXIFS" | "MINIFS" => go(v.first()?),
+            // Hours that end the next day: `MOD(end-start,1)`.
+            "MOD" => go(v.first()?).filter(|f| sort(f) == Sort::Time),
             "SUBTOTAL" => go(v.get(1)?),
             "SUMIF" | "AVERAGEIF" => go(v.get(2).or(v.first())?),
             "IF" => go(v.get(1)?).or_else(|| go(v.get(2)?)),

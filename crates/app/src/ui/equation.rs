@@ -162,7 +162,7 @@ impl App {
         o.push(Command::Rect { x: v[0], y: v[1], w: v[2], h: v[3], color: 0xFFFFFF });
         o.extend(render::frame(v[0], v[1], v[2], v[3], 1., t.line));
         if e.root.is_empty() {
-            self.label(o, "Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i", v[0] + 10., v[1] + v[3] / 2., 13., t.muted, false);
+            self.label(o, "Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i", v[0] + 10., v[1] + v[3] / 2., 13., crate::LIGHT.muted, false);
         } else {
             let size = 22.;
             let d = layout(&e, size, 0, &mut self.fonts);

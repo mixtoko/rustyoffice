@@ -73,11 +73,11 @@ pub fn index_lines(entries: &[(String, String, Option<usize>)], letters: bool) -
             v.push(IndexLine::Letter(l.clone()));
             letter = l;
         }
-        pages.sort_unstable();
+        pages.light_sort();
         pages.dedup();
         v.push(IndexLine::Entry(main, 0, pages));
         for (_, (s, mut p)) in subs {
-            p.sort_unstable();
+            p.light_sort();
             p.dedup();
             v.push(IndexLine::Entry(s, 1, p));
         }
@@ -170,6 +170,12 @@ impl Editor {
     /// Puts the alphabetical index before the paragraph at the cursor, or updates the one there
     /// is. `page` gives the page of a paragraph.
     pub fn insert_alphabetical_index(&mut self, sel: Selection, title: &str, letters: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
+        if sel.0 != sel.1 && self.current_index().is_none() {
+            return self.as_one(|e| {
+                let s = e.index_room(sel)?;
+                e.insert_alphabetical_index(s, title, letters, page)
+            });
+        }
         let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
         let entries: Vec<(String, String, Option<usize>)> = self.index_entries().into_iter().map(|(p, a, b)| (a, b, page(p))).collect();
         let lines = index_lines(&entries, letters);
@@ -195,7 +201,7 @@ impl Editor {
                     IndexLine::Entry(s, level, pages) => {
                         let left = 220 + *level as u32 * 220;
                         let mut p = e.xml(&format!("<w:p><w:pPr><w:spacing w:after=\"0\"/><w:ind w:left=\"{left}\" w:hanging=\"220\"/></w:pPr></w:p>"));
-                        let nums: Vec<String> = pages.iter().map(|n| n.to_string()).collect();
+                        let nums: Vec<String> = pages.iter().map(|n| e.page_label(*n)).collect();
                         let text = if nums.is_empty() { s.clone() } else { format!("{s}, {}", nums.join(", ")) };
                         let r = e.run(&text, None);
                         p.children.push(Child::E(r));
@@ -236,8 +242,7 @@ impl Editor {
         }
         self.step(sel, false, |e| {
             let v = make(e)?;
-            e.subst(body, i, 0, v);
-            Ok(sel)
+            Ok(e.put_index(sel, body, i, v))
         })
     }
 }

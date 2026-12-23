@@ -92,7 +92,9 @@ fn full(kind: Kind) -> Chart {
     g.title = Some("Uno\nDos & <tres>".into());
     g.legend = Some(Pos::Left);
     g.blanks = Blanks::Span;
-    (g.text, g.size, g.transparent) = (Some(0x112233), Some(9.), true);
+    (g.font, g.transparent) = (Font { size: Some(9.), color: Some(0x112233), ..Default::default() }, true);
+    let font = |i: u32| Font { name: Some(format!("F{i} & Co")), size: Some(10.5 + i as f32), bold: Some(i % 2 == 0), italic: Some(true), color: Some(i) };
+    (g.title_font, g.legend_font) = (font(1), font(2));
     let q = &mut g.groups[0];
     if kind.stacks() {
         q.grouping = Grouping::Pct;
@@ -104,16 +106,16 @@ fn full(kind: Kind) -> Chart {
         (q.angle, q.counterclockwise) = (90., true);
         (q.series[0].explosion, q.series[0].point_explosion) = (5, vec![(2, 30)]);
     } else {
-        g.x = Axis { title: Some("X".into()), reversed: true, format: Some("0.0".into()), grid: true, ticks: Ticks::Low, ..Default::default() };
-        g.y = Axis { title: Some("Y".into()), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, ..Default::default() };
+        g.x = Axis { title: Some("X".into()), title_font: font(3), font: font(4), turn: Some(45.), reversed: true, format: Some("0.0".into()), grid: true, ticks: Ticks::Low, ..Default::default() };
+        g.y = Axis { title: Some("Y".into()), title_font: Font { bold: Some(false), ..Default::default() }, font: font(5), turn: Some(0.), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, ..Default::default() };
     }
     if kind == (Kind::Circular { stub: true }) {
         (q.hole, q.inwards) = (70, true);
     }
     q.candles = kind == Kind::Stock;
     let s = &mut q.series[1];
-    s.labels = Labels { value: true, percent: kind.is_round(), category: true, series: true, key: true, pos: matches!(kind, Kind::Bars { .. } | Kind::Lines).then_some(LabelPos::Center), format: Some("0.00".into()), separator: Some("; ".into()) };
-    s.point_labels = vec![(0, None), (2, Some(Labels { value: true, ..Default::default() }))];
+    s.labels = Labels { value: true, percent: kind.is_round(), category: true, series: true, key: true, pos: matches!(kind, Kind::Bars { .. } | Kind::Lines).then_some(LabelPos::Center), format: Some("0.00".into()), separator: Some("; ".into()), font: font(6) };
+    s.point_labels = vec![(0, None), (2, Some(Labels { value: true, font: font(7), ..Default::default() }))];
     if kind.is_line() {
         (s.dashed, s.width) = (true, Some(1.));
     }
@@ -173,16 +175,16 @@ fn any_change_ends_as_asked() {
 #[test]
 fn a_change_keeps_what_is_not_understood() {
     let g = full(Kind::Bars { horizontal: false });
-    let x = write::write(&g, Some("rId1")).replace("<c:roundedCorners val=\"0\"/>", "<c:roundedCorners val=\"1\"/><c:style val=\"7\"/>").replace("<c:invertIfNegative val=\"0\"/>", "<c:invertIfNegative val=\"1\"/>").replace("<c:layout/>", "<c:layout><c:mine/></c:layout>").replacen("<a:rPr lang=\"en-US\"/>", "<a:rPr lang=\"en-US\" b=\"1\" sz=\"3000\"/>", 1);
+    let x = write::write(&g, Some("rId1")).replace("<c:roundedCorners val=\"0\"/>", "<c:roundedCorners val=\"1\"/><c:style val=\"7\"/>").replace("<c:invertIfNegative val=\"0\"/>", "<c:invertIfNegative val=\"1\"/>").replace("<c:layout/>", "<c:layout><c:mine/></c:layout>").replacen("<a:rPr lang=\"en-US\" sz=\"1150\" b=\"0\" i=\"1\">", "<a:rPr lang=\"en-US\" b=\"1\" sz=\"3000\" u=\"sng\">", 1);
     let mut n = parsed(x.as_bytes());
     n.title = Some("Otro".into());
     n.groups[0].series[0].color = Some(0xFF0000);
     n.groups[0].series[1].values = vec![Some(8.)];
     n.y.max = None;
-    n.legend = None;
+    (n.legend, n.legend_font) = (None, Font::default());
     let r = String::from_utf8(edit::update(x.as_bytes(), &n, &Theme::default()).unwrap()).unwrap();
     same(&parsed(r.as_bytes()), &n);
-    for k in ["<c:style val=\"7\"/>", "<c:mine/>", "b=\"1\" sz=\"3000\"/><a:t>Otro", "<c:externalData r:id=\"rId1\">"] {
+    for k in ["<c:style val=\"7\"/>", "<c:mine/>", "b=\"1\" sz=\"3000\" u=\"sng\">", "<c:externalData r:id=\"rId1\">"] {
         assert!(r.contains(k), "{k}\n{r}");
     }
     assert_eq!(r.matches("<c:invertIfNegative val=\"1\"/>").count(), 2);
@@ -309,4 +311,44 @@ fn from_any_kind_to_any_other() {
     preset::set_secondary(&mut g, 1, false);
     preset::set_secondary(&mut g, 2, false);
     assert_eq!(names(&g), [(false, "CAB".into())]);
+}
+
+/// Office 2007 and the programs that imitate it write neither `smooth` nor `roundedCorners`.
+#[test]
+fn lines_that_do_not_say_it_are_smooth() {
+    for (rounded, smooth, expected) in [("<c:roundedCorners val=\"0\"/>", "", true), ("", "", false), ("<c:roundedCorners val=\"0\"/>", "<c:smooth val=\"0\"/>", false), ("", "<c:smooth val=\"1\"/>", true)] {
+        let x = format!("<c:chartSpace>{rounded}<c:chart><c:plotArea><c:lineChart><c:ser><c:val><c:numLit><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numLit></c:val>{smooth}</c:ser></c:lineChart></c:plotArea></c:chart></c:chartSpace>");
+        assert_eq!(parsed(x.as_bytes()).groups[0].series[0].smooth, expected, "{rounded} {smooth}");
+    }
+}
+
+/// Only what changes of the letters is written, in every piece of the text.
+#[test]
+fn letters_keep_what_they_had() {
+    let mut theme = Theme::default();
+    theme.minor = "Menor".into();
+    let around = "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><c:chart><c:title><c:tx><c:rich><a:bodyPr rot=\"5\"/><a:p><a:pPr algn=\"l\"><a:defRPr sz=\"2000\" b=\"1\"/></a:pPr><a:r><a:rPr u=\"sng\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"E\"/></a:rPr><a:t>Uno</a:t></a:r><a:r><a:rPr i=\"1\" b=\"0\"/><a:t>dos</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:ser><c:dLbls><c:dLbl><c:idx val=\"0\"/><c:layout><c:mine/></c:layout><c:showVal val=\"1\"/></c:dLbl><c:spPr/><c:txPr><a:bodyPr rot=\"9\"/><a:p><a:pPr><a:defRPr sz=\"900\"/></a:pPr></a:p></c:txPr><c:showVal val=\"1\"/><c:showLeaderLines val=\"1\"/></c:dLbls><c:val><c:numLit><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numLit></c:val></c:ser><c:axId val=\"1\"/><c:axId val=\"2\"/></c:barChart><c:catAx><c:axId val=\"1\"/><c:crossAx val=\"2\"/></c:catAx><c:valAx><c:axId val=\"2\"/><c:crossAx val=\"1\"/></c:valAx></c:plotArea><c:legend><c:legendPos val=\"r\"/><c:legendEntry><c:idx val=\"1\"/><c:delete val=\"1\"/></c:legendEntry></c:legend></c:chart></c:chartSpace>";
+    let of = |b: &[u8]| read(&Node::read(b).unwrap(), &theme);
+    let mut g = of(around.as_bytes());
+    assert_eq!(g.title_font, Font { name: Some("Menor".into()), size: Some(20.), bold: Some(true), italic: None, color: Some(0xFF0000) });
+    assert_eq!(g.groups[0].series[0].labels.font.size, Some(9.));
+    g.title_font.size = Some(14.);
+    g.title_font.color = None;
+    g.legend_font.italic = Some(true);
+    g.x.font.name = Some("Otra".into());
+    g.groups[0].series[0].labels.font.bold = Some(true);
+    g.font.size = Some(11.);
+    (g.x.turn, g.y.turn) = (Some(-30.), Some(90.));
+    let r = String::from_utf8(edit::update(around.as_bytes(), &g, &theme).unwrap()).unwrap();
+    assert_eq!(of(r.as_bytes()), g, "{r}");
+    for k in ["<a:bodyPr rot=\"5\"/>", "algn=\"l\"", "u=\"sng\"", "<a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"E\"/>", "i=\"1\" b=\"0\"", "<c:mine/>", "<a:bodyPr rot=\"9\"/>", "<c:showLeaderLines val=\"1\"/>", "<c:legendEntry>", "<c:crossAx val=\"2\"/></c:catAx>"] {
+        assert!(r.contains(k), "{k}\n{r}");
+    }
+    assert!(!r.contains("sz=\"2000\"") && !r.contains("FF0000"));
+    // And back to saying nothing.
+    g.title_font = Font::default();
+    g.x.font = Font::default();
+    g.x.turn = None;
+    let r = edit::update(r.as_bytes(), &g, &theme).unwrap();
+    assert_eq!(of(&r), g);
 }

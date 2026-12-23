@@ -25,7 +25,7 @@ impl<'b> Shapes<'b> {
             }
         });
         let part = Part { node: Node::default(), rels };
-        let mut r = Reader { z: &mut self.z, parts: HashMap::new(), p: std::mem::take(&mut self.p), default: None, shapes: 0, charts: Default::default(), hatch_actual: None, slide_parts: vec![], table_styles: None, area: None };
+        let mut r = Reader { z: &mut self.z, parts: HashMap::new(), p: std::mem::take(&mut self.p), default: None, shapes: 0, charts: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
         let mut v = vec![];
         r.tree(&tree, &part, &self.c, &mut v, Step::default(), 0, false);
         self.p = r.p;

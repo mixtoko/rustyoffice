@@ -25,6 +25,8 @@ pub struct Definition {
     /// In above/below average rules.
     pub over: bool,
     pub same: bool,
+    /// How many standard deviations away from the average, or none.
+    pub deviations: u32,
     /// Colors of the scale (two or three) or of the bar (one).
     pub colors: Vec<Color>,
     /// Name of the icon set, like `3TrafficLights1`.
@@ -97,13 +99,14 @@ impl Definition {
         let kind = r.attr("type").unwrap_or("").to_string();
         let mut d = Definition {
             operator: r.attr("operator").or(r.attr("timePeriod")).unwrap_or("").into(),
-            formulas: r.all_items("formula").map(|f| f.text.trim().to_string()).collect(),
+            formulas: r.all_items("formula").map(|f| crate::arrays::known_names(f.text.trim().into())).collect(),
             text: r.attr("text").unwrap_or("").into(),
             range: r.num("rank").unwrap_or(10.),
             pct: on("percent", false),
             bottom: on("bottom", false),
             over: on("aboveAverage", true),
             same: on("equalAverage", false),
+            deviations: r.num("stdDev").unwrap_or(0),
             stop: on("stopIfTrue", false),
             ..Default::default()
         };
@@ -201,6 +204,9 @@ impl Definition {
                 }
                 if self.same {
                     a += " equalAverage=\"1\"";
+                }
+                if self.deviations > 0 {
+                    a += &format!(" stdDev=\"{}\"", self.deviations);
                 }
             }
             "colorScale" => {
@@ -492,6 +498,21 @@ mod tests {
         // The highest one gets the up arrow.
         assert_eq!(conditional::effect(&r, &r.sheets[0], 5, 0).unwrap().icon.map(|i| i.1), Some(2));
         assert_eq!(conditional::effect(&r, &r.sheets[0], 0, 0).unwrap().icon.map(|i| i.1), Some(0));
+    }
+    /// So many deviations from the average: 2, 4, 4, 4, 5, 5, 7 and 9 have one of 2 around 5.
+    #[test]
+    fn away_from_the_average() {
+        let (mut e, mut l) = workbook("");
+        let v = ["2", "4", "4", "4", "5", "5", "7", "9"];
+        e.write(&mut l, 0, v.iter().zip(0..).map(|(x, f)| (f, 0, x.to_string())).collect()).unwrap();
+        for (over, deviations, rows) in [(true, 1, vec![7]), (true, 2, vec![]), (false, 1, vec![0]), (true, 0, vec![6, 7])] {
+            let d = Definition { kind: "aboveAverage".into(), over, deviations, ..Default::default() };
+            e.conditional(&mut l, 0, vec![NewRule { ranges: vec![Range::read("A1:A8").unwrap()], source: RuleSource::New(d.clone(), Some(Format { bold: true, ..Default::default() })) }]).unwrap();
+            let r = reread(&mut e, &l);
+            assert_eq!(r.sheets[0].conditional[0].def.deviations, deviations);
+            let seen: Vec<u32> = (0..8).filter(|f| conditional::effect(&r, &r.sheets[0], *f, 0).is_some()).collect();
+            assert_eq!(seen, rows, "{over} {deviations}");
+        }
     }
     /// What a rule gathers is kept while its cells do not change, also by a formula or by undoing.
     #[test]

@@ -1,13 +1,16 @@
-//! The menu bar of the Mac, at the top of the screen. An entry does what its keys do, and those
-//! come from the same table as everywhere else (`keys`), so there is nothing here to keep in step.
+//! The menu bar of the Mac, at the top of the screen. Its menus are those of the window
+//! (`menus`), with what the system expects added. An entry with keys does what its keys do, and
+//! those come from the same table as everywhere else (`keys`), so there is nothing here to keep
+//! in step.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+use super::menus::{named, outline, Entry, Kind};
 use super::*;
 use crate::component::Component;
 use std::ffi::CStr;
 
 /// What an entry of ours asks for.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Order(pub u8);
+pub struct Order(pub u16);
 #[derive(Debug, PartialEq)]
 pub enum Item {
     Rule,
@@ -16,7 +19,12 @@ pub enum Item {
     System { text: String, selector: &'static CStr, keys: Option<(char, usize)> },
     /// The list of recent documents.
     Recent { text: String },
+    /// A menu inside this one.
+    Sub { text: String, items: Vec<Item> },
 }
+/// What the bar depends on: the language, the set of shortcuts, those of the user and the kind of
+/// document.
+pub type Stamp = (u8, bool, u32, u8);
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Role {
     Plain,
@@ -41,9 +49,10 @@ const QUIT: Order = Order(3);
 const OPEN: Order = Order(4);
 const CLOSE: Order = Order(5);
 const EXPORT: Order = Order(6);
-const SHORTCUTS: Order = Order(7);
 /// From here on, `KEYED[order - FIRST]`.
-const FIRST: u8 = 20;
+const FIRST: u16 = 20;
+/// And from this times one plus the kind of document, the place in its `outline`.
+const TABLE: u16 = 1024;
 /// Entries that are a combination of the table. The second is for when it has none.
 const KEYED: [(Action, &str); 12] = [
     (Action::NewCustom, "Ctrl+Mayús+N"),
@@ -75,15 +84,62 @@ fn equivalent(s: &str) -> Option<(char, usize)> {
     Some((c, mask))
 }
 
-/// The bar of an app, whole or as the launcher has it; `keys` says the combination of each entry
-/// of `KEYED`.
-fn menus(c: Component, editor: bool, keys: impl Fn(usize) -> &'static str) -> Vec<Menu> {
+/// The entries of a menu of the window. `n` counts the orders of its bar so far.
+fn entries(k: Kind, v: Vec<Entry>, n: &mut u16, keys: &impl Fn(Action, &'static str) -> &'static str) -> Vec<Item> {
+    let mut o = vec![];
+    for e in v {
+        match e {
+            Entry::Line => o.push(Item::Rule),
+            Entry::Sub(s, v) => o.push(Item::Sub { text: named(s).to_string(), items: entries(k, v, n, keys) }),
+            Entry::Order(s, a) => {
+                *n += 1;
+                let (order, keys) = match a {
+                    // They are in the menu of the app.
+                    Action::Help(help::Ay::About) | Action::Common(common::Op::Preferences) => continue,
+                    Action::Open => (OPEN, equivalent(keys(a, "Ctrl+O"))),
+                    Action::CloseCurrent => (CLOSE, equivalent(keys(a, "Ctrl+W"))),
+                    Action::ExportPdf => (EXPORT, None),
+                    _ => match KEYED.iter().position(|x| x.0 == a) {
+                        Some(i) => (Order(FIRST + i as u16), equivalent(keys(a, KEYED[i].1))),
+                        None => (Order(TABLE * (1 + k as u16) + *n - 1), None),
+                    },
+                };
+                o.push(Item::Order { text: named(s).to_string(), order, keys });
+                if a == Action::Open {
+                    o.push(Item::Recent { text: crate::lang::tr("Abrir reciente").to_string() });
+                }
+            }
+        }
+    }
+    while matches!(o.last(), Some(Item::Rule)) {
+        o.pop();
+    }
+    o
+}
+/// The order at a place of the bar of a kind of document.
+fn placed(o: Order) -> Option<(Kind, Action)> {
+    fn walk(v: &[Entry], n: &mut u16) -> Option<Action> {
+        v.iter().find_map(|e| match e {
+            Entry::Line => None,
+            Entry::Sub(_, v) => walk(v, n),
+            Entry::Order(_, a) => {
+                let here = *n == 0;
+                *n = n.wrapping_sub(1);
+                here.then_some(*a)
+            }
+        })
+    }
+    let k = *super::menus::KINDS.get(usize::from((o.0 / TABLE).checked_sub(1)?))?;
+    let mut n = o.0 % TABLE;
+    outline(k).iter().find_map(|(_, v)| walk(v, &mut n)).map(|a| (k, a))
+}
+
+/// The bar of an app, whole or as the launcher has it; `keys` says the combination of an order
+/// that usually has this one.
+fn menus(c: Component, kind: Option<Kind>, keys: impl Fn(Action, &'static str) -> &'static str) -> Vec<Menu> {
+    let editor = kind.is_some();
     let tr = |s: &str| crate::lang::tr(s).to_string();
     let order = |s: &str, order: Order, k: &str| Item::Order { text: tr(s), order, keys: equivalent(k) };
-    let keyed = |s: &str, a: Action| {
-        let i = KEYED.iter().position(|k| k.0 == a).unwrap_or(0);
-        order(s, Order(FIRST + i as u8), keys(i))
-    };
     let system = |text: String, selector: &'static CStr, keys: Option<(char, usize)>| Item::System { text, selector, keys };
     let name = c.name();
     let mut app = vec![];
@@ -97,49 +153,48 @@ fn menus(c: Component, editor: bool, keys: impl Fn(usize) -> &'static str) -> Ve
         Item::Rule,
         Item::Order { text: trf!("Salir de {}", name), order: QUIT, keys: Some(('q', COMMAND)) },
     ]);
-    let mut file = vec![];
-    if editor {
-        file.push(keyed("Nuevo", Action::NewCustom));
-    }
-    file.extend([Item::Order { text: tr("Abrir…"), order: OPEN, keys: Some(('o', COMMAND)) }, Item::Recent { text: tr("Abrir reciente") }, Item::Rule, Item::Order { text: tr("Cerrar"), order: CLOSE, keys: Some(('w', COMMAND)) }]);
-    if editor {
-        file.extend([keyed("Guardar", Action::Save), keyed("Guardar como…", Action::SaveAs), Item::Rule, order("Exportar a PDF…", EXPORT, ""), keyed("Imprimir…", Action::Print)]);
-    }
-    let menu = |title: &str, role, items| Menu { title: tr(title), role, items };
+    let menu = |title: String, role, items| Menu { title, role, items };
     // The system shows its own name on the first one.
-    let mut v = vec![Menu { title: name.to_string(), role: Role::Plain, items: app }, menu("Archivo", Role::Plain, file)];
-    if editor {
-        v.push(menu(
-            "Editar",
-            Role::Plain,
-            vec![
-                keyed("Deshacer", Action::Undo),
-                keyed("Rehacer", Action::Redo),
-                Item::Rule,
-                keyed("Cortar", Action::Cut),
-                keyed("Copiar", Action::Copy),
-                keyed("Pegar", Action::Paste),
-                keyed("Pegar sin formato", Action::PasteValues),
-                keyed("Seleccionar todo", Action::All),
-                Item::Rule,
-                keyed("Buscar", Action::Find),
-            ],
-        ));
-    }
-    v.push(menu("Ver", Role::Plain, vec![system(tr("Pantalla completa"), c"toggleFullScreen:", Some(('f', COMMAND | CONTROL)))]));
-    v.push(menu(
-        "Ventana",
+    let mut v = vec![menu(name.to_string(), Role::Plain, app)];
+    let full = system(tr("Pantalla completa"), c"toggleFullScreen:", Some(('f', COMMAND | CONTROL)));
+    let window = menu(
+        tr("Ventana"),
         Role::Window,
         vec![system(tr("Minimizar"), c"performMiniaturize:", Some(('m', COMMAND))), system(tr("Zoom"), c"performZoom:", None), Item::Rule, system(tr("Traer todo al frente"), c"arrangeInFront:", None)],
-    ));
-    if editor {
-        v.push(menu("Ayuda", Role::Help, vec![order("Atajos de teclado…", SHORTCUTS, "")]));
+    );
+    let Some(k) = kind else {
+        let file = vec![Item::Order { text: tr("Abrir…"), order: OPEN, keys: Some(('o', COMMAND)) }, Item::Recent { text: tr("Abrir reciente") }, Item::Rule, Item::Order { text: tr("Cerrar"), order: CLOSE, keys: Some(('w', COMMAND)) }];
+        v.extend([menu(tr("Archivo"), Role::Plain, file), menu(tr("Ver"), Role::Plain, vec![full]), window]);
+        return v;
+    };
+    let mut n = 0;
+    let (view, help, ours) = (tr("Ver"), tr("Ayuda"), tr("Ventana"));
+    let (mut full, mut window) = (Some(full), Some(window));
+    for (title, rows) in outline(k) {
+        let mut items = entries(k, rows, &mut n, &keys);
+        if title == view {
+            if !items.is_empty() {
+                items.push(Item::Rule);
+            }
+            items.extend(full.take());
+        }
+        if title == ours {
+            // The system adds the open windows itself.
+            if let Some(mut w) = window.take() {
+                w.items.push(Item::Rule);
+                w.items.extend(items);
+                v.push(w);
+            }
+            continue;
+        }
+        let last = title == help;
+        v.push(menu(title.to_string(), if last { Role::Help } else { Role::Plain }, items));
     }
     v
 }
 /// With the usual combinations: the launcher's, and what the tests build.
 pub fn basic(c: Component) -> Vec<Menu> {
-    menus(c, c != Component::Office, |i| KEYED[i].1)
+    menus(c, Kind::of(c), |_, usual| usual)
 }
 /// The message of the system that does the same in one of its own text fields.
 pub fn standard(o: Order) -> Option<&'static CStr> {
@@ -157,7 +212,7 @@ pub fn standard(o: Order) -> Option<&'static CStr> {
 pub fn basic_order<P: crate::window::Screen>(p: &mut P, o: Order) -> Option<WindowCommand> {
     let ctrl = Mods { ctrl: true, ..Default::default() };
     match o {
-        QUIT => p.quit(),
+        QUIT => Some(WindowCommand::Leave),
         OPEN => p.key(Key::Char('o'), ctrl, None),
         CLOSE => p.key(Key::Char('w'), ctrl, None),
         _ => None,
@@ -165,31 +220,37 @@ pub fn basic_order<P: crate::window::Screen>(p: &mut P, o: Order) -> Option<Wind
 }
 
 impl App {
-    fn menubar_keys(&self, i: usize) -> &'static str {
-        let (a, usual) = KEYED[i];
-        match self.keys_of(a) {
-            "" => usual,
-            k => k,
-        }
+    fn menubar_keys(&self, a: Action, usual: &'static str) -> &'static str {
+        self.shown_keys(Some(a), usual)
     }
     pub(crate) fn menubar(&self) -> Vec<Menu> {
-        menus(self.suite.component, true, |i| self.menubar_keys(i))
+        menus(self.suite.component, Some(self.menus_kind()), |a, usual| self.menubar_keys(a, usual))
     }
-    /// Changes when the bar has to be made again: another language or another set of shortcuts.
-    pub(crate) fn menubar_stamp(&self) -> (u8, bool) {
-        (crate::lang::lang() as u8, self.libreoffice_keys())
+    /// Changes when the bar has to be made again: another language, another set
+    /// of shortcuts or another kind of document.
+    pub(crate) fn menubar_stamp(&self) -> Stamp {
+        (crate::lang::lang() as u8, self.libreoffice_keys(), self.own_keys.version(), self.menus_kind() as u8)
     }
     pub(crate) fn menubar_order(&mut self, o: Order) -> Option<WindowCommand> {
         if let Some(i) = o.0.checked_sub(FIRST).map(usize::from).filter(|i| *i < KEYED.len()) {
-            let (k, m) = pressed(self.menubar_keys(i))?;
-            return self.key(k, m, None);
+            let (a, usual) = KEYED[i];
+            return match pressed(self.menubar_keys(a, usual)) {
+                Some((k, m)) => self.key(k, m, None),
+                // The user took its keys away, or gave it one that is not a character.
+                None if self.modal() => None,
+                None => self.make(a),
+            };
+        }
+        if let Some((k, a)) = placed(o) {
+            // The bar may be that of a tab that is no longer in front.
+            return if self.modal() || k != self.menus_kind() { None } else { self.order_now(a) };
         }
         let a = match o {
             ABOUT => Action::Help(help::Ay::About),
             PREFERENCES => Action::Common(common::Op::Preferences),
             EXPORT => Action::ExportPdf,
-            SHORTCUTS => Action::Keys(keys::Do::Help),
             OPEN => Action::Open,
+            CLOSE if !self.tabs.is_empty() => Action::CloseCurrent,
             _ => return basic_order(self, o),
         };
         // With a dialog in front, what is behind waits, as with the menus of the window.
@@ -204,11 +265,14 @@ mod tests {
     use crate::lang::{set_global, Lang};
 
     fn find(v: &[Menu], s: &str) -> (Order, Option<(char, usize)>) {
-        v.iter().flat_map(|m| &m.items).find_map(|i| match i {
-            Item::Order { text, order, keys } if text == s => Some((*order, *keys)),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("no «{s}»"))
+        fn inside(v: &[Item], s: &str) -> Option<(Order, Option<(char, usize)>)> {
+            v.iter().find_map(|i| match i {
+                Item::Order { text, order, keys } if text == s => Some((*order, *keys)),
+                Item::Sub { items, .. } => inside(items, s),
+                _ => None,
+            })
+        }
+        v.iter().find_map(|m| inside(&m.items, s)).unwrap_or_else(|| panic!("no «{s}»"))
     }
 
     #[test]
@@ -216,7 +280,7 @@ mod tests {
         let mut b = Bench::new();
         b.action(Action::NewDocument);
         let v = b.app.menubar();
-        assert_eq!(v.iter().map(|m| m.title.as_str()).collect::<Vec<_>>()[1..], ["Archivo", "Editar", "Ver", "Ventana", "Ayuda"]);
+        assert_eq!(v.iter().map(|m| m.title.as_str()).collect::<Vec<_>>()[1..], ["Archivo", "Editar", "Ver", "Insertar", "Formato", "Tabla", "Herramientas", "Ventana", "Ayuda"]);
         // In Spanish Ctrl+N is bold.
         assert_eq!(find(&v, "Nuevo").1, Some(('n', COMMAND | SHIFT)));
         assert_eq!(find(&v, "Guardar").1, Some(('s', COMMAND)));
@@ -256,12 +320,51 @@ mod tests {
         run(&mut b, "Preferencias…");
         assert!(b.app.common.dialog.is_some());
         // Behind the dialog nothing moves.
-        assert_eq!(run(&mut b, "Exportar a PDF…"), None);
+        assert_eq!(b.app.menubar_order(EXPORT), None);
         assert!(b.app.imp.dialog.is_none());
         b.key(Key::Esc, false);
         // Quitting with changes asks.
-        assert_eq!(run(&mut b, "Salir de RustyOffice"), None);
+        assert_eq!(run(&mut b, "Salir de RustyOffice"), Some(WindowCommand::Leave));
+        assert_eq!(b.app.quit(), None);
         assert!(b.app.prompt.is_some());
+    }
+    /// Every entry has its own number, which gives its order back; what cannot be done is not.
+    #[test]
+    fn entries_of_the_window() {
+        fn orders(v: &[Item], o: &mut Vec<Order>) {
+            for i in v {
+                match i {
+                    Item::Order { order, .. } => o.push(*order),
+                    Item::Sub { items, .. } => orders(items, o),
+                    _ => {}
+                }
+            }
+        }
+        for k in super::super::menus::KINDS {
+            let mut o = vec![];
+            menus(Component::Writer, Some(k), |_, usual| usual).iter().for_each(|m| orders(&m.items, &mut o));
+            o.retain(|o| o.0 >= TABLE);
+            assert!(k == Kind::Viewer || k == Kind::Empty || o.len() > 40, "{k:?}: {}", o.len());
+            let actions: Vec<_> = o.iter().map(|o| placed(*o).unwrap_or_else(|| panic!("{o:?}"))).collect();
+            assert!(actions.iter().all(|a| a.0 == k));
+            o.sort_unstable_by_key(|o| o.0);
+            o.dedup();
+            assert_eq!(o.len(), actions.len());
+        }
+        let mut b = Bench::new();
+        b.action(Action::NewDocument);
+        let v = b.app.menubar();
+        // Outside a table there is no row to remove.
+        let row = find(&v, "Eliminar fila").0;
+        assert_eq!(placed(row), Some((Kind::Writer, Action::TableCells(false, true))));
+        assert_eq!(b.app.menubar_order(row), None);
+        b.app.menubar_order(find(&v, "Atajos de teclado…").0);
+        assert!(b.app.modal());
+        // For another kind of document it does nothing.
+        b.key(Key::Esc, false);
+        b.action(Action::New);
+        b.app.menubar_order(find(&v, "Atajos de teclado…").0);
+        assert!(!b.app.modal());
     }
     #[test]
     fn combinations() {

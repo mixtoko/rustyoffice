@@ -49,10 +49,14 @@ pub enum SavePurpose {
     Unrestrict,
     /// Save a copy: the tab goes on with its own file.
     Copy,
+    /// The same, with lighter pictures.
+    Lighter,
     /// Export to a PDF that is then signed.
     SignedPdf,
     /// Write a picture of the document to its own file.
     Picture,
+    /// Write a copy of a PDF with its form filled in.
+    FormCopy,
 }
 
 impl SavePurpose {
@@ -60,6 +64,7 @@ impl SavePurpose {
         match self {
             SavePurpose::Plain => Event::Save(id, file),
             SavePurpose::SignedPdf => Event::Signatures(id, super::signing::Message::Target(file)),
+            SavePurpose::FormCopy => Event::PdfForm(id, super::impress::pdf_form::Message::Target(file)),
             p => Event::SaveFor(id, p, file),
         }
     }
@@ -71,6 +76,27 @@ pub(super) struct Pending {
     modify: Option<super::modify::Chosen>,
 }
 
+/// What is kept here of a tab that goes to another window.
+pub(super) struct Carried {
+    pending: Vec<(u64, Pending)>,
+    printed: Vec<(PathBuf, PathBuf)>,
+}
+impl State {
+    /// What was confirmed does not go: it is asked again.
+    pub(super) fn take(&mut self, id: u64, path: &Path) -> Carried {
+        self.confirmed.take_if(|t| *t == id);
+        self.merge_confirmed.take_if(|t| *t == id);
+        let (pending, rest) = std::mem::take(&mut self.pending).into_iter().partition(|x| x.0 == id);
+        self.pending = rest;
+        let (printed, rest) = std::mem::take(&mut self.printed).into_iter().partition(|x| x.0 == path);
+        self.printed = rest;
+        Carried { pending, printed }
+    }
+    pub(super) fn put(&mut self, c: Carried) {
+        self.pending.extend(c.pending);
+        self.printed.extend(c.printed);
+    }
+}
 /// Passwords waiting for a save, and what protected documents leave behind.
 #[derive(Default)]
 pub(super) struct State {
@@ -374,6 +400,7 @@ impl App {
     pub(super) fn password_answer(&mut self, id: u64, purpose: SavePurpose, file: Option<PathBuf>) -> Option<WindowCommand> {
         let Some(path) = file else {
             self.following = After::Nothing;
+            self.forget_lighter();
             return None;
         };
         match purpose {
@@ -382,7 +409,9 @@ impl App {
             SavePurpose::RemovePassword => self.save_unprotected(id, path),
             SavePurpose::Unrestrict => self.save_unrestricted(id, path),
             SavePurpose::Copy => self.save_copy_to(id, path),
+            SavePurpose::Lighter => self.save_lighter_to(id, path),
             SavePurpose::SignedPdf => self.signing_event(id, super::signing::Message::Target(Some(path))),
+            SavePurpose::FormCopy => self.pdf_form_event(id, super::impress::pdf_form::Message::Target(Some(path))),
             SavePurpose::Picture => {
                 self.save_picture(id, &path);
                 None
@@ -423,12 +452,17 @@ impl App {
         if !(self.wants_pdf || crate::encrypted::is_plain_format(path)) {
             return None;
         }
+        // A PDF that was given its own password in the export options is not a plain one.
+        if self.imp.pending.as_ref().is_some_and(|(tab, t)| *tab == id && t.op.lock.as_ref().is_some_and(|k| k.asks())) {
+            return None;
+        }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        self.password.plain = Some((id, path.to_path_buf(), std::mem::take(&mut self.wants_pdf)));
+        let pdf = std::mem::take(&mut self.wants_pdf);
+        self.password.plain = Some((id, path.to_path_buf(), pdf));
         self.prompt = Some(Question {
             de: Some(p.id),
             text: trf!("«{}» se guardará sin contraseña", name),
-            detail: "Ese formato no se puede cifrar: cualquiera podrá leer la copia.".into(),
+            detail: if pdf || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) { "Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo." } else { "Ese formato no se puede cifrar: cualquiera podrá leer la copia." }.into(),
             buttons: vec![("Guardar sin contraseña", Action::Password(Op::SavePlain)), ("Cancelar", Action::Cancelled)],
         });
         Some(None)
@@ -449,11 +483,12 @@ impl App {
             return false;
         }
         self.password.merge = Some((id, q));
+        let mail = q == super::mail_merge::What::Mail;
         self.prompt = Some(Question {
             de: Some(id),
-            text: "Los PDF combinados quedarán sin contraseña".into(),
-            detail: "Ese formato no se puede cifrar: cualquiera podrá leerlos.".into(),
-            buttons: vec![("Hacer los PDF sin contraseña", Action::Password(Op::MergePlain)), ("Cancelar", Action::Cancelled)],
+            text: if mail { "Los borradores de correo quedarán sin contraseña" } else { "Los PDF combinados quedarán sin contraseña" }.into(),
+            detail: "Cualquiera podrá leerlos.".into(),
+            buttons: vec![(if mail { "Hacer los borradores sin contraseña" } else { "Hacer los PDF sin contraseña" }, Action::Password(Op::MergePlain)), ("Cancelar", Action::Cancelled)],
         });
         true
     }
@@ -478,7 +513,7 @@ impl App {
         let o = self.save_not_export(id, path);
         // If that save did not happen, the password does not wait for another one.
         self.password.pending.retain(|p| p.0 != id);
-        debug_assert!(o.is_none() || matches!(o, Some(WindowCommand::Quit)));
+        debug_assert!(matches!(o, None | Some(WindowCommand::Quit | WindowCommand::CloseWindow)));
     }
     /// Saves the file again in place, without its password to modify or its recommendation.
     fn remove_restrictions(&mut self) -> Option<WindowCommand> {
@@ -870,6 +905,16 @@ mod tests {
         b.app.handle_event(Event::Save(id, Some(txt.clone())));
         b.app.reply(Action::Password(Op::SavePlain));
         assert_eq!(std::fs::read_to_string(&txt).unwrap().trim(), "Hola");
+        // A PDF with a password of its own is not a plain copy; one that only limits what may be done, is.
+        for (open, owner, asks) in [("clave", "", false), ("", "clave", true)] {
+            let key = |s: &str| (!s.is_empty()).then(|| encryption::Password::take(&mut s.to_string()));
+            let keys = pdf::lock::Keys::new(key(open).as_ref(), key(owner).as_ref(), pdf::lock::Permissions::ALL).unwrap();
+            let mut t = b.app.basic_job(super::super::paper::Target::File(d.join("carta.pdf"))).unwrap();
+            t.op.lock = Some(std::sync::Arc::new(keys));
+            b.app.imp.pending = Some((id, t));
+            assert_eq!(b.app.password_plain_copy(id, &d.join("carta.pdf")).is_some(), asks);
+        }
+        (b.app.imp.pending, b.app.prompt) = (None, None);
         // The document itself is still the protected one.
         assert_eq!(b.app.tabs[0].path, p);
         assert!(b.app.tabs[0].password.is_some());

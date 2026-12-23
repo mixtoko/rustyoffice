@@ -1,4 +1,5 @@
 //! Recent documents: the pinned ones first, with the preview the file itself carries.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::component::Component;
 use crate::recent;
@@ -32,6 +33,8 @@ pub(in crate::ui) struct Panel {
     rows: Vec<Row>,
     at: usize,
     from: usize,
+    /// Rows that fit in the window.
+    shown: usize,
     preview: Option<(PathBuf, Preview)>,
 }
 
@@ -61,7 +64,7 @@ impl App {
         let mut rows: Vec<Row> = pinned.iter().filter(|p| own(p)).map(|p| Row { path: p.clone(), pinned: true, when: date(p) }).collect();
         rows.extend(list.iter().filter(|r| own(&r.path) && !pinned.contains(&r.path)).map(|r| Row { path: r.path.clone(), pinned: false, when: recent::local_date(r.when_text) }));
         self.menu = None;
-        self.shared.recent = Some(Panel { rows, at: 0, from: 0, preview: None });
+        self.shared.recent = Some(Panel { rows, at: 0, from: 0, shown: ROWS, preview: None });
         self.preview_recent();
     }
     /// Asks for the preview of the chosen one, in another thread: a network drive may take long.
@@ -104,7 +107,7 @@ impl App {
                 recent::pin(&r.path, r.pinned);
                 // It stays chosen in its new place: pinned ones go first.
                 let path = r.path.clone();
-                p.rows.sort_by_key(|r| !r.pinned);
+                p.rows.light_sort_by_key(|r| !r.pinned);
                 p.at = p.rows.iter().position(|r| r.path == path).unwrap_or(0);
                 self.reveal_recent();
             }
@@ -124,13 +127,13 @@ impl App {
     }
     fn reveal_recent(&mut self) {
         if let Some(p) = &mut self.shared.recent {
-            p.from = p.from.min(p.at).max((p.at + 1).saturating_sub(ROWS)).min(p.rows.len().saturating_sub(ROWS));
+            p.from = p.from.min(p.at).max((p.at + 1).saturating_sub(p.shown)).min(p.rows.len().saturating_sub(p.shown));
         }
     }
     pub(super) fn recent_key(&mut self, k: Key) {
         let Some(p) = &mut self.shared.recent else { return };
         let n = p.rows.len();
-        let at = p.at as u8;
+        let (at, shown) = (p.at as u8, p.shown);
         let mut to = |i: usize| p.at = i.min(n.saturating_sub(1));
         match k {
             Key::Esc => return self.recent_op(Op::Close),
@@ -139,8 +142,8 @@ impl App {
             Key::Char(' ') => return self.recent_op(Op::Pin(at)),
             Key::Down => to(at as usize + 1),
             Key::Up => to((at as usize).saturating_sub(1)),
-            Key::PageDown => to(at as usize + ROWS),
-            Key::PageUp => to((at as usize).saturating_sub(ROWS)),
+            Key::PageDown => to(at as usize + shown),
+            Key::PageUp => to((at as usize).saturating_sub(shown)),
             Key::Home => to(0),
             Key::End => to(n),
             _ => return,
@@ -150,22 +153,27 @@ impl App {
     }
     pub(super) fn recent_wheel(&mut self, dy: f64) {
         if let Some(p) = &mut self.shared.recent {
-            p.from = (p.from as i64 + dy.signum() as i64 * 2).clamp(0, p.rows.len().saturating_sub(ROWS) as i64) as usize;
+            p.from = (p.from as i64 + dy.signum() as i64 * 2).clamp(0, p.rows.len().saturating_sub(p.shown) as i64) as usize;
         }
     }
     pub(super) fn paint_recent(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
-        let Some(p) = self.shared.recent.take() else { return };
+        let Some(mut p) = self.shared.recent.take() else { return };
+        let fit = (((ah - 126.) / ROW) as usize).clamp(1, ROWS);
+        if fit != p.shown {
+            p.shown = fit;
+            p.from = p.from.min(p.at).max((p.at + 1).saturating_sub(fit)).min(p.rows.len().saturating_sub(fit));
+        }
         let own = |o| Action::Shared(Cmd::Recent(o));
         o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.3 });
         self.areas.push(([0., 0., aw, ah], own(Op::Nothing)));
         let w = 760f32.min(aw - 8.);
         let list = if w > 560. { w - PREVIEW - 44. } else { w - 32. };
-        let (x, y) = self.dialog_frame(o, aw, ah, w, 60. + ROWS as f32 * ROW + 58., "Documentos recientes", t);
+        let (x, y) = self.dialog_frame(o, aw, ah, w, 60. + p.shown as f32 * ROW + 58., "Documentos recientes", t);
         let y0 = y + 48.;
         if p.rows.is_empty() {
             self.label(o, "No hay documentos recientes", x + 20., y0 + 20., SIZE, t.muted, false);
         }
-        for (i, r) in p.rows.iter().enumerate().skip(p.from).take(ROWS) {
+        for (i, r) in p.rows.iter().enumerate().skip(p.from).take(p.shown) {
             let yy = y0 + (i - p.from) as f32 * ROW;
             let c = [x + 12., yy, list, ROW];
             let over = inside(c, self.mouse.0, self.mouse.1);
@@ -203,7 +211,7 @@ impl App {
             }
         }
         if list < w - 40. {
-            let c = [x + w - PREVIEW - 16., y0, PREVIEW, PREVIEW * 1.35];
+            let c = [x + w - PREVIEW - 16., y0, PREVIEW, (PREVIEW * 1.35).min(p.shown as f32 * ROW)];
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.workspace });
             match p.preview.as_ref().map(|x| &x.1) {
                 Some(Preview::Image(data, iw, ih)) => {
@@ -221,7 +229,7 @@ impl App {
             }
         }
         let bw = self.width("Cerrar", SIZE, false) + 28.;
-        self.dialog_button(o, "Cerrar", x + w - bw - 16., y0 + ROWS as f32 * ROW + 14., false, own(Op::Close), t);
+        self.dialog_button(o, "Cerrar", x + w - bw - 16., y0 + p.shown as f32 * ROW + 14., false, own(Op::Close), t);
         self.shared.recent = Some(p);
     }
 }

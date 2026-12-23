@@ -164,14 +164,14 @@ fn document_labels() {
     let make = || {
         let (mut l, mut e) = open(&crate::blank::template("Datos").write().unwrap());
         put(&mut e, &mut l, &[("A1", "Zona"), ("B1", "Ventas"), ("A2", "Norte"), ("B2", "1"), ("A3", "Norte"), ("B3", "2"), ("A4", "Sur"), ("B4", "4")]);
-        let s = Subtotals { range: Range::read("A1:B4").unwrap(), by: 0, function: 9, columns: vec![1] };
+        let s = Subtotals { range: Range::read("A1:B4").unwrap(), by: 0, function: 9, columns: vec![1], sort: true };
         e.subtotals(&mut l, 0, &s).unwrap();
         let n = e.add_sheet(&mut l, 0).unwrap();
         let labels: Vec<String> = (0..8).map(|f| l.visible(&l.sheets[0], f, 0)).filter(|t| t.contains("Total")).collect();
         (labels, l.sheets[n].name.clone())
     };
     assert_eq!(with_regional(EnUs, make), (vec!["Norte Total".into(), "Sur Total".into(), "Grand Total".into()], "Sheet1".into()));
-    assert_eq!(make(), (vec!["Norte Total".into(), "Sur Total".into(), "Total general".into()], "Hoja1".into()));
+    assert_eq!(make(), (vec!["Total Norte".into(), "Total Sur".into(), "Total general".into()], "Hoja1".into()));
     assert_eq!(with_regional(EnUs, || crate::labels::label_for("Máx.", "Ventas")), "Max of Ventas");
     assert_eq!(crate::labels::label_for("Máx.", "Ventas"), "Máx de Ventas");
 }
@@ -215,13 +215,13 @@ fn system_short_date() {
 
 #[test]
 fn pivot_table_in_english() {
-    use crate::pivot::{compute, tests::{workbook, SALES}, Definition, Function::*};
+    use crate::pivot::{compute, tests::{workbook, SALES}, Data, Definition, Function::*};
     use crate::eval::Value;
     let texts = || {
         let (l, _) = workbook(SALES);
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
         d.rows = vec![0];
-        d.values = vec![(2, Sum), (3, Max)];
+        d.values = vec![Data::new(2, Sum), Data::new(3, Max)];
         let c = compute(&l, &d).unwrap();
         c.cells.iter().filter_map(|x| if let Value::Txt(t) = &x.2 { Some(t.clone()) } else { None }).collect::<Vec<_>>()
     };

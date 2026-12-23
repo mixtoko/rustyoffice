@@ -6,8 +6,10 @@
 use crate::*;
 use ooxml::tree::{escape, insert, Tree, Elem, Child};
 use ooxml::Package;
+use ooxml::condition::{self, Condition};
 use ooxml::word_fields::words;
 pub use ooxml::word_fields::merge_instruction as instruction;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub const MAX_RECORDS: usize = 100_000;
@@ -25,7 +27,9 @@ const BODY: char = '\u{E003}';
 const OPTIONAL: char = '\u{E004}';
 /// Around a cell with `NEXT`; its empty version comes first.
 const CELL: char = '\u{E005}';
-const RESERVED: [char; 6] = [FIELD, FIELD_END, ID, BODY, OPTIONAL, CELL];
+/// Around the number of a chain of text boxes.
+const LINK: char = '\u{E006}';
+const RESERVED: [char; 7] = [FIELD, FIELD_END, ID, BODY, OPTIONAL, CELL, LINK];
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -109,6 +113,8 @@ pub struct Field {
     pub shift: Case,
     /// It is `NEXT` and shows nothing: what follows belongs to the next record.
     pub next: bool,
+    /// It is an `IF` with merge fields inside, and gives one of its two texts.
+    pub condition: Option<Box<Condition>>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub enum Case {
@@ -118,6 +124,14 @@ pub enum Case {
     Lowercase,
     First,
     Words,
+}
+/// Reads an `IF`, with its nested fields between marks, if it depends on the data or on what the
+/// document keeps. Any other stays as it is.
+fn parse_condition(instr: &str) -> Option<Field> {
+    let c = condition::parse(instr)?;
+    let mut alive = false;
+    c.each_field(&mut |i| alive |= parse_field(i).is_some_and(|f| !f.next) || matches!(crate::fields::parse(i), Some(crate::fields::LiveField::Property(_) | crate::fields::LiveField::Variable { .. })));
+    alive.then(|| Field { condition: Some(Box::new(c)), ..Default::default() })
 }
 /// Reads `MERGEFIELD Name \b "Sr. " \* Upper`, or `NEXT`. `None` if it is another field.
 pub fn parse_field(instr: &str) -> Option<Field> {
@@ -197,7 +211,30 @@ impl Field {
         if self.next {
             return String::new();
         }
+        if let Some(c) = &self.condition {
+            return c.evaluate(&|i| parse_field(i).map(|f| f.value_in(d, row)));
+        }
         d.column(&self.name).map(|c| self.value(d.cell(row, c))).unwrap_or_default()
+    }
+    /// Names of the data it uses: its own, or those of its condition.
+    fn names(&self, f: &mut dyn FnMut(&str)) {
+        match &self.condition {
+            Some(c) => c.each_field(&mut |i| {
+                if let Some(x) = parse_field(i).filter(|x| !x.next) {
+                    f(&x.name)
+                }
+            }),
+            None if !self.next => f(&self.name),
+            None => {}
+        }
+    }
+}
+
+/// Gives the conditions what the document keeps now, which may not be what their fields showed.
+pub(crate) fn refresh_conditions<'a>(v: impl Iterator<Item = &'a mut Field>, own: crate::fields::Custom) {
+    let d = crate::fields::FieldData { custom: own.into(), ..Default::default() };
+    for c in v.filter_map(|f| f.condition.as_mut()) {
+        c.refresh(&|i| d.of(i, ooxml::regional::current().code));
     }
 }
 
@@ -229,12 +266,30 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
     struct Open {
         instr: String,
         result: bool,
+        /// What it shows, which is part of the instruction it is in.
+        shown: String,
         /// Only the outer one, if it is a merge field.
         xml: Option<XmlField>,
     }
     struct Est {
         v: Vec<XmlField>,
         stack: Vec<Open>,
+    }
+    fn close(z: &mut Est) {
+        let Some(a) = z.stack.pop() else { return };
+        if let Some(o) = z.stack.last_mut() {
+            if o.result {
+                o.shown.push_str(&a.shown);
+            } else if o.instr.len() + a.instr.len() + a.shown.len() < condition::MAX_INSTRUCTION {
+                o.instr.push_str(&condition::nested(&a.instr, &a.shown));
+            } else {
+                // Too long to be read: it stays as it is.
+                o.instr = "?".repeat(condition::MAX_INSTRUCTION + 1);
+            }
+        } else if let (Some(mut x), Some(c)) = (a.xml, parse_condition(&a.instr).or_else(|| parse_field(&condition::without_nested(&a.instr)))) {
+            x.field = c;
+            z.v.push(x);
+        }
     }
     fn run(r: &Elem, z: &mut Est) {
         let rpr = r.child("rPr");
@@ -248,7 +303,7 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
                 "fldChar" => match y.attr("fldCharType").as_deref() {
                     Some("begin") if z.stack.len() < 20 => {
                         let xml = z.stack.is_empty().then(|| XmlField { field: Field::default(), first: r.id, rest: vec![], texts: vec![], rpr: rpr.cloned() });
-                        z.stack.push(Open { instr: String::new(), result: false, xml });
+                        z.stack.push(Open { instr: String::new(), result: false, shown: String::new(), xml });
                     }
                     Some("separate") => {
                         if let Some(a) = z.stack.last_mut() {
@@ -256,26 +311,27 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
                         }
                     }
                     Some("end") => {
-                        if let Some(a) = z.stack.pop() {
-                            if let (Some(mut x), Some(c)) = (a.xml, parse_field(&a.instr)) {
-                                x.field = c;
-                                z.v.push(x);
-                            }
-                        }
+                        close(z);
                     }
                     _ => {}
                 },
                 "instrText" => {
-                    if let Some(a) = z.stack.last_mut().filter(|a| !a.result && a.instr.len() < 10_000) {
-                        a.instr.push_str(&y.text());
+                    if let Some(a) = z.stack.last_mut().filter(|a| !a.result && a.instr.len() < condition::MAX_INSTRUCTION) {
+                        a.instr.push_str(&condition::unmarked(&y.text()));
                     }
                 }
-                "t" if z.stack.len() == 1 && z.stack[0].result => {
-                    if let Some(c) = z.stack[0].xml.as_mut() {
-                        if c.texts.is_empty() {
-                            c.rpr = rpr.cloned();
+                "t" if z.stack.last().is_some_and(|a| a.result) => {
+                    if let Some(a) = z.stack.last_mut().filter(|a| a.xml.is_none() && a.shown.len() < condition::MAX_INSTRUCTION) {
+                        a.shown.push_str(&y.text());
+                    }
+                    // Those of a field in the result of another are part of it.
+                    if z.stack.iter().all(|a| a.result) {
+                        if let Some(c) = z.stack[0].xml.as_mut() {
+                            if c.texts.is_empty() {
+                                c.rpr = rpr.cloned();
+                            }
+                            c.texts.push(y.id);
                         }
-                        c.texts.push(y.id);
                     }
                 }
                 _ => {}
@@ -302,6 +358,15 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
                     });
                     z.v.push(k);
                 }
+                // One inside another: it goes with it.
+                "fldSimple" if z.stack.len() < 20 => {
+                    if let Some(c) = z.stack.first_mut().and_then(|a| a.xml.as_mut()) {
+                        c.rest.push(x.id);
+                    }
+                    z.stack.push(Open { instr: condition::unmarked(&x.attr("instr").unwrap_or_default()), result: true, shown: String::new(), xml: None });
+                    inspect(x, z);
+                    close(z);
+                }
                 "r" => run(x, z),
                 _ => inspect(x, z),
             }
@@ -323,6 +388,10 @@ pub fn substitute(p: &Paragraph, changes: &[(u32, u32, String)]) -> Paragraph {
         let mut i = a;
         while i < b {
             while k < changes.len() && changes[k].1 <= i {
+                // One that shows nothing now, such as a condition.
+                if changes[k].0 == changes[k].1 {
+                    value(&mut v, &t.prop, &changes[k].2);
+                }
                 k += 1;
             }
             let until = match changes.get(k) {
@@ -347,6 +416,9 @@ pub fn substitute(p: &Paragraph, changes: &[(u32, u32, String)]) -> Paragraph {
             }
             i = until;
         }
+    }
+    for c in changes[k..].iter().filter(|c| c.0 == c.1) {
+        value(&mut v, p.chunks.last().map_or(&p.end, |t| &t.prop), &c.2);
     }
     Paragraph { chunks: v, fonts: vec![], ..p.clone() }
 }
@@ -491,7 +563,7 @@ pub fn set_source(q: &mut Package, part: &str, o: Option<&Origin>) -> Result<(),
         id = ooxml::parts::edit(q, &rels, |a| {
             a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| t.ends_with("/mailMergeSource"))));
             let Some(o) = o else { return Ok(None) };
-            let used: Vec<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
+            let used = ooxml::parts::used_ids(&a.root);
             let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
             let pre = a.root.prefix().to_string();
             let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
@@ -534,6 +606,8 @@ enum Piece {
     Field(usize),
     /// Unique identifier of a drawing.
     Id,
+    /// Number of a chain of linked text boxes, which each copy has of its own.
+    Link(usize),
     /// Paragraph of a cell with only fields: it goes if they all come out empty.
     Optional(Vec<Piece>),
     /// Cell that starts another record, and what it is when there are no more.
@@ -552,8 +626,12 @@ struct Cursor<'a> {
     data: &'a Data,
     /// Column of each field.
     cols: &'a [Option<usize>],
+    /// The same for the names used in conditions.
+    names: &'a HashMap<String, Option<usize>>,
     rows: &'a [usize],
     at: usize,
+    /// Number of the first chain of text boxes of the copy.
+    links: usize,
 }
 impl Cursor<'_> {
     /// What a field gives here.
@@ -562,6 +640,14 @@ impl Cursor<'_> {
         if c.next {
             self.at += 1;
             return String::new();
+        }
+        if let Some(x) = &c.condition {
+            let row = self.rows.get(self.at);
+            return x.evaluate(&|i| {
+                let f = parse_field(i)?;
+                let col = self.names.get(&f.name).copied().flatten();
+                Some(col.zip(row).map(|(c, r)| f.value(self.data.cell(*r, c))).unwrap_or_default())
+            });
         }
         match (self.cols.get(k).copied().flatten(), self.rows.get(self.at)) {
             (Some(col), Some(row)) => c.value(self.data.cell(*row, col)),
@@ -593,6 +679,8 @@ pub struct Template {
     end: Vec<Block2>,
     break_end: Vec<Block2>,
     after: String,
+    /// Chains of text boxes in the body.
+    links: usize,
 }
 /// Removes what cannot be repeated in each copy and puts markers in the drawing identifiers.
 fn clear(e: &mut Elem) {
@@ -606,6 +694,22 @@ fn clear(e: &mut Elem) {
         e.set_attr("id", &ID.to_string());
     }
     e.elems_mut().for_each(clear);
+}
+/// First number for the chains of text boxes of the copies: headers and footers keep theirs.
+const LINKS: usize = 1000;
+/// Puts markers in the numbers of the chains of text boxes, and says how many there are.
+fn mark_links(body: &mut Elem) -> usize {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    body.walk_mut(&mut |x| {
+        if x.is("linkedTxbx") || x.is("txbx") {
+            if let Some(id) = x.attr("id") {
+                let n = seen.len();
+                let k = *seen.entry(id.trim().to_string()).or_insert(n);
+                x.set_attr("id", &format!("{LINK}{k}{LINK}"));
+            }
+        }
+    });
+    seen.len()
 }
 /// Replaces the `id` element with `new`, or removes it.
 fn change(e: &mut Elem, id: u32, new: &mut Option<Elem>) -> bool {
@@ -650,7 +754,7 @@ fn mark(e: &mut Elem, pre: &str, fields: &mut Vec<Field>) {
 fn pieces(s: &str) -> Vec<Piece> {
     let mut v = vec![];
     let mut r = s;
-    while let Some(i) = r.find([FIELD, ID, OPTIONAL, CELL]) {
+    while let Some(i) = r.find([FIELD, ID, OPTIONAL, CELL, LINK]) {
         v.push(Piece::Xml(r[..i].to_string()));
         if r[i..].starts_with([OPTIONAL, CELL]) {
             let (m, x) = r[i..].split_at(OPTIONAL.len_utf8());
@@ -663,6 +767,12 @@ fn pieces(s: &str) -> Vec<Piece> {
                 v.push(Piece::Optional(pieces(inside)));
                 r = x;
             }
+            continue;
+        }
+        if r[i..].starts_with(LINK) {
+            let (n, x) = r[i + LINK.len_utf8()..].split_once(LINK).unwrap_or_default();
+            v.push(Piece::Link(n.parse().unwrap_or(0)));
+            r = x;
             continue;
         }
         if r[i..].starts_with(ID) {
@@ -776,8 +886,13 @@ impl Template {
         }
         let body = a.root.child_mut("body").ok_or("el documento no tiene cuerpo")?;
         clear(body);
+        let links = mark_links(body);
         let mut fields = vec![];
         mark(body, &pre, &mut fields);
+        if fields.iter().any(|c| c.condition.is_some()) {
+            let own = Package::from_bytes(package.clone()).map(|mut q| crate::fields::Custom::read(&mut q, part)).unwrap_or_default();
+            refresh_conditions(fields.iter_mut(), own);
+        }
         mark_cells(body, &fields);
         let mut v: Vec<Elem> = std::mem::take(&mut body.children).into_iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None }).collect();
         let mut section = match v.last() {
@@ -827,15 +942,17 @@ impl Template {
         body_elem.children = vec![Child::T(BODY.to_string().into()), Child::E(section)];
         let all = String::from_utf8(a.write()).map_err(|e| e.to_string())?;
         let (before, after) = all.split_once(BODY).ok_or("el documento no tiene cuerpo")?;
-        Ok(Template { package: Arc::new(package), part: part.to_string(), pre, fields, before: before.into(), body, end, break_end, after: after.into() })
+        Ok(Template { package: Arc::new(package), part: part.to_string(), pre, fields, before: before.into(), body, end, break_end, after: after.into(), links })
     }
     /// Names of the fields it uses, without repeats.
     pub fn names(&self) -> Vec<String> {
         let mut v: Vec<String> = vec![];
-        for c in self.fields.iter().filter(|c| !c.next) {
-            if !v.iter().any(|x| key(x) == key(&c.name)) {
-                v.push(c.name.clone());
-            }
+        for c in &self.fields {
+            c.names(&mut |n| {
+                if !v.iter().any(|x| key(x) == key(n)) {
+                    v.push(n.to_string());
+                }
+            });
         }
         v
     }
@@ -877,6 +994,7 @@ impl Template {
                     *o += &id.to_string();
                     *id += 1;
                 }
+                Piece::Link(k) => *o += &(c.links + k).to_string(),
                 Piece::Optional(v) => self.write_optional(v, c, id, o),
                 // No records left: not even its fixed text.
                 Piece::Cell(_, empty) if c.at + 1 >= c.rows.len() => {
@@ -897,6 +1015,12 @@ impl Template {
             return Err("no hay registros elegidos".into());
         }
         let cols: Vec<Option<usize>> = self.fields.iter().map(|c| d.column(&c.name)).collect();
+        let mut names = HashMap::new();
+        for c in self.fields.iter().filter(|c| c.condition.is_some()) {
+            c.names(&mut |n| {
+                names.entry(n.to_string()).or_insert_with(|| d.column(n));
+            });
+        }
         let mut o = String::with_capacity(self.before.len() + self.after.len() + 4096 * rows.len().min(10_000));
         o.push_str(&self.before);
         let mut id = 100_000u32;
@@ -905,7 +1029,11 @@ impl Template {
             if !advance(i) {
                 return Err("cancelado".into());
             }
-            let mut c = Cursor { data: d, cols: &cols, rows, at: i };
+            let mut c = Cursor { data: d, cols: &cols, names: &names, rows, at: i, links: LINKS + i / by * self.links };
+            // The number of a chain has 16 bits.
+            if self.links > 0 && c.links + self.links > 65_535 {
+                return Err("el resultado sería demasiado grande: elige menos registros".into());
+            }
             self.write(&self.body, &mut c, &mut id, &mut o);
             self.write(if i + by < rows.len() { &self.break_end } else { &self.end }, &mut c, &mut id, &mut o);
             if o.len() > MAX_OUTPUT {

@@ -214,7 +214,10 @@ impl Cache {
 
 impl<'a> Ctx<'a> {
     pub(super) fn index_of(&self, h: &Sheet) -> usize {
-        self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, h)).unwrap_or(usize::MAX)
+        self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, h)).unwrap_or_else(|| {
+            // One of another workbook: it does not move while the formulas are computed.
+            std::ptr::from_ref(h) as usize | 1 << (usize::BITS - 1)
+        })
     }
     /// The list of a range, kept for the following formulas.
     pub(super) fn cached_list(&self, h: &Sheet, r: Range) -> Result<Arc<List>, u8> {
@@ -359,7 +362,7 @@ impl<'a> Ctx<'a> {
                 if v.iter().any(|x| x.is_nan()) {
                     return None;
                 }
-                v.sort_unstable_by(f64::total_cmp);
+                v.sort_by(f64::total_cmp);
                 let v = Arc::new(v);
                 c.sorted.borrow_mut().insert(k, v.clone());
                 v
@@ -527,8 +530,9 @@ mod tests {
         let fill = |extra: &str| {
             let mut h = Sheet::default();
             for i in 0..300 {
-                h.rows.push(Row { num: i as u32, begin: h.cells.len() as u32, style: None });
+                h.rows.push(Row::new(i as u32, h.cells.len() as u32, None));
                 h.cells.push(Cell { col: 0, style: 0, kind: crate::Kind::Blank, datum: 0, formula: false });
+                h.end_row();
                 h.set_value(i as u32, 0, match i % 5 {
                     0 => Num(i as f64),
                     1 => Log(i % 2 == 0),
@@ -553,7 +557,8 @@ mod tests {
                 }
             }
             assert_eq!(!cache.texts.borrow().is_empty(), ordered);
-            cache.invalidate((usize::MAX, 5, 0));
+            let i = Ctx::new(&l, &h, (9, 9), (9, 9)).index_of(&h);
+            cache.invalidate((i, 5, 0));
             assert!(cache.texts.borrow().is_empty());
         }
     }

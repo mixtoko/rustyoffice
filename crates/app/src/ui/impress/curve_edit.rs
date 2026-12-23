@@ -1,6 +1,7 @@
 //! Curves with the mouse: drawing them (curve, polygon, polyline), changing their points, and
 //! making one shape of several. While dragging, only the outline over the page changes; the
 //! shape is written once, when the button is released.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use presentation::boolean::BoolOp;
 use presentation::curve::{Contour, Curve, Node, NodeKind, Pt, MAX_NODES};
@@ -66,6 +67,12 @@ pub(in crate::ui) struct Pen {
     nodes: Vec<Node>,
     /// The mouse, where the next point would go.
     mouse: Pt,
+}
+impl Pen {
+    /// Forgets the points put, to begin somewhere else.
+    pub(super) fn restart(&mut self) {
+        self.nodes.clear();
+    }
 }
 /// A shape whose points are shown.
 #[derive(Clone, Debug)]
@@ -287,7 +294,7 @@ impl App {
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Curve(c))), v);
             }
             CurveCmd::CombineMenu => {
-                let v = COMBINE.iter().enumerate().map(|(k, n)| op(n.0, "", curve(CurveCmd::Combine(k as u8)))).collect();
+                let v = COMBINE.iter().enumerate().map(|(k, n)| op(crate::lang::trc("forma", n.0), "", curve(CurveCmd::Combine(k as u8)))).collect();
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Curve(c))), v);
             }
             CurveCmd::Pen(kind) => {
@@ -382,7 +389,7 @@ impl App {
             CurveCmd::Open => self.change_points(|p| {
                 // From the last one, so that the rest keep their number.
                 let mut v = p.sel.clone();
-                v.sort_unstable();
+                v.light_sort();
                 for n in v.into_iter().rev() {
                     p.curve.open_at(n);
                 }
@@ -404,7 +411,7 @@ impl App {
         let on = self.slides().is_some_and(|v| v.editing_points());
         let mut v: Vec<bar::Choice> = PENS.iter().enumerate().map(|(k, n)| op(*n, "", curve(CurveCmd::Pen(k as u8)))).collect();
         v.extend([rule(), op(if on { "Terminar de editar puntos" } else { "Editar puntos" }, "F8", curve(CurveCmd::Points)), op("Convertir en curva", "", curve(CurveCmd::ToCurve)), op("Dividir en líneas", "", curve(CurveCmd::Apart)), op("Conectar líneas", "", curve(CurveCmd::Together)), rule()]);
-        v.extend(COMBINE.iter().enumerate().map(|(k, n)| op(n.0, "", curve(CurveCmd::Combine(k as u8)))));
+        v.extend(COMBINE.iter().enumerate().map(|(k, n)| op(crate::lang::trc("forma", n.0), "", curve(CurveCmd::Combine(k as u8)))));
         v
     }
     /// A change to the points in view, written in the shape as one step.

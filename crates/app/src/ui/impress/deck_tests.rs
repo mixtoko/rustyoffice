@@ -26,6 +26,42 @@ fn png(w: u32, h: u32) -> Vec<u8> {
     o
 }
 
+/// The fonts a document carries go with its tab, however many are opened and closed, and the
+/// texts of those still open are not measured again.
+#[test]
+fn fonts_go_with_their_document() {
+    use pdf_import::hostile::{embedded_font, squares, EMBEDDED};
+    let c = pdf_import::to_odg(embedded_font(&squares(30), "FontFile2", "", EMBEDDED), None, &Default::default()).unwrap();
+    let p = odf::slides::to_pptx(&c.odg).unwrap().bytes;
+    let d = testdir::TempDir::new("own-fonts");
+    let file = d.path().join("a.pptx");
+    std::fs::write(&file, p).unwrap();
+    // Changed, so that it is drawn with the fonts of the window.
+    let open = |b: &mut Bench| {
+        b.app.tabs.iter_mut().for_each(|t| t.path = d.path().join("other.pptx"));
+        b.app.open(file.clone());
+        b.wait();
+        b.app.prepare_slides().unwrap();
+        b.app.make(Action::Impress(super::super::Op::Duplicate));
+        b.wait();
+    };
+    let mut b = Bench::new();
+    open(&mut b);
+    let first: Vec<_> = b.app.fonts.own().iter().map(|c| c.key).collect();
+    assert!(!first.is_empty(), "its font is used");
+    let text = b.app.fonts.own()[0].clone();
+    let shape = b.app.fonts.shape_text(&text, "abc");
+    let mut closed = vec![];
+    for _ in 0..5 {
+        open(&mut b);
+        closed.extend(b.app.fonts.own().iter().filter(|c| !first.contains(&c.key)).map(std::sync::Arc::downgrade));
+        b.app.close(1);
+        b.wait();
+        assert_eq!(b.app.fonts.own().iter().map(|c| c.key).collect::<Vec<_>>(), first);
+    }
+    assert!(closed.len() >= 5 && closed.iter().all(|c| c.strong_count() == 0), "{:?}", closed.iter().map(|c| c.strong_count()).collect::<Vec<_>>());
+    assert!(std::sync::Arc::ptr_eq(&shape, &b.app.fonts.shape_text(&text, "abc")));
+}
 #[test]
 fn ranges_of_slides() {
     assert_eq!(parse_range("1-3, 5", 6), Some(vec![0, 1, 2, 4]));
@@ -90,8 +126,13 @@ fn slides_go_to_another_window() {
     b.app.paste_from(&mut Memory(Some(o.clone())));
     b.paint();
     assert_eq!(count(&mut b), (3, 2));
-    b.app.paste_from(&mut Memory(Some(o)));
+    b.app.paste_from(&mut Memory(Some(o.clone())));
     assert_eq!(count(&mut b), (5, 2), "the design came with the first ones");
+    let mut c = bench();
+    c.app.make(Action::PasteValues);
+    c.app.paste_from(&mut Memory(Some(o)));
+    assert_eq!(count(&mut c), (3, 1), "with the design there is");
+    assert!(!c.app.values_only);
     // Damaged bytes do nothing.
     assert_eq!(b.app.paste_slides_from(&[MAGIC, b"xx"].concat()), Some(false));
     assert_eq!(b.app.paste_slides_from(b"xx"), None);
@@ -187,4 +228,56 @@ fn fields_pictures_albums_and_summary() {
     b.app.make(deck(DeckCmd::Summary));
     assert_eq!(count(&mut b).0, 1, "no slide has a title");
     std::fs::remove_dir_all(d).unwrap();
+}
+
+/// Pages of a PDF go into another one opened as a drawing: the way to join them.
+#[test]
+fn pages_of_another_pdf() {
+    let d = testdir::TempDir::new("deck-pages");
+    let (a, z) = (d.join("a.pdf"), d.join("z.pdf"));
+    std::fs::write(&a, include_bytes!("../../../../pdf_import/tests/fixtures/libreoffice-draw.pdf")).unwrap();
+    std::fs::write(&z, include_bytes!("../../../../pdf_import/tests/fixtures/libreoffice-form.pdf")).unwrap();
+    let mut b = Bench::new();
+    b.app.open(a.clone());
+    b.wait();
+    b.paint();
+    let n = b.app.slides().unwrap().num();
+    let Some(WindowCommand::Files(id, FilesFor::Pages)) = b.app.make(deck(DeckCmd::Pages)) else { panic!("asks for a file") };
+    b.app.slides_files(id, FilesFor::Pages, vec![z.clone()]);
+    b.wait_for(|e| matches!(e, Event::Pages(..)));
+    b.paint();
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(RANGE), "1");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+    b.paint();
+    assert_eq!(b.app.slides().unwrap().num(), n + 1);
+    assert_eq!(b.app.slides().unwrap().picked(), [1]);
+    // Whole when saved as a drawing, with the fonts it came with.
+    let bytes = b.app.slides().unwrap().editor.as_mut().unwrap().bytes().unwrap();
+    let (odg, _) = crate::formats::for_saving(&d.join("a.odg"), &a, bytes).unwrap();
+    let back = odf::slides::to_pptx(&odg).unwrap();
+    let mut e = Editor::new(back.bytes).unwrap();
+    assert_eq!(e.num(), n + 1);
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let parts: Vec<String> = q.names().map(String::from).collect();
+    let xml: Vec<String> = parts.iter().filter(|p| p.starts_with("ppt/slides/slide") && p.ends_with(".xml")).map(|p| String::from_utf8(q.part(p).unwrap()).unwrap()).collect();
+    let pres = String::from_utf8(q.part("ppt/presentation.xml").unwrap()).unwrap();
+    assert!(xml.iter().any(|x| x.contains("Ada")), "{xml:#?}");
+    for f in xml.iter().flat_map(|x| x.split("typeface=\"").skip(1)).filter_map(|s| s.split('"').next()).filter(|f| f.contains("(PDF")) {
+        assert!(pres.contains(&format!("typeface=\"{f}\"")), "{f} is not in the file");
+    }
+    b.app.make(Action::Undo);
+    b.paint();
+    assert_eq!(b.app.slides().unwrap().num(), n);
+    // What cannot be read is said; and a dialog opened meanwhile is left alone.
+    let bad = d.join("bad.pdf");
+    std::fs::write(&bad, b"nothing").unwrap();
+    b.app.slides_files(id, FilesFor::Pages, vec![bad]);
+    b.wait_for(|e| matches!(e, Event::Pages(..)));
+    assert!(b.app.dialog.is_none() && b.app.tabs[b.app.current].note.is_some());
+    b.app.slides_files(id, FilesFor::Pages, vec![z]);
+    b.app.make(deck(DeckCmd::GoTo));
+    assert!(b.app.dialog.is_some());
+    b.wait_for(|e| matches!(e, Event::Pages(..)));
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.text(RANGE).is_empty()) && b.app.tabs[b.app.current].note.is_some());
 }

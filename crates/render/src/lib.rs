@@ -15,39 +15,21 @@ pub mod svg;
 pub mod charts;
 pub mod canvas;
 pub mod image_read;
+pub mod image_write;
+mod jpeg_turn;
+pub mod lighter;
+pub mod look;
+pub mod orientation;
+pub mod pattern;
+pub mod presets;
 pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};
 pub use fonts::{families, Face, Shape, Fonts};
-pub use canvas::{image_size, Canvas, Painter};
+pub use canvas::{image_size, Painter};
+pub use pixels::{blur, Canvas, Dash};
 pub use ooxml::theme::Color;
 use std::sync::Arc;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Dash {
-    Solid,
-    Points,
-    Dashed,
-    /// Any other: how long each dash and each gap are, in widths of the line.
-    Pattern(&'static [u8]),
-}
-impl Dash {
-    /// By its DrawingML name (`prstDash`).
-    pub fn preset(name: &str) -> Dash {
-        match name {
-            "solid" => Dash::Solid,
-            "dot" | "sysDot" => Dash::Points,
-            "lgDash" => Dash::Pattern(&[8, 3]),
-            "dashDot" => Dash::Pattern(&[4, 3, 1, 3]),
-            "lgDashDot" => Dash::Pattern(&[8, 3, 1, 3]),
-            "lgDashDotDot" => Dash::Pattern(&[8, 3, 1, 3, 1, 3]),
-            "sysDash" => Dash::Pattern(&[3, 1]),
-            "sysDashDot" => Dash::Pattern(&[3, 1, 1, 1]),
-            "sysDashDotDot" => Dash::Pattern(&[3, 1, 1, 1, 1, 1]),
-            _ => Dash::Dashed,
-        }
-    }
-}
 
 #[derive(Clone, Debug)]
 pub enum Command {
@@ -59,7 +41,8 @@ pub enum Command {
     Figure(Box<Figure>),
     /// `y` is the baseline. `rotation` in degrees, counter-clockwise.
     Text { x: f32, y: f32, size: f32, color: Color, shape: Arc<Shape>, rotation: f32 },
-    /// `clip`: left, top, right and bottom fractions.
+    /// `clip`: left, top, right and bottom fractions. One with other colours is a `Figure`:
+    /// see `look::command`.
     Image { x: f32, y: f32, w: f32, h: f32, data: Arc<Vec<u8>>, clip: [f32; 4] },
     Clip { x: f32, y: f32, w: f32, h: f32 },
     EndClip,

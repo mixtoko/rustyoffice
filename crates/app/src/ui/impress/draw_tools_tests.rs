@@ -379,9 +379,16 @@ fn place_and_size_in_the_status_bar_and_the_step_of_the_grid() {
     {
         let _inches = units::pretend(Units::Inches);
         assert_eq!(vd(&mut b).place_status(), "     X 1  Y 2 in     0,5 × 1 in");
-        assert_eq!((objects::cm(36.), objects::from_cm(0.5)), ("0,5".to_string(), 36.));
+        assert_eq!(objects::cm(36.), "0,5");
         assert!(units::label("Ancho (cm)").ends_with("(in)"));
     }
+    // A turned line measures what is seen of it, and says no turn.
+    let l = vd(&mut b).editor.as_mut().unwrap().insert_geometry(0, "x", "line", [72., 144., 36., 72.]).unwrap();
+    vd(&mut b).editor.as_mut().unwrap().rotate_shapes(0, &[(l, [72., 144., 36., 72.], 90.)]).unwrap();
+    vd(&mut b).sel = vec![l];
+    b.paint();
+    assert!(vd(&mut b).shape(l).unwrap().line);
+    assert_eq!(vd(&mut b).place_status(), "     X 1,9  Y 5,72 cm     2,54 × 1,27 cm");
     // A grid of a centimetre: what is drawn falls on it.
     b.app.open_grid_step();
     b.app.dialog.as_mut().unwrap().set(10, "1");
@@ -421,4 +428,104 @@ fn the_area_dialog_leaves_a_picture_as_it_is() {
     b.key(Key::Enter, false);
     assert!(b.app.dialog.is_none());
     assert!(slide(&mut b).contains("blipFill"));
+}
+
+#[test]
+fn arrange_offers_only_what_can_be_done() {
+    let mut b = drawing();
+    let mut off = |sel: Vec<u32>| {
+        vd(&mut b).sel = sel;
+        b.app.make(Action::Impress(super::Op::ArrangeMenu));
+        b.paint();
+        let Some(bar::Menu { what: bar::List::Options(v), .. }) = b.app.menu.take() else { panic!() };
+        v.into_iter().filter(|c| c.order.is_some() && !c.off).map(|c| c.text).collect::<Vec<_>>()
+    };
+    assert_eq!(off(vec![]), ["Curvas y puntos…"]);
+    b.paint();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    let mut off = |sel: Vec<u32>| {
+        vd(&mut b).sel = sel;
+        b.app.make(Action::Impress(super::Op::ArrangeMenu));
+        b.key(Key::Down, false);
+        let Some(bar::Menu { what: bar::List::Options(v), which, .. }) = b.app.menu.take() else { panic!() };
+        assert_eq!(which, Some(0));
+        v.into_iter().filter(|c| c.off).map(|c| c.text).collect::<Vec<_>>()
+    };
+    assert_eq!(off(vec![r]), ["Agrupar", "Desagrupar", "Entrar en el grupo", "Salir del grupo"]);
+}
+
+#[test]
+fn a_connector_is_written_on_and_the_drawing_has_a_scale() {
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (200., 150.));
+    let s = draw_stroke(&mut b, 5, (100., 300.), (200., 350.));
+    let u = |shape, position| Some(presentation::edit::Union { shape, position });
+    let c = vd(&mut b).editor.as_mut().unwrap().insertar_conector(0, (150., 150.), (150., 300.), ["none", "triangle"], [u(r, 2), u(s, 0)], Default::default()).unwrap();
+    vd(&mut b).touched();
+    b.paint();
+    vd(&mut b).sel = vec![c];
+    b.type_text("Sí");
+    b.key(Key::Esc, false);
+    b.paint();
+    let f = shape(&mut b, c);
+    assert!(f.line && f.text.is_some() && slide(&mut b).contains(">Sí<"), "written on it");
+    assert_eq!(vd(&mut b).editor.as_mut().unwrap().joins(0, c), [u(r, 2), u(s, 0)]);
+    // One click on the line only chooses it.
+    let p = pant(&mut b, (150., 200.));
+    for _ in 0..2 {
+        b.app.press(p.0, p.1, Mods::default(), 1);
+        b.app.release(p.0, p.1);
+        b.paint();
+        assert!(vd(&mut b).text.is_none() && vd(&mut b).sel == [c]);
+    }
+    // The scale is in the page dialog, and undone with it.
+    b.app.make(Action::Impress(Op::Drawing(OpD::Tool(super::super::stroke::DrawCmd::PageDialog))));
+    b.app.dialog.as_mut().unwrap().set(17, "x");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_some());
+    b.app.dialog.as_mut().unwrap().set(17, "100");
+    b.app.dialog_action(super::super::dialog::Act::Choose(18, 2));
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    b.paint();
+    vd(&mut b).sel = vec![r];
+    assert_eq!(vd(&mut b).place_status(), "     X 3,53  Y 3,53 m     3,53 × 1,76 m     1:100");
+    b.key(Key::Char('z'), true);
+    assert!(vd(&mut b).place_status().ends_with("cm"));
+}
+
+#[test]
+fn the_right_button_ungroups_only_a_group() {
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    let q = draw_stroke(&mut b, 5, (320., 100.), (400., 200.));
+    let groups = |b: &mut Bench, sel: Vec<u32>| {
+        vd(b).sel = sel;
+        b.paint();
+        let v = vd(b);
+        let s = v.shape(v.sel[0]).unwrap().bbox;
+        let (x, y) = v.to_screen(None, (s[0] + 20., s[1] + 20.));
+        b.app.right_click(x, y);
+        let Some(bar::Menu { what: bar::List::Options(v), .. }) = b.app.menu.take() else { panic!() };
+        v.into_iter().map(|c| c.text).filter(|t| t.contains("grupar")).collect::<Vec<_>>()
+    };
+    assert!(groups(&mut b, vec![r]).is_empty(), "a shape on its own");
+    assert_eq!(groups(&mut b, vec![r, q]), ["Agrupar"]);
+    b.app.make(Action::Impress(super::Op::Group));
+    let g = vd(&mut b).sel.clone();
+    assert_eq!(groups(&mut b, g), ["Desagrupar"]);
+}
+
+#[test]
+fn a_tooltip_says_its_shortcut_once() {
+    let mut b = drawing();
+    for kind in [crate::ui::menus::Kind::Impress, crate::ui::menus::Kind::Draw] {
+        for (name, _, a) in crate::ui::menus::named_orders(kind) {
+            let (tip, keys) = (crate::ui::access::tooltip(a), b.app.keys_of(a));
+            assert!(keys.is_empty() || !tip.contains(&format!("({keys})")), "{name}: {tip} ({keys})");
+        }
+    }
+    b.app.new_presentation();
+    b.paint();
+    assert_eq!((crate::ui::access::tooltip(Action::Impress(super::Op::NewSlideMenu)), b.app.keys_of(Action::Impress(super::Op::NewSlideMenu))), ("Diapositiva nueva", "Ctrl+M"));
 }

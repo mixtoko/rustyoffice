@@ -82,6 +82,54 @@ fn the_nearest_style_gives_the_colour_of_the_text() {
 }
 
 #[test]
+fn a_pattern_without_lines_goes_to_odp_as_a_picture_repeated() {
+    let shape = r#"<draw:rect svg:x="0cm" svg:y="0cm" svg:width="4cm" svg:height="4cm"/>"#;
+    let p = super::to_pptx(&deck("", "", "", shape)).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(p).unwrap();
+    let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    let (a, b) = (x.find("</a:prstGeom>").unwrap() + 13, x.find("</p:spPr>").unwrap());
+    let fill = r#"<a:pattFill prst="lgCheck"><a:fgClr><a:srgbClr val="FF0000"/></a:fgClr><a:bgClr><a:srgbClr val="0000FF"/></a:bgClr></a:pattFill>"#;
+    q.set("ppt/slides/slide1.xml", format!("{}{fill}{}", &x[..a], &x[b..]).into_bytes());
+    let r = super::from_pptx(&q.write().unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let mut o = ooxml::Package::from_bytes(r.bytes).unwrap();
+    let content = String::from_utf8(o.part("content.xml").unwrap()).unwrap();
+    assert!(content.contains("draw:fill=\"bitmap\"") && content.contains("style:repeat=\"repeat\""), "{content}");
+    assert!(o.part("Pictures/imagen1.png").unwrap().starts_with(b"\x89PNG"));
+}
+
+#[test]
+fn tab_stops_go_to_odp_and_back() {
+    // In ODF, from the margin of the paragraph; in OOXML, from the edge of the text.
+    let shape = r#"<draw:custom-shape svg:x="0cm" svg:y="0cm" svg:width="9cm" svg:height="1cm"><text:p text:style-name="T">a<text:tab/>b</text:p></draw:custom-shape>"#;
+    let style = r#"<office:automatic-styles><style:style style:name="T" style:family="paragraph"><style:paragraph-properties fo:margin-left="1cm"><style:tab-stops><style:tab-stop style:position="4cm"/><style:tab-stop style:position="7cm" style:type="right"/></style:tab-stops></style:paragraph-properties></style:style>"#;
+    let d = String::from_utf8(deck("", "", "", shape)).unwrap().replacen("<office:automatic-styles>", style, 1);
+    let p = super::to_pptx(d.as_bytes()).unwrap().bytes;
+    let x = part(&p, "ppt/slides/slide1.xml");
+    assert!(x.contains(r#"<a:tabLst><a:tab pos="1800000" algn="l"/><a:tab pos="2880000" algn="r"/></a:tabLst>"#), "{x}");
+    let o = part(&super::from_pptx(&p).unwrap().bytes, "content.xml");
+    assert!(o.contains(r#"<style:tab-stop style:position="4cm"/><style:tab-stop style:position="7cm" style:type="right"/>"#), "{o}");
+}
+
+#[test]
+fn a_mirrored_picture_stays_so() {
+    let shape = r#"<draw:frame draw:style-name="g" svg:x="0cm" svg:y="0cm" svg:width="4cm" svg:height="3cm"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</office:binary-data></draw:image></draw:frame>"#;
+    let turned = " flipH=\"1\"";
+    for (mirror, flip, back) in [("horizontal", turned, turned), ("vertical", " flipV=\"1\"", " rot=\"10800000\" flipH=\"1\""), ("horizontal vertical", " flipH=\"1\" flipV=\"1\"", " rot=\"10800000\""), ("none", "", "")] {
+        let style = format!(r#"<office:automatic-styles><style:style style:name="g" style:family="graphic"><style:graphic-properties style:mirror="{mirror}"/></style:style>"#);
+        let d = String::from_utf8(deck("", "", "", shape)).unwrap().replacen("<office:automatic-styles>", &style, 1);
+        let p = super::to_pptx(d.as_bytes()).unwrap().bytes;
+        let x = part(&p, "ppt/slides/slide1.xml");
+        assert!(x.contains(&format!("<a:xfrm{flip}><a:off")) && x.contains("<p:pic>"), "{mirror}: {x}");
+        // LibreOffice only sees the horizontal one: it is written as that and a turn.
+        let o = super::from_pptx(&p).unwrap().bytes;
+        assert!(!part(&o, "content.xml").contains("vertical\""));
+        let x = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml");
+        assert!(x.contains(&format!("<a:xfrm{back}><a:off")), "{mirror}: {x}");
+    }
+}
+
+#[test]
 fn open_paths_have_no_inside() {
     let path = |d: &str| {
         let shape = format!(r#"<draw:path svg:x="0cm" svg:y="0cm" svg:width="1cm" svg:height="1cm" svg:viewBox="0 0 10 10" svg:d="{d}"/>"#);
@@ -199,4 +247,54 @@ fn picture_bullets_both_ways() {
     assert!((99_000..=101_000).contains(&size) && x.contains("<a:buChar char=\"•\"/>"), "{x}");
     let x = part(&super::from_pptx(&pptx).unwrap().bytes, "content.xml");
     assert!(x.contains("<text:list-level-style-image text:level=\"1\" xlink:href=\"Pictures/") && x.contains("fo:width=\"0.98") && x.contains("fo:height=\"0.49"), "{x}");
+}
+
+/// Each slide keeps the format of its date, whatever that of its master.
+#[test]
+fn a_date_with_a_format_unlike_that_of_the_master() {
+    use presentation::edit::*;
+    let mut e = Editor::blank();
+    e.set_footer(&[0], &Footer { date: Some(FooterDate::Auto), ..Default::default() }, false).unwrap();
+    let b = e.bytes().unwrap();
+    for (n, style) in [(3, "Fecha3"), (13, "Hora13")] {
+        let name = "ppt/slides/slide1.xml";
+        let b = super::tests::relayout(&b, &|f, x| {
+            if f != name {
+                return x;
+            }
+            let k = x.find("type=\"datetime").unwrap();
+            let end = k + 14 + x[k + 14..].find('"').unwrap();
+            format!("{}type=\"datetime{n}{}", &x[..k], &x[end..])
+        });
+        let odp = super::from_pptx(&b).unwrap().bytes;
+        assert!(part(&odp, "content.xml").contains(&format!("presentation:source=\"current-date\" style:data-style-name=\"{style}\"")));
+        let back = super::to_pptx(&odp).unwrap().bytes;
+        assert!(part(&back, name).contains(&format!("type=\"datetime{n}\"")), "{n}");
+    }
+}
+
+/// LibreOffice shows the name of the page in the field of its title.
+#[test]
+fn the_field_of_the_title_shows_it_in_libreoffice() {
+    use presentation::edit::*;
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.new_slide(Some(1), 1).unwrap();
+    for i in 0..3 {
+        let (_, v) = e.draw(i, &mut render::Fonts::default()).unwrap();
+        let f = v.iter().find(|f| f.text.is_some()).unwrap();
+        let body = f.text.as_ref().unwrap().body;
+        let at = BodyPos::default();
+        e.write(i, f.id, body, at, at, "Same  title", &[]).unwrap();
+        if i > 0 {
+            let id = e.insert_text_box(i, [100., 300., 600., 50.]).unwrap();
+            e.insert_field(i, id, 0, at, at, TextField::Title, &[]).unwrap();
+        }
+    }
+    let odp = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let x = part(&odp, "content.xml");
+    assert!(x.contains("draw:name=\"page1\"") && x.contains("draw:name=\"Same title\"") && x.contains("draw:name=\"Same title (2)\""), "{x}");
+    // It is not a name of its own: with another title, the field follows it.
+    let mut e = Editor::new(super::to_pptx(&odp).unwrap().bytes).unwrap();
+    assert_eq!((1..3).map(|i| e.nombre_pagina(i)).collect::<Vec<_>>(), [None, None]);
 }

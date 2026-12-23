@@ -255,7 +255,7 @@ fn csv_as_workbook() {
     assert_eq!(all(&saved(&mut e, &l)), all(&l));
     let text = String::from_utf8(e.csv_bytes(&l).unwrap()).unwrap();
     assert!(text.starts_with(std::str::from_utf8(b).unwrap()), "{text}");
-    assert!(text.ends_with("\n04/03/2026;;1.247,50\n"), "{text}");
+    assert!(text.ends_with("\n04/03/2026;;1.247,50;;\n"), "{text}");
     while e.undo(&mut l, false).is_some() {}
     assert_eq!(e.csv_bytes(&l).unwrap(), b);
     // With points in the file, what is new is written with points; deleted columns go away.
@@ -610,4 +610,71 @@ fn a_number_too_big_does_not_stop_saving() {
     let b = e.bytes(&l).unwrap();
     let m = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
     assert_eq!(shown(&m), before);
+}
+
+/// Columns of a damaged file that share some: the first one has them, on opening and after saving.
+#[test]
+fn columns_over_each_other() {
+    let (mut l, mut e) = empty();
+    e.width(&mut l, 0, 0, 0, 70.).unwrap();
+    let b = e.bytes(&l).unwrap();
+    let mut q = Package::from_bytes(b).unwrap();
+    let n = q.names().find(|n| n.ends_with("sheet1.xml")).unwrap().to_string();
+    let x = String::from_utf8(q.part(&n).unwrap().to_vec()).unwrap();
+    let (i, j) = (x.find("<cols>").unwrap(), x.find("</cols>").unwrap());
+    // The second one starts before; the one in the middle has no style of its own.
+    let cols = "<cols><col min=\"4\" max=\"9\" width=\"30\" style=\"1\"/><col min=\"2\" max=\"5\" width=\"20\"/><col min=\"3\" max=\"3\" width=\"40\"/>";
+    q.set(&n, format!("{}{cols}{}", &x[..i], &x[j..]).into_bytes());
+    let looks = |l: &Workbook| (0..10).map(|c| (l.sheets[0].width.size(c), l.sheets[0].style(50, c))).collect::<Vec<_>>();
+    let (mut l, mut e) = open(&q.write().unwrap());
+    let before = looks(&l);
+    assert_eq!(before[1..9].iter().map(|x| x.0).collect::<Vec<_>>(), [140., 140., 140., 140., 210., 210., 210., 210.]);
+    assert_eq!(before[1..9].iter().map(|x| x.1).collect::<Vec<_>>(), [0, 0, 0, 0, 1, 1, 1, 1]);
+    e.width(&mut l, 0, 12, 12, 70.).unwrap();
+    assert_eq!(looks(&open(&e.bytes(&l).unwrap()).0), before);
+}
+
+/// Letters that make a row or a column grow, undone, leave them as they were: also in the file.
+#[test]
+fn undoing_gives_back_heights_and_widths() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "123456"), ("A3", "7")]);
+    let sizes = |l: &Workbook| (l.sheets[0].height.size(0).round(), l.sheets[0].height.size(2).round(), l.sheets[0].width.size(0).round());
+    let usual = sizes(&l);
+    let col = Range { f0: 0, c0: 0, f1: crate::MAX_ROWS - 1, c1: 0 };
+    for r in [Range::single(0, 0), col] {
+        e.style(&mut l, 0, r, &|_, _| vec![Restyle::Size(40.)]).unwrap();
+        e.grow_widths(&mut l, 0, &[(0, 0, 300.)]).unwrap();
+        let big = sizes(&l);
+        assert!(big.0 > usual.0 * 2. && big.2 > usual.2 && (r.f1 == 0 || big.1 > usual.1 * 2.), "{big:?}");
+        assert_eq!(sizes(&open(&e.bytes(&l).unwrap()).0), big);
+        assert!(e.undo(&mut l, false).is_some());
+        assert_eq!(sizes(&l), usual);
+        let after = e.bytes(&l).unwrap();
+        assert_eq!(sizes(&open(&after).0), usual);
+        let part = |b: &[u8]| Package::from_bytes(b.to_vec()).unwrap().part("xl/worksheets/sheet1.xml").unwrap();
+        let x = String::from_utf8(part(&after)).unwrap();
+        assert!(!x.contains("<col") && !x.contains(" ht="), "{x}");
+        assert!(e.undo(&mut l, true).is_some());
+        assert_eq!(sizes(&l), big);
+        e.undo(&mut l, false);
+    }
+}
+
+/// The file opens on the sheet that was in front, and only that one is selected.
+#[test]
+fn it_opens_on_the_sheet_that_was_in_front() {
+    let (mut l, mut e) = empty();
+    e.add_sheet(&mut l, 1).unwrap();
+    e.undo(&mut l, false);
+    assert_eq!(e.undo(&mut l, true).map(|x| x.0), Some(1));
+    for i in [1, 0, 1] {
+        l.active = i;
+        let b = e.bytes(&l).unwrap();
+        assert_eq!(open(&b).0.active, i);
+        let mut q = Package::from_bytes(b).unwrap();
+        let parts: Vec<String> = q.names().filter(|n| n.starts_with("xl/worksheets/sheet")).map(|n| n.to_string()).collect();
+        let selected: Vec<bool> = parts.iter().map(|p| String::from_utf8(q.part(p).unwrap()).unwrap().contains("tabSelected=\"1\"")).collect();
+        assert_eq!(selected.iter().filter(|x| **x).count(), 1, "{selected:?}");
+    }
 }
