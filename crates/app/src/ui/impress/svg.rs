@@ -1,5 +1,6 @@
 //! One laid-out page as SVG, for RustyDraw's export. Text stays text (with the font name, not
 //! the glyphs), images go inside as data URIs, and fills, gradients, strokes and clips are kept.
+use pdf::curves::Piece;
 use render::figure::{Figure, Paint};
 use render::look::{adjusted, Budget};
 use render::{Command, Dash};
@@ -64,9 +65,14 @@ fn mime(b: &[u8]) -> &'static str {
 fn path(f: &Figure) -> String {
     let mut d = String::new();
     for (c, closed) in &f.contours {
-        for (k, p) in c.iter().enumerate() {
-            let _ = write!(d, "{}{} {} ", if k == 0 { "M" } else { "L" }, n(p.0), n(p.1));
-        }
+        let Some(p) = c.first() else { continue };
+        let _ = write!(d, "M{} {} ", n(p.0), n(p.1));
+        pdf::curves::trace(c, |p| {
+            let _ = match p {
+                Piece::Line(p) => write!(d, "L{} {} ", n(p.0), n(p.1)),
+                Piece::Curve(a, b, p) => write!(d, "C{} {} {} {} {} {} ", n(a.0), n(a.1), n(b.0), n(b.1), n(p.0), n(p.1)),
+            };
+        });
         if *closed {
             d.push_str("Z ");
         }

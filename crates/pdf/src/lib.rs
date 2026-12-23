@@ -1,5 +1,6 @@
 //! Writes already laid-out pages into a PDF with text that can be searched and copied.
 mod archive;
+pub mod curves;
 mod options;
 mod view;
 pub use view::{Arrangement, Panel, View, Zoom};
@@ -72,6 +73,22 @@ fn digits(s: &mut String, v: &[f32]) {
         digit(s, *x);
         s.push(' ');
     }
+}
+/// The way along some points, with y downwards from `h`.
+fn outline(s: &mut String, v: &[(f32, f32)], h: f32) {
+    let Some(q) = v.first() else { return };
+    digits(s, &[q.0, h - q.1]);
+    s.push_str("m ");
+    curves::trace(v, |p| match p {
+        curves::Piece::Line(q) => {
+            digits(s, &[q.0, h - q.1]);
+            s.push_str("l ");
+        }
+        curves::Piece::Curve(a, b, q) => {
+            digits(s, &[a.0, h - a.1, b.0, h - b.1, q.0, h - q.1]);
+            s.push_str("c ");
+        }
+    });
 }
 fn compressed(b: &[u8]) -> Vec<u8> {
     let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
@@ -420,10 +437,7 @@ impl State<'_> {
                 }
                 Command::Polygon { points, color } if points.len() > 2 => {
                     fill(&mut s, &mut col, *color);
-                    for (i, q) in points.iter().enumerate() {
-                        digits(&mut s, &[q.0, h - q.1]);
-                        s.push_str(if i == 0 { "m " } else { "l " });
-                    }
+                    outline(&mut s, points, h);
                     s += "h f\n";
                 }
                 Command::Polygon { .. } => {}
@@ -549,17 +563,6 @@ impl State<'_> {
     }
     #[allow(clippy::too_many_arguments)]
     fn figure(&mut self, s: &mut String, g: &Figure, h: f32, overlays: &mut BTreeMap<u32, f32>, drawings: &mut BTreeMap<usize, ()>, shadows: &mut Vec<usize>) {
-        let path = |s: &mut String| {
-            for (v, closes) in &g.contours {
-                for (i, q) in v.iter().enumerate() {
-                    digits(s, &[q.0, h - q.1]);
-                    s.push_str(if i == 0 { "m " } else { "l " });
-                }
-                if *closes {
-                    s.push_str("h ");
-                }
-            }
-        };
         let mut overlay = |s: &mut String, a: f32| {
             let k = (a.clamp(0., 1.) * 100.).round() as u32;
             if k < 100 {
@@ -567,8 +570,15 @@ impl State<'_> {
                 let _ = write!(s, "/V{k} gs ");
             }
         };
-        if g.contours.iter().all(|c| c.0.len() < 2) {
+        if g.contours.iter().all(|c| c.0.len() < 2) || g.fill.is_none() && g.stroke.is_none() {
             return;
+        }
+        let mut path = String::new();
+        for (v, closes) in &g.contours {
+            outline(&mut path, v, h);
+            if *closes {
+                path.push_str("h ");
+            }
         }
         match &g.fill {
             None => {}
@@ -577,12 +587,12 @@ impl State<'_> {
                 overlay(s, *a);
                 paint_at(s, *c, false, self.w.grey);
                 s.push(' ');
-                path(s);
+                s.push_str(&path);
                 s.push_str("f* Q\n");
             }
             Some(p @ (Paint::Linear { stops, .. } | Paint::Radial { stops, .. })) if !stops.is_empty() => {
                 s.push_str("q ");
-                path(s);
+                s.push_str(&path);
                 s.push_str("W* n ");
                 // If the opacity changes, one band with its own opacity per slice.
                 let same = stops.iter().all(|q| q.2 == stops[0].2);
@@ -618,12 +628,12 @@ impl State<'_> {
                 let e = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
                 let (o, x, y) = (e(0., 1.), e(1., 1.), e(0., 0.));
                 s.push_str("q ");
-                path(s);
+                s.push_str(&path);
                 let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
             }
             Some(Paint::Rectangular { m, focus, stops }) if !stops.is_empty() => {
                 s.push_str("q ");
-                path(s);
+                s.push_str(&path);
                 s.push_str("W* n ");
                 let space = if self.w.grey { "DeviceGray" } else { "DeviceRGB" };
                 if focus[2] > focus[0] && focus[3] > focus[1] {
@@ -666,7 +676,7 @@ impl State<'_> {
                     let (o, x, y) = (e(ox, oy + ky), e(ox + kx, oy + ky), e(ox, oy));
                     s.push_str("q ");
                     overlay(s, *alpha);
-                    path(s);
+                    s.push_str(&path);
                     let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
                 }
             }
@@ -690,7 +700,7 @@ impl State<'_> {
             }
             paint_at(s, t.color, true, self.w.grey);
             let _ = write!(s, " {} w {rule}", n(g2));
-            path(s);
+            s.push_str(&path);
             s.push_str("S Q\n");
         }
     }

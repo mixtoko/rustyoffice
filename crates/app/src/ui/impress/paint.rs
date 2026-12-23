@@ -139,8 +139,6 @@ impl SlidesView {
         let ke = s.k * e;
         let (x0, y0, w, h) = (s.ox * e, s.oy * e, sw * ke, sh * ke);
         l.overlay(x0 + 2. * e, y0 + 3. * e, w, h, 0, 0.2);
-        l.push_clip(x0, y0, w, h);
-        l.rect(x0, y0, w, h, 0xFFFFFF);
         let page_idx = match &self.sheet {
             Some(hj) => Some(hj.page.clone()),
             None => {
@@ -150,13 +148,16 @@ impl SlidesView {
             }
         };
         let Some(page_idx) = page_idx else {
-            l.pop_clip();
+            l.rect(x0, y0, w, h, 0xFFFFFF);
             return;
         };
         let d = match self.gesture {
             Gesture::Move { d, .. } if d != (0., 0.) => d,
             _ => (0., 0.),
         };
+        self.paint_beside(l, painter, &page_idx, d, (ke, x0, y0));
+        l.push_clip(x0, y0, w, h);
+        l.rect(x0, y0, w, h, 0xFFFFFF);
         let mut moved: Vec<(usize, usize)> = if d != (0., 0.) { self.shapes().iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.commands).collect() } else { vec![] };
         moved.light_sort();
         let cmds = &page_idx.commands;
@@ -201,6 +202,26 @@ impl SlidesView {
             }
         }
         l.pop_clip();
+    }
+    /// What sticks out of the slide, or was left beside it, before the slide covers its part.
+    fn paint_beside(&self, l: &mut Canvas, painter: &mut Painter, page: &Page, d: (f32, f32), (ke, x0, y0): (f32, f32, f32)) {
+        // While a group is being edited the rest is shown faded, and only on the slide.
+        if self.group_range().is_some() {
+            return;
+        }
+        let (sw, sh) = self.sizes();
+        for fv in self.shapes() {
+            let d = if self.sel.contains(&fv.id) { d } else { (0., 0.) };
+            let [x, y, w, h] = fv.bbox;
+            let out = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().any(|p| {
+                let p = if fv.rotation != 0. { rotate(*p, fv, fv.rotation) } else { *p };
+                let (x, y) = (p.0 + d.0, p.1 + d.1);
+                x < 0. || y < 0. || x > sw || y > sh
+            });
+            if let Some(cmds) = page.commands.get(fv.commands.0..fv.commands.1).filter(|_| out) {
+                painter.paint(l, cmds, ke, x0 + d.0 * ke, y0 + d.1 * ke);
+            }
+        }
     }
     /// From the slide to the screen, with the shape's rotation.
     pub(in crate::ui) fn to_screen(&self, fv: Option<&ShapeView>, p: (f32, f32)) -> (f32, f32) {
@@ -603,6 +624,32 @@ fn covered(v: &[ShapeView]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::tests::Bench;
+
+    #[test]
+    fn what_is_beside_the_page_is_seen() {
+        let mut b = Bench::new();
+        b.app.new_drawing();
+        b.paint();
+        let (w, h) = (1180usize, 800usize);
+        let at = |b: &mut Bench, p: (f32, f32)| {
+            let mut px = vec![0u32; w * h];
+            b.app.paint(&mut px, w, h, 1.);
+            let (x, y) = b.app.slides().unwrap().to_screen(None, p);
+            px[y as usize * w + x as usize] & 0xFFFFFF
+        };
+        let empty = at(&mut b, (-6., 100.));
+        b.app.with_slides(|v, _| v.editor.as_mut().unwrap().insert_geometry(0, "x", "rect", [-60., 60., 90., 80.]).map(|_| ()));
+        b.app.slides().unwrap().sel.clear();
+        let (out, inside) = (at(&mut b, (-6., 100.)), at(&mut b, (10., 100.)));
+        assert_ne!(out, empty);
+        assert_eq!(out, inside);
+        // And goes along when it is moved.
+        let v = b.app.slides().unwrap();
+        v.sel = vec![v.shapes()[0].id];
+        v.gesture = Gesture::Move { from: (0., 0.), d: (300., 0.), shift: false, write: None };
+        assert_eq!(at(&mut b, (-6., 100.)), empty);
+    }
     #[test]
     fn prompts_do_not_show_through_what_covers_them() {
         let f = |bbox, line| ShapeView { bbox, line, ..Default::default() };

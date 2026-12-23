@@ -75,6 +75,8 @@ pub enum FilesFor {
     Link,
     /// A document to bring styles from.
     Styles,
+    /// A document to put inside this one.
+    Object,
 }
 
 /// `1-3, 5` as positions from 0, in the order written. `None` if it is not understood.
@@ -316,13 +318,16 @@ impl App {
         if what == FilesFor::Link && self.slides().is_none() {
             return files.into_iter().next().map_or((), |f| self.give_dialog(id, Box::new(f)));
         }
+        if what == FilesFor::Object {
+            return files.first().map_or((), |f| self.object_from_file(f));
+        }
         if self.slides().is_none() || files.is_empty() {
             return;
         }
         match what {
             FilesFor::Sheets => {}
             FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
-            FilesFor::Styles => {}
+            FilesFor::Styles | FilesFor::Object => {}
             FilesFor::Slides => self.open_import(&files[0]),
             FilesFor::Pages => self.read_pages(id, files.into_iter().next().unwrap_or_default()),
             FilesFor::Design => self.design_from(&files[0]),

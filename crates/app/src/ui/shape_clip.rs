@@ -39,6 +39,18 @@ fn loose(b: &[u8]) -> Option<LooseShape> {
     shape.is_sound().then_some(shape)
 }
 
+/// A shape of a sheet as the programs of the suite give it to each other.
+pub(super) fn shared(s: LooseShape) -> SheetShape {
+    let (mut pictures, mut links) = (vec![], vec![]);
+    for (id, r) in s.references {
+        match r {
+            Reference::Picture(ext, b) => pictures.push((id, ext, b)),
+            Reference::Link(to) => links.push((id, to)),
+        }
+    }
+    SheetShape { xml: s.xml, pictures, links, size: (s.size.0 as f32 * 0.75, s.size.1 as f32 * 0.75) }
+}
+
 impl App {
     /// The object `k` of the sheet in view, which is neither a picture nor a chart. False if it
     /// cannot be copied, or not whole when it is going to be `cut`; then it is said.
@@ -61,15 +73,8 @@ impl App {
         let picture = Picture { commands, area: [-edge, -edge, w + 2. * edge, high + 2. * edge], ppi: 96. };
         let shape = p.editor.as_mut().and_then(|e| {
             let s = e.loose_shape(&v.workbook, i, k)?;
-            let (mut pictures, mut links) = (vec![], vec![]);
-            for (id, r) in s.references {
-                match r {
-                    Reference::Picture(ext, b) => pictures.push((id, ext, b)),
-                    Reference::Link(to) => links.push((id, to)),
-                }
-            }
             let theme = e.theme_part();
-            SheetShape { xml: s.xml, pictures, links, size: (s.size.0 as f32 * 0.75, s.size.1 as f32 * 0.75) }.bytes(theme.as_deref())
+            shared(s).bytes(theme.as_deref())
         });
         match shape {
             Some(shape) => self.offer(ShapeOut { shape, picture }),

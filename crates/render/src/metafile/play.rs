@@ -579,6 +579,14 @@ impl<'f> Player<'f> {
         let stretch = if font.width > 0. && usual > 0. { (font.width * sx / usual).clamp(0.05, 20.) } else { 1. };
         let stretch = if (stretch - 1.).abs() < 0.08 { 1. } else { stretch };
         let steps: Option<Vec<f64>> = advance.map(|v| v.iter().map(|d| d.abs() * sx).collect());
+        let stretch = match &steps {
+            // A drawing made narrower than it was: its letters too, instead of one over another.
+            Some(s) if font.width == 0. && sx < sy * 0.9 && t.len() < MAX_LETTERS => {
+                let (given, own) = (s.iter().sum::<f64>(), self.fonts.shape_text(&face, t).width as f64 * em);
+                if given > 0. && given < own * 0.85 { (given / own).max(0.05) } else { stretch }
+            }
+            _ => stretch,
+        };
         let back = self.dc.opaque.then_some(self.dc.back_color);
         let o = apply(&m, at);
         let width = self.letters(t, &font, &face, em, o, (angle, stretch), steps.as_deref(), align, (color, 1.), back);

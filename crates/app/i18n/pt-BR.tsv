@@ -1281,6 +1281,29 @@ Centrado a lo ancho	Centralizado na largura
 Girado a la derecha	Girado para a direita
 Girado a la izquierda	Girado para a esquerda
 el tiempo tiene que ser un número de segundos	o tempo precisa ser um número de segundos
+Abrir el objeto	Abrir o objeto
+Desde un archivo…	De um arquivo…
+El documento no trae lo que tiene dentro el objeto	O documento não inclui o conteúdo do objeto
+el documento que lo contiene ya no está abierto	o documento que o contém não está mais aberto
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	O documento que o contém não está mais aberto: salve-o em outro arquivo
+el objeto es demasiado grande	o objeto é grande demais
+el objeto ya no está en el documento	o objeto não está mais no documento
+Elige antes un objeto pulsando en él	Escolha antes um objeto clicando nele
+Este objeto es de otro programa: {}	Este objeto é de outro programa: {}
+Este objeto es un enlace a otro archivo: {}	Este objeto é um link para outro arquivo: {}
+Este objeto lleva dentro un archivo: {}	Este objeto contém um arquivo: {}
+Guardado en el documento que lo contiene	Salvo no documento que o contém
+Guardar una copia del objeto…	Salvar uma cópia do objeto…
+No se ha podido poner en el documento lo que has guardado del objeto	Não foi possível colocar no documento o que você salvou no objeto
+No se puede abrir: {}	Não é possível abrir: {}
+no se puede poner un archivo con contraseña o de otro formato	não é possível colocar um arquivo com senha ou de outro formato
+Objeto	Objeto
+objeto::Presentación	Apresentação
+Objeto actualizado	Objeto atualizado
+Objeto de {}	Objeto de {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	O RustyOffice não abre nem executa o que ele contém. Você pode salvar uma cópia e abri-la com o programa dele, se confia em quem enviou o documento.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Você vê a última imagem que foi salva dele. O RustyOffice não segue o link.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	só é possível inserir textos, planilhas, apresentações e desenhos
 Fuente de párrafo predeterminada	Fonte de parágrafo padrão
 Contenido del marco	Conteúdo do quadro
 Título de índice	Título do sumário
@@ -1297,3 +1320,16 @@ Puntero del ratón	Ponteiro do mouse
 Se ve al moverlo	Visível ao mover
 Se ve siempre	Sempre visível
 No se ve	Invisível
+Imagen de la diapositiva	Imagem do slide
+Organizar los objetos	Organizar os objetos
+Ajustar a la celda	Ajustar à célula
+Al cambiar las celdas	Quando as células mudam
+Algunos objetos no se pueden copiar	Alguns objetos não podem ser copiados
+Arrastra un recuadro para elegir objetos. Esc para terminar	Arraste uma caixa para escolher objetos. Esc para terminar
+Elige antes dos objetos o más	Escolha antes dois ou mais objetos
+Elige antes tres objetos o más	Escolha antes três ou mais objetos
+Mover con las celdas sin cambiar de tamaño	Mover com as células sem mudar de tamanho
+Mover y cambiar de tamaño con las celdas	Mover e mudar de tamanho com as células
+No mover ni cambiar con las celdas	Não mover nem mudar com as células
+Posición y tamaño…	Posição e tamanho…
+Seleccionar objetos	Selecionar objetos

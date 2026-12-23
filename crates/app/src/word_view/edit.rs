@@ -235,10 +235,10 @@ impl WordView {
         if !self.editing.as_ref().is_some_and(|e| e.ed.in_story(s.p)) {
             return self.pos_in(s, self.pages_of(s.p));
         }
-        // A header appears on many pages: look first on the cursor's page.
+        // A header is whole on many pages: that of the cursor or, if it is not there, the next one.
         let n = self.pages.len();
-        let from = self.sel.map_or(0, |x| x.1.page_idx.min(n.saturating_sub(1)));
-        self.pos_in(s, (from..n).chain(0..from))
+        let from = self.sel.map(|x| x.1.page_idx).or(self.editing.as_ref().map(|e| e.near)).map_or(0, |i| i.min(n.saturating_sub(1)));
+        (from..n).chain(0..from).find_map(|i| self.pos_in(s, std::iter::once(i)))
     }
     fn pos_in(&self, s: TextPos, pages: impl Iterator<Item = usize>) -> Option<Pos> {
         let mut best: Option<(u32, Pos)> = None;

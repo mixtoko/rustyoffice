@@ -20,6 +20,12 @@ impl App {
             self.open_all_templates();
             return true;
         }
+        if crate::embedded::is_message(path) {
+            if let Some(p) = crate::embedded::returned(path) {
+                self.object_returned(p);
+            }
+            return true;
+        }
         let own = self.suite.component;
         if own == Component::Office {
             return false;

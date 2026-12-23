@@ -768,11 +768,7 @@ impl Engine<'_> {
                     Some(e) if e.target == *d && (e.bbox[0] + e.bbox[2] - x).abs() < 1. => e.bbox[2] = x + w - e.bbox[0],
                     _ => {
                         l.d.comments.push(PageLink { bbox: [x, 0., w, height], target: d.clone() });
-                        for i in d.split(' ').filter_map(|i| i.parse::<usize>().ok()) {
-                            if let Some(c) = self.doc.comments.get(i).filter(|_| !l.d.balloons.iter().any(|g| g.comment == i)) {
-                                l.d.balloons.push(Balloon { x, y: 0., h: height, comment: i, data: Arc::new(c.clone()) });
-                            }
-                        }
+                        self.balloons(&mut l.d.balloons, d, x, height);
                     }
                 }
             }
@@ -810,6 +806,9 @@ impl Engine<'_> {
                 });
             }
         }
+        if let Some(d) = p.end.comment.as_ref().filter(|_| first_line) {
+            self.balloons(&mut l.d.balloons, d, begin, height);
+        }
         if changed || p.mark_revision.is_some() && self.doc.show_changes && last {
             // Bar in the margin, like in LibreOffice.
             let x = if pr.rtl { col_width + 10. } else { -10. };
@@ -825,6 +824,15 @@ impl Engine<'_> {
             };
         }
         (l, j)
+    }
+
+    /// The comments that start there, for the margin.
+    pub(crate) fn balloons(&self, v: &mut Vec<Balloon>, ids: &str, x: f32, h: f32) {
+        for i in ids.split(' ').filter_map(|i| i.parse::<usize>().ok()) {
+            if let Some(c) = self.doc.comments.get(i).filter(|_| !v.iter().any(|g| g.comment == i)) {
+                v.push(Balloon { x, y: 0., h, comment: i, data: Arc::new(c.clone()) });
+            }
+        }
     }
 
     /// Colour of the author of a change, if they are shown.

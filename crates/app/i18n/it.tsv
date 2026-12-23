@@ -4315,6 +4315,29 @@ Reflejo	Riflesso
 Resplandor	Alone
 Pasar sola a los segundos:	Avanza da sola dopo (secondi):
 el tiempo tiene que ser un número de segundos	il tempo deve essere un numero di secondi
+Abrir el objeto	Apri l'oggetto
+Desde un archivo…	Da un file…
+El documento no trae lo que tiene dentro el objeto	Il documento non include il contenuto dell'oggetto
+el documento que lo contiene ya no está abierto	il documento che lo contiene non è più aperto
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Il documento che lo contiene non è più aperto: salvalo in un altro file
+el objeto es demasiado grande	l'oggetto è troppo grande
+el objeto ya no está en el documento	l'oggetto non è più nel documento
+Elige antes un objeto pulsando en él	Seleziona prima un oggetto facendo clic su di esso
+Este objeto es de otro programa: {}	Questo oggetto è di un altro programma: {}
+Este objeto es un enlace a otro archivo: {}	Questo oggetto è un collegamento a un altro file: {}
+Este objeto lleva dentro un archivo: {}	Questo oggetto contiene un file: {}
+Guardado en el documento que lo contiene	Salvato nel documento che lo contiene
+Guardar una copia del objeto…	Salva una copia dell'oggetto…
+No se ha podido poner en el documento lo que has guardado del objeto	Non è stato possibile rimettere nel documento ciò che hai salvato nell'oggetto
+No se puede abrir: {}	Impossibile aprire: {}
+no se puede poner un archivo con contraseña o de otro formato	non si può inserire un file con password o di un altro formato
+Objeto	Oggetto
+objeto::Presentación	Presentazione
+Objeto actualizado	Oggetto aggiornato
+Objeto de {}	Oggetto di {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice non apre né esegue ciò che contiene. Puoi salvarne una copia e aprirla con il suo programma, se ti fidi di chi ti ha mandato il documento.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Si vede l'ultima immagine che ne è stata salvata. RustyOffice non lo segue.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	si possono inserire solo testi, fogli di calcolo, presentazioni e disegni
 Título 1	Titolo 1
 Título 2	Titolo 2
 Título 3	Titolo 3
@@ -4402,3 +4425,20 @@ Puntero del ratón	Puntatore del mouse
 Se ve al moverlo	Visibile quando si muove
 Se ve siempre	Sempre visibile
 No se ve	Non visibile
+Subtítulo	Sottotitolo
+Contenido izquierdo	Contenuto a sinistra
+Contenido derecho	Contenuto a destra
+Imagen de la diapositiva	Immagine della diapositiva
+Título y contenido	Titolo e contenuto
+Organizar los objetos	Disponi gli oggetti
+Ajustar a la celda	Adatta alla cella
+Al cambiar las celdas	Quando le celle cambiano
+Algunos objetos no se pueden copiar	Alcuni oggetti non si possono copiare
+Arrastra un recuadro para elegir objetos. Esc para terminar	Trascina un riquadro per scegliere gli oggetti. Esc per finire
+Elige antes dos objetos o más	Scegli prima due o più oggetti
+Elige antes tres objetos o más	Scegli prima tre o più oggetti
+Mover con las celdas sin cambiar de tamaño	Sposta con le celle senza ridimensionare
+Mover y cambiar de tamaño con las celdas	Sposta e ridimensiona con le celle
+No mover ni cambiar con las celdas	Non spostare né ridimensionare con le celle
+Posición y tamaño…	Posizione e dimensione…
+Seleccionar objetos	Seleziona oggetti

@@ -1432,6 +1432,9 @@ impl Editor {
                     self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
                 }
             }
+            if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
+                self.free_objects(l, i, |_| true)?;
+            }
             let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
             let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
             self.package.set(&self.parts[i].clone(), n.into_bytes());

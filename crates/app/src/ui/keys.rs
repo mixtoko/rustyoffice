@@ -464,7 +464,7 @@ impl App {
     }
     /// The one a menu entry shows: the real one, whatever it was written with.
     pub(super) fn shown_keys(&self, a: Option<Action>, written: &'static str) -> &'static str {
-        let Some(a) = a else { return written };
+        let Some(a) = a.map(objects::shares_key) else { return written };
         match self.keys_of(a) {
             // Another action took it in this language, or the user did.
             "" if self.shortcuts().find(|e| e.1 == written).is_some_and(|e| e.2 != ELSEWHERE && e.2 != a) => "",

@@ -345,7 +345,7 @@ fn chart_is_created_moved_and_removed() {
     let a = bbox(&mut b).unwrap();
     let v = b.app.sheet_view().unwrap();
     assert_eq!(v.selected, Some(0));
-    let (c, _) = v.drag_object(0, false, (0., 0.)).unwrap();
+    let c = v.object_box(0).unwrap();
     let (x, y) = (c[0] + 60., c[1] + 60.);
     b.app.press(x, y, Mods::default(), 1);
     b.app.move_to(x + 40., y + 30.);

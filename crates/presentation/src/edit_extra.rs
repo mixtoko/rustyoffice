@@ -200,6 +200,7 @@ impl Editor {
                     "pic" => "Imagen",
                     _ => "Contenido",
                 };
+                let name = crate::own_name(name);
                 let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
                 let kind = if tp == "obj" { String::new() } else { format!(" type=\"{tp}\"") };
                 let body = if matches!(tp.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { format!("<{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p><{pa}:endParaRPr lang=\"{lang}\"/></{pa}:p></{pp}:txBody>") };

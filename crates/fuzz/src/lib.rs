@@ -124,6 +124,10 @@ mod tests {
         quick(Target::Binary, 200);
     }
     #[test]
+    fn embedded() {
+        quick(Target::Embedded, 200);
+    }
+    #[test]
     fn metafile() {
         quick(Target::Metafile, 300);
     }
