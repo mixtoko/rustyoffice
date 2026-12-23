@@ -520,6 +520,12 @@ impl SlidesView {
         let e = self.editor.as_mut().ok_or("no hay cambios")?;
         catch_unwind(AssertUnwindSafe(|| e.bytes())).unwrap_or_else(|_| Err("hay algo en la presentación que no se puede guardar".into()))
     }
+    /// The same with what is being typed, whose text box or notes stay open as they were.
+    pub(super) fn bytes_while_typing(&mut self) -> Result<Vec<u8>, String> {
+        self.sync_notes();
+        let e = self.editor.as_mut().ok_or("no hay cambios")?;
+        catch_unwind(AssertUnwindSafe(|| e.bytes())).unwrap_or_else(|_| Err("hay algo en la presentación que no se puede guardar".into()))
+    }
     pub(super) fn leave_text(&mut self) {
         self.text = None;
         if let Some(e) = &mut self.editor {
