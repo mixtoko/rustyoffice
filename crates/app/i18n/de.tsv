@@ -4137,6 +4137,29 @@ Copiar la dirección del enlace	Linkadresse kopieren
 Insertar leyenda…	Beschriftung einfügen…
 Color de fondo de la celda…	Hintergrundfarbe der Zelle…
 Sombreado: otro color…	Schattierung: andere Farbe…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Ziehen Sie es an seinen Platz und klicken Sie daneben, um es zu benutzen
+Barra de desplazamiento	Bildlaufleiste
+Botón de opción	Optionsfeld
+Casilla de verificación	Kontrollkästchen
+Celda vinculada	Verknüpfte Zelle
+Celdas de la lista	Zellen der Liste
+Control de número	Drehfeld
+Cuadro de grupo	Gruppenfeld
+Cuadro de lista	Listenfeld
+Editar el control	Steuerelement bearbeiten
+Editar el control…	Steuerelement bearbeiten…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	In dieser Liste sind mehrere wählbar, und RustyOffice kann das noch nicht ändern
+Incremento	Schrittweite
+Incremento por página	Schrittweite pro Seite
+La celda dice VERDADERO o FALSO.	Die Zelle zeigt WAHR oder FALSCH.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	Die Zelle zeigt, welches der Gruppe gewählt ist: 1, 2, 3…
+La celda dice el número.	Die Zelle zeigt die Zahl.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	Die Zelle zeigt, welche Zeile der Liste gewählt ist: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	Die Liste ist leer: Ihre Zellen wählen Sie unter Steuerelement bearbeiten
+Opción	Option
+Usar los controles con el teclado	Steuerelemente mit der Tastatur bedienen
+vacía: ninguna	leer: keine
+Insertar control	Steuerelement einfügen
 1 imagen	1 Bild
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Jeder kann die Kopie lesen. Ein PDF wird beim Exportieren im Reiter Sicherheit mit einem eigenen Passwort geschützt.
 Cualquiera podrá leerlos.	Jeder kann sie lesen.

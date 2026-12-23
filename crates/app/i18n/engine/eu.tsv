@@ -1035,6 +1035,12 @@ algunas transiciones se cambian por un fundido	trantsizio batzuen ordez iraungit
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	efektu batzuk galtzen dira (islak, erliebeak, barruko itzalak edo bi tonuko irudiak)
 las líneas diagonales de las celdas se pierden	gelaxken lerro diagonalak galtzen dira
 hay imágenes que no se muestran: entre todas ocupan demasiado	irudi batzuk ez dira erakusten: denen artean gehiegi hartzen dute
+El mínimo es mayor que el máximo	Minimoa maximoa baino handiagoa da
+Los controles de esta hoja no se pueden cambiar aquí	Orri honetako kontrolak ezin dira hemen aldatu
+No se puede poner ese control	Kontrol hori ezin da jarri
+Un CSV no guarda controles: guárdalo como Excel u ODS	CSV batek ez ditu kontrolak gordetzen: gorde Excel edo ODS gisa
+ese control ya no está	kontrol hori ez dago jada
+La hoja tiene controles que RustyOffice no sabe mover	Orriak RustyOfficek mugitzen ez dakien kontrolak ditu
 las animaciones no se leen	animazioak ez dira irakurtzen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	esteken ekintza batzuk galtzen dira (sagua gainetik pasatzean, makroak, programak edo aurkezpen pertsonalizatuak)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Gelaxken ereduak eta gradienteak kolore lau gisa gordetzen dira ODSn.

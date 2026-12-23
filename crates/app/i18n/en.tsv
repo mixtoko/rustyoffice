@@ -4137,6 +4137,29 @@ Copiar la dirección del enlace	Copy Link Address
 Insertar leyenda…	Insert Caption…
 Color de fondo de la celda…	Cell Background Colour…
 Sombreado: otro color…	Shading: other colour…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Drag it into place, and click outside it to start using it
+Barra de desplazamiento	Scroll bar
+Botón de opción	Option button
+Casilla de verificación	Check box
+Celda vinculada	Linked cell
+Celdas de la lista	Cells of the list
+Control de número	Spin button
+Cuadro de grupo	Group box
+Cuadro de lista	List box
+Editar el control	Edit the Control
+Editar el control…	Edit the Control…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Several can be chosen in this list, and RustyOffice cannot change them yet
+Incremento	Step
+Incremento por página	Page step
+La celda dice VERDADERO o FALSO.	The cell says TRUE or FALSE.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	The cell says which one of its group is chosen: 1, 2, 3…
+La celda dice el número.	The cell says the number.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	The cell says which line of the list is chosen: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	The list is empty: its cells are chosen in Edit the Control
+Opción	Option
+Usar los controles con el teclado	Use the Controls with the Keyboard
+vacía: ninguna	empty: none
+Insertar control	Insert Control
 1 imagen	1 picture
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Anyone will be able to read the copy. A PDF is protected with a password of its own in the Security tab when it is exported.
 Cualquiera podrá leerlos.	Anyone will be able to read them.

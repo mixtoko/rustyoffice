@@ -579,7 +579,7 @@ impl ReadState<'_> {
                             b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
                                 | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
-                                | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
+                                | b"extLst" | b"oleObjects" | b"controls" | b"dimension" | b"AlternateContent"
                         ) {
                             l.text_until_end()?;
                             continue;
@@ -742,6 +742,8 @@ impl ReadState<'_> {
                             }
                             b"oleObjects" => h.warnings.push("controles u objetos incrustados no visibles".into()),
                             b"controls" => controls = Some(n),
+                            // As Excel wraps them.
+                            b"AlternateContent" if n.find("controls").is_some() => controls = Some(n),
                             b"legacyDrawing" => notes = n.rel("id").map(String::from),
                             _ => {}
                         }

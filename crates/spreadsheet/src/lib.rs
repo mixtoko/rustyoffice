@@ -8,6 +8,8 @@ pub mod pages;
 pub mod header_footer;
 pub mod logos;
 pub mod controls;
+mod controls_edit;
+mod controls_move;
 pub mod catalog;
 mod help;
 pub mod wizard;

@@ -1055,6 +1055,12 @@ algunas transiciones se cambian por un fundido	certaines transitions sont rempla
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	certains effets sont perdus (reflets, biseaux, ombres internes ou images en deux tons)
 las líneas diagonales de las celdas se pierden	les lignes diagonales des cellules sont perdues
 hay imágenes que no se muestran: entre todas ocupan demasiado	certaines images ne sont pas affichées : ensemble, elles sont trop volumineuses
+El mínimo es mayor que el máximo	Le minimum est supérieur au maximum
+Los controles de esta hoja no se pueden cambiar aquí	Les contrôles de cette feuille ne peuvent pas être modifiés ici
+No se puede poner ese control	Ce contrôle ne peut pas être inséré
+Un CSV no guarda controles: guárdalo como Excel u ODS	Un CSV ne conserve pas les contrôles : enregistrez-le en Excel ou ODS
+ese control ya no está	ce contrôle n’existe plus
+La hoja tiene controles que RustyOffice no sabe mover	La feuille contient des contrôles que RustyOffice ne sait pas déplacer
 las animaciones no se leen	les animations ne sont pas lues
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	certaines actions des liens sont perdues (au survol de la souris, macros, programmes ou diaporamas personnalisés)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les motifs et les dégradés des cellules sont enregistrés en ODS comme une couleur unie.

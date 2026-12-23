@@ -95,6 +95,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- Form controls over the cells (check boxes, options, lists, drop-down lists, bars, buttons): seen, printed and used with the mouse and the keyboard, and they change their cell. Insert > Insert Control makes them, a right click edits or removes them, and rows and columns can be inserted and removed in their sheet: they, their cell and their list follow. Buttons run nothing. Kept in XLSX and ODS.
 - Conditional formats of so many standard deviations from the average are shown, and kept in ODS.
 - XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.

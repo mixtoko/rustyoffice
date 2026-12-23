@@ -24,6 +24,7 @@ impl Editor {
             && h.links.is_empty()
             && h.comments.is_empty()
             && h.objects.is_empty()
+            && h.controls.is_empty()
             && h.tables.is_empty()
             && h.pivots.is_empty()
             && h.data_tables.is_empty()

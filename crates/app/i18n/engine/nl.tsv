@@ -1035,6 +1035,12 @@ algunas transiciones se cambian por un fundido	sommige overgangen worden vervang
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	sommige effecten gaan verloren (weerspiegelingen, schuine randen, binnenschaduwen of tweekleurige afbeeldingen)
 las líneas diagonales de las celdas se pierden	de diagonale lijnen van cellen gaan verloren
 hay imágenes que no se muestran: entre todas ocupan demasiado	sommige afbeeldingen worden niet getoond: samen zijn ze te groot
+El mínimo es mayor que el máximo	Het minimum is groter dan het maximum
+Los controles de esta hoja no se pueden cambiar aquí	De besturingselementen van dit blad kunnen hier niet worden gewijzigd
+No se puede poner ese control	Dat besturingselement kan niet worden ingevoegd
+Un CSV no guarda controles: guárdalo como Excel u ODS	Een CSV bewaart geen besturingselementen: sla op als Excel of ODS
+ese control ya no está	dat besturingselement is er niet meer
+La hoja tiene controles que RustyOffice no sabe mover	Het blad heeft besturingselementen die RustyOffice niet kan verplaatsen
 las animaciones no se leen	animaties worden niet gelezen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	sommige acties van koppelingen gaan verloren (bij aanwijzen met de muis, macro's, programma's of aangepaste voorstellingen)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	De patronen en kleurverlopen van de cellen worden in ODS als een effen kleur opgeslagen.

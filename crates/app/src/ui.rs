@@ -48,6 +48,7 @@ mod sheet;
 mod rich_text;
 mod sheet_group;
 mod slicers;
+mod controls;
 mod console;
 mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
@@ -547,6 +548,8 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// The thumb of a bar over the cells, or a control being arranged.
+    Control { k: usize, how: controls::Hold },
 }
 
 pub struct App {
@@ -2179,6 +2182,7 @@ impl App {
             }
             Drag::Break => return self.break_drag(x, y),
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
+            Drag::Control { k, how } => return self.control_drag(k, how, x, y),
             Drag::Impress => return self.slides_drag(x, y),
             Drag::No => {}
         }
@@ -2322,7 +2326,7 @@ impl App {
         if a == Some(Action::MenuOff) {
             return None;
         }
-        if self.prompt.is_none() && self.time_press(a, m.shift) {
+        if self.prompt.is_none() && (self.time_press(a, m.shift) || self.control_press(a, m, x, y, times)) {
             return None;
         }
         if let Some(a) = a {
@@ -2428,6 +2432,7 @@ impl App {
             Drag::Split { rows } => self.release_split(rows, x, y),
             Drag::Break => self.release_break(x, y),
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
+            Drag::Control { k, how } => self.control_release(k, how, x, y),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {
