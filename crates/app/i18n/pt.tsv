@@ -857,7 +857,6 @@ Blanco	Branco
 Color del contorno	Cor da linha
 Cuadro de texto	Caixa de texto
 Diapositiva nueva	Novo diapositivo
-Diapositiva nueva (Ctrl+M)	Novo diapositivo (Ctrl+M)
 Duplicar	Duplicar diapositivo
 Enviar al fondo	Enviar para trás
 Gris	Cinzento
@@ -4220,6 +4219,9 @@ Abre antes un documento de {}	Abra antes um documento do {}
 Ahora no se puede: haz antes lo que dicen los pasos	Agora não é possível: faça antes o que dizem os passos
 Suprarrayado	Linha por cima
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	O Word não tem linha por cima e não a mostrará. Em ODT vê-se também no LibreOffice.
+índice::Entrada	Entrada
+obra::Libro	Livro
+texto::Líneas	Linhas
 movimiento::Dirección	Direção
 forma::Duplicar	Duplicar
 degradado::Radial	Radial

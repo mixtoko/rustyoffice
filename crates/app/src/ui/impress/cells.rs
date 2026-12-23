@@ -359,7 +359,7 @@ impl Content for Split {
         320.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        vec![vec![tag("Filas"), Control::TextField { id: ROWS, width: 70. }], vec![tag("Columnas"), Control::TextField { id: COLS, width: 70. }]]
+        vec![vec![tag("Filas"), Control::TextField { id: ROWS, width: 70. }], vec![tag(crate::lang::trc("menú", "Columnas")), Control::TextField { id: COLS, width: 70. }]]
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let n = |id: u8| number(d.text(id)).filter(|v| (1.0..=50.).contains(v)).map(|v| v.round() as usize).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), 1, 50));

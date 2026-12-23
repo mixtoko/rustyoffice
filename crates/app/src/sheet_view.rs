@@ -153,6 +153,24 @@ struct Geo {
     cap: (u32, u32),
 }
 
+/// The frame of the active cell with the sides that touch the edge of its pane moved in, where they
+/// are seen: under the headers, or the line of the frozen ones, there was nothing left of them.
+/// Lines go half to each side of where they are.
+fn whole_frame([x, y, w, h]: Rect, pane: Rect, px: f32) -> Rect {
+    let side = |a: f32, len: f32, p: f32, room: f32| {
+        let (mut from, mut to) = (a, a + len);
+        if (from - p).abs() <= 2. * px {
+            from = p + 1.;
+        }
+        // The frozen line is drawn over the last pixel.
+        if (to - p - room).abs() <= 2. * px {
+            to = p + room - px - 1.;
+        }
+        (from, to - from)
+    };
+    let ((x, w), (y, h)) = (side(x, w, pane[0], pane[2]), side(y, h, pane[1], pane[3]));
+    [x, y, w, h]
+}
 impl SheetView {
     pub fn fresh(workbook: Workbook) -> Self {
         let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
@@ -607,6 +625,11 @@ impl SheetView {
     #[allow(clippy::too_many_arguments)]
     fn area(&mut self, h: &Arc<Sheet>, vf: &Spans, vc: &Spans, xd: &dyn Fn(f64) -> f32, yd: &dyn Fn(f64) -> f32, z: f32, f: &mut Fonts, o: &mut Vec<Command>, t: &Theme) {
         let px = 1. / self.e;
+        // Whole pages on paper, a pane of the window on screen.
+        let pane = match o.last() {
+            Some(Command::Clip { x, y, w, h }) => [*x, *y, *w, *h],
+            _ => self.area,
+        };
         let vis = Range { f0: vf[0].0, c0: vc[0].0, f1: vf[vf.len() - 1].0, c1: vc[vc.len() - 1].0 };
         let bbox = |r: &Range| {
             let (x0, y0) = (xd(h.width.pos(r.c0)), yd(h.height.pos(r.f0)));
@@ -868,7 +891,8 @@ impl SheetView {
             if !several && (r.f0 != r.f1 || r.c0 != r.c1) {
                 o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: 0.14 });
             }
-            o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, 2., t.accent));
+            let q = whole_frame([b[0] - px, b[1] - px, b[2] + px, b[3] + px], pane, px);
+            o.extend(frame(q[0], q[1], q[2], q[3], 2., t.accent));
             if !several {
                 o.push(Command::Rect { x: b[0] + b[2] - 4., y: b[1] + b[3] - 4., w: 7., h: 7., color: 0xFFFFFF });
                 o.push(Command::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.accent });
@@ -1577,4 +1601,19 @@ fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_s
     }
     let t = h.tables.iter().find(|t| t.range.contains(f, c))?;
     spreadsheet::table_styles::look(t, &l.styles.theme, f, c)
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+
+    #[test]
+    fn the_frame_of_a_cell_next_to_the_edge_is_whole() {
+        let pane = [40., 100., 500., 20.];
+        // The first cell of a frozen row: under the headers and over the line.
+        assert_eq!(whole_frame([39., 99., 81., 21.], pane, 1.), [41., 101., 79., 17.]);
+        // One in the middle of the pane, and a selection that goes on in another one.
+        assert_eq!(whole_frame([139., 104., 81., 10.], pane, 1.), [139., 104., 81., 10.]);
+        assert_eq!(whole_frame([139., 99., 81., 200.], pane, 1.), [139., 101., 81., 198.]);
+    }
 }

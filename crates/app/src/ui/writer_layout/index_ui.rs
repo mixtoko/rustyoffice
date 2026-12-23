@@ -18,7 +18,7 @@ impl App {
             _ => String::new(),
         };
         let chosen: String = chosen.lines().next().unwrap_or("").trim().chars().take(200).collect();
-        let fields = vec![("Entrada", Value::Text(TextField::new(&chosen))), ("Subentrada (opcional)", Value::Text(TextField::new("")))];
+        let fields = vec![(crate::lang::trc("índice", "Entrada"), Value::Text(TextField::new(&chosen))), ("Subentrada (opcional)", Value::Text(TextField::new("")))];
         self.open_layout_dialog(Dialog::new("Entrada de índice", Target::IndexEntry, fields, tab));
     }
 

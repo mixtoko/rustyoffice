@@ -116,7 +116,7 @@ impl Content for SlicerDialog {
         let mut v = vec![
             vec![Control::Label("Título".into()), Control::TextField { id: CAPTION, width: 220. }],
             vec![Control::Checkbox { id: SHOW, text: "Mostrar el título".into(), on: self.now.show_caption }],
-            vec![Control::Label("Columnas".into()), Control::TextField { id: COLUMNS, width: 60. }, Control::Label("Alto de los botones".into()), Control::TextField { id: HEIGHT, width: 70. }, Control::Label(measures::unit().symbol().into())],
+            vec![Control::Label(crate::lang::trc("menú", "Columnas").into()), Control::TextField { id: COLUMNS, width: 60. }, Control::Label("Alto de los botones".into()), Control::TextField { id: HEIGHT, width: 70. }, Control::Label(measures::unit().symbol().into())],
             vec![Control::Label("Orden".into()), drop(ORDER, names(&ORDERS), self.now.descending as usize)],
             vec![Control::Label("Valores sin datos".into()), drop(EMPTY, names(&EMPTIES.map(|x| x.0)), EMPTIES.iter().position(|x| x.1 == self.now.cross).unwrap_or(0))],
             vec![Control::Label("Estilo".into())],

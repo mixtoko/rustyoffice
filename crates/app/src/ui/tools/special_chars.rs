@@ -82,7 +82,16 @@ impl App {
         let panel = self.herr.special_chars.take();
         match self.view() {
             Some(View::Word(_)) => {
-                self.in_word(|v, f| v.write(f, &s));
+                self.in_word(|v, f| {
+                    if let Some(e) = v.editor_mut() {
+                        e.close_step();
+                    }
+                    let r = v.write(f, &s);
+                    if let Some(e) = v.editor_mut() {
+                        e.close_step();
+                    }
+                    r
+                });
             }
             // As if typed: a cell starts or goes on being written, a shape's text too.
             Some(View::Sheet(_)) => {
@@ -224,6 +233,26 @@ mod tests {
             b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
         }
         b.paint();
+    }
+
+    /// One in the middle of what is typed is undone alone.
+    #[test]
+    fn undone_without_what_was_typed() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "ab");
+        b.app.make(Action::Herr(Hr::SpecialChars));
+        write(&mut b, "U+3A9");
+        b.app.key(Key::Enter, Mods::default(), None);
+        b.app.make(Action::Herr(Hr::ClosePanel));
+        write(&mut b, "cd");
+        for left in ["abΩcd", "abΩ", "ab"] {
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            let mut t = String::new();
+            document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| t.push_str(&p.text()));
+            assert_eq!(t, left);
+            b.app.make(Action::Undo);
+        }
     }
 
     #[test]

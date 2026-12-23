@@ -174,10 +174,12 @@ pub(super) fn from_page(p: &Page) -> String {
             }
             Command::Text { x, y, size, color: c, shape, rotation } => {
                 let family = shape.faces.first().map_or("sans-serif", |c| c.family.as_str());
+                let (bold, italic) = shape.faces.first().map_or((false, false), |c| c.bold_italic());
+                let look = [(bold, " font-weight=\"bold\""), (italic, " font-style=\"italic\"")].into_iter().filter(|l| l.0).map(|l| l.1).collect::<String>();
                 let rot = if *rotation != 0. { format!(" transform=\"rotate({} {} {})\"", n(-rotation), n(*x), n(*y)) } else { String::new() };
                 let _ = writeln!(
                     s,
-                    "<text x=\"{}\" y=\"{}\" font-family=\"{}\" font-size=\"{}\" fill=\"{}\" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\" xml:space=\"preserve\"{rot}>{}</text>",
+                    "<text x=\"{}\" y=\"{}\" font-family=\"{}\"{look} font-size=\"{}\" fill=\"{}\" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\" xml:space=\"preserve\"{rot}>{}</text>",
                     n(*x), n(*y), xml_escape(family), n(*size), color(*c), n(shape.width * size), xml_escape(&shape.text)
                 );
             }
@@ -232,6 +234,19 @@ mod tests {
         let s = from_page(&Page { width: 100., height: 100., commands: vec![c], ..Default::default() });
         assert!(s.contains("matrix(60 0 0 50 -20 20)"), "{s}");
         assert!(s.contains(&base64(&adjusted(&d, grey))) && !s.contains(&base64(&d)));
+    }
+    #[test]
+    fn bold_and_italic_letters() {
+        let mut f = render::Fonts::default();
+        let mut svg = |bold, italic| {
+            let face = f.find("Carlito", bold, italic);
+            let shape = f.shape_text(&face, "Hola");
+            from_page(&Page { width: 100., height: 100., commands: vec![Command::Text { x: 1., y: 9., size: 12., color: 0, shape, rotation: 0. }], ..Default::default() })
+        };
+        for (b, i) in [(false, false), (true, false), (false, true), (true, true)] {
+            let s = svg(b, i);
+            assert_eq!((s.contains("font-weight=\"bold\""), s.contains("font-style=\"italic\"")), (b, i), "{s}");
+        }
     }
     #[test]
     fn page_as_svg() {

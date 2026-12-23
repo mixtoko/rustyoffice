@@ -171,7 +171,7 @@ La interfaz está en **doce idiomas**. RustyOffice arranca en el del sistema; se
 | **Gallego** | ✓ | en español | ortografía, división de palabras y sinónimos | España |
 | **Euskera** | ✓ | en español | el del sistema, si lo hay | España |
 
-También se pueden descargar, desde *Herramientas > Idiomas y diccionarios*, los diccionarios de aragonés, checo, croata, danés, eslovaco, esloveno, griego, húngaro, noruego, occitano, rumano, ruso, sueco y ucraniano. El árabe, el hebreo, el persa y el urdu se escriben de derecha a izquierda en todas las aplicaciones.
+También se pueden descargar, desde *Herramientas > Idioma > Idiomas y diccionarios*, los diccionarios de aragonés, checo, croata, danés, eslovaco, esloveno, griego, húngaro, noruego, occitano, rumano, ruso, sueco y ucraniano. El árabe, el hebreo, el persa y el urdu se escriben de derecha a izquierda en todas las aplicaciones.
 
 ## Descargar
 Los paquetes preliminares están en la [página de versiones](https://github.com/mixtoko/rustyoffice/releases). `SHA256SUMS` lleva la suma de comprobación de cada archivo. Ningún paquete cambia tus programas predeterminados: los programas solo aparecen en "Abrir con".

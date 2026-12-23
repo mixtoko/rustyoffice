@@ -47,6 +47,18 @@ impl SheetView {
         if areas.is_empty() {
             areas.push(self.content_range(h, f)?);
         }
+        // Whole columns or rows go as far as there is something, not to the end of the sheet.
+        if areas.iter().any(|r| r.f1 >= MAX_ROWS - 1 || r.c1 >= MAX_COLS - 1) {
+            let there = self.content_range(h, f)?;
+            for r in &mut areas {
+                if r.f1 >= MAX_ROWS - 1 {
+                    r.f1 = there.f1.max(r.f0);
+                }
+                if r.c1 >= MAX_COLS - 1 {
+                    r.c1 = there.c1.max(r.c0);
+                }
+            }
+        }
         let useful = ((im.paper.0 - im.margin[0] - im.margin[1]).max(50.), (im.paper.1 - im.margin[2] - im.margin[3]).max(50.));
         let room = if im.headings { HEADINGS } else { (0., 0.) };
         let dispatch = |r: &Range, k: f32| {

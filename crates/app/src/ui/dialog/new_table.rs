@@ -50,7 +50,7 @@ impl Content for NewTable {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let field = |id: u8, name: &str| vec![Control::Column(110., vec![vec![Control::Label(name.into())]]), Control::TextField { id, width: 80. }];
-        let mut v = vec![field(ROWS, "Filas"), field(COLUMNS, "Columnas")];
+        let mut v = vec![field(ROWS, "Filas"), field(COLUMNS, crate::lang::trc("menú", "Columnas"))];
         if let Some(t) = &self.text {
             v.push(vec![Control::Checkbox { id: HEADER, text: "Repetir la primera fila en cada página".into(), on: t.header }]);
             v.push(vec![Control::List { id: STYLE, width: 270., rows: 9, options: t.names.clone(), selected: t.at }, Control::TableSample(t.sample.clone())]);
@@ -69,7 +69,7 @@ impl Content for NewTable {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let (rows, cols) = (number(d, ROWS, self.most.0, "Filas")?, number(d, COLUMNS, self.most.1, "Columnas")?);
+        let (rows, cols) = (number(d, ROWS, self.most.0, "Filas")?, number(d, COLUMNS, self.most.1, crate::lang::trc("menú", "Columnas"))?);
         match &self.text {
             Some(t) => {
                 let (look, header) = (t.look(), t.header);

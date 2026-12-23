@@ -34,6 +34,8 @@ fn book_rel(q: &mut Package, part: &str) -> Option<(String, Relationship)> {
 pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
     let xml = match old {
         Some(o) => edit::update(&q.part(o)?, g, theme)?,
+        // Without a theme there is nothing to take them from: other programs draw them black.
+        None if !q.names().any(|n| n.contains("/theme/")) => write::write(g, None).into_bytes(),
         None => in_theme(write::write(g, None), theme).into_bytes(),
     };
     put_xml(q, folder, old, xml, book, free)

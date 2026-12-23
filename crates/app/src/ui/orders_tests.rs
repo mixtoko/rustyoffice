@@ -229,7 +229,7 @@ fn difference(a: &State, b: &State, drawn: bool) -> Option<String> {
         return None;
     }
     a.parts.iter().find_map(|(n, x)| match b.parts.get(n) {
-        None => Some(format!("{n} only in the first")),
+        None => Some(format!("{n} only in the first; {:?} in the second", b.parts.keys().filter(|n| !a.parts.contains_key(*n)).collect::<Vec<_>>())),
         Some(y) if x != y => Some(format!("{n}: {}", cut(x, y))),
         _ => None,
     }).or_else(|| b.parts.keys().find(|n| !a.parts.contains_key(*n)).map(|n| format!("{n} only in the second")))

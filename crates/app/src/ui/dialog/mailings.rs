@@ -285,7 +285,7 @@ impl LabelsDialog {
         Ok(Sheet {
             name: "",
             paper: if self.letter { LETTER } else { A4 },
-            cols: count(COLS, "Columnas")?,
+            cols: count(COLS, crate::lang::trc("menú", "Columnas"))?,
             rows: count(ROWS, "Filas")?,
             width,
             height,

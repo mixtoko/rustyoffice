@@ -231,7 +231,9 @@ impl Content for Change {
             _ => {}
         }
     }
-    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        // The one that was pressed and says whose it is was meant for the order.
+        self.touch(app, d, Act::Button(GIVE));
         app.set_own_keys(std::mem::take(&mut self.own));
         Ok(())
     }

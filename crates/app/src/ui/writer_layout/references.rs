@@ -278,7 +278,7 @@ impl App {
         let kind = ooxml::bibliography::KINDS.iter().position(|k| k.0 == x.kind).unwrap_or(if s.is_some() { 7 } else { 0 });
         let t = |s: &str| Value::Text(TextField::new(s));
         let fields = vec![
-            ("Tipo", Value::Choose(kind, SOURCE_KINDS.iter().map(|s| s.to_string()).collect())),
+            ("Tipo", Value::Choose(kind, SOURCE_KINDS.iter().map(|s| crate::lang::trc("obra", s).to_string()).collect())),
             ("Autores (apellido, nombre)", t(&ooxml::bibliography::authors_text(&x))),
             ("Título", t(&x.title)),
             ("Año", t(&x.year)),

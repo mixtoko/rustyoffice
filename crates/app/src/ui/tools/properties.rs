@@ -159,6 +159,7 @@ impl Content for PropertiesDialog {
         let p = app.tabs.get_mut(app.current).ok_or("no hay documento")?;
         p.props = Some(Box::new((new, true)));
         super::super::impress::names::tell(p);
+        App::tell_word(p, &mut app.fonts);
         p.note = Some(crate::lang::tr("Propiedades cambiadas: se guardan con el documento").to_string());
         Ok(())
     }

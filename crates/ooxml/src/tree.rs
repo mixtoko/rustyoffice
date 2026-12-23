@@ -527,6 +527,10 @@ fn is_name(s: &str) -> bool {
 }
 /// Attributes as they are in the file: each one after a blank, with its value in quotes, and none twice.
 fn good_attributes(mut s: &str) -> bool {
+    // The whole of it: a form feed is a blank here, and not in XML.
+    if has_control(s) {
+        return false;
+    }
     let mut names: Vec<&str> = vec![];
     while !s.is_empty() {
         let t = s.trim_ascii_start();
@@ -537,7 +541,7 @@ fn good_attributes(mut s: &str) -> bool {
         let (name, v) = (name.trim_ascii_end(), v.trim_ascii_start());
         let Some(q) = v.chars().next().filter(|q| matches!(q, '"' | '\'')) else { return false };
         let Some((value, rest)) = v[1..].split_once(q) else { return false };
-        if !is_name(name) || value.contains('<') || has_control(value) || !good_amps(value) || name.starts_with("xmlns:") && value.is_empty() {
+        if !is_name(name) || value.contains('<') || !good_amps(value) || name.starts_with("xmlns:") && value.is_empty() {
             return false;
         }
         names.push(name);
@@ -581,7 +585,7 @@ mod tests {
         let good = |x: &str| Tree::read(x.as_bytes()).unwrap().is_well_formed();
         assert!(!good(X) && good(&X.replacen("xmlns:w", "xmlns:r=\"v\" xmlns:w", 1)));
         assert!(good("<a:b xmlns:a=\"u\" xmlns:ñ='v'\n x = \"1\"\ty='\"' ñ:z_1.a-b=\"&#x41;&#10;\"><_c/>\u{9}</a:b>"));
-        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b=\"<\"/>", "<a><:b/></a>", "<a>]]></a>", "<a><?xml version=\"1.0\"?></a>", "<a><!-- a -- b --></a>", "<a>\u{ffff}</a>", "<a>&b;</a>", "<a>& </a>", "<a>&#1;</a>", "<a>&#x+41;</a>", "<a b=\"&\"/>", "<a xmlns:b=\"\"/>"] {
+        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b\u{c}=\"1\"/>", "<a\u{c}b=\"1\"/>", "<a b=\"<\"/>", "<a><:b/></a>", "<a>]]></a>", "<a><?xml version=\"1.0\"?></a>", "<a><!-- a -- b --></a>", "<a>\u{ffff}</a>", "<a>&b;</a>", "<a>& </a>", "<a>&#1;</a>", "<a>&#x+41;</a>", "<a b=\"&\"/>", "<a xmlns:b=\"\"/>"] {
             assert!(!good(x), "{x}");
         }
     }

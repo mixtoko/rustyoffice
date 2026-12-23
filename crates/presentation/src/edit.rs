@@ -1112,9 +1112,15 @@ impl Editor {
     pub fn paste(&mut self, i: usize, r: &Clip) -> R<Vec<u32>> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.load(i)?;
-        // What is not shared between slides is copied first.
+        // What is not shared between slides is copied first, if these shapes use it: the slide may
+        // have more (its notes, comments, the charts of others).
+        let mut xml = String::new();
+        r.shapes.iter().for_each(|f| f.write(&mut xml));
         let mut copies = vec![];
         for (id, x) in &r.rels {
+            if !xml.contains(&format!("=\"{}\"", ooxml::tree::escape(id))) {
+                continue;
+            }
             if !x.external && !["image", "hyperlink", "media", "video", "audio", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
                 copies.push((id.clone(), self.copy_part(&x.target)?));
             }

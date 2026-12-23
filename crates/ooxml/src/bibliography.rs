@@ -353,7 +353,13 @@ fn words(lang: &str) -> [&'static str; 5] {
     }
 }
 fn initials(first: &str) -> String {
-    first.split([' ', '.']).filter_map(|p| p.chars().next()).map(|c| format!("{}.", c.to_uppercase())).collect::<Vec<_>>().join(" ")
+    // The particle of a surname is written whole: «Cervantes, M. de», «Beethoven, L. van».
+    const WHOLE: [&str; 20] = ["de", "del", "la", "las", "lo", "los", "da", "do", "dos", "das", "di", "du", "van", "von", "der", "den", "ter", "zu", "y", "e"];
+    let one = |p: &str| {
+        let v: Vec<String> = p.split('-').filter_map(|p| p.chars().next()).map(|c| format!("{}.", c.to_uppercase())).collect();
+        v.join("-")
+    };
+    first.split([' ', '.']).filter(|p| !p.is_empty()).enumerate().map(|(i, p)| if i > 0 && WHOLE.contains(&p) { p.to_string() } else { one(p) }).collect::<Vec<_>>().join(" ")
 }
 fn or_unknown<'a>(s: &'a str, d: &'a str) -> &'a str {
     if s.is_empty() { d } else { s }
@@ -606,6 +612,12 @@ mod tests {
         let order = ["Per20".to_string(), "b".into()];
         assert_eq!(cite(&c(&[("b", "")]), &Cited::new(&two, &order, Style::Apa, "es")), "(Pérez y Ruiz, 2020b)");
         assert_eq!([letters(0), letters(25), letters(26), letters(52)], ["a", "z", "aa", "ba"]);
+    }
+    #[test]
+    fn initials_of_a_name() {
+        for (t, r) in [("Miguel de", "M. de"), ("Ana María", "A. M."), ("J.R.R.", "J. R. R."), ("Jean-Paul", "J.-P."), ("ludwig van", "L. van"), ("", ""), ("de", "D.")] {
+            assert_eq!(initials(t), r, "{t}");
+        }
     }
     #[test]
     fn authors_as_typed() {

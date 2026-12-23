@@ -163,6 +163,11 @@ fn points_and_bubbles() {
         let s = &g.groups[0].series[0];
         assert_eq!((&s.xs[..], &s.values[..], s.name.as_str()), (&[1.5, 2.5, 4.][..], &[Some(7.), Some(8.), Some(9.)][..], "Y"));
         assert_eq!(ooxml::chart::numbers(n.find("bubbleSize").unwrap()), [Some(10.), Some(20.), Some(30.)]);
+        // Sizes written in the chart and not in the sheet: the bubbles are still there.
+        let literal = "<c:bubbleSize><c:numLit><c:ptCount val=\"3\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"1\"><c:v>1</c:v></c:pt><c:pt idx=\"2\"><c:v>1</c:v></c:pt></c:numLit></c:bubbleSize>";
+        let p = part(&format!("<c:plotArea><c:bubbleChart>{}{AX}</c:bubbleChart>{two}</c:plotArea>", xy(0, literal)));
+        let (_, g) = round(&p, data);
+        assert_eq!(g.groups[0].series[0].values, [Some(7.), Some(8.), Some(9.)]);
     }
 }
 

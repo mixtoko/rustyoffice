@@ -169,7 +169,7 @@ The interface comes in **twelve languages**. RustyOffice starts in the system's 
 | **Galician** | ✓ | in Spanish | spelling, hyphenation, synonyms | Spain |
 | **Basque** | ✓ | in Spanish | the system's, if it has one | Spain |
 
-Dictionaries for Aragonese, Croatian, Czech, Danish, Greek, Hungarian, Norwegian, Occitan, Romanian, Russian, Slovak, Slovenian, Swedish and Ukrainian can be downloaded too, from *Tools > Languages and Dictionaries*. Arabic, Hebrew, Persian and Urdu are written from right to left in every app.
+Dictionaries for Aragonese, Croatian, Czech, Danish, Greek, Hungarian, Norwegian, Occitan, Romanian, Russian, Slovak, Slovenian, Swedish and Ukrainian can be downloaded too, from *Tools > Language > Languages and Dictionaries*. Arabic, Hebrew, Persian and Urdu are written from right to left in every app.
 
 ## Download
 Pre-release packages are on the [releases page](https://github.com/mixtoko/rustyoffice/releases). `SHA256SUMS` lists the checksum of every file. None of the packages changes your default applications: the apps just appear in "Open with".

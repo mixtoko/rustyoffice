@@ -358,6 +358,121 @@ mod tests {
         g.y.format = Some("General".into());
         assert_eq!(l.refreshed_chart(&g, 0).y.format.as_deref(), Some("General"));
     }
+    /// The cells of the chart have formulas, and what changes is what they ask for: opened again, so
+    /// that nothing is known to be of this session.
+    #[test]
+    fn what_is_saved_follows_the_formulas() {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, vec![(0, 5, "Doble".into()), (1, 5, "=H2*2".into()), (2, 5, "=F2+1".into()), (1, 7, "5".into())]).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range::read("F1:F3").unwrap(), preset::COLUMNS).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        assert_eq!(of(&l, k).groups[0].series[0].values, [Some(10.), Some(11.)]);
+        e.write(&mut l, 0, vec![(1, 7, "50".into())]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let n = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+        let x = String::from_utf8(q.part(&n).unwrap()).unwrap();
+        assert!(x.contains(">100<") && x.contains(">101<") && !x.contains(">11<"), "{x}");
+    }
+    /// The file says what the chart shows, and not what its cells had when it was made.
+    #[test]
+    fn what_is_saved_follows_the_cells() {
+        let (mut l, mut e) = book();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::COLUMNS).unwrap();
+        let x = |e: &mut Editor, l: &Workbook| {
+            let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+            let n = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+            String::from_utf8(q.part(&n).unwrap()).unwrap()
+        };
+        let first = x(&mut e, &l);
+        assert_eq!(x(&mut e, &l), first);
+        e.write(&mut l, 0, vec![(0, 1, "Compras".into()), (1, 1, "77".into()), (2, 1, "".into())]).unwrap();
+        let now = of(&saved(&l, &mut e), k);
+        let s = &now.groups[0].series[0];
+        assert_eq!((s.name.as_str(), s.values[0], s.values[1]), ("Compras", Some(77.), None));
+        assert!(x(&mut e, &l).contains(">Compras<") && !x(&mut e, &l).contains(">Ventas<"));
+        // With rows out of sight it is left as it was.
+        e.show_rows(&mut l, 0, true, &[(2, 2)], false).unwrap();
+        e.write(&mut l, 0, vec![(1, 1, "88".into())]).unwrap();
+        assert!(x(&mut e, &l).contains(">77<"));
+    }
+    /// A small file whose chart asks thousands of times for thousands of cells.
+    #[test]
+    fn a_chart_that_asks_for_too_many_cells_does_not_hang_the_saving() {
+        for long in [1, 30_000] {
+            let (mut l, mut e) = book();
+            e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::COLUMNS).unwrap();
+            e.write(&mut l, 0, (0..100).map(|f| (f, 5, "x".repeat(long))).collect()).unwrap();
+            let part = e.package.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+            let x = String::from_utf8(e.package.part(&part).unwrap()).unwrap();
+            let sheet = l.sheets[0].name.clone();
+            let one = format!("<c:tx><c:strRef><c:f>'{sheet}'!$F$1:$F$20000</c:f><c:strCache><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>was</c:v></c:pt></c:strCache></c:strRef></c:tx>");
+            let at = x.find("<c:ser>").unwrap();
+            let ser = format!("<c:ser><c:idx val=\"9\"/><c:order val=\"9\"/>{one}</c:ser>");
+            e.package.set(&part, [&x[..at], &ser.repeat(4000), &x[at..]].concat().into_bytes());
+            let t = testdir::CpuTimer::start();
+            e.refresh_charts(&l).unwrap();
+            assert!(t.elapsed().as_secs_f64() < 20., "{:?}", t.elapsed());
+            let y = e.package.part(&part).unwrap();
+            assert!(y.len() < 100 << 20, "{}", y.len());
+            // The first ones follow their cells and the last ones are as they were.
+            let y = String::from_utf8(y).unwrap();
+            assert!(y.contains("<c:ptCount val=\"20000\"/>") && y.matches("<c:v>was</c:v>").count() > 3000);
+        }
+    }
+    /// How long the charts take of a saving.
+    #[test]
+    #[ignore = "it measures"]
+    fn the_cost_of_the_charts() {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, (0..2000).flat_map(|f| (0..6).map(move |c| (f, c, if f == 0 { format!("C{c}") } else { (f * 7 + c).to_string() }))).collect()).unwrap();
+        for k in 0..30 {
+            e.insert_chart(&mut l, 0, Range::read(["A1:F13", "A1:F100"][k % 2]).unwrap(), preset::COLUMNS).unwrap();
+        }
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        e = Editor::from_package(q).unwrap();
+        for k in 0..6 {
+            // First outside the charts and then in all of them.
+            e.write(&mut l, 0, vec![(1, if k < 3 { 9 } else { 1 }, k.to_string())]).unwrap();
+            e.dump(&l).unwrap();
+            let t = testdir::CpuTimer::start();
+            e.refresh_charts(&l).unwrap();
+            let charts = t.elapsed();
+            let t = testdir::CpuTimer::start();
+            e.bytes(&l).unwrap();
+            eprintln!("30 charts: {charts:?} of a saving of {:?}", t.elapsed() + charts);
+        }
+    }
+    /// Opened from a file: the charts whose cells change follow them, wherever these are, and so
+    /// do all of them when rows move.
+    #[test]
+    fn an_opened_workbook_follows_its_cells_too() {
+        let (mut l, mut e) = book();
+        e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), preset::COLUMNS).unwrap();
+        let b = e.bytes(&l).unwrap();
+        let after = |f: &dyn Fn(&mut Editor, &mut Workbook)| {
+            let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q).unwrap();
+            f(&mut e, &mut l);
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let n = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+            (String::from_utf8(q.part(&n).unwrap()).unwrap(), e.package.changes.values().any(|c| c.0 == n))
+        };
+        let (was, changed) = after(&|e, l| e.write(l, 0, vec![(20, 9, "1".into())]).map(|_| ()).unwrap());
+        assert!(!changed);
+        assert!(after(&|e, l| e.write(l, 0, vec![(1, 1, "777".into())]).map(|_| ()).unwrap()).0.contains(">777<"));
+        // Through a formula, and with rows that go.
+        let formula = after(&|e, l| {
+            e.write(l, 0, vec![(1, 1, "=J30*2".into())]).unwrap();
+            e.write(l, 0, vec![(29, 9, "333".into())]).unwrap();
+        });
+        assert!(formula.0.contains(">666<"));
+        let gone = after(&|e, l| e.remove_rows(l, 0, 1, 1).unwrap());
+        assert!(gone.1 && gone.0 != was);
+    }
     #[test]
     fn every_kind_from_its_cells() {
         let (mut l, mut e) = book();

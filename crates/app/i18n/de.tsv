@@ -857,7 +857,6 @@ Blanco	Weiß
 Color del contorno	Linienfarbe
 Cuadro de texto	Textfeld
 Diapositiva nueva	Neue Folie
-Diapositiva nueva (Ctrl+M)	Neue Folie (Strg+M)
 Duplicar	Folie doppeln
 Enviar al fondo	Ganz nach hinten
 Gris	Grau
@@ -4220,6 +4219,9 @@ Abre antes un documento de {}	Zuerst ein {}-Dokument öffnen
 Ahora no se puede: haz antes lo que dicen los pasos	Jetzt nicht möglich: zuerst die Schritte davor ausführen
 Suprarrayado	Überstrichen
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word kennt keine Überstreichung und zeigt sie nicht an. In ODT zeigt sie auch LibreOffice.
+índice::Entrada	Eintrag
+obra::Libro	Buch
+texto::Líneas	Zeilen
 movimiento::Dirección	Richtung
 forma::Duplicar	Duplizieren
 degradado::Radial	Radial

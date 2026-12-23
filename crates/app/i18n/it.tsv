@@ -857,7 +857,6 @@ Blanco	Bianco
 Color del contorno	Colore linea
 Cuadro de texto	Casella di testo
 Diapositiva nueva	Nuova diapositiva
-Diapositiva nueva (Ctrl+M)	Nuova diapositiva (Ctrl+M)
 Duplicar	Duplica diapositiva
 Enviar al fondo	Porta in fondo
 Gris	Grigio
@@ -4220,6 +4219,9 @@ Abre antes un documento de {}	Apri prima un documento di {}
 Ahora no se puede: haz antes lo que dicen los pasos	Ora non si può: fai prima quello che dicono i passi
 Suprarrayado	Sopralineato
 Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word non ha la sopralineatura e non la mostrerà. In ODT si vede anche in LibreOffice.
+índice::Entrada	Voce
+obra::Libro	Libro
+texto::Líneas	Righe
 movimiento::Dirección	Direzione
 forma::Duplicar	Duplica
 degradado::Radial	Radiale
