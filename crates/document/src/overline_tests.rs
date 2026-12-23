@@ -58,8 +58,8 @@ fn in_a_header_and_with_the_brush() {
     assert_eq!(v, [line]);
     let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
     let x = {
-        let name = q.names().find(|n| n.contains("/header")).unwrap().to_string();
-        String::from_utf8(q.part(&name).unwrap().to_vec()).unwrap()
+        let names: Vec<String> = q.names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).map(String::from).collect();
+        names.iter().map(|n| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap()).find(|x| x.contains("<w:hdr")).unwrap()
     };
     assert!(x.split("Ignorable=\"").nth(1).unwrap().split('"').next().unwrap().contains("ro"), "{x}");
 }
