@@ -16,6 +16,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
+- **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
+  of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
+  deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
+  their headers and footers, and a table that is whole inside a selection is deleted with it.
 - A slide show with thousands of effects at once no longer hangs.
 - Changing the notes master (the size, the letters or one text) no longer takes the format off its header and footer.
 - **HTML, plain text and the messages of a mail merge show the automatic dates and the other fields**, that were left out, and the marks
