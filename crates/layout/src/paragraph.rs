@@ -685,7 +685,7 @@ impl Engine<'_> {
                     let [_, _, below, before] = o.room();
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
-                    areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], to)| PageLink { bbox: [left + x, top + y, w, h], target: to.into() }));
+                    areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [left + x, top + y, w, h], target }));
                     l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn() });
                     empty(&mut l, w, After::Nothing);
                 }

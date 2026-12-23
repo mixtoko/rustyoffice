@@ -643,7 +643,7 @@ pub struct Object {
 }
 impl Object {
     /// Where those areas are in its box, in the order to look, and where they lead.
-    pub fn areas(&self) -> Vec<([f32; 4], &str)> {
+    pub fn areas(&self) -> Vec<([f32; 4], Arc<str>)> {
         let flip = if let Drawing::Placed(_, _, f) = &self.drawing { [f.0, f.1] } else { [false; 2] };
         self.map.as_ref().map_or(vec![], |m| m.links(self.width, self.height, self.drawing.turn(), flip))
     }

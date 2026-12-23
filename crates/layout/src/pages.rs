@@ -229,7 +229,7 @@ fn linked(mut d: DrawList, o: &Object, link: &Option<Arc<str>>) -> DrawList {
     if let Some(target) = link.clone() {
         d.links.insert(0, crate::PageLink { bbox: [0., 0., o.width, o.height], target });
     }
-    d.links.extend(o.areas().into_iter().rev().map(|(bbox, to)| crate::PageLink { bbox, target: to.into() }));
+    d.links.extend(o.areas().into_iter().rev().map(|(bbox, target)| crate::PageLink { bbox, target }));
     d
 }
 /// The blocks of a header or footer without their floating objects, and these with their paragraph

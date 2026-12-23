@@ -1199,3 +1199,9 @@ El documento no tiene texto.	Das Dokument hat keinen Text.
 alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	ein Bild hat zu viele Bereiche mit Link: Nur die ersten bleiben erhalten
 Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Ein Bild hat zu viele Bereiche mit Link: Nur die ersten bleiben erhalten.
 Las zonas con enlace de las imágenes no se guardan en RTF.	Die Bereiche mit Link der Bilder werden in RTF nicht gespeichert.
+Esta versión no se puede leer.	Diese Version kann nicht gelesen werden.
+La lista de versiones del documento está dañada.	Die Versionsliste des Dokuments ist beschädigt.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Die früheren Versionen des Dokuments bleiben nur in seinem eigenen OpenDocument-Format erhalten.
+Las versiones que guarda el documento no se han podido conservar.	Die Versionen des Dokuments konnten nicht erhalten werden.
+No se ha podido escribir la imagen	Das Bild konnte nicht geschrieben werden
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Nur die Farben von Pixelbildern wie PNG oder JPEG lassen sich ändern

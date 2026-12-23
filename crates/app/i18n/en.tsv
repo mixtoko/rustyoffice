@@ -4795,3 +4795,26 @@ En los formatos de Office, las zonas solo las ve esta suite.	In Office formats, 
 Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Click on each corner; to close it, click on the first one again or double-click.
 Una web, un correo o # y el nombre de un marcador.	A web page, an email or # and the name of a bookmark.
 Una web, un correo o # y el nombre de una diapositiva.	A web page, an email or # and the name of a slide.
+Versión borrada	Version deleted
+Versión guardada	Version saved
+Reemplazar colores…	Replace Colours…
+Reemplazar colores	Replace Colours
+Versiones…	Versions…
+Versiones	Versions
+Ahí la imagen es transparente	The picture is transparent there
+Color {}	Colour {}
+Elige antes algún color de la imagen	First choose a colour of the picture
+La imagen no tiene esos colores	The picture does not have those colours
+La tolerancia va de 0 a 100	The tolerance goes from 0 to 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Click on the picture the colour you want to change. With no new colour, it becomes transparent.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Only the colours of pictures made of pixels, like PNG or JPEG, can be changed
+Tolerancia (%)	Tolerance (%)
+Borrar…	Delete…
+Este documento no tiene versiones guardadas.	This document has no saved versions.
+Guardar versión	Save Version
+La versión es el documento tal como está ahora. El documento se guarda con ella.	The version is the document as it is now. The document is saved with it.
+No se podrá recuperar.	It cannot be recovered.
+No se podrá recuperar. Se guardan también los cambios del documento.	It cannot be recovered. The changes to the document are saved too.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Only OpenDocument files keep versions: first save this one as .odt, .ods, .odp or .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Only the first {} are shown; the others are still in the file
+¿Borrar la versión del {}?	Delete the version of {}?

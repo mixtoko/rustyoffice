@@ -4,6 +4,7 @@
 use crate::tree::{escape, insert, Child, Elem, Tree};
 use crate::xml::Node;
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 /// Most areas of a picture, and corners of one of them.
 pub const MAX_AREAS: usize = 500;
@@ -15,6 +16,7 @@ const URI: &str = crate::chart::ODF_URI;
 /// height that is not worth cutting.
 const STRIPS: f32 = 16.;
 const STRIP: f32 = 6.;
+const MAX_LINKS: usize = 10_000;
 pub const TOO_MANY: &str = "Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -150,13 +152,18 @@ impl ImageMap {
     }
     /// Where each address is reached in a box of that size, turned by so many degrees over its centre
     /// and mirrored before that. In the order to look: the first at a place counts.
-    pub fn links(&self, w: f32, h: f32, turn: f32, flip: [bool; 2]) -> Vec<([f32; 4], &str)> {
+    /// All the pieces of one area share its address, and a picture has no more than `MAX_LINKS` pieces.
+    pub fn links(&self, w: f32, h: f32, turn: f32, flip: [bool; 2]) -> Vec<([f32; 4], Arc<str>)> {
         let mut o = vec![];
         if !(w > 0. && h > 0. && turn.is_finite()) {
             return o;
         }
         let (s, c) = turn.to_radians().sin_cos();
         for a in self.0.iter().filter(|a| !a.off && !a.href.is_empty()) {
+            if o.len() >= MAX_LINKS {
+                break;
+            }
+            let to: Arc<str> = a.href.as_str().into();
             // What is out of the picture is not seen.
             let mut p = a.outline(w, h);
             for q in &mut p {
@@ -171,7 +178,7 @@ impl ImageMap {
                 continue;
             }
             if matches!(a.zone, Zone::Rect(_)) && (turn % 90.).abs() < 0.01 {
-                o.push(([x0, y0, x1 - x0, y1 - y0], &*a.href));
+                o.push(([x0, y0, x1 - x0, y1 - y0], to));
                 continue;
             }
             let n = ((y1 - y0) / STRIP).ceil().clamp(1., STRIPS);
@@ -182,7 +189,7 @@ impl ImageMap {
                 let mut cuts: Vec<f32> = p.iter().zip(p.iter().cycle().skip(1)).filter(|(a, b)| (a[1] <= y) != (b[1] <= y)).map(|(a, b)| a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])).collect();
                 cuts.sort_by(f32::total_cmp);
                 // A star has more than two in a row, but not so many that they matter.
-                o.extend(cuts.chunks_exact(2).take(8).filter(|c| c[1] - c[0] > 0.1).map(|c| ([c[0], top, c[1] - c[0], step], &*a.href)));
+                o.extend(cuts.chunks_exact(2).take(8).filter(|c| c[1] - c[0] > 0.1).map(|c| ([c[0], top, c[1] - c[0], step], to.clone())));
             }
         }
         o
@@ -338,7 +345,7 @@ mod tests {
     #[test]
     fn places_to_click() {
         let m = sample();
-        let at = |v: &[([f32; 4], &str)], x: f32, y: f32| v.iter().find(|l| x >= l.0[0] && x <= l.0[0] + l.0[2] && y >= l.0[1] && y <= l.0[1] + l.0[3]).map(|l| l.1.to_string());
+        let at = |v: &[([f32; 4], Arc<str>)], x: f32, y: f32| v.iter().find(|l| x >= l.0[0] && x <= l.0[0] + l.0[2] && y >= l.0[1] && y <= l.0[1] + l.0[3]).map(|l| l.1.to_string());
         let v = m.links(200., 100., 0., [false; 2]);
         assert!(v[0].0.iter().zip([20., 20., 60., 40.]).all(|(a, b)| (a - b).abs() < 0.01), "{:?}", v[0]);
         assert_eq!(at(&v, 150., 25.).as_deref(), Some("https://c.es"));

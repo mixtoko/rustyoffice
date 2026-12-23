@@ -17,7 +17,7 @@ const ADDRESS: u8 = 7;
 const TITLE: u8 = 8;
 const ON: u8 = 9;
 /// Room for the picture, and how near something has to be to hold it.
-const ROOM: (f32, f32) = (520., 300.);
+const ROOM: (f32, f32) = (520., 230.);
 const NEAR: f32 = 7.;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -26,6 +26,8 @@ pub(in crate::ui) enum Tool {
     Rect,
     Circle,
     Polygon,
+    /// A place of the picture, whose colour is wanted (`recolor`).
+    Pick,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Grip {
@@ -38,7 +40,9 @@ enum Grip {
 }
 /// What is drawn and dragged. Places go from 0 to 1 of the picture.
 pub(in crate::ui) struct Board {
-    data: Arc<Vec<u8>>,
+    pub data: Arc<Vec<u8>>,
+    /// The last place pressed with `Tool::Pick`, of the picture without its crop.
+    pub picked: Option<[f32; 2]>,
     clip: [f32; 4],
     /// Size it is seen in.
     pub size: (f32, f32),
@@ -50,14 +54,20 @@ pub(in crate::ui) struct Board {
     shown: Option<usize>,
     tool: Tool,
     grip: Option<Grip>,
+    /// Whether there was a list and something chosen when the mouse was pressed: the dialog does not
+    /// change its size, which would move the picture, until it is let go.
+    before: (bool, bool),
     /// Corners of the polygon that is being drawn.
     draft: Vec<[f32; 2]>,
 }
 impl Board {
+    pub fn to_pick(data: Vec<u8>, clip: [f32; 4], size: (f32, f32)) -> Board {
+        Board { tool: Tool::Pick, ..Board::new(data, clip, size, ImageMap::default()) }
+    }
     fn new(data: Vec<u8>, clip: [f32; 4], size: (f32, f32), map: ImageMap) -> Board {
         let k = (ROOM.0 / size.0.max(1.)).min(ROOM.1 / size.1.max(1.));
         let size = ((size.0 * k).max(8.), (size.1 * k).max(8.));
-        Board { data: Arc::new(data), clip, size, place: [0.; 4], chosen: (!map.0.is_empty()).then_some(0), map, shown: None, tool: Tool::Choose, grip: None, draft: vec![] }
+        Board { data: Arc::new(data), picked: None, clip, size, place: [0.; 4], chosen: (!map.0.is_empty()).then_some(0), map, shown: None, tool: Tool::Choose, grip: None, before: (false, false), draft: vec![] }
     }
     fn at(&self, x: f32, y: f32) -> [f32; 2] {
         let c = self.place;
@@ -73,6 +83,10 @@ impl Board {
             Zone::Circle([x, y, r]) => vec![[x + r, *y]],
             Zone::Polygon(p) => p.clone(),
         }
+    }
+    /// Whether the list and the fields are there.
+    fn parts(&self) -> (bool, bool) {
+        if self.grip.is_some() { self.before } else { (!self.map.0.is_empty(), self.chosen.is_some()) }
     }
     fn hit(&self, p: [f32; 2]) -> Option<usize> {
         let inside = |a: &Area| {
@@ -95,7 +109,12 @@ impl Board {
     pub fn press(&mut self, x: f32, y: f32, times: u32) {
         let p = self.at(x, y);
         self.grip = None;
+        self.before = (!self.map.0.is_empty(), self.chosen.is_some());
         match self.tool {
+            Tool::Pick => {
+                let c = self.clip;
+                self.picked = Some([c[0] + p[0] * (1. - c[0] - c[2]), c[1] + p[1] * (1. - c[1] - c[3])]);
+            }
             Tool::Polygon => {
                 let closes = self.draft.len() > 2 && (times > 1 || self.close(self.draft[0], p) || self.draft.len() >= MAX_POINTS);
                 if closes {
@@ -344,23 +363,26 @@ impl Content for Zones {
             if href.is_empty() { kind.to_string() } else { format!("{kind}: {href}") }
         };
         let mut buttons = vec![button(RECT, mark(Tool::Rect, "Rectángulo")), button(CIRCLE, mark(Tool::Circle, "Círculo")), button(POLYGON, mark(Tool::Polygon, "Polígono"))];
-        if b.chosen.is_some() {
+        let (list, fields) = b.parts();
+        if fields {
             buttons.push(button(REMOVE, "Quitar".into()));
         }
         let help = match b.tool {
             Tool::Choose => "Elige una forma para dibujar una zona, o arrastra las que hay.",
             Tool::Rect => "Arrastra sobre la imagen de una esquina a la otra.",
             Tool::Circle => "Arrastra sobre la imagen desde el centro.",
+            Tool::Pick => "",
             Tool::Polygon => "Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.",
         };
         let mut v = vec![vec![Control::Board(self.board.clone())], buttons, vec![Control::Muted(help.into())]];
-        if !b.map.0.is_empty() {
+        if list {
             v.push(vec![Control::List { id: LIST, width: 520., rows: 3, options: b.map.0.iter().enumerate().map(name).collect(), selected: b.chosen.unwrap_or(usize::MAX) }]);
         }
-        if let Some(a) = b.chosen.and_then(|k| b.map.0.get(k)) {
+        if fields {
+            let on = b.chosen.and_then(|k| b.map.0.get(k)).is_none_or(|a| !a.off);
             v.push(vec![Control::Label("Dirección".into()), Control::TextField { id: ADDRESS, width: 380. }]);
             v.push(vec![Control::Label("Título".into()), Control::TextField { id: TITLE, width: 380. }]);
-            v.push(vec![Control::Checkbox { id: ON, text: "El enlace funciona".into(), on: !a.off }]);
+            v.push(vec![Control::Checkbox { id: ON, text: "El enlace funciona".into(), on }]);
         }
         v.push(vec![Control::Muted(if self.slides { "Una web, un correo o # y el nombre de una diapositiva." } else { "Una web, un correo o # y el nombre de un marcador." }.into())]);
         v.push(vec![Control::Muted("En los formatos de Office, las zonas solo las ve esta suite.".into())]);

@@ -13,6 +13,7 @@ mod image_map;
 pub mod repack;
 pub mod text;
 pub mod vector;
+pub mod versions;
 
 /// Result of a conversion.
 #[derive(Debug, Default)]

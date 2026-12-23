@@ -1179,3 +1179,9 @@ El documento no tiene texto.	Dokumentuak ez du testurik.
 alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	irudi batek estekadun eremu gehiegi ditu: lehenengoak bakarrik gordetzen dira
 Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Irudi batek estekadun eremu gehiegi ditu: lehenengoak bakarrik gordetzen dira.
 Las zonas con enlace de las imágenes no se guardan en RTF.	Irudien estekadun eremuak ez dira RTFn gordetzen.
+Esta versión no se puede leer.	Bertsio hau ezin da irakurri.
+La lista de versiones del documento está dañada.	Dokumentuaren bertsioen zerrenda hondatuta dago.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	Dokumentuak gordetzen dituen aurreko bertsioak bere OpenDocument formatuan bakarrik mantentzen dira.
+Las versiones que guarda el documento no se han podido conservar.	Dokumentuak gordetzen dituen bertsioak ezin izan dira mantendu.
+No se ha podido escribir la imagen	Ezin izan da irudia idatzi
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Puntuzko irudien koloreak bakarrik aldatzen dira, hala nola PNG edo JPEG

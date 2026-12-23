@@ -4730,3 +4730,26 @@ En los formatos de Office, las zonas solo las ve esta suite.	Office formatuetan,
 Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Egin klik izkina bakoitzean; ixteko, egin klik berriro lehenengoan edo egin klik bikoitza.
 Una web, un correo o # y el nombre de un marcador.	Web bat, posta bat edo # eta laster-marka baten izena.
 Una web, un correo o # y el nombre de una diapositiva.	Web bat, posta bat edo # eta diapositiba baten izena.
+Versión borrada	Bertsioa ezabatu da
+Versión guardada	Bertsioa gorde da
+Reemplazar colores…	Ordeztu koloreak…
+Reemplazar colores	Ordeztu koloreak
+Versiones…	Bertsioak…
+Versiones	Bertsioak
+Ahí la imagen es transparente	Irudia gardena da hor
+Color {}	{}. kolorea
+Elige antes algún color de la imagen	Aukeratu lehenik irudiaren kolore bat
+La imagen no tiene esos colores	Irudiak ez ditu kolore horiek
+La tolerancia va de 0 a 100	Tolerantzia 0tik 100era doa
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Egin klik irudian aldatu nahi duzun kolorean. Kolore berririk gabe, garden geratzen da.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Puntuzko irudien koloreak bakarrik aldatzen dira, hala nola PNG edo JPEG
+Tolerancia (%)	Tolerantzia (%)
+Borrar…	Ezabatu…
+Este documento no tiene versiones guardadas.	Dokumentu honek ez du gordetako bertsiorik.
+Guardar versión	Gorde bertsioa
+La versión es el documento tal como está ahora. El documento se guarda con ella.	Bertsioa dokumentua orain dagoen bezala da. Dokumentua berarekin gordetzen da.
+No se podrá recuperar.	Ezingo da berreskuratu.
+No se podrá recuperar. Se guardan también los cambios del documento.	Ezingo da berreskuratu. Dokumentuaren aldaketak ere gordetzen dira.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	OpenDocument dokumentuek bakarrik gordetzen dituzte bertsioak: gorde lehenik hau .odt, .ods, .odp edo .odg gisa
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Lehenengo {} bakarrik erakusten dira; besteak fitxategian daude oraindik
+¿Borrar la versión del {}?	{} datako bertsioa ezabatu?

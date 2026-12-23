@@ -144,6 +144,8 @@ struct Whole<'a> {
     notes: &'a [Note],
     /// Pictures go inside, in what room there is for them. Without it, their description.
     room: Option<carried::Room>,
+    /// Image maps so far: each has a name.
+    maps: usize,
     lost: Lost,
     depth: usize,
 }
@@ -159,7 +161,7 @@ impl Whole<'_> {
                 Piece::Picture(p) => match self.room.as_mut().and_then(|r| r.tag(p, alt.unwrap_or(""))) {
                     Some(tag) => {
                         self.lost.touched |= c.touched;
-                        s.push_str(&tag);
+                        s.push_str(&carried::mapped(tag, o, &c, &mut self.maps));
                         alt = None;
                     }
                     None => self.lost.images = true,

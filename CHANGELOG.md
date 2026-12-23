@@ -53,6 +53,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   order than they are seen. Each can be gone to and put right. The alternative text of a chart of a sheet is also in its menu.
 - **RustyCalc: sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in
   another place** that leaves the data as they were.
+- **Image maps** (Format > Image Map…, in RustyWriter, RustyImpress and RustyDraw): areas of a picture, drawn over it as rectangles, circles or
+  polygons, that lead to a web page, an email, a bookmark or a slide. They work in the text, in the slide show, in PDF and in HTML, and go to
+  LibreOffice and back; in the formats of Office only this suite sees them.
+- **RustyImpress and RustyDraw: colours of a picture replaced** (Format > Replace Colours…), up to four at once, taken from the picture with a
+  click, each with its tolerance, by another colour or by nothing, seeing how it is left.
+- **Versions of a document** (File > Versions…) in OpenDocument files, as in LibreOffice: one is saved with a comment, opened as a new document
+  or deleted. **Those a file brings are kept when it is saved**; until now they were lost.
 
 ## [0.6.0-alpha] - 2026-12-23
 

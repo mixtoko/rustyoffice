@@ -4794,3 +4794,26 @@ En los formatos de Office, las zonas solo las ve esta suite.	In Office-Formaten 
 Pulsa en cada esquina; para cerrarlo, pulsa otra vez en la primera o haz doble clic.	Klicken Sie auf jede Ecke; zum Schließen erneut auf die erste klicken oder doppelklicken.
 Una web, un correo o # y el nombre de un marcador.	Eine Webseite, eine E-Mail oder # und der Name einer Textmarke.
 Una web, un correo o # y el nombre de una diapositiva.	Eine Webseite, eine E-Mail oder # und der Name einer Folie.
+Versión borrada	Version gelöscht
+Versión guardada	Version gespeichert
+Reemplazar colores…	Farben ersetzen…
+Reemplazar colores	Farben ersetzen
+Versiones…	Versionen…
+Versiones	Versionen
+Ahí la imagen es transparente	Dort ist das Bild transparent
+Color {}	Farbe {}
+Elige antes algún color de la imagen	Wählen Sie zuerst eine Farbe des Bildes
+La imagen no tiene esos colores	Das Bild hat diese Farben nicht
+La tolerancia va de 0 a 100	Die Toleranz reicht von 0 bis 100
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Klicken Sie im Bild auf die zu ändernde Farbe. Ohne neue Farbe wird sie transparent.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Nur die Farben von Pixelbildern wie PNG oder JPEG lassen sich ändern
+Tolerancia (%)	Toleranz (%)
+Borrar…	Löschen…
+Este documento no tiene versiones guardadas.	Dieses Dokument hat keine gespeicherten Versionen.
+Guardar versión	Version speichern
+La versión es el documento tal como está ahora. El documento se guarda con ella.	Die Version ist das Dokument, wie es jetzt ist. Das Dokument wird mit ihr gespeichert.
+No se podrá recuperar.	Sie kann nicht wiederhergestellt werden.
+No se podrá recuperar. Se guardan también los cambios del documento.	Sie kann nicht wiederhergestellt werden. Die Änderungen am Dokument werden ebenfalls gespeichert.
+Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Nur OpenDocument-Dateien behalten Versionen: Speichern Sie diese zuerst als .odt, .ods, .odp oder .odg
+Solo se enseñan las {} primeras; las demás siguen en el archivo	Nur die ersten {} werden gezeigt; die anderen bleiben in der Datei
+¿Borrar la versión del {}?	Version vom {} löschen?

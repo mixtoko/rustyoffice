@@ -12,7 +12,9 @@ pub(super) mod image_map;
 mod mail;
 pub(super) mod master;
 mod qr;
+mod recolor;
 mod signature_line;
+mod versions;
 pub(super) mod files;
 pub(super) mod forms;
 pub(super) mod full;
@@ -43,6 +45,8 @@ pub(super) enum Cmd {
     Signature(bool),
     /// Areas with a link of the chosen picture.
     ImageMap,
+    /// Some colours of the chosen picture turned into others.
+    Recolor,
     /// An object with a document inside.
     Object(super::embedded::Op),
     /// Save what could not be put back in its document.
@@ -114,6 +118,7 @@ impl App {
             Cmd::ViewMenu => self.shared_view_menu(),
             Cmd::Zoom(o) => self.zoom_op(o),
             Cmd::ImageMap => self.open_image_map(),
+            Cmd::Recolor => self.open_recolor(),
             Cmd::FullScreen => return self.toggle_full(),
             Cmd::File(o) => return self.files_op(o),
             Cmd::Recent(o) => self.recent_op(o),

@@ -1146,7 +1146,7 @@ impl Slide<'_, '_> {
         }
         // Over the link of the whole picture: the last one at a place counts.
         if let Some(m) = s.is("pic").then(|| s.child("nvPicPr")?.child("cNvPr")).flatten().and_then(ooxml::image_map::ImageMap::read) {
-            d.links.extend(m.links(g.w, g.h, g.rotation, [g.fh, g.fv]).into_iter().rev().map(|([x, y, w, h], to)| PageLink { bbox: [g.x + x, g.y + y, w, h], target: to.into() }));
+            d.links.extend(m.links(g.w, g.h, g.rotation, [g.fh, g.fv]).into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [g.x + x, g.y + y, w, h], target }));
         }
         if self.m.edit {
             self.last = Some((g, recorded, track));

@@ -24,6 +24,7 @@ pub mod look;
 pub mod orientation;
 pub mod pattern;
 pub mod presets;
+pub mod recolor;
 pub mod sprite;
 
 pub use letter_look::LetterLook;

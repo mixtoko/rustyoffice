@@ -2223,6 +2223,7 @@ impl App {
             Action::SaveSheetAs(ext) => return self.save_sheet_as(ext),
             Action::Cancelled => {
                 self.following = After::Nothing;
+                self.shared.files.version = None;
                 self.forget_export();
             }
             Action::ExportPdf => return self.request_pdf(),

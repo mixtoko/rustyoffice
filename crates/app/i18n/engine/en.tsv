@@ -1200,3 +1200,9 @@ El documento no tiene texto.	The document has no text.
 alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras	some picture has too many areas with a link: only the first ones are kept
 Alguna imagen tiene demasiadas zonas con enlace: solo se conservan las primeras.	Some picture has too many areas with a link: only the first ones are kept.
 Las zonas con enlace de las imágenes no se guardan en RTF.	The areas with a link of the pictures are not saved in RTF.
+Esta versión no se puede leer.	This version cannot be read.
+La lista de versiones del documento está dañada.	The list of versions of the document is damaged.
+Las versiones anteriores que guarda el documento solo se conservan en su mismo formato de OpenDocument.	The earlier versions the document keeps only stay in its own OpenDocument format.
+Las versiones que guarda el documento no se han podido conservar.	The versions the document keeps could not be preserved.
+No se ha podido escribir la imagen	The picture could not be written
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Only the colours of pictures made of pixels, like PNG or JPEG, can be changed

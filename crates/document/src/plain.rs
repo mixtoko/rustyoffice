@@ -686,14 +686,9 @@ impl Reader<'_> {
             match p {
                 Piece::Picture(p) => {
                     match (self.f == Format::Html).then(|| self.room.tag(p, alt.unwrap_or(""))).flatten() {
-                        Some(mut tag) => {
+                        Some(tag) => {
                             self.lost.touched |= c.touched;
-                            if let Some(m) = o.map.as_ref().filter(|_| c.pieces.len() == 1) {
-                                self.maps += 1;
-                                let name = format!("map{}", self.maps);
-                                tag.truncate(tag.len() - 1);
-                                tag += &format!(" usemap=\"#{name}\">{}", m.html(&name, o.width / 0.75, o.height / 0.75));
-                            }
+                            let tag = carried::mapped(tag, o, &c, &mut self.maps);
                             v.push(Run { text: tag, raw: true, ..Default::default() });
                             alt = None;
                         }
