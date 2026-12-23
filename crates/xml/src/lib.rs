@@ -599,6 +599,10 @@ impl Node {
         self.attributes.retain(|a| &*a.0 != n);
         self.attributes.push((n.into(), v.into()));
     }
+    /// How many times it is written: more than once, and other programs do not read the file.
+    pub fn times(&self, n: &str) -> usize {
+        self.attributes.iter().filter(|a| &*a.0 == n).count()
+    }
     /// Attribute written exactly so, without prefix (`Id` does not find `x:Id`).
     pub fn plain_attr(&self, n: &str) -> Option<&str> {
         self.attributes.iter().find(|(k, _)| &**k == n).map(|(_, v)| &**v)

@@ -151,6 +151,18 @@ fn time(t: &str) -> Option<(f64, bool)> {
     Some(((h * 3600. + n[1] * 60. + n.get(2).unwrap_or(&0.)) / 86400., n.len() == 3))
 }
 
+/// A whole number and a fraction, as in «3 1/4» or «0 1/2» («1/2» alone is a date): its value, and
+/// the format it is seen with.
+pub(crate) fn fraction(t: &str) -> Option<(f64, &'static str)> {
+    let (neg, t) = t.strip_prefix('-').map_or((false, t), |r| (true, r));
+    let (whole, rest) = t.split_once(' ')?;
+    let (a, b) = rest.trim_start().split_once('/')?;
+    let n = |t: &str, most: usize| (t.len() <= most && !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.parse::<f64>().ok()).flatten();
+    let (w, a, b) = (n(whole, 9)?, n(a, 3)?, n(b, 3).filter(|b| *b > 0.)?);
+    let v = w + a / b;
+    Some((if neg { -v } else { v }, if b < 10. { "# ?/?" } else if b < 100. { "# ??/??" } else { "# ???/???" }))
+}
+
 /// Number that the text represents, and how to show it, according to the locale.
 pub fn number(t: &str, today: f64, f1904: bool) -> Option<(f64, Class)> {
     number_with(t, today, f1904, current())
@@ -217,6 +229,13 @@ mod tests {
             }
         });
         with_regional(Regional::EnUs, || assert_eq!(n("12,34,567"), None));
+    }
+    #[test]
+    fn fractions() {
+        assert_eq!((fraction("0 1/2"), fraction("-3 1/4"), fraction("2 3/16")), (Some((0.5, "# ?/?")), Some((-3.25, "# ?/?")), Some((2.1875, "# ??/??"))));
+        for t in ["1/2", "1 2/0", "1 a/2", "1 2/", "a 1/2", "1 1/2/2026", " 1/2"] {
+            assert_eq!(fraction(t), None, "{t}");
+        }
     }
     #[test]
     fn lee() {
