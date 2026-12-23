@@ -1153,6 +1153,15 @@ fn chapters(b: &[u8]) {
     let found: Vec<bool> = (0..all.len().min(12)).map(|k| k % 3 != 2).collect();
     let Ok(c) = odf::text::master_to_docx(b, &found) else { return };
     whole("a master to OOXML", Some(b), &c.bytes);
+    // Its chapters the other way round, and a new one.
+    if let Ok(v) = odf::text::pieces(b) {
+        use odf::text::Put;
+        let new = (0..v.len()).rev().map(Put::Old).chain([Put::New { href: "../new one.odt".into(), name: "a".into() }]).collect::<Vec<_>>();
+        if let Ok(r) = odf::text::arranged(b, &new) {
+            let after = odf::text::pieces(&r).expect("a master arranged is read");
+            assert!(odf::text::is_master(&r) && after.len() > v.len().min(1), "{v:?} {after:?}");
+        }
+    }
     let Ok(mut e) = document::edit::Editor::new(c.bytes.clone()) else { return };
     let new = document::edit::Editor::blank().bytes().unwrap_or_default();
     let v = found.iter().enumerate().filter(|x| *x.1).filter_map(|(k, _)| {

@@ -55,6 +55,9 @@ pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
 mod objects;
 pub mod embedded;
+pub mod signature_line;
+mod split_document;
+pub use split_document::Chapters;
 mod linked;
 mod join;
 pub use linked::BoxLinks;
@@ -1150,7 +1153,7 @@ impl Editor {
     /// them back in `apart`. The comments, that may be many, only if there is one in `root`.
     fn parts_apart(&mut self, root: &Elem) -> Option<crate::reader::Parts> {
         let mut commented = false;
-        root.walk(&mut |x| commented |= x.name.contains(":comment"));
+        root.walk(&mut |x| commented |= x.local().starts_with("comment"));
         let mut old = std::mem::take(&mut self.apart);
         let mut parts = crate::reader::Parts::new();
         for r in self.q.relationships(&self.part).into_values() {
@@ -3249,7 +3252,7 @@ impl Editor {
         let selected = match abs.iter().min() {
             Some(x) => x.clone(),
             None => {
-                let id = a.root.elems().filter_map(|x| x.attr("abstractNumId")?.parse::<i64>().ok()).max().unwrap_or(-1) + 1;
+                let id = ooxml::parts::free_number(a.root.elems().filter_map(|x| x.attr("abstractNumId")?.parse().ok()), 0, i32::MAX as i64);
                 let mut s = format!("<w:abstractNum xmlns:w=\"{W}\" w:abstractNumId=\"{id}\"><w:multiLevelType w:val=\"hybridMultilevel\"/>");
                 for l in 0..9 {
                     let (f, t) = match (numbered, l % 3) {
@@ -3267,7 +3270,7 @@ impl Editor {
                 id.to_string()
             }
         };
-        let n = nums.keys().filter_map(|x| x.parse::<i64>().ok()).max().unwrap_or(0) + 1;
+        let n = ooxml::parts::free_number(nums.keys().filter_map(|x| x.parse().ok()), 1, i32::MAX as i64);
         let starts = if numbered { "<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride>" } else { "" };
         let x = a.from_text(&format!("<w:num xmlns:w=\"{W}\" w:numId=\"{n}\"><w:abstractNumId w:val=\"{selected}\"/>{starts}</w:num>"));
         insert(&mut a.root, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);

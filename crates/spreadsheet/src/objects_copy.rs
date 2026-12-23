@@ -5,6 +5,7 @@ use crate::edit::{Editor, R};
 use crate::objects_many::{around, emu, frame_of, set_frame, Hold, Item, DML};
 use crate::shape_copy::LooseShape;
 use crate::{Content, Range, Workbook};
+use ooxml::signature_line::SignatureLine;
 use ooxml::tree::Tree;
 
 #[derive(Clone, Debug)]
@@ -163,6 +164,11 @@ impl Editor {
                             moved.push((Item::Object(k), place(p.at)));
                             held[p.hold as usize].push(k);
                             out.push(Item::Object(k));
+                        }
+                        What::Control(Control { signature: Some(line), .. }) => {
+                            // Another one: a signature is for only one line.
+                            let line = SignatureLine { id: SignatureLine::default().id, ..(**line).clone() };
+                            out.push(Item::Control(s.insert_signature_line(l, i, place(p.at), &line)?));
                         }
                         What::Control(c) => {
                             let new = Control { anchor: corners(&l.sheets[i], place(p.at)), id: String::new(), part: None, ..c.clone() };

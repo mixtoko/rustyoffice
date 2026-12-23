@@ -13,6 +13,7 @@ use ooxml::{resolve, Package, Relationship, Relationships};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+pub mod accessibility;
 mod animations;
 mod access;
 mod carry_fonts;

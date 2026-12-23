@@ -208,7 +208,7 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
 impl Editor {
     /// Changes the drawing of a sheet and its objects in one go.
     pub(crate) fn touch_drawing<T>(&mut self, l: &mut Workbook, i: usize, f: impl FnOnce(&mut Tree, &mut Sheet) -> R<T>) -> R<T> {
-        if l.sheets.get(i).ok_or("No existe esa hoja")?.protected {
+        if l.sheets.get(i).ok_or("No existe esa hoja")?.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;

@@ -410,6 +410,11 @@ impl RunContent {
     }
 }
 impl Paragraph {
+    /// The marker of a list item. One that shows nothing is not of a list: LibreOffice gives all its
+    /// headings a numbering without numbers.
+    pub fn list_mark(&self) -> Option<&Mark> {
+        self.mark.as_ref().filter(|m| self.prop.num.is_some() && !m.text.trim().is_empty())
+    }
     /// The place itself in `logical`, or the nearest one before it that is not inside a letter nor
     /// past the end.
     pub fn whole_letters(&self, i: usize) -> usize {

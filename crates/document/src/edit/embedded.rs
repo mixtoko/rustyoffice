@@ -10,15 +10,19 @@ const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const PIC: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
 
 /// The shape of an object that holds its picture.
-fn shape(e: &Elem) -> Option<&Elem> {
+pub(super) fn shape(e: &Elem) -> Option<&Elem> {
     e.elems().find(|x| matches!(x.local(), "shape" | "rect"))
 }
 pub(super) fn is_object(e: &Elem) -> bool {
     e.is("object") && shape(e).is_some() && e.elems().any(embedded::is_reference)
 }
+/// What is in an old drawing and is arranged as a picture: an object, or a line to sign on.
+pub(super) fn is_framed(e: &Elem) -> bool {
+    is_object(e) || super::signature_line::of(e).is_some()
+}
 /// An object as if it were a picture: what `objects` reads and changes.
 pub(super) fn as_drawing(e: &Elem) -> Option<Elem> {
-    if !is_object(e) {
+    if !is_framed(e) {
         return None;
     }
     let s = shape(e)?;

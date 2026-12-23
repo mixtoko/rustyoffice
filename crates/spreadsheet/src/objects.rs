@@ -86,7 +86,7 @@ impl Editor {
             return Err("Un CSV no guarda gráficos: guárdalo como Excel para crearlos".into());
         }
         let h = l.sheets[i].clone();
-        if h.protected {
+        if h.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let v: Vec<Range> = v.iter().map(|r| Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..*r }).collect();
@@ -157,7 +157,7 @@ impl Editor {
         if self.is_csv() {
             return Err("Un CSV no guarda gráficos: guárdalo como Excel para crearlos".into());
         }
-        if l.sheets[i].protected {
+        if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         Ok(())
@@ -234,7 +234,7 @@ impl Editor {
         if self.is_csv() {
             return Err("Un CSV no guarda imágenes: guárdalo como Excel".into());
         }
-        if l.sheets[i].protected {
+        if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let kind = picture_type(ext)?;
@@ -324,7 +324,7 @@ impl Editor {
         if w == 0 || h == 0 {
             return Err("La imagen está vacía".into());
         }
-        if l.sheets[i].protected {
+        if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let [x, y, bw, _] = bbox(&l.sheets[i], &l.sheets[i].objects[k].anchor);
@@ -370,7 +370,7 @@ impl Editor {
         Ok((rel, svg, data))
     }
     pub(crate) fn touch_object(&mut self, l: &mut Workbook, i: usize, k: usize, f: impl FnOnce(&mut Tree, usize, &mut Sheet) -> Option<()>) -> R<()> {
-        if l.sheets[i].protected {
+        if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let n = l.sheets[i].objects.get(k).ok_or("ese objeto ya no está")?.n;

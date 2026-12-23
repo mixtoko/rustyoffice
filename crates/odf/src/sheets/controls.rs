@@ -59,6 +59,7 @@ pub fn read(forms: &Node) -> Forms {
             id: String::new(),
             part: None,
             picture: None,
+            signature: None,
         };
         v.insert(id.to_string(), control);
     });
@@ -96,7 +97,7 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
             Kind::Spin => ("value-range", "SpinButton"),
             Kind::Scroll => ("value-range", "ScrollBar"),
             Kind::Edit => ("text", "TextField"),
-            Kind::Object => continue,
+            Kind::Object | Kind::Signature => continue,
         };
         // The option buttons of a group are the ones with the same name.
         let own = if c.kind == Kind::Radio { format!("{name}_g{}", c.group) } else { format!("{name}_{}", i + 1) };

@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- **Inserting and removing rows and columns in a big sheet takes half the time**, and renaming one a third less, with a third less memory:
+  the rows of the file are written only when it is saved. The first saving after that takes about a fifth more.
+- Pasting many cells that bring conditional formats or validation takes about half as long.
+
 ### Fixed
 - **RustyWriter closed when adding a comment with the cursor before a word that begins with an accented letter** (Índice, Ñu), or with a
   letter of another alphabet, and nothing selected.
@@ -16,6 +21,26 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A long day with a document open costs the same at the end as at the beginning**: typing in RustyWriter no longer reads again all the
   comments, styles and lists with each letter, saving a presentation where hundreds of pictures were put takes much less, a picture put in a
   document, sheet or slide takes half the memory, and what can be undone has a limit by its size too.
+- **Right to left in slides:** justified text is justified, a line that starts with a bracket or a percentage has it on the right side, and the
+  number of an item has its full stop on the left.
+- **RustyImpress: printing or exporting the pages with notes cut the long ones** at the foot of the page. They go on in the next pages.
+- **The headings of a document of LibreOffice came out as list items** in HTML, text, Markdown and the text of an e-mail, and in an EPUB each
+  numbered one was number 1. They are headings, with their number.
+- E-mail drafts: "Surname, Name <address>" is taken without quotes too, as Outlook copies it.
+- **RustyCalc: links go with the cells that are pasted**, also to another sheet, transposed, cut, dragged with Ctrl, and in the
+  copies of the filters and of sorting. A cell pasted over a link takes it away. Only values, formats or formulas bring none.
+- **RustyCalc: a protected sheet follows what it allows**: sorting asks for its permission and for cells that are not locked, as
+  Excel does, and so do pivot tables and scenarios, that did not ask; links, notes, pictures and charts can be changed if it lets them.
+- **RustyCalc: Text to Columns leaves what is in quotes in a single column**, with its commas, as LibreOffice and Excel do.
+- ODS: a group of rows or columns inside a folded one is no longer folded too when saving.
+- Adding a sheet, a list or a number format to a file that already uses the highest number there is gave it a wrong one.
+- **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
+  where they were, next to other data.
+- **RustyCalc: copying a filtered list takes the notes of the rows that are seen.** They were left out.
+- **RustyCalc: the copy of a filter over merged cells hid a part of it.** Now it asks for another place.
+- RustyCalc: the wheel stopped at the end of the data, and in a new sheet it did nothing. It goes as far as the sheet does.
+- RustyCalc: what is pasted with the cell scrolled out of sight is brought into view, pictures too, and in a sheet seen from afar a double click
+  in the middle of a cell edits it instead of jumping to the end of the data.
 - **RustyWriter: F9 took away the title of the alphabetical index.** Accepting its dialog again no longer changes the title or the letters
   the index already had.
 - **RustyWriter: a text box, a picture, an equation or a note put beside a list or date of a form went inside it** and spoiled it. Now it goes
@@ -30,6 +55,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A document with macros says that they are kept when it is saved in its format, also in presentations, and a protected section, where to
   take its protection away.
 - ODT: saving says it when a change of format tracked inside deleted text is not kept, for which ODF has no place.
+
+### Added
+- **RustyWriter and RustyCalc: signature lines** (Insert > Signature Line…), with the name, the job title, the email and the instructions of who
+  has to sign, as Word, Excel and LibreOffice have them. Those of their files are seen, changed (double click) and kept, also between formats.
+- **RustyWriter: master documents are made and changed** (File > Create a Master Document…): the text is cut into chapters at its headings, each in
+  its own file, and the chapters of a master, also of those from LibreOffice, are put in another order, added, taken out and opened.
+- **The accessibility check is in RustyCalc, RustyImpress and RustyDraw too**, in the Tools menu and before exporting PDF/UA: pictures and charts
+  without alternative text, merged cells, low contrast, links that only show their address, slides without a title and texts read in another
+  order than they are seen. Each can be gone to and put right. The alternative text of a chart of a sheet is also in its menu.
+- **RustyCalc: sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in
+  another place** that leaves the data as they were.
 
 ## [0.6.0-alpha] - 2026-12-23
 

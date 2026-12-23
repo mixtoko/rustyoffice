@@ -2,6 +2,7 @@
 //!
 //! `content.xml` is read as a stream and each sheet is written directly as `sheetData`; only the small
 //! parts (styles, settings, validations, comments) are read as a tree.
+use ooxml::form_controls as fc;
 use ooxml::light_sort::LightSort as _;
 use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
@@ -254,6 +255,9 @@ struct Ods {
     /// Package images that must be copied: path in the ODS → name in the XLSX.
     media: Vec<(String, String)>,
     read_images: Vec<(String, Vec<u8>)>,
+    signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
+    /// The part of each picture of those, by where it is.
+    signature_parts: HashMap<*const Vec<u8>, String>,
     charts: Vec<Chart>,
     /// Height of a row of one line of the default style.
     row_height: f64,
@@ -2250,6 +2254,15 @@ impl Ods {
         let own = |p: &str| p.to_ascii_lowercase().ends_with(".svm");
         let image = m.all_items("image").filter_map(|i| i.attr("href")).find(|p| !own(p)).map(|p| p.trim_start_matches("./").to_string());
         let picture = image.or_else(|| href("image")).filter(|p| !p.contains("://"));
+        if let Some(l) = m.child("signatureline") {
+            if h.controls.len() < fc::MAX {
+                // The picture LibreOffice gives it is an SVG, which Excel does not show there.
+                let line = ooxml::signature_line::SignatureLine::from_odf(|k| l.attr(k).map(String::from));
+                let c = fc::Control { kind: fc::Kind::Signature, picture: Some(self.signatures.of(&line, Arc::new)), signature: Some(Box::new(line)), ..Default::default() };
+                h.controls.push((Self::place_of(m, cell), c));
+            }
+            return;
+        }
         let content = if let Some(o) = m.child("object").or(m.child("object-ole")) {
             if self.charts.len() >= crate::chart::MAX_CHARTS {
                 self.warning("Hay demasiados gráficos: faltan algunos.");
@@ -2305,11 +2318,13 @@ impl Ods {
     /// A control of a form, where it is seen.
     fn control(h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
         let Some(c) = m.attr("control").and_then(|c| h.forms.remove(c)) else { return };
+        h.controls.push((Self::place_of(m, cell), c));
+    }
+    fn place_of(m: &Node, cell: Option<(u32, u32)>) -> Floating {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        let place = Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) };
-        h.controls.push((place, c));
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2798,9 +2813,10 @@ impl Ods {
                 set(&mut z, &format!("xl/drawings/drawing{drawings}.xml"), d.as_bytes(), true)?;
                 set(&mut z, &format!("xl/drawings/_rels/drawing{drawings}.xml.rels"), dr.as_bytes(), true)?;
             }
-            let (mut controls, mut objects) = (vec![], vec![]);
+            let (mut controls, mut objects, mut lines) = (vec![], vec![], vec![]);
             for (c, size, i) in Self::placed_controls(&mut h) {
                 match i.map(|i| std::mem::replace(&mut self.charts[i], Chart::Lost)) {
+                    None if c.signature.is_some() => lines.push((c, size)),
                     None => controls.push(c),
                     Some(Chart::Object(mut o)) => {
                         let (name, new) = object_pictures.of(&o, size);
@@ -2812,16 +2828,30 @@ impl Ods {
                 }
             }
             let mut said = Default::default();
-            if !h.comments.is_empty() || !controls.is_empty() || !objects.is_empty() {
+            if !h.comments.is_empty() || !controls.is_empty() || !objects.is_empty() || !lines.is_empty() {
                 notes += 1;
                 let (c, mut v) = comments_xml(&h.comments, |t| self.escape_x(t));
-                if !controls.is_empty() || !objects.is_empty() {
+                if !controls.is_empty() || !objects.is_empty() || !lines.is_empty() {
                     v.truncate(v.len() - "</xml>".len());
                     v.push_str(&super::controls::vml(&controls, 1025 + h.comments.len()));
                     // Its relationships go after the three there may be before.
                     said = super::objects::said(&objects, 1025 + h.comments.len() + controls.len(), nrel + 4, &mut embedded);
                     nrel += 3 + 2 * objects.len();
                     v.push_str(&said.shapes);
+                    if !lines.is_empty() && objects.is_empty() {
+                        v.push_str(ooxml::sheet_objects::SHAPE_TYPE);
+                    }
+                    for (n, (c, size)) in lines.iter().enumerate() {
+                        let (number, rel) = (1025 + h.comments.len() + controls.len() + objects.len() + n, objects.len() + n + 1);
+                        let Some(p) = &c.picture else { continue };
+                        let name = self.signature_parts.entry(Arc::as_ptr(p)).or_insert_with(|| {
+                            let name = format!("xl/media/signature{}.emf", self.read_images.len() + 1);
+                            self.read_images.push((name.clone(), p.to_vec()));
+                            name
+                        });
+                        said.shape_rels.push_str(&format!("<Relationship Id=\"rId{rel}\" Type=\"{R}/image\" Target=\"../{}\"/>", &name[3..]));
+                        v.push_str(&ooxml::sheet_objects::signature_shape(c, &format!("_x0000_s{number}"), &format!("rId{rel}"), *size, number));
+                    }
                     v.push_str("</xml>");
                 }
                 if !h.comments.is_empty() {
@@ -2834,7 +2864,7 @@ impl Ods {
                 rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/vmlDrawing\" Target=\"../drawings/vmlDrawing{notes}.vml\"/>"));
                 extra.push_str(&format!("<legacyDrawing r:id=\"rId{nrel}\"/>"));
                 set(&mut z, &format!("xl/drawings/vmlDrawing{notes}.vml"), v.as_bytes(), true)?;
-                if !objects.is_empty() {
+                if !said.shape_rels.is_empty() {
                     rels.push_str(&said.rels);
                     set(&mut z, &format!("xl/drawings/_rels/vmlDrawing{notes}.vml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{}</Relationships>", said.shape_rels).as_bytes(), true)?;
                     for (name, b, kind) in std::mem::take(&mut said.parts) {

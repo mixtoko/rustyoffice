@@ -59,7 +59,7 @@ impl Texts<'_> {
         for b in v.iter().filter(|b| !b.is_deleted()) {
             match b {
                 Block::Paragraph(p) => {
-                    let mark = p.mark.as_ref().filter(|_| p.prop.num.is_some());
+                    let mark = p.list_mark();
                     if let Some(m) = mark {
                         o.push_str(m.text.trim());
                         o.push(' ');
@@ -286,7 +286,8 @@ pub fn html_blocks(v: &[Block], o: &mut String) {
 fn blocks_html(v: &[Block], w: &mut Whole, o: &mut String) {
     let mut lists = Lists::default();
     for b in v.iter().filter(|b| !b.is_deleted()) {
-        let item = if let Block::Paragraph(p) = b { p.prop.num.zip(p.mark.as_ref()) } else { None };
+        // A numbered heading is a heading, with its number in it.
+        let item = if let Block::Paragraph(p) = b { p.prop.num.zip(p.list_mark()).filter(|_| p.prop.outline.is_none()) } else { None };
         match b {
             Block::Paragraph(p) => {
                 let mut after = String::new();
@@ -309,7 +310,8 @@ fn blocks_html(v: &[Block], w: &mut Whole, o: &mut String) {
                     continue;
                 }
                 let et = p.prop.outline.filter(|n| *n < 6).map_or("p".to_string(), |n| format!("h{}", n + 1));
-                o.push_str(&format!("<{et}{}>{x}</{et}>\n", align(p)));
+                let number = p.list_mark().map_or(String::new(), |m| escape(m.text.trim()) + " ");
+                o.push_str(&format!("<{et}{}>{number}{x}</{et}>\n", align(p)));
                 o.push_str(&after);
             }
             Block::Table(t) => {

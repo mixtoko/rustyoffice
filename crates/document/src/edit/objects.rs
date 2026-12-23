@@ -177,7 +177,7 @@ impl Editor {
         for t in &p.chunks {
             if i == s.i && matches!(t.content, RunContent::Object(_)) {
                 let (_, f) = runs(&p.fonts).find(|(a, y)| *a == i && !y.text && y.len == 1)?;
-                return self.root(s.p).find(f.id).filter(|e| e.is("drawing") || embedded::is_object(e)).map(|e| e.id);
+                return self.root(s.p).find(f.id).filter(|e| e.is("drawing") || embedded::is_framed(e)).map(|e| e.id);
             }
             i += t.content.len() as u32;
             if i > s.i {

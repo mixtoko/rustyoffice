@@ -129,7 +129,9 @@ impl Editor {
             let c = s.pasted_rules(l, i, what, Self::target(l, en, what, p.transpose)?.0, p.transpose);
             Ok(if p.what == Paste::All { c } else { c.only_formats() })
         };
-        if !any && p.shift.is_none() && rules(self, l)?.is_empty() {
+        // Operating with what is there leaves its links alone.
+        let linked = p.what == Paste::All && !p.link && p.operation == Operation::Nothing && self.links_change(l, i, Self::target(l, en, what, p.transpose)?.0, !what.links.is_empty());
+        if !any && !linked && p.shift.is_none() && rules(self, l)?.is_empty() {
             return self.special_cells(l, i, en, what, p);
         }
         if what.cut {
@@ -152,6 +154,9 @@ impl Editor {
                         }
                     }
                     s.bring(l, i, dest, what, p.transpose, (kinds.0, p.what == Paste::Validation))?;
+                }
+                if linked {
+                    s.bring_links(l, i, dest, what, p.transpose, p.skip_blanks)?;
                 }
                 let rules = rules(s, l)?;
                 s.put_rules(l, i, rules)?;
@@ -228,6 +233,11 @@ impl Editor {
             return Err("No cabe en la hoja".into());
         }
         Ok((Range { f0: en.f0, c0: en.c0, f1: end.0 as u32, c1: end.1 as u32 }, al, an))
+    }
+    /// The size of one repetition of what is pasted.
+    pub(crate) fn one_target(l: &Workbook, dest: Range, what: &Clipboard, transpose: bool) -> R<(u32, u32)> {
+        let (_, al, an) = Self::target(l, Range::single(dest.f0, dest.c0), what, transpose)?;
+        Ok((al, an))
     }
     fn special_cells(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, p: Special) -> R<Range> {
         if what.cut {
