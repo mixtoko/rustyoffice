@@ -49,7 +49,7 @@ impl SlidesView {
     }
     /// Hands what was typed since the last time to the editor, so that each change is a single
     /// place of the text.
-    pub(super) fn sync_notes(&mut self) {
+    pub(in crate::ui) fn sync_notes(&mut self) {
         let i = self.current;
         let Some(text) = self.notes_field.as_ref().map(|c| c.text.clone()) else { return };
         let before = self.rich_notes_base(i);
