@@ -1,11 +1,5 @@
 //! Pictures as PNG or JPEG files, and their changes of size: see `pixels`.
-use image::codecs::png::{CompressionType, FilterType};
-pub use pixels::{jpeg, jpeg_of, png, png_of, png_with, resized};
-
-/// PNG of these pixels (red, green, blue and opacity) for a picture that is only drawn: fast.
-pub fn fast_png(px: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
-    png_with(px, w, h, image::ExtendedColorType::Rgba8, CompressionType::Fast, FilterType::Sub)
-}
+pub use pixels::{fast_png, jpeg, jpeg_of, png, png_of, png_with, resized};
 
 #[cfg(test)]
 mod tests {

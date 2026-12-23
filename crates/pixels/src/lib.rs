@@ -6,7 +6,7 @@ mod resize;
 pub mod sprite;
 mod write;
 pub use resize::resized;
-pub use write::{jpeg, jpeg_of, png, png_of, png_with};
+pub use write::{fast_png, jpeg, jpeg_of, png, png_of, png_with};
 
 /// 0xRRGGBB.
 pub type Color = u32;
