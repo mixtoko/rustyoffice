@@ -5,6 +5,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: the total of a table was wrong with the thousands of Spanish, German and most languages**: `1.200 €` plus `450 €` made
+  `451.2`. The number format Word writes there (`#.##0,00 €`) is read as it says too, also in ODT, where LibreOffice showed `810,500 €`.
+- **RustyWriter: F9 updates the formulas of the tables too.** It said that nothing had changed, with the old total in sight.
+- RustyWriter: numbers and dates of a mail merge have the format their field asks for (`\#` and `\@`).
+- RustyWriter: lists numbered in words (First, Second; Primero, Segundo) show them, and not digits. In seven languages.
+- **RustyWriter: ODT files of LibreOffice lost the border of the text frames and the color of the table rows**, also when saved.
+- RustyWriter: a picture anchored to a paragraph that does not fit at the end of a page or column goes with it to the next one.
+- **RustyWriter: a word with a drop cap came out broken in two paragraphs in EPUB, HTML, Markdown and plain text** (`H` and `abía`). It is not
+  underlined as a mistake nor counted as two words either.
+- **RustyWriter: the title of the table of contents of Word became a heading in ODT**, and the next update put it in the index.
+- RustyWriter: Find begins with the text of the page, and not with its header or footer.
+- RustyWriter: the numbers of a list (`ii.`, `iii.`) are not underlined as spelling mistakes.
 - **RustyCalc: a new row of a table got the formula of the first row as it was** (`=F2*0.05` in every one) if it used references to cells:
   wrong figures. Each row gets its own, and also in tables made here, and in rows inserted in the middle. The new rows have the formats,
   the conditional formats and the validation of the last one.

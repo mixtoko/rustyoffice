@@ -1,6 +1,6 @@
 //! Drop caps, hyphenation, line numbering and unequal columns as Word stores them.
 use crate::styles::twips;
-use crate::{Place, RelativeTo, Wrap};
+use crate::{Block, Document, Place, RelativeTo, Run, Wrap};
 use ooxml::xml::Node;
 
 /// A drop cap. As in Word, it is a paragraph of its own (a frame with `w:dropCap`) that holds
@@ -25,6 +25,29 @@ pub fn drop_cap(frame: &Node) -> Option<DropCap> {
     let lines = frame.num::<u8>("lines").unwrap_or(3).clamp(1, 10);
     let distance = twips(frame, "hSpace").unwrap_or(0.).clamp(0., 200.);
     Some(DropCap { lines, distance, margin })
+}
+
+/// The document with the letters of its drop caps back at the start of their paragraph, for the
+/// formats that have no such thing: in DOCX they are a paragraph of their own.
+pub(crate) fn without_drop_caps(d: &Document) -> Option<Document> {
+    let is_cap = |b: &Block| matches!(b, Block::Paragraph(p) if p.prop.drop_cap.is_some());
+    if !d.sections.iter().any(|s| s.blocks.iter().any(is_cap)) {
+        return None;
+    }
+    let mut d = d.clone();
+    for s in &mut d.sections {
+        let mut i = 0;
+        while i + 1 < s.blocks.len() {
+            if is_cap(&s.blocks[i]) && matches!(&s.blocks[i + 1], Block::Paragraph(p) if p.prop.drop_cap.is_none()) {
+                if let (Block::Paragraph(cap), Block::Paragraph(p)) = (s.blocks.remove(i), &mut s.blocks[i]) {
+                    let prop = p.chunks.first().map_or_else(|| p.end.clone(), |c| c.prop.clone());
+                    p.chunks.splice(0..0, cap.chunks.into_iter().map(|c| Run { prop: prop.clone(), ..c }));
+                }
+            }
+            i += 1;
+        }
+    }
+    Some(d)
 }
 
 /// A frame of Word (`w:framePr`): where it goes, against what, and how big it is, in points.
