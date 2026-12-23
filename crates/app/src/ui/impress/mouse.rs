@@ -667,7 +667,13 @@ impl App {
                 Key::Enter | Key::F2 => {
                     let Some(id) = v.sel.first().copied() else { return true };
                     let i = v.current;
-                    let Some(tv) = v.shape(id).and_then(|f| f.text.clone().or_else(|| f.cells.first().map(|c| c.text.clone()))) else { return true };
+                    let Some(tv) = v.shape(id).and_then(|f| f.text.clone().or_else(|| f.cells.first().map(|c| c.text.clone()))) else {
+                        // A chart has its dialog, as with a double click.
+                        if let Some(a) = crate::ui::dialog::edit_chart().order.filter(|_| self.chosen_chart()) {
+                            self.make(a);
+                        }
+                        return true;
+                    };
                     let end = v.editor.as_mut().map(|e| e.text_end(i, tv.body)).unwrap_or_default();
                     v.write_to(id, None, end);
                     // Enter selects all the text, as in PowerPoint.

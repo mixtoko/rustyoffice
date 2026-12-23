@@ -1719,7 +1719,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Formatu hori ez
 Guardar sin contraseña	Gorde pasahitzik gabe
 «{}» se guardará sin contraseña	“{}” pasahitzik gabe gordeko da
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Pasahitza duen dokumentu bat ez da txantiloi gisa gordetzen: txantiloiek ez dute zifratzerik. Kendu lehenago pasahitza.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Formatu hori ezin da zifratu: edonork irakurri ahal izango ditu.
 Hacer los PDF sin contraseña	Egin PDFak pasahitzik gabe
 Los PDF combinados quedarán sin contraseña	PDF konbinatuak pasahitzik gabe geratuko dira
 Conector curvo	Konektore kurbatua
@@ -4064,3 +4063,6 @@ tecla::Espacio	Zuriunea
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
+1 imagen	Irudi 1
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Edonork irakurri ahal izango du kopia. PDF bat bere pasahitzarekin babesten da Segurtasuna fitxan, esportatzean.
+Cualquiera podrá leerlos.	Edonork irakurri ahal izango ditu.

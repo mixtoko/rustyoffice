@@ -1759,7 +1759,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Aquest format n
 Guardar sin contraseña	Desa sense contrasenya
 «{}» se guardará sin contraseña	«{}» es desarà sense contrasenya
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un document amb contrasenya no es pot desar com a plantilla: les plantilles no es xifren. Primer suprimiu-ne la contrasenya.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Aquest format no es pot xifrar: qualsevol els podrà llegir.
 Hacer los PDF sin contraseña	Fes els PDF sense contrasenya
 Los PDF combinados quedarán sin contraseña	Els PDF combinats quedaran sense contrasenya
 Conector curvo	Connector corbat
@@ -4128,3 +4127,6 @@ tecla::Espacio	Espai
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, amb la que escriguis; Esc ho deixa.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí no es pot dibuixar: comença dins de la pàgina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per a un gràfic, trieu columnes amb les mateixes files, o files amb les mateixes columnes
+1 imagen	1 imatge
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualsevol podrà llegir la còpia. Un PDF es protegeix amb la seva pròpia contrasenya a la pestanya Seguretat, en exportar-lo.
+Cualquiera podrá leerlos.	Qualsevol podrà llegir-los.
