@@ -70,7 +70,16 @@ fn transpose_formula(t: &str, o: Range, begin: (u32, u32), de: (u32, u32), a: (u
     let v = tokens(t);
     let (df, dc) = (a.0 as i64 - de.0 as i64, a.1 as i64 - de.1 as i64);
     let mut s = String::with_capacity(t.len() + 8);
+    let mut skip = 0;
     for (i, x) in v.iter().enumerate() {
+        if i < skip {
+            continue;
+        }
+        if let Some((_, _, n)) = crate::sheet_span::span(&v, i) {
+            v[i..i + n].iter().for_each(|x| s.push_str(x.text()));
+            skip = i + n;
+            continue;
+        }
         let Token::Ident(t) = x else {
             match x {
                 Token::Str(t) | Token::Num(t) | Token::Error(t) | Token::Op(t) => s.push_str(t),

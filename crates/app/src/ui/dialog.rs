@@ -29,7 +29,7 @@ pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_C
 #[cfg(test)]
 pub(super) use letters::{SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
-mod names;
+pub(super) mod names;
 mod new_table;
 pub(super) mod books;
 mod pages;

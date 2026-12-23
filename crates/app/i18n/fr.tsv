@@ -787,6 +787,7 @@ Seleccionar todo	Tout sélectionner
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si vous triez uniquement la sélection, ses lignes ne correspondront plus au reste.
 Solo la selección	Sélection active seulement
 Tachado	Barré
+Promedio: {}    Recuento: {}	Moyenne : {}    Nombre : {}
 Promedio: {}    Recuento: {}    Suma: {}	Moyenne : {}    Nombre : {}    Somme : {}
 Recuento: {}	Nombre : {}
 # Printing
@@ -4587,6 +4588,9 @@ Posición y tamaño…	Position et taille…
 Seleccionar objetos	Sélectionner des objets
 un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	un DOCX n’a pas de notes dans les en-têtes, les pieds de page et les zones de texte, ni de commentaires dans les en-têtes et les pieds de page : leur contenu est dans le texte
 Nombre, fecha y hora al pie	Nom, date et heure en dessous
+# Keys of a sheet
+Desplegar la lista de la celda	Dérouler la liste de la cellule
+# Keys of a sheet
 Margen interior (cm)	Marge intérieure (cm)
 Margen exterior (cm)	Marge extérieure (cm)
 Margen de encuadernación (cm)	Reliure (cm)

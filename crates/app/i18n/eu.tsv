@@ -770,6 +770,7 @@ Seleccionar todo	Hautatu dena
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Hautapena soilik ordenatzen baduzu, haren errenkadak ez dira bat etorriko gainerakoekin.
 Solo la selección	Hautapena soilik
 Tachado	Marratua
+Promedio: {}    Recuento: {}	Batez bestekoa: {}    Zenbaketa: {}
 Promedio: {}    Recuento: {}    Suma: {}	Batez bestekoa: {}    Zenbaketa: {}    Batura: {}
 Recuento: {}	Zenbaketa: {}
 CUPS no contesta	CUPS-ek ez du erantzuten
@@ -4523,6 +4524,9 @@ Posición y tamaño…	Posizioa eta tamaina…
 Seleccionar objetos	Hautatu objektuak
 un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	DOCX batek ez du oharrik goiburu, oin eta testu-koadroetan, ezta iruzkinik goiburu eta oinetan ere: esaten zutena testuan dago
 Nombre, fecha y hora al pie	Izena, data eta ordua behean
+# Keys of a sheet
+Desplegar la lista de la celda	Ireki gelaxkaren zerrenda
+# Keys of a sheet
 Margen interior (cm)	Barruko marjina (cm)
 Margen exterior (cm)	Kanpoko marjina (cm)
 Margen de encuadernación (cm)	Koadernaketarako marjina (cm)
