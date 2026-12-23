@@ -13,6 +13,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: a font inside a presentation that says that it may not be embedded no longer goes into another one with the slides that are
   copied or inserted. It is said.
 
+### Changed
+- **Windows and macOS: what the fonts of the system are called is kept for the next time**, and the first document no longer waits for all of
+  them to be read again after the computer starts. On test machines with Windows that took 1.5 to 3.4 seconds, and now about 0.02. The very
+  first time it takes the same as before.
+
 ## [0.6.1-alpha] - 2026-12-23
 
 ### Fixed first
