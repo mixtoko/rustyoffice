@@ -1,5 +1,7 @@
 //! Writes already laid-out pages into a PDF with text that can be searched and copied.
 mod archive;
+mod content;
+mod late;
 pub mod curves;
 mod options;
 mod view;
@@ -22,70 +24,28 @@ use std::io::Write as _;
 use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
+use content::Content;
 use fonts::Font;
 
 /// Short number for the PDF.
 fn n(x: f32) -> String {
-    let mut s = String::new();
-    digit(&mut s, x);
-    s
-}
-/// Writes the number with two decimals at most and no extra zeros, without going through
-/// `format!`: it is what repeats most when exporting.
-fn digit(s: &mut String, x: f32) {
-    if !x.is_finite() {
-        s.push('0');
-        return;
-    }
-    // An f32 times 100 fits exactly in an f64: it rounds the same as `{:.2}`, ties to even.
-    let c = (x.clamp(-1e6, 1e6) as f64 * 100.).round_ties_even() as i64;
-    if c < 0 {
-        s.push('-');
-    }
-    let (e, d) = (c.unsigned_abs() / 100, c.unsigned_abs() % 100);
-    let mut b = [0u8; 24];
-    let mut i = b.len();
-    if d != 0 {
-        let (d1, d2) = (d / 10, d % 10);
-        if d2 != 0 {
-            i -= 1;
-            b[i] = b'0' + d2 as u8;
-        }
-        i -= 2;
-        b[i] = b'.';
-        b[i + 1] = b'0' + d1 as u8;
-    }
-    let mut e = e;
-    loop {
-        i -= 1;
-        b[i] = b'0' + (e % 10) as u8;
-        e /= 10;
-        if e == 0 {
-            break;
-        }
-    }
-    // Only digits, point and sign: it is always UTF-8.
-    s.push_str(std::str::from_utf8(&b[i..]).unwrap_or("0"));
-}
-/// Several numbers, each followed by a space.
-fn digits(s: &mut String, v: &[f32]) {
-    for x in v {
-        digit(s, *x);
-        s.push(' ');
-    }
+    let mut s = Content::default();
+    s.digit(x);
+    // Only digits, point and sign: it is always text.
+    String::from_utf8(s.0).unwrap_or_default()
 }
 /// The way along some points, with y downwards from `h`.
-fn outline(s: &mut String, v: &[(f32, f32)], h: f32) {
+fn outline(s: &mut Content, v: &[(f32, f32)], h: f32) {
     let Some(q) = v.first() else { return };
-    digits(s, &[q.0, h - q.1]);
+    s.digits(&[q.0, h - q.1]);
     s.push_str("m ");
     curves::trace(v, |p| match p {
         curves::Piece::Line(q) => {
-            digits(s, &[q.0, h - q.1]);
+            s.digits(&[q.0, h - q.1]);
             s.push_str("l ");
         }
         curves::Piece::Curve(a, b, q) => {
-            digits(s, &[a.0, h - a.1, b.0, h - b.1, q.0, h - q.1]);
+            s.digits(&[a.0, h - a.1, b.0, h - b.1, q.0, h - q.1]);
             s.push_str("c ");
         }
     });
@@ -95,6 +55,12 @@ fn compressed(b: &[u8]) -> Vec<u8> {
     // It cannot fail in memory.
     let _ = z.write_all(b);
     z.finish().unwrap_or_default()
+}
+
+fn put_stream(o: &mut Vec<u8>, id: usize, dict: &str, b: &[u8]) {
+    let _ = write!(o, "{id} 0 obj\n<<{dict}/Length {}>>\nstream\n", b.len());
+    o.extend_from_slice(b);
+    o.extend_from_slice(b"\nendstream\nendobj\n");
 }
 
 pub struct Writer {
@@ -107,6 +73,8 @@ pub struct Writer {
     lock: Option<Arc<lock::Keys>>,
     /// Something could not be encrypted: the file is not given.
     failed: bool,
+    /// Pages being compressed by other threads.
+    late: late::Late,
 }
 impl Writer {
     fn reserve(&mut self) -> usize {
@@ -120,9 +88,45 @@ impl Writer {
         }
         self.set_as_is(id, s);
     }
+    /// Where the object is written: behind what is not ready yet.
+    fn begin(&mut self, id: usize) -> &mut Vec<u8> {
+        match self.late.waiting.back_mut() {
+            Some(w) => {
+                w.starts.push((id, w.after.len()));
+                &mut w.after
+            }
+            None => {
+                self.positions[id - 1] = self.o.len();
+                &mut self.o
+            }
+        }
+    }
+    /// The drawing of a page, which another thread may compress.
+    fn page_stream(&mut self, b: Vec<u8>) -> usize {
+        if !self.late.takes() || self.lock.is_some() {
+            return self.stream("", &b);
+        }
+        if self.late.is_full() {
+            self.settle();
+        }
+        let id = self.reserve();
+        self.late.add(id, b);
+        id
+    }
+    /// Writes the first of those that were waiting, with what goes behind it.
+    fn settle(&mut self) {
+        let Some(mut w) = self.late.waiting.pop_front() else { return };
+        let b = w.finished();
+        self.positions[w.id - 1] = self.o.len();
+        put_stream(&mut self.o, w.id, "/Filter/FlateDecode", &b);
+        for (id, at) in w.starts {
+            self.positions[id - 1] = self.o.len() + at;
+        }
+        self.o.append(&mut w.after);
+    }
     fn set_as_is(&mut self, id: usize, s: &str) {
-        self.positions[id - 1] = self.o.len();
-        let _ = write!(self.o, "{id} 0 obj\n{s}\nendobj\n");
+        let o = self.begin(id);
+        let _ = write!(o, "{id} 0 obj\n{s}\nendobj\n");
     }
     fn object(&mut self, s: &str) -> usize {
         let id = self.reserve();
@@ -133,10 +137,7 @@ impl Writer {
         let id = self.reserve();
         let sealed = self.lock.clone().map(|k| self.seal(b, &k));
         let b = sealed.as_deref().unwrap_or(b);
-        self.positions[id - 1] = self.o.len();
-        let _ = write!(self.o, "{id} 0 obj\n<<{dict}/Length {}>>\nstream\n", b.len());
-        self.o.extend_from_slice(b);
-        self.o.extend_from_slice(b"\nendstream\nendobj\n");
+        put_stream(self.begin(id), id, dict, b);
         id
     }
     fn stream(&mut self, dict: &str, b: &[u8]) -> usize {
@@ -223,6 +224,14 @@ fn pixels(long: f32) -> u32 {
     (long * 1.5).clamp(32., 600.).max(32.) as u32
 }
 
+/// The fonts a page uses: their name in it and their object.
+#[derive(Default)]
+struct Letters {
+    all: BTreeMap<String, usize>,
+    /// Font and group of the last text: nearly always the ones of the next.
+    last: Option<(usize, usize)>,
+}
+
 struct State<'a> {
     w: Writer,
     op: &'a Options,
@@ -251,18 +260,18 @@ struct State<'a> {
 }
 
 fn rgb(c: u32) -> String {
-    let mut s = String::new();
+    let mut s = Content::default();
     rgb_at(&mut s, c);
-    s
+    String::from_utf8(s.0).unwrap_or_default()
 }
 /// How light a colour is, from 0 to 255.
 fn luma(c: u32) -> u8 {
     (((c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 + 500) / 1000) as u8
 }
 /// A colour and the operator that sets it, to fill or to stroke.
-fn paint_at(s: &mut String, c: u32, stroke: bool, grey: bool) {
+fn paint_at(s: &mut Content, c: u32, stroke: bool, grey: bool) {
     if grey {
-        digit(s, luma(c) as f32 / 255.);
+        s.digit(luma(c) as f32 / 255.);
         s.push_str(if stroke { " G" } else { " g" });
     } else {
         rgb_at(s, c);
@@ -270,12 +279,12 @@ fn paint_at(s: &mut String, c: u32, stroke: bool, grey: bool) {
     }
 }
 /// The three components from 0 to 1, from a table: there are only 256 possible values.
-fn rgb_at(s: &mut String, c: u32) {
+fn rgb_at(s: &mut Content, c: u32) {
     static TABLE: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     let t = TABLE.get_or_init(|| (0..256).map(|x| format!("{:.3}", x as f32 / 255.).replace(".000", "")).collect());
     for (i, x) in [c >> 16, c >> 8, c].into_iter().enumerate() {
         if i > 0 {
-            s.push(' ');
+            s.push(b' ');
         }
         s.push_str(&t[(x & 255) as usize]);
     }
@@ -301,7 +310,7 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
 pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) -> Option<Vec<u8>> {
     // An encrypted file is never an archive one: the standard forbids it.
     let archive = op.archive && op.lock.is_none();
-    let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
+    let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false, late: late::Late::with_pages(page_list.len()) };
     let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
     let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), fades: HashMap::new(), tiled: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, outlines: None, fields: vec![] };
     let catalog = e.w.reserve();
@@ -316,6 +325,9 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
         }
         let p = page_list.page(i).unwrap_or_default();
         e.page(&p, i, root);
+    }
+    while !e.w.late.waiting.is_empty() {
+        e.w.settle();
     }
     let State { mut w, mut fonts, pages, mut tagger, helv, fields, .. } = e;
     fonts.iter_mut().for_each(|f| f.write(&mut w));
@@ -372,24 +384,24 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
 impl State<'_> {
     fn page(&mut self, p: &Page, num: usize, root: usize) {
         let h = p.height;
-        let mut s = String::new();
+        let mut s = Content::default();
         // Current fill and stroke colours, and the ones outside each clip.
         let mut col: (Option<u32>, Option<u32>) = (None, None);
         let mut stack = vec![];
-        let (mut letters, mut overlays, mut drawings): (BTreeMap<String, usize>, BTreeMap<u32, f32>, BTreeMap<usize, ()>) = Default::default();
+        let (mut letters, mut overlays, mut drawings): (Letters, BTreeMap<u32, f32>, BTreeMap<usize, ()>) = Default::default();
         let mut shadows: Vec<usize> = vec![];
         let grey = self.w.grey;
-        let fill = |s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32| {
+        let fill = |s: &mut Content, col: &mut (Option<u32>, Option<u32>), c: u32| {
             if col.0 != Some(c) {
                 paint_at(s, c, false, grey);
-                s.push('\n');
+                s.push(b'\n');
                 col.0 = Some(c);
             }
         };
-        let stroke = |s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32| {
+        let stroke = |s: &mut Content, col: &mut (Option<u32>, Option<u32>), c: u32| {
             if col.1 != Some(c) {
                 paint_at(s, c, true, grey);
-                s.push('\n');
+                s.push(b'\n');
                 col.1 = Some(c);
             }
         };
@@ -412,7 +424,7 @@ impl State<'_> {
             match o {
                 Command::Rect { x, y, w, h: a, color } => {
                     fill(&mut s, &mut col, *color);
-                    digits(&mut s, &[*x, h - y - a, *w, *a]);
+                    s.digits(&[*x, h - y - a, *w, *a]);
                     s.push_str("re f\n");
                 }
                 Command::Overlay { x, y, w, h: a, color, alpha } => {
@@ -420,8 +432,8 @@ impl State<'_> {
                     overlays.insert(k, k as f32 / 100.);
                     let _ = write!(s, "q /V{k} gs ");
                     paint_at(&mut s, *color, false, grey);
-                    s.push(' ');
-                    digits(&mut s, &[*x, h - y - a, *w, *a]);
+                    s.push(b' ');
+                    s.digits(&[*x, h - y - a, *w, *a]);
                     s.push_str("re f Q\n");
                 }
                 Command::Line { x0, y0, x1, y1, thickness, color, dash } => {
@@ -431,18 +443,18 @@ impl State<'_> {
                     if let Some(v) = rule {
                         // The dots of a very fine line could not be told apart.
                         let k = if *dash == Dash::Points { g.max(1.) } else { g };
-                        s.push('[');
+                        s.push(b'[');
                         match v {
-                            [a, b] if a == b => digit(&mut s, *a as f32 * k),
-                            v => digits(&mut s, &v.iter().map(|x| *x as f32 * k).collect::<Vec<_>>()),
+                            [a, b] if a == b => s.digit(*a as f32 * k),
+                            v => s.digits(&v.iter().map(|x| *x as f32 * k).collect::<Vec<_>>()),
                         }
                         s.push_str("] 0 d ");
                     }
-                    digit(&mut s, g);
+                    s.digit(g);
                     s.push_str(" w ");
-                    digits(&mut s, &[*x0, h - y0]);
+                    s.digits(&[*x0, h - y0]);
                     s.push_str("m ");
-                    digits(&mut s, &[*x1, h - y1]);
+                    s.digits(&[*x1, h - y1]);
                     s.push_str("l S\n");
                     if rule.is_some() {
                         s += "[] 0 d\n";
@@ -472,7 +484,7 @@ impl State<'_> {
                         stroke(&mut s, &mut col, color);
                         let v = self.outlines.get_or_insert_with(Default::default).letters(shape, (*x, *y), *size, *rotation);
                         let _ = write!(s, "[] 0 d ");
-                        digit(&mut s, thickness * size);
+                        s.digit(thickness * size);
                         s.push_str(" w ");
                         for c in v.iter().flatten() {
                             outline(&mut s, &c.0, h);
@@ -502,7 +514,7 @@ impl State<'_> {
                 Command::Clip { x, y, w, h: a } => {
                     stack.push(col);
                     s.push_str("q ");
-                    digits(&mut s, &[*x, h - y - a, w.max(0.), a.max(0.)]);
+                    s.digits(&[*x, h - y - a, w.max(0.), a.max(0.)]);
                     s.push_str("re W n\n");
                 }
                 Command::ScreenOnly(_) => {}
@@ -519,7 +531,7 @@ impl State<'_> {
         }
         stack.iter().for_each(|_| s += "Q\n");
         self.watermark(&mut s, &mut letters, &mut overlays, (p.width, h));
-        let content = self.w.stream("", s.as_bytes());
+        let content = self.w.page_stream(s.0);
         let mut links = String::new();
         // For an archive every note says that it is printed, and has its own drawing.
         let (print, drawn) = match self.note_drawing {
@@ -585,7 +597,7 @@ impl State<'_> {
         }
         let tags = if tagger.is_some() { format!("/StructParents {num}/Tabs/S") } else { String::new() };
         self.tagger = tagger;
-        let f: String = letters.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
+        let f: String = letters.all.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
         let g: String = overlays.iter().map(|(k, v)| format!("/V{k}<</ca {0}/CA {0}>>", n(*v))).collect();
         let sh: String = shadows.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
         let i: String = drawings.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
@@ -596,8 +608,8 @@ impl State<'_> {
         ));
     }
     #[allow(clippy::too_many_arguments)]
-    fn figure(&mut self, s: &mut String, g: &Figure, h: f32, overlays: &mut BTreeMap<u32, f32>, drawings: &mut BTreeMap<usize, ()>, shadows: &mut Vec<usize>) {
-        let mut overlay = |s: &mut String, a: f32| {
+    fn figure(&mut self, s: &mut Content, g: &Figure, h: f32, overlays: &mut BTreeMap<u32, f32>, drawings: &mut BTreeMap<usize, ()>, shadows: &mut Vec<usize>) {
+        let mut overlay = |s: &mut Content, a: f32| {
             let k = (a.clamp(0., 1.) * 100.).round() as u32;
             if k < 100 {
                 overlays.insert(k, k as f32 / 100.);
@@ -607,7 +619,7 @@ impl State<'_> {
         if g.contours.iter().all(|c| c.0.len() < 2) || g.fill.is_none() && g.stroke.is_none() {
             return;
         }
-        let mut path = String::new();
+        let mut path = Content::default();
         for (v, closes) in &g.contours {
             outline(&mut path, v, h);
             if *closes {
@@ -620,13 +632,13 @@ impl State<'_> {
                 s.push_str("q ");
                 overlay(s, *a);
                 paint_at(s, *c, false, self.w.grey);
-                s.push(' ');
-                s.push_str(&path);
+                s.push(b' ');
+                s.0.extend_from_slice(&path.0);
                 s.push_str("f* Q\n");
             }
             Some(p @ (Paint::Linear { stops, .. } | Paint::Radial { stops, .. })) if !stops.is_empty() => {
                 s.push_str("q ");
-                s.push_str(&path);
+                s.0.extend_from_slice(&path.0);
                 s.push_str("W* n ");
                 // If the opacity changes, in bands side by side dots would be seen where they meet: a picture.
                 let picture = if stops.iter().any(|q| q.2 != stops[0].2) { self.fading_under(p, stops, &g.contours) } else { None };
@@ -657,12 +669,12 @@ impl State<'_> {
                 let e = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
                 let (o, x, y) = (e(0., 1.), e(1., 1.), e(0., 0.));
                 s.push_str("q ");
-                s.push_str(&path);
+                s.0.extend_from_slice(&path.0);
                 let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
             }
             Some(Paint::Rectangular { m, focus, stops }) if !stops.is_empty() => {
                 s.push_str("q ");
-                s.push_str(&path);
+                s.0.extend_from_slice(&path.0);
                 s.push_str("W* n ");
                 let space = if self.w.grey { "DeviceGray" } else { "DeviceRGB" };
                 if focus[2] > focus[0] && focus[3] > focus[1] {
@@ -671,9 +683,9 @@ impl State<'_> {
                     s.push_str("q ");
                     overlay(s, stops[0].2);
                     paint_at(s, stops[0].1, false, self.w.grey);
-                    s.push(' ');
+                    s.push(b' ');
                     for (k, q) in [at(focus[0], focus[1]), at(focus[2], focus[1]), at(focus[2], focus[3]), at(focus[0], focus[3])].into_iter().enumerate() {
-                        digits(s, &[q.0, q.1]);
+                        s.digits(&[q.0, q.1]);
                         s.push_str(if k == 0 { "m " } else { "l " });
                     }
                     s.push_str("f Q ");
@@ -684,7 +696,7 @@ impl State<'_> {
                     shadows.push(o);
                     s.push_str("q ");
                     for (k, q) in v.iter().enumerate() {
-                        digits(s, &[q.0, h - q.1]);
+                        s.digits(&[q.0, h - q.1]);
                         s.push_str(if k == 0 { "m " } else { "l " });
                     }
                     s.push_str("W n ");
@@ -705,7 +717,7 @@ impl State<'_> {
                     let (o, x, y) = (e(ox, oy + ky), e(ox + kx, oy + ky), e(ox, oy));
                     s.push_str("q ");
                     overlay(s, *alpha);
-                    s.push_str(&path);
+                    s.0.extend_from_slice(&path.0);
                     let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
                 }
             }
@@ -715,7 +727,7 @@ impl State<'_> {
                     let m = &t.m;
                     s.push_str("q ");
                     overlay(s, t.alpha);
-                    s.push_str(&path);
+                    s.0.extend_from_slice(&path.0);
                     // With its sides in points, two decimals are enough for its place but not for a turn.
                     let (w, a) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
                     let _ = writeln!(s, "W* n {:.6} {:.6} {:.6} {:.6} {} {} cm /I{id} Do Q", m[0] / w, -m[1] / w, -m[2] / a, m[3] / a, n(m[4]), n(h - m[5]));
@@ -747,7 +759,7 @@ impl State<'_> {
             }
             paint_at(s, t.color, true, self.w.grey);
             let _ = write!(s, " {} w {rule}", n(g2));
-            s.push_str(&path);
+            s.0.extend_from_slice(&path.0);
             s.push_str("S Q\n");
         }
     }
@@ -831,7 +843,7 @@ impl State<'_> {
         if let Some(id) = self.tiled.get(&key) {
             return Some(*id);
         }
-        let mut s = String::new();
+        let mut s = Content::default();
         let crop = whole && r != [0.; 4];
         let one = render::tiles::Tiled { m: [w, 0., 0., h, 0., 0.], ..t.clone() };
         for m in one.places() {
@@ -839,14 +851,14 @@ impl State<'_> {
             s.push_str("q ");
             if crop {
                 // It is there whole: what is cropped would be over the ones around.
-                digits(&mut s, &[x, -y - h, w, h]);
+                s.digits(&[x, -y - h, w, h]);
                 s.push_str("re W n ");
             }
             let (kx, ky) = if crop { (m[0] / (1. - r[0] - r[2]).max(0.01), m[3] / (1. - r[1] - r[3]).max(0.01)) } else { (m[0], m[3]) };
             let (ox, oy) = if crop { (m[4] - r[0] * kx, m[5] - r[1] * ky) } else { (m[4], m[5]) };
             let _ = writeln!(s, "{} 0 0 {} {} {} cm /I{id} Do Q", n(kx), n(ky), n(ox), n(-oy - ky));
         }
-        let form = self.w.stream(&format!("/Type/XObject/Subtype/Form/BBox[0 {} {} 0]/Resources<</XObject<</I{id} {id} 0 R>>>>", n(-h * t.count[1] as f32), n(w * t.count[0] as f32)), s.as_bytes());
+        let form = self.w.stream(&format!("/Type/XObject/Subtype/Form/BBox[0 {} {} 0]/Resources<</XObject<</I{id} {id} 0 R>>>>", n(-h * t.count[1] as f32), n(w * t.count[0] as f32)), &s.0);
         self.tiled.insert(key, form);
         Some(form)
     }
@@ -875,23 +887,27 @@ impl State<'_> {
         let lim: String = v[1..v.len() - 1].iter().map(|p| format!("{:.4} ", p.0)).collect();
         format!("<</FunctionType 3/Domain[0 1]/Functions[{chunks}]/Bounds[{lim}]/Encode[{}]>>", "0 1 ".repeat(v.len() - 1))
     }
-    fn text(&mut self, s: &mut String, letters: &mut BTreeMap<String, usize>, (x, y): (f32, f32), size: f32, shape: &render::Shape, rotation: f32) {
+    fn text(&mut self, s: &mut Content, letters: &mut Letters, (x, y): (f32, f32), size: f32, shape: &render::Shape, rotation: f32) {
         if size <= 0. || shape.glyphs.is_empty() {
             return;
         }
-        let (sn, cs) = rotation.to_radians().sin_cos();
+        let (sn, cs) = if rotation == 0. { (0., 1.) } else { rotation.to_radians().sin_cos() };
         let wide = shape.look.stretch;
         // Right-to-left glyphs go in visual order, which readers put back. But letters share
         // glyphs (Arabic dots are often one of their own): those that would be read as another
         // letter say theirs.
         let rtl = render::bidi::has_rtl(&shape.text);
         let mut span = false;
-        s.push_str("BT ");
+        s.put(b"BT ");
         // Font, group, height and expected advance of the open run.
         let mut open_call: Option<(usize, usize, f32, f32)> = None;
-        // Start byte of each glyph, sorted, to find the next one without walking them all.
-        let mut starts: Vec<u32> = shape.glyphs.iter().map(|g| g.byte).collect();
-        starts.sort_unstable();
+        // Start byte of each glyph, sorted, to find the next one without walking them all: only if
+        // they are not in the order of the text, as they nearly always are.
+        let mut starts: Vec<u32> = vec![];
+        if !shape.glyphs.is_sorted_by_key(|g| g.byte) {
+            starts.extend(shape.glyphs.iter().map(|g| g.byte));
+            starts.sort_unstable();
+        }
         // Font of the previous glyph: almost always the same one.
         let mut last = (u64::MAX, 0);
         for (i, g) in shape.glyphs.iter().enumerate() {
@@ -922,9 +938,14 @@ impl State<'_> {
             } else {
                 i > 0 && shape.glyphs[i - 1].byte == g.byte
             };
-            let b = starts.get(starts.partition_point(|o| *o <= g.byte)).map_or(shape.text.len(), |o| *o as usize);
-            let t = if repeated { "" } else { shape.text.get(a..b).unwrap_or("") };
             let fu = &mut self.fonts[k];
+            // Asked for once per letter of the font, but where what each glyph says is written.
+            let t = if repeated || !rtl && fu.has_text(g.id) {
+                ""
+            } else {
+                let next = if starts.is_empty() { shape.glyphs[i + 1..].iter().map(|q| q.byte).find(|b| *b > g.byte) } else { starts.get(starts.partition_point(|o| *o <= g.byte)).copied() };
+                shape.text.get(a..next.map_or(shape.text.len(), |b| b as usize)).unwrap_or("")
+            };
             let (group, code) = fu.use_glyphs(g.id, t, &mut self.w);
             let width = fu.width(g.id);
             if rtl {
@@ -944,48 +965,56 @@ impl State<'_> {
             }
             match &mut open_call {
                 Some((f, q, height, end)) if (*f, *q) == (k, group) && *height == g.y => {
-                    let d = ((*end - g.x) / wide * 1000.).round();
+                    let d = (*end - g.x) / wide * 1000.;
+                    let d = if d.abs() < 0.5 { 0. } else { d.round() };
                     if d != 0. {
-                        s.push('>');
-                        digit(s, d);
-                        s.push('<');
+                        s.push(b'>');
+                        s.digit(d);
+                        s.push(b'<');
                     }
-                    s.push_str(code.as_str());
+                    code.write(s);
                     *end = g.x + width * wide - if d == 0. { g.x - *end } else { 0. };
                 }
                 _ => {
                     if open_call.is_some() {
                         s.push_str(">]TJ ");
                     }
-                    let begin = s.len();
-                    let _ = write!(s, "/F{k}x{group}");
-                    if !letters.contains_key(&s[begin + 1..]) {
-                        letters.insert(s[begin + 1..].to_string(), fu.objects[group]);
+                    s.put(b"/F");
+                    s.whole(k);
+                    s.push(b'x');
+                    s.whole(group);
+                    if letters.last != Some((k, group)) {
+                        letters.last = Some((k, group));
+                        letters.all.entry(format!("F{k}x{group}")).or_insert(fu.objects[group]);
                     }
                     let c = fu.face();
                     let skew = if c.fake_italic { 12f32.to_radians().tan() } else { 0. };
                     let (px, py) = (x + (g.x * cs - g.y * sn) * size, y + (g.x * sn + g.y * cs) * size);
-                    s.push(' ');
-                    digit(s, size);
-                    s.push_str(" Tf ");
+                    s.push(b' ');
+                    s.digit(size);
+                    s.put(b" Tf ");
                     if c.fake_bold && !fu.drawn() {
                         s.push_str("2 Tr ");
-                        digit(s, size / 25.);
+                        s.digit(size / 25.);
                         s.push_str(" w ");
                     } else {
-                        s.push_str("0 Tr ");
+                        s.put(b"0 Tr ");
                     }
-                    for v in [cs * wide, sn * wide, cs * skew * wide - sn, sn * skew * wide + cs] {
+                    let plain = rotation == 0. && wide == 1. && skew == 0.;
+                    if plain {
+                        s.put(b"1 0 0 1 ");
+                    }
+                    for v in [cs * wide, sn * wide, cs * skew * wide - sn, sn * skew * wide + cs].into_iter().filter(|_| !plain) {
                         if rotation == 0. {
-                            digit(s, v);
+                            s.digit(v);
                         } else {
                             let _ = write!(s, "{v:.5}");
                         }
-                        s.push(' ');
+                        s.push(b' ');
                     }
-                    digits(s, &[px, py]);
-                    s.push_str("Tm [<");
-                    s.push_str(code.as_str());
+                    s.digits(&[px, py]);
+                    s.put(b"Tm [<");
+                    code.write(s);
                     open_call = Some((k, group, g.y, g.x + width * wide));
                 }
             }
