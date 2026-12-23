@@ -616,7 +616,9 @@ impl SlidesView {
             }
         }
         if let Some(q) = tv.paragraphs.get(p) {
-            (a.align, a.list, a.rtl) = (q.align, q.bullet, Some(q.rtl));
+            // The buttons of the direction are for those who write from right to left.
+            let either = q.rtl || tv.checkpoints.iter().any(|h| h.para == p && h.shape.rtl);
+            (a.align, a.list, a.rtl) = (q.align, q.bullet, either.then_some(q.rtl));
         }
         a
     }

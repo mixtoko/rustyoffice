@@ -10,6 +10,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The "Slide title" field shows the title in LibreOffice too, instead of "page 3": slides without a name are saved in ODP with that of their title.
 - The date or the time of a slide with a format unlike that of its master keeps it in ODP.
 - The red line under an unknown word no longer shows over a picture or a shape that covers it.
+- The toolbar shows the two buttons for the direction of the text only in paragraphs with right-to-left text, as in RustyWriter: they pushed others into the "»" menu. Both are always in Format > Align.
 - A rectangular gradient that fades away no longer leaves thin lines in the PDF.
 - After moving slides in the sorter, or undoing it, the panel of the normal view shows the slide in view.
 - Saving pictures with rounded corners, or cut with another shape, as ODP or ODG says that other programs show them as rectangles.

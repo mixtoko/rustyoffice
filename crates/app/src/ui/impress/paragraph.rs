@@ -228,6 +228,22 @@ mod tests {
         assert!(p.bullet == 0 && p.before != Spacing::Points(6.));
     }
     #[test]
+    fn the_buttons_of_the_direction_only_with_text_to_the_left() {
+        let mut b = bench();
+        let rtl = |b: &mut Bench| {
+            b.paint();
+            b.app.slides().unwrap().appearance().rtl
+        };
+        assert_eq!(rtl(&mut b), None);
+        b.app.make(Action::WriterLayout(crate::ui::writer_layout::Am::Direction(true)));
+        assert_eq!(rtl(&mut b), Some(true));
+        b.app.make(Action::WriterLayout(crate::ui::writer_layout::Am::Direction(false)));
+        assert_eq!(rtl(&mut b), None);
+        b.app.make(Action::All);
+        b.write("\u{5e9}\u{5dc}\u{5d5}\u{5dd}");
+        assert_eq!(rtl(&mut b), Some(false));
+    }
+    #[test]
     fn superscript_with_the_keyboard() {
         let mut b = bench();
         b.app.make(Action::All);
