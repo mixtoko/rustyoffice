@@ -4629,9 +4629,15 @@ El orden nuevo no queda en el registro de cambios.	Ordena berria ez da aldaketen
 Encabezado y pie	Goiburua eta oina
 Encuadernación	Koadernaketa
 Márgenes	Marjinak
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	Kopiatutakoa ez da orrian sartzen: zati bat bakarrik itsatsi da
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	Zerrendak {} balio ditu eta lehen {} ikusten dira: besteak gelaxkan idatz daitezke
+La de cada hoja	Orri bakoitzarena
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
 No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro pasahitza
 «{}» no guardará todo lo que tiene el documento	«{}» fitxategiak ez du dokumentuak duen guztia gordeko
 Imprimir los comentarios al final	Inprimatu iruzkinak amaieran
+RustyOffice tiene abierto este archivo ({})	RustyOfficek irekita dauka fitxategi hau ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
+Guardar como imagen…	Gorde irudi gisa…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Baldintzapeko formatu edo balidazio batzuk zati gehiegitan daude: ez dira gelaxkekin joan.
 {} con fórmula	{} formularekin

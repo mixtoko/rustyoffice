@@ -71,6 +71,27 @@ fn same_tab(a: &TabStop, b: &TabStop) -> bool {
 }
 
 impl Editor {
+    /// Backspace at the start of an item: its number goes and the text stays where it is.
+    pub(super) fn leave_list(&mut self, s: TextPos) -> R<Selection> {
+        let left = self.paragraph(s.p).map_or(0., |p| p.prop.left);
+        self.as_one(|e| {
+            let r = e.paragraphs_with((s, s), &ParaFormat::List(None))?;
+            if left <= 0. {
+                return Ok(r);
+            }
+            let d = ParaChange { left: Some(left), first_line: Some(0.), ..Default::default() };
+            e.paragraphs_with((s, s), &ParaFormat::Change(Box::new(d)))
+        })
+    }
+    /// What Backspace takes away at the start of an indented paragraph, before joining it to the
+    /// one above: the indent of its first line, and then that of all of it.
+    pub(super) fn indent_to_lose(&self, p: u32) -> Option<ParaChange> {
+        let q = &self.paragraph(p)?.prop;
+        if q.first_line > 0.05 {
+            return Some(ParaChange { first_line: Some(0.), ..Default::default() });
+        }
+        (q.left > 0.05).then(|| ParaChange { left: Some(0.), first_line: Some(0.), ..Default::default() })
+    }
     /// Takes one of the elements of a `pPr` to change its attributes, or starts it.
     fn taken(&mut self, q: &mut Elem, n: &str) -> Elem {
         let e = q.child(n).cloned();

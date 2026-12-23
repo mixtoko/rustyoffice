@@ -4629,9 +4629,15 @@ El orden nuevo no queda en el registro de cambios.	Nowa kolejność nie jest rej
 Encabezado y pie	Nagłówek i stopka
 Encuadernación	Oprawa
 Márgenes	Marginesy
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	Skopiowana treść nie mieści się w arkuszu: wklejono tylko jej część
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	Liczba wartości listy: {}, widoczne pierwsze: {}. Pozostałe można wpisać w komórce
+La de cada hoja	Osobna dla każdego arkusza
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ma otwarty ten plik ({}): w tym czasie nie jest on zapisywany automatycznie
 No se ha guardado: elige otra vez la contraseña	Nie zapisano: wybierz hasło ponownie
 «{}» no guardará todo lo que tiene el documento	„{}” nie zachowa wszystkiego, co zawiera dokument
 Imprimir los comentarios al final	Drukuj komentarze na końcu
+RustyOffice tiene abierto este archivo ({})	RustyOffice ma otwarty ten plik ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice ma otwarty ten plik ({}): w tym czasie nie jest on zapisywany automatycznie
+Guardar como imagen…	Zapisz jako obraz…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Niektóre formaty warunkowe lub reguły sprawdzania poprawności są w zbyt wielu częściach: nie przeszły razem z komórkami.
 {} con fórmula	z formułą: {}

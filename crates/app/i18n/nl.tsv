@@ -4629,9 +4629,15 @@ El orden nuevo no queda en el registro de cambios.	De nieuwe volgorde wordt niet
 Encabezado y pie	Koptekst en voettekst
 Encuadernación	Inbinden
 Márgenes	Marges
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	Het gekopieerde past niet op het blad: er is maar een deel geplakt
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	De lijst heeft {} waarden en de eerste {} worden getoond: de andere kunnen in de cel worden getypt
+La de cada hoja	Die van elk blad
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
 No se ha guardado: elige otra vez la contraseña	Niet opgeslagen: kies het wachtwoord opnieuw
 «{}» no guardará todo lo que tiene el documento	‘{}’ bewaart niet alles wat het document bevat
 Imprimir los comentarios al final	Opmerkingen aan het einde afdrukken
+RustyOffice tiene abierto este archivo ({})	RustyOffice heeft dit bestand geopend ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice heeft dit bestand geopend ({}): zolang wordt het niet automatisch opgeslagen
+Guardar como imagen…	Opslaan als afbeelding…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Sommige voorwaardelijke opmaak of validaties bestaan uit te veel stukken: ze zijn niet met de cellen meegegaan.
 {} con fórmula	{} met een formule

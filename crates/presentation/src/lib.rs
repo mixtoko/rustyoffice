@@ -494,6 +494,8 @@ pub(crate) struct Slide<'a, 'b> {
     /// The fill of the group being drawn, for the shapes that take it (`a:grpFill`): it spans
     /// the whole box of the group.
     group_fill: Option<GroupFill>,
+    /// What the background is painted with, for the shapes that are filled with it (`useBgFill`).
+    page_fill: Option<Paint>,
     /// Cells of the last table drawn while editing.
     pub(crate) cells: Vec<CellView>,
 }
@@ -570,6 +572,17 @@ impl Slide<'_, '_> {
     /// Fill of an element that carries it inside. `None` if it says nothing; `Some(None)` if it has no fill.
     pub(crate) fn fill(&mut self, n: &Node, ph: Option<Color>, c: [f32; 4], rels: &Relationships) -> Option<Option<Paint>> {
         n.children.iter().find_map(|f| self.single_fill(f, ph, c, rels))
+    }
+    /// The background as it is seen through a shape: it neither turns nor is mirrored with it.
+    fn page_paint(&self, g: &TextPos) -> Option<Paint> {
+        let p = self.page_fill.clone().unwrap_or(Paint::Solid(self.background, 1.));
+        if g.rotation == 0. || matches!(p, Paint::Solid(..)) {
+            return Some(p);
+        }
+        let (cx, cy, (s, c)) = (g.x + g.w / 2., g.y + g.h / 2., (-g.rotation).to_radians().sin_cos());
+        let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
+        f.transform(&|p| (cx + (p.0 - cx) * c - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * c));
+        f.fill
     }
     fn single_fill(&mut self, f: &Node, ph: Option<Color>, [x, y, w, h]: [f32; 4], rels: &Relationships) -> Option<Option<Paint>> {
         Some(match &*f.name {
@@ -853,7 +866,8 @@ impl Slide<'_, '_> {
             *p = (x + g.x, y + g.y);
         }
         let style = |k: &str| s.path(&["style", k]).map(|r| (r.num::<usize>("idx").unwrap_or(0), r));
-        // Fill: image, own, inherited or from the style.
+        // Fill: image, own, that of the page, inherited or from the style.
+        let with_page = is_true(s.attr("useBgFill")) && s.child("blipFill").is_none() && !s.child("spPr").is_some_and(|p| p.children.iter().any(|f| f.name.ends_with("Fill")));
         let mut fill = match s.child("blipFill") {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
@@ -874,6 +888,7 @@ impl Slide<'_, '_> {
                     }
                 }
                 match (r, style("fillRef")) {
+                    _ if with_page => self.page_paint(&g),
                     (Some(r), _) => r,
                     (None, Some((i, n))) if i > 0 => {
                         let c = self.theme.color_dml(n);
@@ -884,7 +899,7 @@ impl Slide<'_, '_> {
                 }
             }
         };
-        if let (Some(Paint::Image { m, .. }), true) = (&mut fill, g.fh || g.fv) {
+        if let (Some(Paint::Image { m, .. }), true) = (&mut fill, (g.fh || g.fv) && !with_page) {
             if g.fh {
                 (m[4], m[0]) = (2. * g.x + g.w - m[4], -m[0]);
             }
@@ -1462,7 +1477,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
     let (is_master, layout, master, theme, theme_color) = surroundings(m, p);
     let blank = theme_color.colors[1];
     m.slide = Some(p.clone());
-    let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), group_fill: None, cells: vec![] };
+    let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), group_fill: None, page_fill: None, cells: vec![] };
     let mut o = Batch::default();
     let bbox = [0., 0., page_idx.width, page_idx.height];
     // Background: that of the slide, the layout or the master.
@@ -1481,6 +1496,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
             None
         };
         let painted = f.clone();
+        l.page_fill.clone_from(&f);
         match f {
             Some(Paint::Solid(c, _)) => {
                 l.background = c;
@@ -1502,6 +1518,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
             hatch::lines(&page, &h, &mut o.cmds);
         } else if let Some(v) = b.child("bgPr").and_then(|b| l.tiled(&[b], painted.as_ref(), bbox)) {
             o.cmds.clear();
+            l.page_fill = Some(v.clone());
             o.cmds.push(Command::Figure(Box::new(Figure { contours: page, fill: Some(v), stroke: None })));
         }
     }
@@ -1562,6 +1579,39 @@ mod tile_tests {
     /// A shape of 200 x 100 points at `x`.
     fn figure(id: u32, x: u32, pr: &str, text: &str) -> String {
         format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"F{id}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"{}\" y=\"0\"/><a:ext cx=\"2540000\" cy=\"1270000\"/></a:xfrm>{pr}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>{text}</p:txBody></p:sp>", x * 12_700)
+    }
+
+    /// As PowerPoint's Designer writes them: over the whole slide, with a colour in their style that is not seen.
+    #[test]
+    fn a_shape_filled_with_the_background() {
+        let style = "<p:style><a:lnRef idx=\"0\"><a:srgbClr val=\"00FF00\"/></a:lnRef><a:fillRef idx=\"1\"><a:srgbClr val=\"00FF00\"/></a:fillRef><a:effectRef idx=\"0\"><a:srgbClr val=\"00FF00\"/></a:effectRef><a:fontRef idx=\"minor\"><a:srgbClr val=\"00FF00\"/></a:fontRef></p:style>";
+        let shape = |attr: &str, xfrm: &str, own: &str| figure(9, 100, &format!("<a:prstGeom prst=\"rect\"/>{own}"), "<a:p/>").replacen("<p:sp>", &format!("<p:sp{attr}>"), 1).replacen("<a:xfrm>", &format!("<a:xfrm{xfrm}>"), 1).replacen("</p:spPr>", &format!("</p:spPr>{style}"), 1);
+        let fill = |bg: &str, shape: &str| {
+            let mut q = template::fresh();
+            let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+            let bg = if bg.is_empty() { "<p:cSld>".into() } else { format!("<p:cSld><p:bg><p:bgPr>{bg}<a:effectLst/></p:bgPr></p:bg>") };
+            q.set("ppt/slides/slide1.xml", x.replacen("<p:cSld>", &bg, 1).replacen("</p:spTree>", &format!("{shape}</p:spTree>"), 1).into_bytes());
+            let mut e = edit::Editor::from_package(q).unwrap();
+            let (p, v) = e.draw(0, &mut Fonts::default()).unwrap();
+            let s = v.last().unwrap();
+            p.commands[s.commands.0..s.commands.1].iter().find_map(|c| match c {
+                Command::Figure(f) => f.fill.clone(),
+                Command::Rect { color, .. } => Some(Paint::Solid(*color, 1.)),
+                _ => None,
+            })
+        };
+        let red = "<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>";
+        let solid = |p: Option<Paint>| if let Some(Paint::Solid(c, _)) = p { c & 0xFF_FFFF } else { panic!("{p:?}") };
+        let with = " useBgFill=\"1\"";
+        assert_eq!([solid(fill(red, &shape(with, "", ""))), solid(fill("", &shape(with, "", ""))), solid(fill(red, &shape("", "", "")))], [0xFF0000, 0xFFFFFF, 0x00FF00]);
+        // What the shape says of itself goes first.
+        assert_eq!(solid(fill(red, &shape(with, "", "<a:solidFill><a:srgbClr val=\"0000FF\"/></a:solidFill>"))), 0x0000FF);
+        // A gradient goes on from the slide to the shape, whichever way the shape is turned.
+        let grad = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:lin ang=\"0\" scaled=\"0\"/></a:gradFill>";
+        for turn in ["", " rot=\"5400000\"", " rot=\"2700000\" flipH=\"1\""] {
+            let Some(Paint::Linear { a, b, .. }) = fill(grad, &shape(with, turn, "")) else { panic!("{turn}") };
+            assert!(a.0.abs() < 0.5 && (b.0 - 960.).abs() < 0.5 && (a.1 - b.1).abs() < 0.5, "{turn}: {a:?} {b:?}");
+        }
     }
 
     #[test]

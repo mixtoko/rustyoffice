@@ -4693,9 +4693,15 @@ El orden nuevo no queda en el registro de cambios.	L'ordre nou no queda en el re
 Encabezado y pie	Capçalera i peu
 Encuadernación	Enquadernació
 Márgenes	Marges
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	El que s'ha copiat no cap al full: només se n'ha enganxat una part
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	La llista té {} valors i es veuen els {} primers: els altres es poden escriure a la cel·la
+La de cada hoja	La de cada full
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El LibreOffice té obert aquest fitxer ({}): mentrestant no es desa automàticament
 No se ha guardado: elige otra vez la contraseña	No s’ha desat: torneu a triar la contrasenya
 «{}» no guardará todo lo que tiene el documento	«{}» no desarà tot el que té el document
 Imprimir los comentarios al final	Imprimeix els comentaris al final
+RustyOffice tiene abierto este archivo ({})	El RustyOffice té obert aquest fitxer ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El RustyOffice té obert aquest fitxer ({}): mentrestant no es desa automàticament
+Guardar como imagen…	Desa com a imatge…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hi ha formats condicionals o validacions en massa trossos: no han anat amb les cel·les.
 {} con fórmula	{} amb fórmula

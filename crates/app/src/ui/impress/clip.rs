@@ -38,7 +38,7 @@ impl SlidesView {
         self.clip.as_ref().map(|c| c.text.as_str())
     }
     /// The selected shapes as they are drawn now, from the page already laid out.
-    fn picture_of(&self, ids: &[u32]) -> Option<Picture> {
+    pub(in crate::ui) fn picture_of(&self, ids: &[u32]) -> Option<Picture> {
         let h = self.sheet.as_ref().filter(|h| h.i == self.current)?;
         let mut commands = vec![];
         let mut area: Option<[f32; 4]> = None;

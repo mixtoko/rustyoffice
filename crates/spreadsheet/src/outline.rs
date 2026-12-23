@@ -41,6 +41,14 @@ impl Levels {
             _ => self.0.push((a, b, n)),
         }
     }
+    /// The same levels with their stretches in other places, in order.
+    pub(crate) fn moved(&self, to: impl Fn(u32, u32) -> Vec<(u32, u32)>) -> Levels {
+        let mut new = Levels::default();
+        for (a, b, n) in &self.0 {
+            to(*a, *b).into_iter().for_each(|(a, b)| new.add(a, b, *n));
+        }
+        new
+    }
     /// Raises or lowers by `d` the level of `a..=b`.
     pub(crate) fn change(&mut self, a: u32, b: u32, d: i8) {
         let mut points: Vec<u32> = self.0.iter().flat_map(|t| [t.0, t.1]).chain([a, b + 1]).collect();

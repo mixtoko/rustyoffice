@@ -54,8 +54,15 @@ impl WordView {
         self.opening = o;
     }
     fn waiting(&self) -> Option<&Opening> {
-        let quiet = self.locked || self.editing.is_some() || self.sel.is_some() || self.read_only.is_some() || self.preview.is_some();
-        self.opening.as_deref().filter(|_| !quiet)
+        self.opening.as_deref().filter(|_| self.unread() && self.sel.is_none())
+    }
+    /// It can be changed, and its editor is still to be made.
+    fn unread(&self) -> bool {
+        !(self.locked || self.editing.is_some() || self.read_only.is_some() || self.preview.is_some())
+    }
+    /// Something is selected (what a search found) and the editor is still to be made.
+    pub fn found_unread(&self) -> bool {
+        self.sel.is_some() && self.unread()
     }
     /// The cursor is at the start, and the editor still to be made.
     pub fn waits(&self) -> bool {

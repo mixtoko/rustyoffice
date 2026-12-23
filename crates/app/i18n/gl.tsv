@@ -4629,9 +4629,15 @@ El orden nuevo no queda en el registro de cambios.	A nova orde non queda no rexi
 Encabezado y pie	Cabeceira e pé
 Encuadernación	Encadernación
 Márgenes	Marxes
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	O copiado non cabe na folla: só se pegou unha parte
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	A lista ten {} valores e vense os {} primeiros: os demais pódense escribir na cela
+La de cada hoja	A de cada folla
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ten aberto este ficheiro ({}): mentres tanto non se garda automaticamente
 No se ha guardado: elige otra vez la contraseña	Non se gardou: escolla outra vez o contrasinal
 «{}» no guardará todo lo que tiene el documento	«{}» non gardará todo o que ten o documento
 Imprimir los comentarios al final	Imprimir os comentarios ao final
+RustyOffice tiene abierto este archivo ({})	RustyOffice ten aberto este ficheiro ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice ten aberto este ficheiro ({}): mentres tanto non se garda automaticamente
+Guardar como imagen…	Gardar como imaxe…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Hai formatos condicionais ou validacións en demasiados anacos: non foron coas celas.
 {} con fórmula	{} con fórmula

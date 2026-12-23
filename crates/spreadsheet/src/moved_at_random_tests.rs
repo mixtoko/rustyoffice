@@ -1,0 +1,362 @@
+//! Many workbooks with a bit of everything, changed at random: the cells that are not read again after a
+//! change have to be the ones of the package. `in_place::check` compares them after each one; here the
+//! file, what is undone and what is redone are compared too.
+use crate::edit::{Axis2, Editor};
+use crate::{Kind, Range, Sheet, Workbook};
+use ooxml::Package;
+use std::fmt::Write as _;
+
+struct Dice(u64);
+impl Dice {
+    fn roll(&mut self, k: usize) -> usize {
+        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 33) as usize % k
+    }
+    fn one<'a>(&mut self, v: &[&'a str]) -> &'a str {
+        v[self.roll(v.len())]
+    }
+}
+const FORMULAS: [&str; 26] = [
+    "A1+1", "SUM(A1:C4)", "$B$3*2", "SUM(Dos!A1:B9)", "Dos!C2&amp;\"A1\"", "'Tres hojas'!B4", "SUM(A:A)", "SUM($2:3)", "IF(A2&gt;1,\"sí\",B5)", "Total*2", "INDEX(A1:D9,2,2)", "ROW()", "ROW(B4)", "COLUMN(C1)", "OFFSET(A1,1,1)",
+    "SUM(Uno:Dos!A2)", "Uno!A3:B5 Uno!B2:B9", "NOPE(A4)", "SUM(A1:C4,B7)", "#REF!+1", "A3:A3", "COUNTIF(A1:A9,\"&gt;2\")", "Uno!$A$2", "SUM(C4:A1)", "LEN(\"B2\")+D$7", "1E3+B2",
+];
+fn sheet(d: &mut Dice, shape: usize) -> String {
+    let mut s = String::from("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">");
+    if d.roll(3) == 0 {
+        s += "<sheetPr><outlinePr summaryBelow=\"0\"/></sheetPr>";
+    }
+    if d.roll(3) == 0 {
+        s += "<sheetViews><sheetView workbookViewId=\"0\"><pane xSplit=\"1\" ySplit=\"2\" topLeftCell=\"B3\" state=\"frozen\"/></sheetView></sheetViews>";
+    }
+    s += d.one(&["<sheetFormatPr defaultRowHeight=\"15\"/>", "<sheetFormatPr defaultRowHeight=\"18\" customHeight=\"1\"/>", "", "<sheetFormatPr defaultRowHeight=\"15\" zeroHeight=\"1\"/>"][..if shape % 9 == 0 { 4 } else { 3 }]);
+    if d.roll(2) == 0 {
+        s += "<cols><col min=\"2\" max=\"3\" width=\"7\" customWidth=\"1\"/><col min=\"5\" max=\"6\" width=\"12\" style=\"2\" outlineLevel=\"1\" customWidth=\"1\"/></cols>";
+    }
+    s += "<sheetData>";
+    let rows = 6 + d.roll(9);
+    let shared = d.roll(4) == 0;
+    // Where an array goes, so that nothing else is written there.
+    let array = (d.roll(4) == 0).then(|| (3 + d.roll(4), 4));
+    let cached = d.roll(5) > 0;
+    let mut base = None;
+    for f in 1..=rows {
+        if d.roll(8) == 0 {
+            continue;
+        }
+        let _ = write!(s, "<row r=\"{f}\"");
+        s += match d.roll(12) {
+            0 => " ht=\"31.5\" customHeight=\"1\"",
+            1 => " hidden=\"1\"",
+            2 | 3 => " outlineLevel=\"1\"",
+            4 => " outlineLevel=\"2\" hidden=\"1\" ht=\"22\"",
+            5 => " s=\"1\" customFormat=\"1\"",
+            6 => " collapsed=\"1\" spans=\"1:7\"",
+            7 => " ht=\"26\"",
+            _ => "",
+        };
+        s += ">";
+        // Now and then as other programs write it.
+        let odd = d.roll(12) == 0;
+        for c in 0..7 {
+            let a = format!("{}{f}", (b'A' + c as u8) as char);
+            if let Some((af, ac)) = array {
+                if f == af && (c == ac || c == ac + 1) {
+                    s += &if c == ac { format!("<c r=\"{a}\"><f t=\"array\" ref=\"{a}:F{f}\">A1:B1*2</f><v>2</v></c>") } else { format!("<c r=\"{a}\"><v>4</v></c>") };
+                    continue;
+                }
+            }
+            if shared && c == 6 && f > 1 {
+                let v = if cached { "<v>3</v>" } else { "" };
+                s += &if *base.get_or_insert(f) == f { format!("<c r=\"{a}\"><f t=\"shared\" ref=\"{a}:G{rows}\" si=\"0\">A{f}+$B$2+Dos!A1</f>{v}</c>") } else { format!("<c r=\"{a}\"><f t=\"shared\" si=\"0\"/>{v}</c>") };
+                continue;
+            }
+            let k = d.roll(20);
+            let style = ["", " s=\"1\"", " s=\"2\"", " s=\"3\""][d.roll(12).min(3)];
+            let place = if odd { format!("{style} r=\"{a}\"") } else { format!(" r=\"{a}\"{style}") };
+            s += &match k {
+                0..=4 => format!("<c{place}><v>{}</v></c>", d.roll(90)),
+                5 | 6 => format!("<c{place} t=\"s\"><v>{}</v></c>", d.roll(4)),
+                7 => format!("<c{place} t=\"inlineStr\"><is><t>r=\"A1\" &lt;f> {}</t></is></c>", d.roll(9)),
+                8 => format!("<c{place} t=\"inlineStr\"><is><r><rPr><b/></rPr><t>gor</t></r><r><t>do</t></r></is></c>"),
+                9 => format!("<c{place} t=\"b\"><v>1</v></c>"),
+                10 => format!("<c{place} t=\"e\"><v>#N/A</v></c>"),
+                11 | 12 => format!("<c{place}/>"),
+                13..=16 => {
+                    let t = d.one(&FORMULAS);
+                    if cached || d.roll(2) == 0 { format!("<c{place}><f>{t}</f><v>7</v></c>") } else { format!("<c{place}><f>{t}</f></c>") }
+                }
+                _ => String::new(),
+            };
+        }
+        s += "</row>";
+    }
+    s += "</sheetData>";
+    let any = |d: &mut Dice| {
+        let (f, c) = (1 + d.roll(8), d.roll(5));
+        format!("{}{f}:{}{}", (b'A' + c as u8) as char, (b'A' + (c + d.roll(3)) as u8) as char, f + d.roll(4))
+    };
+    if d.roll(3) == 0 {
+        s += "<autoFilter ref=\"A2:C9\"/>";
+    }
+    if d.roll(3) == 0 && array.is_none() {
+        let r = any(d);
+        if r.split(':').next() != r.split(':').nth(1) {
+            let _ = write!(s, "<mergeCells count=\"1\"><mergeCell ref=\"{r}\"/></mergeCells>");
+        }
+    }
+    if d.roll(3) == 0 {
+        let (r, t) = (any(d), d.one(&FORMULAS));
+        let _ = write!(s, "<conditionalFormatting sqref=\"{r} F2\"><cfRule type=\"expression\" priority=\"1\"><formula>{t}</formula></cfRule></conditionalFormatting>");
+    }
+    if d.roll(3) == 0 {
+        let r = any(d);
+        let _ = write!(s, "<dataValidations count=\"1\"><dataValidation type=\"list\" sqref=\"{r}\"><formula1>Dos!$A$1:$A$4</formula1></dataValidation></dataValidations>");
+    }
+    if d.roll(3) == 0 {
+        s += "<hyperlinks><hyperlink ref=\"B3\" location=\"'Tres hojas'!A2\"/></hyperlinks>";
+    }
+    s + "</worksheet>"
+}
+fn book(d: &mut Dice, shape: usize) -> Vec<u8> {
+    let b = crate::blank::template("H").write().unwrap();
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    e.rename(&mut l, 0, "Uno").unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    e.rename(&mut l, 1, "Dos").unwrap();
+    e.add_sheet(&mut l, 1).unwrap();
+    e.rename(&mut l, 2, "Tres hojas").unwrap();
+    e.define_name(&mut l, None, "Total", None, "Uno!$A$2:$A$6").unwrap();
+    let parts = e.parts.clone();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    for p in &parts {
+        q.set(p, sheet(d, shape).into_bytes());
+    }
+    q.set("xl/sharedStrings.xml", b"<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>uno</t></si><si><t>dos palabras que no caben en su columna</t></si><si><r><rPr><b/></rPr><t>ne</t></r><r><t>gra</t></r></si><si><t>=A1</t></si></sst>".to_vec());
+    ooxml::parts::add_relationship(&mut q, "xl/workbook.xml", "xl/sharedStrings.xml", "sharedStrings").unwrap();
+    let styles = String::from_utf8(q.part("xl/styles.xml").unwrap()).unwrap();
+    let (a, b) = (styles.find("<cellXfs").unwrap(), styles.find("</cellXfs>").unwrap());
+    let xf = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"";
+    let more = format!("<cellXfs count=\"4\">{xf}/>{xf} applyAlignment=\"1\"><alignment wrapText=\"1\"/></xf><xf numFmtId=\"4\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/><xf numFmtId=\"14\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>");
+    q.set("xl/styles.xml", format!("{}{more}{}", &styles[..a], &styles[b..]).into_bytes());
+    let b = q.write().unwrap();
+    if d.roll(3) == 0 {
+        return b;
+    }
+    // With the results it has to have.
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b.clone(), false).unwrap();
+    e.recalculate_all(&mut l).unwrap();
+    e.bytes(&l).unwrap_or(b)
+}
+/// Everything there is to see in a workbook. The heights go apart: see `in_place::check`.
+fn seen(l: &Workbook) -> (String, String) {
+    let (mut s, mut t) = (format!("{:?}\n", l.names), String::new());
+    for x in &l.sheets {
+        let mut h = Sheet::clone(x);
+        (h.rows, h.cells, h.texts, h.formulas, h.bases) = Default::default();
+        (h.arrays, h.no_value, h.previous_heights) = Default::default();
+        h.height = crate::Axis::new(h.height.default, vec![]);
+        h.warnings.clear();
+        // It does not go back when a cell is undone.
+        h.used = (0, 0);
+        let _ = writeln!(s, "{h:?}");
+        for i in 0..x.rows.len() {
+            let f = x.rows[i].num;
+            for c in x.row_range(i).iter().filter(|c| c.kind != Kind::Blank || c.style != 0 || c.formula) {
+                let _ = writeln!(s, "{} «{}» {:?} {} {:?}", Range::single(f, c.col as u32).a1(), l.visible(x, f, c.col as u32), x.formula(f, c.col as u32), c.style, x.arrays.at(f, c.col as u32).map(|a| a.range));
+            }
+        }
+        for f in 0..30 {
+            let _ = write!(t, "{:.0} ", x.height.size(f));
+        }
+        t.push('\n');
+    }
+    (s, t)
+}
+fn same(a: &(String, String), b: &(String, String), what: &str) {
+    for (a, b) in [(&a.0, &b.0), (&a.1, &b.1)] {
+        if let Some((n, (x, y))) = a.lines().zip(b.lines()).enumerate().find(|(_, (x, y))| x != y) {
+            let k = x.bytes().zip(y.bytes()).take_while(|(x, y)| x == y).count().saturating_sub(60);
+            let cut = |t: &str| String::from_utf8_lossy(&t.as_bytes()[k..t.len().min(k + 160)]).into_owned();
+            panic!("{what}, line {n}:\n{}\n{}", cut(x), cut(y));
+        }
+        assert_eq!(a.lines().count(), b.lines().count(), "{what}");
+    }
+}
+fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
+    let i = d.roll(l.sheets.len());
+    let (f, c) = (d.roll(12) as u32, d.roll(7) as u32);
+    let n = [1, 1, 2, 5, -1, -1, -2, -4][d.roll(8)];
+    let r = Range { f0: f, c0: c, f1: f + d.roll(3) as u32, c1: c + d.roll(2) as u32 };
+    let at = |d: &mut Dice| -> Vec<u32> {
+        let mut v: Vec<u32> = (0..1 + d.roll(4)).map(|_| d.roll(12) as u32).collect();
+        v.sort_unstable();
+        v
+    };
+    let k = d.roll(17);
+    println!("== {k} in {i}, {f} {c} {n} {r:?}");
+    // Some cannot be done, and then nothing changes.
+    let _ = match k {
+        0..=2 => e.insert(l, i, Axis2::Rows, f, n),
+        3 | 4 => e.insert(l, i, Axis2::Columns, c, n.clamp(-2, 2)),
+        5 => {
+            let mut v = at(d);
+            v.dedup();
+            e.remove_rows_at(l, i, v)
+        }
+        6 => {
+            let v = at(d);
+            e.whole(l, (i, r), |e, l| e.insert_rows_at(l, i, v))
+        }
+        7 => {
+            let name = d.one(&["Otra", "Con espacio", "L'altra", "A1", "Uno", "R&D"]);
+            e.rename(l, i, name)
+        }
+        8 => {
+            let to = d.roll(l.sheets.len());
+            e.move_sheet(l, i, to)
+        }
+        9 if l.sheets.len() < 5 => e.copy_sheet(l, i).map(|_| ()),
+        10 if l.sheets.len() > 2 => e.remove_sheet(l, i),
+        11 => e.insert_cells(l, i, r, if n > 0 { Axis2::Rows } else { Axis2::Columns }),
+        12 => e.remove_cells(l, i, r, if n > 0 { Axis2::Rows } else { Axis2::Columns }),
+        13 => e.sort(l, i, Range { f0: 1, c0: 0, f1: 8, c1: 6 }, c, n > 0),
+        14 => e.show_rows(l, i, true, &[(f, f + 1)], n > 0),
+        15 => e.write(l, i, vec![(f, c, d.one(&["5", "", "hola", "=A1*2", "=SUMA(Uno!A1:B4)", "texto largo que no cabe"]).to_string())]),
+        _ => e.whole(l, (i, r), |e, l| e.unrecorded(|e| e.merge(l, i, r))),
+    };
+    format!("{k} in {i}, {f} {c} {n}")
+}
+fn saved(e: &mut Editor, l: &Workbook) -> Vec<u8> {
+    e.bytes(l).unwrap_or_else(|x| {
+        crate::in_place::check(l, &Workbook::from_package(&mut e.package, &mut |_| {}).unwrap(), true);
+        panic!("{x}");
+    })
+}
+fn play(seed: u64) {
+    let mut d = Dice(seed.wrapping_mul(7919) + 3);
+    println!("seed {seed}");
+    let b = book(&mut d, seed as usize);
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let mut before = vec![seen(&l)];
+    for _ in 0..6 {
+        if d.roll(6) == 0 && e.undo(&mut l, false).is_some() {
+            before.pop();
+            same(before.last().unwrap(), &seen(&l), &format!("undone, seed {seed}"));
+        }
+        assert_eq!(e.done.len() + 1, before.len());
+        let what = change(&mut d, &mut l, &mut e);
+        let new = seen(&l);
+        if d.roll(3) == 0 {
+            let b = saved(&mut e, &l);
+            crate::in_place::check(&l, &Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap(), true);
+        }
+        if e.done.len() == before.len() {
+            before.push(new);
+        } else {
+            same(before.last().unwrap(), &new, &format!("seed {seed}, {what}"));
+        }
+    }
+    saved(&mut e, &l);
+    for x in before.iter().rev().skip(1) {
+        e.undo(&mut l, false);
+        same(x, &seen(&l), &format!("undone, seed {seed}"));
+    }
+    for x in before.iter().skip(1) {
+        e.undo(&mut l, true);
+        same(x, &seen(&l), &format!("redone, seed {seed}"));
+    }
+    e.bytes(&l).unwrap();
+}
+/// `FROM` and `UNTIL` give other workbooks: each number is one.
+#[test]
+fn as_reading_it_again() {
+    let of = |n: &str, usual| std::env::var(n).map_or(usual, |n| n.parse().unwrap());
+    for seed in of("FROM", 0)..of("UNTIL", 200) {
+        play(seed);
+    }
+}
+
+fn with(rows: &str, cols: &str) -> (Workbook, Editor) {
+    let mut q = Package::from_bytes(crate::blank::template("H").write().unwrap()).unwrap();
+    let part = "xl/worksheets/sheet1.xml";
+    let s = String::from_utf8(q.part(part).unwrap()).unwrap().replace("<sheetData/>", &format!("{cols}<sheetData>{rows}</sheetData>"));
+    q.set(part, s.into_bytes());
+    let s = String::from_utf8(q.part("xl/styles.xml").unwrap()).unwrap();
+    q.set("xl/styles.xml", s.replace("</cellXfs>", "<xf numFmtId=\"4\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/></cellXfs>").into_bytes());
+    let b = q.write().unwrap();
+    (Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap(), Editor::new(b, false).unwrap())
+}
+/// A range that gets longer or shorter, or a cell that goes, changes a result even if they were blank.
+#[test]
+fn results_follow_what_they_read() {
+    let (mut l, mut e) = with("<row r=\"1\"><c r=\"A1\"><v>5</v></c><c r=\"B1\"><f>INDEX(A1:A9,4)</f><v>8</v></c><c r=\"C1\"><f>2+A3</f><v>2</v></c><c r=\"D1\"><f>C1*2</f><v>4</v></c></row><row r=\"4\"><c r=\"A4\"><v>8</v></c></row>", "");
+    let show = |l: &Workbook| ["B1", "C1", "D1"].map(|p| { let (f, c) = crate::cell_ref(p).unwrap(); l.visible(&l.sheets[0], f, c) }).join(" ");
+    assert_eq!(show(&l), "8 2 4");
+    e.insert(&mut l, 0, Axis2::Rows, 1, 1).unwrap();
+    assert_eq!(show(&l), "0 2 4");
+    e.undo(&mut l, false);
+    e.insert(&mut l, 0, Axis2::Rows, 2, -1).unwrap();
+    assert_eq!(show(&l), "0 #¡REF! #¡REF!");
+    e.bytes(&l).unwrap();
+}
+/// A cell without a format in a column that has one is not like one that is not there.
+#[test]
+fn cells_without_the_format_of_their_column() {
+    let (mut l, mut e) = with("<row r=\"1\"><c r=\"A1\"><v>2</v></c><c r=\"B1\"/></row><row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"B2\" s=\"1\"><v>3</v></c></row>", "<cols><col min=\"2\" max=\"2\" width=\"9\" style=\"1\"/></cols>");
+    let styles = |l: &Workbook| [0, 1, 2].map(|f| l.sheets[0].style(f, 1));
+    assert_eq!(styles(&l), [0, 1, 1]);
+    e.sort(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 1 }, 0, false).unwrap();
+    assert_eq!(styles(&l), [1, 0, 1]);
+    let b = e.bytes(&l).unwrap();
+    let again = Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    assert_eq!(styles(&again), [1, 0, 1]);
+}
+
+/// A file that repeats a cell is read whole each time, and the copy of a sheet takes a name that can be
+/// given even if its own cannot.
+#[test]
+fn broken_files_too() {
+    let twice = "<c r=\"B2\"><v>8</v></c>".repeat(9);
+    let (mut l, mut e) = with(&format!("<row r=\"1\"><c r=\"A1\"><f>SUM(B1:B3)</f><v>8</v></c></row><row r=\"2\">{twice}</row><row r=\"4\"><c r=\"B4\"><v>1</v></c></row>"), "");
+    let part = e.workbook_part.clone();
+    let s = String::from_utf8(e.package.part(&part).unwrap()).unwrap().replace("name=\"H\"", "name=\"'[a]:*?/\\\"");
+    e.package.set(&part, s.into_bytes());
+    e.insert(&mut l, 0, Axis2::Rows, 1, 2).unwrap();
+    e.insert(&mut l, 0, Axis2::Columns, 0, 1).unwrap();
+    e.insert(&mut l, 0, Axis2::Rows, 1, -1).unwrap();
+    e.copy_sheet(&mut l, 0).unwrap();
+    assert_eq!(l.sheets[1].name, "a (2)");
+    // Once empty, none of them is left.
+    e.write(&mut l, 0, vec![(2, 2, String::new())]).unwrap();
+    e.bytes(&l).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 0, 1), "0");
+}
+
+/// An array that cannot be computed leaves on opening the cells it had in the file: they are not of
+/// anybody when something else is saved.
+#[test]
+fn what_an_array_had_is_not_left_loose() {
+    for new in ["_xlfn.SEQUENCE(3)of:=1</f>", "_xlfn.SEQUENCE(2)</f>"] {
+        let (mut l, mut e) = with("<row r=\"3\"><c r=\"C3\"><v>7</v></c></row>", "");
+        e.write(&mut l, 0, vec![(0, 0, "=SECUENCIA(3)".into())]).unwrap();
+        let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let part = "xl/worksheets/sheet1.xml";
+        let s = String::from_utf8(q.part(part).unwrap()).unwrap().replace("_xlfn.SEQUENCE(3)</f><v>1</v>", new);
+        assert!(s.contains(new) && s.contains("ref=\"A1:A3\""), "{s}");
+        q.set(part, s.into_bytes());
+        let b = q.write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        assert!(l.sheets[0].cell(2, 0).is_none());
+        e.write(&mut l, 0, vec![(2, 1, "=A1:A9".into())]).unwrap();
+        e.bytes(&l).unwrap();
+        e.insert(&mut l, 0, Axis2::Rows, 1, 2).unwrap();
+        e.bytes(&l).unwrap();
+        e.insert(&mut l, 0, Axis2::Rows, 2, -1).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "5".into())]).unwrap();
+        e.bytes(&l).unwrap();
+    }
+}

@@ -136,6 +136,7 @@ impl Editor {
                             sf
                         }
                     };
+                    s.remove_attr("useBgFill");
                     let sp = s.child_mut("spPr").expect("spPr");
                     for k in ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"] {
                         sp.remove(k);

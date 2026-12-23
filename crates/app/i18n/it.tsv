@@ -4693,9 +4693,15 @@ El orden nuevo no queda en el registro de cambios.	Il nuovo ordine non viene reg
 Encabezado y pie	Intestazione e piè di pagina
 Encuadernación	Rilegatura
 Márgenes	Margini
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	Il contenuto copiato non entra nel foglio: ne è stata incollata solo una parte
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	L'elenco ha {} valori e si vedono i primi {}: gli altri si possono scrivere nella cella
+La de cada hoja	Quella di ogni foglio
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ha aperto questo file ({}): intanto non viene salvato automaticamente
 No se ha guardado: elige otra vez la contraseña	Non salvato: scegli di nuovo la password
 «{}» no guardará todo lo que tiene el documento	«{}» non conserverà tutto il contenuto del documento
 Imprimir los comentarios al final	Stampa i commenti alla fine
+RustyOffice tiene abierto este archivo ({})	RustyOffice ha aperto questo file ({})
+RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice ha aperto questo file ({}): intanto non viene salvato automaticamente
+Guardar como imagen…	Salva come immagine…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Alcune formattazioni condizionali o convalide sono in troppi pezzi: non hanno seguito le celle.
 {} con fórmula	{} con formula

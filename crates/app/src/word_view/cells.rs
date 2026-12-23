@@ -1,20 +1,20 @@
 //! A selection that goes from one cell of a table to another takes whole cells: which paragraphs
 //! those are, to show them, copy them and count them.
 use super::*;
-use document::edit::Selection;
-use std::cell::RefCell;
+use document::edit::{Selection, TextPos};
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
 type Chosen = Option<Rc<HashSet<u32>>>;
 /// The last answer: it only changes with the selection or the document.
 #[derive(Default)]
-pub(super) struct Cells(RefCell<Option<((Pos, Pos), u64, Chosen)>>);
+pub(super) struct Cells(RefCell<Option<((Pos, Pos), u64, Chosen)>>, Cell<Option<((Pos, Pos), u64, Option<(Pos, Pos)>)>>);
 
 impl WordView {
     /// The paragraphs of the chosen cells, if the selection is of whole cells.
     pub(super) fn chosen_cells(&self) -> Chosen {
-        let (a, b) = self.ordered_sel()?;
+        let (a, b) = self.ordered_ends()?;
         let text = |p: Pos| self.pages.get(p.page_idx)?.texts.get(p.txt);
         let (ta, tb) = (text(a)?, text(b)?);
         // The usual case, without looking at the document.
@@ -32,7 +32,29 @@ impl WordView {
         *self.cells.0.borrow_mut() = Some(((a, b), v, c.clone()));
         c
     }
-    fn beside_table(&self, page_idx: usize, t: &PageText) -> bool {
+    /// The selection with the whole of the tables that only one of its ends is in, if there are any.
+    pub(super) fn with_tables(&self, (a, b): (Pos, Pos)) -> Option<(Pos, Pos)> {
+        let text = |p: Pos| self.pages.get(p.page_idx)?.texts.get(p.txt);
+        let (ta, tb) = (text(a)?, text(b)?);
+        if ta.source.p == tb.source.p || !self.in_story && !self.beside_table(a.page_idx, ta) && !self.beside_table(b.page_idx, tb) {
+            return None;
+        }
+        let e = &self.editing.as_ref()?.ed;
+        let v = e.version();
+        if let Some((_, _, r)) = self.cells.1.get().filter(|c| (c.0, c.1) == ((a, b), v)) {
+            return r;
+        }
+        let wide = || {
+            let s = (self.pos_near(a, false)?, self.pos_near(b, true)?);
+            let t = e.spread(s);
+            let end = |now: TextPos, was: TextPos, p: Pos| if now == was { Some(p) } else { self.pos_of(now) };
+            (t != s).then(|| end(t.0, s.0, a).zip(end(t.1, s.1, b)))?
+        };
+        let r = wide();
+        self.cells.1.set(Some(((a, b), v, r)));
+        r
+    }
+    pub(super) fn beside_table(&self, page_idx: usize, t: &PageText) -> bool {
         self.pages[page_idx].tables.iter().any(|q| {
             let (x, y) = (t.x + t.w / 2. - q.bbox[0], t.y + t.h / 2. - q.bbox[1]);
             x >= -1. && y >= -1. && x <= q.bbox[2] + 1. && y <= q.bbox[3] + 1.

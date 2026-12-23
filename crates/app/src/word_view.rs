@@ -300,7 +300,12 @@ impl WordView {
 
     // ---------- Selection ----------
 
+    /// The ends of what is selected, with the tables that are taken whole.
     fn ordered_sel(&self) -> Option<(Pos, Pos)> {
+        let s = self.ordered_ends()?;
+        Some(self.with_tables(s).unwrap_or(s))
+    }
+    fn ordered_ends(&self) -> Option<(Pos, Pos)> {
         self.sel.map(|(a, b)| if a <= b { (a, b) } else { (b, a) }).filter(|(a, b)| a != b)
     }
     fn in_page(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
@@ -412,7 +417,7 @@ impl WordView {
         self.ordered_sel().zip(self.page_pos_at(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b || self.in_more(p))
     }
     pub fn has_selection(&self) -> bool {
-        self.ordered_sel().is_some()
+        self.ordered_ends().is_some()
     }
     /// The whole of the text the cursor is in: the body, or a note, a header or a box.
     pub fn all(&mut self) {
@@ -575,7 +580,8 @@ impl WordView {
         let Some((i, v)) = self.matches.get(self.which) else { return };
         let (Some(a), Some(b)) = (v.first(), v.last()) else { return };
         let s = (Pos { page_idx: *i, txt: a.0, byte: a.1 }, Pos { page_idx: *i, txt: b.0, byte: b.2 });
-        if self.position(s.0).is_some() && self.position(s.1).is_some() {
+        // Before there is an editor no text says where it comes from.
+        if self.editing.is_none() || self.position(s.0).is_some() && self.position(s.1).is_some() {
             self.sel = Some(s);
         }
     }
