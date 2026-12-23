@@ -7,12 +7,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
+
+### Speed and size
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
   however much they are enlarged. A drawing with 3,000 ellipses makes a PDF four times smaller.
-- Changing the format of everything in a long document (bold, alignment, spacing, lists), undoing it, replacing a word everywhere
-  and cutting it all no longer take longer the longer the document: at 1,000 pages, over ten times less.
-- Inserting and deleting rows and columns in sheets with formulas or tables takes about half as long. Numbers are written faster
-  too: copying, searching and exporting big sheets.
+- In a document of 1,000 pages, changing the format of everything (bold, alignment, spacing, lists) and undoing it takes about a
+  tenth of the work, and cutting it all a sixth: it grew with the square of the length.
+- In a sheet of 600,000 rows, inserting and deleting rows and searching take almost half the work, and copying everything a third
+  less.
+
 ### RustyImpress and RustyDraw
 - The Area dialog edits gradients of up to ten colours, each with its transparency and its place, straight, mirrored, radial or
   rectangular and from any centre; patterns of two colours; and pictures stretched, filling without distortion, tiled or once.
