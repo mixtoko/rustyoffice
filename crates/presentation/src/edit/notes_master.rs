@@ -91,8 +91,20 @@ impl Editor {
             };
             let paragraph = format!("<{pa}:p>{body}</{pa}:p>");
             match has {
-                Some(id) if matches!(kind, "hdr" | "ftr") || kind == "dt" && now.date != x.date => {
-                    let p = a.from_text(&paragraph);
+                Some(id) if kind == "hdr" && now.header != x.header || kind == "ftr" && now.footer != x.footer || kind == "dt" && now.date != x.date => {
+                    let mut p = a.from_text(&paragraph);
+                    // With the look its letters and its paragraph had.
+                    let was = a.root.find(id).and_then(|e| e.child("txBody")?.child("p").cloned());
+                    if let Some(was) = was {
+                        let run = |e: &Elem| e.is("r") || e.is("fld");
+                        if let (Some(look), Some(new)) = (was.elems().find(|e| run(e)).and_then(|r| r.child("rPr").cloned()), p.elems_mut().find(|e| run(e))) {
+                            new.remove("rPr");
+                            new.children.insert(0, Child::E(look));
+                        }
+                        if let Some(pp) = was.child("pPr").cloned() {
+                            p.children.insert(0, Child::E(pp));
+                        }
+                    }
                     if let Some(b) = a.root.find_mut(id).and_then(|e| e.child_mut("txBody")) {
                         b.children.retain(|c| !matches!(c, Child::E(e) if e.is("p")));
                         b.children.push(Child::E(p));
@@ -177,6 +189,26 @@ mod tests {
         g.set_notes_page(&y).unwrap();
         let mut h = Editor::new(g.bytes().unwrap()).unwrap();
         same(&h.notes_page(), &y);
+        // Another letter leaves the header as it was, and another text keeps its look.
+        let part = "ppt/notesMasters/notesMaster1.xml";
+        let of = |b: Vec<u8>| String::from_utf8(Package::from_bytes(b).unwrap().part(part).unwrap()).unwrap();
+        let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+        let run = |look: &str, t: &str| format!("<a:r><a:rPr lang=\"es-ES\"{look}<a:t>{t}</a:t></a:r>");
+        let k = s.find("Course").unwrap();
+        let (from, to) = (s[..k].rfind("<a:p>").unwrap(), k + s[k..].find("</a:p>").unwrap());
+        let two = format!("<a:p><a:pPr algn=\"ctr\"/>{}{}", run(" b=\"1\"/>", "Course"), run("/>", " two"));
+        q.set(part, format!("{}{two}{}", &s[..from], &s[to..]).into_bytes());
+        let mut k = Editor::new(q.write().unwrap()).unwrap();
+        let mut z = k.notes_page();
+        assert_eq!(z.header, "Course two");
+        z.letters = 20.;
+        k.set_notes_page(&z).unwrap();
+        assert!(of(k.bytes().unwrap()).contains(&two));
+        z.header = "Another".into();
+        k.set_notes_page(&z).unwrap();
+        let s = of(k.bytes().unwrap());
+        assert!(s.contains(&format!("<a:p><a:pPr algn=\"ctr\"/>{}</a:p>", run(" b=\"1\"/>", "Another"))), "{s}");
         // The number is that of the slides.
         h.set_first_number(5).unwrap();
         assert_eq!((h.notes_page().first, notes_page::of_package(&mut Package::from_bytes(h.bytes().unwrap()).unwrap()).first), (5, 5));

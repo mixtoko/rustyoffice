@@ -1030,6 +1030,10 @@ impl Editor {
     }
     /// Fill colour (`None`, no fill) or outline colour of the shapes.
     pub fn set_color(&mut self, i: usize, ids: &[u32], shape_outline: bool, c: Option<u32>) -> R<()> {
+        self.color_sites(i, ids, &|_| Some(shape_outline), c)
+    }
+    /// The same, asking of each shape whether it is its outline (`true`), its fill, or neither.
+    fn color_sites(&mut self, i: usize, ids: &[u32], which: &dyn Fn(&Elem) -> Option<bool>, c: Option<u32>) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -1040,6 +1044,7 @@ impl Editor {
                     if !matches!(s.local(), "sp" | "cxnSp" | "pic") {
                         continue;
                     }
+                    let Some(shape_outline) = which(s) else { continue };
                     let pre = s.prefix().to_string();
                     if s.child("spPr").is_none() {
                         let sp = x.0.new(&if pre.is_empty() { "spPr".into() } else { format!("{pre}:spPr") });

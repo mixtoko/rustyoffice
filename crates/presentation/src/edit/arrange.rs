@@ -155,9 +155,9 @@ impl Editor {
         let boxes: Vec<(u32, [f32; 4])> = shapes.iter().map(|s| (s.0, s.1)).collect();
         let clip = self.copy(i, &boxes)?;
         // As pasted: those that are still there, in the same order.
-        let (found, lines): (Vec<&(u32, [f32; 4], f32)>, Vec<bool>) = {
+        let found: Vec<&(u32, [f32; 4], f32)> = {
             let t = scoped(&self.xml(i)?.0).ok_or("diapositiva sin formas")?;
-            shapes.iter().filter_map(|s| Some((s, t.elems().find(|e| e.id == s.0)?.is("cxnSp")))).unzip()
+            shapes.iter().filter(|s| t.elems().any(|e| e.id == s.0)).collect()
         };
         // They grow as one: from the corner of all of them.
         let edge = |k: usize| (found.iter().map(|s| s.1[k]).fold(f32::MAX, f32::min), found.iter().map(|s| s.1[k] + s.1[k + 2]).fold(f32::MIN, f32::max));
@@ -189,13 +189,8 @@ impl Editor {
                     e.turn(i, &turned)?;
                 }
                 if let Some((a, b)) = s.colors {
-                    let c = mixed(a, b, share);
-                    for line in [false, true] {
-                        let v: Vec<u32> = ids.iter().zip(&lines).filter(|x| *x.1 == line).map(|x| *x.0).collect();
-                        if !v.is_empty() {
-                            e.set_color(i, &v, line, Some(c))?;
-                        }
-                    }
+                    // A line has no fill, and a picture keeps what it shows through.
+                    e.color_sites(i, &ids, &|s| (!s.is("pic")).then(|| s.is("cxnSp")), Some(mixed(a, b, share)))?;
                 }
             }
             Ok(ids)
@@ -357,6 +352,17 @@ mod tests {
         e.undo(false);
         assert_eq!(order(&mut e).len(), now.len() - 12);
         assert_eq!((mixed(0, 0xFFFFFF, 0.5), mixed(0x102030, 0x102030, 0.3)), (0x808080, 0x102030));
+    }
+    #[test]
+    fn pictures_keep_their_background_in_coloured_copies() {
+        let mut e = Editor::blank();
+        let a = e.insert_shape(0, 0, [100., 100., 50., 40.]).unwrap();
+        let png = e.insert_image(0, b"\x89PNG\r\n\x1a\n".to_vec(), "png", 50, 40).unwrap();
+        let v = [(a, [100., 100., 50., 40.], 0.), (png, [200., 100., 50., 40.], 0.)];
+        let s = Series { copies: 1, colors: Some((0, 0x123456)), ..Default::default() };
+        e.duplicate_series(0, &v, s).unwrap();
+        let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
+        assert_eq!((s.matches("val=\"123456\"").count(), s.matches("<p:pic>").count()), (1, 2), "{s}");
     }
     #[test]
     fn copied_connectors_join_the_copies() {
