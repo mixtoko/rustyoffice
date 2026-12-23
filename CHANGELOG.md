@@ -15,6 +15,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **Right to left in slides:** justified text is justified, a line that starts with a bracket or a percentage has it on the right side, and the
+  number of an item has its full stop on the left.
 - **RustyImpress: printing or exporting the pages with notes cut the long ones** at the foot of the page. They go on in the next pages.
 - **The headings of a document of LibreOffice came out as list items** in HTML, text, Markdown and the text of an e-mail, and in an EPUB each
   numbered one was number 1. They are headings, with their number.
