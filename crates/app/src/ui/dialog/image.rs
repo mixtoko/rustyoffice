@@ -199,6 +199,7 @@ mod tests {
         b.app.new_workbook();
         let Some(WindowCommand::Image(id)) = b.app.make(Action::Image) else { panic!("asks for a file") };
         b.app.handle_event(Event::Image(id, f));
+        assert_eq!(b.app.sheet_view().unwrap().selected, Some(0), "it is left chosen");
         if grey {
             b.app.sheet_view().unwrap().selected = Some(0);
             let (i, k, mut p) = b.app.sheet_picture().unwrap();

@@ -5,7 +5,7 @@ use crate::objects::{bbox, point};
 use crate::{Anchor, Content, Object, Range, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::parts::{add_part, edit, rels_path};
 use ooxml::tree::{Child, Elem, Tree};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
@@ -134,7 +134,8 @@ impl Editor {
         let t = Tree::read(format!("{open}{}</x>", s.xml).as_bytes()).ok().filter(Tree::is_well_formed).ok_or_else(bad)?;
         let mut all = t.root.elems();
         let mut x = all.next().filter(|e| is_shape(e)).cloned().ok_or_else(bad)?;
-        if all.next().is_some() || references(&x).iter().any(|id| !s.references.iter().any(|r| r.0 == *id)) {
+        let there: HashSet<&str> = s.references.iter().map(|r| r.0.as_str()).collect();
+        if all.next().is_some() || references(&x).iter().any(|id| !there.contains(id.as_str())) {
             return Err(bad());
         }
         let side = |v: f64| if v.is_finite() { v.clamp(1., 20_000.) } else { 100. };

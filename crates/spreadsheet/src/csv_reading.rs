@@ -3,6 +3,7 @@
 use crate::csv::{decode_byte, dmy_date, suggest_cuts, ColumnKind, Encoding, Options, ENCODINGS};
 use crate::csv_values::{Look, Order};
 use crate::{Kind, Sheet, Workbook};
+use std::collections::BTreeSet;
 
 /// Rows that are looked at. A doubt has to show where it is seen, and looking costs time.
 const ROWS: u32 = 200;
@@ -49,16 +50,16 @@ pub(crate) fn decoded(b: Vec<u8>) -> (String, Encoding, bool) {
     }
 }
 /// The dates of a column that is only text because its day and month are the other way round.
-fn turned_dates(l: &Workbook, h: &Sheet, order: u8) -> Vec<u32> {
+fn turned_dates(l: &Workbook, h: &Sheet, order: u8) -> BTreeSet<u32> {
     let turned = |t: &str| t.trim().split(['/', '-', '.']).count() == 3 && dmy_date(t, order).is_some();
-    let mut v: Vec<u32> = vec![];
+    let mut v = BTreeSet::new();
     let rows = h.used.0.min(ROWS);
     for f in 0..rows {
         for c in h.row(f).iter().filter(|c| c.kind == Kind::Inline) {
             let t = l.raw(h, c);
             // A date starts with a figure: the rest of the texts are told by it.
             if t.len() <= 40 && t.trim_start().starts_with(|c: char| c.is_ascii_digit()) && !v.contains(&(c.col as u32)) && turned(t) {
-                v.push(c.col as u32);
+                v.insert(c.col as u32);
             }
         }
     }
@@ -113,7 +114,7 @@ impl Reading {
         }
         let other = first as u8;
         let turned = turned_dates(l, h, other);
-        if let Some(most) = turned.iter().max() {
+        if let Some(most) = turned.last() {
             r.doubt = r.doubt.or(Some(Doubt::Dates(other)));
             r.order = r.order.or(Some(!first as u8));
             r.suggested.kinds = (0..=*most).map(|c| if turned.contains(&c) { ColumnKind::Date(other) } else { ColumnKind::Standard }).collect();
@@ -176,6 +177,14 @@ mod tests {
         assert_eq!((shown(&l, 1, 1), shown(&l, 2, 1)), ("04/03/2026".into(), "31/12/2026".into()));
         // In a column with both, neither order is that of all.
         assert_eq!(read("reading-5.csv", b"1,31/12/2026\n2,12/31/2026\n").1.doubt, None);
+    }
+    #[test]
+    fn as_many_columns_as_fit() {
+        let b = vec!["12/31/2026"; 16_384].join(",") + "\n";
+        let t = testdir::CpuTimer::start();
+        let r = read("reading-9.csv", b.repeat(200).as_bytes()).1;
+        assert_eq!(r.suggested.kinds.len(), 16_384);
+        assert!(t.elapsed().as_secs() < 20);
     }
     #[test]
     fn a_single_column() {
