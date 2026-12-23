@@ -669,6 +669,13 @@ impl App {
     }
     /// Closes the tab, asking first if it has changes.
     pub(super) fn request_close(&mut self, i: usize) {
+        self.dropped = None;
+        if !self.ask_typed(Some(i), After::Close) {
+            self.close_unprinted(i);
+        }
+    }
+    /// Closes a tab once what was being written in a dialog over it does not matter.
+    pub(super) fn close_unprinted(&mut self, i: usize) {
         // A half-typed cell that is not valid stays in view so it can be fixed.
         if self.tabs.get(i).is_some_and(|p| p.cell.is_some()) {
             self.choose(i);
@@ -693,7 +700,7 @@ impl App {
     }
     /// Anything to ask about before quitting.
     pub fn unsaved(&self) -> bool {
-        self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified())
+        self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified() || self.unaccepted(p.id).is_some())
     }
     /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {

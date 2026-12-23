@@ -39,6 +39,13 @@ pub(super) struct EquationPanel {
     read_back: Option<(String, Equation)>,
 }
 
+impl EquationPanel {
+    /// What is typed in it, for the recovery copy of a tab.
+    pub fn unaccepted(&self, tab: u64) -> Option<&str> {
+        (self.tab == tab && self.field.text != self.original && super::unaccepted::counts(&self.field.text, false)).then_some(self.field.text.as_str())
+    }
+}
+
 impl App {
     /// Opens the panel for the selected equation, or for a new one. With `existing_only`
     /// (a double click) it only opens on an equation, and says whether it did.

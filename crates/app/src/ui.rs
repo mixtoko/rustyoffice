@@ -21,6 +21,7 @@ mod gallery;
 mod measures;
 mod preferences;
 mod recover;
+mod unaccepted;
 mod imposition;
 mod poster;
 mod sheets;
@@ -617,6 +618,8 @@ pub struct App {
     pub window: u64,
     /// Tabs whose changes the user said not to save while leaving, and at which version.
     given_up: Vec<(u64, Option<u64>)>,
+    /// The tab whose dialog may go with what is written in it.
+    dropped: Option<u64>,
     pub dark: bool,
     areas: Vec<(Rect, Action)>,
     content: Rect,
@@ -881,6 +884,7 @@ impl App {
             program: Default::default(),
             window: 1,
             given_up: vec![],
+            dropped: None,
             dark,
             areas: vec![],
             content: [0.; 4],

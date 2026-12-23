@@ -18,6 +18,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hand, automatic saving saves it too, while it loses nothing new.
 
 ### Fixed
+- **What is being written in a dialog when the program ends badly is not lost** (a comment, a note, a long formula, an equation, a form):
+  it goes with the recovery copy, and is shown when it is recovered, to be copied. Closing asks before throwing it away. In very
+  large workbooks the cell being typed is recovered this way too.
 - **A file that was opened and then deleted, renamed or taken away can be edited and saved elsewhere** also on Windows and when it was
   in a memory stick or another disk that can be taken out, which is not kept busy: what is kept is a copy.
 - An RTF of Word or LibreOffice saved as RTF had one more style each time, and the properties changed in one were not saved.

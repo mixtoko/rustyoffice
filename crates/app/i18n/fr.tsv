@@ -4706,3 +4706,8 @@ Guardar como imagen…	Enregistrer comme image…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Certaines mises en forme conditionnelles ou validations sont en trop de morceaux : elles n’ont pas suivi les cellules.
 {} con fórmula	{} avec une formule
 ya no se puede comprobar si el archivo original tenía algo más	il n'est plus possible de vérifier si le fichier d'origine contenait autre chose
+Lo que estabas escribiendo	Ce que vous étiez en train d'écrire
+No llegaste a aceptarlo, así que no está en el documento. Cópialo de aquí si lo quieres.	Vous ne l'aviez pas validé, il n'est donc pas dans le document. Copiez-le d'ici si vous le voulez.
+Estás escribiendo algo en «{}» y no lo has aceptado	Vous écrivez quelque chose dans « {} » et ne l'avez pas validé
+Si cierras ahora, se pierde.	Si vous fermez maintenant, il sera perdu.
+Cerrar de todos modos	Fermer quand même
