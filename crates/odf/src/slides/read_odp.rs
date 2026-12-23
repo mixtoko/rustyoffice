@@ -1029,8 +1029,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                     if let Some(k) = e.attr("draw:line-skew").filter(|_| super::extras::get(&f.extras, "routed").is_none()).and_then(|v| length(v.split_whitespace().next()?)) {
                         f.extras.push(("skew".into(), k.to_string()));
                     }
-                    if let Some(v) = e.attr("ro:sides").filter(|v| matches!(*v, "1," | ",1" | "1,1")) {
-                        f.extras.push(("sides".into(), v.to_string()));
+                    // Without a point, or if so noted, LibreOffice and the editor choose the side again.
+                    let said = |k: &str| if e.attr(k).is_some() { "1" } else { "" };
+                    let v = match e.attr("ro:sides").filter(|v| matches!(*v, "1," | ",1" | "1,1" | ",")) {
+                        Some(v) => v.to_string(),
+                        None => format!("{},{}", said("draw:start-glue-point"), said("draw:end-glue-point")),
+                    };
+                    if v != "1,1" && (e.attr("draw:start-shape").is_some() || e.attr("draw:end-shape").is_some()) {
+                        f.extras.push(("sides".into(), v));
                     }
                     // ODF connection point (0 top, 1 right, 2 bottom, 3 left) to the OOXML one
                     // (0 top, 1 left, 2 bottom, 3 right). Without a point of its own, the nearest

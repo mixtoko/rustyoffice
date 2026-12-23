@@ -97,7 +97,7 @@ pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
-pub use doc_styles::{display_name, StyleProps, StyleInfo};
+pub use doc_styles::{display_name, shown_names, StyleInfo, StyleName, StyleProps};
 pub use objects::{Wrapper, NewGraphic, NewShape, ObjectInfo, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
@@ -2794,22 +2794,42 @@ impl Editor {
     }
     /// Paragraph styles offered: key and name.
     pub fn styles(&mut self) -> Vec<(String, String)> {
+        self.style_names().into_iter().filter(|s| s.listed).map(|s| (s.id, s.name)).collect()
+    }
+    /// Every paragraph style: first those to choose, which are the usual ones, those of the
+    /// document that it uses and those of the user; then the rest.
+    pub fn style_names(&mut self) -> Vec<StyleName> {
         let n = self.part_of("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
         self.q.refresh();
-        let any: Vec<_> = n
+        let mut used: HashSet<&str> = HashSet::new();
+        all_paragraphs(&self.doc, &mut |p| {
+            used.insert(&p.prop.style);
+        });
+        let mut any: Vec<_> = n
             .all_items("style")
             .filter(|s| s.attr("type") == Some("paragraph"))
-            .filter_map(|s| Some((s.attr("styleId")?.to_string(), s.child("name")?.attr("val")?.to_string(), s.attr("customStyle") == Some("1") && s.child("semiHidden").is_none())))
+            .filter_map(|s| Some((s.attr("styleId")?.to_string(), s.child("name")?.attr("val")?.to_string(), doc_styles::is_own(s), s.child("semiHidden").is_none())))
             .collect();
-        let mut v: Vec<(String, String)> = STYLES
-            .iter()
-            .filter_map(|e| match any.iter().find(|h| h.1.eq_ignore_ascii_case(e.0)) {
-                Some(h) => Some((h.0.clone(), e.1.to_string())),
-                None if e.2.is_empty() => None,
-                None => Some((format!("+{}", e.0), e.1.to_string())),
+        let mut v: Vec<StyleName> = vec![];
+        for (key, name, properties, _) in STYLES {
+            let id = match any.iter().position(|h| h.1.eq_ignore_ascii_case(key)) {
+                Some(i) => any.remove(i).0,
+                None if properties.is_empty() => continue,
+                None => format!("+{key}"),
+            };
+            v.push(StyleName { id, name: name.to_string(), own: false, listed: true });
+        }
+        let mut room = 25;
+        let mut rest: Vec<StyleName> = any
+            .into_iter()
+            .map(|(id, name, own, visible)| {
+                let listed = used.contains(&*id) || own && visible && room > 0;
+                room -= (own && listed && room > 0) as usize;
+                StyleName { name: display_name(&name, own), id, own, listed }
             })
             .collect();
-        v.extend(any.into_iter().filter(|h| h.2).take(25).map(|h| (h.0, h.1)));
+        rest.light_sort_by_key(|s| (!s.listed, s.own));
+        v.extend(rest);
         v
     }
     /// Style identifier, creating it if the document does not have it.

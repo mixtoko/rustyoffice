@@ -3594,6 +3594,8 @@ Pluma	Caneta
 ✓ Pluma	✓ Caneta
 Ir a la diapositiva…	Ir para o diapositivo…
 Mover al final	Mover para o fim
+Subir un puesto	Subir uma posição
+Bajar un puesto	Descer uma posição
 Mover al principio	Mover para o início
 Propiedades de la diapositiva…	Propriedades do diapositivo…
 Eso no es un archivo	Isso não é um ficheiro
@@ -4291,3 +4293,47 @@ Objeto de {}	Objeto de {}
 RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	O RustyOffice não abre nem executa o que ele contém. Pode guardar uma cópia e abri-la com o programa respetivo, se confia em quem lhe enviou o documento.
 Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Vê-se a última imagem que foi guardada dele. O RustyOffice não segue a ligação.
 solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	só é possível inserir textos, folhas de cálculo, apresentações e desenhos
+Título 1	Título 1
+Título 2	Título 2
+Título 3	Título 3
+Título 4	Título 4
+Título 5	Título 5
+Título 6	Título 6
+Título {}	Título {}
+Índice {}	Índice {}
+estilo::Subtítulo	Subtítulo
+estilo::Cita	Citação
+estilo::Figura	Figura
+Cita destacada	Citação intensa
+Cuerpo del texto	Corpo do texto
+Sin espaciado	Sem espaçamento
+Párrafo de lista	Parágrafo de lista
+Texto de nota al pie	Texto de nota de rodapé
+Texto de nota final	Texto de nota final
+Texto de comentario	Texto de comentário
+Referencia de comentario	Referência de comentário
+Título de índice	Título de índice
+Texto en negrita	Forte
+Énfasis sutil	Ênfase sutil
+Énfasis intenso	Ênfase intensa
+Referencia sutil	Referência sutil
+Referencia intensa	Referência intensa
+Título del libro	Título do livro
+Fuente de párrafo predeterminada	Tipo de letra predefinido do parágrafo
+Referencia de nota al pie	Referência de nota de rodapé
+Referencia de nota final	Referência de nota final
+Texto de globo	Texto de balão
+Título (base)	Título (base)
+Contenido de la tabla	Conteúdo da tabela
+Título de la tabla	Título da tabela
+Contenido del marco	Conteúdo da moldura
+Llamada de nota al pie	Âncora de nota de rodapé
+Llamada de nota final	Âncora de nota final
+Caracteres de nota al pie	Caracteres de nota de rodapé
+Caracteres de nota final	Caracteres de nota final
+Texto preformateado	Texto pré-formatado
+Diapositiva de título	Diapositivo de título
+Título y objetos	Título e conteúdo
+Encabezado de sección	Cabeçalho da secção
+Dos objetos	Dois conteúdos
+Solo el título	Só o título

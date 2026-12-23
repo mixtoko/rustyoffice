@@ -3,10 +3,15 @@ use super::*;
 use crate::ui::{Appearance, Key};
 use layout::Relaid;
 use render::Fonts;
-use document::edit::{Change, Editor, CharFormat, Clip, Selection, TextPos};
+use document::edit::{Change, Editor, CharFormat, Clip, Selection, StyleName, TextPos};
 use document::{Align, RunContent, PropC};
 mod writer_layout;
 pub use writer_layout::{ColumnBorder, NavChanges, ObjectView};
+
+/// A style in the language of the interface.
+fn shown(s: &StyleName) -> String {
+    crate::lang::style_name(&s.name, s.own)
+}
 /// A change of the document: it is given the selection and says the new one.
 pub type Operation<'a> = Box<dyn FnOnce(&mut Editor, Selection) -> Result<Selection, String> + 'a>;
 pub(super) mod merge;
@@ -17,7 +22,7 @@ mod linked;
 /// What is needed to edit. It exists once the cursor is placed.
 pub(super) struct EditState {
     pub(super) ed: Editor,
-    styles: Vec<(String, String)>,
+    styles: Vec<StyleName>,
     /// Formatting chosen for the next thing typed.
     pending: Vec<CharFormat>,
     /// Column kept when moving up and down.
@@ -103,7 +108,7 @@ impl WordView {
         if equal {
             self.matches = matches;
         }
-        let styles = ed.styles();
+        let styles = ed.style_names();
         self.sel = sel;
         self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), near: 0 }));
         if self.sel.is_none() {
@@ -158,11 +163,20 @@ impl WordView {
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
     }
+    /// The paragraph styles to choose, as they are shown.
     pub fn styles(&self) -> Vec<String> {
-        self.editing.iter().flat_map(|e| &e.styles).map(|e| e.1.clone()).collect()
+        self.listed().map(shown).collect()
     }
     pub fn style(&self, i: usize) -> Option<String> {
-        Some(self.editing.as_ref()?.styles.get(i)?.0.clone())
+        Some(self.listed().nth(i)?.id.clone())
+    }
+    fn listed(&self) -> impl Iterator<Item = &StyleName> {
+        self.editing.iter().flat_map(|e| &e.styles).filter(|s| s.listed)
+    }
+    /// The place in the list of a heading (0, the normal text).
+    pub fn heading_style(&self, level: usize) -> Option<usize> {
+        let name = if level == 0 { "Normal".to_string() } else { format!("Título {level}") };
+        self.listed().position(|s| s.name == name)
     }
     pub fn to_start(&mut self) {
         if let Some(s) = self.editing.as_ref().map(|e| e.ed.start()) {
@@ -434,7 +448,7 @@ impl WordView {
     }
     pub fn refresh_styles(&mut self) {
         if let Some(e) = &mut self.editing {
-            e.styles = e.ed.styles();
+            e.styles = e.ed.style_names();
         }
     }
     pub fn crop(&self) -> Option<Clip> {
@@ -569,8 +583,8 @@ impl WordView {
             a.can = e.ed.can();
             let k = a.paragraph.take().unwrap_or_default();
             // A style just created by a caption or a paste is still in the list under its key.
-            let name = e.styles.iter().find(|x| x.0 == k || document::edit::made_from(&x.0, &k)).map(|x| x.1.clone());
-            a.paragraph = Some(name.unwrap_or(if k.is_empty() { "Normal".into() } else { k }));
+            let name = e.styles.iter().find(|x| x.id == k || document::edit::made_from(&x.id, &k)).map(shown);
+            a.paragraph = Some(name.unwrap_or(if k.is_empty() { crate::lang::style_name("Normal", false) } else { k }));
         }
         a
     }

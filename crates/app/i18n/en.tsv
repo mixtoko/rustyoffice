@@ -3594,6 +3594,8 @@ Pluma	Pen
 ✓ Pluma	✓ Pen
 Ir a la diapositiva…	Go to Slide…
 Mover al final	Move to End
+Subir un puesto	Move Up One
+Bajar un puesto	Move Down One
 Mover al principio	Move to Start
 Propiedades de la diapositiva…	Slide Properties…
 Eso no es un archivo	That is not a file
@@ -4291,3 +4293,48 @@ Objeto de {}	Object in {}
 RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice does not open or run what it contains. You can save a copy and open it with its program, if you trust whoever sent you the document.
 Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	You are seeing the last picture that was saved of it. RustyOffice does not follow it.
 solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	only text documents, spreadsheets, presentations and drawings can be inserted
+# Names of the styles of a text: only shown, never written in the file
+Título 1	Heading 1
+Título 2	Heading 2
+Título 3	Heading 3
+Título 4	Heading 4
+Título 5	Heading 5
+Título 6	Heading 6
+Título {}	Heading {}
+Índice {}	Contents {}
+estilo::Subtítulo	Subtitle
+estilo::Cita	Quote
+estilo::Figura	Figure
+Cita destacada	Intense Quote
+Cuerpo del texto	Body Text
+Sin espaciado	No Spacing
+Párrafo de lista	List Paragraph
+Texto de nota al pie	Footnote Text
+Texto de nota final	Endnote Text
+Texto de comentario	Comment Text
+Referencia de comentario	Comment Reference
+Título de índice	Contents Heading
+Texto en negrita	Strong
+Énfasis sutil	Subtle Emphasis
+Énfasis intenso	Intense Emphasis
+Referencia sutil	Subtle Reference
+Referencia intensa	Intense Reference
+Título del libro	Book Title
+Fuente de párrafo predeterminada	Default Paragraph Font
+Referencia de nota al pie	Footnote Reference
+Referencia de nota final	Endnote Reference
+Texto de globo	Balloon Text
+Título (base)	Heading (base)
+Contenido de la tabla	Table Contents
+Título de la tabla	Table Heading
+Contenido del marco	Frame Contents
+Llamada de nota al pie	Footnote Anchor
+Llamada de nota final	Endnote Anchor
+Caracteres de nota al pie	Footnote Characters
+Caracteres de nota final	Endnote Characters
+Texto preformateado	Preformatted Text
+Diapositiva de título	Title Slide
+Título y objetos	Title and Content
+Encabezado de sección	Section Header
+Dos objetos	Two Content
+Solo el título	Title Only

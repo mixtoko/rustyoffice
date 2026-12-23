@@ -123,7 +123,9 @@ pub fn used_relationships(root: &Elem, used: &mut HashSet<String>) {
 pub fn clean_name(s: &str) -> String {
     let last = s.rsplit(['/', '\\']).next().unwrap_or("");
     let s: String = last.chars().filter(|c| !c.is_control() && !matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')).take(120).collect();
-    s.trim_matches(['.', ' ']).to_string()
+    // Systems count the length of a name in bytes, and there is something to put before and after.
+    let end = s.char_indices().map(|(i, c)| i + c.len_utf8()).take_while(|e| *e <= 180).last().unwrap_or(0);
+    s[..end].trim_matches(['.', ' ']).to_string()
 }
 
 #[cfg(test)]
@@ -159,6 +161,7 @@ mod tests {
         assert_eq!(clean_name("a\u{202e}fdp.exe\n"), "afdp.exe");
         assert_eq!(clean_name(".."), "");
         assert!(clean_name(&"x".repeat(5000)).len() == 120);
+        assert_eq!(clean_name(&"日".repeat(200)).len(), 180);
     }
     #[test]
     fn the_reference_of_word() {
