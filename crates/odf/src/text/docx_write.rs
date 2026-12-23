@@ -972,7 +972,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::Image(im) => {
                     let x = self.image(im, rels);
-                    self.run(o, "", &x);
+                    self.run(o, &position(im.anchor.is_none(), im.rise), &x);
                 }
                 Ins::Chart(c) => {
                     let rid = rels.set("chart", &format!("charts/chart{}.xml", self.charts.len() + 1), false);
@@ -983,7 +983,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::TextBox(c) => {
                     let x = self.frame(c, rels);
-                    self.run(o, "", &x);
+                    self.run(o, &position(c.anchor.is_none(), c.rise), &x);
                 }
                 Ins::Figure(f) => {
                     let x = self.figure(f, rels);
@@ -1604,4 +1604,10 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         o.push_str("/>");
     }
     o
+}
+
+/// How high something is in its line, for its run.
+fn position(in_line: bool, rise: f32) -> String {
+    let v = (rise * 2.).round();
+    if in_line && v != 0. { format!("<w:position w:val=\"{v}\"/>") } else { String::new() }
 }

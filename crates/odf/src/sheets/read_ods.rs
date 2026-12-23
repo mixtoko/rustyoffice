@@ -746,6 +746,7 @@ const KEYS: &[(&str, &[&str])] = &[
         &[
             "background-color", "border", "border-left", "border-right", "border-top", "border-bottom", "diagonal-tl-br", "diagonal-bl-tr",
             "wrap-option", "vertical-align", "rotation-angle", "rotation-align", "direction", "shrink-to-fit", "cell-protect", "text-align-source", "repeat-content", "vertical-justify", "ro:slanted",
+            "padding", "padding-left", "padding-right",
         ],
     ),
     ("paragraph-properties", &["text-align", "margin-left", "text-justify", "writing-mode", "ro:across", "ro:justify-last-line"]),
@@ -764,6 +765,10 @@ impl Props {
     fn apply(&mut self, n: &Node) {
         for (e, ks) in KEYS {
             if let Some(x) = n.child(e) {
+                // That of every side takes the place of those that were for one.
+                if x.attr("padding").is_some() {
+                    self.p.retain(|k, _| !k.starts_with("padding"));
+                }
                 for k in *ks {
                     if let Some(v) = x.attr(k) {
                         self.p.insert(k, v.to_string());
@@ -1205,7 +1210,14 @@ impl Ods {
                 }
             }
         }
-        if let Some(m) = p.get("margin-left").and_then(points).filter(|m| *m > 1.) {
+        // The space to the border of a side, where it is much more than that of every cell, is one too.
+        let space = |side: &str| p.get(side).or(p.get("padding")).and_then(points).map(|m| m - 1.).filter(|m| *m >= 5.);
+        let space = match () {
+            _ if a.contains("horizontal=\"right\"") => space("padding-right"),
+            _ if a.contains("horizontal=\"left\"") => space("padding-left"),
+            _ => None,
+        };
+        if let Some(m) = p.get("margin-left").and_then(points).filter(|m| *m > 1.).or(space) {
             a.push_str(&format!(" indent=\"{}\"", ((m / 10.).round() as u32).clamp(1, 15)));
         }
         a

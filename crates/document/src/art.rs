@@ -2,6 +2,7 @@
 //! geometry, adjust values, turns, flips, gradients, dashes, arrowheads and see-through colours.
 use ooxml::light_sort::LightSort as _;
 use crate::Drawing;
+use ooxml::shapes::LineJoin;
 use ooxml::theme::{Color, Theme};
 use ooxml::xml::Node;
 use std::sync::Arc;
@@ -69,6 +70,7 @@ pub struct Line {
     pub color: Color,
     pub alpha: f32,
     pub dash: Dash,
+    pub join: LineJoin,
     /// At the start and at the end.
     pub heads: [Option<Head>; 2],
 }
@@ -101,7 +103,7 @@ fn has(n: &Node, k: &str) -> bool {
 }
 
 /// Does the shape need `Art`? A plain one keeps the simple drawing.
-pub(crate) fn needed(sp: &Node, theme: &Theme) -> bool {
+pub(crate) fn needed(sp: &Node, theme: &Theme, styled: bool) -> bool {
     let xf = sp.child("xfrm");
     let line = sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(ooxml::shapes::is_line);
     let turned = xf.and_then(|x| x.num::<f32>("rot")).is_some_and(|r| r != 0.);
@@ -112,7 +114,10 @@ pub(crate) fn needed(sp: &Node, theme: &Theme) -> bool {
     let dashed = ln.is_some_and(|l| l.child("prstDash").is_some_and(|d| d.attr("val") != Some("solid")) || ["headEnd", "tailEnd"].iter().any(|k| l.child(k).is_some_and(|e| e.attr("type").is_some_and(|t| t != "none"))));
     // Only connectors that are drawn with corners or curves.
     let routed = line && sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(|p| !matches!(p, "line" | "straightConnector1"));
-    has(sp, "custGeom") || turned || flipped || adjusted || clear(Some(sp)) || clear(ln) || dashed || routed || has(sp, "gradFill") || has(sp, "blipFill")
+    // Corners that are not pointed, where that can be seen; but text boxes are not only a drawing.
+    let blunt = !line && ln.is_some_and(|l| l.num::<f32>("w").is_some_and(|w| w >= 19_050.) && !matches!(LineJoin::of_shape(ln, styled), LineJoin::Miter(_)));
+    let blunt = blunt && sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(|p| !matches!(p, "rect" | "ellipse"));
+    blunt || has(sp, "custGeom") || turned || flipped || adjusted || clear(Some(sp)) || clear(ln) || dashed || routed || has(sp, "gradFill") || has(sp, "blipFill")
 }
 
 pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl FnOnce(&str) -> Option<Arc<Vec<u8>>>) -> Option<Fill> {
@@ -144,7 +149,7 @@ pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl
     sp.child("solidFill").and_then(|f| theme.color_alpha(f, None)).map(|(c, a)| Fill::Solid(c, a as f32)).or(style.map(|c| Fill::Solid(c, 1.)))
 }
 
-pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Option<Color>) -> Option<Line> {
+pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Option<Color>, styled: bool) -> Option<Line> {
     let (color, alpha) = ln.and_then(|l| l.child("solidFill")).and_then(|f| theme.color_alpha(f, None)).or(color.map(|c| (c, 1.)))?;
     let dash = match ln.and_then(|l| l.child("prstDash")).and_then(|d| d.attr("val")) {
         None | Some("solid") => Dash::Solid,
@@ -167,7 +172,7 @@ pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Opti
         };
         Some(Head { shape, length: size("len"), width: size("w") })
     };
-    Some(Line { thickness, color, alpha: alpha as f32, dash, heads: [head("headEnd"), head("tailEnd")] })
+    Some(Line { thickness, color, alpha: alpha as f32, dash, join: LineJoin::of_shape(ln, styled), heads: [head("headEnd"), head("tailEnd")] })
 }
 
 /// `inside` is what the shape carries.
@@ -226,7 +231,7 @@ pub(crate) fn warp(body: Option<&Node>, blocks: &[crate::Block], txbx: Option<&N
     };
     let outline = rpr.and_then(|r| r.child("textOutline"));
     let thickness = outline.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / 12_700.).clamp(0.1, 20.));
-    let line = outline.and_then(|l| self::line(Some(l), theme, thickness, None));
+    let line = outline.and_then(|l| self::line(Some(l), theme, thickness, None, false));
     let shadow = rpr.and_then(|r| r.child("shadow")).and_then(|d| {
         let (color, alpha) = theme.color_alpha(d, None)?;
         let n = |k: &str| d.num::<f32>(k).filter(|v| v.is_finite()).unwrap_or(0.);

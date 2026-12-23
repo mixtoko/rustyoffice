@@ -774,3 +774,19 @@ fn a_heading_goes_with_a_paragraph_that_is_kept_whole() {
         assert_eq!(at("Título"), at("palabra"), "{fill}");
     }
 }
+
+#[test]
+fn what_is_higher_in_its_line_makes_it_as_tall_as_it_needs() {
+    // The top of the next line and of the thing, with something 20 pt tall in the first one.
+    let with = |raise: f32| {
+        let mut a = para("one");
+        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 10., height: 20., anchor: None, drawing: Drawing::Stub("x".into()) })));
+        Arc::make_mut(&mut a.chunks.last_mut().unwrap().prop).raise = raise;
+        let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("end"))]));
+        (word(&p[0], "end").y, p[0].objects[0].bbox[1])
+    };
+    let (none, up, down) = (with(0.), with(30.), with(-20.));
+    assert!((up.0 - none.0 - 30.).abs() < 0.1 && (up.1 - none.1).abs() < 0.1, "{none:?} {up:?}");
+    // It hangs from where the letters stand, and the next line starts under it.
+    assert!(down.1 > none.1 + 5. && (down.0 - down.1 - 20.).abs() < 0.1, "{none:?} {down:?}");
+}

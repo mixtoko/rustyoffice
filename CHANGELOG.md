@@ -68,6 +68,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Errors in a formula are explained in it too, and not always in English.
 - Four more topics in the user guide: a caption for a picture, text into a table, a spreadsheet inside a text or a slide, and moving
   several objects of a sheet together. The dialogs with lists fit in narrower windows.
+- Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
+- The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
+
 ### Fixed
 - **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
   open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
@@ -90,6 +93,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The headings of our ODT files are the "Heading 1" of LibreOffice, also when they come from Word in another language.
 - The sides of a table no longer stick out a pixel below its last line.
 - With several sheets grouped, the one in view stands out; the arrows of a list start at the choice there is.
+- The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
+  PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
 
 ### Speed and size
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
