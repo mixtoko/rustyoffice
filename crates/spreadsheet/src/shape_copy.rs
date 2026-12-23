@@ -2,6 +2,7 @@
 //! uses. What is pasted may come from another program, so nothing in it is taken on trust.
 use crate::edit::{err, Editor, R};
 use crate::objects::{bbox, point};
+use crate::objects_many::{frame_of, put_anchor, set_frame, Hold};
 use crate::{Anchor, Content, Object, Range, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::parts::{add_part, edit, rels_path};
 use ooxml::tree::{Child, Elem, Tree};
@@ -24,7 +25,7 @@ pub enum Reference {
     Picture(String, Vec<u8>),
     Link(String),
 }
-/// A shape, a line or a group.
+/// A shape, a line, a picture or a group.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LooseShape {
     /// With the prefixes `xdr`, `a` and `r`, that nothing in it declares.
@@ -41,7 +42,7 @@ impl LooseShape {
     }
 }
 fn is_shape(e: &Elem) -> bool {
-    e.is("sp") || e.is("cxnSp") || e.is("grpSp")
+    e.is("sp") || e.is("cxnSp") || e.is("grpSp") || e.is("pic")
 }
 /// The prefixes of a drawing that are not the usual ones, changed for them. False if it has
 /// something of another namespace that is not declared in it.
@@ -70,7 +71,11 @@ impl Editor {
         self.package.refresh();
         let part = self.drawing(i)?;
         let tree = Tree::read(&self.package.part(&part).ok()?).ok()?;
-        let mut x = tree.root.elems().nth(o.n)?.elems().find(|e| is_shape(e))?.clone();
+        self.loose_from(&tree, &part, o.n, (w, high))
+    }
+    /// The same from a drawing that has been read already, by its place in it.
+    pub(crate) fn loose_from(&mut self, tree: &Tree, part: &str, n: usize, (w, high): (f64, f64)) -> Option<LooseShape> {
+        let mut x = tree.root.elems().nth(n)?.elems().find(|e| is_shape(e))?.clone();
         if !usual_prefixes(&mut x, &tree.root) {
             return None;
         }
@@ -93,7 +98,7 @@ impl Editor {
                 e.set_attr("cy", &((high * EMU) as i64).to_string());
             }
         }
-        let rels = self.package.relationships(&part);
+        let rels = self.package.relationships(part);
         let mut all = HashMap::new();
         for id in references(&x) {
             if all.contains_key(&id) {
@@ -124,6 +129,13 @@ impl Editor {
     }
     /// Puts a copied shape on the cell `at`. Returns its number.
     pub fn paste_shape(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), s: &LooseShape) -> R<usize> {
+        let sheet = l.sheets.get(i).ok_or("No existe esa hoja")?;
+        let side = |v: f64| if v.is_finite() { v.clamp(1., 20_000.) } else { 100. };
+        let to = [sheet.width.pos(at.1.min(MAX_COLS - 1)), sheet.height.pos(at.0.min(MAX_ROWS - 1)), side(s.size.0), side(s.size.1)];
+        self.paste_shapes(l, i, &[(s, to, Hold::Cells)])?.first().copied().ok_or_else(|| "no se entienden las formas copiadas".into())
+    }
+    /// Puts several, each in its box of the sheet, in pixels. Returns their numbers.
+    pub fn paste_shapes(&mut self, l: &mut Workbook, i: usize, v: &[(&LooseShape, [f64; 4], Hold)]) -> R<Vec<usize>> {
         if self.is_csv() {
             return Err("Un CSV no guarda formas: guárdalo como Excel u ODS".into());
         }
@@ -131,71 +143,91 @@ impl Editor {
         if sheet.protected {
             return Err("La hoja está protegida".into());
         }
-        if sheet.objects.len() >= 5000 {
+        if sheet.objects.len() + v.len() > 5000 {
             return Err("Ya hay demasiados objetos en la hoja".into());
         }
         let bad = || "no se entienden las formas copiadas".to_string();
-        if s.xml.len() > MOST_BYTES || s.references.len() > MOST_REFERENCES || s.references.iter().any(|r| matches!(&r.1, Reference::Picture(_, b) if b.len() > MOST_BYTES)) {
-            return Err(bad());
+        let mut read = vec![];
+        for (s, to, hold) in v {
+            if s.xml.len() > MOST_BYTES || s.references.len() > MOST_REFERENCES || s.references.iter().any(|r| matches!(&r.1, Reference::Picture(_, b) if b.len() > MOST_BYTES)) {
+                return Err(bad());
+            }
+            let open = format!("<x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\">");
+            let t = Tree::read(format!("{open}{}</x>", s.xml).as_bytes()).ok().filter(Tree::is_well_formed).ok_or_else(bad)?;
+            let mut all = t.root.elems();
+            let x = all.next().filter(|e| is_shape(e) && (!e.is("pic") || e.child("blipFill").is_some())).cloned().ok_or_else(bad)?;
+            let there: HashSet<&str> = s.references.iter().map(|r| r.0.as_str()).collect();
+            if all.next().is_some() || references(&x).iter().any(|id| !there.contains(id.as_str())) {
+                return Err(bad());
+            }
+            read.push((x, &s.references, *to, *hold));
         }
-        let open = format!("<x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\">");
-        let t = Tree::read(format!("{open}{}</x>", s.xml).as_bytes()).ok().filter(Tree::is_well_formed).ok_or_else(bad)?;
-        let mut all = t.root.elems();
-        let mut x = all.next().filter(|e| is_shape(e)).cloned().ok_or_else(bad)?;
-        let there: HashSet<&str> = s.references.iter().map(|r| r.0.as_str()).collect();
-        if all.next().is_some() || references(&x).iter().any(|id| !there.contains(id.as_str())) {
-            return Err(bad());
-        }
-        let side = |v: f64| if v.is_finite() { v.clamp(1., 20_000.) } else { 100. };
-        let (w, high) = (side(s.size.0), side(s.size.1));
-        let (x0, y0) = (sheet.width.pos(at.1.min(MAX_COLS - 1)), sheet.height.pos(at.0.min(MAX_ROWS - 1)));
-        let (from, to) = (point(&sheet, x0, y0), point(&sheet, x0 + w, y0 + high));
-        let theme = l.styles.theme.clone();
-        self.whole(l, (i, Range::single(at.0, at.1)), |e, l| {
+        let Some(first) = v.first() else { return Ok(vec![]) };
+        let at = point(&sheet, first.1[0], first.1[1]);
+        self.whole(l, (i, Range::single(at.row, at.col)), |e, l| {
             e.package.refresh();
             let drawing = e.drawing_part(i)?;
-            let mut ids: HashMap<&str, String> = HashMap::new();
-            for (id, r) in &s.references {
-                let new = match r {
-                    Reference::Picture(ext, b) => {
-                        let p = PICTURES.iter().find(|p| p.0 == ext).ok_or_else(bad)?;
-                        let q = &mut e.package;
-                        let part = (1..).map(|k| format!("xl/media/image{k}.{}", p.0)).find(|p| !q.exists(p)).unwrap_or_default();
-                        add_part(q, &drawing, &part, b.clone(), "image", p.1).map_err(err)?
-                    }
-                    Reference::Link(to) => e.link_of_drawing(&drawing, to)?,
-                };
-                ids.insert(id, new);
-            }
-            x.walk_mut(&mut |e| {
-                let old: Vec<(String, String)> = e.list().into_iter().filter(|(k, v)| k.starts_with("r:") && !v.is_empty()).map(|(k, v)| (k.to_string(), ooxml::xml::unescape(v.as_bytes()).into_owned())).collect();
-                for (k, v) in old {
-                    if let Some(new) = ids.get(v.as_str()) {
-                        e.set_attr(&k, new);
-                    }
+            // The same picture is kept once.
+            let mut had: Vec<(String, String)> = e.package.relationships(&drawing).into_iter().filter(|r| r.1.kind == "image" && !r.1.external).map(|r| (r.0.to_string(), r.1.target.clone())).take(300).collect();
+            for (x, refs, ..) in &mut read {
+                let mut ids: HashMap<&str, String> = HashMap::new();
+                for (id, r) in refs.iter() {
+                    let new = match r {
+                        Reference::Picture(ext, b) => {
+                            let p = PICTURES.iter().find(|p| p.0 == ext).ok_or_else(bad)?;
+                            let q = &mut e.package;
+                            match had.iter().find(|h| h.1.to_ascii_lowercase().ends_with(p.0) && q.part(&h.1).is_ok_and(|o| o == *b)) {
+                                Some(h) => h.0.clone(),
+                                None => {
+                                    let part = (1..).map(|k| format!("xl/media/image{k}.{}", p.0)).find(|p| !q.exists(p)).unwrap_or_default();
+                                    let id = add_part(q, &drawing, &part, b.clone(), "image", p.1).map_err(err)?;
+                                    had.push((id.clone(), part));
+                                    id
+                                }
+                            }
+                        }
+                        Reference::Link(to) => e.link_of_drawing(&drawing, to)?,
+                    };
+                    ids.insert(id, new);
                 }
-            });
-            let n = edit(&mut e.package, &drawing, |a| {
+                x.walk_mut(&mut |e| {
+                    let old: Vec<(String, String)> = e.list().into_iter().filter(|(k, v)| k.starts_with("r:") && !v.is_empty()).map(|(k, v)| (k.to_string(), ooxml::xml::unescape(v.as_bytes()).into_owned())).collect();
+                    for (k, v) in old {
+                        if let Some(new) = ids.get(v.as_str()) {
+                            e.set_attr(&k, new);
+                        }
+                    }
+                });
+            }
+            let k = l.sheets[i].objects.len();
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            edit(&mut e.package, &drawing, |a| {
                 let mut id = 1u32;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
-                x.walk_mut(&mut |e| if e.is("cNvPr") {
-                    e.set_attr("id", &id.to_string());
-                    id = id.saturating_add(1);
-                });
-                let cell = |k: &str, p: &crate::Point| format!("<xdr:{k}><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{k}>", p.col, (p.dx * EMU) as i64, p.row, (p.dy * EMU) as i64);
-                let mut around = a.from_text(&format!("<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\">{}{}<xdr:clientData/></xdr:twoCellAnchor>", cell("from", &from), cell("to", &to)));
-                let x = a.copy(&x);
-                around.children.insert(2, Child::E(x));
-                a.root.children.push(Child::E(around));
-                Ok(a.root.elems().count() - 1)
+                let mut n = a.root.elems().count();
+                for (x, _, to, hold) in &mut read {
+                    x.walk_mut(&mut |e| if e.is("cNvPr") {
+                        e.set_attr("id", &id.to_string());
+                        id = id.saturating_add(1);
+                    });
+                    let new = Anchor::like(*hold, h, *to);
+                    let mut around = a.from_text(&format!("<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\"><xdr:clientData/></xdr:twoCellAnchor>"));
+                    put_anchor(a, &mut around, &new, h);
+                    let mut x = a.copy(x);
+                    if let Some(f) = frame_of(a, &mut x) {
+                        set_frame(f, *to);
+                    }
+                    around.children.insert(2, Child::E(x));
+                    a.root.children.push(Child::E(around));
+                    h.objects.push(Object { anchor: new, content: Content::Other(String::new()), n, art: false });
+                    n += 1;
+                }
+                Ok(())
             })
             .map_err(err)?;
             // Read as the file will be.
-            let node = x.to_node();
-            let content = if node.is("grpSp") { crate::reader::group(&node, &mut e.package, &drawing, &theme) } else { Content::Shape(crate::shapes::Shape::read(&node, &theme).into()) };
-            let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content, n });
-            Ok(h.objects.len() - 1)
+            e.read_again(l, i, k, read.len())?;
+            Ok((k..k + read.len()).collect())
         })
     }
     /// The relationship of the drawing with an address. Returns its id.

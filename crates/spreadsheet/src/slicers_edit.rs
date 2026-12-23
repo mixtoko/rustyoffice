@@ -2,7 +2,7 @@
 //! its look in `xl/slicers` and what it filters in `xl/slicerCaches`.
 use crate::edit::{err, Editor, R};
 use crate::filter::{Criterion, Filter};
-use crate::objects::{anchor, bbox, point};
+use crate::objects::{bbox, point};
 use crate::pivot::{fields, Definition, Item};
 use crate::slicers::{shared_items, Cross, Entry, Settings, Slicer, Source, MAX_COLUMNS, MAX_ITEMS, MAX_SLICERS, ROW, ROW_LIMITS, X14, X15};
 use crate::structure::remove_part;
@@ -254,33 +254,7 @@ impl Editor {
     /// The slicers of the sheet keep their size when rows are hidden: their anchor no longer
     /// follows the cell where they ended.
     pub(crate) fn free_slicers(&mut self, l: &Workbook, i: usize) -> R<()> {
-        let h = &l.sheets[i];
-        let v: Vec<(usize, [f64; 4])> = h.objects.iter().filter(|o| matches!(o.content, Content::Slicer(_))).map(|o| (o.n, bbox(h, &o.anchor))).collect();
-        let Some(d) = self.drawing(i).filter(|_| !v.is_empty()) else { return Ok(()) };
-        let mut a = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
-        let mut changed = false;
-        for (n, c) in v {
-            let Some(e) = anchor(&mut a, n).filter(|e| e.is("twoCellAnchor")) else { continue };
-            let pre = match e.prefix() {
-                "" => String::new(),
-                p => format!("{p}:"),
-            };
-            let id = e.id;
-            let mut x = a.new(&format!("{pre}ext"));
-            x.set_attr("cx", &((c[2] * EMU) as i64).to_string());
-            x.set_attr("cy", &((c[3] * EMU) as i64).to_string());
-            let Some(e) = a.root.elems_mut().find(|e| e.id == id) else { continue };
-            e.remove_attr("editAs");
-            e.name = format!("{pre}oneCellAnchor").into();
-            if let Some(to) = e.children.iter_mut().find(|x| matches!(x, Child::E(x) if x.is("to"))) {
-                *to = Child::E(x);
-            }
-            changed = true;
-        }
-        if changed {
-            self.package.set(&d, a.write());
-        }
-        Ok(())
+        self.free_objects(l, i, |o| matches!(o.content, Content::Slicer(_)))
     }
 
     /// New slicers, side by side at the right of what they filter. Returns their sheet and which
@@ -465,7 +439,7 @@ impl Editor {
         let mut s = Slicer { source, caption: caption.into(), time: time.then(Default::default), ..Slicer::named(&name) };
         (s.cache, s.part, s.cache_part) = (cache, part, cache_part);
         let h = Arc::make_mut(&mut l.sheets[i]);
-        h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Slicer(Arc::new(s)), n });
+        h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Slicer(Arc::new(s)), n, art: false });
         Ok(h.objects.len() - 1)
     }
     /// Its place in the drawing. Programs that do not know slicers show a box with its name.

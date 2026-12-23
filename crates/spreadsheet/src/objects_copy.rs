@@ -1,0 +1,185 @@
+//! Several objects of a sheet copied at once, to put them in the same sheet, in another one or in
+//! another workbook.
+use crate::controls::{corners, Control};
+use crate::edit::{Editor, R};
+use crate::objects_many::{around, emu, frame_of, set_frame, Hold, Item, DML};
+use crate::shape_copy::LooseShape;
+use crate::{Content, Range, Workbook};
+use ooxml::tree::Tree;
+
+#[derive(Clone, Debug)]
+enum What {
+    Shape(LooseShape),
+    Chart {
+        /// Its part, for the workbook where its cells are, and how it is called there.
+        part: Vec<u8>,
+        name: Option<String>,
+        /// The same with its data in it, for another one.
+        alone: Vec<u8>,
+        description: Option<String>,
+    },
+    Control(Control),
+}
+#[derive(Clone, Debug)]
+struct Piece {
+    at: [f64; 4],
+    hold: Hold,
+    what: What,
+}
+/// What was copied, from the back to the front.
+#[derive(Clone, Debug, Default)]
+pub struct Copied {
+    pieces: Vec<Piece>,
+    /// How many could not be: slicers, and what is not known here.
+    pub left_out: usize,
+}
+impl Copied {
+    pub fn is_empty(&self) -> bool {
+        self.pieces.is_empty()
+    }
+    /// Left, top, width and height of the whole.
+    pub fn bbox(&self) -> [f64; 4] {
+        around(self.pieces.iter().map(|p| p.at)).unwrap_or([0.; 4])
+    }
+}
+
+impl Editor {
+    /// Copies objects and controls of a sheet.
+    pub fn copy_items(&mut self, l: &Workbook, i: usize, items: &[Item]) -> Copied {
+        let mut out = Copied::default();
+        let Some(h) = l.sheets.get(i) else { return out };
+        let mut v = items.to_vec();
+        v.sort_unstable();
+        v.dedup();
+        self.package.refresh();
+        let part = self.drawing(i);
+        let tree = part.as_ref().and_then(|d| Tree::read(&self.package.part(d).ok()?).ok());
+        for x in v {
+            let Some(at) = h.item_box(x) else { continue };
+            let (hold, what) = match x {
+                Item::Control(k) => (Hold::Cells, h.controls.get(k).cloned().map(What::Control)),
+                Item::Object(k) => {
+                    let o = &h.objects[k];
+                    let what = match &o.content {
+                        Content::Chart(g) => self.chart_source(l, i, k).and_then(|(name, part)| {
+                            let (alone, _) = ooxml::chart::carry::detached(Some(&part), &l.drawn_chart(g, i), &l.styles.theme).ok()?;
+                            let named = tree.as_ref().and_then(|t| t.root.elems().nth(o.n)).and_then(|e| e.child("graphicFrame")?.child("nvGraphicFramePr")?.child("cNvPr")?.attr("descr"));
+                            Some(What::Chart { part, name: Some(name), alone, description: named })
+                        }),
+                        Content::Slicer(_) | Content::Other(_) => None,
+                        _ => tree.as_ref().zip(part.as_ref()).and_then(|(t, d)| self.loose_from(t, d, o.n, (at[2], at[3]))).map(What::Shape),
+                    };
+                    (o.anchor.hold(), what)
+                }
+            };
+            match what {
+                Some(what) => out.pieces.push(Piece { at, hold, what }),
+                None => out.left_out += 1,
+            }
+        }
+        out
+    }
+    /// Those shapes and pictures together, as one group, for the other programs of the suite.
+    /// `None` if something of it cannot go so.
+    pub fn loose_group(&mut self, l: &Workbook, i: usize, items: &[Item]) -> Option<LooseShape> {
+        let v = self.copy_items(l, i, items);
+        if v.left_out > 0 {
+            return None;
+        }
+        let [x, y, w, h] = v.bbox();
+        let mut t = Tree::read(format!("<x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"/>").as_bytes()).ok()?;
+        let [ew, eh] = [w, h].map(emu);
+        let mut g = t.from_text(&format!("<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id=\"1\" name=\"\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{ew}\" cy=\"{eh}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{ew}\" cy=\"{eh}\"/></a:xfrm></xdr:grpSpPr></xdr:grpSp>"));
+        let mut references: Vec<(String, crate::shape_copy::Reference)> = vec![];
+        for (k, p) in v.pieces.into_iter().enumerate() {
+            let What::Shape(s) = p.what else { return None };
+            let mut e = t.from_text(&s.xml);
+            let id = (k + 2).to_string();
+            e.child_mut(["sp", "cxnSp", "pic", "grpSp"].iter().find(|n| e.is(n)).map(|n| match *n {
+                "sp" => "nvSpPr",
+                "cxnSp" => "nvCxnSpPr",
+                "pic" => "nvPicPr",
+                _ => "nvGrpSpPr",
+            })?)?.child_mut("cNvPr")?.set_attr("id", &id);
+            set_frame(frame_of(&mut t, &mut e)?, [p.at[0] - x, p.at[1] - y, p.at[2], p.at[3]])?;
+            g.children.push(ooxml::tree::Child::E(e));
+            // They are all of the same drawing: the same name is the same thing.
+            for r in s.references {
+                if references.iter().all(|x| x.0 != r.0) {
+                    references.push(r);
+                }
+            }
+        }
+        let mut xml = String::new();
+        g.write(&mut xml);
+        Some(LooseShape { xml, references, size: (w, h) }).filter(LooseShape::is_sound)
+    }
+    /// Puts what was copied with its corner there, in pixels of the sheet. `here`: it is of this
+    /// workbook, and its charts go on reading the same cells; the data of the others goes to a new
+    /// sheet, `name` or something like it. One step. Returns what they are now.
+    pub fn paste_items(&mut self, l: &mut Workbook, i: usize, to: (f64, f64), v: &Copied, here: bool, name: &str) -> R<Vec<Item>> {
+        if v.is_empty() {
+            return Err("Este objeto no se puede copiar".into());
+        }
+        let [x0, y0, ..] = v.bbox();
+        let place = |b: [f64; 4]| [b[0] - x0 + to.0.max(0.), b[1] - y0 + to.1.max(0.), b[2], b[3]];
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            s.unrecorded(|s| {
+                let mut out = vec![];
+                let (mut moved, mut held) = (vec![], [vec![], vec![], vec![]]);
+                let mut rest = &v.pieces[..];
+                while let Some(p) = rest.first() {
+                    let n = rest.iter().take_while(|p| matches!(p.what, What::Shape(_))).count();
+                    if n > 0 {
+                        // Those that go together change the drawing once.
+                        let some: Vec<(&LooseShape, [f64; 4], Hold)> = rest[..n].iter().filter_map(|p| if let What::Shape(x) = &p.what { Some((x, place(p.at), p.hold)) } else { None }).collect();
+                        out.extend(s.paste_shapes(l, i, &some)?.into_iter().map(Item::Object));
+                        rest = &rest[n..];
+                        continue;
+                    }
+                    rest = &rest[1..];
+                    match &p.what {
+                        What::Chart { part, name: own, alone, description } => {
+                            let (size, descr) = ((p.at[2], p.at[3]), description.as_deref());
+                            let mut k = None;
+                            if here {
+                                // As it is now, if it is still there: rows may have gone in above its data.
+                                let now = own.as_ref().and_then(|p| s.chart_at(l, p)).and_then(|(i, k)| s.chart_source(l, i, k)).map(|x| x.1);
+                                k = s.copy_of_chart(l, i, (0, 0), size, now.as_ref().unwrap_or(part), descr)?;
+                            }
+                            let k = match k {
+                                Some(k) => k,
+                                None => s.paste_chart(l, i, (0, 0), size, alone, name, descr)?.0,
+                            };
+                            moved.push((Item::Object(k), place(p.at)));
+                            held[p.hold as usize].push(k);
+                            out.push(Item::Object(k));
+                        }
+                        What::Control(c) => {
+                            let new = Control { anchor: corners(&l.sheets[i], place(p.at)), id: String::new(), part: None, ..c.clone() };
+                            out.push(Item::Control(s.insert_control(l, i, new)?));
+                        }
+                        What::Shape(_) => {}
+                    }
+                }
+                if !moved.is_empty() {
+                    s.place_items(l, i, &moved)?;
+                }
+                for (k, hold) in [Hold::Cells, Hold::Moves, Hold::Nothing].into_iter().enumerate() {
+                    if hold != Hold::Moves && !held[k].is_empty() {
+                        s.hold_items(l, i, &held[k], hold)?;
+                    }
+                }
+                Ok(out)
+            })
+        })
+    }
+    /// Copies of some objects a bit lower and to the right, or `by` that much. Returns them, and
+    /// how many could not be copied.
+    pub fn duplicate_items(&mut self, l: &mut Workbook, i: usize, items: &[Item], by: (f64, f64)) -> R<(Vec<Item>, usize)> {
+        let v = self.copy_items(l, i, items);
+        let [x, y, ..] = v.bbox();
+        let new = self.paste_items(l, i, (x + by.0, y + by.1), &v, true, "Datos del gráfico")?;
+        Ok((new, v.left_out))
+    }
+}
