@@ -188,7 +188,7 @@ forma antigua no visible	old shape not shown
 control de cambios mostrado como aceptado	tracked changes shown as accepted
 tabla flotante colocada en el texto	floating table placed in the text
 no se pudo leer una cabecera o un pie	a header or footer could not be read
-las macros no se ejecutan	macros do not run
+las macros no se ejecutan; se conservan al guardar en este formato	macros do not run; they are kept when saving in this format
 número no válido: {}	invalid number: {}
 celda no válida: {}	invalid cell: {}
 {} necesita un valor	{} needs a value
@@ -824,7 +824,7 @@ los objetos tienen que estar en el mismo texto	the objects have to be in the sam
 solo se agrupan formas e imágenes	only shapes and pictures can be grouped
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	there is a hidden or protected section there: show it or unprotect it first
 aquí no se puede poner una sección	a section cannot go here
-el texto está en una sección protegida	the text is in a protected section
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	the text is in a protected section: remove the protection in Insert > Named Sections
 esa sección ya no está	that section is no longer there
 la sección necesita un nombre	the section needs a name
 la selección corta un índice o un campo: cógelo entero	the selection cuts an index or a field: take it whole
@@ -969,7 +969,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Picture 
 Alguna imagen no se pudo guardar en RTF.	A picture could not be saved in RTF.
 ese archivo no tiene estilos	that file has no styles
 ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
-esos estilos ya están en el documento	those styles are already in the document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	those styles are already in the document: tick Replace to change them
 no hay nada que borrar	there is nothing to delete
 escribe el texto que hay que censurar	type the text to redact
 selecciona lo que hay que censurar	select what has to be redacted
@@ -1187,3 +1187,5 @@ los cambios de formato registrados se dan por aceptados	tracked formatting chang
 los párrafos dentro de un marco quedan en su sitio del texto	paragraphs inside a frame stay in their place in the text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	A font inside the document is damaged or too large: it is not saved with it.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	A font inside the document does not allow embedding: it is not saved with it.
+Elige una opción	Choose an option
+Elige una fecha	Choose a date

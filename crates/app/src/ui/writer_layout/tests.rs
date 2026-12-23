@@ -48,7 +48,6 @@ fn styles_panel_creates_applies_and_deletes() {
     b.app.writer_layout_cmd(Am::Backspace(i as u16));
     assert!(!b.app.style_names().iter().any(|e| e.0 == "Mío"));
     b.app.make(Action::Undo);
-    b.app.refresh_styles_panel();
     assert!(b.app.style_names().iter().any(|e| e.0 == "Mío"));
     key(&mut b, Key::F11, Mods::default());
     assert!(b.app.writer_layout.styles.is_none());

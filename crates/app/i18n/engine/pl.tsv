@@ -183,7 +183,7 @@ forma antigua no visible	dawny kształt niewidoczny
 control de cambios mostrado como aceptado	zarejestrowane zmiany pokazano jako zaakceptowane
 tabla flotante colocada en el texto	pływającą tabelę umieszczono w tekście
 no se pudo leer una cabecera o un pie	nie udało się odczytać główki lub stopki
-las macros no se ejecutan	makra nie są uruchamiane
+las macros no se ejecutan; se conservan al guardar en este formato	makra nie są uruchamiane; zostają zachowane przy zapisie w tym formacie
 número no válido: {}	nieprawidłowa liczba: {}
 celda no válida: {}	nieprawidłowa komórka: {}
 {} necesita un valor	{} wymaga wartości
@@ -806,7 +806,7 @@ los objetos tienen que estar en el mismo texto	obiekty muszą znajdować się w 
 solo se agrupan formas e imágenes	grupować można tylko kształty i obrazy
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	jest tam ukryta lub chroniona sekcja: najpierw ją pokaż lub usuń jej ochronę
 aquí no se puede poner una sección	nie można tutaj umieścić sekcji
-el texto está en una sección protegida	tekst znajduje się w chronionej sekcji
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	tekst znajduje się w chronionej sekcji: usuń ochronę w Wstaw > Nazwane sekcje
 esa sección ya no está	tej sekcji już nie ma
 la sección necesita un nombre	sekcja musi mieć nazwę
 la selección corta un índice o un campo: cógelo entero	zaznaczenie przecina spis lub pole: zaznacz całość
@@ -945,7 +945,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Wypełni
 Alguna imagen no se pudo guardar en RTF.	Nie udało się zapisać w RTF jednego z obrazów.
 ese archivo no tiene estilos	ten plik nie ma stylów
 ese archivo usa una variante de formato que aquí no se lee	ten plik używa wariantu formatu, który nie jest tutaj odczytywany
-esos estilos ya están en el documento	te style są już w dokumencie
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	te style są już w dokumencie: zaznacz Zastąp, aby je zmienić
 la tabla no cabe en una diapositiva	tabela nie mieści się na slajdzie
 las fórmulas se guardan como valores	formuły są zapisywane jako wartości
 los formatos y los gráficos no se guardan	formaty i wykresy nie są zapisywane
@@ -1166,3 +1166,5 @@ los cambios de formato registrados se dan por aceptados	śledzone zmiany formato
 los párrafos dentro de un marco quedan en su sitio del texto	akapity w ramce pozostaną na swoim miejscu w tekście
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Czcionka zawarta w dokumencie jest uszkodzona lub zbyt duża: nie zostanie z nim zapisana.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Czcionka zawarta w dokumencie nie zezwala na osadzanie: nie zostanie z nim zapisana.
+Elige una opción	Wybierz opcję
+Elige una fecha	Wybierz datę

@@ -179,10 +179,34 @@ pub struct Shape {
 impl Shape {
     /// Distance from the left to the place before byte `b` (after the end for `b` past it), in ems.
     pub fn x_of(&self, b: usize) -> f32 {
-        if self.rtl {
+        if self.reordered() {
             return self.caret(b);
         }
         self.glyphs.iter().filter(|g| (g.byte as usize) < b).map(|g| g.advance).sum()
+    }
+    /// Whether some letters do not follow the order of the text: it is right to left, or has a part that is.
+    fn reordered(&self) -> bool {
+        self.rtl || crate::bidi::has_rtl(&self.text)
+    }
+    /// The stretches, from left to right and in ems, that the bytes from `a` to `b` take: more than
+    /// one when the text goes in both directions.
+    pub fn spans(&self, a: usize, b: usize) -> Vec<(f32, f32)> {
+        if !self.reordered() {
+            return vec![(self.x_of(a), self.x_of(b))];
+        }
+        let mut v: Vec<(f32, f32)> = vec![];
+        let mut x = 0.;
+        for g in &self.glyphs {
+            let (l, r) = (x, x + g.advance);
+            x = r;
+            if (a..b).contains(&(g.byte as usize)) {
+                match v.last_mut() {
+                    Some(s) if s.1 >= l - 1e-4 => s.1 = r,
+                    _ => v.push((l, r)),
+                }
+            }
+        }
+        v
     }
     /// Width of the text before byte `b`, in whatever direction it runs, in ems.
     pub fn advance_to(&self, b: usize) -> f32 {
@@ -241,7 +265,7 @@ impl Shape {
     }
     /// Byte closest to distance `x`, in ems.
     pub fn byte_at(&self, x: f32) -> usize {
-        if self.rtl {
+        if self.reordered() {
             // Each glyph offers the caret on both of its edges: before its character on its
             // start edge, and before the next character on the other.
             let mut bytes: Vec<u32> = self.glyphs.iter().map(|g| g.byte).collect();

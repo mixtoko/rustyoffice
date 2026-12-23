@@ -210,6 +210,34 @@ mod tests {
         }
     }
 
+    /// Up, down, home and end go by the rows that are seen, not by the lines of the text.
+    #[test]
+    fn keys_go_by_rows() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let n = b.app.slides().unwrap().position.notes;
+        b.app.press(n[0] + 30., n[1] + 15., Mods::default(), 1);
+        b.app.release(n[0] + 30., n[1] + 15.);
+        write(&mut b, &"palabra ".repeat(60));
+        let cur = |b: &mut Bench| b.app.slides().unwrap().notes_field.as_ref().unwrap().cur;
+        let key = |b: &mut Bench, k| {
+            b.app.key(k, Mods::default(), None);
+            b.paint();
+        };
+        let end = cur(&mut b);
+        key(&mut b, Key::Up);
+        let up = cur(&mut b);
+        assert!(up > 0 && up < end);
+        key(&mut b, Key::Home);
+        assert!(cur(&mut b) > 0);
+        key(&mut b, Key::End);
+        key(&mut b, Key::Down);
+        assert!(cur(&mut b) > up);
+        // Twice, the word.
+        b.app.press(n[0] + 30., n[1] + 15., Mods::default(), 2);
+        assert_eq!(b.app.slides().unwrap().notes_field.as_ref().unwrap().selected(), "palabra");
+    }
     #[test]
     fn words() {
         assert_eq!((word("uno dós, tres", 7), word("uno dós, tres", 0), word("a  b", 2), word("", 0)), ((4, 8), (0, 3), (2, 2), (0, 0)));

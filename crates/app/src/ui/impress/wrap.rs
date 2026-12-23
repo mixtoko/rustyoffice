@@ -3,6 +3,7 @@
 //! every '\n' starts one, and long lines break after a space, or inside a word only when the word
 //! does not fit alone. Only the rows in sight are drawn.
 use super::*;
+use ooxml::light_sort::LightSort as _;
 use render::Face;
 
 /// Bytes where the rows of `text` start when it is `w` points wide at `size`.
@@ -19,15 +20,14 @@ pub(crate) fn wrap(f: &mut Fonts, face: &Arc<Face>, text: &str, w: f32, size: f3
             if s.width * size > w {
                 let (mut start, mut x0, mut x) = (0usize, 0f32, 0f32);
                 let mut after_space: Option<(usize, f32)> = None;
-                for g in s.glyphs.iter() {
-                    let k = g.byte as usize;
+                for (k, advance) in in_text_order(&s) {
                     let space = b.get(k) == Some(&b' ');
-                    if k > start && !space && (x + g.advance - x0) * size > w {
+                    if k > start && !space && (x + advance - x0) * size > w {
                         let (nk, nx) = after_space.filter(|p| p.0 > start).unwrap_or((k, x));
                         starts.push(begin + nk);
                         (start, x0, after_space) = (nk, nx, None);
                     }
-                    x += g.advance;
+                    x += advance;
                     if space {
                         after_space = Some((k + 1, x));
                     }
@@ -37,6 +37,15 @@ pub(crate) fn wrap(f: &mut Fonts, face: &Arc<Face>, text: &str, w: f32, size: f3
         begin += line.len() + 1;
     }
     starts
+}
+/// The letters of a line as they are read, with the byte and the width of each: those of a
+/// right-to-left word are kept the other way round.
+pub(super) fn in_text_order(s: &render::Shape) -> Vec<(usize, f32)> {
+    let mut v: Vec<_> = s.glyphs.iter().map(|g| (g.byte as usize, g.advance)).collect();
+    if render::bidi::has_rtl(&s.text) {
+        v.light_sort_by_key(|g| g.0);
+    }
+    v
 }
 /// Row of byte `i`.
 pub(in crate::ui) fn row_of(starts: &[usize], i: usize) -> usize {
@@ -59,8 +68,8 @@ pub(in crate::ui) fn byte_at(f: &mut Fonts, text: &str, e: &bar::DrawnField, x: 
     }
     let r = (((y - e.y0) / e.step).floor().max(0.) as usize).min(e.wrap.len().saturating_sub(1));
     let (a, b) = row(text, &e.wrap, r);
-    let s = f.shape_text(&e.face, &text[a..b]);
-    a + s.byte_at((x - e.bbox[0] + e.dx) / e.size).min(b - a)
+    let s = f.shape_line(&e.face, &text[a..b], None);
+    a + s.byte_at((x - e.bbox[0] + e.dx - bar::from_right(&s, e.bbox[2], e.size)) / e.size).min(b - a)
 }
 /// Row of byte `a` and its bytes, for the marks of the spell checker.
 pub(in crate::ui) fn row_around(text: &str, starts: &[usize], a: usize) -> (usize, usize, usize) {

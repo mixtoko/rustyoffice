@@ -35,6 +35,8 @@ fn detail(i: &Issue, n: usize) -> String {
         Problem::NoAltText => trf!("Imagen u objeto {}", n),
         Problem::HeadingJump { before, level } => trf!("Del nivel {} al {}: {}", before, level, i.text),
         Problem::LowContrast { ratio, .. } => format!("{} ({}:1)", i.text, crate::regional::decimal(format!("{ratio:.1}"))),
+        // One without anything written has no words to call it by.
+        Problem::NoHeaderRow | Problem::MergedCells if i.text.trim().is_empty() => trf!("Tabla {}", n),
         _ => i.text.clone(),
     }
 }
@@ -318,6 +320,8 @@ mod tests {
         });
         assert_eq!(b.app.check_option().order, Some(order(CheckOp::Toggle)));
         run(&mut b, CheckOp::Toggle);
+        // Every line says something, that of the empty table too.
+        assert!(b.app.writer_layout.check.iter().flat_map(|p| &p.issues).filter(|i| group(i.problem) > 1).all(|i| !detail(i, 1).trim().is_empty()));
         assert_eq!(found(&b), [0, 6, 3, 7]);
         // The contrast, all at once; the link, with its dialog.
         run(&mut b, CheckOp::FixAll(6));

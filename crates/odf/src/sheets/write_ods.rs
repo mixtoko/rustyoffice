@@ -2448,7 +2448,7 @@ impl Xlsx {
                 let mut style = "grFrame".to_string();
                 let (content, kind) = if let Some(g) = a.find("graphicFrame") {
                     // The buttons of a slicer: whoever saves says that they are lost.
-                    if g.find("slicer").is_some() {
+                    if g.find("slicer").or_else(|| g.find("timeslicer")).is_some() {
                         continue;
                     }
                     let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);

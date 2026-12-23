@@ -202,7 +202,7 @@ impl Editor {
             }
         }
         if bring.is_empty() {
-            return Err("esos estilos ya están en el documento".into());
+            return Err("esos estilos ya están en el documento: marca Sustituir para cambiarlos".into());
         }
         // The lists they number with, once each.
         let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"{W}\"/>");

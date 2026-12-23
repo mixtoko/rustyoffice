@@ -187,7 +187,7 @@ forma antigua no visible	forma antiga que no es veu
 control de cambios mostrado como aceptado	control de canvis mostrat com a acceptat
 tabla flotante colocada en el texto	taula flotant posada al text
 no se pudo leer una cabecera o un pie	no s'ha pogut llegir una capçalera o un peu de pàgina
-las macros no se ejecutan	les macros no s'executen
+las macros no se ejecutan; se conservan al guardar en este formato	les macros no s'executen; es conserven en desar en aquest format
 número no válido: {}	número no vàlid: {}
 celda no válida: {}	cel·la no vàlida: {}
 {} necesita un valor	{} necessita un valor
@@ -823,7 +823,7 @@ los objetos tienen que estar en el mismo texto	els objectes han de ser al mateix
 solo se agrupan formas e imágenes	només s’agrupen formes i imatges
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aquí hi ha una secció amagada o protegida: mostreu-la o desprotegiu-la abans
 aquí no se puede poner una sección	aquí no es pot posar una secció
-el texto está en una sección protegida	el text és en una secció protegida
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	el text és en una secció protegida: traieu la protecció a Insereix > Seccions amb nom
 esa sección ya no está	aquesta secció ja no hi és
 la sección necesita un nombre	la secció necessita un nom
 la selección corta un índice o un campo: cógelo entero	la selecció talla un índex o un camp: agafeu-lo sencer
@@ -968,7 +968,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Els empl
 Alguna imagen no se pudo guardar en RTF.	Alguna imatge no s'ha pogut desar en RTF.
 ese archivo no tiene estilos	aquest fitxer no té estils
 ese archivo usa una variante de formato que aquí no se lee	aquest fitxer usa una variant de format que ací no es llig
-esos estilos ya están en el documento	aquests estils ja són al document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	aquests estils ja són al document: marqueu Substitueix per canviar-los
 no hay nada que borrar	no hi ha res per a esborrar
 escribe el texto que hay que censurar	escriu el text que cal censurar
 selecciona lo que hay que censurar	selecciona el que cal censurar
@@ -1186,3 +1186,5 @@ los cambios de formato registrados se dan por aceptados	els canvis de format reg
 los párrafos dentro de un marco quedan en su sitio del texto	els paràgrafs dins d'un marc queden al seu lloc del text
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Alguna lletra que el document porta dins està malmesa o és massa gran: no s'hi desa.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Alguna lletra que el document porta dins no permet anar incrustada: no s'hi desa.
+Elige una opción	Trieu una opció
+Elige una fecha	Trieu una data

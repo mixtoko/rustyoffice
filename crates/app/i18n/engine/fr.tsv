@@ -187,7 +187,7 @@ forma antigua no visible	ancienne forme non affichée
 control de cambios mostrado como aceptado	suivi des modifications affiché comme accepté
 tabla flotante colocada en el texto	tableau flottant placé dans le texte
 no se pudo leer una cabecera o un pie	un en-tête ou un pied de page n'a pas pu être lu
-las macros no se ejecutan	les macros ne s'exécutent pas
+las macros no se ejecutan; se conservan al guardar en este formato	les macros ne s'exécutent pas ; elles sont conservées en enregistrant dans ce format
 número no válido: {}	nombre non valide : {}
 celda no válida: {}	cellule non valide : {}
 {} necesita un valor	{} nécessite une valeur
@@ -823,7 +823,7 @@ los objetos tienen que estar en el mismo texto	les objets doivent être dans le 
 solo se agrupan formas e imágenes	seules les formes et les images se groupent
 ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	il y a là une section masquée ou protégée : affichez-la ou déprotégez-la d’abord
 aquí no se puede poner una sección	une section ne peut pas être placée ici
-el texto está en una sección protegida	le texte est dans une section protégée
+el texto está en una sección protegida: quítale la protección en Insertar > Secciones con nombre	le texte est dans une section protégée : retirez la protection dans Insérer > Sections nommées
 esa sección ya no está	cette section n’existe plus
 la sección necesita un nombre	la section a besoin d’un nom
 la selección corta un índice o un campo: cógelo entero	la sélection coupe un index ou un champ : prenez-le en entier
@@ -968,7 +968,7 @@ Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Les remp
 Alguna imagen no se pudo guardar en RTF.	Une image n'a pas pu être enregistrée en RTF.
 ese archivo no tiene estilos	ce fichier n’a pas de styles
 ese archivo usa una variante de formato que aquí no se lee	ce fichier utilise une variante de format qui n’est pas lue ici
-esos estilos ya están en el documento	ces styles sont déjà dans le document
+esos estilos ya están en el documento: marca Sustituir para cambiarlos	ces styles sont déjà dans le document : cochez Remplacer pour les changer
 no hay nada que borrar	il n’y a rien à supprimer
 escribe el texto que hay que censurar	saisissez le texte à caviarder
 selecciona lo que hay que censurar	sélectionnez ce qu’il faut caviarder
@@ -1186,3 +1186,5 @@ los cambios de formato registrados se dan por aceptados	les modifications de mis
 los párrafos dentro de un marco quedan en su sitio del texto	les paragraphes dans un cadre restent à leur place dans le texte
 Alguna letra que el documento lleva dentro está dañada o es demasiado grande: no se guarda con él.	Une police contenue dans le document est endommagée ou trop volumineuse : elle n'est pas enregistrée avec lui.
 Alguna letra que el documento lleva dentro no permite ir incrustada: no se guarda con él.	Une police contenue dans le document n'autorise pas l'incorporation : elle n'est pas enregistrée avec lui.
+Elige una opción	Choisissez une option
+Elige una fecha	Choisissez une date

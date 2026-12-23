@@ -220,6 +220,7 @@ impl App {
                     v.undo(f, a == Action::Redo);
                     Ok(())
                 });
+                self.refresh_styles_panel();
             }
             Action::Backspace => self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, 1, false) } else { e.delete_onwards(s) }),
             Action::Page(q) => self.edit_word(|e, s| e.page(s, q)),

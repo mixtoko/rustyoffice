@@ -303,6 +303,9 @@ impl Editor {
     pub fn recalculate(&mut self, l: &mut Workbook) -> R<()> {
         const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
         self.wait_graph(l);
+        if l.calculation.manual && !std::mem::replace(&mut self.computed, true) {
+            self.late.everything();
+        }
         let (mut start, all) = self.take_late();
         start.retain(|p| l.sheets.get(p.0).is_some_and(|h| h.formula_at(p.1, p.2).is_some()));
         let owed = all || !start.is_empty();
