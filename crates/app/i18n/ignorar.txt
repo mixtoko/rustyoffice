@@ -267,3 +267,5 @@ Origin
 LibreOffice
 /Volumes
 RustyOffice no such font
+No Style, No Grid
+No Style, Table Grid

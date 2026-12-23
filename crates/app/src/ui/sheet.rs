@@ -1022,14 +1022,16 @@ impl App {
         }
         let sheets: Vec<usize> = new_items.keys().copied().collect();
         let n = new_items.values().map(Vec::len).sum::<usize>();
+        let in_formulas = new_items.iter().flat_map(|(i, v)| v.iter().map(move |x| (*i, x))).filter(|(i, x)| x.2.is_some() && v.workbook.sheets.get(*i).is_some_and(|h| h.formula(x.0, x.1).is_some())).count();
         let place = v.matches.get(v.which).copied();
         if n > 0 && self.edit(|e, v| e.on_sheets(&mut v.workbook, &sheets, &|e, l, i| super::rich_text::replaced(e, l, i, new_items.get(&i).cloned().unwrap_or_default(), &look))).is_none() {
             return;
         }
+        let with = if in_formulas > 0 { format!(" ({})", trf!("{} con fórmula", in_formulas)) } else { String::new() };
         if n < total {
-            self.notify(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total));
+            self.notify(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total) + &with);
         } else if all {
-            self.notify(if n == 1 { "1 celda cambiada".into() } else { trf!("{} celdas cambiadas", n) });
+            self.notify(if n == 1 { crate::lang::tr("1 celda cambiada").to_string() } else { trf!("{} celdas cambiadas", n) } + &with);
         }
         if !all {
             // The replaced one leaves the list and the next takes its place, unless it is still a result.

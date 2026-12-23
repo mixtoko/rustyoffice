@@ -4704,3 +4704,4 @@ RustyOffice tiene abierto este archivo ({})	RustyOffice a ce fichier ouvert ({})
 RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	RustyOffice a ce fichier ouvert ({}) : en attendant, il n’est pas enregistré automatiquement
 Guardar como imagen…	Enregistrer comme image…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Certaines mises en forme conditionnelles ou validations sont en trop de morceaux : elles n’ont pas suivi les cellules.
+{} con fórmula	{} avec une formule

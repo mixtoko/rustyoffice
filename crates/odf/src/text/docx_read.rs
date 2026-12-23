@@ -65,6 +65,7 @@ struct L<'b, 'p> {
     open_comments: std::collections::HashSet<String>,
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
+    clearing: render::look::Clearing,
     charts: crate::chart::Budget,
     objects: crate::objects::Objects,
     diagrams: ooxml::smartart::Budget,
@@ -129,6 +130,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         open_comments: Default::default(),
         marks: HashMap::new(),
         media: HashMap::new(),
+        clearing: Default::default(),
         charts: Default::default(),
         objects: Default::default(),
         diagrams: Default::default(),
@@ -1267,6 +1269,20 @@ impl L<'_, '_> {
         let d = r.target.clone();
         self.medium_at(d)
     }
+    /// The picture of an `a:blip`, without its transparent colour, which ODT does not know of.
+    fn blip(&mut self, b: &E, clear: Option<[u8; 3]>) -> Option<usize> {
+        let id = b.attr("r:embed")?;
+        let part = self.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone());
+        let (Some(c), Some(part)) = (clear, part) else { return self.middle(id) };
+        let k = format!("\0{c:02x?} {part}");
+        if let Some(i) = self.media.get(&k) {
+            return Some(*i);
+        }
+        let Some(p) = self.q.part(&part).ok().and_then(|b| self.clearing.of(&b, c)) else { return self.medium_at(part) };
+        self.doc.media.push((format!("imagen{}.png", self.doc.media.len() + 1), p));
+        self.media.insert(k, self.doc.media.len() - 1);
+        Some(self.doc.media.len() - 1)
+    }
     /// Index of the picture in that part.
     fn medium_at(&mut self, d: String) -> Option<usize> {
         if let Some(i) = self.media.get(&d) {
@@ -1353,11 +1369,11 @@ impl L<'_, '_> {
         let gd = frame.path(&["a:graphic", "a:graphicData"])?;
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
             let svg = b.elems().find_map(|x| x.find("asvg:svgBlip")).and_then(|x| x.attr("r:embed")).and_then(|r| self.rels.get(r)).filter(|r| !r.external).map(|r| r.target.clone());
+            let look = super::typography::dml_look(b);
             let middle = match svg.filter(|d| self.q.part(d).is_ok_and(|b| render::svg::readable(&b))) {
                 Some(d) => self.medium_at(d)?,
-                None => self.middle(b.attr("r:embed")?)?,
+                None => self.blip(b, look.clear)?,
             };
-            let look = super::typography::dml_look(b);
             let washout = look.washed();
             // Cropped, turned or with a border, it is more than a picture.
             let pic = gd.child("pic:pic")?;

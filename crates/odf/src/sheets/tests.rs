@@ -1143,7 +1143,7 @@ fn picture_look_round_trip() {
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     let mut e = Editor::from_package(q).unwrap();
     let png = crate::text::base64("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=").unwrap();
-    let looks = [Look { bright: 0.2, contrast: 0.4, tone: Tone::Grey, alpha: 0.6 }, Look { tone: Tone::BlackWhite, ..Look::default() }, Look::default()];
+    let looks = [Look { bright: 0.2, contrast: 0.4, tone: Tone::Grey, alpha: 0.6, clear: None }, Look { tone: Tone::BlackWhite, ..Look::default() }, Look::default()];
     for (k, look) in looks.iter().enumerate() {
         e.insert_image(&mut l, 0, (k as u32 * 12, 0), png.clone(), "png", (200, 100)).unwrap();
         let p = spreadsheet::Picture { look: *look, crop: [[0.25, 0., 0.1, 0.5], [0.; 4], [0., 0.3, 0., 0.]][k], description: format!("Foto <{k}>"), ..Editor::picture(&l, 0, k).unwrap().clone() };
@@ -1158,6 +1158,21 @@ fn picture_look_round_trip() {
         assert!((a.look.bright - b.look.bright).abs() < 0.003);
         assert_eq!(Look { bright: 0., ..a.look }, Look { bright: 0., ..b.look });
     }
+}
+/// ODF has no transparent colour of a picture: it goes with it already gone.
+#[test]
+fn a_transparent_colour_goes_to_ods() {
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    for k in 0..3 {
+        e.insert_image(&mut l, 0, (k * 12, 0), crate::two_pixels(), "png", (200, 100)).unwrap();
+        let mut p = spreadsheet::edit::Editor::picture(&l, 0, k as usize).unwrap().clone();
+        p.look.clear = Some([255; 3]).filter(|_| k > 0);
+        e.set_picture(&mut l, 0, k as usize, &p).unwrap();
+    }
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert_eq!(crate::first_pixels(&o.bytes), [0, 0, 255], "the first one has no such colour");
 }
 #[test]
 fn what_a_merged_range_covers_is_kept() {
@@ -1310,4 +1325,16 @@ fn a_format_written_only_with_the_headers() {
     q.set("styles.xml", s.into_bytes());
     let l = workbook(&to_xlsx(&q.write().unwrap()).unwrap().bytes);
     assert_eq!((show(&l, 0, "A1"), show(&l, 0, "B1")), ("3,00".into(), "3,0".into()));
+}
+
+/// A formula without a format of its own is seen in LibreOffice with that of what it reads: the
+/// file only says so in its text.
+#[test]
+fn formulas_that_take_the_format_of_what_they_read() {
+    let cell = |style: &str, f: &str, v: &str, t: &str| format!("<table:table-cell{style} table:formula=\"of:={f}\" office:value-type=\"float\" office:value=\"{v}\"><text:p>{t}</text:p></table:table-cell>");
+    let own = " table:style-name=\"ce3\"";
+    let row = [cell("", "[.B9]", "395.1", "395,10 €"), cell("", "[.B9]/2", "0.125", "12,50%"), cell("", "[.B9]", "46040", "18/01/26"), cell(own, "[.B9]", "0.5", "50,0 €")].concat();
+    let number = "<table:table-cell office:value-type=\"float\" office:value=\"3\"><text:p>3 €</text:p></table:table-cell>";
+    let l = workbook(&to_xlsx(&ods(AUTO, &format!("<table:table table:name=\"Uno\"><table:table-row>{row}{number}</table:table-row></table:table>"), STYLES, "")).unwrap().bytes);
+    assert_eq!(["A1", "B1", "C1", "D1", "E1"].map(|c| show(&l, 0, c)), ["395,10 €", "12,50%", "18/01/26", "50,00%", "3"]);
 }

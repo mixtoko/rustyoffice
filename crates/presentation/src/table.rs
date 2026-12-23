@@ -1,17 +1,60 @@
 //! Tables on a slide, with their styles.
 use crate::text::Inheritance;
 use crate::{emu, is_true, Slide, Batch};
-use render::{Figure, Command, Stroke};
+use render::{Command, Figure, Paint, Stroke};
 use ooxml::xml::Node;
 use ooxml::Relationships;
+use ooxml::table_styles::Place;
+use render::geometry::GeomPath;
+use std::collections::HashMap;
 use std::sync::Arc;
+
+/// Styles by their identifier, or that nobody knows them.
+pub(crate) type Known = HashMap<String, Option<Arc<Node>>>;
+/// Identifiers a file can make up.
+const MAX_KNOWN: usize = 200;
+/// How strong a line that the cell itself has is, against those of the parts of the style.
+const OWN: u8 = u8::MAX;
+
+/// A line between two cells or at the edge of the table.
+struct Edge {
+    strong: u8,
+    from: (f32, f32),
+    to: (f32, f32),
+    stroke: Stroke,
+    double: bool,
+}
+impl Edge {
+    fn draw(&self, o: &mut Vec<Command>) {
+        let (t, (a, b)) = (self.stroke, (self.from, self.to));
+        let mut one = |a: (f32, f32), b: (f32, f32), thickness: f32| {
+            o.push(match t.dash {
+                // A plain line only has even dashes.
+                render::Dash::Pattern(_) => Command::Figure(Box::new(Figure { contours: vec![(vec![a, b], false)], fill: None, stroke: Some(Stroke { thickness, ..t }) })),
+                _ => Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness, color: t.color, dash: t.dash },
+            })
+        };
+        if !self.double {
+            return one(a, b, t.thickness);
+        }
+        // Each of the two takes a third of the width.
+        let third = t.thickness / 3.;
+        let (dx, dy) = if a.0 == b.0 { (third, 0.) } else { (0., third) };
+        for k in [-1., 1.] {
+            one((a.0 + k * dx, a.1 + k * dy), (b.0 + k * dx, b.1 + k * dy), third);
+        }
+    }
+}
 
 impl Slide<'_, '_> {
     pub(crate) fn table(&mut self, t: &Node, rels: &Arc<Relationships>, [x, y, width, _]: [f32; 4], o: &mut Batch) {
         let pr = t.child("tblPr");
         let op = |k: &str| is_true(pr.and_then(|p| p.attr(k)));
-        let id = pr.and_then(|p| p.child("tableStyleId")).map(|i| i.text.trim().to_string());
-        let style = id.as_ref().and_then(|id| self.m.tables.as_ref().and_then(|t| t.all_items("tblStyle").find(|s| s.attr("styleId") == Some(id))).cloned().or_else(|| ooxml::table_styles::known(id)));
+        let tables = self.m.tables.clone();
+        let id = pr.and_then(|p| p.child("tableStyleId")).map(|i| i.text.trim());
+        let own = id.and_then(|id| tables.as_ref()?.all_items("tblStyle").find(|s| s.attr("styleId").is_some_and(|s| s.eq_ignore_ascii_case(id))));
+        let known = id.filter(|_| own.is_none()).and_then(|id| self.known_style(id));
+        let style = own.or(known.as_deref());
         let mut widths: Vec<f32> = t.child("tblGrid").into_iter().flat_map(|g| g.all_items("gridCol")).take(1000).map(|c| emu(c, "w").max(1.)).collect();
         let rows: Vec<&Node> = t.all_items("tr").take(5000).collect();
         if widths.is_empty() || rows.is_empty() {
@@ -23,29 +66,16 @@ impl Slide<'_, '_> {
             widths.iter_mut().for_each(|a| *a *= width / sum);
         }
         let (nf, nc) = (rows.len(), widths.len());
-        // Parts of the style that apply to a cell, from strongest to weakest.
-        let parts = |f: usize, c: usize| -> Vec<&Node> {
-            let Some(e) = &style else { return vec![] };
-            let (pf, uf, pc, uc) = (op("firstRow") && f == 0, op("lastRow") && f + 1 == nf, op("firstCol") && c == 0, op("lastCol") && c + 1 == nc);
-            let mut v = vec![];
-            for (allowed, k) in [(pf && pc, "nwCell"), (pf && uc, "neCell"), (uf && pc, "swCell"), (uf && uc, "seCell"), (pf, "firstRow"), (uf, "lastRow"), (pc, "firstCol"), (uc, "lastCol")] {
-                v.extend(e.child(k).filter(|_| allowed));
-            }
-            if op("bandRow") && !pf && !uf {
-                v.extend(e.child(if (f - op("firstRow") as usize) % 2 == 0 { "band1H" } else { "band2H" }));
-            }
-            if op("bandCol") && !pc && !uc {
-                v.extend(e.child(if (c - op("firstCol") as usize) % 2 == 0 { "band1V" } else { "band2V" }));
-            }
-            v.extend(e.child("wholeTbl"));
-            v
-        };
+        let on = ["firstRow", "lastRow", "bandRow", "firstCol", "lastCol", "bandCol"].map(op);
         struct Cell<'n> {
             n: &'n Node,
             f: usize,
             c: usize,
             ff: usize,
             cf: usize,
+            place: Place,
+            /// The parts of the style that apply to it, from strongest to weakest.
+            parts: Vec<(u8, &'n Node)>,
         }
         let mut cells = vec![];
         for (f, r) in rows.iter().enumerate() {
@@ -54,7 +84,9 @@ impl Slide<'_, '_> {
                     continue;
                 }
                 let g = |k: &str| n.num::<usize>(k).unwrap_or(1).clamp(1, 10_000);
-                cells.push(Cell { n, f, c, ff: (f + g("rowSpan")).min(nf), cf: (c + g("gridSpan")).min(nc) });
+                let (ff, cf) = ((f + g("rowSpan")).min(nf), (c + g("gridSpan")).min(nc));
+                let place = Place { row: f, col: c, row_end: ff, col_end: cf, rows: nf, cols: nc, on };
+                cells.push(Cell { n, f, c, ff, cf, place, parts: style.map(|s| place.parts(s)).unwrap_or_default() });
             }
         }
         let xs: Vec<f32> = std::iter::once(x).chain(widths.iter().scan(x, |a, w| { *a += w; Some(*a) })).collect();
@@ -65,65 +97,38 @@ impl Slide<'_, '_> {
         for paints in [false, true] {
             let ys: Vec<f32> = std::iter::once(y).chain(heights.iter().scan(y, |a, h| { *a += h; Some(*a) })).collect();
             if paints {
+                self.table_back(pr, style, [xs[0], ys[0], xs[nc] - xs[0], ys[nf] - ys[0]], rels, o);
                 for k in &cells {
                     let bbox = [xs[k.c], ys[k.f], xs[k.cf] - xs[k.c], ys[k.ff] - ys[k.f]];
                     let own = k.n.child("tcPr").and_then(|p| self.fill(p, None, bbox, rels));
-                    let fill = match own {
-                        Some(r) => r,
-                        None => {
-                            let mut r = None;
-                            for p in parts(k.f, k.c) {
-                                let Some(s) = p.child("tcStyle") else { continue };
-                                r = s.child("fill").and_then(|f| self.fill(f, None, bbox, rels));
-                                if r.is_none() {
-                                    r = s.child("fillRef").filter(|f| f.attr("idx") != Some("0")).and_then(|f| self.theme.color_dml(f)).map(|c| Some(render::Paint::Solid(c, 1.)));
-                                }
-                                if r.is_some() {
-                                    break;
-                                }
-                            }
-                            r.flatten()
-                        }
-                    };
+                    // The strongest that says something, even that there is none.
+                    let fill = own.or_else(|| k.parts.iter().find_map(|(_, p)| self.fill_or_theme(p.child("tcStyle")?, bbox, rels))).flatten();
                     if let Some(r) = fill {
-                        let [x, y, w, h] = bbox;
-                        o.cmds.push(match r {
-                            render::Paint::Solid(c, a) if a >= 1. => Command::Rect { x, y, w, h, color: c },
-                            r => Command::Figure(Box::new(Figure { contours: vec![(vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)], true)], fill: Some(r), stroke: None })),
-                        });
+                        o.cmds.push(filled(bbox, r));
                     }
                 }
+                let mut edges = vec![];
                 for k in &cells {
                     let (x0, x1, y0, y1) = (xs[k.c], xs[k.cf], ys[k.f], ys[k.ff]);
-                    for (own, outside, inside, border, a, b) in [
-                        ("lnL", "left", "insideV", k.c == 0, (x0, y0), (x0, y1)),
-                        ("lnR", "right", "insideV", k.cf == nc, (x1, y0), (x1, y1)),
-                        ("lnT", "top", "insideH", k.f == 0, (x0, y0), (x1, y0)),
-                        ("lnB", "bottom", "insideH", k.ff == nf, (x0, y1), (x1, y1)),
-                    ] {
-                        let ln = k.n.child("tcPr").and_then(|p| p.child(own));
-                        let t: Option<Stroke> = match ln {
-                            Some(l) if !l.children.is_empty() => self.stroke(&[l], None),
-                            _ => parts(k.f, k.c).into_iter().find_map(|p| {
-                                let b = p.path(&["tcStyle", "tcBdr"])?;
-                                let whole = p.is("wholeTbl");
-                                let q = if border || !whole { b.child(outside).or(if border { None } else { b.child(inside) }) } else { b.child(inside) }?;
-                                Some(match (q.child("ln"), q.child("lnRef")) {
-                                    (Some(l), _) => self.stroke(&[l], None),
-                                    (_, Some(r)) => self.stroke(&[], Some((r.num("idx").unwrap_or(0), self.theme.color_dml(r)))),
-                                    _ => None,
-                                })
-                            }).flatten(),
+                    for (side, (own, from, to)) in [("lnL", (x0, y0), (x0, y1)), ("lnR", (x1, y0), (x1, y1)), ("lnT", (x0, y0), (x1, y0)), ("lnB", (x0, y1), (x1, y1))].into_iter().enumerate() {
+                        let ln = k.n.child("tcPr").and_then(|p| p.child(own)).filter(|l| !l.children.is_empty());
+                        let (strong, stroke, double) = match ln {
+                            Some(l) => (OWN, self.stroke(&[l], None), is_double(l)),
+                            None => {
+                                let Some((strong, q)) = k.parts.iter().find_map(|(s, p)| Some((*s, k.place.line(p, side)?))) else { continue };
+                                match (q.child("ln"), q.child("lnRef")) {
+                                    (Some(l), _) => (strong, self.stroke(&[l], None), is_double(l)),
+                                    (_, Some(r)) => (strong, self.stroke(&[], Some((r.num("idx").unwrap_or(0), self.theme.color_dml(r)))), false),
+                                    _ => continue,
+                                }
+                            }
                         };
-                        if let Some(t) = t {
-                            o.cmds.push(match t.dash {
-                                // A plain line only has even dashes.
-                                render::Dash::Pattern(_) => Command::Figure(Box::new(render::Figure { contours: vec![(vec![a, b], false)], fill: None, stroke: Some(t) })),
-                                _ => Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: t.thickness, color: t.color, dash: t.dash },
-                            });
-                        }
+                        edges.extend(stroke.map(|stroke| Edge { strong, from, to, stroke, double }));
                     }
                 }
+                // The two cells beside a line may each say one: that of the stronger part is seen.
+                edges.sort_by_key(|e| e.strong);
+                edges.iter().for_each(|e| e.draw(&mut o.cmds));
             }
             for k in &cells {
                 let Some(tx) = k.n.child("txBody") else { continue };
@@ -137,8 +142,7 @@ impl Slide<'_, '_> {
                     match pr.attr("vert") { Some("vert") => "vert", Some("vert270") => "vert270", _ => "horz" }
                 );
                 let Ok(body) = Node::read(body.as_bytes()) else { continue };
-                let ps = parts(k.f, k.c);
-                let st: Vec<&Node> = ps.iter().filter_map(|p| p.child("tcTxStyle")).collect();
+                let st: Vec<&Node> = k.parts.iter().filter_map(|p| p.1.child("tcTxStyle")).collect();
                 let color = st.iter().find_map(|s| self.theme.color_dml(s).or_else(|| self.theme.color_dml(s.child("fontRef")?)));
                 let bold = st.iter().find_map(|s| s.attr("b")).map(|b| b == "on");
                 let lists: Vec<&Node> = tx.child("lstStyle").into_iter().chain(&def).collect();
@@ -160,4 +164,54 @@ impl Slide<'_, '_> {
             }
         }
     }
+    /// A style the file does not define, made once.
+    fn known_style(&mut self, id: &str) -> Option<Arc<Node>> {
+        if let Some(s) = self.m.known.get(id) {
+            return s.clone();
+        }
+        let s = ooxml::table_styles::known(id).map(Arc::new);
+        if self.m.known.len() < MAX_KNOWN {
+            self.m.known.insert(id.into(), s.clone());
+        }
+        s
+    }
+    /// The fill an element says, itself or by one of the theme.
+    fn fill_or_theme(&mut self, n: &Node, bbox: [f32; 4], rels: &Relationships) -> Option<Option<Paint>> {
+        if let Some(f) = n.child("fill").and_then(|f| self.fill(f, None, bbox, rels)) {
+            return Some(f);
+        }
+        let r = n.child("fillRef")?;
+        let i = r.num::<usize>("idx").filter(|i| *i > 0)?;
+        let c = self.theme.color_dml(r);
+        let own = self.styles.as_ref().map(|t| t.rels.clone());
+        let f = self.format("fillStyleLst", i - 1).cloned().and_then(|f| self.single_fill(&f, c, bbox, own.as_deref().unwrap_or(rels)));
+        Some(f.flatten().or(c.map(|c| Paint::Solid(c, 1.))))
+    }
+    /// What is behind all the cells, with its shadow: that of the table, or that of its style.
+    fn table_back(&mut self, pr: Option<&Node>, style: Option<&Node>, bbox: [f32; 4], rels: &Relationships, o: &mut Batch) {
+        let back = style.and_then(|s| s.child("tblBg"));
+        let own = pr.and_then(|p| self.fill(p, None, bbox, rels));
+        let Some(fill) = own.or_else(|| self.fill_or_theme(back?, bbox, rels)).flatten() else { return };
+        let shadow = match pr.and_then(|p| p.child("effectLst")).or_else(|| back?.path(&["effect", "effectLst"])) {
+            Some(l) => self.shadow_in(l, None, 0.),
+            None => back.and_then(|b| b.child("effectRef")).and_then(|r| self.effects_of_theme(r)).and_then(|(l, c)| self.shadow_in(l, c, 0.)),
+        };
+        if let Some(s) = shadow {
+            s.draw(&[GeomPath { contours: vec![(corners(bbox), true)], fill: true, ..Default::default() }], true, None, 0., &mut o.cmds);
+        }
+        o.cmds.push(filled(bbox, fill));
+    }
+}
+fn corners([x, y, w, h]: [f32; 4]) -> Vec<(f32, f32)> {
+    vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+}
+fn filled(bbox: [f32; 4], r: Paint) -> Command {
+    let [x, y, w, h] = bbox;
+    match r {
+        Paint::Solid(c, a) if a >= 1. => Command::Rect { x, y, w, h, color: c },
+        r => Command::Figure(Box::new(Figure { contours: vec![(corners(bbox), true)], fill: Some(r), stroke: None })),
+    }
+}
+fn is_double(ln: &Node) -> bool {
+    ln.attr("cmpd") == Some("dbl")
 }
