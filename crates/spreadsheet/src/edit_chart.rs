@@ -358,6 +358,23 @@ mod tests {
         g.y.format = Some("General".into());
         assert_eq!(l.refreshed_chart(&g, 0).y.format.as_deref(), Some("General"));
     }
+    /// The cells of the chart have formulas, and what changes is what they ask for: opened again, so
+    /// that nothing is known to be of this session.
+    #[test]
+    fn what_is_saved_follows_the_formulas() {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, vec![(0, 5, "Doble".into()), (1, 5, "=H2*2".into()), (2, 5, "=F2+1".into()), (1, 7, "5".into())]).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range::read("F1:F3").unwrap(), preset::COLUMNS).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        assert_eq!(of(&l, k).groups[0].series[0].values, [Some(10.), Some(11.)]);
+        e.write(&mut l, 0, vec![(1, 7, "50".into())]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let n = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+        let x = String::from_utf8(q.part(&n).unwrap()).unwrap();
+        assert!(x.contains(">100<") && x.contains(">101<") && !x.contains(">11<"), "{x}");
+    }
     /// The file says what the chart shows, and not what its cells had when it was made.
     #[test]
     fn what_is_saved_follows_the_cells() {
