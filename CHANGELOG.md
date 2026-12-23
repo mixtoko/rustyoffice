@@ -16,6 +16,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
+- Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.
+- A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
+- Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
+- In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
