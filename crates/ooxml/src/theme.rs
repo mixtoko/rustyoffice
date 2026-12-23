@@ -271,6 +271,7 @@ mod tests {
             Theme::default().color_dml(&n).unwrap()
         };
         assert_eq!((of("4F81BD", "tint", 40_000), of("4F81BD", "tint", 20_000)), (0xD0D8E8, 0xE9EDF4));
+        assert_eq!((of("5B9BD5", "tint", 40_000), of("5B9BD5", "tint", 20_000)), (0xD2DEEF, 0xEAEFF7));
         assert_eq!((of("4F81BD", "shade", 50_000), of("5B9BD5", "shade", 50_000)), (0x385D8A, 0x41719C));
         assert_eq!((of("123456", "tint", 100_000), of("123456", "shade", 100_000)), (0x123456, 0x123456));
         assert_eq!((of("123456", "tint", 0), of("123456", "shade", 0)), (0xFFFFFF, 0));
