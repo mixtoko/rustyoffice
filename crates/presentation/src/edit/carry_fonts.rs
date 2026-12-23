@@ -99,7 +99,16 @@ pub(super) fn rename(e: &mut Elem, names: &HashMap<String, String>) {
     e.elems_mut().for_each(|h| rename(h, names));
 }
 
+/// Whether the owner of the font in that part lets it go. A damaged one is of no use anyway.
+fn may_come(e: &mut Editor, part: &str) -> bool {
+    e.q.part(part).ok().and_then(|b| fontfile::from_eot(&b)).is_none_or(|d| fontfile::may_be_carried(&d))
+}
+
 impl Editor {
+    /// Whether some font was left out of the slides brought since the last time it was asked.
+    pub fn take_fonts_left(&mut self) -> bool {
+        std::mem::take(&mut self.fonts_left)
+    }
     /// Brings the embedded fonts some slides use. Returns the ones that change their name, by
     /// the one they had, in lower case.
     pub(super) fn carry_fonts(&mut self, from: &mut Editor, picked: &[usize], c: &mut Carried) -> R<HashMap<String, String>> {
@@ -146,6 +155,12 @@ impl Editor {
                 }
                 names.insert(low, name.clone());
             } else if taken.contains(&low) {
+                continue;
+            }
+            // As LibreOffice: one that may not go inside documents does not go into another.
+            if !self.in_between && !f.parts.iter().flatten().all(|p| may_come(from, p)) {
+                names.remove(&f.name.to_lowercase());
+                self.fonts_left = true;
                 continue;
             }
             if ours.len() + new.len() >= MAX_FAMILIES {
@@ -348,6 +363,31 @@ mod tests {
         });
         assert!(r.is_err());
         assert_eq!(names(&e), all[..1]);
+    }
+
+    /// The owner of a font may not let it go inside documents (`fsType` 2).
+    #[test]
+    fn a_restricted_font_stays_where_it_was() {
+        let mut o = using(&[("Closed", 0.5), ("Open", 0.5)]);
+        let mut d = fontfile::from_eot(&font("Closed", 0.5)).unwrap();
+        let e = (0..).map(|i| 12 + 16 * i).find(|i| d[*i..].starts_with(b"OS/2")).unwrap();
+        let at = u32::from_be_bytes(d[e + 8..e + 12].try_into().unwrap()) as usize;
+        d[at + 9] = 2;
+        o.q.set("ppt/fonts/font1.fntdata", fontfile::to_eot(&d, "Closed", false, false));
+        let mut e = Editor::blank();
+        e.import_slides(&mut o, &[0], 1, true).unwrap();
+        assert_eq!((names(&e), e.take_fonts_left(), e.take_fonts_left()), (vec!["Open".into()], true, false));
+        // The slide still asks for it, as it may be in the system.
+        assert!(used(&mut e, 1).contains("closed"));
+        // Copied and pasted where it was, there is nothing to say.
+        let mut c = Editor::new(o.slides_bytes(&[0]).unwrap()).unwrap();
+        assert_eq!(names(&c).len(), 2);
+        o.import_slides(&mut c, &[0], 1, true).unwrap();
+        assert!(!o.take_fonts_left() && names(&o).len() == 2);
+        // And elsewhere it is left out too.
+        let mut e = Editor::blank();
+        e.import_slides(&mut c, &[0], 1, true).unwrap();
+        assert!(e.take_fonts_left() && names(&e) == ["Open"]);
     }
 
     #[test]

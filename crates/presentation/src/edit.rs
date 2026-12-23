@@ -272,6 +272,10 @@ pub struct Editor {
     design_parts: HashSet<String>,
     /// Something brought from another presentation leads to a slide that did not come.
     leads_nowhere: bool,
+    /// Some embedded font did not come with its slides, as its owner does not let it.
+    fonts_left: bool,
+    /// It is only for the clipboard: nothing is left out until it is pasted.
+    in_between: bool,
     next_master: u32,
     /// Version of each master, layout or theme last put in the package for drawing.
     sync_state: std::collections::HashMap<String, u64>,
@@ -466,6 +470,8 @@ impl Editor {
             parsed_masters: false,
             design_parts: Default::default(),
             leads_nowhere: false,
+            fonts_left: false,
+            in_between: false,
             next_master: 0,
             sync_state: Default::default(),
             previous: Default::default(),
