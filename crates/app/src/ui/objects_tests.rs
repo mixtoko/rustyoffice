@@ -270,6 +270,18 @@ fn an_exact_place() {
     b.key(Key::Enter, false);
     assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
 }
+/// In a sheet from right to left the arrows move them where they point.
+#[test]
+fn arrows_from_right_to_left() {
+    let mut b = sheet();
+    let v = view(&mut b);
+    std::sync::Arc::make_mut(&mut v.workbook.sheets[0]).rtl = true;
+    v.pick(vec![O(1)]);
+    let was = v.box_of(&[O(1)]).unwrap();
+    b.app.key(Key::Left, NO, None);
+    let now = view(&mut b).box_of(&[O(1)]).unwrap();
+    assert!(now[0] > was[0] + 7. && now[1] == was[1], "{was:?} {now:?}");
+}
 /// What was being typed in a cell is kept when an object is chosen.
 #[test]
 fn chosen_while_typing() {

@@ -67,6 +67,11 @@ fn of_an_object(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Data(data::DataAction::Tool(Tool::Control(_) | Tool::Slicer(..) | Tool::ClearSlicer(_) | Tool::Period(..) | Tool::TimeLevels(_) | Tool::ScrollSlicer(..) | Tool::PivotField(..)))))
 }
 
+/// Duplicating has the keys that fill cells down when no object is chosen.
+pub(super) fn shares_key(a: Action) -> Action {
+    if a == ask(Ask::Duplicate) { calc_cells::order(calc_cells::CellsOp::Fill(::spreadsheet::cells::Side::Down)) } else { a }
+}
+
 impl App {
     pub(super) fn picks(&self) -> Vec<Item> {
         if let Some(View::Sheet(v)) = self.view() { v.picks() } else { vec![] }
@@ -461,7 +466,7 @@ impl App {
         if picks.is_empty() {
             return false;
         }
-        let d = match k {
+        let d = match self.sheet_arrow(k) {
             Key::Delete | Key::Backspace if !m.ctrl => {
                 self.remove_picks();
                 return true;
