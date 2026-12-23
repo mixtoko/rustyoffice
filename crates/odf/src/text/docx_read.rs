@@ -172,8 +172,12 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     }
     blocks.extend(l.index.take().map(Block::Index));
     let end = body.child("w:sectPr");
+    let nothing = end.is_none() && blocks.is_empty() && !l.doc.sections.is_empty();
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
-    l.doc.sections.push(s);
+    // The last paragraph may end a section with nothing after it: there is not one more.
+    if !nothing {
+        l.doc.sections.push(s);
+    }
     let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
     super::references::warn_uncited(&mut l.doc);
     for s in &mut l.doc.sections {
