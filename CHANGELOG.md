@@ -15,6 +15,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyImpress: the gradient of a mirrored shape is mirrored with it**, and one that does not turn with its shape stays still. Slides made
+  with PowerPoint's Designer showed marked edges. In ODP, gradients of turned or mirrored shapes go and come back as they are seen.
+- RustyImpress: wide shadows fade little by little, without steps; text fitted by PowerPoint only with less space between lines has it;
+  text that does not fit in its box goes out by the side opposite to where it is anchored; and links have the colour of the theme for
+  them, as in PowerPoint, unless they are given another one.
+- PDF: gradients that fade out have no dots or lines across them.
+- RustyImpress: the number and the date of a slide keep the words written beside them ("Page 3") when saved as ODP, and an empty place for
+  the number no longer shows one there.
 - **ODT: opening a file from LibreOffice lost, without a word, the tables, lists and sections deleted with tracked changes.** They are read,
   and saved back as they were. A note, a comment, a bookmark and the formatting of deleted text are deleted with it and come back with it.
 - **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.

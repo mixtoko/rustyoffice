@@ -178,13 +178,14 @@ pub(crate) const SCALES: [(f32, f32); 13] = [(1., 0.), (1., 0.1), (0.925, 0.1), 
 fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
     let own = bodies.first().and_then(|c| c.child("normAutofit"));
     let pct = |k: &str| own.and_then(|n| n.attr(k)).and_then(percent);
-    match pct("fontScale") {
-        Some(s) => ((s.clamp(0.1, 1.), pct("lnSpcReduction").unwrap_or(0.).clamp(0., 0.9)), false),
-        None => {
+    match (pct("fontScale"), pct("lnSpcReduction")) {
+        (None, None) => {
             // Only if the shape itself asks: a placeholder that inherits it is written with its
             // scale as soon as it needs one.
             (SCALES[0], own.is_some())
         }
+        // Either may go alone: the other stays whole.
+        (s, l) => ((s.unwrap_or(1.).clamp(0.1, 1.), l.unwrap_or(0.).clamp(0., 0.9)), false),
     }
 }
 
@@ -214,7 +215,7 @@ impl Slide<'_, '_> {
         };
         let cut = if h.color.is_some() { lvl[..own_items].iter().filter(|n| n.child("defRPr").is_some()).count() + r.is_some() as usize } else { usize::MAX };
         let color = defs.iter().take(cut).find_map(fill).or(h.color.map(|c| c.1)).or_else(|| defs.iter().skip(cut.min(defs.len())).find_map(fill));
-        let color = if link.is_some() && r.and_then(|r| r.child("solidFill")).is_none() { self.theme.by_name("hlink") } else { color };
+        let color = if link.is_some() && !r.is_some_and(ooxml::link::own_colour) { self.theme.by_name("hlink").or(color) } else { color };
         let rise = attr("baseline").and_then(percent_sign).unwrap_or(0.);
         Char {
             family: family.as_str().into(),
@@ -620,7 +621,8 @@ impl Slide<'_, '_> {
         let side = if is_true(body("anchorCtr")) && more < w { (w - more) / 2. } else { 0. };
         let mut d = Batch::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
-        let y0 = y + if cols == 1 { (a - total) * if total > a && anchor == 0.5 { 0.5 } else if total > a { 0. } else { anchor } } else { 0. };
+        // What does not fit goes out by the other side of where it is anchored.
+        let y0 = y + if cols == 1 { (a - total) * anchor } else { 0. };
         let (mut yy, mut col) = (y0, 0);
         // Where the paragraph being drawn started: its first order and its top.
         let mut began = (0usize, y0);

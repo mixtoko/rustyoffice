@@ -93,7 +93,7 @@ impl Slide<'_, '_> {
             let Some(s) = look.shadow else { continue };
             let v: Vec<GeomPath> = bent.letters.iter().filter(|l| l.0 as usize == k).map(|l| GeomPath { contours: moved(&l.1), fill: true, line: true, curves: vec![], shade: 0. }).collect();
             if !v.is_empty() {
-                s.draw(&v, look.fill.is_some(), look.stroke, 0., &mut o.cmds);
+                s.draw(&v, look.fill.is_some(), look.stroke, 0., &mut self.m.effects, &mut o.cmds);
             }
         }
         for (k, letter) in &bent.letters {
