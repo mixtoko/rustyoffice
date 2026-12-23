@@ -187,6 +187,7 @@ struct Reader<'a> {
     media: HashMap<String, usize>,
     /// Pictures that stand for an object: the one they were, if any, and what they are of.
     stand_ins: HashMap<ooxml::stand_in::Key, usize>,
+    signatures: ooxml::signature_line::Pictures<usize>,
     /// Those with a picture of their own that says nothing here, by the picture and what they are
     /// of, and what may still be taken by the same picture for others.
     metafiles: HashMap<(usize, u128), usize>,
@@ -317,6 +318,7 @@ impl<'a> Reader<'a> {
             next_inst: 1,
             media: HashMap::new(),
             stand_ins: HashMap::new(),
+            signatures: Default::default(),
             metafiles: HashMap::new(),
             copies: crate::objects::MAX_COPIES,
             charts: Default::default(),
@@ -2158,18 +2160,23 @@ impl<'a> Reader<'a> {
         Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None }))
     }
 
-    /// A picture to be painted from an object that has none.
     /// A line to sign on. The picture LibreOffice gives it is an SVG, which Word does not show
     /// there: it gets the one that Word would make.
     fn signature_line(&mut self, f: &E, l: &E, middle: Option<usize>, (width, height): (f32, f32), anchor: Option<Anchor>, description: String) -> Option<Ins> {
         let line = ooxml::signature_line::SignatureLine::from_odf(|k| l.attr(&format!("loext:{k}")).map(String::from));
         let middle = match middle.filter(|m| !is_svg(&self.doc.media[*m].0)) {
             Some(m) => m,
-            None => self.add_media(line.picture(), Some("signature.emf")),
+            None => {
+                let mut made = std::mem::take(&mut self.signatures);
+                let m = made.of(&line, |b| self.add_media(b, Some("signature.emf")));
+                self.signatures = made;
+                m
+            }
         };
         let name = super::model::picture_name(f.attr("draw:name").unwrap_or(""));
         Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout: false, look: Default::default(), signature: Some(Box::new(line)) }))
     }
+    /// A picture to be painted from an object that has none.
     fn stand_in(&mut self, k: ooxml::stand_in::Key) -> usize {
         if let Some(i) = self.stand_ins.get(&k) {
             return *i;

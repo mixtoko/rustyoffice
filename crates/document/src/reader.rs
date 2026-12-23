@@ -139,6 +139,7 @@ struct DocReader<'a> {
     linked_boxes: bool,
     depth: usize,
     diagrams: ooxml::smartart::Budget,
+    signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
     deleted: bool,
@@ -1012,7 +1013,7 @@ impl DocReader<'_> {
         }
         // LibreOffice may leave it without its picture.
         if let Some(l) = line {
-            return Some(Drawing::Image { data: Arc::new(l.picture()), clip: [0.; 4], look: Default::default() });
+            return Some(Drawing::Image { data: self.signatures.of(&l, Arc::new), clip: [0.; 4], look: Default::default() });
         }
         if let Some(t) = s.find("txbxContent") {
             let fields = std::mem::take(&mut self.fields);
@@ -1704,6 +1705,7 @@ impl Document {
             linked_boxes: false,
             depth: 0,
             diagrams: Default::default(),
+            signatures: Default::default(),
             in_note: false,
             deleted: false,
             fonts: vec![],

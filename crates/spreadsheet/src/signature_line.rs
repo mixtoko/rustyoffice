@@ -7,7 +7,7 @@ use crate::controls_move::shape_id;
 use crate::edit::{err, Editor, R};
 use crate::Workbook;
 use ooxml::form_controls::{well_formed, MAX};
-use ooxml::parts::{add_part};
+use ooxml::parts::add_part;
 use ooxml::sheet_objects as so;
 use ooxml::tree::{Child, Tree};
 use std::sync::Arc;

@@ -68,6 +68,7 @@ struct L<'b, 'p> {
     clearing: render::look::Clearing,
     charts: crate::chart::Budget,
     objects: crate::objects::Objects,
+    signatures: ooxml::signature_line::Pictures<usize>,
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
@@ -133,6 +134,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         clearing: Default::default(),
         charts: Default::default(),
         objects: Default::default(),
+        signatures: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
         theme: None,
@@ -1528,8 +1530,11 @@ impl L<'_, '_> {
             (Some(m), _) => m,
             // LibreOffice may leave it without its picture.
             (None, Some(l)) => {
-                self.doc.media.push((format!("imagen{}.emf", self.doc.media.len() + 1), l.picture()));
-                self.doc.media.len() - 1
+                let media = &mut self.doc.media;
+                self.signatures.of(l, |b| {
+                    media.push((format!("imagen{}.emf", media.len() + 1), b));
+                    media.len() - 1
+                })
             }
             _ => return None,
         };
