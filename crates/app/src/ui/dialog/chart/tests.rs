@@ -1,4 +1,5 @@
 use super::*;
+use ooxml::chart::Look;
 use crate::ui::tests::Bench;
 #[test]
 fn written_data() {
@@ -342,6 +343,11 @@ fn the_rarer_options_and_the_hidden_rows() {
     act(&mut b, Act::Toggle(L_VALUE));
     act(&mut b, Act::Toggle(L_CATEGORY));
     act(&mut b, Act::Choose(L_SEPARATOR, 1));
+    act(&mut b, Act::Button(G_MORE));
+    act(&mut b, Act::Color(AREA_FILL, Some(0xEEEEFF)));
+    act(&mut b, Act::Color(AREA_LINE, None));
+    act(&mut b, Act::Color(WALL_FILL, Some(0xFFFFEE)));
+    act(&mut b, Act::Color(WALL_LINE, Some(0xAA)));
     act(&mut b, Act::Choose(TAB, 3));
     act(&mut b, Act::Choose(AXIS, 1));
     write(&mut b, A_STEP, "2");
@@ -359,6 +365,7 @@ fn the_rarer_options_and_the_hidden_rows() {
     act(&mut b, Act::Choose(A_CROSS, 2));
     write(&mut b, A_AT, "2");
     act(&mut b, Act::Choose(TAB, 4));
+    act(&mut b, Act::Toggle(LISTED));
     act(&mut b, Act::Choose(TREND, 1));
     act(&mut b, Act::Choose(ERROR, 1));
     act(&mut b, Act::Button(S_MORE));
@@ -372,6 +379,9 @@ fn the_rarer_options_and_the_hidden_rows() {
     assert!(b.app.dialog.is_none());
     let check = |g: &Chart| {
         assert!(g.hidden_cells && g.groups[0].overlap == -20);
+        assert_eq!(g.area, Look { fill: AxisLine::Color(0xEEEEFF), line: AxisLine::None });
+        assert_eq!(g.wall, Look { fill: AxisLine::Color(0xFFFFEE), line: AxisLine::Color(0xAA) });
+        assert_eq!(g.series().map(|s| s.unlisted).collect::<Vec<_>>(), [true, false]);
         let s = g.series().next().unwrap();
         assert_eq!((s.values.len(), s.labels.separator.as_deref()), (3, Some(", ")));
         assert_eq!((g.y.ticks, g.y.marks, g.y.minor_marks, g.y.minor_step, g.y.line), (Ticks::High, Marks::Out, Marks::In, Some(0.5), AxisLine::Color(0x123456)));
@@ -386,6 +396,17 @@ fn the_rarer_options_and_the_hidden_rows() {
     assert!(!g.hidden_cells && g.x.cross.is_none() && g.series().all(|s| s.trends.is_empty()));
     b.app.make(Action::Redo);
     check(&drawings(&mut b)[0]);
+    // Saved in both formats.
+    let p = b.app.tabs.last_mut().unwrap();
+    let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { panic!("not a sheet") };
+    let x = e.bytes(&v.workbook).unwrap();
+    let ods = odf::sheets::to_xlsx(&odf::sheets::from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+    for (name, x) in [("xlsx", x), ("ods", ods)] {
+        let l = ::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(x).unwrap(), &mut |_| {}).unwrap();
+        let Object::Chart(g) = &l.sheets[0].objects[0].content else { panic!("no chart") };
+        assert_eq!((g.area, g.wall), (Look { fill: AxisLine::Color(0xEEEEFF), line: AxisLine::None }, Look { fill: AxisLine::Color(0xFFFFEE), line: AxisLine::Color(0xAA) }), "{name}");
+        assert_eq!(g.series().map(|s| s.unlisted).collect::<Vec<_>>(), [true, false], "{name}");
+    }
 }
 
 #[test]

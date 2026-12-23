@@ -1150,6 +1150,10 @@ este grupo no se puede separar	diese Gruppe kann nicht aufgelöst werden
 los comentarios solo se ponen en el texto del documento	Kommentare können nur in den Dokumenttext eingefügt werden
 hay demasiadas excepciones	es gibt zu viele Ausnahmen
 la excepción debe ser una sola palabra, sin espacios	die Ausnahme muss ein einzelnes Wort ohne Leerzeichen sein
+Elige un valor de la tabla dinámica	Wählen Sie einen Wert der Pivot-Tabelle
+el nombre es demasiado largo o tiene algo que ese disco no admite	der Name ist zu lang oder enthält etwas, das dieser Datenträger nicht zulässt
+ese disco es de solo lectura	dieser Datenträger ist schreibgeschützt
+la carpeta ya no está en su sitio	der Ordner ist nicht mehr vorhanden
 todavía no hay notas a las que poner esos signos	es gibt noch keine Fußnoten für diese Zeichen
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	ein Feld, ein Kommentar oder eine Textmarke reicht von einem zum anderen: sie können nicht sortiert werden
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Einige eingebettete Objekte werden unverändert gespeichert, ohne ihr Format zu ändern: Andere Programme können sie eventuell nicht öffnen.

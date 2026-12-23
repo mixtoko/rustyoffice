@@ -120,7 +120,8 @@ pub enum Event {
     Reading(u64, Box<::spreadsheet::csv_reading::Reading>),
     /// A CSV read with the options that were chosen.
     Imported(u64, Result<Box<(Workbook, ::spreadsheet::edit::Editor)>, String>),
-    Word(u64, Vec<Page>),
+    /// Its pages, and where the cursor begins.
+    Word(u64, Vec<Page>, Option<Box<crate::word_view::opening::Opening>>),
     Slides(u64, presentation::Presentation),
     /// Reading finished, with its warnings.
     Ready(u64, Vec<String>),
@@ -293,6 +294,7 @@ pub enum View {
 impl Drop for Tab {
     fn drop(&mut self) {
         self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+        crate::kept::release(&self.path);
         if let Some(c) = &self.conversion {
             c.store(true, Relaxed);
         }
@@ -740,13 +742,18 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     if !m.is_file() {
         return Err("No es un archivo.".into());
     }
+    crate::kept::hold(path, closed);
+    let class = class(path);
+    if m.len() == 0 && matches!(class, Class::Foreign | Class::Unknown) {
+        return Err("El archivo está vacío.".into());
+    }
     let e = |e: ooxml::Error| e.to_string();
     let set_fonts = |warnings: &mut Vec<String>, f: &Fonts| {
         // LibreOffice names its own symbol fonts for every bullet: another one draws them the same.
         let bullets = |n: &str| ["starsymbol", "starbats", "opensymbol"].iter().any(|s| n.eq_ignore_ascii_case(s));
         warnings.extend(f.substituted.iter().filter(|(a, _)| !bullets(a)).map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
     };
-    match class(path) {
+    match class {
         Class::Sheet => {
             let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let mut l = Workbook::from_package(&mut q, &mut |l| {
@@ -780,15 +787,21 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             Ok(Some(warnings))
         }
         Class::Word => {
+            use crate::word_view::opening;
             let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
             let mut d = document::Document::from_package(&mut q).map_err(e)?;
             d.field_data.path = Some(path.to_string_lossy().into());
             let mut f = Fonts::default();
-            let p = layout::layout_with(&d, &mut f, &mut |p| sender(Event::Word(id, p)));
+            let look = opening::mark(&mut d);
+            let send = |mut p: Vec<Page>| {
+                let at = opening::find(&mut p, &look);
+                sender(Event::Word(id, p, at))
+            };
+            let p = layout::layout_with(&d, &mut f, &mut |p| send(p));
             let mut warnings = conv;
             warnings.extend(d.warnings.iter().cloned());
             set_fonts(&mut warnings, &f);
-            sender(Event::Word(id, p));
+            send(p);
             if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
                 warnings.insert(0, document::edit::DAMAGED.into());
             }
@@ -1061,12 +1074,13 @@ impl App {
             return;
         }
         let p = self.tabs.remove(i);
+        // First of all: whoever is still reading it looks at this before keeping anything.
+        p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         self.password_closed(&p);
         self.objects_closed(&p);
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
         self.forget_copy(p.id);
-        p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
         }
@@ -1104,13 +1118,16 @@ impl App {
             }
             Event::Reading(id, r) => self.csv_read(id, *r),
             Event::Imported(id, r) => self.imported(id, r),
-            Event::Word(id, p) => {
+            Event::Word(id, p, at) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 self.tabs[i].reloading = false;
                 match &mut self.tabs[i].view {
                     View::Word(v) => v.update(p),
                     View::Slides(_) => {}
                     v => *v = View::Word(Box::new(WordView::fresh(p))),
+                }
+                if let View::Word(v) = &mut self.tabs[i].view {
+                    v.opened(at);
                 }
             }
             Event::Slides(id, p) => {
@@ -1130,6 +1147,7 @@ impl App {
                 }
                 self.modify_ready(i);
                 self.offer_form(i);
+                self.say_shared(i);
                 crate::recent::record(&self.tabs[i].path);
                 if self.query.is_some() && i == self.current {
                     self.find_again();
@@ -1176,6 +1194,9 @@ impl App {
             }
             Event::Pdf(id, r, prints) => return self.pdf_done(id, r, prints),
             Event::Save(id, r) => {
+                if self.asks_over(id, SavePurpose::Plain, r.as_deref()) {
+                    return None;
+                }
                 return match r {
                     Some(r) => self.save_to(id, r),
                     None => {
@@ -1270,6 +1291,7 @@ impl App {
         l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
         let area = self.content;
         // A drawing failure only affects its own tab.
+        self.tell_locked();
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
             Some(View::Word(v)) => {
@@ -2186,11 +2208,17 @@ impl App {
             Action::Impress(o) => return self.impress_op(o),
             Action::All if self.is_presentation() => return self.slides_cmd(a),
             Action::All if self.all_picks() => {}
-            Action::All => match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                Some(View::Sheet(v)) => v.all(),
-                Some(View::Word(v)) => v.all(),
-                _ => {}
-            },
+            Action::All => {
+                if matches!(self.view(), Some(View::Word(_))) {
+                    // Just opened, it is not known what is a header.
+                    let _ = self.load_word();
+                }
+                match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    Some(View::Sheet(v)) => v.all(),
+                    Some(View::Word(v)) => v.all(),
+                    _ => {}
+                }
+            }
             _ => match self.view() {
                 Some(View::Sheet(_)) => return self.sheet_cmd(a),
                 Some(View::Word(_)) => return self.word_cmd(a),
@@ -2500,6 +2528,9 @@ impl App {
                     return None;
                 }
                 let cell = self.sheet_view().and_then(|v| v.place(x, y)).is_some_and(|d| d.0.is_some() && d.1.is_some());
+                if times == 2 && cell && !m.shift && self.pivot_details(false) {
+                    return None;
+                }
                 if times == 2 && cell && !m.shift {
                     self.start_cell(None);
                     return None;
@@ -3103,6 +3134,8 @@ mod calc_tests;
 mod cells_tests;
 #[cfg(test)]
 mod calc_more_tests;
+#[cfg(test)]
+mod file_tests;
 #[cfg(test)]
 mod word_tests;
 #[cfg(test)]

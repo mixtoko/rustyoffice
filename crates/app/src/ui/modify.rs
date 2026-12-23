@@ -79,7 +79,7 @@ impl State {
 }
 
 /// What was chosen in the dialog for the next save.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Chosen {
     pub info: Modify,
     pub password: Option<Password>,

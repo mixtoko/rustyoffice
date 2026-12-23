@@ -21,11 +21,31 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
+  of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
+  deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
+  their headers and footers, and a table that is whole inside a selection is deleted with it.
 - A slide show with thousands of effects at once no longer hangs.
 - Changing the notes master (the size, the letters or one text) no longer takes the format off its header and footer.
 - **HTML, plain text and the messages of a mail merge show the automatic dates and the other fields**, that were left out, and the marks
   of the notes. In HTML, lists inside of others keep their level, one that goes on after a paragraph does not start again at 1, and
   capitals and small capitals are seen.
+- **A text just opened has its cursor at the start**: the bar says its style, font and size, and the arrows, Shift and the arrows, Page
+  Down or Ctrl+End work from the first key. After scrolling away, the arrows go on from the first line in sight, and what is typed
+  goes to the start, with the view. Opening takes the same: the editor is still made on that key. A document that can only be read
+  goes on scrolling with them.
+- A file that LibreOffice has open is told on opening it, with who has it, and asked about before saving over it, also when it is
+  another one chosen in Save As. It is not saved on its own meanwhile, and says so. A read-only file is told on opening it too.
+- **A save that fails is asked about**, with the reason and the way out (another place, or trying again): it was only a line in the bar.
+  Both go on with the password that was chosen, and trying again looks first at whether somebody else has saved the file.
+- When another program has changed the file, Enter no longer saves over it: the first answer is Save As.
+- **A file that is deleted or renamed while it is seen can still be edited and saved** (Linux and macOS), such as the
+  attachments that a mail program removes, also with a password. What is on a disk that can be taken out is not kept open, so that
+  it can be ejected.
+- **The cells of a table in a PDF open in RustyDraw as texts of their own**, instead of one with its letters spread out. The number of
+  a heading stays with it.
+- Text to Columns begins with the separator that the texts have.
+- Empty files (0 bytes) of the old formats open as new documents, and the others say that they are empty.
 - **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
   RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
   version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
@@ -82,6 +102,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their
   results (the `…` button of the bar).
 - Standard filter: "is empty" and "is not empty".
+- Pivot tables: a double click on a value copies the rows it comes from to a new sheet.
+
+### Charts in every app
+- Colours of the background and the border of a chart and of its data (Elements > More options). Those a file had are drawn: it
+  was always white. Any series can be left out of the legend; what a file leaves out is not shown either.
 
 ## [0.5.1-alpha] - 2026-12-23
 

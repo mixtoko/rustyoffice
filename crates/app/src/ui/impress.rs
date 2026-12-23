@@ -727,13 +727,11 @@ impl App {
         if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
-        let before = stamp(&p.path);
         // ODP is edited through its in-memory PPTX translation, as when it was read.
-        let b = crate::formats::read_again(&p.path);
-        if before.is_none() || before != p.stamp || before != stamp(&p.path) {
+        let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
             self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
-        }
+        };
         let r = b.and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::new(b))).unwrap_or_else(|_| Err("tiene algo que no se sabe cambiar".into())));
         match r {
             Ok(e) => {

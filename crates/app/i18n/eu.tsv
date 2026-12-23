@@ -4612,8 +4612,20 @@ Celdas enteras	Gelaxka osoak
 En las fórmulas	Formuletan
 Celdas enteras o en las fórmulas	Gelaxka osoak edo formuletan
 relleno::Patrón	Eredua
+Ver las filas de este valor	Ikusi balio honen errenkadak
+Fondo de los datos	Datuen atzeko planoa
+Mostrar en la leyenda	Erakutsi legendan
+El archivo está vacío.	Fitxategia hutsik dago.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Irakurtzeko soilik den fitxategia: aldaketak gordetzeko, erabili Gorde honela
+Guardar de todos modos	Gorde hala ere
+LibreOffice tiene abierto este archivo ({})	LibreOfficek irekita dauka fitxategi hau ({})
+No se ha guardado «{}»	«{}» ez da gorde
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Biek gordetzen badute, bietako batean egindako lana galduko da.
+Guardar lo vuelve a crear donde estaba.	Gordetzean berriro sortzen da zegoen lekuan.
 Palabras parecidas (Alt+P)	Antzeko hitzak (Alt+P)
 El orden nuevo no queda en el registro de cambios.	Ordena berria ez da aldaketen erregistroan gordetzen.
 Encabezado y pie	Goiburua eta oina
 Encuadernación	Koadernaketa
 Márgenes	Marjinak
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
+No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro pasahitza

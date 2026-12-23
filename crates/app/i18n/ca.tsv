@@ -4676,8 +4676,20 @@ Celdas enteras	Cel·les senceres
 En las fórmulas	A les fórmules
 Celdas enteras o en las fórmulas	Cel·les senceres o a les fórmules
 relleno::Patrón	Patró
+Ver las filas de este valor	Mostra les files d'aquest valor
+Fondo de los datos	Fons de les dades
+Mostrar en la leyenda	Mostra a la llegenda
+El archivo está vacío.	El fitxer és buit.
+Archivo de solo lectura: para guardar cambios usa Guardar como	Fitxer de només lectura: per desar els canvis fes servir Desa com a
+Guardar de todos modos	Desa igualment
+LibreOffice tiene abierto este archivo ({})	El LibreOffice té obert aquest fitxer ({})
+No se ha guardado «{}»	No s'ha desat «{}»
+Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Si el deseu tots dos, es perd el que s'hagi fet en un d'ells.
+Guardar lo vuelve a crear donde estaba.	En desar es torna a crear on era.
 Palabras parecidas (Alt+P)	Paraules semblants (Alt+P)
 El orden nuevo no queda en el registro de cambios.	L'ordre nou no queda en el registre de canvis.
 Encabezado y pie	Capçalera i peu
 Encuadernación	Enquadernació
 Márgenes	Marges
+LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	El LibreOffice té obert aquest fitxer ({}): mentrestant no es desa automàticament
+No se ha guardado: elige otra vez la contraseña	No s’ha desat: torneu a triar la contrasenya

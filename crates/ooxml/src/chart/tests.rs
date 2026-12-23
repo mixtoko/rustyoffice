@@ -92,7 +92,10 @@ fn full(kind: Kind) -> Chart {
     g.title = Some("Uno\nDos & <tres>".into());
     g.legend = Some(Pos::Left);
     (g.blanks, g.hidden_cells) = (Blanks::Span, true);
-    (g.font, g.transparent) = (Font { size: Some(9.), color: Some(0x112233), ..Default::default() }, true);
+    g.font = Font { size: Some(9.), color: Some(0x112233), ..Default::default() };
+    g.area = Look { fill: AxisLine::None, line: AxisLine::Color(0x123456) };
+    g.wall = Look { fill: AxisLine::Color(0xFFFFCC), line: AxisLine::None };
+    g.groups[0].series[1].unlisted = !kind.is_round();
     let font = |i: u32| Font { name: Some(format!("F{i} & Co")), size: Some(10.5 + i as f32), bold: Some(i % 2 == 0), italic: Some(true), color: Some(i) };
     (g.title_font, g.legend_font) = (font(1), font(2));
     let q = &mut g.groups[0];
@@ -182,6 +185,8 @@ fn a_change_keeps_what_is_not_understood() {
     n.groups[0].series[1].values = vec![Some(8.)];
     n.y.max = None;
     (n.legend, n.legend_font) = (None, Font::default());
+    // Without a legend, nothing is left out of it.
+    n.groups[0].series[1].unlisted = false;
     let r = String::from_utf8(edit::update(x.as_bytes(), &n, &Theme::default()).unwrap()).unwrap();
     same(&parsed(r.as_bytes()), &n);
     for k in ["<c:style val=\"7\"/>", "<c:mine/>", "b=\"1\" sz=\"3000\" u=\"sng\">", "<c:externalData r:id=\"rId1\">"] {
@@ -254,6 +259,37 @@ fn table_there_and_back() {
     assert_eq!(data::transposed(&u).unwrap().rows, t.rows);
     let b = data::book(&t.rows).unwrap();
     assert!(crate::Package::from_bytes(b).unwrap().exists("xl/worksheets/sheet1.xml"));
+}
+/// The legend names what it leaves out by its position: it moves with its series, and the letters
+/// of the others and what is said of the trend lines stay.
+#[test]
+fn series_out_of_the_legend() {
+    let mut g = sample(Kind::Bars { horizontal: false });
+    g.legend = Some(Pos::Right);
+    let third = g.groups[0].series[0].clone();
+    g.groups[0].series.push(third);
+    g.groups[0].series[1].unlisted = true;
+    let part = write::write(&g, None);
+    let trend = "<c:legendEntry><c:idx val=\"3\"/><c:delete val=\"1\"/></c:legendEntry>";
+    let letters = "<c:legendEntry><c:idx val=\"2\"/><c:txPr><a:bodyPr/><a:p/></c:txPr></c:legendEntry>";
+    let part = part.replacen("<c:overlay val=\"0\"/>", &format!("{letters}{trend}<c:overlay val=\"0\"/>"), 1);
+    let g = parsed(part.as_bytes());
+    assert_eq!(g.series().map(|s| s.unlisted).collect::<Vec<_>>(), [false, true, false]);
+    let change = |f: &dyn Fn(&mut Chart)| {
+        let mut n = g.clone();
+        f(&mut n);
+        let b = edit::update(part.as_bytes(), &n, &Theme::default()).unwrap();
+        let s = String::from_utf8(b.clone()).unwrap();
+        let ids: Vec<String> = s.split("<c:legendEntry>").skip(1).map(|x| x.split('"').nth(1).unwrap().to_string()).collect();
+        (parsed(&b).series().map(|s| s.unlisted).collect::<Vec<_>>(), ids.join(" "), s.contains("<c:txPr><a:bodyPr/><a:p/></c:txPr>"))
+    };
+    // Without the first one, all of them are one before.
+    assert_eq!(change(&|n| drop(n.groups[0].series.remove(0))), (vec![true, false], "0 1 2".into(), true));
+    assert_eq!(change(&|n| n.groups[0].series.swap(0, 1)), (vec![true, false, false], "0 2 3".into(), true));
+    assert_eq!(change(&|n| n.groups[0].series[1].unlisted = false), (vec![false; 3], "2 3".into(), true));
+    assert_eq!(change(&|n| n.groups[0].series[0].unlisted = true), (vec![true, true, false], "0 1 2 3".into(), true));
+    // As slices, the numbers would be of other things.
+    assert_eq!(change(&|n| n.groups[0].kind = Kind::Circular { stub: false }).1, "");
 }
 #[test]
 fn hostile_parts() {

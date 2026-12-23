@@ -17,6 +17,7 @@ mod component;
 mod embedded;
 mod encrypted;
 mod file_link;
+mod file_lock;
 mod formats;
 mod instance;
 mod kept;

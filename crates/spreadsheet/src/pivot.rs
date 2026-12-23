@@ -275,6 +275,8 @@ pub struct Calc {
     pub raw: BTreeMap<usize, Vec<Item>>,
     /// Item in each label cell, to collapse it.
     pub labels: HashMap<(u32, u32), (usize, String)>,
+    /// Rows of the source behind the value that was asked about.
+    pub behind: Vec<u32>,
 }
 
 /// What is visible of an axis: path of items and how far it reaches in the leaves of the tree.
@@ -459,6 +461,10 @@ const GONE: &str = "La tabla dinámica usa un campo que ya no está en el origen
 
 /// Computes the table.
 pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
+    compute_with(l, d, None)
+}
+/// The same, and the rows that the value at that row and column of the table comes from.
+pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>) -> Result<Calc, String> {
     let h = &l.sheets[d.sheet];
     let o = d.origin;
     if !d.sound() {
@@ -550,6 +556,8 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let mut even_pages: HashMap<(u32, u32), usize> = HashMap::new();
     let mut accs: Vec<Acc> = vec![];
     let (mut bf, mut bc) = (Vec::with_capacity(r), Vec::with_capacity(cn));
+    // Leaf of the rows and of the columns that each row of the source is in.
+    let mut from: Vec<(u32, u32, u32)> = vec![];
     'rows: for i in 0..total {
         let code = &codes[i * mu..(i + 1) * mu];
         for (out, k) in out.iter().zip(code) {
@@ -571,6 +579,9 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
             Some(x) => *x,
             None => *col_leaves.entry(bc.clone().into_boxed_slice()).or_insert(next),
         };
+        if ask.is_some() {
+            from.push((fa + i as u32, a, b));
+        }
         let next = accs.len();
         let k = *even_pages.entry((a, b)).or_insert(next);
         if k == next {
@@ -739,6 +750,16 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         }
         if vc.is_empty() {
             columns.extend((0..kn).map(|k| (usize::MAX, k)));
+        }
+    }
+    if let Some((f, col)) = ask {
+        let place = f.checked_sub(names_row + 1).zip(col.checked_sub(lab as u32)).map(|(f, c)| (f as usize, c as usize));
+        if let Some((f, (ni, _))) = place.filter(|p| p.0 < data_height).and_then(|(f, c)| Some((f, columns.get(c)?))) {
+            let rows = vf.get(f).map_or((0, usize::MAX), |n| side(n, row_paths.len()));
+            let cols = vc.get(*ni).map_or((0, usize::MAX), |n| side(n, col_paths.len()));
+            // Those taken away are nowhere.
+            let inside = |new: &[u32], k: u32, s: (usize, usize)| new.get(k as usize).is_some_and(|p| *p != u32::MAX && (s.0..s.1).contains(&(*p as usize)));
+            c.behind = from.iter().filter(|x| inside(&nf, x.1, rows) && inside(&nc, x.2, cols)).map(|x| x.0).collect();
         }
     }
     if col_axis {
