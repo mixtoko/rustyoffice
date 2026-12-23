@@ -522,7 +522,11 @@ mod tests {
         let mut px = vec![0xFFFFFFu32; 100];
         let mut p = Painter { later: true, ..Painter::default() };
         p.paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
-        assert!(p.unfinished && px.iter().all(|p| p & 0xFFFFFF == 0xFFFFFF), "nothing, not even a cross");
+        assert!(p.unfinished);
+        // Other programs have to read it too.
+        let dot = image::load_from_memory(stand_in::NO_PICTURE).unwrap().to_rgba8();
+        assert_eq!((dot.dimensions(), dot.into_raw()), ((1, 1), vec![0; 4]));
+        assert_eq!(px.iter().map(|p| p & 0xFFFFFF).min(), Some(0xFFFFFF), "nothing, not even a cross");
         // Whoever exports waits.
         Painter::default().paint(&mut Canvas::new(&mut px, 10, 10), &c, 1., 0., 0.);
         assert_eq!(px[55] & 0xFFFFFF, 0xFF0000);
