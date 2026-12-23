@@ -607,8 +607,10 @@ impl Slide<'_, '_> {
             }
             yy += al;
         }
-        if rotation != 0. {
-            d.rotate(cx, cy, rotation);
+        // Besides, the text may have a turn of its own inside the shape.
+        let turn = rotation + body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
+        if turn != 0. {
+            d.rotate(cx, cy, turn);
         }
         o.put(d);
         total + mt + mb

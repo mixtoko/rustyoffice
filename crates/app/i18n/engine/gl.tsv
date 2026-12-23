@@ -1034,6 +1034,10 @@ algunas transiciones se cambian por un fundido	algunhas transicións cámbianse 
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	algúns efectos pérdense (reflexos, relevos, sombras interiores ou imaxes en dous tons)
 las líneas diagonales de las celdas se pierden	as liñas diagonais das celas pérdense
 hay imágenes que no se muestran: entre todas ocupan demasiado	hai imaxes que non se mostran: entre todas ocupan demasiado
+las animaciones no se leen	as animacións non se len
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunhas accións das ligazóns pérdense (ao pasar o rato, macros, programas ou presentacións personalizadas)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os degradados das celas gárdanse en ODS como unha cor lisa.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse en ODS como as do seu xogo.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos con permiso dunha folla protexida non se gardan en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode facer nunha folla protexida gárdase en ODS só en parte: ordenar, dar formato e os intervalos con permiso non.
+las formas dibujadas en las páginas de notas se pierden	as formas debuxadas nas páxinas de notas pérdense

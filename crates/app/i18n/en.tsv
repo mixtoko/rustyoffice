@@ -1761,7 +1761,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	That format can
 Guardar sin contraseña	Save Without Password
 «{}» se guardará sin contraseña	«{}» will be saved without a password
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	A password-protected document cannot be saved as a template: templates are not encrypted. Remove the password first.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	That format cannot be encrypted: anyone will be able to read them.
 Hacer los PDF sin contraseña	Make the PDFs Without Password
 Los PDF combinados quedarán sin contraseña	The merged PDFs will have no password
 Conector curvo	Curved connector
@@ -4128,3 +4127,6 @@ tecla::Espacio	Space
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
 Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns
+1 imagen	1 picture
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Anyone will be able to read the copy. A PDF is protected with a password of its own in the Security tab when it is exported.
+Cualquiera podrá leerlos.	Anyone will be able to read them.

@@ -50,3 +50,32 @@ fn cell_styles_through_ods() {
     assert!(names.contains(&"Bad") && names.contains(&"Normal"), "{names:?}");
     assert_eq!(back.styles.cell_styles.iter().find(|s| s.name == "Good").unwrap().builtin, Some(26));
 }
+
+/// ODF measures the margin up to the header, and up to the body where there is none.
+#[test]
+fn margin_without_header() {
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let with = |tail: &str| {
+        let mut p = ooxml::Package::from_bytes(b.clone()).unwrap();
+        let name = "xl/worksheets/sheet1.xml";
+        let s = String::from_utf8(p.part(name).unwrap()).unwrap();
+        let s = s.split("<pageMargins").next().unwrap().trim_end_matches("</worksheet>").to_string();
+        p.set(name, format!("{s}<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"1\" header=\"0.3\" footer=\"0.3\"/>{tail}</worksheet>").into_bytes());
+        let o = from_xlsx(&p.write().unwrap()).unwrap().bytes;
+        String::from_utf8(ooxml::Package::from_bytes(o).unwrap().part("styles.xml").unwrap()).unwrap()
+    };
+    let s = with("");
+    assert!(s.contains("fo:margin-top=\"1.905cm\" fo:margin-bottom=\"2.54cm\""), "{s}");
+    let s = with("<headerFooter><oddHeader>&amp;CX</oddHeader></headerFooter>");
+    assert!(s.contains("fo:margin-top=\"0.762cm\" fo:margin-bottom=\"2.54cm\""), "{s}");
+}
+
+#[test]
+fn warns_about_macros() {
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut q = ooxml::Package::from_bytes(from_xlsx(&b).unwrap().bytes).unwrap();
+    assert!(to_xlsx(&q.write().unwrap()).unwrap().warnings.is_empty());
+    q.set("Basic/Standard/M.xml", b"<x/>".to_vec());
+    let c = to_xlsx(&q.write().unwrap()).unwrap();
+    assert!(c.warnings.iter().any(|a| a.contains("macros")), "{:?}", c.warnings);
+}

@@ -455,3 +455,11 @@ fn shades_of_paths_survive() {
     let back = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
     assert!(back.contains("Z K N") && back.matches("K N").count() == 1, "{back}");
 }
+
+#[test]
+fn warns_about_macros() {
+    let mut q = ooxml::Package::from_bytes(odg_with("21cm", "29.7cm")).unwrap();
+    q.set("Basic/Standard/M.xml", b"<x/>".to_vec());
+    let c = to_pptx(&q.write().unwrap()).unwrap();
+    assert!(c.warnings.iter().any(|a| a.contains("macros")), "{:?}", c.warnings);
+}

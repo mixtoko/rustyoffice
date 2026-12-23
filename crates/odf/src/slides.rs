@@ -17,6 +17,7 @@ mod embedded;
 mod glue;
 mod fields;
 mod groups;
+pub(crate) use groups::mirrored_turn;
 mod guides;
 mod hatch;
 pub(crate) mod language;
@@ -143,7 +144,8 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     }
     let package = w.finish().map_err(|e| e.to_string())?.into_inner();
     let mut z = Zip::from_bytes(&package)?;
-    let p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
+    let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
+    p.about = crate::text::properties::Data::of_flat(odf);
     let bytes = write_pptx::write(&p, &mut z)?;
     Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }

@@ -66,9 +66,15 @@ fn rotations_and_groups() {
     let t = "<a:p><a:r><a:t>Giro</a:t></a:r></a:p>";
     let p = make(&shape("", &xf("rot='5400000'"), t), "");
     let Some(Command::Text { rotation, x, y, .. }) = p.pages[0].commands.iter().find(|o| matches!(o, Command::Text { .. })) else { panic!() };
+    let x = &{ *x };
     assert_eq!(*rotation, 270.);
     // The top left corner moves to the top right.
     assert!((200. ..250.).contains(x) && (50. ..70.).contains(y), "{x} {y}");
+    // The text may turn on its own inside a shape that does not.
+    let p = make(&shape("", &xf(""), t).replace("<a:bodyPr/>", "<a:bodyPr rot='5400000'/>"), "");
+    let Some(Command::Text { rotation, x: own_x, .. }) = p.pages[0].commands.iter().find(|o| matches!(o, Command::Text { .. })) else { panic!() };
+    assert_eq!(*rotation, 270.);
+    assert!((own_x - *x).abs() < 0.1, "{own_x} {x}");
     let g = format!("<p:grpSp><p:nvGrpSpPr/><p:grpSpPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='1270000' cy='1270000'/><a:chOff x='1270000' y='1270000'/><a:chExt cx='2540000' cy='1270000'/></a:xfrm></p:grpSpPr>{}</p:grpSp>", shape("", &(xf("") + "<a:solidFill><a:srgbClr val='FF0000'/></a:solidFill>"), t));
     let p = make(&g, "");
     assert!(p.pages[0].commands.iter().any(|o| matches!(o, Command::Rect { x: 0., y: 0., w: 100., h: 100., color: 0xFF0000 })));
