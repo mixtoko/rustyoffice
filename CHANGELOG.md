@@ -21,6 +21,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **LibreOffice calculates the table formulas of our ODT files, and renumbers their captions**: it showed the totals as a wrong
   expression, and the captions kept their numbers when one was added or removed. To repair a document, open it in this version, change something and save it. The plain text is also
   its default style, and not one more.
+- **Sheets saved by LibreOffice keep the format `0.00`**, the most usual one for decimals: 1234.567 was seen as 1234.567 and not as
+  1234.57, and lost the format when saved from here. A sheet already saved so has to be given its format again.
+- The automatic date of a DOCX or RTF of LibreOffice was seen as `23\/12\/2026`.
 - **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
   open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
   it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words

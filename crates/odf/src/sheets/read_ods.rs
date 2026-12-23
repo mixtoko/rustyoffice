@@ -944,8 +944,12 @@ impl Ods {
             let name = h.attr("name").unwrap_or("").to_string();
             let n = &*h.name;
             if n.ends_with("-style") && n != "default-style" {
+                // LibreOffice writes a format only once: `0.00`, which its headers have for the date, is
+                // there and not in the content, that uses it.
                 if place != 2 {
                     self.data.insert(name, h);
+                } else {
+                    self.data.entry(name).or_insert(h);
                 }
                 continue;
             }
