@@ -669,7 +669,7 @@ impl Editor {
             if f >= MAX_ROWS || c >= MAX_COLS {
                 return Err("No cabe en la hoja".into());
             }
-            if h.protected && !l.styles.style(h.style(f, c)).unlocked {
+            if !l.is_open(h, f, c) {
                 return Err("La hoja está protegida: estas celdas no se pueden cambiar".into());
             }
             if content {

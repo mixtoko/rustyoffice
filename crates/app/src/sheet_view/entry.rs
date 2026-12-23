@@ -40,7 +40,7 @@ impl SheetView {
         let (mut near, mut wrapped) = (None::<(u32, u32)>, None::<(u32, u32)>);
         for (f, x) in h.in_range(all) {
             let c = x.col as u32;
-            if !self.workbook.styles.style(x.style).unlocked || h.width.size(c) == 0. || h.height.size(f) == 0. {
+            if !self.workbook.is_open_as(h, f, c, x.style) || h.width.size(c) == 0. || h.height.size(f) == 0. {
                 continue;
             }
             let k = key(f, c);
@@ -63,7 +63,7 @@ impl SheetView {
     fn unlocked_below(&self, row: u32, c: u32) -> Option<u32> {
         let h = self.sheet()?;
         let column = Range { f0: row + 1, f1: MAX_ROWS - 1, c0: c, c1: c };
-        let found = h.in_range(column).find(|(f, x)| self.workbook.styles.style(x.style).unlocked && h.height.size(*f) > 0. && h.merged_at(*f, c).is_none_or(|m| (m.f0, m.c0) == (*f, c)));
+        let found = h.in_range(column).find(|(f, x)| self.workbook.is_open_as(h, *f, c, x.style) && h.height.size(*f) > 0. && h.merged_at(*f, c).is_none_or(|m| (m.f0, m.c0) == (*f, c)));
         found.map(|x| x.0)
     }
     /// Enter (`down`) or Tab, backwards with Shift.

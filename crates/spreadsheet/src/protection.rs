@@ -7,6 +7,7 @@ use crate::edit::{err, Editor, R};
 use crate::dump::{around, insert, ORDER};
 use crate::{Workbook, Range};
 use ooxml::tree::{Tree, Elem};
+use ooxml::xml::Node;
 use std::sync::Arc;
 
 /// Namespace of RustyOffice's own attributes. Its declaration on the workbook marks a document
@@ -256,6 +257,28 @@ impl Editor {
     }
 }
 
+/// The ranges of `protectedRanges` that ask for nothing: not those with a password, nor those for
+/// some users of a network.
+pub(crate) fn open_ranges(n: &Node) -> Vec<Range> {
+    /// More than these are not looked at: every cell written is looked for in them.
+    const MOST: usize = 1000;
+    let free = |r: &&Node| {
+        let given = |k: &str| r.attr(k).is_some_and(|v| !v.is_empty());
+        !["password", "hashValue", "algorithmName", "securityDescriptor"].iter().any(|k| given(k)) && r.child("securityDescriptor").is_none()
+    };
+    n.all_items("protectedRange").filter(free).filter_map(|r| r.attr("sqref")).flat_map(|s| s.split_whitespace()).take(MOST).filter_map(Range::read).collect()
+}
+impl Workbook {
+    /// Whether the protection of `h` leaves that cell to be written, by its style or where it is.
+    pub fn is_open(&self, h: &crate::Sheet, f: u32, c: u32) -> bool {
+        !h.protected || self.is_open_as(h, f, c, h.style(f, c))
+    }
+    /// The same of a cell of a protected sheet whose style is known.
+    pub fn is_open_as(&self, h: &crate::Sheet, f: u32, c: u32, style: u16) -> bool {
+        self.styles.style(style).unlocked || h.open_ranges.iter().any(|r| r.contains(f, c))
+    }
+}
+
 /// Whether a protected sheet allows `p`. An unprotected one allows everything.
 pub(crate) fn allowed(h: &crate::Sheet, p: Permission) -> R<()> {
     if h.protected && !h.permissions.allows(p) {
@@ -321,6 +344,32 @@ mod tests {
         assert!(e.unprotect_sheet(&mut l, 0, "Password").is_err());
         e.unprotect_sheet(&mut l, 0, "password").unwrap();
         assert!(!l.sheets[0].protected);
+    }
+
+    /// Excel lets anyone write in the ranges it gives permission for, unless they have a password.
+    #[test]
+    fn ranges_that_anyone_can_edit() {
+        let mut q = crate::blank::template("H");
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        let ranges = "<protectedRange sqref=\"B2 D4:E5\" name=\"a\"/><protectedRange sqref=\"G1\" name=\"b\" password=\"83AF\"/><protectedRange algorithmName=\"SHA-512\" hashValue=\"AA==\" sqref=\"G2\" name=\"c\"/><protectedRange sqref=\"G3\" name=\"d\" securityDescriptor=\"O:WDG:WDD:(A;;CC;;;WD)\"/>";
+        q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", &format!("<sheetData/><sheetProtection sheet=\"1\" insertRows=\"0\" deleteRows=\"0\"/><protectedRanges>{ranges}</protectedRanges>")).into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let open = |l: &Workbook| ["B2", "D4", "E5", "G1", "G2", "G3", "A1", "F5"].map(|a| crate::cell_ref(a).map(|(f, c)| l.is_open(&l.sheets[0], f, c)).unwrap());
+        assert_eq!(open(&l), [true, true, true, false, false, false, false, false]);
+        e.write(&mut l, 0, vec![(1, 1, "x".into()), (4, 4, "y".into())]).unwrap();
+        assert!(e.write(&mut l, 0, vec![(1, 1, "x".into()), (0, 0, "y".into())]).is_err() && e.write(&mut l, 0, vec![(0, 6, "x".into())]).is_err());
+        // They move with their cells, and are still there once saved.
+        e.insert(&mut l, 0, crate::edit::Axis2::Rows, 0, 1).unwrap();
+        assert_eq!((l.is_open(&l.sheets[0], 2, 1), l.is_open(&l.sheets[0], 1, 1)), (true, false));
+        assert!(e.insert(&mut l, 0, crate::edit::Axis2::Rows, 2, -1).is_ok());
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(open(&reread(&mut e, &l)), open(&l));
+        assert!(open(&l)[0]);
+        // Without protection there is nothing to ask for.
+        e.unprotect_sheet(&mut l, 0, "").unwrap();
+        assert_eq!(open(&l), [true; 8]);
     }
 
     #[test]

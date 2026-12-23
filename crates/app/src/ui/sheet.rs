@@ -138,7 +138,7 @@ impl App {
         let Some((sheet, _, pos)) = self.active() else { return false };
         let Some(v) = self.sheet_view() else { return false };
         let Some(h) = v.sheet() else { return false };
-        if h.protected && !v.workbook.styles.style(h.style(pos.0, pos.1)).unlocked {
+        if !v.workbook.is_open(h, pos.0, pos.1) {
             self.notify("La hoja está protegida: esta celda no se puede cambiar");
             return false;
         }
