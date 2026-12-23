@@ -1175,11 +1175,8 @@ fn rows_and_columns(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workb
     any |= e.move_sheet(&mut l, 0, 1).is_ok();
     any |= e.rename(&mut l, 0, "It's new").is_ok();
     if any {
-        let r = e.bytes(&l);
-        if good {
-            let b = r.expect("a workbook with rows moved is saved");
-            testdir::package::check("an XLSX with rows moved", &b);
-        }
+        // Rows inside rows and the like may be refused, never saved wrong.
+        whole_book(e, &l, good);
         while e.can().0 != before && e.undo(&mut l, false).is_some() {}
         whole_book(e, &l, good);
     }
