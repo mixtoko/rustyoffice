@@ -184,6 +184,10 @@ fn page_dialog_names_and_resizes_the_page() {
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_some());
     b.app.dialog_action(Act::Cancel);
+    // Accepting it as it opened is no step.
+    b.app.make(cmd(DrawCmd::PageDialog));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
     // Undo goes back, a dialog at a time.
     b.app.make(Action::Undo);
     assert!(slide(&mut b).contains("Planta baja"));
