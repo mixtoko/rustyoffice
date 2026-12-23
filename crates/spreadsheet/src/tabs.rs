@@ -179,7 +179,7 @@ impl Editor {
             // External links need their relationship in the copy.
             let rels = s.package.relationships(&origin);
             // What names a part that is not there would leave the copy pointing at nothing.
-            let there: std::collections::HashSet<&str> = rels.iter().filter(|r| r.1.external || s.package.exists(&r.1.target)).map(|r| r.0.as_str()).collect();
+            let there: std::collections::HashSet<&str> = rels.iter().filter(|r| r.1.external || crate::sheet_copy::OF_SHEET.contains(&r.1.kind.as_str()) && s.package.exists(&r.1.target)).map(|r| r.0.as_str()).collect();
             let mut lost = false;
             let (copy, ()) = around(
                 &x,

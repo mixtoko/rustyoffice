@@ -1338,7 +1338,9 @@ fn sheets(b: &[u8]) -> bool {
             slicers(&mut e, l.clone(), good);
         }
     }
-    if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+    // Each change is written and checked: a few bytes may be a million rows.
+    let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
+    if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
         rows_and_columns(&mut e, l.clone(), good);
     }
     if l.sheets.iter().any(|h| !h.objects.is_empty()) {
