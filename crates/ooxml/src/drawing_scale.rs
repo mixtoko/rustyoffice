@@ -63,10 +63,73 @@ impl Scale {
     pub fn on_paper(self, value: f64) -> f32 {
         (value * self.unit.points() * self.paper as f64 / self.real as f64) as f32
     }
-    /// The same as it is read: two decimals, and a comma but in English.
-    pub fn label(self, points: f32) -> String {
-        let v = format!("{:.2} {}", self.value(points), self.unit.name());
+    /// The same as it is read, with a comma but in English.
+    pub fn label(self, points: f32, look: &MeasureLook) -> String {
+        let s = self.of(look);
+        let mut v = format!("{:.*}", look.decimals.min(MeasureLook::MOST_DECIMALS) as usize, s.value(points));
+        if look.show_unit {
+            v = format!("{v} {}", s.unit.name());
+        }
         if super::text_language().starts_with("en") { v } else { v.replace('.', ",") }
+    }
+}
+
+impl Scale {
+    /// The scale in the unit of a dimension line.
+    pub fn of(self, look: &MeasureLook) -> Scale {
+        Scale { unit: look.unit.unwrap_or(self.unit), ..self }
+    }
+}
+
+/// How a dimension line says its length. A shape carries it in its `measure` attribute: `1` for
+/// the usual one, or `decimals unit shown place distance`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MeasureLook {
+    pub decimals: u8,
+    /// That of the drawing if there is none.
+    pub unit: Option<Unit>,
+    pub show_unit: bool,
+    pub place: MeasurePlace,
+    /// How far the line is from the points it measures, in points: to the left of the way from
+    /// the first to the second.
+    pub distance: f32,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MeasurePlace {
+    #[default]
+    Above,
+    /// On the line, which is broken for it.
+    Middle,
+    Below,
+}
+impl MeasurePlace {
+    pub const ALL: [MeasurePlace; 3] = [MeasurePlace::Above, MeasurePlace::Middle, MeasurePlace::Below];
+}
+impl Default for MeasureLook {
+    fn default() -> Self {
+        MeasureLook { decimals: 2, unit: None, show_unit: true, place: MeasurePlace::Above, distance: 0. }
+    }
+}
+impl MeasureLook {
+    pub const MOST_DECIMALS: u8 = 6;
+    /// The farthest a line can be from what it measures.
+    pub const FARTHEST: f32 = 2000.;
+    pub fn read(s: &str) -> MeasureLook {
+        let mut look = MeasureLook::default();
+        let v: Vec<&str> = s.split_whitespace().take(5).collect();
+        let [decimals, unit, shown, place, distance] = v[..] else { return look };
+        look.decimals = decimals.parse().unwrap_or(2).min(MeasureLook::MOST_DECIMALS);
+        look.unit = Unit::read(unit);
+        look.show_unit = shown != "0";
+        look.place = place.parse::<usize>().ok().and_then(|k| MeasurePlace::ALL.get(k).copied()).unwrap_or_default();
+        look.distance = distance.parse::<f32>().ok().filter(|d| d.is_finite()).unwrap_or(0.).clamp(-MeasureLook::FARTHEST, MeasureLook::FARTHEST);
+        look
+    }
+    pub fn written(&self) -> String {
+        if *self == MeasureLook::default() {
+            return "1".into();
+        }
+        format!("{} {} {} {} {}", self.decimals, self.unit.map_or("-", Unit::name), self.show_unit as u8, self.place as u8, (self.distance * 1000.).round() / 1000.)
     }
 }
 
@@ -84,5 +147,12 @@ mod tests {
             assert_eq!(Scale::read(bad), None, "{bad}");
         }
         assert_eq!(Unit::read("inch"), Some(Unit::Inch));
+        // How a dimension line says it.
+        let l = MeasureLook { decimals: 0, unit: Some(Unit::Mm), show_unit: false, place: MeasurePlace::Below, distance: -28.35 };
+        assert_eq!((MeasureLook::read(&l.written()), l.written().as_str()), (l, "0 mm 0 2 -28.35"));
+        assert_eq!((MeasureLook::default().written().as_str(), MeasureLook::read("1")), ("1", MeasureLook::default()));
+        assert_eq!(MeasureLook::read("99 yd x 9 NaN"), MeasureLook { decimals: 6, ..Default::default() });
+        assert_eq!(MeasureLook::read("2 - 1 0 1e30").distance, MeasureLook::FARTHEST);
+        assert_eq!(Scale::default().label(72., &l), "25");
     }
 }

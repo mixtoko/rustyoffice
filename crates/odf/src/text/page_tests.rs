@@ -175,6 +175,30 @@ fn captions_via_odt() {
     assert!(t.iter().any(|t| t == "Tabla 1: Ventas\t1"), "{t:?}");
 }
 
+/// The number of the chapter goes in the sequence itself, and its declaration says how.
+#[test]
+fn captions_with_chapters_via_odt() {
+    let field = |i: &str, t: &str| format!("<w:fldSimple w:instr=\" {i} \"><w:r><w:t>{t}</w:t></w:r></w:fldSimple>");
+    let text = |t: &str| format!("<w:r><w:t xml:space=\"preserve\">{t}</w:t></w:r>");
+    let caption = |n: &str| format!("<w:p>{}{}{}{}{}</w:p>", text("Mapa "), field("STYLEREF 1 \\s", "2"), text("-"), field("SEQ Mapa \\* ROMAN \\s 1", n), text(". Costa"));
+    let mut e = document::edit::Editor::blank();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let i = x.find("<w:body>").unwrap() + 8;
+    q.set("word/document.xml", format!("{}{}{}<w:p>{}</w:p>{}", &x[..i], caption("I"), caption("II"), field("STYLEREF 1 \\s", "2"), &x[i..]).into_bytes());
+    let docx = q.write().unwrap();
+    let odt = from_docx(&docx).unwrap().bytes;
+    well_formed(&odt);
+    let c = part(&odt, "content.xml");
+    assert!(c.contains("<text:sequence-decl text:display-outline-level=\"1\" text:separation-character=\"-\" text:name=\"Mapa\"/>"), "{c}");
+    assert!(c.contains("style:num-format=\"I\">2-II</text:sequence>"), "{c}");
+    let back = part(&to_docx(&odt).unwrap().bytes, "word/document.xml");
+    assert_eq!((back.matches("STYLEREF 1 \\s").count(), back.matches("SEQ Mapa \\* ROMAN \\s 1").count()), (2, 2), "{back}");
+    let mut t = vec![];
+    document::paragraphs(&open(&to_docx(&odt).unwrap().bytes).sections[0].blocks, &mut |p| t.push(p.text()));
+    assert_eq!(t[..3], ["Mapa 2-I. Costa", "Mapa 2-II. Costa", "2"]);
+}
+
 /// The page styles of an ODT keep their names; one that is changed apart gets another.
 #[test]
 fn names_of_page_styles() {
@@ -220,4 +244,21 @@ fn overlines_round_trip() {
     let mut v = vec![];
     document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().map(|c| c.prop.overline)));
     assert_eq!(v, lines.map(Some));
+}
+
+#[test]
+fn gutter_and_mirrored_margins_via_odt() {
+    use document::edit::Editor;
+    let mut e = Editor::new(document::blank::template().write().unwrap()).unwrap();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "hola", &[]).unwrap();
+    let was = PageSetup::from_section(&e.doc.sections[0]);
+    let s = e.page_format(s, &PageSetup { margin: [70., 60., 50., 40.], gutter: 30., ..was }).unwrap();
+    e.mirror_margins(s, true).unwrap();
+    let b = crate::text::from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let x = part(&b, "styles.xml");
+    assert!(x.contains("style:page-usage=\"mirrored\"") && x.contains("loext:margin-gutter=\"30pt\""), "{x}");
+    let e = Editor::new(crate::text::to_docx(&b).unwrap().bytes).unwrap();
+    let d = PageSetup::from_section(&e.doc.sections[0]);
+    assert!(e.doc.mirrored && d.gutter == 30. && d.margin == [70., 60., 50., 40.], "{d:?}");
 }

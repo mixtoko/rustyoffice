@@ -37,7 +37,7 @@ pub(super) fn load(path: &Path, sheet: Option<&str>) -> Result<Loaded, String> {
         return Err("El archivo de datos es demasiado grande".into());
     }
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let e = |e: ooxml::Error| format!("No se puede leer {}: {e}", name(path));
+    let e = |e: ooxml::Error| trf!("No se puede leer {}: {}", name(path), crate::lang::message(&e.to_string()));
     let workbook = if matches!(ext.as_str(), "csv" | "tsv" | "tab" | "txt") {
         ::spreadsheet::csv::open(path).map_err(e)?
     } else {
@@ -45,7 +45,7 @@ pub(super) fn load(path: &Path, sheet: Option<&str>) -> Result<Loaded, String> {
         if crate::formats::odf(path).is_some_and(|t| t != odf::Kind::Sheet) {
             return Err("Ese archivo no es una hoja de cálculo".into());
         }
-        let mut q = crate::formats::package(path).map_err(|x| format!("No se puede leer {}: {}", name(path), x.trim_start_matches(crate::formats::FOREIGN)))?.0;
+        let mut q = crate::formats::package(path).map_err(|x| trf!("No se puede leer {}: {}", name(path), crate::lang::message(x.trim_start_matches(crate::formats::FOREIGN))))?.0;
         if !q.exists("xl/workbook.xml") {
             return Err("Ese archivo no es una hoja de cálculo".into());
         }
@@ -58,7 +58,7 @@ pub(super) fn load(path: &Path, sheet: Option<&str>) -> Result<Loaded, String> {
     let rows = (0..h.used.0).filter(|f| !h.row(*f).is_empty()).map(|f| (0..cols).map(|c| workbook.visible(h, f, c)).collect::<Vec<String>>());
     let data = Data::new_ones(rows);
     if data.fields.is_empty() {
-        return Err(trf!("{} no tiene datos", if visible.len() > 1 { format!("La hoja {}", h.name) } else { name(path) }));
+        return Err(trf!("{} no tiene datos", if visible.len() > 1 { trf!("La hoja {}", h.name) } else { name(path) }));
     }
     let warning = data.cut.then(|| trf!("Solo se usan los primeros {} registros", data.rows()));
     let csv = workbook.csv;
@@ -83,7 +83,7 @@ pub(super) fn pages(b: Vec<u8>, f: &mut Fonts) -> Result<Vec<Page>, String> {
 pub(super) fn file(dir: &Path, value: &str, i: usize, used: &mut std::collections::HashSet<String>) -> PathBuf {
     let clean: String = value.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { ' ' } else { c }).collect();
     let clean: String = clean.split_whitespace().collect::<Vec<_>>().join(" ").trim_matches(['.', ' ']).chars().take(80).collect();
-    let base = if clean.is_empty() { format!("Registro {}", i + 1) } else { clean };
+    let base = if clean.is_empty() { trf!("Registro {}", i + 1) } else { clean };
     let mut n = base.clone();
     let mut k = 2;
     while used.contains(&n.to_lowercase()) || dir.join(format!("{n}.pdf")).exists() {
@@ -110,13 +110,13 @@ pub(super) fn generate(id: u64, p: Template, d: Arc<Data>, rows: Vec<usize>, tar
         let r = catch_unwind(AssertUnwindSafe(|| -> Result<Done, String> {
             match target {
                 Target::Document => {
-                    let b = p.generate(&d, &rows, &mut |n| advance(n))?;
+                    let b = p.generate_held(&d, &rows, &mut |n| advance(n))?;
                     let mut ed = Editor::new(b)?;
                     ed.mark_never_saved();
                     Ok(Done::Document(Box::new(ed), total))
                 }
                 Target::Pdf(path) => {
-                    let b = p.generate(&d, &rows, &mut |n| advance(n))?;
+                    let b = p.generate_held(&d, &rows, &mut |n| advance(n))?;
                     let page_list = pages(b, &mut Fonts::default())?;
                     let pdf = pdf::create(&page_list, &title, &stop).filter(|_| !stop.load(Relaxed)).ok_or("cancelado")?;
                     ooxml::save_atomic(&path, &pdf).map_err(|e| format!("no se ha guardado: {e}"))?;
@@ -130,11 +130,11 @@ pub(super) fn generate(id: u64, p: Template, d: Arc<Data>, rows: Vec<usize>, tar
                         if !advance(i) {
                             return Err("cancelado".into());
                         }
-                        let b = p.generate(&d, &[*row], &mut |_| true)?;
+                        let b = p.generate_held(&d, &[*row], &mut |_| true)?;
                         let page_list = pages(b, &mut f)?;
                         let pdf = pdf::create(&page_list, &title, &stop).ok_or("cancelado")?;
                         let r = file(&dir, col.map_or("", |c| d.cell(*row, c)), *row, &mut used);
-                        ooxml::save_atomic(&r, &pdf).map_err(|e| format!("no se ha guardado {}: {e}", name(&r)))?;
+                        ooxml::save_atomic(&r, &pdf).map_err(|e| trf!("no se ha guardado {}: {}", name(&r), e))?;
                     }
                     advance(total);
                     Ok(Done::Folder(dir, total))

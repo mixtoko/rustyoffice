@@ -13,6 +13,7 @@ mod clipboard;
 mod clip;
 mod text_field;
 mod component;
+mod embedded;
 mod encrypted;
 mod file_link;
 mod formats;
@@ -270,11 +271,12 @@ fn help() -> &'static str {
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
-/// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
+/// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
-/// saves the window as it is now, and `V:FILE` the slide show's own window, as with a second screen.
+/// saves the window as it is now, `h:FILE` leaves in the clipboard a web page as a browser would
+/// (its plain text, in the same name with `.txt`), and `V:FILE` the slide show's own window, as with a second screen.
 fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>) -> Option<ui::WindowCommand>) {
     use ui::{Mods, Key, WindowCommand};
     let n = Mods::default();
@@ -340,6 +342,12 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             }
             ("P" | "V", _) => {
                 paint(app, Some((v, k.trim() == "V")));
+                None
+            }
+            ("h", _) => {
+                let text = std::fs::read_to_string(PathBuf::from(v).with_extension("txt")).unwrap_or_default();
+                let page = clip::Ready(clip::HTML, Arc::new(std::fs::read(v).unwrap_or_default()));
+                clipboard = clip::Memory(Some(clip::Offer::new(text, Some(Arc::new(page)))));
                 None
             }
             ("s", Some((x, y))) => {
@@ -569,7 +577,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         }
         let mut px = vec![0u32; w * h];
         l.paint(&mut px, w, h, e);
-        say!("lanzador listo en {:.1?}", t.elapsed());
+        say!("launcher ready in {:.1?}", t.elapsed());
         if let Some(g) = op("--script") {
             script(&mut l, g, &mut |l, _| {
                 l.paint(&mut px, w, h, e);
@@ -654,9 +662,9 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     }
     let t = std::time::Instant::now() - t1;
     app.paint(&mut px, w, h, e);
-    say!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
+    say!("drawing {t1:.1?}, again {:.1?}", t.elapsed() - t1);
     if let Some(s) = app.spelling_report() {
-        say!("ortografía: {s}");
+        say!("spelling: {s}");
     }
     if let Some(p) = app.tabs.first() {
         match &p.view {
@@ -719,10 +727,11 @@ fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<()
     if matches!(paper, instance::Paper::Client) {
         return Ok(());
     }
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         if let Some(d) = libreoffice::cache() {
             libreoffice::clear(&d)
         }
+        embedded::clear(c);
     });
     window::component(c, v, saved_theme(), start, socket, |em| listen(paper, em))
 }

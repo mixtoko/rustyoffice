@@ -11,7 +11,8 @@ regional overlay of `pt.tsv`: it only holds the lines that differ, so it is
 never short of keys. The help of the spreadsheet functions
 (crates/spreadsheet/src/help/<lang>.txt) is checked against the catalogue too:
 functions without help or with other arguments. So is the guide of F1
-(crates/app/i18n/guide/<lang>.txt): the same sentences, with the same gaps.
+(crates/app/i18n/guide/<lang>.txt): the same sentences, with the same gaps; and
+the texts of the templates (crates/app/i18n/templates/<lang>.txt).
 
 Usage:
   tools/i18n_extract.py            missing entries, ready to paste into en.tsv,
@@ -34,8 +35,9 @@ IGNORAR = os.path.join(RAIZ, 'crates/app/i18n/ignorar.txt')
 FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
 OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs', 'crates/presentation/src/anim/presets.rs',
-         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs',
-         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs', 'crates/presentation/src/designs.rs']
+         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/line_names.rs', 'crates/presentation/src/edit/sounds.rs',
+         'crates/presentation/src/edit/animations.rs', 'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs',
+         'crates/presentation/src/designs.rs', 'crates/presentation/src/edit/stroke.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}
@@ -44,11 +46,13 @@ NO_UI = {'println', 'eprintln', 'print', 'eprint', 'panic', 'assert', 'assert_eq
          'debug_assert_eq', 'debug_assert_ne', 'unreachable', 'todo', 'unimplemented', 'include_str', 'include_bytes',
          'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg', 'say', 'say_raw'}
 SI_UI = {'tr', 'trf'}
+# What the other crates write into documents in the language of the interface (`ooxml::word`).
+PALABRAS = {'word', 'numbered'}
 # Warnings and errors the other crates write in Spanish: `lang::message` translates them.
 DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
 # `signatures` only writes developer errors: the app says what failed in its own words.
 SIN_MENSAJES = ('app', 'fuzz', 'testdir', 'interop', 'signatures')
-FRASE = re.compile(r'[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para)\b')
+FRASE = re.compile(r'(?i:[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para|son|ese|esa|esta|sin|tiene|tienen|falta|escribe|por)\b)')
 
 # Key combinations: `lang::shortcut` translates them key by key (`tecla::Mayús`).
 ATAJO = re.compile(r'((Ctrl|Mayús|Alt)\+)+\S+')
@@ -162,6 +166,9 @@ def parece_ui(s):
     t = s.strip()
     if len(t) < 2 or ATAJO.fullmatch(t) or not ESPANOL.search(t):
         return False
+    # A sentence about formulas (a value or =$A$1), not markup.
+    if len(FRASE.findall(t)) > 1 and ' ' in t and not re.search(r'</|/>|="|[\\|]', t) or re.fullmatch(r'\w+ \(Alt\+=\)', t):
+        return True
     # ' > ' is a menu path (File > Save), not markup.
     if any(x in t.replace(' > ', ' ') for x in ('<', '>', '\\', '{', '}', '::', '=', '_', '#', '@')):
         return False
@@ -201,6 +208,15 @@ def rs_de(rutas):
                     yield ruta
 
 
+# Names that go through a function or a table before `word`.
+NOMBRES = [('crates/presentation/src/template.rs', r'\b(?:ph|foot)\(\d, "([^"]+)"|=> "([^"]+)"|\("([A-ZÁ][^"]+)", "\w+"\)'),
+           ('crates/odf/src/slides/write_pptx.rs', r'\("\w+", "([A-ZÁ][^"]+)"\)')]
+# Lists of choices with words in lower case, which would pass for identifiers: only the first
+# text of each pair is seen.
+_PARES = r'const (?:OPERATORS|TEXTS|PERIODS|DUPLICATES|ENDS|EMPTY|SPECIAL_CHARS)\b[^=]*=(.*?)\n?\];'
+MINUSCULAS = [('crates/app/src/ui/dialog/conditional.rs', _PARES), ('crates/app/src/ui/dialog/validation.rs', _PARES), ('crates/app/src/ui/writer.rs', _PARES)]
+
+
 def extraer():
     """Returns (ui strings → first place, format templates → first place)."""
     ui, plantillas = {}, {}
@@ -220,6 +236,19 @@ def extraer():
                 continue
             if nombre == 'tr' or parece_ui(s):
                 ui.setdefault(s, rel)
+    for rel, patron in NOMBRES:
+        for grupos in re.findall(patron, open(os.path.join(RAIZ, rel), encoding='utf-8').read()):
+            ui.setdefault(''.join(grupos) if isinstance(grupos, tuple) else grupos, rel)
+    for rel, tabla in MINUSCULAS:
+        for bloque in re.findall(tabla, open(os.path.join(RAIZ, rel), encoding='utf-8').read(), re.S):
+            for s in re.findall(r"""(?:\(|\[|', )"([^"]+)\"""", bloque):
+                ui.setdefault(s, rel)
+    for ruta in rs_de(['crates']):
+        rel = os.path.relpath(ruta, RAIZ)
+        if not rel.startswith(('crates/app/', 'crates/fuzz/')):
+            for s, ctx, _ in literales(open(ruta, encoding='utf-8').read()):
+                if ctx in PALABRAS and (s[:1] == '(' or s[:1].isupper() and not s.isupper()):
+                    ui.setdefault(s, rel)
     return ui, plantillas
 
 
@@ -237,7 +266,7 @@ def extraer_motores():
             if rel in fuera:
                 continue
             for s, ctx, _ in literales(open(ruta, encoding='utf-8').read()):
-                if ' ' not in s.strip() or ctx.rstrip('!') in NO_UI or not FRASE.search(s) or re.search(r'[<=|\n]', s):
+                if ' ' not in s.strip() or ctx.rstrip('!') in NO_UI or not FRASE.search(s) or re.search(r'^#|[<=|\n]', s):
                     continue
                 r.setdefault(re.sub(r'\{[^{}]*\}', '{}', s), 'crates/' + rel)
     return r
@@ -376,6 +405,34 @@ def revisar_guia():
     return mal, len(codigos)
 
 
+# The texts of the built-in templates: es.txt says how they are written.
+DIR_PLANTILLAS = os.path.join(DIR_TABLAS, 'templates')
+
+
+def revisar_plantillas():
+    """Problems of the texts of the templates: list of (language, section, problem)."""
+    def secciones(codigo):
+        r, actual = {}, None
+        for l in open(os.path.join(DIR_PLANTILLAS, codigo + '.txt'), encoding='utf-8').read().splitlines():
+            if l.startswith('='):
+                actual = r.setdefault(l[1:], [])
+            elif l and not l.startswith('#'):
+                actual.append(l)
+        return r
+    es, mal = secciones('es'), []
+    codigos = sorted(f[:-4] for f in os.listdir(DIR_PLANTILLAS) if f.endswith('.txt') and f != 'es.txt')
+    for codigo in codigos:
+        otra = secciones(codigo)
+        for nombre, lineas in es.items():
+            if nombre not in otra:
+                # Only where that tax is known.
+                if nombre != 'withholding':
+                    mal.append((codigo, nombre, 'missing'))
+            elif nombre != 'letter' and len(otra[nombre]) != len(lineas):
+                mal.append((codigo, nombre, f'{len(otra[nombre])} lines instead of {len(lineas)}'))
+    return mal, len(codigos)
+
+
 def main():
     ui, plantillas = extraer()
     tabla, ignorar = leer_tabla(), leer_ignorar()
@@ -396,16 +453,16 @@ def main():
                 print(f'{es}\t{en}')
         return
     todas = '--todas' in sys.argv
+    motores = leer_tabla(os.path.join(DIR_MOTORES, 'en.tsv'))
     faltan = 0
     for s, r in sorted(ui.items(), key=lambda x: (x[1], x[0])):
-        if not todas and (s in tabla or s in ignorar):
+        if not todas and (s in tabla or s in motores or s in ignorar):
             continue
         faltan += 1
         print(f'{s.replace(chr(10), "\\n")}\t\t# {r}')
     print(f'# {faltan} {"strings" if todas else "missing"}; {len(tabla)} in en.tsv, {len(ignorar)} ignored', file=sys.stderr)
     if todas:
         return
-    motores = leer_tabla(os.path.join(DIR_MOTORES, 'en.tsv'))
     n = 0
     for s, r in sorted(extraer_motores().items(), key=lambda x: (x[1], x[0])):
         if s not in motores and s not in tabla and s not in ignorar:
@@ -426,6 +483,10 @@ def main():
     for codigo, es, problema in mal:
         print(f'guide/{codigo}\t{es}\t# {problema}')
     print(f'# guide: {len(mal)} problems; {n} languages', file=sys.stderr)
+    mal, n = revisar_plantillas()
+    for codigo, nombre, problema in mal:
+        print(f'templates/{codigo}\t{nombre}\t# {problema}')
+    print(f'# templates: {len(mal)} problems; {n} languages', file=sys.stderr)
     claves_en = {es for es, _, _ in lineas_tabla(TABLA)}
     for codigo, ruta in otros_idiomas():
         mal = revisar_idioma(codigo, ruta, claves_en)

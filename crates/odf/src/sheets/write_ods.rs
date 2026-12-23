@@ -705,11 +705,14 @@ impl Xlsx {
         for h in &n.children {
             match &*h.name {
                 "t" => {
-                    t.push_str(&h.text);
-                    runs.push((h.text.clone(), None));
+                    let mut x = h.text.clone();
+                    ooxml::unescape(&mut x);
+                    t.push_str(&x);
+                    runs.push((x, None));
                 }
                 "r" => {
-                    let x = h.child("t").map(|x| x.text.clone()).unwrap_or_default();
+                    let mut x = h.child("t").map(|x| x.text.clone()).unwrap_or_default();
+                    ooxml::unescape(&mut x);
                     t.push_str(&x);
                     let style = h.child("rPr").map(|p| {
                         format = true;
@@ -874,6 +877,9 @@ impl Xlsx {
                 Some(r @ 91..=180) => c.push_str(&format!(" style:rotation-angle=\"{}\"", 360 - (r - 90))),
                 _ => {}
             }
+            if a.attr("upright").or(a.attr("ro:upright")).is_some() {
+                c.push_str(" style:rotation-align=\"none\"");
+            }
         }
         if let Some(x) = protect {
             let locked = !matches!(x.attr("locked"), Some("0" | "false"));
@@ -1024,6 +1030,7 @@ impl Xlsx {
                         t.push_str(&x.text);
                     }
                 });
+                ooxml::unescape(&mut t);
                 let author = c.num::<usize>("authorId").and_then(|i| authors.get(i)).cloned().unwrap_or_default();
                 d.comments.insert(p, (author, t));
             }
@@ -1346,7 +1353,7 @@ impl Xlsx {
             .unwrap_or(0)
             .min(MAX_ROWS);
         // The rest of the rows, when they are not as those of other sheets.
-        let close_deco = if e.default_row.is_some() || e.default_hidden { MAX_ROWS } else { close_deco };
+        let close_deco = if e.default_row.is_some() || e.default_hidden || !e.styled_cols.is_empty() { MAX_ROWS } else { close_deco };
         if close_deco > next {
             self.gaps(&mut t, &mut e, next, close_deco, &styled_cols);
         }
@@ -1366,7 +1373,11 @@ impl Xlsx {
         }
         t.push_str("</table:table>");
         if let Some(e) = w.child("scenarios") {
-            t.push_str(&super::scenarios::odf(e, name, &mut self.table_names));
+            let tables = super::scenarios::odf(e, name, &mut self.table_names);
+            if !tables.is_empty() && !self.auto.contains("\"ta_scenario\"") {
+                self.auto.push_str("<style:style style:name=\"ta_scenario\" style:family=\"table\"><style:table-properties table:display=\"false\"/></style:style>");
+            }
+            t.push_str(&tables);
         }
         if self.tables.is_empty() {
             self.tables = t;
@@ -1526,7 +1537,12 @@ impl Xlsx {
                                 while p2 > 0 {
                                     match l.next()? {
                                         Ev::Open => match l.name() {
-                                            b"v" => c.v = l.text_until_end()?,
+                                            b"v" => {
+                                                c.v = l.text_until_end()?;
+                                                if c.t == b'r' {
+                                                    ooxml::unescape(&mut c.v);
+                                                }
+                                            }
                                             b"f" => {
                                                 let kind = l.attr_bool(b"t").map(|t| t.to_vec());
                                                 let si = l.attr_num::<u32>("si");
@@ -1757,6 +1773,10 @@ impl Xlsx {
             }
             if e.row_style.is_some() {
                 end = end.min(MAX_COLS);
+            }
+            if end == u32::MAX {
+                // An empty cell takes the format of its column only if it is there.
+                end = e.styled_cols.iter().map(|x| x.1.min(MAX_COLS)).max().filter(|x| *x > col).unwrap_or(end);
             }
             if end == u32::MAX || col >= MAX_COLS {
                 break;
@@ -2284,6 +2304,13 @@ impl Xlsx {
                 }
                 _ => continue,
             };
+            let ((x, y), (w, h), end) = match turn_of(a) {
+                // Excel says the cells of what lies on its side as if it had been turned a quarter. And
+                // where it ends is not said: LibreOffice fits the rows again, and would deform it.
+                Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !as_it_is(a, w - h) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
+                Some(_) => ((x, y), (w, h), None),
+                None => ((x, y), (w, h), end),
+            };
             // What a group or a SmartArt has, one by one.
             let anchored = |n: Node| {
                 let mut a = Node::default();
@@ -2304,9 +2331,10 @@ impl Xlsx {
                 None
             };
             let rels = own.as_ref().unwrap_or(&rels);
-            if several.is_some() {
-                self.warning("Los grupos de formas se guardan en ODS como formas sueltas.");
+            if several.is_some() && a.child("grpSp").is_none() {
+                self.warning("Los diagramas SmartArt se guardan en ODS como grupos de formas.");
             }
+            let mut together = several.is_some().then(String::new);
             let pieces: Vec<(Option<[f32; 4]>, Node)> = match several {
                 Some(v) => v.into_iter().map(|(p, n)| (Some(p), anchored(n))).collect(),
                 None => vec![(None, a.clone())],
@@ -2336,7 +2364,7 @@ impl Xlsx {
                     let ranges = if c.ranges.is_empty() { String::new() } else { format!(" draw:notify-on-update-of-ranges=\"{}\"", escaped(&c.ranges.join(" "))) };
                     let x = format!("<draw:object{ranges} xlink:href=\"./{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
                     self.charts.push((name, c.xml));
-                    (x, "Gráfico")
+                    (x, ooxml::word("Gráfico"))
                 } else if let Some(pic) = a.find("pic") {
                     let blip = pic.find("blip");
                     let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && *self.vectors.entry(r.target.to_ascii_lowercase()).or_insert_with(|| q.part(&r.target).is_ok_and(|b| render::svg::readable(&b))));
@@ -2365,16 +2393,17 @@ impl Xlsx {
                         style = format!("grPicture{}", self.placed);
                         self.auto.push_str(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"{seen}/></style:style>"));
                     }
-                    (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), "Imagen")
+                    (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), ooxml::word("Imagen"))
                 } else if let Some(shape) = a.child("sp").or(a.child("cxnSp")) {
                     self.shapes += 1;
                     let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
                     let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes });
                     self.auto.push_str(&styles);
-                    match cell {
-                        Some(c) => frames.entry(c).or_default().push_str(&xml),
-                        None => o.push_str(&xml),
+                    match (&mut together, cell) {
+                        (Some(g), _) => g.push_str(&xml),
+                        (None, Some(c)) => frames.entry(c).or_default().push_str(&xml),
+                        _ => o.push_str(&xml),
                     }
                     continue;
                 } else {
@@ -2393,9 +2422,21 @@ impl Xlsx {
                     cm(x),
                     cm(y)
                 );
+                match (&mut together, cell) {
+                    (Some(g), _) => g.push_str(&frame),
+                    (None, Some(c)) => frames.entry(c).or_default().push_str(&frame),
+                    _ => o.push_str(&frame),
+                }
+            }
+            if let Some(inside) = together.filter(|g| !g.is_empty()) {
+                let who = |k: &str| a.child("grpSp").and_then(|g| g.child("nvGrpSpPr")?.child("cNvPr")?.attr(k)).filter(|v| !v.is_empty());
+                let name = who("name").unwrap_or("");
+                let description = who("descr").map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
+                let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
+                let g = format!("<draw:g draw:z-index=\"{}\" draw:name=\"{}\"{end}>{description}{inside}</draw:g>", self.placed + self.charts.len() + self.shapes, escaped(name));
                 match cell {
-                    Some(c) => frames.entry(c).or_default().push_str(&frame),
-                    None => o.push_str(&frame),
+                    Some(c) => frames.entry(c).or_default().push_str(&g),
+                    None => o.push_str(&g),
                 }
             }
         }
@@ -2409,16 +2450,9 @@ impl Xlsx {
         let (left, right, up, bottom, header, footer) = (inches("left", 0.7), inches("right", 0.7), inches("top", 0.75), inches("bottom", 0.75), inches("header", 0.3), inches("footer", 0.3));
         let texts = super::header_footer::Texts::read(w.child("headerFooter"));
         let p = w.child("pageSetup");
-        let (an, al) = match p.and_then(|p| p.num::<u32>("paperSize")) {
-            Some(1 | 2) => (612., 792.),
-            Some(5) => (612., 1008.),
-            Some(8) => (841.9, 1190.6),
-            Some(11) => (419.5, 595.3),
-            Some(13) => (515.9, 728.5),
-            _ => (595.3, 841.9),
-        };
-        let landscape = p.and_then(|p| p.attr("orientation")) == Some("landscape");
-        let (an, al) = if landscape { (al, an) } else { (an, al) };
+        let (an, al) = ooxml::paper::of_sheet(|k| p.and_then(|p| p.attr(k)));
+        let landscape = an > al;
+        let (an, al) = (an as f64, al as f64);
         let mut props = format!(
             "fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"",
             cm(an),
@@ -2655,7 +2689,7 @@ impl Xlsx {
             manifest.push_str(&crate::chart::manifest(n));
         }
         manifest.push_str("</manifest:manifest>");
-        let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice</meta:generator>{}</office:meta></office:document-meta>", self.data.odf());
+        let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice/{}</meta:generator>{}</office:meta></office:document-meta>", env!("CARGO_PKG_VERSION"), self.data.odf());
 
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(tables.len() / 6 + (1 << 16))));
         let bad = |e: &dyn std::fmt::Display| format!("No se pudo crear el ODS: {e}");
@@ -2681,6 +2715,8 @@ impl Xlsx {
             z.write_all(b).map_err(|e| bad(&e))?;
         }
         let bytes = z.finish().map_err(|e| bad(&e))?.into_inner();
+        #[cfg(test)]
+        testdir::package::check("the workbook", &bytes);
         Ok(Converted { bytes, warnings: self.warnings })
     }
 }
@@ -2711,6 +2747,20 @@ fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f
         done = end;
     }
     x + (c.saturating_sub(done)) as f64 * default
+}
+/// Whether the cells of a shape are those of before turning it, as our versions before 0.5.1 said
+/// them: then they are wide when it is wide. `wider` is how much wider than tall they are.
+fn as_it_is(a: &Node, wider: f64) -> bool {
+    let size = || {
+        let e = a.child("sp").or(a.child("cxnSp"))?.child("spPr")?.child("xfrm")?.child("ext")?;
+        Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)
+    };
+    size().is_some_and(|d| d * wider > 0.)
+}
+/// How much a shape of a drawing is turned, in degrees, if it is.
+fn turn_of(a: &Node) -> Option<f64> {
+    let x = a.child("sp").or(a.child("cxnSp"))?;
+    Some(x.child("spPr")?.child("xfrm")?.num::<f64>("rot")? / 60_000.).filter(|r| r.is_finite() && *r != 0.)
 }
 /// Rows with a height of their own, to know where what floats falls.
 struct RowHeights {

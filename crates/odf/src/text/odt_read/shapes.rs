@@ -79,7 +79,7 @@ fn styles(root: Option<&E>, name: &str) -> El {
     }
     r
 }
-fn copy(e: &E) -> El {
+pub(super) fn copy(e: &E) -> El {
     El { n: e.n.as_str().into(), a: e.a.iter().map(|(k, v)| (k.as_str().into(), v.clone())).collect(), h: e.h.iter().map(|h| match h { H::E(c) => Node::E(copy(c)), H::T(t) => Node::T(t.clone()) }).collect() }
 }
 
@@ -131,6 +131,12 @@ impl<'a> Reader<'a> {
         let find_root = |n: &str| self.roots_s.iter().find(|r| r.is(n)).copied();
         let mut content = root(self.auto_c, None);
         let mut common = root(find_root("office:automatic-styles"), find_root("office:styles"));
+        if let Some(Node::E(of_pages)) = common.h.last_mut() {
+            for (e, job) in self.page_fill_jobs(tops.len(), of_pages) {
+                tops.push(e);
+                jobs.push((job, true));
+            }
+        }
         // The pictures of a flat ODT are in the XML: they are taken out to a package.
         let package;
         let bytes: &[u8] = match self.bytes {
@@ -175,20 +181,25 @@ impl<'a> Reader<'a> {
         self.shapes = Some(found);
     }
 
-    /// The shape of an element, with its text and its place.
-    pub(super) fn figure(&mut self, e: &'a E) -> Option<Ins> {
+    /// What was read for an element, with the pictures of the document.
+    pub(super) fn shape_of(&mut self, e: &'a E) -> Option<Shape> {
         if self.shapes.is_none() {
             self.read_shapes();
         }
         let all = self.shapes.get_or_insert_default();
         // The same element may come twice: in a deletion, or in the header of several pages.
-        let Some(mut shape) = all.by_element.get(&(e as *const E)).cloned() else {
+        let mut shape = all.by_element.get(&(e as *const E)).cloned()?;
+        remap(&mut shape, &|i| all.media.get(i).copied().unwrap_or(usize::MAX));
+        Some(shape)
+    }
+
+    /// The shape of an element, with its text and its place.
+    pub(super) fn figure(&mut self, e: &'a E) -> Option<Ins> {
+        let Some(mut shape) = self.shape_of(e) else {
             self.doc.warn("Alguna forma de dibujo no se ve.");
             return None;
         };
-        let media = std::mem::take(&mut all.media);
-        remap(&mut shape, &|i| media.get(i).copied().unwrap_or(usize::MAX));
-        let elements = std::mem::take(&mut all.elements);
+        let elements = std::mem::take(&mut self.shapes.get_or_insert_default().elements);
         let mut with_text = vec![];
         each(&mut shape, &mut |f| {
             if let Some(i) = f.id.take().filter(|_| f.text.is_some()) {
@@ -206,7 +217,7 @@ impl<'a> Reader<'a> {
             }
         });
         if let Some(s) = &mut self.shapes {
-            (s.media, s.elements) = (media, elements);
+            s.elements = elements;
         }
         let texts = with_text.into_iter().map(|(i, e)| (i, self.shape_text(e))).collect();
         let mut anchor = self.anchor_of(e);

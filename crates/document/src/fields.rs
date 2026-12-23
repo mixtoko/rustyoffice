@@ -45,14 +45,19 @@ impl StyleRef {
             return None;
         }
         let style = plain_name(name);
-        // Word writes the name of the style in its own language.
-        let level = ["", "heading", "título", "titulo", "titre", "überschrift", "titolo", "kop", "rubrik"].iter().find_map(|p| style.strip_prefix(p)?.parse::<u8>().ok());
-        Some(StyleRef { level: level.filter(|n| (1..=9).contains(n)).unwrap_or(0), style, last: rest.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\l")) })
+        Some(StyleRef { level: heading_level(name).unwrap_or(0), style, last: rest.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\l")) })
     }
     /// Whether a paragraph with this style and outline level, from 0, is one of them.
     pub fn is(&self, style: &str, outline: Option<u8>) -> bool {
         self.level > 0 && outline == Some(self.level - 1) || plain_name(style) == self.style
     }
+}
+/// The heading level a style name says, from 1.
+pub(crate) fn heading_level(name: &str) -> Option<u8> {
+    let style = plain_name(name);
+    // Word writes the name of the style in its own language.
+    let n = ["", "heading", "título", "titulo", "titre", "überschrift", "titolo", "kop", "rubrik"].iter().find_map(|p| style.strip_prefix(p)?.parse::<u8>().ok());
+    n.filter(|n| (1..=9).contains(n))
 }
 fn plain_name(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).take(200).collect()
@@ -142,7 +147,7 @@ pub fn parse(instr: &str) -> Option<LiveField> {
         let i = t.find("\\@")?;
         let r = t[i + 2..].trim_start();
         let p = if let Some(q) = r.strip_prefix('"') { q.split('"').next()? } else { r.split_whitespace().next()? };
-        Some(p.chars().take(100).collect::<String>())
+        Some(ooxml::word_fields::date_picture(&p.chars().take(100).collect::<String>()))
     };
     Some(match name.as_str() {
         "DATE" => LiveField::Date { picture: picture(), time: false },
@@ -406,6 +411,13 @@ mod tests {
         assert_eq!(parse("PAGE"), None);
         assert_eq!(parse("SAVEDATE"), None);
         assert_eq!(case_of("TITLE \\* Upper \\* MERGEFORMAT"), Some('U'));
+    }
+    #[test]
+    fn an_escaped_letter_of_a_date_is_only_itself() {
+        let of = |t: &str| if let Some(LiveField::Date { picture: Some(p), .. }) = parse(t) { format_date(0, &p, "es-ES") } else { panic!() };
+        // LibreOffice writes the bars so.
+        assert_eq!(of(r#" DATE \@"dd\/MM\/yyyy" "#), "01/01/1970");
+        assert_eq!(of(r#"DATE \@ "yyyy\d\\M\""#), r"1970d\1");
     }
     #[test]
     fn dates() {

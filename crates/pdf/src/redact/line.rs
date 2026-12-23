@@ -2,6 +2,7 @@
 //! letters set apart or closer, add up to its width: with them anybody could work out how wide
 //! what was covered is. So every stretch of what is left starts at a whole point, and goes on with
 //! the spaces and the letters as the font has them.
+use ooxml::light_sort::LightSort as _;
 use super::letters::{turn, Place};
 use super::{letters, Area, Doubt};
 use layout::PageLink;
@@ -137,7 +138,7 @@ fn lines(o: &[Command], areas: &[Area], cancel: &AtomicBool) -> Vec<Line> {
             }
         }
     }
-    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.3.cmp(&b.3)));
+    v.light_sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.3.cmp(&b.3)));
     let mut o: Vec<Line> = vec![];
     for (rotation, height, size, i) in v {
         // Also what is raised or lowered on it; but a big text next to several lines is not of them all.
@@ -168,7 +169,7 @@ impl Hidden {
         [k.checked_sub(1), Some(k)].into_iter().flatten().find(|k| self.0.get(*k).is_some_and(|h| h.0 <= m && m <= h.1 || a < middle(h) && middle(h) < b))
     }
     pub fn new(mut v: Vec<(f32, f32)>) -> Self {
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut o: Vec<(f32, f32)> = vec![];
         for h in v {
             match o.last_mut() {
@@ -202,7 +203,7 @@ fn middle(h: &(f32, f32)) -> f32 {
 struct Near(Vec<(f32, usize)>);
 impl Near {
     fn new(mut v: Vec<(f32, usize)>) -> Self {
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         Near(v)
     }
     /// What is near a line, in the order it is drawn. Nothing when there is no more `left` to look at.
@@ -348,7 +349,7 @@ impl Settling<'_> {
                 }
             }
         }
-        v.sort_by(|a, b| a.was.0.total_cmp(&b.was.0).then(a.at.cmp(&b.at)));
+        v.light_sort_by(|a, b| a.was.0.total_cmp(&b.was.0).then(a.at.cmp(&b.at)));
         for i in &mut v {
             // By its own height: one that is higher or smaller than the rest may be out of its way.
             let own = |x: &f32, y: &f32| near.iter().any(|a| letters::on_line(**a, (*x, *y), i.size, l.rotation));

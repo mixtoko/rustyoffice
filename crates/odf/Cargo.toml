@@ -18,5 +18,6 @@ equations.workspace=true
 testdir.workspace=true
 presentation.workspace=true
 document.workspace=true
+layout.workspace=true
 spreadsheet.workspace=true
 image={version="0.25",default-features=false}

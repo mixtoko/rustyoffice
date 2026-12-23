@@ -136,9 +136,46 @@ fn several_shapes_are_sized_and_turned_together() {
 }
 
 #[test]
+fn a_dimension_line_and_the_finish_of_a_line() {
+    use crate::ui::dialog::Act;
+    use crate::ui::impress::stroke::DrawCmd as T;
+    use ooxml::drawing_scale::{MeasurePlace, Unit};
+    let mut b = drawing();
+    let run = |b: &mut Bench, c: T| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(c))));
+    run(&mut b, T::MeasureTool);
+    drag_with(&mut b, (100., 300.), (300., 300.), Mods::default());
+    let id = vd(&mut b).sel[0];
+    run(&mut b, T::MeasureDialog);
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(14, "1");
+    b.app.dialog_action(Act::Choose(10, 0));
+    b.app.dialog_action(Act::Choose(12, 1));
+    b.app.dialog_action(Act::Choose(13, 2));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let m = shape(&mut b, id).measure.unwrap();
+    assert_eq!((m.decimals, m.unit, m.place, m.show_unit), (0, Some(Unit::Mm), MeasurePlace::Below, true));
+    // It is taken where it is seen, not over what it measures.
+    let f = shape(&mut b, id);
+    assert!(crate::ui::impress::mouse::over(&f, 200., 300. - 28.3, 3.) && !crate::ui::impress::mouse::over(&f, 200., 300., 3.));
+    b.key(Key::Char('z'), true);
+    assert_eq!(shape(&mut b, id).measure, Some(Default::default()));
+    // Of the line itself: its ends, its corners and a smaller head.
+    vd(&mut b).sel = vec![id];
+    run(&mut b, T::LineDialog);
+    b.paint();
+    b.app.dialog_action(Act::Choose(18, 0));
+    b.app.dialog_action(Act::Choose(19, 1));
+    b.app.dialog_action(Act::Choose(20, 1));
+    b.app.dialog_action(Act::Accept);
+    let x = slide(&mut b);
+    assert!(x.contains(" cap=\"rnd\"") && x.contains("<a:round/>") && x.contains("<a:tailEnd type=\"triangle\" w=\"sm\" len=\"sm\"/>") && x.contains("<a:headEnd type=\"triangle\" w=\"lg\" len=\"lg\"/>"), "{x}");
+}
+
+#[test]
 fn line_and_area_dialogs() {
     use crate::ui::dialog::Act;
-    use presentation::{FillLook, LineLook};
+    use presentation::{FillLook, Gradient, LineLook, Spread};
     use crate::ui::impress::stroke::DrawCmd as T;
     let mut b = drawing();
     let run = |b: &mut Bench, c: T| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(c))));
@@ -168,14 +205,64 @@ fn line_and_area_dialogs() {
     vd(&mut b).sel = vec![r];
     run(&mut b, T::AreaDialog);
     b.app.dialog_action(Act::Choose(20, 2));
-    b.app.dialog_action(Act::Color(11, Some(0x112233)));
-    b.app.dialog_action(Act::Color(21, Some(0x445566)));
+    b.app.dialog_action(Act::Color(40, Some(0x112233)));
+    b.app.dialog_action(Act::Color(41, Some(0x445566)));
+    b.paint();
     b.app.dialog.as_mut().unwrap().set(23, "mucho");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_some());
     b.app.dialog.as_mut().unwrap().set(23, "30");
     b.app.dialog_action(Act::Accept);
-    assert_eq!(shape(&mut b, r).look.fill, FillLook::Gradient { from: 0x112233, to: 0x445566, angle: 30., radial: false });
+    assert_eq!(shape(&mut b, r).look.fill, FillLook::Gradient(Gradient { angle: 30., ..Gradient::two(0x112233, 0x445566) }));
+    // A third colour in the middle, seen through, moved; and from a corner.
+    run(&mut b, T::AreaDialog);
+    b.app.dialog_action(Act::Button(29));
+    b.app.dialog_action(Act::Color(41, Some(0xFFFFFF)));
+    b.app.dialog_action(Act::Choose(22, 3));
+    b.paint();
+    for (id, s) in [(51, "25"), (61, "50"), (27, "0"), (28, "100")] {
+        b.app.dialog.as_mut().unwrap().set(id, s);
+    }
+    b.app.dialog_action(Act::Accept);
+    let FillLook::Gradient(g) = shape(&mut b, r).look.fill else { panic!() };
+    assert_eq!((g.spread, g.focus, &g.stops[..]), (Spread::Rectangular, [0., 1., 0., 1.], &[(0., 0x112233, 1.), (0.25, 0xFFFFFF, 0.5), (1., 0x445566, 1.)][..]));
+    // Points of two colours, and back to the gradient, which is still there to be edited.
+    run(&mut b, T::AreaDialog);
+    b.app.dialog_action(Act::Button(71));
+    assert!(b.app.dialog.as_ref().unwrap().text(51) == "100");
+    b.app.dialog_action(Act::Choose(20, 4));
+    b.app.dialog_action(Act::Choose(30, 13));
+    b.app.dialog_action(Act::Color(26, Some(0x00FF00)));
+    b.paint();
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(shape(&mut b, r).look.fill, FillLook::Pattern { prst: "lgCheck", front: 0x4472C4, back: 0x00FF00 });
+    // A picture, chosen from the dialog, in tiles.
+    let d = testdir::TempDir::new("area-picture");
+    std::fs::create_dir_all(&d).unwrap();
+    let file = d.join("dots.png");
+    std::fs::write(&file, render::image_write::png_with(&[200; 48], 4, 4, image::ExtendedColorType::Rgb8, image::codecs::png::CompressionType::Fast, image::codecs::png::FilterType::NoFilter).unwrap()).unwrap();
+    run(&mut b, T::AreaDialog);
+    b.app.dialog_action(Act::Choose(20, 5));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+    b.app.dialog_action(Act::Button(34));
+    let Some(WindowCommand::Image(tab)) = b.app.ask_sound() else { panic!("asks for a picture") };
+    assert!(b.app.ask_sound().is_none());
+    b.app.slides_image(tab, file.clone());
+    b.app.dialog_action(Act::Choose(31, 2));
+    b.app.dialog.as_mut().unwrap().set(32, "150");
+    b.paint();
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let place = |b: &mut Bench| vd(b).editor.as_mut().unwrap().picture_place(0, r);
+    assert_eq!(place(&mut b), Some(presentation::edit::PicturePlace::Tiled { size: 150., corner: 0 }));
+    run(&mut b, T::AreaDialog);
+    b.app.dialog_action(Act::Choose(31, 1));
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(place(&mut b), Some(presentation::edit::PicturePlace::Covering));
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    assert!(place(&mut b).is_none());
     // Opened and accepted without touching anything: nothing to undo.
     let s = slide(&mut b);
     run(&mut b, T::AreaDialog);

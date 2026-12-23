@@ -789,6 +789,7 @@ Seleccionar todo	Select All
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	If you sort only the selection, its rows will no longer match the rest.
 Solo la selección	Current selection only
 Tachado	Strikethrough
+Promedio: {}    Recuento: {}	Average: {}    Count: {}
 Promedio: {}    Recuento: {}    Suma: {}	Average: {}    Count: {}    Sum: {}
 Recuento: {}	Count: {}
 # Printing
@@ -796,6 +797,8 @@ CUPS no contesta	CUPS does not answer
 CUPS no está instalado	CUPS is not installed
 Carta	Letter
 Oficio	Legal
+Sobre DL	DL Envelope
+Sobre C5	C5 Envelope
 error desconocido	unknown error
  (solo las primeras 20000 páginas)	 (only the first 20000 pages)
  (predeterminada)	 (default)
@@ -2163,7 +2166,6 @@ Opciones de separación silábica	Hyphenation Options
 Zona de separación (cm)	Hyphenation zone (cm)
 Opciones de separación silábica…	Hyphenation Options…
 Actualizar fórmulas	Update Formulas
-Ancho (cm; vacío: automático)	Width (cm; empty: automatic)
 Dividir tabla	Split Table
 Formato del número	Number format
 Fórmula…	Formula…
@@ -2172,7 +2174,6 @@ Permitir que las filas se partan entre páginas	Allow rows to break across pages
 Pon el cursor en una celda de una tabla	Put the cursor in a table cell
 Propiedades de la tabla	Table Properties
 Propiedades de la tabla…	Table Properties…
-Repetir la primera fila en cada página	Repeat the first row on each page
 Sangría desde la izquierda (cm)	Indent from the left (cm)
 Unir con la tabla siguiente	Join with the Next Table
 Sencilla	Simple
@@ -2187,7 +2188,6 @@ Margen	Margin
 Solo antes (a la izquierda)	Only before (on the left)
 Solo después (a la derecha)	Only after (on the right)
 Vertical: desde	Vertical: from
-Posición…	Position…
 Al hacer clic en {}	On click of {}
 Como un objeto	As one object
 Con la secuencia de clics	With the click sequence
@@ -4270,6 +4270,138 @@ Modo quiosco	Kiosk mode
 Vuelve al principio sin uso (s)	Restarts when idle (s)
 escribe un tiempo entre 1 y {} segundos	enter a time between 1 and {} seconds
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In kiosk mode, clicks and keys do not change the slide: only the timings and the links do. Esc ends the show.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	What is changed here changes in all the text that has the style.
+Convertir tabla en texto…	Convert Table to Text…
+Convertir texto en tabla…	Convert Text to Table…
+Buscar solo en lo elegido (Alt+X)	Search only the selection (Alt+X)
+Elegir todos	Select All
+No distinguir los acentos (Alt+Q)	Ignore accents (Alt+Q)
+Ancho (cm o %; vacío: automático)	Width (cm or %; empty: automatic)
+El ancho va del 1 al 100 %	The width goes from 1 to 100 %
+Filas de título, que se repiten en cada página	Heading rows, repeated on each page
+Junto al párrafo siguiente	Keep with the next paragraph
+Las filas de título van de 0 a 100	The heading rows go from 0 to 100
+Toda la tabla en una página, si cabe	Whole table on one page, if it fits
+Escribe la separación	Enter the separator
+La primera fila son los títulos	The first row is the heading
+Otra separación	Other separator
+Separación entre celdas	Separator between cells
+Un párrafo por celda	One paragraph per cell
+Repetir la primera fila en cada página	Repeat the first row on each page
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	The level 1 headings are not numbered: use “Heading Numbering…”
+La etiqueta es una palabra o dos, sin número	The label is a word or two, without a number
+Otra etiqueta	Other label
+Entre el número y el texto	Between the number and the text
+Número del capítulo delante, con	Chapter number before it, with
+(sin él)	(none)
+A los dos lados	On both sides
+Al final	At the end
+Al principio	At the start
+Barras de error	Error bars
+Con remate en los extremos	With caps at the ends
+Corta al otro eje	Crosses the other axis
+Corte en	Intercept
+Cruzadas	Crossing
+El intervalo secundario tiene que ser menor que el principal	The minor interval has to be smaller than the major one
+En un valor	At a value
+Error en X	Error in X
+Incluir las filas y columnas ocultas	Include hidden rows and columns
+Junto al eje	Next to the axis
+Marcas	Tick marks
+Más opciones…	More options…
+Prolongar atrás	Extend backward
+Raya vertical	Vertical bar
+Secundarias	Minor
+Separador	Separator
+Sin marcas	No tick marks
+Sin textos	No labels
+Solo hacia menos	Minus only
+Solo hacia más	Plus only
+Superposición (%)	Overlap (%)
+Volver	Back
+Con degradado	Gradient
+Escala de	Scale of
+Icono {} si es	Icon {} if it is
+Los porcentajes y los percentiles van de 0 a 100	Percentages and percentiles go from 0 to 100
+Solo la barra	Bar only
+a más de 1 desviación típica	by more than 1 standard deviation
+a más de 2 desviaciones típicas	by more than 2 standard deviations
+a más de 3 desviaciones típicas	by more than 3 standard deviations
+automático	automatic
+el mayor valor	the highest value
+el menor valor	the lowest value
+en el centro	in the middle
+fórmula	formula
+número	number
+sin contar desviaciones	regardless of deviations
+Abajo a la derecha	Bottom right
+Abajo a la izquierda	Bottom left
+Arriba a la derecha	Top right
+Arriba a la izquierda	Top left
+Añadir un color	Add a color
+Celosía	Trellis
+Centro (%)	Center (%)
+Colocación	Placement
+Confeti grande	Large confetti
+Confeti pequeño	Small confetti
+Cuadros grandes	Large checks
+Cuadros pequeños	Small checks
+En mosaico	Tiled
+Esferas	Spheres
+Estirada	Stretched
+Hierba	Divots
+Ladrillos	Bricks
+Ladrillos en diagonal	Diagonal bricks
+Llenar sin deformar	Fill without distorting
+Ondas	Waves
+Posición (%)	Position (%)
+Puntos al {} %	Dots at {}%
+Rectangular	Rectangular
+Reflejado	Mirrored
+Rejilla de puntos	Dotted grid
+Rombos	Diamonds
+Rombos de puntos	Dotted diamonds
+Rombos rellenos	Solid diamonds
+Tamaño (%)	Size (%)
+Tejas	Shingles
+Tejido	Weave
+Tela escocesa	Plaid
+Una vez, a su tamaño	Once, at its size
+elige antes una imagen	choose a picture first
+un degradado necesita colores	a gradient needs colors
+Anchura (pt)	Width (pt)
+Bordes suaves	Soft edges
+Centrado a lo ancho	Centered across the width
+Girado a la derecha	Turned right
+Girado a la izquierda	Turned left
+Letras apiladas	Stacked letters
+Reflejo	Reflection
+Resplandor	Glow
+Pasar sola a los segundos:	Go on by itself after (seconds):
+el tiempo tiene que ser un número de segundos	the time has to be a number of seconds
+Abrir el objeto	Open object
+Desde un archivo…	From a file…
+El documento no trae lo que tiene dentro el objeto	The document does not include what the object contains
+el documento que lo contiene ya no está abierto	the document that contains it is no longer open
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	The document that contains it is no longer open: save it as another file
+el objeto es demasiado grande	the object is too large
+el objeto ya no está en el documento	the object is no longer in the document
+Elige antes un objeto pulsando en él	Click an object first to select it
+Este objeto es de otro programa: {}	This object belongs to another program: {}
+Este objeto es un enlace a otro archivo: {}	This object is a link to another file: {}
+Este objeto lleva dentro un archivo: {}	This object contains a file: {}
+Guardado en el documento que lo contiene	Saved in the document that contains it
+Guardar una copia del objeto…	Save a copy of the object…
+No se ha podido poner en el documento lo que has guardado del objeto	What you saved in the object could not be put back in the document
+No se puede abrir: {}	Cannot open: {}
+no se puede poner un archivo con contraseña o de otro formato	a file with a password or in another format cannot be put in
+Objeto	Object
+objeto::Presentación	Presentation
+Objeto actualizado	Object updated
+Objeto de {}	Object in {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice does not open or run what it contains. You can save a copy and open it with its program, if you trust whoever sent you the document.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	You are seeing the last picture that was saved of it. RustyOffice does not follow it.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	only text documents, spreadsheets, presentations and drawings can be inserted
 # Names of the styles of a text: only shown, never written in the file
 Título 1	Heading 1
 Título 2	Heading 2
@@ -4310,8 +4442,174 @@ Llamada de nota final	Endnote Anchor
 Caracteres de nota al pie	Footnote Characters
 Caracteres de nota final	Endnote Characters
 Texto preformateado	Preformatted Text
+Comentario siguiente	Next Comment
+Comentario anterior	Previous Comment
 Diapositiva de título	Title Slide
 Título y objetos	Title and Content
 Encabezado de sección	Section Header
 Dos objetos	Two Content
 Solo el título	Title Only
+A pantalla completa	Full screen
+Al abrirlo	On opening
+De dos en dos	Two by two
+De dos en dos, con la primera sola	Two by two, the first one alone
+El ancho de la página	Page width
+El del lector	The reader's own
+En la página	At page
+La del lector	The reader's own
+La página entera	Whole page
+Los marcadores, si hay	Bookmarks, if any
+Marcadores y páginas	Bookmarks and pages
+Miniaturas y páginas	Thumbnails and pages
+Solo las páginas	Pages only
+Una tras otra	One after another
+Ver el PDF al terminar	View the PDF when done
+Vista	View
+la página en la que se abre tiene que ser una de las que salen	the page it opens at has to be one of those exported
+Debajo de la línea	Below the line
+Distancia a lo que mide (cm)	Distance to what it measures (cm)
+Elige antes una línea de cota	Choose a dimension line first
+En la línea	On the line
+Encima de la línea	Above the line
+Escribir la unidad	Write the unit
+La del dibujo ({})	The drawing's ({})
+Unidad	Unit
+Esquinas	Corners
+Extremos	Ends
+Línea de cota…	Dimension Line…
+Biseladas	Bevelled
+Cuadrados	Square
+En punta	Pointed
+Flecha fina	Thin Arrow
+Planos	Flat
+Raya y punto	Dash and Dot
+Rayas largas	Long Dashes
+Redondeadas	Rounded
+Redondos	Round
+Sin punta	No Arrowhead
+Pasar de diapositiva también con un clic	Also change slides with a click
+Puntero del ratón	Mouse pointer
+Se ve al moverlo	Shown while it moves
+Se ve siempre	Always shown
+No se ve	Not shown
+Subtítulo	Subtitle
+Cantidad	Quantity
+Media	Mean
+Error típico	Standard error
+Imagen de la diapositiva	Slide Image
+Software libre ({})	Free software ({})
+Combinado {}	Merged {}
+No se ha podido combinar: {}	The merge could not be done: {}
+No se ha podido hacer el PDF: {}	The PDF could not be made: {}
+no se ha guardado {}: {}	{} was not saved: {}
+La hoja {}	The sheet {}
+Registro {}	Record {}
+No se ha recuperado {}	{} was not recovered
+copia {}	copy {}
+Insertar: {}	Insert: {}
+Exacto {} pt	Exactly {} pt
+Mínimo {} pt	At least {} pt
+Usuario	User
+Campo	Field
+Imagen externa	Linked image
+Imagen {} no compatible	Unsupported {} image
+Objeto incrustado	Embedded object
+Escenario	Scenario
+Cota	Dimension Line
+{}–{} de {}	{}–{} of {}
+(texto demasiado largo)	(text too long)
+no se han guardado las preferencias: {}	the preferences were not saved: {}
+no se puede leer la plantilla: {}	the template cannot be read: {}
+Contenido izquierdo	Left content
+Contenido derecho	Right content
+Sumar (Alt+=)	Sum (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	As if it were for the first cell of the range, e.g. =$B2>100
+Un número, un texto o una fórmula que empiece por =	A number, a text or a formula starting with =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Type the values separated by semicolons, or a range such as =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Dates such as 12/31/2025, or a formula such as =TODAY()
+Escribe un número, o una fórmula que empiece por =	Type a number, or a formula starting with =
+Números, o una fórmula que empiece por =	Numbers, or a formula starting with =
+no hay escritorio gráfico: {}	there is no graphical desktop: {}
+no se puede crear la ventana: {}	the window cannot be created: {}
+no se puede ejecutar {}: {}	{} cannot be run: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Type, for example: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Values separated by semicolons, or a range such as =$A$1:$A$9
+entre	between
+contiene	contains
+hoy	today
+ayer	yesterday
+duplicados	duplicate
+superiores	top
+inferiores	bottom
+cancelado	cancelled
+puntos	points
+lista	ready
+imprimiendo	printing
+parada	stopped
+Raya ______	Line ______
+{} copias	{} copies
+{} combinado.pdf	{} merged.pdf
+{} registros, {} elegidos	{} records, {} selected
+ele	letter l
+grado	degree
+euro	euro
+libra	pound
+yen	yen
+centavo	cent
+infinito	infinity
+sumatorio	summation sum
+integral	integral
+pi	pi
+micro	micro
+alfa	alpha
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	phi
+estrella	star
+rombo	diamond
+arroba	at sign
+almohadilla	hash number sign
+Entero	Integer
+Título y contenido	Title and Content
+Organizar los objetos	Arrange objects
+Ajustar a la celda	Fit to cell
+Al cambiar las celdas	When cells change
+Algunos objetos no se pueden copiar	Some objects cannot be copied
+Arrastra un recuadro para elegir objetos. Esc para terminar	Drag a box to select objects. Esc to finish
+Elige antes dos objetos o más	Select two or more objects first
+Elige antes tres objetos o más	Select three or more objects first
+Mover con las celdas sin cambiar de tamaño	Move but don’t size with cells
+Mover y cambiar de tamaño con las celdas	Move and size with cells
+No mover ni cambiar con las celdas	Don’t move or size with cells
+Posición y tamaño…	Position and size…
+Seleccionar objetos	Select objects
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	a DOCX has no notes in headers, footers and text boxes, nor comments in headers and footers: what they said is in the text
+Nombre, fecha y hora al pie	Name, date and time below
+# Keys of a sheet
+Desplegar la lista de la celda	Open the list of the cell
+# Keys of a sheet
+Margen interior (cm)	Inside margin (cm)
+Margen exterior (cm)	Outside margin (cm)
+Margen de encuadernación (cm)	Gutter, for binding (cm)
+Márgenes simétricos, para imprimir a dos caras	Mirrored margins, for two-sided printing
+Posición y separación…	Position and Spacing…
+Posición y separación	Position and Spacing
+Separación por arriba (cm)	Space above (cm)
+Separación por abajo (cm)	Space below (cm)
+Separación por la izquierda (cm)	Space on the left (cm)
+Separación por la derecha (cm)	Space on the right (cm)
+Dirección (vacía: sin enlace)	Address (empty: no link)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	That address is not valid: type a web page (https://…), an email or #bookmark
+Enlace	Link
+Abreviaturas: no empieza frase detrás	Abbreviations: no new sentence after them
+Comillas dobles	Double quotes
+Comillas simples	Single quotes
+Comillas y excepciones	Quotes and Exceptions
+Las del idioma ({} {})	Those of the language ({} {})
+Palabras con DOs MAyúsculas	Words with TWo INitial capitals
+Seguido de	Followed by
+relleno::Patrón	Pattern

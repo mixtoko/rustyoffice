@@ -723,12 +723,12 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Een draaitabel is beschadigd: in ODS wordt deze als gewone gegevens opgeslagen.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Een draaitabel haalt gegevens van buiten de werkmap: in ODS wordt deze als gewone gegevens opgeslagen.
 Alguna forma de dibujo no se guarda en ODT.	Een tekenvorm wordt niet in ODT opgeslagen.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Een verwijderd alinea-einde staat in de ODT niet als verwijderd gemarkeerd.
 Alguna forma de un grupo no se guarda en ODT.	Een vorm uit een groep wordt niet in ODT opgeslagen.
 Alguna forma de dibujo no se ve.	Een tekenvorm wordt niet weergegeven.
 El documento tiene demasiadas formas: algunas no se ven.	Het document heeft te veel vormen: sommige worden niet weergegeven.
 Algún dibujo de LibreOffice no se ve.	Een LibreOffice-tekening wordt niet weergegeven.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Sommige meervoudige bewerkingen kunnen niet worden omgezet: de laatste waarde blijft behouden.
-Los grupos de formas se guardan en ODS como formas sueltas.	Groepen vormen worden in ODS als losse vormen opgeslagen.
 El número de intervalos va de 1 a 1000	Het aantal intervallen loopt van 1 tot 1000
 El periodo va de 2 a la cantidad de números	De periode loopt van 2 tot het aantal getallen
 Hacen falta al menos dos columnas con varios números	Er zijn minstens twee kolommen met meerdere getallen nodig
@@ -1084,3 +1084,49 @@ Ya hay un campo que se llama así	Er is al een veld met die naam
 tiene un campo calculado en el sitio de una columna	heeft een berekend veld op de plaats van een kolom
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	afbeeldingen met afgeronde hoeken of een andere vorm zijn in andere programma's rechthoekig
 las imágenes recortadas con una forma libre quedan rectangulares	afbeeldingen die met een vrije vorm zijn bijgesneden worden rechthoekig
+falta lo que separa las celdas	het scheidingsteken tussen de cellen ontbreekt
+los títulos de nivel 1 no están numerados	de koppen van niveau 1 zijn niet genummerd
+no se pudieron leer los estilos	de stijlen konden niet worden gelezen
+esa cadena ya tiene demasiados cuadros	die keten heeft al te veel kaders
+Al documento le falta su contenido (content.xml).	Het document mist zijn inhoud (content.xml).
+falta {}	{} ontbreekt
+XML sin cierre	niet-afgesloten XML
+al paquete le falta su manifiesto	het pakket mist zijn manifest
+diapositiva sin formas	dia zonder vormen
+Son demasiados datos: elige como mucho 200 columnas	Te veel gegevens: kies hoogstens 200 kolommen
+Son demasiados resultados: caben 20.000	Te veel resultaten: er passen er 20.000
+falta cerrar unas comillas	een aanhalingsteken is niet gesloten
+tiene elementos calculados	ze heeft berekende items
+tiene filtros por etiqueta o por valor	ze heeft filters op label of waarde
+No existe ese escenario	Dat scenario bestaat niet
+El libro ya tiene demasiadas segmentaciones	De werkmap heeft al te veel slicers
+Son demasiadas celdas: caben {}	Te veel cellen: er passen er {}
+Son demasiadas condiciones: caben {}	Te veel voorwaarden: er passen er {}
+La hoja tiene controles u objetos incrustados	Het blad heeft besturingselementen of ingesloten objecten
+El libro ya tiene demasiadas tablas	De werkmap heeft al te veel tabellen
+nombre desconocido: {}	onbekende naam: {}
+XML mal cerrado	verkeerd afgesloten XML
+fila incompleta	onvolledige rij
+celda incompleta	onvolledige cel
+hoja incompleta	onvolledig blad
+Escribe la fórmula, como =Ventas*0,21	Typ de formule, zoals =Verkoop*0,21
+falta content.xml	content.xml ontbreekt
+falta /Size	/Size ontbreekt
+tiene DOCTYPE	bevat een DOCTYPE
+comentario sin cerrar	niet-afgesloten opmerking
+CDATA sin cerrar	niet-afgesloten CDATA
+etiqueta sin cerrar	niet-afgesloten tag
+tabla sin padre	tabel zonder bovenliggend element
+{} tiene pocos argumentos	{} heeft te weinig argumenten
+{} tiene demasiados argumentos	{} heeft te veel argumenten
+esa imagen no se puede leer	die afbeelding kan niet worden gelezen
+el objeto es demasiado grande	het object is te groot
+el objeto ya no está en el documento	het object staat niet meer in het document
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt-diagrammen worden in ODS opgeslagen als groepen vormen.
+Elige antes dos objetos o más	Kies eerst twee of meer objecten
+Elige antes un grupo pulsando en él	Kies eerst een groep door erop te klikken
+Solo se pueden agrupar formas, líneas e imágenes	Alleen vormen, lijnen en afbeeldingen kunnen worden gegroepeerd
+este grupo no se puede separar	deze groep kan niet worden opgeheven
+los comentarios solo se ponen en el texto del documento	opmerkingen kunnen alleen in de documenttekst worden geplaatst
+hay demasiadas excepciones	er zijn te veel uitzonderingen
+la excepción debe ser una sola palabra, sin espacios	de uitzondering moet één woord zonder spaties zijn

@@ -25,16 +25,17 @@ pub(super) mod image;
 mod letters;
 mod lists;
 #[cfg(test)]
-pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START};
+pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_COLOR, FOLLOW as LIST_FOLLOW, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
-mod names;
+pub(super) mod names;
 mod new_table;
 pub(super) mod books;
 mod pages;
 mod header_footer;
 mod story;
+pub(super) mod style;
 pub(super) mod form;
 mod lines;
 mod analysis;
@@ -156,6 +157,8 @@ pub(super) enum Control {
     Fontwork(u8),
     /// Two slides of a design of RustyImpress.
     Design(u8),
+    /// A box filled that way, and its size.
+    Area(Box<presentation::FillLook>, (f32, f32)),
     /// A table style, and what the table shows of it (`calc_tables`).
     TableStyle(u8, u8),
     /// How the cells of a table look, row by row.
@@ -743,6 +746,7 @@ impl App {
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
             Control::Design(_) => super::impress::designs::SAMPLE.1,
+            Control::Area(_, s) => s.1,
             Control::Fontwork(_) | Control::TableStyle(..) | Control::TableSample(_) | Control::SlicerStyle(..) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
@@ -877,6 +881,7 @@ impl App {
             Control::Preview(m) => m.width + 8.,
             Control::Figure { side, .. } => side + 8.,
             Control::Design(_) => super::impress::designs::SAMPLE.0 + 8.,
+            Control::Area(_, s) => s.0 + 8.,
             Control::Fontwork(_) => 308.,
             Control::TableStyle(..) | Control::TableSample(_) => 268.,
             Control::SlicerStyle(..) => 198.,
@@ -907,9 +912,29 @@ impl App {
             } else if let [Control::List { width, .. }, _, ..] = &mut row[..] {
                 *width -= over.clamp(0., (*width - 140.).max(0.));
             }
+            self.narrow(row, w - 32.);
         }
         self.wrap_notes(rows, w - 32.);
         w
+    }
+    /// Lists and boxes to type in give way, from the last one, when their row is wider than the window.
+    fn narrow(&mut self, row: &mut [Control], most: f32) {
+        for i in (0..row.len()).rev() {
+            let over = self.row_width(row) - most;
+            if over <= 0.5 {
+                return;
+            }
+            match &mut row[i] {
+                Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } | Control::Dropdown { width, .. } | Control::List { width, .. } => *width -= over.min((*width - 100.).max(0.)),
+                Control::Column(a, v) => {
+                    let to = *a - over;
+                    v.iter_mut().for_each(|r| self.narrow(r, to));
+                    let need = v.iter().map(|r| self.row_width(r)).fold(0., f32::max);
+                    *a = need.max(to).min(*a);
+                }
+                _ => {}
+            }
+        }
     }
     /// Columns with only labels that do not fit in their width: what they need.
     fn long_labels(&mut self, rows: &[Vec<Control>], wider: &mut HashMap<u32, f32>) {
@@ -1214,6 +1239,13 @@ impl App {
             Control::Design(k) => {
                 let (w, h) = super::impress::designs::SAMPLE;
                 self.paint_design(o, k as usize, [xx, yy, w, h], t);
+                w + 8.
+            }
+            Control::Area(look, (w, h)) => {
+                let c = [xx, yy, w, h];
+                o.push(Command::Rect { x: xx, y: yy, w, h, color: 0xFFFFFF });
+                o.extend(presentation::sample(&look, 0., c));
+                o.extend(render::frame(xx, yy, w, h, 1., t.line));
                 w + 8.
             }
             Control::Fontwork(k) => {

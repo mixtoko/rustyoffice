@@ -5,7 +5,7 @@ use super::language::Lang;
 use super::model::*;
 use ooxml::light_sort::LightSort as _;
 use super::{transition_from_smil, Zip};
-use ooxml::drawing_scale::Unit;
+use ooxml::drawing_scale::{MeasureLook, MeasurePlace, Unit};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -47,6 +47,8 @@ struct Odp<'a, 'b> {
     unit: std::cell::Cell<Option<Unit>>,
     /// Saved by RustyOffice before it wrote the borders of tables as LibreOffice reads them.
     exact_borders: bool,
+    /// Saved by any version of RustyOffice.
+    ours: bool,
 }
 
 /// What the text inherits from its shape.
@@ -55,8 +57,9 @@ struct Base<'a> {
     string: Vec<&'a El>,
     list: Option<&'a El>,
     scope: Scope,
-    /// Text of a body placeholder: outside a list it has no bullet.
-    body: bool,
+    /// Text of a body placeholder: outside a list it has no bullet, and these are the margin and
+    /// the first line that its style says.
+    body: Option<[Emu; 2]>,
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
@@ -80,7 +83,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -126,7 +129,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         super::embedded::from_odf(root, z, &mut fonts);
     }
     let mut o = open(content, styles, z);
-    o.exact_borders = meta.and_then(|m| m.path(&["office:meta", "meta:generator"])).is_some_and(|g| g.text().trim() == "RustyOffice");
+    let generator = meta.and_then(|m| m.path(&["office:meta", "meta:generator"])).map(|g| g.text()).unwrap_or_default();
+    o.exact_borders = generator.trim() == "RustyOffice";
+    o.ours = generator.trim().starts_with("RustyOffice");
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
     o.pages = pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:name").unwrap_or_default().to_string()).collect();
@@ -160,7 +165,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     if p.masters.is_empty() {
         let master_def = o.master(&El::new("style:master-page"), &mut p);
-        p.masters.push(Master { name: "Predeterminado".into(), ..master_def });
+        p.masters.push(Master { name: ooxml::word("Predeterminado").into(), ..master_def });
     }
     // As LibreOffice: A4 for a drawing.
     let usual = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
@@ -191,6 +196,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             l.show_master_shapes = !matches!(a("presentation:background-objects-visible"), Some("false"));
             if a("presentation:background-visible") != Some("false") {
                 l.background = o.fill(&[e], "style:drawing-page-properties", &mut p).filter(|f| *f != Fill::Nothing);
+                if let Some(Fill::Gradient(g)) = &mut l.background {
+                    g.circle_from_odf(p.width, p.height);
+                }
             }
             l.transition = transition_from_smil(a("smil:type"), a("smil:subtype"), a("smil:direction"), a("smil:fadeColor"));
             if let Some(t) = &mut l.transition {
@@ -303,7 +311,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
             for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
                 if let Some(tb) = fr.child("draw:text-box") {
-                    let b = Base { string: vec![], list: None, scope: Scope::Content, body: false };
+                    let b = Base { string: vec![], list: None, scope: Scope::Content, body: None };
                     l.notes.extend(o.paragraphs(tb, &b));
                 }
             }
@@ -314,10 +322,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
-    p.show = super::show::from_odp(pres_el, &names);
+    p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
     p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
     super::language::settle(&mut p);
+    super::auto_color::settle(&mut p, &mut |h| o.zip.borrow_mut().read(h));
     p.scale.unit = o.unit.get().unwrap_or_default();
     Ok(p)
 }
@@ -653,6 +662,30 @@ impl<'a, 'b> Odp<'a, 'b> {
         Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join })
     }
 
+    /// How a dimension line says its length.
+    fn measure_look(&self, c: &[&El]) -> MeasureLook {
+        let g = |k: &str| prop(c, "style:graphic-properties", k);
+        let decimals = g("draw:decimal-places").and_then(|v| v.trim().parse::<u8>().ok());
+        let distance = match g("draw:line-distance") {
+            Some(v) => length(v).unwrap_or(0),
+            // The versions that drew it over the points did not say it.
+            None if self.ours => 0,
+            None => 288_000,
+        };
+        let unit = Some(g("draw:unit").and_then(Unit::read).unwrap_or_default());
+        MeasureLook {
+            decimals: decimals.unwrap_or(2).min(MeasureLook::MOST_DECIMALS),
+            unit: unit.filter(|u| self.unit.get().is_some_and(|x| x != *u)),
+            show_unit: g("draw:show-unit") == Some("true"),
+            place: match g("draw:measure-vertical-align") {
+                Some("center") => MeasurePlace::Middle,
+                Some("below") => MeasurePlace::Below,
+                _ => MeasurePlace::Above,
+            },
+            distance: (distance as f32 / 12_700.).clamp(-MeasureLook::FARTHEST, MeasureLook::FARTHEST),
+        }
+    }
+
     /// That of the data style of a field.
     fn date_format(&self, e: &El) -> Option<u8> {
         self.data.get(e.attr("style:data-style-name")?).copied()
@@ -674,19 +707,20 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 
     fn master(&self, m: &El, p: &mut Pres) -> Master {
-        let name = m.attr("style:name").unwrap_or("Predeterminado");
+        let name = m.attr("style:name").unwrap_or(ooxml::word("Predeterminado"));
         let visible = m.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(name));
         let mut master_def = Master { name: visible, ..Default::default() };
         if let Some(e) = m.attr("draw:style-name").and_then(|n| self.style("drawing-page", n, Scope::Styles)) {
             master_def.background = self.fill(&[e], "style:drawing-page-properties", p);
         }
         // Old-style background, in the "-background" presentation style: LibreOffice shows it
-        // also when the page says it has none.
-        if matches!(master_def.background, None | Some(Fill::Nothing)) {
-            let c = self.string("presentation", Some(&format!("{name}-background")), Scope::Styles, true);
-            if let Some(f) = self.fill(&c, "style:graphic-properties", p) {
-                master_def.background = Some(f);
-            }
+        // whatever the page says.
+        let c = self.string("presentation", Some(&format!("{name}-background")), Scope::Styles, true);
+        if let Some(f) = self.fill(&c, "style:graphic-properties", p).filter(|f| master_def.background.is_none() || *f != Fill::Nothing) {
+            master_def.background = Some(f);
+        }
+        if let Some(Fill::Gradient(g)) = &mut master_def.background {
+            g.circle_from_odf(p.width, p.height);
         }
         let level = |suffix: &str| -> Level {
             let c = self.string("presentation", Some(&format!("{name}-{suffix}")), Scope::Styles, true);
@@ -712,6 +746,19 @@ impl<'a, 'b> Odp<'a, 'b> {
         let c = self.string("graphic", Some("standard"), Scope::Styles, true);
         master_def.other = para_props(&c);
         master_def.other.end = self.letter(&c);
+        // In PPTX what a level does not say is taken from the ordinary text, and here it is not.
+        let (centred, before, after) = (!matches!(master_def.other.align, None | Some(Align::Left)), master_def.other.before.is_some(), master_def.other.after.is_some());
+        for l in [&mut master_def.title, &mut master_def.subtitle].into_iter().chain(&mut master_def.body) {
+            if centred {
+                l.align.get_or_insert(if l.rtl == Some(true) { Align::Right } else { Align::Left });
+            }
+            if before {
+                l.before.get_or_insert(Space::Pt(0.));
+            }
+            if after {
+                l.after.get_or_insert(Space::Pt(0.));
+            }
+        }
         self.shapes(m, Scope::Styles, p, &mut master_def.shapes, 0);
         if let Some(c) = m.path(&["loext:theme", "loext:theme-colors"]) {
             let one = |n: &str| c.all_items("loext:color").find(|x| x.attr("loext:name") == Some(n)).and_then(|x| x.attr("loext:color")).and_then(color);
@@ -864,6 +911,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         f.line = self.line(&custom);
         f.bbox = odf_box(e);
+        if let Some(Fill::Gradient(g)) = &mut f.fill {
+            g.circle_from_odf(f.bbox.w, f.bbox.h);
+        }
         f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
         f.click = super::links::from_listeners(e, &self.pages);
         let shape_list = e
@@ -872,7 +922,14 @@ impl<'a, 'b> Odp<'a, 'b> {
             .and_then(|s| s.attr("style:list-style-name"))
             .and_then(|n| self.list(n, style_scope))
             .or_else(|| string.iter().find_map(|x| x.child("style:graphic-properties")?.child("text:list-style")));
-        let base = Base { string: if placeholder.is_some() { custom.clone() } else { string.clone() }, list: shape_list, scope: style_scope, body: matches!(class, Some(Class::Body | Class::Object)) };
+        // What the paragraphs of the shape have if they do not say something else.
+        let mut texts = self.string("paragraph", e.attr("draw:text-style-name"), style_scope, false);
+        texts.extend(if placeholder.is_some() { &custom } else { &string });
+        let body = matches!(class, Some(Class::Body | Class::Object)).then(|| {
+            let p = para_props(&string);
+            [p.margin_left.unwrap_or(0), p.indent.unwrap_or(0)]
+        });
+        let base = Base { string: texts, list: shape_list, scope: style_scope, body };
         let with_text = |f: &mut Shape, content: &El| {
             let pars = self.paragraphs(content, &base);
             let mut cu = body_props(&custom);
@@ -987,9 +1044,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                 if e.is("draw:measure") {
                     // Its text is the measured length, drawn by the slide engine.
                     if self.unit.get().is_none() {
-                        self.unit.set(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read));
+                        // One that says none is in centimetres, whatever the others say.
+                        self.unit.set(Some(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read).unwrap_or_default()));
                     }
-                    f.extras.push(("measure".into(), "1".into()));
+                    f.extras.push(("measure".into(), self.measure_look(&custom).written()));
                 } else {
                     with_text(&mut f, e);
                 }
@@ -997,7 +1055,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let (x1, y1, x2, y2) = (v("svg:x1"), v("svg:y1"), v("svg:x2"), v("svg:y2"));
                 f.bbox = Rect { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };
                 let prst = match (&*e.n, e.attr("draw:type")) {
-                    ("draw:line", _) => "line",
+                    ("draw:line" | "draw:measure", _) => "line",
                     (_, Some("line")) => "straightConnector1",
                     (_, Some("curve")) => "curvedConnector3",
                     _ => "bentConnector3",
@@ -1061,6 +1119,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     c.fill = false;
                 }
                 move_to(&mut c, -vx, -vy);
+                if let Some(k) = slant(e) {
+                    lean(&mut c, &mut f.bbox, k);
+                }
                 f.kind = Kind::Custom(vec![c]);
             }
             "draw:regular-polygon" => {
@@ -1149,7 +1210,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         Some("270") => cu.vertical = true,
                         _ => {}
                     }
-                    let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: false };
+                    let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: None };
                     cu.paragraphs = self.paragraphs(c, &base);
                     ce.body = cu;
                     let border = |k: &str| prop(&style_chain, "style:paragraph-properties", k).or(prop(&style_chain, "style:table-cell-properties", k)).and_then(|s| odf_border(s, self.exact_borders));
@@ -1179,7 +1240,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                 return;
             }
             match &*e.n {
-                "text:p" | "text:h" => o.push(self.paragraph(e, b, 0, None, b.body)),
+                "text:p" | "text:h" => {
+                    let mut p = self.paragraph(e, b, 0, None, b.body.is_some());
+                    if let Some([margin, first]) = b.body {
+                        p.margin_left.get_or_insert(margin);
+                        p.indent.get_or_insert(first);
+                    }
+                    o.push(p);
+                }
                 "text:list" => {
                     let l = e.attr("text:style-name").and_then(|n| self.list(n, b.scope)).or(list).or(b.list);
                     self.items(e, b, level, l, o);
@@ -1549,6 +1617,40 @@ pub(super) fn outline<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, equations: Has
         return Kind::Geom { prst: "rect".into(), aj: vec![] };
     }
     Kind::Custom(v)
+}
+
+/// How much a shape leans to the right for each unit down, when the first thing its transform does
+/// is `skewX`.
+fn slant(e: &El) -> Option<f64> {
+    let (angle, _) = e.attr("draw:transform")?.trim_start().strip_prefix("skewX")?.trim_start().strip_prefix('(')?.split_once(')')?;
+    Some(-angle.trim().parse::<f64>().ok()?.tan()).filter(|k| (0.01..=20.).contains(&k.abs()))
+}
+/// OOXML cannot skew a shape, so it is its points that move, and its box grows to hold them.
+fn lean(c: &mut Path, b: &mut Rect, k: f64) {
+    if c.w <= 0. || c.h <= 0. || b.w <= 0 || b.h <= 0 {
+        return;
+    }
+    let (w, h) = (b.w as f64, b.h as f64);
+    // The same slant, in the units of the path.
+    let q = k * (h / c.h) / (w / c.w);
+    let from = (q * c.h).min(0.);
+    let go = |p: &mut [f64]| p.chunks_exact_mut(2).for_each(|p| p[0] += q * p[1] - from);
+    for m in &mut c.cmds {
+        match m {
+            Cmd::M(x, y) | Cmd::L(x, y) => *x += q * *y - from,
+            Cmd::C(p) => go(p),
+            Cmd::Q(p) => go(p),
+            Cmd::Z => {}
+        }
+    }
+    c.w += q.abs() * c.h;
+    let wide = w + k.abs() * h;
+    // The centre moves along the side of the shape, which may be turned.
+    let (s, co) = b.rot.to_radians().sin_cos();
+    let (cx, cy) = (b.x as f64 + w / 2. + k * h / 2. * co, b.y as f64 + h / 2. + k * h / 2. * s);
+    b.w = emu(wide);
+    b.x = emu((cx - wide / 2.).round());
+    b.y = emu((cy - h / 2.).round());
 }
 
 /// Position of a shape, with its rotation (`draw:transform`).

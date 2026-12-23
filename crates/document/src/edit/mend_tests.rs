@@ -6,7 +6,7 @@ use ooxml::chart::{data, preset};
 const ALL: [Wrapper; 6] = [Wrapper::Square, Wrapper::Narrow, Wrapper::TopAndBottom, Wrapper::Behind, Wrapper::InFront, Wrapper::Inline];
 const TEXTS: [&str; 4] = ["R&D", "a < b", "R&D <x>", "&amp; <b/> ]]> \"q\" 'r'"];
 /// A pixel.
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\0\x05\0\x01\xff\x89\x99=\x1d\0\0\0\0IEND\xaeB`\x82";
+pub(crate) const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\0\x05\0\x01\xff\x89\x99=\x1d\0\0\0\0IEND\xaeB`\x82";
 
 fn start() -> (Editor, Selection) {
     let mut e = Editor::blank();

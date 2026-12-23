@@ -286,12 +286,21 @@ impl Painter {
                 let im = self.prepare(data, w, h, *clip, *look);
                 l.cover_picture(&c, im, m, k);
             }
+            Some(Paint::Tiled(t)) => {
+                let m = &t.m;
+                let (w, h) = (red(m[0].hypot(m[1])).max(1), red(m[2].hypot(m[3])).max(1));
+                if m[0] * m[3] - m[1] * m[2] == 0. {
+                    return;
+                }
+                let im = self.prepare(&t.data, w, h, t.clip, t.look);
+                l.cover_tiled(&c, im, m, t.count, t.flips, op(t.alpha));
+            }
         }
         if let Some(t) = &g.stroke {
             let k = op(t.alpha);
             // The thinnest strokes get lighter instead of thinner.
             let g2 = t.thickness.max(1.);
-            let v = crate::figure::stroke_outline(&g.contours, g2, t.dash);
+            let v = crate::figure::stroke_outline(&g.contours, g2, t);
             let c: Vec<&[(f32, f32)]> = v.iter().map(|c| &c[..]).collect();
             l.cover_flat(&c, true, t.color, k);
         }

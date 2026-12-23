@@ -561,7 +561,7 @@ pub fn sample(f: &mut Fonts, s: &Style, text: &str, [x, y, w, h]: [f32; 4]) -> V
     let size = h * 0.3;
     let Some(r) = warp(f, s.preset, &[], w, h, &[vec![Run { shape, size, style: 0 }]], Options::default()) else { return vec![] };
     let fill = if s.fill.0 == s.fill.1 { Paint::Solid(s.fill.0, 1.) } else { Paint::Linear { a: (x, y), b: (x, y + h), stops: vec![(0., s.fill.0, 1.), (1., s.fill.1, 1.)] } };
-    let stroke = s.outline.map(|color| Stroke { thickness: (h / 120.).max(0.5), color, alpha: 1., dash: crate::Dash::Solid });
+    let stroke = s.outline.map(|color| Stroke { thickness: (h / 120.).max(0.5), color, alpha: 1., dash: crate::Dash::Solid, cap: Default::default(), join: Default::default() });
     let at = |c: &Contours, d: f32| c.iter().map(|(p, closed)| (p.iter().map(|q| (x + q.0 + d, y + q.1 + d)).collect(), *closed)).collect();
     let mut o = vec![];
     if s.shadow {

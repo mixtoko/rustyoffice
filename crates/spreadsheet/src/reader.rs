@@ -15,33 +15,6 @@ fn large_range() -> Error {
     Error::Large
 }
 
-/// Undoes Excel's `_x000D_` escapes.
-fn escapes(s: &mut String) {
-    if !s.contains("_x") {
-        return;
-    }
-    let mut o = String::with_capacity(s.len());
-    let mut r = s.as_str();
-    while let Some(i) = r.find("_x") {
-        o.push_str(&r[..i]);
-        let h = r.get(i + 2..i + 6).filter(|_| r.as_bytes().get(i + 6) == Some(&b'_'));
-        match h.and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32) {
-            Some(c) => {
-                if c != '\r' {
-                    o.push(c);
-                }
-                r = &r[i + 7..];
-            }
-            None => {
-                o.push_str("_x");
-                r = &r[i + 2..];
-            }
-        }
-    }
-    o.push_str(r);
-    *s = o;
-}
-
 /// Text of `on` or `is`, with its runs if it has its own formatting. Ignores the phonetic guide.
 fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
     let (mut t, mut v) = (String::new(), vec![]);
@@ -50,7 +23,7 @@ fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result
             Ev::Open => match l.name() {
                 b"t" => {
                     let mut x = l.text_until_end()?;
-                    escapes(&mut x);
+                    ooxml::unescape(&mut x);
                     t.push_str(&x);
                 }
                 b"r" => {
@@ -65,7 +38,7 @@ fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result
                     }
                     if let Some(x) = n.child("t") {
                         let mut x = x.text.clone();
-                        escapes(&mut x);
+                        ooxml::unescape(&mut x);
                         t.push_str(&x);
                     }
                 }
@@ -328,6 +301,7 @@ impl ReadState<'_> {
                                                 }
                                                 let on = if shared { l.attr_num::<u32>("si") } else { None };
                                                 let x = l.text_until_end()?;
+                                                let x = crate::sheet_span::quoted(&x).unwrap_or(x);
                                                 formula = match on {
                                                     Some(i) => {
                                                         if !x.is_empty() {
@@ -367,7 +341,7 @@ impl ReadState<'_> {
                                 let txt_kind = &t[..nt];
                                 let put = |h: &mut Sheet, s: &str| -> Result<(Kind, u64), Error> {
                                     let a = h.texts.len();
-                                    let s = if s.len() >= 1 << 24 { "(texto demasiado largo)" } else { s };
+                                    let s = if s.len() >= 1 << 24 { ooxml::word("(texto demasiado largo)") } else { s };
                                     h.texts.push_str(s);
                                     Ok((Kind::Inline, (a as u64) << 24 | s.len() as u64))
                                 };
@@ -397,7 +371,7 @@ impl ReadState<'_> {
                                         },
                                         b"str" | b"inlineStr" => {
                                             let mut x = String::from_utf8_lossy(&value).into_owned();
-                                            escapes(&mut x);
+                                            ooxml::unescape(&mut x);
                                             put(h, &x)?
                                         }
                                         b"b" => (Kind::Bool, (es == "1" || es == "true") as u64),
@@ -519,6 +493,7 @@ impl ReadState<'_> {
                 let Some(q) = c.attr("ref").and_then(cell_ref) else { continue };
                 let mut t = String::new();
                 c.walk(&mut |x| if x.is("t") { t.push_str(&x.text) });
+                ooxml::unescape(&mut t);
                 let author = c.num::<usize>("authorId").and_then(|i| authors.get(i)).copied().unwrap_or("");
                 // Excel usually repeats the author at the start of the text.
                 if !author.is_empty() && !t.trim_start().starts_with(author) && !author.starts_with("tc=") {
@@ -610,15 +585,7 @@ impl ReadState<'_> {
                                 h.print.centered = (on("horizontalCentered"), on("verticalCentered"));
                             }
                             b"pageSetup" => {
-                                // Windows paper numbers; anything else, A4.
-                                let (a, b) = match n.num::<u32>("paperSize") {
-                                    Some(1 | 2) => (612., 792.),
-                                    Some(5) => (612., 1008.),
-                                    Some(8) => (841.9, 1190.6),
-                                    Some(11) => (419.5, 595.3),
-                                    _ => (595.3, 841.9),
-                                };
-                                h.print.paper = if n.attr("orientation") == Some("landscape") { (b, a) } else { (a, b) };
+                                h.print.paper = ooxml::paper::of_sheet(|k| n.attr(k));
                                 h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
@@ -810,11 +777,10 @@ impl ReadState<'_> {
         for o in &h.objects {
             let q = match &o.anchor {
                 Anchor::TwoCell(_, b) => *b,
-                Anchor::OneCell(a, w, al) => Point {
-                    col: h.width.index(h.width.pos(a.col) + a.dx + w, MAX_COLS),
-                    row: h.height.index(h.height.pos(a.row) + a.dy + al, MAX_ROWS),
-                    ..*a
-                },
+                a => {
+                    let [x, y, w, al] = crate::objects::bbox(h, a);
+                    crate::objects::point(h, x + w, y + al)
+                }
             };
             h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
         }
@@ -927,19 +893,19 @@ pub(crate) fn parts(q: &mut Package, workbook: &str) -> Result<Vec<String>, Erro
 
 fn reorder(h: &mut Sheet) {
     let (mut rows, cells) = (std::mem::take(&mut h.rows), std::mem::take(&mut h.cells));
-    rows.sort_by_key(|x| x.num);
+    rows.light_sort_by_key(|x| x.num);
     let mut c: Vec<Cell> = vec![];
     for same in rows.chunk_by(|a, b| a.num == b.num) {
         c.clear();
         same.iter().for_each(|r| c.extend_from_slice(&cells[r.range()]));
-        c.sort_by_key(|x| x.col);
+        c.light_sort_by_key(|x| x.col);
         c.dedup_by_key(|x| x.col);
         h.rows.push(Row::new(same[0].num, h.cells.len() as u32, same[0].style()));
         h.cells.extend_from_slice(&c);
         h.end_row();
         h.share_row();
     }
-    h.formulas.sort_by_key(|x| (x.0, x.1));
+    h.formulas.light_sort_by_key(|x| (x.0, x.1));
 }
 
 use ooxml::shared_parts::SharedParts as Pictures;
@@ -958,91 +924,123 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                 description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
             })
         }
-        _ => Content::Other("Imagen externa".into()),
+        _ => Content::Other(ooxml::word("Imagen externa").into()),
     }
 }
 /// What a group has inside.
 fn member(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
     if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
 }
-/// A group of a drawing, with its shapes and pictures.
-pub(crate) fn group(g: &ooxml::xml::Node, p: &mut Package, part: &str, theme: &ooxml::theme::Theme) -> Content {
+/// One object of a drawing: `a` is its anchor, and `i` its place in it.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &ooxml::Relationships, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, cache: &mut Pictures, h: &mut Sheet) {
+    let point = |k: &str| {
+        let q = a.child(k)?;
+        let v = |k: &str| q.child(k)?.text.trim().parse::<f64>().ok().filter(|x| x.is_finite());
+        Some(Point {
+            col: v("col")?.clamp(0., MAX_COLS as f64 - 1.) as u32,
+            dx: v("colOff").unwrap_or(0.) / EMU,
+            row: v("row")?.clamp(0., MAX_ROWS as f64 - 1.) as u32,
+            dy: v("rowOff").unwrap_or(0.) / EMU,
+        })
+    };
+    let length = |k: &str, x: &str| a.child(k).and_then(|e| e.num::<f64>(x)).unwrap_or(0.).clamp(0., 1e9) / EMU;
+    let anchor = match &*a.name {
+        "twoCellAnchor" => match (point("from"), point("to")) {
+            (Some(x), Some(y)) => {
+                let mut both = Anchor::TwoCell(x, y);
+                let mut seen = crate::objects::bbox(h, &both);
+                let drawn = a.children.iter().find(|e| ["sp", "cxnSp", "pic", "grpSp"].iter().any(|n| e.is(n)));
+                let frame = drawn.and_then(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm"));
+                let turn = frame.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+                // Our versions before 0.5.1 said the cells of the shape as if it was not turned: then
+                // they are wide when it is wide, and tall when it is tall.
+                let as_it_is = frame.and_then(|f| f.child("ext")).and_then(|e| Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)).is_some_and(|d| d * (seen[2] - seen[3]) > 0.);
+                if ooxml::on_its_side(turn) && !as_it_is {
+                    seen = crate::objects_many::on_its_side(seen);
+                    let [x, y, w, t] = seen;
+                    // Tall and near an edge, its box is partly out of the sheet.
+                    both = if x < 0. || y < 0. { Anchor::Absolute(x, y, w, t) } else { Anchor::TwoCell(crate::objects::point(h, x, y), crate::objects::point(h, x + w, y + t)) };
+                }
+                let [left, top, w, al] = seen;
+                match a.attr("editAs") {
+                    Some("oneCell") => match both {
+                        Anchor::TwoCell(x, _) => Anchor::OneCell(x, w.max(0.), al.max(0.)),
+                        both => both,
+                    },
+                    Some("absolute") => Anchor::Absolute(left, top, w.max(0.), al.max(0.)),
+                    _ => both,
+                }
+            }
+            _ => return,
+        },
+        "oneCellAnchor" => match point("from") {
+            Some(x) => Anchor::OneCell(x, length("ext", "cx"), length("ext", "cy")),
+            None => return,
+        },
+        "absoluteAnchor" => Anchor::Absolute(length("pos", "x"), length("pos", "y"), length("ext", "cx"), length("ext", "cy")),
+        _ => return,
+    };
+    // A slicer; its parts say the rest.
+    let frame = a.child("AlternateContent").or(a.child("graphicFrame"));
+    let timeline = frame.and_then(|x| x.find("timeslicer")).and_then(|x| x.attr("name"));
+    let slicer = frame.and_then(|x| x.find("slicer")).and_then(|x| x.attr("name")).or(timeline);
+    if let Some(name) = slicer {
+        let time = timeline.is_some().then(Default::default);
+        let content = Content::Slicer(Arc::new(crate::slicers::Slicer { time, ..crate::slicers::Slicer::named(name) }));
+        // It keeps its size when the rows behind it are hidden.
+        let [x, y, w, al] = crate::objects::bbox(h, &anchor);
+        h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i, art: false });
+        return;
+    }
+    let content = if let Some(x) = a.child("pic") {
+        picture(x, p, rels, cache)
+    } else if let Some(x) = a.child("graphicFrame") {
+        let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
+        match g.and_then(|r| p.xml(&r.target).ok()) {
+            Some(g) => {
+                let g = ooxml::chart::read(&g, theme);
+                h.warnings.extend(g.warnings.iter().cloned());
+                Content::Chart(g.into())
+            }
+            None => {
+                let [_, _, w, al] = crate::objects::bbox(h, &anchor);
+                let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, diagrams, p, rels, (w as f32 * 0.75, al as f32 * 0.75)));
+                match art {
+                    Some((v, part)) => {
+                        let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
+                        Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect()))
+                    }
+                    None => Content::Other("Objeto no compatible".into()),
+                }
+            }
+        }
+    } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
+        Content::Shape(crate::shapes::Shape::read(x, theme).into())
+    } else if let Some(g) = a.child("grpSp") {
+        Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme))).collect()))
+    } else {
+        Content::Other("Objeto no compatible".into())
+    };
+    if let Content::Other(t) = &content {
+        h.warnings.push(format!("{} no visible", t.to_lowercase()));
+    }
+    let art = matches!(content, Content::Group(_)) && a.child("grpSp").is_none();
+    h.objects.push(Object { anchor, content, n: i, art });
+}
+/// Some of the objects of a drawing, with their place in it.
+pub(crate) fn some_objects(v: &[(usize, &ooxml::xml::Node)], p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) {
     let (rels, mut cache) = (p.relationships(part), Pictures::new(MAX_PICTURES));
-    Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, &rels, &mut cache, theme))).collect()))
+    let mut diagrams = Default::default();
+    for (n, a) in v {
+        object(a, *n, p, &rels, theme, &mut diagrams, &mut cache, h);
+    }
 }
 fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, cache: &mut Pictures, h: &mut Sheet) -> Result<(), Error> {
     let n = p.xml(part)?;
     let rels = p.relationships(part);
     for (i, a) in n.children.iter().take(5000).enumerate() {
-        let point = |k: &str| {
-            let q = a.child(k)?;
-            let v = |k: &str| q.child(k)?.text.trim().parse::<f64>().ok().filter(|x| x.is_finite());
-            Some(Point {
-                col: v("col")?.clamp(0., MAX_COLS as f64 - 1.) as u32,
-                dx: v("colOff").unwrap_or(0.) / EMU,
-                row: v("row")?.clamp(0., MAX_ROWS as f64 - 1.) as u32,
-                dy: v("rowOff").unwrap_or(0.) / EMU,
-            })
-        };
-        let length = |k: &str, x: &str| a.child(k).and_then(|e| e.num::<f64>(x)).unwrap_or(0.).clamp(0., 1e9) / EMU;
-        let anchor = match &*a.name {
-            "twoCellAnchor" => match (point("from"), point("to")) {
-                (Some(x), Some(y)) => Anchor::TwoCell(x, y),
-                _ => continue,
-            },
-            "oneCellAnchor" => match point("from") {
-                Some(x) => Anchor::OneCell(x, length("ext", "cx"), length("ext", "cy")),
-                None => continue,
-            },
-            // A position on the sheet: as the cell it falls in, so it is drawn there.
-            "absoluteAnchor" => Anchor::OneCell(crate::objects::point(h, length("pos", "x"), length("pos", "y")), length("ext", "cx"), length("ext", "cy")),
-            _ => continue,
-        };
-        // A slicer; its parts say the rest.
-        let frame = a.child("AlternateContent").or(a.child("graphicFrame"));
-        let timeline = frame.and_then(|x| x.find("timeslicer")).and_then(|x| x.attr("name"));
-        let slicer = frame.and_then(|x| x.find("slicer")).and_then(|x| x.attr("name")).or(timeline);
-        if let Some(name) = slicer {
-            let time = timeline.is_some().then(Default::default);
-            let content = Content::Slicer(Arc::new(crate::slicers::Slicer { time, ..crate::slicers::Slicer::named(name) }));
-            // It keeps its size when the rows behind it are hidden.
-            let [x, y, w, al] = crate::objects::bbox(h, &anchor);
-            h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i });
-            continue;
-        }
-        let content = if let Some(x) = a.child("pic") {
-            picture(x, p, &rels, cache)
-        } else if let Some(x) = a.child("graphicFrame") {
-            let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
-            match g.and_then(|r| p.xml(&r.target).ok()) {
-                Some(g) => {
-                    let g = ooxml::chart::read(&g, theme);
-                    h.warnings.extend(g.warnings.iter().cloned());
-                    Content::Chart(g.into())
-                }
-                None => {
-                    let [_, _, w, al] = crate::objects::bbox(h, &anchor);
-                    let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, diagrams, p, &rels, (w as f32 * 0.75, al as f32 * 0.75)));
-                    match art {
-                        Some((v, part)) => {
-                            let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
-                            Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect()))
-                        }
-                        None => Content::Other("Objeto no compatible".into()),
-                    }
-                }
-            }
-        } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
-            Content::Shape(crate::shapes::Shape::read(x, theme).into())
-        } else if let Some(g) = a.child("grpSp") {
-            Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, &rels, cache, theme))).collect()))
-        } else {
-            Content::Other("Objeto no compatible".into())
-        };
-        if let Content::Other(t) = &content {
-            h.warnings.push(format!("{} no visible", t.to_lowercase()));
-        }
-        h.objects.push(Object { anchor, content, n: i });
+        object(a, i, p, &rels, theme, diagrams, cache, h);
     }
     Ok(())
 }
@@ -1190,11 +1188,11 @@ impl Workbook {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::io::Write;
 
-    fn workbook(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Workbook {
+    pub(crate) fn workbook(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Workbook {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
         let tmp = testdir::TempDir::new("xlsx-reader");
@@ -1345,7 +1343,15 @@ mod tests {
     #[test]
     fn excel_escapes() {
         let mut s = "a_x000D__x000A_b_x1".to_string();
-        escapes(&mut s);
+        ooxml::unescape(&mut s);
         assert_eq!(s, "a\nb_x1");
+        // And the other way round, the same comes back.
+        for t in ["_x0041_", "d_x000D_", "_x005F_x0041_", "_x_x0041_", "_x00é_", "\u{1}_x", "_xZZZZ_", "plain"] {
+            let mut s = ooxml::escape_x(t).into_owned();
+            assert!(!s.contains('\u{1}'));
+            ooxml::unescape(&mut s);
+            assert_eq!(s, t);
+        }
+        assert_eq!(ooxml::escape_x("d_x000D_"), "d_x005F_x000D_");
     }
 }

@@ -72,12 +72,23 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 ### Repetir los títulos de una tabla
 
 1. Pon el cursor en la tabla.
-2. Marca «Repetir la primera fila en cada página». **Tabla > Propiedades de la tabla…**
+2. Escribe 1 en «Filas de título, que se repiten en cada página». **Tabla > Propiedades de la tabla…**
+
+### Pasar texto a una tabla
+
+1. Selecciona el texto. **Tabla > Convertir texto en tabla…**
+2. Di qué separa una celda de otra en «Separación entre celdas».
 
 ### Rodear una imagen con texto
 
 1. Pulsa la imagen con el botón derecho y elige «Ajuste del texto».
 2. Elige «Cuadrado» y arrastra la imagen a su sitio.
+
+### Poner una leyenda a una imagen
+
+1. Pulsa la imagen. **Insertar > Leyenda…**
+2. Elige la etiqueta y escribe el texto: el número se pone solo.
+3. Para tener la lista de todas, elige «Índice de ilustraciones». **Insertar > Índices, referencias y citas…**
 
 ### Pegar sin colores ni tipos de letra
 
@@ -88,6 +99,13 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 1. Selecciona el dato y elige «Marcar o desmarcar la selección». **Herramientas > Censurar…**
 2. En el mismo menú, elige «Exportar un PDF censurado».
+
+### Meter una hoja de cálculo
+
+1. **Insertar > Objeto > Hoja de cálculo**
+2. Escribe en ella y guárdala: lo que has escrito se ve en el documento.
+3. Para cambiarla después, pulsa en ella dos veces.
+4. Para meter una que ya tienes: **Insertar > Objeto > Desde un archivo…**
 
 ## RustyCalc
 
@@ -167,6 +185,11 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 2. En «Protección», desmarca «Bloqueada». **Formato > Formato de celdas…**
 3. **Herramientas > Proteger hoja…**
 
+### Mover varios objetos a la vez
+
+1. Arrastra un recuadro alrededor de ellos. **Formato > Organizar > Seleccionar objetos**
+2. Para que vayan siempre juntos: **Formato > Organizar > Agrupar**
+
 ## RustyImpress
 
 ### Escribir notas para quien presenta
@@ -240,6 +263,13 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 ### Cambiar el orden
 
 1. Arrástralas a su sitio. **Ver > Clasificador de diapositivas**
+
+### Meter una hoja de cálculo
+
+1. **Insertar > Objeto > Hoja de cálculo**
+2. Escribe en ella y guárdala: lo que has escrito se ve en el documento.
+3. Para cambiarla después, pulsa en ella dos veces.
+4. Para meter una que ya tienes: **Insertar > Objeto > Desde un archivo…**
 
 ## RustyDraw
 

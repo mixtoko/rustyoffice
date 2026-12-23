@@ -316,6 +316,8 @@ impl App {
         let t = Instant::now();
         let b = match &mut p.view {
             View::Slides(v) if v.text.is_some() || v.notes_field.is_some() => v.bytes_while_typing(),
+            // It is to be opened here again, and perhaps saved in the format it was.
+            View::Word(v) => v.held_bytes(),
             _ => p.bytes(),
         };
         let cell = typed_cell(p).map(|c| (c.sheet, c.pos, c.field.text.clone()));
@@ -406,7 +408,7 @@ impl App {
                     }
                 }
                 if !bad.is_empty() {
-                    self.notify(format!("No se ha recuperado {}", bad.join(", ")));
+                    self.notify(trf!("No se ha recuperado {}", bad.join(", ")));
                 }
                 if !locked.is_empty() {
                     self.common.dialog = Some(Dialog::Recover(locked.clone()));
@@ -529,7 +531,7 @@ impl App {
             .take(fit)
             .map(|h| {
                 let place = if h.info.path.as_os_str().is_empty() { "Documento nuevo, nunca guardado".to_string() } else { h.info.path.display().to_string() };
-                (h.info.title.clone(), place, format!("copia {}", when_text(h.info.date)))
+                (h.info.title.clone(), place, trf!("copia {}", when_text(h.info.date)))
             })
             .collect();
         let w = 700f32.min(aw - 16.);

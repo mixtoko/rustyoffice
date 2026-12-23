@@ -123,7 +123,7 @@ impl Editor {
             i,
             |p, a, n| {
                 let geo = geometry_text(c, a, [x0, y0, x1 - x0, y1 - y0]);
-                let (name, style, ln) = if closed { ("Polígono", stroke::style(p, a, 2, 1, "lt1"), String::new()) } else { ("Curva", stroke::style(p, a, 1, 0, "tx1"), format!("<{a}:noFill/><{a}:ln w=\"19050\"/>")) };
+                let (name, style, ln) = if closed { (ooxml::word("Polígono"), stroke::style(p, a, 2, 1, "lt1"), String::new()) } else { (ooxml::word("Curva"), stroke::style(p, a, 1, 0, "tx1"), format!("<{a}:noFill/><{a}:ln w=\"19050\"/>")) };
                 Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}{geo}{ln}</{p}:spPr>{style}</{p}:sp>", stroke::xfrm_txt(a, g)))
             },
             |_| {},

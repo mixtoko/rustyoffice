@@ -163,6 +163,10 @@ impl WordView {
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
     }
+    /// See `Editor::held_bytes`.
+    pub fn held_bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.editing.as_mut().ok_or("sin cambios")?.ed.held_bytes()
+    }
     /// The paragraph styles to choose, as they are shown.
     pub fn styles(&self) -> Vec<String> {
         self.listed().map(shown).collect()
@@ -235,10 +239,10 @@ impl WordView {
         if !self.editing.as_ref().is_some_and(|e| e.ed.in_story(s.p)) {
             return self.pos_in(s, self.pages_of(s.p));
         }
-        // A header appears on many pages: look first on the cursor's page.
+        // A header is whole on many pages: that of the cursor or, if it is not there, the next one.
         let n = self.pages.len();
-        let from = self.sel.map_or(0, |x| x.1.page_idx.min(n.saturating_sub(1)));
-        self.pos_in(s, (from..n).chain(0..from))
+        let from = self.sel.map(|x| x.1.page_idx).or(self.editing.as_ref().map(|e| e.near)).map_or(0, |i| i.min(n.saturating_sub(1)));
+        (from..n).chain(0..from).find_map(|i| self.pos_in(s, std::iter::once(i)))
     }
     fn pos_in(&self, s: TextPos, pages: impl Iterator<Item = usize>) -> Option<Pos> {
         let mut best: Option<(u32, Pos)> = None;
@@ -334,7 +338,8 @@ impl WordView {
         let x = self.origin(page_idx).0 + at[0] * k;
         let height = self.area[3] as f64;
         if y < self.y + 8. {
-            self.scroll_to(true, y - 30.);
+            // From the first lines, all the top of the document: its header is there.
+            self.scroll_to(true, if y + h > height - 8. { y - 30. } else { 0. });
         } else if y + h > self.y + height - 8. {
             self.scroll_to(true, y + h - height + 30.);
         }
@@ -473,7 +478,8 @@ impl WordView {
         e.ed.search = self.search;
         e.ed.format = self.format.clone();
         e.ed.new_format = look.clone();
-        let (n, s) = e.ed.replace(de, a, only, (s, s))?;
+        let r = e.ed.replace(de, a, only, (s, s));
+        let (n, s) = r?;
         let (x, y) = (self.x, self.y);
         self.redo(f, s);
         self.scroll_to(false, x);
@@ -547,7 +553,8 @@ impl WordView {
                 CharFormat::Font(s) => c.font = s.as_str().into(),
                 CharFormat::Color(k) => c.color = *k,
                 CharFormat::Background(k) => c.background = *k,
-                CharFormat::Clear | CharFormat::Language(_) => {}
+                CharFormat::Language(l) => c.lang = if l.is_empty() { document::lang::UNSPECIFIED } else { document::lang::number(l) },
+                CharFormat::Clear => {}
             }
         }
         Some(c)
@@ -573,7 +580,8 @@ impl WordView {
                     (Align::Justified, _) => 3,
                 },
                 rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
-                list: p.mark.as_ref().filter(|_| p.prop.num.is_some()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
+                // The headings of LibreOffice are in a list whose marker is nothing.
+                list: p.mark.as_ref().filter(|m| p.prop.num.is_some() && !m.text.trim().is_empty()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
                 paragraph: Some(p.prop.style.clone()),
                 ..Default::default()
             })

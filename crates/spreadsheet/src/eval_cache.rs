@@ -470,6 +470,9 @@ impl<'a> Ctx<'a> {
     /// as in a running total: what is above is not added again. The sum and how many numbers.
     pub(super) fn running(&self, a: &[Expr]) -> Option<Result<(f64, u64), u8>> {
         let (c, [e @ Expr::R(_)]) = (self.cache?, a) else { return None };
+        if matches!(e, Expr::R(r) if r.sheets().is_some()) {
+            return None;
+        }
         let (h, g) = self.range(e)?.ok()?;
         if g.f1 - g.f0 < SHORT {
             return None;

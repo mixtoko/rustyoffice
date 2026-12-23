@@ -8,7 +8,7 @@ use ooxml::tree::escape;
 use ooxml::xml::Node;
 use std::fmt::Write;
 
-/// The tables of the scenarios of a sheet. `taken` has the names of all tables.
+/// The tables of the scenarios of a sheet, with the style of a hidden one: LibreOffice would print them. `taken` has the names of all tables.
 pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> String {
     let mut o = String::new();
     let on = |v: Option<&str>| matches!(v, Some("1" | "true"));
@@ -20,7 +20,7 @@ pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> Str
         cells.light_sort_by_key(|c| (c.0, c.1));
         cells.dedup_by_key(|c| (c.0, c.1));
         let base: String = s.attr("name").unwrap_or("").chars().filter(|c| !"[]*?:/\\".contains(*c)).collect();
-        let base = if base.trim().is_empty() { "Escenario".to_string() } else { base };
+        let base = if base.trim().is_empty() { ooxml::word("Escenario").to_string() } else { base };
         let name = taken.free(base.clone(), |k| format!("{base}_{k}"));
         // Each run of cells of a column is a range.
         let mut ranges: Vec<(u32, u32, u32)> = vec![];
@@ -38,7 +38,7 @@ pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> Str
         }).collect();
         let _ = write!(
             o,
-            "<table:table table:name=\"{}\"><table:scenario table:scenario-ranges=\"{}\" table:is-active=\"false\" table:protected=\"{}\" table:comment=\"{}\"/><table:table-column table:number-columns-repeated=\"{}\"/>",
+            "<table:table table:name=\"{}\" table:style-name=\"ta_scenario\"><table:scenario table:scenario-ranges=\"{}\" table:is-active=\"false\" table:protected=\"{}\" table:comment=\"{}\"/><table:table-column table:number-columns-repeated=\"{}\"/>",
             escape(&name),
             escape(&list.join(" ")),
             on(s.attr("locked")),

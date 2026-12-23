@@ -425,6 +425,12 @@ impl WordView {
     }
     fn text_of(&self, a: Pos, b: Pos) -> String {
         let mut s = String::new();
+        let ends = match self.editor() {
+            Some(e) if self.pages[a.page_idx..=b.page_idx].iter().any(|p| !p.tables.is_empty()) => e.cell_ends(),
+            _ => Default::default(),
+        };
+        // Paragraphs of a table already read: its titles come again on every page.
+        let mut read = std::collections::HashSet::<u32>::new();
         for i in a.page_idx..=b.page_idx {
             for (q, t) in self.pages[i].texts.iter().enumerate() {
                 let (begin, end) = ((a.page_idx == i && q <= a.txt).then_some(a), (b.page_idx == i && q >= b.txt).then_some(b));
@@ -432,12 +438,19 @@ impl WordView {
                     continue;
                 }
                 let x = &t.shape.text;
+                if t.source.p != 0 && read.contains(&t.source.p) {
+                    continue;
+                }
+                if t.following == After::Paragraph && !self.pages[i].tables.is_empty() {
+                    read.insert(t.source.p);
+                }
                 let (d, h) = (begin.map_or(0, |a| a.byte), end.map_or(x.len(), |b| b.byte));
                 s += x.get(d..h.max(d)).unwrap_or("");
                 if end.is_none() {
                     match t.following {
                         After::Nothing => {}
                         After::Tab => s.push('\t'),
+                        After::Paragraph if ends.contains(&t.source.p) => s.push('\t'),
                         After::Line | After::Paragraph => s.push('\n'),
                     }
                 }
@@ -483,6 +496,7 @@ impl WordView {
         };
         if master.empty() {
             if let Some(ok) = ok {
+                let ok = self.cut_to_within(ok);
                 self.find_ranges(&ok);
             }
             return;
@@ -510,7 +524,7 @@ impl WordView {
                         _ => r.push((*q, *a, *b)),
                     }
                 }
-                if ok.as_ref().is_some_and(|ok| !Self::in_ranges(p, &r, ok)) {
+                if [ok.as_ref(), self.within()].into_iter().flatten().any(|ok| !Self::in_ranges(p, &r, ok)) {
                     continue;
                 }
                 if !r.is_empty() {

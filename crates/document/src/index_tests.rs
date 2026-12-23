@@ -171,15 +171,22 @@ fn table_properties_styles_split_and_join() {
     let mut e = editor_with(&format!("{}{}", table_xml(&[&["A", "B"], &["1", "2"], &["3", "4"]]), p("fin")));
     let c = cells(&e);
     let props = e.table_props(c[0]).unwrap();
-    assert_eq!(props, TableProps { width: None, align: crate::Align::Left, indent: 0., header: false, rows_split: true });
-    let new = TableProps { width: Some(300.), align: crate::Align::Center, indent: 0., header: true, rows_split: false };
+    assert_eq!(props, TableProps { width: None, share: None, align: crate::Align::Left, indent: 0., header: 0, rows_split: true, whole: false, with_next: false });
+    let new = TableProps { width: Some(300.), share: None, align: crate::Align::Center, indent: 0., header: 2, rows_split: false, whole: true, with_next: true };
     e.set_table_props(at(c[2], 0), &new).unwrap();
     assert_eq!(e.table_props(c[2]).unwrap(), new);
     // The columns follow the width: 2000 + 2000 twips become 3000 + 3000.
     let x = part(&mut e, "word/document.xml");
     assert_eq!(x.matches("w:gridCol w:w=\"3000\"").count(), 2, "{x}");
     let crate::Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
-    assert!(t.rows[0].header && t.rows[2].cant_split && t.align == crate::Align::Center);
+    assert!(t.rows[0].header && t.rows[1].header && !t.rows[2].header && t.rows[2].cant_split && t.align == crate::Align::Center);
+    // A share of the text, and nothing left of what is taken away.
+    let other = TableProps { width: None, share: Some(0.5), header: 0, whole: false, with_next: false, ..new.clone() };
+    e.set_table_props(at(c[2], 0), &other).unwrap();
+    assert_eq!(e.table_props(c[2]).unwrap(), other);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("w:w=\"2500\" w:type=\"pct\"") && !x.contains("keepNext") && !x.contains("tblHeader"), "{x}");
+    e.set_table_props(at(c[2], 0), &new).unwrap();
     // Split before the third row, then join again.
     let c = cells(&e);
     e.split_table(at(c[4], 0)).unwrap();
@@ -204,7 +211,7 @@ fn frame_position_and_wrap_side() {
     let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
     let f = e.frame_position(id).unwrap();
     assert_eq!(f.side, WrapSide::Both);
-    let new = FramePosition { h: (RelativeTo::Margin, 72.), v: (RelativeTo::Page, 144.), side: WrapSide::Left };
+    let new = FramePosition { h: (RelativeTo::Margin, 72.), v: (RelativeTo::Page, 144.), side: WrapSide::Left, distance: [9., 18., 0., 27.] };
     e.set_frame_position(s, id, &new).unwrap();
     let f = e.frame_position(id).unwrap();
     assert_eq!(f.h.0, RelativeTo::Margin);
@@ -232,6 +239,21 @@ fn the_index_is_as_wide_as_its_section() {
     e.insert_toc((s, s), &|_| Some(2)).unwrap();
     let x = part(&mut e, "word/document.xml");
     assert!(x.contains("w:pos=\"12000\"") && !x.contains("w:pos=\"6000\""), "{x}");
+}
+
+/// The stops of the styles of LibreOffice, before the edge of the text, do not catch the page numbers.
+#[test]
+fn the_stops_of_the_style_give_way_to_that_of_the_index() {
+    let mut q = ooxml::Package::from_bytes(editor_with("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p>").bytes().unwrap()).unwrap();
+    let styles = String::from_utf8(q.part("word/styles.xml").unwrap()).unwrap();
+    let toc = "<w:style w:type=\"paragraph\" w:styleId=\"TOC1\"><w:name w:val=\"toc 1\"/><w:pPr><w:tabs><w:tab w:val=\"right\" w:pos=\"2355\"/></w:tabs></w:pPr></w:style></w:styles>";
+    q.set("word/styles.xml", styles.replace("</w:styles>", toc).into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let s = e.start();
+    e.insert_toc((s, s), &|_| Some(1)).unwrap();
+    let entry = e.doc.sections[0].blocks.iter().find_map(|b| if let crate::Block::Paragraph(p) = b { p.text().contains("uno\t1").then_some(p) } else { None }).unwrap();
+    assert_eq!(entry.prop.tabs.len(), 1, "{:?}", entry.prop.tabs);
+    assert!(entry.prop.tabs[0].pos > 120.);
 }
 
 /// A new index takes the place of what is selected, whatever is around it, in one undo step.
@@ -271,4 +293,24 @@ fn an_index_replaces_the_selection() {
     let c = e.start().p;
     assert!(e.insert_toc((at(c, 0).0, at(c, 4).0), &|_| Some(1)).is_err());
     assert_eq!(texts(&e), ["cell", "Head"]);
+}
+
+#[test]
+fn table_properties_not_touched_stay_as_they_were() {
+    let rows = vec![&["x"][..]; 120];
+    let t = table_xml(&rows).replace("<w:tr>", "<w:tr><w:trPr><w:tblHeader w:val=\"1\"/></w:trPr>");
+    let w = |v: &str| {
+        let pr = format!("<w:tbl><w:tblPr><w:tblW w:w=\"{v}\" w:type=\"pct\"/><w:tblInd w:w=\"113\" w:type=\"dxa\"/></w:tblPr>");
+        t.replacen("<w:tbl>", &pr, 1) + &p("fin")
+    };
+    for v in ["5104", "1667", "33.3%"] {
+        let mut e = editor_with(&w(v));
+        let c = cells(&e)[0];
+        let mut q = e.table_props(c).unwrap();
+        assert_eq!(q.header, 120);
+        q.align = crate::Align::Center;
+        e.set_table_props(at(c, 0), &q).unwrap();
+        let x = part(&mut e, "word/document.xml");
+        assert!(x.contains(&format!("w:tblW w:w=\"{v}\" w:type=\"pct\"")) && x.contains("w:jc w:val=\"center\"") && x.matches("<w:tblHeader w:val=\"1\"/>").count() == 120, "{}", &x[..1500]);
+    }
 }

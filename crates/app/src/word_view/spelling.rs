@@ -619,7 +619,9 @@ impl WordView {
         let start = chunks.first().is_some_and(|x| g.texts[x.1].source.begin == 0);
         let n = t.source.lang;
         let lang = self.misspellings.lang.clone().or_else(|| (n != lang::NO_PROOFING).then(|| lang::name(n)).flatten().map(|x| x.to_string())).unwrap_or_else(|| default_lang().to_string());
-        Some(Before { text: s, start, lang, page_idx: b.page_idx, chunks })
+        // After «Sehr geehrte Frau Müller,» the letter goes on in lower case in these languages.
+        let greeting = ["de", "it", "pl"].contains(&lang.split(['-', '_']).next().unwrap_or("")) && g.texts[..begin].iter().rev().map(|x| x.shape.text.trim_end()).find(|x| !x.is_empty()).is_some_and(|x| x.ends_with(','));
+        Some(Before { text: s, start: start && !greeting, lang, page_idx: b.page_idx, chunks })
     }
     /// Applies an AutoCorrect change as its own undo step; the cursor stays after what
     /// was typed. Fields in the way (or anything odd) leave the text as it is.

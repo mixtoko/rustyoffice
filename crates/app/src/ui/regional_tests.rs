@@ -77,7 +77,10 @@ fn typed_and_shown_in_english() {
     // An error in the formula says so in English.
     go_to(&mut b, "C1");
     enter(&mut b, "=suma(1)");
-    assert!(b.app.tabs[0].note.as_deref().is_some_and(|n| n.contains("there is no function called SUMA")), "{:?}", b.app.tabs[0].note);
+    take_drawn();
+    b.paint();
+    let d = take_drawn();
+    assert!(d.iter().any(|x| x.contains("there is no function called SUMA")), "{d:?}");
     b.key(Key::Esc, false);
     // Ctrl+; writes today as the locale writes dates.
     go_to(&mut b, "D1");

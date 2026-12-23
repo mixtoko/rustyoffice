@@ -39,6 +39,8 @@ pub const KEYS: [(&str, &str); 10] = [
     ("completar", "Completar palabras"),
     ("listas", "Empezar una lista con «- » o «1. », y trazar una línea con «---»"),
 ];
+/// Written with two capitals on purpose: units, protocols and German taxes.
+const TWO_CAPS: [&str; 14] = ["MHz", "GHz", "THz", "KHz", "MWh", "GWh", "TWh", "IPv", "USt", "ESt", "KSt", "GSt", "VSt", "LSt"];
 impl Options {
     pub fn field(&mut self, key: &str) -> Option<&mut bool> {
         Some(match key {
@@ -100,7 +102,19 @@ pub enum Place {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Table {
     even_pages: BTreeMap<String, String>,
+    /// Abbreviations of one's own, after which no sentence starts, without the last full stop.
+    pub abbreviations: BTreeSet<String>,
+    /// Words that do have two initial capitals.
+    pub capitals: BTreeSet<String>,
+    /// Quotes instead of those of the language: the double ones and the single ones.
+    pub double: Option<[char; 2]>,
+    pub single: Option<[char; 2]>,
 }
+/// Quotes to choose from.
+pub const DOUBLE_QUOTES: [[char; 2]; 5] = [['“', '”'], ['«', '»'], ['„', '“'], ['„', '”'], ['”', '”']];
+pub const SINGLE_QUOTES: [[char; 2]; 5] = [['‘', '’'], ['‹', '›'], ['‚', '‘'], ['‚', '’'], ['’', '’']];
+/// Most exceptions of each kind that are kept.
+const MAX_EXCEPTIONS: usize = 5000;
 /// Common to every language (as in LibreOffice's lists).
 const SYMBOLS: [(&str, &str); 14] = [
     ("(c)", "©"),
@@ -208,18 +222,57 @@ impl Table {
         }
         t
     }
-    /// One `typed<TAB>replacement` per line; bad lines are skipped.
+    /// One `typed<TAB>replacement` per line; the exceptions and the quotes have no tab, so that a
+    /// version that does not know them skips them. So are bad lines.
     pub fn from_text(s: &str) -> Table {
         let mut t = Table::default();
         for l in s.lines().take(20_000) {
             if let Some((a, b)) = l.split_once('\t') {
                 let _ = t.set(a, b);
+                continue;
+            }
+            let Some((k, v)) = l.split_once(' ') else { continue };
+            let pair = |of: &[[char; 2]; 5]| of.iter().find(|q| v.chars().eq(q.iter().copied())).copied();
+            match k {
+                "abreviatura" => drop(t.add_exception(false, v)),
+                "mayusculas" => drop(t.add_exception(true, v)),
+                "dobles" => t.double = pair(&DOUBLE_QUOTES),
+                "simples" => t.single = pair(&SINGLE_QUOTES),
+                _ => {}
             }
         }
         t
     }
     pub fn to_text(&self) -> String {
-        self.even_pages.iter().map(|(a, b)| format!("{a}\t{b}\n")).collect()
+        let quotes = [("dobles", self.double), ("simples", self.single)].into_iter().filter_map(|(k, q)| q.map(|[a, b]| format!("{k} {a}{b}\n")));
+        let own = self.abbreviations.iter().map(|a| format!("abreviatura {a}\n")).chain(self.capitals.iter().map(|a| format!("mayusculas {a}\n")));
+        self.even_pages.iter().map(|(a, b)| format!("{a}\t{b}\n")).chain(quotes).chain(own).collect()
+    }
+    /// Adds an exception: an abbreviation, or (`capitals`) a word with two initial capitals.
+    /// Returns it as it is kept.
+    pub fn add_exception(&mut self, capitals: bool, w: &str) -> Result<String, String> {
+        let w = w.trim();
+        let w = if capitals { w.to_string() } else { w.trim_end_matches('.').to_lowercase() };
+        if w.is_empty() || w.contains(char::is_whitespace) || w.chars().count() > 80 {
+            return Err("la excepción debe ser una sola palabra, sin espacios".into());
+        }
+        let v = if capitals { &mut self.capitals } else { &mut self.abbreviations };
+        if v.len() >= MAX_EXCEPTIONS {
+            return Err("hay demasiadas excepciones".into());
+        }
+        v.insert(w.clone());
+        Ok(w)
+    }
+    pub fn remove_exception(&mut self, capitals: bool, w: &str) -> bool {
+        if capitals { self.capitals.remove(w) } else { self.abbreviations.remove(w) }
+    }
+    /// The text ends in an abbreviation of one's own.
+    fn ends_in_abbreviation(&self, s: &str) -> bool {
+        if self.abbreviations.is_empty() {
+            return false;
+        }
+        let w = s.rsplit(char::is_whitespace).next().unwrap_or("").trim_start_matches(|c| OPENERS.contains(c));
+        self.abbreviations.contains(&w.trim_end_matches('.').to_lowercase())
     }
     pub fn find(&self, de: &str) -> Option<&str> {
         self.even_pages.get(de).map(String::as_str)
@@ -260,14 +313,40 @@ pub fn quotes(lang: &str) -> [char; 4] {
     }
 }
 
+/// What each language writes with a full stop in the middle of a sentence; the first ones, all.
+#[rustfmt::skip]
+const ABBREVIATIONS: [(&str, &[&str]); 12] = [
+    ("", &["etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "min", "seg", "máx", "mín"]),
+    ("en", &["no", "nos", "approx", "dept", "inc", "ltd", "jr", "art", "ed", "eds", "prof", "gen", "rev", "ave", "blvd", "misc", "min", "max"]),
+    ("es", &["art", "arts", "ed", "dpto", "prov", "pza", "tfno", "tlf", "izq", "dcha", "máx", "mín", "prof", "profa", "admón", "ctra", "depto", "vto", "ntra", "excmo", "excma", "ilmo", "ilma"]),
+    ("ca", &["art", "ed", "pàg", "núm", "tel", "prof", "màx", "mín", "pl", "ctra", "dta", "esq"]),
+    ("gl", &["art", "ed", "páx", "prof", "máx", "mín", "pza", "dta", "esq"]),
+    ("pt", &["art", "ed", "prof", "profa", "exmo", "exma", "máx", "mín", "ref", "séc"]),
+    ("de", &["usw", "bzw", "ca", "nr", "nrn", "str", "evtl", "ggf", "inkl", "exkl", "zzgl", "mio", "mrd", "vgl", "bzgl", "abs", "geb", "std", "hr", "fr", "prof", "bd", "hrsg", "sog", "tgl", "mtl", "jan", "feb", "aug", "sept", "okt", "nov", "dez"]),
+    ("fr", &["art", "ed", "éd", "env", "réf", "tél", "chap", "max", "min", "janv", "févr", "juil"]),
+    ("it", &["ecc", "dott", "ing", "sig", "pag", "pagg", "art", "ed", "avv", "prof", "rag", "geom", "arch", "spett", "egr", "gent", "rif", "nr"]),
+    ("nl", &["enz", "bijv", "bv", "blz", "nr", "mevr", "dhr", "ca", "incl", "excl", "resp", "jl", "afd", "prof", "max", "min"]),
+    ("pl", &["np", "itd", "itp", "ul", "tzw", "tzn", "tj", "ok", "nr", "str", "prof", "inż", "mgr", "hab", "godz", "al", "pl", "im"]),
+    ("eu", &["zk", "zb", "or", "orr", "tel", "jn", "and", "adib"]),
+];
+
 /// The word before the full stop is an abbreviation or an initial: no new sentence.
-pub fn is_abbreviation(before: &str) -> bool {
-    const LIST: [&str; 40] = [
-        "etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "art", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "ed", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "no", "approx", "dept", "inc", "ltd", "jr",
-    ];
+pub fn is_abbreviation(before: &str, lang: &str) -> bool {
     let t = before.trim_end_matches('.');
-    let w: String = t.chars().rev().take_while(|c| c.is_alphabetic()).collect::<Vec<_>>().into_iter().rev().collect();
-    w.chars().count() == 1 || LIST.contains(&w.to_lowercase().as_str())
+    let last = |f: fn(char) -> bool| t.chars().rev().take(40).take_while(|c| f(*c)).collect::<Vec<_>>().into_iter().rev().collect::<String>();
+    let lang = language(lang);
+    let w = last(char::is_alphabetic);
+    if w.is_empty() {
+        // «Am 3. Mai»: these write the ordinals with a full stop.
+        let n = last(|c| c.is_ascii_digit());
+        return (1..=2).contains(&n.len()) && !t[..t.len() - n.len()].ends_with(['.', ',', ':', '/']) && matches!(lang.as_str(), "de" | "pl" | "eu");
+    }
+    let mut c = w.chars();
+    let (a, b, more) = (c.next(), c.next(), c.next().is_some());
+    // An initial, or the plural of one: «EE. UU.», «SS. MM.», «pp.».
+    let doubled = !more && a == b && a.is_some_and(char::is_uppercase);
+    let l = w.to_lowercase();
+    b.is_none() || doubled || ABBREVIATIONS.iter().any(|(k, v)| (k.is_empty() || *k == lang) && v.contains(&l.as_str()))
 }
 
 /// Ends a word: the corrections of that word happen when one of these is typed.
@@ -332,6 +411,7 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
     // Quotes change as they are typed.
     if (last_ch == '"' && op.double_quotes) || (last_ch == '\'' && op.single_quotes) {
         let [ad, cd, single_open, cs] = quotes(lang);
+        let ([ad, cd], [single_open, cs]) = (table.double.unwrap_or([ad, cd]), table.single.unwrap_or([single_open, cs]));
         let opener = before.is_none_or(|c| c.is_whitespace() || "([{¿¡-–—/\u{a0}".contains(c) || [ad, single_open, '«', '“', '‘'].contains(&c));
         let q = match (last_ch, opener) {
             ('"', true) => ad,
@@ -406,7 +486,7 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
         let mut w = v.clone();
         let rest_lower = v.len() >= 3 && v[2..].iter().all(|c| !c.is_alphabetic() || c.is_lowercase());
         // «PCs» and «CDs» are plurals of acronyms.
-        if op.two_initial_caps && rest_lower && v[0].is_uppercase() && v[1].is_uppercase() && !(v.len() == 3 && v[2] == 's') {
+        if op.two_initial_caps && !table.capitals.contains(&n) && rest_lower && v[0].is_uppercase() && v[1].is_uppercase() && !(v.len() == 3 && v[2] == 's') && !TWO_CAPS.contains(&&*n) {
             w[1] = v[1].to_lowercase().next().unwrap_or(v[1]);
         }
         let all_lower = v.iter().all(|c| !c.is_alphabetic() || c.is_lowercase());
@@ -414,7 +494,7 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
             let previous = body[..t0].trim_end_matches(|c: char| c.is_whitespace() || "¿¡\"«“'‘(-—–".contains(c));
             let starts = previous.is_empty() && start;
             // After an ellipsis the sentence may go on: «empezó a las 9… y acabó».
-            let after_full_stop = previous.ends_with(['.', '!', '?']) && !previous.ends_with("..") && !is_abbreviation(previous);
+            let after_full_stop = previous.ends_with(['.', '!', '?']) && !previous.ends_with("..") && !is_abbreviation(previous, lang) && !table.ends_in_abbreviation(previous);
             if starts || after_full_stop {
                 let m: Vec<char> = v[0].to_uppercase().collect();
                 w.splice(0..1, m);
@@ -558,6 +638,14 @@ mod tests {
         // Abbreviations, initials and what is not a word keep their case.
         assert_eq!(f("vino el sr. pérez, la j. garcía etc. y más. www.ejemplo.com. 3 pisos. iPhone "), "Vino el sr. pérez, la j. garcía etc. y más. www.ejemplo.com. 3 pisos. iPhone ");
         assert_eq!(f("¿qué tal? «bien» "), "¿Qué tal? «Bien» ");
+        assert_eq!(f("los EE. UU. con ellos. dije que no. luego el art. tres del dpto. de aquí, nº 12. después "), "Los EE. UU. con ellos. Dije que no. Luego el art. tres del dpto. de aquí, nº 12. Después ");
+        assert_eq!(f("fríelo 5 min. a fuego lento "), "Fríelo 5 min. a fuego lento ");
+        // Each language has its own, and some write the ordinals with a full stop.
+        let g = |s, l| type_chars(s, &o, l, Place::Text).0;
+        assert_eq!(g("brot usw. und ca. zehn. am 3. und 4. mai. im jahr 2026. dann ", "de"), "Brot usw. und ca. zehn. Am 3. und 4. mai. Im jahr 2026. Dann ");
+        assert_eq!(g("er kostet 3,50. dann ", "de"), "Er kostet 3,50. Dann ");
+        assert_eq!(g("pane ecc. e il sig. rossi. poi ", "it"), "Pane ecc. e il sig. rossi. Poi ");
+        assert_eq!(g("see no. five, usw. and ", "en"), "See no. five, usw. And ");
         // Not at the start of a paragraph if the text does not start one.
         let t = Table::default();
         assert_eq!(on_type("hola ", &o, &t, "es", Place::Text, false), None);
@@ -569,6 +657,7 @@ mod tests {
         let o = only("dos_mayusculas");
         let f = |s| type_chars(s, &o, "es", Place::Text).0;
         assert_eq!(f("HOla THe PCs CDs ONU OTan MAdrid, "), "Hola The PCs CDs ONU Otan Madrid, ");
+        assert_eq!(f("MHz MWh IPv6 USt MHZ, "), "MHz MWh IPv6 USt MHZ, ");
         // A single letter is not two.
         assert_eq!(f("Plan B y A, "), "Plan B y A, ");
     }
@@ -678,5 +767,22 @@ mod tests {
         assert_eq!(complete("or", &v), None);
         assert_eq!(complete("ortografía", &v), None);
         assert_eq!(complete("zzz", &v), None);
+    }
+
+    #[test]
+    fn exceptions_and_quotes_are_kept() {
+        let mut t = Table::default_value("es");
+        assert_eq!(t.add_exception(false, "P.Ej.").unwrap(), "p.ej");
+        t.add_exception(true, "MIes").unwrap();
+        assert!(t.add_exception(true, "dos palabras").is_err() && t.add_exception(false, "...").is_err());
+        (t.double, t.single) = (Some(DOUBLE_QUOTES[1]), Some(SINGLE_QUOTES[1]));
+        let back = Table::from_text(&t.to_text());
+        assert_eq!(back, t);
+        assert_eq!(Table::from_text("dobles xx\nsimples\nabreviatura \nmayusculas a b\nnada"), Table::default());
+        let on = |s: &str| on_type(s, &Options::default(), &t, "es", Place::Text, true).map(|c| c.text);
+        assert_eq!((on("ver (p.ej. esto "), on("fin. esto ").as_deref()), (None, Some("E")));
+        assert_eq!((on("Son MIes "), on("Son ESto ").as_deref()), (None, Some("s")));
+        assert_eq!((on("Es \"").as_deref(), on("Es x\"").as_deref(), on("Es \'").as_deref()), (Some("«"), Some("»"), Some("‹")));
+        assert!(t.remove_exception(true, "MIes") && !t.remove_exception(false, "nada"));
     }
 }

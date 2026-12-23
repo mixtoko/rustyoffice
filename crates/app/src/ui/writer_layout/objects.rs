@@ -96,6 +96,14 @@ impl App {
     pub(in crate::ui) fn object_selected(&self) -> bool {
         self.writer_layout.object.as_ref().is_some_and(|o| o.tab == self.layout_tab())
     }
+    /// Chooses an object, where it is now.
+    pub(in crate::ui) fn choose_object(&mut self, id: u32) {
+        let tab = self.layout_tab();
+        let Some(v) = self.vw_layout() else { return };
+        if let Some(ov) = v.find_object(id, 0) {
+            self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
+        }
+    }
     /// The chosen object, with its place brought up to date.
     pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();
@@ -363,14 +371,15 @@ impl App {
         m.extend(Self::object_tools(i.image, i.shape, i.wrapper));
         m.extend([rule(), op("Tamaño…", "", Action::WriterLayout(Am::Size))]);
         if i.wrapper != Wrapper::Inline {
-            m.push(op("Posición…", "", Action::WriterLayout(Am::FramePosition)));
+            m.push(op("Posición y separación…", "", Action::WriterLayout(Am::FramePosition)));
         }
         if i.image {
             m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
         }
         let groups = self.group_options();
-        // A group has no border of its own.
-        if !groups.iter().any(|g| g.order == Some(Action::WriterLayout(Am::Ungroup))) {
+        let inside = self.object_choices();
+        // A group has no border of its own, nor has an object.
+        if inside.is_empty() && !groups.iter().any(|g| g.order == Some(Action::WriterLayout(Am::Ungroup))) {
             m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
         }
         if i.shape {
@@ -381,7 +390,8 @@ impl App {
             m.push(rule());
             m.extend(groups);
         }
-        m.extend([op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
+        m.extend([op("Hipervínculo…", "", Action::WriterLayout(Am::ObjectLink)), op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
+        m.splice(0..0, inside);
         self.menu_pos = (x, y);
         self.open_menu(x, y, m);
         true
@@ -391,7 +401,7 @@ impl App {
         let mut v = vec![op("Cuadro de texto", "", Action::WriterLayout(Am::Draw(0))), op("Forma…", "", Action::WriterLayout(Am::ShapesMenu))];
         let several = matches!(self.view(), Some(View::Word(w)) if !w.in_table() && w.with_editor(|_| ()).is_some() && w.cursor_pos().is_some());
         if several {
-            v.push(op("Convertir texto en tabla", "", Action::WriterLayout(Am::TextToTable)));
+            v.push(op("Convertir texto en tabla…", "", Action::WriterLayout(Am::TextToTable)));
         }
         v
     }
@@ -429,7 +439,7 @@ impl App {
             let frame = kind == ShapeKind::TextBox;
             let line = kind == ShapeKind::Line;
             let v = Self::shape_fields(frame, line);
-            let d = Dialog::new(&format!("Insertar: {}", name.to_lowercase()), Target::Shape(kind), v, tab);
+            let d = Dialog::new(&trf!("Insertar: {}", crate::lang::inside(name)), Target::Shape(kind), v, tab);
             return self.open_layout_dialog(d);
         }
         let Some(ov) = self.refreshed_selection() else { return };
@@ -437,7 +447,7 @@ impl App {
         let Some(i) = self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten() else { return };
         match a {
             Am::WrapMenu => {
-                let v = WRAPS.iter().enumerate().map(|(k, e)| op(format!("{}{}", if e.1 == i.wrapper { "✓ " } else { "     " }, e.0), "", Action::WriterLayout(Am::Wrap(k as u8)))).collect();
+                let v = WRAPS.iter().enumerate().map(|(k, e)| op(format!("{}{}", if e.1 == i.wrapper { "✓ " } else { "     " }, crate::lang::tr(e.0)), "", Action::WriterLayout(Am::Wrap(k as u8)))).collect();
                 self.open_menu(self.mouse.0, self.mouse.1, v);
             }
             Am::Wrap(k) => {
@@ -487,6 +497,11 @@ impl App {
                 let d = Dialog::new("Texto alternativo", Target::AltText(id), vec![("Descripción", Value::Text(TextField::new(&i.alt_text)))], tab);
                 self.open_layout_dialog(d);
             }
+            Am::ObjectLink => {
+                let l = self.vw_layout().and_then(|v| v.with_editor(|e| e.object_link(id))).flatten().unwrap_or_default();
+                let d = Dialog::new("Enlace", Target::ObjectLink(id), vec![("Dirección (vacía: sin enlace)", Value::Text(TextField::new(&l)))], tab);
+                self.open_layout_dialog(d);
+            }
             Am::ShapeText => {
                 let s = self.vw_layout().and_then(|v| v.with_editor(|e| e.shape_text(id))).flatten().unwrap_or_default();
                 let d = Dialog::new("Texto de la forma (Mayús+Intro: otra línea)", Target::ShapeText(id), vec![("Texto", Value::Lines(TextField::new(&s)))], tab);
@@ -502,7 +517,7 @@ impl App {
         }
     }
     pub(super) fn accept_object(&mut self, d: &Dialog) -> Result<(), String> {
-        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(format!("{what}: escribe un número"));
+        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
         match d.para {
             Target::Size(id, prop) => {
                 let (mut w, mut h) = (d.length(0, 1. ..=4000.)?, d.length(1, 1. ..=4000.)?);
@@ -545,6 +560,14 @@ impl App {
             Target::AltText(id) => {
                 let t = d.text(0);
                 self.edit_word(|e, s| e.set_alt_text(s, id, &t));
+            }
+            Target::ObjectLink(id) => {
+                let t = d.text(0);
+                let t = t.trim();
+                if !t.is_empty() && document::edit::is_valid_target(t).is_none() {
+                    return Err("Esa dirección no vale: pon una web (https://…), un correo o #marcador".into());
+                }
+                self.edit_word(|e, s| e.set_object_link(s, id, (!t.is_empty()).then_some(t)));
             }
             Target::ShapeText(id) => {
                 let t = d.text(0);

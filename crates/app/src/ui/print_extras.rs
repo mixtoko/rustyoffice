@@ -58,24 +58,56 @@ pub(super) struct Slides {
     /// Which slide each one is, if some are left out.
     pub numbers: Vec<usize>,
 }
-/// The slides that are printed, with the hidden ones or without them.
-pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, f: &mut Fonts) -> Slides {
+/// A strip under each slide with its name and when it is printed. The slide is not touched: the
+/// page is taller, so it goes well with any size of paper and any number per sheet.
+fn put_captions(v: &mut crate::ui::impress::SlidesView, pages: &mut [Page], shown: &[usize], f: &mut Fonts) {
+    let picture = format!("{} HH:mm", ooxml::regional::current().short_date.replace('m', "M"));
+    let now = document::fields::now_as(&picture, "");
+    let face = f.find("Carlito", false, false);
+    let now = f.shape_text(&face, &now);
+    for (p, &i) in pages.iter_mut().zip(shown) {
+        let own = v.editor.as_mut().and_then(|e| e.nombre_pagina(i));
+        let name = own.unwrap_or_else(|| trf!("Diapositiva {}", i + 1));
+        let (y, size) = (p.height, (p.width.min(p.height) / 45.).max(6.));
+        let tall = size * 2.;
+        let edge = size * 0.6;
+        // What hangs below the slide does not reach the strip.
+        p.commands.push(Command::Rect { x: 0., y, w: p.width, h: tall, color: 0xFFFFFF });
+        let at = |x: f32, shape| Command::Text { x, y: y + size * 1.35, size, color: 0x404040, shape, rotation: 0. };
+        let right = p.width - edge - now.width * size;
+        p.commands.push(at(right, now.clone()));
+        // Long names stop before the date.
+        p.commands.push(Command::Clip { x: 0., y, w: (right - edge).max(0.), h: tall });
+        p.commands.push(at(edge, f.shape_text(&face, &name)));
+        p.commands.push(Command::EndClip);
+        p.height += tall;
+    }
+}
+/// The slides that are printed, with the hidden ones or without them, and with their caption.
+pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, caption: bool, f: &mut Fonts) -> Slides {
     let shown = if hidden { (0..v.num()).collect() } else { v.shown() };
     let notes = shown.iter().map(|&i| v.rich_notes_of(i)).collect();
     let mut notes_page = v.notes_page();
-    let pages = v.pages_of(&shown, f);
+    let mut pages = v.pages_of(&shown, f);
+    // Where the notes of a PDF go.
+    for (p, i) in pages.iter_mut().zip(&shown) {
+        p.balloons.extend(v.comments_of(*i).iter().enumerate().map(|(k, c)| layout::Balloon { x: c.at.0, y: c.at.1, h: 14., comment: k, data: Arc::new(document::Comment { author: c.author.clone(), date: c.date.clone(), text: c.text.clone(), ..Default::default() }) }));
+    }
     let topics = if v.is_drawing() { vec![] } else { v.topics(&pages, &shown) };
+    if caption {
+        put_captions(v, &mut pages, &shown, f);
+    }
     let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
     let numbers = if shown.len() < v.num() { shown } else { vec![] };
     notes_page.numbers.clone_from(&numbers);
     Slides { pages, notes, notes_page, topics, current, numbers }
 }
 impl App {
-    /// The hidden slides were asked for, or left out: what the dialog has, again.
+    /// The hidden slides or the captions were asked for, or left out: what the dialog has, again.
     pub(super) fn reread_slides(&mut self) {
         let Some(d) = self.imp.dialog.as_mut() else { return };
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == d.tab).map(|p| &mut p.view) else { return };
-        let s = slides(v, d.hidden, &mut self.fonts);
+        let s = slides(v, d.hidden, d.caption, &mut self.fonts);
         (d.font, d.notes, d.topics, d.current) = (Some(Arc::new(s.pages) as super::imposition::Pages), Arc::new(s.notes), Arc::new(s.topics), s.current);
         (d.numbers, d.notes_page) = (s.numbers, s.notes_page);
         d.redo();

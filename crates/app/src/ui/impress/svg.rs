@@ -1,5 +1,6 @@
 //! One laid-out page as SVG, for RustyDraw's export. Text stays text (with the font name, not
 //! the glyphs), images go inside as data URIs, and fills, gradients, strokes and clips are kept.
+use pdf::curves::Piece;
 use render::figure::{Figure, Paint};
 use render::look::{adjusted, Budget};
 use render::{Command, Dash};
@@ -64,9 +65,14 @@ fn mime(b: &[u8]) -> &'static str {
 fn path(f: &Figure) -> String {
     let mut d = String::new();
     for (c, closed) in &f.contours {
-        for (k, p) in c.iter().enumerate() {
-            let _ = write!(d, "{}{} {} ", if k == 0 { "M" } else { "L" }, n(p.0), n(p.1));
-        }
+        let Some(p) = c.first() else { continue };
+        let _ = write!(d, "M{} {} ", n(p.0), n(p.1));
+        pdf::curves::trace(c, |p| {
+            let _ = match p {
+                Piece::Line(p) => write!(d, "L{} {} ", n(p.0), n(p.1)),
+                Piece::Curve(a, b, p) => write!(d, "C{} {} {} {} {} {} ", n(a.0), n(a.1), n(b.0), n(b.1), n(p.0), n(p.1)),
+            };
+        });
         if *closed {
             d.push_str("Z ");
         }
@@ -150,6 +156,23 @@ pub(super) fn from_page(p: &Page) -> String {
                         s.push_str("</g>\n");
                         "none".to_string()
                     }
+                    Some(Paint::Tiled(t)) => {
+                        // Two by two, if every other one is turned over.
+                        let data = &adjusted(&t.data, looks.allows(&t.data, t.look));
+                        let (r, m) = (t.clip, t.m);
+                        let (vw, vh) = ((1. - r[0] - r[2]).max(0.001), (1. - r[1] - r[3]).max(0.001));
+                        let [across, down] = t.flips.map(|f| if f.is_some() { 2 } else { 1 });
+                        let (i, one) = (id(), id());
+                        let _ = write!(s, "<defs><symbol id=\"{one}\" viewBox=\"{} {} {vw} {vh}\" preserveAspectRatio=\"none\"><image width=\"1\" height=\"1\" preserveAspectRatio=\"none\" xlink:href=\"data:{};base64,{}\"/></symbol>", r[0], r[1], mime(data), base64(data));
+                        let _ = write!(s, "<pattern id=\"{i}\" patternUnits=\"userSpaceOnUse\" width=\"{across}\" height=\"{down}\" patternTransform=\"matrix({} {} {} {} {} {})\">", n(m[0]), n(m[1]), n(m[2]), n(m[3]), n(m[4]), n(m[5]));
+                        for (x, y) in (0..down).flat_map(|y| (0..across).map(move |x| (x, y))) {
+                            let side = |way: usize, k: u32| if t.turned(way, k) { (-1, k + 1) } else { (1, k) };
+                            let ((a, x), (b, y)) = (side(0, x), side(1, y));
+                            let _ = write!(s, "<use xlink:href=\"#{one}\" width=\"1\" height=\"1\" transform=\"matrix({a} 0 0 {b} {x} {y})\" opacity=\"{}\"/>", n(t.alpha));
+                        }
+                        s.push_str("</pattern></defs>\n");
+                        format!("url(#{i})")
+                    }
                     Some(Paint::Image { data, clip: r, m, alpha, look }) => {
                         let data = &adjusted(data, looks.allows(data, *look));
                         // The image clipped by the outline; what is cropped lies out of it.
@@ -167,7 +190,7 @@ pub(super) fn from_page(p: &Page) -> String {
                     }
                 };
                 let stroke = match f.stroke {
-                    Some(t) => format!(" stroke=\"{}\" stroke-opacity=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\"{}", color(t.color), n(t.alpha), n(t.thickness), dash_attr(t.dash, t.thickness)),
+                    Some(t) => format!(" stroke=\"{}\" stroke-opacity=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"{}\" stroke-linecap=\"{}\"{}", color(t.color), n(t.alpha), n(t.thickness), ["miter", "round", "bevel"][t.join as usize], ["butt", "round", "square"][t.cap as usize], if t.cap == render::LineCap::Flat || t.dash == Dash::Solid { dash_attr(t.dash, t.thickness) } else { format!(" stroke-dasharray=\"{}\"", t.dashes(t.thickness).into_iter().map(n).collect::<Vec<_>>().join(" ")) }),
                     None => String::new(),
                 };
                 let _ = writeln!(s, "<path d=\"{}\" fill=\"{fill}\" fill-rule=\"evenodd\"{stroke}/>", path(f));
@@ -267,5 +290,13 @@ mod tests {
         assert!(s.contains("<path d=\"M0 0 L10 0 L10 5 Z\" fill=\"#FF0000\""));
         assert!(s.contains("data:image/png;base64,iVA="));
         assert_eq!(s.matches("<g ").count(), s.matches("</g>").count());
+    }    /// A repeated picture is in the file once, however many copies there are.
+    #[test]
+    fn a_repeated_picture_is_a_pattern() {
+        let t = render::tiles::Tiled { data: Arc::new(vec![0x89, b'P']), clip: [0.; 4], m: [10., 0., 0., 5., 3., 4.], count: [20, 30], flips: [Some(false), None], alpha: 0.5, look: Default::default() };
+        let f = Figure { contours: vec![(vec![(3., 4.), (90., 4.), (90., 45.)], true)], fill: Some(Paint::Tiled(Box::new(t))), stroke: None };
+        let s = from_page(&Page { width: 100., height: 50., commands: vec![Command::Figure(Box::new(f))], ..Default::default() });
+        assert_eq!((s.matches("iVA=").count(), s.matches("<use ").count(), s.matches("<pattern ").count()), (1, 2, 1), "{s}");
+        assert!(s.contains("patternTransform=\"matrix(10 0 0 5 3 4)\"") && s.contains("matrix(-1 0 0 1 2 0)"), "{s}");
     }
 }

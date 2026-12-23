@@ -6,6 +6,7 @@ pub mod named_section;
 pub mod tree;
 pub mod parts;
 pub mod format;
+pub mod format_local;
 pub mod chart;
 pub mod shapes;
 pub mod smartart;
@@ -27,11 +28,14 @@ mod pack;
 pub use ::xml;
 pub use xml::Error;
 mod text_language;
+mod words;
 pub mod dos;
 pub mod drawing_scale;
+pub mod embedded;
 pub mod groups;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
+pub use words::{numbered, set_words, word};
 
 use std::collections::HashMap;
 use std::fmt;
@@ -103,6 +107,11 @@ fn believed(says: u64, compressed: u64) -> u64 {
 
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
+
+/// In the settings (`w:compatSetting`) of a DOCX that is only for this program, made from a file that
+/// can have notes and comments anywhere: they are where they were. `document::edit::for_word` moves
+/// them for the DOCX that go out.
+pub const NOTES_ANYWHERE: &str = "notesAnywhere";
 
 /// Counts the times that a list (of sheets, of slides) goes back to a part that it already had. Only
 /// damaged files do, and each time takes the memory of a whole sheet or slide: a few KB of list
@@ -288,7 +297,7 @@ impl Package {
         let (crc, len) = match self.changes.get(&k) {
             Some((_, b)) => {
                 let b = b.as_ref()?;
-                (crc32(b), b.len() as u64)
+                return Some(fingerprint(b));
             }
             None => {
                 let i = *self.index.get(&k)?;
@@ -376,6 +385,10 @@ impl Package {
     }
 }
 
+/// What `Package::fingerprint` says of a part with these bytes.
+pub fn fingerprint(b: &[u8]) -> u64 {
+    (crc32(b) as u64) << 32 | (b.len() as u64 & 0xFFFF_FFFF)
+}
 /// The checksum ZIP uses.
 fn crc32(b: &[u8]) -> u32 {
     const T: [u32; 256] = {
@@ -507,6 +520,60 @@ pub fn is_file_link(u: &str) -> bool {
         Some((drive, rest)) => drive.len() == 1 && drive.as_bytes()[0].is_ascii_alphabetic() && rest.is_empty() && u.len() > 3,
         None => true,
     }
+}
+
+/// Whether something turned these degrees lies on its side: from there on, Excel says its cells as if
+/// it had been turned a quarter.
+pub fn on_its_side(degrees: f64) -> bool {
+    (45. ..135.).contains(&degrees.rem_euclid(180.))
+}
+
+/// The other way round: what XML does not allow goes as `_x0001_`, and a text that already looks like
+/// that as `_x005F_x0001_`, so that it is not taken for an escape. It still has to be escaped as XML.
+pub fn escape_x(s: &str) -> std::borrow::Cow<'_, str> {
+    let control = |c: char| (c as u32) < 32 && c != '\n' && c != '\t' || matches!(c, '\u{FFFE}' | '\u{FFFF}');
+    if !s.contains("_x") && !s.contains(control) {
+        return s.into();
+    }
+    let mut o = String::with_capacity(s.len() + 8);
+    let b = s.as_bytes();
+    for (i, c) in s.char_indices() {
+        if c == '_' && b.get(i + 1) == Some(&b'x') && b.get(i + 6) == Some(&b'_') && b[i + 2..i + 6].iter().all(u8::is_ascii_hexdigit) {
+            o.push_str("_x005F_");
+        } else if control(c) {
+            o.push_str(&format!("_x{:04X}_", c as u32));
+        } else {
+            o.push(c);
+        }
+    }
+    o.into()
+}
+
+/// Undoes the `_x000D_` escapes that Excel writes in the text of its cells.
+pub fn unescape(s: &mut String) {
+    if !s.contains("_x") {
+        return;
+    }
+    let mut o = String::with_capacity(s.len());
+    let mut r = s.as_str();
+    while let Some(i) = r.find("_x") {
+        o.push_str(&r[..i]);
+        let h = r.get(i + 2..i + 6).filter(|_| r.as_bytes().get(i + 6) == Some(&b'_'));
+        match h.and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32) {
+            Some(c) => {
+                if c != '\r' {
+                    o.push(c);
+                }
+                r = &r[i + 7..];
+            }
+            None => {
+                o.push_str("_x");
+                r = &r[i + 2..];
+            }
+        }
+    }
+    o.push_str(r);
+    *s = o;
 }
 
 #[cfg(test)]

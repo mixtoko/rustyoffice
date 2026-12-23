@@ -79,7 +79,7 @@ pub(in crate::ui) fn figure(t: &InkStroke, s: f32, ox: f32, oy: f32) -> Command 
     if points.len() == 1 {
         points.push((points[0].0 + 0.1, points[0].1));
     }
-    Command::Figure(Box::new(render::Figure { contours: vec![(points, false)], fill: None, stroke: Some(render::Stroke { thickness: t.width * s, color: t.color, alpha: t.opacity, dash: render::Dash::Solid }) }))
+    Command::Figure(Box::new(render::Figure { contours: vec![(points, false)], fill: None, stroke: Some(render::Stroke { thickness: t.width * s, color: t.color, alpha: t.opacity, dash: render::Dash::Solid, cap: Default::default(), join: Default::default() }) }))
 }
 /// Scale and corner of a page of `pw`×`ph` in the middle of a screen.
 fn place(pw: f32, ph: f32, w: f32, h: f32) -> (f32, f32, f32) {

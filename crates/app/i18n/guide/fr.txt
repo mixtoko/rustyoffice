@@ -35,10 +35,17 @@ Placez le curseur après le mot.
 Pour changer les numéros ou l'emplacement :
 * Répéter les titres d'un tableau | ligne d'en-tête sur chaque page
 Placez le curseur dans le tableau.
-Cochez {}.
+Tapez 1 dans {}.
+* Transformer un texte en tableau | convertir, tabulations, séparer en cellules
+Sélectionnez le texte.
+Indiquez ce qui sépare les cellules dans {}.
 * Entourer une image de texte | habillage, ancrage, adaptation du texte
 Faites un clic droit sur l'image et choisissez {}.
 Choisissez {} et faites glisser l'image à sa place.
+* Ajouter une légende à une image | numéroter les figures, table des illustrations
+Cliquez sur l'image.
+Choisissez l'étiquette et tapez le texte : le numéro se met tout seul.
+Pour en avoir la liste, choisissez {}.
 * Coller sans couleurs ni polices | effacer le formatage direct, texte non formaté
 Si c'est déjà collé, sélectionnez-le.
 * Masquer des données avant l'envoi | caviarder, censurer, anonymiser
@@ -86,6 +93,9 @@ Allez dans la liste.
 * Protéger les formules | verrouiller des cellules, mot de passe de feuille
 Sélectionnez les cellules qui peuvent changer.
 Dans {}, décochez {}.
+* Déplacer plusieurs objets à la fois | images, diagrammes, grouper, aligner
+Tracez un cadre autour d'eux.
+Pour qu'ils restent toujours ensemble :
 = impress
 * Écrire des notes pour l'orateur | commentaires, page de notes
 Tapez sous la diapositive.
@@ -147,6 +157,11 @@ Faites glisser pour mesurer.
 * Placer avec précision | grille, repères, position et taille
 * Ajouter ou découper des formes | fusionner, union, soustraire, intersection
 Sélectionnez-en deux et choisissez {} ou {}.
+= writer impress
+* Insérer une feuille de calcul | objet incorporé, OLE, Excel
+Remplissez-la et enregistrez-la : le document montre ce que vous avez tapé.
+Pour la modifier plus tard, double-cliquez dessus.
+Pour en insérer une que vous avez déjà :
 = writer calc impress draw
 * Enregistrer en PDF | exporter, PDF/A
 Choisissez les pages et cliquez sur {}.

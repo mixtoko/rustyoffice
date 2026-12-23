@@ -739,13 +739,13 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Un tableau croisé dynamique est endommagé : il est enregistré comme des données simples en ODS.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Un tableau croisé dynamique prend ses données hors du classeur : il est enregistré comme des données simples en ODS.
 Alguna forma de dibujo no se guarda en ODT.	Une forme dessinée n'est pas enregistrée en ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Un saut de paragraphe supprimé reste dans l'ODT sans être marqué comme supprimé.
 Alguna forma de un grupo no se guarda en ODT.	Une forme d'un groupe n'est pas enregistrée en ODT.
 Alguna forma de dibujo no se ve.	Une forme dessinée n'est pas affichée.
 El documento tiene demasiadas formas: algunas no se ven.	Le document contient trop de formes : certaines ne sont pas affichées.
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Un dessin de LibreOffice n’est pas affiché.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Des opérations multiples ne peuvent pas être traduites : leur dernière valeur reste.
-Los grupos de formas se guardan en ODS como formas sueltas.	Les groupes de formes sont enregistrés en ODS comme formes séparées.
 El número de intervalos va de 1 a 1000	Le nombre d’intervalles va de 1 à 1000
 El periodo va de 2 a la cantidad de números	La période va de 2 à la quantité de nombres
 Hacen falta al menos dos columnas con varios números	Il faut au moins deux colonnes avec plusieurs nombres
@@ -1104,3 +1104,49 @@ Ya hay un campo que se llama así	Il existe déjà un champ de ce nom
 tiene un campo calculado en el sitio de una columna	il a un champ calculé à la place d’une colonne
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	les images à coins arrondis ou d'une autre forme apparaissent rectangulaires dans d'autres programmes
 las imágenes recortadas con una forma libre quedan rectangulares	les images découpées avec une forme libre deviennent rectangulaires
+falta lo que separa las celdas	il manque ce qui sépare les cellules
+los títulos de nivel 1 no están numerados	les titres de niveau 1 ne sont pas numérotés
+no se pudieron leer los estilos	les styles n’ont pas pu être lus
+esa cadena ya tiene demasiados cuadros	cette chaîne a déjà trop de cadres
+Al documento le falta su contenido (content.xml).	Il manque au document son contenu (content.xml).
+falta {}	{} manque
+XML sin cierre	XML non fermé
+al paquete le falta su manifiesto	il manque au paquet son manifeste
+diapositiva sin formas	diapositive sans formes
+Son demasiados datos: elige como mucho 200 columnas	Trop de données : choisissez au plus 200 colonnes
+Son demasiados resultados: caben 20.000	Trop de résultats : la limite est de 20 000
+falta cerrar unas comillas	des guillemets ne sont pas fermés
+tiene elementos calculados	il a des éléments calculés
+tiene filtros por etiqueta o por valor	il a des filtres par étiquette ou par valeur
+No existe ese escenario	Ce scénario n’existe pas
+El libro ya tiene demasiadas segmentaciones	Le classeur a déjà trop de segments
+Son demasiadas celdas: caben {}	Trop de cellules : la limite est de {}
+Son demasiadas condiciones: caben {}	Trop de conditions : la limite est de {}
+La hoja tiene controles u objetos incrustados	La feuille a des contrôles ou des objets incorporés
+El libro ya tiene demasiadas tablas	Le classeur a déjà trop de tableaux
+nombre desconocido: {}	nom inconnu : {}
+XML mal cerrado	XML mal fermé
+fila incompleta	ligne incomplète
+celda incompleta	cellule incomplète
+hoja incompleta	feuille incomplète
+Escribe la fórmula, como =Ventas*0,21	Saisissez la formule, par exemple =Ventes*0,21
+falta content.xml	content.xml est absent
+falta /Size	/Size est absent
+tiene DOCTYPE	il contient un DOCTYPE
+comentario sin cerrar	commentaire non fermé
+CDATA sin cerrar	CDATA non fermé
+etiqueta sin cerrar	balise non fermée
+tabla sin padre	tableau sans parent
+{} tiene pocos argumentos	{} a trop peu d’arguments
+{} tiene demasiados argumentos	{} a trop d’arguments
+esa imagen no se puede leer	cette image ne peut pas être lue
+el objeto es demasiado grande	l'objet est trop volumineux
+el objeto ya no está en el documento	l'objet n'est plus dans le document
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	Les diagrammes SmartArt sont enregistrés en ODS comme groupes de formes.
+Elige antes dos objetos o más	Choisissez d’abord deux objets ou plus
+Elige antes un grupo pulsando en él	Choisissez d’abord un groupe en cliquant dessus
+Solo se pueden agrupar formas, líneas e imágenes	Seules les formes, les lignes et les images peuvent être groupées
+este grupo no se puede separar	ce groupe ne peut pas être dissocié
+los comentarios solo se ponen en el texto del documento	les commentaires ne peuvent être placés que dans le texte du document
+hay demasiadas excepciones	il y a trop d'exceptions
+la excepción debe ser una sola palabra, sin espacios	l'exception doit être un seul mot, sans espaces

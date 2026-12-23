@@ -120,6 +120,7 @@ impl SlidesView {
             Command::Image { data, .. } => Some((data.clone(), Default::default())),
             Command::Figure(g) => match &g.fill {
                 Some(Paint::Image { data, look, .. }) => Some((data.clone(), *look)),
+                Some(Paint::Tiled(t)) => Some((t.data.clone(), t.look)),
                 _ => None,
             },
             _ => None,

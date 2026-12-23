@@ -35,10 +35,17 @@ Ustaw kursor za słowem.
 Aby zmienić numery lub miejsce:
 * Powtarzaj nagłówki tabeli | wiersz nagłówka na każdej stronie
 Ustaw kursor w tabeli.
-Zaznacz {}.
+Wpisz 1 w polu {}.
+* Zamień tekst na tabelę | konwertuj, tabulatory, podziel na komórki
+Zaznacz tekst.
+Określ, co oddziela komórki, w polu {}.
 * Otocz obraz tekstem | opływanie, zawijanie tekstu, zakotwiczenie
 Kliknij obraz prawym przyciskiem i wybierz {}.
 Wybierz {} i przeciągnij obraz na miejsce.
+* Dodaj podpis do obrazu | numerowanie rysunków, spis ilustracji
+Kliknij obraz.
+Wybierz etykietę i wpisz tekst: numer doda się sam.
+Aby mieć spis wszystkich, wybierz {}.
 * Wklej bez kolorów i czcionek | wyczyść formatowanie bezpośrednie, tekst niesformatowany
 Jeśli tekst jest już wklejony, zaznacz go.
 * Zakryj dane przed wysłaniem | cenzura, redakcja, anonimizacja
@@ -86,6 +93,9 @@ Przejdź do listy.
 * Chroń formuły | blokowanie komórek, hasło arkusza
 Zaznacz komórki, które wolno zmieniać.
 W części {} odznacz {}.
+* Przesuń kilka obiektów naraz | obrazy, wykresy, grupuj, wyrównaj
+Przeciągnij ramkę wokół nich.
+Aby zawsze były razem:
 = impress
 * Napisz notatki dla prowadzącego | notatki prelegenta, strona notatek
 Pisz pod slajdem.
@@ -147,6 +157,11 @@ Przeciągnij, aby zmierzyć.
 * Ustaw dokładnie | siatka, prowadnice, pozycja i rozmiar
 * Dodawaj lub wycinaj kształty | scal, suma, odejmij, część wspólna
 Zaznacz dwa i wybierz {} lub {}.
+= writer impress
+* Wstaw arkusz kalkulacyjny | obiekt osadzony, OLE, Excel
+Wypełnij go i zapisz: dokument pokaże to, co wpisano.
+Aby go później zmienić, kliknij go dwukrotnie.
+Aby wstawić arkusz, który już masz:
 = writer calc impress draw
 * Zapisz jako PDF | eksportuj, PDF/A
 Wybierz strony i naciśnij {}.

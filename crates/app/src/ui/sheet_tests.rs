@@ -302,6 +302,32 @@ fn single_column_filter() {
     assert_eq!(vis(&b).len(), 5);
 }
 #[test]
+fn a_formula_goes_on_in_another_sheet_with_the_keyboard() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("5");
+    b.app.make(Action::NewSheet);
+    b.go_to("C1");
+    b.key(Key::Char('='), false);
+    b.key(Key::PageUp, true);
+    assert_eq!(b.sheet().idx, 0);
+    b.key(Key::Down, false);
+    b.key(Key::Up, false);
+    b.key(Key::Enter, false);
+    let v = b.sheet();
+    assert_eq!((v.idx, v.sheet().unwrap().formula(0, 2).as_deref()), (1, Some("Hoja1!C1")));
+}
+#[test]
+fn dates_have_an_average_and_no_sum() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("1/3/2026");
+    b.enter("3/3/2026");
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range { f0: 0, c0: 0, f1: 1, c1: 0 });
+    let s = b.sheet().summary().unwrap();
+    assert!(s.contains("2026") && !s.contains("Suma") && !s.contains("461"), "{s}");
+}
+#[test]
 fn sorting_one_column_asks() {
     let mut b = Bench::new();
     b.action(Action::New);
@@ -325,6 +351,19 @@ fn sorting_one_column_asks() {
     b.app.make(Action::Sort(false));
     b.key(Key::Enter, false);
     assert_eq!(ab(&b), "nombre nota a 2 b 1");
+    // The other buttons, with the keyboard alone. Escaping forgets where it was.
+    b.key(Key::Char('z'), true);
+    assert_eq!(ab(&b), before);
+    choose(&mut b);
+    b.app.make(Action::Sort(false));
+    b.key(Key::Tab, false);
+    b.key(Key::Esc, false);
+    b.app.make(Action::Sort(false));
+    assert_eq!(b.app.prompt_button(), None);
+    b.key(Key::Right, false);
+    assert_eq!(b.app.prompt_button(), Some(1));
+    b.key(Key::Enter, false);
+    assert_eq!(ab(&b), "a nota b 1 nombre 2");
 }
 #[test]
 fn chart_is_created_moved_and_removed() {
@@ -345,7 +384,7 @@ fn chart_is_created_moved_and_removed() {
     let a = bbox(&mut b).unwrap();
     let v = b.app.sheet_view().unwrap();
     assert_eq!(v.selected, Some(0));
-    let (c, _) = v.drag_object(0, false, (0., 0.)).unwrap();
+    let c = v.object_box(0).unwrap();
     let (x, y) = (c[0] + 60., c[1] + 60.);
     b.app.press(x, y, Mods::default(), 1);
     b.app.move_to(x + 40., y + 30.);
@@ -534,6 +573,22 @@ fn tab_and_enter_go_around_the_unlocked_cells() {
     for (i, (k, shift, to)) in keys.into_iter().enumerate() {
         b.write("7");
         b.app.key(k, Mods { shift, ..Default::default() }, None);
+        assert_eq!(b.sheet().selection().unwrap().1, to, "{i}");
+    }
+}
+#[test]
+fn a_form_is_filled_in_row_by_row() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for a in ["B2", "C2", "E2", "B3", "C3", "E3", "A9"] {
+        b.go_to(a);
+        b.app.stylize(&|_, _, _| vec![::spreadsheet::Restyle::Locked(false)]);
+    }
+    std::sync::Arc::make_mut(&mut b.app.sheet_view().unwrap().workbook.sheets[0]).protected = true;
+    b.go_to("B2");
+    for (i, (k, to)) in [(Key::Tab, (1, 2)), (Key::Tab, (1, 4)), (Key::Enter, (2, 1)), (Key::Tab, (2, 2)), (Key::Tab, (2, 4)), (Key::Tab, (8, 0))].into_iter().enumerate() {
+        b.write("7");
+        b.app.key(k, Mods::default(), None);
         assert_eq!(b.sheet().selection().unwrap().1, to, "{i}");
     }
 }

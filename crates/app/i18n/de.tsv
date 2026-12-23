@@ -787,6 +787,7 @@ Seleccionar todo	Alles auswählen
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Wenn Sie nur die Auswahl sortieren, passen ihre Zeilen nicht mehr zum Rest.
 Solo la selección	Nur aktuelle Auswahl
 Tachado	Durchgestrichen
+Promedio: {}    Recuento: {}	Mittelwert: {}    Anzahl: {}
 Promedio: {}    Recuento: {}    Suma: {}	Mittelwert: {}    Anzahl: {}    Summe: {}
 Recuento: {}	Anzahl: {}
 # Printing
@@ -794,6 +795,8 @@ CUPS no contesta	CUPS antwortet nicht
 CUPS no está instalado	CUPS ist nicht installiert
 Carta	Letter
 Oficio	Legal
+Sobre DL	Umschlag DL
+Sobre C5	Umschlag C5
 error desconocido	unbekannter Fehler
  (solo las primeras 20000 páginas)	 (nur die ersten 20000 Seiten)
  (predeterminada)	 (Standard)
@@ -2163,7 +2166,6 @@ Opciones de separación silábica	Silbentrennungsoptionen
 Zona de separación (cm)	Silbentrennzone (cm)
 Opciones de separación silábica…	Silbentrennungsoptionen…
 Actualizar fórmulas	Formeln aktualisieren
-Ancho (cm; vacío: automático)	Breite (cm; leer: automatisch)
 Dividir tabla	Tabelle teilen
 Formato del número	Zahlenformat
 Fórmula…	Formel…
@@ -2172,7 +2174,6 @@ Permitir que las filas se partan entre páginas	Zeilenumbruch über Seiten erlau
 Pon el cursor en una celda de una tabla	Setzen Sie den Cursor in eine Tabellenzelle
 Propiedades de la tabla	Tabelleneigenschaften
 Propiedades de la tabla…	Tabelleneigenschaften…
-Repetir la primera fila en cada página	Erste Zeile auf jeder Seite wiederholen
 Sangría desde la izquierda (cm)	Einzug von links (cm)
 Unir con la tabla siguiente	Mit der nächsten Tabelle verbinden
 Sencilla	Einfach
@@ -2187,7 +2188,6 @@ Margen	Rand
 Solo antes (a la izquierda)	Nur davor (links)
 Solo después (a la derecha)	Nur danach (rechts)
 Vertical: desde	Vertikal: ab
-Posición…	Position…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	Beim Klick auf {}
 Como un objeto	Als ein Objekt
@@ -2572,7 +2572,7 @@ Texto normal	Normaler Text
 Versalitas	Kapitälchen
 Borrar el formato	Formatierung löschen
 Carácter…	Zeichen…
-Muestra	Muster
+Muestra	Vorschau
 Pasar a la siguiente	Schreibung wechseln
 Poner En Mayúsculas Cada Palabra	Ersten Buchstaben Jedes Wortes Groß
 Tipo oración	Satzanfang groß
@@ -4270,6 +4270,138 @@ Modo quiosco	Kioskmodus
 Vuelve al principio sin uso (s)	Neustart bei Inaktivität (s)
 escribe un tiempo entre 1 y {} segundos	geben Sie eine Zeit zwischen 1 und {} Sekunden ein
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Im Kioskmodus wechseln Klicks und Tasten die Folie nicht: nur die Zeiten und die Links. Esc beendet.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Was hier geändert wird, ändert sich im gesamten Text mit dieser Vorlage.
+Convertir tabla en texto…	Tabelle in Text umwandeln…
+Convertir texto en tabla…	Text in Tabelle umwandeln…
+Buscar solo en lo elegido (Alt+X)	Nur in der Auswahl suchen (Alt+X)
+Elegir todos	Alle auswählen
+No distinguir los acentos (Alt+Q)	Akzente ignorieren (Alt+Q)
+Ancho (cm o %; vacío: automático)	Breite (cm oder %; leer: automatisch)
+El ancho va del 1 al 100 %	Die Breite reicht von 1 bis 100 %
+Filas de título, que se repiten en cada página	Kopfzeilen, auf jeder Seite wiederholt
+Junto al párrafo siguiente	Beim nächsten Absatz halten
+Las filas de título van de 0 a 100	Die Kopfzeilen reichen von 0 bis 100
+Toda la tabla en una página, si cabe	Ganze Tabelle auf einer Seite, wenn sie passt
+Escribe la separación	Geben Sie das Trennzeichen ein
+La primera fila son los títulos	Die erste Zeile ist die Kopfzeile
+Otra separación	Anderes Trennzeichen
+Separación entre celdas	Trennzeichen zwischen Zellen
+Un párrafo por celda	Ein Absatz pro Zelle
+Repetir la primera fila en cada página	Erste Zeile auf jeder Seite wiederholen
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Die Überschriften der Ebene 1 sind nicht nummeriert: siehe „Überschriftennummerierung…“
+La etiqueta es una palabra o dos, sin número	Die Beschriftung besteht aus ein oder zwei Wörtern, ohne Nummer
+Otra etiqueta	Andere Kategorie
+Entre el número y el texto	Zwischen Nummer und Text
+Número del capítulo delante, con	Kapitelnummer davor, mit
+(sin él)	(ohne)
+A los dos lados	Auf beiden Seiten
+Al final	Am Ende
+Al principio	Am Anfang
+Barras de error	Fehlerindikatoren
+Con remate en los extremos	Mit Abschlussstrichen
+Corta al otro eje	Schneidet die andere Achse
+Corte en	Schnittpunkt
+Cruzadas	Kreuzend
+El intervalo secundario tiene que ser menor que el principal	Das Hilfsintervall muss kleiner als das Hauptintervall sein
+En un valor	Bei einem Wert
+Error en X	Fehler in X
+Incluir las filas y columnas ocultas	Ausgeblendete Zeilen und Spalten einbeziehen
+Junto al eje	Neben der Achse
+Marcas	Teilstriche
+Más opciones…	Weitere Optionen…
+Prolongar atrás	Nach hinten verlängern
+Raya vertical	Senkrechter Strich
+Secundarias	Hilfsstriche
+Separador	Trennzeichen
+Sin marcas	Keine Teilstriche
+Sin textos	Keine Beschriftung
+Solo hacia menos	Nur Minus
+Solo hacia más	Nur Plus
+Superposición (%)	Überlappung (%)
+Volver	Zurück
+Con degradado	Mit Farbverlauf
+Escala de	Skala mit
+Icono {} si es	Symbol {} wenn
+Los porcentajes y los percentiles van de 0 a 100	Prozentwerte und Perzentile reichen von 0 bis 100
+Solo la barra	Nur Balken
+a más de 1 desviación típica	um mehr als 1 Standardabweichung
+a más de 2 desviaciones típicas	um mehr als 2 Standardabweichungen
+a más de 3 desviaciones típicas	um mehr als 3 Standardabweichungen
+automático	automatisch
+el mayor valor	der höchste Wert
+el menor valor	der niedrigste Wert
+en el centro	in der Mitte
+fórmula	Formel
+número	Zahl
+sin contar desviaciones	ohne Standardabweichungen
+Abajo a la derecha	Unten rechts
+Abajo a la izquierda	Unten links
+Arriba a la derecha	Oben rechts
+Arriba a la izquierda	Oben links
+Añadir un color	Farbe hinzufügen
+Celosía	Gitterwerk
+Centro (%)	Mitte (%)
+Colocación	Platzierung
+Confeti grande	Großes Konfetti
+Confeti pequeño	Kleines Konfetti
+Cuadros grandes	Große Karos
+Cuadros pequeños	Kleine Karos
+En mosaico	Gekachelt
+Esferas	Kugeln
+Estirada	Gestreckt
+Hierba	Grasbüschel
+Ladrillos	Ziegel
+Ladrillos en diagonal	Diagonale Ziegel
+Llenar sin deformar	Füllen ohne Verzerren
+Ondas	Wellen
+Posición (%)	Position (%)
+Puntos al {} %	Punkte zu {} %
+Rectangular	Rechteckig
+Reflejado	Gespiegelt
+Rejilla de puntos	Punktraster
+Rombos	Rauten
+Rombos de puntos	Gepunktete Rauten
+Rombos rellenos	Gefüllte Rauten
+Tamaño (%)	Größe (%)
+Tejas	Schindeln
+Tejido	Gewebe
+Tela escocesa	Schottenkaro
+Una vez, a su tamaño	Einmal, in Originalgröße
+elige antes una imagen	wählen Sie zuerst ein Bild
+un degradado necesita colores	ein Farbverlauf braucht Farben
+Anchura (pt)	Breite (pt)
+Bordes suaves	Weiche Kanten
+Centrado a lo ancho	In der Breite zentriert
+Girado a la derecha	Nach rechts gedreht
+Girado a la izquierda	Nach links gedreht
+Letras apiladas	Gestapelte Buchstaben
+Reflejo	Spiegelung
+Resplandor	Leuchten
+Pasar sola a los segundos:	Automatisch weiter nach (Sekunden):
+el tiempo tiene que ser un número de segundos	die Zeit muss eine Anzahl von Sekunden sein
+Abrir el objeto	Objekt öffnen
+Desde un archivo…	Aus einer Datei…
+El documento no trae lo que tiene dentro el objeto	Das Dokument enthält den Inhalt des Objekts nicht
+el documento que lo contiene ya no está abierto	das Dokument, das es enthält, ist nicht mehr geöffnet
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	Das Dokument, das es enthält, ist nicht mehr geöffnet: Speichern Sie es als andere Datei
+el objeto es demasiado grande	das Objekt ist zu groß
+el objeto ya no está en el documento	das Objekt ist nicht mehr im Dokument
+Elige antes un objeto pulsando en él	Wählen Sie zuerst ein Objekt durch Anklicken aus
+Este objeto es de otro programa: {}	Dieses Objekt stammt aus einem anderen Programm: {}
+Este objeto es un enlace a otro archivo: {}	Dieses Objekt ist eine Verknüpfung mit einer anderen Datei: {}
+Este objeto lleva dentro un archivo: {}	Dieses Objekt enthält eine Datei: {}
+Guardado en el documento que lo contiene	In dem Dokument gespeichert, das es enthält
+Guardar una copia del objeto…	Kopie des Objekts speichern…
+No se ha podido poner en el documento lo que has guardado del objeto	Was Sie im Objekt gespeichert haben, konnte nicht in das Dokument übernommen werden
+No se puede abrir: {}	Kann nicht geöffnet werden: {}
+no se puede poner un archivo con contraseña o de otro formato	eine Datei mit Passwort oder in einem anderen Format kann nicht eingesetzt werden
+Objeto	Objekt
+objeto::Presentación	Präsentation
+Objeto actualizado	Objekt aktualisiert
+Objeto de {}	Objekt aus {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	RustyOffice öffnet den Inhalt nicht und führt ihn nicht aus. Sie können eine Kopie speichern und mit dem zugehörigen Programm öffnen, wenn Sie dem Absender des Dokuments vertrauen.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Sie sehen das zuletzt gespeicherte Bild davon. RustyOffice folgt der Verknüpfung nicht.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	es können nur Textdokumente, Tabellen, Präsentationen und Zeichnungen eingefügt werden
 Título 1	Überschrift 1
 Título 2	Überschrift 2
 Título 3	Überschrift 3
@@ -4309,8 +4441,174 @@ Llamada de nota final	Endnotenanker
 Caracteres de nota al pie	Fußnotenzeichen (Text)
 Caracteres de nota final	Endnotenzeichen (Text)
 Texto preformateado	Vorformatierter Text
+Comentario siguiente	Nächster Kommentar
+Comentario anterior	Vorheriger Kommentar
 Diapositiva de título	Titelfolie
 Título y objetos	Titel und Inhalt
 Encabezado de sección	Abschnittsüberschrift
 Dos objetos	Zwei Inhalte
 Solo el título	Nur Titel
+A pantalla completa	Im Vollbild
+Al abrirlo	Beim Öffnen
+De dos en dos	Je zwei nebeneinander
+De dos en dos, con la primera sola	Je zwei nebeneinander, die erste allein
+El ancho de la página	Seitenbreite
+El del lector	Wie im Leseprogramm
+En la página	Auf Seite
+La del lector	Wie im Leseprogramm
+La página entera	Ganze Seite
+Los marcadores, si hay	Lesezeichen, falls vorhanden
+Marcadores y páginas	Lesezeichen und Seiten
+Miniaturas y páginas	Miniaturen und Seiten
+Solo las páginas	Nur die Seiten
+Una tras otra	Fortlaufend
+Ver el PDF al terminar	PDF danach anzeigen
+Vista	Ansicht
+la página en la que se abre tiene que ser una de las que salen	die Seite beim Öffnen muss eine der exportierten sein
+Debajo de la línea	Unter der Linie
+Distancia a lo que mide (cm)	Abstand zum Gemessenen (cm)
+Elige antes una línea de cota	Wählen Sie zuerst eine Maßlinie
+En la línea	Auf der Linie
+Encima de la línea	Über der Linie
+Escribir la unidad	Einheit schreiben
+La del dibujo ({})	Wie die Zeichnung ({})
+Unidad	Einheit
+Esquinas	Ecken
+Extremos	Enden
+Línea de cota…	Maßlinie…
+Biseladas	Abgeschrägt
+Cuadrados	Quadratisch
+En punta	Spitz
+Flecha fina	Schmaler Pfeil
+Planos	Flach
+Raya y punto	Strich und Punkt
+Rayas largas	Lange Striche
+Redondeadas	Abgerundet
+Redondos	Rund
+Sin punta	Ohne Spitze
+Pasar de diapositiva también con un clic	Folien auch mit einem Klick wechseln
+Puntero del ratón	Mauszeiger
+Se ve al moverlo	Beim Bewegen sichtbar
+Se ve siempre	Immer sichtbar
+No se ve	Nicht sichtbar
+Subtítulo	Untertitel
+Cantidad	Anzahl
+Media	Mittelwert
+Error típico	Standardfehler
+Imagen de la diapositiva	Folienbild
+Software libre ({})	Freie Software ({})
+Combinado {}	Seriendruck {}
+No se ha podido combinar: {}	Der Seriendruck ist fehlgeschlagen: {}
+No se ha podido hacer el PDF: {}	Das PDF konnte nicht erstellt werden: {}
+no se ha guardado {}: {}	{} wurde nicht gespeichert: {}
+La hoja {}	Die Tabelle {}
+Registro {}	Datensatz {}
+No se ha recuperado {}	{} wurde nicht wiederhergestellt
+copia {}	Kopie {}
+Insertar: {}	Einfügen: {}
+Exacto {} pt	Genau {} pt
+Mínimo {} pt	Mindestens {} pt
+Usuario	Benutzer
+Campo	Feld
+Imagen externa	Verknüpftes Bild
+Imagen {} no compatible	Nicht unterstütztes Bild ({})
+Objeto incrustado	Eingebettetes Objekt
+Escenario	Szenario
+Cota	Maßlinie
+{}–{} de {}	{}–{} von {}
+(texto demasiado largo)	(Text zu lang)
+no se han guardado las preferencias: {}	die Einstellungen wurden nicht gespeichert: {}
+no se puede leer la plantilla: {}	die Dokumentvorlage kann nicht gelesen werden: {}
+Contenido izquierdo	Inhalt links
+Contenido derecho	Inhalt rechts
+Sumar (Alt+=)	Summe (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Wie für die erste Zelle des Bereichs, z. B. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Eine Zahl, ein Text oder eine Formel, die mit = beginnt
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Geben Sie die Werte durch Semikolons getrennt ein oder einen Bereich wie =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Datumsangaben wie 31.12.2025 oder eine Formel wie =HEUTE()
+Escribe un número, o una fórmula que empiece por =	Geben Sie eine Zahl oder eine Formel ein, die mit = beginnt
+Números, o una fórmula que empiece por =	Zahlen oder eine Formel, die mit = beginnt
+no hay escritorio gráfico: {}	es gibt keinen grafischen Desktop: {}
+no se puede crear la ventana: {}	das Fenster kann nicht erstellt werden: {}
+no se puede ejecutar {}: {}	{} kann nicht ausgeführt werden: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Geben Sie zum Beispiel ein: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Werte durch Semikolons getrennt oder ein Bereich wie =$A$1:$A$9
+entre	zwischen
+contiene	enthält
+hoy	heute
+ayer	gestern
+duplicados	doppelt
+superiores	obere
+inferiores	untere
+cancelado	abgebrochen
+puntos	Punkt
+lista	bereit
+imprimiendo	druckt
+parada	angehalten
+Raya ______	Linie ______
+{} copias	{} Kopien
+{} combinado.pdf	{} Seriendruck.pdf
+{} registros, {} elegidos	{} Datensätze, {} ausgewählt
+ele	Buchstabe l
+grado	Grad
+euro	Euro
+libra	Pfund
+yen	Yen
+centavo	Cent
+infinito	Unendlich
+sumatorio	Summe
+integral	Integral
+pi	Pi
+micro	Mikro
+alfa	Alpha
+beta	Beta
+gamma	Gamma
+delta	Delta
+lambda	Lambda
+sigma	Sigma
+theta	Theta
+fi	Phi
+estrella	Stern
+rombo	Raute
+arroba	At-Zeichen Klammeraffe
+almohadilla	Raute Rautezeichen
+Entero	Ganzzahl
+Título y contenido	Titel und Inhalt
+Organizar los objetos	Objekte anordnen
+Ajustar a la celda	An Zelle anpassen
+Al cambiar las celdas	Wenn sich Zellen ändern
+Algunos objetos no se pueden copiar	Einige Objekte können nicht kopiert werden
+Arrastra un recuadro para elegir objetos. Esc para terminar	Ziehen Sie einen Rahmen auf, um Objekte auszuwählen. Esc beendet
+Elige antes dos objetos o más	Wählen Sie zuerst zwei oder mehr Objekte aus
+Elige antes tres objetos o más	Wählen Sie zuerst drei oder mehr Objekte aus
+Mover con las celdas sin cambiar de tamaño	Mit Zellen verschieben, Größe beibehalten
+Mover y cambiar de tamaño con las celdas	Mit Zellen verschieben und Größe anpassen
+No mover ni cambiar con las celdas	Nicht mit Zellen verschieben oder anpassen
+Posición y tamaño…	Position und Größe…
+Seleccionar objetos	Objekte auswählen
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	eine DOCX hat keine Fußnoten in Kopf- und Fußzeilen und Textfeldern und keine Kommentare in Kopf- und Fußzeilen: Ihr Inhalt steht im Text
+Nombre, fecha y hora al pie	Name, Datum und Uhrzeit darunter
+# Keys of a sheet
+Desplegar la lista de la celda	Liste der Zelle öffnen
+# Keys of a sheet
+Margen interior (cm)	Innerer Rand (cm)
+Margen exterior (cm)	Äußerer Rand (cm)
+Margen de encuadernación (cm)	Bundsteg (cm)
+Márgenes simétricos, para imprimir a dos caras	Gespiegelte Ränder, für beidseitigen Druck
+Posición y separación…	Position und Abstand…
+Posición y separación	Position und Abstand
+Separación por arriba (cm)	Abstand oben (cm)
+Separación por abajo (cm)	Abstand unten (cm)
+Separación por la izquierda (cm)	Abstand links (cm)
+Separación por la derecha (cm)	Abstand rechts (cm)
+Dirección (vacía: sin enlace)	Adresse (leer: kein Link)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Diese Adresse ist ungültig: Webseite (https://…), E-Mail oder #Textmarke eingeben
+Enlace	Link
+Abreviaturas: no empieza frase detrás	Abkürzungen: danach beginnt kein Satz
+Comillas dobles	Doppelte Anführungszeichen
+Comillas simples	Einfache Anführungszeichen
+Comillas y excepciones	Anführungszeichen und Ausnahmen
+Las del idioma ({} {})	Die der Sprache ({} {})
+Palabras con DOs MAyúsculas	Wörter mit ZWei GRoßbuchstaben
+Seguido de	Gefolgt von
+relleno::Patrón	Muster

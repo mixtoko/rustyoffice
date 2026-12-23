@@ -67,7 +67,8 @@ pub fn pptx(d: &Doc) -> ConvResult {
         let _ = write!(o, "</p:spTree></p:cSld>{CLR_MAP}<p:sldLayoutIdLst><p:sldLayoutId id=\"{}\" r:id=\"rId1\"/></p:sldLayoutIdLst></p:sldMaster>", 2147483649u64 + 2 * k as u64);
         e.z.set(&format!("ppt/slideMasters/slideMaster{n}.xml"), o.as_bytes())?;
         put_rels(&mut e.z, &format!("ppt/slideMasters/_rels/slideMaster{n}.xml.rels"), &r)?;
-        e.z.set(&format!("ppt/slideLayouts/slideLayout{n}.xml"), format!("{HEADER}<p:sldLayout {NS} type=\"blank\"><p:cSld name=\"En blanco\"><p:spTree>{GROUP}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>").as_bytes())?;
+        let called = ooxml::word("En blanco");
+        e.z.set(&format!("ppt/slideLayouts/slideLayout{n}.xml"), format!("{HEADER}<p:sldLayout {NS} type=\"blank\"><p:cSld name=\"{called}\"><p:spTree>{GROUP}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>").as_bytes())?;
         put_rels(&mut e.z, &format!("ppt/slideLayouts/_rels/slideLayout{n}.xml.rels"), &vec![("slideMaster", format!("../slideMasters/slideMaster{n}.xml"))])?;
         prels.push(("slideMaster", format!("slideMasters/slideMaster{n}.xml")));
         let _ = write!(master_ids, "<p:sldMasterId id=\"{}\" r:id=\"rId{}\"/>", 2147483648u64 + 2 * k as u64, prels.len());
@@ -91,7 +92,8 @@ pub fn pptx(d: &Doc) -> ConvResult {
         if !s.notes.is_empty() {
             kind(&mut kinds, &format!("notesSlides/notesSlide{n}.xml"), "presentationml.notesSlide");
             r.push(("notesSlide", format!("../notesSlides/notesSlide{n}.xml")));
-            let mut x = format!("{HEADER}<p:notes {NS}><p:cSld><p:spTree>{GROUP}<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Notas\"/><p:cNvSpPr/><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>");
+            let called = ooxml::word("Notas");
+            let mut x = format!("{HEADER}<p:notes {NS}><p:cSld><p:spTree>{GROUP}<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"{called}\"/><p:cNvSpPr/><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>");
             for l in s.notes.lines() {
                 let _ = write!(x, "<a:p><a:r><a:rPr lang=\"{}\"/><a:t>", e.usual);
                 xml_escape(&mut x, l);
@@ -312,7 +314,7 @@ impl Writer<'_, '_> {
                     look.insert_str(0, "<a:biLevel thresh=\"50000\"/>");
                 }
                 in_blip(&mut b, &look);
-                let _ = write!(o, "<p:pic><p:nvPicPr><p:cNvPr id=\"{n}\"{}{end}<p:cNvPicPr/><p:nvPr/></p:nvPicPr>{b}<p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>", called(f, "Imagen", n));
+                let _ = write!(o, "<p:pic><p:nvPicPr><p:cNvPr id=\"{n}\"{}{end}<p:cNvPicPr/><p:nvPr/></p:nvPicPr>{b}<p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>", called(f, ooxml::word("Imagen"), n));
                 self.line(o, f, scheme);
                 o.push_str(&art::shadow(&f.art, &|v| rgb(v, scheme)));
                 o.push_str("</p:spPr></p:pic>");
@@ -320,7 +322,7 @@ impl Writer<'_, '_> {
             return;
         }
         let geom = art::geometry(f.kind, &f.art);
-        let _ = write!(o, "<p:sp><p:nvSpPr><p:cNvPr id=\"{n}\"{}{end}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}{geom}", called(f, "Forma", n));
+        let _ = write!(o, "<p:sp><p:nvSpPr><p:cNvPr id=\"{n}\"{}{end}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}{geom}", called(f, ooxml::word("Forma"), n));
         self.fill(o, r, f, scheme);
         self.line(o, f, scheme);
         o.push_str(&art::shadow(&f.art, &|v| rgb(v, scheme)));
@@ -390,9 +392,10 @@ impl Writer<'_, '_> {
 
     #[allow(clippy::too_many_arguments)]
     fn table(&mut self, o: &mut String, r: &mut Rels, f: &Shape, t: &Table, styles: &Styles, scheme: &[u32; 8], n: usize) {
+        let called = ooxml::word("Tabla");
         let _ = write!(
             o,
-            "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"{n}\" name=\"Tabla {n}\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr/><a:tblGrid>",
+            "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"{n}\" name=\"{called} {n}\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr/><a:tblGrid>",
             f.x, f.y, f.w, f.h
         );
         t.columns.iter().for_each(|w| { let _ = write!(o, "<a:gridCol w=\"{w}\"/>"); });

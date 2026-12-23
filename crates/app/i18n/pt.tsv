@@ -787,6 +787,7 @@ Seleccionar todo	Selecionar tudo
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordenar só a seleção, as suas linhas deixarão de corresponder ao resto.
 Solo la selección	Apenas a seleção atual
 Tachado	Rasurado
+Promedio: {}    Recuento: {}	Média: {}    Contagem: {}
 Promedio: {}    Recuento: {}    Suma: {}	Média: {}    Contagem: {}    Soma: {}
 Recuento: {}	Contagem: {}
 # Printing
@@ -794,6 +795,8 @@ CUPS no contesta	O CUPS não responde
 CUPS no está instalado	O CUPS não está instalado
 Carta	Carta
 Oficio	Legal
+Sobre DL	Envelope DL
+Sobre C5	Envelope C5
 error desconocido	erro desconhecido
  (solo las primeras 20000 páginas)	 (apenas as primeiras 20000 páginas)
  (predeterminada)	 (predefinida)
@@ -2163,7 +2166,6 @@ Opciones de separación silábica	Opções de hifenização
 Zona de separación (cm)	Zona de hifenização (cm)
 Opciones de separación silábica…	Opções de hifenização…
 Actualizar fórmulas	Atualizar fórmulas
-Ancho (cm; vacío: automático)	Largura (cm; vazio: automática)
 Dividir tabla	Dividir tabela
 Formato del número	Formato do número
 Fórmula…	Fórmula…
@@ -2172,7 +2174,6 @@ Permitir que las filas se partan entre páginas	Permitir que as linhas se divida
 Pon el cursor en una celda de una tabla	Coloque o cursor numa célula de uma tabela
 Propiedades de la tabla	Propriedades da tabela
 Propiedades de la tabla…	Propriedades da tabela…
-Repetir la primera fila en cada página	Repetir a primeira linha em cada página
 Sangría desde la izquierda (cm)	Avanço à esquerda (cm)
 Unir con la tabla siguiente	Unir com a tabela seguinte
 Sencilla	Simples
@@ -2187,7 +2188,6 @@ Margen	Margem
 Solo antes (a la izquierda)	Só antes (à esquerda)
 Solo después (a la derecha)	Só depois (à direita)
 Vertical: desde	Vertical: a partir de
-Posición…	Posição…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	Ao clicar em {}
 Como un objeto	Como um objeto
@@ -4270,6 +4270,138 @@ Modo quiosco	Modo de quiosque
 Vuelve al principio sin uso (s)	Volta ao início sem utilização (s)
 escribe un tiempo entre 1 y {} segundos	escreva um tempo entre 1 e {} segundos
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	No modo de quiosque não se muda de diapositivo com cliques nem teclas: só com os tempos e as ligações. Esc termina.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	O que se altera aqui muda em todo o texto com este estilo.
+Convertir tabla en texto…	Converter tabela em texto…
+Convertir texto en tabla…	Converter texto em tabela…
+Buscar solo en lo elegido (Alt+X)	Procurar só na seleção (Alt+X)
+Elegir todos	Selecionar todos
+No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
+Ancho (cm o %; vacío: automático)	Largura (cm ou %; vazio: automática)
+El ancho va del 1 al 100 %	A largura vai de 1 a 100 %
+Filas de título, que se repiten en cada página	Linhas de título, repetidas em cada página
+Junto al párrafo siguiente	Manter com o parágrafo seguinte
+Las filas de título van de 0 a 100	As linhas de título vão de 0 a 100
+Toda la tabla en una página, si cabe	Toda a tabela numa página, se couber
+Escribe la separación	Escreva o separador
+La primera fila son los títulos	A primeira linha é o título
+Otra separación	Outro separador
+Separación entre celdas	Separador entre células
+Un párrafo por celda	Um parágrafo por célula
+Repetir la primera fila en cada página	Repetir a primeira linha em cada página
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Os títulos de nível 1 não estão numerados: use «Numeração de títulos…»
+La etiqueta es una palabra o dos, sin número	A etiqueta é uma palavra ou duas, sem número
+Otra etiqueta	Outra etiqueta
+Entre el número y el texto	Entre o número e o texto
+Número del capítulo delante, con	Número do capítulo antes, com
+(sin él)	(nenhum)
+A los dos lados	Dos dois lados
+Al final	No fim
+Al principio	No início
+Barras de error	Barras de erro
+Con remate en los extremos	Com remates nas pontas
+Corta al otro eje	Cruza o outro eixo
+Corte en	Interseção
+Cruzadas	Cruzadas
+El intervalo secundario tiene que ser menor que el principal	O intervalo secundário tem de ser menor do que o principal
+En un valor	Num valor
+Error en X	Erro em X
+Incluir las filas y columnas ocultas	Incluir as linhas e colunas ocultas
+Junto al eje	Junto ao eixo
+Marcas	Marcas
+Más opciones…	Mais opções…
+Prolongar atrás	Prolongar para trás
+Raya vertical	Barra vertical
+Secundarias	Secundárias
+Separador	Separador
+Sin marcas	Sem marcas
+Sin textos	Sem textos
+Solo hacia menos	Só para menos
+Solo hacia más	Só para mais
+Superposición (%)	Sobreposição (%)
+Volver	Voltar
+Con degradado	Com gradiente
+Escala de	Escala de
+Icono {} si es	Ícone {} se for
+Los porcentajes y los percentiles van de 0 a 100	As percentagens e os percentis vão de 0 a 100
+Solo la barra	Só a barra
+a más de 1 desviación típica	a mais de 1 desvio padrão
+a más de 2 desviaciones típicas	a mais de 2 desvios padrão
+a más de 3 desviaciones típicas	a mais de 3 desvios padrão
+automático	automático
+el mayor valor	o maior valor
+el menor valor	o menor valor
+en el centro	no centro
+fórmula	fórmula
+número	número
+sin contar desviaciones	sem contar desvios
+Abajo a la derecha	Em baixo à direita
+Abajo a la izquierda	Em baixo à esquerda
+Arriba a la derecha	Em cima à direita
+Arriba a la izquierda	Em cima à esquerda
+Añadir un color	Adicionar uma cor
+Celosía	Treliça
+Centro (%)	Centro (%)
+Colocación	Colocação
+Confeti grande	Confetes grandes
+Confeti pequeño	Confetes pequenos
+Cuadros grandes	Quadrados grandes
+Cuadros pequeños	Quadrados pequenos
+En mosaico	Em mosaico
+Esferas	Esferas
+Estirada	Esticada
+Hierba	Relva
+Ladrillos	Tijolos
+Ladrillos en diagonal	Tijolos na diagonal
+Llenar sin deformar	Preencher sem deformar
+Ondas	Ondas
+Posición (%)	Posição (%)
+Puntos al {} %	Pontos a {} %
+Rectangular	Retangular
+Reflejado	Refletido
+Rejilla de puntos	Grelha de pontos
+Rombos	Losangos
+Rombos de puntos	Losangos de pontos
+Rombos rellenos	Losangos preenchidos
+Tamaño (%)	Tamanho (%)
+Tejas	Telhas
+Tejido	Tecido
+Tela escocesa	Xadrez escocês
+Una vez, a su tamaño	Uma vez, no seu tamanho
+elige antes una imagen	escolha primeiro uma imagem
+un degradado necesita colores	um gradiente precisa de cores
+Anchura (pt)	Largura (pt)
+Bordes suaves	Contornos suaves
+Centrado a lo ancho	Centrado na largura
+Girado a la derecha	Rodado para a direita
+Girado a la izquierda	Rodado para a esquerda
+Letras apiladas	Letras empilhadas
+Reflejo	Reflexo
+Resplandor	Brilho
+Pasar sola a los segundos:	Avançar sozinho após (segundos):
+el tiempo tiene que ser un número de segundos	o tempo tem de ser um número de segundos
+Abrir el objeto	Abrir o objeto
+Desde un archivo…	De um ficheiro…
+El documento no trae lo que tiene dentro el objeto	O documento não inclui o conteúdo do objeto
+el documento que lo contiene ya no está abierto	o documento que o contém já não está aberto
+El documento que lo contiene ya no está abierto: guárdalo como otro archivo	O documento que o contém já não está aberto: guarde-o noutro ficheiro
+el objeto es demasiado grande	o objeto é demasiado grande
+el objeto ya no está en el documento	o objeto já não está no documento
+Elige antes un objeto pulsando en él	Escolha primeiro um objeto clicando nele
+Este objeto es de otro programa: {}	Este objeto é de outro programa: {}
+Este objeto es un enlace a otro archivo: {}	Este objeto é uma ligação a outro ficheiro: {}
+Este objeto lleva dentro un archivo: {}	Este objeto contém um ficheiro: {}
+Guardado en el documento que lo contiene	Guardado no documento que o contém
+Guardar una copia del objeto…	Guardar uma cópia do objeto…
+No se ha podido poner en el documento lo que has guardado del objeto	Não foi possível pôr no documento o que guardou no objeto
+No se puede abrir: {}	Não é possível abrir: {}
+no se puede poner un archivo con contraseña o de otro formato	não é possível pôr um ficheiro com palavra-passe ou de outro formato
+Objeto	Objeto
+objeto::Presentación	Apresentação
+Objeto actualizado	Objeto atualizado
+Objeto de {}	Objeto de {}
+RustyOffice no abre ni ejecuta lo que lleva dentro. Puedes guardar una copia y abrirla con su programa, si te fías de quien te mandó el documento.	O RustyOffice não abre nem executa o que ele contém. Pode guardar uma cópia e abri-la com o programa respetivo, se confia em quem lhe enviou o documento.
+Se ve la última imagen que se guardó de él. RustyOffice no lo sigue.	Vê-se a última imagem que foi guardada dele. O RustyOffice não segue a ligação.
+solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos	só é possível inserir textos, folhas de cálculo, apresentações e desenhos
 Título 1	Título 1
 Título 2	Título 2
 Título 3	Título 3
@@ -4309,8 +4441,174 @@ Llamada de nota final	Âncora de nota final
 Caracteres de nota al pie	Caracteres de nota de rodapé
 Caracteres de nota final	Caracteres de nota final
 Texto preformateado	Texto pré-formatado
+Comentario siguiente	Comentário seguinte
+Comentario anterior	Comentário anterior
 Diapositiva de título	Diapositivo de título
 Título y objetos	Título e conteúdo
 Encabezado de sección	Cabeçalho da secção
 Dos objetos	Dois conteúdos
 Solo el título	Só o título
+A pantalla completa	Em ecrã inteiro
+Al abrirlo	Ao abrir
+De dos en dos	Duas a duas
+De dos en dos, con la primera sola	Duas a duas, com a primeira sozinha
+El ancho de la página	A largura da página
+El del lector	O do leitor
+En la página	Na página
+La del lector	A do leitor
+La página entera	A página inteira
+Los marcadores, si hay	Os marcadores, se houver
+Marcadores y páginas	Marcadores e páginas
+Miniaturas y páginas	Miniaturas e páginas
+Solo las páginas	Só as páginas
+Una tras otra	Uma após a outra
+Ver el PDF al terminar	Ver o PDF no fim
+Vista	Vista
+la página en la que se abre tiene que ser una de las que salen	a página em que abre tem de ser uma das que saem
+Debajo de la línea	Por baixo da linha
+Distancia a lo que mide (cm)	Distância ao que mede (cm)
+Elige antes una línea de cota	Escolha primeiro uma linha de cota
+En la línea	Na linha
+Encima de la línea	Por cima da linha
+Escribir la unidad	Escrever a unidade
+La del dibujo ({})	A do desenho ({})
+Unidad	Unidade
+Esquinas	Cantos
+Extremos	Extremidades
+Línea de cota…	Linha de cota…
+Biseladas	Chanfrados
+Cuadrados	Quadradas
+En punta	Em bico
+Flecha fina	Seta fina
+Planos	Planas
+Raya y punto	Traço e ponto
+Rayas largas	Traços longos
+Redondeadas	Arredondados
+Redondos	Redondas
+Sin punta	Sem ponta
+Pasar de diapositiva también con un clic	Mudar de diapositivo também com um clique
+Puntero del ratón	Ponteiro do rato
+Se ve al moverlo	Vê-se ao mover
+Se ve siempre	Vê-se sempre
+No se ve	Não se vê
+Subtítulo	Subtítulo
+Cantidad	Quantidade
+Media	Média
+Error típico	Erro padrão
+Imagen de la diapositiva	Imagem do diapositivo
+Software libre ({})	Software livre ({})
+Combinado {}	Impressão em série {}
+No se ha podido combinar: {}	Não foi possível fazer a impressão em série: {}
+No se ha podido hacer el PDF: {}	Não foi possível criar o PDF: {}
+no se ha guardado {}: {}	{} não foi guardado: {}
+La hoja {}	A folha {}
+Registro {}	Registo {}
+No se ha recuperado {}	{} não foi recuperado
+copia {}	cópia {}
+Insertar: {}	Inserir: {}
+Exacto {} pt	Exatamente {} pt
+Mínimo {} pt	Pelo menos {} pt
+Usuario	Utilizador
+Campo	Campo
+Imagen externa	Imagem ligada
+Imagen {} no compatible	Imagem {} não suportada
+Objeto incrustado	Objeto incorporado
+Escenario	Cenário
+Cota	Linha de cota
+{}–{} de {}	{}–{} de {}
+(texto demasiado largo)	(texto demasiado longo)
+no se han guardado las preferencias: {}	as preferências não foram guardadas: {}
+no se puede leer la plantilla: {}	não é possível ler o modelo: {}
+Contenido izquierdo	Conteúdo esquerdo
+Contenido derecho	Conteúdo direito
+Sumar (Alt+=)	Soma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Como se fosse a da primeira célula do intervalo, por ex. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Um número, um texto ou uma fórmula que comece por =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escreva os valores separados por ponto e vírgula, ou um intervalo como =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Datas como 31/12/2025, ou uma fórmula como =HOJE()
+Escribe un número, o una fórmula que empiece por =	Escreva um número, ou uma fórmula que comece por =
+Números, o una fórmula que empiece por =	Números, ou uma fórmula que comece por =
+no hay escritorio gráfico: {}	não há ambiente gráfico: {}
+no se puede crear la ventana: {}	não é possível criar a janela: {}
+no se puede ejecutar {}: {}	não é possível executar {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Escreva, por exemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valores separados por ponto e vírgula, ou um intervalo como =$A$1:$A$9
+entre	está entre
+contiene	contém
+hoy	hoje
+ayer	ontem
+duplicados	duplicados
+superiores	superiores
+inferiores	inferiores
+cancelado	cancelado
+puntos	pontos
+lista	pronta
+imprimiendo	a imprimir
+parada	parada
+Raya ______	Linha ______
+{} copias	{} cópias
+{} combinado.pdf	{} impressão em série.pdf
+{} registros, {} elegidos	{} registos, {} escolhidos
+ele	letra l
+grado	grau
+euro	euro
+libra	libra
+yen	iene
+centavo	cêntimo
+infinito	infinito
+sumatorio	somatório
+integral	integral
+pi	pi
+micro	micro
+alfa	alfa
+beta	beta
+gamma	gama
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	teta
+fi	fi
+estrella	estrela
+rombo	losango
+arroba	arroba
+almohadilla	cardinal
+Entero	Inteiro
+Título y contenido	Título e conteúdo
+Organizar los objetos	Organizar os objetos
+Ajustar a la celda	Ajustar à célula
+Al cambiar las celdas	Quando as células mudam
+Algunos objetos no se pueden copiar	Alguns objetos não podem ser copiados
+Arrastra un recuadro para elegir objetos. Esc para terminar	Arraste uma caixa para escolher objetos. Esc para terminar
+Elige antes dos objetos o más	Escolha primeiro dois ou mais objetos
+Elige antes tres objetos o más	Escolha primeiro três ou mais objetos
+Mover con las celdas sin cambiar de tamaño	Mover com as células sem mudar de tamanho
+Mover y cambiar de tamaño con las celdas	Mover e mudar de tamanho com as células
+No mover ni cambiar con las celdas	Não mover nem mudar com as células
+Posición y tamaño…	Posição e tamanho…
+Seleccionar objetos	Selecionar objetos
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	um DOCX não tem notas em cabeçalhos, rodapés e caixas de texto, nem comentários em cabeçalhos e rodapés: o que diziam está no texto
+Nombre, fecha y hora al pie	Nome, data e hora por baixo
+# Keys of a sheet
+Desplegar la lista de la celda	Abrir a lista da célula
+# Keys of a sheet
+Margen interior (cm)	Margem interior (cm)
+Margen exterior (cm)	Margem exterior (cm)
+Margen de encuadernación (cm)	Margem de encadernação (cm)
+Márgenes simétricos, para imprimir a dos caras	Margens simétricas, para imprimir nos dois lados
+Posición y separación…	Posição e espaçamento…
+Posición y separación	Posição e espaçamento
+Separación por arriba (cm)	Espaço acima (cm)
+Separación por abajo (cm)	Espaço abaixo (cm)
+Separación por la izquierda (cm)	Espaço à esquerda (cm)
+Separación por la derecha (cm)	Espaço à direita (cm)
+Dirección (vacía: sin enlace)	Endereço (vazio: sem ligação)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Esse endereço não é válido: escreva um site (https://…), um e-mail ou #marcador
+Enlace	Ligação
+Abreviaturas: no empieza frase detrás	Abreviaturas: depois não começa uma frase
+Comillas dobles	Aspas duplas
+Comillas simples	Aspas simples
+Comillas y excepciones	Aspas e exceções
+Las del idioma ({} {})	As do idioma ({} {})
+Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
+Seguido de	Seguido de
+relleno::Patrón	Padrão

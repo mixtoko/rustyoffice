@@ -23,10 +23,20 @@ impl Default for Shadow {
         Shadow { color: 0, opacity: 0.4, blur: 4., distance: 3., angle: 45. }
     }
 }
+/// The other effects of a shape.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shine {
+    /// Colour, opacity and how far it gets, in points.
+    pub glow: Option<(Color, f32, f32)>,
+    /// How wide its faded edge is, in points.
+    pub soft: Option<f32>,
+    pub mirror: bool,
+}
 /// What a shape shows besides its geometry, for the dialogs. Only when editing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Look {
     pub shadow: Option<Shadow>,
+    pub shine: Shine,
     /// Radius of its corners, in points, if it is a rectangle or a picture.
     pub corner: Option<f32>,
     /// Transparency of its fill or picture, from 0 to 1, if it has one.
@@ -101,7 +111,7 @@ impl Shadow {
             let scale = |side: f32| if side > 0.1 { ((side + 2. * grow) / side).max(0.) } else { 1. };
             let (ex, ey) = if filled { (scale(w), scale(h)) } else { (1., 1.) };
             let contours = paths.iter().map(|(p, closed)| (p.iter().map(|p| (cx + (p.0 - cx) * ex + dx, cy + (p.1 - cy) * ey + dy)).collect(), *closed)).collect();
-            let stroke = if filled { None } else { stroke.map(|s| Stroke { thickness: (s.thickness + 2. * grow).max(0.2), color: self.color, alpha, dash: s.dash }) };
+            let stroke = if filled { None } else { stroke.map(|s| Stroke { thickness: (s.thickness + 2. * grow).max(0.2), color: self.color, alpha, ..s }) };
             o.push(Command::Figure(Box::new(Figure { contours, fill: filled.then_some(Paint::Solid(self.color, alpha)), stroke })));
         }
     }

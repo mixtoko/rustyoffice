@@ -28,6 +28,8 @@ pub enum Target {
     Clipboard,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
+    /// Documents inside others (OLE, OOXML and ODF): what they have, taken out, changed and saved.
+    Embedded,
     /// Plain text, Markdown and web pages, read as documents and written back.
     Plain,
     /// PDF import of RustyDraw: the file, its pages as an ODG, and that ODG as the editor reads it.
@@ -41,7 +43,7 @@ pub enum Target {
     Typing,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Embedded, Target::Pdf, Target::Redact, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -56,6 +58,7 @@ impl Target {
             Target::Picture => "picture",
             Target::Clipboard => "clipboard",
             Target::Odf => "odf",
+            Target::Embedded => "embedded",
             Target::Plain => "plain",
             Target::Pdf => "pdf",
             Target::Redact => "redact",
@@ -89,6 +92,7 @@ impl Target {
             Target::Picture => seeds::pictures(),
             Target::Clipboard => seeds::clipboard(),
             Target::Odf => seeds::charts(),
+            Target::Embedded => seeds::embedded(),
             Target::Plain => seeds::plain(),
             Target::Pdf => seeds::pdf(),
             Target::Redact => (0..8u8).map(|k| (0..200).map(|i| (i as u8).wrapping_mul(37 + k * 2).wrapping_add(k)).collect()).collect(),
@@ -371,6 +375,7 @@ impl Target {
                 "begincodespacerange <00><FF> endcodespacerange", "1 beginbfrange <00><FF><0041> endbfrange", "1 beginbfchar <01><D83DDE00> endbfchar",
             ],
             Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
+            Target::Embedded => &["Embed", "Link", "embed", "./Object 1", "./Object 1/Object 1", "../Object 1", "Object 1/content.xml", "/", "embeddings/objeto1.xlsx", "rId1", "Package", "Excel.Sheet.12", "position:absolute", "width:1e38pt", "0", "-1", "2147483647"],
             Target::Odf => &[
                 "chart:bar",
                 "chart:line",
@@ -485,6 +490,57 @@ fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
     }
 }
 
+/// What a document has inside is taken out, one of it is changed, and the rest is saved with it.
+fn embedded(b: &[u8]) -> bool {
+    let inside = |b: Vec<u8>| match binary::ole::inside(b) {
+        binary::ole::Inside::Document(b, f) => {
+            assert_eq!(ooxml::embedded::format(&b).map(|g| g.kind), Some(f.kind), "an object is not what it was said to be");
+            true
+        }
+        binary::ole::Inside::File { name, .. } => {
+            assert_eq!(ooxml::embedded::clean_name(&name), name);
+            false
+        }
+    };
+    let mut ok = inside(b.to_vec());
+    let new = ooxml::embedded::by_ext("xlsx").expect("a format of ours");
+    let png = b"\x89PNG\r\n\x1a\n".to_vec();
+    if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
+        let all = e.embedded_objects();
+        for id in all.iter().take(20) {
+            let _ = e.embedded(*id);
+            ok |= e.embedded_data(*id).is_some_and(&inside);
+        }
+        let s = e.start();
+        if let Some(id) = all.first() {
+            if e.set_embedded((s, s), *id, b"PK-new".to_vec(), &new, png.clone(), Some((90., 40.))).is_ok() {
+                assert_eq!(e.embedded_data(*id).as_deref(), Some(&b"PK-new"[..]));
+            }
+            let saved = e.bytes().expect("an edited document is saved");
+            whole("a DOCX with another object", Some(b), &saved);
+            document::edit::Editor::new(saved).expect("an edited document is read again");
+        }
+    }
+    if let Ok(mut e) = presentation::edit::Editor::new(b.to_vec()) {
+        for i in 0..e.num().min(MAX_EACH) {
+            let all = e.embedded_objects(i);
+            for id in all.iter().take(20) {
+                let _ = e.embedded(i, *id);
+                ok |= e.embedded_data(i, *id).is_some_and(&inside);
+            }
+            if let Some(id) = all.first() {
+                if e.set_embedded(i, *id, b"PK-new".to_vec(), &new, png.clone(), None).is_ok() {
+                    assert_eq!(e.embedded_data(i, *id).as_deref(), Some(&b"PK-new"[..]));
+                }
+            }
+        }
+        if let Ok(saved) = e.bytes() {
+            whole("a PPTX with another object", Some(b), &saved);
+        }
+    }
+    ok
+}
+
 fn plain(b: &[u8]) -> bool {
     use document::plain::{from_document, to_docx, Format};
     let mut ok = true;
@@ -497,6 +553,7 @@ fn plain(b: &[u8]) -> bool {
         ok &= !d.sections.is_empty();
     }
     pasted(&String::from_utf8_lossy(b));
+    pasted_in_cells(&String::from_utf8_lossy(b));
     table(b);
     ok
 }
@@ -505,6 +562,17 @@ fn pasted(html: &str) {
     let mut e = document::edit::Editor::blank();
     let s = e.start();
     let _ = e.paste_html((s, s), html);
+}
+/// The same page pasted in a sheet: its tables, and the text around them.
+fn pasted_in_cells(html: &str) {
+    let first = spreadsheet::clip_table::read_html(html);
+    let Some(t) = spreadsheet::clip_table::read_html_page(html) else { return assert!(first.is_none(), "the page lost its table") };
+    let mut l = spreadsheet::csv::read(String::new(), "t".into());
+    let mut e = spreadsheet::edit::Editor::from_csv(vec![], false);
+    if e.to_excel(&mut l).is_ok() && e.paste_table(&mut l, 0, (1, 1), &t, true).is_ok() {
+        let r = e.bytes(&l).map(|_| ());
+        assert!(r.is_ok(), "a sheet with a pasted page is not saved: {r:?}");
+    }
 }
 /// The same bytes as a CSV: opened as a workbook, and written again.
 fn table(b: &[u8]) {
@@ -556,6 +624,7 @@ impl Runner {
             Target::Picture => picture(b),
             Target::Clipboard => self.clipboard(b),
             Target::Odf => odf(b),
+            Target::Embedded => embedded(b),
             Target::Plain => plain(b),
             Target::Pdf => self.pdf(b),
             Target::Redact => crate::redact::run(b, &mut self.fonts),
@@ -1050,11 +1119,13 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
 }
 
 /// Whether a sheet names a table, or another part, before its list of them, such as in the text of a
-/// cell: nobody reads it there, and it stays when the table goes.
+/// cell: nobody reads it there, and it stays when the table goes. The same with a timeline that the
+/// workbook names out of its extensions.
 fn stray_table(xlsx: &[u8]) -> bool {
     let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
     testdir::package::parts(xlsx).is_ok_and(|v| {
-        v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
+        let stray_time = |b: &[u8]| place(b, b"timelineCacheRef ").is_some_and(|i| place(b, b"<extLst").is_none_or(|j| i < j));
+        v.iter().any(|(n, b)| n == "xl/workbook.xml" && stray_time(b)) || v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
             // Nothing among the cells refers to another part.
             let cells = place(b, b"<sheetData").zip(place(b, b"</sheetData>")).and_then(|(i, j)| b.get(i..j)).unwrap_or_default();
             place(cells, b"r:id=").is_some() || place(b, b"tablePart ").is_some_and(|i| place(b, b"tableParts").is_none_or(|j| i < j))
@@ -1099,6 +1170,44 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
         for o in list.iter().rev() {
             let _ = e.remove_object(&mut l, i, *o);
         }
+        whole_book(e, &l, good);
+    }
+}
+
+/// Moves, sizes, orders, copies, groups and separates what is over the cells, with rows and
+/// columns through it, and removes it.
+fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
+    use spreadsheet::edit::Axis2;
+    use spreadsheet::objects_many::{Hold, Item, Order};
+    for i in 0..l.sheets.len().min(3) {
+        let all = |l: &spreadsheet::Workbook| -> Vec<Item> { (0..l.sheets[i].objects.len().min(8)).map(Item::Object).chain((0..l.sheets[i].controls.len().min(3)).map(Item::Control)).collect() };
+        let numbers = |l: &spreadsheet::Workbook| -> Vec<usize> { (0..l.sheets[i].objects.len().min(8)).collect() };
+        if all(&l).is_empty() {
+            continue;
+        }
+        let to: Vec<_> = all(&l).into_iter().filter_map(|x| l.sheets[i].item_box(x).map(|b| (x, [b[0] + 30., b[1] / 2., b[2] * 1.5, b[3] + 7.]))).collect();
+        let _ = e.place_items(&mut l, i, &to);
+        for (k, hold) in [Hold::Nothing, Hold::Moves, Hold::Cells].into_iter().enumerate() {
+            let some: Vec<usize> = numbers(&l).into_iter().filter(|n| n % 3 == k).collect();
+            let _ = e.hold_items(&mut l, i, &some, hold);
+        }
+        let _ = (e.insert(&mut l, i, Axis2::Rows, 1, 3), e.insert(&mut l, i, Axis2::Columns, 1, -1));
+        let _ = e.order_items(&mut l, i, &[0], Order::Front);
+        let items = all(&l);
+        let _ = e.duplicate_items(&mut l, i, &items, (16., 16.));
+        whole_book(e, &l, good);
+        let join: Vec<usize> = numbers(&l).into_iter().filter(|k| l.can_join(i, *k)).collect();
+        let _ = e.group_items(&mut l, i, &join);
+        let items = all(&l);
+        let _ = e.loose_group(&l, i, &items);
+        let copied = e.copy_items(&l, i, &items);
+        let _ = e.paste_items(&mut l, i, (5., 5.), &copied, true, "Data");
+        whole_book(e, &l, good);
+        let groups: Vec<usize> = numbers(&l).into_iter().filter(|k| l.is_group(i, *k)).collect();
+        let _ = e.ungroup_items(&mut l, i, &groups);
+        whole_book(e, &l, good);
+        let items = all(&l);
+        let _ = e.remove_items(&mut l, i, &items);
         whole_book(e, &l, good);
     }
 }
@@ -1187,6 +1296,11 @@ fn sheets(b: &[u8]) -> bool {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
             whole_book(&mut e, &l, good);
             slicers(&mut e, l.clone(), good);
+        }
+    }
+    if l.sheets.iter().any(|h| !h.objects.is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            objects(&mut e, l.clone(), good);
         }
     }
     // A click on each control, and all of them saved.

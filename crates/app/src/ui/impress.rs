@@ -1190,6 +1190,10 @@ impl App {
                     return None;
                 }
                 self.slides()?.extra.change_picture = None;
+                // What was asked for before and given up.
+                if let Some(v) = self.slides() {
+                    (v.extra.fill_ask, v.extra.fill_picture, v.extra.background_image, v.extra.change_picture) = (None, vec![], false, None);
+                }
                 return Some(WindowCommand::Image(self.tabs[self.current].id));
             }
             Action::Table(f, c) => {
@@ -1400,6 +1404,7 @@ impl App {
             if self.chosen_chart() {
                 o.insert(0, super::dialog::edit_chart());
             }
+            o.splice(0..0, self.object_choices());
             o.extend(self.slide_link_menu());
             self.menu_pos = (x, y);
             self.open_menu(x, y, o);

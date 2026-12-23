@@ -723,12 +723,12 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Unha táboa dinámica está danada: en ODS gárdase como datos normais.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Unha táboa dinámica toma os seus datos de fóra do libro: en ODS gárdase como datos normais.
 Alguna forma de dibujo no se guarda en ODT.	Algunha forma de debuxo non se garda en ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algún salto de parágrafo eliminado queda no ODT sen marcar como eliminado.
 Alguna forma de un grupo no se guarda en ODT.	Algunha forma dun grupo non se garda en ODT.
 Alguna forma de dibujo no se ve.	Algunha forma de debuxo non se ve.
 El documento tiene demasiadas formas: algunas no se ven.	O documento ten demasiadas formas: algunhas non se ven.
 Algún dibujo de LibreOffice no se ve.	Algún debuxo de LibreOffice non se ve.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Hai operacións múltiplas que non se poden traducir: queda o seu último valor.
-Los grupos de formas se guardan en ODS como formas sueltas.	Os grupos de formas gárdanse en ODS como formas soltas.
 El número de intervalos va de 1 a 1000	O número de intervalos vai de 1 a 1000
 El periodo va de 2 a la cantidad de números	O período vai de 2 á cantidade de números
 Hacen falta al menos dos columnas con varios números	Cómpren polo menos dúas columnas con varios números
@@ -1084,3 +1084,49 @@ Ya hay un campo que se llama así	Xa hai un campo que se chama así
 tiene un campo calculado en el sitio de una columna	ten un campo calculado no lugar dunha columna
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	as imaxes con esquinas redondeadas ou outra forma vense rectangulares noutros programas
 las imágenes recortadas con una forma libre quedan rectangulares	as imaxes recortadas cunha forma libre quedan rectangulares
+falta lo que separa las celdas	falta o que separa as celas
+los títulos de nivel 1 no están numerados	os títulos de nivel 1 non están numerados
+no se pudieron leer los estilos	non se puideron ler os estilos
+esa cadena ya tiene demasiados cuadros	esa cadea xa ten demasiados cadros
+Al documento le falta su contenido (content.xml).	Ao documento fáltalle o contido (content.xml).
+falta {}	falta {}
+XML sin cierre	XML sen pechar
+al paquete le falta su manifiesto	ao paquete fáltalle o manifesto
+diapositiva sin formas	diapositiva sen formas
+Son demasiados datos: elige como mucho 200 columnas	Son demasiados datos: escolle como moito 200 columnas
+Son demasiados resultados: caben 20.000	Son demasiados resultados: caben 20.000
+falta cerrar unas comillas	falta pechar unhas comiñas
+tiene elementos calculados	ten elementos calculados
+tiene filtros por etiqueta o por valor	ten filtros por etiqueta ou por valor
+No existe ese escenario	Non existe ese escenario
+El libro ya tiene demasiadas segmentaciones	O libro xa ten demasiadas segmentacións
+Son demasiadas celdas: caben {}	Son demasiadas celas: caben {}
+Son demasiadas condiciones: caben {}	Son demasiadas condicións: caben {}
+La hoja tiene controles u objetos incrustados	A folla ten controis ou obxectos incrustados
+El libro ya tiene demasiadas tablas	O libro xa ten demasiadas táboas
+nombre desconocido: {}	nome descoñecido: {}
+XML mal cerrado	XML mal pechado
+fila incompleta	fila incompleta
+celda incompleta	cela incompleta
+hoja incompleta	folla incompleta
+Escribe la fórmula, como =Ventas*0,21	Escribe a fórmula, como =Vendas*0,21
+falta content.xml	falta content.xml
+falta /Size	falta /Size
+tiene DOCTYPE	ten un DOCTYPE
+comentario sin cerrar	comentario sen pechar
+CDATA sin cerrar	CDATA sen pechar
+etiqueta sin cerrar	etiqueta sen pechar
+tabla sin padre	táboa sen elemento superior
+{} tiene pocos argumentos	{} ten poucos argumentos
+{} tiene demasiados argumentos	{} ten demasiados argumentos
+esa imagen no se puede leer	esa imaxe non se pode ler
+el objeto es demasiado grande	o obxecto é demasiado grande
+el objeto ya no está en el documento	o obxecto xa non está no documento
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt gárdanse en ODS como grupos de formas.
+Elige antes dos objetos o más	Escolle antes dous obxectos ou máis
+Elige antes un grupo pulsando en él	Escolle antes un grupo premendo nel
+Solo se pueden agrupar formas, líneas e imágenes	Só se poden agrupar formas, liñas e imaxes
+este grupo no se puede separar	este grupo non se pode separar
+los comentarios solo se ponen en el texto del documento	os comentarios só se poñen no texto do documento
+hay demasiadas excepciones	hai demasiadas excepcións
+la excepción debe ser una sola palabra, sin espacios	a excepción debe ser unha soa palabra, sen espazos

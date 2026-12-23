@@ -6,7 +6,7 @@ use crate::text::{compose, Run};
 use crate::{inside, Rect, Theme};
 use render::{frame, Fonts, Canvas, Command, Dash, Painter};
 use spreadsheet::styles::{HAlign, VAlign, Side, Stroke};
-use spreadsheet::{letters, Anchor, Cell, Content, Axis, Sheet, Workbook, Point, Range, Kind, MAX_COLS, MAX_ROWS};
+use spreadsheet::{letters, Anchor, Cell, Content, Axis, Sheet, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
 use std::sync::Arc;
 
 mod decorations;
@@ -77,7 +77,8 @@ pub struct SheetView {
     pub held: controls::Held,
     /// The selected one.
     pub selected: Option<usize>,
-    /// Where it would land when released.
+    pub picked: picked::Picked,
+    /// The box being drawn around some of them.
     pub ghost: Option<Rect>,
     /// Dependency graph built in the background once read, for the editor.
     pub graph: Option<spreadsheet::recalc::PendingGraph>,
@@ -97,7 +98,9 @@ pub struct SheetView {
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
+mod as_object;
 pub mod pages;
+pub mod picked;
 mod group;
 mod outline;
 mod entry;
@@ -182,7 +185,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -318,33 +321,16 @@ impl SheetView {
         let (b, c) = (self.bbox(r), self.body());
         inside(c, x, y) && (x - b[0] - b[2]).abs() <= 5. && (y - b[1] - b[3]).abs() <= 5.
     }
-    /// Object under the mouse, and whether it is by its resize handle.
-    pub fn object_at(&self, x: f32, y: f32) -> Option<(usize, bool)> {
+    /// Object under the mouse.
+    pub fn object_at(&self, x: f32, y: f32) -> Option<usize> {
         if !inside(self.body(), x, y) {
             return None;
         }
-        let strip = |c: &Rect| (x - c[0] - c[2]).abs() <= HANDLE_SIZE / 2. + 2. && (y - c[1] - c[3]).abs() <= HANDLE_SIZE / 2. + 2.;
-        if let Some((_, i)) = self.bboxes.iter().find(|c| self.selected == Some(c.1) && strip(&c.0)) {
-            return Some((*i, true));
-        }
-        self.bboxes.iter().rev().find(|c| inside(c.0, x, y)).map(|c| (c.1, false))
+        self.bboxes.iter().rev().find(|c| inside(c.0, x, y)).map(|c| c.1)
     }
     /// Where object `i` is on screen, if it is in view.
     pub fn object_box(&self, i: usize) -> Option<Rect> {
         self.bboxes.iter().find(|c| c.1 == i).map(|c| c.0)
-    }
-    /// While dragging: where it would land, on screen and in sheet pixels.
-    pub fn drag_object(&self, i: usize, size: bool, d: (f32, f32)) -> Option<(Rect, [f64; 4])> {
-        let h = self.sheet()?;
-        let c = self.bboxes.iter().find(|c| c.1 == i)?.0;
-        let z = self.geo(&h).z;
-        let mut r = spreadsheet::objects::bbox(&h, &h.objects.get(i)?.anchor);
-        let k = if size { 2 } else { 0 };
-        let min = if size { 24. } else { 0. };
-        let (x, y) = ((r[k] + (d.0 / z) as f64).max(min), (r[k + 1] + (d.1 / z) as f64).max(min));
-        let (dx, dy) = (((x - r[k]) as f32) * z, ((y - r[k + 1]) as f32) * z);
-        (r[k], r[k + 1]) = (x, y);
-        Some((if size { [c[0], c[1], c[2] + dx, c[3] + dy] } else { [c[0] + dx, c[1] + dy, c[2], c[3]] }, r))
     }
     /// Scrolls just enough for the object to be visible.
     pub fn reveal_object(&mut self, i: usize) {
@@ -520,6 +506,7 @@ impl SheetView {
         self.buttons.clear();
         self.bboxes.clear();
         self.control_boxes.clear();
+        self.forget_frames();
         if self.effects.len() > 100_000 {
             self.effects.clear();
         }
@@ -829,11 +816,6 @@ impl SheetView {
             }
             if !paper {
                 self.bboxes.push(([x, y, w, hh], i));
-                if self.selected == Some(i) {
-                    o.extend(frame(x - 1., y - 1., w + 2., hh + 2., 2., t.accent));
-                    o.push(Command::Rect { x: x + w - HANDLE_SIZE / 2. - 1., y: y + hh - HANDLE_SIZE / 2. - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
-                    o.push(Command::Rect { x: x + w - HANDLE_SIZE / 2., y: y + hh - HANDLE_SIZE / 2., w: HANDLE_SIZE, h: HANDLE_SIZE, color: t.accent });
-                }
             }
         }
         for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
@@ -857,6 +839,7 @@ impl SheetView {
         if paper {
             return;
         }
+        self.paint_picks(h, xd, yd, [x0, y0, x1, y1], o, t);
         if let Some([x, y, w, hh]) = self.ghost {
             o.push(Command::Overlay { x, y, w, h: hh, color: t.accent, alpha: 0.12 });
             o.extend(frame(x, y, w, hh, 1.5, t.accent));
@@ -1228,7 +1211,7 @@ impl SheetView {
             Content::Shape(s) => shapes::draw(s, b, z, f, o),
             Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
-            Content::Other(n) => render::stub(o, f, x, y, w, h, n),
+            Content::Other(n) => render::stub(o, f, x, y, w, h, &crate::lang::message(n)),
         }
     }
 
@@ -1342,7 +1325,7 @@ impl SheetView {
             s.cur = s.anchor;
             s.others.clear();
         }
-        self.focus();
+        self.scroll_to_cursor(true);
     }
     /// Follows an internal link of the form `#Sheet!A1`.
     pub fn go_to_reference(&mut self, r: &str) {
@@ -1360,6 +1343,10 @@ impl SheetView {
     }
     /// Scrolls just enough for the moving end of the selection to be visible.
     pub fn focus(&mut self) {
+        self.scroll_to_cursor(false);
+    }
+    /// With `jump`, going back to a cell of the first screen shows that screen, with its titles.
+    fn scroll_to_cursor(&mut self, jump: bool) {
         let Some(h) = self.sheet() else { return };
         let g = self.geo(&h);
         let (f, c) = self.est[self.idx].cur;
@@ -1371,7 +1358,7 @@ impl SheetView {
             let a = e.pos(i) - e.pos(frozen);
             let b = a + e.size(i);
             if a < d {
-                a
+                if jump && b <= vis { 0. } else { a }
             } else if b > d + vis {
                 (b - vis).min(a)
             } else {
@@ -1484,6 +1471,10 @@ impl SheetView {
         }
         // As the first figure is written: amounts add up to an amount.
         let format = style.and_then(|x| self.workbook.total_format(x));
+        if let Some(f) = style.and_then(|x| self.workbook.date_format(x)).filter(|_| k > 0) {
+            // Dates have a middle one, but adding them up says nothing.
+            return Some(trf!("Promedio: {}    Recuento: {}", f.number((s / k as f64).floor(), self.workbook.f1904).text.trim(), n));
+        }
         let g = |v| format.as_ref().map_or_else(|| ooxml::format::general(v, 11), |f| f.number(v, false).text.trim().to_string());
         match (n, k) {
             (0, _) => None,
@@ -1559,14 +1550,9 @@ fn range(s: &State) -> Range {
 
 /// Start and end of an object on an axis, in sheet pixels.
 fn ends(a: Anchor, h: &Sheet, vertical: bool) -> (f64, f64) {
-    let p = |p: &Point| {
-        let (e, i, d) = if vertical { (&h.height, p.row, p.dy) } else { (&h.width, p.col, p.dx) };
-        e.pos(i) + d.clamp(0., e.size(i))
-    };
-    match &a {
-        Anchor::TwoCell(a, b) => (p(a), p(b)),
-        Anchor::OneCell(a, w, al) => (p(a), p(a) + if vertical { *al } else { *w }),
-    }
+    let b = spreadsheet::objects::bbox(h, &a);
+    let k = vertical as usize;
+    (b[k], b[k] + b[k + 2])
 }
 
 fn stroke(o: &mut Vec<Command>, l: &Side, a: (f32, f32), b: (f32, f32), px: f32) {

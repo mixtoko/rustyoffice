@@ -59,7 +59,7 @@ impl Data {
         d.cut = header.len() > MAX_FIELDS && header[MAX_FIELDS..].iter().any(|c| !c.trim().is_empty());
         for (i, c) in header.into_iter().take(n).enumerate() {
             let c: String = c.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(100).collect();
-            let mut name = if c.is_empty() { format!("Campo{}", i + 1) } else { c };
+            let mut name = if c.is_empty() { format!("{}{}", ooxml::word("Campo"), i + 1) } else { c };
             let base = name.clone();
             let mut k = 2;
             while d.fields.iter().any(|x| key(x) == key(&name)) {
@@ -1047,6 +1047,10 @@ impl Template {
     /// separated by page breaks.
     /// `advance` receives how many are done and returns `false` to cancel.
     pub fn generate(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
+        Ok(crate::edit::for_word(self.generate_held(d, rows, advance)?)?.0)
+    }
+    /// The same, as [`crate::edit::Editor::held_bytes`]: to be turned into another format.
+    pub fn generate_held(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
         let x = self.document(d, rows, advance)?;
         let e = |e: Error| e.to_string();
         let mut q = Package::from_shared(self.package.clone()).map_err(e)?;

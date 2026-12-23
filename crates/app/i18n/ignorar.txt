@@ -62,12 +62,7 @@ PageDown
 PageUp
 Right
 Up
-Read
-dña
 es-ES
-núm
-pág
-págs
 3Arrows
 3ArrowsGray
 3Flags
@@ -85,149 +80,21 @@ págs
 5ArrowsGray
 5Quarters
 5Rating
-# Built-in template content: document text, written in Spanish (English templates are separate work).
+# Styles in files, folders and what is only written in English.
+Templates
+Sales tax
 en-US
 sí
 "Calibri"
-% de ahorro
-1. Resumen
-2. Introducción
-3. Desarrollo
-3.1. [Apartado]
-3.2. [Apartado]
-4. Conclusiones
-5. Recomendaciones
-Abr
-Aceptado por el cliente (firma y fecha):
-Ago
-Agua
-Ahorro
-Asunto:
-Asunto: [motivo de la carta]
-Atentamente,
-Base imponible
-Cantidad
-Castellano: nativo
-Categoría
-Cliente
-Comentario
-Comida
-Concepto
-Condiciones: [plazo de entrega, forma de pago, garantía…]
-De:
-Dic
-Domingo
-Dto.
-Educación
-Ene
-Escribe ingresos y gastos de cada mes: los totales, la media y el ahorro se calculan solos.
-Estimado/a Sr./Sra. [apellido]:
-Experiencia
-Fax o teléfono:
-Feb
-Fecha:
-Forma de pago: [transferencia a la cuenta ES00 0000 0000 0000 0000 0000]
-Formación
-Gas
-Gastos
-Habilidades
-Haz clic para escribir el subtítulo
-Haz clic para escribir el texto
-Haz clic para escribir el título
-Horario
-Idiomas
-Importe
-Ingresos
-Internet y teléfono
-Jueves
-Jul
-Jun
-Lunes
-Luz
-Mar
-Martes
-May
-Media
-Miércoles
-Nov
-Nº de factura
-Ocio
-Oct
-Ocupadas
-Otros
-Para:
-Perfil
-Precio unitario
-Páginas:
-Retención IRPF
-Salud
-Seguros
-Semana del [fecha]
-Sep
 Subtitle
-Subtítulo
-Sábado
 Title
-Total
-Total gastos
-Transporte
-Título de la presentación
-Título y contenido
-Vencimiento: [30 días desde la fecha de la factura]
-Viernes
-Vivienda (alquiler o hipoteca)
-Válido hasta
-[Asunto]
-[Cargo]
-[Centro] · [Año]
-[Comentario]
-[Concepto]
-[Contexto: por qué se hace este informe y qué abarca.]
-[Código postal y ciudad]
-[Datos, análisis y explicaciones.]
-[Dirección]
-[Dos o tres líneas sobre quién eres, qué sabes hacer bien y qué buscas.]
-[Empresa o institución]
-[Escriba aquí el mensaje.]
-[Fechas] · [Ciudad]
-[Habilidades personales]
-[Herramientas, programas o conocimientos técnicos]
-[Idioma]: [nivel, por ejemplo B2]
-[Lo que se concluye del análisis.]
-[Logro o responsabilidad, mejor con cifras]
-[Logro o responsabilidad]
-[Mes y año de inicio] - [Mes y año de fin o «actualidad»] · [Ciudad]
-[Nombre del destinatario]
-[Nombre o razón social]
-[Nombre y empresa]
-[Número, incluida esta]
-[Número]
-[Otro logro o responsabilidad]
-[Primer párrafo: preséntese y explique en pocas líneas el motivo por el que escribe.]
-[Primera recomendación]
-[Profesión o puesto al que optas]
-[Puesto anterior], [Empresa]
-[Puesto], [Empresa]
-[Párrafo final: agradezca la atención e indique cómo puede ponerse en contacto con usted.]
-[Resume en un párrafo el objetivo, lo encontrado y lo que se recomienda.]
-[Segunda recomendación]
-[Segundo párrafo: desarrolle la información, la petición o la propuesta con los datos necesarios.]
-[Subtítulo, departamento o proyecto]
-[Teléfono] · [Correo electrónico]
-[Teléfono] · [Correo electrónico] · [Ciudad] · [Web o perfil profesional]
-[Título del informe]
-[Título]
-[Valor]
 heading 1
 heading 2
-☐ Urgente     ☐ Para revisar     ☐ Responder     ☐ Para su información
 echo 'no system default destination'
 Caladea
 Liberation Mono
 Liberation Sans
 Liberation Serif
-al menos
-at least
 d mmmm yyyy
 mmmm d, yyyy
 dd/mm/yyyy hh:mm
@@ -246,7 +113,6 @@ Nothing
 menu item
 shape text
 Rect
-sin vista propia
 # Language names in their own language (the interface language list)
 Català
 Deutsch
@@ -276,15 +142,7 @@ no EncryptedPackage
 no EncryptionInfo
 no password key encryptor
 no random source: {}
-Patrón {}
-Imagen de la diapositiva
-there is no function called {}
 Coeficiente de asimetría
-Desviación estándar
-Error típico
-Estadísticas {}
-no se pudieron leer los estilos
-Gráfico {}
 barn(inHorizontal)
 barn(inVertical)
 barn(outHorizontal)
@@ -303,7 +161,6 @@ Fallback
 band1H
 band1V
 el cambio de un párrafo cambia otros
-lectura rápida distinta al unir
 RePág
 # Messages of the system in the menu bar of a Mac, and an option of CUPS.
 arrangeInFront:
@@ -327,7 +184,6 @@ snip2SameRect
 Comment
 GenericName
 Name
-del grupo
 Análisis de varianza
 Análisis de varianza de dos factores
 Análisis de varianza de un factor
@@ -371,7 +227,6 @@ Calibri Light
 ' de '
 ' de 'yyyy
 MMMM' de 'yyyy
-yyyy'(e)ko 'MMMM
 Disponible en
 Disponível em
 Dispoñible en
@@ -384,3 +239,29 @@ Mayús+
 Retroceso
 menú
 índice
+i ii iii
+I II III
+tabla sin padre
+CDATA sin cerrar
+comentario sin cerrar
+etiqueta sin cerrar
+tiene DOCTYPE
+falta /Size
+falta content.xml
+sin fecha
+# Text of a document of the tests.
+del grupo
+Adobe Acrobat
+AutoCAD
+ChemDraw
+CorelDRAW
+Foxit
+MathType
+Microsoft Equation
+Microsoft Excel
+Microsoft PowerPoint
+Microsoft Project
+Microsoft Visio
+Microsoft Word
+Origin
+LibreOffice

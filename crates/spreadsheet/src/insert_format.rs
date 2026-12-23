@@ -1,5 +1,6 @@
 //! Rows and columns put among others look like them: a line more in an invoice has the format of
 //! money and the borders of the rest.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Axis2, Content, Editor, R};
 use crate::{Kind, Range, Workbook, MAX_COLS, MAX_ROWS};
 
@@ -35,7 +36,7 @@ impl Editor {
             s.unrecorded(|s| s.insert(l, i, axis, at, n as i64))?;
             let mut v: Vec<(u32, u32, Option<Content>, Option<u16>)> = (at..=end).flat_map(|k| looks.iter().map(move |(p, e)| if rows { (k, *p, None, Some(*e)) } else { (*p, k, None, Some(*e)) })).collect();
             if !rows {
-                v.sort_unstable_by_key(|x| (x.0, x.1));
+                v.light_sort_by_key(|x| (x.0, x.1));
             }
             s.change_unrecorded(l, vec![(i, v)]).map(drop)
         })

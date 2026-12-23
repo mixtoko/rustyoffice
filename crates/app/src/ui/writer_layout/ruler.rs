@@ -336,6 +336,10 @@ impl App {
             Moved::Margin(i, v) => {
                 let Some(s) = self.current_section() else { return true };
                 let mut p = PageSetup::from_section(&s);
+                // What is dragged on the left of an even page is the outer margin, and the gutter is apart.
+                let facing = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|x| x.mirrored) && v.pages.get(d.page.page_idx).is_some_and(|g| g.number % 2 == 0));
+                let i = if facing && i % 2 == 1 { 4 - i } else { i };
+                let v = if i == (if s.gutter_top { 0 } else { 3 }) { (v - s.gutter).max(0.) } else { v };
                 if (p.margin[i] - v).abs() > 0.01 {
                     p.margin[i] = v;
                     self.edit_in_background(|e, s| e.page_format(s, &p));

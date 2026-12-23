@@ -1,0 +1,315 @@
+//! Several objects over the cells, with the mouse, the keys and the menus.
+use super::super::tests::Bench;
+use super::*;
+use crate::clip::{Memory, Offer};
+use ::spreadsheet::controls::{corners, Control, Kind};
+use ::spreadsheet::shapes::Shape;
+use ::spreadsheet::Content;
+
+/// Three shapes, from the corner down, and a check box beside them.
+fn sheet() -> Bench {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.paint();
+    b.app.edit(|e, v| {
+        for (k, t) in ["A", "B", "C"].iter().enumerate() {
+            let k = k as f64;
+            e.insert_shape(&mut v.workbook, 0, [100. + 90. * k, 40. + 60. * k, 80., 40.], &Shape { text: t.to_string(), ..Shape::new("rect") })?;
+        }
+        let at = corners(&v.workbook.sheets[0], [450., 60., 100., 22.]);
+        e.insert_control(&mut v.workbook, 0, Control { kind: Kind::Check, text: "Casilla".into(), anchor: at, ..Default::default() })
+    });
+    b.paint();
+    b
+}
+fn view(b: &mut Bench) -> &mut crate::sheet_view::SheetView {
+    b.app.sheet_view().unwrap()
+}
+fn boxes(b: &mut Bench) -> Vec<[i32; 4]> {
+    let v = view(b);
+    v.all_items().into_iter().map(|i| v.sheet().unwrap().item_box(i).unwrap().map(|x| x.round() as i32)).collect()
+}
+fn names(b: &mut Bench) -> String {
+    let h = view(b).sheet().unwrap();
+    h.objects.iter().map(|o| match &o.content {
+        Content::Shape(s) => s.text.clone(),
+        Content::Group(v) => format!("G{}", v.len()),
+        Content::Chart(_) => "chart".into(),
+        _ => "?".into(),
+    }).collect::<Vec<_>>().join(" ")
+}
+/// The middle of a box of the sheet on the screen.
+fn at(b: &mut Bench, x: f64, y: f64) -> (f32, f32) {
+    let v = view(b);
+    let (c, s) = (v.bbox(::spreadsheet::Range::single(0, 0)), v.zoom());
+    (c[0] + x as f32 * s, c[1] + y as f32 * s)
+}
+fn middle(b: &mut Bench, i: Item) -> (f32, f32) {
+    let [x, y, w, h] = view(b).sheet().unwrap().item_box(i).unwrap();
+    at(b, x + w / 2., y + h / 2.)
+}
+fn drag(b: &mut Bench, from: (f32, f32), to: (f32, f32), m: Mods) {
+    b.paint();
+    b.app.move_to(from.0, from.1);
+    b.app.press(from.0, from.1, m, 1);
+    for k in 1..=3 {
+        let at = |a: f32, z: f32| a + (z - a) * k as f32 / 3.;
+        b.app.move_to(at(from.0, to.0), at(from.1, to.1));
+        b.paint();
+    }
+    b.app.release(to.0, to.1);
+    b.paint();
+}
+fn click(b: &mut Bench, i: Item, m: Mods) {
+    let p = middle(b, i);
+    drag(b, p, p, m);
+}
+fn key(b: &mut Bench, k: Key, m: Mods) {
+    b.app.key(k, m, None);
+    b.paint();
+}
+const NO: Mods = Mods { ctrl: false, shift: false, alt: false };
+const SHIFT: Mods = Mods { shift: true, ..NO };
+const CTRL: Mods = Mods { ctrl: true, ..NO };
+const O: fn(usize) -> Item = Item::Object;
+
+#[test]
+fn chosen_with_shift_and_moved_together() {
+    let mut b = sheet();
+    let was = boxes(&mut b);
+    click(&mut b, O(0), NO);
+    click(&mut b, O(2), SHIFT);
+    click(&mut b, Item::Control(0), CTRL);
+    assert_eq!(b.app.picks(), [O(0), O(2), Item::Control(0)]);
+    // One of them drags the rest.
+    let p = middle(&mut b, O(0));
+    drag(&mut b, p, (p.0 + 30., p.1 + 20.), NO);
+    let now = boxes(&mut b);
+    for k in [0, 2, 3] {
+        assert_eq!(now[k], [was[k][0] + 30, was[k][1] + 20, was[k][2], was[k][3]], "{k}");
+    }
+    assert_eq!((now[1], b.app.picks().len()), (was[1], 3));
+    b.app.make(Action::Undo);
+    assert_eq!(boxes(&mut b), was);
+    b.app.make(Action::Redo);
+    assert_eq!(boxes(&mut b), now);
+    // Shift again and it is not chosen; a click alone on one leaves only that one, and out of
+    // them, none.
+    b.app.make(Action::Undo);
+    click(&mut b, O(0), NO);
+    click(&mut b, O(1), SHIFT);
+    click(&mut b, O(2), SHIFT);
+    click(&mut b, O(1), SHIFT);
+    assert_eq!(b.app.picks(), [O(0), O(2)]);
+    click(&mut b, O(0), NO);
+    assert_eq!(b.app.picks(), [O(0)]);
+    let p = at(&mut b, 20., 300.);
+    b.click(p.0, p.1);
+    assert!(b.app.picks().is_empty());
+    // And a click on the control uses it.
+    let p = middle(&mut b, Item::Control(0));
+    b.click(p.0, p.1);
+    assert!(b.app.picks().is_empty());
+}
+#[test]
+fn sized_by_the_handles() {
+    let mut b = sheet();
+    click(&mut b, O(0), NO);
+    click(&mut b, O(1), SHIFT);
+    b.paint();
+    // The box around them goes from 100,40 to 270,140.
+    let (from, to) = (at(&mut b, 270., 140.), at(&mut b, 440., 240.));
+    drag(&mut b, from, to, NO);
+    assert_eq!(boxes(&mut b)[..2], [[100, 40, 160, 80], [280, 160, 160, 80]]);
+    // The first corner, and a side.
+    let (from, to) = (at(&mut b, 100., 40.), at(&mut b, 270., 140.));
+    drag(&mut b, from, to, NO);
+    assert_eq!(boxes(&mut b)[..2], [[270, 140, 80, 40], [360, 200, 80, 40]]);
+    let (from, to) = (at(&mut b, 355., 140.), at(&mut b, 355., 90.));
+    drag(&mut b, from, to, NO);
+    assert_eq!(boxes(&mut b)[..2], [[270, 90, 80, 60], [360, 180, 80, 60]]);
+    // With Shift it keeps the proportion.
+    click(&mut b, O(2), NO);
+    let (from, to) = (at(&mut b, 360., 200.), at(&mut b, 400., 201.));
+    drag(&mut b, from, to, SHIFT);
+    assert_eq!(boxes(&mut b)[2], [280, 160, 120, 60]);
+}
+#[test]
+fn with_the_keys() {
+    let mut b = sheet();
+    let was = boxes(&mut b);
+    click(&mut b, O(0), NO);
+    key(&mut b, Key::Tab, NO);
+    assert_eq!(b.app.picks(), [O(1)]);
+    key(&mut b, Key::Tab, SHIFT);
+    key(&mut b, Key::Tab, SHIFT);
+    assert_eq!(b.app.picks(), [Item::Control(0)]);
+    key(&mut b, Key::Char('a'), CTRL);
+    assert_eq!(b.app.picks().len(), 4);
+    key(&mut b, Key::Right, NO);
+    key(&mut b, Key::Down, Mods { alt: true, ..NO });
+    let now = boxes(&mut b);
+    assert!(now.iter().zip(&was).all(|(a, b)| (a[0] - b[0] - 8).abs() <= 1 && (a[1] - b[1] - 1).abs() <= 1), "{now:?} {was:?}");
+    key(&mut b, Key::Esc, NO);
+    assert!(b.app.picks().is_empty());
+    click(&mut b, O(1), NO);
+    key(&mut b, Key::Right, SHIFT);
+    assert_eq!(boxes(&mut b)[1][2], 88);
+    key(&mut b, Key::Char('d'), CTRL);
+    assert_eq!((names(&mut b), b.app.picks()), ("A B C B".into(), vec![O(3)]));
+    key(&mut b, Key::Char('a'), CTRL);
+    key(&mut b, Key::Delete, NO);
+    assert!(boxes(&mut b).is_empty());
+    b.app.make(Action::Undo);
+    assert_eq!(boxes(&mut b).len(), 5);
+    // Without any, they are the keys of the cells.
+    key(&mut b, Key::Char('a'), CTRL);
+    assert!(b.app.picks().is_empty());
+}
+#[test]
+fn a_box_around_them() {
+    let mut b = sheet();
+    b.app.make(ask(Ask::Arrow));
+    let (from, to) = (at(&mut b, 80., 20.), at(&mut b, 290., 160.));
+    drag(&mut b, from, to, NO);
+    assert_eq!(b.app.picks(), [O(0), O(1)]);
+    // The control is chosen with a click, not used; and only it.
+    click(&mut b, Item::Control(0), NO);
+    assert_eq!(b.app.picks(), [Item::Control(0)]);
+    assert_eq!(view(&mut b).workbook.control_state(0, 0), ::spreadsheet::controls::State::Off);
+    key(&mut b, Key::Esc, NO);
+    assert!(b.app.picks().is_empty() && !b.app.calc.arrow);
+    // Now the mouse is for cells again.
+    drag(&mut b, from, to, NO);
+    assert!(b.app.picks().is_empty() && view(&mut b).selection().is_some_and(|s| s.0.f1 > s.0.f0));
+}
+#[test]
+fn copied_cut_and_pasted() {
+    let mut b = sheet();
+    b.app.edit(|e, v| {
+        e.write(&mut v.workbook, 0, vec![(20, 0, "1".into()), (21, 0, "2".into())])?;
+        e.insert_chart(&mut v.workbook, 0, ::spreadsheet::Range { f0: 20, c0: 0, f1: 21, c1: 0 }, 0)
+    });
+    b.paint();
+    let copy = |b: &mut Bench, a: Action| {
+        let Some(WindowCommand::Copy(s)) = b.app.make(a) else { panic!("nothing copied") };
+        Memory(Some(Offer::new(s, b.app.take_extra())))
+    };
+    view(&mut b).pick(vec![O(0), O(1)]);
+    let mut shapes = copy(&mut b, Action::Copy);
+    view(&mut b).pick(vec![O(0), Item::Control(0), O(3)]);
+    let mut all = copy(&mut b, Action::Cut);
+    assert_eq!((names(&mut b), boxes(&mut b).len()), ("B C".into(), 2));
+    view(&mut b).choose(::spreadsheet::Range::single(10, 1));
+    b.app.paste_from(&mut all);
+    b.paint();
+    assert_eq!((names(&mut b), b.app.picks().len()), ("B C A chart".into(), 3));
+    let h = view(&mut b).sheet().unwrap();
+    let picks = b.app.picks();
+    let to = view(&mut b).box_of(&picks).unwrap();
+    assert!((to[0] - h.width.pos(1)).abs() < 1.1 && (to[1] - h.height.pos(10)).abs() < 1.1);
+    // One step.
+    b.app.make(Action::Undo);
+    assert_eq!(boxes(&mut b).len(), 2);
+    // What was copied before is a group for whoever asks, also for this sheet.
+    b.app.paste_from(&mut shapes);
+    assert_eq!(names(&mut b), "B C G2");
+    // And there is a picture for the rest.
+    assert!(all.0.as_ref().unwrap().get(clip::PNG).is_some_and(|p| p.starts_with(b"\x89PNG")));
+}
+#[test]
+fn ordered_aligned_and_grouped() {
+    let mut b = sheet();
+    view(&mut b).pick(vec![O(0)]);
+    b.app.make(ask(Ask::Order(Order::Front)));
+    assert_eq!((names(&mut b), b.app.picks()), ("B C A".into(), vec![O(2)]));
+    b.app.make(ask(Ask::Order(Order::Backward)));
+    assert_eq!((names(&mut b), b.app.picks()), ("B A C".into(), vec![O(1)]));
+    b.app.make(ask(Ask::Align(0)));
+    assert!(b.app.tabs[b.app.current].note.take().is_some());
+    view(&mut b).pick(vec![O(0), O(1), O(2)]);
+    b.app.make(ask(Ask::Align(3)));
+    assert!(boxes(&mut b)[..3].iter().all(|c| c[1] == 40));
+    b.app.edit(|e, v| e.move_object(&mut v.workbook, 0, 0, [105., 40., 60., 40.]));
+    view(&mut b).pick(vec![O(0), O(1), O(2)]);
+    b.app.make(ask(Ask::Spread(true)));
+    let mut x: Vec<[i32; 4]> = boxes(&mut b)[..3].to_vec();
+    x.sort();
+    assert!((x[1][0] - x[0][0] - x[0][2] - (x[2][0] - x[1][0] - x[1][2])).abs() <= 1, "{x:?}");
+    b.app.make(ask(Ask::Group));
+    assert_eq!((names(&mut b), b.app.picks()), ("G3".into(), vec![O(0)]));
+    b.app.make(ask(Ask::Hold(Hold::Nothing)));
+    assert_eq!(view(&mut b).sheet().unwrap().objects[0].anchor.hold(), Hold::Nothing);
+    b.app.make(ask(Ask::Ungroup));
+    assert_eq!((names(&mut b), b.app.picks().len()), ("B A C".into(), 3));
+    // Each in its cell.
+    view(&mut b).pick(vec![O(0)]);
+    b.app.make(ask(Ask::FitCell));
+    let h = view(&mut b).sheet().unwrap();
+    let c = boxes(&mut b)[0];
+    assert_eq!((c[2], c[3]), (h.width.size(1) as i32, h.height.size(1) as i32));
+}
+#[test]
+fn an_exact_place() {
+    let mut b = sheet();
+    view(&mut b).pick(vec![O(0), O(1)]);
+    key(&mut b, Key::F4, NO);
+    let d = b.app.dialog.as_mut().expect("the dialog");
+    // 170 pixels are 4,5 cm: twice, and twice as high, as they go together.
+    d.set(1, "0");
+    d.set(3, "9");
+    let was = b.app.sheet_view().unwrap().box_of(&[O(0), O(1)]).unwrap();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    let now = view(&mut b).box_of(&[O(0), O(1)]).unwrap();
+    assert!(now[0].abs() < 0.1 && (now[2] - 9. / 2.54 * 96.).abs() < 0.1 && (now[3] - was[3]).abs() < 0.1, "{now:?}");
+    key(&mut b, Key::F4, NO);
+    let d = b.app.dialog.as_mut().unwrap();
+    d.set(4, "nada");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+}
+/// In a sheet from right to left the arrows move them where they point.
+#[test]
+fn arrows_from_right_to_left() {
+    let mut b = sheet();
+    let v = view(&mut b);
+    std::sync::Arc::make_mut(&mut v.workbook.sheets[0]).rtl = true;
+    v.pick(vec![O(1)]);
+    let was = v.box_of(&[O(1)]).unwrap();
+    b.app.key(Key::Left, NO, None);
+    let now = view(&mut b).box_of(&[O(1)]).unwrap();
+    assert!(now[0] > was[0] + 7. && now[1] == was[1], "{was:?} {now:?}");
+}
+/// What was being typed in a cell is kept when an object is chosen.
+#[test]
+fn chosen_while_typing() {
+    let mut b = sheet();
+    view(&mut b).choose(::spreadsheet::Range::single(19, 0));
+    b.write("hola");
+    assert!(b.app.is_editing());
+    click(&mut b, O(1), NO);
+    assert_eq!(b.app.picks(), [O(1)]);
+    let v = view(&mut b);
+    assert_eq!(v.workbook.visible(&v.workbook.sheets[0], 19, 0), "hola");
+}
+/// What the menus offer is what can be done.
+#[test]
+fn the_menu_says_what_can_be_done() {
+    let mut b = sheet();
+    let off = |b: &mut Bench, a: Ask| b.app.objects_menu(Group::Arrange).iter().find(|o| o.order == Some(ask(a))).unwrap().off;
+    assert!(off(&mut b, Ask::Group) && off(&mut b, Ask::Place) && !off(&mut b, Ask::Arrow));
+    view(&mut b).pick(vec![O(0), O(1)]);
+    assert!(!off(&mut b, Ask::Group) && off(&mut b, Ask::Ungroup) && !off(&mut b, Ask::Place));
+    view(&mut b).pick(vec![O(0), Item::Control(0)]);
+    assert!(off(&mut b, Ask::Group) && !off(&mut b, Ask::Order(Order::Front)));
+    // The right button on one of them keeps both; on another, only it.
+    let p = middle(&mut b, O(0));
+    b.app.right_click(p.0, p.1);
+    assert_eq!(b.app.picks().len(), 2);
+    b.app.menu = None;
+    let p = middle(&mut b, O(2));
+    b.app.right_click(p.0, p.1);
+    assert_eq!(b.app.picks(), [O(2)]);
+}

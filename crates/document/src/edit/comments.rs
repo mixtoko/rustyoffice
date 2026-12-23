@@ -90,7 +90,7 @@ impl Editor {
         )
     }
     /// Adds a child at the end of the root of another part, so it can be undone.
-    fn add_to_part(&mut self, k: usize, e: Elem) {
+    pub(super) fn add_to_part(&mut self, k: usize, e: Elem) {
         let r = &self.others[k].tree.root;
         let (id, n) = (r.id, r.children.len());
         self.subst(id, n, 0, vec![Child::E(e)]);
@@ -103,8 +103,34 @@ impl Editor {
         let Some(parent) = r.at_path(rest).map(|x| x.id) else { return };
         self.subst(parent, *k, 1, new.into_iter().map(Child::E).collect());
     }
+    /// The styles of the text of a comment and of its mark. A document has them under its own
+    /// identifiers; if it does not, they are made.
+    fn comment_styles(&mut self) -> (String, String) {
+        let mut one = |name: &str, id: &str, kind: &str, rest: &str| {
+            let Ok(i) = self.styles_part() else { return id.to_string() };
+            let named = |s: &&Elem| s.is("style") && s.attr("type").as_deref() == Some(kind) && s.child("name").and_then(|n| n.attr("val")).is_some_and(|n| n.eq_ignore_ascii_case(name));
+            if let Some(id) = self.others[i].tree.root.elems().find(named).and_then(|s| s.attr("styleId")) {
+                return id;
+            }
+            let id = self.free_id(i, id);
+            let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"{kind}\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/><w:uiPriority w:val=\"99\"/><w:unhideWhenUsed/>{rest}</w:style>");
+            // Without them it is only another look.
+            let _ = self.insert_style(&s);
+            id
+        };
+        let text = one("annotation text", "CommentText", "paragraph", "<w:pPr><w:spacing w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:rPr><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr>");
+        let mark = one("annotation reference", "CommentReference", "character", "<w:rPr><w:sz w:val=\"16\"/><w:szCs w:val=\"16\"/></w:rPr>");
+        (text, mark)
+    }
+    /// The run in the text that leads to a comment.
+    fn comment_mark(&mut self, id: &str) -> Elem {
+        let style = ooxml::tree::escape(&self.comment_styles().1);
+        self.xml(&format!("<w:r><w:rPr><w:rStyle w:val=\"{style}\"/></w:rPr><w:commentReference w:id=\"{id}\"/></w:r>"))
+    }
     /// Paragraphs of a comment with its text.
     fn comment_paragraphs(&mut self, text: &str, para_id: &str) -> Vec<Child> {
+        let (style, mark) = self.comment_styles();
+        let [style, mark] = [&style, &mark].map(|s| ooxml::tree::escape(s));
         let lines: Vec<&str> = text.split('\n').collect();
         let n = lines.len();
         let mut v = vec![];
@@ -113,10 +139,10 @@ impl Editor {
             if i + 1 == n {
                 p.set_attr("w14:paraId", para_id);
             }
-            let pp = self.xml("<w:pPr><w:pStyle w:val=\"CommentText\"/></w:pPr>");
+            let pp = self.xml(&format!("<w:pPr><w:pStyle w:val=\"{style}\"/></w:pPr>"));
             p.children.push(Child::E(pp));
             if i == 0 {
-                let r = self.xml("<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:annotationRef/></w:r>");
+                let r = self.xml(&format!("<w:r><w:rPr><w:rStyle w:val=\"{mark}\"/></w:rPr><w:annotationRef/></w:r>"));
                 p.children.push(Child::E(r));
             }
             if !l.is_empty() {
@@ -127,14 +153,17 @@ impl Editor {
         }
         v
     }
+    /// The root of a part has to know what `w14` is, and older programs that they can go without it.
+    fn knows_w14(&mut self, k: usize) {
+        let root = &mut self.others[k].tree.root;
+        let known = |r: &Elem| (r.attr("xmlns:w14"), r.attr("Ignorable"));
+        let before = known(root);
+        ignorable(root, "w14", W14);
+        self.others[k].dirty |= known(&self.others[k].tree.root) != before;
+    }
     fn new_comment(&mut self, k: usize, id: &str, text: &str) -> String {
         let para = make_para_id(self.next_rev + self.next);
-        // The root has to know what `w14` is.
-        let root = &mut self.others[k].tree.root;
-        if root.attr("xmlns:w14").is_none() {
-            root.set_attr("xmlns:w14", W14);
-            self.others[k].dirty = true;
-        }
+        self.knows_w14(k);
         let pre = self.pre.clone();
         let mut c = self.e("comment", &[("id", id)]);
         c.set_attr(&format!("{pre}:author"), &self.author.clone());
@@ -160,12 +189,16 @@ impl Editor {
         if a == b {
             return Err("elige el texto que quieres comentar".into());
         }
+        // Word does not open a document with one of them in a header, nor LibreOffice in a note.
+        if !self.in_body(a.p) {
+            return Err("los comentarios solo se ponen en el texto del documento".into());
+        }
         let k = self.comment_parts()?;
         self.step(sel, false, |e| {
             let id = e.annotation_id();
             let begin = e.e("commentRangeStart", &[("id", &id)]);
             let end = e.e("commentRangeEnd", &[("id", &id)]);
-            let r = e.xml(&format!("<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:commentReference w:id=\"{id}\"/></w:r>"));
+            let r = e.comment_mark(&id);
             let (pb, ib, mut x) = e.place(b.p)?;
             let mut f = e.fonts(b.p);
             put_at(&mut e.tree, &mut x, &mut f, b.i, vec![end, r]);
@@ -226,11 +259,7 @@ impl Editor {
         let Some(p) = c.elems_mut().filter(|x| x.is("p")).last() else { return String::new() };
         p.set_attr("w14:paraId", &new);
         if let Some(k) = self.part_of_id(elem) {
-            let root = &mut self.others[k].tree.root;
-            if root.attr("xmlns:w14").is_none() {
-                root.set_attr("xmlns:w14", W14);
-                self.others[k].dirty = true;
-            }
+            self.knows_w14(k);
         }
         self.change_elem(elem, Some(c));
         new
@@ -280,7 +309,7 @@ impl Editor {
                 let new = match what {
                     "ini" => e.e("commentRangeStart", &[("id", &id)]),
                     "fin" => e.e("commentRangeEnd", &[("id", &id)]),
-                    _ => e.xml(&format!("<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:commentReference w:id=\"{id}\"/></w:r>")),
+                    _ => e.comment_mark(&id),
                 };
                 let r = e.root(m);
                 let Some(c) = r.path(m) else { continue };
@@ -383,6 +412,6 @@ impl Editor {
             }
             q = end;
         }
-        last
+        last.or_else(|| p.end.comment.as_ref()?.split(' ').next()?.parse().ok())
     }
 }

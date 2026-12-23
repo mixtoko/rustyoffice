@@ -73,7 +73,7 @@ fn restyle(c: &letters::Change) -> Option<Restyle> {
         Strike(n) => Restyle::Strike(n > 0),
         Color(c) => Restyle::Color(c),
         Position(p) => Restyle::Position(p),
-        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) => return None,
+        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) => return None,
     })
 }
 
@@ -298,6 +298,7 @@ impl App {
             spacing: 0.,
             raise: None,
             hidden: None,
+            lang: None,
         })
     }
     pub(super) fn change_cell_letters(&mut self, v: &[letters::Change]) {
@@ -534,8 +535,8 @@ mod tests {
         b.app.key(Key::Char('1'), Mods { ctrl: true, ..Default::default() }, Some("1"));
         b.paint();
         assert!(b.app.dialog.is_some());
-        b.app.make(Action::Dialog(dialog::Act::Toggle(11)));
-        b.app.make(Action::Dialog(dialog::Act::Choose(15, 1)));
+        b.app.make(Action::Dialog(dialog::Act::Toggle(71)));
+        b.app.make(Action::Dialog(dialog::Act::Choose(75, 1)));
         b.key(Key::Enter, false);
         assert!(b.app.dialog.is_none() && b.app.is_editing());
         b.key(Key::Enter, false);

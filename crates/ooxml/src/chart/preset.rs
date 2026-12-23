@@ -210,6 +210,11 @@ pub fn set_series_kind(g: &mut Chart, k: usize, kind: Kind) -> usize {
     regroup(g, (i, j), Group { grouping: Grouping::No, ..model })
 }
 
+/// The letters of a new chart, that are said in the file: each program has its own when they are
+/// not, and LibreOffice writes them in black and with a font that is not that of the document.
+pub fn letters(theme: &Theme) -> Font {
+    Font { name: Some(theme.minor.clone()).filter(|n| !n.is_empty()), color: Some(0x595959), ..Default::default() }
+}
 /// A chart of that kind with some data, to start from.
 pub fn sample(kind: usize, names: &[&str; 3], categories: &[&str; 4], theme: &Theme) -> Chart {
     let v = [[4.3, 2.5, 3.5, 4.5], [2.4, 4.4, 1.8, 2.8], [2., 2., 3., 5.]];
@@ -218,7 +223,7 @@ pub fn sample(kind: usize, names: &[&str; 3], categories: &[&str; 4], theme: &Th
     let n = if matches!(kind, PIE) { 1 } else if kind == BUBBLES { 2 } else { 3 };
     let v = if kind == STOCK { ohlc } else { v };
     let series = (0..n).map(|i| Series { name: names[i].into(), categories: categories.map(String::from).to_vec(), values: v[i].iter().copied().map(Some).collect(), line: true, ..Default::default() }).collect();
-    let mut g = Chart { groups: vec![Group { series, ..Default::default() }], y: Axis { grid: true, ..Default::default() }, legend: Some(Pos::Bottom), colors: theme.colors[4..10].to_vec(), ..Default::default() };
+    let mut g = Chart { groups: vec![Group { series, ..Default::default() }], y: Axis { grid: true, ..Default::default() }, legend: Some(Pos::Bottom), colors: theme.colors[4..10].to_vec(), font: letters(theme), ..Default::default() };
     set_kind(&mut g, kind);
     for s in g.series_mut().filter(|_| matches!(kind, SCATTER | BUBBLES)) {
         s.xs = xs.clone();

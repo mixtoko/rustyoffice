@@ -90,6 +90,9 @@ impl App {
         if a == CellsOp::Menu {
             return self.cells_menu();
         }
+        if a == CellsOp::Fill(Side::Down) && self.duplicate_picks() {
+            return;
+        }
         if let CellsOp::Group(all) = a {
             return self.group_sheets(all);
         }
@@ -363,7 +366,7 @@ impl App {
         if matches!(self.dnd, Drag::Bar { .. } | Drag::TextField(_) | Drag::WriterLayout | Drag::Text | Drag::Impress) {
             return x;
         }
-        let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::ArrowHead | Drag::Split { .. } | Drag::Break | Drag::Control { .. });
+        let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::Marquee { .. } | Drag::ArrowHead | Drag::Split { .. } | Drag::Break | Drag::Control { .. });
         if v.rtl() && (dragging || inside(v.body(), x, y) || inside(v.view_area(), x, y)) { v.mirror_x(x) } else { x }
     }
     /// Sizes and hiding, for the right button on the headers.

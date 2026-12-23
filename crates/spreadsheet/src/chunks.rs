@@ -86,49 +86,75 @@ fn skip(s: &str, i: usize) -> Result<Option<usize>, Error> {
     }
 }
 
-/// Next element from `i` on, with everything it has inside. `None` at the end or on
-/// reaching the parent's closing tag.
-pub fn next(s: &str, mut i: usize) -> Result<Option<Chunk<'_>>, Error> {
+/// Where the next tag is, from `i` on, past comments and the like.
+fn find_tag(s: &str, mut i: usize) -> Result<Option<usize>, Error> {
     let b = s.as_bytes();
     loop {
-        let Some(k) = s[i..].find('<') else { return Ok(None) };
+        let Some(k) = b[i..].iter().position(|c| *c == b'<') else { return Ok(None) };
         i += k;
-        if let Some(f) = skip(s, i)? {
-            i = f;
-            continue;
+        if !matches!(b.get(i + 1), Some(b'!' | b'?')) {
+            return Ok(Some(i));
         }
-        if b.get(i + 1) == Some(&b'/') {
-            return Ok(None);
+        match skip(s, i)? {
+            Some(f) => i = f,
+            None => return Ok(Some(i)),
         }
-        break;
     }
-    let begin = i;
-    let e = tag(b, i)?;
-    let is_blank = b[e - 2] == b'/';
-    let t = &s[i + 1..e - 1 - is_blank as usize];
-    let k = t.find(|c: char| c.is_ascii_whitespace()).unwrap_or(t.len());
-    let (name, attrs) = (&t[..k], t[k..].trim_end());
-    if is_blank {
-        return Ok(Some(Chunk { name, attrs, inside: "", begin, end: e }));
+}
+/// The tag that opens an element, without looking for where it closes.
+pub struct Opening<'a> {
+    pub name: &'a str,
+    pub attrs: &'a str,
+    /// It has nothing inside, nor a closing tag.
+    pub blank: bool,
+    pub begin: usize,
+    /// After the tag.
+    pub end: usize,
+}
+/// The next element from `i` on. `None` at the end or on reaching the parent's closing tag.
+pub fn open(s: &str, i: usize) -> Result<Option<Opening<'_>>, Error> {
+    let b = s.as_bytes();
+    let Some(begin) = find_tag(s, i)? else { return Ok(None) };
+    if b.get(begin + 1) == Some(&b'/') {
+        return Ok(None);
     }
-    let (mut p, mut depth) = (e, 1);
+    let end = tag(b, begin)?;
+    let blank = b[end - 2] == b'/';
+    let t = &s[begin + 1..end - 1 - blank as usize];
+    let k = t.bytes().position(|c| c.is_ascii_whitespace()).unwrap_or(t.len());
+    Ok(Some(Opening { name: &t[..k], attrs: t[k..].trim_ascii_end(), blank, begin, end }))
+}
+/// Where what is inside an element ends, from `p`, after its opening tag, and where it does.
+fn close(s: &str, mut p: usize) -> Result<(usize, usize), Error> {
+    let b = s.as_bytes();
+    let mut depth = 1;
     loop {
-        p += s[p..].find('<').ok_or_else(bad)?;
-        if let Some(f) = skip(s, p)? {
-            p = f;
-            continue;
-        }
+        p = find_tag(s, p)?.ok_or_else(bad)?;
         let f = tag(b, p)?;
         if b[p + 1] == b'/' {
             depth -= 1;
             if depth == 0 {
-                return Ok(Some(Chunk { name, attrs, inside: &s[e..p], begin, end: f }));
+                return Ok((p, f));
             }
         } else if b[f - 2] != b'/' {
             depth += 1;
         }
         p = f;
     }
+}
+/// The end of the parent, whose children go up to `i`.
+pub fn end_of_parent(s: &str, i: usize) -> Result<usize, Error> {
+    close(s, i).map(|x| x.1)
+}
+/// Next element from `i` on, with everything it has inside. `None` at the end or on
+/// reaching the parent's closing tag.
+pub fn next(s: &str, i: usize) -> Result<Option<Chunk<'_>>, Error> {
+    let Some(Opening { name, attrs, blank, begin, end }) = open(s, i)? else { return Ok(None) };
+    if blank {
+        return Ok(Some(Chunk { name, attrs, inside: "", begin, end }));
+    }
+    let (p, f) = close(s, end)?;
+    Ok(Some(Chunk { name, attrs, inside: &s[end..p], begin, end: f }))
 }
 /// Direct children of a fragment.
 pub fn children(s: &str) -> Result<Vec<Chunk<'_>>, Error> {

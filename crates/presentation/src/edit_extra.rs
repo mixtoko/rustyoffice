@@ -195,10 +195,10 @@ impl Editor {
             let mut n = next_cnv(&x.0.root);
             for (tp, idx) in new_ones {
                 let name = match tp.as_str() {
-                    "title" | "ctrTitle" => "Título",
-                    "subTitle" => "Subtítulo",
-                    "pic" => "Imagen",
-                    _ => "Contenido",
+                    "title" | "ctrTitle" => ooxml::word("Título"),
+                    "subTitle" => ooxml::word("Subtítulo"),
+                    "pic" => ooxml::word("Imagen"),
+                    _ => ooxml::word("Contenido"),
                 };
                 let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
                 let kind = if tp == "obj" { String::new() } else { format!(" type=\"{tp}\"") };
@@ -349,7 +349,7 @@ mod tests {
         let mut f = Fonts::default();
         let v = e.draw(0, &mut f).unwrap().1;
         let mut columns: Vec<_> = v.iter().filter(|x| x.placeholder.as_deref() == Some("obj")).map(|x| (x.id, x.bbox)).collect();
-        columns.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+        columns.light_sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
         let [left, right] = columns[..] else { panic!("{columns:?}") };
         // A picture took the place of the left one, and the presentation gets a design.
         e.delete_shapes(0, &[left.0]).unwrap();

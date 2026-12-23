@@ -603,6 +603,7 @@ impl App {
     fn access_prompt(&mut self, b: &mut Builder, text: String, detail: String, buttons: Vec<(&'static str, Action)>) -> (NodeId, NodeId) {
         let mut children = vec![];
         let mut focus = PROMPT;
+        let at = self.prompt_button().unwrap_or(0);
         let mut t = Node::new(Role::Label);
         t.set_value(crate::lang::tr(&text));
         children.push(b.add(NodeId(12), t));
@@ -620,7 +621,7 @@ impl App {
                 n.set_bounds(bounds(r));
                 b.target(id, Target::Area(r));
             }
-            if i == 0 {
+            if i == at {
                 focus = id;
             }
             children.push(b.add(id, n));

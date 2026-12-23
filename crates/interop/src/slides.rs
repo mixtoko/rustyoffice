@@ -1,9 +1,10 @@
 //! Presentations and drawings: everything RustyImpress and RustyDraw can put in one.
 use crate::{wav, Sample, PNG};
+use ooxml::drawing_scale::{MeasureLook, MeasurePlace, Unit};
 use presentation::animation::{Effect, Start};
 use presentation::edit::*;
 use presentation::transition::{Direction, Kind, Transition};
-use presentation::{ClickAction, FillLook, Shadow};
+use presentation::{ClickAction, FillLook, Gradient, Shadow, Shine, Spread, Way};
 use render::Fonts;
 
 type R = Result<(), String>;
@@ -66,7 +67,14 @@ const BOTH: &[Feature] = &[
     }),
     ("text-frame", &[("fo:column-count=\"2\"", 1)], &["columnas"], |e, i| {
         let (id, _) = text(e, i, "en dos columnas de texto")?;
-        e.set_text_frame(i, &[id], FrameChange { insets: [Some(10.); 4], fit: Some(presentation::Fit::Shrink), wrap: Some(true), anchor: Some(1), columns: Some(2), gap: Some(12.) })
+        e.set_text_frame(i, &[id], FrameChange { insets: [Some(10.); 4], fit: Some(presentation::Fit::Shrink), wrap: Some(true), anchor: Some(1), columns: Some(2), gap: Some(12.), ..Default::default() })
+    }),
+    ("text-ways", &[("style:writing-mode=\"tb-rl\"|style:rotation-angle=|bt-lr", 1)], &["girado"], |e, i| {
+        for way in [Way::Down, Way::Up, Way::Stacked] {
+            let (id, _) = text(e, i, "girado")?;
+            e.set_text_frame(i, &[id], FrameChange { way: Some(way), centered: Some(true), ..Default::default() })?;
+        }
+        Ok(())
     }),
     ("fields", &[("<text:page-number", 1), ("<text:date|<presentation:date-time", 1), ("<text:page-count", 1), ("<text:time", 1), ("<text:file-name", 1), ("<text:author-name|<text:initial-creator|<text:creator", 1)], &["Campos"], |e, i| {
         let (id, mut b) = text(e, i, "Campos ")?;
@@ -91,17 +99,27 @@ const BOTH: &[Feature] = &[
     ("shape-looks", &[("draw:fill=\"gradient\"", 1), ("draw:fill=\"hatch\"", 1), ("draw:fill=\"bitmap\"", 1), ("draw:shadow=\"visible\"", 1), ("draw:opacity=", 1), ("draw:stroke=\"dash\"", 1)], &[], |e, i| {
         let v = rects(e, i, 5)?;
         let id = |k: usize| [v[k].0];
-        e.set_fill(i, &id(0), &FillLook::Gradient { from: 0xFF0000, to: 0x0000FF, angle: 30., radial: false }, 0.)?;
-        e.set_fill(i, &id(1), &FillLook::Gradient { from: 0xFF0000, to: 0x0000FF, angle: 0., radial: true }, 0.2)?;
+        e.set_fill(i, &id(0), &FillLook::Gradient(Gradient { angle: 30., ..Gradient::two(0xFF0000, 0x0000FF) }), 0.)?;
+        e.set_fill(i, &id(1), &FillLook::Gradient(Gradient { spread: Spread::Radial, ..Gradient::two(0xFF0000, 0x0000FF) }), 0.2)?;
         e.set_fill(i, &id(2), &FillLook::Hatch { color: 0x00AA00, back: Some(0xFFFFEE), angle: 45., distance: 6., lines: 2 }, 0.)?;
         e.set_picture_fill(i, &id(3), PNG.to_vec(), "png")?;
         e.set_transparency(i, &id(4), 50)?;
         e.set_shadow(i, &id(0), Some(Shadow { color: 0x102030, opacity: 0.5, blur: 6., distance: 10., angle: 45. }))?;
         e.set_corner(i, &[v[1]], 12.)?;
-        let c = LineChange { on: Some(true), width: Some(3.), color: Some(0xAA0000), transparency: Some(0.3), dash: Some("dashDot"), ends: [None, None] };
+        let c = LineChange { on: Some(true), width: Some(3.), color: Some(0xAA0000), transparency: Some(0.3), dash: Some("dashDot"), cap: Some("rnd"), join: Some("bevel"), ..Default::default() };
         e.change_line(i, &id(4), &[(v[4].0, 1.)], &c)?;
         e.rotate_shapes(i, &[(v[2].0, v[2].1, 33.)])?;
         e.flip_shapes(i, &id(3), true)
+    }),
+    ("more-looks", &[("draw:style=\"axial\"|<loext:gradient-stop", 1), ("draw:style=\"rectangular\"|draw:style=\"square\"", 1), ("draw:fill=\"bitmap\"", 1), ("glow-radius=", 1), ("softedge-radius=", 1)], &[], |e, i| {
+        let v = rects(e, i, 5)?;
+        let id = |k: usize| [v[k].0];
+        e.set_fill(i, &id(0), &FillLook::Gradient(Gradient { spread: Spread::Mirrored, angle: 90., ..Gradient::two(0xFF0000, 0x0000FF) }), 0.)?;
+        e.set_fill(i, &id(1), &FillLook::Gradient(Gradient { spread: Spread::Rectangular, focus: [0.25, 0.75, 0.25, 0.75], ..Gradient::two(0xFF0000, 0x0000FF) }), 0.)?;
+        e.set_fill(i, &id(2), &FillLook::Pattern { prst: "lgCheck", front: 0x00AA00, back: 0xFFFFEE }, 0.)?;
+        e.set_picture_fill(i, &id(3), PNG.to_vec(), "png")?;
+        e.set_picture_place(i, &[v[3]], PicturePlace::Tiled { size: 50., corner: 4 })?;
+        e.set_shine(i, &[(v[4].0, None)], Shine { glow: Some((0xFFAA00, 0.6, 8.)), soft: Some(4.), mirror: false }, [true; 3])
     }),
     ("lines", &[("<draw:connector |<draw:line ", 4), ("draw:marker-end=", 1), ("draw:start-shape=", 1)], &[], |e, i| {
         let v = rects(e, i, 3)?;
@@ -198,7 +216,7 @@ const SLIDES: &[Feature] = &[
     }),
     ("hidden", &[("presentation:visibility=\"hidden\"", 1)], &[], |e, i| e.hide(i, true)),
     ("show", &[("<presentation:settings", 1), ("<presentation:show ", 1), ("presentation:endless=\"true\"", 1)], &[], |e, i| {
-        e.set_show_settings(&ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: Some(60_000), range: ShowRange::Custom(0), custom: vec![CustomShow { name: "Corta & <1>".into(), slides: vec![i, 0] }] })
+        e.set_show_settings(&ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: Some(60_000), by_click: false, pointer: Pointer::Always, range: ShowRange::Custom(0), custom: vec![CustomShow { name: "Corta & <1>".into(), slides: vec![i, 0] }] })
     }),
     ("master", &[("<style:master-page ", 2)], &[], |e, i| {
         e.ensure_masters();
@@ -216,7 +234,11 @@ const DRAWING: &[Feature] = &[
         e.poner_capas(l)?;
         e.poner_capa(i, &[v[0].0], Some("Capa & <1>"))
     }),
-    ("dimension", &[("<draw:measure ", 1)], &[], |e, i| e.insertar_cota(i, (100., 100.), (300., 100.)).map(drop)),
+    ("dimension", &[("<draw:measure ", 1), ("draw:line-distance=\"1cm\"", 1), ("draw:measure-vertical-align=\"below\"", 1)], &[], |e, i| {
+        let id = e.insertar_cota(i, (100., 100.), (300., 100.))?;
+        e.change_line(i, &[id], &[], &LineChange { sizes: [Some("sm"), None], ..Default::default() })?;
+        e.set_measure(i, &[id], &MeasureLook { decimals: 1, unit: Some(Unit::Mm), show_unit: false, place: MeasurePlace::Below, distance: 72. / 2.54 })
+    }),
     ("page-name", &[("draw:name=\"Plano &amp; &lt;1&gt;\"", 1)], &[], |e, i| e.poner_nombre_pagina(i, "Plano & <1>")),
     ("page-size", &[("fo:page-width=\"2", 1)], &["Página grande"], |e, i| {
         text(e, i, "Página grande")?;

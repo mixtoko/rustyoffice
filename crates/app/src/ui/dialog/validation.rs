@@ -429,7 +429,10 @@ impl App {
         let Some((sheet, _, (f, c))) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
-        let Some(s) = h.validation(f, c).and_then(|x| x.options(&v.workbook, &h).into_iter().nth(k as usize)) else { return };
+        let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h)).filter(|o| !o.is_empty());
+        // Without one, those of Alt+Down: what the column has.
+        let list = list.unwrap_or_else(|| ::spreadsheet::autoinput::ColumnIndex::build(&v.workbook, sheet, c, f).texts().map(String::from).collect());
+        let Some(s) = list.into_iter().nth(k as usize) else { return };
         // As literal text: «1/2» from a list must not turn into a date.
         let s = if ::spreadsheet::input::number(&s, 0., false).is_some() && s.parse::<f64>().is_err() && !s.contains(',') { format!("'{s}") } else { s };
         self.edit(|e, w| e.write(&mut w.workbook, sheet, vec![(f, c, s)]));

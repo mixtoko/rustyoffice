@@ -27,9 +27,9 @@ fn is_address(t: &str) -> bool {
     t.starts_with('/') && t.matches('/').count() >= 2
 }
 
-/// Worth checking: no digits, two letters or more, not all in capitals and not too long.
+/// Worth checking: no digits or ordinals («nº»), two letters or more, not all in capitals and not too long.
 pub fn revisable(w: &str) -> bool {
-    if w.len() > crate::MAX_WORD || w.chars().any(|c| c.is_numeric() || c >= '\u{2e80}') {
+    if w.len() > crate::MAX_WORD || w.chars().any(|c| c.is_numeric() || matches!(c, 'º' | 'ª') || c >= '\u{2e80}') {
         return false;
     }
     let letters = w.chars().filter(|c| c.is_alphabetic()).count();

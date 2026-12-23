@@ -57,6 +57,8 @@ pub enum SavePurpose {
     Picture,
     /// Write a copy of a PDF with its form filled in.
     FormCopy,
+    /// Write what an object has inside.
+    Object,
 }
 
 impl SavePurpose {
@@ -412,6 +414,10 @@ impl App {
             SavePurpose::Lighter => self.save_lighter_to(id, path),
             SavePurpose::SignedPdf => self.signing_event(id, super::signing::Message::Target(Some(path))),
             SavePurpose::FormCopy => self.pdf_form_event(id, super::impress::pdf_form::Message::Target(Some(path))),
+            SavePurpose::Object => {
+                self.save_object_copy(id, path);
+                None
+            }
             SavePurpose::Picture => {
                 self.save_picture(id, &path);
                 None

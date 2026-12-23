@@ -35,10 +35,17 @@ Jarri kurtsorea hitzaren atzean.
 Zenbakiak edo lekua aldatzeko:
 * Taula baten izenburuak errepikatu | goiburuko errenkada orri bakoitzean
 Jarri kurtsorea taulan.
-Markatu {}.
+Idatzi 1 hemen: {}.
+* Testua taula bihurtu | tabulazioak, gelaxkatan banatu
+Hautatu testua.
+Esan zerk bereizten dituen gelaxkak hemen: {}.
 * Irudi bat testuz inguratu | testua egokitu, ainguraketa, diseinua
 Egin klik irudian eskuineko botoiarekin eta aukeratu {}.
 Aukeratu {} eta arrastatu irudia bere lekura.
+* Irudi bati epigrafea jarri | irudi-oina, irudiak zenbatu
+Egin klik irudian.
+Aukeratu etiketa eta idatzi testua: zenbakia bakarrik jartzen da.
+Guztien zerrenda izateko, aukeratu {}.
 * Kolorerik eta letra-tiporik gabe itsatsi | garbitu zuzeneko formatua, formaturik gabeko testua
 Itsatsita badago, hautatu.
 * Datuak estali bidali aurretik | zentsura, anonimizatu
@@ -86,6 +93,9 @@ Joan zerrendara.
 * Formulak babestu | gelaxkak blokeatu, orriaren pasahitza
 Hautatu alda daitezkeen gelaxkak.
 {} fitxan, kendu marka honi: {}.
+* Hainbat objektu batera mugitu | irudiak, diagramak, elkartu, lerrokatu
+Arrastatu lauki bat haien inguruan.
+Beti elkarrekin joan daitezen:
 = impress
 * Aurkezlearentzako oharrak idatzi | hizlariaren oharrak, oharren orria
 Idatzi diapositibaren azpian.
@@ -147,6 +157,11 @@ Arrastatu neurtzeko.
 * Zehatz kokatu | sareta, gidak, posizioa eta tamaina
 * Formak gehitu edo moztu | elkartu, kendu, ebaki
 Hautatu bi eta aukeratu {} edo {}.
+= writer impress
+* Kalkulu-orri bat sartu | objektu txertatua, OLE, Excel
+Idatzi bertan eta gorde: idatzitakoa dokumentuan ikusten da.
+Gero aldatzeko, egin klik bikoitza bertan.
+Lehendik duzun bat sartzeko:
 = writer calc impress draw
 * PDF gisa gorde | esportatu, PDF/A
 Aukeratu orriak eta sakatu {}.

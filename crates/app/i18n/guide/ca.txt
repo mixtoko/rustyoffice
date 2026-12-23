@@ -35,10 +35,17 @@ Posa el cursor darrere de la paraula.
 Per canviar els números o el lloc:
 * Repetir els títols d'una taula | capçalera de taula a cada pàgina
 Posa el cursor a la taula.
-Marca {}.
+Escriu 1 a {}.
+* Passar text a una taula | convertir, tabuladors, separar en cel·les
+Selecciona el text.
+Digues què separa una cel·la de l'altra a {}.
 * Envoltar una imatge amb text | ajust de línia, ancoratge, disseny
 Prem la imatge amb el botó dret i tria {}.
 Tria {} i arrossega la imatge al seu lloc.
+* Posar una llegenda a una imatge | peu d'imatge, numerar les figures
+Prem la imatge.
+Tria l'etiqueta i escriu el text: el número es posa sol.
+Per tenir la llista de totes, tria {}.
 * Enganxar sense colors ni tipus de lletra | treure el format directe, text sense format
 Si ja està enganxat, selecciona'l.
 * Tapar dades abans d'enviar | censura, anonimitzar
@@ -86,6 +93,9 @@ Ves a la llista.
 * Protegir les fórmules | bloquejar cel·les, contrasenya de full
 Selecciona les cel·les que sí que es poden canviar.
 A {}, desmarca {}.
+* Moure diversos objectes alhora | imatges, gràfics, agrupar, alinear
+Arrossega un requadre al seu voltant.
+Perquè vagin sempre junts:
 = impress
 * Escriure notes per a qui presenta | notes de l'orador, pàgina de notes
 Escriu a sota de la diapositiva.
@@ -147,6 +157,11 @@ Arrossega per mesurar.
 * Col·locar amb precisió | graella, guies, posició i mida
 * Sumar o retallar formes | unir, restar, intersecar
 Selecciona'n dues i tria {} o {}.
+= writer impress
+* Posar-hi un full de càlcul | objecte incrustat, OLE, Excel
+Escriu-hi i desa'l: el que has escrit es veu al document.
+Per canviar-lo després, fes-hi doble clic.
+Per posar-n'hi un que ja tens:
 = writer calc impress draw
 * Desar com a PDF | exportar, PDF/A
 Tria les pàgines i prem {}.

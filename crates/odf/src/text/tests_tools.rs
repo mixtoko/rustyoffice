@@ -120,7 +120,7 @@ fn frame_side_and_position_both_ways() {
     let c = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
     let s = e.insert_shape(s, &c).unwrap();
     let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
-    e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 72.), v: (RelativeTo::Text, 10.), side: WrapSide::Right }).unwrap();
+    e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 72.), v: (RelativeTo::Text, 10.), side: WrapSide::Right, distance: [9., 18., 0., 27.] }).unwrap();
     let o = from_docx(&e.bytes().unwrap()).unwrap();
     well_formed(&o.bytes);
     let c = part(&o.bytes, "content.xml");
@@ -132,6 +132,30 @@ fn frame_side_and_position_both_ways() {
     let p = f.frame_position(id).unwrap();
     assert_eq!((p.h.0, p.side), (RelativeTo::Page, WrapSide::Right));
     assert!((p.h.1 - 72.).abs() < 0.5, "{p:?}");
+    assert!(p.distance.iter().zip([9., 18., 0., 27.]).all(|(a, b)| (a - b).abs() < 0.1), "{p:?}");
+}
+
+#[test]
+fn links_of_pictures_and_shapes_both_ways() {
+    use document::edit::{NewShape, ShapeKind};
+    let mut e = Editor::blank();
+    let a = e.start();
+    e.write((a, a), "texto", &[]).unwrap();
+    let s = (TextPos { i: 5, ..a }, TextPos { i: 5, ..a });
+    let c = NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF0000), shape_outline: None, text: String::new(), width: 100., height: 50., x: Some(50.), y: 0. };
+    let s = e.insert_shape(s, &c).unwrap();
+    let at = (0..8).map(|i| TextPos { i, ..a }).find(|p| e.object_at(*p).is_some()).unwrap();
+    let id = e.object_at(at).unwrap();
+    // Inside the link of the text, which goes on around it.
+    e.set_link((a, TextPos { i: 6, ..a }), "https://a.es", "").unwrap();
+    e.set_object_link(s, id, Some("https://b.es/?x=1&y=2")).unwrap();
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert!(c.contains("<draw:a xlink:type=\"simple\" xlink:href=\"https://b.es/?x=1&amp;y=2\"><draw:") && c.contains("xlink:href=\"https://a.es\""), "{c}");
+    let f = editor(&to_docx(&o.bytes).unwrap().bytes);
+    let id = (0..8).find_map(|i| f.object_at(TextPos { i, ..f.start() })).unwrap();
+    assert_eq!(f.object_link(id).as_deref(), Some("https://b.es/?x=1&y=2"));
 }
 
 #[test]
@@ -219,4 +243,45 @@ fn comments_and_small_capitals() {
     let mut caps = vec![];
     document::paragraphs(&f.doc.sections[0].blocks, &mut |q| caps.extend(q.chunks.iter().map(|t| (t.prop.small_caps, t.prop.caps))));
     assert!(caps.contains(&(true, false)), "{caps:?}");
+}
+
+/// LibreOffice has notes in frames, and comments in headers: they stay there in an ODT, and a DOCX,
+/// that is not opened with them, has them in the text.
+#[test]
+fn notes_and_comments_out_of_the_text() {
+    let note = |t: &str| format!(r#"<text:note text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>{t}</text:p></text:note-body></text:note>"#);
+    let comment = r#"<office:annotation><dc:creator>Ana</dc:creator><dc:date>2026-01-02T03:04:05</dc:date><text:p>arriba</text:p></office:annotation>"#;
+    let frame = format!(r#"<draw:frame text:anchor-type="paragraph" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Caja{}</text:p></draw:text-box></draw:frame>"#, note("de la &lt;caja&gt;"));
+    let header = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Encabezado{comment}</text:p></style:header></style:master-page>"#);
+    let plain = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#;
+    let count = |b: &[u8], n: &str, t: &str| part(b, n).matches(t).count();
+    // Each one alone, and saved as ODT without and with the editor.
+    for (body, master, n, t) in [(format!("<text:p>Uno{frame}</text:p>"), plain, "content.xml", "<text:note "), ("<text:p>Uno</text:p>".into(), header.as_str(), "styles.xml", "<office:annotation ")] {
+        let held = to_docx(&odt("", "", &body, master)).unwrap().bytes;
+        assert_eq!(count(&from_docx(&held).unwrap().bytes, n, t), 1, "{t}");
+        let mut e = editor(&held);
+        assert!(!e.mend());
+        let s = (e.start(), e.start());
+        e.write(s, "Más ", &[]).unwrap();
+        assert_eq!(count(&from_docx(&e.held_bytes().unwrap()).unwrap().bytes, n, t), 1, "{t}");
+        let (b, moved) = document::edit::for_word(held).unwrap();
+        assert!(moved);
+        testdir::package::check("the DOCX", &b);
+        assert!(!document::edit::for_word(b).unwrap().1);
+    }
+    // Both and one in the text, to a DOCX, that also is what the editor gives.
+    let body = format!("<text:p>Uno{}{frame}</text:p><text:p>Fin</text:p>", note("del texto"));
+    let held = to_docx(&odt("", "", &body, &header)).unwrap().bytes;
+    for b in [document::edit::for_word(held.clone()).unwrap().0, editor(&held).bytes().unwrap()] {
+        testdir::package::check("the DOCX", &b);
+        let x = part(&b, "word/document.xml");
+        assert_eq!((x.matches("<w:footnoteReference ").count(), x.matches("<w:commentReference ").count()), (1, 1), "{x}");
+        assert!(x.contains(" (de la &lt;caja&gt;)"), "{x}");
+        assert!(!part(&b, "word/settings.xml").contains(ooxml::NOTES_ANYWHERE));
+        let q = ooxml::Package::from_bytes(b.clone()).unwrap();
+        for n in q.names().filter(|n| n.starts_with("word/header")) {
+            assert!(!part(&b, n).contains("comment"), "{n}");
+        }
+        assert_eq!(editor(&b).doc.comments[0].text, "arriba");
+    }
 }

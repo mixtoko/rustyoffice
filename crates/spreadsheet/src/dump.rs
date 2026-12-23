@@ -53,19 +53,7 @@ pub(crate) use ooxml::tree::insert;
 
 /// Cell text: what XML does not allow goes as `_x0001_`.
 fn cell_text(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
-    let b = s.as_bytes();
-    for (i, c) in s.char_indices() {
-        let looks_like = c == '_' && b.get(i + 1) == Some(&b'x') && b.get(i + 6) == Some(&b'_') && s.get(i + 2..i + 6).is_some_and(|h| h.bytes().all(|b| b.is_ascii_hexdigit()));
-        if looks_like {
-            o.push_str("_x005F_");
-        } else if (c as u32) < 32 && c != '\n' && c != '\t' || matches!(c, '\u{FFFE}' | '\u{FFFF}') {
-            let _ = write!(o, "_x{:04X}_", c as u32);
-        } else {
-            o.push(c);
-        }
-    }
-    escape(&o)
+    escape(&ooxml::escape_x(s))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -206,8 +194,7 @@ fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, o: &mut String
     let touched: BTreeSet<u32> = k.cells.keys().map(|x| x.0).chain(k.rows.keys().copied()).collect();
     let touched: Vec<u32> = touched.into_iter().collect();
     if touched.len() >= MANY {
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 4);
-        if rows_in_threads(s, l, h, pre, k, &touched, threads, o).is_some() {
+        if rows_in_threads(s, l, h, pre, k, &touched, threads(), o).is_some() {
             return Ok(());
         }
     }
@@ -218,14 +205,17 @@ fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, o: &mut String
     }
     Ok(())
 }
-#[allow(clippy::too_many_arguments)]
-/// The same with the rows shared out. `None` if they have anything out of the ordinary.
-fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, touched: &[u32], threads: usize, o: &mut String) -> Option<()> {
+/// How many threads go over the rows of a big sheet.
+pub(crate) fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 4)
+}
+/// The rows in as many parts as threads: where each one starts, and its first row. `None` if they
+/// have anything out of the ordinary.
+pub(crate) fn share_out(s: &str, pre: &str, threads: usize) -> Option<Vec<(usize, u32)>> {
     if threads < 2 || s.contains("<![CDATA[") || s.contains("<!--") {
         return None;
     }
     let opener = format!("<{pre}row ");
-    // Where each part starts, and its first row.
     let mut starts = vec![(0, 0)];
     for i in 1..threads {
         let near = s.len() / threads * i;
@@ -240,6 +230,12 @@ fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, tou
             starts.push((at, f));
         }
     }
+    Some(starts)
+}
+#[allow(clippy::too_many_arguments)]
+/// The same with the rows shared out. `None` if they have anything out of the ordinary.
+fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, touched: &[u32], threads: usize, o: &mut String) -> Option<()> {
+    let starts = share_out(s, pre, threads)?;
     let parts: Vec<Option<String>> = std::thread::scope(|scope| {
         let hs: Vec<_> = (0..starts.len())
             .map(|i| {
@@ -580,9 +576,17 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
     if let Some(e) = a.root.child_mut("pageSetup") {
         // The printer settings would override the ones here.
         ["id", "fitToWidth", "fitToHeight", "scale"].iter().for_each(|k| e.remove_attr(k));
-        // A paper that is not in the list stays as it came.
-        if let Some(n) = ooxml::paper::paper(p.paper.0, p.paper.1) {
-            e.set_attr("paperSize", &ooxml::paper::PAPERS[n as usize].3.to_string());
+        // A paper that has not changed stays as it came.
+        let before = ooxml::paper::of_sheet(|k| e.attr(k));
+        let same = |a: f32, b: f32| (a - b).abs() < 0.3;
+        let (short, long) = (p.paper.0.min(p.paper.1), p.paper.0.max(p.paper.1));
+        if e.attr("paperSize").is_none() || !same(before.0.min(before.1), short) || !same(before.0.max(before.1), long) {
+            for (k, v) in ooxml::paper::for_sheet(p.paper.0, p.paper.1) {
+                match v {
+                    Some(v) => e.set_attr(k, &v),
+                    None => e.remove_attr(k),
+                }
+            }
         }
         if p.across { e.set_attr("pageOrder", "overThenDown") } else { e.remove_attr("pageOrder") }
         match p.first_page {

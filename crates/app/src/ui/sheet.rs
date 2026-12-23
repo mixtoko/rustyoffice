@@ -280,6 +280,15 @@ impl App {
                 self.confirm_entry(false, m.shift);
             }
             Key::F2 => c.direct = !c.direct,
+            // The formula goes on in the next sheet, as with a click on its tab.
+            Key::PageUp | Key::PageDown if m.ctrl => {
+                if señala {
+                    if let View::Sheet(v) = &mut p.view {
+                        v.adjacent_sheet(if k == Key::PageDown { 1 } else { -1 });
+                    }
+                    self.mark();
+                }
+            }
             Key::F4 => {
                 if c.field.text.starts_with('=') {
                     let i = c.field.cur;
@@ -358,18 +367,6 @@ impl App {
             v.overlay.dragged = Some((rows, i, i));
             return Some(Drag::Break);
         }
-        if let Some((i, size)) = v.object_at(x, y) {
-            v.selected = Some(i);
-            if times == 2 && self.on_shape() {
-                self.edit_shape();
-                return Some(Drag::No);
-            }
-            if times == 2 && self.chosen_slicer().is_some() {
-                self.open_slicer_settings();
-                return Some(Drag::No);
-            }
-            return Some(Drag::Object { i, size });
-        }
         if v.on_handle(x, y) {
             let r = v.selection()?.0;
             if times == 2 {
@@ -379,14 +376,6 @@ impl App {
             return Some(Drag::Fill(r));
         }
         None
-    }
-    pub(super) fn move_object(&mut self, i: usize, size: bool, d: (f32, f32)) {
-        let Some((sheet, ..)) = self.active() else { return };
-        let Some((_, c)) = self.sheet_view().and_then(|v| v.drag_object(i, size, d)) else { return };
-        self.edit(|e, v| e.move_object(&mut v.workbook, sheet, i, c));
-        if let Some(v) = self.sheet_view() {
-            v.selected = Some(i);
-        }
     }
     /// Double click on a border: just the size the content needs.
     fn autofit(&mut self, rows: bool, i: u32) {
@@ -505,6 +494,7 @@ impl App {
         };
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
             v.choose(r);
+            self.grow_columns(&[r]);
         }
         self.internal = own.filter(|c| !c.1.cut);
         self.mark();
@@ -695,8 +685,7 @@ impl App {
                 self.tell_repeated_slices(i);
             }
             Action::RemoveObject => {
-                let i = self.sheet_view()?.selected?;
-                self.edit(|e, v| e.remove_object(&mut v.workbook, sheet, i));
+                self.remove_picks();
             }
             Action::SortNow(desc, table) => {
                 let z = if table { block(&h, f, c) } else { r };
@@ -738,32 +727,12 @@ impl App {
     /// Keys specific to a sheet. Returns whether it was one of them.
     pub(super) fn sheet_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         let Some((sheet, r, (_, c))) = self.active() else { return false };
-        if self.control_key(k, m) {
+        if self.objects_key(k, m) || self.control_key(k, m) {
             return true;
         }
-        if let Some(i) = self.sheet_view().and_then(|v| v.selected) {
-            let d = match k {
-                Key::Delete | Key::Backspace => {
-                    self.sheet_cmd(Action::RemoveObject);
-                    return true;
-                }
-                Key::Left => Some((-8., 0.)),
-                Key::Right => Some((8., 0.)),
-                Key::Up => Some((0., -8.)),
-                Key::Down => Some((0., 8.)),
-                _ => None,
-            };
-            if let Some(d) = d.filter(|_| !m.ctrl) {
-                self.move_object(i, m.shift, d);
-                return true;
-            }
-            if !m.ctrl {
-                if let Some(v) = self.sheet_view() {
-                    v.selected = None;
-                }
-                if k == Key::Esc {
-                    return true;
-                }
+        if !m.ctrl {
+            if let Some(v) = self.sheet_view() {
+                v.selected = None;
             }
         }
         match k {
@@ -922,8 +891,16 @@ impl App {
         // The menu opens at the mouse; the sheet is asked where it has it.
         let (sx, rtl) = (self.sheet_x(x, y), self.sheet_rtl());
         let Some(vh) = self.sheet_view() else { return };
-        if let Some((i, _)) = vh.object_at(sx, y) {
-            vh.selected = Some(i);
+        if let Some(i) = vh.object_at(sx, y) {
+            let mut picks = vh.picks();
+            let item = ::spreadsheet::objects_many::Item::Object(i);
+            // One of several stays with them.
+            if !picks.contains(&item) {
+                picks.clear();
+            }
+            picks.retain(|x| *x != item);
+            picks.push(item);
+            vh.pick(picks);
             v.push(rule());
             v.extend(self.object_options(i));
             if self.on_shape() {
@@ -932,6 +909,7 @@ impl App {
             if self.chosen_slicer().is_some() {
                 v.push(super::slicers::settings_entry());
             }
+            v.extend(self.arrange_entries());
             v.push(op("Eliminar", "Supr", Action::RemoveObject));
             return self.open_menu(x, y, v);
         }

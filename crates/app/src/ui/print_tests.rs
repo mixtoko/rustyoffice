@@ -264,6 +264,48 @@ fn slides_with_notes_and_handouts() {
     let _ = std::fs::remove_dir_all(cups);
 }
 
+/// The comments of the slides as notes, a watermark, and how the PDF opens.
+#[test]
+fn slides_with_comments_and_a_first_view() {
+    let d = dir("pdf-view");
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    e.new_slide(Some(0), 1).unwrap();
+    e.add_comment(1, "Ana", "Falta la fuente", (50., 60.)).unwrap();
+    b.paint();
+    b.app.make(Action::ExportPdf);
+    go_to(&mut b, Row::Comments);
+    key(&mut b, Key::Right, false, None);
+    assert_eq!(dialog(&b).comments, Comments::Notes);
+    go_to(&mut b, Row::Watermark);
+    typed(&mut b, "Borrador");
+    go_to(&mut b, Row::OpenAt);
+    b.app.imp.dialog.as_mut().unwrap().open_at = TextField::new("3");
+    assert!(key(&mut b, Key::Enter, false, None).is_none() && dialog(&b).error.is_some());
+    b.app.imp.dialog.as_mut().unwrap().open_at = TextField::new("2");
+    go_to(&mut b, Row::Zoom);
+    key(&mut b, Key::Right, false, None);
+    go_to(&mut b, Row::ShowIt);
+    key(&mut b, Key::Char(' '), false, Some(" "));
+    let Some(WindowCommand::SaveAs { id, .. }) = key(&mut b, Key::Enter, false, None) else { panic!("asks for the file") };
+    let out = d.join("a.pdf");
+    let asked = crate::outside::ASKED.load(Relaxed);
+    // Another tab is making its own at the same time.
+    b.app.imp.show_it.push(u64::MAX);
+    b.app.handle_event(Event::Save(id, Some(out.clone())));
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    assert!(crate::outside::ASKED.load(Relaxed) > asked && b.app.imp.show_it == [u64::MAX]);
+    let t = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+    assert!(t.contains(&hex("Ana: Falta la fuente")) && t.contains("/V25<<") && t.contains("/Fit]"));
+    // What the view was is remembered; the page and the watermark are of each document.
+    b.app.make(Action::ExportPdf);
+    let d2 = dialog(&b);
+    assert_eq!((d2.zoom, d2.show_it, d2.open_at.text.as_str(), d2.watermark.text.as_str()), (1, true, "1", ""));
+    let _ = std::fs::remove_dir_all(d);
+}
+
 /// Hidden slides are not exported nor printed, as in LibreOffice; their notes neither.
 #[test]
 fn hidden_slides_are_left_out_of_the_pdf() {
@@ -312,6 +354,49 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     assert_eq!(dialog(&b).paper_sheets(), 5);
     key(&mut b, Key::Esc, false, None);
     let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn slides_are_printed_with_their_name_and_the_time() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    e.new_slide(Some(0), 1).unwrap();
+    e.poner_nombre_pagina(0, "Portada del informe").unwrap();
+    b.paint();
+    b.app.make(Action::ExportPdf);
+    assert!(!dialog(&b).rows.contains(&Row::Caption), "only when printing");
+    key(&mut b, Key::Esc, false, None);
+    b.app.make(Action::Print);
+    let before = dialog(&b).font.as_ref().unwrap().size(0).unwrap();
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Caption).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    let pages = dialog(&b).font.clone().unwrap();
+    let after = pages.size(0).unwrap();
+    assert!(after.0 == before.0 && after.1 > before.1 && after.1 < before.1 * 1.1);
+    let under = |i: usize| -> Vec<String> {
+        pages.page(i).unwrap().commands.iter().filter_map(|c| match c {
+            Command::Text { x, y, size, shape, .. } if *y > before.1 => {
+                assert!(*x >= 0. && x + shape.width * size <= after.0 && *y < after.1);
+                Some(shape.text.to_string())
+            }
+            _ => None,
+        }).collect()
+    };
+    let (first, second) = (under(0), under(1));
+    assert!(first.len() == 2 && first[1] == "Portada del informe" && first[0].contains(':'), "{first:?}");
+    assert!(second.len() == 2 && second[1].contains('2'), "{second:?}");
+    // The slides themselves are as they were.
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    assert_eq!(dialog(&b).font.as_ref().unwrap().size(0).unwrap(), before);
+    key(&mut b, Key::Esc, false, None);
+    // A drawing keeps its scale.
+    b.app.new_drawing();
+    b.paint();
+    b.app.make(Action::Print);
+    assert!(!dialog(&b).rows.contains(&Row::Caption));
+    key(&mut b, Key::Esc, false, None);
 }
 
 /// Presses the area of an action, as with the mouse.
@@ -413,7 +498,7 @@ fn passwords_and_archive() {
 }
 #[test]
 fn what_is_remembered_survives_anything() {
-    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true };
+    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true, view: [3, 8, 4], full_screen: true, show_it: true };
     assert_eq!(Kept::read(&k.text()), k);
     for s in ["", "9 9 9 9 9 9 9 9 9 9 9", "x -1 99999999999999", "é"] {
         assert_eq!(Kept::read(s), Kept::default(), "{s}");
@@ -470,7 +555,7 @@ fn a_job_the_printer_refuses_is_left_for_the_viewer() {
             sheets: None,
             target: Target::Printer(e, prog.clone()),
             protected,
-            redacted: None, sign: None,
+            redacted: None, sign: None, show_it: false,
         };
         super::super::paper::compose(job, "x.docx", &AtomicBool::new(false))
     };

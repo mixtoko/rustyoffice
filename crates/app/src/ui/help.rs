@@ -30,7 +30,7 @@ fn about(c: Component, donate: Option<&str>) -> file::Prompt {
     if donate.is_some() {
         buttons.push((support::LABEL, Action::Help(Ay::Donate)));
     }
-    file::Prompt { de: None, text: format!("{} {}", c.name(), support::VERSION), detail: format!("{part}Software libre ({}) · {repo}", support::LICENSE), buttons }
+    file::Prompt { de: None, text: format!("{} {}", c.name(), support::VERSION), detail: format!("{part}{} · {repo}", trf!("Software libre ({})", support::LICENSE)), buttons }
 }
 
 impl App {

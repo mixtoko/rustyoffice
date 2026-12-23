@@ -111,7 +111,7 @@ impl Editor {
                 if let Some(p) = first {
                     let f = t.rows.len();
                     let c = t.grid.len().max(t.rows.first().map_or(0, |x| x.cells.len()));
-                    v.push(Entry { kind: EntryKind::Table, text: format!("Tabla {tables} ({f}×{c}): {}", short(&text)), position: TextPos { p, i: 0 }, order: self.order_of(p).unwrap_or(0) });
+                    v.push(Entry { kind: EntryKind::Table, text: format!("{} ({f}×{c}): {}", ooxml::numbered("Tabla", tables), short(&text)), position: TextPos { p, i: 0 }, order: self.order_of(p).unwrap_or(0) });
                 }
                 // What is inside the cells counts too.
                 for p in inside {
@@ -135,6 +135,16 @@ impl Editor {
         for s in self.doc.named_sections.iter().filter(|s| s.first == p.id) {
             v.push(Entry { kind: EntryKind::Section, text: s.section.name.clone(), position: TextPos { p: p.id, i: 0 }, order });
         }
+        let mut comments = |v: &mut Vec<Entry>, ids: &str, i: u32| {
+            for k in ids.split(' ') {
+                if seen.insert(k.to_string()) {
+                    if let Some(x) = k.parse::<usize>().ok().and_then(|k| self.doc.comments.get(k)) {
+                        let who = if x.author.is_empty() { String::new() } else { format!("{}: ", x.author) };
+                        v.push(Entry { kind: EntryKind::Comment, text: short(&format!("{who}{}", x.text)), position: TextPos { p: p.id, i }, order });
+                    }
+                }
+            }
+        };
         let mut i = 0u32;
         for t in &p.chunks {
             if let RunContent::Object(o) = &t.content {
@@ -155,16 +165,12 @@ impl Editor {
                 }
             }
             if let Some(c) = &t.prop.comment {
-                for k in c.split(' ') {
-                    if seen.insert(k.to_string()) {
-                        if let Some(x) = k.parse::<usize>().ok().and_then(|k| self.doc.comments.get(k)) {
-                            let who = if x.author.is_empty() { String::new() } else { format!("{}: ", x.author) };
-                            v.push(Entry { kind: EntryKind::Comment, text: short(&format!("{who}{}", x.text)), position: TextPos { p: p.id, i }, order });
-                        }
-                    }
-                }
+                comments(v, c, i);
             }
             i += t.content.len() as u32;
+        }
+        if let Some(c) = &p.end.comment {
+            comments(v, c, i);
         }
         for n in x.marks.get(&p.id).into_iter().flatten() {
             v.push(Entry { kind: EntryKind::Bookmark, text: short(n), position: TextPos { p: p.id, i: 0 }, order });

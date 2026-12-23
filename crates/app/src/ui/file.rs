@@ -25,7 +25,7 @@ pub(super) struct Prompt {
 
 /// Suggested name and folder for the save dialog.
 pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
-    let dir = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+    let dir = p.path.parent().filter(|d| d.is_absolute() && !crate::embedded::is_child(&p.path)).map(Path::to_path_buf);
     let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
     let ext = p.path.extension().map(|e| e.to_string_lossy().to_lowercase());
     let ext = match (&p.view, ext.as_deref()) {
@@ -93,9 +93,16 @@ impl App {
         }
     }
 
+    /// The button that has the keyboard, once it has moved in this question.
+    pub(super) fn prompt_button(&self) -> Option<usize> {
+        let p = self.prompt.as_ref()?;
+        self.prompt_at.as_ref().filter(|(t, i)| *t == p.text && *i < p.buttons.len()).map(|x| x.1)
+    }
+
     /// Does what was answered, on the tab the question was about, even if another one is showing now.
     pub(super) fn reply(&mut self, a: Action) -> Option<WindowCommand> {
         let p = self.prompt.take()?;
+        self.prompt_at = None;
         if let Some(id) = p.de.filter(|_| a != Action::Cancelled) {
             let i = self.tabs.iter().position(|p| p.id == id)?;
             if i != self.current {
@@ -126,6 +133,11 @@ impl App {
             return self.after();
         }
         let path = self.tabs.get(self.current)?.path.clone();
+        // The object of a document that has been closed: it can only go elsewhere.
+        if crate::embedded::is_child(&path) && !self.object_has_home(&path) {
+            self.notify("El documento que lo contiene ya no está abierto: guárdalo como otro archivo");
+            return self.save_as();
+        }
         if self.changed_outside(Action::Overwrite, Action::SaveAs) {
             return None;
         }
@@ -367,7 +379,8 @@ impl App {
                         ooxml::save_atomic(&path, &b?).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
-                    v.bytes()?
+                    // What comes from other formats, or goes to them, is looked at in `for_saving`.
+                    if crate::formats::translated(&p.path) || crate::formats::target_kind(&path, &p.path).is_some() { v.held_bytes()? } else { v.bytes()? }
                 }
                 View::Slides(v) => v.bytes_to_save()?,
                 _ => return Err("no hay nada que guardar".into()),
@@ -412,7 +425,7 @@ impl App {
                     None => "Guardado".into(),
                 };
                 p.note = Some(super::impress::redact::warned(p, note));
-                p.path = path;
+                p.path = path.clone();
                 p.title = name;
                 super::impress::names::tell(p);
                 App::tell_word(p, &mut self.fonts);
@@ -421,6 +434,10 @@ impl App {
                 let id = p.id;
                 self.forget_copy(id);
                 self.summary = None;
+                if crate::embedded::is_child(&path) {
+                    let r = self.object_saved(&path);
+                    self.notify(r.map_or_else(|e| trf!("No se ha guardado: {}", e), |()| crate::lang::tr("Guardado en el documento que lo contiene").into()));
+                }
                 self.following = following;
                 self.after()
             }
