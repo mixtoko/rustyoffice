@@ -458,6 +458,8 @@ impl<'a> Reader<'a> {
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
         }
+        // Word does not leave loose lines unless told to, and ODF does.
+        self.doc.default_pp.widow_control.get_or_insert(false);
         // Without a direction of its own, a paragraph has that of the page.
         let page = self.master_page("Standard").or(self.master_pages.first().copied()).and_then(|m| m.attr("style:page-layout-name")).and_then(|l| self.layout(l));
         if self.doc.default_pp.rtl.is_none() && page.and_then(|l| l.child("style:page-layout-properties")).is_some_and(right_to_left) {
@@ -764,6 +766,10 @@ impl<'a> Reader<'a> {
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
         r.contextual = a("style:contextual-spacing").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
+        // Said next to a column break, LibreOffice takes neither from a DOCX.
+        if a("fo:break-before") == Some("column") && self.inherited(parent, |e| e.attr("fo:break-before").map(|v| v == "page")) != Some(true) {
+            r.page_break_before = None;
+        }
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
         r
@@ -1920,6 +1926,20 @@ impl<'a> Reader<'a> {
         Label { text, font, color, opacity, rotation, width, height, anchor, watermark }
     }
 
+    /// The padding of a frame at a side, which its style may take from another one.
+    fn padding_of(&self, style: Option<&'a E>, side: &str) -> f32 {
+        let mut at = style;
+        for _ in 0..32 {
+            let Some(e) = at else { break };
+            let p = e.child("style:graphic-properties");
+            if let Some(v) = p.and_then(|p| p.attr(&format!("fo:padding-{side}")).or(p.attr("fo:padding"))).and_then(length) {
+                return v.clamp(0., 1000.);
+            }
+            at = e.attr("style:parent-style-name").and_then(|n| self.style_el("graphic", n));
+        }
+        0.
+    }
+
     fn frame(&mut self, f: &'a E) -> Option<Ins> {
         let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
         let gp = g.and_then(|g| g.child("style:graphic-properties"));
@@ -1940,7 +1960,8 @@ impl<'a> Reader<'a> {
             self.in_styles = en;
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: t.attr("fo:min-height").is_some(), link })));
+            let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link })));
         }
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);
@@ -2046,7 +2067,9 @@ impl<'a> Reader<'a> {
         let percent = ts.is_some_and(|p| p.attr("style:rel-width").is_some_and(|w| w.ends_with('%')));
         // The share of the text goes before a width that says something else, as when the page of a
         // template has changed.
-        if percent && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
+        // So does a table from margin to margin, with the shares of its columns.
+        let margins = ts.is_some_and(|p| p.attr("table:align") == Some("margins"));
+        if (percent || margins) && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
             let wide = (self.page.text_width()) * share / 100.;
             let told: f32 = cols.iter().filter_map(|c| c.0).sum();
             if wide > 0. && told > 0. {

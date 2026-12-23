@@ -33,6 +33,8 @@ const MAX_FORMATTED_ROWS: u64 = 200_000;
 /// How each row starts.
 const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
+/// `style:rotation-align="none"` in `alignment`.
+const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
 const DEFAULT_HEIGHT: f64 = 12.8;
 
@@ -743,7 +745,7 @@ const KEYS: &[(&str, &[&str])] = &[
         "table-cell-properties",
         &[
             "background-color", "border", "border-left", "border-right", "border-top", "border-bottom", "diagonal-tl-br", "diagonal-bl-tr",
-            "wrap-option", "vertical-align", "rotation-angle", "direction", "shrink-to-fit", "cell-protect", "text-align-source", "repeat-content", "vertical-justify", "ro:slanted",
+            "wrap-option", "vertical-align", "rotation-angle", "rotation-align", "direction", "shrink-to-fit", "cell-protect", "text-align-source", "repeat-content", "vertical-justify", "ro:slanted",
         ],
     ),
     ("paragraph-properties", &["text-align", "margin-left", "text-justify", "writing-mode", "ro:across", "ro:justify-last-line"]),
@@ -1197,6 +1199,10 @@ impl Ods {
             };
             if r != 0 {
                 a.push_str(&format!(" textRotation=\"{r}\""));
+                // Its borders stay upright, which Excel cannot say: there they lean with the text.
+                if p.get("rotation-align") == Some("none") {
+                    a.push_str(UPRIGHT);
+                }
             }
         }
         if let Some(m) = p.get("margin-left").and_then(points).filter(|m| *m > 1.) {
@@ -3038,8 +3044,12 @@ impl Ods {
             short(m[5] / 72.)
         ));
         o.push_str("<pageSetup");
-        if let Some(t) = p.paper {
-            o.push_str(&format!(" paperSize=\"{t}\""));
+        // Without a size, A4 is what is shown here; but a sheet of Office that says none is on letter paper.
+        let paper = p.paper.unwrap_or((595.3, 841.9));
+        for (k, v) in ooxml::paper::for_sheet(paper.0, paper.1) {
+            if let Some(v) = v {
+                o.push_str(&format!(" {k}=\"{v}\""));
+            }
         }
         if let Some(e) = p.scale {
             o.push_str(&format!(" scale=\"{e}\""));
@@ -3096,14 +3106,10 @@ impl Ods {
                     }
                 }
                 if let (Some(w), Some(a)) = (pt("page-width"), pt("page-height")) {
-                    let (w, a) = (w.min(a) / 72. * 25.4, w.max(a) / 72. * 25.4);
-                    let near = |x: f64, y: f64| (w - x).abs() < 3. && (a - y).abs() < 3.;
-                    p.paper = [(210., 297., 9), (215.9, 279.4, 1), (215.9, 355.6, 5), (297., 420., 8), (148., 210., 11), (182., 257., 13), (176., 250., 70)]
-                        .iter()
-                        .find(|t| near(t.0, t.1))
-                        .map(|t| t.2);
+                    p.paper = Some((w as f32, a as f32)).filter(|p| [p.0, p.1].iter().all(|v| (10. ..20_000.).contains(v)));
                 }
-                p.landscape = x.attr("print-orientation") == Some("landscape");
+                // The sizes are those of the page as it is held.
+                p.landscape = p.paper.map_or(x.attr("print-orientation") == Some("landscape"), |p| p.0 > p.1);
                 if let Some(e) = x.attr("scale-to").and_then(|s| s.trim_end_matches('%').parse::<f64>().ok()) {
                     p.scale = Some((e.round() as u32).clamp(10, 400));
                 }
@@ -3286,6 +3292,9 @@ impl Ods {
         o.push_str(&self.cell_styles_xml());
         list(&mut o, "dxfs", &x.dxfs);
         o.push_str("</styleSheet>");
+        if o.contains(UPRIGHT) {
+            o = o.replacen("/main\">", &format!("/main\"{}>", super::protection::NS_XLSX), 1);
+        }
         o
     }
 }
@@ -3293,7 +3302,8 @@ impl Ods {
 struct Page {
     /// left, right, top, bottom, header, footer; in points.
     margins: [f64; 6],
-    paper: Option<u32>,
+    /// Width and height in points.
+    paper: Option<(f32, f32)>,
     landscape: bool,
     scale: Option<u32>,
     fit: Option<(u32, u32)>,

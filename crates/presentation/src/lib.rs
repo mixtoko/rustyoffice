@@ -37,6 +37,7 @@ pub mod transition;
 
 use render::figure::GradientStop;
 use render::geometry::{self, GeomPath};
+use render::tiles::tiles;
 use render::{Color, Figure, Fonts, Command, Dash, LineCap, LineJoin, Paint, Stroke};
 use layout::{PageLink, Page, PageText};
 use ooxml::theme::{mix, Theme};
@@ -656,7 +657,7 @@ impl Slide<'_, '_> {
         })
     }
     /// The copies that cover `area` of a picture to repeat, or of a pattern that is drawn as one.
-    fn tiled(&mut self, layers: &[&Node], fill: Option<&Paint>, area: [f32; 4]) -> Option<Vec<Paint>> {
+    fn tiled(&mut self, layers: &[&Node], fill: Option<&Paint>, area: [f32; 4]) -> Option<Paint> {
         if let Some(v) = fill.and_then(|f| tiles(layers.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, area)) {
             return Some(v);
         }
@@ -922,6 +923,7 @@ impl Slide<'_, '_> {
                 corner: shadow::corner(geo, g.w, g.h).filter(|_| !s.is("cxnSp")),
                 transparency: fill.as_ref().map(|f| 1. - match f {
                     Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
+                    Paint::Tiled(t) => t.alpha,
                     Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.first().map_or(1., |s| s.2),
                 }),
                 crop: picture.map(shadow::crop),
@@ -939,10 +941,7 @@ impl Slide<'_, '_> {
             let re = if t.fill { fill.clone().map(|f| t.shaded(f)) } else { None };
             let tr = stroke.filter(|_| t.line);
             let re = match &tiled {
-                Some(v) if t.fill && t.shade == 0. => {
-                    d.cmds.extend(v.iter().map(|p| Command::Figure(Box::new(Figure { contours: t.contours.clone(), fill: Some(p.clone()), stroke: None }))));
-                    None
-                }
+                Some(p) if t.fill && t.shade == 0. => Some(p.clone()),
                 _ => re,
             };
             // The common case takes the fast path.
@@ -1501,7 +1500,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
             hatch::lines(&page, &h, &mut o.cmds);
         } else if let Some(v) = b.child("bgPr").and_then(|b| l.tiled(&[b], painted.as_ref(), bbox)) {
             o.cmds.clear();
-            o.cmds.extend(v.into_iter().map(|p| Command::Figure(Box::new(Figure { contours: page.clone(), fill: Some(p), stroke: None }))));
+            o.cmds.push(Command::Figure(Box::new(Figure { contours: page, fill: Some(v), stroke: None })));
         }
     }
     let background = l.background;
@@ -1529,36 +1528,6 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
     shapes
 }
 
-/// Most copies of a picture drawn in a shape; with more, it is stretched.
-const MAX_TILES: f32 = 600.;
-
-/// The copies of the picture of a tiled fill that cover a box.
-fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>> {
-    let Paint::Image { data, clip, alpha, look, .. } = fill else { return None };
-    let (iw, ih, _) = render::canvas::image_size(data)?;
-    let n = |k: &str, d: f32| tile.num::<f32>(k).filter(|v| v.is_finite()).unwrap_or(d);
-    let (tw, th) = (iw as f32 * 0.75 * n("sx", 1e5) / 1e5, ih as f32 * 0.75 * n("sy", 1e5) / 1e5);
-    // Nothing is seen of what is this small, and it must not take forever.
-    if tw < 1. || th < 1. || (w / tw + 2.) * (h / th + 2.) > MAX_TILES {
-        return None;
-    }
-    let corner = tile.attr("algn").map_or("tl", |c| if c == "ctr" { "" } else { c });
-    let at = |start: char, end: char, room: f32| if corner.contains(end) { room } else if corner.contains(start) { 0. } else { room / 2. };
-    let (ox, oy) = (at('l', 'r', w - tw) + n("tx", 0.) / 12700., at('t', 'b', h - th) + n("ty", 0.) / 12700.);
-    // Every other one turned over, counted from the first.
-    let flips = |k: char| tile.attr("flip").is_some_and(|f| f.contains(k));
-    let (fx, fy) = (flips('x'), flips('y'));
-    let (bx, by) = ((ox / tw).ceil(), (oy / th).ceil());
-    let (ox, oy) = (x + ox - bx * tw, y + oy - by * th);
-    let side = move |i: usize, flip: bool, before: f32, from: f32, w: f32| if flip && (i as f32 - before).rem_euclid(2.) >= 1. { (-w, from + (i + 1) as f32 * w) } else { (w, from + i as f32 * w) };
-    let count = |from: f32, to: f32, step: f32| ((to - from) / step - 0.001).ceil().max(0.) as usize;
-    let (nx, ny) = (count(ox, x + w, tw), count(oy, y + h, th));
-    Some((0..ny).flat_map(|j| (0..nx).map(move |i| (i, j))).map(|(i, j)| {
-        let ((w, x), (h, y)) = (side(i, fx, bx, ox, tw), side(j, fy, by, oy, th));
-        Paint::Image { data: data.clone(), clip: *clip, m: [w, 0., 0., h, x, y], alpha: *alpha, look: *look }
-    }).collect())
-}
-
 #[cfg(test)]
 mod tile_tests {
     use super::*;
@@ -1574,8 +1543,8 @@ mod tile_tests {
             let mut e = edit::Editor::from_package(q).unwrap();
             e.draw(0, &mut Fonts::default()).unwrap().0.commands
         };
-        let tiles = commands("lgCheck").iter().filter(|c| matches!(c, Command::Figure(f) if matches!(f.fill, Some(Paint::Image { .. })))).count();
-        assert!(tiles > 100, "{tiles}");
+        let tiles: Vec<usize> = commands("lgCheck").iter().filter_map(|c| if let Command::Figure(f) = c { if let Some(Paint::Tiled(t)) = &f.fill { Some(t.places().count()) } else { None } } else { None }).collect();
+        assert!(tiles.len() == 1 && tiles[0] > 100, "{tiles:?}");
         assert!(commands("ltUpDiag").len() > commands("solid").len());
     }
     fn drawn(shapes: &str) -> (Vec<Command>, Vec<ShapeView>) {
@@ -1714,7 +1683,7 @@ mod tile_tests {
         b.resize(54 + 2400, 0);
         let fill = Paint::Image { data: Arc::new(b), clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: Default::default() };
         let read = |x: &str| Node::read(x.as_bytes()).unwrap();
-        let places = |x: &str, area: [f32; 4]| tiles(&read(x), &fill, area).map(|v| v.iter().map(|p| if let Paint::Image { m, .. } = p { [m[4], m[5], m[0], m[3]] } else { panic!() }).collect::<Vec<_>>());
+        let places = |x: &str, area: [f32; 4]| tiles(&read(x), &fill, area).map(|p| if let Paint::Tiled(t) = p { t.places().map(|m| [m[4], m[5], m[0], m[3]]).collect::<Vec<_>>() } else { panic!() });
         let v = places("<tile sx='100000' sy='100000' algn='tl'/>", [10., 10., 60., 20.]).unwrap();
         assert_eq!(v, [[10., 10., 30., 15.], [40., 10., 30., 15.], [10., 25., 30., 15.], [40., 25., 30., 15.]]);
         // From the other corner, the ones cut are on the left.

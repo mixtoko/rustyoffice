@@ -740,6 +740,8 @@ impl OdtWriter<'_> {
         let d = self.d;
         let mut o = String::new();
         let mut dp = d.default_pp.clone();
+        // Without saying it, Word leaves no loose lines and ODF does.
+        dp.widow_control.get_or_insert(true);
         // A paragraph that says nothing follows its page in ODF, and never in Word.
         if dp.rtl.is_none() && d.sections.iter().any(|s| s.page.rtl) {
             dp.rtl = Some(false);
@@ -1804,7 +1806,8 @@ impl OdtWriter<'_> {
         o.push_str("</draw:frame>");
     }
     fn text_box(&mut self, c: &TextBox, o: &mut String) {
-        let mut extra = String::from(" fo:padding=\"2.83pt\"");
+        let [top, right, bottom, left] = c.padding.map(pt);
+        let mut extra = if [&right, &bottom, &left].iter().all(|v| **v == top) { format!(" fo:padding=\"{top}\"") } else { format!(" fo:padding-top=\"{top}\" fo:padding-right=\"{right}\" fo:padding-bottom=\"{bottom}\" fo:padding-left=\"{left}\"") };
         match &c.background {
             Some(f) => {
                 let _ = write!(extra, " fo:background-color=\"#{f}\" draw:fill=\"solid\" draw:fill-color=\"#{f}\"");

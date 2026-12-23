@@ -461,6 +461,8 @@ pub struct TextBox {
     pub anchor: Option<Anchor>,
     pub background: Option<String>,
     pub border: Option<Border>,
+    /// Between its edge and its text: top, right, bottom and left.
+    pub padding: [f32; 4],
     pub blocks: Vec<Block>,
     /// Its height is only the least one.
     pub grows: bool,

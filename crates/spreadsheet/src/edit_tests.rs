@@ -378,6 +378,26 @@ fn legacy_and_modern_comments() {
     let v: Vec<(&(u32, u32), &str)> = l.sheets[0].comments.iter().map(|c| (c.0, c.1.as_str())).collect();
     assert_eq!(v, [(&(1, 1), "Ana:\nMira"), (&(2, 2), "Eva:\nHola\n\nAdiós")]);
 }
+/// A paper without a number is still there after changing something else of the page, and goes when another is chosen.
+#[test]
+fn a_paper_of_its_own_is_kept() {
+    use ooxml::paper::Page;
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "x")]);
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+    q.set("xl/worksheets/sheet1.xml", x.replace("</worksheet>", "<pageSetup paperSize=\"9\" paperWidth=\"100mm\" paperHeight=\"15cm\"/></worksheet>").into_bytes());
+    let (mut l, mut e) = open(&q.write().unwrap());
+    let size = |b: &[u8]| open(b).0.sheets[0].print.paper;
+    let near = |a: (f32, f32), b: (f32, f32)| assert!((a.0 - b.0).abs() < 0.1 && (a.1 - b.1).abs() < 0.1, "{a:?} {b:?}");
+    near(l.sheets[0].print.paper, (283.46, 425.2));
+    e.page(&mut l, 0, Page::Gridlines(true)).unwrap();
+    near(size(&e.bytes(&l).unwrap()), (283.46, 425.2));
+    e.page(&mut l, 0, Page::Rotated(true)).unwrap();
+    near(size(&e.bytes(&l).unwrap()), (425.2, 283.46));
+    e.page(&mut l, 0, Page::Paper(6)).unwrap();
+    near(size(&e.bytes(&l).unwrap()), (708.7, 498.9));
+}
 #[test]
 fn paper_saves_and_undoes() {
     use ooxml::paper::Page;

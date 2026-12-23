@@ -877,6 +877,9 @@ impl Xlsx {
                 Some(r @ 91..=180) => c.push_str(&format!(" style:rotation-angle=\"{}\"", 360 - (r - 90))),
                 _ => {}
             }
+            if a.attr("upright").or(a.attr("ro:upright")).is_some() {
+                c.push_str(" style:rotation-align=\"none\"");
+            }
         }
         if let Some(x) = protect {
             let locked = !matches!(x.attr("locked"), Some("0" | "false"));
@@ -2443,16 +2446,9 @@ impl Xlsx {
         let (left, right, up, bottom, header, footer) = (inches("left", 0.7), inches("right", 0.7), inches("top", 0.75), inches("bottom", 0.75), inches("header", 0.3), inches("footer", 0.3));
         let texts = super::header_footer::Texts::read(w.child("headerFooter"));
         let p = w.child("pageSetup");
-        let (an, al) = match p.and_then(|p| p.num::<u32>("paperSize")) {
-            Some(1 | 2) => (612., 792.),
-            Some(5) => (612., 1008.),
-            Some(8) => (841.9, 1190.6),
-            Some(11) => (419.5, 595.3),
-            Some(13) => (515.9, 728.5),
-            _ => (595.3, 841.9),
-        };
-        let landscape = p.and_then(|p| p.attr("orientation")) == Some("landscape");
-        let (an, al) = if landscape { (al, an) } else { (an, al) };
+        let (an, al) = ooxml::paper::of_sheet(|k| p.and_then(|p| p.attr(k)));
+        let landscape = an > al;
+        let (an, al) = (an as f64, al as f64);
         let mut props = format!(
             "fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"",
             cm(an),
