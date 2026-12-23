@@ -75,6 +75,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The columns of an Excel workbook are as wide on paper as Excel prints them**, by the digits of its font: 5 to 7 % more than on
   screen with the usual ones. Pages end in the same column, and fitting to pages gives the same scale. A sheet with settings for its
   pages that do not say the paper is Letter, as in Excel.
+- **In a protected sheet, the ranges that Excel lets anyone edit can be written in**, as the box to search in some workbooks. Those
+  with a password stay closed.
+- The line of a shape of a DOCX or an XLSX that takes its width from the theme is as thick as in Office, and not always the thinnest.
 - In PDF import, superscripts and the marks of the notes stay at their height, justified paragraphs end where they did, and small
   letters at the side of a title are a text of their own.
 
