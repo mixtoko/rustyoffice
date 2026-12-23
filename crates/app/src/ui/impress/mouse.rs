@@ -956,7 +956,9 @@ impl App {
             }),
             Key::Tab => {
                 let has_bullet = v.current_text_view().and_then(|tv| tv.paragraphs.get(a.p)).is_some_and(|p| p.bullet > 0);
-                if a.p != b.p || a.i == 0 && b.i == 0 || has_bullet || m.shift {
+                // A title has no levels: its second one would be in the small letters of any text.
+                let title = v.shape(t.shape).is_some_and(|f| matches!(f.placeholder.as_deref(), Some("title" | "ctrTitle")));
+                if a.p != b.p || m.shift || !title && (a.i == 0 && b.i == 0 || has_bullet) {
                     self.make(Action::Indent(if m.shift { -1 } else { 1 }));
                 } else {
                     self.in_text(|e, i, t| {

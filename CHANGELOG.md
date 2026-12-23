@@ -22,6 +22,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   typed there went to the beginning of the next, and Home and End did nothing at the first letter of a line.
 - ODG and ODP: shapes with a graphic style that has no parent and does not say whether it has a fill or a line are painted with both, as in
   LibreOffice. They were not seen.
+- **RustyDraw: the borders of tables and boxes of many PDFs came and went with the zoom.** They are drawn in the file as boxes thinner than a
+  pixel.
+- RustyImpress: Tab at the start of a line of a title writes a tab. It made the line a second level, in small letters.
 - RustyDraw: tables have the row, column and cell commands in their context menu.
 - ODG and ODP: the length of a dimension line has a space before its unit in LibreOffice.
 

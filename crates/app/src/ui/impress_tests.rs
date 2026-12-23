@@ -549,6 +549,23 @@ fn zoom_sorter_master_and_other_layout() {
 }
 
 #[test]
+fn tab_in_a_title_is_a_tab() {
+    let mut b = Bench::presentation();
+    b.ids();
+    let id = b.vl().shapes().iter().find(|f| matches!(f.placeholder.as_deref(), Some("title" | "ctrTitle"))).unwrap().id;
+    b.vl().write_to(id, None, Default::default());
+    b.type_text("One");
+    b.press_key(Key::Enter, false, false);
+    b.press_key(Key::Tab, false, false);
+    b.type_text("Two");
+    b.paint();
+    let tv = b.vl().current_text_view().unwrap().clone();
+    assert!(tv.paragraphs.iter().all(|p| p.level == 0), "{:?}", tv.paragraphs);
+    let i = b.vl().current;
+    assert_eq!(b.vl().editor.as_mut().unwrap().logical(i, tv.body, 1), "\tTwo");
+}
+
+#[test]
 fn table_cells_are_typed() {
     let mut b = Bench::presentation();
     b.ids();
