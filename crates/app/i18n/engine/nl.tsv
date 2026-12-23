@@ -299,7 +299,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	SmartArt-diagrammen wor
 El documento está anidado demasiado hondo.	Het document is te diep genest.
 El documento es demasiado grande.	Het document is te groot.
 No es un documento de texto ODF.	Het is geen ODF-tekstdocument.
-Las macros no se ejecutan ni se conservan al guardar.	Macro's worden niet uitgevoerd en niet bewaard bij het opslaan.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Macro's worden niet uitgevoerd en blijven alleen bewaard bij opslaan in dezelfde OpenDocument-indeling.
+Las macros no se han podido conservar: son demasiadas o están dañadas.	De macro's konden niet worden bewaard: het zijn er te veel of ze zijn beschadigd.
 Los índices se ven como texto: no se actualizan.	Indexen worden als tekst weergegeven: ze worden niet bijgewerkt.
 Las formas de dibujo no se ven.	Tekenvormen worden niet weergegeven.
 Los objetos incrustados se ven como imagen fija.	Ingesloten objecten worden als stilstaand beeld weergegeven.

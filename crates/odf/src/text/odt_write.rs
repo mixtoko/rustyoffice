@@ -1146,14 +1146,15 @@ impl OdtWriter<'_> {
     }
 
     /// A mail merge field. LibreOffice needs a database and a table, even if made up.
-    fn merge_field(&self, f: &Field, o: &mut String) {
+    fn merge_field(&self, f: &Field, shown: &str, o: &mut String) {
         let m = self.d.merge_source.clone().unwrap_or_default();
-        let (base, table) = super::user_fields::source_names(&m);
-        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"table\"", xml_escape(&base), xml_escape(&table));
+        let (base, table) = super::user_fields::source_names(self.d);
+        let kind = self.d.merge_database.as_ref().filter(|_| self.d.merge_source.is_none()).map_or("table", |b| &b[2]);
+        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"{}\"", xml_escape(&base), xml_escape(&table), xml_escape(kind));
         match f {
             Field::Merge(n) => {
                 let source = if m.url.is_empty() { String::new() } else { format!("<form:connection-resource xlink:href=\"{}\"/>", xml_escape(&m.url)) };
-                let _ = write!(o, "<text:database-display {at} text:column-name=\"{0}\">{source}«{0}»</text:database-display>", xml_escape(n));
+                let _ = write!(o, "<text:database-display {at} text:column-name=\"{}\">{source}{}</text:database-display>", xml_escape(n), xml_escape(shown));
             }
             _ => {
                 let _ = write!(o, "<text:database-next {at} text:condition=\"ooow:TRUE\"/>");
@@ -1233,12 +1234,12 @@ impl OdtWriter<'_> {
                     }
                     None => text(o, t, &mut spacing),
                 },
-                Ins::Field { field: field @ (Field::Merge(_) | Field::Next), pc, .. } => {
+                Ins::Field { field: field @ (Field::Merge(_) | Field::Next), text, pc } => {
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
-                    self.merge_field(field, o);
+                    self.merge_field(field, text, o);
                     if s.is_some() {
                         o.push_str("</text:span>");
                     }

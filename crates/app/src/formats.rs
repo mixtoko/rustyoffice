@@ -311,11 +311,31 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 before.retain(|a| !warnings.contains(a));
                 warnings.splice(0..0, before);
             }
-            Ok((odf::vector::with_png(c.bytes), warnings))
+            let mut b = odf::vector::with_png(c.bytes);
+            // The macros go on in a file of the same kind.
+            warnings.retain(|w| w != odf::macros::NOTICE);
+            if let Some(f) = with_macros(own) {
+                if odf(own) == Some(t) {
+                    match odf::macros::carry(f, &b) {
+                        Ok(c) => b = c.bytes,
+                        Err(e) => warnings.push(e),
+                    }
+                } else {
+                    warnings.push(odf::macros::NOTICE.into());
+                }
+            } else if crate::kept::was_said(own, odf::macros::NOTICE) {
+                // The file they were in is another one now, or is gone.
+                warnings.push(odf::macros::LOST.into());
+            }
+            Ok((b, warnings))
         }
         // What was translated on opening is stored uncompressed, to open fast; on disk, compressed.
         None if translated(own) => {
             let mut warnings = crate::kept::warnings(own).unwrap_or_default();
+            // Once saved, nothing is said of the file any more, and they are still in it.
+            if !warnings.iter().any(|w| w == odf::macros::NOTICE) && with_macros(own).is_some() {
+                warnings.push(odf::macros::NOTICE.into());
+            }
             if own_page_sizes(&ooxml) {
                 warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
             }
@@ -323,6 +343,23 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
         }
         None => Ok((ooxml, vec![])),
     }
+}
+
+/// The OpenDocument file a tab comes from, without its password, if it has macros.
+pub fn with_macros(own: &Path) -> Option<Box<dyn ooxml::Font>> {
+    use odf::macros::any;
+    odf(own)?;
+    if crate::encrypted::is_known(own) {
+        // The password takes long to try: only if its names say so, or do not let themselves be seen.
+        let b = std::fs::read(own).ok()?;
+        if !any(std::io::Cursor::new(&b)) && !odf::macros::is_sealed(&b) {
+            return None;
+        }
+        let b = crate::encrypted::open_odf(own, b).ok()?;
+        return any(std::io::Cursor::new(&b)).then(|| Box::new(std::io::Cursor::new(b)) as Box<dyn ooxml::Font>);
+    }
+    let open = || Some(Box::new(std::io::BufReader::new(std::fs::File::open(own).ok()?)) as Box<dyn ooxml::Font>);
+    any(open()?).then(open)?
 }
 
 /// Whether some slides have a size of their own, that only this program reads in a PPTX.
@@ -462,5 +499,123 @@ mod tests {
         std::fs::write(&t, b"").unwrap();
         assert_eq!(kind(&t), None);
         std::fs::remove_dir_all(&d).unwrap();
+    }
+}
+
+/// The macros of LibreOffice, through the way the program opens and saves.
+#[cfg(test)]
+mod macro_tests {
+    use super::*;
+
+    const MODULE: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE script:module PUBLIC \"-//OpenOffice.org//DTD OfficeDocument 1.0//EN\" \"module.dtd\">\n<script:module xmlns:script=\"http://openoffice.org/2000/script\" script:name=\"Module1\" script:language=\"StarBasic\">Sub Main\nMsgBox &quot;hi&quot;\nEnd Sub</script:module>";
+    const LIBRARIES: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE library:libraries PUBLIC \"-//OpenOffice.org//DTD OfficeDocument 1.0//EN\" \"libraries.dtd\">\n<library:libraries xmlns:library=\"http://openoffice.org/2000/library\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><library:library library:name=\"Standard\" library:link=\"false\"/></library:libraries>";
+    const LIBRARY: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE library:library PUBLIC \"-//OpenOffice.org//DTD OfficeDocument 1.0//EN\" \"library.dtd\">\n<library:library xmlns:library=\"http://openoffice.org/2000/library\" library:name=\"Standard\" library:readonly=\"false\" library:passwordprotected=\"false\"><library:element library:name=\"Module1\"/></library:library>";
+    const EVENTS: &str = "<office:scripts><office:event-listeners><script:event-listener xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dom=\"http://www.w3.org/2001/xml-events\" xmlns:ooo=\"http://openoffice.org/2004/office\" script:language=\"ooo:script\" script:event-name=\"dom:load\" xlink:href=\"vnd.sun.star.script:Standard.Module1.Main?language=Basic&amp;location=document\" xlink:type=\"simple\"/></office:event-listeners></office:scripts>";
+
+    /// A blank document of a kind, as OpenDocument, with a macro that starts when it is opened.
+    fn with_macro(k: odf::Kind) -> Vec<u8> {
+        let b = blank(k).unwrap();
+        let b = match k {
+            odf::Kind::Text => odf::text::from_docx(&b),
+            odf::Kind::Sheet => odf::sheets::from_xlsx(&b),
+            odf::Kind::Presentation => odf::slides::from_pptx(&b),
+            odf::Kind::Drawing => odf::slides::from_pptx_drawing(&b),
+        }
+        .unwrap()
+        .bytes;
+        let mut q = Package::from_bytes(b).unwrap();
+        let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+        let c = text(&mut q, "content.xml").replace("<office:scripts/>", "").replacen("<office:font-face-decls", &format!("{EVENTS}<office:font-face-decls"), 1);
+        assert!(c.contains("dom:load"));
+        let parts = [("Basic/script-lc.xml", LIBRARIES.as_bytes()), ("Basic/Standard/script-lb.xml", LIBRARY.as_bytes()), ("Basic/Standard/Module1.xml", MODULE)];
+        let lines: String = parts.iter().map(|p| format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"text/xml\"/>", p.0)).collect();
+        let m = text(&mut q, "META-INF/manifest.xml").replace("</manifest:manifest>", &format!("{lines}</manifest:manifest>"));
+        q.set("content.xml", c.into_bytes());
+        q.set("META-INF/manifest.xml", m.into_bytes());
+        parts.iter().for_each(|p| q.set(p.0, p.1.to_vec()));
+        q.write().unwrap()
+    }
+    const KINDS: [(odf::Kind, &str, &str); 4] = [(odf::Kind::Text, "odt", "docx"), (odf::Kind::Sheet, "ods", "xlsx"), (odf::Kind::Presentation, "odp", "pptx"), (odf::Kind::Drawing, "odg", "pptx")];
+
+    #[test]
+    fn macros_stay_in_the_same_kind_of_file() {
+        let d = testdir::TempDir::new("macros");
+        for (k, ext, office) in KINDS {
+            let p = d.join(format!("a.{ext}"));
+            std::fs::write(&p, with_macro(k)).unwrap();
+            let (ooxml, said) = read(&p).unwrap();
+            assert!(said.iter().any(|w| w == odf::macros::NOTICE), "{ext}: {said:?}");
+            let copy = d.join(format!("b.{ext}"));
+            let (b, lost) = for_saving(&copy, &p, ooxml.clone()).unwrap();
+            assert!(lost.is_empty(), "{ext}: {lost:?}");
+            testdir::package::check(ext, &b);
+            // The properties are written after them.
+            let b = ooxml::properties::set_in_odf(b, &Default::default()).unwrap();
+            assert!(ooxml::archive(&b).unwrap().by_name("Basic/Standard/Module1.xml").is_ok());
+            let mut q = Package::from_bytes(b.clone()).unwrap();
+            assert_eq!(q.part("Basic/Standard/Module1.xml").unwrap(), MODULE);
+            assert!(String::from_utf8(q.part("content.xml").unwrap()).unwrap().contains("Standard.Module1.Main?language=Basic&amp;location=document"));
+            // Of what is saved, nothing is remembered: they are looked for in the file.
+            std::fs::write(&copy, &b).unwrap();
+            crate::kept::written(&copy);
+            assert!(for_saving(&copy, &copy, ooxml.clone()).unwrap().1.is_empty());
+            let (b, lost) = for_saving(&d.join(format!("c.{office}")), &copy, ooxml).unwrap();
+            assert_eq!(lost.iter().filter(|w| *w == odf::macros::NOTICE).count(), 1, "{ext}: {lost:?}");
+            assert!(Package::from_bytes(b).unwrap().names().all(|n| !n.contains("basic")));
+        }
+    }
+
+    /// With a password too, however it is encrypted; and it is said if the file is gone.
+    #[test]
+    fn macros_stay_in_a_file_with_a_password() {
+        use encryption::odf::{decrypt, encrypt_with_cost, Scheme};
+        let d = testdir::TempDir::new("macros-password");
+        for scheme in [Scheme::PerEntry, Scheme::WholePackage] {
+            let p = d.join("a.odt");
+            let sealed = |b: &[u8]| encrypt_with_cost(b, "p", scheme, 1000, (1, 64, 1)).unwrap();
+            std::fs::write(&p, sealed(&with_macro(odf::Kind::Text))).unwrap();
+            crate::encrypted::remember(&p, crate::encrypted::Protection::new(encryption::Password::take(&mut "p".to_string()), false));
+            let before = crate::kept::stamp(&p);
+            let (ooxml, said) = read(&p).unwrap();
+            crate::kept::said(&p, before, &said);
+            let (b, lost) = for_saving(&p, &p, ooxml.clone()).unwrap();
+            assert!(lost.is_empty(), "{lost:?}");
+            let back = decrypt(&sealed(&b), "p").unwrap().bytes;
+            assert_eq!(Package::from_bytes(back).unwrap().part("Basic/Standard/Module1.xml").unwrap(), MODULE);
+            std::fs::remove_file(&p).unwrap();
+            let lost = for_saving(&p, &p, ooxml).unwrap().1;
+            assert_eq!(lost, [odf::macros::LOST]);
+            crate::encrypted::forget(&p);
+            crate::kept::forget(&p);
+        }
+    }
+
+    /// LibreOffice, with macros turned off, opens what is saved and still has them.
+    #[test]
+    #[ignore]
+    fn libreoffice_opens_the_macros_saved() {
+        let d = testdir::TempDir::new("macros-lo");
+        for (k, ext, _) in KINDS {
+            let p = d.join(format!("a.{ext}"));
+            std::fs::write(&p, with_macro(k)).unwrap();
+            let saved = d.join(format!("b.{ext}"));
+            std::fs::write(&saved, for_saving(&saved, &p, read(&p).unwrap().0).unwrap().0).unwrap();
+            let profile = d.join("profile");
+            std::fs::create_dir_all(profile.join("user")).unwrap();
+            std::fs::write(profile.join("user/registrymodifications.xcu"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?><oor:items xmlns:oor=\"http://openoffice.org/2001/registry\"><item oor:path=\"/org.openoffice.Office.Common/Security/Scripting\"><prop oor:name=\"DisableMacrosExecution\" oor:op=\"fuse\"><value>true</value></prop></item><item oor:path=\"/org.openoffice.Office.Common/Security/Scripting\"><prop oor:name=\"MacroSecurityLevel\" oor:op=\"fuse\"><value>3</value></prop></item></oor:items>").unwrap();
+            let out = d.join("out");
+            let s = std::process::Command::new("timeout")
+                .args(["120", "soffice", &format!("-env:UserInstallation=file://{}", profile.display()), "--headless", "--convert-to", ext, "--outdir"])
+                .args([&out, &saved])
+                .env_remove("DISPLAY")
+                .env_remove("WAYLAND_DISPLAY")
+                .output()
+                .unwrap();
+            assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
+            let mut q = Package::open(&out.join(format!("b.{ext}"))).unwrap();
+            let m = String::from_utf8(q.part("Basic/Standard/Module1.xml").unwrap()).unwrap();
+            assert!(m.contains("Sub Main") && m.contains("MsgBox"), "{m}");
+            assert!(String::from_utf8(q.part("content.xml").unwrap()).unwrap().contains("Standard.Module1.Main"), "{ext}");
+        }
     }
 }
