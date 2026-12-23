@@ -58,6 +58,7 @@ struct Series<'a> {
     n: &'a Node,
     /// Its group: what it does not say about labels and markers.
     group: &'a Node,
+    unlisted: bool,
 }
 
 /// A column of the local table.
@@ -187,7 +188,12 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     };
     let main = value_axis(first);
     let mut series: Vec<Series> = vec![];
+    // Those the legend leaves out, by their position among all.
+    let gone: std::collections::HashSet<usize> = ch.child("legend").iter().flat_map(|l| l.all_items("legendEntry")).filter(|e| flag(e, "delete").unwrap_or(false)).filter_map(|e| val(e, "idx")?.trim().parse().ok()).collect();
+    let mut before = 0;
     for (k, g) in &groups {
+        let first = before;
+        before += g.all_items("ser").count();
         if k.is_round() != base.is_round() || k.is_xy() != base.is_xy() {
             continue;
         }
@@ -201,7 +207,8 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         };
         for i in 0..of.len() {
             if series.len() < MAX_SERIES {
-                series.push(Series { kind: *k, secondary, n: of[order.get(i).copied().unwrap_or(i)], group: g });
+                let n = order.get(i).copied().unwrap_or(i);
+                series.push(Series { kind: *k, secondary, n: of[n], group: g, unlisted: !k.is_round() && gone.contains(&(first + n)) });
             }
         }
     }
@@ -672,6 +679,10 @@ impl W<'_> {
             let _ = write!(x, " loext:label-string=\"{}\"", escaped(&t));
         }
         let _ = write!(x, " chart:class=\"{}\"{}>", if s.kind == Kind::Ring { "chart:circle" } else { class(s.kind) }, if s.secondary { " chart:attached-axis=\"secondary-y\"" } else { " chart:attached-axis=\"primary-y\"" });
+        if s.unlisted && !(total == 1 && flag(s.group, "varyColors").unwrap_or(false)) {
+            x.pop();
+            *x += " loext:hide-legend=\"true\">";
+        }
         for (d, _) in domains {
             let _ = write!(x, "<chart:domain table:cell-range-address=\"{}\"/>", escaped(&d));
         }

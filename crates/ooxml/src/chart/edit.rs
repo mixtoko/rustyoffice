@@ -78,17 +78,7 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
         return Err(Error::Corrupt("no es un gráfico".into()));
     }
     font::put(&mut m, &mut root, &new.font, theme, SPACE);
-    if old.transparent != new.transparent {
-        let mut sp = root.child("spPr").cloned().unwrap_or_else(|| m.make("<c:spPr/>"));
-        FILLS.iter().for_each(|f| {
-            sp.remove(f);
-        });
-        let f = if new.transparent { "<a:noFill/>".into() } else { w::fill(0xFFFFFF) };
-        let f = m.make(&f);
-        insert(&mut sp, f, SHAPE);
-        root.remove("spPr");
-        insert(&mut root, sp, SPACE);
-    }
+    relook(&mut m, &mut root, &old.area, &new.area, SPACE);
     let c = root.child_mut("chart").ok_or_else(|| Error::Corrupt("no es un gráfico".into()))?;
     if (&old.title, &old.title_ref, old.no_title) != (&new.title, &new.title_ref, new.no_title) {
         retitle(&mut m, c, new.title.as_deref(), new.title_ref.as_deref(), CHART);
@@ -121,9 +111,91 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
     }
     if let Some(area) = c.child_mut("plotArea") {
         plot(&mut m, area, &old, new, theme);
+        relook(&mut m, area, &old.wall, &new.wall, &["extLst"]);
+    }
+    if let Some(l) = c.child_mut("legend") {
+        relist(&mut m, l, &old, new);
     }
     a.root = root;
     Ok(a.write())
+}
+
+/// The background and the border of an area.
+fn relook(m: &mut Maker, e: &mut Elem, old: &Look, new: &Look, order: &[&str]) {
+    if old == new {
+        return;
+    }
+    if e.child("spPr").is_none() {
+        let sp = m.make("<c:spPr/>");
+        // In the plot area it goes after everything but its extensions.
+        match e.children.iter().position(|h| matches!(h, Child::E(x) if x.is("extLst"))).filter(|_| order.len() == 1) {
+            Some(i) => e.children.insert(i, Child::E(sp)),
+            None if order.len() == 1 => e.children.push(Child::E(sp)),
+            None => insert(e, sp, order),
+        }
+    }
+    let sp = have(m, e, "c:spPr", order);
+    match new.fill {
+        f if f == old.fill => {}
+        AxisLine::Automatic => FILLS.iter().for_each(|f| {
+            sp.remove(f);
+        }),
+        AxisLine::None => paint(m, sp, None, SHAPE),
+        AxisLine::Color(c) => paint(m, sp, Some(c), SHAPE),
+    }
+    reline(m, sp, old.line, new.line);
+}
+/// The colour of the line of a shape. Its width, its dashes and its ends stay.
+fn reline(m: &mut Maker, sp: &mut Elem, old: AxisLine, new: AxisLine) {
+    if old == new {
+        return;
+    }
+    if new == AxisLine::Automatic {
+        if let Some(ln) = sp.child_mut("ln") {
+            FILLS.iter().for_each(|f| {
+                ln.remove(f);
+            });
+        }
+        return;
+    }
+    let fresh = sp.child("ln").is_none();
+    let ln = have(m, sp, "a:ln", SHAPE);
+    if fresh {
+        ln.set_attr("w", "9525");
+    }
+    paint(m, ln, if let AxisLine::Color(c) = new { Some(c) } else { None }, LINE);
+}
+/// Which series the legend leaves out. They are named by their position, which may be another one.
+fn relist(m: &mut Maker, l: &mut Elem, old: &Chart, new: &Chart) {
+    let all = |g: &Chart| g.series().map(|s| (s.origin, s.unlisted)).collect::<Vec<_>>();
+    let (was, now) = (all(old), all(new));
+    if old.lists_points() != new.lists_points() {
+        // Its entries were of another thing.
+        l.remove("legendEntry");
+    } else if was == now || new.lists_points() {
+        return;
+    }
+    let number = |e: &Elem| e.child("idx").and_then(|i| i.attr("val")).and_then(|v| v.trim().parse::<usize>().ok());
+    let gone = |e: &Elem| e.child("delete").is_some_and(|d| d.attr("val").is_none_or(|v| v == "1" || v == "true"));
+    let had: Vec<(usize, Elem)> = l.elems().filter(|e| e.is("legendEntry")).filter_map(|e| Some((number(e)?, e.clone()))).collect();
+    l.remove("legendEntry");
+    if new.lists_points() {
+        return;
+    }
+    let trends = |g: &Chart| g.series().map(|s| s.trends.len()).sum::<usize>();
+    // The trend lines go after the series.
+    let after = had.iter().filter(|x| x.0 >= was.len() && trends(old) == trends(new)).map(|x| (x.0 - was.len() + now.len(), x.1.clone()));
+    let own = now.iter().enumerate().filter_map(|(i, (origin, unlisted))| {
+        // The letters of the ones that are seen stay.
+        let e = origin.and_then(|k| had.iter().find(|x| x.0 == k)).map(|x| x.1.clone()).filter(|e| gone(e) == *unlisted);
+        e.or_else(|| unlisted.then(|| m.make(&w::unlisted(i)))).map(|e| (i, e))
+    });
+    for (i, mut e) in own.collect::<Vec<_>>().into_iter().chain(after) {
+        if let Some(x) = e.child_mut("idx") {
+            x.set_attr("val", &i.to_string());
+        }
+        insert(l, e, LEGEND);
+    }
 }
 
 /// Points the chart to its embedded workbook, by the id of the relationship.
@@ -375,22 +447,8 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
         }
     }
     if old.line != new.line {
-        // Its width, its dashes and its ends stay.
-        if new.line == AxisLine::Automatic {
-            if let Some(ln) = e.child_mut("spPr").and_then(|s| s.child_mut("ln")) {
-                FILLS.iter().for_each(|f| {
-                    ln.remove(f);
-                });
-            }
-        } else {
-            let sp = have(m, e, "c:spPr", AXIS);
-            let fresh = sp.child("ln").is_none();
-            let ln = have(m, sp, "a:ln", SHAPE);
-            if fresh {
-                ln.set_attr("w", "9525");
-            }
-            paint(m, ln, if let AxisLine::Color(c) = new.line { Some(c) } else { None }, LINE);
-        }
+        let sp = have(m, e, "c:spPr", AXIS);
+        reline(m, sp, old.line, new.line);
     }
     if old.hidden != new.hidden {
         m.val(e, "delete", Some(if new.hidden { "1" } else { "0" }), AXIS);

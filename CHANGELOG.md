@@ -20,6 +20,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A damaged workbook that calls many sheets to the same large pivot table reads it once: 29 KB took seconds to open and to save.
 - Two documents with the same name sent at once to other windows (an outline as slides, or back) no longer take each other away.
 - In PDF import, a picture of 16 bits with a colour that is not painted is transparent there.
+- **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
+  of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
+  deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings
+  their headers and footers, and a table that is whole inside a selection is deleted with it.
 - A slide show with thousands of effects at once no longer hangs.
 - Changing the notes master (the size, the letters or one text) no longer takes the format off its header and footer.
 - **HTML, plain text and the messages of a mail merge show the automatic dates and the other fields**, that were left out, and the marks
@@ -79,6 +83,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their
   results (the `…` button of the bar).
 - Standard filter: "is empty" and "is not empty".
+- Pivot tables: a double click on a value copies the rows it comes from to a new sheet.
+
+### Charts in every app
+- Colours of the background and the border of a chart and of its data (Elements > More options). Those a file had are drawn: it
+  was always white. Any series can be left out of the legend; what a file leaves out is not shown either.
 
 ## [0.5.1-alpha] - 2026-12-23
 

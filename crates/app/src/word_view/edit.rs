@@ -746,6 +746,8 @@ impl WordView {
 #[cfg(test)]
 mod pending_tests;
 #[cfg(test)]
+mod whole_text_tests;
+#[cfg(test)]
 mod tests {
     use super::*;
 

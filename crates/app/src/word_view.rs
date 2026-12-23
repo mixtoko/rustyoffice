@@ -265,9 +265,10 @@ impl WordView {
             }
             for (a, b) in self.ordered_sel().filter(|_| cells.is_none()).into_iter().chain(self.more().iter().copied()) {
                 if a.page_idx <= i && b.page_idx >= i {
+                    let ours = self.between((a, b));
                     let q0 = if a.page_idx == i { a.txt } else { 0 };
                     let q1 = if b.page_idx == i { b.txt + 1 } else { g.texts.len() };
-                    for q in q0..q1.min(g.texts.len()) {
+                    for q in (q0..q1.min(g.texts.len())).filter(|q| ours(g, *q)) {
                         let t2 = &g.texts[q];
                         let begin = if a.page_idx == i && q == a.txt { a.byte } else { 0 };
                         let end = if b.page_idx == i && q == b.txt { b.byte } else { usize::MAX };
@@ -408,7 +409,17 @@ impl WordView {
     pub fn has_selection(&self) -> bool {
         self.ordered_sel().is_some()
     }
+    /// The whole of the text the cursor is in: the body, or a note, a header or a box.
     pub fn all(&mut self) {
+        self.finish_layout();
+        let ends = self.editing.as_ref().and_then(|e| {
+            let p = self.sel.and_then(|s| self.position(s.1)).map_or_else(|| e.ed.start().p, |s| s.p);
+            e.ed.whole_text(p)
+        });
+        if let Some(s) = ends.and_then(|s| self.pos_of(s.0).zip(self.pos_of(s.1))) {
+            self.sel = Some(s);
+            return;
+        }
         let Some((page_idx, t)) = self.pages.iter().enumerate().rev().find_map(|(i, p)| p.texts.last().map(|t| (i, t))) else { return };
         let end = Pos { page_idx, txt: self.pages[page_idx].texts.len() - 1, byte: t.shape.text.len() };
         self.sel = Some((Pos::default(), end));
@@ -423,8 +434,21 @@ impl WordView {
         }
         self.text_of(a, b)
     }
+    /// Whether a text of a page between the ends of a selection is of it. The headers, footers and
+    /// notes of the pages it goes through are not of a selection of the body.
+    fn between(&self, (a, b): (Pos, Pos)) -> impl Fn(&Page, usize) -> bool + '_ {
+        let ends = self.editing.as_ref().and_then(|e| Some((&e.ed, self.pos_near(a, false)?.p, self.pos_near(b, true)?.p)));
+        move |g, q| {
+            let Some((ed, a, b)) = ends else { return true };
+            // The marker of a list goes with its text.
+            let y = g.texts[q].y;
+            let Some(p) = g.texts[q..].iter().take_while(|t| (t.y - y).abs() < 1.).map(|t| t.source.p).find(|p| *p != 0) else { return true };
+            if ed.same_text(a, b) { ed.same_text(a, p) } else { ed.in_story(a) == ed.in_story(p) }
+        }
+    }
     fn text_of(&self, a: Pos, b: Pos) -> String {
         let mut s = String::new();
+        let ours = self.between((a, b));
         let ends = match self.editor() {
             Some(e) if self.pages[a.page_idx..=b.page_idx].iter().any(|p| !p.tables.is_empty()) => e.cell_ends(),
             _ => Default::default(),
@@ -434,7 +458,7 @@ impl WordView {
         for i in a.page_idx..=b.page_idx {
             for (q, t) in self.pages[i].texts.iter().enumerate() {
                 let (begin, end) = ((a.page_idx == i && q <= a.txt).then_some(a), (b.page_idx == i && q >= b.txt).then_some(b));
-                if begin.is_some_and(|a| q < a.txt) || end.is_some_and(|b| q > b.txt) {
+                if begin.is_some_and(|a| q < a.txt) || end.is_some_and(|b| q > b.txt) || !ours(&self.pages[i], q) {
                     continue;
                 }
                 let x = &t.shape.text;
