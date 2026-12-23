@@ -433,7 +433,7 @@ impl Editor {
         let carries = if h.has_filtered(mark.f0, mark.f1) { Default::default() } else { CellRules::gathered(h, &pieces) };
         let one = h.in_use(first);
         let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
-        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, links, notes: vec![], rules: vec![], carries, apart, under: crate::edit::Under::of(h, mark.f0, mark.f1) })
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, later: None, merged, links, notes: vec![], rules: vec![], carries, apart, under: crate::edit::Under::of(h, mark.f0, mark.f1) })
     }
     /// Removes several spans of rows or columns in one step.
     pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {

@@ -15,6 +15,17 @@ impl Render for Cells {
         (mime == clip::HTML).then(|| self.0.html().into_bytes())
     }
 }
+/// The same of many cells, which are looked for then in the workbook as it was.
+pub(super) struct CellsLater(pub Arc<::spreadsheet::Workbook>, pub usize, pub ::spreadsheet::Range);
+impl Render for CellsLater {
+    fn formats(&self) -> Vec<&'static str> {
+        vec![clip::HTML]
+    }
+    fn render(&self, mime: &str) -> Option<Vec<u8>> {
+        let h = self.0.sheets.get(self.1).filter(|_| mime == clip::HTML)?;
+        Some(::spreadsheet::clip_table::Table::copy(&self.0, h, self.2).html().into_bytes())
+    }
+}
 /// Copied text of a document, as HTML and RTF with its tables.
 pub(super) struct Prose(pub document::edit::Excerpt);
 impl Render for Prose {
