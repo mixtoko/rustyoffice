@@ -372,6 +372,20 @@ fn cell_paragraphs(b: &mut Block, f: &mut dyn FnMut(&mut Paragraph)) {
         Block::Table(t) => t.rows.iter_mut().flat_map(|r| &mut r.cells).flat_map(|c| &mut c.blocks).for_each(|b| cell_paragraphs(b, f)),
     }
 }
+/// Puts in a tree some paragraphs as they were, in the place of the ones there are now.
+fn put_back(t: &mut Elem, old: &[&Elem], new: &[&Elem]) -> bool {
+    let first = new.first().map_or(0, |e| e.id);
+    if let Some(i) = t.children.iter().position(|c| matches!(c, Child::E(e) if e.id == first)) {
+        // One after another, as the cut and the join leave them.
+        let n = new.len();
+        let same = t.children.get(i..i + n).is_some_and(|v| v.iter().zip(new).all(|(c, e)| matches!(c, Child::E(x) if x.id == e.id)));
+        if same {
+            t.children.splice(i..i + n, old.iter().map(|e| Child::E((*e).clone())));
+        }
+        return same;
+    }
+    t.children.iter_mut().any(|c| if let Child::E(e) = c { put_back(e, old, new) } else { false })
+}
 /// What depends on what comes earlier in the document, or affects what comes after.
 fn depends(e: &Elem) -> bool {
     is_note(e) || depends_but_notes(e) || e.elems().any(depends)
@@ -1385,6 +1399,72 @@ impl Editor {
         self.renew_ids(old, new);
         Some(at)
     }
+    /// Like `reread_note` in a header or a footer: only that part is read again. All the pages show
+    /// it, so what changed is told apart from here. Returns whether it could be done.
+    fn reread_story(&mut self, old: &[&Elem], new: &[&Elem]) -> bool {
+        self.story_read(old, new).is_some()
+    }
+    fn story_read(&mut self, old: &[&Elem], new: &[&Elem]) -> Option<()> {
+        let first = new.first()?.id;
+        if old.iter().chain(new).any(|e| depends(e) || !closed(e)) || (*self.groups.get(&first)? as usize) <= self.doc.notes.len() {
+            return None;
+        }
+        let has = |z: &Story| z.as_ref().is_some_and(|z| {
+            let mut here = false;
+            paragraphs(z, &mut |p| here |= p.id == first);
+            here
+        });
+        let current = self.doc.sections.iter().flat_map(|s| s.headers.iter().chain(&s.footers)).find(|z| has(z))?.clone()?;
+        let part = &self.others[self.part_of_id(first)?];
+        let rel = self.q.relationships(&self.part).into_iter().find(|(_, r)| r.target == part.name)?;
+        let kind = rel.1.kind.clone();
+        let now = part.tree.root.to_node();
+        let before = {
+            let mut t = part.tree.root.clone();
+            put_back(&mut t, old, new).then(|| t.to_node())?
+        };
+        let name = part.name.clone();
+        // A body with nothing but the section that shows it.
+        let reference = format!("<w xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><body><sectPr><{kind}Reference r:id=\"{}\"/></sectPr></body></w>", ooxml::tree::escape(&rel.0));
+        let root = self.tree.root.childless();
+        let mut body = root.to_node();
+        body.children = vec![ooxml::xml::Node::read(reference.as_bytes()).ok()?.children.into_iter().next()?];
+        let mut read = |x: ooxml::xml::Node| {
+            let mut parts = self.parts_apart(&root, false)?;
+            parts.insert(name.clone(), x);
+            let d = Document::read_with(&mut self.q, &self.part, &body, &mut self.images, &parts).ok()?;
+            for (k, v) in &mut self.apart {
+                if let Some(x) = parts.remove(k) {
+                    v.1 = x;
+                }
+            }
+            let s = d.sections.into_iter().next()?;
+            let z = s.headers.into_iter().chain(s.footers).flatten().next()?;
+            Some((z, d.has_changes))
+        };
+        // Only valid if reading it alone gives the same as reading it in place.
+        if format!("{:?}", read(before)?.0) != format!("{current:?}") {
+            return None;
+        }
+        let (z, changes) = read(now)?;
+        let numbered = |z: &[Block]| {
+            let mut n = vec![];
+            paragraphs(z, &mut |p| if p.prop.num.is_some() || p.mark.is_some() { n.push(format!("{} {:?} {:?}", p.id, p.prop.num, p.mark)) });
+            n
+        };
+        // The lists of the text may go on from those of here.
+        if numbered(&current) != numbered(&z) {
+            return None;
+        }
+        for x in self.doc.sections.iter_mut().flat_map(|s| s.headers.iter_mut().chain(&mut s.footers)).flatten() {
+            if std::sync::Arc::ptr_eq(x, &current) {
+                *x = z.clone();
+            }
+        }
+        self.doc.has_changes |= changes;
+        self.renew_ids(old, new);
+        Some(())
+    }
     /// Reads only the two halves of a paragraph cut by Enter, if nothing else depends on them.
     /// Reading the whole document again took most of the time of an Enter in a long one.
     fn reread_split(&mut self, old: &Elem, a: &Elem, b: &Elem) -> Option<(usize, usize)> {
@@ -1711,6 +1791,13 @@ impl Editor {
             self.check_reading()?;
             let c = Change::Block(s, b);
             self.change = if self.change == Change::Nothing || self.change == c { c } else { Change::All };
+            return Ok(());
+        }
+        let (old, new) = if let (true, [(a, n)]) = (single, &p.paragraphs[..]) { (vec![a], vec![n]) } else { (old, new) };
+        if self.reread_story(&old, &new) {
+            #[cfg(debug_assertions)]
+            self.check_reading()?;
+            self.change = Change::All;
             return Ok(());
         }
         #[cfg(test)]

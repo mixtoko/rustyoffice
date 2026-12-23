@@ -336,6 +336,47 @@ fn new_header_and_footer() {
     assert_eq!(e.header_text(i.p, true).zones[0], "Pie");
     e.bytes().unwrap();
 }
+/// With each letter in a header all the document was read again.
+#[test]
+fn typing_in_a_header_reads_only_that_part() {
+    let mut e = editor_with(&["<w:p><w:r><w:t>uno</w:t></w:r></w:p>", "<w:p><w:r><w:t>dos</w:t></w:r></w:p>"].concat());
+    let i = e.start();
+    // Two sections that show the same ones.
+    let i = e.section_break((i, i)).unwrap().0;
+    let i = TextPos { p: e.neighbor(i.p, -1).unwrap_or(i.p), i: 0 };
+    e.set_header_text((i, i), false, &header("Informe", "\u{E000}")).unwrap();
+    e.set_header_text((i, i), true, &header("Pie", "")).unwrap();
+    assert_eq!(e.doc.sections.len(), 2);
+    let story = |e: &Editor, s: usize, footer: bool| {
+        let s = &e.doc.sections[s];
+        let mut v = vec![];
+        paragraphs((if footer { &s.footers } else { &s.headers })[0].as_ref().unwrap(), &mut |p| v.push((p.id, p.text())));
+        v
+    };
+    let foot = story(&e, 0, true)[0].0;
+    let s = e.insert_table((TextPos { p: foot, i: 3 }, TextPos { p: foot, i: 3 }), 2, 2).unwrap();
+    let cell = s.1;
+    for at in [TextPos { p: foot, i: 1 }, cell] {
+        let mut s = (at, at);
+        for c in ["a", "b"] {
+            s = e.write(s, c, &[]).unwrap();
+            assert_eq!((e.take_change(), e.reread_alone), (Change::All, true), "{c}");
+        }
+        s = e.split(s).unwrap();
+        assert_eq!((e.take_change(), e.reread_alone), (Change::All, true));
+        s = e.write(s, "c", &[]).unwrap();
+        assert!(e.reread_alone);
+        s = e.delete((TextPos { i: 0, ..s.1 }, s.1)).unwrap();
+        e.delete_forward(s.1, -1, false).unwrap();
+        assert!(e.reread_alone);
+        let v = story(&e, 0, true);
+        assert_eq!(v, story(&e, 1, true));
+        assert!(v.iter().any(|x| x.1.contains("ab")), "{v:?}");
+        // What is saved says the same.
+        let o = Editor::new(e.bytes().unwrap()).unwrap();
+        assert!(story(&o, 1, true).iter().map(|x| &x.1).eq(v.iter().map(|x| &x.1)));
+    }
+}
 #[test]
 fn next_to_a_field_types_outside() {
     let field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> SAVEDATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
