@@ -44,7 +44,7 @@ fn languages(now: u16) -> Vec<(u16, String)> {
 }
 
 fn points(v: f32) -> String {
-    format!("{}", (v * 100.).round() / 100.).replace('.', ",")
+    crate::regional::decimal(format!("{}", (v * 100.).round() / 100.))
 }
 
 impl App {

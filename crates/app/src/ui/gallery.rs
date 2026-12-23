@@ -311,7 +311,7 @@ impl App {
     pub(super) fn paint_template_name(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(Dialog::TemplateName { field, .. }) = &self.common.dialog else { return };
         let field = field.clone();
-        let (w, h) = (480., 196.);
+        let (w, h) = (480f32.min(aw - 8.), 196.);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Guardar como plantilla", t);
         self.label(o, "Nombre", x + 22., y + 69., SIZE, t.text, false);
         self.paint_common_field(o, &field, [x + 96., y + 56., w - 118., 26.], t);

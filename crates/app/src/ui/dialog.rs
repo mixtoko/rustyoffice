@@ -152,6 +152,8 @@ pub(super) enum Control {
     Color { id: u8, color: Option<u32> },
     Button { id: u8, text: String },
     Tabs { id: u8, options: Vec<&'static str>, selected: usize },
+    /// The tabs that take several rows, for lack of room: the first of each.
+    Folded { id: u8, options: Vec<&'static str>, selected: usize, starts: Vec<usize> },
     Preview(Box<Preview>),
     /// A shape of the library, in a square of that side.
     Figure { prst: &'static str, side: f32 },
@@ -772,9 +774,11 @@ impl App {
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
             Control::Paper(s) => s.height,
             Control::Heading(_) => 20.,
+            Control::Checkbox { text, .. } => HEIGHT + text.matches('\n').count() as f32 * LINE,
             Control::Muted(s) => 20. + s.matches('\n').count() as f32 * MUTED_LINE,
             Control::Text(s) => 4. + (1 + s.matches('\n').count()) as f32 * LINE,
             Control::Tabs { .. } => 30.,
+            Control::Folded { starts, .. } => starts.len() as f32 * 28. + 2.,
             Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
@@ -794,7 +798,8 @@ impl App {
     pub(super) fn dialog_box(&mut self, o: &mut Vec<Command>, d: &mut Dialog, mut rows: Vec<Vec<Control>>, aw: f32, ah: f32, t: &Theme) {
         let w = self.fit_rows(&mut rows, d.what.width(), aw - 8.);
         let body: f32 = rows.iter().map(Self::row_height).sum();
-        let around = 46. + if d.note.is_some() { 24. } else { 0. } + 50.;
+        let note = d.note.as_ref().map(|n| crate::lang::message(n).into_owned()).map_or(vec![], |n| self.lines(&n, w - 32., SIZE, 3));
+        let around = 46. + if note.is_empty() { 0. } else { 6. + 18. * note.len() as f32 } + 50.;
         let h = (around + body).min((ah - 8.).max(around + 60.));
         // Fixed top: it does not jump when the page changes.
         let (x, y) = (((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.));
@@ -810,8 +815,8 @@ impl App {
             d.scroll = 0.;
             self.dialog_rows(o, d, rows, x + 16., y + 46., [x, w], t);
         }
-        if let Some(n) = &d.note {
-            self.clipped(o, &crate::lang::message(n), x + 16., y + 46. + room + 10., w - 32., SIZE, self.wrong_color());
+        for (i, l) in note.iter().enumerate() {
+            self.raw_label(o, l, x + 16., y + 46. + room + 10. + i as f32 * 18., SIZE, self.wrong_color(), false);
         }
         // Buttons at the bottom right: the first one is the accept button.
         let yb = y + h - 42.;
@@ -930,10 +935,10 @@ impl App {
             Control::Muted(_) | Control::Text(_) | Control::Sample(_) | Control::Marks(_) => 0.,
             Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } | Control::Key { width, .. } | Control::Dropdown { width, .. } | Control::List { width, .. } => width + 8.,
             Control::Paper(s) => s.width + 8.,
-            Control::Checkbox { text, .. } => self.width(text, SIZE, false) + 36.,
+            Control::Checkbox { text, .. } => text.split('\n').map(|l| self.width(l, SIZE, false)).fold(0., f32::max) + 36.,
             Control::Color { .. } => 72.,
             Control::Button { text, .. } => self.width(text, SIZE, false) + 28.,
-            Control::Tabs { options, .. } => options.iter().map(|s| self.width(s, SIZE, false) + 22.).sum(),
+            Control::Tabs { options, .. } | Control::Folded { options, .. } => options.iter().map(|s| self.width(s, SIZE, false) + 22.).sum(),
             Control::Preview(m) => m.width + 8.,
             Control::Figure { side, .. } => side + 8.,
             Control::Design(_) => super::impress::designs::SAMPLE.0 + 8.,
@@ -949,29 +954,158 @@ impl App {
     /// Width a row needs, without the gap after its last control.
     fn row_width(&mut self, row: &[Control]) -> f32 {
         let all: f32 = row.iter().map(|c| self.advance(c)).sum();
-        all - if matches!(row.last(), None | Some(Control::Column(..) | Control::Tabs { .. } | Control::Muted(_) | Control::Text(_) | Control::Sample(_) | Control::Marks(_))) { 0. } else { 8. }
+        all - if matches!(row.last(), None | Some(Control::Column(..) | Control::Tabs { .. } | Control::Folded { .. } | Control::Muted(_) | Control::Text(_) | Control::Sample(_) | Control::Marks(_))) { 0. } else { 8. }
     }
     /// Makes room for the longest texts, which depend on the language, in dialogs measured in one:
     /// columns of labels, drop-downs and the dialog itself get wider, and long notes take several
     /// lines. Returns the width of the dialog.
-    fn fit_rows(&mut self, rows: &mut [Vec<Control>], w: f32, most: f32) -> f32 {
+    fn fit_rows(&mut self, rows: &mut Vec<Vec<Control>>, w: f32, most: f32) -> f32 {
+        self.line_up(rows, most - 32.);
         let mut wider = HashMap::new();
         self.long_labels(rows, &mut wider);
         self.widen_columns(rows, &wider);
         let need = rows.iter().map(|r| self.row_width(r)).fold(0., f32::max) + 32.;
         let w = w.max(need).min(most).max(200.);
+        // Tabs take the rows they need.
+        for row in rows.iter_mut() {
+            let [Control::Tabs { id, options, selected }] = &mut row[..] else { continue };
+            let (mut starts, mut px) = (vec![0], 0.);
+            for (k, s) in options.iter().enumerate() {
+                let tw = self.width(s, SIZE, false) + 22.;
+                if k > 0 && px + tw > w - 28. {
+                    starts.push(k);
+                    px = 0.;
+                }
+                px += tw;
+            }
+            if starts.len() > 1 {
+                row[0] = Control::Folded { id: *id, options: std::mem::take(options), selected: *selected, starts };
+            }
+        }
         // A sample gives way in a narrow window, and so does a list beside something.
         for row in rows.iter_mut() {
             let over = self.row_width(row) - (w - 32.);
             if let Some(Control::Chart(_, cw, ..)) = row.iter_mut().find(|c| matches!(c, Control::Chart(..))).filter(|_| over > 0.) {
                 *cw = (*cw - over).max(120.);
-            } else if let [Control::List { width, .. }, _, ..] = &mut row[..] {
-                *width -= over.clamp(0., (*width - 140.).max(0.));
+            } else if let [Control::List { width, options, .. }, _, ..] = &mut row[..] {
+                *width -= over.clamp(0., (*width - self.list_least(options)).max(0.));
             }
             self.narrow(row, w - 32.);
         }
+        self.flow(rows, w - 32.);
         self.wrap_notes(rows, w - 32.);
         w
+    }
+    /// The fields of the rows that begin with a name, one under another.
+    fn line_up(&mut self, rows: &mut [Vec<Control>], most: f32) {
+        // One very long name does not push all the others.
+        const LONGEST: f32 = 190.;
+        let mut names = vec![];
+        for (i, row) in rows.iter_mut().enumerate() {
+            match &mut row[..] {
+                [Control::Label(s), Control::TextField { .. } | Control::Combo { .. } | Control::Dropdown { .. } | Control::Color { .. } | Control::Lines { .. }, ..] => {
+                    let w = self.width(&measures::label(s), SIZE, false) + 8.;
+                    if w <= LONGEST {
+                        names.push((i, w));
+                    }
+                }
+                [Control::Column(a, v)] => {
+                    let a = *a;
+                    self.line_up(v, a.max(most));
+                }
+                _ => {}
+            }
+        }
+        let widest = names.iter().map(|n| n.1).fold(0., f32::max);
+        // In a narrow window it is left as it is if it would not fit.
+        if names.len() < 2 || names.iter().any(|(i, w)| self.row_width(&rows[*i]) - w + widest > most) {
+            return;
+        }
+        for (i, _) in names {
+            let name = std::mem::replace(&mut rows[i][0], Control::Heading(""));
+            rows[i][0] = Control::Column(widest, vec![vec![name]]);
+        }
+    }
+    /// The width a list may be left with: that of its texts, unless they are very long.
+    fn list_least(&mut self, options: &[String]) -> f32 {
+        options.iter().take(200).map(|s| self.width(s, SIZE, false) + 28.).fold(140., f32::max).min(280.)
+    }
+    /// That of a row with the room that its note needs.
+    fn whole_width(&mut self, row: &[Control]) -> f32 {
+        let note = match row.last() {
+            Some(Control::Muted(s)) => self.width(s, 13., false).min(140.),
+            _ => 0.,
+        };
+        self.row_width(row) + note
+    }
+    /// A column of names beside one of fields that do not fit: each name with its field, in a row.
+    fn paired(&mut self, rows: Vec<Vec<Control>>, most: f32) -> Vec<Vec<Control>> {
+        let mut out = vec![];
+        for mut row in rows {
+            let apart = match &row[..] {
+                [Control::Column(a, names), Control::Column(_, fields)] => names.len() == fields.len() && names.iter().all(|r| matches!(&r[..], [Control::Label(_)])) && fields.iter().any(|r| a + self.whole_width(r) > most + 0.5),
+                _ => false,
+            };
+            if apart {
+                if let (Some(Control::Column(_, fields)), Some(Control::Column(a, names))) = (row.pop(), row.pop()) {
+                    out.extend(names.into_iter().zip(fields).map(|(n, f)| std::iter::once(Control::Column(a, vec![n])).chain(f).collect::<Vec<_>>()));
+                }
+            } else {
+                out.push(row);
+            }
+        }
+        out
+    }
+    /// A row that is still too wide goes on in others, under its first field if there is room.
+    fn flow(&mut self, rows: &mut Vec<Vec<Control>>, most: f32) {
+        for mut row in self.paired(std::mem::take(rows), most) {
+            if let [Control::Column(a, v)] = &mut row[..] {
+                *a = a.min(most);
+                self.flow(v, most);
+            }
+            if row.len() < 2 || self.whole_width(&row) <= most + 0.5 {
+                rows.push(row);
+                continue;
+            }
+            // What names a field goes with it, and a unit with the field before it.
+            let mut groups: Vec<Vec<Control>> = vec![];
+            let mut named = false;
+            for c in row {
+                let unit = matches!(&c, Control::Label(s) if s.chars().count() < 4);
+                let names = match &c {
+                    Control::Label(_) => !unit,
+                    Control::Column(_, v) => v.iter().all(|r| matches!(&r[..], [Control::Label(_)])),
+                    _ => false,
+                };
+                match groups.last_mut().filter(|_| named || unit) {
+                    Some(g) => g.push(c),
+                    None => groups.push(vec![c]),
+                }
+                named = names;
+            }
+            let indent = match groups.first().and_then(|g| g.first()) {
+                Some(Control::Column(a, _)) if groups[0].len() > 1 => *a,
+                _ => 0.,
+            };
+            let mut line: Vec<Control> = vec![];
+            for mut g in groups {
+                // A note moves nothing, but it needs its room.
+                let wide = self.whole_width(&g);
+                if !line.is_empty() && line.iter().map(|c| self.advance(c)).sum::<f32>() + wide > most + 0.5 {
+                    rows.push(std::mem::take(&mut line));
+                    if indent > 0. && indent + wide <= most {
+                        line.push(Control::Column(indent, vec![]));
+                    }
+                }
+                self.narrow(&mut g, most);
+                if let [Control::Column(a, v)] = &mut g[..] {
+                    *a = a.min(most);
+                    self.flow(v, most);
+                }
+                line.append(&mut g);
+            }
+            rows.push(line);
+        }
     }
     /// Lists and boxes to type in give way, from the last one, when their row is wider than the window.
     fn narrow(&mut self, row: &mut [Control], most: f32) {
@@ -981,7 +1115,12 @@ impl App {
                 return;
             }
             match &mut row[i] {
-                Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } | Control::Dropdown { width, .. } | Control::List { width, .. } => *width -= over.min((*width - 100.).max(0.)),
+                Control::Dropdown { width, options, selected, .. } => {
+                    let least = options.get(*selected).map_or(0., |s| self.width(s, SIZE, false) + 30.).clamp(100., 300.);
+                    *width -= over.min((*width - least).max(0.));
+                }
+                Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } => *width -= over.min((*width - 100.).max(0.)),
+                Control::List { width, options, .. } => *width -= over.min((*width - self.list_least(options)).max(0.)),
                 Control::Column(a, v) => {
                     let to = *a - over;
                     v.iter_mut().for_each(|r| self.narrow(r, to));
@@ -1042,10 +1181,25 @@ impl App {
                         }
                     }
                     Control::Text(s) => *s = self.lines(s, left, SIZE, 12).join("\n"),
+                    Control::Checkbox { text, .. } if n == 1 && next > left + 8. => {
+                        let s = crate::lang::tr(text).to_string();
+                        // Those that depend on another one begin further in.
+                        let inner = s.trim_start();
+                        let indent = &s[..s.len() - inner.len()];
+                        let room = left - 28. - self.raw_width(indent, SIZE, false);
+                        *text = self.lines(inner, room, SIZE, 4).iter().map(|l| format!("{indent}{l}")).collect::<Vec<_>>().join("\n");
+                    }
                     Control::Column(a, v) => self.wrap_notes(v, if i + 1 < n { *a - 8. } else { left }),
                     _ => {}
                 }
                 left -= next;
+            }
+            // A name longer than the window.
+            if let [Control::Label(s)] = &row[..] {
+                if self.width(&measures::label(s), SIZE, false) > w + 0.5 {
+                    let s = self.lines(crate::lang::tr(&measures::label(s)), w, SIZE, 4).join("\n");
+                    row[0] = Control::Text(s);
+                }
             }
         }
     }
@@ -1069,6 +1223,35 @@ impl App {
             yy += hf;
         }
         yy
+    }
+    /// Tabs, with the first of each of their rows.
+    fn paint_pages(&mut self, o: &mut Vec<Command>, d: &mut Dialog, (id, options, selected, starts): (u8, Vec<&'static str>, usize, Vec<usize>), [xx, yy]: [f32; 2], [x, w]: [f32; 2], t: &Theme) -> f32 {
+        let n = options.len();
+        let (mut px, mut y, mut end) = (xx, yy, xx);
+        for (k, s) in options.iter().enumerate() {
+            if k > 0 && starts.contains(&k) {
+                (px, y) = (xx, y + 28.);
+            }
+            let tw = self.width(s, SIZE, false) + 22.;
+            let c = [px, y, tw, 28.];
+            if k == selected {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                o.push(Command::Rect { x: c[0], y: c[1] + c[3] - 2., w: c[2], h: 2., color: t.accent });
+            } else if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            self.label(o, s, px + 11., y + 14., SIZE, t.text, false);
+            self.areas.push((c, Action::Dialog(Act::Choose(id, k as u16))));
+            px += tw;
+            end = end.max(px);
+        }
+        let h = y + 28. - yy;
+        o.push(Command::Rect { x: x + 12., y: yy + h + 1., w: w - 24., h: 1. / self.e, color: t.line });
+        if d.focus == id {
+            o.extend(render::frame(xx - 2., yy, end - xx + 4., h, 1., t.accent));
+        }
+        d.order.push((id, Kind::Tabs, selected, n));
+        end - xx
     }
     /// Draws one control and returns how far it advances to the right.
     fn control(&mut self, o: &mut Vec<Command>, d: &mut Dialog, c: Control, xx: f32, yy: f32, [x, w]: [f32; 2], t: &Theme) -> f32 {
@@ -1160,9 +1343,12 @@ impl App {
                 width + 8.
             }
             Control::Checkbox { id, text, on } => {
-                let q = [xx, yy + (ch - 14.) / 2., 14., 14.];
+                let q = [xx, yy + (HEIGHT - 14.) / 2., 14., 14.];
                 self.paint_check(o, q, on, t);
-                let tw = self.label(o, &text, xx + 22., yy + ch / 2., SIZE, t.text, false);
+                let tw = match text.split_once('\n') {
+                    None => self.label(o, &text, xx + 22., yy + ch / 2., SIZE, t.text, false),
+                    Some(_) => text.split('\n').enumerate().map(|(i, l)| self.raw_label(o, l, xx + 22., yy + HEIGHT / 2. + i as f32 * LINE, SIZE, t.text, false)).fold(0., f32::max),
+                };
                 let c = [xx - 3., yy + 2., tw + 28., ch - 4.];
                 if d.focus == id {
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
@@ -1253,29 +1439,8 @@ impl App {
                 d.bboxes.insert(id, c);
                 bw + 8.
             }
-            Control::Tabs { id, options, selected } => {
-                let n = options.len();
-                let mut px = xx;
-                for (k, s) in options.iter().enumerate() {
-                    let tw = self.width(s, SIZE, false) + 22.;
-                    let c = [px, yy, tw, ch - 2.];
-                    if k == selected {
-                        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-                        o.push(Command::Rect { x: c[0], y: c[1] + c[3] - 2., w: c[2], h: 2., color: t.accent });
-                    } else if inside(c, self.mouse.0, self.mouse.1) {
-                        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
-                    }
-                    self.label(o, s, px + 11., yy + c[3] / 2., SIZE, t.text, false);
-                    self.areas.push((c, Action::Dialog(Act::Choose(id, k as u16))));
-                    px += tw;
-                }
-                o.push(Command::Rect { x: x + 12., y: yy + ch - 1., w: w - 24., h: 1. / self.e, color: t.line });
-                if d.focus == id {
-                    o.extend(render::frame(xx - 2., yy, px - xx + 4., ch - 2., 1., t.accent));
-                }
-                d.order.push((id, Kind::Tabs, selected, n));
-                px - xx
-            }
+            Control::Tabs { id, options, selected } => self.paint_pages(o, d, (id, options, selected, vec![0]), [xx, yy], [x, w], t),
+            Control::Folded { id, options, selected, starts } => self.paint_pages(o, d, (id, options, selected, starts), [xx, yy], [x, w], t),
             Control::Sample(l) => {
                 self.paint_letters(o, [xx, yy, w - 32., ch], &l, t);
                 w - 24.

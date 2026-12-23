@@ -486,9 +486,12 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
     }
     num.push_str("</w:numbering>");
     let body = if d.body.is_empty() || d.body.ends_with("</w:tbl>") { "<w:p/>" } else { "" };
+    let paper = ooxml::paper::usual_twips();
     let document = format!(
-        "{X}<w:document xmlns:w=\"{WML}\" xmlns:r=\"{REL}\"><w:body>{}{body}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
-        d.body
+        "{X}<w:document xmlns:w=\"{WML}\" xmlns:r=\"{REL}\"><w:body>{}{body}<w:sectPr><w:pgSz w:w=\"{}\" w:h=\"{}\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
+        d.body,
+        paper.0,
+        paper.1,
     );
     let mut q = Package::new(&[]);
     let types = format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{T}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{T}.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{T}.numbering+xml\"/></Types>");

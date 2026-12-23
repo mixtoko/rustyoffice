@@ -679,7 +679,7 @@ impl App {
             return;
         };
         self.label(o, "No está en el diccionario:", x + 12., y + 44., 13., t.muted, false);
-        self.clipped(o, &format!("«{w}»"), x + 12., y + 64., WIDTH - 24., SIZE + 1., TEXT_RED);
+        self.clipped(o, &format!("«{w}»"), x + 12., y + 64., WIDTH - 24., SIZE + 1., self.wrong_color());
         self.label(o, "Sugerencias:", x + 12., y + 88., 13., t.muted, false);
         let mut yy = y + 98.;
         match &sugg {
@@ -750,7 +750,6 @@ const NOTES: usize = 1 << 40;
 
 const LOADING_MSG: &str = "Cargando el diccionario…";
 const FINISHED: &str = "No quedan palabras por revisar.";
-const TEXT_RED: u32 = 0xC42B1C;
 
 #[cfg(test)]
 mod tests {

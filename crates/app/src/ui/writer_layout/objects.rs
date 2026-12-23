@@ -486,7 +486,7 @@ impl App {
             }
             Am::Border => {
                 let (g, c) = i.border.map_or((0.75, None), |b| (b.0, Some(b.1)));
-                let d = Dialog::new(if i.shape { "Contorno" } else { "Borde" }, Target::Border(id), vec![("Color", pick_color(c)), ("Grosor (pt)", Value::Text(TextField::new(&format!("{g}").replace('.', ","))))], tab);
+                let d = Dialog::new(if i.shape { "Contorno" } else { "Borde" }, Target::Border(id), vec![("Color", pick_color(c)), ("Grosor (pt)", Value::Text(TextField::new(&crate::regional::decimal(format!("{g}")))))], tab);
                 self.open_layout_dialog(d);
             }
             Am::Fill => {

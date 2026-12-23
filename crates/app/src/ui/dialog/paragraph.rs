@@ -66,7 +66,7 @@ fn read_measure(s: &str, u: Units) -> Option<f32> {
     measures::read_in(s, u).filter(|v| v.abs() <= 1500.)
 }
 fn points(v: f32) -> String {
-    format!("{}", (v * 100.).round() / 100.).replace('.', ",")
+    crate::regional::decimal(format!("{}", (v * 100.).round() / 100.))
 }
 fn read_points(s: &str) -> Option<f32> {
     number(s.trim().trim_end_matches("pt")).map(|v| v as f32)

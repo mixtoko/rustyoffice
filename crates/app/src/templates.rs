@@ -364,7 +364,7 @@ fn docx(body: &str, font: &str, size: f32, language: &str) -> Package {
 
 /// Width and height of the paper of the country, in twentieths of a point.
 fn page() -> (u32, u32) {
-    if texts::letter_paper() { (12240, 15840) } else { (11906, 16838) }
+    ooxml::paper::usual_twips()
 }
 
 /// Paragraph with a style (or without one), properties and a text with its run properties.
@@ -530,7 +530,7 @@ impl Sheet {
             }
             None => String::new(),
         };
-        let page = format!("<pageSetup paperSize=\"{}\" {}/>", if texts::letter_paper() { 1 } else { 9 }, if self.horizontal { "orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"" } else { "orientation=\"portrait\"" });
+        let page = format!("<pageSetup paperSize=\"{}\" {}/>", if ooxml::paper::is_letter() { 1 } else { 9 }, if self.horizontal { "orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"" } else { "orientation=\"portrait\"" });
         let fitting = if self.horizontal { "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>" } else { "" };
         format!("{X}<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\">{fitting}<sheetViews><sheetView{grid_attr} workbookViewId=\"0\">{panel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>{cols}{s}{comb}<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>{page}</worksheet>")
     }
@@ -584,7 +584,7 @@ fn xlsx(h: &Sheet, font: &str, size: f32) -> Package {
         xf(0, 1, 0, 0, "horizontal=\"right\""),
         xf(0, 4, 0, 0, ""),
         xf(0, 1, 3, 1, ""),
-        xf(if texts::letter_paper() { 10 } else { 9 }, 0, 0, 1, ""),
+        xf(if ooxml::paper::is_letter() { 10 } else { 9 }, 0, 0, 1, ""),
     ];
     let code = |n: u32, c: &str| format!("<numFmt numFmtId=\"{n}\" formatCode=\"{}\"/>", xml_escape(c));
     let formats = [code(164, texts::currency()), code(165, ooxml::regional::current().short_date), code(166, texts::time())].concat();

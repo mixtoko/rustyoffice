@@ -164,7 +164,7 @@ impl App {
             p.from = p.from.min(p.at).max((p.at + 1).saturating_sub(fit)).min(p.rows.len().saturating_sub(fit));
         }
         let own = |o| Action::Shared(Cmd::Recent(o));
-        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.3 });
+        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.12 });
         self.areas.push(([0., 0., aw, ah], own(Op::Nothing)));
         let w = 760f32.min(aw - 8.);
         let list = if w > 560. { w - PREVIEW - 44. } else { w - 32. };

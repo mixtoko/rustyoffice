@@ -7,7 +7,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Changed
 - **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
   that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal
-  seek, equations...) are now like the rest, and fit in narrow windows.
+  seek, equations...) are now like the rest.
+- **Every dialog fits in a window of 420 pixels**: tabs, fields and buttons go on in another line, and long paths in messages too.
+- **New documents, sheets and drawings are on Letter paper where the country uses it** (that of the regional settings, or of the system if none is chosen: United States, Canada, Mexico, Colombia...), and
+  so are sheets that say no paper, notes and handouts. Dialogs show decimals with the sign of the regional settings, and take both;
+  lengths are in inches for the United States unless another unit is chosen.
 
 ## [0.5.1-alpha] - 2026-12-23
 

@@ -36,6 +36,10 @@ pub enum Units {
 }
 #[allow(dead_code)] // API for rulers and page setup.
 impl Units {
+    /// What a country measures paper with.
+    pub fn of(r: ooxml::regional::Regional) -> Units {
+        if r == ooxml::regional::Regional::EnUs { Units::Inches } else { Units::Cm }
+    }
     pub const ALL: [Units; 4] = [Units::Cm, Units::Mm, Units::Inches, Units::Points];
     /// Typographic points per unit.
     pub fn points(self) -> f32 {
@@ -163,8 +167,7 @@ impl Settings {
         match self.value("unidades") {
             Some("pulgadas" | "in") => Units::Inches,
             Some(v) => Units::ALL.into_iter().find(|u| u.key() == v).unwrap_or(Units::Cm),
-            None if system_language() == "en-US" => Units::Inches,
-            None => Units::Cm,
+            None => Units::of(crate::regional::decide(self)),
         }
     }
     pub fn font(&self) -> String {

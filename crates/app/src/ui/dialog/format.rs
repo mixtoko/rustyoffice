@@ -377,7 +377,7 @@ impl App {
             (CODE, local(&code0)),
             (INDENT, est.indent.to_string()),
             (ROTATION, rotation.to_string()),
-            (SIZE, format!("{}", fu.size).replace('.', ",")),
+            (SIZE, crate::regional::decimal(format!("{}", fu.size))),
             (FONT, fu.name.clone()),
         ];
         let stroke = v.sides.iter().flatten().next().map_or(0, |x| STROKES.iter().position(|t| t.1 == x.0).unwrap_or(0));
