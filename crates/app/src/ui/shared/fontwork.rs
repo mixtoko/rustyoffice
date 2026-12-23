@@ -114,12 +114,12 @@ impl App {
         // Along a path the letters are outside of the box: they would be cut in the first rows.
         let out = if matches!(s.preset, "textArchUp" | "textCircle" | "textButton") { px(shape.size) } else { 0. };
         let (x, y) = (x + if s.preset == "textArchUp" { 0. } else { out }, y + out);
-        self.dialog_edit(|e, v| {
-            let n = e.insert_shape(&mut v.workbook, i, [x, y, px(w), px(high)], &shape)?;
+        let n = self.dialog_edit(|e, v| e.insert_shape(&mut v.workbook, i, [x, y, px(w), px(high)], &shape))?;
+        if let Some(v) = self.sheet_view() {
             v.reveal_object(n);
             v.selected = Some(n);
-            Ok(())
-        })
+        }
+        Ok(())
     }
     /// In a text document: a WordArt next to the cursor.
     fn word_fontwork(&mut self, s: &render::fontwork::Style, text: &str) -> Result<(), String> {
