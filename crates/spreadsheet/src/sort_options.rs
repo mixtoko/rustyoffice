@@ -2,7 +2,7 @@
 //! `item 10`), a custom order (weekdays, months) and left to right (sorting columns).
 use ooxml::light_sort::LightSort;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
-use crate::eval::{compare, cell_value, Value};
+use crate::eval::{cell_value, compare, compare_numbers, compare_texts, Value};
 use crate::{functions, Color, Range, Workbook, MAX_COLS, MAX_ROWS};
 use std::cmp::Ordering;
 
@@ -54,7 +54,7 @@ fn chunks(s: &str) -> Vec<(bool, &str)> {
     v
 }
 
-fn text_cmp(a: &str, b: &str, o: &SortOptions) -> Ordering {
+fn text_cmp((va, a): (&Value, &str), (vb, b): (&Value, &str), o: &SortOptions) -> Ordering {
     let plain = |x: &str, y: &str| compare(&Value::Txt(x.into()), &Value::Txt(y.into())).unwrap_or(Ordering::Equal);
     let mut r = if o.natural {
         let (x, y) = (chunks(a), chunks(b));
@@ -73,7 +73,7 @@ fn text_cmp(a: &str, b: &str, o: &SortOptions) -> Ordering {
         }
         r.then_with(|| x.len().cmp(&y.len()))
     } else {
-        plain(a, b)
+        compare(va, vb).unwrap_or(Ordering::Equal)
     };
     if r == Ordering::Equal && o.case_sensitive {
         // As in LibreOffice: «a» before «A».
@@ -101,7 +101,7 @@ pub fn compare_with(a: &Value, b: &Value, o: &SortOptions) -> Ordering {
                     _ => {}
                 }
             }
-            text_cmp(x, y, o)
+            text_cmp((a, x), (b, y), o)
         }
         (x, y) => compare(x, y).unwrap_or(Equal),
     }
@@ -136,18 +136,34 @@ fn order(l: &Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: &S
             By::Letters(color) => Value::Num((l.shown_color(h, f, c, false) != color) as u8 as f64),
         }
     };
-    let mut lines: Vec<(u32, Vec<Value>)> = places.iter().map(|&x| (x, keys.iter().map(|k| value(x, k)).collect())).collect();
-    lines.light_sort_by(|a, b| {
-        for (k, key) in keys.iter().enumerate() {
-            let c = compare_with(&a.1[k], &b.1[k], o);
-            // Empty ones go last in descending order too.
-            let empty = matches!(a.1[k], Value::Empty) || matches!(b.1[k], Value::Empty);
-            let c = if key.descending && !empty { c.reverse() } else { c };
-            if c != Ordering::Equal {
-                return c;
+    let Some((first, rest)) = keys.split_first() else { return Ok(Order { r, lines: places.clone(), places }) };
+    // The first key goes with its line, and the others, that are looked at only when it is the same, apart.
+    let others: Vec<Value> = places.iter().flat_map(|&x| rest.iter().map(move |k| (x, k))).map(|(x, k)| value(x, k)).collect();
+    let mut lines: Vec<(u32, u32, Value)> = places.iter().zip(0..).map(|(&x, n)| (x, n, value(x, first))).collect();
+    let plain = !o.natural && !o.case_sensitive && o.custom.is_none();
+    let by = |k: &SortKey, a: &Value, b: &Value| {
+        // Two numbers or two texts, that are nearly all, go straight.
+        let c = match (a, b) {
+            (Value::Num(x), Value::Num(y)) => compare_numbers(*x, *y).unwrap_or(Ordering::Equal),
+            (Value::Txt(x), Value::Txt(y)) if plain => compare_texts(x, y),
+            _ => {
+                let c = compare_with(a, b, o);
+                // Empty ones go last in descending order too.
+                return if k.descending && !matches!(a, Value::Empty) && !matches!(b, Value::Empty) { c.reverse() } else { c };
             }
+        };
+        if k.descending { c.reverse() } else { c }
+    };
+    lines.light_sort_by(|a, b| {
+        let mut c = by(first, &a.2, &b.2);
+        for (k, key) in rest.iter().enumerate() {
+            if c != Ordering::Equal {
+                break;
+            }
+            let at = |n: u32| &others[n as usize * rest.len() + k];
+            c = by(key, at(a.1), at(b.1));
         }
-        Ordering::Equal
+        c
     });
     Ok(Order { r, places, lines: lines.into_iter().map(|x| x.0).collect() })
 }
