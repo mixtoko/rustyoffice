@@ -4629,6 +4629,9 @@ El orden nuevo no queda en el registro de cambios.	Ordena berria ez da aldaketen
 Encabezado y pie	Goiburua eta oina
 Encuadernación	Koadernaketa
 Márgenes	Marjinak
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	Kopiatutakoa ez da orrian sartzen: zati bat bakarrik itsatsi da
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	Zerrendak {} balio ditu eta lehen {} ikusten dira: besteak gelaxkan idatz daitezke
+La de cada hoja	Orri bakoitzarena
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOfficek irekita dauka fitxategi hau ({}): bitartean ez da automatikoki gordetzen
 No se ha guardado: elige otra vez la contraseña	Ez da gorde: aukeratu berriro pasahitza
 «{}» no guardará todo lo que tiene el documento	«{}» fitxategiak ez du dokumentuak duen guztia gordeko

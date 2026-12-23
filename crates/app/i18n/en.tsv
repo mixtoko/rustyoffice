@@ -4694,6 +4694,9 @@ El orden nuevo no queda en el registro de cambios.	The new order is not recorded
 Encabezado y pie	Header and footer
 Encuadernación	Binding
 Márgenes	Margins
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	What was copied does not fit in the sheet: only part of it has been pasted
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	The list has {} values and the first {} are shown: the others can be typed in the cell
+La de cada hoja	The one of each sheet
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice has this file open ({}): meanwhile it is not saved automatically
 No se ha guardado: elige otra vez la contraseña	Not saved: choose the password again
 «{}» no guardará todo lo que tiene el documento	“{}” will not keep everything the document has

@@ -435,6 +435,7 @@ impl App {
             self.password_failure_dismissed(id);
             self.forget_lighter();
             self.let_object_go();
+            self.shared.files.object = None;
             return None;
         };
         match purpose {

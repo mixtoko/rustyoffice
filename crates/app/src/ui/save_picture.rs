@@ -106,6 +106,20 @@ mod tests {
             std::fs::remove_file(&to).unwrap();
         }
     }
+    /// What is not saved in the end does not take the place of what is saved next.
+    #[test]
+    fn what_was_cancelled_is_forgotten() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.wait();
+        b.app.make(Action::Dialog(dialog::Act::Open(dialog::Open::NewChart)));
+        b.app.dialog_action(dialog::Act::Accept);
+        b.paint();
+        let Some(WindowCommand::SaveAs { id, purpose, .. }) = b.app.make(Action::Shared(Cmd::File(Op::SaveObject))) else { panic!() };
+        assert!(b.app.shared.files.object.is_some());
+        b.app.handle_event(purpose.answer(id, None));
+        assert!(b.app.shared.files.object.is_none());
+    }
     #[test]
     fn charts_are_saved_as_they_are_seen() {
         let d = testdir::TempDir::new("save-chart");

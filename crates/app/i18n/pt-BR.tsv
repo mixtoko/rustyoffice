@@ -1464,6 +1464,9 @@ Raya y punto inclinados	Traço e ponto inclinados
 Celdas enteras	Células inteiras
 En las fórmulas	Nas fórmulas
 Celdas enteras o en las fórmulas	Células inteiras ou nas fórmulas
+Lo copiado no cabe en la hoja: se ha pegado solo una parte	O que foi copiado não cabe na planilha: só uma parte foi colada
+La lista tiene {} valores y se ven los {} primeros: los demás se pueden escribir en la celda	A lista tem {} valores e os primeiros {} são exibidos: os outros podem ser digitados na célula
+La de cada hoja	A de cada planilha
 Ver las filas de este valor	Ver as linhas deste valor
 Fondo de los datos	Fundo dos dados
 Mostrar en la leyenda	Mostrar na legenda

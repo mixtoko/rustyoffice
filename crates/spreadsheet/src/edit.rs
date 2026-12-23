@@ -130,6 +130,11 @@ pub struct Editor {
     /// Which charts may no longer say what their cells do.
     pub(crate) stale: crate::chart_caches::Stale,
     pub(crate) computing: bool,
+    /// Parts of the sheets whose cells have to be read again: the workbook does not have them as
+    /// they are in the package.
+    pub(crate) unknown: std::collections::BTreeSet<String>,
+    /// Part of a sheet, and that of another just made with the same cells.
+    pub(crate) copied: Option<(String, String)>,
 }
 
 /// The cells that no longer have what they had.
@@ -198,7 +203,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), stale: Default::default(), computing: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), stale: Default::default(), computing: false, unknown: Default::default(), copied: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -293,6 +298,8 @@ impl Editor {
         self.styles = e.styles;
         self.late = e.late;
         self.fresh = e.fresh;
+        self.unknown.clear();
+        self.copied = None;
         // The tables may have been written to parts that are now what they were.
         self.tables_dirty = true;
         self.books_dirty = true;
@@ -592,7 +599,9 @@ impl Editor {
                         (Some(Cell { datum, col: c as u16, style, kind, formula: x.formula.is_some() }), x.formula.map(|t| Formula::Own(t.into())))
                     }
                 };
-                let cell = cell.or((style != 0).then_some(Cell { datum: 0, col: c as u16, style, kind: Kind::Blank, formula: false })).filter(|k| k.kind != Kind::Blank || k.style != 0 || k.formula);
+                // One without a style where its row or its column has one is not like one that is not there.
+                let seen = style != 0 || h.style_without(f, c) != 0;
+                let cell = cell.or(seen.then_some(Cell { datum: 0, col: c as u16, style, kind: Kind::Blank, formula: false })).filter(|k| k.kind != Kind::Blank || seen || k.formula);
                 *self.k[i].cells.entry((f, c)).or_default() |= q;
                 photos.push(snapshot);
                 new_items.push((f, c, cell, formula));
@@ -1463,7 +1472,7 @@ impl Editor {
             if self.k[i].empty() {
                 continue;
             }
-            if !l.sheets[i].arrays.is_empty() {
+            if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
                 self.mark_fresh(i, &l.sheets[i]);
                 if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
                     self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
@@ -1629,9 +1638,11 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
     }
     for (x, y) in a.sheets.iter().zip(&b.sheets) {
         let all = Range { f0: 0, c0: 0, f1: MAX_ROWS, c1: MAX_COLS };
-        let useful = |c: &&Cell| c.kind != Kind::Blank || c.style != 0 || c.formula;
-        let mut p = x.in_range(all).filter(|c| useful(&c.1));
-        let mut q = y.in_range(all).filter(|c| useful(&c.1));
+        // What an array fills has no result if its formula has none, and that one is tried again.
+        let unknown = |f: u32, c: &Cell| !x.arrays.is_empty() && !c.formula && [x, y].iter().any(|h| h.arrays.covering(f, c.col as u32).is_some_and(|a| h.no_value.contains(&a.anchor())));
+        let useful = |(f, c): &(u32, &Cell)| (c.kind != Kind::Blank || c.style != 0 || c.formula) && !unknown(*f, c);
+        let mut p = x.in_range(all).filter(useful);
+        let mut q = y.in_range(all).filter(useful);
         loop {
             let (m, n) = (p.next(), q.next());
             let same = match (&m, &n) {

@@ -15,6 +15,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- RustyCalc: a sum over several sheets (`Jan:Dec!A1:A9`) is computed again when rows or columns come or go in one of them.
+- Formulas whose range grows or shrinks with the rows or columns that are inserted or removed, or that lose a cell, show their new
+  result even if what came or went was blank: `INDEX`, or a sum with a cell that no longer exists, kept the old one.
+- A cell without a format in a column or a row that has one stays without it, and such a sheet can be saved after sorting it.
+- Broken files that repeat a cell, or with an array that has no result, can be saved after changing them, and a sheet whose name has
+  characters that are not allowed can be copied: RustyCalc hung.
+- Printing the whole workbook says that each sheet has its own scale instead of showing that of the first one.
+- `SUMPRODUCT`, `INDEX`, `VLOOKUP`, `COUNTIF` and the like over several sheets (`Jan:Dec!A1:A9`) are an error, as in LibreOffice.
 - After inserting a caption the cursor is at its end: what was typed went before its label.
 - **Slides made with PowerPoint's Designer are seen with their background**: the shape it puts over the whole slide, filled with the
   background, was painted with the colour of its style. The same when saving them as ODP.
@@ -29,6 +37,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The text that LibreOffice writes in the shapes of an RTF is read.
 - What a format does not keep is asked about before writing the file, also when it is added later, once for each thing.
 - Deleting a comment takes with it what Word says of it in other parts of the file, and its author if nothing else is theirs.
+
+### Changed
+- **Inserting and removing rows and columns in big sheets is three to four times faster**, and renaming, moving and copying a sheet,
+  five to eight, also with filters, tables, conditional formats, notes and charts.
 
 ## [0.5.2-alpha] - 2026-12-23
 
