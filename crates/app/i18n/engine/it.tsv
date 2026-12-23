@@ -229,6 +229,7 @@ Se omitió el formato de algunas filas vacías.	È stata omessa la formattazione
 Las formas y dibujos de LibreOffice no se ven.	Le forme e i disegni di LibreOffice non vengono mostrati.
 Algún gráfico es de un tipo que no se puede mostrar.	Un grafico è di un tipo che non può essere mostrato.
 Hay demasiados gráficos: faltan algunos.	Ci sono troppi grafici: alcuni mancano.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Un filtro ha troppe condizioni: sono state rimosse e le righe restano com'erano.
 Las imágenes incrustadas en un ODS plano no se ven.	Le immagini incorporate in un ODS flat non vengono mostrate.
 Algún rango con nombre no se pudo traducir.	Un intervallo con nome non è stato convertito.
 Falta alguna imagen dentro del archivo.	Nel file manca un'immagine.
@@ -1168,8 +1169,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Il testo che circonda il numero delle note è troppo lungo o ha cifre accanto: non viene letto.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Ci sono troppi oggetti sopra le celle: ne mancano alcuni.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Ci sono troppi oggetti sopra le celle: riaprendo l'ODS ne mancheranno alcuni.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Un carattere contenuto nel documento è compresso in un modo che non viene letto: non viene salvato con esso.
+Son demasiadas condiciones	Troppe condizioni
 Hay texto eliminado que no se ha podido leer.	C'è del testo eliminato che non è stato possibile leggere.
 Una sección con columnas se queda en una sola columna.	Una sezione con colonne resta con una sola colonna.
+ahí ya empieza una sección	lì inizia già una sezione
+aquí no hay ninguna sección	qui non c’è nessuna sezione
+no hay ninguna diapositiva	non c’è nessuna diapositiva
 hay partes del archivo que no se conocen y se pierden	alcune parti del file non sono riconosciute e vanno perse
 la protección del documento se pierde	la protezione del documento va persa
 las formas agrupadas quedan sueltas	le forme raggruppate vengono separate

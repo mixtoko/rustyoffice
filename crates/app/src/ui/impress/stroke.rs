@@ -643,8 +643,9 @@ impl App {
                         _ => return Ok(()),
                     };
                     v.sel = vec![id];
+                    let step = e.last_step();
                     if text {
-                        v.extra.fresh = Some((i, id));
+                        v.extra.fresh = Some((i, id, step));
                         v.text = Some(InText { shape: id, body: 0, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], x: None });
                     }
                     Ok(())

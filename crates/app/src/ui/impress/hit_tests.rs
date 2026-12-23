@@ -242,10 +242,20 @@ fn a_text_box_left_empty_goes_away() {
         drag(b, (100., 100.), (300., 140.), NONE);
         assert!(v(b).text.is_some());
     };
+    let steps = |b: &mut Bench| v(b).editor.as_ref().unwrap().undo_steps();
+    let was = steps(&mut b);
     draw(&mut b);
     b.key(Key::Esc, false);
     b.paint();
     assert!(v(&mut b).shapes().is_empty());
+    assert_eq!(steps(&mut b), was, "nothing to undo");
+    // Nor if something was written and erased.
+    draw(&mut b);
+    b.app.key(Key::Char('a'), NONE, Some("a"));
+    b.key(Key::Backspace, false);
+    b.key(Key::Esc, false);
+    b.paint();
+    assert_eq!((v(&mut b).shapes().len(), steps(&mut b)), (0, was));
     draw(&mut b);
     click(&mut b, (500., 300.), NONE);
     assert!(v(&mut b).shapes().is_empty());
@@ -263,7 +273,7 @@ fn an_empty_text_of_another_page_stays() {
     let there = v(&mut b).editor.as_mut().unwrap().insert_text_box(0, [100., 100., 200., 40.]).unwrap();
     v(&mut b).editor.as_mut().unwrap().duplicate(0).unwrap();
     b.paint();
-    v(&mut b).extra.fresh = Some((0, there));
+    v(&mut b).extra.fresh = Some((0, there, None));
     v(&mut b).go_to(1).unwrap();
     b.paint();
     assert!(v(&mut b).shape(there).is_some(), "the copy has the same numbers");

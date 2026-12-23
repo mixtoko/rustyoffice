@@ -502,14 +502,15 @@ fn some_ref(t: &str, own: bool, sheet: &str, is: &dyn Fn(Range) -> bool) -> Opti
     }
     (!unsure).then_some(false)
 }
+/// Whether the result of a formula may depend on where the cells are.
+pub(crate) fn looks(t: &str) -> bool {
+    const WORDS: [&str; 8] = ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"];
+    let b = t.as_bytes();
+    (0..b.len()).any(|i| matches!(b[i] | 32, b'r' | b'c' | b'o' | b'i' | b'a') && WORDS.iter().any(|w| b.get(i..i + w.len()).is_some_and(|x| x.eq_ignore_ascii_case(w.as_bytes()))))
+}
 /// Formulas whose result depends on where the cells are, or that will read more cells than they did, or
 /// fewer, after `op` on sheet `i`.
 pub(crate) fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
-    const WORDS: [&str; 8] = ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"];
-    let looks = |t: &str| {
-        let b = t.as_bytes();
-        (0..b.len()).any(|i| matches!(b[i] | 32, b'r' | b'c' | b'o' | b'i' | b'a') && WORDS.iter().any(|w| b.get(i..i + w.len()).is_some_and(|x| x.eq_ignore_ascii_case(w.as_bytes()))))
-    };
     let name = &*l.sheets[i].name;
     let other_size = |r: Range| move_range(r, op).is_none_or(|q| (q.f1 - q.f0, q.c1 - q.c0) != (r.f1 - r.f0, r.c1 - r.c0));
     // Only what goes breaks a reference to one cell.
@@ -1268,7 +1269,7 @@ impl Editor {
         crate::protection::allowed(&h, crate::protection::Permission::DeleteRows)?;
         let is_gone = |f: u32| gone.binary_search(&f).is_ok();
         let focus = Range { f0: first, c0: 0, f1: last, c1: MAX_COLS - 1 };
-        if h.protected && h.in_range(focus).any(|(f, c)| is_gone(f) && (c.kind != crate::Kind::Blank || c.formula) && !l.styles.style(c.style).unlocked) {
+        if h.protected && h.in_range(focus).any(|(f, c)| is_gone(f) && (c.kind != crate::Kind::Blank || c.formula) && !l.is_open_as(&h, f, c.col as u32, c.style)) {
             return Err("La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría".into());
         }
         let another = |what: &str| Err(format!("{what}: esta operación no se puede hacer aquí"));
@@ -1333,7 +1334,7 @@ impl Editor {
         if h.protected && n < 0 {
             // Deleting may not take locked cells with something in them.
             let r = if rows { Range { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: en, f1: MAX_ROWS - 1, c1: en + k - 1 } };
-            if h.in_range(r).any(|(_, c)| (c.kind != crate::Kind::Blank || c.formula) && !l.styles.style(c.style).unlocked) {
+            if h.in_range(r).any(|(f, c)| (c.kind != crate::Kind::Blank || c.formula) && !l.is_open_as(&h, f, c.col as u32, c.style)) {
                 return Err("La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría".into());
             }
         }
@@ -1356,7 +1357,7 @@ impl Editor {
         if h.arrays.wide().any(|a| !a.is_dynamic() && short(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
-        if !rows && h.filter.as_ref().is_some_and(|g| !g.criteria.is_empty() && short(&g.range)) {
+        if !rows && h.filter.as_ref().is_some_and(|g| g.active() && short(&g.range)) {
             return Err("Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro".into());
         }
         for t in h.tables.iter().filter(|_| rows && n < 0) {

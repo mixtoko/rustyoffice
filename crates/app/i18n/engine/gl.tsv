@@ -224,6 +224,7 @@ Se omitió el formato de algunas filas vacías.	Omitiuse o formato dalgunhas fil
 Las formas y dibujos de LibreOffice no se ven.	As formas e debuxos de LibreOffice non se ven.
 Algún gráfico es de un tipo que no se puede mostrar.	Algunha gráfica é dun tipo que non se pode mostrar.
 Hay demasiados gráficos: faltan algunos.	Hai demasiadas gráficas: faltan algunhas.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Algún filtro ten demasiadas condicións: quitáronse, e as filas quedan como estaban.
 Las imágenes incrustadas en un ODS plano no se ven.	As imaxes incorporadas nun ODS plano non se ven.
 Algún rango con nombre no se pudo traducir.	Algún intervalo con nome non se puido traducir.
 Falta alguna imagen dentro del archivo.	Falta algunha imaxe dentro do ficheiro.
@@ -1148,8 +1149,13 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodea o número das notas é longo de máis ou ten cifras ao lado: non se le.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Hai demasiados obxectos sobre as celas: faltan algúns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hai demasiados obxectos sobre as celas: ao volver abrir o ODS faltarán algúns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Algunha letra que o documento leva dentro está comprimida dun xeito que non se le: non se garda con el.
+Son demasiadas condiciones	Son demasiadas condicións
 Hay texto eliminado que no se ha podido leer.	Hai texto eliminado que non se puido ler.
 Una sección con columnas se queda en una sola columna.	Unha sección con columnas queda nunha soa columna.
+ahí ya empieza una sección	aí xa comeza unha sección
+aquí no hay ninguna sección	aquí non hai ningunha sección
+no hay ninguna diapositiva	non hai ningunha diapositiva
 hay partes del archivo que no se conocen y se pierden	hai partes do ficheiro que non se recoñecen e pérdense
 la protección del documento se pierde	a protección do documento pérdese
 las formas agrupadas quedan sueltas	as formas agrupadas quedan soltas

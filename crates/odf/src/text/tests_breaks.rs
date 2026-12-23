@@ -327,6 +327,19 @@ fn an_insertion_with_a_note_and_a_table() {
     }
 }
 
+/// What was changed later in a table that was inserted is not lost for writing it as one insertion.
+#[test]
+fn a_change_of_format_in_an_inserted_table() {
+    let format = format!("<text:changed-region text:id=\"c2\"><text:format-change>{}</text:format-change></text:changed-region>", info("Eva"));
+    let table = TABLE.replace("<text:p>a</text:p>", "<text:p><text:change-start text:change-id=\"c2\"/>a<text:change-end text:change-id=\"c2\"/></text:p>");
+    let body = |table: &str| format!("<text:p>one<text:change-start text:change-id=\"c1\"/>x</text:p>{table}<text:p>z<text:change-end text:change-id=\"c1\"/>two</text:p>");
+    let b = file(&(inserted(1, "Ana") + &format), &body(&table));
+    check_seen(&b, (&["onex", "a", "b", "ztwo"], 1), (&["onetwo"], 0));
+    for s in [part(&saved(&b)), part(&saved(&saved(&b)))] {
+        assert!(s.matches("<text:format-change").count() == 1 && s.contains("Eva"), "{s}");
+    }
+}
+
 /// A row inserted, and another deleted, as LibreOffice says it: with all its text and a mark in its style.
 #[test]
 fn tracked_rows() {
@@ -339,6 +352,14 @@ fn tracked_rows() {
     let s = part(&saved(&b));
     let marked = s.split("<style:style ").filter(|s| s.contains("text-changes-only=\"false\"")).count();
     assert!(marked == 1 && s.matches("<table:table-row table:style-name").count() == 2, "{s}");
+}
+
+/// The links of an index made by LibreOffice are not painted as the others.
+#[test]
+fn the_links_of_an_index_keep_their_style() {
+    let link = "<text:a xlink:type=\"simple\" xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\">one</text:a>";
+    let s = part(&saved(&file("", &format!("<text:p>{link}</text:p>"))));
+    assert!(s.contains("xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\""), "{s}");
 }
 
 /// The number of a page inserted or deleted with the text around it.

@@ -212,6 +212,25 @@ fn sections_and_how_a_slide_goes_on() {
     let p = part(&back, "ppt/presentation.xml");
     assert!(p.contains("<p14:section name=\"One &amp; two\"") && p.contains("<p14:sldId id=\"256\"/><p14:sldId id=\"257\"/></p14:sldIdLst></p14:section><p14:section name=\"Last\""), "{p}");
     assert!(part(&back, "ppt/slides/slide1.xml").contains("advClick=\"0\" advTm=\"2000\""));
+    // For LibreOffice, by the names of the slides, which it needs. They are not theirs here.
+    let c = part(&o.bytes, "content.xml");
+    let list = c.split("<loext:section-list>").nth(1).unwrap();
+    assert!(list.starts_with("<loext:section loext:name=\"One &amp; two\"") && list.contains("<loext:section-slide loext:name=\"Slide 2\"/></loext:section><loext:section loext:name=\"Last\"") && list.contains("<loext:section-slide loext:name=\"Slide 3\"/></loext:section></loext:section-list>"), "{list}");
+    assert!(c.contains("draw:name=\"Slide 3\"") && c.matches(" ro:title=").count() == 3);
+    assert!(!part(&back, "ppt/slides/slide3.xml").contains("Slide 3"));
+    // Saved by LibreOffice, in its language, with the slides before the first section in none.
+    let q = relayout(&o.bytes, &|n, x| match n {
+        "content.xml" => {
+            let mut x = x.replace(" ro:section=\"One &amp; two\"", "").replace(" ro:section=\"Last\"", "");
+            for k in 1..4 {
+                x = x.replace(&format!(" ro:title=\"Slide {k}\""), "").replace(&format!("draw:name=\"Slide {k}\""), &format!("draw:name=\"page{k}\"")).replace(&format!("loext:name=\"Slide {k}\""), &format!("loext:name=\"Diapositiva {k}\""));
+            }
+            x.replace("<loext:section-slide loext:name=\"Diapositiva 1\"/>", "")
+        }
+        _ => x,
+    });
+    let p = part(&super::to_pptx(&q).unwrap().bytes, "ppt/presentation.xml");
+    assert!(p.contains("<p14:section name=\"One &amp; two\"") && p.contains("<p14:sldId id=\"257\"/></p14:sldIdLst></p14:section><p14:section name=\"Last\"") && p.contains("<p14:sldId id=\"256\"/></p14:sldIdLst></p14:section>"), "{p}");
 }
 
 fn connector(prst: &str, at: &str, adjust: &str, ends: &str) -> String {

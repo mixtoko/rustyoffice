@@ -162,29 +162,43 @@ fn standard_filter() {
     }
     bbox(&mut b, "a2");
     // Without a filter, the data around the cursor gets one.
-    open(&mut b, Open::Standard(u16::MAX));
+    open(&mut b, Open::Standard(u32::MAX));
     write(&mut b, "b");
-    b.app.dialog_action(Act::Choose(2, 6));
+    b.app.dialog_action(Act::Choose(50, 6));
     b.key(Key::Enter, false);
     assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
     let views = |b: &Bench| (1..5).filter(|f| sheet(b).height.size(*f) > 0.).collect::<Vec<u32>>();
     assert_eq!(views(&b), [2, 4]);
     // Opened again it shows the condition, and a second one narrows it.
     open(&mut b, Open::Standard(0));
-    assert_eq!(b.app.dialog.as_ref().map(|d| d.text(3).to_string()).as_deref(), Some("b"));
-    b.app.dialog_action(Act::Choose(5, 2));
-    b.app.dialog.as_mut().unwrap().set(6, "BEA");
+    assert_eq!(b.app.dialog.as_ref().map(|d| d.text(60).to_string()).as_deref(), Some("b"));
+    b.app.dialog_action(Act::Choose(41, 1));
+    b.app.dialog_action(Act::Choose(51, 1));
+    b.app.dialog.as_mut().unwrap().set(61, "BEA");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none());
     assert_eq!(views(&b), [2]);
     // The largest values need a whole number.
     open(&mut b, Open::Standard(0));
-    b.app.dialog_action(Act::Choose(2, 14));
-    b.app.dialog.as_mut().unwrap().set(3, "dos");
+    b.app.dialog_action(Act::Choose(50, 14));
+    b.app.dialog.as_mut().unwrap().set(60, "dos");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
     b.key(Key::Esc, false);
-    // Removing it from the column shows all.
+    // Joined by OR, and copied to another place without touching the filter.
+    open(&mut b, Open::Standard(0));
+    b.app.dialog_action(Act::Choose(31, 1));
+    b.app.dialog_action(Act::Choose(51, 0));
+    b.app.dialog.as_mut().unwrap().set(61, "carlos");
+    b.app.dialog_action(Act::Toggle(1));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    b.app.dialog.as_mut().unwrap().set(2, "D1");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+    assert_eq!(views(&b), [2]);
+    assert_eq!((0..5).map(|f| workbook(&b).visible(&sheet(&b), f, 3)).collect::<Vec<_>>().join(","), "Nombre,Berta,Carlos,Bea,");
+    // Removing them shows all.
     open(&mut b, Open::Standard(0));
     b.app.dialog_action(Act::Button(20));
     assert!(b.app.dialog.is_none());

@@ -116,6 +116,30 @@ fn filter_without_background() {
     }
 }
 
+/// Conditions joined by OR across columns: LibreOffice understands them in ODS, and in XLSX the
+/// rows that are seen.
+#[test]
+#[ignore]
+fn filter_joined_by_or() {
+    use spreadsheet::filter::{Comparison, Condition, Criterion};
+    use spreadsheet::{filter_more::Destination, standard_filter::{Line, Whose}};
+    let x = edited(|e, l| {
+        let data = [["Nombre", "Importe"], ["Ana", "50"], ["Berta", "10"], ["Carlos", "30"], ["Diana", "40"]];
+        e.write(l, 0, data.iter().enumerate().flat_map(|(f, x)| x.iter().enumerate().map(move |(c, t)| (f as u32 + 19, c as u32 + 7, t.to_string()))).collect()).unwrap();
+        let is = |or, col, op, v: &str| Line { or, col, what: Criterion::Conditions { y: false, list: vec![Condition { op, value: v.into() }] } };
+        let lines = [is(false, 7, Comparison::Equals, "*na"), is(false, 8, Comparison::Greater, "45"), is(true, 8, Comparison::LessThan, "20")];
+        e.standard_filter(l, 0, Whose::New(Range::read("H20:I24").unwrap()), &lines, &[], Destination::InPlace, false).unwrap();
+    });
+    let own = book(&x);
+    for (what, l) in Lo::new("orfilter").trips(&x) {
+        assert_eq!((19..24).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>(), [19, 20, 21], "{what}");
+        if what == "our ods, its ods" {
+            let (a, b) = (own.sheets[0].filter.as_ref().unwrap(), l.sheets[0].filter.as_ref().unwrap());
+            assert_eq!((a.range, a.any.len()), (b.range, b.any.len()), "{what}");
+        }
+    }
+}
+
 fn drawn() -> Vec<u8> {
     use spreadsheet::shapes::{Place, Shape};
     use spreadsheet::sparklines::{Class, Group};

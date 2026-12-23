@@ -91,7 +91,12 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     if roundtrip.deleted_breaks() < doc.deleted_breaks() {
         doc.warn("Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.");
     }
-    if roundtrip.texts() != doc.texts() || before.1 != after.1 {
+    // A last section with nothing in it has to have a paragraph in ODT.
+    let (mut read, texts) = (roundtrip.texts(), doc.texts());
+    if doc.sections.last().is_some_and(|s| s.blocks.is_empty()) && read.len() == texts.len() + 1 && read.last().is_some_and(|t| t.is_empty()) {
+        read.pop();
+    }
+    if read != texts || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
     }
     Ok(Converted { bytes, warnings: work.with_lost(doc.warnings) })

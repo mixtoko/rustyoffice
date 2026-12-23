@@ -880,6 +880,48 @@ fn filters_with_conditions() {
     assert_eq!(views(&m), [3]);
 }
 
+/// Conditions of several columns joined by OR, which a filter of Excel cannot say, in a sheet and in a table.
+#[test]
+fn filters_joined_by_or() {
+    use spreadsheet::filter::{Comparison, Condition, Criterion};
+    use spreadsheet::{filter_more::Destination, standard_filter::{Line, Whose}};
+    let is = |or, col, op, v: &str| Line { or, col, what: Criterion::Conditions { y: false, list: vec![Condition { op, value: v.into() }] } };
+    let lines = [is(false, 0, Comparison::Equals, "a*"), is(false, 1, Comparison::Greater, "45"), is(true, 2, Comparison::Equals, "3"), is(true, 0, Comparison::NotEquals, "*r*")];
+    for table in [false, true] {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        let data = [["Nombre", "Importe", "Otro"], ["Ana", "50", "1"], ["Berta", "10", "2"], ["Carlos", "30", "3"], ["Andrés", "40", "4"]];
+        e.write(&mut l, 0, data.iter().enumerate().flat_map(|(f, x)| x.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+        let r = spreadsheet::Range { f0: 0, c0: 0, f1: 4, c1: 2 };
+        let whose = if table { e.create_table(&mut l, 0, r, true, None).unwrap(); Whose::Table(0) } else { Whose::New(r) };
+        assert_eq!(e.standard_filter(&mut l, 0, whose, &lines, &[], Destination::InPlace, false), Ok(2));
+        let of = |l: &Workbook| if table { l.sheets[0].tables[0].filter.clone() } else { l.sheets[0].filter.clone() }.unwrap();
+        assert_eq!(of(&l).any.len(), 3);
+        let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+        let content = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+        assert!(content.contains("<table:filter><table:filter-or><table:filter-and>") && content.matches("<table:filter-condition").count() == 4, "{content}");
+        let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+        assert_eq!(of(&m), of(&l));
+        assert_eq!((1..5).filter(|f| m.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>(), [1, 3]);
+        // With what a button chooses besides.
+        if !table {
+            e.filter_column(&mut l, 0, 1, Some(vec!["30".into(), "40".into()])).unwrap();
+            let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+            let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+            let shown = |l: &Workbook| l.filter_lines(&l.sheets[0], &of(l)).map(|x| x.0);
+            assert!(shown(&m).is_some());
+            assert_eq!((1..5).filter(|f| m.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>(), [3]);
+        }
+    }
+    // Three conditions at once on a column.
+    let c = |op: &str, v: u32| format!("<table:filter-condition table:field-number=\"0\" table:value=\"{v}\" table:operator=\"{op}\" table:data-type=\"number\"/>");
+    let base = format!("<table:database-ranges><table:database-range table:name=\"__Anonymous_Sheet_DB__0\" table:target-range-address=\"H.A1:H.A5\" table:display-filter-buttons=\"true\"><table:filter><table:filter-and>{}{}{}</table:filter-and></table:filter></table:database-range></table:database-ranges>", c("&gt;", 1), c("&lt;", 9), c("!=", 5));
+    let m = workbook(&to_xlsx(&ods("", &format!("<table:table table:name=\"H\"><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table>{base}"), "", "")).unwrap().bytes);
+    let g = m.sheets[0].filter.clone().unwrap();
+    assert_eq!((g.any.len(), g.any[0].len()), (1, 3));
+}
+
 #[test]
 fn page_breaks() {
     let mut q = spreadsheet::blank::template("H");

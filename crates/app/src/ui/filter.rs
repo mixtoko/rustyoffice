@@ -177,7 +177,7 @@ impl App {
         let Some(p) = &self.filter else { return };
         let v = p.list();
         let (field, from, missing) = (p.field.clone(), p.from.min(v.len().saturating_sub(ROWS)), p.missing);
-        let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.col.min(u16::MAX as u32 - 1) as u16)));
+        let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.table.map_or(p.col, |k| calc_tables::tag(k, p.col)))));
         let (table, pivot) = (p.table.is_some(), p.pivot.is_some());
         let all_items = !v.is_empty() && v.iter().all(|i| p.options[*i].visible);
         let show: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::lang::tr(if field.text.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), all_items))
