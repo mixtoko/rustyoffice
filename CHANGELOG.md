@@ -18,6 +18,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - What is left beside the page, or sticks out of it, is seen while editing in RustyImpress and RustyDraw.
 - New presentations name their layouts, placeholders and objects in the language of the interface: other programs showed them in
   Spanish.
+- RustyCalc arranges several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy,
+  align, distribute, order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
+- Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
 
 ## [0.5.0-alpha] - 2026-12-23
 

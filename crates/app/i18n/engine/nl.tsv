@@ -728,7 +728,6 @@ Alguna forma de dibujo no se ve.	Een tekenvorm wordt niet weergegeven.
 El documento tiene demasiadas formas: algunas no se ven.	Het document heeft te veel vormen: sommige worden niet weergegeven.
 Algún dibujo de LibreOffice no se ve.	Een LibreOffice-tekening wordt niet weergegeven.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Sommige meervoudige bewerkingen kunnen niet worden omgezet: de laatste waarde blijft behouden.
-Los grupos de formas se guardan en ODS como formas sueltas.	Groepen vormen worden in ODS als losse vormen opgeslagen.
 El número de intervalos va de 1 a 1000	Het aantal intervallen loopt van 1 tot 1000
 El periodo va de 2 a la cantidad de números	De periode loopt van 2 tot het aantal getallen
 Hacen falta al menos dos columnas con varios números	Er zijn minstens twee kolommen met meerdere getallen nodig
@@ -1085,3 +1084,8 @@ tiene un campo calculado en el sitio de una columna	heeft een berekend veld op d
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	afbeeldingen met afgeronde hoeken of een andere vorm zijn in andere programma's rechthoekig
 las imágenes recortadas con una forma libre quedan rectangulares	afbeeldingen die met een vrije vorm zijn bijgesneden worden rechthoekig
 esa imagen no se puede leer	die afbeelding kan niet worden gelezen
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt-diagrammen worden in ODS opgeslagen als groepen vormen.
+Elige antes dos objetos o más	Kies eerst twee of meer objecten
+Elige antes un grupo pulsando en él	Kies eerst een groep door erop te klikken
+Solo se pueden agrupar formas, líneas e imágenes	Alleen vormen, lijnen en afbeeldingen kunnen worden gegroepeerd
+este grupo no se puede separar	deze groep kan niet worden opgeheven

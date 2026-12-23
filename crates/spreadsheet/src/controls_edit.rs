@@ -11,6 +11,7 @@ use crate::{Sheet, Workbook};
 use ooxml::form_controls::{self as fc, group, well_formed};
 use ooxml::parts::edit;
 use ooxml::tree::{escape, Child, Elem, Tree};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -187,6 +188,22 @@ impl Editor {
             s.settle_controls(l, i, k, state, link)
         })
     }
+    /// Puts several with these corners.
+    pub(crate) fn move_controls(&mut self, l: &mut Workbook, i: usize, to: &[(usize, [u32; 8])]) -> R<()> {
+        self.takes_controls(l, i)?;
+        if to.iter().any(|x| x.0 >= l.sheets[i].controls.len()) {
+            return Err("ese control ya no está".into());
+        }
+        self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
+            s.dump(l)?;
+            s.package.refresh();
+            let v = Arc::make_mut(&mut Arc::make_mut(&mut l.sheets[i]).controls);
+            to.iter().for_each(|(k, a)| v[*k].anchor = *a);
+            group(v);
+            let v = l.sheets[i].controls.clone();
+            s.write_controls(l, i, &v, &to.iter().map(|x| x.0).collect::<Vec<_>>())
+        })
+    }
     /// After changing control `k`: which ones go together, and all of it to the file.
     fn settle_controls(&mut self, l: &mut Workbook, i: usize, k: usize, state: State, link: Option<String>) -> R<()> {
         let v = Arc::make_mut(&mut Arc::make_mut(&mut l.sheets[i]).controls);
@@ -205,21 +222,21 @@ impl Editor {
             v[k].state = state;
         }
         let v = l.sheets[i].controls.clone();
-        self.write_controls(l, i, &v, k)
+        self.write_controls(l, i, &v, &[k])
     }
-    /// Writes control `k`, and the option buttons, which may be in another group.
-    fn write_controls(&mut self, l: &Workbook, i: usize, v: &[Control], k: usize) -> R<()> {
+    /// Writes some controls, and the option buttons, which may be in another group.
+    fn write_controls(&mut self, l: &Workbook, i: usize, v: &[Control], some: &[usize]) -> R<()> {
         let drawing = self.control_drawing(l, i).ok_or(CANNOT)?;
-        let all: Vec<(usize, &Control)> = v.iter().enumerate().filter(|(n, c)| *n == k || c.kind == Kind::Radio).collect();
+        let all: Vec<(usize, &Control)> = v.iter().enumerate().filter(|(n, c)| some.contains(n) || c.kind == Kind::Radio).collect();
         let mut a = Tree::read(&well_formed(self.package.part(&drawing).map_err(err)?)).map_err(|_| CANNOT)?;
-        let read: std::collections::HashMap<String, Control> = fc::read(&mut self.package, &drawing, &Default::default(), None).map_err(err)?.into_iter().map(|c| (c.id.clone(), c)).collect();
+        let read: HashMap<String, Control> = fc::read(&mut self.package, &drawing, &Default::default(), None).map_err(err)?.into_iter().map(|c| (c.id.clone(), c)).collect();
         let mut found = 0;
         for (n, c) in &all {
             let words = a.from_text(&fc::text_box(&c.text));
             let mut news: Vec<Elem> = (0..12).map(|_| a.new("x:_")).collect();
             let mut same = a.root.elems_mut().filter(|e| e.is("shape") && !c.id.is_empty() && e.attr("id").as_deref() == Some(&c.id));
             let (Some(e), None) = (same.next(), same.next()) else {
-                if *n == k { return Err(CANNOT.into()) } else { continue }
+                if some.contains(n) { return Err(CANNOT.into()) } else { continue }
             };
             shape_says(c, read.get(&c.id), e, Some(words), &mut news)?;
             found += 1;
@@ -236,19 +253,19 @@ impl Editor {
             })
             .map_err(err)?;
         }
-        if v[k].part.is_some() {
-            self.place_listed(i, &v[k])?;
+        let listed: HashMap<&str, [u32; 8]> = some.iter().map(|k| &v[*k]).filter(|c| c.part.is_some()).map(|c| (c.id.as_str(), c.anchor)).collect();
+        if !listed.is_empty() {
+            self.place_listed(i, &listed)?;
         }
         Ok(())
     }
-    /// The corners of a control in the sheet and in its drawing.
-    fn place_listed(&mut self, i: usize, c: &Control) -> R<()> {
+    /// The corners of some controls, by their id, in the sheet and in its drawing.
+    fn place_listed(&mut self, i: usize, to: &HashMap<&str, [u32; 8]>) -> R<()> {
         self.with_listed(i, |a| {
             a.root.walk_mut(&mut |e| {
-                if e.is("control") && e.attr("shapeId").map(|s| shape_id(&s)).as_deref() == Some(&c.id) {
-                    if let Some(x) = e.child_mut("controlPr").and_then(|p| p.child_mut("anchor")) {
-                        set_corners(x, &c.anchor);
-                    }
+                let at = if e.is("control") { e.attr("shapeId").and_then(|s| to.get(shape_id(&s).as_str())) } else { None };
+                if let Some((x, at)) = e.child_mut("controlPr").and_then(|p| p.child_mut("anchor")).zip(at) {
+                    set_corners(x, at);
                 }
             });
             Ok(())
@@ -256,8 +273,9 @@ impl Editor {
         for p in dangling(&mut self.package, &self.parts[i], "drawing") {
             edit(&mut self.package, &p, |a| {
                 a.root.walk_mut(&mut |e| {
-                    if e.is("twoCellAnchor") && drawn_as(e).as_deref() == Some(&c.id) {
-                        set_corners(e, &c.anchor);
+                    let at = if e.is("twoCellAnchor") { drawn_as(e).and_then(|id| to.get(id.as_str())) } else { None };
+                    if let Some(at) = at {
+                        set_corners(e, at);
                     }
                 });
                 Ok(())
@@ -368,7 +386,7 @@ impl Editor {
             // The first of its group may be another one now.
             let v = l.sheets[i].controls.clone();
             if let Some(k) = v.iter().position(|c| c.kind == Kind::Radio) {
-                s.write_controls(l, i, &v, k)?;
+                s.write_controls(l, i, &v, &[k])?;
             }
             Ok(())
         })

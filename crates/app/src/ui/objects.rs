@@ -1,0 +1,590 @@
+//! The objects over the cells with the mouse, the keyboard and the menus: choosing one or several,
+//! and moving, sizing, copying, ordering, aligning and grouping them.
+use super::clip_io::Picture;
+use super::data_tools::{Group, Tool};
+use super::dialog::form::{Form, Item as Field, Values};
+use super::*;
+use crate::clip::{self, Render};
+use crate::sheet_view::picked::Grip;
+use ::spreadsheet::objects_copy::Copied;
+use ::spreadsheet::objects_many::{Hold, Item, Order};
+
+/// What can be asked of what is chosen.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Ask {
+    Order(Order),
+    Group,
+    Ungroup,
+    /// Left, centre, right, top, middle and bottom.
+    Align(u8),
+    /// The same gap between them: across, or down.
+    Spread(bool),
+    FitCell,
+    Hold(Hold),
+    Place,
+    Duplicate,
+    /// The mouse chooses objects until Esc, and draws a box around several.
+    Arrow,
+}
+/// What happens to the choice if what is held is let go without moving it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Then {
+    Nothing,
+    /// Only that one stays.
+    Only,
+    /// It is not chosen any more.
+    Leave,
+}
+/// Several copied at once, whole for the workbooks of this window.
+pub(super) struct Several {
+    tab: u64,
+    /// What the clipboard has to say for them to be these.
+    mark: Vec<u8>,
+    what: Copied,
+}
+struct Out {
+    mark: Vec<u8>,
+    picture: Picture,
+}
+impl Render for Out {
+    fn formats(&self) -> Vec<&'static str> {
+        vec![clip::SHAPES, clip::PNG]
+    }
+    fn render(&self, mime: &str) -> Option<Vec<u8>> {
+        if mime == clip::SHAPES { Some(self.mark.clone()) } else { self.picture.render(mime) }
+    }
+}
+const HOLDS: [(&str, Hold); 3] = [("Mover y cambiar de tamaño con las celdas", Hold::Cells), ("Mover con las celdas sin cambiar de tamaño", Hold::Moves), ("No mover ni cambiar con las celdas", Hold::Nothing)];
+
+const fn ask(a: Ask) -> Action {
+    Action::Data(data::DataAction::Tool(Tool::Objects(a)))
+}
+fn numbers(v: &[Item]) -> Vec<usize> {
+    v.iter().filter_map(|x| x.object()).collect()
+}
+/// What an area over the cells says of one of its objects, not of what floats over the window.
+fn of_an_object(a: Option<Action>) -> bool {
+    matches!(a, Some(Action::Data(data::DataAction::Tool(Tool::Control(_) | Tool::Slicer(..) | Tool::ClearSlicer(_) | Tool::Period(..) | Tool::TimeLevels(_) | Tool::ScrollSlicer(..) | Tool::PivotField(..)))))
+}
+
+/// Duplicating has the keys that fill cells down when no object is chosen.
+pub(super) fn shares_key(a: Action) -> Action {
+    if a == ask(Ask::Duplicate) { calc_cells::order(calc_cells::CellsOp::Fill(::spreadsheet::cells::Side::Down)) } else { a }
+}
+
+impl App {
+    pub(super) fn picks(&self) -> Vec<Item> {
+        if let Some(View::Sheet(v)) = self.view() { v.picks() } else { vec![] }
+    }
+    fn choose_items(&mut self, v: Vec<Item>) {
+        if let Some(s) = self.sheet_view() {
+            s.pick(v);
+        }
+    }
+
+    // ---------- Mouse ----------
+
+    /// A press on an object, on a control to arrange it or on the handles of what is chosen.
+    pub(super) fn objects_press(&mut self, a: Option<Action>, m: Mods, x: f32, y: f32, times: u32) -> bool {
+        let over = of_an_object(a);
+        if !(a.is_none() || over) || self.menu.is_some() || self.dialog.is_some() || self.is_editing() || !matches!(self.view(), Some(View::Sheet(_))) {
+            return false;
+        }
+        let sx = self.sheet_x(x, y);
+        let arrow = self.calc.arrow;
+        let Some(v) = self.sheet_view() else { return false };
+        if !inside(v.body(), sx, y) || v.split_at(sx, y).is_some() || v.border_at(sx, y).is_some() || v.break_at(sx, y).is_some() {
+            return false;
+        }
+        let picks = v.picks();
+        let grip = v.grip_at(sx, y);
+        // A control and the buttons of a slicer are used, unless they are being arranged.
+        let item = v.item_at(sx, y).filter(|i| match i {
+            _ if arrow => true,
+            Item::Control(_) => m.ctrl || m.shift && !picks.is_empty() || picks.contains(i),
+            Item::Object(_) => !over,
+        });
+        if grip.is_none() && item.is_none() && !arrow {
+            return false;
+        }
+        if !self.confirm_cell(0, 0) {
+            return true;
+        }
+        self.focus = None;
+        self.pressed = (sx, y);
+        if let Some(grip) = grip {
+            self.dnd = Drag::Object { grip, item: picks[picks.len() - 1], then: Then::Nothing, copy: false, keep: m.shift };
+            return true;
+        }
+        let Some(item) = item else {
+            let add = m.ctrl || m.shift;
+            if !add {
+                self.choose_items(vec![]);
+            }
+            self.dnd = Drag::Marquee { add };
+            return true;
+        };
+        if times == 2 && self.double_click_item(item, sx, y) {
+            return true;
+        }
+        let (had, many) = (picks.contains(&item), m.ctrl || m.shift);
+        let mut v = if had || many { picks } else { vec![] };
+        let then = match (many, had) {
+            (true, true) => Then::Leave,
+            (false, true) if v.len() > 1 => Then::Only,
+            _ => Then::Nothing,
+        };
+        // The one that was pressed is the main one.
+        v.retain(|i| *i != item);
+        v.push(item);
+        self.choose_items(v);
+        // Ctrl is what takes a control that is used with a click: only once chosen it copies it.
+        let copy = m.ctrl && (had || item.object().is_some());
+        self.dnd = Drag::Object { grip: (0, 0), item, then, copy, keep: m.shift };
+        true
+    }
+    fn double_click_item(&mut self, item: Item, x: f32, y: f32) -> bool {
+        if let Item::Control(k) = item {
+            self.choose_items(vec![item]);
+            self.edit_control(k);
+            return true;
+        }
+        if self.double_click_chart(x, y) {
+            return true;
+        }
+        self.choose_items(vec![item]);
+        if self.on_shape() {
+            self.edit_shape();
+        } else if self.chosen_slicer().is_some() {
+            self.open_slicer_settings();
+        } else {
+            return false;
+        }
+        true
+    }
+    /// Whether the corners keep the proportion: those of a picture do, and Shift says otherwise.
+    fn keeps(&self, shift: bool) -> bool {
+        let Some(View::Sheet(v)) = self.view() else { return shift };
+        let Some(h) = v.sheet() else { return shift };
+        let pictures = v.picks().iter().all(|i| i.object().and_then(|k| h.objects.get(k)).is_some_and(|o| matches!(o.content, ::spreadsheet::Content::Image(_))));
+        pictures != shift
+    }
+    fn dragged(&self, grip: Grip, keep: bool, x: f32, y: f32) -> Vec<(Item, [f64; 4])> {
+        let mut d = (x - self.pressed.0, y - self.pressed.1);
+        if d.0.abs() < 4. && d.1.abs() < 4. {
+            return vec![];
+        }
+        let still = grip == (0, 0);
+        // Moved with Shift, only across or only down.
+        if still && keep {
+            if d.0.abs() > d.1.abs() { d.1 = 0. } else { d.0 = 0. }
+        }
+        let keep = !still && self.keeps(keep);
+        if let Some(View::Sheet(v)) = self.view() { v.drag_items(grip, d, keep) } else { vec![] }
+    }
+    pub(super) fn objects_drag(&mut self, grip: Grip, keep: bool, x: f32, y: f32) -> (bool, Cursor) {
+        let to = self.dragged(grip, keep, x, y);
+        if let Some(v) = self.sheet_view() {
+            v.picked.ghosts = to.into_iter().map(|t| t.1).collect();
+        }
+        (true, if grip == (0, 0) { Cursor::Hand } else { grip_cursor(grip) })
+    }
+    pub(super) fn objects_release(&mut self, grip: Grip, (item, then): (Item, Then), (copy, keep): (bool, bool), x: f32, y: f32) {
+        let to = self.dragged(grip, keep, x, y);
+        let Some(v) = self.sheet_view() else { return };
+        v.picked.ghosts.clear();
+        let mut picks = v.picks();
+        let Some((first, b)) = to.first().copied() else {
+            match then {
+                Then::Only => self.choose_items(vec![item]),
+                Then::Leave => {
+                    picks.retain(|i| *i != item);
+                    self.choose_items(picks);
+                }
+                Then::Nothing => {}
+            }
+            return;
+        };
+        if copy && grip == (0, 0) {
+            let from = v.sheet().and_then(|h| h.item_box(first)).unwrap_or(b);
+            return self.copy_beside((b[0] - from[0], b[1] - from[1]));
+        }
+        self.place_picks(to);
+    }
+    pub(super) fn marquee_drag(&mut self, x: f32, y: f32) -> (bool, Cursor) {
+        let b = self.marquee(x, y);
+        if let Some(v) = self.sheet_view() {
+            v.ghost = Some(b);
+        }
+        (true, Cursor::Crosshair)
+    }
+    fn marquee(&self, x: f32, y: f32) -> Rect {
+        let (a, b) = self.pressed;
+        [x.min(a), y.min(b), (x - a).abs(), (y - b).abs()]
+    }
+    pub(super) fn marquee_release(&mut self, add: bool, x: f32, y: f32) {
+        let b = self.marquee(x, y);
+        let Some(v) = self.sheet_view() else { return };
+        v.ghost = None;
+        let mut picks = if add { v.picks() } else { vec![] };
+        picks.extend(v.items_inside(b).into_iter().filter(|i| !picks.contains(i)).collect::<Vec<_>>());
+        v.pick(picks);
+    }
+    /// The cursor over an object or a handle.
+    pub(super) fn objects_cursor(v: &crate::sheet_view::SheetView, x: f32, y: f32) -> Option<Cursor> {
+        v.grip_at(x, y).map(grip_cursor).or_else(|| v.object_at(x, y).map(|_| Cursor::Arrow))
+    }
+
+    // ---------- Changes ----------
+
+    /// Puts what is chosen in other places; it stays chosen.
+    fn place_picks(&mut self, to: Vec<(Item, [f64; 4])>) {
+        let picks = self.picks();
+        self.edit(|e, v| e.place_items(&mut v.workbook, v.idx, &to));
+        self.choose_items(picks);
+    }
+    pub(super) fn remove_picks(&mut self) {
+        let picks = self.picks();
+        if !picks.is_empty() && self.edit(|e, v| e.remove_items(&mut v.workbook, v.idx, &picks)).is_some() {
+            self.choose_items(vec![]);
+        }
+    }
+    /// Copies of what is chosen, that much further.
+    fn copy_beside(&mut self, by: (f64, f64)) {
+        let picks = self.picks();
+        match self.edit(|e, v| e.duplicate_items(&mut v.workbook, v.idx, &picks, by)) {
+            Some((new, out)) => {
+                self.choose_items(new);
+                if out > 0 {
+                    self.notify("Algunos objetos no se pueden copiar");
+                }
+            }
+            None => self.choose_items(picks),
+        }
+    }
+    /// Ctrl+D with objects chosen. False if there are none.
+    pub(super) fn duplicate_picks(&mut self) -> bool {
+        let any = !self.picks().is_empty();
+        if any {
+            self.copy_beside((16., 16.));
+        }
+        any
+    }
+    /// Ctrl+A with objects chosen: all of them. False if there are none.
+    pub(super) fn all_picks(&mut self) -> bool {
+        let Some(v) = self.sheet_view().filter(|v| v.main_pick().is_some()) else { return false };
+        let all = v.all_items();
+        v.pick(all);
+        true
+    }
+    pub(super) fn objects_ask(&mut self, a: Ask) {
+        if a == Ask::Arrow {
+            self.calc.arrow = !self.calc.arrow;
+            if self.calc.arrow {
+                self.notify("Arrastra un recuadro para elegir objetos. Esc para terminar");
+            }
+            return;
+        }
+        let picks = self.picks();
+        let Some(v) = self.sheet_view() else { return };
+        let Some((h, all)) = v.sheet().zip(v.box_of(&picks)) else { return self.notify("Elige antes un objeto pulsando en él") };
+        let objects = numbers(&picks);
+        let boxes: Vec<(Item, [f64; 4])> = picks.iter().filter_map(|i| Some((*i, h.item_box(*i)?))).collect();
+        let back = |v: Vec<usize>| {
+            let mut o = v.into_iter().map(Item::Object);
+            picks.iter().filter_map(|i| if i.object().is_some() { o.next() } else { Some(*i) }).collect::<Vec<_>>()
+        };
+        match a {
+            Ask::Order(to) => {
+                if let Some(now) = self.edit(|e, v| e.order_items(&mut v.workbook, v.idx, &objects, to)) {
+                    let now = back(now);
+                    return self.choose_items(now);
+                }
+                self.choose_items(picks);
+            }
+            Ask::Group => match self.edit(|e, v| e.group_items(&mut v.workbook, v.idx, &objects)) {
+                Some(k) => self.choose_items(vec![Item::Object(k)]),
+                None => self.choose_items(picks),
+            },
+            Ask::Ungroup => match self.edit(|e, v| e.ungroup_items(&mut v.workbook, v.idx, &objects)) {
+                Some(now) => self.choose_items(now.into_iter().map(Item::Object).collect()),
+                None => self.choose_items(picks),
+            },
+            Ask::Hold(to) => {
+                self.edit(|e, v| e.hold_items(&mut v.workbook, v.idx, &objects, to));
+                self.choose_items(picks);
+            }
+            Ask::FitCell => {
+                let cell = |b: [f64; 4]| {
+                    let p = ::spreadsheet::objects::point(&h, b[0], b[1]);
+                    let r = h.merged.iter().find(|r| r.contains(p.row, p.col)).copied().unwrap_or(::spreadsheet::Range::single(p.row, p.col));
+                    let (x, y) = (h.width.pos(r.c0), h.height.pos(r.f0));
+                    [x, y, h.width.pos(r.c1 + 1) - x, h.height.pos(r.f1 + 1) - y]
+                };
+                self.place_picks(boxes.into_iter().map(|(i, b)| (i, cell(b))).collect());
+            }
+            Ask::Align(_) if boxes.len() < 2 => self.notify("Elige antes dos objetos o más"),
+            Ask::Align(k) => {
+                // The left that is seen is the end of a sheet from right to left.
+                let k = if h.rtl && k < 3 { 2 - k } else { k };
+                let (axis, part) = ((k / 3) as usize, f64::from(k % 3) / 2.);
+                let to = boxes.into_iter().map(|(i, mut b)| {
+                    b[axis] = all[axis] + (all[axis + 2] - b[axis + 2]) * part;
+                    (i, b)
+                });
+                self.place_picks(to.collect());
+            }
+            Ask::Spread(_) if boxes.len() < 3 => self.notify("Elige antes tres objetos o más"),
+            Ask::Spread(across) => {
+                let axis = usize::from(!across);
+                let mut v = boxes;
+                v.sort_by(|a, b| (a.1[axis] + a.1[axis + 2] / 2.).total_cmp(&(b.1[axis] + b.1[axis + 2] / 2.)));
+                let gap = (all[axis + 2] - v.iter().map(|b| b.1[axis + 2]).sum::<f64>()) / (v.len() - 1) as f64;
+                let mut at = all[axis];
+                for (_, b) in &mut v {
+                    b[axis] = at;
+                    at += b[axis + 2] + gap;
+                }
+                self.place_picks(v);
+            }
+            Ask::Duplicate => {
+                self.duplicate_picks();
+            }
+            Ask::Place => self.open_place(picks, all),
+            Ask::Arrow => {}
+        }
+    }
+    /// The entries to arrange what is chosen; `g` says which menu.
+    pub(super) fn objects_menu(&mut self, g: Group) -> Vec<bar::Choice> {
+        let arrow = self.calc.arrow;
+        let picks = self.picks();
+        let k = numbers(&picks);
+        let Some(View::Sheet(v)) = self.view() else { return vec![] };
+        let (l, i) = (&v.workbook, v.idx);
+        let marked = |s: &str, on: bool| if on { format!("{} ✓", crate::lang::tr(s)) } else { crate::lang::tr(s).to_string() };
+        match g {
+            Group::Align => {
+                let mut o: Vec<bar::Choice> = ["Izquierda", "Centro", "Derecha", "Arriba", "Medio", "Abajo"].iter().enumerate().map(|(k, n)| op(crate::lang::trc("vertical", n), "", ask(Ask::Align(k as u8))).only_if(picks.len() > 1)).collect();
+                o.push(rule());
+                o.extend([("Distribuir en horizontal", true), ("Distribuir en vertical", false)].map(|(n, across)| op(n, "", ask(Ask::Spread(across))).only_if(picks.len() > 2)));
+                o
+            }
+            Group::Hold => {
+                let now = |to: Hold| !k.is_empty() && l.sheets.get(i).is_some_and(|h| k.iter().all(|k| h.objects.get(*k).is_some_and(|o| o.anchor.hold() == to)));
+                HOLDS.map(|(n, to)| op(marked(n, now(to)), "", ask(Ask::Hold(to))).only_if(!k.is_empty())).to_vec()
+            }
+            _ => {
+                let some = !k.is_empty();
+                let any = !picks.is_empty();
+                let menu = |s: &str, g: Group| op(format!("{} ▸", crate::lang::tr(s)), "", Action::Data(data::DataAction::Tool(Tool::Menu(g))));
+                vec![
+                    op("Traer al frente", "", ask(Ask::Order(Order::Front))).only_if(some),
+                    op("Adelante un puesto", "", ask(Ask::Order(Order::Forward))).only_if(some),
+                    op("Atrás un puesto", "", ask(Ask::Order(Order::Backward))).only_if(some),
+                    op("Enviar al fondo", "", ask(Ask::Order(Order::Back))).only_if(some),
+                    rule(),
+                    menu("Alinear y distribuir", Group::Align).only_if(picks.len() > 1),
+                    op("Agrupar", "", ask(Ask::Group)).only_if(k.len() > 1 && k.len() == picks.len() && k.iter().all(|k| l.can_join(i, *k))),
+                    op("Desagrupar", "", ask(Ask::Ungroup)).only_if(k.iter().any(|k| l.is_group(i, *k))),
+                    rule(),
+                    op("Ajustar a la celda", "", ask(Ask::FitCell)).only_if(any),
+                    menu("Al cambiar las celdas", Group::Hold).only_if(some),
+                    op("Posición y tamaño…", "F4", ask(Ask::Place)).only_if(any),
+                    op("Duplicar", "Ctrl+D", ask(Ask::Duplicate)).only_if(any),
+                    rule(),
+                    op(marked("Seleccionar objetos", arrow), "", ask(Ask::Arrow)),
+                ]
+            }
+        }
+    }
+    /// What the menu of the right button over an object has besides what is its own.
+    pub(super) fn arrange_entries(&mut self) -> Vec<bar::Choice> {
+        vec![
+            op(format!("{} ▸", crate::lang::tr("Organizar")), "", Action::Data(data::DataAction::Tool(Tool::Menu(Group::Arrange)))),
+            op("Posición y tamaño…", "F4", ask(Ask::Place)),
+            op("Duplicar", "Ctrl+D", ask(Ask::Duplicate)),
+        ]
+    }
+    /// Exact place and size, in the unit of the preferences.
+    fn open_place(&mut self, picks: Vec<Item>, b: [f64; 4]) {
+        use super::measures;
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        let k = numbers(&picks);
+        let holds = |to: Hold| k.iter().all(|k| h.objects.get(*k).is_some_and(|o| o.anchor.hold() == to));
+        let was = HOLDS.iter().position(|x| holds(x.1));
+        let keep = self.keeps(false);
+        let shown = b.map(|v| measures::show(v as f32 * 0.75));
+        let mut items = vec![Field::Text(1, "Horizontal (cm)", 90., ""), Field::Text(2, "Vertical (cm)", 90., ""), Field::Text(3, "Ancho (cm)", 90., ""), Field::Text(4, "Alto (cm)", 90., ""), Field::Check(5, "Mantener la proporción", keep)];
+        if !k.is_empty() {
+            let mut names: Vec<String> = HOLDS.iter().map(|x| crate::lang::tr(x.0).to_string()).collect();
+            if was.is_none() {
+                names.push("…".into());
+            }
+            items.push(Field::Choice(6, "Al cambiar las celdas", names, was.unwrap_or(3)));
+        }
+        let texts: Vec<(u8, String)> = (1..).zip(shown.clone()).collect();
+        let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
+            let mut to = b;
+            for (k, x) in to.iter_mut().enumerate() {
+                let s = v.text(k as u8 + 1);
+                // What was not touched stays exact.
+                if s != shown[k] {
+                    *x = f64::from(measures::between(s, if k < 2 { 0. ..=100_000. } else { 0. ..=10_000. })?) / 0.75;
+                }
+            }
+            if v.on(5) && b[2] > 0. && b[3] > 0. {
+                match (to[2] != b[2], to[3] != b[3]) {
+                    (true, false) => to[3] = b[3] * to[2] / b[2],
+                    (false, true) => to[2] = b[2] * to[3] / b[3],
+                    _ => {}
+                }
+            }
+            let hold = HOLDS.get(v.choice(6)).map(|x| x.1).filter(|_| !k.is_empty() && was != Some(v.choice(6)));
+            let place = if to == b { vec![] } else { app.sheet_view().map(|s| s.fit_items(&picks, to)).unwrap_or_default() };
+            if place.is_empty() && hold.is_none() {
+                return Ok(());
+            }
+            let done = app.dialog_edit(|e, v| e.settle_items(&mut v.workbook, v.idx, &place, &k, hold));
+            app.choose_items(picks.clone());
+            done
+        };
+        let mut f = Form::new("Posición y tamaño", items, Box::new(apply));
+        f.labels = 180.;
+        self.open_form(f, texts);
+    }
+
+    // ---------- Keyboard ----------
+
+    /// The keys of what is chosen. The ones it does not know go on to what they are elsewhere.
+    pub(super) fn objects_key(&mut self, k: Key, m: Mods) -> bool {
+        if k == Key::Esc && self.calc.arrow {
+            self.calc.arrow = false;
+            self.choose_items(vec![]);
+            return true;
+        }
+        let picks = self.picks();
+        if picks.is_empty() {
+            return false;
+        }
+        let d = match k {
+            Key::Delete | Key::Backspace if !m.ctrl => {
+                self.remove_picks();
+                return true;
+            }
+            Key::Tab if !m.ctrl && !m.alt => {
+                if let Some(v) = self.sheet_view() {
+                    v.next_item(m.shift);
+                }
+                return true;
+            }
+            Key::F4 if !m.ctrl && !m.alt && !m.shift => {
+                if self.can_edit() {
+                    self.objects_ask(Ask::Place);
+                }
+                return true;
+            }
+            Key::Esc => {
+                self.choose_items(vec![]);
+                return true;
+            }
+            Key::Left => (-1., 0.),
+            Key::Right => (1., 0.),
+            Key::Up => (0., -1.),
+            Key::Down => (0., 1.),
+            _ => return false,
+        };
+        if m.ctrl {
+            return false;
+        }
+        // Eight pixels of the sheet, or one with Alt.
+        let Some(View::Sheet(v)) = self.view() else { return false };
+        let step = if m.alt { 1. } else { 8. } * v.zoom();
+        let d = (d.0 * step, d.1 * step);
+        let grip = if m.shift { (i8::from(d.0 != 0.), i8::from(d.1 != 0.)) } else { (0, 0) };
+        let to = v.drag_items(grip, d, false);
+        self.place_picks(to);
+        if let Some(v) = self.sheet_view() {
+            v.reveal_picks();
+        }
+        true
+    }
+
+    // ---------- Clipboard ----------
+
+    /// Copies what is chosen when it is several, or a control. `None` if it is not.
+    pub(super) fn copy_picks(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
+        let picks = self.picks();
+        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() {
+            return None;
+        }
+        if cut && !self.can_edit() {
+            return Some(None);
+        }
+        // For what they have and is not known here.
+        self.load_editing();
+        let fonts = &mut self.fonts;
+        let p = self.tabs.get_mut(self.current)?;
+        let View::Sheet(v) = &mut p.view else { return None };
+        let (what, group) = match p.editor.as_mut() {
+            Some(e) => {
+                let group = e.loose_group(&v.workbook, v.idx, &picks);
+                (e.copy_items(&v.workbook, v.idx, &picks), group.and_then(|s| super::shape_clip::shared(s).bytes(e.theme_part().as_deref())))
+            }
+            None => (Copied::default(), None),
+        };
+        if what.is_empty() || cut && what.left_out > 0 {
+            self.notify("Algunos objetos no se pueden copiar");
+            return Some(None);
+        }
+        let (commands, w, h) = v.drawn_items(&picks, fonts);
+        let edge = 3.;
+        let picture = Picture { commands, area: [-edge, -edge, w + 2. * edge, h + 2. * edge], ppi: 96. };
+        // Those that are not all shapes are whole only here; for the rest they are a picture.
+        let mark = group.unwrap_or_else(|| {
+            self.calc.copies += 1;
+            format!("rustyoffice sheet objects {} {}", std::process::id(), self.calc.copies).into_bytes()
+        });
+        let left_out = what.left_out > 0;
+        self.calc.several = Some(Several { tab: p.id, mark: mark.clone(), what });
+        self.offer(Out { mark, picture });
+        if cut {
+            self.remove_picks();
+        } else if left_out {
+            self.notify("Algunos objetos no se pueden copiar");
+        }
+        Some(Some(WindowCommand::Copy(String::new())))
+    }
+    /// Several copied in this window, in the sheet in view. False if that is not what there is.
+    pub(super) fn paste_picks(&mut self, b: &[u8]) -> bool {
+        if !matches!(self.view(), Some(View::Sheet(_))) || self.calc.several.as_ref().is_none_or(|s| s.mark != b) {
+            return false;
+        }
+        if !self.can_edit() {
+            return true;
+        }
+        let Some((sheet, _, (f, c))) = self.active() else { return true };
+        let Some(s) = self.calc.several.take() else { return true };
+        let here = self.tabs.get(self.current).is_some_and(|p| p.id == s.tab);
+        let name = crate::lang::tr("Datos del gráfico");
+        let new = self.edit(|e, v| {
+            let to = v.workbook.sheets.get(sheet).map_or((0., 0.), |h| (h.width.pos(c), h.height.pos(f)));
+            e.paste_items(&mut v.workbook, sheet, to, &s.what, here, name)
+        });
+        self.calc.several = Some(s);
+        if let Some(new) = new {
+            self.choose_items(new);
+        }
+        true
+    }
+}
+fn grip_cursor(g: Grip) -> Cursor {
+    match g {
+        (_, 0) => Cursor::ColResize,
+        (0, _) => Cursor::RowResize,
+        _ => Cursor::Crosshair,
+    }
+}
+
+#[cfg(test)]
+#[path = "objects_tests.rs"]
+mod tests;

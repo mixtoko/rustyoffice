@@ -1050,11 +1050,13 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
 }
 
 /// Whether a sheet names a table, or another part, before its list of them, such as in the text of a
-/// cell: nobody reads it there, and it stays when the table goes.
+/// cell: nobody reads it there, and it stays when the table goes. The same with a timeline that the
+/// workbook names out of its extensions.
 fn stray_table(xlsx: &[u8]) -> bool {
     let place = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
     testdir::package::parts(xlsx).is_ok_and(|v| {
-        v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
+        let stray_time = |b: &[u8]| place(b, b"timelineCacheRef ").is_some_and(|i| place(b, b"<extLst").is_none_or(|j| i < j));
+        v.iter().any(|(n, b)| n == "xl/workbook.xml" && stray_time(b)) || v.iter().filter(|p| p.0.starts_with("xl/worksheets/sheet")).any(|(_, b)| {
             // Nothing among the cells refers to another part.
             let cells = place(b, b"<sheetData").zip(place(b, b"</sheetData>")).and_then(|(i, j)| b.get(i..j)).unwrap_or_default();
             place(cells, b"r:id=").is_some() || place(b, b"tablePart ").is_some_and(|i| place(b, b"tableParts").is_none_or(|j| i < j))
@@ -1099,6 +1101,44 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
         for o in list.iter().rev() {
             let _ = e.remove_object(&mut l, i, *o);
         }
+        whole_book(e, &l, good);
+    }
+}
+
+/// Moves, sizes, orders, copies, groups and separates what is over the cells, with rows and
+/// columns through it, and removes it.
+fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
+    use spreadsheet::edit::Axis2;
+    use spreadsheet::objects_many::{Hold, Item, Order};
+    for i in 0..l.sheets.len().min(3) {
+        let all = |l: &spreadsheet::Workbook| -> Vec<Item> { (0..l.sheets[i].objects.len().min(8)).map(Item::Object).chain((0..l.sheets[i].controls.len().min(3)).map(Item::Control)).collect() };
+        let numbers = |l: &spreadsheet::Workbook| -> Vec<usize> { (0..l.sheets[i].objects.len().min(8)).collect() };
+        if all(&l).is_empty() {
+            continue;
+        }
+        let to: Vec<_> = all(&l).into_iter().filter_map(|x| l.sheets[i].item_box(x).map(|b| (x, [b[0] + 30., b[1] / 2., b[2] * 1.5, b[3] + 7.]))).collect();
+        let _ = e.place_items(&mut l, i, &to);
+        for (k, hold) in [Hold::Nothing, Hold::Moves, Hold::Cells].into_iter().enumerate() {
+            let some: Vec<usize> = numbers(&l).into_iter().filter(|n| n % 3 == k).collect();
+            let _ = e.hold_items(&mut l, i, &some, hold);
+        }
+        let _ = (e.insert(&mut l, i, Axis2::Rows, 1, 3), e.insert(&mut l, i, Axis2::Columns, 1, -1));
+        let _ = e.order_items(&mut l, i, &[0], Order::Front);
+        let items = all(&l);
+        let _ = e.duplicate_items(&mut l, i, &items, (16., 16.));
+        whole_book(e, &l, good);
+        let join: Vec<usize> = numbers(&l).into_iter().filter(|k| l.can_join(i, *k)).collect();
+        let _ = e.group_items(&mut l, i, &join);
+        let items = all(&l);
+        let _ = e.loose_group(&l, i, &items);
+        let copied = e.copy_items(&l, i, &items);
+        let _ = e.paste_items(&mut l, i, (5., 5.), &copied, true, "Data");
+        whole_book(e, &l, good);
+        let groups: Vec<usize> = numbers(&l).into_iter().filter(|k| l.is_group(i, *k)).collect();
+        let _ = e.ungroup_items(&mut l, i, &groups);
+        whole_book(e, &l, good);
+        let items = all(&l);
+        let _ = e.remove_items(&mut l, i, &items);
         whole_book(e, &l, good);
     }
 }
@@ -1187,6 +1227,11 @@ fn sheets(b: &[u8]) -> bool {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
             whole_book(&mut e, &l, good);
             slicers(&mut e, l.clone(), good);
+        }
+    }
+    if l.sheets.iter().any(|h| !h.objects.is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            objects(&mut e, l.clone(), good);
         }
     }
     // A click on each control, and all of them saved.

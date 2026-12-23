@@ -221,10 +221,6 @@ impl SheetView {
     fn control_box(&self, k: usize) -> Option<Rect> {
         self.control_boxes.iter().find(|c| c.1 == k).map(|c| c.0)
     }
-    /// The corner that resizes the control being arranged.
-    pub fn on_control_corner(&self, k: usize, x: f32, y: f32) -> bool {
-        self.control_box(k).is_some_and(|b| (x - b[0] - b[2]).abs() <= HANDLE_SIZE && (y - b[1] - b[3]).abs() <= HANDLE_SIZE)
-    }
     /// What part of a control is at a point.
     pub fn control_part(&self, k: usize, x: f32, y: f32) -> Part {
         let Some((b, c)) = self.control_box(k).zip(self.sheet().and_then(|h| h.controls.get(k).cloned())) else { return Part::Whole };
@@ -286,21 +282,6 @@ impl SheetView {
         let top = self.held.tops.get(&(self.idx, k)).copied().unwrap_or(was.saturating_sub(n));
         self.held.tops.insert((self.idx, k), top.clamp(now.saturating_sub(n), now.saturating_sub(1).max(now.saturating_sub(n))));
     }
-    /// Where a control goes when it is dragged by `d`: on screen, and its corners.
-    pub fn drag_control(&self, k: usize, size: bool, d: (f32, f32)) -> Option<(Rect, [u32; 8])> {
-        let h = self.sheet()?;
-        let c = self.control_box(k)?;
-        let z = self.geo(&h).z;
-        let mut r = spreadsheet::controls::place(&h, h.controls.get(k)?);
-        let i = if size { 2 } else { 0 };
-        let least = if size { 12. } else { 0. };
-        let to = |v: f64, d: f32| (v + (d / z) as f64).max(least);
-        let (x, y) = (to(r[i], d.0), to(r[i + 1], d.1));
-        let moved = ((x - r[i]) as f32 * z, (y - r[i + 1]) as f32 * z);
-        (r[i], r[i + 1]) = (x, y);
-        let seen = if size { [c[0], c[1], c[2] + moved.0, c[3] + moved.1] } else { [c[0] + moved.0, c[1] + moved.1, c[2], c[3]] };
-        Some((seen, spreadsheet::controls::corners(&h, r)))
-    }
     /// Scrolls just enough for a control to be seen.
     pub fn reveal_control(&mut self, k: usize) {
         let Some(h) = self.sheet() else { return };
@@ -308,17 +289,10 @@ impl SheetView {
             self.reveal_box(&h, spreadsheet::controls::place(&h, c));
         }
     }
-    /// The frame of the control that has the keyboard.
+    /// The frame of the control that has the keyboard to be used.
     pub(super) fn paint_held(&self, k: usize, [x, y, w, h]: Rect, o: &mut Vec<Command>, t: &Theme) {
-        match self.held_control() {
-            Some((i, true)) if i == k => {
-                o.extend(frame(x - 1., y - 1., w + 2., h + 2., 2., t.accent));
-                let (x, y) = (x + w - HANDLE_SIZE / 2., y + h - HANDLE_SIZE / 2.);
-                o.push(Command::Rect { x: x - 1., y: y - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
-                o.push(Command::Rect { x, y, w: HANDLE_SIZE, h: HANDLE_SIZE, color: t.accent });
-            }
-            Some((i, false)) if i == k => o.extend(frame(x - 1., y - 1., w + 2., h + 2., 1., t.accent)),
-            _ => {}
+        if self.held_control() == Some((k, false)) {
+            o.extend(frame(x - 1., y - 1., w + 2., h + 2., 1., t.accent));
         }
     }
 }

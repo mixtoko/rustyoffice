@@ -239,7 +239,7 @@ fn libreoffice_keeps_charts() {
             let g = l.refreshed_chart(g, 0);
             let s: Vec<_> = g.groups.iter().flat_map(|g| &g.series).map(|s| (s.name.clone(), s.values.clone(), s.xs.clone(), s.refs[2].as_deref().map(|r| r.replace('$', "")))).collect();
             // Its cell, and its size to a couple of pixels: the height of the rows depends on the font.
-            let (spreadsheet::Anchor::OneCell(p, ..) | spreadsheet::Anchor::TwoCell(p, _)) = &o.anchor;
+            let (spreadsheet::Anchor::OneCell(p, ..) | spreadsheet::Anchor::TwoCell(p, _)) = &o.anchor else { panic!("{o:?}") };
             let b = spreadsheet::objects::bbox(&l.sheets[0], &o.anchor);
             ([p.row as i64, p.col as i64, (b[2] / 2.).round() as i64, (b[3] / 2.).round() as i64], format!("{:?}", g.groups[0].kind), s)
         }).collect();
