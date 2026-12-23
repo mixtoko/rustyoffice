@@ -46,6 +46,16 @@ pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
     (format!("{base}.{ext}"), dir)
 }
 
+/// What is lost, each thing in its line. In the bar they go after others, without a capital.
+fn sentences<T: AsRef<str>>(lost: &[T]) -> String {
+    let line = |t: &T| {
+        let s = crate::lang::message(t.as_ref());
+        let mut c = s.chars();
+        c.next().map(|x| x.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
+    };
+    lost.iter().map(line).collect::<Vec<_>>().join("\n")
+}
+
 impl App {
     pub fn new_workbook(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Libro {}", n))).unwrap_or(1);
@@ -225,7 +235,7 @@ impl App {
         self.prompt = Some(Prompt {
             de: Some(p.id),
             text: trf!("«{}» no guardará todo lo que tiene el documento", path.file_name().unwrap_or_default().to_string_lossy()),
-            detail: lost.iter().map(|t| crate::lang::message(t)).collect::<Vec<_>>().join("\n"),
+            detail: sentences(&lost),
             buttons: vec![("Guardar como…", Action::SaveAs), ("Guardar de todos modos", Action::Shared(super::shared::Cmd::File(super::shared::files::Op::SavePlain))), ("Cancelar", Action::Cancelled)],
         });
         true
@@ -253,7 +263,7 @@ impl App {
         self.prompt = Some(Prompt {
             de: Some(p.id),
             text: "Un CSV no guarda todo lo que tiene esta hoja".into(),
-            detail: lost.iter().map(|t| crate::lang::tr(t)).collect::<Vec<_>>().join("\n"),
+            detail: sentences(&lost),
             buttons: vec![("Guardar como Excel…", Action::SaveSheetAs("xlsx")), ("Guardar como ODS…", Action::SaveSheetAs("ods")), ("Guardar como CSV", Action::KeepCsv), ("Cancelar", Action::Cancelled)],
         });
         true
