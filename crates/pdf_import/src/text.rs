@@ -179,7 +179,17 @@ fn columns(l: &Line, runs: &[Run]) -> Vec<usize> {
         1.4
     };
     let cut = |(i, j): &(usize, &Joint)| j.gap > limit && !(*i == 0 && is_label(&runs[0].text));
-    l.joints.iter().enumerate().filter(cut).map(|x| x.0 + 1).collect()
+    let cuts: Vec<usize> = l.joints.iter().enumerate().filter(cut).map(|x| x.0 + 1).collect();
+    // A heading with its number and a tab: in a table there would be more, or other numbers.
+    if cuts == [1] && is_number(&runs[0].text) && runs[1].text.trim_start().starts_with(char::is_alphabetic) {
+        return vec![];
+    }
+    cuts
+}
+/// The number of a heading, without a sign at its end: 1, 1.1.
+fn is_number(s: &str) -> bool {
+    let s = s.trim();
+    s.len() <= 8 && s.split('.').all(|n| (1..=3).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()))
 }
 /// The bullet or the number of an item of a list, which goes with its text.
 fn is_label(s: &str) -> bool {
@@ -425,8 +435,14 @@ mod tests {
         // The label of an item goes with its text.
         assert_eq!(texts(&[(10., "\u{2022}"), (30., "Item of a list")]), ["\u{2022} Item of a list"]);
         assert_eq!(texts(&[(10., "1."), (35., "Item of a list")]), ["1. Item of a list"]);
+        // So does the number of a heading, but not a figure and an amount.
+        for n in ["1", "1.1", "12.3.4"] {
+            assert_eq!(texts(&[(10., n), (30. + 5. * n.len() as f64, "Introduction to it")]), [format!("{n} Introduction to it")]);
+        }
+        assert_eq!(texts(&[(10., "10"), (40., "15.00")]), ["10", "15.00"]);
+        assert_eq!(texts(&[(10., "2024"), (50., "ab cd")]), ["2024", "ab cd"]);
         // Each cell keeps its place, and its own first word.
-        let l = lines(vec![run(10., 20., "10", 10., &f), run(40., 20., "ab cd", 10., &f)]);
+        let l = lines(vec![run(10., 20., "N1", 10., &f), run(40., 20., "ab cd", 10., &f)]);
         assert_eq!((l[1].x, l[1].width, l[1].first_word), (40., 25., 10.));
     }
     #[test]
