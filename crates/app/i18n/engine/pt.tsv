@@ -307,7 +307,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	Os diagramas SmartArt s
 El documento está anidado demasiado hondo.	O documento está aninhado demasiado fundo.
 El documento es demasiado grande.	O documento é demasiado grande.
 No es un documento de texto ODF.	Não é um documento de texto ODF.
-Las macros no se ejecutan ni se conservan al guardar.	As macros não são executadas nem mantidas ao guardar.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	As macros não são executadas e só são mantidas ao guardar no mesmo formato OpenDocument.
+Las macros no se han podido conservar: son demasiadas o están dañadas.	Não foi possível manter as macros: são demasiadas ou estão danificadas.
 Los índices se ven como texto: no se actualizan.	Os índices são mostrados como texto: não se atualizam.
 Las formas de dibujo no se ven.	As formas de desenho não são mostradas.
 Los objetos incrustados se ven como imagen fija.	Os objetos incorporados são mostrados como imagem fixa.

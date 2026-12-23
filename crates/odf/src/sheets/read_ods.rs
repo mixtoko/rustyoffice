@@ -63,6 +63,9 @@ pub fn convert(b: &[u8]) -> ConvResult {
     let mut x = Ods::default();
     if b.starts_with(b"PK") {
         let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
+        if q.names().any(crate::macros::is_macro) {
+            x.warning(crate::macros::NOTICE);
+        }
         if q.exists("settings.xml") && q.with_part("settings.xml", |r| x.document(r, Part::Settings)).is_err() {
             x.warning("No se pudieron leer los ajustes de la vista.");
         }

@@ -309,7 +309,7 @@ fn warns_about_macros() {
     let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>x</text:p>", MASTER_PAGES)).unwrap();
     q.set("Basic/Standard/M.xml", b"<x/>".to_vec());
     let c = to_docx(&q.write().unwrap()).unwrap();
-    assert!(c.warnings.iter().any(|a| a.contains("macros")), "{:?}", c.warnings);
+    assert!(c.warnings.iter().any(|a| a == crate::macros::NOTICE), "{:?}", c.warnings);
 }
 
 /// A chart goes from ODT to Word as a chart, with its workbook, and comes back.

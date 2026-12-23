@@ -56,7 +56,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     // The package gives names in lower case.
-    let macros = q.names().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
+    let macros = q.names().any(crate::macros::is_macro);
     let template = q.exists("mimetype") && q.part("mimetype").is_ok_and(|m| m.trim_ascii().ends_with(b"-template"));
     let part = |q: &mut ooxml::Package, n: &str| if q.exists(n) { q.part(n).ok() } else { None };
     let (bs, bm) = (part(&mut q, "styles.xml"), part(&mut q, "meta.xml"));
@@ -89,7 +89,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
-        l.doc.warn("Las macros no se ejecutan ni se conservan al guardar.");
+        l.doc.warn(crate::macros::NOTICE);
     }
     Ok(l.doc)
 }
@@ -1499,8 +1499,12 @@ impl<'a> Reader<'a> {
                         let sheet = if csv { "" } else { x.attr("text:table-name").unwrap_or("") };
                         self.doc.merge_source = Some(MergeSource { url: u.to_string(), sheet: sheet.to_string() });
                     }
-                    // Shown as in Word, and not as LibreOffice does (<Name>).
-                    let text = format!("«{n}»");
+                    if self.doc.merge_database.is_none() {
+                        let get = |k: &str| x.attr(k).unwrap_or_default().to_string();
+                        self.doc.merge_database = Some([get("text:database-name"), get("text:table-name"), x.attr("text:table-type").unwrap_or("table").to_string()]).filter(|b| !b[0].is_empty());
+                    }
+                    // Its value, if it has one. The name is shown as in Word, and not as LibreOffice does (<Name>).
+                    let text = Some(x.text()).filter(|t| !t.trim().is_empty() && *t != format!("<{n}>")).unwrap_or_else(|| format!("«{n}»"));
                     o.push(Ins::Field { field: Field::Merge(n), text, pc: ctx.pc.clone() });
                 }
                 None => self.inline(x, ctx, o, spacing),

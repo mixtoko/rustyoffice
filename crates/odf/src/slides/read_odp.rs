@@ -69,6 +69,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         p.guides = super::guides::from_odf(&s);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
     }
+    if z.names.iter().any(|n| crate::macros::is_macro(n)) {
+        // It gets its full stop with the others.
+        p.warnings.insert(crate::macros::NOTICE.trim_end_matches('.').into());
+    }
     Ok(p)
 }
 
