@@ -535,3 +535,43 @@ fn the_padding_of_a_side_without_a_line_is_space() {
     let p: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some((p.prop.before, p.prop.after)) } else { None }).collect();
     assert_eq!(p[..3], [(18., 5.), (28., 5.), (10., 0.)]);
 }
+
+/// The picture or gradient of a page, all over the paper or within its margins, and the colour of its header.
+#[test]
+fn the_page_has_its_background() {
+    let page = |properties: &str, inside: &str, style: &str, header: &str| {
+        let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pmX" draw:style-name="dpX">{header}</style:master-page>"#);
+        let b = odt(r##"<draw:gradient draw:name="G" draw:style="linear" draw:start-color="#ff0000" draw:end-color="#0000ff" draw:angle="0"/><draw:fill-image draw:name="A" xlink:href="Pictures/a.png"/>"##, "", "<text:p>Cuerpo</text:p>", &master);
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+        let layout = format!(r##"<style:page-layout style:name="pmX"><style:page-layout-properties fo:page-width="20cm" fo:page-height="30cm" fo:margin="2cm" {properties}>{inside}</style:page-layout-properties><style:header-style><style:header-footer-properties fo:min-height="3cm" fo:margin-bottom="1cm" fo:background-color="#123456"/></style:header-style></style:page-layout><style:style style:name="dpX" style:family="drawing-page"><style:drawing-page-properties {style}/></style:style></office:automatic-styles>"##);
+        q.set("styles.xml", s.replacen("</office:automatic-styles>", &layout, 1).into_bytes());
+        q.write().unwrap()
+    };
+    let header = "<style:header><text:p>Cabecera</text:p></style:header>";
+    let shapes = |b: &[u8]| {
+        let x = to_docx(b).unwrap().bytes;
+        let h = (1..4).filter_map(|n| Some(String::from_utf8(ooxml::Package::from_bytes(x.clone()).unwrap().part(&format!("word/header{n}.xml")).ok()?.to_vec()).unwrap())).collect::<String>();
+        let number = |e: &str, k: &str| (e.split(k).nth(1).unwrap().split('"').next().unwrap().parse::<i64>().unwrap() + 180_000) / 360_000;
+        let sizes: Vec<(i64, i64)> = h.split("<wp:extent ").skip(1).map(|e| (number(e, "cx=\""), number(e, "cy=\""))).collect();
+        (h, sizes)
+    };
+    // All over the paper, without a header.
+    let (x, s) = shapes(&page("", "", r#"draw:fill="gradient" draw:fill-gradient-name="G" draw:background-size="full""#, ""));
+    assert!(x.contains("<a:gradFill") && x.contains(r#"behindDoc="1""#), "{x}");
+    assert_eq!(s, [(20, 30)]);
+    // A picture within the margins, and the band of the header, 2 cm high.
+    let picture = page(r#"draw:fill="bitmap" draw:fill-image-name="A" style:repeat="repeat""#, "", "", header);
+    let (x, s) = shapes(&picture);
+    assert!(x.contains("<a:tile") && x.contains("123456"), "{x}");
+    assert_eq!(s, [(16, 26), (16, 2)]);
+    // The old way; a picture that is not there; and a page without room.
+    let (x, _) = shapes(&page("", r#"<style:background-image xlink:href="Pictures/a.png" style:repeat="no-repeat" style:position="center"/>"#, "", header));
+    assert_eq!(x.matches("<a:blip ").count(), 1, "{x}");
+    assert_eq!(shapes(&page("", r#"<style:background-image xlink:href="Pictures/no.png"/>"#, "", "")).0.matches("<a:blip ").count(), 0);
+    shapes(&page(r#"fo:margin-left="900cm" draw:fill="gradient" draw:fill-gradient-name="G""#, "", "", header));
+    // It survives being saved as ODT.
+    let again = from_docx(&to_docx(&picture).unwrap().bytes).unwrap().bytes;
+    let (x, s) = shapes(&again);
+    assert!(x.contains("<a:blip ") && s.contains(&(16, 26)), "{s:?}");
+}

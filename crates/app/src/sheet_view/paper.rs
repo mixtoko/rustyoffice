@@ -91,13 +91,8 @@ impl SheetView {
         let mut until = |a: u32, b: u32| (fi, co) = (fi.max(Some(a)), co.max(Some(b)));
         let all = Range { f0: 0, c0: 0, f1: h.used.0.min(MAX_ROWS - 1), c1: h.used.1.min(MAX_COLS - 1) };
         let est = &self.workbook.styles;
-        for (n, (row, c)) in h.in_range(all).enumerate() {
+        for (n, (row, c)) in h.in_range(all).filter(|(_, c)| c.kind != Kind::Blank).enumerate() {
             let e = est.style(c.style);
-            let b = est.border(e);
-            let painted = e.fill.is_some() || b.left.is_some() || b.right.is_some() || b.up.is_some() || b.bottom.is_some();
-            if c.kind == Kind::Blank && !painted {
-                continue;
-            }
             until(row, c.col as u32);
             if !matches!(c.kind, Kind::Num | Kind::Blank) && !e.wrap_text && n < 20_000 {
                 let fu = est.font(e);
@@ -108,6 +103,10 @@ impl SheetView {
                 let free = (c.col as u32 + 1..=end.min(c.col as u32 + 60)).take_while(|k| h.cell(row, *k).is_none_or(|x| x.kind == Kind::Blank)).last();
                 until(row, free.unwrap_or(0));
             }
+        }
+        let last = h.in_range(all).filter(|(_, c)| c.kind != Kind::Blank).map(|(_, c)| c.col as u32).max();
+        if let Some((a, b)) = h.painted_end(est, last) {
+            until(a, b);
         }
         for m in &h.merged {
             if h.cell(m.f0, m.c0).is_some_and(|c| c.kind != Kind::Blank) {

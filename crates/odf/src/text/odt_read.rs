@@ -5,6 +5,7 @@ use super::indents::{Indents, To};
 use super::model::*;
 use std::collections::{HashMap, HashSet};
 
+mod page_fill;
 mod shapes;
 pub(super) use shapes::{each, remap};
 use shapes::is_shape;
@@ -957,7 +958,10 @@ impl<'a> Reader<'a> {
             let line = x.and_then(borders_of).and_then(|b| b[i / 2].clone().flatten()).map_or(0., |l| l.space + l.whole());
             own.map_or(mg[i], |m| m.max(0.) + line)
         };
+        // Of the header and the footer of this page and of the next one, from where to where they go.
+        let mut bands = [[None; 2]; 2];
         for (i, kind, k) in [(0, "style:header-style", "fo:margin-top"), (2, "style:footer-style", "fo:margin-bottom")] {
+            let band = |e: (f32, f32, Option<f32>), pl: Option<&E>| e.2.map(|_| (e.0, e.1 - area(pl, kind).1));
             let set = if i == 0 { &p.header } else { &p.footer };
             let (dist, margin, pads) = if next.is_some() {
                 let first = ends(self, pl, mg[i], kind, &set.first_line, &None);
@@ -970,9 +974,11 @@ impl<'a> Reader<'a> {
                     let Some(t) = e.2 else { return [0.; 2] };
                     [e.0 - dist, if e.1 - margin > 4. { (e.1 - e.0 - t).max(0.) } else { 0. }]
                 };
+                bands[i / 2] = [band(first, pl), band(rest, next_layout)];
                 (dist, margin, [pad(first), pad(rest)])
             } else {
                 let e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &set.even_pages);
+                bands[i / 2][0] = band(e, pl);
                 (e.0, e.1, [[0.; 2]; 2])
             };
             let set = if i == 0 { &mut p.header } else { &mut p.footer };
@@ -989,6 +995,7 @@ impl<'a> Reader<'a> {
             p.margin[i] = margin;
             *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
         }
+        self.page_fills(&mut p, [(Some(m), pl), (next, next_layout)], bands);
         p
     }
     fn layout(&self, n: &str) -> Option<&'a E> {
