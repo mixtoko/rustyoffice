@@ -43,6 +43,13 @@ fn marks(root: &Elem, marked: &mut HashSet<(&'static str, String)>) {
         marked.extend(x.attr("id").map(|i| (what, i)));
     });
 }
+/// Whether a note has something out of the run of its number.
+fn has_more(note: &Elem) -> bool {
+    fn any(e: &Elem) -> bool {
+        ["drawing", "pict", "object", "oMath", "tbl"].iter().any(|n| e.is(n)) || e.is("t") && !e.text().trim().is_empty() || !(e.is("r") && e.elems().any(is_mark)) && e.elems().any(any)
+    }
+    any(note)
+}
 
 impl Editor {
     /// The notes and the comments that are marked in some text: what they are, and their number.
@@ -123,7 +130,7 @@ impl Editor {
         let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };
         let p = self.part_of(plural)?;
         let k = self.load_part(&p)?;
-        let mut v = self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).filter_map(beside_mark).peekable();
+        let mut v = self.others[k].tree.root.elems().filter(|x| is_normal(x, kind)).filter_map(|n| Some((beside_mark(n)?, has_more(n)))).peekable();
         v.peek()?;
         Some(ooxml::note_signs::common(v))
     }
@@ -133,8 +140,8 @@ impl Editor {
             return Err("todavía no hay notas a las que poner esos signos".into());
         };
         let signs = signs.each_ref().map(|s| s.chars().filter(|c| !c.is_control()).collect::<String>());
-        if signs.iter().any(|s| !s.trim().is_empty() && !ooxml::note_signs::is_sign(s)) {
-            return Err("los signos de las notas son hasta diez, sin letras ni cifras".into());
+        if signs.iter().enumerate().any(|(i, s)| !ooxml::note_signs::can_be(s, i == 1)) {
+            return Err("lo que rodea el número de las notas es de hasta treinta letras, sin cifras junto a él".into());
         }
         let k = self.notes_part(final_)?;
         let signs = signs.map(|s| if s.trim().is_empty() { String::new() } else { s });

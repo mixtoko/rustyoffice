@@ -1,7 +1,7 @@
 //! What goes over what among the floating objects, turning shapes over, and another picture in
 //! the place of one. Also the style taken from how the text looks.
 use super::doc_styles::{interior_w, STYLE_ORDER};
-use super::objects::{emu, figure_mut, frame, frame_mut, sppr_mut};
+use super::objects::{emu, figure, figure_mut, frame, frame_mut, sppr_mut};
 use super::*;
 
 /// Where an object goes among the others.
@@ -84,6 +84,27 @@ impl Editor {
                 x.remove_attr(k);
             } else {
                 x.set_attr(k, "1");
+            }
+            Ok(())
+        })
+    }
+    /// Whether an object can be turned to any angle: pictures and shapes, not lines nor groups.
+    pub fn can_turn(&self, id: u32) -> bool {
+        let f = self.root(id).find(id).filter(|d| d.is("drawing")).and_then(frame).and_then(figure);
+        f.filter(|f| f.is("pic") || f.is("wsp")).and_then(|f| f.child("spPr")).is_some_and(|s| s.child("xfrm").is_some() && !s.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(|p| ooxml::shapes::is_line(p.as_ref())))
+    }
+    /// Turns an object over its centre to these degrees, clockwise.
+    pub fn turn_object(&mut self, sel: Selection, id: u32, degrees: f32) -> R<Selection> {
+        if !self.can_turn(id) || !degrees.is_finite() {
+            return Err("ese objeto no se puede cambiar aquí".into());
+        }
+        let turn = (degrees.rem_euclid(360.) * 60_000.).round() as u32 % 21_600_000;
+        self.with_drawing(sel, id, |_, d| {
+            let x = frame_mut(d).and_then(figure_mut).and_then(sppr_mut).and_then(|s| s.child_mut("xfrm")).ok_or("ese objeto no se puede cambiar aquí")?;
+            if turn == 0 {
+                x.remove_attr("rot");
+            } else {
+                x.set_attr("rot", &turn.to_string());
             }
             Ok(())
         })

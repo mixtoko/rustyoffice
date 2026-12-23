@@ -111,7 +111,11 @@ impl OdtWriter<'_> {
         let to = |v: f32| (v as f64 * PT).round() as Emu;
         let (dx, dy) = (to(x).saturating_sub(shape.bbox.x), to(y).saturating_sub(shape.bbox.y));
         move_by(&mut shape, dx, dy);
-        let (around, mut attrs) = Self::placement(f.anchor.as_ref());
+        let (mut around, mut attrs) = Self::placement(f.anchor.as_ref());
+        if f.anchor.is_none() && f.room != [0.; 4] {
+            let [t, r, b, l] = f.room.map(pt);
+            let _ = write!(around, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");
+        }
         if let Some(k) = attrs.find(" svg:x=") {
             attrs.truncate(k);
         }

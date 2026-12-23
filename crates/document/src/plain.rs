@@ -3,6 +3,7 @@
 //!
 //! What a format says and a document has no place for (an image of a page, a formula, the front
 //! matter) is kept as visible source text (`Kind::Raw`, `Run::raw`) and written back untouched.
+use crate::carried::{self, Lost, Piece};
 use crate::export::escape;
 use crate::{Align, Block, Document, Paragraph, RevisionKind, RunContent, UnionV};
 use ooxml::Package;
@@ -128,10 +129,12 @@ struct Run {
     /// 1 superscript, -1 subscript.
     position: i8,
     link: Option<String>,
+    /// On reading, the picture it is, from 1; 0 is text.
+    picture: usize,
 }
 impl Run {
     fn same_format(&self, o: &Run) -> bool {
-        (self.bold, self.italic, self.underline, self.strike, self.code, self.raw, self.position) == (o.bold, o.italic, o.underline, o.strike, o.code, o.raw, o.position) && self.link == o.link
+        self.picture + o.picture == 0 && (self.bold, self.italic, self.underline, self.strike, self.code, self.raw, self.position) == (o.bold, o.italic, o.underline, o.strike, o.code, o.raw, o.position) && self.link == o.link
     }
 }
 /// Adds a run, joining it to the last one if they look the same.
@@ -252,6 +255,7 @@ fn run_content(o: &mut String, s: &str) {
 }
 
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const WML: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
 #[derive(Default)]
@@ -262,8 +266,22 @@ struct Docx {
     languages: Vec<String>,
     /// Lists seen: id → (ordered, first number) of each level.
     lists: BTreeMap<u32, [(bool, u32); 9]>,
+    pictures: Vec<Picture>,
+}
+/// A picture that comes inside a page, with the points it takes.
+struct Picture {
+    data: Vec<u8>,
+    kind: &'static str,
+    alt: String,
+    size: (f64, f64),
 }
 impl Docx {
+    fn picture(&mut self, i: usize) {
+        let Some(p) = self.pictures.get(i) else { return };
+        let emu = |v: f64| (v * 12_700.).round().max(1.) as i64;
+        let (w, h, n, alt) = (emu(p.size.0), emu(p.size.1), i + 1, escape(&p.alt));
+        let _ = write!(self.body, "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{w}\" cy=\"{h}\"/><wp:docPr id=\"{n}\" name=\"Image {n}\" descr=\"{alt}\"/><a:graphic xmlns:a=\"{DML}/main\"><a:graphicData uri=\"{DML}/picture\"><pic:pic xmlns:pic=\"{DML}/picture\"><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Image {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdP{n}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>");
+    }
     fn runs(&mut self, v: &[Run], bold: bool) {
         for r in v {
             let link = r.link.as_ref().filter(|l| !r.raw && is_safe_link(l));
@@ -307,7 +325,12 @@ impl Docx {
             if !p.is_empty() {
                 let _ = write!(o, "<w:rPr>{p}</w:rPr>");
             }
-            run_content(o, &r.text);
+            if r.picture > 0 {
+                self.picture(r.picture - 1);
+            } else {
+                run_content(o, &r.text);
+            }
+            let o = &mut self.body;
             o.push_str("</w:r>");
             if link.is_some() {
                 o.push_str("</w:hyperlink>");
@@ -471,6 +494,9 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
     for (i, l) in d.links.iter().enumerate() {
         let _ = write!(rels, "<Relationship Id=\"rIdL{i}\" Type=\"{REL}/hyperlink\" Target=\"{}\" TargetMode=\"External\"/>", escape(l));
     }
+    for (i, p) in d.pictures.iter().enumerate() {
+        let _ = write!(rels, "<Relationship Id=\"rIdP{0}\" Type=\"{REL}/image\" Target=\"media/image{0}.{1}\"/>", i + 1, p.kind);
+    }
     rels.push_str("</Relationships>");
     let mut num = format!("{X}<w:numbering xmlns:w=\"{WML}\">");
     for (id, levels) in &d.lists {
@@ -488,19 +514,26 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
     let body = if d.body.is_empty() || d.body.ends_with("</w:tbl>") { "<w:p/>" } else { "" };
     let paper = ooxml::paper::usual_twips();
     let document = format!(
-        "{X}<w:document xmlns:w=\"{WML}\" xmlns:r=\"{REL}\"><w:body>{}{body}<w:sectPr><w:pgSz w:w=\"{}\" w:h=\"{}\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
+        "{X}<w:document xmlns:w=\"{WML}\" xmlns:r=\"{REL}\" xmlns:wp=\"{DML}/wordprocessingDrawing\"><w:body>{}{body}<w:sectPr><w:pgSz w:w=\"{}\" w:h=\"{}\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
         d.body,
         paper.0,
         paper.1,
     );
     let mut q = Package::new(&[]);
-    let types = format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{T}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{T}.styles+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"{T}.settings+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{T}.numbering+xml\"/></Types>");
+    let mut kinds: Vec<&str> = d.pictures.iter().map(|p| p.kind).collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    let kinds: String = kinds.iter().map(|k| format!("<Default Extension=\"{k}\" ContentType=\"image/{k}\"/>")).collect();
+    let types = format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>{kinds}<Override PartName=\"/word/document.xml\" ContentType=\"{T}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{T}.styles+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"{T}.settings+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{T}.numbering+xml\"/></Types>");
     let root = format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"word/document.xml\"/></Relationships>");
     for (n, x) in [("[Content_Types].xml", types), ("_rels/.rels", root), ("word/_rels/document.xml.rels", rels), ("word/document.xml", document), ("word/styles.xml", styles), ("word/numbering.xml", num), ("word/settings.xml", crate::blank::settings())] {
         if !is_readable(x.as_bytes()) {
             return Err(TOO_LARGE.into());
         }
         q.set(n, x.into_bytes());
+    }
+    for (i, p) in d.pictures.into_iter().enumerate() {
+        q.set(&format!("word/media/image{}.{}", i + 1, p.kind), p.data);
     }
     q.write().map_err(|e| e.to_string())
 }
@@ -547,7 +580,7 @@ pub fn to_docx(b: &[u8], f: Format) -> Result<(Vec<u8>, Vec<String>), String> {
             defaults(MONO, 20, "<w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/>")
         }
         _ => {
-            let nodes = if f == Format::Markdown { markdown::read(&s) } else { web::read(&s, &mut warnings) };
+            let nodes = if f == Format::Markdown { markdown::read(&s) } else { web::read(&s, &mut warnings, &mut d.pictures) };
             for n in &nodes {
                 match n {
                     Node::Para(p) => d.para(p),
@@ -566,17 +599,6 @@ fn lines(s: &str) -> impl Iterator<Item = &str> {
 
 // ---------- From the document ----------
 
-/// What the document has and the file will not.
-#[derive(Default)]
-struct Lost {
-    images: bool,
-    format: bool,
-    layout: bool,
-    notes: bool,
-    merged: bool,
-    lists: bool,
-}
-
 fn deleted(t: &crate::Run) -> bool {
     t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted)
 }
@@ -585,6 +607,10 @@ struct Reader<'a> {
     f: Format,
     lost: Lost,
     d: &'a Document,
+    room: carried::Room,
+    /// The text of the boxes and shapes of the paragraph, that goes after it.
+    after: Vec<Node>,
+    depth: usize,
 }
 impl Reader<'_> {
     fn runs(&mut self, p: &Paragraph, kind: &Kind) -> Vec<Run> {
@@ -612,8 +638,15 @@ impl Reader<'_> {
                     self.lost.notes = true;
                     self.d.notes.get(*i).map(|n| format!("[{}]", n.mark)).unwrap_or_default()
                 }
-                RunContent::Object(_) | RunContent::Equation(_) => {
-                    self.lost.images = true;
+                RunContent::Equation(e) => {
+                    self.lost.equations = true;
+                    e.text()
+                }
+                RunContent::Object(o) => {
+                    let link = c.link.as_ref().map(|l| l.to_string());
+                    for r in self.object(o) {
+                        push(&mut v, Run { link: link.clone(), ..r });
+                    }
                     continue;
                 }
                 RunContent::PageNum | RunContent::PageCount | RunContent::Field(_) => {
@@ -635,8 +668,43 @@ impl Reader<'_> {
                     raw,
                     position: c.position,
                     link: c.link.as_ref().map(|l| l.to_string()),
+                    picture: 0,
                 },
             );
+        }
+        v
+    }
+    /// What an object leaves in the line; the text it has inside goes after the paragraph.
+    fn object(&mut self, o: &crate::Object) -> Vec<Run> {
+        let mut v = vec![];
+        let c = carried::of(o);
+        self.lost.shapes |= c.drawn;
+        let mut alt = (!o.alt.trim().is_empty()).then_some(o.alt.as_str());
+        for p in &c.pieces {
+            match p {
+                Piece::Picture(p) => {
+                    match (self.f == Format::Html).then(|| self.room.tag(p, alt.unwrap_or(""))).flatten() {
+                        Some(tag) => {
+                            self.lost.touched |= c.touched;
+                            v.push(Run { text: tag, raw: true, ..Default::default() });
+                            alt = None;
+                        }
+                        None => self.lost.images = true,
+                    }
+                }
+                Piece::Words(s) => self.after.extend(s.lines().map(|l| Node::Para(Para { runs: vec![Run { text: l.into(), ..Default::default() }], ..Default::default() }))),
+                Piece::Text(b) if self.depth < carried::MAX_DEPTH => {
+                    let mut before = std::mem::take(&mut self.after);
+                    self.depth += 1;
+                    self.blocks(b, &mut before);
+                    self.depth -= 1;
+                    self.after = before;
+                }
+                Piece::Text(_) => self.lost.shapes = true,
+            }
+        }
+        if let Some(a) = alt {
+            v.push(Run { text: carried::described(a), ..Default::default() });
         }
         v
     }
@@ -667,7 +735,19 @@ impl Reader<'_> {
     fn blocks(&mut self, b: &[Block], o: &mut Vec<Node>) {
         for b in b.iter().filter(|b| !b.is_deleted()) {
             match b {
-                Block::Paragraph(p) => o.push(Node::Para(self.para(p))),
+                Block::Paragraph(p) => {
+                    let p = self.para(p);
+                    let after = std::mem::take(&mut self.after);
+                    let (quote, inside) = (p.quote, p.item.map_or(p.inside, |i| i.level + 1));
+                    // One that only holds the shape leaves no empty line.
+                    if after.is_empty() || !p.runs.is_empty() || p.item.is_some() {
+                        o.push(Node::Para(p));
+                    }
+                    o.extend(after.into_iter().map(|n| match n {
+                        Node::Para(x) if x.item.is_none() => Node::Para(Para { quote: x.quote.max(quote), inside: x.inside.max(inside), ..x }),
+                        n => n,
+                    }));
+                }
                 Block::Table(t) => {
                     let n = self.table(t);
                     o.push(n);
@@ -740,7 +820,7 @@ impl Reader<'_> {
 /// The document in the format of the file it came from (`before`), with its encoding and line
 /// breaks, and what is lost.
 pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str) -> (Vec<u8>, Vec<String>) {
-    let mut r = Reader { f, lost: Lost::default(), d };
+    let mut r = Reader { f, lost: Lost::default(), d, room: Default::default(), after: vec![], depth: 0 };
     let before = before.filter(|b| b.len() <= MAX);
     let (enc, old) = match before {
         // A page in an old encoding goes to UTF-8, and its head says so.
@@ -748,6 +828,9 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
         Some(b) => (encoding(b), decode(b)),
         None => (Encoding::Utf8 { bom: false }, String::new()),
     };
+    if f == Format::Html && before.is_some() {
+        r.room = carried::Room::of_page(&old);
+    }
     let mut nodes = vec![];
     for s in &d.sections {
         r.blocks(&s.blocks, &mut nodes);
@@ -770,19 +853,7 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
         Format::Markdown => markdown::write(&nodes, &mut lost),
         Format::Html => web::write(&nodes, &old, title),
     };
-    let mut warnings = vec![];
-    let mut say = |on: bool, s: &str| {
-        if on {
-            warnings.push(s.to_string());
-        }
-    };
-    say(lost.images, "las imágenes, los dibujos y las ecuaciones no se guardan en este formato");
-    say(lost.format, if f == Format::Text { "un archivo de texto solo guarda el texto, sin formato ni tablas" } else { "los colores y otros formatos del texto no se guardan" });
-    say(lost.layout, "los encabezados, los pies y los saltos de página no se guardan");
-    say(lost.notes, "las notas quedan como texto al final y los comentarios no se guardan");
-    say(lost.merged, "las celdas combinadas y las tablas dentro de otras quedan separadas");
-    say(d.has_hidden_sections(), "lo que hay en las secciones ocultas no se guarda");
-    say(lost.lists, "la numeración de las listas pasa a ser de números");
+    let mut warnings = lost.warnings(f == Format::Text, d.has_hidden_sections());
     // The last line ends as it did.
     let mut s = s;
     let ends = before.is_none() || old.ends_with(['\n', '\r']);

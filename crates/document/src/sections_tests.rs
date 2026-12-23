@@ -135,6 +135,13 @@ fn signs_and_line_of_the_notes() {
     e.undo(false);
     e.undo(false);
     assert!(near(e.doc.note_line));
+    e.set_note_signs(s, false, &["Nota ".into(), ":".into()]).unwrap();
+    assert_eq!(texts(&e.doc), ["Nota 1: ", "Nota 2: texto"]);
+    let r = e.insert_note(s, false).unwrap();
+    e.write(r, "otra", &[]).unwrap();
+    assert_eq!(texts(&e.doc), ["Nota 1: otra", "Nota 2: ", "Nota 3: texto"]);
+    e.undo(false);
+    e.undo(false);
     e.set_note_signs(s, false, &Default::default()).unwrap();
     assert_eq!(texts(&e.doc), ["1 ", "2 texto"]);
 }
@@ -163,7 +170,7 @@ fn signs_of_the_notes_do_not_take_their_text() {
         let want = want.map(|w| w.to_string());
         assert_eq!(texts(&e.doc), [want[0].trim_end().to_string() + &format!(" {long} "), want[1].clone(), want[2].clone()]);
     }
-    assert!(e.set_note_signs(s, false, &["nota ".into(), String::new()]).is_err());
+    assert!(e.set_note_signs(s, false, &["nota 2".into(), String::new()]).is_err());
     let d = crate::Document::from_package(&mut ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap()).unwrap();
     assert_eq!(texts(&d), texts(&e.doc));
     e.undo(false);
