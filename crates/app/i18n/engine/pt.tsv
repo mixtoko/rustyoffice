@@ -1048,3 +1048,9 @@ algunas transiciones se cambian por un fundido	algumas transições são trocada
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efeitos perdem-se (reflexos, relevos, sombras interiores ou imagens em dois tons)
 las líneas diagonales de las celdas se pierden	as linhas diagonais das células perdem-se
 hay imágenes que no se muestran: entre todas ocupan demasiado	há imagens que não são mostradas: em conjunto ocupam demasiado
+El mínimo es mayor que el máximo	O mínimo é maior do que o máximo
+Los controles de esta hoja no se pueden cambiar aquí	Os controlos desta folha não podem ser alterados aqui
+No se puede poner ese control	Esse controlo não pode ser inserido
+Un CSV no guarda controles: guárdalo como Excel u ODS	Um CSV não guarda controlos: guarde-o como Excel ou ODS
+ese control ya no está	esse controlo já não existe
+La hoja tiene controles que RustyOffice no sabe mover	A folha tem controlos que o RustyOffice não sabe mover

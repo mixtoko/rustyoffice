@@ -1028,3 +1028,9 @@ algunas transiciones se cambian por un fundido	niektóre przejścia są zastępo
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	niektóre efekty zostają utracone (odbicia, skosy, cienie wewnętrzne lub obrazy dwutonowe)
 las líneas diagonales de las celdas se pierden	ukośne linie komórek zostają utracone
 hay imágenes que no se muestran: entre todas ocupan demasiado	niektóre obrazy nie są pokazywane: razem zajmują zbyt dużo miejsca
+El mínimo es mayor que el máximo	Minimum jest większe niż maksimum
+Los controles de esta hoja no se pueden cambiar aquí	Formantów tego arkusza nie można tu zmienić
+No se puede poner ese control	Nie można wstawić tego formantu
+Un CSV no guarda controles: guárdalo como Excel u ODS	CSV nie zachowuje formantów: zapisz jako Excel lub ODS
+ese control ya no está	tego formantu już nie ma
+La hoja tiene controles que RustyOffice no sabe mover	Arkusz ma formanty, których RustyOffice nie potrafi przesunąć

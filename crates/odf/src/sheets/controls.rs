@@ -2,7 +2,7 @@
 //! control is and does, and a `draw:control` where it is seen; in an XLSX it is all in the VML
 //! drawing that the notes use too.
 use super::{escaped, formulas};
-use ooxml::form_controls::{group, word, Control, Kind, State, MAX};
+use ooxml::form_controls::{group, shape, Control, Kind, State, MAX};
 use ooxml::xml::Node;
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -50,6 +50,8 @@ pub fn read(forms: &Node) -> Forms {
             source: address("source-cell-range"),
             chosen,
             value: [number(if n.attr("current-value").is_some() { "current-value" } else { "value" }), number("min-value"), number("max-value")],
+            step: [("step-size", 1), ("page-step-size", 10)].map(|(k, usual)| if n.attr(k).is_some() { number(k) } else { usual }),
+            multi: yes(n, "multiple"),
             printed: true,
             group: 0,
             order: 0,
@@ -63,49 +65,7 @@ pub fn read(forms: &Node) -> Forms {
 
 /// The shapes of a sheet for its VML drawing. `first` is the number of the first one.
 pub fn vml(v: &[Control], first: usize) -> String {
-    let mut o = String::new();
-    for (i, c) in v.iter().enumerate() {
-        let text = escaped(&c.text).replace('\n', "<br/>");
-        let anchor = c.anchor.map(|x| x.to_string()).join(", ");
-        let _ = write!(
-            o,
-            "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t201\" style=\"position:absolute;z-index:{}\" stroked=\"f\" o:insetmode=\"auto\"><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"><font face=\"Tahoma\" size=\"160\" color=\"auto\">{text}</font></div></v:textbox><x:ClientData ObjectType=\"{}\"><x:SizeWithCells/><x:Anchor>{anchor}</x:Anchor><x:AutoFill>False</x:AutoFill>",
-            first + i,
-            i + 1,
-            word(c.kind)
-        );
-        let mut put = |k: &str, t: &str| {
-            if !t.is_empty() {
-                let _ = write!(o, "<x:{k}>{}</x:{k}>", escaped(t));
-            }
-        };
-        if c.state != State::Off {
-            put("Checked", c.state.code());
-        }
-        put("FmlaLink", &c.link);
-        put("FmlaRange", &c.source);
-        match c.kind {
-            Kind::List | Kind::Drop => {
-                put("Sel", &c.chosen.to_string());
-                if c.kind == Kind::Drop {
-                    put("DropStyle", "Combo");
-                    put("DropLines", "8");
-                } else {
-                    put("SelType", "Single");
-                }
-            }
-            Kind::Spin | Kind::Scroll => {
-                for (k, n) in ["Val", "Min", "Max"].iter().zip(c.value) {
-                    put(k, &n.to_string());
-                }
-                put("Inc", "1");
-                put("Page", "10");
-            }
-            _ => {}
-        }
-        o.push_str("</x:ClientData></v:shape>");
-    }
-    o
+    v.iter().enumerate().map(|(i, c)| shape(c, &format!("_x0000_s{}", first + i), i + 1)).collect()
 }
 
 /// The forms of an ODS sheet with those controls, whose names begin with `name`. LibreOffice
@@ -166,6 +126,9 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
                 // The standard says `indices`; LibreOffice only knows this.
                 put("list-linkage-type", "selection-indexes");
                 put("bound-column", "1");
+                if c.multi {
+                    put("multiple", "true");
+                }
                 if c.chosen > 0 {
                     chosen = format!(" ro:chosen=\"{}\"", c.chosen);
                 }
@@ -178,8 +141,9 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
                     put(k, &n.to_string());
                 }
                 put("current-value", &c.value[0].to_string());
-                let a = c.anchor;
-                put("orientation", if c.kind == Kind::Spin || a[4].saturating_sub(a[0]) <= 1 { "vertical" } else { "horizontal" });
+                put("step-size", &c.step[0].to_string());
+                put("page-step-size", &c.step[1].to_string());
+                put("orientation", if c.horizontal() { "horizontal" } else { "vertical" });
             }
             _ => {}
         }

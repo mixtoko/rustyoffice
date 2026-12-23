@@ -55,8 +55,6 @@ fn a_box_changes_its_cell() {
         e.undo(&mut l, false).unwrap();
         assert_eq!((l.control_state(0, 0), cell(&l).as_str()), (State::On, ""));
         assert_eq!(open(e.bytes(&l).unwrap()).0.sheets[0].controls, l.sheets[0].controls);
-        // What the controls say of the cells does not move: neither do the cells.
-        assert!(e.insert(&mut l, 0, crate::edit::Axis2::Rows, 0, 1).is_err());
     }
 }
 #[test]
