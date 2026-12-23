@@ -1168,3 +1168,10 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	Il testo che circonda il numero delle note è troppo lungo o ha cifre accanto: non viene letto.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Ci sono troppi oggetti sopra le celle: ne mancano alcuni.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Ci sono troppi oggetti sopra le celle: riaprendo l'ODS ne mancheranno alcuni.
+hay partes del archivo que no se conocen y se pierden	alcune parti del file non sono riconosciute e vanno perse
+la protección del documento se pierde	la protezione del documento va persa
+las formas agrupadas quedan sueltas	le forme raggruppate vengono separate
+las propiedades propias y las variables del documento se pierden	le proprietà personalizzate e le variabili del documento vanno perse
+las viñetas con imagen quedan con otro signo	i punti elenco con immagine ricevono un altro simbolo
+los cambios de formato registrados se dan por aceptados	le modifiche di formattazione registrate sono considerate accettate
+los párrafos dentro de un marco quedan en su sitio del texto	i paragrafi in una cornice restano al loro posto nel testo

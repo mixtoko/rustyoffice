@@ -1168,3 +1168,10 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	El text que envolta el número de les notes és massa llarg o té xifres al costat: no es llegeix.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Hi ha massa objectes sobre les cel·les: en falten alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Hi ha massa objectes sobre les cel·les: en tornar a obrir l'ODS en faltaran alguns.
+hay partes del archivo que no se conocen y se pierden	hi ha parts del fitxer que no es reconeixen i es perden
+la protección del documento se pierde	la protecció del document es perd
+las formas agrupadas quedan sueltas	les formes agrupades queden soltes
+las propiedades propias y las variables del documento se pierden	les propietats personalitzades i les variables del document es perden
+las viñetas con imagen quedan con otro signo	les vinyetes amb imatge queden amb un altre signe
+los cambios de formato registrados se dan por aceptados	els canvis de format registrats es donen per acceptats
+los párrafos dentro de un marco quedan en su sitio del texto	els paràgrafs dins d'un marc queden al seu lloc del text

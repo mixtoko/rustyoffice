@@ -4705,3 +4705,4 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Als Bild speichern…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Einige bedingte Formate oder Gültigkeitsregeln bestehen aus zu vielen Teilen: Sie wurden nicht mit den Zellen übernommen.
 {} con fórmula	{} mit Formel
+ya no se puede comprobar si el archivo original tenía algo más	es lässt sich nicht mehr prüfen, ob die ursprüngliche Datei noch etwas anderes enthielt

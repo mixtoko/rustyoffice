@@ -297,7 +297,7 @@ impl App {
         // Saving closes what is being typed: meanwhile there is a copy.
         let named = !p.path.as_os_str().is_empty() && !is_typing(p) && matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         // What would lose formulas, formats or pictures is saved when the user says so: a CSV, a text or a page.
-        // An RTF, whoever wrote it, always.
+        // An RTF, once it has been written from here; whether it loses anything is seen in `copy_tab`.
         let whole = || match (&p.view, &p.editor) {
             (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
             (View::Word(v), _) => match (crate::formats::plain(&p.path), v.document()) {
@@ -306,7 +306,23 @@ impl App {
             },
             _ => true,
         };
-        named && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp && !crate::formats::read_only(&p.path) && whole()
+        let agreed = || !crate::formats::own_rtf(&p.path) || self.shared.files.own_rtf.contains(&p.id);
+        named && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp && !crate::formats::read_only(&p.path) && agreed() && whole()
+    }
+    /// The RTF of a tab would lose something nobody has been told of.
+    fn new_rtf_losses(&mut self, i: usize) -> bool {
+        let path = self.tabs[i].path.clone();
+        if !crate::formats::own_rtf(&path) {
+            return false;
+        }
+        let before = std::mem::replace(&mut self.current, i);
+        let lost = self.losses(&path);
+        self.current = before;
+        let new = lost.iter().any(|t| !self.tabs[i].told.has(&path, t));
+        if new {
+            self.shared.files.rtf = None;
+        }
+        new
     }
     fn copy_tab(&mut self, i: usize) {
         let p = &self.tabs[i];
@@ -314,7 +330,8 @@ impl App {
         if !unsaved(p) {
             return self.forget_copy(id);
         }
-        let own = self.saves_itself(p);
+        let own = self.saves_itself(p) && !self.new_rtf_losses(i);
+        let p = &self.tabs[i];
         if let Some(who) = own.then(|| crate::file_lock::holder(&p.path)).flatten() {
             // It may be a lock that nobody took away: known, it can be saved by hand.
             if !self.shared.files.waiting_told.contains(&id) {
@@ -807,9 +824,9 @@ mod tests {
             std::fs::remove_dir_all(&d).ok();
         }
     }
-    /// What is only read does not save itself either, whatever its format can hold.
+    /// An RTF saves itself once it has been saved by hand, and while it loses nothing new.
     #[test]
-    fn an_rtf_that_was_opened_is_not_written_over_by_itself() {
+    fn an_rtf_is_not_written_over_by_itself_until_it_is_agreed() {
         let d = folder("auto-rtf");
         let t = testdir::TempDir::new("auto-rtf");
         let p = t.join("a.rtf");
@@ -820,11 +837,23 @@ mod tests {
         b.app.common.recovery.autosave = Some(true);
         b.app.open(p.clone());
         b.wait();
-        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
-        b.paint();
-        tic(&mut b);
+        let typed = |b: &mut Bench| {
+            b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+            b.paint();
+            tic(b);
+        };
+        typed(&mut b);
         assert!(b.app.tabs[0].is_modified() && !copies(&d).is_empty());
         assert!(std::fs::read(&p).unwrap() == before);
+        b.action(Action::Save);
+        assert!(!b.app.tabs[0].is_modified() && std::fs::read_to_string(&p).unwrap().contains("xhola"));
+        typed(&mut b);
+        assert!(!b.app.tabs[0].is_modified() && std::fs::read_to_string(&p).unwrap().contains("xxhola"));
+        // Something that does not go in it: it waits to be told.
+        let section = document::NamedSection { name: "Anexo".into(), ..Default::default() };
+        b.app.edit_word(|e, sel| e.insert_named_section(sel, &section));
+        typed(&mut b);
+        assert!(b.app.tabs[0].is_modified() && !std::fs::read_to_string(&p).unwrap().contains("xxxhola"));
         std::fs::remove_dir_all(&d).ok();
     }
     /// A text saves itself while it is only text: what does not fit in it is not thrown away without a word.

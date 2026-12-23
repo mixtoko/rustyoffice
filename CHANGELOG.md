@@ -13,8 +13,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
   (up to 10 MB each and 32 MB in all; from there on, and in plain text, their description), and pages that come with pictures inside
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
+- **An RTF goes on being an RTF**: Ctrl+S writes the file that was opened, instead of always offering a DOCX. If something in it is
+  not kept (custom properties, framed paragraphs, objects inside…), it says what before writing over it. Once it has been saved by
+  hand, automatic saving saves it too, while it loses nothing new.
 
 ### Fixed
+- **A file that was opened and then deleted, renamed or taken away can be edited and saved elsewhere** also on Windows and when it was
+  in a memory stick or another disk that can be taken out, which is not kept busy: what is kept is a copy.
+- An RTF of Word or LibreOffice saved as RTF had one more style each time, and the properties changed in one were not saved.
 - **RustyCalc: Replace goes into the formulas too**, and says in how many. It only changed what was written as a value unless asked for.
 - **ODS: a formula that cited a deleted cell of another sheet was saved without the formula**, only with its error. It is kept now.
 - **ODS from LibreOffice: a formula without a format of its own is seen as there**, with the money, percentage or date of the cells it reads.

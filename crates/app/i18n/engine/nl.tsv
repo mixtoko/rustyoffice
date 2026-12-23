@@ -1148,3 +1148,10 @@ lo que rodea el número de las notas es de hasta treinta letras, sin cifras junt
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	De tekst om het nummer van de noten is te lang of heeft cijfers ernaast: hij wordt niet gelezen.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel objecten boven de cellen: er ontbreken er enkele.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.
+hay partes del archivo que no se conocen y se pierden	delen van het bestand worden niet herkend en gaan verloren
+la protección del documento se pierde	de beveiliging van het document gaat verloren
+las formas agrupadas quedan sueltas	gegroepeerde vormen worden losgemaakt
+las propiedades propias y las variables del documento se pierden	de aangepaste eigenschappen en de variabelen van het document gaan verloren
+las viñetas con imagen quedan con otro signo	opsommingstekens met een afbeelding krijgen een ander teken
+los cambios de formato registrados se dan por aceptados	bijgehouden opmaakwijzigingen gelden als geaccepteerd
+los párrafos dentro de un marco quedan en su sitio del texto	alinea's in een kader blijven op hun plaats in de tekst

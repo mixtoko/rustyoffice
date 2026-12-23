@@ -593,3 +593,7 @@ las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	as 
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodeia o número das notas é longo demais ou tem algarismos ao lado: não é lido.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Há objetos demais sobre as células: faltam alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há objetos demais sobre as células: ao abrir o ODS novamente, faltarão alguns.
+hay partes del archivo que no se conocen y se pierden	há partes do arquivo que não são reconhecidas e se perdem
+la protección del documento se pierde	a proteção do documento se perde
+las propiedades propias y las variables del documento se pierden	as propriedades personalizadas e as variáveis do documento se perdem
+los cambios de formato registrados se dan por aceptados	as alterações de formatação registradas são consideradas aceitas
