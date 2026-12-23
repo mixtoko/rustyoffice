@@ -111,7 +111,8 @@ impl App {
             p.note = Some(protected.into());
         }
         let View::Word(v) = &mut p.view else { return r };
-        if let Err(e) = &r {
+        // One that is gone may come back.
+        if let Some(e) = r.as_ref().err().filter(|_| p.path.exists()) {
             v.read_only = Some(trf!("No se puede editar: {}", e));
         }
         r.map_err(|e| trf!("No se puede editar: {}", e))
@@ -262,18 +263,26 @@ impl App {
         }
         // Without a cursor, keys move the page; what is typed needs one, and so do the ends of the text.
         // The one of a document just opened is at its start, and the editor is made now.
-        if v.waits() && !m.alt {
+        let waited = v.waits();
+        let mut show = false;
+        if waited && !m.alt {
             let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End);
             let edits = matches!(k, Key::Delete | Key::Backspace | Key::Tab | Key::Enter | Key::Char(' ')) && (!m.ctrl || k == Key::Enter);
             if moves || edits {
                 // The end of the text is not among the pages that can be seen.
                 let far = m.ctrl && k == Key::End;
+                if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    if moves {
+                        v.read_from_here();
+                    }
+                }
                 if let Err(e) = if far { self.prepare_word() } else { self.click_word() } {
                     if let Some(p) = self.tabs.get_mut(self.current) {
                         p.note = Some(e);
                     }
                     return false;
                 }
+                show = edits;
             }
         }
         let Some(View::Word(v)) = self.view() else { return false };
@@ -287,6 +296,13 @@ impl App {
                     p.note = Some(e);
                 }
                 return false;
+            }
+            show = waited;
+        }
+        if show {
+            // Where the cursor was shown, and there goes the view: nothing changes out of sight.
+            if let Some((v, s)) = self.text_view().and_then(|v| v.current_selection().map(|s| (v, s))) {
+                v.go_to_pos(s);
             }
         }
         let Some(View::Word(v)) = self.view() else { return false };

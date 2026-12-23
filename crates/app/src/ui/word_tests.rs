@@ -454,13 +454,45 @@ fn a_document_just_opened_has_its_cursor_at_the_start() {
     b.key(Key::End, true);
     let s = b.vw().current_selection().unwrap().1;
     assert_eq!(b.vw().editor().unwrap().logical(s.p), "Line 3999");
-    // After scrolling away, keys go on from what is being read.
-    let mut b = opened_with(&d, &body);
-    if let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) {
-        v.go_to_page(2);
+}
+
+#[test]
+fn the_first_key_after_scrolling_away() {
+    let d = testdir::TempDir::new("word-cursor-away");
+    // A long one too, which lays out only its first pages for that key.
+    for n in [200, 4000] {
+        let away = |page: usize| {
+            let mut b = opened_with(&d, &long(n));
+            if let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) {
+                v.go_to_page(page);
+            }
+            b.paint();
+            assert!(b.vw().bar(true).0 > 1000.);
+            b
+        };
+        // What changes the text does it where the cursor was shown, and there goes the view.
+        for (k, first) in [(Key::Char(' '), " Line 0"), (Key::Char('x'), "xLine 0"), (Key::Delete, "ine 0"), (Key::Backspace, "Line 0"), (Key::Tab, "\tLine 0"), (Key::Enter, "")] {
+            let mut b = away(3);
+            let t = if let Key::Char(c) = k { Some(c.to_string()) } else { None };
+            b.app.key(k, Mods::default(), t.as_deref());
+            b.paint();
+            let e = b.vw().editor().unwrap();
+            assert_eq!(e.logical(e.start().p), first, "{k:?} {n}");
+            assert!(b.vw().bar(true).0 < 100., "{k:?} {n}: {}", b.vw().bar(true).0);
+        }
+        // What moves goes on from the first line in sight, which stays there.
+        for k in [Key::Down, Key::Right, Key::Up] {
+            let mut b = away(3);
+            let y = b.vw().bar(true).0;
+            b.app.key(k, Mods::default(), None);
+            b.paint();
+            let s = b.vw().current_selection().unwrap().1;
+            let line: usize = b.vw().editor().unwrap().logical(s.p)[5..].parse().unwrap();
+            assert!(line > 60 && line < 200, "{k:?}: {line}");
+            // The line above is in the page before, past the margins of both.
+            assert!((b.vw().bar(true).0 - y).abs() < if k == Key::Up { 250. } else { 60. }, "{k:?}: {y} {}", b.vw().bar(true).0);
+        }
     }
-    b.typed("x");
-    assert!(!b.text().starts_with('x'));
 }
 
 #[test]

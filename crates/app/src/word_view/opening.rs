@@ -70,12 +70,15 @@ impl WordView {
     pub(super) fn waiting_look(&self) -> Option<Appearance> {
         self.waiting().map(|o| o.look.clone())
     }
-    /// The editor is here: whether the cursor was at the start and in sight. After scrolling away
-    /// from it, keys go on from what is being read.
-    pub(super) fn take_opening(&mut self) -> bool {
-        let Some(o) = self.opening.take() else { return false };
-        let Some(t) = self.pages.get(o.page_idx).and_then(|g| g.texts.get(o.txt)) else { return false };
-        let y = self.origin(o.page_idx).1 + (t.y + t.h) * self.k();
-        y > self.area[1] && y - t.h * self.k() < self.area[1] + self.area[3]
+    /// Before moving that cursor: if it is not in sight, it goes on from the first line that is.
+    pub fn read_from_here(&mut self) {
+        let Some(o) = &self.opening else { return };
+        let seen = self.pages.get(o.page_idx).and_then(|g| g.texts.get(o.txt)).is_some_and(|t| {
+            let y = self.origin(o.page_idx).1 + t.y * self.k();
+            y + t.h * self.k() > self.area[1] && y < self.area[1] + self.area[3]
+        });
+        if !seen {
+            self.opening = None;
+        }
     }
 }

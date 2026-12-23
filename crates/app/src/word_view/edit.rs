@@ -127,7 +127,7 @@ impl WordView {
         }
     }
     fn put_editor(&mut self, mut ed: Editor, p: Vec<Page>, checkpoints: layout::Checkpoints) {
-        let at_start = self.take_opening();
+        let at_start = self.opening.take().is_some();
         ed.take_change();
         sign(&mut ed, &crate::settings::user_name());
         ed.form_hint = crate::lang::tr("Escribe aquí").into();
@@ -149,15 +149,21 @@ impl WordView {
             self.start_here();
         }
     }
-    /// With the cursor nowhere yet, it goes where the text that is seen begins: menus and keys
+    /// With the cursor nowhere yet, it goes to the first line that is seen whole: menus and keys
     /// need a place in the document, as if it had been clicked.
     fn start_here(&mut self) {
-        let page_idx = self.page_at(self.y);
-        let Some(e) = &mut self.editing else { return };
-        let Some(g) = self.pages.get(page_idx) else { return };
-        let Some((txt, _)) = g.texts.iter().enumerate().find(|(_, t)| t.source.p != 0 && !e.ed.in_story(t.source.p)) else { return };
+        let here = self.page_at(self.y);
+        let Some(e) = self.editing.as_ref().map(|e| &e.ed) else { return };
+        let own = |i: usize| {
+            self.pages.get(i).into_iter().flat_map(move |g| g.texts.iter().enumerate().filter(|(_, t)| t.source.p != 0 && !e.in_story(t.source.p)).map(move |(j, t)| (i, j, t.y)))
+        };
+        // The end of this page may have nothing more, and the next one be in sight.
+        let seen = own(here).chain(own(here + 1)).find(|(i, _, y)| self.origin(*i).1 + y * self.k() >= self.area[1]);
+        let Some((page_idx, txt, _)) = seen.or_else(|| own(here).next()) else { return };
         let p = Pos { page_idx, txt, byte: 0 };
-        e.near = page_idx;
+        if let Some(e) = &mut self.editing {
+            e.near = page_idx;
+        }
         self.sel = Some((p, p));
     }
     /// Whose the changes and comments are from now on.
