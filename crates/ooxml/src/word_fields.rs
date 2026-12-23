@@ -406,7 +406,7 @@ pub fn parse_number_in(s: &str, decimal: char) -> Option<f64> {
     parse_number(s)
 }
 
-/// A number picture (`\\#`) with the dot for decimals and the comma for thousands. Word writes and
+/// A number picture (`\#`) with the dot for decimals and the comma for thousands. Word writes and
 /// reads them as the system does: `#.##0,00` in Spanish is `#,##0.00`.
 pub fn us_picture(p: &str) -> String {
     let (Some(first), Some(last)) = (p.find(['0', '#']), p.rfind(['0', '#'])) else { return p.into() };

@@ -19,6 +19,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: lists numbered in words (First, Second; Primero, Segundo) show them, and not digits. In seven languages.
 - **RustyWriter: ODT files of LibreOffice lost the border of the text frames and the color of the table rows**, also when saved.
 - RustyWriter: a picture anchored to a paragraph that does not fit at the end of a page or column goes with it to the next one.
+- **RustyWriter: a word with a drop cap came out broken in two paragraphs in EPUB, HTML, Markdown and plain text** (`H` and `abía`). It is not
+  underlined as a mistake nor counted as two words either.
+- **RustyWriter: the title of the table of contents of Word became a heading in ODT**, and the next update put it in the index.
 - RustyWriter: Find begins with the text of the page, and not with its header or footer.
 - RustyWriter: the numbers of a list (`ii.`, `iii.`) are not underlined as spelling mistakes.
 
