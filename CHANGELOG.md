@@ -12,6 +12,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODS: the same picture in several sheets is saved once, not once for each sheet, also as XLSX.
 - RustyImpress: a font inside a presentation that says that it may not be embedded no longer goes into another one with the slides that are
   copied or inserted. It is said.
+- **RustyImpress and RustyDraw: Find and Replace look inside groups too, and in the speaker notes.** What was there stayed unchanged after
+  Replace All, without a word.
+- **RustyImpress: with the cursor in a cell of a table, the menu of another cell acted on the one with the cursor**, so Delete Row could take
+  away another row. After inserting or deleting rows and columns, typing goes on in the same cell, and not in the first one.
+- RustyImpress: typing in a PowerPoint text box with an equation changed only the picture it keeps for other programs, and PowerPoint did not
+  see it. The box can be moved, but not written in.
+- RustyDraw: tables have the row, column and cell commands in their context menu.
+- ODG and ODP: the length of a dimension line has a space before its unit in LibreOffice.
 
 ## [0.6.1-alpha] - 2026-12-23
 

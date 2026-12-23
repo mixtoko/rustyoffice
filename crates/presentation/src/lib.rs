@@ -788,6 +788,11 @@ impl Slide<'_, '_> {
             _ => site_,
         };
         let Some(g) = bbox else { return };
+        // A box with an equation has it twice, and what is drawn is its picture: written there, it
+        // would be over the picture here and nowhere in PowerPoint.
+        if s.is("AlternateContent") {
+            text = None;
+        }
         let geo = s.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")).unwrap_or("");
         let line = s.is("cxnSp") || ooxml::shapes::is_line(geo);
         if let Some(t) = &mut text {

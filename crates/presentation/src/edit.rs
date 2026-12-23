@@ -221,6 +221,8 @@ pub struct Clip {
 
 pub struct Editor {
     q: Package,
+    /// Text of the notes that are as they were in the file, by their part: for looking in them.
+    note_texts: std::collections::HashMap<String, Arc<str>>,
     /// What the notes master says, and the one it was read from.
     notes_look: Option<(Option<Arc<Tree>>, NotesPage)>,
     reader: Reader,
@@ -442,6 +444,7 @@ impl Editor {
             reader,
             active_layer: None,
             own_sizes: false,
+            note_texts: Default::default(),
             inside: None,
             pres_part,
             pres,
@@ -1491,6 +1494,7 @@ impl Editor {
     }
     /// The whole presentation, checked before it is accepted.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
+        self.note_texts.clear();
         self.q.refresh();
         self.clean_up();
         // Edited masters, layouts and themes are already in the package, as they are drawn.
