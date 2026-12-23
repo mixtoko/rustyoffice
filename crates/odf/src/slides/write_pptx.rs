@@ -1040,7 +1040,7 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Optio
                 x.raw("</a:buClr>");
             }
             if let Some(t) = size {
-                let _ = write!(x.0, "<a:buSzPct val=\"{}\"/>", (t * 100_000.).round().clamp(25_000., 400_000.) as i64);
+                x.raw(&t.pptx());
             }
             if let Some(f) = font {
                 let _ = write!(x.0, "<a:buFont typeface=\"{}\"/>", super::dom::xml_escape(&office_font(f)));
@@ -1055,7 +1055,15 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Optio
                 x.raw("<a:buChar char=\"•\"/>");
             }
         }
-        Some(Bullet::Num { kind, start }) => {
+        Some(Bullet::Num { kind, start, color, size }) => {
+            if let Some(col) = color {
+                x.raw("<a:buClr>");
+                srgb(x, col);
+                x.raw("</a:buClr>");
+            }
+            if let Some(t) = size {
+                x.raw(&t.pptx());
+            }
             let begin = if *start > 1 { format!(" startAt=\"{start}\"") } else { String::new() };
             let _ = write!(x.0, "<a:buAutoNum type=\"{}\"{begin}/>", super::dom::xml_escape(kind));
         }

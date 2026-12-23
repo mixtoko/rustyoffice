@@ -808,7 +808,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 "draw:a" => {
                     let n = o.len();
                     self.shapes(e, style_scope, p, o, depth + 1);
-                    let link = e.attr("xlink:href").and_then(|h| super::links::from_href(h, &self.pages));
+                    let link = super::links::from_a(e, &self.pages);
                     o[n..].iter_mut().filter(|f| f.click.is_none()).for_each(|f| f.click = link.clone());
                 }
                 "dr3d:scene" => {
@@ -1274,7 +1274,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         self.runs(x, &l, link, o, space, depth + 1, style_scope);
                     }
                     "text:a" => {
-                        let h = x.attr("xlink:href").and_then(|h| super::links::from_href(h, &self.pages));
+                        let h = super::links::from_a(x, &self.pages);
                         self.runs(x, letter, h.as_deref().or(link), o, space, depth + 1, style_scope);
                     }
                     "text:s" => {
@@ -1740,7 +1740,7 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
     }
     let tp = x.child("style:text-properties");
     let col = tp.filter(|t| t.attr("style:use-window-font-color") != Some("true")).and_then(|t| t.attr("fo:color")).and_then(color).map(Color::from_rgb);
-    let size = tp.and_then(|t| t.attr("fo:font-size")).and_then(pct).map(|p| p / 100.);
+    let size = tp.and_then(|t| BulletSize::from_odf_own(t.attr("ro:size")).or_else(|| t.attr("fo:font-size").and_then(pct).map(|p| BulletSize::Part(p / 100.))));
     let font = tp.and_then(|t| t.attr("fo:font-family").map(unquote).or_else(|| t.attr("style:font-name").map(|n| o.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))));
     let v = match &*x.n {
         "text:list-level-style-bullet" => match x.attr("text:bullet-char") {
@@ -1769,11 +1769,11 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
                     (_, "") if base == "arabic" => "Plain",
                     _ => "Period",
                 };
-                Bullet::Num { kind: format!("{base}{end}"), start: x.attr("text:start-value").and_then(|v| v.parse().ok()).unwrap_or(1) }
+                Bullet::Num { kind: format!("{base}{end}"), start: x.attr("text:start-value").and_then(|v| v.parse().ok()).unwrap_or(1), color: col, size: size.filter(|s| *s != BulletSize::Part(1.)) }
             }
         }
         "text:list-level-style-image" => match x.attr("xlink:href").and_then(|h| o.bullets.get(h)) {
-            Some(m) => Bullet::Image { middle: *m, height: super::pictures::bullet_height(x), size: None },
+            Some(m) => Bullet::Image { middle: *m, height: super::pictures::bullet_height(x), size: BulletSize::from_odf_own(props.and_then(|p| p.attr("ro:size"))) },
             None => Bullet::CharProps { c: "•".into(), font: None, color: col, size },
         },
         _ => return (None, margin, sang),

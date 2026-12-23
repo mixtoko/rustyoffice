@@ -23,6 +23,10 @@ pub fn shape_ext(extras: &[(String, String)]) -> String {
     if attrs.is_empty() {
         return String::new();
     }
+    ext(&attrs)
+}
+/// `p:extLst` with some attributes, each after a space.
+pub fn ext(attrs: &str) -> String {
     format!("<p:extLst><p:ext uri=\"{URI}\"><ro:odf xmlns:ro=\"{URI}\"{attrs}/></p:ext></p:extLst>")
 }
 

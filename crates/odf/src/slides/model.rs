@@ -41,6 +41,8 @@ pub struct Tile {
     /// The place it starts from, by rows: 0 top left, 4 the centre, 8 bottom right.
     pub corner: u8,
     pub offset: [Emu; 2],
+    /// Every other one is turned over, from side to side and from top to bottom.
+    pub flip: [bool; 2],
     /// Only one, without repeating it.
     pub once: bool,
 }
@@ -403,11 +405,17 @@ pub enum Space {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Bullet {
     Nothing,
-    CharProps { c: String, font: Option<String>, color: Option<Color>, size: Option<f32> },
+    CharProps { c: String, font: Option<String>, color: Option<Color>, size: Option<BulletSize> },
     /// A picture, `height` tall or `size` times its usual size next to the letters.
-    Image { middle: usize, height: Option<Emu>, size: Option<f32> },
+    Image { middle: usize, height: Option<Emu>, size: Option<BulletSize> },
     /// OOXML `buAutoNum` type (`arabicPeriod`, `alphaLcParenR`...).
-    Num { kind: String, start: u32 },
+    Num { kind: String, start: u32, color: Option<Color>, size: Option<BulletSize> },
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BulletSize {
+    /// Of the letters it goes with.
+    Part(f32),
+    Points(f32),
 }
 
 /// Underline, with the name PPTX gives it (`UNDERLINES`), and its colour if it is not that of the text.

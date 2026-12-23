@@ -388,9 +388,14 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
             insert(rpr, l, RPR_ORDER);
         }
         TextFormat::Link(e) => {
+            // Led somewhere else, it still shows its text under the pointer.
+            let tip = rpr.child("hlinkClick").and_then(|h| h.attr("tooltip"));
             rpr.remove("hlinkClick");
             if let Some((attr, id, action)) = e {
                 let mut h = a.new(&name(pre, "hlinkClick"));
+                if let Some(t) = tip {
+                    h.set_attr("tooltip", &t);
+                }
                 h.set_attr(attr, id);
                 if !action.is_empty() {
                     h.set_attr("action", action);

@@ -150,7 +150,7 @@ fn paragraphs(v: &[Paragraph], k: f64, lang: Option<Lang>) -> String {
         counts[level + 1..].fill(0);
         let mark = match p.bullet.as_ref().filter(|_| !p.runs.is_empty()) {
             Some(Bullet::CharProps { c, .. }) => Some(c.clone()),
-            Some(Bullet::Num { kind, start }) => {
+            Some(Bullet::Num { kind, start, .. }) => {
                 counts[level] = if counts[level] == 0 { (*start).max(1) } else { counts[level].saturating_add(1) };
                 Some(number(kind, counts[level]))
             }

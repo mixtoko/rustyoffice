@@ -1060,14 +1060,14 @@ impl<'z, 'b> Reader<'z, 'b> {
                 c: b.attr("char").unwrap_or("•").chars().next().map(String::from).unwrap_or_default(),
                 font: p.child("buFont").and_then(|f| f.attr("typeface")).map(|f| self.font(f, c)),
                 color: p.child("buClr").and_then(|x| color(&c.theme, x, None)),
-                size: p.child("buSzPct").and_then(|x| x.num::<f32>("val")).map(|v| v / 100_000.),
+                size: BulletSize::from_pptx(p),
             });
         } else if let Some(b) = p.child("buAutoNum") {
-            v = Some(Bullet::Num { kind: b.attr("type").unwrap_or("arabicPeriod").into(), start: b.num("startAt").unwrap_or(1) });
+            v = Some(Bullet::Num { kind: b.attr("type").unwrap_or("arabicPeriod").into(), start: b.num("startAt").unwrap_or(1), color: p.child("buClr").and_then(|x| color(&c.theme, x, None)), size: BulletSize::from_pptx(p) });
         } else if let Some(b) = p.child("buBlip") {
             // Its part, which `name_bullets` left there.
             v = Some(match self.z.exists(&b.text).then(|| self.p.middle(&b.text)).filter(|_| !b.text.is_empty()) {
-                Some(middle) => Bullet::Image { middle, height: None, size: p.child("buSzPct").and_then(|x| x.num::<f32>("val")).map(|v| v / 100_000.) },
+                Some(middle) => Bullet::Image { middle, height: None, size: BulletSize::from_pptx(p) },
                 None => Bullet::CharProps { c: "•".into(), font: None, color: None, size: None },
             });
         }

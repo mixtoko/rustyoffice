@@ -73,9 +73,13 @@ impl Editor {
                     if c.child("hlinkClick").and_then(|h| h.attr("action")).is_some_and(|a| a.starts_with("ppaction://media")) {
                         return Err("el vídeo y el sonido ya usan el clic para reproducirse".into());
                     }
+                    let tip = c.child("hlinkClick").and_then(|h| h.attr("tooltip"));
                     c.remove("hlinkClick");
                     let Some((id, action)) = &attrs else { continue };
                     let mut h = x.0.new(&format!("{pa}:hlinkClick"));
+                    if let Some(t) = tip {
+                        h.set_attr("tooltip", &t);
+                    }
                     h.set_attr(&format!("{r}:id"), id);
                     if !action.is_empty() {
                         h.set_attr("action", action);
