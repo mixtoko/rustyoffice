@@ -18,7 +18,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   chosen, moved and sized by where it is seen, with a frame that is turned like it.
 - **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
   (up to 10 MB each and 32 MB in all; from there on, and in plain text, their description), and pages that come with pictures inside
-  are opened with them. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
+  are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
 - **A workbook made by LibreOffice, saved as XLSX with another sheet in front, was damaged** by 0.5.0 and 0.5.1: LibreOffice showed

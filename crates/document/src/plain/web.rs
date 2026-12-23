@@ -72,6 +72,35 @@ fn rfind(s: &str, n: &str, from: usize) -> Option<usize> {
     (from..=b.len().checked_sub(n.len())?).rev().find(|i| b[*i] == b'<' && b[*i..*i + n.len()].eq_ignore_ascii_case(n.as_bytes()))
 }
 
+/// The attributes of a tag (`img src="…"`) and their values as they are written. `None` if it is badly written.
+fn attributes(tag: &str) -> Option<Vec<(&str, &str)>> {
+    let mut v = vec![];
+    let mut r = tag.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+    loop {
+        r = r.trim_start_matches(|c: char| c.is_ascii_whitespace() || c == '/');
+        if r.is_empty() {
+            return Some(v);
+        }
+        let n = r.find(|c: char| c.is_ascii_whitespace() || matches!(c, '=' | '/')).unwrap_or(r.len());
+        let (name, after) = r.split_at(n);
+        if name.is_empty() || v.len() >= 100 {
+            return None;
+        }
+        let Some(x) = after.trim_ascii_start().strip_prefix('=') else {
+            v.push((name, ""));
+            r = after;
+            continue;
+        };
+        let x = x.trim_ascii_start();
+        let (value, after) = match x.chars().next() {
+            Some(q @ ('"' | '\'')) => x[1..].split_once(q)?,
+            _ => x.split_at(x.find(|c: char| c.is_ascii_whitespace()).unwrap_or(x.len())),
+        };
+        v.push((name, value));
+        r = after;
+    }
+}
+
 #[derive(Clone, Default)]
 struct Style {
     run: Run,
@@ -192,13 +221,23 @@ impl Reader {
     /// A picture that comes inside the page. Any other stays as its source: it is not downloaded.
     fn picture(&mut self, tag: &str) -> bool {
         // Its data is looked at only if it may be one.
-        let Some(at) = find(tag, "data:image/", 0).filter(|i| *i < 1000) else { return false };
-        let data = tag[at..].split(['"', '\'', ' ', '>']).next().unwrap_or("");
-        let Some(data) = data.split_once(";base64,").and_then(|d| ooxml::key::from_base64(d.1)) else { return false };
+        if find(&tag[..tag.floor_char_boundary(1000)], "data:image/", 0).is_none() {
+            return false;
+        }
+        // What it says that a picture of a document does not have would be lost: it stays as it was.
+        let Some(has) = attributes(tag) else { return false };
+        let value = |n: &str| has.iter().find(|a| a.0.eq_ignore_ascii_case(n)).map(|a| a.1);
+        let known = ["src", "alt", "width", "height"];
+        if has.iter().any(|a| !known.iter().any(|k| a.0.eq_ignore_ascii_case(k))) || has.len() > known.len() {
+            return false;
+        }
+        let Some(data) = value("src").and_then(|v| v.trim().get(..11).filter(|s| s.eq_ignore_ascii_case("data:image/")).and_then(|_| crate::carried::data(&v.trim()[11..]))) else { return false };
         let Some(kind) = crate::carried::kind(&data) else { return false };
-        // The rest of the tag, without what may take millions of letters.
-        let rest = format!("{}{}", &tag[..at], tag[at..].split_once(['"', '\'']).map_or("", |x| x.1));
-        let side = |n: &str| attribute(&rest, n).and_then(|v| v.trim().trim_end_matches("px").parse::<f64>().ok()).filter(|v| (1. ..=20_000.).contains(v)).map(|v| v * 0.75);
+        let side = |n: &str| value(n).and_then(|v| v.trim().trim_end_matches("px").parse::<f64>().ok()).filter(|v| (1. ..=20_000.).contains(v)).map(|v| v * 0.75);
+        // `50%`.
+        if ["width", "height"].iter().any(|n| value(n).is_some() && side(n).is_none()) {
+            return false;
+        }
         let own = ooxml::picture::dimensions(&data).map(|(w, h, dx, dy)| (w as f64 / dx * 72., h as f64 / dy * 72.)).filter(|(w, h)| *w > 0. && *h > 0. && *w <= 15_000. && *h <= 15_000.);
         let size = match (side("width"), side("height"), own) {
             (Some(w), Some(h), _) => (w, h),
@@ -207,9 +246,7 @@ impl Reader {
             (None, None, Some(o)) => o,
             _ => return false,
         };
-        let known = |a: &str| ["src", "alt", "width", "height"].contains(&a);
-        self.attributes |= rest.split('"').step_by(2).any(|p| p.trim().strip_suffix('=').is_some_and(|a| !known(a.rsplit(' ').next().unwrap_or("").to_ascii_lowercase().as_str())));
-        self.pictures.push(Picture { data, kind, alt: attribute(&rest, "alt").unwrap_or_default(), size });
+        self.pictures.push(Picture { data, kind, alt: value("alt").map(unescape).unwrap_or_default(), size });
         let r = Run { text: "\u{fffc}".into(), link: self.style.run.link.clone(), picture: self.pictures.len(), ..Default::default() };
         push(self.target(), r);
         true

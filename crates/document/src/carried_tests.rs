@@ -66,9 +66,15 @@ fn pictures_of_other_pages() {
         let d = Document::from_package(&mut Package::from_bytes(docx).unwrap()).unwrap();
         (String::from_utf8(from_document(&d, Format::Html, Some(s.as_bytes()), "").0).unwrap(), w.len())
     };
-    // Without a size it has its own; its class is lost and it is said.
-    let (o, w) = read(&format!("<p>x <IMG class=\"k\" src='data:image/png;base64,{b}'> y</p>"));
-    assert_eq!((o, w), (format!("<p>x <img src=\"data:image/png;base64,{b}\" alt=\"\" width=\"1\" height=\"1\"> y</p>"), 1));
+    // Without a size it has its own.
+    let (o, w) = read(&format!("<p>x <IMG src='data:image/png;base64,{b}' alt = \"width=3 &amp; class='k'\"/> y</p>"));
+    assert_eq!((o, w), (format!("<p>x <img src=\"data:image/png;base64,{b}\" alt=\"width=3 &amp; class=&#39;k&#39;\" width=\"1\" height=\"1\"> y</p>"), 0));
+    // With what a picture of a document does not have, before or after its data, it stays as it was.
+    for more in ["class=\"k\"", "style='float:left'", "id=z", "width=\"50%\"", "hidden", "alt=\"a"] {
+        for s in [format!("<p>x <img src=\"data:image/png;base64,{b}\" height=\"9\" {more}> y</p>"), format!("<p>x <img {more} src=\"data:image/png;base64,{b}\"> y</p>")] {
+            assert_eq!(read(&s), (s.clone(), 0));
+        }
+    }
     // What is no picture stays as it was, and so does one from outside.
     for s in ["<p><img src=\"data:image/png;base64,AAAA\" width=\"5\" height=\"5\"></p>", "<p><img src=\"data:image/png;base64,%%\"></p>", "<p><img src=\"https://x.es/a.png\" alt=\"data:image/\"></p>"] {
         assert_eq!(read(s), (s.to_string(), 0));
@@ -90,4 +96,44 @@ fn no_more_than_there_is_room_for() {
     let (o, w) = export::page(&e.doc, "t");
     assert_eq!((o.matches("<img ").count(), w.len()), (3, 1), "{w:?}");
     assert!(to_docx(o.as_bytes(), Format::Html).is_ok());
+}
+/// A page gives back all the pictures it had, whatever they take; the limits are for what is new.
+#[test]
+fn a_page_does_not_lose_its_own_pictures() {
+    let picture = |n: usize, k: u8| {
+        let mut b = PNG.to_vec();
+        b.resize(n, k);
+        b
+    };
+    let tag = |b: &[u8]| format!("<img src=\"data:image/png;base64,{}\" alt=\"\" width=\"10\" height=\"10\">", ooxml::key::base64(b));
+    let page = |v: &[Vec<u8>]| format!("<html><body>\n{}\n</body></html>", v.iter().map(|b| format!("<p>{}</p>", tag(b))).collect::<Vec<_>>().join("\n"));
+    let again = |s: &str, new: Option<Vec<u8>>| {
+        let (docx, _) = to_docx(s.as_bytes(), Format::Html).unwrap();
+        let mut e = Editor::from_package(Package::from_bytes(docx).unwrap()).unwrap();
+        if let Some(b) = new {
+            let at = start(&e);
+            e.insert_image((at, at), b, "png", 10, 10).unwrap();
+        }
+        let (o, w) = from_document(&e.doc, Format::Html, Some(s.as_bytes()), "");
+        (String::from_utf8(o).unwrap(), w.len())
+    };
+    // One of more than 10 MB, and more than 32 MB in all.
+    for v in [vec![picture(11 << 20, 1)], (0..45).map(|k| picture(900_000, k)).collect()] {
+        let s = page(&v);
+        let (o, w) = again(&s, None);
+        assert!(o.trim_end() == s && w == 0, "{} {} {w}", s.len(), o.len());
+        // A new one, first of all, does not take the place of any of them.
+        let (o, w) = again(&s, Some(picture(10 << 20, 99)));
+        assert!(v.iter().all(|b| o.contains(&tag(b))) && o.len() <= crate::plain::MAX, "{}", o.len());
+        assert_eq!((o.matches("<img ").count(), w), if v.len() == 1 { (2, 0) } else { (45, 1) });
+    }
+}
+/// What is hidden is not written, and it is said.
+#[test]
+fn hidden_sections_are_said() {
+    let mut e = editor_with(&[p("a"), p("b")].concat());
+    let s = start(&e);
+    assert!(export::page(&e.doc, "t").1.is_empty() && export::text(&e.doc).1.is_empty());
+    e.insert_named_section((s, s), &crate::NamedSection { name: "s".into(), hidden: true, protected: false }).unwrap();
+    assert_eq!((export::page(&e.doc, "t").1.len(), export::text(&e.doc).1.len()), (1, 1));
 }

@@ -113,7 +113,7 @@ pub fn text(d: &Document) -> (String, Vec<String>) {
 fn losses(d: &Document, mut lost: Lost) -> Vec<String> {
     lost.layout = d.sections.iter().any(|s| s.headers.iter().chain(&s.footers).flatten().any(|b| b.iter().any(carried::has_content)));
     lost.notes = !d.comments.is_empty();
-    lost.warnings(false, false)
+    lost.warnings(false, d.has_hidden_sections())
 }
 
 pub fn escape(s: &str) -> String {

@@ -828,6 +828,9 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
         Some(b) => (encoding(b), decode(b)),
         None => (Encoding::Utf8 { bom: false }, String::new()),
     };
+    if f == Format::Html && before.is_some() {
+        r.room = carried::Room::of_page(&old);
+    }
     let mut nodes = vec![];
     for s in &d.sections {
         r.blocks(&s.blocks, &mut nodes);

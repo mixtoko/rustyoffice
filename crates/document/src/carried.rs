@@ -2,6 +2,8 @@
 //! of boxes and shapes, and the pictures, that a web page can take inside.
 use crate::art::Fill;
 use crate::{Block, Drawing, Object};
+use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
 use std::sync::Arc;
 
 /// Boxes inside of one another that are followed.
@@ -110,25 +112,48 @@ pub(crate) fn has_content(b: &Block) -> bool {
 }
 
 /// The room left in a page for pictures.
-pub(crate) struct Room(usize);
+pub(crate) struct Room {
+    left: usize,
+    /// The pictures the page already had, and how many times: they go back whatever they take.
+    known: HashMap<(usize, u64), usize>,
+    hasher: RandomState,
+}
 impl Default for Room {
     fn default() -> Room {
-        Room(MAX_ALL)
+        Room { left: MAX_ALL, known: HashMap::new(), hasher: RandomState::new() }
     }
 }
 impl Room {
+    /// That of a page that is written again: what is new cannot make it larger than what is read.
+    pub fn of_page(page: &str) -> Room {
+        let mut r = Room::default();
+        r.left = r.left.min(crate::plain::MAX.saturating_sub(page.len()) / 4 * 3);
+        for s in page.split("data:image/").skip(1) {
+            if let Some(b) = data(s) {
+                *r.known.entry((b.len(), r.hasher.hash_one(&b))).or_default() += 1;
+            }
+        }
+        r
+    }
     /// The tag of a picture with it inside, if browsers show it and it fits.
     pub fn tag(&mut self, p: &Picture, alt: &str) -> Option<String> {
         let painted = ooxml::stand_in::of(p.data).and_then(|_| ooxml::stand_in::now(p.data));
         let data = painted.as_ref().unwrap_or(p.data);
         let kind = kind(data)?;
-        if data.len() > MAX_PICTURE.min(self.0) {
-            return None;
+        let known = if self.known.is_empty() { None } else { self.known.get_mut(&(data.len(), self.hasher.hash_one(data.as_slice()))) };
+        match known.filter(|n| **n > 0) {
+            Some(n) => *n -= 1,
+            None if data.len() > MAX_PICTURE.min(self.left) => return None,
+            None => self.left -= data.len(),
         }
-        self.0 -= data.len();
         let px = |v: f32| (v / 0.75).round().clamp(1., 20_000.);
         Some(format!("<img src=\"data:image/{kind};base64,{}\" alt=\"{}\" width=\"{}\" height=\"{}\">", ooxml::key::base64(data), crate::export::escape(alt).replace('\n', " "), px(p.size.0), px(p.size.1)))
     }
+}
+/// The content of a picture inside a page, given what goes after `data:image/`.
+pub(crate) fn data(s: &str) -> Option<Vec<u8>> {
+    let s = s.split(['"', '\'', ' ', '>']).next()?;
+    ooxml::key::from_base64(s.split_once(";base64,")?.1)
 }
 /// What browsers show, by its first bytes.
 pub(crate) fn kind(b: &[u8]) -> Option<&'static str> {
