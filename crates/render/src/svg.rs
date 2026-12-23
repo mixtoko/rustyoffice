@@ -1135,9 +1135,9 @@ mod tests {
         let s = g.stroke.unwrap();
         assert!(s.color == 0xFFFFFF && (s.alpha - 0.35).abs() < 0.01 && s.dash == Dash::Solid, "{s:?}");
         // A sharp corner stops at half the width of its line; and the end of an open one goes past it.
-        let of = |a: &str| pixels(&format!("<svg viewBox='0 0 10 10'><path d='M1 4H5L1 6Z' fill='none' stroke='red' {a}/><path d='M1 9H5' stroke='red' {a}/></svg>"));
+        let of = |a: &str| pixels(&format!("<svg viewBox='0 0 10 10'><path d='M1 3H5L1 7Z' fill='none' stroke='red' {a}/><path d='M1 9H5' stroke='red' {a}/></svg>"));
         let (sharp, round) = (of(""), of("style='stroke-linejoin:round;stroke-linecap:round'"));
-        assert_eq!([sharp[40 * 100 + 58], round[40 * 100 + 58], sharp[90 * 100 + 53], round[90 * 100 + 53]], [0xFFFF0000, 0, 0, 0xFFFF0000]);
+        assert_eq!([sharp[27 * 100 + 58], round[27 * 100 + 58], sharp[90 * 100 + 53], round[90 * 100 + 53]], [0xFFFF0000, 0, 0, 0xFFFF0000]);
     }
     #[test]
     fn clips_text_and_pictures() {

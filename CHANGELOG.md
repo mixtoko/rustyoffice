@@ -12,6 +12,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   document repeats itself, or takes only part of the shape, as the file says.
 - Saved as DOCX: tables in a row are no longer joined into one by Word and LibreOffice, columns keep their breaks, and lines left
   alone at the end of a page are where the ODT has them.
+- A heading goes to the next page with a paragraph that is not to be split; text boxes have the padding of their file; the border of
+  a page is seen over its background; and a table from margin to margin does not leave the page when its paper changes.
+- Sheets saved as XLSX say that they are on A4 when the ODS says no paper: Office and LibreOffice took them for letter. The borders of
+  cells with turned text stay upright in ODS.
 - Skewed lines and drawings of a presentation lean as they should, also in PPTX.
 - SVG pictures: strokes with a gradient have its colour, and lines have their round ends and corners. So do the lines of a slide.
 - Sheets print their empty cells with borders or a background, as an empty form has them, not only those beside a value. Pages with

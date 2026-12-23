@@ -642,7 +642,7 @@ fn loose_lines_are_those_the_file_says() {
     let of = |b: Vec<u8>| open(&to_docx(&b).unwrap().bytes).sections[0].blocks.iter().find_map(|b| if let document::Block::Paragraph(p) = b { Some(p.prop.widow_control) } else { None });
     let b = odt("", "", "<text:p>a</text:p>", "");
     assert_eq!(of(b.clone()), Some(false));
-    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
     let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
     q.set("styles.xml", s.replacen("<style:paragraph-properties ", r#"<style:paragraph-properties fo:orphans="2" fo:widows="2" "#, 1).into_bytes());
     let kept = q.write().unwrap();
@@ -675,4 +675,21 @@ fn tables_in_a_row_stay_apart() {
     let j = i + x[i..].find("</w:p>").unwrap();
     q.set("word/document.xml", format!("{}<w:r><w:t>nuevo</w:t></w:r>{}", &x[..j], &x[j..]).into_bytes());
     assert!(part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml").contains("nuevo"));
+}
+
+/// A table from margin to margin is as wide as the text, whatever width it says, when read and when saved.
+#[test]
+fn a_table_from_margin_to_margin_does_not_leave_the_page() {
+    let auto = |align: &str| format!(r#"<style:style style:name="T" style:family="table"><style:table-properties style:width="60cm" table:align="{align}"/></style:style><style:style style:name="A" style:family="table-column"><style:table-column-properties style:column-width="15cm" style:rel-column-width="16384*"/></style:style><style:style style:name="B" style:family="table-column"><style:table-column-properties style:column-width="45cm" style:rel-column-width="49151*"/></style:style>"#);
+    let cell = "<table:table-cell><text:p>a</text:p></table:table-cell>";
+    let body = format!(r#"<table:table table:name="T1" table:style-name="T"><table:table-column table:style-name="A"/><table:table-column table:style-name="B"/><table:table-row>{cell}{cell}</table:table-row></table:table><text:p/>"#);
+    let table = |align: &str| {
+        let d = open(&to_docx(&odt(&auto(align), "", &body, "")).unwrap().bytes);
+        let s = &d.sections[0];
+        let document::Block::Table(t) = &s.blocks[0] else { panic!() };
+        (t.grid.clone(), s.width - s.margin[1] - s.margin[3])
+    };
+    let (grid, text) = table("margins");
+    assert!((grid[0] - text / 4.).abs() < 1. && (grid[1] - text * 3. / 4.).abs() < 1., "{grid:?} {text}");
+    assert!(table("left").0[1] > 1000.);
 }

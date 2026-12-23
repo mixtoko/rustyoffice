@@ -724,3 +724,34 @@ fn a_header_too_tall_leaves_the_text_whole() {
     });
     assert!((0..6).all(|i| p.texts.iter().any(|t| *t.shape.text == format!("celda{i}"))));
 }
+
+/// The background of a page, which is a shape of its header, does not hide the border.
+#[test]
+fn the_border_of_a_page_is_over_its_background() {
+    let mut d = doc(vec![Block::Paragraph(para("texto"))]);
+    let line = Side { thickness: 2., color: 0xE6E6FF, style: BorderStyle::Simple, space: 0. };
+    (d.sections[0].borders, d.sections[0].text_borders) = ([Some(line); 4], true);
+    let mut head = para("cabecera");
+    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4] };
+    let drawing = Drawing::Rect { blocks: vec![], background: Some(0x123456), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
+    push_run(&mut head, RunContent::Object(Arc::new(Object { alt: String::new(), drawing, width: 400., height: 400., anchor: Some(anchor) })));
+    d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
+    let p = build(&d).remove(0);
+    let at = |c: u32| p.commands.iter().position(|o| matches!(o, Command::Rect { color, .. } | Command::Line { color, .. } if *color == c)).unwrap();
+    assert!(at(0x123456) < at(0xE6E6FF));
+}
+
+/// Before a paragraph that is not to be split, a heading needs all of its lines.
+#[test]
+fn a_heading_goes_with_a_paragraph_that_is_kept_whole() {
+    for fill in 1..40 {
+        let mut b: Vec<Block> = (0..fill).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+        let (mut h, mut t) = (para("Título"), para(&"palabra ".repeat(60)));
+        h.prop.keep_next = true;
+        t.prop.keep_lines = true;
+        b.extend([Block::Paragraph(h), Block::Paragraph(t)]);
+        let p = build(&doc(b));
+        let at = |w: &str| p.iter().position(|p| p.texts.iter().any(|t| t.shape.text.starts_with(w))).unwrap();
+        assert_eq!(at("Título"), at("palabra"), "{fill}");
+    }
+}

@@ -33,6 +33,8 @@ const MAX_FORMATTED_ROWS: u64 = 200_000;
 /// How each row starts.
 const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
+/// `style:rotation-align="none"` in `alignment`.
+const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
 const DEFAULT_HEIGHT: f64 = 12.8;
 
@@ -741,7 +743,7 @@ const KEYS: &[(&str, &[&str])] = &[
         "table-cell-properties",
         &[
             "background-color", "border", "border-left", "border-right", "border-top", "border-bottom", "diagonal-tl-br", "diagonal-bl-tr",
-            "wrap-option", "vertical-align", "rotation-angle", "direction", "shrink-to-fit", "cell-protect", "text-align-source", "repeat-content", "vertical-justify", "ro:slanted",
+            "wrap-option", "vertical-align", "rotation-angle", "rotation-align", "direction", "shrink-to-fit", "cell-protect", "text-align-source", "repeat-content", "vertical-justify", "ro:slanted",
         ],
     ),
     ("paragraph-properties", &["text-align", "margin-left", "text-justify", "writing-mode", "ro:across", "ro:justify-last-line"]),
@@ -1195,6 +1197,10 @@ impl Ods {
             };
             if r != 0 {
                 a.push_str(&format!(" textRotation=\"{r}\""));
+                // Its borders stay upright, which Excel cannot say: there they lean with the text.
+                if p.get("rotation-align") == Some("none") {
+                    a.push_str(UPRIGHT);
+                }
             }
         }
         if let Some(m) = p.get("margin-left").and_then(points).filter(|m| *m > 1.) {
@@ -3021,9 +3027,8 @@ impl Ods {
             short(m[5] / 72.)
         ));
         o.push_str("<pageSetup");
-        if let Some(t) = p.paper {
-            o.push_str(&format!(" paperSize=\"{t}\""));
-        }
+        // Without a size, A4 is what is shown here; but a sheet of Office that says none is on letter paper.
+        o.push_str(&format!(" paperSize=\"{}\"", p.paper.unwrap_or(9)));
         if let Some(e) = p.scale {
             o.push_str(&format!(" scale=\"{e}\""));
         }
@@ -3269,6 +3274,9 @@ impl Ods {
         o.push_str(&self.cell_styles_xml());
         list(&mut o, "dxfs", &x.dxfs);
         o.push_str("</styleSheet>");
+        if o.contains(UPRIGHT) {
+            o = o.replacen("/main\">", &format!("/main\"{}>", super::protection::NS_XLSX), 1);
+        }
         o
     }
 }

@@ -1229,3 +1229,32 @@ fn row_heights_go_both_ways() {
         assert_eq!(places(h), places(k), "{}", h.name);
     }
 }
+
+/// A sheet that does not say its paper is on A4 here; for Office it has to be said.
+#[test]
+fn a_sheet_without_a_paper_size_is_on_a4() {
+    let page = |size: &str| {
+        let styles = format!(r#"</office:styles><office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties {size} style:table-centering="horizontal"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"/></office:master-styles><office:styles>"#);
+        let b = to_xlsx(&ods(AUTO, r#"<table:table table:name="A"><table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#, &styles, "")).unwrap();
+        String::from_utf8(Package::from_bytes(b.bytes).unwrap().part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap()
+    };
+    assert!(page("").contains("<pageSetup paperSize=\"9\""), "{}", page(""));
+    assert!(page("fo:page-width=\"8.5in\" fo:page-height=\"11in\"").contains("<pageSetup paperSize=\"1\""));
+}
+
+/// The borders of a cell with turned text do not lean with it if the file says so, also once saved.
+#[test]
+fn borders_of_turned_text_stay_upright() {
+    let there_and_back = |align: &str| {
+        let auto = format!(r##"<style:style style:name="t" style:family="table-cell" style:parent-style-name="Default"><style:table-cell-properties fo:border="1pt solid #000080" style:rotation-angle="5"{align}/></style:style>"##);
+        let x = to_xlsx(&ods(&auto, r#"<table:table table:name="A"><table:table-row><table:table-cell table:style-name="t" office:value-type="string"><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#, "", "")).unwrap().bytes;
+        let l = workbook(&x);
+        assert_eq!(l.styles.style(l.sheets[0].cell(0, 0).unwrap().style).rotation, 5);
+        let part = |b: &[u8], n: &str| String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap();
+        (part(&x, "xl/styles.xml"), part(&from_xlsx(&x).unwrap().bytes, "content.xml"))
+    };
+    let (x, o) = there_and_back(r#" style:rotation-align="none""#);
+    assert!(x.contains("mc:Ignorable=\"ro\"") && o.contains(r#"style:rotation-align="none""#), "{x} {o}");
+    let (x, o) = there_and_back("");
+    assert!(!x.contains("ro:") && !o.contains("rotation-align"));
+}

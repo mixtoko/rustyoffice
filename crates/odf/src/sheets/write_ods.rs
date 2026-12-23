@@ -874,6 +874,9 @@ impl Xlsx {
                 Some(r @ 91..=180) => c.push_str(&format!(" style:rotation-angle=\"{}\"", 360 - (r - 90))),
                 _ => {}
             }
+            if a.attr("upright").or(a.attr("ro:upright")).is_some() {
+                c.push_str(" style:rotation-align=\"none\"");
+            }
         }
         if let Some(x) = protect {
             let locked = !matches!(x.attr("locked"), Some("0" | "false"));

@@ -1217,12 +1217,12 @@ impl<'a> Engine<'a> {
             if k > 0 && !current.prop.keep_next {
                 // Of three lines, two do not stay without the third; and the space under the last
                 // one is not needed.
-                // Where loose lines are allowed, the first one is enough.
-                let loose = !current.prop.widow_control && !current.prop.keep_lines;
+                // Where loose lines are allowed, the first one is enough; a paragraph that is not to be split needs all.
+                let loose = !current.prop.widow_control;
                 let least = if loose { 1 } else { 2 };
-                let all = v.len() <= least || v.len() == 3 && current.prop.widow_control;
+                let all = v.len() <= least || v.len() == 3 && current.prop.widow_control || current.prop.keep_lines;
                 let under = if all { spaces(current, ant, None, self.doc.add_spacing).1 } else { 0. };
-                let n = if all { 3 } else { least }.min(v.len());
+                let n = if all { v.len() } else { least };
                 let last = (v[n - 1].height - v[n - 1].lead - under).max(0.);
                 return (h + v[..n - 1].iter().map(|z| z.height).sum::<f32>() + last, last);
             }
@@ -1754,9 +1754,6 @@ impl<'a> Engine<'a> {
         if let Some(color) = self.doc.background.filter(|c| *c != 0xFFFFFF) {
             d.cmds.push(Command::Rect { x: 0., y: 0., w: s.width, h: s.height, color });
         }
-        // Like Word and LibreOffice, the border goes round the header and the footer too.
-        let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
-        page_borders(&mut d.cmds, s, areas);
         let (mut overlay, mut texts) = (DrawList::default(), DrawList::default());
         for footer in [false, true] {
             let Some(z) = self.area(footer, &p) else { continue };
@@ -1767,6 +1764,10 @@ impl<'a> Engine<'a> {
             let y = if footer { s.height - s.footer_dist - height } else { s.header_dist };
             texts.put(layer, s.margin[3], y);
         }
+        // Like Word and LibreOffice, the border goes round the header and the footer too, and over what
+        // is behind the page.
+        let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
+        page_borders(&mut d.cmds, s, areas);
         d.put(texts, 0., 0.);
         crate::depth::sort(&p.layers, &mut p.behind, &mut p.in_front);
         d.put(p.behind, 0., 0.);

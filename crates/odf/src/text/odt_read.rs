@@ -2022,7 +2022,9 @@ impl<'a> Reader<'a> {
         let percent = ts.is_some_and(|p| p.attr("style:rel-width").is_some_and(|w| w.ends_with('%')));
         // The share of the text goes before a width that says something else, as when the page of a
         // template has changed.
-        if percent && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
+        // So does a table from margin to margin, with the shares of its columns.
+        let margins = ts.is_some_and(|p| p.attr("table:align") == Some("margins"));
+        if (percent || margins) && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
             let wide = (self.page.text_width()) * share / 100.;
             let told: f32 = cols.iter().filter_map(|c| c.0).sum();
             if wide > 0. && told > 0. {
