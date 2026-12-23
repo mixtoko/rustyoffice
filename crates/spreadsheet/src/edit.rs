@@ -212,8 +212,37 @@ pub struct Clipboard {
     /// Row and column of the sheet each row and column of the block comes from, when they were
     /// not together: of only what a filter leaves, or of several ranges.
     pub(crate) apart: Option<(Vec<u32>, Vec<u32>)>,
+    /// The styles of the rows and columns, which are seen where there is no cell.
+    pub(crate) under: Under,
+}
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Under {
+    rows: Vec<(u32, u16)>,
+    cols: Vec<(u32, u32, u16)>,
+}
+impl Under {
+    pub fn of(h: &Sheet, f0: u32, f1: u32) -> Under {
+        let first = h.rows.partition_point(|x| x.num < f0);
+        Under { rows: h.rows[first..].iter().take_while(|x| x.num <= f1).filter_map(|x| Some((x.num, x.style()?))).collect(), cols: h.col_styles.clone() }
+    }
+    fn style(&self, (f, c): (u32, u32)) -> u16 {
+        let row = self.rows.binary_search_by_key(&f, |x| x.0).ok().map(|k| self.rows[k].1);
+        row.or_else(|| self.cols.get(self.cols.partition_point(|e| e.1 < c)).filter(|e| e.0 <= c).map(|e| e.2)).unwrap_or(0)
+    }
 }
 impl Clipboard {
+    /// The style of a place of the block without a cell.
+    pub(crate) fn style_under(&self, k: (u32, u32)) -> u16 {
+        self.under.style(self.source(k))
+    }
+    /// The same. Nothing if pasting it at `(f, c)` changes
+    /// nothing: whole columns with a format would leave thousands of cells that say what they do.
+    pub(crate) fn blank(&self, k: (u32, u32), h: &Sheet, f: u32, c: u32, styled: bool) -> Option<u16> {
+        let style = self.style_under(k);
+        let same = h.cell(f, c).is_none() && h.arrays.is_empty() && (!styled || style == h.style(f, c));
+        // There is always a first one, or there would be no step to undo.
+        (!same || k == (0, 0)).then_some(style)
+    }
     /// The cell of the sheet that this one of the block comes from: its formula is as it is there.
     pub(crate) fn source(&self, (f, c): (u32, u32)) -> (u32, u32) {
         let at = |v: Option<&Vec<u32>>, k: u32, from: u32| v.and_then(|v| v.get(k as usize)).copied().unwrap_or(from + k);
@@ -947,7 +976,7 @@ impl Editor {
                 let (x, y) = (some.first()?, some.last()?);
                 Some((x.2 + a.max(x.0) - x.0, y.2 + b.min(y.1) - y.0))
             });
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], links, notes, rules: vec![], carries, apart };
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], links, notes, rules: vec![], carries, apart, under: Under::of(h, r.f0, r.f1) };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
@@ -957,7 +986,7 @@ impl Editor {
             let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
             rules.extend(v.ranges.iter().filter_map(|g| crate::areas::intersect(*g, r)).map(|g| (g, corner, v.clone())));
         }
-        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, links: crate::links::copied(h, r), notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None }
+        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, links: crate::links::copied(h, r), notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None, under: Under::of(h, r.f0, r.f1) }
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
@@ -990,13 +1019,16 @@ impl Editor {
         }
         let dest = Range { f0: en.f0, c0: en.c0, f1: end.0 as u32, c1: end.1 as u32 };
         let de: HashMap<(u32, u32), (u16, &Content, &Value)> = what.cells.iter().map(|c| ((c.0, c.1), (c.2, &c.3, &c.4))).collect();
-        let mut v = Vec::with_capacity(total as usize);
+        let mut v = Vec::with_capacity(what.cells.len());
         for f in dest.f0..=dest.f1 {
             for c in dest.c0..=dest.c1 {
                 let k = ((f - dest.f0) % al, (c - dest.c0) % an);
                 let (e, mut x, value) = match de.get(&k) {
                     Some((e, x, v)) => (*e, (*x).clone(), (*v).clone()),
-                    None => (0, Content::empty(), Value::Empty),
+                    None => match what.blank(k, &l.sheets[i], f, c, !values) {
+                        Some(e) => (e, Content::empty(), Value::Empty),
+                        None => continue,
+                    },
                 };
                 if !what.cut {
                     let from = what.source(k);

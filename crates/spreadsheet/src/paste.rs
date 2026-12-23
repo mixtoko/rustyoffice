@@ -272,7 +272,15 @@ impl Editor {
                 if is_blank && p.skip_blanks {
                     continue;
                 }
-                let style = x.map_or(0, |x| x.2);
+                let styled = matches!(p.what, Paste::All | Paste::Formats | Paste::ValuesFormats);
+                let style = match x {
+                    Some(x) => x.2,
+                    None if p.link || p.operation != Operation::Nothing => what.style_under(ko),
+                    None => match what.blank(ko, &l.sheets[i], f, c, styled) {
+                        Some(e) => e,
+                        None => continue,
+                    },
+                };
                 let style = match p.what {
                     Paste::All | Paste::Formats | Paste::ValuesFormats => Some(style),
                     _ => None,

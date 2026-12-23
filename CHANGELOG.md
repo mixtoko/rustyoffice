@@ -20,6 +20,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: tables could be put one inside another until the last one was not seen and nothing could be typed. It is said before.
 - **RustyCalc: a row copied whole and pasted over another came out repeated to the end of the row** if the sheet used 1, 2, 4, 8… columns.
   It goes once, and nothing is left of what the row had, also when it was longer.
+- RustyCalc: empty cells of a column or a row with a format are pasted with it, as they are seen, and copying the whole sheet no longer
+  writes each of its empty cells.
 - **RustyCalc: saving a big sheet many times while working took more and more memory.** What is kept to undo has a limit that counts the
   copies of the sheet too.
 - **RustyCalc: giving a format to the whole sheet, or to whole rows, made a thousand empty cells for each row** when the rows or the columns

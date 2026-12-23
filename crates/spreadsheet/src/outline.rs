@@ -512,6 +512,29 @@ mod tests {
         while e.undo(&mut l, false).is_some() {}
         assert!(e.bytes(&l).is_ok());
     }
+    /// What has no cell is pasted as it is seen, with the format of its column, and makes a cell only
+    /// where it changes something.
+    #[test]
+    fn empty_places_are_pasted_as_they_are_seen() {
+        let col = |c0, c1| Range { f0: 0, c0, f1: MAX_ROWS - 1, c1 };
+        let (mut l, mut e) = workbook(&["a;1", "b;2", "c;3"]);
+        e.style(&mut l, 0, col(3, 9000), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let had = l.sheets[0].num_cells();
+        let bold = |l: &Workbook, f, c| l.styles.font(l.styles.style(l.sheets[0].style(f, c))).bold;
+        let all = Editor::copy(&l, 0, col(0, 9999), String::new(), false);
+        e.paste(&mut l, 0, Range::single(0, 0), &all, false).unwrap();
+        assert_eq!(l.sheets[0].num_cells(), had);
+        // From columns with a format to others without it, and the other way round.
+        let some = Editor::copy(&l, 0, Range { f0: 0, c0: 2, f1: 1, c1: 3 }, String::new(), false);
+        e.paste(&mut l, 0, Range::single(10, 9500), &some, false).unwrap();
+        assert_eq!([9500, 9501].map(|c| bold(&l, 10, c)), [false, true]);
+        e.paste_special(&mut l, 0, Range::single(10, 20), &some, crate::paste::Special::default()).unwrap();
+        assert_eq!([20, 21, 22].map(|c| bold(&l, 10, c)), [false, true, true]);
+        // Values leave the formats there are, and empty what there was.
+        e.write(&mut l, 0, vec![(10, 40, "x".into())]).unwrap();
+        e.paste(&mut l, 0, Range::single(10, 40), &some, true).unwrap();
+        assert!(bold(&l, 10, 40) && l.visible(&l.sheets[0], 10, 40).is_empty());
+    }
     /// A row copied whole goes once in another row, however many columns the sheet uses.
     #[test]
     fn a_whole_row_is_pasted_once() {
