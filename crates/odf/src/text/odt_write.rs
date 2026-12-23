@@ -153,6 +153,10 @@ struct OdtWriter<'a> {
     drawings: shapes::Drawings,
     /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
     frame_style: bool,
+    /// The styles by their kind and by their name as an ODT writes it.
+    encoded: std::cell::OnceCell<HashMap<(String, String), String>>,
+    /// The variables of the text, and their type.
+    variables: std::collections::BTreeMap<String, String>,
     /// The names of its tables.
     tables: std::collections::HashSet<String>,
     /// The same with `Graphics`, that of the pictures.
@@ -258,6 +262,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         object: None,
         drawings: Default::default(),
         frame_style: false,
+        encoded: Default::default(),
+        variables: Default::default(),
         tables: Default::default(),
         picture_style: false,
         next_table: 1,
@@ -385,6 +391,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         format!("<text:sequence-decls>{d}</text:sequence-decls>{changes}")
     };
     let changes = changes + &e.used_fields.declarations(d);
+    let variables: String = e.variables.iter().map(|(n, kind)| format!("<text:variable-decl office:value-type=\"{}\" text:name=\"{}\"/>", xml_escape(kind), xml_escape(n))).collect();
+    let changes = if variables.is_empty() { changes } else { format!("<text:variable-decls>{variables}</text:variable-decls>{changes}") };
     let (mut font_lines, mut font_parts) = (String::new(), vec![]);
     let fonts = super::fonts::to_odt(&e.fonts, &d.fonts, Some((&mut font_lines, &mut font_parts)));
     let content = format!(
@@ -569,7 +577,14 @@ impl OdtWriter<'_> {
     /// `x` with the style that comes after `mark` called as it is here: it has the name of the ODT.
     fn with_names(&self, mut x: String, mark: &str, kind: StyleKind) -> String {
         if let Some((from, to)) = x.find(mark).map(|i| i + mark.len()).and_then(|i| Some((i, i + x[i..].find('"')?))) {
-            if let Some(n) = self.d.styles.iter().find(|s| s.kind == kind && encode(&s.name) == x[from..to]).and_then(|s| self.names.get(&s.id)) {
+            let ids = self.encoded.get_or_init(|| {
+                let mut m = HashMap::new();
+                for s in &self.d.styles {
+                    m.entry((format!("{:?}", s.kind), encode(&s.name))).or_insert_with(|| s.id.clone());
+                }
+                m
+            });
+            if let Some(n) = ids.get(&(format!("{kind:?}"), x[from..to].to_string())).and_then(|id| self.names.get(id)) {
                 x.replace_range(from..to, &xml_escape(n));
             }
         }
@@ -1273,6 +1288,22 @@ impl OdtWriter<'_> {
                     }
                     spacing = false;
                 }
+                Ins::Field { field: Field::Odf(f), text: t, pc } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    use super::odf_fields::{FORMAT, PICTURE};
+                    let time = f.element.ends_with("time");
+                    let style = f.told(PICTURE).map(|p| self.pool().data(p, time)).or_else(|| self.pool().number(f.told(FORMAT)?));
+                    if let Some((n, kind)) = f.declares() {
+                        self.variables.entry(n.to_string()).or_insert_with(|| kind.to_string());
+                    }
+                    o.push_str(&f.odf(t, style.as_deref()));
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                }
                 Ins::Field { field: field @ (Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_)), text: t, pc } => {
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -1336,7 +1367,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {

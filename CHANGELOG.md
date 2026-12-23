@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
+- **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
+  with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
+- ODT files with a very long page layout used by thousands of pages, or with thousands of attributes in a frame, open without delay.
 - **RustyWriter: ODT files keep what LibreOffice has and Word does not**, while nobody changes it: weights, slants, underlines and strikes of
   other kinds, transparency, rotated or combined letters, shadows; the alignment of the last line, how lines are spaced and words broken,
   borders of several lines; whole-word drop caps; the sign of decimal tabs; margins, shadow and name of tables, and the numbers and formats of
