@@ -343,6 +343,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(circles());
     v.extend(repeated_rows());
     v.extend(slicers());
+    v.extend(grouped());
     v.extend(timeline());
     v.extend(links());
     v.extend(controls());
@@ -565,6 +566,23 @@ fn slicers() -> Vec<Vec<u8>> {
         let _ = e.choose_slicer(&mut l, 0, o, 1, false);
     }
     e.bytes(&l).into_iter().collect()
+}
+
+/// Shapes and a picture in a group, and others that follow the cells or not, as XLSX and ODS.
+fn grouped() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, objects_many::Hold, shapes::Shape, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    for (k, kind) in ["rect", "ellipse", "rightArrow", "rect", "ellipse"].iter().enumerate() {
+        let at = k as f64 * 40.;
+        let _ = e.insert_shape(&mut l, 0, [10. + at, 90. - at / 2., 70., 40.], &Shape { text: format!("{k}"), ..Shape::new(kind) });
+    }
+    let _ = e.insert_image(&mut l, 0, (3, 3), pictures().swap_remove(0), "jpg", (40, 24));
+    let _ = (e.hold_items(&mut l, 0, &[3], Hold::Moves), e.hold_items(&mut l, 0, &[4], Hold::Nothing));
+    let _ = e.group_items(&mut l, 0, &[0, 1, 5]);
+    let Ok(x) = e.bytes(&l) else { return vec![] };
+    odf::sheets::from_xlsx(&x).map(|o| o.bytes).into_iter().chain([x]).collect()
 }
 
 /// Pivot tables with dates, numbers and texts in groups, with slicers of them.

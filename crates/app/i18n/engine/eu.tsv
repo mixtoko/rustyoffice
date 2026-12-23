@@ -728,7 +728,6 @@ Alguna forma de dibujo no se ve.	Marrazki-formaren bat ez da ikusten.
 El documento tiene demasiadas formas: algunas no se ven.	Dokumentuak forma gehiegi ditu: batzuk ez dira ikusten.
 Algún dibujo de LibreOffice no se ve.	LibreOffice-ren marrazkiren bat ez da ikusten.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Bihurtu ezin diren eragiketa anizkoitzak daude: haien azken balioa geratzen da.
-Los grupos de formas se guardan en ODS como formas sueltas.	Forma-taldeak forma solte gisa gordetzen dira ODSn.
 El número de intervalos va de 1 a 1000	Tarte kopurua 1 eta 1000 artekoa da
 El periodo va de 2 a la cantidad de números	Periodoa 2 eta zenbaki kopuruaren artekoa da
 Hacen falta al menos dos columnas con varios números	Gutxienez hainbat zenbaki dituzten bi zutabe behar dira
@@ -1086,3 +1085,8 @@ las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otro
 las imágenes recortadas con una forma libre quedan rectangulares	forma libre batekin moztutako irudiak laukizuzen geratzen dira
 el objeto es demasiado grande	objektua handiegia da
 el objeto ya no está en el documento	objektua ez dago jada dokumentuan
+Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt diagramak forma-talde gisa gordetzen dira ODSn.
+Elige antes dos objetos o más	Hautatu lehenik bi objektu edo gehiago
+Elige antes un grupo pulsando en él	Hautatu lehenik talde bat, gainean klik eginda
+Solo se pueden agrupar formas, líneas e imágenes	Formak, marrak eta irudiak soilik taldeka daitezke
+este grupo no se puede separar	talde hau ezin da banandu
