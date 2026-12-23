@@ -4,6 +4,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### OpenDocument with a designed page
+- **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.
+- Letterheads: the height of the header and the footer, also when only the first page has them; text goes beside the logos of a
+  header, a footer or a table cell; and the padding of a paragraph with a line on one side only.
+- The picture, gradient or hatch behind the pages of an ODT, and the colour behind its headers and footers.
+- Sheets print their empty cells with borders or a background, as an empty form has them, not only those beside a value. Pages with
+  nothing but a background are not printed.
+- Slides: text of automatic colour is white over a dark fill, background or picture; text that shrinks to fit has the size and
+  spacing LibreOffice gives it; circular gradients have their real radius; paragraphs outside a list have no hanging indent.
 - **The built-in templates are in the twelve languages** and not only in Spanish: each letter opens and closes as they do in its
   language, and the document says which one it is in, so that it is not all underlined. Paper, currency, dates and the sales tax are
   those of the regional setting; the Spanish income tax withholding is only on invoices made in Spain.

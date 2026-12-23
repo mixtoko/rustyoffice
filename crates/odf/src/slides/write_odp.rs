@@ -264,7 +264,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             let _ = write!(dp, " presentation:display-footer=\"{}\" presentation:display-page-number=\"{}\" presentation:display-date-time=\"{}\"", has(Class::Footer), has(Class::Number), has(Class::Date));
         }
         if let Some(f) = &l.background {
-            dp += &fill_attrs(f, &mut ctx);
+            dp += &fill_in(f, p.width, p.height, &mut ctx);
             dp += " draw:background-size=\"full\"";
         }
         let mut anim = String::new();
@@ -441,7 +441,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         // it is empty and would hide the one of the page.
         let shown = xml_escape(&u.shown);
         let mut dp = String::from("<style:drawing-page-properties draw:background-size=\"full\"");
-        dp += &fill_attrs(master_def.background.as_ref().unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), &mut ctx);
+        dp += &fill_in(master_def.background.as_ref().unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), p.width, p.height, &mut ctx);
         dp += "/>";
         let style = ctx.auto.set("drawing-page", "dp", format!(">{dp}"));
         let _ = write!(master_pages, "<style:master-page style:name=\"{n}\" style:display-name=\"{shown}\" style:page-layout-name=\"PM{}\" draw:style-name=\"{style}\"{}>", u.layout + 1, u.repeats.as_ref().map_or(String::new(), |r| format!(" ro:repeats=\"{r}\"")));
@@ -585,6 +585,14 @@ fn dash_name(g: DashStyle) -> &'static str {
         DashStyle::ShortDashDot => "RayaCortaPunto",
         DashStyle::ShortDashDotDot => "RayaCortaDosPuntos",
         _ => "Raya",
+    }
+}
+
+/// The fill of a box of `w` by `h`.
+fn fill_in(f: &Fill, w: Emu, h: Emu, ctx: &mut Ctx) -> String {
+    match f {
+        Fill::Gradient(g) if g.radial => fill_attrs(&Fill::Gradient(g.circle_to_odf(w, h)), ctx),
+        f => fill_attrs(f, ctx),
     }
 }
 
@@ -1069,7 +1077,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
     if let Some(r) = &f.fill {
-        g += &fill_attrs(r, ctx);
+        g += &fill_in(r, f.bbox.w, f.bbox.h, ctx);
     }
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);
