@@ -31,6 +31,13 @@ fn kind_of(root: &Elem) -> Option<&'static str> {
         _ => return None,
     })
 }
+/// The paragraphs of a part, by the identifier Word gives them, and the authors it names.
+fn said(root: &Elem, paragraphs: &mut HashSet<String>, authors: &mut HashSet<String>) {
+    root.walk(&mut |x| {
+        paragraphs.extend(x.attr("paraId").filter(|_| x.is("p")));
+        authors.extend(x.attr("author"));
+    });
+}
 /// The marks of notes and comments there are in a part.
 fn marks(root: &Elem, marked: &mut HashSet<(&'static str, String)>) {
     root.walk(&mut |x| {
@@ -112,6 +119,53 @@ impl Editor {
                 self.q.set(&p.name, t.write());
             }
         }
+    }
+    /// Word says more of each comment in other parts: whether it is resolved, when it was made, and who
+    /// its author is, with the address of the account. That of the comments that are not written is
+    /// left out too. If something cannot be read, it stays.
+    pub(super) fn leave_out_said_of_comments(&mut self) {
+        let mut parts: HashMap<String, String> = self.q.relationships(&self.part).into_values().filter(|r| !r.external).map(|r| (r.kind, r.target)).collect();
+        let Some(name) = parts.remove("comments") else { return };
+        if !["commentsExtended", "commentsIds", "commentsExtensible", "people"].iter().any(|k| parts.contains_key(*k)) {
+            return;
+        }
+        // Those that were in the file and those of now, against those that are written.
+        let now = std::mem::take(&mut self.q.changes);
+        let before = self.q.part(&name).ok().and_then(|b| Tree::read(&b).ok());
+        self.q.changes = now;
+        let Some(left) = self.q.part(&name).ok().and_then(|b| Tree::read(&b).ok()) else { return };
+        let (mut gone, mut authors) = (HashSet::new(), HashSet::new());
+        for t in before.iter().chain(self.others.iter().filter(|p| p.name == name).map(|p| &p.tree)) {
+            said(&t.root, &mut gone, &mut authors);
+        }
+        let (mut stay, mut still) = (HashSet::new(), HashSet::new());
+        said(&left.root, &mut stay, &mut still);
+        gone.retain(|p| !stay.contains(p));
+        // Whoever has changed the text is still named there.
+        for root in std::iter::once(&self.tree.root).chain(self.others.iter().filter(|p| p.name != name).map(|p| &p.tree.root)) {
+            said(root, &mut HashSet::new(), &mut still);
+        }
+        authors.retain(|a| !still.contains(a));
+        let mut out = |kind: &str, attr: &str, of: &HashSet<String>| {
+            let mut dates = HashSet::new();
+            let Some(part) = parts.get(kind).filter(|_| !of.is_empty()) else { return dates };
+            let Some(mut t) = self.q.part(part).ok().and_then(|b| Tree::read(&b).ok()) else { return dates };
+            let had = t.root.children.len();
+            t.root.children.retain(|c| {
+                let Child::E(x) = c else { return true };
+                let goes = x.attr(attr).is_some_and(|i| of.contains(&i));
+                dates.extend(x.attr("durableId").filter(|_| goes));
+                !goes
+            });
+            if t.root.children.len() < had {
+                self.q.set(part, t.write());
+            }
+            dates
+        };
+        out("commentsExtended", "paraId", &gone);
+        let dates = out("commentsIds", "paraId", &gone);
+        out("commentsExtensible", "durableId", &dates);
+        out("people", "author", &authors);
     }
     /// Position of the part with the footnotes or the endnotes, creating it if there is none.
     pub(super) fn notes_part(&mut self, final_: bool) -> R<usize> {
