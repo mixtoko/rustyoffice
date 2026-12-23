@@ -675,6 +675,28 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// A paragraph with a border on some side has its padding on all of them. Word only has it with
+    /// its line, so above and below it goes to the space of the paragraph.
+    fn bare_padding(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
+        let of = |ks: [&str; 2]| ks.iter().find_map(|k| p.attr(k)).map(String::from).or_else(|| self.inherited(parent, |e| ks.iter().find_map(|k| e.attr(k)).map(String::from)));
+        let sides = ["top", "bottom", "left", "right"];
+        let is_said = |k: &str| p.attr(k).is_some();
+        if !["fo:border", "fo:padding", "fo:margin-top", "fo:margin-bottom"].iter().any(|k| is_said(k)) && !sides.iter().any(|s| is_said(&format!("fo:border-{s}")) || is_said(&format!("fo:padding-{s}"))) {
+            return;
+        }
+        let lines = sides.map(|s| of([&format!("fo:border-{s}"), "fo:border"]).is_some_and(|b| border(&b).is_some()));
+        if !lines.contains(&true) {
+            return;
+        }
+        for (i, k) in ["fo:margin-top", "fo:margin-bottom"].iter().enumerate().filter(|(i, _)| !lines[*i]) {
+            let gap = of([&format!("fo:padding-{}", sides[i]), "fo:padding"]).and_then(|v| length(&v)).unwrap_or(0.).clamp(0., 200.);
+            if gap > 0. {
+                let own = of([k, "fo:margin"]).and_then(|v| length(&v)).unwrap_or(0.);
+                *(if i == 0 { &mut r.before } else { &mut r.after }) = Some(own + gap);
+            }
+        }
+    }
+
     /// `parent` is the style it inherits from; its indent moves the tabs to the page margin.
     fn para_props_of(&self, p: &E, parent: Option<&str>) -> PropP {
         let a = |k: &str| p.attr(k);
@@ -692,6 +714,7 @@ impl<'a> Reader<'a> {
         r.first_line = a("fo:text-indent").and_then(length);
         r.before = a("fo:margin-top").and_then(length);
         r.after = a("fo:margin-bottom").and_then(length);
+        self.bare_padding(p, parent, &mut r);
         r.line_spacing = if let Some(l) = a("fo:line-height").filter(|l| *l != "normal") {
             if let Some(p) = l.strip_suffix('%') {
                 p.trim().parse::<f32>().ok().map(|v| LineRule::Prop(v / 100.))
@@ -897,6 +920,8 @@ impl<'a> Reader<'a> {
         };
         p.margin = mg;
         self.in_styles = true;
+        // Frames of the page waiting for the first paragraph of the text are not of the header.
+        let waiting = std::mem::take(&mut self.loose);
         let visible = |e: &&E| e.attr("style:display") != Some("false");
         let header = m.child("style:header").filter(visible);
         let footer = m.child("style:footer").filter(visible);
@@ -914,24 +939,55 @@ impl<'a> Reader<'a> {
             p.footer = HeaderSet { first_line: Some(pn.unwrap_or_default()), normal: sp, even_pages: blocks(self, s.child("style:footer-left").filter(v)) };
         }
         self.in_styles = false;
+        self.loose = waiting;
         // The minimum height already counts the gap to the text; a dynamic gap is given up to the header.
         // In ODF the header is inside the margin and pushes the text; in Word it sits in the margin.
-        let lines = |b: &Option<Vec<Block>>| b.as_ref().map_or(0, |b| b.len().max(1)) as f32;
-        let with_header = p.header.normal.is_some() || p.header.first_line.as_ref().is_some_and(|b| !b.is_empty());
-        if with_header {
-            let (height, sep) = area(pl, "style:header-style");
-            p.header_dist = mg[0];
-            p.margin[0] = mg[0] + height.max(lines(&p.header.normal).min(4.) * 14. + sep);
-        } else {
-            p.header_dist = (mg[0] / 2.).min(35.4);
-        }
-        let with_footer = p.footer.normal.is_some() || p.footer.first_line.as_ref().is_some_and(|b| !b.is_empty());
-        if with_footer {
-            let (height, sep) = area(pl, "style:footer-style");
-            p.footer_dist = mg[2];
-            p.margin[2] = mg[2] + height.max(lines(&p.footer.normal).min(4.) * 14. + sep);
-        } else {
-            p.footer_dist = (mg[2] / 2.).min(35.4);
+        let width = p.width - mg[1] - mg[3] - p.gutter;
+        let tall = |l: &Self, b: &Option<Vec<Block>>| b.as_ref().filter(|b| !b.is_empty()).map(|b| super::header_height::of(&l.doc, b, width));
+        // From the edge of the paper to the header or footer and to the text, and how tall it is.
+        let ends = |l: &Self, pl: Option<&E>, own: f32, kind: &str, h: &Option<Vec<Block>>, even: &Option<Vec<Block>>| -> (f32, f32, Option<f32>) {
+            let Some(t) = tall(l, h) else { return (own, own, None) };
+            let (height, sep) = area(pl, kind);
+            (own, own + height.max(t.max(tall(l, even).unwrap_or(0.)) + sep), Some(t))
+        };
+        let next_layout = next.and_then(|s| s.attr("style:page-layout-name")).and_then(|l| self.layout(l));
+        let next_margin = |k: &str, i: usize| {
+            let x = next_layout.and_then(|l| l.child("style:page-layout-properties"));
+            let own = x.and_then(|x| x.attr(k).or(x.attr("fo:margin"))).and_then(length);
+            let line = x.and_then(borders_of).and_then(|b| b[i / 2].clone().flatten()).map_or(0., |l| l.space + l.whole());
+            own.map_or(mg[i], |m| m.max(0.) + line)
+        };
+        for (i, kind, k) in [(0, "style:header-style", "fo:margin-top"), (2, "style:footer-style", "fo:margin-bottom")] {
+            let set = if i == 0 { &p.header } else { &p.footer };
+            let (dist, margin, pads) = if next.is_some() {
+                let first = ends(self, pl, mg[i], kind, &set.first_line, &None);
+                let rest = ends(self, next_layout, next_margin(k, i), kind, &set.normal, &set.even_pages);
+                // Word has one margin and one distance for both: the ones with less get them, and the
+                // header of the other one, which pushes the text, is made as tall as it takes.
+                let margin = first.1.min(rest.1);
+                let dist = [first, rest].iter().map(|e| if e.2.is_some() { e.0 } else { (e.0 / 2.).min(35.4) }).fold(f32::MAX, f32::min);
+                let pad = |e: (f32, f32, Option<f32>)| {
+                    let Some(t) = e.2 else { return [0.; 2] };
+                    [e.0 - dist, if e.1 - margin > 4. { (e.1 - e.0 - t).max(0.) } else { 0. }]
+                };
+                (dist, margin, [pad(first), pad(rest)])
+            } else {
+                let e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &set.even_pages);
+                (e.0, e.1, [[0.; 2]; 2])
+            };
+            let set = if i == 0 { &mut p.header } else { &mut p.footer };
+            for (b, [outer, inner]) in [&mut set.first_line, &mut set.normal].into_iter().zip(pads) {
+                for (h, at_start) in [(outer, i == 0), (inner, i == 2)] {
+                    if h > 1. {
+                        let pp = PropP { line_spacing: Some(LineRule::Exact(h.min(1500.))), before: Some(0.), after: Some(0.), ..Default::default() };
+                        let b = b.get_or_insert_default();
+                        b.insert(if at_start { 0 } else { b.len() }, Block::P(Paragraph { pp, ..Default::default() }));
+                    }
+                }
+            }
+            let any = set.normal.is_some() || set.first_line.as_ref().is_some_and(|b| !b.is_empty());
+            p.margin[i] = margin;
+            *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
         }
         p
     }
@@ -1724,6 +1780,8 @@ impl<'a> Reader<'a> {
                 Some("page" | "page-start-margin" | "page-end-margin") => RelH::Page,
                 Some("page-content") => RelH::Margin,
                 Some("char") => RelH::Character,
+                // For LibreOffice the "paragraph" of a frame of the page is the page.
+                Some("paragraph" | "paragraph-content") if page => RelH::Page,
                 Some(_) => RelH::Column,
                 None if page => RelH::Page,
                 None => RelH::Column,

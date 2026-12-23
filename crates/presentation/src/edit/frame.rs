@@ -144,7 +144,8 @@ impl Editor {
                 Ok(true)
             }
             Fit::Shrink => {
-                let now = SCALES.iter().position(|s| (s.0 - t.scale).abs() < 0.038).unwrap_or(0);
+                let far = |k: usize, t: &crate::TextView| (SCALES[k].0 - t.scale).abs() + (SCALES[k].1 - t.reduction).abs() / 10.;
+                let now = (0..SCALES.len()).min_by(|a, b| far(*a, &t).total_cmp(&far(*b, &t))).unwrap_or(0);
                 let mut k = now;
                 // If the size asked for is not the one drawn, it did not fit either.
                 let fits = |t: &crate::TextView, k: usize| t.height <= t.bbox[3] + 0.5 && t.scale > SCALES[k].0 - 0.038;
@@ -260,8 +261,9 @@ mod tests {
         assert!(!xml(&mut e).contains("fontScale"));
         let t = text(&mut e, &mut f, id);
         assert!(t.scale < 1. && t.height <= 60.5, "{} {}", t.scale, t.height);
-        // Its fonts are still the ones asked for.
+        // Its fonts are still the ones asked for, but it is drawn in whole points, as in LibreOffice.
         assert_eq!(t.paragraphs[0].letter.size, 18.);
+        assert_eq!(t.checkpoints[0].size.fract(), 0.);
     }
     #[test]
     fn a_table_takes_the_size_of_its_box() {

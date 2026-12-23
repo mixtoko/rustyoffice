@@ -4,6 +4,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### OpenDocument with a designed page
+- **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.
+- Letterheads: the height of the header and the footer, also when only the first page has them; text goes beside the logos of a
+  header, a footer or a table cell; and the padding of a paragraph with a line on one side only.
+- Slides: text of automatic colour is white over a dark fill, background or picture; text that shrinks to fit has the size and
+  spacing LibreOffice gives it; circular gradients have their real radius; paragraphs outside a list have no hanging indent.
+
 ## [0.5.0-alpha] - 2026-12-23
 
 Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form

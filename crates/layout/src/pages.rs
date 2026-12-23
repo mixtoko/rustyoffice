@@ -146,6 +146,8 @@ const NOTES_SEPARATOR: f32 = 13.4;
 /// Room an object needs at each side for the text to go round both, as in Word.
 const BOTH_SIDES: f32 = 72.;
 const MAX_PAGES: usize = 20_000;
+/// Objects of a cell or a box that its text goes round.
+const MAX_BESIDE: usize = 50;
 const FIRST: usize = 3;
 
 pub(crate) struct Engine<'a> {
@@ -170,6 +172,8 @@ pub(crate) struct Engine<'a> {
     limit: Option<f32>,
     remaining_notes: Vec<Piece>,
     heights: HashMap<(usize, usize, bool), f32>,
+    /// What the headers and footers push aside, by the same key.
+    story_boxes: HashMap<(usize, usize, bool), Vec<Excluded>>,
     depth: usize,
     pub in_cell: bool,
     /// Inside a turned cell.
@@ -213,6 +217,49 @@ pub(crate) struct Engine<'a> {
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
 type ColumnStart = (usize, Option<PageState>, f32, f32, f32, bool, usize);
 
+/// The blocks of a header or footer without their floating objects, and these with their paragraph.
+fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>)>) {
+    let mut clean = z.to_vec();
+    let mut floating = vec![];
+    for (i, b) in clean.iter_mut().enumerate() {
+        let Block::Paragraph(p) = b else { continue };
+        p.chunks.retain(|t| match &t.content {
+            RunContent::Object(o) if o.anchor.is_some() => {
+                floating.push((i, o.clone()));
+                false
+            }
+            _ => true,
+        });
+    }
+    (clean, floating)
+}
+/// First gap from `y` beside the objects of a stack of width `w`: where it is and its two ends.
+fn free_beside(boxes: &[Excluded], mut y: f32, height: f32, w: f32) -> (f32, f32, f32) {
+    for _ in 0..=boxes.len() {
+        let (mut a, mut b) = (0f32, w);
+        let mut down = None;
+        for c in boxes.iter().filter(|e| e.bbox[1] < y + height && e.bbox[1] + e.bbox[3] > y + 0.01) {
+            let (left, right) = (c.bbox[0] - a, b - c.bbox[0] - c.bbox[2]);
+            let on_left = match c.side {
+                WrapSide::Left => true,
+                WrapSide::Right => false,
+                _ => left > right,
+            };
+            if (if on_left { left } else { right }) < 40f32.min(w * 0.5) {
+                down = Some(down.map_or(c.bbox[1] + c.bbox[3], |v: f32| v.max(c.bbox[1] + c.bbox[3])));
+            } else if on_left {
+                b = b.min(c.bbox[0]);
+            } else {
+                a = a.max(c.bbox[0] + c.bbox[2]);
+            }
+        }
+        match down {
+            Some(d) => y = d,
+            None => return (y, a, b),
+        }
+    }
+    (y, 0., w)
+}
 /// Boxes relative to which floating objects are placed.
 struct Frame {
     page: [f32; 4],
@@ -264,6 +311,7 @@ impl<'a> Engine<'a> {
             limit: None,
             remaining_notes: vec![],
             heights: HashMap::new(),
+            story_boxes: HashMap::new(),
             depth: 0,
             in_cell: false,
             in_turned: false,
@@ -334,9 +382,73 @@ impl<'a> Engine<'a> {
         }
         let s = &self.doc.sections[p.sec];
         self.room = s.height;
-        let h = self.stack_up(&z, s.width - s.margin[1] - s.margin[3]).iter().map(|p| p.height).sum();
+        let w = s.width - s.margin[1] - s.margin[3];
+        let (clean, floating) = apart(&z);
+        let mut h = self.stack_up(&clean, w).iter().map(|p| p.height).sum();
+        if floating.iter().any(|o| o.1.anchor.as_ref().is_some_and(|a| a.fitting != Wrap::Nothing)) {
+            let mut starts = vec![0.];
+            for i in 0..clean.len() {
+                let y = starts[i];
+                starts.push(if y > s.height { y } else { y + self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>() });
+            }
+            let boxes = floating.into_iter().map(|(i, o)| (starts[i], o)).collect();
+            self.story_objects(boxes, footer, &mut h, k);
+        }
         self.heights.insert(k, h);
         h
+    }
+    /// The objects of a header or footer that push the text aside, each with where its paragraph
+    /// starts. Those with nothing beside them make it taller; the others also push the text of the
+    /// body, as in Word and LibreOffice.
+    fn story_objects(&mut self, boxes: Vec<(f32, Arc<Object>)>, footer: bool, h: &mut f32, k: (usize, usize, bool)) {
+        let s = &self.doc.sections[k.1];
+        let w = s.width - s.margin[1] - s.margin[3];
+        let base = if footer { s.height - s.footer_dist - *h } else { s.header_dist };
+        for (from, o) in &boxes {
+            if let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::TopAndBottom && a.v.0 == RelativeTo::Text) {
+                let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., w, s.height], column: (0., w), paragraph: *from };
+                *h = h.max(locate(o, a, &m).1 + o.height + a.distance[2]);
+            }
+        }
+        let mut v = vec![];
+        for (from, o) in &boxes {
+            let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::Square) else { continue };
+            let m = Frame {
+                page: [0., 0., s.width, s.height],
+                margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
+                column: (s.margin[3], w),
+                paragraph: base + from,
+            };
+            let ((x, y), d) = (locate(o, a, &m), a.distance);
+            v.push(Excluded { bbox: [x - d[3], y - d[0], o.width + d[1] + d[3], o.height + d[0] + d[2]], whole: false, side: a.side });
+        }
+        if !v.is_empty() {
+            self.story_boxes.insert(k, v);
+        }
+    }
+    /// The objects of the header and the footer that reach the text of the page that starts. If
+    /// they left it hardly any room they are ignored: every page would be empty.
+    fn beside_story(&self) -> Vec<Excluded> {
+        let Some(p) = self.page_list.last().filter(|_| !self.story_boxes.is_empty()) else { return vec![] };
+        let s = &self.doc.sections[p.sec];
+        let (w, body) = (s.width - s.margin[1] - s.margin[3], self.floor - self.ceiling);
+        let mut v = vec![];
+        let mut tall = 0;
+        for footer in [false, true] {
+            let Some(z) = self.area(footer, p) else { continue };
+            for e in self.story_boxes.get(&(Arc::as_ptr(&z) as usize, p.sec, footer)).into_iter().flatten() {
+                let c = e.bbox;
+                if c[1] + c[3] <= self.ceiling || c[1] >= self.floor {
+                    continue;
+                }
+                if c[1] + c[3] > self.ceiling + body / 2. {
+                    let inside = (c[0] + c[2]).min(s.margin[3] + w) - c[0].max(s.margin[3]);
+                    tall += if s.columns > 1 || inside > w / 2. { 2 } else { 1 };
+                }
+                v.push(*e);
+            }
+        }
+        if tall > 1 { vec![] } else { v }
     }
 
     /// The lines between the columns of the section that ends or leaves this page.
@@ -372,6 +484,8 @@ impl<'a> Engine<'a> {
             self.ceiling = s.margin[0].min(s.height * 0.4);
             self.floor = s.height - s.margin[2].min(s.height * 0.4);
         }
+        let beside = self.beside_story();
+        self.page_idx().exclusions = beside;
         self.y = self.ceiling;
         self.y_max = self.ceiling;
         self.col = 0;
@@ -432,6 +546,7 @@ impl<'a> Engine<'a> {
         let room = std::mem::replace(&mut self.room, f32::INFINITY);
         let (mut used, mut counted) = (0f32, 0);
         let mut v: Vec<Piece> = vec![];
+        let mut beside: Vec<Excluded> = vec![];
         if self.depth < 60 {
             let en = std::mem::replace(&mut self.in_body, false);
             let mut ant: Option<&Paragraph> = None;
@@ -450,7 +565,7 @@ impl<'a> Engine<'a> {
                         // Word requires an empty paragraph after a table at the end of a cell: it is not shown.
                         let excess = cell && i + 1 == b.len() && i > 0 && p.chunks.is_empty() && matches!(b[i - 1], Block::Table(_));
                         if !excess {
-                            self.stack_paragraph(p, ant, next, w, room - used, &mut v);
+                            self.stack_paragraph(p, ant, next, w, room - used, &mut v, Some((used, &mut beside)));
                         }
                         ant = Some(p);
                     }
@@ -476,23 +591,46 @@ impl<'a> Engine<'a> {
             }
             self.in_body = en;
         }
+        // An object that ends below its text still has to fit.
+        let end = beside.iter().map(|e| e.bbox[1] + e.bbox[3]).fold(0f32, f32::max).min(room);
+        if end > 0. {
+            let height = end - v.iter().map(|p| p.height).sum::<f32>();
+            if height > 0.1 {
+                v.push(Piece { height, ..Default::default() });
+            }
+        }
         self.depth -= 1;
         v
     }
 
-    /// Lines of `p` until they pass `room` in height.
-    fn stack_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, w: f32, room: f32, v: &mut Vec<Piece>) {
+    /// Lines of `p` until they pass `room` in height. `beside`: where it starts in its stack and the
+    /// objects of the stack that its lines go round.
+    #[allow(clippy::too_many_arguments)]
+    fn stack_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, w: f32, room: f32, v: &mut Vec<Piece>, mut beside: Option<(f32, &mut Vec<Excluded>)>) {
         let space = spaces(p, ant, next, self.doc.add_spacing);
         // With a limit, the text is taken in growing pieces: only what reaches it is shaped.
         let mut budget = if room.is_finite() { 16 << 10 } else { usize::MAX };
         let mut ls: Vec<Line> = vec![];
+        let drawn = beside.as_mut().map_or(vec![], |(y, boxes)| self.stack_floats(p, *y, space.0, w, boxes));
+        let around = beside.filter(|(y, boxes)| boxes.iter().any(|e| e.bbox[1] + e.bbox[3] > *y));
+        // How far down each line goes to pass an object.
+        let mut gaps: Vec<f32> = vec![];
         loop {
             let (mut at, complete) = self.atoms_upto(p, budget);
             let mut i = 0;
             let mut height = space.0;
             ls.clear();
+            gaps.clear();
             loop {
-                let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, 0., w, w) };
+                let (mut a, mut b) = (0., w);
+                if let Some((y, boxes)) = &around {
+                    let y = y + height;
+                    let free = free_beside(boxes, y, self.empty_height(p), w);
+                    (a, b) = (free.1, free.2);
+                    gaps.push(free.0 - y);
+                    height += free.0 - y;
+                }
+                let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, a, b, w) };
                 height += l.height;
                 ls.push(l);
                 i = j;
@@ -508,13 +646,46 @@ impl<'a> Engine<'a> {
         }
         let n = ls.len();
         let e = Edges::of(space, p, ant, next);
+        let (from, beside) = (v.len(), !drawn.is_empty());
         for (k, l) in ls.into_iter().enumerate() {
-            self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, v);
+            if let Some(height) = gaps.get(k).copied().filter(|g| *g > 0.) {
+                v.push(Piece { height, ..Default::default() });
+            }
+            self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, beside, v);
+        }
+        if !drawn.is_empty() {
+            if let Some(z) = v.get_mut(from) {
+                let text = std::mem::take(&mut z.d);
+                drawn.into_iter().for_each(|(d, x, y)| z.d.put(d, x, y));
+                z.d.put(text, 0., 0.);
+            }
         }
     }
+    /// The objects of `p` that its text goes round, drawn, with their place from the start of the
+    /// paragraph, which is at `start` of its stack and has `before` over its text. They are added
+    /// to `boxes`.
+    fn stack_floats(&mut self, p: &Paragraph, start: f32, before: f32, w: f32, boxes: &mut Vec<Excluded>) -> Vec<(DrawList, f32, f32)> {
+        let mut r = vec![];
+        for t in &p.chunks {
+            let RunContent::Object(o) = &t.content else { continue };
+            let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::Square) else { continue };
+            if boxes.len() >= MAX_BESIDE {
+                break;
+            }
+            let o = &self.grown(o);
+            let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: start + before };
+            let (x, top) = locate(o, a, &m);
+            let (x, top) = (x.clamp(0., (w - o.width).max(0.)), top.max(0.));
+            let d = a.distance;
+            boxes.push(Excluded { bbox: [x - d[3], top - d[0], o.width + d[1] + d[3], o.height + d[0] + d[2]], whole: false, side: a.side });
+            r.push((self.object(&o.drawing, o.width, o.height), x, top - start));
+        }
+        r
+    }
     /// A line of `p` in a stack of width `w`, with the floating objects that hang from it: whether
-    /// it is the first and the last one.
-    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), w: f32, v: &mut Vec<Piece>) {
+    /// it is the first and the last one. With `beside`, those the text goes round are already drawn.
+    #[allow(clippy::too_many_arguments)]
+    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), w: f32, beside: bool, v: &mut Vec<Piece>) {
         let (a, d) = (if first { e.before } else { 0. }, if last { e.after } else { 0. });
         let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
         decorations(p, &mut z.d.cmds, 0., a, w, l.height, first && e.borders.0, last && e.borders.1);
@@ -522,7 +693,9 @@ impl<'a> Engine<'a> {
         for o in &l.floats {
             let Some(an) = &o.anchor else { continue };
             let drawing = self.object(&o.drawing, o.width, o.height);
-            if an.fitting == Wrap::Nothing {
+            if an.fitting == Wrap::Square && beside {
+                continue;
+            } else if an.fitting == Wrap::Nothing {
                 let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
                 let (x, y) = locate(o, an, &m);
                 if an.behind {
@@ -1031,7 +1204,7 @@ impl<'a> Engine<'a> {
                 None => {}
             }
             let mut v = vec![];
-            self.stack_paragraph(current, ant, None, w, f32::INFINITY, &mut v);
+            self.stack_paragraph(current, ant, None, w, f32::INFINITY, &mut v, None);
             v.retain(|z| !z.floating);
             if k > 0 && !current.prop.keep_next {
                 // Of three lines, two do not stay without the third; and the space under the last
@@ -1626,18 +1799,7 @@ impl<'a> Engine<'a> {
 
     /// Header or footer. Its floating objects are placed relative to the page, in `background`.
     fn painted_area(&mut self, z: &[Block], s: &Section, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
-        let mut clean = z.to_vec();
-        let mut floating: Vec<(usize, Arc<Object>)> = vec![];
-        for (i, b) in clean.iter_mut().enumerate() {
-            let Block::Paragraph(p) = b else { continue };
-            p.chunks.retain(|t| match &t.content {
-                RunContent::Object(o) if o.anchor.is_some() => {
-                    floating.push((i, o.clone()));
-                    false
-                }
-                _ => true,
-            });
-        }
+        let (mut clean, floating) = apart(z);
         let framed = if clean.iter().any(|b| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some())) { self.frames_apart(&mut clean, w) } else { vec![] };
         let mut d = DrawList::default();
         let mut y = 0.;

@@ -517,3 +517,52 @@ fn a_long_inner_row_takes_time_by_its_length() {
     let (short, long) = (time(1500), time(12_000));
     assert!(long < short * 32 + std::time::Duration::from_millis(200), "{short:?} {long:?}");
 }
+
+fn floating(w: f32, h: f32, k: f32, fitting: Wrap) -> RunContent {
+    let anchor = Anchor { h: (RelativeTo::Text, Place::Aligned(k)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: w, height: h, anchor: Some(anchor) }))
+}
+
+#[test]
+fn an_object_of_the_header_is_beside_the_text() {
+    let page = |w: f32, h: f32, fitting: Wrap| {
+        let mut head = para("cabecera");
+        push_run(&mut head, floating(w, h, 0., fitting));
+        let mut d = doc((0..60).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect());
+        d.sections[0].margin[0] = 60.;
+        d.sections[0].header_dist = 20.;
+        d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
+        build(&d)
+    };
+    let first = |p: &[Page]| (word(&p[0], "l0").x, word(&p[0], "l0").y);
+    // It ends inside the header: the text does not notice.
+    assert_eq!(first(&page(100., 38., Wrap::Square)), (20., 60.));
+    // It goes down to the text, which starts at the same height, beside it and on every page.
+    let p = page(100., 80., Wrap::Square);
+    assert_eq!(first(&p), (120., 60.));
+    assert!(p.len() > 1 && p[1].texts.iter().any(|t| t.x == 120. && t.y == 60.));
+    // With nothing beside it, it makes the header taller.
+    assert!((first(&page(100., 80., Wrap::TopAndBottom)).1 - 100.).abs() < 0.1);
+    // One that would leave no room for the text is not taken into account.
+    let p = page(360., 390., Wrap::Square);
+    assert!(p.len() < 5 && first(&p) == (20., 60.));
+}
+
+#[test]
+fn the_text_of_a_cell_goes_round_its_objects() {
+    let page = |w: f32, text: &str| {
+        let mut a = para(text);
+        a.chunks.insert(0, Run { prop: a.end.clone(), content: floating(w, 60., 0., Wrap::Square) });
+        let cell = Cell { columns: 1, blocks: vec![Block::Paragraph(a), Block::Paragraph(para("dos"))], turn: 0, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
+        let t = Table { grid: vec![300.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+        build(&doc(vec![Block::Table(t), Block::Paragraph(para("después"))])).remove(0)
+    };
+    let p = page(100., "uno");
+    let (one, two, after) = (word(&p, "uno"), word(&p, "dos"), word(&p, "después"));
+    assert!(one.x >= 120. && two.x >= 120. && one.y < 30. && two.y < 45., "{} {} {} {}", one.x, one.y, two.x, two.y);
+    // The row holds the whole object.
+    assert!(after.y >= 80. && after.y < 90., "{}", after.y);
+    // Without room beside it, the text goes below.
+    let p = page(290., "uno");
+    assert!(word(&p, "uno").y >= 80. && word(&p, "uno").x < 40.);
+}

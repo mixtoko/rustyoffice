@@ -471,3 +471,67 @@ fn data_parts_of_word_are_told() {
     let empty = r#"<CoverPageProperties xmlns="http://schemas.microsoft.com/office/2006/coverPageProps"><Abstract/></CoverPageProperties>"#;
     assert_eq!([r#"<client xmlns="x"><name>Ana</name></client>"#, r#"<client id="7"/>"#, "broken", sources, empty].map(warned), [true, true, true, false, false]);
 }
+
+/// The frames of the page come before the text, not in its header.
+#[test]
+fn a_frame_of_the_page_is_not_lost_in_the_header() {
+    let frame = r#"<draw:frame text:anchor-type="page" text:anchor-page-number="1" svg:x="3cm" svg:y="4cm" svg:width="5cm"><draw:text-box fo:min-height="1cm"><text:p>Marco</text:p></draw:text-box></draw:frame><text:p>Cuerpo</text:p>"#;
+    let b = odt("", "", frame, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Cabecera</text:p></style:header></style:master-page>"#);
+    let d = to_docx(&b).unwrap().bytes;
+    assert!(part(&d, "word/document.xml").contains("Marco"));
+    assert!(!part(&d, "word/header1.xml").contains("Marco"));
+    assert!(part(&from_docx(&d).unwrap().bytes, "content.xml").contains("Marco"));
+}
+
+/// For LibreOffice, a frame of the page relative to the paragraph is relative to the page.
+#[test]
+fn the_paragraph_of_a_frame_of_the_page_is_the_page() {
+    let x = |anchor: &str| {
+        let auto = r#"<style:style style:name="f1" style:family="graphic"><style:graphic-properties style:horizontal-pos="from-left" style:horizontal-rel="paragraph" style:vertical-pos="from-top" style:vertical-rel="page"/></style:style>"#;
+        let f = format!(r#"<draw:frame draw:style-name="f1" text:anchor-type="{anchor}" svg:x="3cm" svg:y="4cm" svg:width="5cm" svg:height="1cm"><draw:text-box><text:p>Marco</text:p></draw:text-box></draw:frame>"#);
+        let body = if anchor == "page" { format!("{f}<text:p>Cuerpo</text:p>") } else { format!("<text:p>{f}Cuerpo</text:p>") };
+        part(&to_docx(&odt(auto, "", &body, "")).unwrap().bytes, "word/document.xml")
+    };
+    assert!(x("page").contains(r#"<wp:positionH relativeFrom="page">"#));
+    assert!(x("paragraph").contains(r#"<wp:positionH relativeFrom="column">"#));
+}
+
+/// The first page has a header of its own and the next ones have none: each text starts where it should.
+#[test]
+fn only_the_first_page_leaves_room_for_its_header() {
+    let masters = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1" style:next-style-name="Next"><style:header><text:p>Cabecera</text:p></style:header></style:master-page><style:master-page style:name="Next" style:page-layout-name="pm3"/>"#;
+    let b = odt("", "", &"<text:p>Cuerpo</text:p>".repeat(120), masters);
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+    let s = s.replace(r#"fo:min-height="0cm" fo:margin-bottom="0.5cm""#, r#"fo:min-height="4cm" fo:margin-bottom="0.5cm""#);
+    let second = r#"<style:page-layout style:name="pm3"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="1.5cm"/></style:page-layout></office:automatic-styles>"#;
+    q.set("styles.xml", s.replacen("</office:automatic-styles>", second, 1).into_bytes());
+    let d = open(&to_docx(&q.write().unwrap()).unwrap().bytes);
+    let s = &d.sections[0];
+    assert!(s.title_page);
+    assert!((s.margin[0] - 1.5 * 28.35).abs() < 0.5, "{}", s.margin[0]);
+    let p = layout::layout(&d, &mut render::Fonts::default());
+    let top = |k: usize| p[k].texts.iter().filter(|t| &*t.shape.text == "Cuerpo").map(|t| t.y).fold(f32::MAX, f32::min) / 28.35;
+    assert!((top(0) - 6.).abs() < 0.1 && (top(1) - 1.5).abs() < 0.1, "{} {}", top(0), top(1));
+}
+
+/// What a header cannot be: huge pictures and letters, tables without columns.
+#[test]
+fn an_impossible_header_leaves_a_page() {
+    for x in [r#"<text:p><draw:frame text:anchor-type="as-char" svg:width="1cm" svg:height="99999999cm"><draw:text-box/></draw:frame></text:p>"#, r#"<table:table><table:table-row/></table:table>"#, "", &"<text:p/>".repeat(3000)] {
+        let b = odt("", "", "<text:p>Cuerpo</text:p>", &format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header>{x}</style:header></style:master-page>"#));
+        let d = open(&to_docx(&b).unwrap().bytes);
+        assert!(d.sections[0].margin.iter().all(|m| m.is_finite() && *m >= 0.));
+        let p = layout::layout(&d, &mut render::Fonts::default());
+        assert!(p.len() < 10 && p.iter().any(|p| p.texts.iter().any(|t| &*t.shape.text == "Cuerpo")));
+    }
+}
+
+/// With a line on some side, the padding of the others also separates the text.
+#[test]
+fn the_padding_of_a_side_without_a_line_is_space() {
+    let styles = r#"<style:style style:name="Rule" style:family="paragraph"><style:paragraph-properties fo:margin-top="10pt" fo:margin-bottom="5pt" fo:padding="8pt" fo:border-left="none" fo:border-right="none" fo:border-top="none" fo:border-bottom="1pt solid #000000"/></style:style><style:style style:name="Child" style:family="paragraph" style:parent-style-name="Rule"><style:paragraph-properties fo:margin-top="20pt"/></style:style><style:style style:name="Plain" style:family="paragraph"><style:paragraph-properties fo:margin-top="10pt" fo:padding="8pt" fo:border="none"/></style:style>"#;
+    let d = open(&to_docx(&odt(styles, "", r#"<text:p text:style-name="Rule">a</text:p><text:p text:style-name="Child">b</text:p><text:p text:style-name="Plain">c</text:p>"#, "")).unwrap().bytes);
+    let p: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some((p.prop.before, p.prop.after)) } else { None }).collect();
+    assert_eq!(p[..3], [(18., 5.), (28., 5.), (10., 0.)]);
+}
