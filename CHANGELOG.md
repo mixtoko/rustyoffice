@@ -25,6 +25,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   `0 1/2` or `3 1/4` a fraction.
 - The first word typed in a cell is no longer given a capital letter: «kg» stays as it is.
 - The sum of several dates, or of dates and amounts, is seen as a number and not as a date.
+- **Conditional formats and validations go with the cells** that are copied, filled, painted with the brush or put in after the last
+  one. In the same sheet the rule takes in the new cells, instead of one more rule for each paste.
+- **The fill handle goes on with more**: «Invoice 7» and «Invoice 8» with «Invoice 9» (it repeated them), «1.º» with «2.º», the first of
+  January and of February with the first of March (it counted 31 days), «Jan-26» with «Feb-26» and 10:00 with 11:00.
+- Enter pastes what is marked as copied, as in the other programs.
 - **Removing a sheet takes away from the XLSX what only it had**: its notes, drawings, pictures and embedded objects stayed in the
   file, and a new sheet could get those of the old one. Undoing brings everything back.
 - Shapes pasted from a damaged copy no longer leave a slide that names pictures it does not have.

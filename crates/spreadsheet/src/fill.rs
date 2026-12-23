@@ -3,6 +3,7 @@
 use crate::edit::Editor;
 use crate::eval::Value;
 use crate::edit::MAX_CELLS;
+use ooxml::format;
 use crate::{functions, Workbook, Range};
 
 /// Lists that the fill handle continues and that sorting can follow.
@@ -168,6 +169,87 @@ impl Series {
     }
 }
 
+/// Texts with a number that counts: «Factura 7», «Factura 9»… or «1.º», «2 abril»…
+pub(crate) struct Counted {
+    before: String,
+    after: String,
+    first: i64,
+    step: i64,
+    /// Digits it has at least, when it starts with zeros.
+    width: usize,
+}
+impl Counted {
+    /// The same text in all the cells, with numbers at a constant distance (one goes one by one).
+    pub(crate) fn of(texts: &[Option<&str>]) -> Option<Counted> {
+        let digit = |c: char| c.is_ascii_digit();
+        let v = texts.iter().map(|t| {
+            let t = (*t)?;
+            let end = t.len() - t.trim_end_matches(digit).len();
+            let start = t.len() - t.trim_start_matches(digit).len();
+            let (a, b) = if end > 0 { (t.len() - end, t.len()) } else { (0, start) };
+            // At the start it counts when it is on its own or is an ordinal, not in «3kg».
+            let after = t[b..].strip_prefix('.').unwrap_or(&t[b..]);
+            let counts = end > 0 || after.starts_with([' ', 'º', 'ª', '°']);
+            let n = &t[a..b];
+            ((1..10).contains(&n.len()) && n.len() < t.len() && counts).then_some(())?;
+            Some((&t[..a], n.parse::<i64>().ok()?, &t[b..], if n.starts_with('0') { n.len() } else { 1 }))
+        }).collect::<Option<Vec<_>>>()?;
+        let first = *v.first()?;
+        let step = v.get(1).map_or(1, |x| x.1 - first.1);
+        if v.windows(2).any(|w| w[1].1 - w[0].1 != step || (w[0].0, w[0].2) != (w[1].0, w[1].2)) {
+            return None;
+        }
+        Some(Counted { before: first.0.into(), after: first.2.into(), first: first.1, step, width: first.3 })
+    }
+    /// The text `d` cells away from the first, if it has one.
+    pub(crate) fn at(&self, d: i64) -> Option<String> {
+        let n = self.first + self.step * d;
+        (n >= 0).then(|| format!("{}{n:0w$}{}", self.before, self.after, w = self.width))
+    }
+}
+/// Dates that go from month to month: the same day of each one, or its last.
+pub(crate) struct Months {
+    first: i64,
+    step: i64,
+    day: u32,
+    /// Part of a day.
+    time: f64,
+    f1904: bool,
+}
+impl Months {
+    /// `month`: the format says no day, so a single one goes on with the next month.
+    pub(crate) fn of(v: &[f64], month: bool, f1904: bool) -> Option<Months> {
+        let time = v.first()?.fract();
+        let days = v.iter().map(|x| {
+            let (y, m, d, _) = format::date(x.floor() as i64, f1904);
+            (*x >= 1. && *x < 2_900_000. && x.fract() == time).then_some((y * 12 + m as i64 - 1, d))
+        }).collect::<Option<Vec<_>>>()?;
+        let (first, day) = days[0];
+        let last = |p: &(i64, u32)| days_in(p.0) == p.1;
+        let step = match days.get(1) {
+            Some(x) => x.0 - first,
+            None if month => 1,
+            None => return None,
+        };
+        let day = if days.iter().all(|p| p.1 == day) { day } else if days.iter().all(last) { 31 } else { return None };
+        (step != 0 && days.windows(2).all(|w| w[1].0 - w[0].0 == step)).then_some(Months { first, step, day, time, f1904 })
+    }
+    pub(crate) fn at(&self, d: i64) -> Option<f64> {
+        let m = self.first + self.step * d;
+        format::series(m.div_euclid(12), m.rem_euclid(12) as u32 + 1, self.day.min(days_in(m)), self.f1904).map(|x| x + self.time)
+    }
+}
+/// Days of a month, counted from that of the year 0.
+fn days_in(m: i64) -> u32 {
+    let y = m.div_euclid(12);
+    match m.rem_euclid(12) {
+        1 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+        1 => 28,
+        3 | 5 | 8 | 10 => 30,
+        _ => 31,
+    }
+}
+
 impl Editor {
     /// The fill handle dragged with Ctrl, as in Excel: what would be a series is copied (formulas
     /// with their relative references moved), and a single number counts up by one instead.
@@ -198,13 +280,36 @@ impl Editor {
                 }
             }
         }
-        self.change(l, i, v, to)
+        let rules = if l.sheets[i].has_filtered(to.f0, to.f1) { Default::default() } else { self.filled_rules(l, i, &[crate::carried_rules::Spread { from, to, transpose: false }]) };
+        self.change_with_rules(l, i, v, to, rules)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn texts_that_count() {
+        let at = |v: &[&str], d| Counted::of(&v.iter().map(|t| Some(*t)).collect::<Vec<_>>()).and_then(|c| c.at(d)).unwrap_or_default();
+        assert_eq!([at(&["Factura 7"], 1), at(&["Factura 7", "Factura 8"], 2), at(&["Factura 7", "Factura 9"], 3)], ["Factura 8", "Factura 9", "Factura 13"]);
+        assert_eq!([at(&["F-009"], 1), at(&["1.º"], 1), at(&["2ª planta"], 2), at(&["1 trimestre"], -1)], ["F-010", "2.º", "4ª planta", "0 trimestre"]);
+        for v in [&["3kg"][..], &["a"], &["7"], &["A 1", "B 2"], &["A 1", "A 2", "A 4"], &["A 1"], &["A 12345678901"]] {
+            assert_eq!(at(v, -2), "", "{v:?}");
+        }
+    }
+    #[test]
+    fn dates_from_month_to_month() {
+        let day = |y, m, d| format::series(y, m, d, false).unwrap();
+        let at = |v: &[f64], month, d| Months::of(v, month, false).and_then(|c| c.at(d)).map(|x| format::format_value(x, "yyyy-mm-dd", false).text).unwrap_or_default();
+        let (a, b) = (day(2026, 1, 1), day(2026, 2, 1));
+        assert_eq!([at(&[a, b], false, 2), at(&[a], true, 13), at(&[a], true, -1), at(&[a], false, 1)], ["2026-03-01", "2027-02-01", "2025-12-01", ""]);
+        // The last of each month, also in February, and every year.
+        assert_eq!(at(&[day(2026, 1, 31), day(2026, 2, 28)], false, 2), "2026-03-31");
+        assert_eq!(at(&[day(2024, 2, 29), day(2025, 2, 28)], false, 4), "2028-02-29");
+        // From week to week it is not of months, nor are those with another time.
+        assert_eq!([at(&[a, a + 7.], false, 2), at(&[a, b + 0.5], false, 2), at(&[a, a], false, 2)], ["", "", ""]);
+    }
 
     #[test]
     fn lists_continue_with_their_case() {
@@ -278,5 +383,12 @@ mod fill_tests {
         e.fill_copy(&mut l, 0, r("B1:B2"), r("B1:B5")).unwrap();
         assert_eq!([shown(&l, "A6"), shown(&l, "B5")], ["10", "Lunes"]);
         assert_eq!(l.sheets[0].formula(2, 3).as_deref(), Some("A3*2"));
+        // Hours, months and texts that count; tenths without a tail.
+        e.write(&mut l, 0, vec![w("H1", "10:00"), w("I1", "1/1/26"), w("I2", "1/2/26"), w("J1", "Factura 7"), w("J2", "Factura 8"), w("K1", "0,1"), w("K2", "0,2"), w("L1", "ene-2026")]).unwrap();
+        for (a, b) in [("H1", "H1:H15"), ("I1:I2", "I1:I4"), ("J1:J2", "J1:J4"), ("K1:K2", "K1:K4"), ("L1", "L1:L3")] {
+            e.fill_in(&mut l, 0, r(a), r(b)).unwrap();
+        }
+        assert_eq!([shown(&l, "H2"), shown(&l, "H3"), shown(&l, "H12"), shown(&l, "I4"), shown(&l, "J4"), shown(&l, "L3")], ["11:00", "12:00", "21:00", "01/04/2026", "Factura 10", "mar-26"]);
+        assert_eq!(crate::eval::cell_value(&l, &l.sheets[0], 2, 10), crate::eval::Value::Num(0.3));
     }
 }

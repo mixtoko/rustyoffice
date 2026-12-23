@@ -1062,34 +1062,34 @@ impl Editor {
             let step = if nums.len() as i64 != n {
                 None
             } else if n == 1 {
-                date.then_some(1.)
+                let hour = if l.styles.format(origin[0].1).is_time() { 1. / 24. } else { 1. };
+                date.then_some(hour)
             } else {
                 let d = (nums[nums.len() - 1] - nums[0]) / (n - 1) as f64;
                 nums.windows(2).all(|w| ((w[1] - w[0]) - d).abs() <= 1e-9 * d.abs().max(1.)).then_some(d)
             };
-            let named = crate::fill::Series::of(&origin.iter().map(|o| if let (Value::Txt(t), None) = (&o.0.value, &o.0.formula) { Some(t.as_str()) } else { None }).collect::<Vec<_>>());
+            let months = (date && nums.len() as i64 == n).then(|| crate::fill::Months::of(&nums, l.styles.format(origin[0].1).is_month(), l.f1904)).flatten();
+            let texts = origin.iter().map(|o| if let (Value::Txt(t), None) = (&o.0.value, &o.0.formula) { Some(t.as_str()) } else { None }).collect::<Vec<_>>();
+            let named = crate::fill::Series::of(&texts);
+            let counted = crate::fill::Counted::of(&texts);
             for k in (b0..a0).chain(a1 + 1..=b1) {
                 let d = k as i64 - a0 as i64;
                 let o = &origin[d.rem_euclid(n) as usize];
                 let mut c = o.0.clone();
-                if let Some(p) = step {
+                if let Some(x) = months.as_ref().and_then(|m| m.at(d)) {
+                    c = Content::from_value(Value::Num(x));
+                } else if let Some(p) = step {
                     let x = nums[0] + p * d as f64;
-                    c = Content::from_value(Value::Num((x * 1e12).round() / 1e12));
+                    // The digits that are seen of a number: with fewer, 11:00 would be 10:59.
+                    c = Content::from_value(Value::Num(format!("{x:.14e}").parse().unwrap_or(x)));
                 } else if let Some(t) = &c.formula {
                     let m = d - d.rem_euclid(n);
                     c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
                 } else if let Some(s) = &named {
                     c = Content::from_value(Value::Txt(s.at(d)));
-                } else if let Value::Txt(t) = &c.value {
+                } else if let Some(t) = counted.as_ref().and_then(|t| t.at(d)) {
                     // «Factura 7» continues with «Factura 8».
-                    let digits = t.len() - t.trim_end_matches(|c: char| c.is_ascii_digit()).len();
-                    if (1..10).contains(&digits) && digits < t.len() && n == 1 {
-                        let (p, q) = t.split_at(t.len() - digits);
-                        let m = q.parse::<i64>().unwrap_or(0) + d;
-                        if m >= 0 {
-                            c = Content::from_value(Value::Txt(format!("{p}{m:0w$}", w = if q.starts_with('0') { digits } else { 1 })));
-                        }
-                    }
+                    c = Content::from_value(Value::Txt(t));
                 }
                 let (f, q) = pos(k);
                 // What the filter hides is not touched.
