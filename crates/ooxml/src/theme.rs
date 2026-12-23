@@ -13,6 +13,8 @@ pub struct Theme {
     pub unmapped: Option<[Color; 4]>,
     pub major: String,
     pub minor: String,
+    /// Width in points of its thin, middle and thick lines (`lnStyleLst`), where it says it.
+    pub lines: [Option<f32>; 3],
 }
 
 impl Default for Theme {
@@ -25,6 +27,7 @@ impl Default for Theme {
             unmapped: None,
             major: "Calibri Light".into(),
             minor: "Calibri".into(),
+            lines: [None; 3],
         }
     }
 }
@@ -76,6 +79,11 @@ impl Theme {
                 }
             }
         }
+        if let Some(l) = n.find("lnStyleLst") {
+            for (w, x) in t.lines.iter_mut().zip(l.all_items("ln")) {
+                *w = x.num::<f32>("w").filter(|w| w.is_finite() && *w >= 0.).map(|w| w / 12_700.);
+            }
+        }
         for (label, d) in [("majorFont", &mut t.major), ("minorFont", &mut t.minor)] {
             if let Some(f) = n.find(label).and_then(|f| f.child("latin")).and_then(|l| l.attr("typeface")) {
                 if !f.is_empty() {
@@ -84,6 +92,11 @@ impl Theme {
             }
         }
         t
+    }
+
+    /// The width in points of the line of a shape that does not say it, by the `lnRef` of its style.
+    pub fn line_width(&self, style: Option<&Node>) -> Option<f32> {
+        *self.lines.get(style?.num::<usize>("idx")?.checked_sub(1)?)?
     }
 
     /// DrawingML and Word names.
@@ -251,6 +264,15 @@ mod tests {
         let t = Theme::read(&Node::read(x.as_bytes()).unwrap());
         assert_eq!((t.major.len(), &*t.minor), (MAX_FONT_NAME, "Carlito"));
         assert_eq!(font_name(&format!("a{}", "ñ".repeat(200))).len(), 255);
+    }
+    #[test]
+    fn widths_of_the_lines() {
+        let ln = |w: &str| format!("<a:ln{w}><a:solidFill/></a:ln>");
+        let read = |v: &[&str]| Theme::read(&Node::read(format!("<a:theme><a:fmtScheme><a:lnStyleLst>{}</a:lnStyleLst></a:fmtScheme></a:theme>", v.iter().map(|w| ln(w)).collect::<String>()).as_bytes()).unwrap());
+        let t = read(&[" w='9525'", " w='25400'", " w='38100'", " w='1'"]);
+        let of = |t: &Theme, i: &str| t.line_width(Some(&Node::read(format!("<a:lnRef idx='{i}'/>").as_bytes()).unwrap()));
+        assert_eq!(["0", "1", "2", "3", "4", "-1", "x"].map(|i| of(&t, i)), [None, Some(0.75), Some(2.), Some(3.), None, None, None]);
+        assert_eq!((t.line_width(None), of(&read(&["", " w='nan'", " w='-5'"]), "1"), read(&["", " w='nan'", " w='-5'"]).lines), (None, None, [None; 3]));
     }
     #[test]
     fn tints() {
