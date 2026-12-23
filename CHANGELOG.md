@@ -21,6 +21,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   caps of error bars, and those of X in scatter charts. Changing them keeps the cells the sizes come from.
 - Changing the colour of the line of an axis keeps its width, dashes and arrows.
 - Charts with numbers close to the largest there is no longer close the program.
+
 ### OpenDocument with a designed page
 - **A picture or text box anchored to the page is no longer lost** when the first page of an ODT has a header of its own.
 - Letterheads: the height of the header and the footer, also when only the first page has them; text goes beside the logos of a

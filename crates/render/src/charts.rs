@@ -673,7 +673,7 @@ mod tests {
         let v = draw_new(&g, 0., 0., 300., 200., &mut f);
         let l = line(&v, 7);
         assert_eq!(l.len(), 4);
-        assert!((l[0][1] - 100.).abs() < 15. && l[1][3] != l[1][1], "{l:?}");
+        assert!((l[0][1] - text(&v, "0")).abs() < 5. && l[1][3] != l[1][1], "{l:?}");
         assert!((text(&v, "aa") - l[0][1]).abs() < 20.);
         // Sent to the bottom, and crossing at -5.
         g.x.ticks = Ticks::Low;
