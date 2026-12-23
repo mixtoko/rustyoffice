@@ -516,6 +516,7 @@ impl WordView {
                 CharFormat::Italic(b) => c.italic = *b,
                 CharFormat::Underline(b) => c.underline = b.then_some(document::Underline::Simple),
                 CharFormat::UnderlineKind(u, k) => (c.underline, c.underline_color) = (*u, *k),
+                CharFormat::Overline(l) => c.overline = *l,
                 CharFormat::Strike(b) => (c.strike, c.double_strike) = (*b, false),
                 CharFormat::DoubleStrike(b) => (c.strike, c.double_strike) = (false, *b),
                 CharFormat::Caps(b) => (c.caps, c.small_caps) = (*b, false),

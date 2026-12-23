@@ -336,15 +336,9 @@ impl Editor {
         }
         Ok(self.tree.root.childless())
     }
-    /// Columns of the section at the cursor.
+    /// Text in columns: the selection, or without one the section at the cursor.
     pub fn columns(&mut self, sel: Selection, n: u8) -> R<Selection> {
-        let n = n.clamp(1, 6);
-        self.in_section(sel, |e, s| {
-            s.remove("cols");
-            let c = e.e("cols", &[("num", &n.to_string()), ("space", "708")]);
-            insert(s, c, &["footnotePr", "endnotePr", "type", "pgSz", "pgMar", "paperSrc", "pgBorders", "lnNumType", "pgNumType", "cols"]);
-            Ok(())
-        })
+        self.plain_columns(sel, n.clamp(1, 6))
     }
     /// First page with its own header and footer; when it is turned on, empty ones are created if there are none.
     pub fn title_page(&mut self, sel: Selection, on: bool) -> R<Selection> {

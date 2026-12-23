@@ -255,7 +255,7 @@ impl Editor {
         }
         // Old-style notes repeat their cell in a separate drawing.
         for p in dangling(q, &part, "vmlDrawing") {
-            let Ok(mut a) = Tree::read(&q.part(&p).map_err(err)?) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
+            let Ok(mut a) = Tree::read(&ooxml::form_controls::well_formed(q.part(&p).map_err(err)?)) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
             let cell = |e: &ooxml::tree::Elem| {
                 let n = |k: &str| e.child(k)?.text().trim().parse::<u32>().ok();
                 Some((n("Row")?, n("Column")?))

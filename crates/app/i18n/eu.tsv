@@ -4063,7 +4063,67 @@ tecla::Espacio	Zuriunea
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
+Apellidos	Abizenak
+Código postal	Posta-kodea
+Elegir archivo…	Aukeratu fitxategia…
+Insertar un campo…	Txertatu eremu bat…
+País	Herrialdea
+Provincia	Probintzia
+Copiar la dirección del enlace	Kopiatu estekaren helbidea
+Insertar leyenda…	Txertatu epigrafea…
+Color de fondo de la celda…	Gelaxkaren atzeko planoaren kolorea…
+Sombreado: otro color…	Itzaldura: beste kolore bat…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrastatu bere lekura eta egin klik kanpoan erabiltzen hasteko
+Barra de desplazamiento	Korritze-barra
+Botón de opción	Aukera-botoia
+Casilla de verificación	Kontrol-laukia
+Celda vinculada	Estekatutako gelaxka
+Celdas de la lista	Zerrendaren gelaxkak
+Control de número	Zenbaki-kontrola
+Cuadro de grupo	Talde-koadroa
+Cuadro de lista	Zerrenda-koadroa
+Editar el control	Editatu kontrola
+Editar el control…	Editatu kontrola…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Zerrenda honetan bat baino gehiago aukera daiteke, eta RustyOfficek oraindik ez daki aldatzen
+Incremento	Urratsa
+Incremento por página	Orri-urratsa
+La celda dice VERDADERO o FALSO.	Gelaxkak EGIA edo GEZURRA dio.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	Gelaxkak taldeko zein dagoen aukeratuta dio: 1, 2, 3…
+La celda dice el número.	Gelaxkak zenbakia dio.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	Gelaxkak zerrendako zein lerro dagoen aukeratuta dio: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	Zerrenda hutsik dago: gelaxkak Editatu kontrola aukeran hautatzen dira
+Opción	Aukera
+Usar los controles con el teclado	Erabili kontrolak teklatuarekin
+vacía: ninguna	hutsik: bat ere ez
+Insertar control	Txertatu kontrola
+Más…	Gehiago…
+Codificación: {}	Kodeketa: {}
+Fechas: {}	Datak: {}
+Hay fechas que parecen {} y se han quedado como texto	Badira {} diruditen datak, eta testu gisa geratu dira
+Lo que has cambiado en la hoja se pierde.	Orrian aldatu duzuna galduko da.
+Puede haber acentos mal leídos	Baliteke azentu batzuk gaizki irakurri izana
+Separador: {}	Bereizlea: {}
+Todo está en una columna: puede que el separador sea otro	Dena zutabe bakarrean dago: agian bereizlea beste bat da
+Volver a leer	Irakurri berriro
+¿Volver a leer «{}»?	«{}» berriro irakurri?
+Hay conceptos repetidos, cada uno en su porción.	Kontzeptu errepikatuak daude, bakoitza bere zatian.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Kontzeptu errepikatuak daude, bakoitza bere zatian: batzeko, egin lehenik taula dinamiko bat (Datuak)
+Súmalos antes con una tabla dinámica.	Batu itzazu lehenik taula dinamiko batekin.
+{}: escribe un número entre 1 y {}	{}: idatzi 1 eta {} arteko zenbaki bat
+No se puede volver a leer el archivo: {}	Ezin da fitxategia berriro irakurri: {}
+Insertar tabla a medida…	Txertatu neurrirako taula…
+Copiado como imagen	Irudi gisa kopiatuta
+Este objeto no se puede copiar	Objektu hau ezin da kopiatu
+Este objeto solo se puede copiar como imagen: no se ha cortado	Objektu hau irudi gisa bakarrik kopia daiteke: ez da ebaki
 1 imagen	Irudi 1
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Edonork irakurri ahal izango du kopia. PDF bat bere pasahitzarekin babesten da Segurtasuna fitxan, esportatzean.
 Cualquiera podrá leerlos.	Edonork irakurri ahal izango ditu.
+Proteger el tamaño	Babestu tamaina
+Proteger la posición	Babestu posizioa
+Posición y tamaño protegidos	Posizioa eta tamaina babestuta
+Posición y tamaño sin proteger	Posizioa eta tamaina babesik gabe
+Quitar la protección de posición y tamaño	Kendu posizioaren eta tamainaren babesa
+Proteger posición y tamaño	Babestu posizioa eta tamaina
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} badago lehendik eta beste mota bateko fitxategia da: ez da gainidatziko. Dokumentua doa lehenengo eta emaitza ondoren.
+Suprarrayado	Gainmarratua
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word-ek ez du gainmarrarik eta ez du erakutsiko. ODTn LibreOffice-n ere ikusten da.

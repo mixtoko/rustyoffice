@@ -68,6 +68,7 @@ impl App {
         for path in files {
             let Some(p) = self.picture_dropped(path) else { continue };
             let Some(k) = self.edit(|e, v| e.insert_picture(&mut v.workbook, sheet, cell, p.bytes, p.svg, p.ext, p.size)) else { return };
+            self.choose_picture(k);
             if let Some(n) = p.note {
                 self.notify(n);
             }

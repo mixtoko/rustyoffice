@@ -6,4 +6,4 @@ license.workspace=true
 repository.workspace=true
 description="The loops that go pixel by pixel, apart so that they are built for speed"
 [dependencies]
-image={version="0.25",default-features=false}
+image={version="0.25",default-features=false,features=["png","jpeg"]}

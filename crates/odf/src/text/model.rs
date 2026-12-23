@@ -56,6 +56,8 @@ pub struct PropC {
     pub underline: Option<Sub>,
     /// `RRGGBB` or `auto`, which is that of the text.
     pub underline_color: Option<String>,
+    pub overline: Option<Sub>,
+    pub overline_color: Option<String>,
     /// 0 no strikethrough, 1 single, 2 double.
     pub strike: Option<u8>,
     pub vertical: Option<Vert>,
@@ -91,12 +93,12 @@ impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropC, said: &[&PropC]) {
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()

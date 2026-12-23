@@ -61,7 +61,7 @@ impl App {
         }
     }
     /// A change leaves nothing chosen: it is the same picture.
-    fn choose_picture(&mut self, k: usize) {
+    pub(in super::super) fn choose_picture(&mut self, k: usize) {
         if let Some(v) = self.sheet_view() {
             v.selected = Some(k);
         }
@@ -164,7 +164,8 @@ impl App {
                         self.choose_picture(o.k);
                     }
                 } else {
-                    self.edit(|e, v| e.insert_picture(&mut v.workbook, sheet, cell, p.bytes, p.svg, p.ext, p.size));
+                    let k = self.edit(|e, v| e.insert_picture(&mut v.workbook, sheet, cell, p.bytes, p.svg, p.ext, p.size));
+                    k.into_iter().for_each(|k| self.choose_picture(k));
                 }
                 if let Some(n) = p.note {
                     self.notify(n);
@@ -198,6 +199,7 @@ mod tests {
         b.app.new_workbook();
         let Some(WindowCommand::Image(id)) = b.app.make(Action::Image) else { panic!("asks for a file") };
         b.app.handle_event(Event::Image(id, f));
+        assert_eq!(b.app.sheet_view().unwrap().selected, Some(0), "it is left chosen");
         if grey {
             b.app.sheet_view().unwrap().selected = Some(0);
             let (i, k, mut p) = b.app.sheet_picture().unwrap();

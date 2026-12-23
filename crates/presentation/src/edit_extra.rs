@@ -83,6 +83,11 @@ impl Editor {
         if shapes.iter().any(|f| !f.2.is_finite()) {
             return Err("ese giro no vale".into());
         }
+        self.free(i, &shapes.iter().map(|s| s.0).collect::<Vec<_>>())?;
+        self.turn(i, shapes)
+    }
+    /// The same, also for what is protected.
+    pub(super) fn turn(&mut self, i: usize, shapes: &[(u32, [f32; 4], f32)]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");

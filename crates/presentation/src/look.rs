@@ -42,7 +42,7 @@ pub(crate) fn fill(f: Option<&Paint>, own: Option<&Node>, hatch: Option<&hatch::
             let said = own.and_then(|p| p.path(&["gradFill", "lin"])).and_then(|l| l.num::<f32>("ang")).map(|a| a / 60_000.);
             FillLook::Gradient { from: from.1, to: to.1, angle: said.unwrap_or_else(|| (b.1 - a.1).atan2(b.0 - a.0).to_degrees()).rem_euclid(360.), radial: false }
         }
-        Some(Paint::Radial { stops, .. }) => match (stops.first(), stops.last()) {
+        Some(Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. }) => match (stops.first(), stops.last()) {
             (Some(from), Some(to)) => FillLook::Gradient { from: from.1, to: to.1, angle: 0., radial: true },
             _ => FillLook::Other,
         },

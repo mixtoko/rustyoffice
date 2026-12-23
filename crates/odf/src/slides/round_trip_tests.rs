@@ -353,3 +353,40 @@ fn a_small_change_only_touches_its_slide() {
         assert!(changed(&before, &e.bytes().unwrap()).iter().all(same));
     }
 }
+
+#[test]
+fn small_things_are_kept_too() {
+    // The text of a link under the pointer, in a text and in a whole shape.
+    let click = |tip: &str| format!("<a:hlinkClick r:id=\"\" action=\"ppaction://hlinkshowjump?jump=nextslide\" tooltip=\"{tip}\"/>");
+    let s = shape("", RECT, "", &format!("<a:r><a:rPr>{}</a:rPr><a:t>go</a:t></a:r>", click("On &amp; &quot;on&quot;")));
+    kept(&s, &["office:title=\"On &amp; &quot;on&quot;\""], &["tooltip=\"On &amp; &quot;on&quot;\""]);
+    let whole = shape("", RECT, "", "").replacen("/><p:cNvSpPr", &format!(">{}</p:cNvPr><p:cNvSpPr", click("Next")), 1);
+    kept(&whole, &["ro:tooltip=\"Next\""], &["tooltip=\"Next\""]);
+    // The size of a bullet in points; the colour and the size of a number.
+    let p = |b: &str| shape("", RECT, "", &format!("<a:pPr marL=\"342900\" indent=\"-342900\">{b}</a:pPr><a:r><a:rPr sz=\"2400\"/><a:t>a</a:t></a:r>"));
+    kept(&p("<a:buSzPts val=\"1200\"/><a:buChar char=\"-\"/>"), &["fo:font-size=\"50%\" ro:size=\"12pt\""], &["<a:buSzPts val=\"1200\"/>"]);
+    kept(&p("<a:buClr><a:srgbClr val=\"CC0011\"/></a:buClr><a:buSzPct val=\"150000\"/><a:buAutoNum type=\"arabicPeriod\"/>"), &["fo:color=\"#cc0011\"", "fo:font-size=\"150%\""], &["<a:buClr><a:srgbClr val=\"CC0011\"", "<a:buSzPct val=\"150000\"/>"]);
+}
+
+#[test]
+fn a_kiosk_and_closed_conversations_are_kept() {
+    use super::{comments, show};
+    use ooxml::xml::Node;
+    let props = |x: &str| Node::read(format!("<presentationPr>{x}</presentationPr>").as_bytes()).unwrap();
+    let pres = Node::read(b"<presentation/>").unwrap();
+    let s = show::from_pptx(&pres, &[], Some(&props("<showPr><kiosk restart=\"60000\"/><sldAll/></showPr>")));
+    assert!(s.looping && s.kiosk == Some(60_000));
+    let odf = show::to_odp(&s, &|_| None);
+    let e = super::dom::read(format!("<office:presentation xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:presentation=\"urn:oasis:names:tc:opendocument:xmlns:presentation:1.0\" xmlns:ro=\"{}\">{odf}</office:presentation>", super::extras::URI).as_bytes()).unwrap();
+    let back = show::from_odp(&e, &[]);
+    assert_eq!(back, s, "{odf}");
+    assert!(show::pptx_show_pr(&back, 1).contains("<p:kiosk restart=\"60000\"/><p:sldAll/>"));
+
+    let cm = Node::read(b"<cmLst><cm id=\"1\" authorId=\"A\" status=\"resolved\"><txBody><p><r><t>done</t></r></p></txBody><replyLst><reply id=\"2\"><txBody><p><r><t>ok</t></r></p></txBody></reply></replyLst></cm><cm id=\"3\" status=\"active\"/></cmLst>").unwrap();
+    let v = comments::from_pptx(&cm, &vec![]);
+    let states = |v: &[comments::Comment]| v.iter().map(|c| c.resolved).collect::<Vec<_>>();
+    assert_eq!(states(&v), [true, true, false]);
+    assert_eq!(comments::to_odf(&v).matches("loext:resolved=\"true\"").count(), 2);
+    let part = comments::to_pptx([&v[..]].into_iter()).1.remove(0).unwrap();
+    assert_eq!(states(&comments::from_pptx(&Node::read(part.as_bytes()).unwrap(), &vec![])), [true, true, false]);
+}

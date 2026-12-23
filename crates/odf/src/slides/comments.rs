@@ -16,6 +16,8 @@ pub struct Comment {
     pub date: String,
     pub text: String,
     pub at: (Emu, Emu),
+    /// Its conversation is over.
+    pub resolved: bool,
 }
 /// Id, name and initials of each author.
 pub type Authors = Vec<(String, String, String)>;
@@ -29,6 +31,8 @@ pub fn authors(n: &Node) -> Authors {
 /// The comments of a part: the classic ones, or the conversations of newer programs, which
 /// become one comment after another.
 pub fn from_pptx(n: &Node, who: &Authors) -> Vec<Comment> {
+    // The classic ones have nowhere to say it.
+    let own = |c: &Node| c.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))).and_then(|e| e.child("odf")).is_some_and(|e| e.attr("resolved") == Some("1"));
     let one = |c: &Node| {
         let a = who.iter().find(|a| Some(a.0.as_str()) == c.attr("authorId"));
         let text = match c.child("text") {
@@ -39,12 +43,15 @@ pub fn from_pptx(n: &Node, who: &Authors) -> Vec<Comment> {
             }
         };
         let pos = |k: &str| (c.child("pos").and_then(|p| p.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 1e5) * UNIT) as Emu;
-        Comment { author: a.map_or(String::new(), |a| cut(&a.1, 200)), initials: a.map_or(String::new(), |a| cut(&a.2, 20)), date: cut(c.attr("dt").or(c.attr("created")).unwrap_or_default(), 40), text: cut(&text, MAX_TEXT), at: (pos("x"), pos("y")) }
+        Comment { author: a.map_or(String::new(), |a| cut(&a.1, 200)), initials: a.map_or(String::new(), |a| cut(&a.2, 20)), date: cut(c.attr("dt").or(c.attr("created")).unwrap_or_default(), 40), text: cut(&text, MAX_TEXT), at: (pos("x"), pos("y")), resolved: c.attr("status") == Some("resolved") || own(c) }
     };
     let mut v = vec![];
     for c in n.all_items("cm").take(MAX) {
-        v.push(one(c));
-        v.extend(c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply")).take(MAX).map(one));
+        let first = one(c);
+        let resolved = first.resolved;
+        v.push(first);
+        // An answer has no state of its own.
+        v.extend(c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply")).take(MAX).map(|r| Comment { resolved, ..one(r) }));
     }
     v.truncate(MAX);
     v
@@ -53,7 +60,7 @@ pub fn to_odf(v: &[Comment]) -> String {
     let mut o = String::new();
     for c in v {
         let cm = |v: Emu| format!("{:.3}cm", v as f64 / 360_000.);
-        let _ = write!(o, "<office:annotation svg:x=\"{}\" svg:y=\"{}\"><dc:creator>{}</dc:creator>", cm(c.at.0), cm(c.at.1), xml_escape(&c.author));
+        let _ = write!(o, "<office:annotation svg:x=\"{}\" svg:y=\"{}\"{}><dc:creator>{}</dc:creator>", cm(c.at.0), cm(c.at.1), if c.resolved { " loext:resolved=\"true\"" } else { "" }, xml_escape(&c.author));
         if !c.date.is_empty() {
             let _ = write!(o, "<dc:date>{}</dc:date>", xml_escape(&c.date));
         }
@@ -79,7 +86,7 @@ pub fn from_odf(page: &El) -> Vec<Comment> {
             lines(a, &mut text, 0);
             let author = cut(&one("dc:creator"), 200);
             let initials = ["meta:creator-initials", "loext:sender-initials"].map(one).into_iter().find(|s| !s.is_empty()).unwrap_or_else(|| author.split_whitespace().filter_map(|w| w.chars().next()).take(3).collect());
-            Comment { initials: cut(&initials, 20), date: cut(&one("dc:date"), 40), text: cut(&text.join("\n"), MAX_TEXT), at: (at("svg:x"), at("svg:y")), author }
+            Comment { initials: cut(&initials, 20), date: cut(&one("dc:date"), 40), text: cut(&text.join("\n"), MAX_TEXT), at: (at("svg:x"), at("svg:y")), author, resolved: a.attr("loext:resolved") == Some("true") }
         })
         .collect()
 }
@@ -115,7 +122,7 @@ pub fn to_pptx<'a>(slides: impl Iterator<Item = &'a [Comment]>) -> (String, Vec<
             who[k].2 += 1;
             let date = if c.date.is_empty() { String::new() } else { format!(" dt=\"{}\"", xml_escape(&c.date)) };
             let at = |v: Emu| (v as f64 / UNIT).round() as i64;
-            let _ = write!(x, "<p:cm authorId=\"{k}\"{date} idx=\"{}\"><p:pos x=\"{}\" y=\"{}\"/><p:text>{}</p:text></p:cm>", who[k].2, at(c.at.0), at(c.at.1), xml_escape(&c.text));
+            let _ = write!(x, "<p:cm authorId=\"{k}\"{date} idx=\"{}\"><p:pos x=\"{}\" y=\"{}\"/><p:text>{}</p:text>{}</p:cm>", who[k].2, at(c.at.0), at(c.at.1), xml_escape(&c.text), if c.resolved { super::extras::ext(" resolved=\"1\"") } else { String::new() });
         }
         parts.push(Some(x + "</p:cmLst>"));
     }

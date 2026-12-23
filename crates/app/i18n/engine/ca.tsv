@@ -307,7 +307,7 @@ El documento está anidado demasiado hondo.	El document està imbricat massa a f
 El documento es demasiado grande.	El document és massa gran.
 No es un documento de texto ODF.	No és un document de text ODF.
 Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Les macros no s'executen, i només es conserven en desar en el mateix format d'OpenDocument.
-Las macros no se han podido conservar: son demasiadas o están dañadas.	No s'han pogut conservar les macros: n'hi ha massa o estan malmeses.
+Las macros no se han podido conservar.	No s'han pogut conservar les macros.
 Los índices se ven como texto: no se actualizan.	Els índexs es veuen com a text: no s'actualitzen.
 Las formas de dibujo no se ven.	Les formes de dibuix no es veuen.
 Los objetos incrustados se ven como imagen fija.	Els objectes incrustats es veuen com a imatge fixa.
@@ -1055,11 +1055,22 @@ algunas transiciones se cambian por un fundido	algunes transicions es canvien pe
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	alguns efectes es perden (reflexos, relleus, ombres interiors o imatges en dos tons)
 las líneas diagonales de las celdas se pierden	les línies diagonals de les cel·les es perden
 hay imágenes que no se muestran: entre todas ocupan demasiado	hi ha imatges que no es mostren: entre totes ocupen massa
+El mínimo es mayor que el máximo	El mínim és més gran que el màxim
+Los controles de esta hoja no se pueden cambiar aquí	Els controls d'aquest full no es poden canviar aquí
+No se puede poner ese control	No es pot posar aquest control
+Un CSV no guarda controles: guárdalo como Excel u ODS	Un CSV no desa controls: desa'l com a Excel o ODS
+ese control ya no está	aquest control ja no hi és
+La hoja tiene controles que RustyOffice no sabe mover	El full té controls que RustyOffice no sap moure
 las animaciones no se leen	les animacions no es llegeixen
 algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	algunes accions dels enllaços es perden (en passar-hi el ratolí, macros, programes o presentacions personalitzades)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les trames i els degradats de les cel·les es desen en ODS com un color llis.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icones triades una a una en un format condicional es desen en ODS com les del seu joc.
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
+la selección coge solo una parte de una sección con nombre: selecciónala entera	la selecció només agafa una part d'una secció amb nom: selecciona-la sencera
+las columnas no van dentro de una tabla: selecciona también texto de fuera	les columnes no van dins d'una taula: selecciona també text de fora
+la tabla es demasiado grande	la taula és massa gran
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden
 Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Els estils de taula propis del llibre no es desen en ODS: la taula torna sense estil.
+la posición está protegida: se quita en Posición, tamaño y efectos (F4)	la posició està protegida: es treu a Posició, mida i efectes (F4)
+el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	la mida està protegida: es treu a Posició, mida i efectes (F4)

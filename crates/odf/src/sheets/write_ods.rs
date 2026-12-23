@@ -1205,7 +1205,7 @@ impl Xlsx {
             shapes = self.drawing(q, &path, name, &mut d.frames, &cols, default_width_pt, &heights);
         }
         if let Some(r) = w.child("legacyDrawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external) {
-            let mut v = ooxml::form_controls::read(q, &r.target, &rels, w.child("controls")).unwrap_or_default();
+            let mut v = ooxml::form_controls::read(q, &r.target, &rels, w.child("controls").or_else(|| w.all_items("AlternateContent").find(|a| a.find("controls").is_some()))).unwrap_or_default();
             if !v.is_empty() {
                 let heights = row_heights(&b[begin..end], default_height, default_hidden);
                 self.controls += 1;

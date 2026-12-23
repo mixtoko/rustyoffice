@@ -10,7 +10,7 @@ use std::io::{Cursor, Read, Seek, Write};
 /// What is said when a file that has them is opened, or saved in another kind of file.
 pub const NOTICE: &str = "Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.";
 /// They could not be copied.
-pub const LOST: &str = "Las macros no se han podido conservar: son demasiadas o están dañadas.";
+pub const LOST: &str = "Las macros no se han podido conservar.";
 
 const FOLDERS: [&str; 3] = ["Basic/", "Dialogs/", "Scripts/"];
 const MAX_ENTRIES: usize = 2_000;

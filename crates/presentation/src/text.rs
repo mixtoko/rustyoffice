@@ -6,6 +6,8 @@ use document::Underline;
 use ooxml::xml::Node;
 use std::sync::Arc;
 
+mod stacked;
+
 /// Size of the small capitals.
 const SMALL: f32 = 0.8;
 
@@ -270,7 +272,10 @@ impl Slide<'_, '_> {
                     shown.unwrap_or_else(|| original.to_string())
                 }
                 // Automatic dates show today's, as when the presentation is shown.
-                "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => r.attr("type").and_then(crate::edit::date_field).unwrap_or_default(),
+                "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => {
+                    let language = rpr.into_iter().chain(lvl.iter().filter_map(|n| n.child("defRPr"))).find_map(|r| r.attr("lang"));
+                    r.attr("type").and_then(|t| crate::dates::shown(t, language)).unwrap_or_default()
+                }
                 "fld" => r.child("t").map_or(String::new(), |t| t.text.clone()),
                 "br" => {
                     pieces.push(Piece::Break);
@@ -513,8 +518,28 @@ impl Slide<'_, '_> {
     pub(crate) fn text(&mut self, tx: &Node, h: &Inheritance, bbox: [f32; 4], o: &mut Batch, paints: bool) -> f32 {
         let body = |k: &str| h.bodies.iter().find_map(|c| c.attr(k));
         let margin = |k: &str, d: f32| h.bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 500.);
+        if let Some(rtl) = body("vert").and_then(|v| ["wordArtVert", "wordArtVertRtl"].iter().position(|k| *k == v)) {
+            if paints {
+                let (l, t) = (margin("lIns", 7.2), margin("tIns", 3.6));
+                let (w, a) = ((bbox[2] - l - margin("rIns", 7.2)).max(1.), (bbox[3] - t - margin("bIns", 3.6)).max(1.));
+                let anchor = match body("anchor") {
+                    Some("ctr") => 0.5,
+                    Some("b") => 1.,
+                    _ => 0.,
+                };
+                self.m.text_scale = fit_scale(&h.bodies).0 .0;
+                let mut d = Batch::default();
+                self.stacked(tx, h, [bbox[0] + l, bbox[1] + t, w, a], anchor, rtl == 1, &mut d);
+                if let Some(turn) = body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite() && *r != 0.) {
+                    d.rotate(bbox[0] + bbox[2] / 2., bbox[1] + bbox[3] / 2., turn / 60_000. % 360.);
+                }
+                o.put(d);
+            }
+            // The text does not say how high the box is.
+            return if paints { bbox[3] } else { 0. };
+        }
         let rotation = match body("vert") {
-            Some("vert" | "eaVert" | "wordArtVert") => 90.,
+            Some("vert" | "eaVert" | "mongolianVert") => 90.,
             Some("vert270") => -90.,
             _ => 0.,
         };

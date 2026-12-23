@@ -19,6 +19,7 @@ fn look(c: &PropC) -> Vec<CharFormat> {
         CharFormat::Bold(c.bold),
         CharFormat::Italic(c.italic),
         CharFormat::UnderlineKind(c.underline, c.underline_color),
+        CharFormat::Overline(c.overline),
         if c.double_strike { CharFormat::DoubleStrike(true) } else { CharFormat::Strike(c.strike) },
         if c.small_caps { CharFormat::SmallCaps(true) } else { CharFormat::Caps(c.caps) },
         CharFormat::Color(c.color),

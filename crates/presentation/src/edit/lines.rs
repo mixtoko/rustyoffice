@@ -56,6 +56,7 @@ fn chain(mut rest: Vec<Vec<Node>>) -> Option<Contour> {
 impl Editor {
     /// Takes the outline of shapes apart, one line for each segment. Returns the lines.
     pub fn split_lines(&mut self, i: usize, ids: &[u32]) -> R<Vec<u32>> {
+        self.free(i, ids)?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -116,6 +117,7 @@ impl Editor {
     /// Makes one line of several, with the look of the one at the back; a closed shape if its
     /// ends meet.
     pub fn join_lines(&mut self, i: usize, ids: &[u32]) -> R<u32> {
+        self.free(i, ids)?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");

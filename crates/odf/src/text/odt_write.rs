@@ -254,17 +254,29 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     // Pages first: their headers use the automatic styles of styles.xml.
     let mut pages = String::new();
     let mut master_pages = String::new();
-    for s in &d.sections {
-        e.master_page_of(&s.page, &mut pages, &mut master_pages);
+    // Columns of only a part of the page go in a section, and not in the page.
+    let part_of_page = |i: usize| d.sections[i].page.columns > 1 && (d.sections[i].continuous || d.sections.get(i + 1).is_some_and(|n| n.continuous));
+    let page_of = |i: usize| {
+        let mut p = d.sections[i].page.clone();
+        if part_of_page(i) {
+            (p.columns, p.col_separator, p.col_widths) = (1, false, vec![]);
+        }
+        if p.columns <= 1 {
+            p.column_gap = Page::default().column_gap;
+        }
+        p
+    };
+    for i in 0..d.sections.len() {
+        e.master_page_of(&page_of(i), &mut pages, &mut master_pages);
     }
     let mut body = String::with_capacity(1 << 16);
     let mut open: Vec<ooxml::named_section::NamedSection> = vec![];
     for (i, s) in d.sections.iter().enumerate() {
         if i == 0 || !s.continuous {
-            let m = e.master_page_of(&s.page, &mut pages, &mut master_pages);
+            let m = e.master_page_of(&page_of(i), &mut pages, &mut master_pages);
             e.master_page = Some((m, s.page.page_num_start));
         }
-        let columns = s.continuous && s.page.columns > 1;
+        let columns = part_of_page(i);
         // With columns it is a section of its own: a named one that crosses it is cut in two.
         let whole = super::named_sections::whole(&s.blocks).filter(|_| columns);
         let after = super::named_sections::left_open(&open, &s.blocks);

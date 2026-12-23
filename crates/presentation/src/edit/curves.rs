@@ -80,6 +80,7 @@ impl Editor {
     }
     /// Changes the points of a shape, which becomes a curve if it was not.
     pub fn set_curve(&mut self, i: usize, id: u32, c: &Curve) -> R<()> {
+        self.free(i, &[id])?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -131,6 +132,7 @@ impl Editor {
     /// Makes one shape of several: the one at the back keeps its look and its text and gets the
     /// new outline, at the place of the one at the front.
     pub fn combine_shapes(&mut self, i: usize, ids: &[u32], op: BoolOp) -> R<u32> {
+        self.free(i, ids)?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
@@ -165,6 +167,8 @@ impl Editor {
     }
     /// Gives shapes the width, the height or both of the first one, around their middles.
     pub fn same_size(&mut self, i: usize, ids: &[u32], width: bool, height: bool) -> R<()> {
+        // The first one gives its size and stays as it is.
+        self.free(i, ids.get(1..).unwrap_or_default())?;
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
