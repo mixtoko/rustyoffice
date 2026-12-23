@@ -21,6 +21,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   text that does not fit in its box goes out by the side opposite to where it is anchored; and links have the colour of the theme for
   them, as in PowerPoint, unless they are given another one.
 - PDF: gradients that fade out have no dots or lines across them.
+- PDF: a font of which only spaces are used no longer makes some readers complain.
 - RustyImpress: the number and the date of a slide keep the words written beside them ("Page 3") when saved as ODP, and an empty place for
   the number no longer shows one there.
 - **ODT: opening a file from LibreOffice lost, without a word, the tables, lists and sections deleted with tracked changes.** They are read,
