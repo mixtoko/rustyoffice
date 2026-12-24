@@ -27,6 +27,9 @@ const STEPS: [(i64, Span); 20] = [
     (1_000, Span::Years),
 ];
 
+/// Marks that are made.
+const MOST: usize = MAX_MARKS * 10;
+
 pub(super) struct Dates {
     /// What each place is: a day, a month or a year.
     base: Span,
@@ -87,12 +90,14 @@ impl Dates {
             let days = [1., 30.4, 365.25];
             n as f64 * days[u as usize] / days[self.base as usize]
         };
-        self.own_step.unwrap_or_else(|| STEPS.into_iter().filter(|s| s.1 >= self.base).find(|s| long(*s) >= room).unwrap_or(STEPS[STEPS.len() - 1]))
+        // A mark each day for thirty years would only reach the first ones.
+        let own = self.own_step.filter(|s| self.count / long(*s) <= MOST as f64);
+        own.unwrap_or_else(|| STEPS.into_iter().filter(|s| s.1 >= self.base).find(|s| long(*s) >= room).unwrap_or(STEPS[STEPS.len() - 1]))
     }
     /// The places of the dates at each step, and those dates.
-    fn every(&self, (n, u): (i64, Span), most: usize) -> Vec<(f64, f64)> {
+    fn every(&self, (n, u): (i64, Span)) -> Vec<(f64, f64)> {
         let mut v = vec![];
-        for k in 0..most as i64 {
+        for k in 0..=MOST as i64 {
             let Some(d) = u.after(self.start, k * n) else { break };
             let at = self.place(d);
             if at >= self.count {
@@ -103,9 +108,31 @@ impl Dates {
         v
     }
     pub fn marks(&self, step: (i64, Span)) -> Vec<(f64, String)> {
-        self.every(step, MAX_MARKS * 10).into_iter().map(|(at, d)| (at, self.text(d))).collect()
+        self.every(step).into_iter().map(|(at, d)| (at, self.text(d))).collect()
     }
     pub fn minor(&self) -> Vec<f64> {
-        self.minor.map_or(vec![], |s| self.every(s, MAX_MARKS * 10)).into_iter().map(|x| x.0).collect()
+        let v = self.minor.map_or(vec![], |s| self.every(s));
+        if v.len() > MOST { vec![] } else { v.into_iter().map(|x| x.0).collect() }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ooxml::chart::{Group, Series};
+
+    /// The marks of a long axis reach its end, also if the file wants one for each day.
+    #[test]
+    fn marks_reach_the_end() {
+        let s = Series { values: vec![Some(1.); 2], dates: vec![Some(36_526.), Some(47_484.)], date_format: "dd/mm/yyyy".into(), ..Default::default() };
+        let mut g = Chart { groups: vec![Group { series: vec![s], ..Default::default() }], ..Default::default() };
+        (g.x.time.base, g.x.step, g.x.time.step, g.x.minor_step) = (Some(Span::Days), Some(1.), Some(Span::Days), Some(1.));
+        let d = Dates::new(&g).unwrap();
+        let last = d.marks(d.step(900.)).last().unwrap().0;
+        assert!(last > d.count * 0.8, "{last} of {}", d.count);
+        assert!(d.minor().is_empty());
+        // A step that fits is that of the file.
+        g.x.step = Some(100.);
+        assert_eq!(Dates::new(&g).unwrap().step(900.), (100, Span::Days));
     }
 }
