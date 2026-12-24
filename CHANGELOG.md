@@ -16,6 +16,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a turned shape or picture is chosen where it is seen, and not where it would be without turning.
 - **RustyWriter: a format of the text, with shapes or text boxes chosen, goes to their text.** Bold, a colour or an alignment did nothing that could be
   seen. If there is no text, it says so. The wrapping, the outline and the fill go to all the shapes that are chosen, and not only to the first.
+- RustyCalc: with a picture, a shape or a chart chosen, bold, a colour or a border no longer changes the cell behind it. It says what to do.
 - A picture alone pasted from a sheet or a slide in a text is written as a picture. It was under the name of a shape.
 - **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
   added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.

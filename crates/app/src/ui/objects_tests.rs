@@ -564,3 +564,24 @@ fn turned_from_right_to_left() {
     drag(&mut b, p, to, NO);
     assert_eq!(view(&mut b).turnable(), Some((0, 60.)));
 }
+/// A format is not for a cell that nobody is looking at.
+#[test]
+fn cells_are_not_formatted_with_an_object_chosen() {
+    let mut b = sheet();
+    let bold = |b: &mut Bench| {
+        let (_, _, (f, c)) = b.app.active().unwrap();
+        let v = view(b);
+        let h = v.sheet().unwrap();
+        v.workbook.styles.font(v.workbook.styles.style(h.style(f, c))).bold
+    };
+    let first = Item::Object(0);
+    click(&mut b, first, Mods::default());
+    assert_eq!(b.app.picks(), [first]);
+    b.app.make(Action::Bold);
+    b.app.make(Action::Borders(0));
+    assert!(!bold(&mut b) && b.app.tabs[0].note.is_some());
+    assert_eq!(b.app.picks(), [first]);
+    key(&mut b, Key::Esc, Mods::default());
+    b.app.make(Action::Bold);
+    assert!(bold(&mut b));
+}
