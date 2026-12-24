@@ -145,3 +145,33 @@ fn many_texts_inside_a_group_are_changed_with_one_copy() {
     e.undo(false);
     assert_eq!(slide(&mut e), before);
 }
+/// The quotes of a text do not go in pairs, and what comes after them is asked for all the same.
+#[test]
+fn a_chart_after_a_text_with_a_quote_is_copied() {
+    let v = values("<a x=\"1\"><t>ancho=\"</t><c r:id=\"rId5\"/><t>=\"=\"</t><c r:id=\"rId6\" y=\"\"/>");
+    assert!(["1", "rId5", "rId6", ""].iter().all(|x| v.contains(x)), "{v:?}");
+    let mut e = Editor::blank();
+    let id = e.insert_shape(0, 0, [10., 10., 100., 50.]).unwrap();
+    e.write(0, id, 0, BodyPos::default(), BodyPos::default(), "escribe ancho=\"", &[]).unwrap();
+    let chart = e.insert_chart(0, &ooxml::chart::Chart::default(), vec![], &mut Fonts::default()).unwrap();
+    let clip = e.copy(0, &[(id, [10., 10., 100., 50.]), (chart, [10., 80., 100., 50.])]).unwrap();
+    e.paste(0, &clip).unwrap();
+    let rels = list_rels(&e.xml(0).unwrap().1, "ppt/slides");
+    let charts: HashSet<&str> = rels.values().filter(|r| r.kind == "chart").map(|r| r.target.as_str()).collect();
+    assert_eq!(charts.len(), 2, "{rels:?}");
+}
+#[test]
+fn some_that_fail_among_many_leave_nothing_of_theirs() {
+    let (mut e, v) = boxes(3);
+    let format = |e: &mut Editor, k: usize, f: TextFormat| e.format_value(0, v[k].0, v[k].1, BodyPos::default(), BodyPos { p: 0, i: 3 }, &f).map(|_| ());
+    let steps = e.undo_steps();
+    e.at_once(|e| {
+        format(e, 0, TextFormat::Bold(true))?;
+        let half = slide(e);
+        assert!(e.all_or_nothing(|e| format(e, 1, TextFormat::Italic(true)).and(Err("no".into()))).is_err());
+        assert_eq!(slide(e), half);
+        e.all_or_nothing(|e| format(e, 2, TextFormat::Bold(true)))
+    }).unwrap();
+    let s = slide(&mut e);
+    assert_eq!((s.matches("b=\"1\"").count(), s.contains("i=\"1\""), e.undo_steps()), (2, false, steps + 1));
+}

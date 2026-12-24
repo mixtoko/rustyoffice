@@ -395,6 +395,18 @@ fn push_rel(a: &mut Tree, dir: &str, id: &str, kind: &str, target: &str, externa
     }
     a.root.children.push(Child::E(e));
 }
+/// The values of the attributes written there, and maybe others.
+fn values(xml: &str) -> HashSet<&str> {
+    let mut v = HashSet::new();
+    let mut rest = xml;
+    while let Some(i) = rest.find("=\"") {
+        rest = &rest[i + 2..];
+        let Some(n) = rest.find('"') else { break };
+        // Not past the quote: in a text they do not go in pairs, and it may open a value.
+        v.insert(&rest[..n]);
+    }
+    v
+}
 /// What a slide and its shapes ask of the presentation's own relationships.
 struct PresLinks {
     /// How many there were: they are only added and taken away.
@@ -889,6 +901,15 @@ impl Editor {
     }
     /// A group that leaves nothing done if it fails.
     pub fn all_or_nothing(&mut self, f: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
+        // Among changes that go all together there is no step of its own to undo.
+        if self.whole {
+            let before = self.state.clone();
+            let r = f(self);
+            if r.is_err() {
+                self.state = before;
+            }
+            return r;
+        }
         let n = self.done.len();
         let last = self.done.last().map(|p| p.id);
         // With its own steps, also in the middle of another one.
@@ -1351,14 +1372,7 @@ impl Editor {
         // have more (its notes, comments, the charts of others).
         let mut xml = String::new();
         r.shapes.iter().for_each(|f| f.write(&mut xml));
-        let mut asked = HashSet::new();
-        let mut rest = xml.as_str();
-        while let Some(i) = rest.find("=\"") {
-            rest = &rest[i + 2..];
-            let Some(n) = rest.find('"') else { break };
-            asked.insert(&rest[..n]);
-            rest = &rest[n..];
-        }
+        let asked = values(&xml);
         let mut copies = vec![];
         for (id, x) in &r.rels {
             if !asked.contains(&*ooxml::tree::escape(id)) {

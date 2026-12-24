@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: with the changes tracked, replacing a word written in several runs put the new one at the end of the paragraph**, and
+  left the old one struck out in its place. Word divides words like that all the time. It happened in every version until now.
 - **ODT: a table of more than 8,192 rows was cut when opened**, and the rest was lost when saving.
 - **RustyImpress: bold, size, color or a replacement in a slide with thousands of shapes, or a table with thousands of cells, could take
   all the memory.** The slide was kept once for each shape. Now once, and it takes less than a second.

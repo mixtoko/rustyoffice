@@ -209,7 +209,7 @@ impl Editor {
             }
             // Of what is struck out, only the text, the tabs and the pictures are seen.
             let seen: HashSet<u32> = t.elems().filter(|y| matches!(y.local(), "t" | "tab" | "drawing")).map(|y| y.id).collect();
-            for k in inside {
+            for k in inside.iter().copied() {
                 let x = &mut f[k];
                 x.deleted = true;
                 if !seen.contains(&x.id) || !x.text && t.find(x.id).is_some_and(|y| y.is("t")) {
@@ -224,10 +224,13 @@ impl Editor {
             let Some(x) = p.at_path_mut(rest) else { continue };
             let Child::E(mut t) = x.children.remove(k) else { continue };
             mark_deleted(&mut t);
+            // The text it is joined to, if it is.
+            let mut joined = None;
             match (before, after, w) {
                 (true, _, _) => {
                     if let Some(Child::E(d)) = x.children.get_mut(k - 1) {
-                        if !d.children.last_mut().is_some_and(|u| if let Child::E(u) = u { merge_runs(u, &t, false) } else { false }) {
+                        joined = d.children.last_mut().and_then(|u| if let Child::E(u) = u { merge_runs(u, &t, false) } else { None });
+                        if joined.is_none() {
                             d.children.push(Child::E(t));
                         }
                     }
@@ -235,7 +238,8 @@ impl Editor {
                 (_, true, _) => {
                     if let Some(Child::E(d)) = x.children.get_mut(k) {
                         let j = d.children.iter().position(|h| matches!(h, Child::E(e) if e.is("r"))).unwrap_or(d.children.len());
-                        if !d.children.get_mut(j).is_some_and(|u| if let Child::E(u) = u { merge_runs(u, &t, true) } else { false }) {
+                        joined = d.children.get_mut(j).and_then(|u| if let Child::E(u) = u { merge_runs(u, &t, true) } else { None });
+                        if joined.is_none() {
                             d.children.insert(j, Child::E(t));
                         }
                     }
@@ -245,6 +249,21 @@ impl Editor {
                     x.children.insert(k, Child::E(w));
                 }
                 _ => {}
+            }
+            // Its piece is part of that one's: what is written beside it is looked for there.
+            let Some(id) = joined else { continue };
+            let beside = |f: &[Font], j: usize, k: usize| f[j.min(k) + 1..j.max(k)].iter().all(|x| x.len == 0);
+            for k in inside {
+                match pieces.get(&id).and_then(|v| v.iter().find(|j| **j != k && !gone.contains(*j) && beside(f, **j, k))) {
+                    Some(j) => {
+                        f[*j].len += f[k].len;
+                        gone.insert(k);
+                    }
+                    None => {
+                        f[k].id = id;
+                        pieces.entry(id).or_default().push(k);
+                    }
+                }
             }
         }
         if !gone.is_empty() {
@@ -773,8 +792,8 @@ impl Editor {
     }
 }
 
-/// Joins the deleted text of two runs with the same format.
-fn merge_runs(u: &mut Elem, t: &Elem, in_front: bool) -> bool {
+/// Joins the deleted text of two runs with the same format. Returns the element that has it.
+fn merge_runs(u: &mut Elem, t: &Elem, in_front: bool) -> Option<u32> {
     let only = |r: &Elem| r.is("r") && r.elems().all(|x| matches!(x.local(), "rPr" | "delText")) && r.elems().filter(|x| x.is("delText")).count() == 1;
     let pr = |r: &Elem| {
         let mut o = String::new();
@@ -784,13 +803,13 @@ fn merge_runs(u: &mut Elem, t: &Elem, in_front: bool) -> bool {
         o
     };
     if !only(u) || !only(t) || pr(u) != pr(t) {
-        return false;
+        return None;
     }
     let new = t.child("delText").map(|x| x.text()).unwrap_or_default();
-    let Some(d) = u.child_mut("delText") else { return false };
+    let d = u.child_mut("delText")?;
     let v = if in_front { new + &d.text() } else { d.text() + &new };
     set_t(d, &v);
-    true
+    Some(d.id)
 }
 /// When removing the mark of a paragraph, it takes that of the next one.
 fn take_mark(a: &mut Elem, b: &Elem) {

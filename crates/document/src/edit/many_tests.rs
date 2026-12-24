@@ -109,14 +109,38 @@ fn replacing_together_leaves_the_same_file_as_one_by_one() {
         assert_eq!(make(false), make(true), "{de:?} {a:?} {body}");
     }
 }
+/// The letters of a drop cap are read with the text after them.
+#[test]
+fn replacing_past_a_drop_cap_is_the_same_too() {
+    let mut d = Dice(11);
+    let mut some = 0;
+    for k in 0..200 {
+        let text = pieces(&mut d, 80, 0);
+        let body = format!("<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p><w:p>{text}</w:p><w:p><w:r><w:t>a ba</w:t></w:r></w:p>");
+        let (de, a) = [("a", "xy"), ("a", ""), ("aa", "z"), ("ab", "c"), ("a ", "  ")][k % 5];
+        let make = |alone: bool| {
+            many::ALONE.set(alone);
+            let mut e = of(&body);
+            e.doc.track_changes = k % 3 == 0;
+            let s = whole(&e);
+            let r = e.replace(de, a, None, s).map(|x| x.0);
+            many::ALONE.set(false);
+            (r, undated(&e))
+        };
+        let new = make(false);
+        assert_eq!(new, make(true), "{de:?} {a:?} {body}");
+        some += usize::from(new.0.is_ok_and(|n| n > 5));
+    }
+    assert!(some > 60, "{some}");
+}
+fn undated(e: &Editor) -> String {
+    let x = xml(e);
+    x.split("w:date=\"").enumerate().map(|(i, s)| if i == 0 { s } else { s.split_once('"').map_or("", |x| x.1) }).collect()
+}
 /// By parts of the paragraph, the file is the one that comes out of all of it.
 #[test]
 fn many_changes_in_a_paragraph_by_parts() {
     let mut d = Dice(31);
-    let undated = |e: &Editor| {
-        let x = xml(e);
-        x.split("w:date=\"").enumerate().map(|(i, s)| if i == 0 { s } else { s.split_once('"').map_or("", |x| x.1) }).collect::<String>()
-    };
     let mut divided = 0;
     for k in 0..240 {
         // The marks without a pair leave the paragraph in one part: few of them.
@@ -253,4 +277,34 @@ fn the_bookmarks_of_a_long_text_are_found_in_one_go() {
     };
     let (a, b) = (time(1500), time(12000));
     assert!(b < a * 28., "eight times as many: {a} and {b}");
+}
+/// With the changes tracked, what replaces a word in several runs goes where the word was.
+#[test]
+fn a_word_in_several_runs_is_replaced_in_its_place() {
+    let run = |s: &str| format!("<w:r><w:t xml:space=\"preserve\">{s}</w:t></w:r>");
+    let accepted = |body: &str, de: &str, a: &str| {
+        let mut e = of(body);
+        e.doc.track_changes = true;
+        let s = whole(&e);
+        e.replace(de, a, None, s).unwrap();
+        let s = whole(&e);
+        e.resolve_all_changes(s, true).unwrap();
+        e.logical(e.ids[0])
+    };
+    let body = format!("<w:p>{}</w:p>", (run("una ca") + &run("s") + &run("a aquí, ")).repeat(3) + &run("fin"));
+    assert_eq!(accepted(&body, "casa", "mesa"), "una mesa aquí, una mesa aquí, una mesa aquí, fin");
+    // One beside the other.
+    let body = format!("<w:p>{}</w:p>", (run("a") + &run("b")).repeat(3) + &run(" fin"));
+    assert_eq!(accepted(&body, "ab", "x"), "xxx fin");
+    // At random, the same text as without tracking them.
+    let mut d = Dice(3);
+    for k in 0..400 {
+        let text: String = (0..12).map(|_| run(["a", "b", "ab", " a", "ba ", "aa"][d.n(6) as usize])).collect();
+        let (de, a) = [("aa", "z"), ("ab", "xy"), ("a b", " "), ("baa", "a")][k % 4];
+        let body = format!("<w:p>{text}</w:p>");
+        let mut e = of(&body);
+        let s = whole(&e);
+        e.replace(de, a, None, s).unwrap();
+        assert_eq!(accepted(&body, de, a), e.logical(e.ids[0]), "{de:?} {a:?} {body}");
+    }
 }
