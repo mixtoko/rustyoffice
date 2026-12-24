@@ -21,6 +21,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: after typing in a range or along a row and going to another cell, coming back to the cell where it stopped went on with the old
   range on Tab or Enter.
 - RustyCalc: charts and pictures of an XLSX of LibreOffice were narrower there after inserting or deleting rows above them.
+- **RustyWriter: a floating picture or shape stays where it is dropped.** With columns, or with text around it, it could jump up or to another
+  column, because the paragraph it hung from had moved.
+- RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
 - RustyDraw, RustyImpress: dimension lines say their length without zeros at the end ("10 cm", not "10.00 cm"), as LibreOffice, and their half
   goes up.
 - The English menus had two ways of using capitals ("Slide Sorter" and "Notes page"); now all are as the first one. RustyDraw says "Master",

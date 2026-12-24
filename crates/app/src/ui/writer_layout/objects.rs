@@ -312,9 +312,8 @@ impl App {
             }
             None if ov.floating => {
                 let (nx, ny) = (c[0] + dx, c[1] + dy);
-                let (Some((d, top)), Some((_, px, py))) = (v.paragraph_at(x, y), v.in_page_at(nx, ny)) else { return };
-                let id = ov.id;
-                self.edit_word(|e, s| e.move_object(s, id, px, d.p, py - top));
+                let (Some(mouse), Some(to)) = (v.in_page_at(x, y), v.in_page_at(nx, ny)) else { return };
+                self.drop_object(ov.id, mouse, to);
             }
             None => {
                 let Some((d, _)) = v.paragraph_at(x, y) else { return };
@@ -325,6 +324,39 @@ impl App {
         if let Some(o) = &mut self.writer_layout.object {
             // It is searched again by its element.
             o.ov.position.i = u32::MAX;
+        }
+    }
+    /// Leaves a floating object at a point of a page (`to`), dropped with the mouse at another. The
+    /// text goes round it in its new place, and the paragraph it hangs from may go elsewhere, to
+    /// another column or page, and take it along: then it hangs from the one that is there now.
+    pub(super) fn drop_object(&mut self, id: u32, mouse: (usize, f32, f32), to: (usize, f32, f32)) {
+        const TRIES: usize = 4;
+        // How far it was left, and what it was hung from.
+        let mut best: Option<(f32, u32, f32)> = None;
+        for k in 0..=TRIES {
+            let Some(v) = self.vw_layout() else { return };
+            let at = v.to_screen(mouse.0, [mouse.1, mouse.2, 0., 0.]);
+            let Some((d, top)) = v.paragraph_at(at[0], at[1]) else { return };
+            let (mut p, mut y) = (d.p, to.2 - top);
+            if let Some(b) = best {
+                // The last one is the best there was.
+                if k == TRIES || (b.1, b.2) == (p, y) {
+                    (p, y) = (b.1, b.2);
+                }
+                if self.in_word(|v, f| if v.undo(f, false) { Ok(()) } else { Err("no se puede editar".into()) }).is_none() {
+                    return;
+                }
+            }
+            let before = self.vw_layout().and_then(|v| v.version());
+            self.edit_word(|e, s| e.move_object(s, id, to.1, p, y));
+            let Some(v) = self.vw_layout().filter(|v| v.version() != before) else { return };
+            let far = v.find_object(id, to.0).map_or(f32::MAX, |o| if o.page_idx == to.0 { (o.bbox[0] - to.1).hypot(o.bbox[1] - to.2) } else { 10_000. });
+            if far < 2. || k == TRIES || best.is_some_and(|b| (b.1, b.2) == (p, y)) {
+                return;
+            }
+            if best.is_none_or(|b| far < b.0) {
+                best = Some((far, p, y));
+            }
         }
     }
     /// The shape waiting to be drawn in this document.
