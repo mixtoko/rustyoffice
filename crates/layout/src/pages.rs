@@ -730,7 +730,9 @@ impl<'a> Engine<'a> {
             let (x, top) = locate(o, a, &m);
             let (x, top) = (x.clamp(0., (w - o.width).max(0.)), top.max(0.));
             boxes.push(Excluded { bbox: kept_free(o, a, x, top), whole: false, side: a.side });
-            r.push((linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link), x, top - start));
+            let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link);
+            self.cross_out(&mut d, o, &t.prop);
+            r.push((d, x, top - start));
         }
         r
     }
@@ -742,13 +744,14 @@ impl<'a> Engine<'a> {
         let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
         decorations(p, &mut z.d.cmds, 0., a, w, l.height, e.borders.cut(first, last));
         z.d.put(l.d, 0., a);
-        for (o, link) in &l.floats {
+        for (o, prop) in &l.floats {
             let Some(an) = &o.anchor else { continue };
             if *done > 0 && goes_beside(an) {
                 *done -= 1;
                 continue;
             }
-            let drawing = linked(self.object(&o.drawing, o.width, o.height), o, link);
+            let mut drawing = linked(self.object(&o.drawing, o.width, o.height), o, &prop.link);
+            self.cross_out(&mut drawing, o, prop);
             if an.fitting == Wrap::Nothing {
                 let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
                 let (x, y) = locate(o, an, &m);
@@ -996,7 +999,8 @@ impl<'a> Engine<'a> {
             if y + o.height > s.height {
                 y = (s.height - o.height).max(0.);
             }
-            let d = linked(self.object(&o.drawing, o.width, o.height), o, &a.prop.link);
+            let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &a.prop.link);
+            self.cross_out(&mut d, o, &a.prop);
             let g = self.page_idx();
             let cmds = if an.behind { &g.behind } else { &g.in_front }.cmds.len();
             g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });

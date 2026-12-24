@@ -50,9 +50,9 @@ fn seen(e: &Editor) -> String {
     }
     s
 }
-type Edit<'a> = &'a dyn Fn(&mut Editor);
+pub(super) type Edit<'a> = &'a dyn Fn(&mut Editor);
 /// Accepting all is as without tracking, and rejecting all as it was; also one by one, and undone.
-fn same(body: &str, make: Edit) {
+pub(super) fn same(body: &str, make: Edit) {
     let bytes = bytes_of(body);
     let done = |tracks: bool| {
         let mut e = open(&bytes);

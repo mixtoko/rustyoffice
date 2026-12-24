@@ -34,12 +34,12 @@ pub(crate) fn undelete(e: &mut Elem) {
     }
     e.elems_mut().for_each(undelete);
 }
-/// The text becomes deleted. That of a text box is not: the box is deleted whole.
+/// The text becomes deleted. That of a text box or an equation is not: they are deleted whole.
 pub(crate) fn mark_deleted(e: &mut Elem) {
     match e.local() {
         "t" => rename(e, "delText"),
         "instrText" => rename(e, "delInstrText"),
-        "txbxContent" => return,
+        "txbxContent" | "oMath" | "oMathPara" => return,
         _ => {}
     }
     e.elems_mut().for_each(mark_deleted);

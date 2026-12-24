@@ -620,10 +620,10 @@ impl DocReader<'_> {
                 _ if self.fields.iter().any(|k| !k.result || k.kind != FieldKind::Other) => {}
                 "delText" if self.deleted && !c.hidden => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" if self.deleted && !c.hidden => self.put(v, c, RunContent::Tab, x.id, false),
-                "drawing" if self.deleted && !c.hidden => {
+                "drawing" | "pict" | "object" if self.deleted && !c.hidden => {
                     // It is seen until the change is accepted, and so is the text it holds.
                     self.deleted = false;
-                    let o: Vec<Object> = x.children.iter().filter_map(|a| self.drawing(a)).collect();
+                    let o: Vec<Object> = if x.is("drawing") { x.children.iter().filter_map(|a| self.drawing(a)).collect() } else { self.vml(x).into_iter().collect() };
                     self.deleted = true;
                     for o in o {
                         self.put(v, c, RunContent::Object(o.into()), x.id, false);

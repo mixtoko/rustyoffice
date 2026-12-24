@@ -648,6 +648,9 @@ fn a_deleted_object_of_a_cell_goes_with_the_changes() {
     let stubs = |p: &Page| p.commands.iter().filter(|c| matches!(c, Command::Text { shape, .. } if &*shape.text == "x")).count();
     let (with, without) = (page(true), page(false));
     assert_eq!((stubs(&with), word(&with, "uno").x >= 120.), (1, true));
+    // With a cross over it.
+    let cross = |p: &Page| p.commands.iter().filter(|c| matches!(c, Command::Line { x0, y0, x1, y1, .. } if x0 != x1 && y0 != y1)).count();
+    assert_eq!((cross(&with), cross(&without)), (2, 0));
     assert_eq!((stubs(&without), word(&without, "uno").x < 40., word(&without, "después").y < 45.), (0, true, true));
 }
 

@@ -182,6 +182,8 @@ struct OdtWriter<'a> {
     label_styles: String,
     labels: u32,
     insertion: Option<u32>,
+    /// Writing what was deleted with tracking.
+    deleting: bool,
     /// The insertion of the end of a paragraph, which closes in the next one.
     end_inserted: Option<u32>,
     /// How the paragraph being written looks and its list, if it has breaks deleted.
@@ -285,6 +287,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         label_styles: String::new(),
         labels: 0,
         insertion: None,
+        deleting: false,
         end_inserted: None,
         here: None,
         followed: false,
@@ -1222,6 +1225,7 @@ impl OdtWriter<'_> {
         let saved = (self.master_page.take(), self.brk.take(), self.end_inserted.take(), self.object.take());
         let (format, around, floating) = (std::mem::take(&mut self.format_end), std::mem::take(&mut self.around), std::mem::take(&mut self.floating));
         let followed = std::mem::take(&mut self.followed);
+        let deleting = std::mem::replace(&mut self.deleting, true);
         let mut b = String::new();
         if ins.iter().any(|i| matches!(i, Ins::DeletedBreak(_))) {
             let of = |l: &Option<Look>| l.clone().unwrap_or_default().paragraph(vec![]);
@@ -1253,6 +1257,7 @@ impl OdtWriter<'_> {
         }
         (self.master_page, self.brk, self.end_inserted, self.object) = saved;
         (self.format_end, self.around, self.floating, self.followed) = (format, around, floating, followed);
+        self.deleting = deleting;
         b
     }
 
@@ -1272,6 +1277,7 @@ impl OdtWriter<'_> {
         while i < ins.len() {
             let x = &ins[i];
             i += 1;
+            let from = o.len();
             match x {
                 Ins::Text { t, style, pc } => {
                     match self.text_style_name(style.as_deref(), pc) {
@@ -1645,6 +1651,9 @@ impl OdtWriter<'_> {
                         let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
                     }
                 }
+            }
+            if (self.deleting || self.insertion.is_some()) && matches!(x, Ins::Image(_) | Ins::Object(_) | Ins::Chart(_) | Ins::TextBox(_) | Ins::Label(_) | Ins::Figure(_)) {
+                super::changes::hold_floating(o, from);
             }
         }
         open.close_all(o);

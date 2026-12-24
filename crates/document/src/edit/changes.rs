@@ -271,6 +271,19 @@ impl Editor {
         at
     }
 
+    /// What to strike out for an equation, which is in no run: itself, or the paragraph of equations
+    /// it is in if all of them go. In there one alone cannot be struck out: it stays, and it is said.
+    fn whole_equation(&mut self, p: &Elem, f: &[Font], id: u32, (a, b): (u32, u32)) -> Option<u32> {
+        let c = p.path(id)?;
+        p.at_path(&c).filter(|e| e.is("oMath"))?;
+        let Some(m) = c.split_last().and_then(|(_, c)| p.at_path(c)).filter(|m| m.is("oMathPara")) else { return Some(id) };
+        let of_it = |x: &Font| m.elems().any(|e| e.id == x.id);
+        if runs(f).all(|(i, x)| x.id == 0 || !of_it(&x) || i >= a && i + x.len <= b) {
+            return Some(m.id);
+        }
+        self.unrecorded = true;
+        None
+    }
     /// Marks a stretch of a single paragraph as deleted; what the author inserted is really removed.
     /// Returns how many bytes are no longer in the text and keeps `f` up to date.
     pub(super) fn strike_at(&mut self, p: &mut Elem, f: &mut Vec<Font>, a: u32, b: u32) -> u32 {
@@ -287,7 +300,11 @@ impl Editor {
             if x.id == 0 || x.deleted || x.len == 0 || begin < a || begin + x.len > b {
                 continue;
             }
-            for r in homes.as_ref().map_or_else(|| runs_of(p, &x), |h| h.runs_of(&x)) {
+            let mut v = homes.as_ref().map_or_else(|| runs_of(p, &x), |h| h.runs_of(&x));
+            if v.is_empty() && !x.text {
+                v.extend(self.whole_equation(p, f, x.id, (a, b)));
+            }
+            for r in v {
                 if known.insert(r) {
                     run_ids.push(r);
                 }
@@ -351,8 +368,9 @@ impl Editor {
                 gone.extend(inside);
                 continue;
             }
-            // Of what is struck out, only the text, the tabs and the pictures are seen.
-            let seen: HashSet<u32> = t.elems().filter(|y| matches!(y.local(), "t" | "tab" | "drawing")).map(|y| y.id).collect();
+            // Of what is struck out, only the text, the tabs, the pictures and the equations are seen.
+            let mut seen: HashSet<u32> = t.elems().filter(|y| matches!(y.local(), "t" | "tab" | "drawing" | "pict" | "object" | "oMath")).map(|y| y.id).collect();
+            seen.extend(t.is("oMath").then_some(t.id));
             for k in inside.iter().copied() {
                 let x = &mut f[k];
                 x.deleted = true;

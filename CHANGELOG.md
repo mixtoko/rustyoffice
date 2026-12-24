@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: with the changes tracked, a picture, a text box, a shape, a group, a chart or an embedded object that is clicked and deleted, cut or
+  dragged elsewhere is a tracked change.** It went at once, and rejecting all the changes did not bring it back; it was only recorded when it was
+  selected with the text around it. So are several chosen together, grouping and ungrouping, and equations deleted or changed. What is deleted has a
+  cross over it until the change is accepted, and it stays in DOCX, ODT and RTF.
+- RustyWriter: what is typed or inserted right beside an equation goes there, and not to the end of its paragraph.
 - **RustyWriter: with the changes tracked, what is deleted and has no letters is seen on the page**: page numbers, dates, marks of notes and
   breaks are struck out, as the text.
 - RustyWriter: with the changes tracked, a table put in a row that somebody else had inserted can be accepted or rejected apart, deleting a table
