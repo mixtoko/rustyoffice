@@ -477,6 +477,39 @@ fn indexes_that_word_does_not_have() {
     let c = part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml");
     assert!(!c.contains("-index-source") && all.iter().all(|(t, _)| c.contains(&format!("de {t} 1"))) && c.matches("Título<").count() == 4, "{c}");
 }
+
+/// The columns of an index are its own, and it is seen in them.
+#[test]
+fn the_columns_of_an_index() {
+    let autos = r#"<style:style style:name="Sect1" style:family="section"><style:section-properties><style:columns fo:column-count="2" fo:column-gap="1cm"/></style:section-properties></style:style>"#;
+    let index = |t: &str| format!(r#"<text:{t} text:style-name="Sect1" text:name="A"><text:{t}-source><text:index-title-template/></text:{t}-source><text:index-body><text:index-title text:name="z"><text:p>Título</text:p></text:index-title><text:p>uno</text:p><text:p>dos</text:p></text:index-body></text:{t}>"#);
+    for t in ["alphabetical-index", "user-index", "bibliography"] {
+        for (before, after) in [("<text:p>antes</text:p>", ""), ("<text:p>antes</text:p>", "<text:p>después</text:p>"), ("", "<text:p>después</text:p>")] {
+            let mut docx = to_docx(&odt("", autos, &format!("{before}{}{after}", index(t)), MASTER)).unwrap().bytes;
+            for _ in 0..2 {
+                let mut e = Editor::new(docx).unwrap();
+                let shown: Vec<_> = e.doc.sections.iter().map(|s| s.columns).collect();
+                assert_eq!(shown[..2], [1, 2], "{t} {after}: {shown:?}");
+                // The title goes over both columns.
+                let first: Vec<_> = e.doc.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some(p.text()) } else { None }).collect();
+                assert_eq!(first.last().map(|t| t.as_str()), Some("Título"), "{first:?}");
+                let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+                well_formed(&odt);
+                let c = part(&odt, "content.xml");
+                assert!(!c.contains("<text:section") && c.contains(&format!("<text:{t} text:style-name=\"Sect")) && c.contains("fo:column-count=\"2\""), "{c}");
+                assert_eq!(c.matches("<text:p").count(), 3 + usize::from(!before.is_empty()) + usize::from(!after.is_empty()), "{t} {after}: {c}");
+                assert!(c.contains(">Título</text:p></text:index-title>") && c.contains(">Título</text:index-title-template>"), "{c}");
+                docx = to_docx(&odt).unwrap().bytes;
+            }
+            // Another text there is not its title: it would go when the index is made again.
+            let mut e = Editor::new(docx).unwrap();
+            let s = e.doc.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some(p.id) } else { None }).last().unwrap();
+            e.write(at(s, 0), "Mi ", &[]).unwrap();
+            let c = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+            assert!(c.contains(">Mi Título</text:p>") && !c.contains("<text:index-title ") && c.contains("<text:index-title-template></"), "{c}");
+        }
+    }
+}
 /// A piece with a name that nothing can have is not copied: no program would open what is saved.
 #[test]
 fn broken_names_in_the_source_of_an_index() {
@@ -489,5 +522,38 @@ fn broken_names_in_the_source_of_an_index() {
         assert!(c.contains("<text:user-index ") && !c.contains(bad), "{bad}: {c}");
         // A quote takes with it what comes until the next one.
         assert!(c.contains("<text:index-entry-text/>") || bad.contains('"'), "{bad}: {c}");
+    }
+}
+
+/// What is marked for a table of contents is in it, also when it is brought up to date here.
+#[test]
+fn marked_entries_are_in_the_table_of_contents() {
+    let toc = |more: &str| format!(r#"<text:table-of-content text:name="S"><text:table-of-content-source text:outline-level="2"{more}><text:index-title-template/></text:table-of-content-source><text:index-body><text:p>Viejo</text:p></text:index-body></text:table-of-content>"#);
+    let body = |marks: &str| format!(r#"<text:h text:outline-level="1">Uno</text:h><text:p>a{marks}</text:p><text:h text:outline-level="1">Dos</text:h>"#);
+    let marks = r#"<text:toc-mark text:string-value="suelto" text:outline-level="2"/><text:toc-mark text:string-value="hondo" text:outline-level="3"/><text:user-index-mark text:string-value="ajeno" text:index-name="X" text:outline-level="1"/>"#;
+    let instr = |docx: &[u8]| part(docx, "word/document.xml").split("<w:instrText").nth(1).unwrap().split_once('>').unwrap().1.split('<').next().unwrap().to_string();
+    let source = |docx: &[u8]| part(&from_docx(docx).unwrap().bytes, "content.xml").split("<text:table-of-content-source").nth(1).unwrap().split('>').next().unwrap().to_string();
+    let no = r#" text:use-index-marks="false""#;
+    for (more, marks, listed) in [("", marks, true), (no, marks, false), ("", "", false), (r#" text:use-outline-level="false""#, marks, true)] {
+        let headings = !more.contains("use-outline");
+        let docx = to_docx(&odt("", "", &(toc(more) + &body(marks)), MASTER)).unwrap().bytes;
+        assert_eq!(instr(&docx).contains(r#"\f \l &quot;1-2&quot;"#), listed, "{}", instr(&docx));
+        assert_eq!(source(&docx), format!(r#" text:outline-level="2"{more}"#));
+        let mut e = Editor::new(docx).unwrap();
+        for _ in 0..2 {
+            let s = (e.start(), e.start());
+            e.insert_toc(s, &|_| Some(4)).unwrap();
+            let t = texts(&e);
+            let expected: Vec<&str> = [("Uno\t4", headings), ("suelto\t4", listed), ("Dos\t4", headings)].into_iter().filter(|x| x.1).map(|x| x.0).collect();
+            assert_eq!(t.iter().filter(|t| t.ends_with("\t4")).collect::<Vec<_>>(), expected, "{more} {t:?}");
+            assert_eq!(source(&e.bytes().unwrap()), format!(r#" text:outline-level="2"{more}"#));
+        }
+        // With other options it says the same of them.
+        let mut o = e.toc_options().unwrap();
+        o.pages = false;
+        let s = (e.start(), e.start());
+        e.put_toc(s, &o, &|_| None).unwrap();
+        let now = source(&e.bytes().unwrap());
+        assert!(now.starts_with(r#" text:outline-level="2""#) && now.contains(no) == (more == no) && now.contains("use-outline-level") != headings, "{more}: {now}");
     }
 }
