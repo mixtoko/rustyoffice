@@ -315,7 +315,7 @@ macro_rules! rare {
         &FACE.get_or_init(|| inflate(include_bytes!(concat!(env!("OUT_DIR"), "/", $f, ".z"))))[..]
     }};
 }
-fn inflate(z: &[u8]) -> Vec<u8> {
+pub(crate) fn inflate(z: &[u8]) -> Vec<u8> {
     let mut o = Vec::with_capacity(3 * z.len());
     // It is in the program itself: it cannot be wrong.
     let _ = std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(z), &mut o);
