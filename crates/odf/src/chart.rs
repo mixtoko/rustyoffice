@@ -19,7 +19,7 @@ mod write;
 pub(crate) use tests::{check_sample, sample_object, SAMPLE_STYLES};
 
 pub(crate) use read::to_ooxml;
-pub(crate) use whole::{give_back, keep, Original};
+pub(crate) use whole::{give_back, keep, without_originals, Original};
 pub(crate) use write::from_ooxml;
 
 /// Charts read from one file, and the XML of all of them together.

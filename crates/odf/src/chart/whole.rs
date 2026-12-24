@@ -3,6 +3,7 @@
 //! while what the part says is the same.
 use super::{from_ooxml, is_chart, Data, Object};
 use ooxml::theme::Theme;
+use ooxml::tree::{Child, Tree};
 use ooxml::xml::Node;
 use std::borrow::Cow;
 
@@ -103,4 +104,32 @@ pub(crate) fn give_back(part: &Node, data: Data, o: Object) -> Object {
         Some(w) => Object { xml: w.content, styles: w.styles, ..o },
         None => o,
     }
+}
+
+/// The file of Office without them, if it has any. They are only for this program, while the file is
+/// open: nobody else sees them there, so nobody else has to get them without knowing.
+pub(crate) fn without_originals(b: &[u8]) -> Option<Vec<u8>> {
+    // Without opening anything, nearly all of them have no charts.
+    let charts: Vec<String> = ooxml::archive(b).ok()?.file_names().filter_map(|n| n.ok()).map(|n| n.to_ascii_lowercase()).filter(|n| n.contains("chart") && n.ends_with(".xml")).collect();
+    if charts.is_empty() {
+        return None;
+    }
+    let mut q = ooxml::Package::from_bytes(b.to_vec()).ok()?;
+    let mut any = false;
+    for n in charts {
+        let Some(x) = q.part(&n).ok().filter(|x| x.windows(URI.len()).any(|w| w == URI.as_bytes())) else { continue };
+        let Ok(mut t) = Tree::read(&x) else { continue };
+        let Some(l) = t.root.child_mut("extLst") else { continue };
+        let before = l.children.len();
+        l.children.retain(|h| !matches!(h, Child::E(x) if x.child("original").is_some()));
+        if l.children.len() == before {
+            continue;
+        }
+        if l.elems().next().is_none() {
+            t.root.remove("extLst");
+        }
+        q.set(&n, t.write());
+        any = true;
+    }
+    any.then(|| q.write().ok())?
 }
