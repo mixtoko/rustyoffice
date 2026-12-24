@@ -157,7 +157,8 @@ struct Xlsx {
     /// Documents inside of the sheets, and what is left to read of them.
     inside: crate::objects::Folders,
     placed_objects: usize,
-    object_pictures: HashMap<u128, String>,
+    /// The name of each picture already written, by what it has.
+    known_pictures: HashMap<u128, String>,
     /// What tells apart those already looked at, by where they are in memory.
     looked_at: HashMap<(usize, usize), u128>,
     /// The pictures of the objects of all the sheets.
@@ -2358,11 +2359,11 @@ impl Xlsx {
             None => (l.picture(), "emf"),
         };
         let k = ooxml::stand_in::content(&b);
-        let name = match self.object_pictures.get(&k) {
+        let name = match self.known_pictures.get(&k) {
             Some(n) => n.clone(),
             None => {
                 let name = format!("Pictures/object{}.{ext}", self.images.len() + 1);
-                self.object_pictures.insert(k, name.clone());
+                self.known_pictures.insert(k, name.clone());
                 self.images.push((name.clone(), b));
                 name
             }
@@ -2384,12 +2385,12 @@ impl Xlsx {
             // Those that are the same one are in the same place, and stay there: `previews` has them.
             let at = (Arc::as_ptr(whole) as usize, p.len());
             let k = *self.looked_at.entry(at).or_insert_with(|| ooxml::stand_in::content(p));
-            let known = self.object_pictures.get(&k).cloned();
+            let known = self.known_pictures.get(&k).cloned();
             let new = known.is_none();
             let name = known.unwrap_or_else(|| format!("Pictures/object{}.{}", self.images.len() + 1, super::objects::extension(p).unwrap_or("png")));
             x.push_str(&format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>"));
             if new {
-                self.object_pictures.insert(k, name.clone());
+                self.known_pictures.insert(k, name.clone());
                 self.images.push((name, p.to_vec()));
             }
         }
@@ -2504,7 +2505,7 @@ impl Xlsx {
                         continue;
                     }
                     let look = blip.map(ooxml::picture::Look::of).unwrap_or_default();
-                    let (images, clearing) = (&mut self.images, &mut self.clearing);
+                    let (images, known_pictures, clearing) = (&mut self.images, &mut self.known_pictures, &mut self.clearing);
                     let key = img.target.to_ascii_lowercase() + &look.clear.map_or(String::new(), |c| format!("\0{c:02x?}"));
                     let at = *self.written.entry(key).or_insert_with(|| {
                         let (mut b, mut ext) = (q.part(&img.target).ok()?, img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase());
@@ -2512,7 +2513,12 @@ impl Xlsx {
                         if let Some(p) = look.clear.and_then(|c| clearing.of(&b, c)) {
                             (b, ext) = (p, "png".into());
                         }
-                        images.push((format!("Pictures/imagen{}.{ext}", images.len() + 1), b));
+                        // A sheet that was copied brings another part with the same picture.
+                        let name = known_pictures.entry(ooxml::stand_in::content(&b)).or_insert_with(|| format!("Pictures/imagen{}.{ext}", images.len() + 1));
+                        if let Some(i) = images.iter().position(|x| x.0 == *name) {
+                            return Some(i);
+                        }
+                        images.push((name.clone(), b));
                         Some(images.len() - 1)
                     });
                     let Some((name, bytes)) = at.and_then(|i| self.images.get(i)) else {

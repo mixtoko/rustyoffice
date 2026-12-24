@@ -147,6 +147,28 @@ pub struct TextView {
     /// It stays level when its shape turns.
     pub upright: bool,
 }
+impl TextView {
+    /// The line the cursor is seen in at a place of the text: where one ends and the next begins,
+    /// that is the next.
+    fn line_at(&self, para: usize, i: usize) -> Option<usize> {
+        let all = || self.checkpoints.iter().filter(|h| h.para == para);
+        all().find(|h| h.begin <= i && i < h.end).or_else(|| all().filter(|h| h.end <= i).max_by_key(|h| h.end)).map(|h| h.line)
+    }
+    /// From where to where the cursor goes in a line. If the text goes on in the next one, its end
+    /// is before the space they part at: after it, the cursor would be in the next.
+    pub fn line_ends(&self, para: usize, line: usize) -> Option<(usize, usize)> {
+        let all = || self.checkpoints.iter().filter(|h| h.para == para);
+        let begin = all().filter(|h| h.line == line).map(|h| h.begin).min()?;
+        let last = all().filter(|h| h.line == line).max_by_key(|h| h.end)?;
+        let goes_on = all().any(|h| h.line != line && h.begin == last.end && h.end > h.begin);
+        let space = last.log.chars().next_back().filter(|c| goes_on && c.is_whitespace());
+        Some((begin, last.end - space.map_or(0, char::len_utf8)))
+    }
+    /// The same of the line that has the cursor.
+    pub fn line_around(&self, para: usize, i: usize) -> Option<(usize, usize)> {
+        self.line_ends(para, self.line_at(para, i)?)
+    }
+}
 /// Piece of a line with a single format.
 #[derive(Clone, Debug)]
 pub struct Checkpoint {
@@ -537,6 +559,19 @@ fn position(x: &Node) -> Option<TextPos> {
         fv: is_true(x.attr("flipV")),
     })
 }
+/// Boxes thinner than this, in points, are lines: many PDFs draw the borders of their tables with them.
+const THIN: f32 = 1.5;
+/// A box of a single colour. A thin one is a line, which is seen at any zoom: as a box, less than a
+/// pixel wide, it would be lost.
+fn solid_box(g: &TextPos, color: Color) -> Command {
+    let (x, y, w, h) = (g.x, g.y, g.w, g.h);
+    let thin = w.min(h);
+    if !(thin > 0. && thin < THIN && w.max(h) >= THIN) {
+        return Command::Rect { x, y, w, h, color };
+    }
+    let (x0, y0, x1, y1) = if h < w { (x, y + h / 2., x + w, y + h / 2.) } else { (x + w / 2., y, x + w / 2., y + h) };
+    Command::Line { x0, y0, x1, y1, thickness: thin, color, dash: Dash::Solid }
+}
 /// From the measurements inside a group to those of the page.
 #[derive(Clone, Copy)]
 struct Step {
@@ -750,7 +785,7 @@ impl Slide<'_, '_> {
             if bookmarks && self.m.only.is_some_and(|i| if own { i != s.id } else { depth < level && self.m.scope[depth] != s.id }) {
                 continue;
             }
-            let hidden = s.children.first().and_then(|n| n.child("cNvPr")).is_some_and(|c| is_true(c.attr("hidden")));
+            let hidden = self.m.layers.hides(s);
             let (shown, editable) = self.m.layers.of(s);
             if hidden || !shown {
                 continue;
@@ -788,6 +823,11 @@ impl Slide<'_, '_> {
             _ => site_,
         };
         let Some(g) = bbox else { return };
+        // A box with an equation has it twice, and what is drawn is its picture: written there, it
+        // would be over the picture here and nowhere in PowerPoint.
+        if s.is("AlternateContent") {
+            text = None;
+        }
         let geo = s.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")).unwrap_or("");
         let line = s.is("cxnSp") || ooxml::shapes::is_line(geo);
         if let Some(t) = &mut text {
@@ -1001,7 +1041,7 @@ impl Slide<'_, '_> {
             };
             // The common case takes the fast path.
             match (re, straight) {
-                (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(Command::Rect { x: g.x, y: g.y, w: g.w, h: g.h, color: c }),
+                (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(solid_box(&g, c)),
                 (Some(Paint::Image { data, clip, m, alpha, look }), true) if alpha >= 1. && look.is_plain() && m == [g.w, 0., 0., g.h, g.x, g.y] => {
                     d.cmds.push(Command::Image { x: g.x, y: g.y, w: g.w, h: g.h, data, clip });
                     if tr.is_some() {
@@ -1243,23 +1283,9 @@ fn adjust_value(geo: &Node, k: &str) -> Option<f32> {
 }
 /// The box where the text of a shape goes.
 fn text_box(geo: Option<&Node>, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
-    let n = geo.and_then(|g| g.attr("prst")).unwrap_or("rect");
-    if let Some([l, t, r, b]) = geo.and_then(|g| render::presets::text_area(n, &|k| adjust_value(g, k), w, h)) {
-        return [x + l, y + t, r - l, b - t];
-    }
-    let d = |a: f32, b: f32, c: f32, e: f32| [x + w * a, y + h * b, w * (1. - a - c), h * (1. - b - e)];
-    match n {
-        "ellipse" | "flowChartConnector" | "wedgeEllipseCallout" | "donut" | "cloud" => d(0.146, 0.146, 0.146, 0.146),
-        "triangle" => d(0.25, 0.5, 0.25, 0.),
-        "diamond" | "flowChartDecision" => d(0.25, 0.25, 0.25, 0.25),
-        "hexagon" | "octagon" => d(0.1, 0.1, 0.1, 0.1),
-        "star5" | "star4" | "star6" => d(0.28, 0.35, 0.28, 0.25),
-        "roundRect" => {
-            let r = w.min(h) * 0.049;
-            [x + r, y + r, w - 2. * r, h - 2. * r]
-        }
-        _ => [x, y, w, h],
-    }
+    let Some(g) = geo else { return [x, y, w, h] };
+    let [l, t, r, b] = render::presets::text_box(g.attr("prst").unwrap_or("rect"), &|k| adjust_value(g, k), w, h);
+    [x + l, y + t, r - l, b - t]
 }
 
 /// Mirrors a whole group. Letters are not turned back to front.
@@ -1690,6 +1716,37 @@ mod tile_tests {
         // The margin makes the lines shorter: more of them.
         let height = |m: u32| drawn(&figure(91, 0, "<a:prstGeom prst=\"rect\"/>", &format!("<a:p><a:pPr marR=\"{m}\"/><a:r><a:t>some words that fit in two lines or so</a:t></a:r></a:p>"))).1.last().unwrap().text.as_ref().unwrap().height;
         assert!(height(1_270_000) > height(0) * 1.4);
+    }
+    #[test]
+    fn text_goes_where_each_shape_has_it() {
+        let area = |geo: &str| drawn(&figure(91, 0, geo, "<a:p><a:r><a:t>a</a:t></a:r></a:p>")).1.last().unwrap().text.as_ref().unwrap().bbox;
+        let whole = area("<a:prstGeom prst=\"rect\"/>");
+        // The one of a pentagon goes down to its base, and starts under its point.
+        let a = area("<a:prstGeom prst=\"pentagon\"/>");
+        assert!(a[1] > whole[1] + 20. && (a[1] + a[3] - whole[1] - whole[3]).abs() < 0.1 && a[2] < whole[2] - 60., "{a:?} {whole:?}");
+        // And the one of rounded corners goes with them.
+        let r = |v: u32| area(&format!("<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val {v}\"/></a:avLst></a:prstGeom>"));
+        assert!(r(50_000)[0] > r(10_000)[0] + 8., "{:?} {:?}", r(50_000), r(10_000));
+    }
+    #[test]
+    fn centred_text_that_does_not_wrap_goes_out_by_both_sides() {
+        let body = |wrap: &str| figure(91, 0, "<a:prstGeom prst=\"rect\"/>", "<a:p><a:r><a:t>many words that are far longer than their own shape is</a:t></a:r></a:p>").replace("<a:bodyPr", &format!("<a:bodyPr wrap=\"{wrap}\" anchorCtr=\"1\""));
+        let left = |x: &str| drawn(x).0.iter().filter_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).fold(f32::MAX, f32::min);
+        assert!(left(&body("none")) < -10., "{}", left(&body("none")));
+        assert!(left(&body("square")) >= 0.);
+    }
+    /// How far to the right a margin and an indent (hundredths of a millimetre) move the first line of a
+    /// centred block, measured in LibreOffice 26.8.
+    #[test]
+    fn a_centred_block_with_indents_falls_where_in_libreoffice() {
+        let left = |m: f64, i: f64| {
+            let x = figure(91, 0, "<a:prstGeom prst=\"rect\"/>", &format!("<a:p><a:pPr marL=\"{}\" indent=\"{}\"/><a:r><a:t>Uno</a:t></a:r></a:p>", m * 360., i * 360.)).replace("<a:bodyPr", "<a:bodyPr wrap=\"none\" anchorCtr=\"1\"");
+            drawn(&x).0.iter().find_map(|c| if let Command::Text { x, .. } = c { Some(*x as f64 * 2540. / 72.) } else { None }).unwrap()
+        };
+        for (m, i, wanted) in [(1000., 0., 500.), (1000., -1000., -1000.), (1500., -500., 0.), (3000., -2000., -1500.), (0., 1000., 1000.), (1000., 1000., 2000.), (500., 2500., 2750.)] {
+            let moved = left(m, i) - left(0., 0.);
+            assert!((moved - wanted).abs() < 30., "{m} {i}: {moved}, {wanted}");
+        }
     }
     const GRADIENT: &str = "<a:prstGeom prst=\"rect\"/><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:path path=\"rect\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path></a:gradFill>";
 

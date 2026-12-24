@@ -1,4 +1,5 @@
 //! Splits a Word document into pages. Measurements in points.
+mod cells;
 mod art;
 mod depth;
 mod bidi_line;
@@ -322,8 +323,14 @@ pub struct Checkpoints {
     shows_total: bool,
     /// The last change did not reach the pages that are not right, nor what `pending` gave for them.
     apart: bool,
+    cells: Option<cells::Cells>,
 }
 impl Checkpoints {
+    /// The cells of the tables that change are kept laid out, for the next change. Only if what is
+    /// changed says so, as `document::Editor` does: see `document::TextStamp`.
+    pub fn keep_cells(&mut self) {
+        self.cells.get_or_insert_default();
+    }
     /// What is being made with the `Pending` from before the last change is still good, unless it
     /// ends up being the whole document.
     pub fn apart(&self) -> bool {

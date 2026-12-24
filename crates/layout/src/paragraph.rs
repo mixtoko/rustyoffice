@@ -310,16 +310,19 @@ impl Engine<'_> {
                     v.push(loose(Kind::ColumnBreak, &t.prop, c, true))
                 }
                 RunContent::PageNum => {
+                    self.varies = true;
                     let s = self.page_num.clone();
                     self.text(&s, &t.prop, source, &mut v)
                 }
                 RunContent::PageCount => {
+                    self.varies = true;
                     self.uses_total |= self.in_body;
                     self.shows_total = true;
                     let s = self.total.to_string();
                     self.text(&s, &t.prop, source, &mut v)
                 }
                 RunContent::Note(i) => {
+                    self.varies = true;
                     let mut q = (*t.prop).clone();
                     q.position = 1;
                     let n = v.len();
@@ -353,6 +356,7 @@ impl Engine<'_> {
                     v.push(crate::formula::atom(self, e, &t.prop, c));
                 }
                 RunContent::Field(c) => {
+                    self.varies = true;
                     let s = if let document::fields::LiveField::StyleRef(r) = &c.kind { self.heading_shown(c, r) } else { c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.lang)) };
                     self.text(&s, &t.prop, source, &mut v)
                 }
@@ -842,7 +846,8 @@ impl Engine<'_> {
     }
 
     /// The comments that start there, for the margin.
-    pub(crate) fn balloons(&self, v: &mut Vec<Balloon>, ids: &str, x: f32, h: f32) {
+    pub(crate) fn balloons(&mut self, v: &mut Vec<Balloon>, ids: &str, x: f32, h: f32) {
+        self.varies = true;
         for i in ids.split(' ').filter_map(|i| i.parse::<usize>().ok()) {
             if let Some(c) = self.doc.comments.get(i).filter(|_| !v.iter().any(|g| g.comment == i)) {
                 v.push(Balloon { x, y: 0., h, comment: i, data: Arc::new(c.clone()) });

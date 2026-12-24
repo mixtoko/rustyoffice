@@ -93,6 +93,8 @@ pub fn plain_text(d: &Document) -> String {
 }
 /// The same, and what is lost.
 pub fn text(d: &Document) -> (String, Vec<String>) {
+    let joined = crate::typography::without_drop_caps(d);
+    let d = joined.as_ref().unwrap_or(d);
     let mut w = Texts { d, lost: Lost::default(), depth: 0 };
     let mut o = String::new();
     for s in &d.sections {
@@ -369,6 +371,8 @@ pub fn html(d: &Document, title: &str) -> String {
 }
 /// The page as a file of its own, with the pictures inside, and what is lost.
 pub fn page(d: &Document, title: &str) -> (String, Vec<String>) {
+    let joined = crate::typography::without_drop_caps(d);
+    let d = joined.as_ref().unwrap_or(d);
     let (o, lost) = whole(d, title, Some(Default::default()));
     (o, losses(d, lost))
 }

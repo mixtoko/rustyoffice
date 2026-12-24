@@ -421,6 +421,7 @@ impl Editor {
     pub fn slides_bytes(&mut self, picked: &[usize]) -> R<Vec<u8>> {
         let mut e = Editor::blank();
         e.own_sizes = true;
+        e.in_between = true;
         let (w, h) = self.sizes();
         e.poner_tamano(w, h)?;
         e.import_slides(self, picked, 1, true)?;

@@ -15,7 +15,7 @@ const MAX_COLUMNS: usize = 16;
 pub(super) mod sort_dialog;
 
 /// The contiguous block of data around a cell, bounded by the used area.
-pub(super) fn region(h: &Sheet, f: u32, c: u32) -> Range {
+pub(in super::super) fn region(h: &Sheet, f: u32, c: u32) -> Range {
     let filled = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != CellKind::Blank || x.formula);
     let (fm, cm) = (h.used.0.max(1) - 1, h.used.1.max(1) - 1);
     let mut r = Range::single(f.min(fm), c.min(cm));
@@ -470,31 +470,39 @@ impl Content for MoveSheet {
         }
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
-        let i = self.sheet;
-        let go_to = if self.copy {
-            let (k, lost) = app.edit(|e, v| e.copy_sheet(&mut v.workbook, i)).ok_or_else(|| conditional::note(app))?;
-            // The copy is born right after the original; then it goes where asked.
-            let (d, n) = (self.target, self.names.len());
-            let p = if d >= n { n + 1 } else if d <= i { d } else { d + 1 };
+        place_sheet(app, self.sheet, self.target, self.copy)
+    }
+}
+/// Takes a sheet, or a copy of it, before the one that is `target` now; at the end, their number.
+pub(in super::super) fn place_sheet(app: &mut App, i: usize, target: usize, copy: bool) -> Result<(), String> {
+    let n = app.sheet_view().map_or(0, |v| v.workbook.sheets.len());
+    let go_to = if copy {
+        // The copy is born right after the original; then it goes where asked, as one step.
+        let done = app.edit(|e, v| {
+            let before = e.version();
+            let (k, lost) = e.copy_sheet(&mut v.workbook, i)?;
+            let p = if target >= n { n + 1 } else if target <= i { target } else { target + 1 };
             let a = if p > k { p - 1 } else { p };
             if a != k {
-                app.edit(|e, v| e.move_sheet(&mut v.workbook, k, a)).ok_or_else(|| conditional::note(app))?;
+                e.move_sheet(&mut v.workbook, k, a)?;
+                e.join_since(before);
             }
-            if lost {
-                app.notify("La copia no lleva las tablas, las segmentaciones ni los controles");
-            }
-            a
-        } else {
-            let a = if self.target > i { self.target - 1 } else { self.target };
-            let a = a.min(self.names.len() - 1);
-            app.edit(|e, v| e.move_sheet(&mut v.workbook, i, a)).ok_or_else(|| conditional::note(app))?;
-            a
-        };
-        if let Some(v) = app.sheet_view() {
-            v.go_to_sheet(go_to);
+            Ok((a, lost))
+        });
+        let (a, lost) = done.ok_or_else(|| conditional::note(app))?;
+        if lost {
+            app.notify("La copia no lleva las tablas, las segmentaciones ni los controles");
         }
-        Ok(())
+        a
+    } else {
+        let a = if target > i { target - 1 } else { target }.min(n.saturating_sub(1));
+        app.edit(|e, v| e.move_sheet(&mut v.workbook, i, a)).ok_or_else(|| conditional::note(app))?;
+        a
+    };
+    if let Some(v) = app.sheet_view() {
+        v.go_to_sheet(go_to);
     }
+    Ok(())
 }
 
 struct SheetColor {

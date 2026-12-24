@@ -199,3 +199,22 @@ fn reserved_chars_and_garbage() {
     assert!(p.fields.is_empty());
     assert_eq!(read(p.generate(&data(), &[0], &mut continues).unwrap()).1, 1);
 }
+
+#[test]
+fn number_and_date_pictures() {
+    let v = |instr: &str, x: &str| parse_field(instr).unwrap().value(x);
+    ooxml::regional::with_regional(ooxml::regional::Regional::EsEs, || {
+        assert_eq!(v("MERGEFIELD Importe \\# \"#.##0,00 €\"", "1250,5"), "1.250,50 €");
+        assert_eq!(v("MERGEFIELD Importe \\# #,##0.00 \\* MERGEFORMAT", "1.250"), "1.250,00");
+        assert_eq!(v("MERGEFIELD Importe \\# 0,00 \\b \"son \"", "pendiente"), "son pendiente");
+        assert_eq!(v("MERGEFIELD Vence \\@ \"d 'de' MMMM 'de' yyyy\"", "15/01/2027"), "15 de enero de 2027");
+        assert_eq!(v("MERGEFIELD Vence \\@ \"dd/MM/yyyy\"", "2027-01-15"), "15/01/2027");
+        for x in ["32/01/2027", "1/2/3/4", "99999999999999999999/1/2027", "mañana", ""] {
+            assert_eq!(v("MERGEFIELD Vence \\@ \"d MMMM\"", x), x);
+        }
+    });
+    ooxml::regional::with_regional(ooxml::regional::Regional::EnUs, || {
+        assert_eq!(v("MERGEFIELD Due \\@ \"d MMMM yyyy\"", "1/15/2027"), "15 January 2027");
+        assert_eq!(v("MERGEFIELD Total \\# \"$#,##0.00\"", "1,250"), "$1,250.00");
+    });
+}

@@ -421,9 +421,18 @@ impl App {
             v.show_new(made);
             Ok(())
         });
+        if self.fonts_left() {
+            self.notify(FONTS_LEFT);
+        }
         Some(r.is_some())
     }
+    /// Whether some font did not come with the slides just brought.
+    fn fonts_left(&mut self) -> bool {
+        self.slides().and_then(|v| v.editor.as_mut()).is_some_and(|e| e.take_fonts_left())
+    }
 }
+/// What is said of the fonts that may not go from one presentation to another.
+const FONTS_LEFT: &str = "Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído";
 impl SlidesView {
     /// Goes to slides just made, and picks them.
     fn show_new(&mut self, made: Vec<usize>) {
@@ -493,6 +502,9 @@ impl Content for Import {
             Ok(())
         })
         .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())?;
+        if app.fonts_left() {
+            self.warnings.push(crate::lang::tr(FONTS_LEFT).into());
+        }
         if let Some(p) = app.tabs.get_mut(app.current) {
             for w in std::mem::take(&mut self.warnings) {
                 if !p.warnings.contains(&w) {

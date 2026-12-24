@@ -377,6 +377,12 @@ type ParaResult = Arc<[(usize, usize, Arc<str>)]>;
 /// (because the one above grew) is not split into words again.
 pub type Paragraphs = HashMap<u64, ParaResult, ::spellcheck::FastBuildHasher>;
 
+/// Whether a text is the letters of a drop cap, with the rest of their word beside them.
+fn is_drop_cap(t: &layout::PageText, next: &layout::PageText) -> bool {
+    let beside = next.x >= t.x + t.w * 0.9 && next.y < t.y + t.h && next.y + next.h > t.y;
+    t.following == After::Paragraph && beside && t.h > next.h * 1.3 && t.shape.text.chars().last().is_some_and(char::is_alphabetic)
+}
+
 /// Finds the unknown words of a page. Also returns whether it is complete
 /// (false if it was waiting for some dictionary).
 pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: &mut Paragraphs) -> (Vec<Misspelling>, bool) {
@@ -391,14 +397,16 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
     if memo.len() > 50_000 {
         memo.clear();
     }
-    let mut release = |strip: &mut String, chunks: &mut Vec<(usize, usize)>| {
+    // The first word continues the letter of a drop cap.
+    let mut cut = false;
+    let mut release = |strip: &mut String, chunks: &mut Vec<(usize, usize)>, cut: bool| {
         if strip.is_empty() {
             chunks.clear();
             return;
         }
         let lang_of = |x: usize| g.texts[chunks[x].1].source.lang;
         let mut h = ::spellcheck::FastHasher::default();
-        strip.hash(&mut h);
+        (&*strip, cut).hash(&mut h);
         chunks.iter().enumerate().for_each(|(i, t)| (t.0, lang_of(i)).hash(&mut h));
         let key = h.finish();
         let place = |x: usize| chunks.partition_point(|t| t.0 <= x).saturating_sub(1);
@@ -409,7 +417,7 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
                 let mut whole = true;
                 for (a, b) in ::spellcheck::words(strip) {
                     let n = lang_of(place(a));
-                    if n == lang::NO_PROOFING {
+                    if n == lang::NO_PROOFING || cut && a == 0 {
                         continue;
                     }
                     let code = names.entry(n).or_insert_with(|| selected.map(Arc::from).or(lang::name(n)).unwrap_or_else(default_lang));
@@ -438,7 +446,8 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
     for (q, t) in g.texts.iter().enumerate() {
         // Fields, objects and marks split words.
         if t.source.fixed {
-            release(&mut strip, &mut chunks);
+            release(&mut strip, &mut chunks, cut);
+            cut = false;
             continue;
         }
         // The words around a deleted piece are read as they will be without it.
@@ -447,10 +456,11 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
             strip.push_str(&t.shape.text);
         }
         if t.following != After::Nothing {
-            release(&mut strip, &mut chunks);
+            release(&mut strip, &mut chunks, cut);
+            cut = g.texts.get(q + 1).is_some_and(|n| is_drop_cap(t, n));
         }
     }
-    release(&mut strip, &mut chunks);
+    release(&mut strip, &mut chunks, cut);
     (v, full)
 }
 
@@ -799,6 +809,19 @@ pub mod tests {
     }
     fn words(v: &[Misspelling]) -> Vec<&str> {
         v.iter().map(|e| e.word.as_str()).collect()
+    }
+
+    /// `Hola` with a drop cap is `H` and `ola`, side by side.
+    #[test]
+    fn a_word_that_begins_in_a_drop_cap() {
+        let r = spell_service();
+        let mut r = r.lock().unwrap();
+        let mut g = page(&[("H", After::Paragraph, 0), ("ola mundoo", After::Paragraph, 0), ("ola", After::Paragraph, 0)]);
+        g.texts[2].y = 60.;
+        let mut memo = Paragraphs::default();
+        assert_eq!(words(&check_page(&g, &mut r, None, &mut memo).0), ["ola", "mundoo", "ola"]);
+        g.texts[0].h = 36.;
+        assert_eq!(words(&check_page(&g, &mut r, None, &mut memo).0), ["mundoo", "ola"]);
     }
 
     #[test]

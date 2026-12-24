@@ -322,7 +322,7 @@ impl Editor {
     }
     /// How a table is painted, when what it has changed.
     fn paint_pivot(&mut self, l: &mut Workbook, i: usize, k: usize) {
-        let look = self.package.xml(&l.sheets[i].pivot_parts[k]).ok().and_then(|t| crate::pivot_styles::PivotLook::read(&t, l.sheets[i].pivots[k], &l.styles.theme));
+        let look = self.package.xml(&l.sheets[i].pivot_parts[k]).ok().and_then(|t| crate::pivot_styles::PivotLook::read(&t, l.sheets[i].pivots[k], &l.styles));
         Arc::make_mut(&mut l.sheets[i]).pivot_looks[k] = look.map(Arc::new);
     }
     /// Changes the fields of a table already in place.

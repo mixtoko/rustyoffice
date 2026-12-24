@@ -55,7 +55,9 @@ impl Copier<'_> {
         let rels = self.q.relationships(from);
         let mut ids: Vec<&String> = rels.iter().filter(|r| r.1.external || keeps(&r.1.kind)).map(|r| r.0).collect();
         if ids.is_empty() {
-            return Ok(());
+            // Those that cannot be read are not none: the copy would point at nothing.
+            let path = rels_path(from);
+            return if self.q.exists(&path) { self.q.xml(&path).map(|_| ()) } else { Ok(()) };
         }
         ids.light_sort();
         // The full type of each one: its last segment is not enough to write it.
@@ -137,6 +139,23 @@ mod tests {
         let mut e = Editor::from_package(q).unwrap();
         e.write(&mut l, 0, (0..4).flat_map(|f| [(f, 0, format!("c{f}")), (f, 1, (f + 1).to_string())]).collect()).unwrap();
         (l, e)
+    }
+    /// A drawing whose relationships cannot be read was copied without them, pointing at nothing.
+    #[test]
+    fn what_cannot_be_read_is_not_copied() {
+        let (mut l, mut e) = workbook();
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89".to_vec();
+        e.insert_image(&mut l, 0, (8, 1), png, "png", (1, 1)).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let rels = q.names().find(|n| n.contains("drawings/_rels/")).unwrap().to_string();
+        let mut t = String::from_utf8(q.part(&rels).unwrap()).unwrap();
+        let at = t.find("<Relationship ").unwrap();
+        t.insert_str(at, &"<R>".repeat(5000));
+        t = t.replace("</Relationships>", &("</R>".repeat(5000) + "</Relationships>"));
+        q.set(&rels, t.into_bytes());
+        let mut e = Editor::from_package(q).unwrap();
+        assert!(e.copy_sheet(&mut l, 0).is_err());
+        assert_eq!(l.sheets.len(), 1);
     }
     #[test]
     fn charts_pictures_and_notes_go_with_the_copy() {

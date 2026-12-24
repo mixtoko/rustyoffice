@@ -1,6 +1,7 @@
 //! Formulas in table cells (Word's `=` field): inserted at the cursor and updated on demand.
 use super::*;
-use crate::table_formula::{evaluate, format_number, parse_instruction, parse_number, Grid};
+use crate::table_formula::{evaluate, format_number, parse_instruction, parse_number_in, Grid};
+use ooxml::word_fields::{decimal_of, local_picture};
 
 /// Most cells a table may have for its formulas to be worked out.
 const MAX_CELLS: usize = 50_000;
@@ -43,34 +44,45 @@ fn row_cells(tr: &Elem) -> Vec<(usize, &Elem)> {
     }
     v
 }
-fn grid_of(tbl: &Elem) -> Cells {
-    let mut rows = vec![];
-    let mut comma = false;
+/// Whether a table uses the comma for decimals: `12,5` and `1.234,5` say so, and `12.50` that it
+/// does not. With neither, as its language does.
+fn uses_comma(t: &[Vec<Option<String>>], language: char) -> bool {
+    let (mut comma, mut dot) = (false, false);
+    for t in t.iter().flatten().flatten() {
+        let t = t.trim_end_matches(|c: char| !c.is_ascii_digit());
+        if parse_number_in(t, language).is_none() {
+            continue;
+        }
+        let decimals = |sep: char, other: char| t.rfind(sep).is_some_and(|k| (1..=2).contains(&(t.len() - k - 1)) || t.find(other) < Some(k) && t.contains(other));
+        comma |= decimals(',', '.');
+        dot |= decimals('.', ',');
+    }
+    comma || !dot && language == ','
+}
+/// `language` is the decimal separator of the text of the table.
+fn grid_of(tbl: &Elem, language: char) -> Cells {
+    let mut texts: Vec<Vec<Option<String>>> = vec![];
     let mut n = 0;
     for tr in tbl.elems().filter(|x| x.is("tr")) {
-        let mut row: Vec<Option<f64>> = vec![];
+        let mut row = vec![];
         for (col, tc) in row_cells(tr) {
             n += 1;
             if n > MAX_CELLS {
                 break;
             }
-            let t = cell_text(tc);
             let merged = tc.child("tcPr").and_then(|p| p.child("vMerge")).is_some_and(|m| m.attr("val").as_deref() != Some("restart"));
             if row.len() <= col {
                 row.resize(col + 1, None);
             }
-            let t = t.trim();
             if !merged {
-                row[col] = parse_number(t);
-            }
-            // «12,5» and «1.234,5» have a decimal comma.
-            if let Some(k) = t.rfind(',') {
-                let after = &t[k + 1..];
-                comma |= (1..=2).contains(&after.len()) && after.chars().all(|c| c.is_ascii_digit()) || t.contains('.') && t.find('.') < Some(k);
+                row[col] = Some(cell_text(tc).trim().to_string());
             }
         }
-        rows.push(row);
+        texts.push(row);
     }
+    let comma = uses_comma(&texts, language);
+    let decimal = if comma { ',' } else { '.' };
+    let rows = texts.iter().map(|r| r.iter().map(|t| parse_number_in(t.as_deref()?, decimal)).collect()).collect();
     Cells { rows, comma }
 }
 
@@ -187,33 +199,36 @@ fn set_instruction(x: &mut Elem, instr: &str) {
 }
 
 impl Editor {
-    /// Table, row and grid column of the cell of a paragraph.
-    fn cell_of(&self, p: u32) -> Option<(u32, usize, usize)> {
+    /// Table, row and cell of a paragraph.
+    fn around(&self, p: u32) -> Option<(&Elem, &Elem, &Elem)> {
         let r = self.root(p);
-        let path = r.path(p)?;
-        let k = (1..path.len()).rev().find(|n| r.at_path(&path[..*n]).is_some_and(|x| x.is("tc")))?;
+        let path = self.path(p)?;
+        let k = (2..path.len()).rev().find(|n| r.at_path(&path[..*n]).is_some_and(|x| x.is("tc")))?;
         let tc = r.at_path(&path[..k])?;
         let tr = r.at_path(&path[..k - 1]).filter(|x| x.is("tr"))?;
         let tbl = r.at_path(&path[..k - 2]).filter(|x| x.is("tbl"))?;
+        Some((tbl, tr, tc))
+    }
+    /// Table, row and grid column of the cell of a paragraph.
+    fn cell_of(&self, p: u32) -> Option<(u32, usize, usize)> {
+        let (tbl, tr, tc) = self.around(p)?;
         let row = tbl.elems().filter(|x| x.is("tr")).position(|x| x.id == tr.id)?;
         let col = row_cells(tr).into_iter().find(|c| c.1.id == tc.id)?.0;
         Some((tbl.id, row, col))
     }
-    fn decimal_comma(&self, p: u32, g: &Cells) -> bool {
-        if g.comma {
-            return true;
-        }
+    /// The decimal separator of the language of a paragraph.
+    fn decimal_at(&self, p: u32) -> char {
         let lang = self.paragraph(p).and_then(|x| x.chunks.first().map(|t| t.prop.lang).or(Some(x.end.lang))).unwrap_or(0);
-        crate::lang::name(lang).is_some_and(|n| !n.starts_with("en") && !n.starts_with("ja") && !n.starts_with("zh"))
+        decimal_of(crate::lang::name(lang).as_deref().unwrap_or_default())
     }
 
     /// The value a formula gives in the cell at the cursor, as it would be shown.
     pub fn formula_value(&self, at: TextPos, formula: &str, picture: Option<&str>) -> R<String> {
         let (tbl, row, col) = self.cell_of(at.p).ok_or("pon el cursor en una celda de una tabla")?;
         let t = self.root(at.p).find(tbl).ok_or("no se encuentra la tabla")?;
-        let g = grid_of(t);
+        let g = grid_of(t, self.decimal_at(at.p));
         let v = evaluate(formula, &g, (row, col))?;
-        Ok(format_number(v, picture, self.decimal_comma(at.p, &g)))
+        Ok(format_number(v, picture, g.comma))
     }
 
     /// A formula field at the cursor, which must be in a table cell, with its result.
@@ -222,7 +237,8 @@ impl Editor {
         let pic: Option<String> = picture.map(|p| p.chars().filter(|c| !c.is_control() && *c != '"').take(60).collect()).filter(|p: &String| !p.trim().is_empty());
         let v = self.formula_value(sel.1, &f, pic.as_deref())?;
         let instr = match &pic {
-            Some(p) => format!("={} \\# \"{}\"", f.trim(), p.trim()),
+            // Word reads the picture with the separators of the system.
+            Some(p) => format!("={} \\# \"{}\"", f.trim(), local_picture(p.trim(), self.decimal_at(sel.1.p))),
             None => format!("={}", f.trim()),
         };
         // A cell that already has a formula gets the new one in its place.
@@ -248,30 +264,42 @@ impl Editor {
     /// Works out again every formula of the tables, in order: a formula may use the result of
     /// one before it. Returns how many there were.
     pub fn update_table_formulas(&mut self, sel: Selection) -> R<(Selection, usize)> {
-        // Paragraphs with a formula field, by table.
-        let mut jobs: Vec<(u32, Vec<u32>)> = vec![];
+        self.work_out_formulas(sel).map(|(s, n, _)| (s, n))
+    }
+    /// The same, and how many gave something else.
+    pub(super) fn work_out_formulas(&mut self, sel: Selection) -> R<(Selection, usize, usize)> {
+        // Paragraphs with a formula field and their cell, by table.
+        let mut jobs: Vec<(u32, Vec<(u32, usize, usize)>)> = vec![];
+        // Where each table is in `jobs`, and which one each row is: both are counted only once.
+        let (mut tables, mut rows) = (HashMap::new(), HashMap::new());
         for p in self.ids.clone() {
             let Ok((_, _, x)) = self.place(p) else { continue };
             if !has_formula(&x) {
                 continue;
             }
-            let Some((tbl, _, _)) = self.cell_of(p) else { continue };
-            match jobs.iter_mut().find(|j| j.0 == tbl) {
-                Some(j) => j.1.push(p),
-                None => jobs.push((tbl, vec![p])),
+            let Some((tbl, tr, tc)) = self.around(p) else { continue };
+            let k = *tables.entry(tbl.id).or_insert_with(|| {
+                rows.extend(tbl.elems().filter(|x| x.is("tr")).enumerate().map(|(i, x)| (x.id, i)));
+                jobs.push((tbl.id, vec![]));
+                jobs.len() - 1
+            });
+            let col = row_cells(tr).into_iter().find(|c| c.1.id == tc.id).map(|c| c.0);
+            if let (Some(row), Some(col)) = (rows.get(&tr.id), col) {
+                jobs[k].1.push((p, *row, col));
             }
         }
         if jobs.is_empty() {
-            return Ok((sel, 0));
+            return Ok((sel, 0, 0));
         }
-        let mut count = 0;
+        let (mut count, mut changed) = (0, 0);
         let r = self.step(sel, false, |e| {
             for (tbl, paragraphs) in jobs {
-                for p in paragraphs {
-                    let Some((_, row, col)) = e.cell_of(p) else { continue };
-                    let Some(t) = e.root(p).find(tbl) else { continue };
-                    let g = grid_of(t);
-                    let comma = e.decimal_comma(p, &g);
+                // Read once: a table may have a formula in each of its rows.
+                let Some((first, ..)) = paragraphs.first().copied() else { continue };
+                let Some(t) = e.around(first).map(|x| x.0).filter(|t| t.id == tbl) else { continue };
+                let mut g = grid_of(t, e.decimal_at(first));
+                let comma = g.comma;
+                for (p, row, col) in paragraphs {
                     let (pp, i, mut x) = e.place(p)?;
                     let mut value = |instr: &str| {
                         let (f, pic) = parse_instruction(instr)?;
@@ -279,14 +307,20 @@ impl Editor {
                         count += 1;
                         Some(format_number(v, pic.as_deref(), comma))
                     };
-                    if set_results(e, &mut x, &mut value) {
-                        // The next formulas see this result.
+                    let old = cell_text(&x);
+                    if set_results(e, &mut x, &mut value) && cell_text(&x) != old {
+                        changed += 1;
                         e.set_paragraph(pp, i, x);
+                        // The next formulas see this result.
+                        let now = e.around(p).map(|x| cell_text(x.2));
+                        if let Some(x) = g.rows.get_mut(row).and_then(|r| r.get_mut(col)) {
+                            *x = now.and_then(|t| parse_number_in(t.trim(), if comma { ',' } else { '.' }));
+                        }
                     }
                 }
             }
             Ok(sel)
         })?;
-        Ok((r, count))
+        Ok((r, count, changed))
     }
 }

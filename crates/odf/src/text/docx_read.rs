@@ -183,7 +183,12 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
     super::references::warn_uncited(&mut l.doc);
     for s in &mut l.doc.sections {
+        let own = s.page.background.take();
         s.page.background = color.map(|c| c.to_ascii_uppercase());
+        // That of its own, while that of all is the one it had.
+        if let Some((own, _)) = own.as_deref().and_then(|o| o.split_once(' ')).filter(|(_, all)| Some(*all) == s.page.background.as_deref()) {
+            s.page.background = super::odt_read::hex(&format!("#{own}"));
+        }
         super::typography::join_drop_caps(&mut s.blocks);
         let width = s.page.text_width().max(72.);
         let zones = [&mut s.page.header, &mut s.page.footer].into_iter().flat_map(|z| [z.normal.as_mut(), z.first_line.as_mut(), z.even_pages.as_mut()]).flatten();
@@ -461,6 +466,7 @@ impl L<'_, '_> {
         for x in r.elems() {
             match x.n.as_str() {
                 "w:rStyle" => style = x.attr("w:val").map(String::from),
+                "ro:odf" => c.kept = x.attr("l").map(|v| Kept::from_word(super::kept::LETTERS, v)).unwrap_or_default(),
                 "w:rFonts" => {
                     c.font = self.font(x, "w:ascii", "w:asciiTheme").or_else(|| self.font(x, "w:hAnsi", "w:hAnsiTheme"));
                     c.font_east_asia = self.font(x, "w:eastAsia", "w:eastAsiaTheme");
@@ -636,6 +642,9 @@ impl L<'_, '_> {
             p.col_separator = matches!(c.attr("w:sep"), Some("1" | "true" | "on"));
         }
         p.rtl = s.child("w:bidi").is_some_and(active);
+        p.layout = super::page_layout::Layout::from_word(s);
+        // Until the one of the document is known.
+        p.background = s.attr("ro:fill").filter(|f| f.len() < 20).map(String::from);
         p.style_name = s.attr("ro:page").and_then(super::model::page_style_name);
         p.page_num_start = s.child("w:pgNumType").and_then(|n| n.attr("w:start")).and_then(|v| v.parse().ok());
         p.page_num_format = s.child("w:pgNumType").and_then(|n| n.attr("w:fmt")).filter(|f| super::looks::odf_number(f).is_some_and(|x| x != "1" && !x.is_empty())).map(String::from);
@@ -699,6 +708,10 @@ impl L<'_, '_> {
                 even_pages: if even_pages { Some(self.header(&headers[o + 2].clone()).unwrap_or_default()) } else { None },
                 normal,
             };
+            let mut c = c;
+            if let Some(b) = s.attr("ro:borrowed") {
+                super::page_layout::give_back(b, if footer { "f" } else { "h" }, &mut c);
+            }
             if footer {
                 p.footer = c;
             } else {
@@ -1379,6 +1392,7 @@ impl L<'_, '_> {
             None
         };
         let gd = frame.path(&["a:graphic", "a:graphicData"])?;
+        let kept = super::kept::FrameKept::from_word(frame.child("wp:docPr"));
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
             let svg = b.elems().find_map(|x| x.find("asvg:svgBlip")).and_then(|x| x.attr("r:embed")).and_then(|r| self.rels.get(r)).filter(|r| !r.external).map(|r| r.target.clone());
             let look = super::typography::dml_look(b);
@@ -1399,12 +1413,13 @@ impl L<'_, '_> {
                 if let Some(mut f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
                     if let Ins::Figure(f) = &mut f {
                         f.shape.map = map;
+                        f.kept = kept;
                     }
                     return Some(f);
                 }
             }
             let name = if washout { String::new() } else { super::model::picture_name(&name) };
-            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map }));
+            return Some(Ins::Image(Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map, kept }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             let text = w.path(&["wps:txbx", "w:txbxContent"]);
@@ -1424,7 +1439,7 @@ impl L<'_, '_> {
                 });
                 let inset = |k: &str, d: f32| w.child("wps:bodyPr").and_then(|b| b.attr(k)).and_then(emu).unwrap_or(d).clamp(0., 1000.);
                 let padding = [inset("tIns", 3.6), inset("rIns", 7.2), inset("bIns", 3.6), inset("lIns", 7.2)];
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link, name: super::model::picture_name(name), kept })));
             }
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
@@ -1438,7 +1453,7 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., name: super::model::picture_name(name), description, washout: false, look: Default::default(), signature: None, map: None }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, rise: 0., name: super::model::picture_name(name), description, washout: false, look: Default::default(), signature: None, map: None, kept: Default::default() }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
@@ -1526,7 +1541,7 @@ impl L<'_, '_> {
             let inset: Vec<_> = shape.find("v:textbox").and_then(|b| b.attr("inset")).unwrap_or("").split(',').map(length).collect();
             let side = |i: usize, d: f32| inset.get(i).copied().flatten().unwrap_or(d).clamp(0., 1000.);
             let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, border, padding, blocks, grows: false, link: None })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, border, padding, blocks, grows: false, link: None, name: String::new(), kept: Default::default() })));
         }
         let signature = shape.child("o:signatureline").and_then(|e| ooxml::signature_line::SignatureLine::from_vml(|k| e.attr(k).or_else(|| e.attr(&format!("o:{k}"))).map(String::from))).map(Box::new);
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id")).unwrap_or_default();
@@ -1542,7 +1557,7 @@ impl L<'_, '_> {
             }
             _ => return None,
         };
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" || signature.is_some() { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature, map: None })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: if p.n == "w:object" || signature.is_some() { vml_anchor(shape, style) } else { None }, rise: 0., name: String::new(), description: shape.attr("alt").unwrap_or("").into(), washout: false, look: Default::default(), signature, map: None, kept: Default::default() })))
     }
 
     // ---------- Tables ----------
@@ -1550,6 +1565,10 @@ impl L<'_, '_> {
     fn table(&mut self, t: &E) -> Table {
         let mut r = Table::default();
         let pr = t.child("w:tblPr");
+        if let Some(p) = pr {
+            let of = |t, n| p.attr(n).map(|v| Kept::from_word(t, v)).unwrap_or_default();
+            (r.kept, r.name) = (of(super::kept::TABLE, "ro:table"), of(super::kept::TABLE_NAME, "ro:name"));
+        }
         let mut bt: [Option<Option<Border>>; 6] = Default::default();
         let chain = self.table_chain(pr.and_then(|p| val(p, "w:tblStyle")));
         let changed = |x: &E, k: &str| x.child(&format!("w:{k}Pr")).is_some_and(|p| p.child(&format!("w:{k}PrChange")).is_some());
@@ -1655,6 +1674,8 @@ impl L<'_, '_> {
                         cell.vmerge = if v.attr("w:val") == Some("restart") { VMerge::Start } else { VMerge::Continue };
                     }
                     cell.background = pr.child("w:shd").and_then(table_styles::shade);
+                    let of = |t, n| pr.attr(n).map(|v| Kept::from_word(t, v)).unwrap_or_default();
+                    (cell.kept, cell.value) = (of(super::kept::CELL, "ro:cell"), of(super::kept::VALUE, "ro:value"));
                     cell.turn = match val(pr, "w:textDirection") {
                         Some("btLr" | "lr") => -1,
                         Some("tbRl" | "tbRlV" | "rl" | "rlV" | "tbLrV" | "lrV") => 1,
@@ -2003,9 +2024,9 @@ pub fn para_props_of(p: &E) -> PropP {
                                 Some("hyphen") => Some('-'),
                                 Some("underscore" | "heavy") => Some('_'),
                                 Some("middleDot") => Some('·'),
-                                _ => None,
+                                _ => t.attr("ro:leader").and_then(|c| c.chars().next()),
                             };
-                            Some(Tab { pos: t.attr("w:pos").and_then(tw)?, kind, fill })
+                            Some(Tab { pos: t.attr("w:pos").and_then(tw)?, kind, fill, sign: t.attr("ro:char").and_then(|c| c.chars().next()) })
                         })
                         .take(64)
                         .collect(),
@@ -2024,7 +2045,11 @@ pub fn para_props_of(p: &E) -> PropP {
                 r.between = x.child("w:between").map(border_of);
                 r.box_shadow = x.elems().filter(|k| !k.is("w:between")).filter_map(|k| k.attr("w:shadow")).map(|v| matches!(v, "1" | "true" | "on")).reduce(|a, b| a || b);
             }
-            "w:outlineLvl" => r.outline = x.attr("w:val").and_then(|v| v.parse::<u8>().ok()).filter(|v| *v < 9).map(|v| v + 1),
+            "ro:odf" => {
+                let of = |n: &str, t| x.attr(n).map(|v| Kept::from_word(t, v)).unwrap_or_default();
+                (r.kept, r.breaks, r.cap) = (of("p", super::kept::PARAGRAPH), of("h", super::kept::BREAKS), of("c", super::kept::CAP));
+            }
+            "w:outlineLvl" => r.outline = x.attr("w:val").and_then(|v| v.parse::<u8>().ok()).map(|v| if v < 9 { v + 1 } else { 0 }),
             _ => super::typography::docx_paragraph(x, &mut r),
         }
     }
