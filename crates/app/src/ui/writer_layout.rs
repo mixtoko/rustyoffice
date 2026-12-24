@@ -64,7 +64,7 @@ mod references_tests;
 mod style_names_tests;
 
 /// Width of the side panels.
-const PANEL_WIDTH: f32 = 260.;
+pub(super) const PANEL_WIDTH: f32 = 260.;
 const ROW_H: f32 = 24.;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -269,6 +269,13 @@ impl WriterLayout {
     fn right_from(&mut self) -> Option<&mut usize> {
         self.styles.as_mut().map(|p| &mut p.from).or(self.changes.as_mut().map(|p| &mut p.from)).or(self.check.as_mut().map(|p| &mut p.from))
     }
+    /// The panel that checks the accessibility, that takes the place of the others.
+    pub(super) fn checks(&self) -> bool {
+        self.check.is_some()
+    }
+    pub(super) fn leave_check(&mut self) {
+        self.check = None;
+    }
     fn toggle_marks(&mut self) {
         let on = !self.marks();
         self.marks = Some(on);
@@ -294,11 +301,11 @@ impl App {
     /// Before laying out the window: the side panels take their room from the document.
     pub(super) fn reserve_layout(&mut self) {
         if !self.is_word_layout() {
-            // Of these panels, the others only have the one that checks.
+            // Of these panels, the others only have the one that checks, and sheets that of their changes.
             if self.writer_layout.check.is_some() && self.can_be_checked() && self.content[2] > PANEL_WIDTH + 200. {
                 self.content[2] -= PANEL_WIDTH;
             }
-            return;
+            return self.reserve_changes();
         }
         let c = &mut self.content;
         if self.writer_layout.nav.is_some() && c[2] > PANEL_WIDTH + 200. {
@@ -322,7 +329,7 @@ impl App {
             if self.writer_layout.check.is_some() && self.can_be_checked() && self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
                 self.paint_accessibility(o, self.panel_box(true, ah), t);
             }
-            return;
+            return self.paint_changes_panel(o, aw, ah, t);
         }
         self.paint_object(o, t);
         self.paint_column(o, t);
@@ -343,17 +350,20 @@ impl App {
     }
     /// Header of a side panel, with its close button.
     fn panel_header(&mut self, o: &mut Vec<Command>, c: Rect, title: &str, close: Am, t: &Theme) {
+        self.side_header(o, c, title, Action::WriterLayout(Am::Nothing), Action::WriterLayout(close), t);
+    }
+    pub(super) fn side_header(&mut self, o: &mut Vec<Command>, c: Rect, title: &str, nothing: Action, close: Action, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
         let border = if c[0] > 0. { c[0] } else { c[0] + c[2] - 1. / self.e };
         o.push(Command::Rect { x: border, y: c[1], w: 1. / self.e, h: c[3], color: t.line });
-        self.areas.push((c, Action::WriterLayout(Am::Nothing)));
+        self.areas.push((c, nothing));
         self.label(o, title, c[0] + 12., c[1] + 16., SIZE, t.text, false);
         let q = [c[0] + c[2] - 28., c[1] + 5., 22., 22.];
         if inside(q, self.mouse.0, self.mouse.1) {
             o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
         }
         Self::cross(o, q[0] + 11., q[1] + 11., 4., t.muted);
-        self.areas.push((q, Action::WriterLayout(close)));
+        self.areas.push((q, close));
     }
 
     pub(super) fn writer_layout_cmd(&mut self, a: Am) -> Option<WindowCommand> {
@@ -448,7 +458,7 @@ impl App {
         let height = self.content[1] + self.content[3] + 200.;
         if !self.is_word_layout() {
             let over = self.can_be_checked() && inside(self.panel_box(true, height), x, y);
-            let Some(p) = self.writer_layout.check.as_mut().filter(|_| over) else { return false };
+            let Some(p) = self.writer_layout.check.as_mut().filter(|_| over) else { return self.changes_wheel(dy) };
             p.from = (p.from as i32 + n).max(0) as usize;
             return true;
         }

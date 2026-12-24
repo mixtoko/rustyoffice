@@ -3607,6 +3607,8 @@ Tipo: {} ▾	Typ: {} ▾
 Todos los autores	Wszyscy autorzy
 Todos los tipos	Wszystkie typy
 {} (fila): {}	{} (wiersz): {}
+{} (columna): {}	{} (kolumna): {}
+{} (tabla)	{} (tabela)
 {} de {} cambios	Zmiany: {} z {}
 1 aviso	1 ostrzeżenie
 Accesibilidad	Dostępność
@@ -4628,7 +4630,7 @@ No se ha guardado «{}»	Nie zapisano „{}”
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Jeśli zapiszą go oba programy, praca z jednego z nich przepadnie.
 Guardar lo vuelve a crear donde estaba.	Zapisanie utworzy go ponownie tam, gdzie był.
 Palabras parecidas (Alt+P)	Podobne słowa (Alt+P)
-El orden nuevo no queda en el registro de cambios.	Nowa kolejność nie jest rejestrowana jako zmiana.
+Este cambio no queda registrado: no se podrá rechazar	Ta zmiana nie jest rejestrowana: nie będzie można jej odrzucić
 Encabezado y pie	Nagłówek i stopka
 Encuadernación	Oprawa
 Márgenes	Marginesy
@@ -4672,6 +4674,29 @@ Cerrar de todos modos	Zamknij mimo to
 Elige una opción	Wybierz opcję
 Elige una fecha	Wybierz datę
 Tabla {}	Tabela {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	w pliku XLSX zarejestrowane zmiany widzi tylko RustyCalc: w innych programach komórki są takie jak teraz, bez historii
+1 columna	1 kolumna
+1 fila	1 wiersz
+Antes: {}	Przedtem: {}
+Aquí no hay ningún cambio registrado	Tutaj nie ma zarejestrowanych zmian
+Ese cambio está en algo que ya no está	Ta zmiana jest w czymś, czego już nie ma
+Los últimos 30 días	Ostatnie 30 dni
+Los últimos 7 días	Ostatnie 7 dni
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Zmiany są rejestrowane. W pliku XLSX zobaczy je tylko RustyCalc, w pliku ODS także LibreOffice
+Todas las fechas	Wszystkie daty
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Usunięte komórki wróciły wraz z formatami i formułami; obiektów, komentarzy, reguł poprawności i formatów warunkowych, które miały, nie ma w rejestrze
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Zmiany nie są już rejestrowane. Zarejestrowane pozostają w skoroszycie, dopóki ich nie zaakceptujesz lub nie odrzucisz
+columna {}	kolumna {}
+columnas {}	kolumny {}
+en algo que ya no está	w czymś, czego już nie ma
+fila {}	wiersz {}
+filas {}	wiersze {}
+hoja {}	arkusz {}
+{} antes de {}	{} przed {}
+{} cambios siguen sin rechazar: {}	Zmiany nadal nieodrzucone: {}. {}
+{} filas	Wiersze: {}
+{} (ya no se puede rechazar)	{} (nie można już odrzucić)
+Cambios registrados, con su autor y lo que había antes: {}	Zarejestrowane zmiany, z autorem i poprzednią zawartością: {}
 Diapositivas sin título	Slajdy bez tytułu
 Orden de lectura distinto	Inna kolejność czytania
 ese texto ya no está	tego tekstu już nie ma
@@ -4756,6 +4781,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Nie będz
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Wersje przechowują tylko pliki OpenDocument: najpierw zapisz ten jako .odt, .ods, .odp lub .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Pokazano tylko pierwsze {}; pozostałe są nadal w pliku
 ¿Borrar la versión del {}?	Usunąć wersję z {}?
+Comentario del cambio	Komentarz do zmiany
+Comentario del cambio…	Komentarz do zmiany…
 Plegar la sección	Zwiń sekcję
 Desplegar la sección	Rozwiń sekcję
 Plegar todas las secciones	Zwiń wszystkie sekcje
@@ -4770,5 +4797,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	T
 En un DOCX solo la pide este programa.	W pliku DOCX pyta o nie tylko ten program.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	plik DOCX nie ma miejsca na hasło chronionej sekcji: pyta o nie tylko ten program
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	hasło arkusza lub struktury skoroszytu jest rodzaju, którego Excel nie rozumie: tam ochronę można zdjąć bez niego
+Quitarlos del libro	Usuń je ze skoroszytu
+Solo los {} con más cambios	Tylko {} z największą liczbą zmian
+Ya no queda en el libro nada de los cambios decididos antes	W skoroszycie nie ma już nic ze zmian rozstrzygniętych wcześniej
+{} más, ya decididos en otro programa	Jeszcze {}, już rozstrzygnięte w innym programie
 hay algo en el documento que no se puede guardar	w dokumencie jest coś, czego nie można zapisać
 Guardando…	Zapisywanie…
+Guardar sin el registro	Zapisz bez rejestru
+Copia de recuperación: {}	Kopia odzyskiwania: {}

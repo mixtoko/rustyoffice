@@ -1446,7 +1446,7 @@ Abajo en el centro	Embaixo no centro
 Alrededor de	Ao redor de
 Se ven al imprimir las notas y los documentos para el público.	Aparecem ao imprimir as anotações e os folhetos para o público.
 Notas y documentos	Anotações e folhetos
-El orden nuevo no queda en el registro de cambios.	A nova ordem não fica no registro de alterações.
+Este cambio no queda registrado: no se podrá rechazar	Esta alteração não fica registrada: não poderá ser rejeitada
 está vacía	está vazia
 no está vacía	não está vazia
 Cifras enteras como mínimo	Mínimo de dígitos inteiros
@@ -1552,3 +1552,5 @@ un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la 
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	a senha de uma planilha ou da estrutura da pasta de trabalho é de um tipo que o Excel não entende: nele a proteção é removida sem ela
 hay algo en el documento que no se puede guardar	há algo no documento que não pode ser salvo
 Guardando…	Salvando…
+Guardar sin el registro	Salvar sem o registro
+Copia de recuperación: {}	Cópia de recuperação: {}

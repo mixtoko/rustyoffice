@@ -171,6 +171,7 @@ impl Editor {
         if h.arrays.iter().any(|a| crate::areas::intersect(a.range, t.range).is_some()) {
             return Err("Ahí ya hay una fórmula matricial u otras operaciones múltiples".into());
         }
+        self.not_recording(l)?;
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.data_tables.push(t);

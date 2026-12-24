@@ -77,6 +77,9 @@ impl App {
         let p = self.tabs.get_mut(self.current)?;
         let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return None };
         let (before, version) = (v.names(), e.version());
+        if v.workbook.is_recording() && !e.is_signed() {
+            e.sign_as(&crate::settings::user_name());
+        }
         let r = f(e, v);
         // Whatever it takes, it is undone at once.
         e.join_since(version);

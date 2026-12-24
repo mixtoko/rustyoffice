@@ -586,7 +586,10 @@ impl App {
     pub(super) fn password_failure_dismissed(&mut self, id: u64) {
         self.password.failed.take_if(|f| f.0 == id);
     }
-    fn save_again(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+    pub(super) fn has_failed_password(&self, id: u64) -> bool {
+        self.password.failed.as_ref().is_some_and(|f| f.0 == id)
+    }
+    pub(super) fn save_again(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
         match self.password.failed.take_if(|f| f.0 == id).map(|f| f.1) {
             Some(Failed::With(what)) => {
                 self.save_pending(id, path, what);
@@ -674,7 +677,7 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::ui) mod tests {
     use super::super::tests::Bench;
     use super::*;
     use encryption::{odf as eodf, office};
@@ -864,7 +867,7 @@ mod tests {
     }
 
     /// The password typed twice, and Save.
-    fn choose_password(b: &mut Bench, s: &str) {
+    pub(in crate::ui) fn choose_password(b: &mut Bench, s: &str) {
         assert!(b.app.dialog.is_some());
         type_in(b, s);
         b.app.key(Key::Tab, Mods::default(), None);

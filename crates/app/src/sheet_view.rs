@@ -58,6 +58,7 @@ pub struct SheetView {
     pub only: Option<Only>,
     /// Texts, numbers and formulas each in a colour of its own.
     pub colors: bool,
+    pub changes: changes::Seen,
     pub which: usize,
     area: Rect,
     e: f32,
@@ -115,6 +116,7 @@ pub struct SheetView {
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
+pub mod changes;
 mod as_object;
 pub mod pages;
 pub mod picked;
@@ -202,7 +204,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -892,6 +894,7 @@ impl SheetView {
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
             o.push(Command::Polygon { points: vec![(x - k, y), (x, y), (x, y + k)], color: 0xE02B20 });
         }
+        self.paint_changes(h, &vis, &changes::Pane { rows: vf, cols: vc, bbox: &bbox, x: &xd, y: &yd, edges: [x0, y0, x1, y1], px, z }, o);
         for (tag, g) in filters(h).filter(|(_, g)| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
             for c in g.range.c0.max(vis.c0)..=g.range.c1.min(vis.c1) {
                 let b = bbox(&in_merge(g.range.f0, c).unwrap_or(Range::single(g.range.f0, c)));
@@ -1429,10 +1432,10 @@ impl SheetView {
         }
     }
     pub fn comment_at(&self, x: f32, y: f32) -> Option<String> {
-        let h = self.sheet().filter(|h| !h.comments.is_empty())?;
+        let h = self.sheet().filter(|h| !h.comments.is_empty() || self.workbook.changes.is_some())?;
         let (Some(f), Some(c)) = self.place(x, y)? else { return None };
         let p = h.merged_at(f, c).map_or((f, c), |r| (r.f0, r.c0));
-        h.comments.get(&p).cloned()
+        self.with_changes(h.comments.get(&p).cloned(), p.0, p.1)
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
         if !inside(self.area, x, y) {

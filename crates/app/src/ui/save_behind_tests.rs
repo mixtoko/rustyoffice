@@ -340,7 +340,7 @@ fn copies_of_one_moment() {
         store.borrow_mut().hold(wait);
         change(&mut b, 1);
         let c = t.join(&format!("one.{ext}"));
-        std::fs::write(&c, b.app.tabs[0].later(For::Copy).unwrap()().unwrap()).unwrap();
+        std::fs::write(&c, b.app.tabs[0].later(For::Copy).unwrap()().unwrap().0).unwrap();
         let tick = |b: &mut Bench| {
             b.app.common.recovery.activity = None;
             b.app.recovery_tick();

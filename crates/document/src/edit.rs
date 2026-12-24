@@ -44,7 +44,7 @@ mod clipboard;
 mod excerpt;
 pub use excerpt::Excerpt;
 pub use changes::now;
-pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
+pub use change_list::{ChangeKind, ChangeOf, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
 pub(crate) use doc_styles::shown_style;
@@ -85,6 +85,7 @@ mod frames;
 mod find_format;
 mod cell_block;
 mod tracked_blocks;
+mod table_changes;
 mod whole_text;
 #[cfg(test)]
 mod tracked_tests;
@@ -246,6 +247,8 @@ pub struct Editor {
     pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
     next_rev: u64,
+    /// Something has been done that the tracked changes do not say, though they are on.
+    pub unrecorded: bool,
     /// The last change did not need the whole document read again.
     #[cfg(test)]
     pub(crate) reread_alone: bool,
@@ -1228,6 +1231,7 @@ impl Editor {
             new_format: Default::default(),
             within: None,
             next_rev: 0,
+            unrecorded: false,
             pre,
             images: Default::default(),
             apart: Default::default(),
@@ -4228,6 +4232,7 @@ impl Editor {
             new_format: _,
             within: _,
             next_rev: _,
+            unrecorded: _,
             #[cfg(test)]
                 reread_alone: _,
             #[cfg(test)]
