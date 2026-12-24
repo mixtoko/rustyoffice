@@ -162,14 +162,7 @@ impl Editor {
         let Some(t) = v.text.take().filter(|t| t.body != 0) else { return Ok(false) };
         match t.frame.fit {
             Fit::Grow if v.rotation == 0. && t.height > 1. => {
-                let mut b = v.bbox;
-                // In shapes that are not a rectangle the text has only a part of the height.
-                let h = t.height + (b[3] - t.bbox[3]).max(0.);
-                if (h - b[3]).abs() < 0.5 {
-                    return Ok(false);
-                }
-                b[1] += (b[3] - h) * [0., 0.5, 1.][t.frame.anchor as usize % 3];
-                b[3] = h;
+                let Some(b) = t.grown(v.bbox) else { return Ok(false) };
                 let x = self.touch(i)?;
                 let pa = prefix(&mut x.0.root, A, "a");
                 let mut s = Self::shape_mut(&mut x.0, id)?.clone();
@@ -304,6 +297,23 @@ mod tests {
         e.delete_text(0, id, t.body, BodyPos { p: 0, i: 3 }, end).unwrap();
         assert!(e.refit(0, id, &mut f).unwrap());
         assert_eq!(text(&mut e, &mut f, id).scale, 1.);
+    }
+    /// Turned text grows across: it was the height that changed, and its words were broken.
+    #[test]
+    fn a_box_of_turned_text_grows_in_width() {
+        for (way, side) in [(Way::Down, 1.), (Way::Up, 0.)] {
+            let (mut e, mut f) = (Editor::blank(), Fonts::default());
+            let id = e.insert_text_box(0, [100., 100., 40., 150.]).unwrap();
+            let was = text(&mut e, &mut f, id);
+            e.set_text_frame(0, &[id], FrameChange::between(&was.frame, &TextFrame { way, ..was.frame })).unwrap();
+            e.write(0, id, was.body, BodyPos::default(), BodyPos::default(), "uno\ndos\ntres\ncuatro", &[]).unwrap();
+            assert!(e.refit(0, id, &mut f).unwrap());
+            assert!(!e.refit(0, id, &mut f).unwrap(), "it already fits");
+            let b = e.draw(0, &mut f).unwrap().1.iter().find(|s| s.id == id).unwrap().bbox;
+            assert!(b[2] > 80. && (b[1], b[3]) == (100., 150.), "{b:?}");
+            // The first line stays where it was.
+            assert!((b[0] + b[2] * side - 100. - 40. * side).abs() < 0.1, "{b:?}");
+        }
     }
     #[test]
     fn what_should_fit_and_does_not_say_how_is_drawn_smaller() {

@@ -67,6 +67,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.scale = super::extras::read_scale(&pres.node);
     l.p.font_lines = super::extras::read_lines(&pres.node);
+    l.p.from_odf = super::extras::was_odf(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
     super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
@@ -122,9 +123,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     // The one a presentation without slides or with damaged ones would get is made below.
     let some = !l.p.masters.is_empty();
     // With only a title slide, the next one has to be of another layout: it goes too, as LibreOffice
-    // does with all of them. A presentation that was an ODP already has several masters.
+    // does with all of them. One that was an ODP is not given what nobody asked for.
     let content = |l: &mut Reader, d: &str| l.part(d).is_some_and(|p| p.node.attr("type") == Some("obj"));
-    let lacks = all.len() == 1 && !layouts.iter().any(|d| content(&mut l, d));
+    let lacks = !l.p.from_odf && all.len() == 1 && !layouts.iter().any(|d| content(&mut l, d));
     for m in all.into_iter().filter(|_| some) {
         if masters.contains(&m) && !lacks {
             continue;
@@ -463,13 +464,13 @@ impl<'z, 'b> Reader<'z, 'b> {
         self.part(layout)?.rels.values().find(|r| r.kind == "slideMaster").map(|r| r.target.clone())
     }
     /// Each ODP master is called as its master in the file, or as its layout when several of
-    /// the same master are used; never two the same.
+    /// the same master are used; never two the same. In one that was an ODP, the first keeps its name.
     fn name_masters(&mut self, layouts: &[String], masters: &[String]) {
         let mut used: Vec<String> = vec![];
         for (k, (layout, master)) in layouts.iter().zip(masters).enumerate() {
             let mut name = |d: &str| self.part(d).and_then(|p| p.node.child("cSld")?.attr("name").map(|n| n.trim().to_string())).filter(|n| !n.is_empty());
             let (m, l) = (name(master), name(layout));
-            let alone = masters.iter().filter(|x| *x == master).count() == 1;
+            let alone = masters.iter().filter(|x| *x == master).count() == 1 || self.p.from_odf && !masters[..k].contains(master);
             let base = match (m, l) {
                 (Some(m), None) => m,
                 (Some(m), _) if alone => m,

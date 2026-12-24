@@ -154,6 +154,21 @@ pub struct TextView {
     pub upright: bool,
 }
 impl TextView {
+    /// The box of its shape once it is as big as the text, if it is not already: as tall, or as wide if
+    /// the text is turned. The side where the text begins stays.
+    pub fn grown(&self, mut b: [f32; 4]) -> Option<[f32; 4]> {
+        let (k, turned) = if matches!(self.frame.way, Way::Down | Way::Up) { (0, true) } else { (1, false) };
+        // In shapes that are not a rectangle the text has only a part of them.
+        let v = self.height + (b[k + 2] - self.bbox[k + 2]).max(0.);
+        if (v - b[k + 2]).abs() < 0.5 {
+            return None;
+        }
+        let from = [0., 0.5, 1.][self.frame.anchor as usize % 3];
+        // Turned to the right, the first line is the one on the right.
+        b[k] += (b[k + 2] - v) * if turned && self.frame.way == Way::Down { 1. - from } else { from };
+        b[k + 2] = v;
+        Some(b)
+    }
     /// The line the cursor is seen in at a place of the text: where one ends and the next begins,
     /// that is the next.
     fn line_at(&self, para: usize, i: usize) -> Option<usize> {
@@ -1074,7 +1089,7 @@ impl Slide<'_, '_> {
         let mut stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let measured = stroke.zip(measure::of(s)).map(|(t, look)| {
             let ends = [(g.fh, g.fv), (!g.fh, !g.fv)].map(|(x, y)| (g.x + if x { g.w } else { 0. }, g.y + if y { g.h } else { 0. }));
-            let (line, around) = measure::lay_out(ends[0], ends[1], t.thickness, t.color, self.m.layers.scale, &look, self.m.fonts);
+            let (line, around) = measure::lay_out(ends[0], ends[1], g.rotation, t.thickness, t.color, self.m.layers.scale, &look, self.m.fonts);
             if let Some(p) = v.first_mut() {
                 (p.contours, p.curves) = (line, vec![]);
             }

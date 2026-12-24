@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyDraw: the pages added from the menus to an ODG that was opened are blank, instead of having the places of a title and a text.
+- RustyDraw and RustyImpress: the length of a dimension line that is turned is written at once in the direction it has when the file is opened again.
+- **Charts in ODF: the marks of the series and the letters over bars and slices are saved as they are seen.** The automatic marks came back smaller and
+  with other shapes, and white letters over a dark slice came back grey.
+- RustyDraw and RustyImpress: a box of turned text that grows with it does it in width when it is edited. Its height was changed, and its words broken.
 - **Every dialog can be used with the keyboard alone.** Tab reaches the buttons too, Accept and Cancel among them, and goes through pivot tables,
   subtotals, filters, printing, preferences, templates, equations, special characters and the lists of colours, where it is seen what has the keyboard.
 - After closing Find a Command with Esc, the arrows work in the lists of the next dialog.
@@ -24,7 +29,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: in ODP and ODG, a stretched text stays so when its shape loses its background.
 - RustyDraw and RustyImpress: a dimension line is not converted to a curve, which was saved without its length; and the shadow just given to a line that
   has a color for its inside is seen at once, and not only when the file is opened again.
-- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text.
+- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text; and one with only its title
+  slide keeps its master page alone and with its name, unless a slide with contents is added.
 - RustyCalc: after deleting the titles of a filtered list, the first row that is left takes their place and is seen, also if the filter hid it: it stayed
   hidden with the buttons on it, and `SUBTOTAL` counted it.
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
