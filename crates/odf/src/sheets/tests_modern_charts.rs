@@ -154,3 +154,33 @@ fn what_a_chart_is_is_read_once() {
     assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
     assert_eq!(charts(&opened(&x)).len(), MODERN.len() + 450);
 }
+/// Two frames of an ODS with the same object: one of them is changed, and both are saved.
+#[test]
+fn a_shared_chart_is_changed_in_one_frame_only() {
+    let mut q = Package::from_bytes(from_xlsx(&book()).unwrap().bytes).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    let i = c.find("<draw:frame").unwrap();
+    let j = i + c[i..].find("</draw:frame>").unwrap() + "</draw:frame>".len();
+    q.set("content.xml", (c[..j].to_string() + &c[i..j] + &c[j..]).into_bytes());
+    let x = to_xlsx(&q.write().unwrap()).unwrap().bytes;
+    let mut l = opened(&x);
+    let mut e = Editor::from_package(Package::from_bytes(x).unwrap()).unwrap();
+    let was = charts(&l);
+    let two: Vec<usize> = (0..was.len()).filter(|k| was[*k] == was[0]).collect();
+    assert_eq!(two.len(), 2);
+    // One of another family, and one of the same.
+    for kind in [2, CHARTS.len() + 1] {
+        let mut g = was[two[1]].clone();
+        ooxml::chart::preset::set_kind(&mut g, kind);
+        e.set_chart(&mut l, 0, two[1], &g).unwrap();
+        let b = e.bytes(&l).unwrap();
+        for v in [charts(&opened(&b)), charts(&opened(&to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes))] {
+            assert_eq!(v.len(), was.len());
+            assert_eq!(v[two[0]].modern, was[two[0]].modern, "{kind}");
+            assert_eq!(ooxml::chart::preset::kind_of(&v[two[1]]), kind);
+        }
+        e.undo(&mut l, false).unwrap();
+        let v = charts(&opened(&to_xlsx(&from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes).unwrap().bytes));
+        assert_eq!((v.len(), &v[two[0]].modern, &v[two[1]].modern), (was.len(), &was[two[0]].modern, &was[two[1]].modern));
+    }
+}
