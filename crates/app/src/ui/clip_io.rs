@@ -123,7 +123,7 @@ impl App {
     /// Nothing over the document and no field or cell being typed in: a paste goes to the
     /// grid, the slide or the page.
     fn pastes_on_document(&mut self) -> bool {
-        self.nothing_over() && self.focus.is_none() && self.sheet_name.is_none() && !self.is_editing() && self.common_field().is_none()
+        self.nothing_over() && self.focus.is_none() && self.sheet_name.is_none() && !self.is_editing() && !self.writes_in_shape() && self.common_field().is_none()
     }
     /// Pastes what is on the clipboard: the formats the place understands best, else the text.
     /// Whatever another program put there, a bug reading it never ends the program.

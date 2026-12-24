@@ -46,6 +46,8 @@ pub(super) struct CalcState {
     pub arrow: bool,
     /// Several objects copied, and how many times that was done.
     pub several: Option<super::objects::Several>,
+    /// What was copied from the text of a shape.
+    pub text_copy: Option<super::sheet_text::TextCopy>,
     pub copies: u32,
     /// The list of tracked changes, and the last one gone to.
     pub changes: Option<super::calc_changes::Panel>,

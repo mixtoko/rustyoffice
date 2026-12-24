@@ -1,5 +1,6 @@
 //! Mouse and keyboard in the presentation editing view.
-use super::paint::{rotate, cursor_pos};
+use super::paint::rotate;
+use super::text_moves::Around;
 use super::*;
 
 /// The rotation handle, after the eight sizing ones.
@@ -102,25 +103,7 @@ impl SlidesView {
             None => self.cell_at(id, sx, sy).map(|c| &c.text).or(f.text.as_ref()),
         };
         let Some(tv) = tv else { return BodyPos::default() };
-        let (sx, sy) = rotate((sx, sy), f, -f.text_rotation());
-        let far = |h: &presentation::Checkpoint| if sy < h.y { h.y - sy } else if sy > h.y + h.h { sy - h.y - h.h } else { 0. };
-        let Some(m) = tv.checkpoints.iter().min_by(|a, b| far(a).total_cmp(&far(b))) else { return BodyPos::default() };
-        let row: Vec<&presentation::Checkpoint> = tv.checkpoints.iter().filter(|h| h.para == m.para && h.line == m.line).collect();
-        // Past the ends of the line, its start or its end, by the direction of the paragraph.
-        let rtl = tv.paragraphs.get(m.para).is_some_and(|q| q.rtl);
-        let (first, last) = tv.line_ends(m.para, m.line).unwrap_or_default();
-        let side = |end: bool| if end { last } else { first };
-        for (k, h) in row.iter().enumerate() {
-            if sx < h.x + h.shape.width * h.size {
-                let i = match sx <= h.x {
-                    true if k == 0 => side(rtl),
-                    true => if h.shape.rtl { h.end } else { h.begin },
-                    false => h.byte_at(sx - h.x).min(h.end),
-                };
-                return BodyPos { p: h.para, i: i.min(last) };
-            }
-        }
-        BodyPos { p: m.para, i: side(!rtl) }
+        text_moves::pos_at(tv, rotate((sx, sy), f, -f.text_rotation()))
     }
     /// Starts typing in a shape.
     pub(in crate::ui) fn write_to(&mut self, id: u32, pos: Option<BodyPos>, end: BodyPos) {
@@ -198,50 +181,6 @@ pub(super) fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -
     let (a, b) = (x0.min(x1), y0.min(y1));
     [a, b, (x1 - x0).abs().max(1.), (y1 - y0).abs().max(if h <= 0. { 0. } else { 1. })]
 }
-/// The word at a place of a text.
-pub(super) fn word_at(s: &str, i: usize) -> (usize, usize) {
-    let i = presentation::edit::whole(s, i);
-    let next = s.get(i..).and_then(|r| r.chars().next()).map_or(0, |c| c.len_utf8());
-    let a = neighbor(s, (i + next).min(s.len()), -1, true);
-    let b = neighbor(s, i, 1, true);
-    (a, s[..b].trim_end().len().max(a))
-}
-/// Neighbouring letter in a text, or the start or end of the word. Always between two letters,
-/// also from inside one.
-fn neighbor(t: &str, i: usize, d: i32, word: bool) -> usize {
-    let letter = |c: char| c.is_alphanumeric() || c == '_';
-    let i = presentation::edit::whole(t, i);
-    if d < 0 {
-        let mut v = t[..i].char_indices().rev().peekable();
-        let Some((mut p, _)) = v.next() else { return 0 };
-        if word {
-            let mut inside = t[p..].starts_with(letter);
-            for (q, c) in v {
-                if inside && !letter(c) {
-                    break;
-                }
-                inside |= letter(c);
-                p = q;
-            }
-        }
-        p
-    } else {
-        let mut v = t[i..].char_indices().map(|(p, c)| (p + i, c));
-        let Some((p, c)) = v.next() else { return t.len() };
-        if !word {
-            return p + c.len_utf8();
-        }
-        let mut outside = !letter(c);
-        for (q, c) in v {
-            if outside && letter(c) {
-                return q;
-            }
-            outside |= !letter(c);
-        }
-        t.len()
-    }
-}
-
 impl App {
     pub(super) fn slides_view(&mut self) -> Option<(&mut SlidesView, &mut Fonts)> {
         let f = &mut self.fonts;
@@ -336,7 +275,7 @@ impl App {
                     x.x = None;
                     match para {
                         Some(s) if times == 2 => {
-                            let (a, b) = word_at(&s, pos.i);
+                            let (a, b) = text_moves::word_at(&s, pos.i);
                             (x.anchor, x.cur) = (BodyPos { p: pos.p, i: a }, BodyPos { p: pos.p, i: b });
                         }
                         Some(s) => (x.anchor, x.cur) = (BodyPos { p: pos.p, i: 0 }, BodyPos { p: pos.p, i: s.len() }),
@@ -844,85 +783,18 @@ impl App {
         }
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
         v.extra.cells = None;
-        let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End);
-        if moves {
+        if matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End) {
+            let tv = v.current_text_view().cloned().unwrap_or_default();
             let Some(e) = v.editor.as_mut() else { return false };
             e.close_group();
             let long = e.long(i, t.body);
-            let tv = v.current_text_view().cloned().unwrap_or_default();
-            let c = t.cur;
-            // In right-to-left text the arrows still go where they point.
-            let rtl = tv.checkpoints.iter().find(|h| h.para == c.p && h.begin <= c.i && c.i <= h.end).is_some_and(|h| h.shape.rtl);
-            let k = match k {
-                Key::Left if rtl => Key::Right,
-                Key::Right if rtl => Key::Left,
-                k => k,
-            };
-            let fresh = match k {
-                Key::Left | Key::Right if a != b && !m.shift => {
-                    if k == Key::Left {
-                        a
-                    } else {
-                        b
-                    }
-                }
-                Key::Left if c.i > 0 => {
-                    let s = v.editor.as_mut().map(|e| e.logical(i, t.body, c.p)).unwrap_or_default();
-                    BodyPos { p: c.p, i: neighbor(&s, c.i, -1, m.ctrl) }
-                }
-                Key::Left if c.p > 0 => BodyPos { p: c.p - 1, i: long.get(c.p - 1).copied().unwrap_or(0) },
-                Key::Right if c.i < long.get(c.p).copied().unwrap_or(0) => {
-                    let s = v.editor.as_mut().map(|e| e.logical(i, t.body, c.p)).unwrap_or_default();
-                    BodyPos { p: c.p, i: neighbor(&s, c.i, 1, m.ctrl) }
-                }
-                Key::Right if c.p + 1 < long.len() => BodyPos { p: c.p + 1, i: 0 },
-                Key::Home | Key::End if m.ctrl => {
-                    if k == Key::Home {
-                        BodyPos::default()
-                    } else {
-                        BodyPos { p: long.len().saturating_sub(1), i: long.last().copied().unwrap_or(0) }
-                    }
-                }
-                Key::Home | Key::End => {
-                    let ends = tv.line_around(c.p, c.i);
-                    BodyPos { p: c.p, i: ends.map_or(c.i, |(a, b)| if k == Key::Home { a } else { b }) }
-                }
-                Key::Up | Key::Down => {
-                    let Some((x, y, h)) = cursor_pos(&tv, c) else { return true };
-                    let xd = t.x.unwrap_or(x);
-                    let ty = if k == Key::Up { y - h * 0.5 } else { y + h * 1.5 };
-                    let inside = tv.checkpoints.iter().any(|q| ty >= q.y && ty <= q.y + q.h);
-                    let p = if inside {
-                        // In points of the unrotated shape.
-                        let f = v.shape(t.shape).cloned();
-                        let q = match &f {
-                            Some(f) => rotate((xd, ty), f, f.text_rotation()),
-                            None => (xd, ty),
-                        };
-                        v.pos_at(t.shape, q.0, q.1)
-                    } else if k == Key::Up {
-                        BodyPos::default()
-                    } else {
-                        BodyPos { p: long.len().saturating_sub(1), i: long.last().copied().unwrap_or(0) }
-                    };
-                    if let Some(x) = &mut v.text {
-                        x.cur = p;
-                        if !m.shift {
-                            x.anchor = p;
-                        }
-                        x.x = Some(xd);
-                        x.pending.clear();
-                    }
-                    return true;
-                }
-                _ => c,
-            };
-            if let Some(x) = &mut v.text {
-                x.cur = fresh;
+            let moved = Around { tv: &tv, long: &long, says: &mut |p| e.logical(i, t.body, p) }.moved(k, m, t.cur, t.anchor, t.x);
+            if let (Some((to, column)), Some(x)) = (moved, &mut v.text) {
+                x.cur = to;
                 if !m.shift {
-                    x.anchor = fresh;
+                    x.anchor = to;
                 }
-                x.x = None;
+                x.x = column;
                 x.pending.clear();
             }
             return true;
@@ -934,28 +806,11 @@ impl App {
                 self.drop_empty_box();
             }
             Key::Backspace | Key::Delete => {
-                let (d, h) = if a != b {
-                    (a, b)
-                } else {
-                    let e = v.editor.as_mut().expect("editor");
-                    let long = e.long(i, t.body);
-                    let s = e.logical(i, t.body, a.p);
-                    if k == Key::Backspace {
-                        if a.i > 0 {
-                            (BodyPos { p: a.p, i: neighbor(&s, a.i, -1, m.ctrl) }, a)
-                        } else if a.p > 0 {
-                            (BodyPos { p: a.p - 1, i: long.get(a.p - 1).copied().unwrap_or(0) }, a)
-                        } else {
-                            return true;
-                        }
-                    } else if a.i < s.len() {
-                        (a, BodyPos { p: a.p, i: neighbor(&s, a.i, 1, m.ctrl) })
-                    } else if a.p + 1 < long.len() {
-                        (a, BodyPos { p: a.p + 1, i: 0 })
-                    } else {
-                        return true;
-                    }
-                };
+                let tv = v.current_text_view().cloned().unwrap_or_default();
+                let e = v.editor.as_mut().expect("editor");
+                let long = e.long(i, t.body);
+                let erased = Around { tv: &tv, long: &long, says: &mut |p| e.logical(i, t.body, p) }.erased(k == Key::Backspace, m.ctrl, t.cur, t.anchor);
+                let Some((d, h)) = erased else { return true };
                 self.in_text(|e, i, t| e.delete_text(i, t.shape, t.body, d, h));
             }
             Key::Enter if m.shift => self.in_text(|e, i, t| {

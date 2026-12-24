@@ -94,9 +94,13 @@ fn typed_cell(p: &Tab) -> Option<&super::sheet::CellEdit> {
     let h = v.workbook.sheets.get(c.sheet)?;
     (super::arrays::edited(&v.workbook, h, c.pos.0, c.pos.1) != c.field.text).then_some(c)
 }
+/// The text being written in a shape of a sheet, if it is another.
+fn written_shape(p: &Tab) -> Option<&crate::sheet_view::writing::Writing> {
+    if let View::Sheet(v) = &p.view { v.writing.as_deref().filter(|w| w.changed()) } else { None }
+}
 /// A text of the document is open: a cell, a text box or the notes of a slide.
 fn is_typing(p: &Tab) -> bool {
-    p.cell.is_some() || matches!(&p.view, View::Slides(v) if v.text.is_some() || v.notes_field.is_some())
+    p.is_open() || matches!(&p.view, View::Slides(v) if v.text.is_some() || v.notes_field.is_some())
 }
 /// The workbook of a copy with the cell that was being typed: what is not valid as a formula yet
 /// goes as text. It is read again, away from the interface; as it was, and the text back, if it is
@@ -168,7 +172,7 @@ fn when_text(s: u64) -> String {
 impl App {
     /// What would be lost now.
     fn would_be_lost(&self, p: &Tab) -> bool {
-        p.is_modified() || typed_cell(p).is_some() || self.unaccepted(p.id).is_some()
+        p.is_modified() || typed_cell(p).is_some() || written_shape(p).is_some() || self.unaccepted(p.id).is_some()
     }
     /// Turns on recovery copies and looks for those of a session that ended badly.
     pub fn start_recovery(&mut self) {
@@ -209,11 +213,11 @@ impl App {
     /// Which copy a tab needs: that of its version, or that of what is being typed over it.
     fn copy_version(&self, p: &Tab) -> Option<u64> {
         let v = version(p)?;
-        let (cell, dialog) = (typed_cell(p), self.unaccepted(p.id));
-        if cell.is_some() || dialog.is_some() {
+        let (cell, dialog, shape) = (typed_cell(p), self.unaccepted(p.id), written_shape(p));
+        if cell.is_some() || dialog.is_some() || shape.is_some() {
             use std::hash::{DefaultHasher, Hash, Hasher};
             let h = &mut DefaultHasher::new();
-            (v, cell.map(|c| (c.sheet, c.pos, &c.field.text)), dialog).hash(h);
+            (v, cell.map(|c| (c.sheet, c.pos, &c.field.text)), dialog, shape.map(|w| (w.sheet, w.object, w.said()))).hash(h);
             return Some(h.finish() | TYPING);
         }
         let waits = is_typing(p) && !p.path.as_os_str().is_empty() && self.autosaves();

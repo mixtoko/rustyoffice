@@ -164,7 +164,10 @@ impl App {
             return true;
         }
         self.choose_items(vec![item]);
-        if self.on_shape() {
+        if self.enter_shape_text(Some((x, y))) {
+            // What is dragged from here is chosen in the text.
+            self.dnd = Drag::ShapeText;
+        } else if self.on_shape() {
             self.edit_shape();
         } else if self.chosen_slicer().is_some() {
             self.open_slicer_settings();
@@ -289,6 +292,9 @@ impl App {
     }
     /// The cursor over an object or a handle.
     pub(super) fn objects_cursor(v: &crate::sheet_view::SheetView, x: f32, y: f32) -> Option<Cursor> {
+        if v.over_writing(x, y) {
+            return Some(Cursor::Text);
+        }
         v.grip_at(x, y).map(|g| grip_cursor(g, v.lean())).or_else(|| v.object_at(x, y).map(|_| Cursor::Arrow))
     }
 

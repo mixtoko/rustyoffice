@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: the same over the cells of a sheet**: a double click, Enter, F2 or typing with a shape or a text box chosen put the cursor in its text, with
+  selection, copy and paste with its look, undo, autocorrection and the format of the bar for what is chosen, also in groups and in turned shapes. It goes to
+  the sheet as one step when it is left, as a cell does. Lines and bent WordArt keep the dialog.
 - **Old and common shortcuts that did nothing**: Shift+Del, Ctrl+Ins and Shift+Ins cut, copy and paste, Ctrl+F4 closes and Alt+Backspace undoes, also in
   text fields, and so do the keys that some keyboards have for them. Ctrl+Shift+F repeats the last search with its box closed.
 - RustyWriter shortcuts, as in LibreOffice: F8 selects with the arrows, F3 puts the AutoText whose name was typed, Alt+PgUp and Alt+PgDn go to

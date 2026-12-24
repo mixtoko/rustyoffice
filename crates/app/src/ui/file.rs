@@ -800,7 +800,7 @@ impl App {
     /// Closes a tab once what was being written in a dialog over it does not matter.
     pub(super) fn close_unprinted(&mut self, i: usize) {
         // A half-typed cell that is not valid stays in view so it can be fixed.
-        if self.tabs.get(i).is_some_and(|p| p.cell.is_some()) {
+        if self.tabs.get(i).is_some_and(|p| p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return;
@@ -823,7 +823,7 @@ impl App {
     }
     /// Anything to ask about before quitting.
     pub fn unsaved(&self) -> bool {
-        self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified() || self.unaccepted(p.id).is_some())
+        self.any_printing() || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some())
     }
     /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
@@ -966,6 +966,10 @@ impl Tab {
         let r = d.join(crate::formats::to_ooxml(&suggestion(self).0.replace('/', "-")));
         std::fs::write(&r, b).map_err(|e| e.to_string())?;
         Ok(r)
+    }
+    /// A cell or the text of a shape is being written: it goes to the workbook when it is left.
+    pub(super) fn is_open(&self) -> bool {
+        self.cell.is_some() || matches!(&self.view, View::Sheet(v) if v.is_writing())
     }
     pub(super) fn is_modified(&self) -> bool {
         self.props.as_ref().is_some_and(|x| x.1)

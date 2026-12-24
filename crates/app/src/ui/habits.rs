@@ -109,12 +109,12 @@ impl App {
     }
     /// The modifiers a click has with F8.
     pub(super) fn extended_click(&self, x: f32, y: f32, m: Mods) -> Mods {
-        let on = self.extends() && !m.ctrl && !m.alt && inside(self.content, x, y) && self.area(x, y).is_none() && !self.is_editing();
+        let on = self.extends() && !m.ctrl && !m.alt && inside(self.content, x, y) && self.area(x, y).is_none() && !self.is_editing() && !self.writes_in_shape();
         Mods { shift: m.shift || on, ..m }
     }
     /// The same for a key; what is not a move ends it. `Err` if the key was only for that.
     pub(super) fn extended_key(&mut self, k: Key, m: Mods) -> Result<Mods, ()> {
-        if self.habits.extend.is_none() || self.focus.is_some() || self.is_editing() || self.modal() || self.layout_dialog_open() {
+        if self.habits.extend.is_none() || self.focus.is_some() || self.is_editing() || self.writes_in_shape() || self.modal() || self.layout_dialog_open() {
             return Ok(m);
         }
         if moves(k) && !m.alt && self.extends() {
@@ -171,6 +171,10 @@ impl App {
         }
     }
     pub(super) fn habit(&mut self, h: Habit) -> Option<WindowCommand> {
+        // They are for the cells: the text of a shape is left first.
+        if !matches!(h, Habit::FieldKey(_)) && !self.leave_shape_text() {
+            return None;
+        }
         match h {
             Habit::Extend => {
                 let id = self.tabs.get(self.current).map(|p| p.id);

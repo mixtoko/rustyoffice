@@ -60,6 +60,9 @@ impl App {
         if let Some(v) = self.slides() {
             return v.text_selected();
         }
+        if self.writes_in_shape() {
+            return self.written_selection().is_some();
+        }
         self.writer().is_some_and(|v| v.has_selection())
     }
     /// The selected text, only when another program asks for it.
@@ -68,6 +71,8 @@ impl App {
             self.field(c)?.selected().to_string()
         } else if let Some(v) = self.slides() {
             v.selected_text()?
+        } else if self.writes_in_shape() {
+            self.written_selection()?
         } else {
             self.writer()?.copy()
         };
