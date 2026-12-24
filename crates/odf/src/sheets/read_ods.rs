@@ -577,7 +577,8 @@ struct Floating {
     h: f64,
     /// Cell where it ends, if it resizes with the cells, and the position inside it.
     end: Option<(u32, u32, f64, f64)>,
-    /// How much it is turned, in degrees, and whether the file said where it ends.
+    /// How much it is turned, in degrees, and whether the file said where it ends. A line that did
+    /// has it too, with no turn.
     turn: Option<(f64, bool)>,
     /// A picture turned over, before turning it.
     flip: (bool, bool),
@@ -2705,6 +2706,7 @@ impl Ods {
         let Some(r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");
         };
+        let sized = m.attr("end-cell-address").is_some();
         // A turned shape or a line ends where its box says, not in the cell of the file.
         let end = m.attr("end-cell-address").filter(|_| cell.is_some() && m.attr("x").is_some() && m.attr("transform").is_none()).and_then(|d| formulas::read_ref_odf(d).ok());
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.).max(0.);
@@ -2717,7 +2719,7 @@ impl Ods {
             w: r.size.0,
             h: r.size.1,
             end,
-            turn: (r.turn != 0.).then(|| (r.turn, m.attr("end-cell-address").is_some())),
+            turn: (r.turn != 0. || sized && (m.is("line") || m.is("connector"))).then_some((r.turn, sized)),
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen: Default::default(),
