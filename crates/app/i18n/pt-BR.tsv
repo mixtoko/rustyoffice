@@ -1699,3 +1699,5 @@ Presentación que se abre en pantalla completa	Apresentação que abre em tela c
 Guardado como {}: aquí no se escriben archivos .{}	Salvo como {}: aqui não se gravam arquivos .{}
 Si lo reemplazas, se pierde lo que tiene.	Se você o substituir, o conteúdo dele será perdido.
 Ya hay un archivo «{}»	Já existe um arquivo “{}”
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as planilhas de macros do Excel 4 não são deste formato, e o Excel pode não abrir o arquivo: salve-o como .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	as planilhas de macros do Excel 4 são salvas como planilhas normais

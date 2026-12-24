@@ -5066,3 +5066,6 @@ Modificar la plantilla	Vorlage bearbeiten
 Nuevo documento con ella	Neues Dokument daraus
 Que los nuevos empiecen con ella	Neue damit beginnen
 ✓ Los nuevos empiezan con ella	✓ Neue beginnen damit
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel-4-Makroblätter gehören nicht in dieses Format, und Excel öffnet die Datei vielleicht nicht: als .xlsm speichern
+las hojas de macros de Excel 4 se guardan como hojas normales	Excel-4-Makroblätter werden als normale Blätter gespeichert
+Ajustar al papel	An Papier anpassen
