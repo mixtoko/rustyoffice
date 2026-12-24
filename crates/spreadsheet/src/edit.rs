@@ -876,7 +876,7 @@ impl Editor {
             return txt(r);
         }
         if t.starts_with('=') && t.len() > 1 {
-            let near = l.books.typed(t, &mut |_| Err("No existe ese libro".into()))?;
+            let near = l.typed(t, &mut |_| Err("No existe ese libro".into()))?;
             let x = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
             let x = crate::tables_edit::qualify(l, i, (f, c), x);
             if crate::tables_edit::no_table(l, &x) {
@@ -937,7 +937,8 @@ impl Editor {
         if !t.starts_with(['+', '-']) || l.csv || l.styles.format(l.sheets[i].style(f, c)).is_text() || input::number(t, crate::eval::today(l.f1904), l.f1904).is_some() || input::fraction(t).is_some() {
             return false;
         }
-        let Ok(x) = functions::from_local_with(t, &|n| l.defined(n)) else { return false };
+        let near = l.typed(t, &mut |_| Err(String::new())).ok().flatten();
+        let Ok(x) = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n)) else { return false };
         let v = functions::tokens(&x);
         v.iter().enumerate().all(|(k, x)| match x {
             functions::Token::Ident(n) => n.ends_with('!') || functions::ref_a1(n).is_some() || matches!(n.as_ref(), "TRUE" | "FALSE") || l.defined(n) || v.get(k + 1) == Some(&functions::Token::Op("(".into())),

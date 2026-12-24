@@ -22,6 +22,7 @@ pub mod split;
 pub mod fill;
 pub mod sort_options;
 mod sheet_copy;
+mod sheet_dots;
 mod sheet_span;
 pub mod shape_copy;
 mod sheet_import;
