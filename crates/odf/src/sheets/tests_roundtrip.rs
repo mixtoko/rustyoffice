@@ -559,3 +559,26 @@ fn straight_lines_stay_straight() {
         }
     }
 }
+/// A shape turned here is as turned, and in the same place, in both formats.
+#[test]
+fn a_shape_turned_here() {
+    use super::tests::workbook;
+    use spreadsheet::{shapes::Shape, Workbook};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    for turn in [30., 90., 200., 310.] {
+        let k = e.insert_shape(&mut l, 0, [200., 100., 160., 40.], &Shape::new("rect")).unwrap();
+        e.turn_shape(&mut l, 0, k, turn).unwrap();
+    }
+    let mut b = e.bytes(&l).unwrap();
+    for _ in 0..3 {
+        b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let now = workbook(&b);
+        for (o, turn) in now.sheets[0].objects.iter().zip([30f32, 90., 200., 310.]) {
+            let at = spreadsheet::objects::bbox(&now.sheets[0], &o.anchor);
+            let spreadsheet::Content::Shape(s) = &o.content else { panic!("{:?}", o.content) };
+            assert!((s.rotation - turn).abs() < 0.1 && at.iter().zip([200., 100., 160., 40.]).all(|(a, b)| (a - b).abs() < 1.), "{turn}: {} {at:?}", s.rotation);
+        }
+    }
+}

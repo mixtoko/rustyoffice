@@ -4,24 +4,14 @@ use ooxml::light_sort::LightSort as _;
 use super::*;
 
 impl App {
-    /// Shift and a click on another floating object of the same page: it is also chosen, or no
-    /// longer. `false` if the click is one like any other.
+    /// Shift and a click on another floating object of the same page: it is also chosen. `false` if the click is one like any other.
     pub(super) fn choose_also(&mut self, ov: ObjectView) -> bool {
         let Some(first) = self.refreshed_selection() else { return false };
         if !first.floating || !ov.floating || ov.page_idx != first.page_idx {
             return false;
         }
         let Some(s) = &mut self.writer_layout.object else { return false };
-        if first.id == ov.id {
-            // The next one takes its place.
-            if !s.more.is_empty() {
-                s.ov = s.more.remove(0);
-            }
-        } else if let Some(i) = s.more.iter().position(|o| o.id == ov.id) {
-            s.more.remove(i);
-        } else {
-            s.more.push(ov);
-        }
+        s.more.push(ov);
         true
     }
     /// All that is chosen, the first one before, where it is now.

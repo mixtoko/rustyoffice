@@ -335,11 +335,14 @@ impl Editor {
         })
     }
     /// Places some and says how others follow the cells, in one step.
-    pub fn settle_items(&mut self, l: &mut Workbook, i: usize, to: &[(Item, [f64; 4])], held: &[usize], hold: Option<Hold>) -> R<()> {
+    pub fn settle_items(&mut self, l: &mut Workbook, i: usize, to: &[(Item, [f64; 4])], held: &[usize], hold: Option<Hold>, turn: Option<(usize, f32)>) -> R<()> {
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 if !to.is_empty() {
                     s.place_items(l, i, to)?;
+                }
+                if let Some((k, degrees)) = turn {
+                    s.turn_shape(l, i, k, degrees)?;
                 }
                 hold.map_or(Ok(()), |hold| s.hold_items(l, i, held, hold))
             })

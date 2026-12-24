@@ -374,3 +374,115 @@ fn straight_lines() {
     b.paint();
     assert!(view(&mut b).object_box(0).is_none());
 }
+const ALT: Mods = Mods { alt: true, ..NO };
+
+/// Drags, and presses the keys once it is held.
+fn late(b: &mut Bench, from: (f32, f32), to: (f32, f32), m: Mods) {
+    b.paint();
+    b.app.move_to(from.0, from.1);
+    b.app.press(from.0, from.1, NO, 1);
+    b.app.move_to(to.0, to.1);
+    b.app.modifiers(m);
+    b.paint();
+    b.app.release(to.0, to.1);
+    b.app.modifiers(NO);
+    b.paint();
+}
+#[test]
+fn the_keys_count_while_it_is_dragged() {
+    let mut b = sheet();
+    click(&mut b, O(0), NO);
+    let p = middle(&mut b, O(0));
+    // Straight, with Shift.
+    late(&mut b, p, (p.0 + 40., p.1 + 12.), SHIFT);
+    assert_eq!(boxes(&mut b)[0], [140, 40, 80, 40]);
+    // A corner keeps the proportion; Alt, the centre.
+    let (from, to) = (at(&mut b, 220., 80.), at(&mut b, 260., 85.));
+    late(&mut b, from, to, SHIFT);
+    assert_eq!(boxes(&mut b)[0], [140, 40, 120, 60]);
+    let (from, to) = (at(&mut b, 260., 100.), at(&mut b, 270., 105.));
+    late(&mut b, from, to, ALT);
+    assert_eq!(boxes(&mut b)[0], [130, 35, 140, 70]);
+    // From a side, Shift takes the others along.
+    let (from, to) = (at(&mut b, 270., 70.), at(&mut b, 340., 70.));
+    late(&mut b, from, to, SHIFT);
+    assert_eq!(boxes(&mut b)[0], [130, 18, 210, 105]);
+    // And Ctrl leaves a copy.
+    let p = middle(&mut b, O(1));
+    key(&mut b, Key::Esc, NO);
+    late(&mut b, p, (p.0, p.1 + 150.), CTRL);
+    assert_eq!((names(&mut b).as_str(), b.app.picks()), ("A B C B", vec![O(3)]));
+}
+#[test]
+fn the_one_behind() {
+    let mut b = sheet();
+    b.app.edit(|e, v| e.place_items(&mut v.workbook, 0, &[(O(1), [110., 50., 80., 40.]), (O(2), [120., 60., 80., 40.])]));
+    b.paint();
+    let p = at(&mut b, 150., 70.);
+    drag(&mut b, p, p, NO);
+    for k in [2, 1, 0, 2] {
+        assert_eq!(b.app.picks(), [O(k)]);
+        drag(&mut b, p, p, ALT);
+    }
+}
+#[test]
+fn let_go_with_esc() {
+    let mut b = sheet();
+    let was = boxes(&mut b);
+    click(&mut b, O(0), NO);
+    let p = middle(&mut b, O(0));
+    b.app.press(p.0, p.1, NO, 1);
+    b.app.move_to(p.0 + 60., p.1 + 60.);
+    key(&mut b, Key::Esc, NO);
+    b.app.move_to(p.0 + 80., p.1 + 60.);
+    b.app.release(p.0 + 80., p.1 + 60.);
+    b.paint();
+    assert_eq!((boxes(&mut b), b.app.picks()), (was, vec![O(0)]));
+    assert!(view(&mut b).picked.ghosts.is_empty());
+    key(&mut b, Key::Esc, NO);
+    assert!(b.app.picks().is_empty());
+}
+/// A shape is turned by the handle over it or with a number, and stays so in both formats.
+#[test]
+fn turned() {
+    let mut b = sheet();
+    let turn = |b: &mut Bench, k: usize| match &view(b).sheet().unwrap().objects[k].content {
+        Content::Shape(s) => s.rotation,
+        _ => panic!(),
+    };
+    let was = boxes(&mut b);
+    click(&mut b, O(1), NO);
+    let c = middle(&mut b, O(1));
+    // 40 high, and the handle 20 above.
+    let from = (c.0, c.1 - 40.);
+    let towards = |a: f32| (c.0 + 90. * a.to_radians().sin(), c.1 - 90. * a.to_radians().cos());
+    drag(&mut b, from, towards(50.), NO);
+    assert_eq!(turn(&mut b, 1), 50.);
+    assert_eq!((boxes(&mut b), b.app.picks()), (was.clone(), vec![O(1)]));
+    // The handle has gone with it.
+    let from = (c.0 + 40. * 50f32.to_radians().sin(), c.1 - 40. * 50f32.to_radians().cos());
+    late(&mut b, from, towards(97.), SHIFT);
+    assert_eq!(turn(&mut b, 1), 90.);
+    // It is taken where it is seen.
+    b.app.make(Action::Undo);
+    assert_eq!(turn(&mut b, 1), 50.);
+    b.app.make(Action::Redo);
+    view(&mut b).pick(vec![]);
+    b.paint();
+    drag(&mut b, (c.0, c.1 + 35.), (c.0, c.1 + 35.), NO);
+    assert_eq!(b.app.picks(), [O(1)]);
+    view(&mut b).pick(vec![]);
+    b.paint();
+    assert_eq!(view(&mut b).object_at(c.0 + 35., c.1), None);
+    // With a number, and its place at once.
+    view(&mut b).pick(vec![O(1)]);
+    key(&mut b, Key::F4, NO);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(7), "90");
+    b.app.dialog.as_mut().unwrap().set(7, "-30");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    assert_eq!((turn(&mut b, 1), boxes(&mut b)), (330., was));
+    // Several, or a line, cannot.
+    view(&mut b).pick(vec![O(0), O(1)]);
+    assert!(view(&mut b).turnable().is_none());
+}
