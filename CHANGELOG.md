@@ -13,6 +13,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   of several sheets saved as ODS goes on counting there.
 - RustyCalc: dates before 1900 are seen as dates, as in LibreOffice, and not as `########`.
 - RustyCalc: a cell aligned to fill repeats what it has, and a distributed one wraps its text and spreads it from side to side.
+- **RustyWriter: a list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3
+  instead of 1 and 2.
 - RustyWriter: links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
 - The label of a horizontal line that is anchored above it was two millimetres too low.
 - **ODG and ODP: gradients look as in LibreOffice.** Square and rectangular ones keep their angle, their centre and their

@@ -215,3 +215,39 @@ fn a_style_that_is_twice_is_written_once() {
     let b = from_docx(&docx("", &s.repeat(2), "<w:pStyle w:val=\"Uno\"/>")).unwrap().bytes;
     testdir::package::check("a style twice", &b);
 }
+
+/// The numbers of a list are the ones that were seen, also after levels that have no item: there LibreOffice
+/// counts one where a DOCX can say that it begins.
+#[test]
+fn lists_that_skip_levels_keep_their_numbers() {
+    let level = |i: usize| format!("<w:lvl w:ilvl=\"{i}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%{}.\"/><w:lvlJc w:val=\"left\"/></w:lvl>", i + 1);
+    let num = |id: u32, levels: &[u32]| format!("<w:num w:numId=\"{id}\"><w:abstractNumId w:val=\"0\"/>{}</w:num>", levels.iter().map(|l| format!("<w:lvlOverride w:ilvl=\"{l}\"><w:startOverride w:val=\"1\"/></w:lvlOverride>")).collect::<String>());
+    let nums = format!("<w:numbering {W}><w:abstractNum w:abstractNumId=\"0\">{}</w:abstractNum>{}</w:numbering>", (0..4).map(level).collect::<String>(), [num(1, &[]), num(2, &[0]), num(3, &[0, 1, 2]), num(4, &[0])].concat());
+    // The number of the list and the level of each paragraph, what is seen and how many times it has to be said.
+    let cases: [(&[(u32, u32)], &[&str], usize); 5] = [
+        (&[(2, 1), (2, 0), (2, 0)], &["1.", "1.", "2."], 1),
+        (&[(3, 0), (3, 2), (3, 1), (3, 1), (3, 0), (3, 1)], &["1.", "1.", "1.", "2.", "2.", "1."], 1),
+        (&[(2, 1), (2, 0), (2, 0), (4, 1), (4, 0), (4, 0)], &["1.", "1.", "2.", "1.", "1.", "2."], 2),
+        (&[(1, 1), (1, 0), (1, 0)], &["1.", "2.", "3."], 0),
+        (&[(2, 0), (2, 1), (2, 0), (2, 1)], &["1.", "1.", "2.", "1."], 0),
+    ];
+    for (items, seen, said) in cases {
+        let pp = items.iter().map(|(n, l)| format!("<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>")).collect::<Vec<_>>().join("</w:pPr><w:r><w:t>x</w:t></w:r></w:p><w:p><w:pPr>");
+        let mut q = Package::from_bytes(docx("", &style("Normal", "", ""), &pp)).unwrap();
+        q.set("word/numbering.xml", nums.clone().into_bytes());
+        let mut b = q.write().unwrap();
+        for round in 0..3 {
+            let e = document::edit::Editor::new(b.clone()).unwrap();
+            let mut labels = vec![];
+            document::paragraphs(&e.doc.sections[0].blocks, &mut |p| labels.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+            assert_eq!(labels, seen, "{items:?} {round}");
+            let o = from_docx(&b).unwrap().bytes;
+            let x = String::from_utf8(Package::from_bytes(o.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+            // Back from an ODT, what begins again is a list of its own.
+            if round == 0 {
+                assert_eq!(x.matches("<text:list-item text:start-value=\"1\">").count(), said, "{items:?} {x}");
+            }
+            b = to_docx(&o).unwrap().bytes;
+        }
+    }
+}
