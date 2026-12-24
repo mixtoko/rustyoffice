@@ -331,6 +331,7 @@ fn sane(c: &Command) -> bool {
                     Some(Paint::Image { m, clip, alpha, .. }) => ok(m) && ok(clip) && ok(&[*alpha]),
                     Some(Paint::Linear { a, b, stops }) => ok(&[a.0, a.1, b.0, b.1]) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     Some(Paint::Radial { center, radio, stops }) => ok(&[center.0, center.1, *radio]) && stops.iter().all(|s| ok(&[s.0, s.2])),
+                    Some(Paint::Oval { m, stops }) => ok(m) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     Some(Paint::Rectangular { m, focus, stops }) => ok(m) && ok(focus) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     None | Some(Paint::Solid(..)) => true,
                     // They were set apart before.
@@ -387,7 +388,7 @@ fn figure(g: &mut Figure, page: Area, areas: &[Area], cut_at: &[Area], fonts: &m
     if let Some(mut fill) = g.fill.take() {
         let opaque = match &fill {
             Paint::Solid(_, a) => *a >= 1.,
-            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter().all(|s| s.2 >= 1.),
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Oval { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter().all(|s| s.2 >= 1.),
             Paint::Image { .. } | Paint::Tiled(_) => false,
         };
         let pieces = if filled { cut::fills(&g.contours, cut_at, if opaque { OVERLAP } else { 0. }) } else { vec![g.contours.clone()] };
@@ -431,6 +432,10 @@ fn gradient(fill: &Paint, pieces: &[cut::Contours], page: Area, areas: &[Area]) 
             if l > 0. { ((x - a.0) * dx + (y - a.1) * dy) / l } else { 0. }
         }
         Paint::Radial { center, radio, .. } => (x - center.0).hypot(y - center.1) / radio.max(1e-3),
+        Paint::Oval { m, .. } => {
+            // One for each point: only the pixels of a small picture.
+            render::figure::oval_way(m).map_or(0., |way| way(x, y))
+        }
         // As it is painted: on the way to each side, and nothing towards one the rectangle is at.
         Paint::Rectangular { m, focus: [l, t, r, b], .. } => {
             let det = m[0] * m[3] - m[1] * m[2];
@@ -442,7 +447,7 @@ fn gradient(fill: &Paint, pieces: &[cut::Contours], page: Area, areas: &[Area]) 
         Paint::Solid(..) | Paint::Image { .. } | Paint::Tiled(_) => 0.,
     };
     let stops = fill.stops()?;
-    if stops.is_empty() || matches!(fill, Paint::Rectangular { m, .. } if m[0] * m[3] == m[1] * m[2]) {
+    if stops.is_empty() || matches!(fill, Paint::Oval { m, .. } | Paint::Rectangular { m, .. } if m[0] * m[3] == m[1] * m[2]) {
         return None;
     }
     let im = image::RgbaImage::from_fn(iw, ih, |i, j| {

@@ -151,13 +151,34 @@ impl Editor {
     }
     /// Moves the chosen paragraphs over the one before, or under the one after.
     pub fn move_paragraphs(&mut self, sel: Selection, up: bool) -> R<Selection> {
-        let (parent, a, b) = self.siblings(sel)?;
+        let (parent, mut a, mut b) = self.siblings(sel)?;
         let p = self.root(parent).find(parent).ok_or("no se encuentra el párrafo")?;
         let tracks = self.doc.track_changes;
+        // Those whose end this author has struck out are one with the next.
+        let goes_on = |k: usize| matches!(&p.children[k], Child::E(x) if x.is("p") && resolve::mark_change(x).is_some_and(|m| resolve::deletes(m) && self.is_own(m)));
+        let beside = |k: usize, up: bool| {
+            let is = |j: &usize| matches!(&p.children[*j], Child::E(x) if matches!(x.local(), "p" | "tbl" | "sdt" | "sectPr"));
+            let j = if up { (0..k).rev().find(is) } else { (k + 1..p.children.len()).find(is) };
+            j.filter(|j| matches!(&p.children[*j], Child::E(x) if x.is("p")))
+        };
+        let first = |mut k: usize| {
+            while let Some(j) = beside(k, true).filter(|j| tracks && goes_on(*j)) {
+                k = j;
+            }
+            k
+        };
+        let last_of = |mut k: usize| {
+            while let Some(j) = Some(k).filter(|k| tracks && goes_on(*k)).and_then(|k| beside(k, false)) {
+                k = j;
+            }
+            k
+        };
+        (a, b) = (first(a), last_of(b));
         // It is not moved past what is only there struck out: nothing would be seen.
         let block = |h: &Child| matches!(h, Child::E(x) if matches!(x.local(), "p" | "tbl" | "sdt" | "sectPr") && !(tracks && self.is_gone(x)));
         let other = if up { (0..a).rev().find(|k| block(&p.children[*k])) } else { (b + 1..p.children.len()).find(|k| block(&p.children[*k])) };
         // Already the first or the last one.
+        let other = other.map(|k| if up { first(k) } else { last_of(k) });
         let Some(k) = other.filter(|k| !matches!(&p.children[*k], Child::E(x) if x.is("sectPr"))) else { return Ok(sel) };
         let (from, mid, to) = if up { (k, a, b + 1) } else { (a, b + 1, k + 1) };
         if p.children[from..to].iter().any(ends_section) {
@@ -177,8 +198,10 @@ impl Editor {
         self.step(sel, false, |e| {
             e.pending.all = true;
             if tracks {
-                let (new, ids) = e.copies(&moved, sel.0.p)?;
-                let to = (e.in_copy(sel.0, &ids), e.in_copy(sel.1, &ids));
+                let to = [sel.0, sel.1].map(|s| e.in_line(s, &moved));
+                let (new, ids) = e.copies(&tracked_blocks::joined(moved), sel.0.p)?;
+                let to = to.map(|s| TextPos { p: ids.get(&s.p).copied().unwrap_or(s.p), i: s.i });
+                let to = (to[0], to[1]);
                 // What comes later first, for the places of the other to be the same.
                 if up {
                     e.put_struck(parent, a, b + 1 - a, vec![]);
@@ -215,7 +238,7 @@ impl Editor {
         can_be_sorted(places.iter().filter_map(|k| if let Child::E(x) = &p.children[*k] { Some(x) } else { None }))?;
         let mut v: Vec<(Vec<Key>, Child)> = places
             .iter()
-            .filter_map(|k| if let Child::E(x) = &p.children[*k] { Some((self.logical(x.id), p.children[*k].clone())) } else { None })
+            .filter_map(|k| if let Child::E(x) = &p.children[*k] { Some((self.shown_text(x.id), p.children[*k].clone())) } else { None })
             .map(|(t, h)| (how.keys_of(|n| n.map_or(t.as_str(), |n| t.split(how.between).nth(n).unwrap_or("")).to_string()), h))
             .collect();
         v.light_sort_by(|a, b| how.compare(&a.0, &b.0));

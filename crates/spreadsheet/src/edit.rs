@@ -1743,6 +1743,17 @@ impl Editor {
         self.sync_axes(l);
         Ok(())
     }
+    /// The text of a big sheet, that is not read whole. `None` if it is not one, or cannot be so.
+    fn in_pieces(&mut self, l: &Workbook, i: usize) -> Option<Result<String, ooxml::Error>> {
+        // In the tests, any of them goes this way.
+        const BIG: u64 = if cfg!(test) { 0 } else { 8 << 20 };
+        const SIZE: usize = if cfg!(test) { 3000 } else { 1 << 20 };
+        let p = &self.parts[i];
+        if self.k[i].moved.is_some() || self.package.changed(p).is_some() || self.package.fingerprint(p)? & 0xFFFF_FFFF < BIG {
+            return None;
+        }
+        self.package.with_part(p, |r| Ok(dump::sheet_from(r, SIZE, l, &l.sheets[i], &self.k[i]))).ok()?
+    }
     /// Moves into its part what has been recorded of a sheet.
     pub(crate) fn write_sheet(&mut self, l: &Workbook, i: usize) -> R<()> {
         if self.k[i].empty() || self.put_rows_back(i) {
@@ -1757,8 +1768,14 @@ impl Editor {
         if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
             self.free_objects(l, i, None, |_| true)?;
         }
-        let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
-        let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
+        let n = match self.in_pieces(l, i) {
+            Some(n) => n,
+            None => {
+                let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
+                dump::sheet(&s, l, &l.sheets[i], &self.k[i])
+            }
+        }
+        .map_err(err)?;
         self.package.set(&self.parts[i].clone(), n.into_bytes());
         self.stale.touch(&self.parts[i], &self.k[i]);
         self.k[i] = Changes::default();
@@ -1844,7 +1861,7 @@ impl Editor {
         Self::check(b, l, then)
     }
     /// The file as it is written, still to be checked.
-    fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
+    pub(crate) fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
         self.dump(l)?;
         self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
@@ -1906,7 +1923,7 @@ impl Editor {
         let t = Self::verify(&b, l, then)?;
         Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
     }
-    fn verify<T>(b: &Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<T> {
+    pub(crate) fn verify<T>(b: &Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<T> {
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {
             let mut q = Package::from_shared(b.clone()).map_err(err)?;

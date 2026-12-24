@@ -52,6 +52,7 @@ fn thing(d: &mut Dice, r: Area, f: &mut Fonts) -> Vec<Command> {
         4 => vec![figure(Some(Paint::Solid(color, alpha)), stroke, outline)],
         5 => vec![figure(Some(Paint::Linear { a, b, stops: vec![(0., color, alpha), (0.5, d.color(), 1.), (1., 0, 1.)] }), stroke, outline)],
         6 if color & 1 == 1 => vec![figure(Some(Paint::Rectangular { m: [w, 0., 0., h, x, y], focus: [0.3, 0.2, 0.6, 1.], stops: vec![(0., color, 1.), (1., 0, alpha)] }), stroke, outline)],
+        6 if color & 2 == 2 => vec![figure(Some(Paint::Oval { m: [w, h / 2., -h / 3., w / 4., x, y], stops: vec![(0., color, 1.), (1., 0, alpha)] }), stroke, outline)],
         6 => vec![figure(Some(Paint::Radial { center: a, radio: w, stops: vec![(0., color, 1.), (1., 0, alpha)] }), stroke, outline)],
         7 => vec![Command::Clip { x, y, w, h }, Command::Rect { x, y, w, h, color }, Command::EndClip],
         8 => {

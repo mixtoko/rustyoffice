@@ -1033,3 +1033,31 @@ fn formats_together_or_one_by_one() {
     }
     assert_eq!(all(&l, &mut e), all(&l2, &mut e2));
 }
+
+/// FILE=big.xlsx cargo test --release -p spreadsheet memory_of_saving -- --ignored --nocapture
+/// Peak of each half of a save over what there was open, in MB, and its time (Linux).
+#[test]
+#[ignore]
+fn memory_of_saving() {
+    let b = std::fs::read(std::env::var("FILE").unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let mem = |k: &str| std::fs::read_to_string("/proc/self/status").unwrap().lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()).unwrap() / 1024.;
+    let start = || {
+        std::fs::write("/proc/self/clear_refs", "5").unwrap();
+        (mem("VmRSS:"), std::time::Instant::now())
+    };
+    for many in [1, 2000] {
+        e.write(&mut l, 0, (0..many).map(|f| (f * 40 + 3, 1, format!("{f}"))).collect()).unwrap();
+        for _ in 0..3 {
+            let (base, t) = start();
+            let mut other = e.fork().unwrap();
+            let file = other.file(&l).unwrap();
+            let (wrote, t1) = (mem("VmHWM:") - base, t.elapsed());
+            drop(other);
+            let (now, t) = start();
+            Editor::verify(&file, &l, |_| ()).unwrap();
+            println!("{many} changes: writing +{wrote:.0} MB {t1:?}; checking +{:.0} MB {:?}, {} bytes", mem("VmHWM:") - base.min(now), t.elapsed(), file.len());
+        }
+    }
+}

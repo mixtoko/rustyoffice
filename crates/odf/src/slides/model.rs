@@ -244,6 +244,8 @@ pub struct Line {
     /// The ends of the line and the way its corners go, if said (`CAPS`, `JOINS`).
     pub cap: Option<u8>,
     pub join: Option<u8>,
+    /// Two lines with a gap between them, all three as wide. In ODF, only around a cell.
+    pub double: bool,
 }
 /// LibreOffice counts a thinner line as this one to size its arrowheads.
 pub const MIN_HEADED: Emu = 25_200;
@@ -671,6 +673,12 @@ pub struct Cell {
     pub rows: u32,
     /// Covered by another merged cell.
     pub covered: bool,
+}
+impl Cell {
+    /// Its hatch as it is, if it has one (`hatch::spec`).
+    pub fn hatch(&self) -> Option<String> {
+        if let Some(Fill::Trama(h)) = &self.fill { Some(super::hatch::spec(h)) } else { None }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

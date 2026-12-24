@@ -16,6 +16,8 @@ pub struct SortOptions {
     pub custom: Option<usize>,
     /// Sort the columns of the range by some of its rows.
     pub columns: bool,
+    /// Only the contents move: each cell keeps the look that it has.
+    pub still_formats: bool,
 }
 
 /// What is looked at in the cells of a key.
@@ -170,6 +172,27 @@ fn order(l: &Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: &S
     Ok(Order { r, places, lines: lines.into_iter().map(|x| x.0).collect() })
 }
 
+/// The style of each cell of a range, to leave it as it was after moving what they have.
+struct Looks(std::collections::HashMap<(u32, u32), u16>);
+impl Looks {
+    fn of(l: &Workbook, i: usize, r: Range) -> Looks {
+        Looks(l.sheets[i].in_range(r).map(|(f, c)| ((f, c.col as u32), c.style)).collect())
+    }
+    fn back(mut self, s: &mut Editor, l: &mut Workbook, i: usize, r: Range) -> R<()> {
+        let h = &l.sheets[i];
+        let mut v = vec![];
+        for (f, c) in h.in_range(r) {
+            let p = (f, c.col as u32);
+            let was = self.0.remove(&p).unwrap_or_else(|| h.style_without(p.0, p.1));
+            if was != c.style {
+                v.push((p.0, p.1, None, Some(was)));
+            }
+        }
+        v.extend(self.0.into_iter().map(|((f, c), t)| (f, c, None, Some(t))));
+        if v.is_empty() { Ok(()) } else { s.change(l, i, v, r) }
+    }
+}
+
 impl Editor {
     /// Sorts the rows of `r` by the columns of `keys` (descending or not), or its columns by
     /// those rows when sorting left to right. With `header` the first row (or column) stays.
@@ -184,7 +207,16 @@ impl Editor {
         }
         let x = order(l, i, r, keys, header, &o)?;
         let r = x.r;
-        if o.columns { self.put_columns(l, i, x)? } else { self.put_back(l, i, r, &x.places, &x.lines)? }
+        let put = |s: &mut Editor, l: &mut Workbook| if o.columns { s.put_columns(l, i, x) } else { s.put_back(l, i, r, &x.places, &x.lines) };
+        if o.still_formats {
+            let looks = Looks::of(l, i, r);
+            self.joined(l, |s, l| {
+                put(s, l)?;
+                looks.back(s, l, i, r)
+            })?;
+        } else {
+            put(self, l)?;
+        }
         self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
         Ok(())
     }
@@ -208,7 +240,9 @@ impl Editor {
             let at: std::collections::HashMap<u32, u32> = x.places.iter().copied().zip(first..).collect();
             let places: Vec<u32> = x.places.iter().filter_map(|p| at.get(p).copied()).collect();
             let lines: Vec<u32> = x.lines.iter().filter_map(|p| at.get(p).copied()).collect();
-            if o.columns { s.put_columns(l, j, Order { r: dest, places, lines }) } else { s.put_back(l, j, dest, &places, &lines) }
+            let looks = o.still_formats.then(|| Looks::of(l, j, dest));
+            if o.columns { s.put_columns(l, j, Order { r: dest, places, lines })? } else { s.put_back(l, j, dest, &places, &lines)? }
+            looks.map_or(Ok(()), |v| v.back(s, l, j, dest))
         })?;
         self.heights(l, j, (dest.f0..=dest.f1.min(dest.f0 + 5000)).collect());
         Ok(dest)
@@ -262,6 +296,28 @@ mod tests {
         assert_eq!(sorted(vec!["B", "a", "A", "b"], SortOptions { case_sensitive: true, ..o }), ["a", "A", "b", "B"]);
         let months = Some(crate::fill::find("enero", None).unwrap().0);
         assert_eq!(sorted(vec!["marzo", "otro", "Enero", "febrero"], SortOptions { custom: months, ..o }), ["Enero", "febrero", "marzo", "otro"]);
+    }
+
+    /// The stripes of a list stay when what moves is only what it says.
+    #[test]
+    fn formats_that_stay() {
+        use crate::stylize::Restyle;
+        let (mut l, mut e) = crate::pivot::tests::workbook(&["n;t", "3;c", "1;a", "2;b"]);
+        e.style(&mut l, 0, Range::read("A2:B2").unwrap(), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let bold = |l: &Workbook, i: usize, c: u32| (0..4).map(|f| l.styles.font(l.styles.style(l.sheets[i].style(f, c))).bold).collect::<Vec<_>>();
+        let text = |l: &Workbook, c: u32| (0..4).map(|f| l.visible(&l.sheets[0], f, c)).collect::<String>();
+        let key = [SortKey { at: 0, by: By::Value, descending: false }];
+        let r = Range::read("A1:B4").unwrap();
+        let still = SortOptions { still_formats: true, ..Default::default() };
+        e.sort_keys(&mut l, 0, r, &key, true, still).unwrap();
+        assert_eq!((text(&l, 1), bold(&l, 0, 0)), ("tabc".into(), vec![false, true, false, false]));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((text(&l, 1), bold(&l, 0, 0)), ("tcab".into(), vec![false, true, false, false]), "one step");
+        assert_eq!(e.sort_to(&mut l, 0, r, &key, true, still, (0, 0, 4)).unwrap().a1(), "E1:F4");
+        assert_eq!((text(&l, 5), bold(&l, 0, 5)), ("tabc".into(), vec![false, true, false, false]));
+        e.undo(&mut l, false).unwrap();
+        e.sort_keys(&mut l, 0, r, &key, true, Default::default()).unwrap();
+        assert_eq!((text(&l, 1), bold(&l, 0, 0)), ("tabc".into(), vec![false, false, false, true]));
     }
 
     #[test]

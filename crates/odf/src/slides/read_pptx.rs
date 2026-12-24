@@ -397,7 +397,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if col.is_none() && ln.attr("w").is_none() && arrowhead("headEnd").is_none() && arrowhead("tailEnd").is_none() && ln.child("prstDash").or(ln.child("custDash")).is_none() {
             return None;
         }
-        Some(Line { color: Some(col.unwrap_or(Color::from_rgb(0))), width: ln.num::<i64>("w").unwrap_or(9525).clamp(0, 20_116_800), dash, begin: arrowhead("headEnd"), end: arrowhead("tailEnd"), heads: [size("headEnd"), size("tailEnd")], cap, join })
+        Some(Line { color: Some(col.unwrap_or(Color::from_rgb(0))), width: ln.num::<i64>("w").unwrap_or(9525).clamp(0, 20_116_800), dash, begin: arrowhead("headEnd"), end: arrowhead("tailEnd"), heads: [size("headEnd"), size("tailEnd")], cap, join, double: ln.attr("cmpd") == Some("dbl") })
     }
 
     /// Theme fill or line by its index (`fillRef`, `lnRef`, `bgRef`).
@@ -918,9 +918,12 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.hidden = is_hidden(s.path(&["nvGraphicFramePr", "cNvPr"]));
         labels(s.path(&["nvGraphicFramePr", "cNvPr"]), &mut f);
         f.look.held = s.child("nvGraphicFramePr").map(super::look::locks_of).unwrap_or_default();
+        f.extras = s.child("nvGraphicFramePr").map(super::extras::read_shape).unwrap_or_default();
         let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
-            f.kind = Kind::Table(self.table(t, c, &part.rels));
+            let tb = self.table(t, c, &part.rels);
+            f.look.shadow = t.child("tblPr").and_then(|p| super::look::shadow_of(p, &c.theme));
+            f.kind = Kind::Table(tb);
             return Some(f);
         }
         // Embedded objects with their preview image.
@@ -1012,6 +1015,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     }
                 }
                 if let Some(p) = tc.child("tcPr") {
+                    self.hatch_actual = super::extras::cell_hatch(p);
                     ce.fill = self.fill(p, c, rels, None);
                     let m = |k: &str, d: i64| p.num::<i64>(k).unwrap_or(d);
                     ce.body.margins = Some([m("marL", 91_440), m("marT", 45_720), m("marR", 91_440), m("marB", 45_720)]);

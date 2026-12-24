@@ -1234,6 +1234,7 @@ Los saltos de página, de columna o de sección insertados o eliminados con el c
 Los cambios registrados dentro de un campo se guardan ya aceptados.	As alterações registadas dentro de um campo são guardadas já aceites.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	As colunas inseridas ou eliminadas com o controlo de alterações são guardadas em ODT sem marca.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	As colunas inseridas ou eliminadas com o controlo de alterações são guardadas em RTF sem marca.
+Otros programas pueden no leer un RTF que empieza por un salto de línea insertado o eliminado con el control de cambios.	Outros programas podem não ler um RTF que começa por uma quebra de linha inserida ou eliminada com o controlo de alterações.
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	O ficheiro está danificado e falta-lhe conteúdo: só é mostrado o que foi possível ler.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	As colunas da origem de uma tabela dinâmica já não são as mesmas: em ODS é guardada como dados normais.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Esta tabela dinâmica não corresponde aos títulos da sua origem: não é possível refazê-la aqui

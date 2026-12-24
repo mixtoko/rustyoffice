@@ -1042,6 +1042,11 @@ impl Slide<'_, '_> {
             (*m, *focus) = r.over(around(&g), stops);
             still = true;
         }
+        if let (Some(Paint::Radial { stops, .. }), Some(r)) = (&mut fill, &runs) {
+            let m = r.oval(around(&g), stops);
+            fill = Some(Paint::Oval { m, stops: std::mem::take(stops) });
+            still = true;
+        }
         let level_picture = still && matches!(fill, Some(Paint::Image { .. }));
         if let (Some(Paint::Image { m, .. }), true) = (&mut fill, (g.fh || g.fv) && !with_page && !level_picture) {
             if g.fh {
@@ -1081,7 +1086,7 @@ impl Slide<'_, '_> {
                 transparency: fill.as_ref().map(|f| 1. - match f {
                     Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
                     Paint::Tiled(t) => t.alpha,
-                    Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.first().map_or(1., |s| s.2),
+                    Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Oval { stops, .. } | Paint::Rectangular { stops, .. } => stops.first().map_or(1., |s| s.2),
                 }),
                 crop: picture.map(shadow::crop),
                 line: look::line(stroke),
@@ -1089,7 +1094,7 @@ impl Slide<'_, '_> {
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
         }
-        let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Rectangular { .. }));
+        let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Oval { .. } | Paint::Rectangular { .. }));
         if let Some(p) = fill.take_if(|_| gradient && !with_page && !in_group) {
             // It is mirrored with its shape, turned or not, unless LibreOffice made it.
             let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
