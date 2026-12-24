@@ -28,7 +28,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the seconds after which a slide goes on are only there when it does.
 - PPTX: dashed lines written with lengths of their own, as LibreOffice does when their ends are round or square, are seen dashed and not continuous. They
   were continuous in documents too.
-- File > Properties: a custom property called "Category" that is a number or a date stays what it is. In ODT it became text when it was saved.
+- **ODT and ODS: a custom property called "Category" was lost when the file was saved** after changing something in File > Properties, and in ODT after
+  any change. Text is shown as the category; a number or a date stays among the custom ones as it is.
 - File > Properties: the category is also there in OpenDocument files, where LibreOffice shows it among the custom properties.
 - **RustyWriter: accepting a dialog as it is changes nothing.** Page format lost the page numbers of a kind that is not in its list (`- 1 -`, first, second…);
   Page borders replaced sides that differ, art and borders measured from the edge of the paper with four equal lines; the outline of a shape lost its
