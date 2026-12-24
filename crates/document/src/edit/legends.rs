@@ -192,7 +192,9 @@ impl Editor {
                         insert(q, s, PPR_ORDER);
                     }
                     // Its end of paragraph is then that of the text, and the new one that of the text.
-                    if tracks {
+                    // But if it is as new as the section, it goes with it.
+                    let new = resolve::mark_change(&y).is_some_and(|m| m.is("ins") && e.is_own(m));
+                    if tracks && !new {
                         x.child_mut("pPr").map(|q| changes::drop_marks(q));
                         e.mark_paragraph(&mut y, "ins");
                     }

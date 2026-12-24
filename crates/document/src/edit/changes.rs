@@ -1,5 +1,6 @@
 //! Track changes: record what is typed and deleted, and accept or reject it.
 use super::*;
+use crate::compare::table_cells;
 use crate::compare::resolve::{self, deletes, mark_deleted, undelete};
 pub(super) use crate::compare::resolve::is_wrapper as is_rev;
 
@@ -127,7 +128,7 @@ impl Editor {
         }
         open_at(p, f, i);
         // What is typed next goes into what is already inserted.
-        if tracks && how.is_none() && !s.contains(['\t', '\n', '\u{c}']) {
+        if tracks && how.is_none() && !s.contains(['\t', '\n', '\u{b}', '\u{c}']) {
             let left = runs(f).find(|(a, x)| i > *a && i <= a + x.len && x.id != 0 && x.text && !x.deleted);
             if let Some((a, x)) = left {
                 if rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)) && alternate(p, x.id).is_none() {
@@ -677,7 +678,7 @@ impl Editor {
             return Ok((a, a));
         }
         // What is in a box anchored on the way goes with it, and is not of this text.
-        let ps: Vec<u32> = self.spans((a, b)).into_iter().filter(|p| *p == a.p || *p == b.p || self.same_story(a.p, *p)).collect();
+        let ps = self.not_boxed(self.spans((a, b)).into_iter().filter(|p| *p == a.p || *p == b.p || self.same_story(a.p, *p)).collect());
         let (pa, ia, _) = self.place(a.p)?;
         let (pb, ib, _) = self.place(b.p)?;
         let root = self.root(pa);
@@ -753,10 +754,16 @@ impl Editor {
     }
     fn blank_at(&self, s: TextPos) -> Option<Blank> {
         let e = self.root(s.p).find(s.p)?;
-        if let Some(b) = self.whole(s.p, e) {
-            return Some(b);
-        }
         let f = self.fonts(s.p);
+        let around = self.changed_around(s.p);
+        if let Some((b, _)) = around.whole {
+            // What others changed in it, first.
+            let own = self.paragraph(s.p).map_or(vec![], |p| Self::changes_in(p, e, table_changes::Around { whole: Some((b, false)), ..around }));
+            return own.iter().find(|x| x.0.0.i < s.i && s.i <= x.0.1.i).or(own.iter().find(|x| x.0.0.i <= s.i && s.i <= x.0.1.i)).map(|x| x.1).or(Some(b));
+        }
+        if Self::changed_whole(e) {
+            return Some(Blank::Whole);
+        }
         let left = runs(&f).filter(|(a, x)| x.id != 0 && s.i > *a && s.i <= a + x.len).map(|x| x.1.id);
         let right = runs(&f).filter(|(a, x)| x.id != 0 && s.i >= *a && s.i < a + x.len).map(|x| x.1.id);
         for id in left.chain(right) {
@@ -769,25 +776,27 @@ impl Editor {
                 return Some(Blank::Format(r.id));
             }
         }
+        if let Some(x) = many::Marked::of(e, &f).unseen.iter().find(|x| x.1 == s.i) {
+            return Some(Blank::Wrapper(x.0));
+        }
         if s.i >= len(&f) && self.mark_of(s.p).is_some() {
             return Some(Blank::Mark);
         }
         if e.child("pPr").and_then(|x| x.child("pPrChange")).is_some() {
             return Some(Blank::Paragraph);
         }
-        self.changed_around(s.p).table.map(Blank::Table)
-    }
-    /// The change a paragraph is in entirely: its row, or itself.
-    fn whole(&self, p: u32, e: &Elem) -> Option<Blank> {
-        if let Some((b, _)) = self.changed_around(p).whole {
-            return Some(b);
-        }
-        Self::changed_whole(e).then_some(Blank::Whole)
+        around.table.map(Blank::Table)
     }
     /// The paragraph and its mark are the same change.
     fn changed_whole(e: &Elem) -> bool {
         let Some(m) = resolve::mark_change(e) else { return false };
-        let same = |x: &Elem| is_rev(x) && deletes(x) == deletes(m) && x.attr("author") == m.attr("author");
+        let one = |x: &Elem| deletes(x) == deletes(m) && x.attr("author") == m.attr("author");
+        // What somebody else deleted of what was inserted is a change of its own.
+        let same = |x: &Elem| {
+            let mut all = is_rev(x);
+            x.walk(&mut |y| all &= !is_rev(y) || one(y));
+            all
+        };
         let holds = |x: &Elem| same(x) || matches!(x.local(), "pPr" | "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "proofErr") || matches!(x.local(), "hyperlink" | "fldSimple") && x.elems().all(same);
         e.elems().all(holds) && e.elems().any(|x| !x.is("pPr"))
     }
@@ -821,6 +830,21 @@ impl Editor {
             if first {
                 v.extend(all(b));
             }
+            // What was changed by others than who put it or took it.
+            let others = |x: &Elem| {
+                let mut o = false;
+                x.walk(&mut |m| o |= (is_rev(m) || m.is("rPrChange") || m.is("pPrChange")) && !around.who.contains(&table_changes::who(Some(m))));
+                o
+            };
+            if others(e) {
+                let said = |id: u32| e.find(id).is_some_and(|x| if is_rev(x) { others(&x.childless()) } else { x.child("rPr").is_some_and(others) });
+                v.extend(Self::changes_in(para, e, Default::default()).into_iter().filter(|(_, b)| match b {
+                    Blank::Wrapper(id) | Blank::Format(id) => said(*id),
+                    Blank::Paragraph => e.child("pPr").and_then(|q| q.child("pPrChange")).is_some_and(|m| others(&m.childless())),
+                    Blank::Mark | Blank::Whole => resolve::mark_change(e).is_some_and(others),
+                    _ => false,
+                }));
+            }
             return v;
         }
         if Self::changed_whole(e) {
@@ -830,7 +854,7 @@ impl Editor {
         if e.child("pPr").and_then(|x| x.child("pPrChange")).is_some() {
             v.push((Self::scope_in(e, &para.fonts, Blank::Paragraph), Blank::Paragraph));
         }
-        if para.chunks.iter().any(|t| t.prop.change.is_some()) {
+        if e.elems().any(resolve::has_changes) {
             let homes = many::Marked::of(e, &para.fonts);
             let mut seen = HashSet::new();
             for (_, x) in runs(&para.fonts).filter(|x| x.1.id != 0) {
@@ -838,6 +862,10 @@ impl Editor {
                 let b = if wrapper { Blank::Wrapper(id) } else { Blank::Format(id) };
                 let (from, to) = homes.extent(id);
                 v.push(((TextPos { p: e.id, i: from }, TextPos { p: e.id, i: to }), b));
+            }
+            for (id, i) in homes.unseen {
+                let k = v.iter().position(|c| c.0.0.i > i).unwrap_or(v.len());
+                v.insert(k, ((TextPos { p: e.id, i }, TextPos { p: e.id, i }), Blank::Wrapper(id)));
             }
         }
         if resolve::mark_change(e).is_some() {
@@ -914,7 +942,17 @@ impl Editor {
             let row = table.children.remove(k);
             let was = row.clone();
             let others = std::mem::replace(&mut table.children, vec![row]);
-            resolve::resolve(&mut table, accept);
+            if let Some(Child::E(r)) = table.children.first_mut() {
+                // One that somebody inserted and is deleted is still inserted without that.
+                let del = r.child("trPr").is_some_and(|q| q.elems().any(|m| is_rev(m) && deletes(m)));
+                if accept == del {
+                    table.children.clear();
+                } else {
+                    let by = table_changes::authors(r)[del as usize];
+                    table_changes::settle_those(r, by, del);
+                    r.children.retain(|h| !matches!(h, Child::E(q) if q.is("trPr") && q.children.is_empty()));
+                }
+            }
             if let (true, Child::E(was)) = (table.children.is_empty(), was) {
                 let next = others.iter().skip(k).find(|h| matches!(h, Child::E(x) if x.is("tr"))).cloned();
                 if let Some(mut next) = next.filter(|_| resolve::begins_merge(&was)) {
@@ -946,6 +984,7 @@ impl Editor {
             v
         };
         let (empty, had) = (anchors::empty_anchors(&e), signs(&e));
+        let mark = resolve::mark_change(&e).map(|m| m.childless());
         let merges = match b {
             Blank::Wrapper(id) => {
                 resolve_wrapper(&mut e, id, accept);
@@ -979,11 +1018,30 @@ impl Editor {
                 del == accept
             }
         };
+        // What is left with only a mark of a comment or of a bookmark is not in the list: it would stay
+        // for ever.
+        let mut left = vec![];
+        for x in e.elems().filter(|x| !x.is("pPr")) {
+            x.walk(&mut |x| if is_rev(x) { left.push((x.id, resolve::is_empty(x))) });
+        }
+        if left.iter().all(|x| x.1) {
+            left.iter().rev().for_each(|x| resolve_wrapper(&mut e, x.0, accept));
+        }
         let mut gone: HashSet<_> = had.difference(&signs(&e)).cloned().collect();
         if accept {
             gone.extend(anchors::empty_anchors(&e).difference(&empty).cloned());
         }
         anchors::drop_anchors(&mut e, &gone);
+        if let Some(m) = mark.filter(|m| merges && !deletes(m)) {
+            // A table that came with it, in the middle of a paragraph, goes with it: with the table
+            // between them, the two halves could not be joined any more.
+            let same = |r: &Elem| r.child("trPr").and_then(|q| q.child("ins")).is_some_and(|x| x.attr("author") == m.attr("author") && x.attr("date") == m.attr("date"));
+            let whole = |h: &Child| matches!(h, Child::E(t) if t.is("tbl") && table_cells::rows(t).next().is_some() && table_cells::rows(t).all(same));
+            let n = self.root(pp).find(pp).map_or(0, |x| x.children[i + 1..].iter().take_while(|h| whole(h)).count());
+            if n > 0 {
+                self.subst(pp, i + 1, n, vec![]);
+            }
+        }
         if merges && resolve::is_empty(&e) {
             // It leaves nothing behind, unless it is the only paragraph there.
             let parent = self.root(pp).find(pp);
@@ -1064,6 +1122,11 @@ fn resolve_wrapper(p: &mut Elem, id: u32, accept: bool) {
         x.children.splice(*k..*k + 1, v);
     } else {
         x.children.remove(*k);
+        // What was all deleted inside of what somebody inserted leaves nothing of it.
+        if is_rev(x) && x.children.is_empty() {
+            let id = x.id;
+            resolve_wrapper(p, id, true);
+        }
     }
 }
 /// Keeps the new format, or goes back to the one before the change.

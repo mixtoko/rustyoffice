@@ -168,8 +168,11 @@ fn what_does_not_come_back_is_said() {
     let old = format!("<w:p><w:pPr><w:jc w:val=\"center\"/><w:pPrChange {YO}><w:pPr/></w:pPrChange></w:pPr>{}</w:p>", t("a"));
     let page = p("", &(t("a") + &ins(YO, "<w:r><w:br w:type=\"page\"/></w:r>") + &t("b")));
     let section = p(&format!("<w:ins {YO}/>"), &t("a")).replace("</w:rPr></w:pPr>", "</w:rPr><w:sectPr/></w:pPr>") + &p("", &t("b"));
+    // In RTF, LibreOffice reads nothing after it.
+    let first = p("", &(ins(YO, "<w:r><w:br/></w:r>") + &t("a")));
+    let later = p("", &(t("a") + &ins(YO, "<w:r><w:br/></w:r>") + &t("b")));
     // The first is what is not kept in ODT, and the second, in RTF.
-    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true])] {
+    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false])] {
         for ((name, again), not) in FORMATS.iter().zip(not) {
             let said = again(&docx(&body)).unwrap().1;
             assert_eq!(!said.is_empty(), not, "{name}: {said:?} {body}");

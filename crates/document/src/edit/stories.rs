@@ -8,6 +8,17 @@ impl Editor {
         let r = self.root(p);
         (0..c.len()).rev().find_map(|k| r.at_path(&c[..k]).filter(|x| x.is("txbxContent"))).map_or(0, |x| x.id)
     }
+    /// Without those of a box that hangs from another of them.
+    pub(super) fn not_boxed(&self, ps: Vec<u32>) -> Vec<u32> {
+        let all: HashSet<u32> = ps.iter().copied().collect();
+        ps.into_iter()
+            .filter(|p| {
+                let Some(c) = self.path(*p) else { return false };
+                let r = self.root(*p);
+                !(1..c.len()).any(|k| r.at_path(&c[..k]).is_some_and(|x| x.is("p") && all.contains(&x.id)))
+            })
+            .collect()
+    }
     /// Whether the cursor can go with the keys from one paragraph to another: both are in the
     /// body, or in the same box, note, header or footer.
     pub fn same_story(&self, a: u32, b: u32) -> bool {
