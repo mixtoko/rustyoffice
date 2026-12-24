@@ -344,6 +344,8 @@ struct Ods {
     xf_cache: Map<u32>,
     /// A cell style that has each format.
     xf_names: HashMap<u32, String>,
+    /// Of what merged ranges cover: the format of the first cell and the own one.
+    covered_cache: HashMap<(u32, u32), u32>,
     dxf_cache: HashMap<String, u32>,
     /// Format of the cell being read, and the letters of each part seen: style of the part and of its cell.
     cell_xf: u32,
@@ -967,6 +969,14 @@ struct Props {
     data: Option<String>,
 }
 impl Props {
+    /// With the borders of another, but the diagonals.
+    fn borders_of(&mut self, mut o: Props) {
+        let border = |k: &str| k.starts_with("border") || k == "ro:slanted";
+        self.p.retain(|k, _| !border(k));
+        o.p.retain(|k, _| border(k));
+        self.p.extend(o.p);
+        self.raw.borders_of(o.raw);
+    }
     fn apply(&mut self, n: &Node) {
         for (e, ks) in KEYS {
             if let Some(x) = n.child(e) {
@@ -1478,6 +1488,28 @@ impl Ods {
             let calibri = p.get("font-name").or(p.get("font-family")).is_some_and(|n| ["Calibri", "Carlito"].contains(&n.trim_matches(['\'', '"'])));
             self.row_height = self.row_default.unwrap_or(size.max(1.) * if calibri { 1.2524 } else { 1.28 });
         }
+        let i = self.xf_of(name, p);
+        self.xf_cache.insert(name.to_string(), i);
+        i
+    }
+    /// The one of a cell that a merged range covers: its own, with the border of the first one of the range.
+    fn covered_xf(&mut self, first: u32, own: u32) -> u32 {
+        if let Some(i) = self.covered_cache.get(&(first, own)) {
+            return *i;
+        }
+        let name = |i: u32| self.xf_names.get(&i).cloned().unwrap_or_else(|| "Default".into());
+        let (a, b) = (self.props(&name(first), true), name(own));
+        let i = if Self::border_xml(&a).is_none() {
+            own
+        } else {
+            let mut p = self.props(&b, true);
+            p.borders_of(a);
+            self.xf_of(&b, p)
+        };
+        self.covered_cache.insert((first, own), i);
+        i
+    }
+    fn xf_of(&mut self, name: &str, p: Props) -> u32 {
         let style_id = self.style_id(name);
         let font = self.font_xml(&p, false);
         let border = Self::border_xml(&p);
@@ -1531,7 +1563,6 @@ impl Ods {
         }
         let i = self.x.intern(b'x', xf);
         self.xf_names.entry(i).or_insert_with(|| name.to_string());
-        self.xf_cache.insert(name.to_string(), i);
         i
     }
 
@@ -1902,8 +1933,17 @@ impl Ods {
                                 self.frame(h, &m, Some((st.row, col)));
                             }
                             // The border of a merged range is that of its first cell, all around.
-                            if let Some(x) = st.spans.iter().find(|x| st.row <= x.0.2 && (x.0.1..=x.0.3).contains(&col)).map(|x| x.1) {
-                                st.gaps.push((col, n, x));
+                            let first = st.spans.iter().find(|x| st.row <= x.0.2 && (x.0.1..=x.0.3).contains(&col)).map(|x| x.1);
+                            let own = if st.attr.style.is_empty() { None } else { Some(self.xf(&st.attr.style)) };
+                            if first.is_some() || own.is_some() {
+                                for c in col..col + n {
+                                    let below = row_xf.unwrap_or_else(|| Self::column_xf(h, c));
+                                    let own = own.unwrap_or(below);
+                                    let x = first.map_or(own, |f| self.covered_xf(f, own));
+                                    if x != below {
+                                        st.gap(c, 1, x);
+                                    }
+                                }
                             }
                         }
                         let a = &st.attr;
@@ -2893,13 +2933,14 @@ impl Ods {
         let shared = super::tables::by_number(&self.sst.mapping);
         let mut starts = std::collections::HashMap::new();
         let mut on: Vec<(usize, u32, u32)> = vec![];
-        for b in std::mem::take(&mut self.bases) {
+        let bases = std::mem::take(&mut self.bases);
+        for b in &bases {
             let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
             let buttons = b.attr("display-filter-buttons") == Some("true");
             let footer = b.attr("contains-footer") == Some("true");
-            let named = b.attr("name").is_some_and(|n| super::tables::valid_name(n) && !n.starts_with("__Anonymous") && !n.starts_with("Excel_BuiltIn"));
-            let kept = super::tables_kept::Kept::read(&b);
-            if !buttons && !(named && (footer || kept.look.is_some())) {
+            let kept = super::tables_kept::Kept::read(b);
+            let name = b.attr("name").filter(|n| super::tables::well_written(n) && !n.starts_with("__Anonymous") && !n.starts_with("Excel_BuiltIn"));
+            if !buttons && !(name.is_some() && (footer || kept.look.is_some())) {
                 continue;
             }
             let Some(h) = r.sheet.as_ref().and_then(|n| self.sheets.iter().position(|h| &h.name == n)) else { continue };
@@ -2911,7 +2952,15 @@ impl Ods {
                 on.push((h, f0, f1));
             }
             let fits = (c1 - c0) < columns_left;
-            if named && fits && self.sheets[h].tables.len() < 1000 {
+            if let Some(name) = name.filter(|_| fits && self.sheets[h].tables.len() < 1000) {
+                // A table made as one goes on as it came. A range called as a cell takes the name Excel gives those.
+                let mut name = name.to_string();
+                if kept.look.is_none() && !super::tables::valid_name(&name) {
+                    name.insert(0, '_');
+                    while bases.iter().any(|b| b.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(&name))) {
+                        name.insert(0, '_');
+                    }
+                }
                 columns_left -= c1 - c0 + 1;
                 let end = if footer && f1 > f0 { f1 - 1 } else { f1 };
                 let (criteria, any) = b.child("filter").map(|f| filter_xml(f, (f0, c0, end, c1), &mut |c| self.x.filter_dxf(c), &mut filters_left)).unwrap_or_else(|| Some(Default::default())).unwrap_or_else(|| { cut = true; Default::default() });
@@ -2927,11 +2976,11 @@ impl Ods {
                 } else {
                     vec![]
                 };
-                let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some((criteria.as_str(), any.as_str())), &names, &kept, self.structured);
+                let t = super::tables::part(&name, (f0, c0, f1, c1), header, footer, buttons.then_some((criteria.as_str(), any.as_str())), &names, &kept, self.structured);
                 if self.structured {
                     self.tables_named.extend(kept.formulas().filter_map(super::tables_kept::named).flatten().map(str::to_lowercase));
                 }
-                self.table_names.insert(b.attr("name").unwrap_or_default().to_lowercase());
+                self.table_names.insert(name.to_lowercase());
                 self.sheets[h].tables.push(t);
                 continue;
             }
@@ -3895,9 +3944,11 @@ impl Default for Page {
     }
 }
 
+/// The widest column there is: 255 characters and the margins, as Excel writes it.
+const MAX_WIDTH: f64 = 1790. / 7.;
 /// Excel column width (in 7 px characters) for a width in points.
 fn excel_width(pt: f64) -> f64 {
-    (pt * 96. / 72. / 7.).clamp(0., 255.)
+    (pt * 96. / 72. / 7.).clamp(0., MAX_WIDTH)
 }
 
 fn threshold(e: &Node) -> String {

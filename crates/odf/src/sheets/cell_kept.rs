@@ -69,6 +69,15 @@ impl Raw {
             }
         }
     }
+    /// With the borders of another.
+    pub fn borders_of(&mut self, o: Raw) {
+        let border = |k: &str| k.starts_with("fo:border") || k.starts_with("style:border-line-width");
+        for (a, mut b) in self.0.iter_mut().zip(o.0) {
+            a.retain(|x| !border(&x.0));
+            b.retain(|x| border(&x.0));
+            a.append(&mut b);
+        }
+    }
     pub fn is_empty(&self) -> bool {
         self.0.iter().all(Vec::is_empty)
     }
