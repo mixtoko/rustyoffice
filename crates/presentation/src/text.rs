@@ -81,8 +81,14 @@ struct Char {
     scale: f32,
     /// Position of its run among the paragraph's children.
     run: u32,
+    /// What a field says: nobody wrote it here.
+    computed: bool,
 }
 impl Char {
+    /// Fields are not spell checked.
+    fn source(&self) -> layout::SourcePos {
+        layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { document::lang::UNSPECIFIED }, ..Default::default() }
+    }
     fn info(&self) -> GlyphInfo {
         let size = if self.rise != 0. { self.size / self.kept.raised } else { self.size } / if self.small { SMALL } else { 1. };
         GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background }
@@ -299,6 +305,7 @@ impl Slide<'_, '_> {
             background: r.and_then(|r| r.child("highlight")).and_then(|h| self.theme.color_dml(h)),
             link,
             run: 0,
+            computed: false,
         }
     }
 
@@ -361,6 +368,7 @@ impl Slide<'_, '_> {
             }
             let mut l = self.letter(rpr, h, &lvl, own_items, scale.0);
             l.run = ri as u32;
+            l.computed = r.is("fld");
             // How many are drawn for each letter: `ß` in capitals is two.
             let many: Vec<usize> = if edit && l.caps > 0 { t.chars().map(|c| c.to_uppercase().count()).collect() } else { vec![] };
             // Which letters are drawn as small capitals.
@@ -976,7 +984,7 @@ impl Paragraph {
                 let log = self.logical.get(begin..end).unwrap_or("").to_string();
                 o.checkpoints.push(Checkpoint { para: self.para, begin, end, line: nl, x: px, y, h: al, size: e.size, shape: shape.clone(), log, letter: e.info() });
             }
-            o.texts.push(PageText { turn: 0, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: Default::default() });
+            o.texts.push(PageText { turn: 0, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: e.source() });
         }
     }
     /// The text of some pieces, and where each one starts in it.

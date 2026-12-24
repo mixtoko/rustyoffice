@@ -154,6 +154,8 @@ struct DocReader<'a> {
     form: u32,
     /// Inside a placeholder that is not filled in.
     placeholder: bool,
+    /// Inside something that nobody wrote: a hint, or what a field says.
+    hint: bool,
     forms: bool,
     sections: Vec<SectionPart>,
     /// Sections of pages that end after so many blocks of the body, with their properties.
@@ -460,18 +462,24 @@ impl DocReader<'_> {
                 }
                 "sdt" => {
                     if let Some(c) = x.child("sdtContent") {
-                        let outer = (self.form, self.placeholder);
+                        let outer = (self.form, self.placeholder, self.hint);
                         self.enter_form(x);
                         self.placeholder |= placeholder(x);
+                        self.hint |= x.child("sdtPr").is_some_and(|p| p.child("showingPlcHdr").is_some());
                         self.content(c, base, link, v);
-                        (self.form, self.placeholder) = outer;
+                        (self.form, self.placeholder, self.hint) = outer;
                     }
                 }
                 "smartTag" | "customXml" | "dir" | "bdo" => self.content(x, base, link, v),
                 "fldSimple" => {
                     let i = x.attr("instr").unwrap_or("").to_string();
                     match field_kind(&i) {
-                        FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
+                        FieldKind::Other => {
+                            let outer = self.hint;
+                            self.hint |= !written(&i);
+                            self.content(x, base, field_link(&i).as_ref().or(link), v);
+                            self.hint = outer;
+                        }
                         // Struck out whole, as the ones with marks.
                         _ if x.child("del").is_some() && x.all_items("r").next().is_none() => self.has_changes = true,
                         t => {
@@ -504,6 +512,7 @@ impl DocReader<'_> {
     fn run(&mut self, n: &Node, base: &PropC, link: Option<&Arc<str>>, v: &mut Vec<Run>) {
         let mut c = base.clone();
         c.screen_only = self.placeholder;
+        c.computed = self.hint || self.fields.iter().any(|k| k.result && !written(&k.instr));
         if let Some(r) = n.child("rPr") {
             if let Some(s) = r.child("rStyle").and_then(|s| s.attr("val")) {
                 self.e.character(&mut c, s);
@@ -1637,6 +1646,11 @@ fn live_field(instr: &str, cache: String) -> RunContent {
         None => RunContent::Text(cache),
     }
 }
+/// Whether what a field shows was written by somebody in it, and not worked out from something else.
+fn written(i: &str) -> bool {
+    let k = i.split_whitespace().next().unwrap_or("");
+    ["HYPERLINK", "FORMTEXT", "FORMDROPDOWN", "FORMCHECKBOX", "INCLUDETEXT", "QUOTE", "FILLIN", "ASK"].iter().any(|x| k.eq_ignore_ascii_case(x))
+}
 fn field_link(i: &str) -> Option<Arc<str>> {
     let r = i.trim().strip_prefix("HYPERLINK")?.trim();
     let local = r.starts_with("\\l");
@@ -1768,6 +1782,7 @@ impl Document {
             fonts: vec![],
             form: 0,
             placeholder: false,
+            hint: false,
             forms: false,
             sections: vec![],
             section_ends: vec![],
@@ -2042,6 +2057,26 @@ mod tests {
         assert!(d.has_changes);
         assert!(matches!(p.chunks.last().unwrap().content, RunContent::PageNum));
         assert!(d.warnings.is_empty());
+    }
+    /// What nobody wrote is not spell checked: the results of the fields and the hints.
+    #[test]
+    fn what_nobody_wrote() {
+        let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType='{t}'/></w:r>");
+        let r = |t: &str| format!("<w:r><w:t>{t}</w:t></w:r>");
+        let field = |i: &str, t: &str| format!("{}<w:r><w:instrText> {i} </w:instrText></w:r>{}{}{}", fc("begin"), fc("separate"), r(t), fc("end"));
+        let hint = |p: &str, t: &str| format!("<w:sdt><w:sdtPr>{p}</w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", r(t));
+        let d = doc(
+            &format!(
+                "<w:p>{}{}{}{}<w:fldSimple w:instr=' MERGEFIELD Direccion '>{}</w:fldSimple>{}{}{}{}</w:p><w:p>{}<w:r><w:instrText>TOC</w:instrText></w:r>{}{}</w:p><w:p>{}{}{}</w:p>",
+                r("a"), field("MERGEFIELD Direccion", "B"), field("SEQ Figura", "C"), field("HYPERLINK \"https://x.org\"", "d"), r("E"), field("FORMTEXT", "f"), hint("<w:showingPlcHdr/>", "G"), hint("", "h"), r("i"),
+                fc("begin"), fc("separate"), r("J"), r("K"), fc("end"), r("l")
+            ),
+            &[],
+        );
+        let v: Vec<_> = (0..3).flat_map(|i| para(&d, i).chunks.iter().map(|c| (c.prop.computed, format!("{:?}", c.content))).collect::<Vec<_>>()).collect();
+        assert_eq!(v.len(), 10, "{v:?}");
+        // In capitals here, what nobody wrote.
+        assert!(v.iter().all(|(c, t)| *c == t.trim_start_matches("Text(\"").starts_with(char::is_uppercase)), "{v:?}");
     }
     #[test]
     fn unclosed_field_does_not_hide() {
