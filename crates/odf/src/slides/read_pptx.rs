@@ -888,6 +888,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let v = (self.fill(r, c, &part.rels, None), t);
                     if !paints.contains(&v) {
                         paints.push(v);
+                        if paints.len() > 1 {
+                            break;
+                        }
                     }
                 }
                 if boxed || paints.len() > 1 {
