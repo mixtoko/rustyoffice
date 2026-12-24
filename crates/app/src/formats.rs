@@ -196,23 +196,24 @@ fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec
 
 /// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
 pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
-    let (b, mut warnings) = read_unpainted(p)?;
+    let (b, mut warnings) = read_unpainted(p, false)?;
     Ok((if odf(p).is_some() { crate::embedded::painted(b, &mut warnings) } else { b }, warnings))
 }
 /// The same without painting the objects inside whose picture nobody else understands: for who
 /// shows them (`embedded::shown`) or does not look at them.
-fn read_unpainted(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
-    interpret(p, std::fs::read(p).map_err(|e| e.to_string())?)
+/// `once`: it is only read, and big sheets do not have to be compressed.
+fn read_unpainted(p: &Path, once: bool) -> Result<(Vec<u8>, Vec<String>), String> {
+    interpret(p, std::fs::read(p).map_err(|e| e.to_string())?, once)
 }
 /// What the file `p` has, as OOXML. It may not be there any more: only its name and its folder count.
 /// A presentation without slides comes with a blank one.
-fn interpret(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
-    let (b, warnings) = as_it_is(p, b)?;
+fn interpret(p: &Path, b: Vec<u8>, once: bool) -> Result<(Vec<u8>, Vec<String>), String> {
+    let (b, warnings) = as_it_is(p, b, once)?;
     let b = std::sync::Arc::new(b);
     let filled = Package::from_shared(b.clone()).ok().and_then(|mut q| presentation::edit::empty::with_a_slide(&mut q));
     Ok((filled.unwrap_or_else(|| std::sync::Arc::unwrap_or_clone(b)), warnings))
 }
-fn as_it_is(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
+fn as_it_is(p: &Path, b: Vec<u8>, once: bool) -> Result<(Vec<u8>, Vec<String>), String> {
     if b.is_empty() {
         if let Some(k) = empty_as(p) {
             return Ok((blank(k)?, vec![]));
@@ -257,6 +258,7 @@ fn as_it_is(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
             let c = match t {
                 odf::Kind::Text if is_master(p, &b) => return crate::master::read(p, &b).map_err(|e| format!("{FOREIGN}{e}")),
                 odf::Kind::Text => odf::text::to_docx(&b),
+                odf::Kind::Sheet if once => odf::sheets::to_xlsx_to_read(&b),
                 odf::Kind::Sheet => odf::sheets::to_xlsx(&b),
                 odf::Kind::Presentation | odf::Kind::Drawing => odf::slides::to_pptx(&b),
             }
@@ -288,8 +290,14 @@ fn package_for(p: &Path, shown: Option<crate::embedded::Shown>) -> Result<(Packa
         return Ok((noted(q, p), vec![]));
     }
     let (before, start) = (crate::kept::stamp(p), std::time::Instant::now());
-    let (b, warnings) = if shown.is_some() { read_unpainted(p) } else { read(p) }?;
-    let b = std::sync::Arc::new(b);
+    let (b, warnings) = if shown.is_some() { read_unpainted(p, true) } else { read(p) }?;
+    let mut b = std::sync::Arc::new(b);
+    // For its objects, it is kept for as long as the tab is open.
+    if ooxml::stand_in::has_objects(&b) {
+        if let Some(x) = odf::sheets::packed_sheets(&b) {
+            b = std::sync::Arc::new(x);
+        }
+    }
     if let Some(tab) = shown.filter(|_| odf(p).is_some()) {
         crate::embedded::shown(tab, &b);
     }
@@ -304,7 +312,7 @@ fn package_for(p: &Path, shown: Option<crate::embedded::Shown>) -> Result<(Packa
 
 /// The OOXML of a file that is already open, to start editing it.
 pub fn read_again(p: &Path) -> Result<Vec<u8>, String> {
-    crate::kept::take(p).map_or_else(|| read_unpainted(p).map(|x| x.0), Ok)
+    crate::kept::take(p).map_or_else(|| read_unpainted(p, false).map(|x| x.0), Ok)
 }
 
 /// The same, if the file is the one that was read, being as `was` says. One that has been moved, renamed or
@@ -316,7 +324,7 @@ pub fn read_unchanged(p: &Path, was: Option<crate::kept::Stamp>) -> Option<Resul
             let b = crate::kept::held(p, was?)?;
             // The chapters of a master document may have gone with it: it is not edited without them.
             let master = is_master(p, &b);
-            interpret(p, b).and_then(|(b, w)| match w.into_iter().find(|w| master && !crate::kept::was_said(p, w)) {
+            interpret(p, b, false).and_then(|(b, w)| match w.into_iter().find(|w| master && !crate::kept::was_said(p, w)) {
                 Some(w) => Err(w),
                 None => Ok(b),
             })
@@ -411,7 +419,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 warnings.retain(|w| !odf::slides::is_shaped_picture(w));
             }
             // Whatever was not translated on opening does not reach the new file either.
-            let known = crate::kept::warnings(own).or_else(|| odf(own).and_then(|_| read_unpainted(own).ok()).map(|x| x.1));
+            let known = crate::kept::warnings(own).or_else(|| odf(own).and_then(|_| read_unpainted(own, true).ok()).map(|x| x.1));
             if let Some(mut before) = known {
                 before.retain(|a| !warnings.contains(a));
                 warnings.splice(0..0, before);

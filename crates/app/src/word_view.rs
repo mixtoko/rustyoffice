@@ -553,30 +553,22 @@ impl WordView {
             return;
         }
         for (i, p) in self.pages.iter().enumerate() {
-            // The page as one text, with where each character comes from.
-            let (mut s, mut position) = (String::new(), vec![]);
+            // The page as one text, with where each piece begins.
+            let (mut s, mut begins) = (String::new(), vec![]);
             for (q, t) in p.texts.iter().enumerate() {
-                for (b, c) in t.shape.text.char_indices() {
-                    position.push((s.len(), q, b, b + c.len_utf8()));
-                    s.push(c);
-                }
+                begins.push(s.len());
+                s.push_str(&t.shape.text);
                 // The letters of a drop cap are of the first word of the text beside them.
                 if t.following != After::Nothing && !p.texts.get(q + 1).is_some_and(|n| spelling::is_drop_cap(t, n)) {
-                    position.push((s.len(), q, usize::MAX, 0));
                     s.push('\n');
                 }
             }
             let first = self.matches.len();
             let remaining = search::MAX_MATCHES.saturating_sub(first);
             for (a, b) in master.find_matches_up_to(&s, remaining) {
-                let (k0, k1) = (position.partition_point(|x| x.0 < a), position.partition_point(|x| x.0 < b));
-                let mut r: Vec<(usize, usize, usize)> = vec![];
-                for (_, q, a, b) in position[k0..k1].iter().filter(|x| x.2 != usize::MAX) {
-                    match r.last_mut() {
-                        Some(u) if u.0 == *q => u.2 = u.2.max(*b),
-                        _ => r.push((*q, *a, *b)),
-                    }
-                }
+                let (k0, k1) = (begins.partition_point(|x| *x <= a).saturating_sub(1), begins.partition_point(|x| *x < b));
+                let part = |q: usize| (q, a.saturating_sub(begins[q]), (b - begins[q]).min(p.texts[q].shape.text.len()));
+                let r: Vec<(usize, usize, usize)> = (k0..k1).map(part).filter(|x| x.1 < x.2).collect();
                 if [ok.as_ref(), self.within()].into_iter().flatten().any(|ok| !Self::in_ranges(p, &r, ok)) {
                     continue;
                 }

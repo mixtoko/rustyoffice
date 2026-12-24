@@ -497,8 +497,24 @@ impl WordView {
             let near = self.editing.as_ref().map_or(0, |e| e.near);
             let (from, n) = (near.saturating_sub(self.pages_seen()), 2 * self.pages_seen() + 1);
             self.look(f, from, n);
-            // It has gone elsewhere (undoing something far away).
-            if self.pos_of(s.0).zip(self.pos_of(s.1)).is_none_or(|(a, b)| !(from..from + n).contains(&a.page_idx) || !(from..from + n).contains(&b.page_idx)) {
+            let mut right = vec![from..from + n];
+            // What is on the screen, and the ends of what is chosen: they may be far (everything is chosen,
+            // or something far away is undone).
+            for end in [None, Some(s.0), Some(s.1)] {
+                let at = end.map_or(Some(self.page_at(self.y)), |s| self.pos_of(s).map(|p| p.page_idx));
+                if let Some(i) = at.filter(|i| !right.iter().any(|r| r.contains(i))) {
+                    let from = i.saturating_sub(self.pages_seen());
+                    self.look(f, from, n);
+                    right.push(from..from + n);
+                }
+                // The document may be longer now, and end in pages that were not there.
+                if end.is_some_and(|s| self.pos_of(s).and_then(|p| self.position(p)) != Some(s)) {
+                    let from = self.pages.len().saturating_sub(n);
+                    self.look_beyond(f, from, 3 * n);
+                    right.push(from..self.pages.len());
+                }
+            }
+            if [s.0, s.1].iter().any(|s| self.pos_of(*s).is_none_or(|p| !right.iter().any(|r| r.contains(&p.page_idx)))) {
                 let Some(e) = &mut self.editing else { return };
                 let (p, h) = layout::layout_editable(&e.ed.doc, f);
                 e.checkpoints = h;

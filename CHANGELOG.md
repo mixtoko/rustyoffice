@@ -22,8 +22,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   The number of the next page, or of one some pages away, is the one LibreOffice shows.
   What those of the sender have and is not seen is not written in a DOCX.
 - **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
-- **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
-  with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
 - ODT files with a very long page layout used by thousands of pages, or with thousands of attributes in a frame, open without delay.
 - **RustyWriter: searching finds a word whose first letter is a drop cap**, and replaces and copies it whole.
 - **RustyWriter, mail merge: when the last line of the letter was a field without data, two copies were joined in one.** The preview no
@@ -55,6 +53,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
 ### Faster
+- **RustyCalc: copying hundreds of thousands of rows takes a fifth of the memory**, opening a big ODS takes about a tenth less, and F9 in a big
+  workbook no longer goes through its formulas letter by letter.
+- **RustyWriter: in a document of 1,000 pages, bold on everything, undoing it and searching** take less than half, and Page Down after a
+  change no longer waits for the rest of the pages.
 - **RustyCalc**: formatting or copying a whole big sheet takes about half.
 - **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
 

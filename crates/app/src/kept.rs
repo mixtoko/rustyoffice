@@ -10,8 +10,8 @@ struct Kept {
     path: PathBuf,
     stamp: Stamp,
     warnings: Vec<String>,
-    /// The translation, deflated.
-    ooxml: Option<Vec<u8>>,
+    /// The translation, and whether it is deflated once more.
+    ooxml: Option<(Vec<u8>, bool)>,
 }
 static ALL: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
 /// Files remembered: more than the tabs anybody has.
@@ -48,7 +48,9 @@ pub fn read(path: &Path, before: Option<Stamp>, warnings: &[String], ooxml: &Arc
     // Aside: nobody has to wait for it.
     let (path, b) = (path.to_path_buf(), ooxml.clone());
     let _ = std::thread::Builder::new().name("kept".into()).spawn(move || {
-        let Some(z) = deflate(&b) else { return };
+        // What came without compressing, as it would have come with it.
+        let packed = odf::sheets::packed_sheets(&b).map(|z| (z, false));
+        let Some(z) = packed.or_else(|| Some((deflate(&b)?, true))) else { return };
         drop(b);
         if let Some(k) = all().iter_mut().find(|k| k.path == path && k.stamp == s) {
             k.ooxml = Some(z);
@@ -65,7 +67,10 @@ fn deflate(b: &[u8]) -> Option<Vec<u8>> {
 /// it has it from then on.
 pub fn take(path: &Path) -> Option<Vec<u8>> {
     use std::io::Read;
-    let z = all().iter_mut().find(|k| k.path == path && Some(k.stamp) == stamp(path))?.ooxml.take()?;
+    let (z, deflated) = all().iter_mut().find(|k| k.path == path && Some(k.stamp) == stamp(path))?.ooxml.take()?;
+    if !deflated {
+        return Some(z);
+    }
     let mut b = vec![];
     flate2::read::DeflateDecoder::new(&z[..]).read_to_end(&mut b).ok()?;
     Some(b)

@@ -172,3 +172,38 @@ fn a_whole_cell() {
     assert!(near.any("cosa") && near.any("casa") && !near.any("cosa y casa"));
     assert!(p("", true).no_text() && !p("", true).any(""));
 }
+
+/// Plain text is found by its first letter without looking at each one: it is what comparing each of
+/// them gives.
+#[test]
+fn like_letter_by_letter() {
+    let some = ['a', 'A', 'b', 'B', 'k', '\u{212a}', 'ñ', 'Ñ', 'á', 'İ', 'i', ' ', '\u{a0}', '漢', '-'];
+    let mut n = 7usize;
+    let mut text = |len: usize| -> String {
+        (0..len).map(|_| {
+            n = n * 48271 % 2147483647;
+            some[n % some.len()]
+        }).collect()
+    };
+    let mut found = 0;
+    for i in 0..20_000 {
+        let (what, t) = (text(1 + i % 3), text(i % 40));
+        let op = Options { caps: i % 2 == 0, word: i % 5 == 0, accents: i % 7 == 0, ..Default::default() };
+        let c: Vec<(usize, char)> = t.char_indices().collect();
+        let a: Vec<char> = what.chars().map(|c| fold(c, op)).collect();
+        let (mut v, mut k) = (vec![], 0);
+        while k + a.len() <= c.len() {
+            let same = (0..a.len()).all(|j| fold(c[k + j].1, op) == a[j]);
+            let edge = |j: Option<usize>| j.and_then(|j| c.get(j)).is_some_and(|x| is_word_char(x.1));
+            if same && !(op.word && (edge(k.checked_sub(1)) || edge(Some(k + a.len())))) {
+                v.push((c[k].0, c.get(k + a.len()).map_or(t.len(), |x| x.0)));
+                k += a.len();
+            } else {
+                k += 1;
+            }
+        }
+        assert_eq!(Pattern::new(&what, op).unwrap().find_matches(&t), v, "{what:?} in {t:?}");
+        found += v.len();
+    }
+    assert!(found > 5_000, "{found}");
+}
