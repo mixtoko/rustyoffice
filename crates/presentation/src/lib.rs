@@ -855,7 +855,7 @@ impl Slide<'_, '_> {
         let (color, alpha) = layers.iter().find_map(|n| paints(n, None)).or_else(|| base.and_then(|(n, c)| paints(n, c)))??;
         let all_items = || layers.iter().copied().chain(base.map(|b| b.0));
         let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).unwrap_or(0.75).clamp(0.1, 500.);
-        let dash = all_items().find_map(|n| n.child("prstDash")).and_then(|d| d.attr("val")).map_or(Dash::Solid, Dash::preset);
+        let dash = all_items().find_map(ooxml::dash::of).map_or(Dash::Solid, Dash::preset);
         let cap = match all_items().find_map(|n| n.attr("cap")) {
             Some("rnd") => LineCap::Round,
             Some("sq") => LineCap::Square,

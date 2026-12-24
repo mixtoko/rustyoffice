@@ -17,7 +17,7 @@ pub(super) fn is_text_box(w: &E) -> bool {
     let plain_fill = sp.elems().all(|x| !matches!(x.n.as_str(), "a:gradFill" | "a:blipFill" | "a:pattFill" | "a:custGeom"));
     let rect = sp.child("a:prstGeom").is_none_or(|g| g.attr("prst") == Some("rect"));
     let turned = sp.child("a:xfrm").is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| v != "0" && v != "false")));
-    let dashed = sp.child("a:ln").is_some_and(|l| l.child("a:prstDash").is_some_and(|d| d.attr("val") != Some("solid")));
+    let dashed = sp.child("a:ln").is_some_and(|l| l.child("a:prstDash").is_some_and(|d| d.attr("val") != Some("solid")) || l.child("a:custDash").is_some());
     let theme = w.child("wps:style").is_some() || sp.find("a:schemeClr").is_some() || sp.find("a:alpha").is_some();
     let vertical = w.child("wps:bodyPr").is_some_and(|b| b.attr("vert").is_some_and(|v| v != "horz") || b.attr("anchor").is_some_and(|a| a != "t"));
     let shadow = sp.child("a:effectLst").is_some_and(|e| e.child("a:outerShdw").is_some());
