@@ -5,12 +5,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: the icons of stars, triangles and boxes of the conditional formats are seen**, and so are those chosen one by one in Excel;
+  they can also be chosen for a new rule.
+- RustyCalc: the headers and footers of a page printed smaller or larger take its scale, unless the file says otherwise.
+- RustyWriter: the sections of an ODT keep their background, their margins, the numbering of their own notes, the filling of their columns and
+  the condition that hides them.
 - **ODG and ODP: pictures with more or less red, green or blue, or another gamma, are seen so and keep it.** It was lost on saving.
 - **ODG and ODP: the pictures that fill a turned shape stay upright, as in LibreOffice**, and those whose size is a part of the shape have it. Rows and columns out of step are kept on saving, but not drawn yet.
 - **ODG and ODP: the line of a picture goes around it** instead of covering its edges.
 - **Pictures in greys or in black and white are as light as in LibreOffice.**
 - **ODG, ODP and PPTX: text with a glow is seen with it and keeps it.** It was lost on saving. If only some of its letters have it, it is not drawn.
 - **ODG and ODP: LibreOffice kerns the letters of what is saved here**, as it does in its own files: the text took a slightly different width.
+- **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow letters are drawn hollow, in PPTX too.
+- **ODG and ODP: what is typed in LibreOffice in a shape saved here without text goes in its middle**, and not in a corner.
+- **ODP: polygons, polylines and curves stay as such**, so LibreOffice still lets their points be moved. They became custom shapes.
+- **PDF without what is redacted: the lines under, over and through a word that goes, and its highlight, go with it.** With a tall font, a long word or raised letters, a piece of them could be left out of the mark, and say how wide the word was.
 - **RustyWriter: with the changes tracked, deleting a table or a row left no trace**, and it could not be rejected. Now it stays, struck out, until
   somebody accepts it, as in Word and LibreOffice.
 - **RustyWriter: more of what is done with the changes tracked is recorded**, and can be rejected: tables and rows inserted, cells pasted over
@@ -21,13 +30,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: rejecting or accepting a caption numbers the others again.
 - **RustyWriter: a list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3
   instead of 1 and 2.
-- **ODG and ODP: pictures with more or less red, green or blue, or another gamma, are seen so and keep it.** It was lost on saving.
-- **ODG and ODP: the pictures that fill a turned shape stay upright, as in LibreOffice**, and those whose size is a part of the shape have it. Rows and columns out of step are kept on saving, but not drawn yet.
-- **ODG and ODP: the line of a picture goes around it** instead of covering its edges.
-- **Pictures in greys or in black and white are as light as in LibreOffice.**
-- **ODG, ODP and PPTX: text with a glow is seen with it and keeps it.** It was lost on saving. If only some of its letters have it, it is not drawn.
-- **ODG and ODP: LibreOffice kerns the letters of what is saved here**, as it does in its own files: the text took a slightly different width.
-- **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow letters are drawn hollow, in PPTX too.
 - **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
   outline.
 - **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight.
