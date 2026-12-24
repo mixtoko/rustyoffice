@@ -226,6 +226,71 @@ fn whole_lines_put_further_on() {
         assert_eq!(seen_with(&l, true), before);
     }
 }
+/// The titles of a table are the names of its columns: they come back with what else there was.
+#[test]
+fn titles_of_tables_come_back() {
+    type Do = fn(&mut Editor, &mut Workbook);
+    let some: [(&str, Do); 5] = [
+        ("title", |e, l| e.write(l, 0, vec![(2, 4, "=SUM(1,2)".into())]).and_then(|_| e.write(l, 0, vec![(0, 1, "Cost".into())])).unwrap()),
+        ("titles that change places", |e, l| e.write(l, 0, vec![(0, 0, "Qty".into()), (0, 1, "Name".into()), (3, 1, "9".into())]).unwrap()),
+        ("twice", |e, l| {
+            e.write(l, 0, vec![(0, 1, "Cost".into())]).unwrap();
+            e.write(l, 0, vec![(0, 1, "Price".into()), (1, 0, "z".into())]).unwrap();
+        }),
+        ("deleted column", |e, l| e.insert(l, 0, Axis2::Columns, 1, -1).unwrap()),
+        ("deleted column with another title", |e, l| {
+            e.write(l, 0, vec![(0, 1, "Cost".into())]).unwrap();
+            e.insert(l, 0, Axis2::Columns, 1, -1).unwrap();
+        }),
+    ];
+    for (what, f) in some {
+        let (mut l, mut e) = open(&crate::blank::template("Uno").write().unwrap());
+        let v = [["Name", "Qty", "Day"], ["a", "1", "4"], ["b", "2", "5"], ["c", "3", "6"]];
+        e.write(&mut l, 0, v.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+        let t = e.create_table(&mut l, 0, Range { f0: 0, f1: 3, c0: 0, c1: 2 }, true, None).unwrap();
+        e.write(&mut l, 0, vec![(0, 5, format!("=SUM({t}[Day])"))]).unwrap();
+        if !what.starts_with("deleted") {
+            e.write(&mut l, 0, vec![(1, 5, format!("=SUM({t}[Qty])"))]).unwrap();
+        }
+        let columns = |l: &Workbook| l.sheets[0].tables[0].columns.clone();
+        let (before, titles) = (seen_with(&l, true), columns(&l));
+        e.record_changes(&mut l, true).unwrap();
+        f(&mut e, &mut l);
+        let after = seen_with(&l, true);
+        let b = e.bytes(&l).unwrap();
+        let (mut m, mut d) = open(&b);
+        for (l, e) in [(&mut l, &mut e), (&mut m, &mut d)] {
+            let done = e.decide_all(l, false).unwrap();
+            assert_eq!((done.left, done.why), (0, None), "{what}");
+            assert_eq!(columns(l), titles, "{what}");
+            assert_eq!(seen_with(l, true), before, "{what}");
+        }
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(seen_with(&l, true), after, "{what}");
+    }
+}
+/// With something at the very end they do not fit: nothing is done, and the workbook can be saved.
+#[test]
+fn whole_lines_that_do_not_fit_further_on() {
+    let (rows, cols) = (crate::MAX_ROWS - 1, crate::MAX_COLS - 1);
+    for (de, to, end) in [
+        (Range { f0: 0, f1: rows, c0: 0, c1: 0 }, (1, 2), (rows, 0)),
+        (Range { f0: 0, f1: rows, c0: 0, c1: 0 }, (1, 2), (rows, 7)),
+        (Range { f0: 0, f1: 0, c0: 0, c1: cols }, (2, 1), (0, cols)),
+        (Range { f0: 0, f1: 0, c0: 0, c1: cols }, (2, 1), (9, cols)),
+    ] {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, vec![(end.0, end.1, "end".into())]).unwrap();
+        let before = seen_with(&l, true);
+        e.record_changes(&mut l, true).unwrap();
+        let clip = Editor::copy(&l, 0, de, String::new(), true);
+        let r = e.paste(&mut l, 0, Range::single(to.0, to.1), &clip, false);
+        assert_eq!(l.changes.as_ref().and_then(|t| t.flaw(&l)), None);
+        assert!(r.is_err());
+        assert_eq!(seen_with(&l, true), before);
+        e.bytes(&l).unwrap();
+    }
+}
 /// The part is found however many others there are, and taken away.
 #[test]
 fn among_many_parts_of_others() {

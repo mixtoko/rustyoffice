@@ -326,7 +326,7 @@ impl Editor {
         Some(r.and_then(|_| one.map_or(Ok(()), |p| self.fill_column(l, i, p))))
     }
     /// The names typed in headers rename their columns, and the formulas that use them.
-    fn write_headers(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, String)]) -> R<()> {
+    pub(crate) fn write_headers(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, String)]) -> R<()> {
         let focus = crate::edit::bbox(v.iter().map(|x| (x.0, x.1))).unwrap_or(Range::single(0, 0));
         let mut v = v.to_vec();
         self.whole(l, (i, focus), |s, l| {
