@@ -114,6 +114,8 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
         if !areas.is_empty() {
             dress::take_off(&mut commands, &areas, [0., 0., p.width, p.height], &mut ink);
         }
+        // Those drawn as figures that say it too, in another place.
+        o.still += as_figures(&p.texts).filter(|t| !areas.iter().any(|a| meets(t.0, *a)) && t.1.lines().any(|l| o.secrets.are_in(l))).count();
         // Only what is drawn: no texts apart, comments, notes, names or tables.
         *p = Page { width: p.width, height: p.height, links, ..Default::default() };
         let mut done = Ok(());
@@ -168,9 +170,20 @@ pub fn secrets(pages: &[Page], areas: &[Vec<Area>]) -> Secrets {
     for (p, v) in pages.iter().zip(areas).filter(|x| !x.1.is_empty()) {
         // Also what the vector pictures say: they go as pixels.
         let drawn = metafile::expand(&p.commands, &mut fonts);
-        covered.extend(letters::covered(drawn.as_deref().unwrap_or(&p.commands), &tidy(p, v), &mut ink));
+        let v = tidy(p, v);
+        covered.extend(letters::covered(drawn.as_deref().unwrap_or(&p.commands), &v, &mut ink));
+        // All that a text drawn as figures says, as it is not known which of its letters are under them.
+        covered.extend(as_figures(&p.texts).filter(|t| v.iter().any(|a| meets(t.0, *a))).flat_map(|t| t.1.lines().map(|l| l.trim().to_string()).collect::<Vec<_>>()));
     }
     Secrets::new(covered.iter().map(|s| s.as_str()))
+}
+/// Where each text drawn as figures (`layout::DRAWN`) is, and what it says.
+pub fn as_figures(texts: &[layout::PageText]) -> impl Iterator<Item = (Area, String)> + '_ {
+    let of = |t: &layout::PageText| [t.x, t.y, t.x + t.w, t.y + t.h];
+    texts.chunk_by(move |a, b| a.turn == b.turn && of(a) == of(b)).filter(|v| v[0].turn == layout::DRAWN).map(move |v| {
+        let said = v.iter().flat_map(|t| [&*t.shape.text, if t.following == layout::After::Nothing { "" } else { "\n" }]).collect();
+        (of(&v[0]), said)
+    })
 }
 /// The areas inside the page, in an order of their own. One that is not a number is the whole page.
 fn tidy(p: &Page, v: &[Area]) -> Vec<Area> {

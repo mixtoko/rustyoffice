@@ -9,7 +9,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyDraw and RustyImpress: text that LibreOffice stretches to its frame is drawn stretched, instead of small.
-- RustyDraw and RustyImpress: marking a text everywhere to redact it also finds it in fontwork, where it used to be left unmarked without saying so.
+- RustyDraw and RustyImpress: marking a text everywhere to redact it also finds it in fontwork, where it used to be left unmarked without saying so. What a covered fontwork says does not stay in the title of the PDF or in the name offered for it either.
 - RustyDraw and RustyImpress: arrowheads made with LibreOffice are as big as there, and keep their size when saving; a line stops inside its arrowhead.
 - RustyDraw and RustyImpress: the line of a LibreOffice caption bends and leaves the box where it does there, and it is still a caption when saving.
 - RustyWriter: a DOCX with a formula in a table that LibreOffice does not have, as `IF`, can be saved as ODT: its result stays.

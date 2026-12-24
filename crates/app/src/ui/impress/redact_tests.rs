@@ -424,9 +424,23 @@ fn a_text_drawn_as_figures_is_marked_too() {
             e.draw(i, f).map(|_| ())
         })
         .unwrap();
+        // Its file is called as what it says, and nothing else says it.
+        b.app.with_slides(|v, f| {
+            let e = v.editor.as_mut().unwrap();
+            for i in 0..e.num() {
+                let others: Vec<u32> = e.draw(i, f)?.1.iter().filter(|s| s.fontwork.is_none()).map(|s| s.id).collect();
+                e.delete_shapes(i, &others)?;
+                e.draw(i, f)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        b.app.tabs[0].title = "Zoraida.odg".into();
         b.paint();
         search(&mut b, "zoraida");
-        assert_eq!(marks(&mut b), [2, 1]);
+        assert_eq!(marks(&mut b), [1, 0]);
+        let (t, name) = b.app.redacted_drawing(false).unwrap();
+        assert!(!name.contains("Zoraida") && !t.op.title.contains("Zoraida"), "{name}");
         let f = &mut Fonts::default();
         let v = b.app.slides().unwrap();
         let e = v.editor.as_mut().unwrap();
