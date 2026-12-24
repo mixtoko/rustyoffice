@@ -214,11 +214,13 @@ impl Editor {
             })
             .map_err(err)?
             .ok_or("este gráfico no se puede cambiar")?;
-            // Unless something else in the drawing shows it.
-            let mut used = false;
-            Tree::read(&q.part(&drawing).map_err(err)?).map_err(err)?.root.walk(&mut |e| used |= e.is("chart") && e.attr("r:id").or_else(|| e.attr("id")).as_deref() == Some(&was));
-            if !used {
+            // Unless something else shows it, in this drawing or in another one.
+            let left = s.users(&old)?;
+            let q = &mut s.package;
+            if left.is_empty() {
                 crate::structure::remove_whole(q, &drawing, &old).map_err(err)?;
+            } else if !left.contains(&(drawing.to_lowercase(), was.clone())) {
+                crate::chart_names::unlink(q, &drawing, &was)?;
             }
             Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
             Ok(())
@@ -229,6 +231,7 @@ impl Editor {
         let part = self.chart_part(l, i, k).ok()?;
         self.package.refresh();
         let b = self.package.part(&part).ok()?;
+        let b = l.chart_cells(&b).0.into_owned();
         Some((part, b))
     }
     /// Where a chart that was copied is now, by its part.

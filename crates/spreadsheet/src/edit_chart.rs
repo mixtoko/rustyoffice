@@ -316,11 +316,11 @@ impl Editor {
         if matches!(&l.sheets[i].objects[k].content, Content::Chart(o) if o.modern.is_some() != g.modern.is_some()) {
             return self.swap_chart(l, i, k, &part, g);
         }
-        let theme = l.styles.theme.clone();
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
-            let b = update(&s.package.part(&part).map_err(err)?, g, &theme).map_err(err)?;
-            let new = ooxml::chart::read(&Node::read(&b).map_err(err)?, &theme);
+            // Other frames may show the same part: they stay as they are.
+            let part = s.own_chart(l, i, k)?;
+            let (b, new) = l.update_chart(&s.package.part(&part).map_err(err)?, g)?;
             s.package.set(&part, b);
             Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
             Ok(())

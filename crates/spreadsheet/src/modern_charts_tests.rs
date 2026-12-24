@@ -148,3 +148,179 @@ fn many_big_charts_are_pasted_at_once() {
     }
     assert!(t.elapsed().as_millis() < 2_500, "{:?}", t.elapsed());
 }
+fn opened(b: Vec<u8>) -> (Workbook, Editor) {
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    (l, Editor::from_package(q).unwrap())
+}
+/// As Excel writes it: hidden names say where the data is, and the charts keep none of it.
+fn like_excel(b: Vec<u8>) -> Vec<u8> {
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let names: Vec<String> = q.names().map(String::from).collect();
+    let mut v: Vec<(String, Vec<u8>)> = names.into_iter().map(|n| { let b = q.part(&n).unwrap(); (n, b) }).collect();
+    assert!(testdir::charts::like_excel(&mut v) > 0);
+    v.into_iter().filter(|p| p.0.starts_with("xl/")).for_each(|(n, b)| q.set(&n, b));
+    q.write().unwrap()
+}
+fn text(e: &mut Editor, l: &Workbook, part: &str) -> String {
+    let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+    String::from_utf8(q.part(part).unwrap()).unwrap()
+}
+fn refs(g: &Chart) -> Vec<String> {
+    g.series().flat_map(|s| s.refs.iter().flatten().cloned()).collect()
+}
+const WORKBOOK: &str = "xl/workbook.xml";
+const PART: &str = "xl/charts/chartex1.xml";
+
+#[test]
+fn the_names_of_excel_are_followed() {
+    let (mut l, mut e) = book();
+    let k = e.insert_chart(&mut l, 0, range("A1:B5"), CHARTS.len()).unwrap();
+    let was = of(&l, k);
+    let (mut l, mut e) = opened(like_excel(e.bytes(&l).unwrap()));
+    assert!(text(&mut e, &l, PART).contains("_xlchart.v1.") && l.names.len() == 3);
+    let g = of(&l, k);
+    assert_eq!(refs(&g), refs(&was));
+    assert_eq!(l.drawn_chart(&g, 0).series().next().unwrap().values, was.series().next().unwrap().values);
+    assert!(crate::names::visible(&l).is_empty());
+    // As it came if nothing of it is touched, and with its names if something is.
+    let mut new = g.clone();
+    new.title = Some("Título".into());
+    e.set_chart(&mut l, 0, k, &new).unwrap();
+    assert_eq!(refs(&of(&l, k)), refs(&was));
+    let p = text(&mut e, &l, PART);
+    assert!(p.contains("Título") && !p.contains("Datos'!") && p.matches("_xlchart.v1.").count() == 3, "{p}");
+    // The names go where the rows go, and so does the chart, open or closed.
+    e.insert(&mut l, 0, Axis2::Rows, 0, 2).unwrap();
+    e.rename(&mut l, 0, "Otra & más").unwrap();
+    let now = ["'Otra & más'!$B$3", "'Otra & más'!$A$4:$A$7", "'Otra & más'!$B$4:$B$7"];
+    for g in [of(&l, k), of(&saved(&l, &mut e), k)] {
+        let mut r = refs(&g);
+        r.sort();
+        let mut now = now.to_vec();
+        now.sort();
+        assert_eq!(r, now);
+        assert_eq!(l.drawn_chart(&g, 0).series().next().unwrap().values[1], Some(-30.));
+    }
+    // Another range is written as it is, and nobody needs the old name.
+    let mut g = of(&l, k);
+    g.groups[0].series[0].refs[2] = Some("'Otra & más'!$C$4:$C$7".into());
+    e.set_chart(&mut l, 0, k, &g).unwrap();
+    assert_eq!(l.drawn_chart(&of(&l, k), 0).series().next().unwrap().values[0], Some(6.));
+    let w = text(&mut e, &l, WORKBOOK);
+    assert_eq!(w.matches("<definedName ").count(), 2, "{w}");
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(text(&mut e, &l, WORKBOOK).matches("<definedName ").count(), 3);
+    // As a usual one, no name is left; undoing it, they are all there.
+    let mut usual = of(&l, k);
+    ooxml::chart::preset::set_kind(&mut usual, 0);
+    e.set_chart(&mut l, 0, k, &usual).unwrap();
+    let w = text(&mut e, &l, WORKBOOK);
+    assert!(!w.contains("_xlchart") && !w.contains("definedNames"), "{w}");
+    assert!(of(&saved(&l, &mut e), k).modern.is_none());
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(text(&mut e, &l, WORKBOOK).matches("<definedName ").count(), 3);
+    assert_eq!(l.drawn_chart(&of(&saved(&l, &mut e), k), 0).series().next().unwrap().values[1], Some(-30.));
+}
+#[test]
+fn a_copy_of_the_sheet_reads_its_own_cells() {
+    let (mut l, mut e) = book();
+    let k = e.insert_chart(&mut l, 0, range("A1:B5"), CHARTS.len() + 1).unwrap();
+    let (mut l, mut e) = opened(like_excel(e.bytes(&l).unwrap()));
+    e.copy_sheet(&mut l, 0).unwrap();
+    let copy = l.sheets.iter().position(|h| h.name != "Datos").unwrap();
+    let name = l.sheets[copy].name.clone();
+    let m = saved(&l, &mut e);
+    for l in [&l, &m] {
+        for (i, h) in l.sheets.iter().enumerate() {
+            let Content::Chart(g) = &h.objects[k].content else { panic!() };
+            let n = if i == copy { &name } else { "Datos" };
+            assert!(refs(g).len() == 3 && refs(g).iter().all(|r| r.contains(&format!("{n}'!"))), "{n}: {:?}", refs(g));
+        }
+    }
+    // Without its cells it is still there, with what is left to see.
+    let gone = if copy == 0 { 1 } else { 0 };
+    e.remove_sheet(&mut l, gone).unwrap();
+    assert_eq!(saved(&l, &mut e).sheets[0].objects.len(), 1);
+}
+/// The frame of the first sheet once more, in it or in the drawing of the other one, that had nothing.
+fn twice(b: Vec<u8>, other: bool) -> Vec<u8> {
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let read = |q: &mut ooxml::Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let d = "xl/drawings/drawing1.xml";
+    let s = read(&mut q, d);
+    let (i, j) = (s.find("<xdr:oneCellAnchor").unwrap(), s.rfind("</xdr:wsDr>").unwrap());
+    if !other {
+        q.set(d, format!("{}{}{}", &s[..j], &s[i..j], &s[j..]).into_bytes());
+        return q.write().unwrap();
+    }
+    assert!(q.exists("xl/drawings/drawing2.xml"));
+    q.set("xl/drawings/drawing2.xml", s.clone().into_bytes());
+    let r = read(&mut q, "xl/drawings/_rels/drawing1.xml.rels");
+    q.set("xl/drawings/_rels/drawing2.xml.rels", r.into_bytes());
+    q.write().unwrap()
+}
+#[test]
+fn two_frames_with_the_same_part() {
+    for (kind, to) in [(CHARTS.len(), CHARTS.len() + 1), (CHARTS.len(), 0), (0, CHARTS.len()), (0, 2)] {
+        for other in [false, true] {
+            let (mut l, mut e) = book();
+            e.insert_chart(&mut l, 0, range("A1:B5"), kind).unwrap();
+            if other {
+                e.add_sheet(&mut l, 0).unwrap();
+                e.write(&mut l, 1, vec![(0, 0, "a".into()), (0, 1, "3".into())]).unwrap();
+                let x = e.insert_chart(&mut l, 1, range("A1:B1"), 0).unwrap();
+                e.remove_object(&mut l, 1, x).unwrap();
+            }
+            let (mut l, mut e) = opened(twice(e.bytes(&l).unwrap(), other));
+            let all = |l: &Workbook| -> Vec<Chart> { l.sheets.iter().flat_map(|h| &h.objects).filter_map(|o| if let Content::Chart(g) = &o.content { Some((**g).clone()) } else { None }).collect() };
+            let was = all(&l);
+            assert_eq!((was.len(), was[0] == was[1]), (2, true), "{kind} {other}");
+            let mut g = was[1].clone();
+            ooxml::chart::preset::set_kind(&mut g, to);
+            (g.title, g.title_ref) = (Some("Otro".into()), None);
+            let (i, k) = if other { (1, 0) } else { (0, 1) };
+            e.set_chart(&mut l, i, k, &g).unwrap();
+            for v in [all(&l), all(&saved(&l, &mut e))] {
+                assert_eq!(v.len(), 2, "{kind} {to} {other}");
+                assert_eq!(v[0], was[0], "{kind} {to} {other}");
+                assert_eq!((v[1].title.as_deref(), ooxml::chart::preset::kind_of(&v[1])), (Some("Otro"), to), "{kind} {to} {other}");
+            }
+            assert_eq!(parts(&l, &mut e).iter().filter(|p| !p.contains("rels")).count(), 2);
+            // The other one too: the old part is of nobody, or it is the one that changes.
+            let mut g = was[0].clone();
+            ooxml::chart::preset::set_kind(&mut g, to);
+            e.set_chart(&mut l, 0, 0, &g).unwrap();
+            assert_eq!(all(&saved(&l, &mut e)).iter().map(ooxml::chart::preset::kind_of).collect::<Vec<_>>(), [to, to]);
+            assert_eq!(parts(&l, &mut e).iter().filter(|p| !p.contains("rels")).count(), 2);
+            e.undo(&mut l, false).unwrap();
+            e.undo(&mut l, false).unwrap();
+            assert_eq!(all(&l), was);
+            assert_eq!(all(&saved(&l, &mut e)), was);
+            assert_eq!(parts(&l, &mut e).iter().filter(|p| !p.contains("rels")).count(), 1);
+        }
+    }
+}
+#[test]
+fn a_description_for_who_does_not_see_it() {
+    let (mut l, mut e) = book();
+    let k = e.insert_chart(&mut l, 0, range("A1:B5"), CHARTS.len()).unwrap();
+    assert!(e.check_accessibility(&l, "x").iter().any(|i| i.problem == accessibility::Problem::NoAltText));
+    e.set_description(&mut l, 0, k, "Lo que \"queda\"").unwrap();
+    assert_eq!(e.description(&l, 0, k).as_deref(), Some("Lo que \"queda\""));
+    assert!(!e.check_accessibility(&l, "x").iter().any(|i| i.problem == accessibility::Problem::NoAltText));
+    let (m, mut f) = opened(e.bytes(&l).unwrap());
+    assert_eq!(f.description(&m, 0, k).as_deref(), Some("Lo que \"queda\""));
+}
+#[test]
+fn rows_that_say_it_are_followed_too() {
+    let (mut l, mut e) = book();
+    let k = e.insert_chart(&mut l, 0, range("A1:B5"), CHARTS.len()).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let s = String::from_utf8(q.part(PART).unwrap()).unwrap();
+    q.set(PART, s.replace("<cx:f>", "<cx:f dir=\"row\">").into_bytes());
+    let (mut l, mut e) = opened(q.write().unwrap());
+    e.write(&mut l, 0, vec![(1, 1, "77".into())]).unwrap();
+    assert!(text(&mut e, &l, PART).contains(">77<"));
+    assert_eq!(of(&saved(&l, &mut e), k).series().next().unwrap().values[0], Some(77.));
+}

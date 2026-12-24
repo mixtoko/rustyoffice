@@ -1030,7 +1030,12 @@ impl Pictures {
         if let Some(g) = self.charts.get(part) {
             return Some(g.clone());
         }
-        let g = Arc::new(ooxml::chart::read(&p.xml(part).ok()?, theme));
+        let n = p.xml(part).ok()?;
+        let g = Arc::new(ooxml::chart::read(&n, theme));
+        // A map, or one that came later: it cannot be drawn, nor changed.
+        if g.modern.is_none() && ooxml::chart::modern::is_modern(&n) {
+            return None;
+        }
         self.charts.insert(part.into(), g.clone());
         Some(g)
     }
@@ -1125,7 +1130,10 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
         match g.and_then(|r| cache.chart(p, &r.target, theme)) {
             Some(g) => {
-                h.warnings.extend(g.warnings.iter().cloned());
+                // Those of 2016 seldom keep their data, that is in the cells.
+                if g.modern.is_none() || !g.series().any(|s| s.refs[2].is_some()) {
+                    h.warnings.extend(g.warnings.iter().cloned());
+                }
                 Content::Chart(g)
             }
             None => {
@@ -1333,6 +1341,7 @@ impl Workbook {
                 }
             }
         }
+        l.resolve_charts();
         Ok(l)
     }
 }
