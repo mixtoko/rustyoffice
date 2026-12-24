@@ -37,6 +37,10 @@ fn seen(e: &Editor) -> String {
     });
     let mut s = String::new();
     root.write(&mut s);
+    // The names of the bookmarks of an index are numbered from what there is.
+    while let Some(i) = s.find("_Toc1") {
+        s.replace_range(i..i + 13, "toc");
+    }
     // What is left without anything.
     for _ in 0..2 {
         for n in ["rPr", "pPr", "trPr"] {
@@ -282,4 +286,28 @@ fn a_field_that_is_deleted_again_leaves_nothing() {
     e.write((s.0, TextPos { i: s.1.i + 1, ..s.1 }), "", &[]).unwrap();
     e.resolve_all_changes(caret(e.start()), false).unwrap();
     assert_eq!(seen(&e), seen(&open(&bytes)));
+}
+/// What was struck out was still listed.
+#[test]
+fn an_index_does_not_list_what_is_deleted() {
+    let head = |t: &str| pp("<w:outlineLvl w:val=\"0\"/>", &r(t));
+    same(&[p(&r("one")), head("Good title"), head("Gone"), p(&r("two"))].concat(), &|e| {
+        for t in ["Good ", "Gone"] {
+            let s = (place(e, t, false), place(e, t, true));
+            e.write(s, "", &[]).unwrap();
+        }
+        let s = caret(place(e, "one", false));
+        e.insert_toc(s, &|_| Some(1)).unwrap();
+    });
+}
+/// Its page number was lost when rejecting.
+#[test]
+fn a_page_number_before_a_table_just_pasted() {
+    use super::tracked_wide_tests::field;
+    same(&[p(&r("abc")), p(&field("PAGE", &r("1"))), p(&r("d"))].concat(), &|e| {
+        let end = TextPos { p: e.ids[1], i: e.len(e.ids[1]) };
+        e.paste_html(caret(end), "<table><tr><td>t</td><td>u</td></tr></table>").unwrap();
+        let s = e.spread((place(e, "abc", false), place(e, "t", true)));
+        e.write(s, "x", &[]).unwrap();
+    });
 }

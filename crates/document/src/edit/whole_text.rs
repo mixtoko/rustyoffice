@@ -285,10 +285,11 @@ impl Editor {
                         lengths.insert(e.id, len + lengths.get(&n.id).copied().unwrap_or(0));
                         self.join_new(&mut e, &mut n);
                     }
-                } else if own && len == 0 && k > 0 {
+                } else if own && len == 0 && k > 0 && self.is_new(&e) {
                     v.remove(k);
                     continue;
-                } else if !own {
+                } else if !own || k > 0 && !self.is_new(&e) {
+                    // Its mark may be the author's own, and what is struck out in it not.
                     self.mark_paragraph(&mut e, "del");
                 }
             } else if e.is("tbl") {

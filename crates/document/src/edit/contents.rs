@@ -412,7 +412,7 @@ impl Editor {
         for p in self.doc.sections.iter().flat_map(|s| &s.blocks) {
             let Block::Paragraph(p) = p else { continue };
             let Some(n) = styles.get(&p.prop.style).map(|l| l.saturating_sub(1)).or(p.prop.outline.filter(|n| *n < levels)) else { continue };
-            let t: String = p.text().split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
+            let t: String = seen(p).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
             if t.is_empty() || p.id == 0 {
                 continue;
             }
@@ -555,7 +555,7 @@ impl Editor {
             .body_elems()
             .into_iter()
             .filter(|x| fields(x).iter().any(|c| super::legends::is_sequence(&instruction(x, c), &name)))
-            .filter_map(|x| Some((0, x.id, shown.get(&x.id)?.text())))
+            .filter_map(|x| Some((0, x.id, seen(shown.get(&x.id)?))))
             .collect();
         let current = self.current_table_of_figures(&name);
         let place = if current.is_none() { Some(self.index_place(sel)?) } else { None };
@@ -583,6 +583,14 @@ impl Editor {
         });
         r.map(|s| self.valid(s))
     }
+}
+/// The text of a paragraph without what is struck out, which an index does not list.
+fn seen(p: &Paragraph) -> String {
+    let gone = |c: &&Run| c.prop.change.as_ref().is_some_and(|r| r.kind == RevisionKind::Deleted);
+    if !p.chunks.iter().any(|c| gone(&c)) {
+        return p.text();
+    }
+    Paragraph { chunks: p.chunks.iter().filter(|c| !gone(c)).cloned().collect(), ..p.clone() }.text()
 }
 /// The sequence a `TOC \c "name"` lists.
 fn figures_of(instr: &str) -> Option<String> {
