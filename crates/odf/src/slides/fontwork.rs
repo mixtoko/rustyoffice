@@ -90,7 +90,11 @@ fn from_odf(u: Unit, v: f64) -> i64 {
 
 /// The warp of a `draw:enhanced-geometry`, if it is fontwork.
 pub(crate) fn read(g: &El) -> Option<TextWarp> {
-    read_from(&|k| g.attr(&format!("draw:{k}")))
+    let mut w = read_from(&|k| g.attr(&format!("draw:{k}")))?;
+    if g.attr("ro:own") == Some("true") {
+        (w.mode, w.scale) = (None, None);
+    }
+    Some(w)
 }
 /// The same from the attributes `draw:…`, by the rest of their name.
 pub(crate) fn read_from<'a>(attr: &dyn Fn(&str) -> Option<&'a str>) -> Option<TextWarp> {
@@ -144,6 +148,29 @@ pub(crate) fn write(w: &TextWarp, mirror: &str) -> String {
     }
     let _ = write!(o, "{mirror}/>");
     o
+}
+
+/// What the warp of OOXML does not say, `key=value;…`: `presentation::fontwork` looks at `scale`, `same` and `side`,
+/// where the shape puts its text. LibreOffice does not look at its paragraphs.
+pub(crate) fn told(w: &TextWarp, side: Option<&str>) -> Option<String> {
+    let v = [("mode", w.mode.as_deref()), ("scale", w.scale.as_deref()), ("same", w.same_heights.then_some("true")), ("type", w.odf_type.as_deref()), ("side", side.filter(|_| w.scale.is_some()))];
+    let v: Vec<String> = v.into_iter().filter_map(|(k, v)| Some(format!("{k}={}", v.filter(|v| is_word(v))?))).collect();
+    (!v.is_empty()).then(|| v.join(";"))
+}
+fn is_word(v: &str) -> bool {
+    !v.is_empty() && v.len() <= 60 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+/// Takes it back. The type is that of a warp without a preset only while it has none.
+pub(crate) fn tell(w: &mut TextWarp, v: &str) {
+    for (k, v) in v.split(';').filter_map(|p| p.split_once('=')).filter(|p| is_word(p.1)) {
+        match k {
+            "mode" => w.mode = Some(v.into()),
+            "scale" => w.scale = Some(v.into()),
+            "same" => w.same_heights = v == "true",
+            "type" if w.preset == "textPlain" => w.odf_type = Some(v.into()),
+            _ => {}
+        }
+    }
 }
 
 /// The `a:prstTxWarp` of a warp.

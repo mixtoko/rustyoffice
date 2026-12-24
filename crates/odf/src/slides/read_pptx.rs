@@ -910,6 +910,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                 // Letters with nothing in them are not seen: the shape would be, filled with their colour.
                 cu.warp = None;
             }
+            if let (Some(w), Some(v)) = (&mut cu.warp, super::extras::get(&f.extras, super::extras::WARPED)) {
+                super::fontwork::tell(w, v);
+            }
             if cu.warp.is_some() {
                 // Its shadow and its outline are those of the shape.
                 super::table_style::each_letter(&mut cu, |l| (l.shadow, l.outline) = (None, None));

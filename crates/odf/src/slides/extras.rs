@@ -12,7 +12,11 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 23] = [TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 25] = [CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+/// What ODF says of a fontwork and its warp does not (`fontwork::told`).
+pub(super) const WARPED: &str = "warped";
+/// How its text goes along its outline (`curved`).
+pub(super) const CURVED: &str = "curved";
 /// A `draw:rect`, a `draw:ellipse` or a path, instead of a custom shape.
 pub(super) const PLAIN: &str = "plain";
 /// The template of LibreOffice a table was made with, while it has no style of PowerPoint.
