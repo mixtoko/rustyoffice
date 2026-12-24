@@ -52,3 +52,24 @@ fn they_go_to_an_ods_and_come_back() {
         assert!(v.iter().all(|g| g.modern.is_none() && g.series().next().is_some()), "{from}");
     }
 }
+/// One chart in hundreds of frames is converted once, and each of them shows it.
+#[test]
+fn many_frames_with_the_same_chart() {
+    let mut q = Package::from_bytes(from_xlsx(&book()).unwrap().bytes).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    // The first one, that is of Office 2016, and a usual one.
+    let i = c.find("<draw:frame").unwrap();
+    let j = i + c[i..].find("</draw:frame>").unwrap() + "</draw:frame>".len();
+    assert!(c[i..j].contains("Chart 1"));
+    let usual = c[i..j].replace("Chart 1", "Usual");
+    q.set("content.xml", (c[..j].to_string() + &c[i..j].repeat(200) + &usual.repeat(200) + &c[j..]).into_bytes());
+    q.set("Usual/content.xml", crate::chart::sample_object().into_bytes());
+    let t = testdir::CpuTimer::start();
+    let x = to_xlsx(&q.write().unwrap()).unwrap().bytes;
+    testdir::package::check("frames with the same chart", &x);
+    assert!(t.elapsed().as_millis() < 3_000, "{:?}", t.elapsed());
+    let q = Package::from_bytes(x.clone()).unwrap();
+    assert_eq!(q.names().filter(|n| n.starts_with("xl/charts/")).count(), MODERN.len() + 1);
+    let v = charts(&opened(&x));
+    assert_eq!((v.len(), v.iter().filter(|g| g.modern == v[0].modern).count(), v.iter().filter(|g| g.modern.is_none()).count()), (MODERN.len() + 400, 201, 200));
+}

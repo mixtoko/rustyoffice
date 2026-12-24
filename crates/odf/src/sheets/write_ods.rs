@@ -272,6 +272,7 @@ struct Xlsx {
     /// Sheets with controls.
     controls: usize,
     diagrams: ooxml::smartart::Budget,
+    chart_budget: crate::chart::Budget,
 }
 
 fn color_of(n: &Node, theme: &Theme, palette: &[Color]) -> Option<Color> {
@@ -2691,8 +2692,14 @@ impl Xlsx {
                         continue;
                     }
                     let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
-                    let part = chart.and_then(|r| q.xml(&r.target).ok());
-                    let object = part.filter(|_| self.charts.len() < crate::chart::MAX_CHARTS).and_then(|p| Some(crate::chart::give_back(&p, crate::chart::Data::Sheets(sheet), crate::chart::from_ooxml(&p, &self.theme, crate::chart::Data::Sheets(sheet), (w, h))?)));
+                    let object = chart.and_then(|r| {
+                        let theme = &self.theme;
+                        self.chart_budget.drawn(&format!("{}\n{sheet}", r.target), (w, h), |budget| {
+                            let p = budget.read(&q.part(&r.target).ok()?)?;
+                            let data = crate::chart::Data::Sheets(sheet);
+                            Some(crate::chart::give_back(&p, data, crate::chart::from_ooxml(&p, theme, data, (w, h))?))
+                        })
+                    });
                     let Some(c) = object else {
                         self.warning("Algún gráfico no se pudo guardar en ODS.");
                         continue;

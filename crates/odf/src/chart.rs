@@ -28,6 +28,8 @@ pub(crate) const MAX_CHARTS: usize = 500;
 const MAX_XML: usize = 64 << 20;
 /// Of all the charts of a file, as they were.
 const MAX_KEPT: usize = 16 << 20;
+/// What they become, in all the frames that show one.
+const MAX_MADE: usize = 64 << 20;
 /// A single chart: its XML, its series and the values kept in it.
 const MAX_CHART_XML: usize = 16 << 20;
 const MAX_SERIES: usize = 256;
@@ -74,10 +76,15 @@ pub(crate) struct Budget {
     bytes: usize,
     /// What may still be kept of them as they were.
     kept: usize,
+    /// What may still come out of them.
+    made: usize,
+    /// The last one, as many frames may show the same: where it was, at what size and what came out.
+    last_part: Option<(String, Part)>,
+    last_object: Option<(String, (f64, f64), Object)>,
 }
 impl Default for Budget {
     fn default() -> Self {
-        Budget { charts: MAX_CHARTS, bytes: MAX_XML, kept: MAX_KEPT }
+        Budget { charts: MAX_CHARTS, bytes: MAX_XML, kept: MAX_KEPT, made: MAX_MADE, last_part: None, last_object: None }
     }
 }
 impl Budget {
@@ -89,6 +96,33 @@ impl Budget {
         self.charts -= 1;
         self.bytes -= n;
         true
+    }
+    /// The part of the chart at `path`, that `make` makes if it is not the last one.
+    pub fn part(&mut self, path: &str, make: impl FnOnce(&mut Budget) -> Option<Part>) -> Option<Part> {
+        let p = match self.last_part.take().filter(|l| l.0 == path) {
+            Some(l) => self.again(l.1)?,
+            None => make(self)?,
+        };
+        self.last_part = Some((path.into(), p.clone()));
+        self.gives(p.xml.len() + p.book.as_ref().map_or(0, Vec::len)).then_some(p)
+    }
+    /// The same with an object drawn at `size`.
+    pub fn drawn(&mut self, path: &str, size: (f64, f64), make: impl FnOnce(&mut Budget) -> Option<Object>) -> Option<Object> {
+        let o = match self.last_object.take().filter(|l| l.0 == path && l.1 == size) {
+            Some(l) => self.again(l.2)?,
+            None => make(self)?,
+        };
+        self.last_object = Some((path.into(), size, o.clone()));
+        self.gives(o.xml.len() + o.styles.len()).then_some(o)
+    }
+    fn again<T>(&mut self, x: T) -> Option<T> {
+        self.charts = self.charts.checked_sub(1)?;
+        Some(x)
+    }
+    fn gives(&mut self, n: usize) -> bool {
+        let left = self.made.checked_sub(n);
+        self.made = left.unwrap_or(self.made);
+        left.is_some()
     }
     /// The XML of a chart part or object, if it fits.
     pub fn read(&mut self, b: &[u8]) -> Option<Node> {

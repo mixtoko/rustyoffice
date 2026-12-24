@@ -584,3 +584,32 @@ fn a_long_text_in_a_repeated_row_is_there_once() {
     assert!(p.xml.len() < 20 << 20 && p.book.is_none());
     assert!(t.elapsed().as_millis() < 1_500, "{:?}", t.elapsed());
 }
+/// A document of a few KB may show the same chart in hundreds of frames: it is converted once.
+#[test]
+fn many_frames_with_one_chart_in_a_document() {
+    use ooxml::Package;
+    let frame = "<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"5cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame>".repeat(300);
+    // Half a megabyte of data in each of them.
+    let series = "<chart:series chart:values-cell-range-address=\"local-table.$B$1:.$B$600\"/>".repeat(10);
+    let object = format!("<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"local-table.$A$1:.$A$600\"/></chart:axis><chart:axis chart:dimension=\"y\"/>{series}</chart:plot-area><table:table table:name=\"local-table\"><table:table-rows><table:table-row table:number-rows-repeated=\"600\"><table:table-cell office:value-type=\"string\"><text:p>g</text:p></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>");
+    type To = fn(&[u8]) -> crate::ConvResult;
+    let files: [(&str, String, To, To); 2] = [
+        ("text", format!("<office:text><text:p>{frame}</text:p></office:text>"), |b| crate::text::to_docx(b), |b| crate::text::from_docx(b)),
+        ("presentation", format!("<office:presentation><draw:page draw:name=\"a\">{frame}</draw:page></office:presentation>"), |b| crate::slides::to_pptx(b), |b| crate::slides::from_pptx(b)),
+    ];
+    for (kind, body, there, back) in files {
+        let mut q = Package::from_bytes(crate::sheets::tests::ods("", "", "", "")).unwrap();
+        let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        let (i, j) = (c.find("<office:body>").unwrap(), c.find("</office:document-content>").unwrap());
+        q.set("content.xml", format!("{}<office:body>{body}</office:body>{}", &c[..i], &c[j..]).into_bytes());
+        q.set("mimetype", format!("application/vnd.oasis.opendocument.{kind}").into_bytes());
+        q.set("Object 1/content.xml", object.clone().into_bytes());
+        let t = testdir::CpuTimer::start();
+        let x = there(&q.write().unwrap()).unwrap().bytes;
+        let o = back(&x).unwrap().bytes;
+        assert!(t.elapsed().as_secs() < 12, "{kind}: {:?}", t.elapsed());
+        let count = |b: &[u8], what: &str| Package::from_bytes(b.to_vec()).unwrap().names().filter(|n| n.contains(what)).count();
+        // All that fit in what a file may give.
+        assert!((100..=300).contains(&count(&x, "charts/chart")) && count(&o, "chart ") > 50, "{kind}: {} {}", count(&x, "charts/chart"), count(&o, "chart "));
+    }
+}
