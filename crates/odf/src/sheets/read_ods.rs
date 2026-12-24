@@ -425,6 +425,9 @@ struct Sheet {
     color: Option<String>,
     rtl: bool,
     master_page: Option<String>,
+    /// Its page style is the one of the sheet before, or another.
+    pages_go_on: bool,
+    new_pages: bool,
     areas: Vec<String>,
     protected: bool,
     /// The totals of the groups go above, or to the left.
@@ -1646,6 +1649,11 @@ impl Ods {
         }
         if !std::mem::take(&mut h.multiple).finish(&mut h.data) {
             self.warning("Hay operaciones múltiples que no se pueden traducir: se queda su último valor.");
+        }
+        // Its pages are only numbered anew if it does not have the page style of the sheet before.
+        if let Some(b) = self.sheets.last() {
+            h.pages_go_on = b.master_page.as_deref().unwrap_or("Default") == h.master_page.as_deref().unwrap_or("Default");
+            h.new_pages = !h.pages_go_on;
         }
         self.sheets.push(h);
         Ok(())
@@ -3461,7 +3469,11 @@ impl Ods {
                 };
                 p.options = super::print_options::xlsx(x);
                 p.rows_first = x.attr("print-page-order") == Some("ltr");
-                p.first_line = x.num::<u32>("first-page-number");
+                p.first_line = match x.attr("first-page-number") {
+                    _ if h.pages_go_on => None,
+                    None => h.new_pages.then_some(1),
+                    Some(n) => n.parse().ok(),
+                };
             }
             let header_height_of = |k: &str| {
                 d.child(k).and_then(|s| s.child("header-footer-properties")).map(|x| {

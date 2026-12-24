@@ -91,6 +91,8 @@ pub struct Style {
     pub h: HAlign,
     pub v: VAlign,
     pub wrap_text: bool,
+    /// Justified up to its last line too (`distributed`).
+    pub spread: bool,
     pub shrink: bool,
     pub indent: u32,
     /// Degrees, 255 for stacked text.
@@ -320,10 +322,10 @@ impl Styles {
                 format,
                 h: match at("horizontal") {
                     Some("left") => HAlign::Left,
-                    Some("center") | Some("distributed") => HAlign::Center,
+                    Some("center") => HAlign::Center,
                     Some("right") => HAlign::Right,
                     Some("fill") => HAlign::Fill,
-                    Some("justify") => HAlign::Justify,
+                    Some("justify" | "distributed") => HAlign::Justify,
                     Some("centerContinuous") => HAlign::CenterContinuous,
                     _ => HAlign::General,
                 },
@@ -332,7 +334,8 @@ impl Styles {
                     Some("center") | Some("distributed") => VAlign::Center,
                     _ => VAlign::Bottom,
                 },
-                wrap_text: is_set("wrapText") || at("horizontal") == Some("justify"),
+                wrap_text: is_set("wrapText") || matches!(at("horizontal"), Some("justify" | "distributed")),
+                spread: at("horizontal") == Some("distributed"),
                 shrink: is_set("shrinkToFit"),
                 indent: a.and_then(|a| a.num("indent")).unwrap_or(0).min(250),
                 unlocked: x.child("protection").is_some_and(|p| matches!(p.attr("locked"), Some("0" | "false"))),

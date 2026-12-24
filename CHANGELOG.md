@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Charts of LibreOffice are seen more as there**: black texts of its usual font, titles of its size, and stock charts without lines that join
+  their values. Lines and areas begin on the axis if the chart says so, also in those of Excel.
+- **RustyCalc: the pages of an ODS are numbered as in LibreOffice**, which begins again at one in each sheet with another page style. And a workbook
+  of several sheets saved as ODS goes on counting there.
+- RustyCalc: dates before 1900 are seen as dates, as in LibreOffice, and not as `########`.
+- RustyCalc: a cell aligned to fill repeats what it has, and a distributed one wraps its text and spreads it from side to side.
+- RustyWriter: links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
 - **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
   curves, subtitles, error bars, gradients, stock charts and where each thing is.
 - The label of a horizontal line that is anchored above it was two millimetres too low.

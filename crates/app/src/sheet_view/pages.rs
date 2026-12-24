@@ -644,6 +644,42 @@ mod tests {
             }
         }
     }
+    /// A filled cell repeats what it has as many times as it fits, and a distributed one reaches both sides in all its lines.
+    #[test]
+    fn filled_and_distributed_cells() {
+        use spreadsheet::{styles::HAlign, Restyle};
+        let words = "una casa con jardin grande y tres perros";
+        let (mut l, mut e) = workbook(vec![(0, 0, "ab".into()), (1, 0, "12".into()), (2, 0, words.into()), (3, 0, "sola".into())]);
+        e.width(&mut l, 0, 0, 0, 100.).unwrap();
+        e.style(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 0 }, &|_, _| vec![Restyle::HAlign(HAlign::Fill)]).unwrap();
+        e.style(&mut l, 0, Range { f0: 2, c0: 0, f1: 3, c1: 0 }, &|_, _| vec![Restyle::HAlign(HAlign::Justify)]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let x = String::from_utf8(q.part("xl/styles.xml").unwrap()).unwrap();
+        q.set("xl/styles.xml", x.replace("horizontal=\"justify\"", "horizontal=\"distributed\"").into_bytes());
+        let mut v = SheetView::fresh(Workbook::from_package(&mut q, &mut |_| {}).unwrap());
+        v.paper = true;
+        let h = v.sheet().unwrap();
+        let mut texts = |f0: u32| -> Vec<(String, f32, f32, f32)> {
+            let o = v.on_paper(&h, Range::single(f0, 0), (None, None), 1., &mut Fonts::default()).commands;
+            o.iter().filter_map(|c| if let Command::Text { x, y, size, shape, .. } = c { Some((shape.text.to_string(), *x, *y, x + shape.x_of(shape.text.trim_end().len()) * size)) } else { None }).collect()
+        };
+        let left = texts(0)[0].1 - 2.5;
+        for (f, t) in [(0, "ab"), (1, "12")] {
+            let v = texts(f);
+            assert!(v.len() == 1 && v[0].0.len() >= 6 && v[0].0.replace(t, "").is_empty() && v[0].3 <= left + 100., "{v:?}");
+        }
+        let v = texts(2);
+        let mut lines: Vec<f32> = v.iter().map(|t| t.2).collect();
+        lines.dedup();
+        assert!(lines.len() > 1, "{v:?}");
+        for y in lines {
+            let ends = v.iter().filter(|t| t.2 == y).fold((f32::MAX, 0f32), |a, t| (a.0.min(t.1), a.1.max(t.3)));
+            assert!(ends.0 < left + 4. && ends.1 > left + 93., "{ends:?} {v:?}");
+        }
+        // One alone goes in the middle.
+        let v = texts(3);
+        assert!((v[0].1 + v[0].3 - 2. * left - 100.).abs() < 3., "{v:?}");
+    }
     /// A page is only taken as good without drawing it when drawing it would say the same.
     #[test]
     fn a_glance_agrees_with_drawing() {

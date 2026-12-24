@@ -987,13 +987,17 @@ impl DocxWriter<'_> {
                 Ins::LinkStart(d) => {
                     open.close(o, "</w:hyperlink>");
                     open.add("</w:hyperlink>");
-                    if let Some(m) = d.strip_prefix('#') {
-                        let _ = write!(o, "<w:hyperlink w:anchor=\"{}\">", xml_escape(m));
-                    } else if d.is_empty() {
-                        o.push_str("<w:hyperlink>");
+                    let mut more = String::new();
+                    for (k, v) in [("w:tgtFrame", &d.window), ("w:tooltip", &d.tip)] {
+                        more.extend(v.iter().map(|v| format!(" {k}=\"{}\"", xml_escape(v))));
+                    }
+                    if let Some(m) = d.to.strip_prefix('#') {
+                        let _ = write!(o, "<w:hyperlink w:anchor=\"{}\"{more}>", xml_escape(m));
+                    } else if d.to.is_empty() {
+                        let _ = write!(o, "<w:hyperlink{more}>");
                     } else {
-                        let id = rels.set("hyperlink", d, true);
-                        let _ = write!(o, "<w:hyperlink r:id=\"{id}\" w:history=\"1\">");
+                        let id = rels.set("hyperlink", &d.to, true);
+                        let _ = write!(o, "<w:hyperlink r:id=\"{id}\" w:history=\"1\"{more}>");
                     }
                 }
                 Ins::LinkEnd => {
