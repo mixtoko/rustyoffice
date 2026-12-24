@@ -1770,6 +1770,19 @@ mod tile_tests {
             assert!((w / 2. - 40. ..w / 2.).contains(&at), "{align} {centred}: {at} {w}");
         }
     }
+    #[test]
+    fn text_in_a_box_lower_than_its_margins_is_as_in_libreoffice() {
+        let place = |anchor: &str, inset: u32| {
+            let x = figure(91, 0, "<a:prstGeom prst=\"rect\"/>", "<a:p><a:r><a:t>No</a:t></a:r></a:p>").replace("<a:bodyPr", &format!("<a:bodyPr wrap=\"none\" tIns=\"{inset}\" bIns=\"{inset}\" anchor=\"{anchor}\""));
+            let (c, s) = drawn(&x);
+            (c.iter().find_map(|c| if let Command::Text { y, .. } = c { Some(*y) } else { None }).unwrap(), s.last().unwrap().bbox[3])
+        };
+        // The box between the two margins is turned over: above it starts where the one below ends.
+        for (anchor, side) in [("t", 1.), ("ctr", 0.), ("b", -1.)] {
+            let ((plain, h), (y, _)) = (place(anchor, 0), place(anchor, 3_810_000));
+            assert!(h < 300. && (y - plain - side * (h - 300.)).abs() < 0.1, "{anchor}: {plain} {y} {h}");
+        }
+    }
     /// How far to the right a margin and an indent (hundredths of a millimetre) move the first line of a
     /// centred block, measured in LibreOffice 26.8.
     #[test]
