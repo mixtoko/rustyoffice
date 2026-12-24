@@ -167,7 +167,8 @@ fn stretch(c: Rect, t: u8, dx: f32, dy: f32, proportional: bool) -> Rect {
     if bottom {
         h += dy;
     }
-    let (w, h) = (w.max(4.), h.max(4.));
+    // What was thinner, as a line, may stay so.
+    let (w, h) = (w.max(c[2].min(4.)), h.max(c[3].min(4.)));
     if proportional && matches!(t, 0 | 2 | 4 | 6) && c[2] > 0. && c[3] > 0. {
         // The larger change decides.
         let k = (w / c[2]).max(h / c[3]);
@@ -176,7 +177,7 @@ fn stretch(c: Rect, t: u8, dx: f32, dy: f32, proportional: bool) -> Rect {
         let ny = if up { c[1] + c[3] - nh } else { c[1] };
         return [nx, ny, nw, nh];
     }
-    [if left { x.min(c[0] + c[2] - 4.) } else { x }, if up { y.min(c[1] + c[3] - 4.) } else { y }, w, h]
+    [if left { c[0] + c[2] - w } else { x }, if up { c[1] + c[3] - h } else { y }, w, h]
 }
 
 impl App {

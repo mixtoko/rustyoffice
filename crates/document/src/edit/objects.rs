@@ -279,9 +279,11 @@ impl Editor {
     }
 
     pub fn object_size(&mut self, sel: Selection, id: u32, width: f32, height: f32) -> R<Selection> {
-        let (w, h) = (width.clamp(2., 4000.), height.clamp(2., 4000.));
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
+            // A line that goes straight stays so.
+            let least = |k: &str| m.child("extent").map_or(2., |x| from_emu(x, k).clamp(0., 2.));
+            let (w, h) = (width.clamp(least("cx"), 4000.), height.clamp(least("cy"), 4000.));
             // What a group holds is measured with the size it had, even if it did not say it.
             let had = m.child("extent").map(|x| (from_emu(x, "cx"), from_emu(x, "cy")));
             let group = figure_mut(m).filter(|f| f.is("wgp")).and_then(sppr_mut).and_then(|s| s.child_mut("xfrm"));

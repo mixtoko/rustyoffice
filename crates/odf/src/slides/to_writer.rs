@@ -164,15 +164,16 @@ fn paragraphs(v: &[Paragraph], k: f64, lang: Option<Lang>) -> String {
             o += "<w:bidi/>";
         }
         let side = |s: Option<Space>| twips(match s {
-            Some(Space::Pt(v)) => v as f64 * 20. * k,
+            Some(Space::Pt(v) | Space::Least(v) | Space::Added(v)) => v as f64 * 20. * k,
             // A part of the line.
             Some(Space::Pct(v)) => v as f64 * p.runs.iter().find_map(|r| if let Run::Text(_, c) = r { c.size } else { None }).unwrap_or(18.) as f64 * 24. * k,
             None => 0.,
         }).max(0);
-        let line = match p.line_spacing {
+        let line = match p.line_spacing.map(|s| if let Space::Added(_) = s { s.plain(p) } else { s }) {
+            Some(Space::Least(v)) => format!("w:line=\"{}\" w:lineRule=\"atLeast\"", twips(v as f64 * 20. * k).max(20)),
             Some(Space::Pct(v)) => format!("w:line=\"{}\" w:lineRule=\"auto\"", twips(v as f64 * 240.).max(20)),
             Some(Space::Pt(v)) => format!("w:line=\"{}\" w:lineRule=\"exact\"", twips(v as f64 * 20. * k).max(20)),
-            None => "w:line=\"240\" w:lineRule=\"auto\"".into(),
+            Some(Space::Added(_)) | None => "w:line=\"240\" w:lineRule=\"auto\"".into(),
         };
         let _ = write!(o, "<w:spacing w:before=\"{}\" w:after=\"{}\" {line}/>", side(p.before), side(p.after));
         let emu = |v: Option<Emu>| twips(v.unwrap_or(0) as f64 / 635. * k);

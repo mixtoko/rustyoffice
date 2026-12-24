@@ -231,7 +231,9 @@ impl Editor {
         if sheet.objects.len() >= 5000 {
             return Err("Ya hay demasiados objetos en la hoja".into());
         }
-        let (w, h) = (w.max(1.), h.max(1.));
+        // A line may go straight across or down.
+        let least = if shape.line { 0. } else { 1. };
+        let (w, h) = (w.max(least), h.max(least));
         let ends = |[x, y, w, h]: [f64; 4]| (point(&sheet, x, y), point(&sheet, x.max(0.) + w, y.max(0.) + h));
         let (from, to) = ends([x, y, w, h]);
         // What the file says of a shape on its side.

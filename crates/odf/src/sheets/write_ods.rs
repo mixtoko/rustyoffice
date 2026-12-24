@@ -2621,7 +2621,9 @@ impl Xlsx {
                 "twoCellAnchor" => {
                     let (from, to) = (point(a.child("from")), point(a.child("to")));
                     let ((x0, y0), (x1, y1)) = (place(from), place(to));
-                    let size = ((x1 - x0).max(1.), (y1 - y0).max(1.));
+                    // A line that goes straight across or down has to go on being straight.
+                    let least = if a.child("cxnSp").is_some() || a.child("sp").is_some_and(super::shapes::is_line) { 0. } else { 1. };
+                    let size = ((x1 - x0).max(least), (y1 - y0).max(least));
                     match a.attr("editAs") {
                         Some("absolute") => (None, (x0, y0), size, None),
                         Some("oneCell") => (Some((from.0, from.1)), (from.2, from.3), size, None),

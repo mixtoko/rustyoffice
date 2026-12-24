@@ -515,3 +515,47 @@ fn fontwork_of_a_sheet() {
         assert!(s.text.starts_with("Arco") && s.size == 36.);
     }
 }
+
+/// A line that goes straight across or down is as straight after going from one format to the other
+/// many times, with its place, its length, its sense and its arrows.
+#[test]
+fn straight_lines_stay_straight() {
+    use super::tests::workbook;
+    use spreadsheet::Workbook;
+    use spreadsheet::shapes::Shape;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "x".to_string())]).unwrap();
+    let mut k = 0.;
+    for preset in ["line", "straightConnector1", "bentConnector3"] {
+        for (w, h) in [(210., 0.), (0., 130.)] {
+            for flip in [(false, false), (w > 0., h > 0.)] {
+                let mut s = Shape { flip, ..Shape::new(preset) };
+                s.heads = (false, preset != "line");
+                e.insert_shape(&mut l, 0, [33. + 20. * k, 47. + 11. * k, w, h], &s).unwrap();
+                k += 1.;
+            }
+        }
+    }
+    let told = |l: &Workbook| {
+        let h = &l.sheets[0];
+        h.objects.iter().map(|o| match &o.content {
+            spreadsheet::Content::Shape(s) => (spreadsheet::objects::bbox(h, &o.anchor), s.line, s.flip, s.heads),
+            x => panic!("{x:?}"),
+        }).collect::<Vec<_>>()
+    };
+    let was = told(&l);
+    assert_eq!(was.len(), 12);
+    let mut b = e.bytes(&l).unwrap();
+    for n in 0..5 {
+        b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let now = told(&workbook(&b));
+        assert_eq!(now.len(), 12);
+        for (a, z) in was.iter().zip(&now) {
+            assert_eq!((a.1, a.2, a.3), (z.1, z.2, z.3), "{n}");
+            assert_eq!((a.0[2] == 0., a.0[3] == 0.), (z.0[2] == 0., z.0[3] == 0.), "{n} {a:?} {z:?}");
+            assert!(a.0.iter().zip(&z.0).all(|(a, z)| (a - z).abs() < 0.6), "{n} {a:?} {z:?}");
+        }
+    }
+}
