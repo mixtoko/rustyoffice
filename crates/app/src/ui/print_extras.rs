@@ -21,6 +21,7 @@ impl App {
             }
             return;
         }
+        self.as_printed();
         let Some(p) = self.tabs.get(self.current) else { return };
         match &p.view {
             View::Word(v) if v.slides.is_none() => {

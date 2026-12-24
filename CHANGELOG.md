@@ -7,6 +7,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter: the text of a turned shape turns with it, as in Word**, on the screen and in the PDF, with its pictures, tables and links, also in groups
   that are turned or mirrored, which were shown level. That of a shape that is upside down is turned over. It stays level if the shape says so.
+- RustyWriter: a turned shape is seen straight while the cursor is in its text, and goes back to its turn when it leaves.
+- **ODT: the space between the edge of a shape and its text was lost when a DOCX was saved as ODT**, and there the text touched the edge.
+- **ODT: the tables that LibreOffice writes inside shapes were not read**, and were lost when the file was saved.
 - **RustyWriter: letters of automatic colour are white over a dark cell, a dark shape or a dark page**, as in Word and LibreOffice. They were black, and
   could hardly be read. Only the shading of their own paragraph was looked at.
 - **RustyWriter: a floating picture, shape or text box in a table cell, or in the header or footer being edited, can be chosen with the mouse**, dragged,

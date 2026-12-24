@@ -468,6 +468,8 @@ fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(V
     let mut round = 0;
     loop {
         let mut m = pages::Engine::new(d, &mut f, total);
+        // Only on the screen while it is edited.
+        m.straight = if editable { d.straight } else { 0 };
         m.marks = marks.clone();
         m.stop = stop;
         if editable {

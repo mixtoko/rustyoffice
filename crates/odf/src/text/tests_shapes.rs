@@ -304,3 +304,47 @@ fn the_alternative_text_of_a_group_stays() {
         assert!(c.contains(&format!("<svg:desc>{t}</svg:desc>")), "{t}: {c}");
     }
 }
+
+/// The turn of a shape, whether its text stays level, its margins and its tables go to ODT and come back.
+#[test]
+fn turned_text_goes_and_comes_back() {
+    use document::edit::Editor;
+    let table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='1200'/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>celda</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>";
+    let shape = |how: &str, body: &str| {
+        format!("<w:p><w:r><w:drawing><wp:anchor><wp:positionH relativeFrom='page'><wp:posOffset>1270000</wp:posOffset></wp:positionH><wp:positionV relativeFrom='page'><wp:posOffset>2540000</wp:posOffset></wp:positionV><wp:extent cx='2540000' cy='1270000'/><wp:wrapNone/><wp:docPr id='1' name='a'/><a:graphic><a:graphicData uri='http://schemas.microsoft.com/office/word/2010/wordprocessingShape'><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm {how}><a:off x='0' y='0'/><a:ext cx='2540000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>dentro</w:t></w:r></w:p>{table}</w:txbxContent></wps:txbx><wps:bodyPr {body}/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>")
+    };
+    let body: String = [("rot='1800000'", ""), ("rot='5400000'", "upright='1'"), ("flipV='1'", "vert='vert270'"), ("rot='19800000' flipH='1'", "lIns='0'")].iter().map(|x| shape(x.0, x.1)).collect();
+    let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    q.set("word/document.xml", format!("<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:wp='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing' xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' xmlns:wps='http://schemas.microsoft.com/office/word/2010/wordprocessingShape'><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    let first = q.write().unwrap();
+    let seen = |b: &[u8]| {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+        let d = document::Document::from_package(&mut q).unwrap();
+        let mut v = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| {
+            for c in &p.chunks {
+                if let document::RunContent::Object(o) = &c.content {
+                    let document::Drawing::Art(a) = &o.drawing else { panic!("{:?}", o.drawing) };
+                    let mut inside = &**a.inside.as_ref().unwrap();
+                    if let document::Drawing::Turned(d, _) = inside {
+                        inside = d;
+                    }
+                    let document::Drawing::Rect { blocks, margin, .. } = inside else { panic!("{inside:?}") };
+                    v.push((a.rotation.round(), a.flip, a.letters, margin.map(|m| (m * 10.).round()), blocks.iter().filter(|b| matches!(b, document::Block::Table(_))).count()));
+                }
+            }
+        });
+        v
+    };
+    let before = seen(&first);
+    assert_eq!(before.len(), 4);
+    assert!(before.iter().all(|s| s.4 == 1) && before[1].2.level && before[0].3 == [36., 72., 36., 72.] && before[3].3[3] == 0.);
+    let r = from_docx(&first).unwrap();
+    well_formed(&r.bytes);
+    assert_eq!(seen(&to_docx(&r.bytes).unwrap().bytes), before);
+    // LibreOffice writes the tables of shapes with another name.
+    let mut q = ooxml::Package::from_bytes(r.bytes).unwrap();
+    let x = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    q.set("content.xml", x.replace("<table:", "<loext:").replace("</table:", "</loext:").into_bytes());
+    assert_eq!(seen(&to_docx(&q.write().unwrap()).unwrap().bytes), before);
+}

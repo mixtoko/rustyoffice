@@ -98,6 +98,9 @@ impl E {
     }
 }
 
+/// Elements of a table with a name of their own inside a shape, as ODF has none there.
+const IN_SHAPES: [&str; 7] = ["table", "table-column", "table-columns", "table-row", "table-header-rows", "table-cell", "covered-table-cell"];
+
 /// Reads a whole XML document. No DOCTYPE (avoids expanding entities), with depth and size limits.
 pub fn read(b: &[u8]) -> Result<E, String> {
     read_whole(b).map(|x| x.0)
@@ -201,6 +204,10 @@ pub fn read_whole(b: &[u8]) -> Result<(E, bool), String> {
             }
         };
         let mut e = E { n: normal(&t[..k], true), a: raw_attrs.into_iter().filter(|(a, _)| !a.starts_with("xmlns")).map(|(a, v)| (normal(&a, false), v)).collect(), h: vec![] };
+        // The tables that LibreOffice writes inside a shape are as the others.
+        if let Some(n) = e.n.strip_prefix("loext:").filter(|n| IN_SHAPES.contains(n)) {
+            e.n = format!("table:{n}");
+        }
         crate::slides::dom::drop_endless(&e.n, &mut e.a);
         nodes += 1 + e.a.len();
         if stack.len() >= MAX_DEPTH {
