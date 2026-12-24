@@ -24,6 +24,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   stayed after rejecting it. And rejecting what was written in a form field gives it back its hint, as ticking a box or choosing from a list
   is taken back.
 - RustyWriter: a document with text of one author in a row of a table that another one had deleted can be saved as ODT. It said that it would lose text.
+- **RustyWriter: more of the tracked changes stay in ODT and RTF.** In ODT, a row that somebody else inserted in a table that is then deleted, and the list
+  that a paragraph was in. In both, tables of contents and indexes that are inserted. In RTF, links, index entries and form fields, which stayed
+  empty in the text after rejecting them.
+- RustyWriter: with the changes tracked, the text of a shape changed in its dialog can be rejected, as an equation that somebody else had inserted and
+  is changed. What is not recorded of pages, columns, sections, headers, watermarks and the numbers of the notes is said when it is done.
+- RustyWriter: accepting or rejecting thousands of changes at once, or one that has thousands of pieces, takes a moment, as splitting very long tables with the changes
+  tracked: it could take many seconds.
 - **ODP and ODG: a text wider than its shape stayed centered here and began at the left edge of the shape in LibreOffice** once saved. It is now in
   its place there too, also with its paragraphs on the right.
 - `--screenshot --script` says which step asks for a key, a button or an order that is not there, with the most similar name, and ends with an error
