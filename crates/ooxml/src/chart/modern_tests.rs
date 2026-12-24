@@ -218,3 +218,39 @@ fn without_series() {
         }
     }
 }
+#[test]
+fn labels_keep_what_is_not_touched() {
+    let mut g = sample(nth(0, 4));
+    let red = Font { color: Some(0xFF_0000), bold: Some(true), ..Default::default() };
+    let s = &mut g.groups[0].series[0];
+    s.labels = Labels { value: true, pos: Some(LabelPos::Top), format: Some("0.0".into()), separator: Some("; ".into()), font: red.clone(), ..Default::default() };
+    s.point_labels = vec![(1, Some(Labels { category: true, pos: Some(LabelPos::Center), ..Default::default() })), (2, None)];
+    let x = write(&g);
+    let r = parsed(x.as_bytes());
+    let (a, b) = (&r.groups[0].series[0], &g.groups[0].series[0]);
+    assert_eq!((a.labels.pos, &a.labels.format, &a.labels.separator, a.labels.font.color, a.labels.font.bold), (b.labels.pos, &b.labels.format, &b.labels.separator, Some(0xFF_0000), Some(true)), "{x}");
+    assert_eq!((a.point_labels.len(), a.point_labels[1].1.is_none(), a.point_labels[0].1.as_ref().map(|l| (l.category, l.value, l.pos))), (2, true, Some((true, false, Some(LabelPos::Center)))), "{x}");
+    // Something that we do not know, and a change of the names alone.
+    let x = x.replacen("<cx:visibility", "<cx:spPr><a:noFill/></cx:spPr><cx:visibility", 1);
+    let r = parsed(x.as_bytes());
+    let mut n = r.clone();
+    n.groups[0].series[0].labels.category = true;
+    let y = String::from_utf8(edit::update(x.as_bytes(), &n, &Theme::default()).unwrap()).unwrap();
+    // Written the same way.
+    let same = |x: String| String::from_utf8(crate::tree::Tree::read(x.as_bytes()).unwrap().write()).unwrap();
+    assert_eq!(same(y), same(x.replacen("categoryName=\"0\"", "categoryName=\"1\"", 1)));
+    // One of the points alone.
+    n = r.clone();
+    n.groups[0].series[0].point_labels.remove(1);
+    let y = String::from_utf8(edit::update(x.as_bytes(), &n, &Theme::default()).unwrap()).unwrap();
+    assert_eq!(same(y), same(x.replacen("<cx:dataLabelHidden idx=\"2\"/>", "", 1)));
+}
+#[test]
+fn a_new_part_has_the_looks() {
+    let mut g = sample(nth(0, 4));
+    g.area.fill = AxisLine::Color(0x11_2233);
+    g.wall.fill = AxisLine::Color(0x44_5566);
+    g.legend_font.color = Some(0x77_8899);
+    let r = parsed(write(&g).as_bytes());
+    assert_eq!((&r.area.fill, &r.wall.fill, r.legend_font.color), (&g.area.fill, &g.wall.fill, g.legend_font.color));
+}

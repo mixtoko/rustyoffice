@@ -7,6 +7,7 @@ use super::*;
 use crate::tree::{escape, insert, Child, Elem, Tree};
 use crate::Error;
 use std::borrow::Cow;
+use std::collections::HashMap;
 
 /// Bytes of the names of the categories, in all the series of a chart.
 const MAX_TEXT: usize = 16 << 20;
@@ -37,6 +38,70 @@ pub struct Bins {
     pub over: Option<f64>,
     /// `[a, b)` and not `(a, b]`.
     pub left: bool,
+}
+
+/// Excel does not write where the data of these charts is, but the name of a hidden name that says it.
+pub const OWN_NAME: &str = "_xlchart.";
+pub fn is_own_name(n: &str) -> bool {
+    n.get(..OWN_NAME.len()).is_some_and(|s| s.eq_ignore_ascii_case(OWN_NAME))
+}
+/// The part with the references that `of` gives instead of the names, and which name each one was.
+/// `None` if there are none.
+pub fn without_names(part: &[u8], of: &dyn Fn(&str) -> Option<String>) -> Option<(Vec<u8>, HashMap<String, String>)> {
+    let s = std::str::from_utf8(part).ok()?;
+    if !s.contains(NAMESPACE) || !names_in(s).any(|n| !n.contains('!')) {
+        return None;
+    }
+    let mut a = Tree::read(part).ok()?;
+    let mut were = HashMap::new();
+    a.root.walk_mut(&mut |e| {
+        if e.is("f") && e.elems().next().is_none() {
+            let n = e.text().trim().to_string();
+            if let Some(r) = (!n.contains('!')).then(|| of(&n)).flatten() {
+                e.set_text(&r);
+                were.entry(r).or_insert(n);
+            }
+        }
+    });
+    (!were.is_empty()).then(|| (a.write(), were))
+}
+/// The names again, where their references are still there.
+pub fn with_names(part: Vec<u8>, were: &HashMap<String, String>) -> Result<Vec<u8>, Error> {
+    let mut a = Tree::read(&part)?;
+    let mut any = false;
+    a.root.walk_mut(&mut |e| {
+        if let Some(n) = e.is("f").then(|| were.get(e.text().trim())).flatten() {
+            e.set_text(n);
+            any = true;
+        }
+    });
+    Ok(if any { a.write() } else { part })
+}
+/// What is written in the `f` of a part, without reading it whole.
+pub fn names_in(part: &str) -> impl Iterator<Item = &str> {
+    part.split('<').filter_map(|x| {
+        let (tag, text) = x.split_once('>')?;
+        let name = tag.split([' ', '\t', '\r', '\n']).next()?;
+        (name.rsplit(':').next()? == "f" && !tag.ends_with('/')).then(|| text.trim())
+    })
+}
+const LAYOUTS: [&str; 6] = ["waterfall", "funnel", "clusteredColumn", "boxWhisker", "treemap", "sunburst"];
+/// Which chart parts can be drawn. Of a map, or of whatever comes after, what the file has for the
+/// programs that do not know it has to be shown.
+#[derive(Default)]
+pub struct Known(HashMap<String, bool>);
+impl Known {
+    pub fn shows(&mut self, part: &str, read: impl FnOnce() -> Option<Vec<u8>>) -> bool {
+        if let Some(k) = self.0.get(part) {
+            return *k;
+        }
+        let k = read().is_some_and(|b| {
+            let s = String::from_utf8_lossy(&b);
+            !s.contains(NAMESPACE) || s.split("layoutId=").skip(1).any(|x| LAYOUTS.iter().any(|l| x.get(1..).is_some_and(|x| x.strip_prefix(l).is_some_and(|x| x.starts_with(['"', '\''])))))
+        });
+        self.0.insert(part.into(), k);
+        k
+    }
 }
 
 pub fn is_modern(n: &Node) -> bool {
@@ -785,6 +850,7 @@ fn num(v: f64) -> String {
 }
 const LAYOUT: &[&str] = &["parentLabelLayout", "regionLabelLayout", "visibility", "aggregation", "binning", "geography", "statistics", "subtotals", "extLst"];
 const AXIS: &[&str] = &["catScaling", "valScaling", "title", "units", "majorGridlines", "minorGridlines", "majorTickMarks", "minorTickMarks", "tickLabels", "numFmt", "spPr", "txPr", "extLst"];
+const LABELS: &[&str] = &["numFmt", "spPr", "txPr", "visibility", "separator", "dataLabel", "dataLabelHidden", "extLst"];
 const SPACE: &[&str] = &["chartData", "chart", "spPr", "txPr", "clrMapOvr", "fmtOvrs", "printSettings", "extLst"];
 
 fn written(t: &str, own: &Font, base: &Font, around: &str) -> String {
@@ -808,6 +874,18 @@ fn grid(a: &Axis) -> Option<String> {
 fn axis_format(a: &Axis) -> Option<String> {
     a.format.as_ref().map(|f| format!("<cx:numFmt formatCode=\"{}\" sourceLinked=\"{}\"/>", escape(f), a.linked as u8))
 }
+fn mark(k: &str, m: Marks) -> Option<String> {
+    let kind = match m {
+        Marks::None => return None,
+        Marks::In => "in",
+        Marks::Cross => "cross",
+        _ => "out",
+    };
+    Some(format!("<cx:{k} type=\"{kind}\"/>"))
+}
+fn axis_line(a: &Axis) -> String {
+    looks(&Look { line: a.line, ..Default::default() })
+}
 /// An axis; that of the categories has the room between them.
 fn an_axis(a: &Axis, id: usize, gap: Option<u32>, base: &Font) -> String {
     let scale = match gap {
@@ -818,19 +896,93 @@ fn an_axis(a: &Axis, id: usize, gap: Option<u32>, base: &Font) -> String {
     let units = if id == 2 { "<cx:units unit=\"percentage\"/>" } else { "" };
     let minor = if a.minor_grid { "<cx:minorGridlines/>" } else { "" };
     let format = axis_format(a).filter(|_| id < 2).unwrap_or_default();
-    format!("<cx:axis id=\"{id}\"{}>{scale}{title}{units}{}{minor}<cx:tickLabels/>{format}</cx:axis>", if a.hidden { " hidden=\"1\"" } else { "" }, grid(a).unwrap_or_default())
+    let marks = mark("majorTickMarks", a.marks).unwrap_or_default() + &mark("minorTickMarks", a.minor_marks).unwrap_or_default();
+    let names = if a.ticks == Ticks::None { "" } else { "<cx:tickLabels/>" };
+    let line = axis_line(a);
+    format!("<cx:axis id=\"{id}\"{}>{scale}{title}{units}{}{minor}{marks}{names}{format}{line}{}</cx:axis>", if a.hidden { " hidden=\"1\"" } else { "" }, grid(a).unwrap_or_default(), letters(&a.font).unwrap_or_default())
 }
-fn legend(p: Pos) -> String {
-    format!("<cx:legend pos=\"{}\" align=\"ctr\" overlay=\"0\"/>", match p { Pos::Left => "l", Pos::Top => "t", Pos::Bottom => "b", Pos::Right => "r" })
+fn legend(p: Pos, font: &Font) -> String {
+    format!("<cx:legend pos=\"{}\" align=\"ctr\" overlay=\"0\">{}</cx:legend>", match p { Pos::Left => "l", Pos::Top => "t", Pos::Bottom => "b", Pos::Right => "r" }, letters(font).unwrap_or_default())
 }
-fn data_labels(s: &Series) -> Option<String> {
-    let l = &s.labels;
-    if !l.any() {
-        return None;
+fn place_name(p: LabelPos) -> &'static str {
+    match p {
+        LabelPos::Center => "ctr",
+        LabelPos::InsideEnd => "inEnd",
+        LabelPos::InsideBase => "inBase",
+        LabelPos::Outside | LabelPos::Best => "outEnd",
+        LabelPos::Top => "t",
+        LabelPos::Bottom => "b",
+        LabelPos::Left => "l",
+        LabelPos::Right => "r",
     }
+}
+fn visibility(l: &Labels) -> [(&'static str, bool); 3] {
+    [("seriesName", l.series), ("categoryName", l.category), ("value", l.value)]
+}
+/// What some labels say, of a series or of a point: their element is `tag`.
+fn some_labels(l: &Labels, tag: &str, more: &str) -> String {
     let format = l.format.as_ref().map(|f| format!("<cx:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", escape(f))).unwrap_or_default();
     let separator = l.separator.as_ref().map(|t| format!("<cx:separator>{}</cx:separator>", escape(t))).unwrap_or_default();
-    Some(format!("<cx:dataLabels>{format}<cx:visibility seriesName=\"{}\" categoryName=\"{}\" value=\"{}\"/>{separator}</cx:dataLabels>", l.series as u8, l.category as u8, l.value as u8))
+    let pos = l.pos.map(|p| format!(" pos=\"{}\"", place_name(p))).unwrap_or_default();
+    let shown: String = visibility(l).iter().map(|(k, v)| format!(" {k}=\"{}\"", *v as u8)).collect();
+    format!("<cx:{tag}{pos}{more}>{format}{}<cx:visibility{shown}/>{separator}", letters(&l.font).unwrap_or_default())
+}
+fn point_label(i: usize, l: Option<&Labels>) -> String {
+    match l {
+        Some(l) => some_labels(l, "dataLabel", &format!(" idx=\"{i}\"")) + "</cx:dataLabel>",
+        None => format!("<cx:dataLabelHidden idx=\"{i}\"/>"),
+    }
+}
+fn data_labels(s: &Series) -> Option<String> {
+    if !s.labels.any() && s.point_labels.iter().all(|p| p.1.is_none()) {
+        return None;
+    }
+    // Those of the points, and after them the ones that are not there.
+    let of = |shown: bool| s.point_labels.iter().filter(|p| p.1.is_some() == shown).map(|p| point_label(p.0, p.1.as_ref())).collect::<String>();
+    Some(some_labels(&s.labels, "dataLabels", "") + &of(true) + &of(false) + "</cx:dataLabels>")
+}
+/// The labels of a series with what is other than before: the rest stays.
+fn relabel(make: &mut dyn FnMut(&str) -> Elem, e: &mut Elem, old: &Series, new: &Series) {
+    let (o, n) = (&old.labels, &new.labels);
+    if visibility(o) != visibility(n) {
+        match e.child_mut("visibility") {
+            Some(v) => visibility(n).iter().for_each(|(k, x)| v.set_attr(k, if *x { "1" } else { "0" })),
+            None => insert(e, make(&format!("<cx:visibility{}/>", visibility(n).iter().map(|(k, v)| format!(" {k}=\"{}\"", *v as u8)).collect::<String>())), LABELS),
+        }
+    }
+    if o.pos != n.pos {
+        match n.pos {
+            Some(p) => e.set_attr("pos", place_name(p)),
+            None => e.remove_attr("pos"),
+        }
+    }
+    if o.format != n.format {
+        put(make, e, "numFmt", n.format.as_ref().map(|f| format!("<cx:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", escape(f))), LABELS);
+    }
+    if o.separator != n.separator {
+        put(make, e, "separator", n.separator.as_ref().map(|t| format!("<cx:separator>{}</cx:separator>", escape(t))), LABELS);
+    }
+    if o.font != n.font {
+        put(make, e, "txPr", letters(&n.font), LABELS);
+    }
+    if old.point_labels != new.point_labels {
+        let was: std::collections::HashMap<usize, &Option<Labels>> = old.point_labels.iter().map(|p| (p.0, &p.1)).collect();
+        let now: std::collections::HashMap<usize, &Option<Labels>> = new.point_labels.iter().map(|p| (p.0, &p.1)).collect();
+        e.children.retain(|x| match x {
+            Child::E(x) if x.is("dataLabel") || x.is("dataLabelHidden") => x.attr("idx").and_then(|i| i.parse::<usize>().ok()).is_none_or(|i| was.get(&i) == now.get(&i)),
+            _ => true,
+        });
+        for (i, l) in new.point_labels.iter().filter(|p| was.get(&p.0) != Some(&&p.1)) {
+            insert(e, make(&point_label(*i, l.as_ref())), LABELS);
+        }
+    }
+}
+/// What is behind the bars.
+fn surface(g: &Chart) -> Option<String> {
+    Some(looks(&g.wall)).filter(|w| !w.is_empty()).map(|w| format!("<cx:plotSurface>{w}</cx:plotSurface>"))
+}
+fn looks(k: &Look) -> String {
+    w::look(k).replace("<c:spPr>", "<cx:spPr>").replace("</c:spPr>", "</cx:spPr>")
 }
 fn binning(b: &Bins) -> String {
     let limit = |k: &str, v: Option<f64>| v.map(|v| format!(" {k}=\"{}\"", num(v))).unwrap_or_default();
@@ -860,11 +1012,14 @@ fn data(s: &Series, i: usize, size: bool, names: bool) -> String {
     }).unwrap_or_default();
     let level = |v: &[String]| format!("<cx:lvl ptCount=\"{}\">{}</cx:lvl>", v.len(), v.iter().enumerate().filter(|x| !x.1.is_empty()).map(|(i, t)| format!("<cx:pt idx=\"{i}\">{}</cx:pt>", escape(t))).collect::<String>());
     let mut o = format!("<cx:data id=\"{i}\">");
-    if names && !s.categories.is_empty() {
-        o += &format!("<cx:strDim type=\"cat\">{}{}{}</cx:strDim>", f(&s.refs[1], 1 + s.levels.len()), level(&s.categories), s.levels.iter().map(|l| level(l)).collect::<String>());
+    // Without texts there may still be where they are: Excel does not always keep a copy.
+    if names && (!s.categories.is_empty() || s.refs[1].is_some()) {
+        let first = if s.categories.is_empty() { String::new() } else { level(&s.categories) };
+        o += &format!("<cx:strDim type=\"cat\">{}{first}{}</cx:strDim>", f(&s.refs[1], 1 + s.levels.len()), s.levels.iter().map(|l| level(l)).collect::<String>());
     }
     let points: String = s.values.iter().enumerate().filter_map(|(i, v)| Some(format!("<cx:pt idx=\"{i}\">{}</cx:pt>", num((*v)?)))).collect();
-    o + &format!("<cx:numDim type=\"{}\">{}<cx:lvl ptCount=\"{}\" formatCode=\"General\">{points}</cx:lvl></cx:numDim></cx:data>", if size { "size" } else { "val" }, f(&s.refs[2], 1), s.values.len())
+    let points = if s.values.is_empty() && s.refs[2].is_some() { String::new() } else { format!("<cx:lvl ptCount=\"{}\" formatCode=\"General\">{points}</cx:lvl>", s.values.len()) };
+    o + &format!("<cx:numDim type=\"{}\">{}{points}</cx:numDim></cx:data>", if size { "size" } else { "val" }, f(&s.refs[2], 1))
 }
 /// Whether the points of a range go from left to right.
 fn along_a_row(r: &str, levels: usize) -> bool {
@@ -919,12 +1074,14 @@ pub fn write(g: &Chart) -> String {
         axes += &an_axis(&Axis { min: g.y2.min.or(Some(0.)), max: g.y2.max.or(Some(1.)), ..g.y2.clone() }, 2, None, &g.font);
     }
     format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cx:chartSpace xmlns:a=\"{}\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:cx=\"{NAMESPACE}\"><cx:chartData>{}</cx:chartData><cx:chart>{}<cx:plotArea><cx:plotAreaRegion>{series}</cx:plotAreaRegion>{axes}</cx:plotArea>{}</cx:chart>{letters}</cx:chartSpace>",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cx:chartSpace xmlns:a=\"{}\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:cx=\"{NAMESPACE}\"><cx:chartData>{}</cx:chartData><cx:chart>{}<cx:plotArea><cx:plotAreaRegion>{wall}{series}</cx:plotAreaRegion>{axes}</cx:plotArea>{}</cx:chart>{area}{letters}</cx:chartSpace>",
         w::DML,
         all_data(g, m),
         title(g).unwrap_or_default(),
-        g.legend.map(legend).unwrap_or_default(),
+        g.legend.map(|p| legend(p, &g.legend_font)).unwrap_or_default(),
         letters = letters(&g.font).unwrap_or_default(),
+        area = looks(&g.area),
+        wall = surface(g).unwrap_or_default(),
     )
 }
 
@@ -1009,15 +1166,26 @@ pub(super) fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>,
     if old.font != new.font {
         put(&mut make, &mut root, "txPr", letters(&new.font), SPACE);
     }
+    if old.area != new.area {
+        put(&mut make, &mut root, "spPr", Some(looks(&new.area)).filter(|x| !x.is_empty()), SPACE);
+    }
     if let Some(c) = root.child_mut("chart") {
+        if old.wall != new.wall {
+            if let Some(r) = c.child_mut("plotArea").and_then(|p| p.child_mut("plotAreaRegion")) {
+                put(&mut make, r, "plotSurface", surface(new), &["plotSurface", "series", "extLst"]);
+            }
+        }
         if (&old.title, old.no_title, &old.title_font) != (&new.title, new.no_title, &new.title_font) {
             put(&mut make, c, "title", title(new), CHART);
         }
         if old.legend != new.legend {
             match (c.child_mut("legend"), new.legend) {
                 (Some(l), Some(p)) => l.set_attr("pos", match p { Pos::Left => "l", Pos::Top => "t", Pos::Bottom => "b", Pos::Right => "r" }),
-                (_, p) => put(&mut make, c, "legend", p.map(legend), CHART),
+                (_, p) => put(&mut make, c, "legend", p.map(|p| legend(p, &new.legend_font)), CHART),
             }
+        }
+        if let Some(l) = c.child_mut("legend").filter(|_| old.legend_font != new.legend_font) {
+            put(&mut make, l, "txPr", letters(&new.legend_font), &["spPr", "txPr", "extLst"]);
         }
         // The first axis of categories and the first two of values, as they are read.
         let mut values = [(&old.y, &new.y), (&old.y2, &new.y2)].into_iter();
@@ -1052,6 +1220,20 @@ pub(super) fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>,
             if (&o.format, o.linked) != (&n.format, n.linked) {
                 put(&mut make, e, "numFmt", axis_format(n), AXIS);
             }
+            for (k, a, b) in [("majorTickMarks", o.marks, n.marks), ("minorTickMarks", o.minor_marks, n.minor_marks)] {
+                if a != b {
+                    put(&mut make, e, k, mark(k, b), AXIS);
+                }
+            }
+            if (o.ticks == Ticks::None) != (n.ticks == Ticks::None) {
+                put(&mut make, e, "tickLabels", (n.ticks != Ticks::None).then(|| "<cx:tickLabels/>".into()), AXIS);
+            }
+            if o.line != n.line {
+                put(&mut make, e, "spPr", Some(axis_line(n)).filter(|x| !x.is_empty()), AXIS);
+            }
+            if o.font != n.font {
+                put(&mut make, e, "txPr", letters(&n.font), AXIS);
+            }
             if o.hidden != n.hidden {
                 e.set_attr("hidden", if n.hidden { "1" } else { "0" });
             }
@@ -1079,8 +1261,11 @@ pub(super) fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>,
                 let had: std::collections::HashSet<String> = o.point_colors.iter().map(|p| p.0.to_string()).filter(|i| !left.contains(i)).collect();
                 e.children.retain(|x| !matches!(x, Child::E(x) if x.is("dataPt") && x.attr("idx").is_some_and(|i| had.contains(&*i))));
             }
-            if o.labels != n.labels {
-                put(&mut make, e, "dataLabels", data_labels(n), SERIES);
+            if (&o.labels, &o.point_labels) != (&n.labels, &n.point_labels) {
+                match e.child_mut("dataLabels").filter(|_| data_labels(n).is_some()) {
+                    Some(d) => relabel(&mut make, d, o, n),
+                    None => put(&mut make, e, "dataLabels", data_labels(n), SERIES),
+                }
             }
             if ma != mb {
                 let l = layout(mb).map(|l| make(&l));

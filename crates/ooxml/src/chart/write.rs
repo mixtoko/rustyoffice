@@ -87,7 +87,7 @@ pub(super) fn legend_pos(p: Pos) -> &'static str {
 pub(super) fn unlisted(i: usize) -> String {
     format!("<c:legendEntry><c:idx val=\"{i}\"/><c:delete val=\"1\"/></c:legendEntry>")
 }
-fn look(k: &Look) -> String {
+pub(super) fn look(k: &Look) -> String {
     let paint = |p| match p {
         AxisLine::Automatic => String::new(),
         AxisLine::None => "<a:noFill/>".into(),

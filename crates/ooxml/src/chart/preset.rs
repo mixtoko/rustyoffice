@@ -11,6 +11,8 @@ pub const RING: usize = 6;
 pub const RADAR: usize = 7;
 pub const BUBBLES: usize = 8;
 pub const STOCK: usize = 9;
+/// Columns, and the last series as lines.
+pub const MIXED: usize = 10;
 /// Columns with the last series as a line.
 pub const COMBINED: usize = 10;
 pub const COUNT: usize = 11;
