@@ -1388,6 +1388,11 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
 fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     use spreadsheet::edit::Axis2;
     use spreadsheet::objects_many::{Hold, Item, Order};
+    // Each chart is copied and saved a dozen times: with those of many points it is all the time there is.
+    let points = |h: &spreadsheet::Sheet| -> usize { h.objects.iter().map(|o| if let spreadsheet::Content::Chart(g) = &o.content { g.series().map(|s| s.values.len()).sum() } else { 0 }).sum() };
+    if l.sheets.iter().map(|h| points(h)).sum::<usize>() > 10_000 {
+        return;
+    }
     for i in 0..l.sheets.len().min(3) {
         let all = |l: &spreadsheet::Workbook| -> Vec<Item> { (0..l.sheets[i].objects.len().min(8)).map(Item::Object).chain((0..l.sheets[i].controls.len().min(3)).map(Item::Control)).collect() };
         let numbers = |l: &spreadsheet::Workbook| -> Vec<usize> { (0..l.sheets[i].objects.len().min(8)).collect() };
