@@ -369,11 +369,11 @@ const OWN_POINT: u32 = 1 << 31;
 /// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
 /// those that point to a shape that is not on the page.
 fn resolve_links(shapes: &mut [Shape]) {
-    type Site = (Rect, Vec<(u32, f64, f64)>);
+    type Site = (Rect, Vec<(u32, f64, f64)>, f64);
     fn bboxes(v: &[Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
             if let Some(i) = f.id {
-                m.insert(i, (f.bbox, f.glue.clone()));
+                m.insert(i, (f.bbox, f.glue.clone(), super::connectors::out_of(f)));
             }
             if let Kind::Group(h) = &f.kind {
                 bboxes(h, m);
@@ -385,17 +385,19 @@ fn resolve_links(shapes: &mut [Shape]) {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
             }
+            let lines = f.link.map_or([0.; 2], |l| [l.begin, l.end].map(|e| e.and_then(|e| m.get(&e.0)).map_or(0., |s| s.2)));
+            super::connectors::settle(f, lines);
             let spaced = super::connectors::spaced(f);
             let Some(en) = f.link else {
                 if !super::connectors::routed(f) {
-                    super::connectors::bend(f);
+                    super::connectors::bend(f, [0.; 2]);
                 }
                 continue;
             };
             let (a, b) = f.bbox.ends();
             let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
                 let (id, idx) = l?;
-                let (c, glue) = m.get(&id)?;
+                let (c, glue, _) = m.get(&id)?;
                 if let Some(k) = (idx & OWN_POINT != 0 && idx != NO_POINT).then(|| super::glue::by_id(glue, idx - OWN_POINT)).flatten() {
                     return Some((id, k));
                 }
@@ -412,7 +414,7 @@ fn resolve_links(shapes: &mut [Shape]) {
             }
             if !super::connectors::routed(f) {
                 super::connectors::orient(f);
-                super::connectors::bend(f);
+                super::connectors::bend(f, lines);
             }
         }
     }
@@ -1231,19 +1233,13 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.extras.push((super::extras::STUBS.into(), "1".into()));
                     }
                     let far = super::extras::SPACINGS.map(|k| prop(&custom, "style:graphic-properties", k).and_then(length).unwrap_or(0));
-                    if let Some(d) = e.attr("svg:d").filter(|_| e.attr("ro:route").is_none()) {
-                        super::connectors::drawn(&mut f, d, e.attr("draw:line-skew").unwrap_or(""));
-                    }
                     if far != [0; 4] {
                         if e.attr("ro:route").is_none() && e.attr("draw:line-skew").is_none() {
                             f.extras.push(("spaced".into(), String::new()));
                         }
                         f.extras.push((super::extras::SPACING.into(), far.map(|v| v.to_string()).join(" ")));
                     }
-                    super::connectors::keep_skew(&mut f, e.attr("draw:line-skew").unwrap_or(""), e.attr("svg:d").unwrap_or(""));
-                    if let Some(k) = e.attr("draw:line-skew").filter(|_| super::extras::get(&f.extras, "routed").is_none()).and_then(|v| length(v.split_whitespace().next()?)) {
-                        f.extras.push(("skew".into(), k.to_string()));
-                    }
+                    super::connectors::said(&mut f, e.attr("draw:line-skew").unwrap_or(""), e.attr("svg:d").unwrap_or(""));
                     // Without a point, or if so noted, LibreOffice and the editor choose the side again.
                     let said = |k: &str| if e.attr(k).is_some() { "1" } else { "" };
                     let v = match e.attr("ro:sides").filter(|v| matches!(*v, "1," | ",1" | "1,1" | ",")) {
