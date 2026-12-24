@@ -170,7 +170,7 @@ fn a_cell_undoes_the_numbers_of_its_style() {
 /// The numbers of a cell go on in their language, and what is changed is as it was changed.
 #[test]
 fn numbers_keep_their_language() {
-    let auto = |own: &str| format!("<number:date-style style:name=\"N1\" number:language=\"pl\" number:country=\"PL\"><number:quarter/><number:text> </number:text><number:year number:style=\"long\"/></number:date-style><number:number-style style:name=\"N2\" number:language=\"en\" number:country=\"US\"><number:number number:decimal-places=\"2\" number:min-decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:number-style><style:style style:name=\"t\" style:family=\"table-cell\" style:parent-style-name=\"Default\" style:data-style-name=\"{own}\"/>");
+    let auto = |own: &str| format!("<number:date-style style:name=\"N1\" number:language=\"pl\" number:country=\"PL\"><number:quarter/><number:text> </number:text><number:year number:style=\"long\"/></number:date-style><number:number-style style:name=\"N2\" number:language=\"en\" number:country=\"US\"><number:number number:decimal-places=\"3\" number:min-decimal-places=\"3\" number:min-integer-digits=\"1\"/></number:number-style><style:style style:name=\"t\" style:family=\"table-cell\" style:parent-style-name=\"Default\" style:data-style-name=\"{own}\"/>");
     let body = "<table:table table:name=\"A\"><table:table-row><table:table-cell table:style-name=\"t\" office:value-type=\"float\" office:value=\"45000.5\"/></table:table-row></table:table>";
     let data = |o: &[u8]| {
         let own = style(o);
@@ -189,8 +189,8 @@ fn numbers_keep_their_language() {
         let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         let mut e = Editor::from_package(q).unwrap();
         let r = Range { f0: 0, c0: 0, f1: 0, c1: 0 };
+        e.style(&mut l, 0, r, &|_, _| vec![Restyle::Format("0.0".into())]).unwrap();
         e.style(&mut l, 0, r, &|_, _| vec![Restyle::Format("0.000".into())]).unwrap();
-        e.style(&mut l, 0, r, &|_, _| vec![Restyle::Format("0.00".into())]).unwrap();
         let o = data(&from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes);
         assert!(!o.contains("number:language"), "{o}");
     }

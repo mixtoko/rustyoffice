@@ -144,5 +144,5 @@ fn zeros_and_grid_lines_that_are_not_seen() {
     let s = part(&o, "settings.xml");
     let book = s.split("</config:config-item-map-named>").nth(1).unwrap();
     assert!(book.contains(&item("ShowZeroValues", false)) && !book.contains("HasColumnRowHeaders"), "{s}");
-    assert!(s.split("</config:config-item-map-named>").next().unwrap().contains(&item("ShowGrid", false)), "{s}");
+    assert!(s.split("</config:config-item-map-named>").next().unwrap().contains(&(item("ShowGrid", false) + &item("ShowZeroValues", false))), "{s}");
 }
