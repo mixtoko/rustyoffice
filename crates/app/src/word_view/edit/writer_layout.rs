@@ -261,7 +261,8 @@ impl WordView {
     /// of. With `from`, where a selection began, those that are not in the same box as that one.
     pub(in crate::word_view) fn boxed_texts(&self, page: usize, (x, y): (f32, f32), from: Option<u32>) -> Vec<bool> {
         let (Some(e), Some(g)) = (&self.editing, self.pages.get(page)) else { return vec![] };
-        let objects: Vec<_> = g.objects.iter().filter(|o| o.source.p != 0).collect();
+        // Not a watermark, which has all the text of the page over it.
+        let objects: Vec<_> = g.objects.iter().filter(|o| self.reachable(o)).collect();
         if objects.is_empty() {
             return vec![];
         }
