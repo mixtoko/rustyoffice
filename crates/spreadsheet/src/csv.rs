@@ -29,7 +29,7 @@ pub(crate) fn encode_char(c: char) -> Option<u8> {
 
 /// The text with its lines ended as those of the other files, if they only had the mark of the old
 /// Macs, and whether they had it.
-fn with_breaks(s: String) -> (String, bool) {
+pub(crate) fn with_breaks(s: String) -> (String, bool) {
     if s.contains('\n') || !s.contains('\r') { (s, false) } else { (s.replace('\r', "\n"), true) }
 }
 pub fn decode(b: Vec<u8>) -> String {

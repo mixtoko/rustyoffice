@@ -35,7 +35,7 @@ fn wide_columns_keep_their_width() {
 
 #[test]
 fn references_to_several_sheets_come_back_the_same() {
-    let formulas = ["SUM(Jan:Feb!A1)", "SUM(Feb:Feb!A1)", "SUM(Jan:Feb!$A$1:B2)", "SUM(Feb!A1:A1)", "SUM('My x:My y'!A1)", "Feb!A1+SUM(Jan:Feb!A:A)", "SUM('My x:My x'!$A1)", "SUM('Jan:My x'!A1)"];
+    let formulas = ["SUM(Hoja1:Hoja2!A1)", "SUM('Jan:Feb'!A1)", "SUM('Feb:Feb'!A1)", "SUM('Jan:Feb'!$A$1:B2)", "SUM(Feb!A1:A1)", "SUM('My x:My y'!A1)", "Feb!A1+SUM('Jan:Feb'!A:A)", "SUM('My x:My x'!$A1)", "SUM('Jan:My x'!A1)"];
     for f in formulas {
         let odf = super::formulas::to_odf(f, 0, 0).unwrap();
         assert_eq!(super::formulas::to_excel(&odf).unwrap(), f, "{odf}");

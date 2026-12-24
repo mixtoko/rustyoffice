@@ -153,7 +153,9 @@ fn excel_sheet(h: &str) -> String {
 /// From one sheet to another: the quotes go around both, `'Hoja 1:Hoja 3'!A1`.
 fn excel_sheets(h: &str, h2: &str) -> String {
     let (a, b) = (excel_sheet(h), excel_sheet(h2));
-    if a.starts_with('\'') || b.starts_with('\'') { format!("'{}'", format!("{h}:{h2}").replace('\'', "''")) } else { format!("{a}:{b}") }
+    // As `spreadsheet` writes them: without quotes, those called as a column would be two columns.
+    let column = |n: &str| Point::read(n).is_some();
+    if a.starts_with('\'') || b.starts_with('\'') || column(h) || column(h2) { format!("'{}'", format!("{h}:{h2}").replace('\'', "''")) } else { format!("{a}:{b}") }
 }
 fn odf_sheet(h: &str) -> String {
     let simple = !h.is_empty() && !h.starts_with(|c: char| c.is_ascii_digit()) && h.chars().all(|c| c.is_alphanumeric() || c == '_');
