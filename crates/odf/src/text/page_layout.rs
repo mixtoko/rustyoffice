@@ -35,7 +35,8 @@ fn copy(e: &E, deep: u8, o: &mut String) -> bool {
             if o.len() + n.len() + v.len() > MAX {
                 return false;
             }
-            if n != "fo:background-color" {
+            // That of a header goes back if it is still there (`header_back`).
+            if n != "fo:background-color" || x.is("style:header-footer-properties") && super::odt_read::hex(v).is_some() {
                 let _ = write!(o, " {n}=\"{}\"", xml_escape(v));
             }
         }

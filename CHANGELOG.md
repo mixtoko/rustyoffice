@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: the colour behind the header or the footer of an ODT is still that when saving, and not a rectangle.
 - **RustyCalc: the icons of stars, triangles and boxes of the conditional formats are seen**, and so are those chosen one by one in Excel;
   they can also be chosen for a new rule.
 - RustyCalc: the headers and footers of a page printed smaller or larger take its scale, unless the file says otherwise.

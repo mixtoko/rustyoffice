@@ -262,3 +262,48 @@ fn gutter_and_mirrored_margins_via_odt() {
     let d = PageSetup::from_section(&e.doc.sections[0]);
     assert!(e.doc.mirrored && d.gutter == 30. && d.margin == [70., 60., 50., 40.], "{d:?}");
 }
+
+/// The colour behind a header is drawn for Word, and in the ODT it is of the page again, unless it is not as it was.
+#[test]
+fn colour_behind_headers_goes_back() {
+    let with = |head: &str, foot: &str, more: &str| {
+        let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>head</text:p></style:header>{more}<style:footer><text:p>foot</text:p></style:footer></style:master-page>"#);
+        let b = odt("", "", r#"<text:p text:style-name="Standard">x</text:p>"#, &master);
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+        let old = r#"<style:header-style><style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0.5cm"/></style:header-style>"#;
+        assert!(s.contains(old));
+        let part = |k: &str, side: &str, c: &str| format!(r#"<style:{k}-style><style:header-footer-properties fo:min-height="1cm" fo:margin-{side}="0.5cm"{c}/></style:{k}-style>"#);
+        q.set("styles.xml", s.replacen(old, &(part("header", "bottom", head) + &part("footer", "top", foot)), 1).into_bytes());
+        to_docx(&q.write().unwrap()).unwrap().bytes
+    };
+    let color = |c: &str| format!(r##" fo:background-color="#{c}" draw:fill="solid" draw:fill-color="#{c}""##);
+    let drawn = |b: &[u8]| {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+        q.names().filter(|n| n.contains("header") || n.contains("footer")).map(String::from).collect::<Vec<_>>().iter().map(|n| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap().matches("<wp:anchor").count()).sum::<usize>()
+    };
+    let styles = |b: &[u8]| part(&from_docx(b).unwrap().bytes, "styles.xml");
+    let left = "<style:header-left><text:p>left</text:p></style:header-left>";
+    for more in ["", left] {
+        let b = with(&color("ffeedd"), &color("aabbcc"), more);
+        assert_eq!(drawn(&b), if more.is_empty() { 2 } else { 3 });
+        let x = styles(&b);
+        assert!(x.contains(&color("ffeedd")) && x.contains(&color("aabbcc")) && !x.contains("<draw:"), "{x}");
+        // And again after the editor has been there.
+        let mut e = Editor::new(b).unwrap();
+        let s = (e.start(), e.start());
+        e.write(s, "more", &[]).unwrap();
+        let x = styles(&e.bytes().unwrap());
+        assert!(x.contains(&color("ffeedd")) && !x.contains("<draw:"), "{x}");
+    }
+    // Nothing is behind, or it is no longer the same in the document.
+    assert!(!styles(&with("", "", "")).contains("background-color"));
+    let b = with(&color("ffeedd"), "", "");
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    for n in q.names().filter(|n| n.contains("header")).map(String::from).collect::<Vec<_>>() {
+        let s = String::from_utf8(q.part(&n).unwrap().to_vec()).unwrap().replace("FFEEDD", "112233");
+        q.set(&n, s.into_bytes());
+    }
+    let x = styles(&q.write().unwrap());
+    assert!(!x.to_lowercase().contains("ffeedd") && x.contains("112233") && x.contains("<draw:"), "{x}");
+}
