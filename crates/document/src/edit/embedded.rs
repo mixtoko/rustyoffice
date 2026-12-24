@@ -208,7 +208,7 @@ impl Editor {
         let (w, h) = (w.max(4.), h.max(4.));
         let k = (self.text_width(sel.1.p).max(36.) / w).min(600. / h).min(1.);
         let n = self.embedded_objects().len() as u32 + self.max_docpr() + 1;
-        self.insert_drawing(sel, &embedded::word_object(n, f.prog, &image, &data, (w * k, h * k)))
+        self.insert_drawing(sel, &embedded::word_object(n, f.prog, &image, &data, (w * k, h * k), (w, h)))
     }
     /// Another content for an object, with its picture; its size too, if it changes.
     pub fn set_embedded(&mut self, sel: Selection, id: u32, b: Vec<u8>, f: &Format, png: Vec<u8>, size: Option<(f32, f32)>) -> R<Selection> {
@@ -240,6 +240,19 @@ impl Editor {
             r.set_attr("xmlns:r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships");
             r.set_attr("r:id", &data);
             if let Some((w, h)) = size {
+                // Its own size changes as much as the one it is seen at.
+                let mut seen = None;
+                e.change_drawing(o, |_, d| {
+                    seen = super::objects::frame_mut(d).and_then(|m| m.child("extent")).map(|x| (from_emu(x, "cx"), from_emu(x, "cy")));
+                    Ok(())
+                })?;
+                let own = |k| o.attr(k).and_then(|v| v.parse::<f32>().ok()).map(|v| v / 20.).filter(|v| *v > 0. && *v < 1e5);
+                if let (Some((sw, sh)), Some(ow), Some(oh)) = (seen.filter(|s| s.0 > 0. && s.1 > 0.), own("dxaOrig"), own("dyaOrig")) {
+                    let (dx, dy) = embedded::own_size(f.prog, (w * ow / sw, h * oh / sh));
+                    let pre = o.prefix().to_string();
+                    o.set_attr(&format!("{pre}:dxaOrig"), &dx.to_string());
+                    o.set_attr(&format!("{pre}:dyaOrig"), &dy.to_string());
+                }
                 e.change_drawing(o, |_, d| {
                     if let Some(x) = super::objects::frame_mut(d).and_then(|m| m.child_mut("extent")) {
                         x.set_attr("cx", &emu(w.clamp(4., 4000.)));
@@ -348,6 +361,8 @@ mod tests {
         assert_eq!(e.embedded_data(id).unwrap(), b"PKdos");
         let i = e.object_info(id).unwrap();
         assert_eq!((i.width, i.height, i.image, i.wrapper), (100., 50., false, Wrapper::Inline));
+        let own = |e: &Editor| e.root(id).find(id).map(|x| ["dxaOrig", "dyaOrig"].map(|k| x.attr(k).unwrap())).unwrap();
+        assert_eq!(own(&e), ["2560", "1024"]);
         // What there was before does not stay in the file.
         let b = e.bytes().unwrap();
         assert_eq!(parts(&b), ["word/embeddings/objeto2.xlsx", "word/media/objeto2.png"]);
@@ -363,6 +378,18 @@ mod tests {
         e.delete_object(s, id).unwrap();
         assert!(e.embedded_objects().is_empty());
         assert!(parts(&e.bytes().unwrap()).is_empty());
+    }
+
+    /// One that is made smaller to fit the page still says how big it is: LibreOffice shows that much.
+    #[test]
+    fn a_wide_sheet_says_its_own_size() {
+        let mut e = Editor::blank();
+        let s = e.start();
+        e.insert_embedded((s, s), b"PKuno".to_vec(), &sheet(), b"\x89PNG1".to_vec(), (1280., 256.)).unwrap();
+        let id = e.embedded_objects()[0];
+        assert!(e.object_info(id).unwrap().width < 600.);
+        let x = e.root(id).find(id).unwrap();
+        assert_eq!(["dxaOrig", "dyaOrig"].map(|k| x.attr(k).unwrap()), ["25600", "5120"]);
     }
 
     #[test]
