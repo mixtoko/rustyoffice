@@ -896,14 +896,8 @@ impl ReadState<'_> {
             }
         }
         for o in &h.objects {
-            let q = match &o.anchor {
-                Anchor::TwoCell(_, b) => *b,
-                a => {
-                    let [x, y, w, al] = crate::objects::bbox(h, a);
-                    crate::objects::point(h, x + w, y + al)
-                }
-            };
-            h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
+            let end = crate::objects::end(h, &o.anchor);
+            h.used = (h.used.0.max(end.0), h.used.1.max(end.1));
         }
         h.warnings.light_sort();
         h.warnings.dedup();

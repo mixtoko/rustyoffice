@@ -150,9 +150,18 @@ fn excel_sheet(h: &str) -> String {
         && !looks_like_ref(h);
     if simple { h.into() } else { format!("'{}'", h.replace('\'', "''")) }
 }
+/// From one sheet to another: the quotes go around both, `'Hoja 1:Hoja 3'!A1`.
+fn excel_sheets(h: &str, h2: &str) -> String {
+    let (a, b) = (excel_sheet(h), excel_sheet(h2));
+    if a.starts_with('\'') || b.starts_with('\'') { format!("'{}'", format!("{h}:{h2}").replace('\'', "''")) } else { format!("{a}:{b}") }
+}
 fn odf_sheet(h: &str) -> String {
     let simple = !h.is_empty() && !h.starts_with(|c: char| c.is_ascii_digit()) && h.chars().all(|c| c.is_alphanumeric() || c == '_');
     if simple { h.into() } else { format!("'{}'", h.replace('\'', "''")) }
+}
+/// Whether a name is that of a cell too: `Tab1`, `R1C1`.
+pub(super) fn is_a_cell(n: &str) -> bool {
+    Point::read(n).is_some_and(|p| p.is_cell()) || n.starts_with(['R', 'r', 'C', 'c']) && looks_like_ref(n)
 }
 /// `A1`, `R1C1`, `XFD3`... would confuse Excel if they were unquoted sheet names.
 fn looks_like_ref(h: &str) -> bool {
@@ -172,6 +181,9 @@ pub struct Point {
     pub row: Option<(u32, bool)>,
 }
 impl Point {
+    fn is_cell(&self) -> bool {
+        self.col.is_some() && self.row.is_some()
+    }
     pub(super) fn read(s: &str) -> Option<Point> {
         let b = s.as_bytes();
         let mut i = 0;
@@ -243,21 +255,30 @@ impl Ref {
         let mut o = String::new();
         if let Some(h) = &self.sheet {
             match &self.sheet2 {
-                Some(h2) if h2 != h => {
-                    let s = excel_sheet(&format!("{h}:{h2}"));
-                    // The quotes wrap both: 'Hoja 1:Hoja 3'!A1.
-                    o.push_str(&s);
-                }
+                Some(h2) if h2 != h => o.push_str(&excel_sheets(h, h2)),
                 _ => o.push_str(&excel_sheet(h)),
             }
             o.push('!');
         }
         self.a.write(&mut o);
-        if let Some(b) = &self.b {
+        // The second end of a cell of several sheets is only there to say the last sheet.
+        let several = self.sheet2.is_some() && self.sheet2 != self.sheet;
+        if let Some(b) = self.b.as_ref().filter(|b| !(several && **b == self.a && self.a.is_cell())) {
             o.push(':');
             b.write(&mut o);
         }
         o
+    }
+    /// The same inside a formula, where a cell from a sheet to that sheet is what `odf` writes of `Feb:Feb!A1`.
+    fn excel_in_formula(&self) -> String {
+        match (&self.sheet, &self.sheet2) {
+            (Some(h), Some(h2)) if h == h2 && self.b == Some(self.a) && self.a.is_cell() => {
+                let mut o = excel_sheets(h, h2) + "!";
+                self.a.write(&mut o);
+                o
+            }
+            _ => self.excel(),
+        }
     }
     /// In OpenFormula, without brackets: `$Hoja1.A1:.B2`.
     pub fn odf(&self) -> String {
@@ -272,10 +293,9 @@ impl Ref {
         o.push('.');
         self.a.write(&mut o);
         // In 3D the second end is needed even if it is the same cell.
-        let three_d = self.sheet2.is_some() && self.sheet2 != self.sheet;
-        if let Some(b) = self.b.as_ref().or(three_d.then_some(&self.a)) {
+        if let Some(b) = self.b.as_ref().or(self.sheet2.is_some().then_some(&self.a)) {
             o.push(':');
-            if let Some(h2) = self.sheet2.as_ref().filter(|h2| Some(*h2) != self.sheet.as_ref()) {
+            if let Some(h2) = &self.sheet2 {
                 o.push('$');
                 o.push_str(&odf_sheet(h2));
             }
@@ -418,7 +438,7 @@ pub fn to_excel_with(f: &str, far: &mut dyn FnMut(&str) -> Option<Result<Ref, St
                 }
                 let inside = &s[i + 1..j];
                 match far(inside).unwrap_or_else(|| read_ref_odf(inside)) {
-                    Ok(r) => o.push_str(&r.excel()),
+                    Ok(r) => o.push_str(&r.excel_in_formula()),
                     Err(e) if e == "#REF!" => o.push_str("#REF!"),
                     Err(e) => return Err(e),
                 }
@@ -839,7 +859,7 @@ mod tests {
         assert_eq!(t("of:=COM.MICROSOFT.SORT([.B1:.B3])"), "_xlfn._xlws.SORT(B1:B3)");
         assert_eq!(t("of:=LEGACY.CHIDIST(1;2)+FORMULA([.B1])+IFNA(1;2)"), "CHIDIST(1,2)+_xlfn.FORMULATEXT(B1)+_xlfn.IFNA(1,2)");
         assert_eq!(t("of:=[.B1]![.B2]"), "B1 B2");
-        assert_eq!(t("of:=[$Hoja1.A1:$Hoja3.B2]"), "'Hoja1:Hoja3'!A1:B2");
+        assert_eq!(t("of:=[$Hoja1.A1:$Hoja3.B2]"), "Hoja1:Hoja3!A1:B2");
         assert_eq!(t("of:=[.#REF!]+1"), "#REF!+1");
         assert_eq!(t("of:=Total*2"), "Total*2");
         assert_eq!(t("of:=[$'It''s'.A1]&\"x\"\"y\""), "'It''s'!A1&\"x\"\"y\"");

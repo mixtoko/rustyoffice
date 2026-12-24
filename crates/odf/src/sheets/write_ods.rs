@@ -1337,7 +1337,7 @@ impl Xlsx {
             }
             let width = r.3 - r.1 + 1;
             let mut inside = String::new();
-            if width <= self.table_columns && super::tables::valid_name(n) {
+            if width <= self.table_columns && super::tables::well_written(n) {
                 self.table_columns -= width;
                 let (a, x) = super::tables_kept::odf(&t);
                 extra.push_str(&a);

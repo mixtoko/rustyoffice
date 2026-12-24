@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: a CSV or a TSV is saved as it came.** One read with the import dialog, as one of a single column with decimals, came back with a
+  separator at the end of each line and other line ends; a file with the line ends of old Macs was read as one cell; and a changed text keeps its
+  quotes, and a last line without a break stays without it.
+- RustyCalc: after emptying the last row or the last column there is room to insert others, without saving and opening the file.
+- RustyCalc: in ODS, `SUM(Jan:Feb!A1)` is no longer turned into `SUM('Jan:Feb'!A1:A1)`, the widest columns do not shrink, what a merged cell
+  covers does not take its alignment, and a table whose name is also that of a cell is kept.
 - **RustyImpress: cutting all the slides and pasting them back** pasted a picture of them in the slide that was left, if they had more than one layout.
 - RustyDraw and RustyImpress: in ODP and ODG, a stretched text stays so when its shape loses its background.
 - RustyDraw and RustyImpress: a dimension line is not converted to a curve, which was saved without its length; and the shadow just given to a line that

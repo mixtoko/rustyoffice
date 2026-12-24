@@ -96,8 +96,9 @@ struct Writer<'a> {
     /// Fields of the longest line, and whether all of them have as many.
     full: usize,
     even: bool,
-    /// Every field with something comes between quotes.
+    /// Every field with something comes between quotes, or every text does.
     quoted: bool,
+    texts_quoted: bool,
     /// Rows and columns with something now.
     rows: usize,
     cols: usize,
@@ -108,7 +109,7 @@ struct Writer<'a> {
 impl<'a> Writer<'a> {
     fn new(origin: &'a Origin, l: &'a Workbook, n: usize) -> Writer<'a> {
         let h = &*l.sheets[n];
-        let mut w = Writer { origin, l, h, lines: vec![], tall: 0, wide: 0, full: 0, even: true, quoted: true, rows: 0, cols: 0, kept: vec![] };
+        let mut w = Writer { origin, l, h, lines: vec![], tall: 0, wide: 0, full: 0, even: true, quoted: true, texts_quoted: true, rows: 0, cols: 0, kept: vec![] };
         for f in 0..h.used.0 {
             let c = w.last(f);
             if c > 0 {
@@ -132,10 +133,17 @@ impl<'a> Writer<'a> {
                 w.full = w.full.max(old.len());
             }
             w.wide = w.wide.max(used);
-            w.quoted &= w.lines.len() > 100 || old.iter().all(|t| t.is_empty() || t.starts_with('"'));
+            if w.lines.len() <= 100 {
+                for t in old.iter().filter(|t| !t.is_empty() && !t.starts_with('"')) {
+                    w.quoted = false;
+                    w.texts_quoted = w.texts_quoted && value_of(t, origin.mark).is_some();
+                }
+            }
             i = end + 1;
         }
         w.quoted &= w.tall > 0;
+        // Of a file with only figures nothing is known.
+        w.texts_quoted &= w.tall > 0 && origin.s[origin.begin()..].contains('"');
         w.kept.truncate(w.tall);
         // Something typed at the far corner of the sheet does not make every line as wide as it.
         w.even &= w.rows.saturating_mul(w.cols) <= MAX_FIELDS.max(w.tall.saturating_mul(w.full).saturating_mul(4));
@@ -266,6 +274,10 @@ impl<'a> Writer<'a> {
             }
             o.push_str(&s[*i..(end + 1).min(s.len())]);
         }
+        // One whose last line had no break still has none, whichever is the last now.
+        if !s.is_empty() && !s.ends_with('\n') && o.ends_with('\n') {
+            o.truncate(o.len() - if o.ends_with("\r\n") { 2 } else { 1 });
+        }
         o
     }
     fn row(&self, f: u32, old: &[&str], cols: &[u32], n: usize, formats: &mut Formats, o: &mut String) {
@@ -276,12 +288,15 @@ impl<'a> Writer<'a> {
             }
             let x = h.cell(f, c as u32);
             // Past the columns with something, there are only empty fields.
-            if let Some(t) = cols.get(c).and_then(|i| old.get(*i as usize)).filter(|t| same(self.l, h, f, x, &crate::csv::unquoted(t), mark, formats)) {
+            let was = cols.get(c).and_then(|i| old.get(*i as usize));
+            if let Some(t) = was.filter(|t| same(self.l, h, f, x, &crate::csv::unquoted(t), mark, formats)) {
                 o.push_str(t);
                 continue;
             }
             let t = if x.is_some() { shown(self.l, h, f, c as u32, mark) } else { String::new() };
-            if self.quoted && !t.is_empty() || t.contains([sep, '"', '\n', '\r']) || n == 1 && t.contains(crate::csv::SEPARATORS) || t.starts_with(' ') || t.ends_with(' ') {
+            let text = x.is_some_and(|x| x.kind != Kind::Num);
+            let quoted = self.quoted || text && (self.texts_quoted || was.is_some_and(|t| t.starts_with('"')));
+            if quoted && !t.is_empty() || t.contains([sep, '"', '\n', '\r']) || n == 1 && t.contains(crate::csv::SEPARATORS) || t.starts_with(' ') || t.ends_with(' ') {
                 *o += &format!("\"{}\"", t.replace('"', "\"\""));
             } else {
                 o.push_str(&t);
@@ -293,11 +308,14 @@ impl<'a> Writer<'a> {
 impl Origin {
     /// The file with sheet `n` as it is now: what has not changed keeps its own letters.
     pub fn write(&self, l: &Workbook, n: usize) -> Vec<u8> {
-        let o = Writer::new(self, l, n).write();
+        let mut o = Writer::new(self, l, n).write();
+        if self.old_mac {
+            o = o.replace('\n', "\r");
+        }
         match self.code {
             Code::Bytes(code) => {
                 // What is left may no longer say its encoding: it would open with other letters.
-                if let Some(v) = o.chars().map(|c| encode(c, code)).collect::<Option<Vec<u8>>>().filter(|v| o.is_ascii() || not_utf8(v) == code) {
+                if let Some(v) = o.chars().map(|c| encode(c, code)).collect::<Option<Vec<u8>>>().filter(|v| o.is_ascii() || not_utf8(v) == code || crate::csv::decode_with(v, not_utf8(v)) == crate::csv::decode_with(v, code)) {
                     return v;
                 }
                 // There are letters that do not fit in the previous encoding.
