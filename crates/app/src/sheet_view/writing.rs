@@ -47,10 +47,6 @@ fn said(e: &Elem) -> String {
     e.write(&mut o);
     o
 }
-/// Where a member of a group is, or the shape itself.
-fn member_box([x, y, w, h]: Rect, p: &[f32; 4]) -> Rect {
-    [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h]
-}
 /// A shape that has or can have text, and is not bent.
 fn takes_text(c: &Content) -> Option<&Shape> {
     let Content::Shape(s) = c else { return None };
@@ -263,26 +259,27 @@ impl Writing {
 }
 
 impl SheetView {
-    /// The member of an object at a point, or the first one with text: the one to write in.
+    /// The member of an object at a point, or the first one with text: the one to write in, as it is
+    /// turned with its group.
     pub fn member_to_write(&self, k: usize, at: Option<(f32, f32)>) -> Option<(usize, Shape)> {
         let h = self.workbook.sheets.get(self.idx)?;
         // The text of a SmartArt cannot be changed.
         let o = h.objects.get(k).filter(|o| o.with_text().is_some())?;
         let Content::Group(v) = &o.content else { return takes_text(&o.content).map(|s| (0, s.clone())) };
-        let all = || v.iter().enumerate().filter_map(|(i, (p, c))| takes_text(c).map(|s| (i, p, s)));
-        let found = match at {
+        let all = |b| v.placed(b).enumerate().filter_map(|(i, (b, c))| takes_text(&c).map(|s| (i, b, s.clone())));
+        match at {
             Some(at) => {
                 let (b, _) = self.object_boxes(k).find(|b| inside(b.1, at.0, at.1))?;
                 let at = (if h.rtl { 2. * b[0] + b[2] - at.0 } else { at.0 }, at.1);
-                all().filter(|(_, p, s)| {
-                    let c = member_box(b, p);
+                let under = all(b).filter(|(_, c, s)| {
                     let q = turned(at, (c[0] + c[2] / 2., c[1] + c[3] / 2.), -s.rotation);
-                    inside(c, q.0, q.1)
-                }).last()
+                    inside(*c, q.0, q.1)
+                });
+                under.last()
             }
-            None => all().find(|x| !x.2.text.is_empty()).or_else(|| all().next()),
-        };
-        found.map(|(i, _, s)| (i, s.clone()))
+            None => all([0., 0., 1., 1.]).find(|x| !x.2.text.is_empty()).or_else(|| all([0., 0., 1., 1.]).next()),
+        }
+        .map(|(i, _, s)| (i, s))
     }
     pub fn is_writing(&self) -> bool {
         self.writing.is_some()
@@ -310,7 +307,7 @@ impl SheetView {
         let b = self.object_boxes(w.object).find(|b| at.is_none_or(|p| inside(b.1, p.0, p.1)))?.0;
         match &self.workbook.sheets.get(w.sheet)?.objects.get(w.object)?.content {
             Content::Group(v) => {
-                let c = member_box(b, &v.get(w.member)?.0);
+                let c = v.placed(b).nth(w.member)?.0;
                 // From right to left the group is drawn the other way round in its box.
                 Some(if self.rtl() { [2. * b[0] + b[2] - c[0] - c[2], c[1], c[2], c[3]] } else { c })
             }

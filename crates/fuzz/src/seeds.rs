@@ -856,6 +856,8 @@ pub fn charts() -> Vec<Vec<u8>> {
     let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };
     v.extend(greedy_charts(&xlsx));
     v.extend(modern_charts().expect("the seeds of the charts of Office 2016"));
+    v.extend(newer_charts().expect("the seeds of the charts as they are inserted here"));
+    v.extend(turned_groups().expect("the seeds of the turned groups"));
     let object = ooxml::Package::from_bytes(ods.bytes.clone()).ok().and_then(|mut q| q.part("Chart 1/content.xml").ok()).and_then(|b| String::from_utf8(b.to_vec()).ok()).unwrap_or_default();
     v.extend([xlsx, ods.bytes]);
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
@@ -889,6 +891,37 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.push(boxes);
     v.push(object_that_lacks_another());
     v
+}
+/// A text and a slide with a surface and one of each kind of Office 2016, as they are inserted here, and both in ODF.
+pub fn newer_charts() -> Option<Vec<Vec<u8>>> {
+    use ooxml::chart::{data, modern, preset};
+    let (mut text, mut slide) = (document::edit::Editor::blank(), presentation::edit::Editor::blank());
+    for k in std::iter::once(preset::SURFACE).chain((0..modern::COUNT).map(|k| preset::COUNT + k)) {
+        let g = preset::sample(k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        let book = data::book(&data::table(&g).rows).ok()?;
+        let at = text.start();
+        text.insert_chart((at, at), &g, book.clone()).ok()?;
+        slide.insert_chart(0, &g, book, &mut Default::default()).ok()?;
+    }
+    let (text, slide) = (text.bytes().ok()?, slide.bytes().ok()?);
+    Some(vec![odf::text::from_docx(&text).ok()?.bytes, odf::slides::from_pptx(&slide).ok()?.bytes, text, slide])
+}
+/// Shapes in a turned group that is in another one, in a sheet of each kind.
+pub fn turned_groups() -> Option<Vec<Vec<u8>>> {
+    use spreadsheet::{edit::Editor, shapes::Shape, Workbook};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
+    let mut e = Editor::from_package(q).ok()?;
+    for (k, kind) in ["rect", "line", "ellipse"].iter().enumerate() {
+        let k = k as f64;
+        e.insert_shape(&mut l, 0, [100. + 60. * k, 100. + 30. * k, 50., 24.], &Shape { text: "a".into(), ..Shape::new(kind) }).ok()?;
+    }
+    for turn in [30., 100.] {
+        let k = e.group_items(&mut l, 0, &[0, 1]).ok()?;
+        e.turn_shape(&mut l, 0, k, turn).ok()?;
+    }
+    let b = e.bytes(&l).ok()?;
+    Some(vec![odf::sheets::from_xlsx(&b).ok()?.bytes, b])
 }
 /// The charts of Office 2016: a sheet with one of each kind, a text and a slide with one, and all of them in ODF.
 pub fn modern_charts() -> Option<Vec<Vec<u8>>> {
@@ -1652,6 +1685,12 @@ mod tests {
         let (mut text, mut slide) = (document::edit::Editor::from_package(open(5)).unwrap(), presentation::edit::Editor::from_package(open(8)).unwrap());
         let kinds = [(0..60).find_map(|i| text.chart(i)).unwrap().0.modern, (0..60).find_map(|i| slide.chart(0, i, &mut Default::default())).unwrap().0.modern];
         assert!(kinds.iter().all(|k| matches!(k, Some(ooxml::chart::Modern::Waterfall { .. }))), "{kinds:?}");
+        let n = newer_charts().unwrap();
+        assert!(n[..2].iter().all(|b| has(b, "ro:modern") && has(b, "ro:surface")) && n[2..].iter().all(|b| has(b, "<cx:chart") && has(b, "surface3DChart")));
+        let sizes: Vec<usize> = n.iter().map(|b| b.len()).collect();
+        assert!(sizes.iter().all(|n| *n < 1 << 18), "{sizes:?}");
+        let g = turned_groups().unwrap();
+        assert!(has(&g[0], "<draw:g") && has(&g[1], "rot=\"1800000\"") && has(&g[1], "rot=\"6000000\""));
         let [text, sheet] = &macros()[..] else { panic!("two files with macros") };
         let text = odf::macros::carry(std::io::Cursor::new(text), &odf::text::from_docx(&odf::text::to_docx(text).unwrap().bytes).unwrap().bytes).unwrap().bytes;
         let sheet = odf::macros::carry(std::io::Cursor::new(sheet), &odf::sheets::from_xlsx(&odf::sheets::to_xlsx(sheet).unwrap().bytes).unwrap().bytes).unwrap().bytes;

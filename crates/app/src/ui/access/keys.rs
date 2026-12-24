@@ -18,8 +18,11 @@ const ORDER: [Pane; 5] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pa
 impl App {
     /// Something on top takes the keys: a menu, a question, a dialog or a panel.
     pub(in crate::ui) fn modal(&self) -> bool {
-        self.menu.is_some()
-            || self.prompt.is_some()
+        self.menu.is_some() || self.covered()
+    }
+    /// The same without the menus, whose bar does answer to the mouse.
+    pub(in crate::ui) fn covered(&self) -> bool {
+        self.prompt.is_some()
             || self.dialog.is_some()
             || self.imp.dialog.is_some()
             || self.common.dialog.is_some()

@@ -254,6 +254,39 @@ fn groups_and_how_objects_follow_the_cells() {
     assert_eq!(a.len(), b.len());
 }
 
+/// A turned group is seen the same after saving it as ODS, also one inside of another.
+#[test]
+fn turned_groups() {
+    use spreadsheet::shapes::Shape;
+    let x = edited(|e, l| {
+        for k in 0..3 {
+            let k = k as f64;
+            e.insert_shape(l, 0, [200. + 60. * k, 210. + 30. * k, 50., 24.], &Shape { text: format!("s{k}"), ..Shape::new("rect") }).unwrap();
+        }
+        let g = e.group_items(l, 0, &[0, 1]).unwrap();
+        e.turn_shape(l, 0, g, 30.).unwrap();
+        let g = e.group_items(l, 0, &[0, 1]).unwrap();
+        e.turn_shape(l, 0, g, 40.).unwrap();
+    });
+    let o = crate::sheets::from_xlsx(&x).unwrap();
+    let seen = |l: &spreadsheet::Workbook| {
+        let h = &l.sheets[0];
+        let spreadsheet::Content::Group(g) = &h.objects[0].content else { panic!() };
+        let mut v: Vec<(String, [f32; 4])> = g
+            .placed(spreadsheet::objects::bbox(h, &h.objects[0].anchor).map(|v| v as f32))
+            .map(|(b, c)| if let spreadsheet::Content::Shape(s) = &*c { (s.text.clone(), [b[0] + b[2] / 2., b[1] + b[3] / 2., b[2], s.rotation]) } else { panic!() })
+            .collect();
+        v.sort_by(|a, b| a.0.cmp(&b.0));
+        v
+    };
+    let (a, b) = (seen(&workbook(&x)), seen(&workbook(&crate::sheets::to_xlsx(&o.bytes).unwrap().bytes)));
+    assert_eq!(a.iter().map(|x| x.1[3].round()).collect::<Vec<_>>(), [70., 70., 40.]);
+    for (a, b) in a.iter().zip(&b) {
+        assert!(a.0 == b.0 && a.1.iter().zip(b.1).all(|(x, y)| (x - y).abs() < 1.5), "{a:?} {b:?}");
+    }
+    assert_eq!(a.len(), b.len());
+}
+
 /// The shapes in groups count for the most there can be in a sheet, however they are put.
 #[test]
 fn groups_without_end() {

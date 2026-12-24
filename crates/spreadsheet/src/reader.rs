@@ -1162,7 +1162,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         },
         "absoluteAnchor" => {
             // The box is that of before turning it, and that of what stands up may begin out of the sheet.
-            let turned = a.children.iter().find_map(|x| x.child("spPr")?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
+            let turned = a.children.iter().find_map(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
             let pos = |k: &str| a.child("pos").and_then(|e| e.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(if turned { -1e9 } else { 0. }, 1e9) / EMU;
             Anchor::Absolute(pos("x"), pos("y"), length("ext", "cx"), length("ext", "cy"))
         }
@@ -1198,7 +1198,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                 match art {
                     Some((v, part)) => {
                         let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
-                        Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect()))
+                        Content::Group(Arc::new(crate::Group { members: v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect(), ..Default::default() }))
                     }
                     None => Content::Other("Objeto no compatible".into()),
                 }
@@ -1207,7 +1207,10 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
         Content::Shape(crate::shapes::Shape::read(x, theme).into())
     } else if let Some(g) = a.child("grpSp") {
-        Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme))).collect()))
+        let [_, _, w, al] = crate::objects::bbox(h, &anchor);
+        let (turn, flip) = ooxml::smartart::stands(g.child("grpSpPr").and_then(|p| p.child("xfrm")));
+        let members = ooxml::smartart::members(g, (w as f32, al as f32), false).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme))).collect();
+        Content::Group(Arc::new(crate::Group { members, flip, turn: Some(turn) }))
     } else {
         Content::Other("Objeto no compatible".into())
     };

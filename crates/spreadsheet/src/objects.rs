@@ -13,7 +13,7 @@ const EMU: f64 = 9525.;
 const SIZE: (f64, f64) = (480., 290.);
 
 /// As `ooxml::chart::preset` numbers them.
-pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas"];
+pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas", "Superficie"];
 /// The ones Office added in 2016, that go after those: `CHARTS.len()` and on.
 pub const MODERN: [&str; ooxml::chart::modern::COUNT] = ["En cascada", "Embudo", "Histograma", "Pareto", "Cajas y bigotes", "Rectángulos", "Proyección solar"];
 fn new_part(g: &ooxml::chart::Chart) -> String {
@@ -252,7 +252,7 @@ impl Editor {
     /// `None` if they are not here. `size` is in pixels.
     pub fn copy_of_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], description: Option<&str>) -> R<Option<usize>> {
         self.takes_charts(l, i)?;
-        let Some(xml) = ooxml::chart::carry::clean_any(part) else { return Ok(None) };
+        let Some(xml) = ooxml::chart::carry::clean(part) else { return Ok(None) };
         let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
         let here = |r: &String| r.rsplit_once('!').is_some_and(|(n, _)| l.sheet_index(&crate::parse::sheet_name(&format!("{n}!"))).is_some());
         let mut refs = g.series().flat_map(|s| s.refs.iter().chain([&s.size_ref]).flatten()).chain(&g.title_ref).peekable();
@@ -271,7 +271,7 @@ impl Editor {
         if part.len() > carry::MAX_XML {
             return Err(bad());
         }
-        let g = ooxml::chart::read(&Node::read(part).map_err(|_| bad())?, &l.styles.theme).plain().into_owned();
+        let g = ooxml::chart::read(&Node::read(part).map_err(|_| bad())?, &l.styles.theme);
         let t = data::table(&g);
         let cells: Vec<(u32, u32, Option<Content2>, Option<u16>)> = t
             .rows

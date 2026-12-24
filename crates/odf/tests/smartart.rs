@@ -125,7 +125,7 @@ fn the_letters_of_a_shape_in_a_sheet() {
         line(" marL=\"127000\" marR=\"254000\" indent=\"63500\" algn=\"just\"><a:lnSpc><a:spcPts val=\"2000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"600\"/></a:spcBef><a:spcAft><a:spcPts val=\"300\"/></a:spcAft>",
             &format!("<a:r><a:rPr sz=\"1800\" b=\"1\" u=\"wavy\" cap=\"small\">{}<a:highlight><a:srgbClr val=\"FFFF00\"/></a:highlight><a:uFill>{}</a:uFill><a:latin typeface=\"Lato\"/></a:rPr><a:t>One </a:t></a:r><a:r><a:rPr sz=\"900\" i=\"1\" strike=\"dblStrike\" spc=\"200\" baseline=\"30000\">{plain}</a:rPr><a:t>two</a:t></a:r><a:br><a:rPr sz=\"4000\">{plain}</a:rPr></a:br><a:r><a:rPr sz=\"900\" u=\"words\" strike=\"sngStrike\" cap=\"all\">{plain}</a:rPr><a:t>three</a:t></a:r>", color("00B050"), color("0070C0"))),
         format!("<a:p><a:pPr algn=\"r\"></a:pPr><a:endParaRPr sz=\"3000\">{plain}</a:endParaRPr></a:p>"),
-        line(bullet, &format!("<a:r><a:rPr sz=\"1100\">{plain}</a:rPr><a:t>first</a:t></a:r>")),
+        line(bullet, &format!("<a:r><a:rPr sz=\"1100\">{plain}</a:rPr><a:t>first</a:t></a:r><a:endParaRPr sz=\"2400\" b=\"1\">{plain}</a:endParaRPr>")),
         line(bullet, &format!("<a:r><a:rPr sz=\"1100\">{plain}</a:rPr><a:t>second</a:t></a:r>")),
         line(" marL=\"228600\" indent=\"-228600\" algn=\"ctr\"><a:buAutoNum type=\"alphaLcParenR\" startAt=\"3\"/>", &format!("<a:r><a:rPr sz=\"1100\">{plain}</a:rPr><a:t>third</a:t></a:r>")),
     ]

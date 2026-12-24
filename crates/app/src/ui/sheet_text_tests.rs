@@ -244,6 +244,41 @@ fn in_a_group_turned_and_from_right_to_left() {
     let x = drawing(&mut b);
     assert!(x.contains(">left++<") && x.contains(">right++<"), "{x}");
 }
+/// In a group that is turned, each shape is written in where it is seen.
+#[test]
+fn in_a_turned_group() {
+    for (turn, rtl) in [(90., false), (30., false), (30., true)] {
+        let mut b = sheet(&["left", "right"]);
+        b.app.edit(|e, v| {
+            let k = e.group_items(&mut v.workbook, 0, &[0, 1])?;
+            e.turn_shape(&mut v.workbook, 0, k, turn)?;
+            e.place_items(&mut v.workbook, 0, &[(Item::Object(k), [120., 200., 320., 80.])])
+        });
+        std::sync::Arc::make_mut(&mut view(&mut b).workbook.sheets[0]).rtl = rtl;
+        b.paint();
+        for (k, name) in ["left", "right"].into_iter().enumerate() {
+            let v = view(&mut b);
+            let c = v.object_box(0).unwrap();
+            let spreadsheet::Content::Group(g) = &v.sheet().unwrap().objects[0].content else { panic!() };
+            let m = g.placed(c).nth(k).unwrap().0;
+            let (x, y) = (m[0] + m[2] / 2., m[1] + m[3] / 2.);
+            // The group is seen as it is, on the other side.
+            let x = if rtl { v.mirror_x(c[0] + c[2]) + x - c[0] } else { x };
+            click(&mut b, (x, y), 2);
+            assert!(writes(&b), "{turn} {rtl} {name}");
+            let w = view(&mut b).writing.as_ref().unwrap();
+            let s = w.says(0);
+            assert!(s.starts_with(name) && w.cur.i > 0 && w.cur.i < s.len(), "{turn} {rtl} {name} {s} {:?}", w.cur);
+            let k = view(&mut b).writing_caret().unwrap();
+            assert!((k[0] - x).abs() < 40. && (k[1] + k[3] / 2. - y).abs() < 40., "{turn} {rtl} {name} {k:?} {x},{y}");
+            key(&mut b, Key::End, true, false);
+            types(&mut b, "+");
+            key(&mut b, Key::Esc, false, false);
+        }
+        let x = drawing(&mut b);
+        assert!(x.contains(">left+<") && x.contains(">right+<"), "{x}");
+    }
+}
 #[test]
 fn what_cannot_be_written_in() {
     let mut b = sheet(&["a"]);
