@@ -1002,10 +1002,13 @@ impl<'a> RtfWriter<'a> {
                 if !f.first.is_empty() {
                     let _ = write!(v, "{{\\*\\ffdeftext {}}}", name(&f.first));
                 }
+                if !f.format[1].is_empty() {
+                    let _ = write!(v, "{{\\*\\ffformat {}}}", name(&f.format[1]));
+                }
                 if !f.help.is_empty() {
                     let _ = write!(v, "{{\\*\\ffhelptext {}}}", name(&f.help));
                 }
-                ("FORMTEXT", format!("\\fftype0\\ffres0\\ffownhelp{}\\fftypetxt0{v}", !f.help.is_empty() as u8))
+                ("FORMTEXT", format!("\\fftype0\\ffres0\\ffownhelp{}\\fftypetxt{}{v}", !f.help.is_empty() as u8, ooxml::word_fields::FORM_TEXTS.iter().position(|t| *t == f.format[0]).unwrap_or(0)))
             }
         };
         format!("{{\\field{{\\*\\fldinst{{ {kind} }}{{\\*\\formfield{{{data}}}}}}}{{\\fldrslt ")
@@ -1246,7 +1249,7 @@ fn instruction(f: &Field) -> String {
         Field::IndexEntry { main, sub } => ooxml::word_fields::xe_instruction(main, sub),
         Field::Property(..) | Field::Variable(..) => super::user_fields::instruction(f).unwrap_or_default(),
         // With fields inside its instruction, or without any program that knows it.
-        Field::If(_) | Field::OdfCondition(_) => String::new(),
+        Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => String::new(),
         Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) => String::new(),
     }
 }

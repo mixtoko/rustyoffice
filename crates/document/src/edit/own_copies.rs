@@ -174,6 +174,26 @@ pub fn for_word(b: Vec<u8>) -> R<(Vec<u8>, bool)> {
     }
     Ok((std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), false))
 }
+/// Takes out what the fields of OpenDocument have and nobody sees. Whether there was something.
+pub(super) fn leave_out_unseen(root: &mut Elem) -> bool {
+    use ooxml::word_fields::{without_unseen, ODF_FIELD};
+    let mut any = false;
+    root.walk_mut(&mut |x| {
+        if x.is("fldSimple") {
+            if let Some(i) = x.attr("instr").filter(|i| i.contains(ODF_FIELD)).and_then(|i| without_unseen(&i)) {
+                let name = format!("{}:instr", x.prefix());
+                x.set_attr(name.trim_start_matches(':'), &i);
+                any = true;
+            }
+        } else if x.is("instrText") {
+            if let Some(i) = Some(x.text()).filter(|t| t.contains(ODF_FIELD)).and_then(|t| without_unseen(&t)) {
+                x.children = vec![Child::T(ooxml::tree::escape(&i).into())];
+                any = true;
+            }
+        }
+    });
+    any
+}
 fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
     let part = q.primary().map_err(err)?;
     let mut main = Tree::read(&q.part(&part).map_err(err)?).map_err(err)?;
@@ -188,9 +208,19 @@ fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
     }
     let moved = settle(&mut main, &mut parts, true);
     if moved {
+        say_ours(&mut main.root);
         q.set(&part, main.write());
-        for p in parts.iter().filter(|p| p.dirty) {
+        for p in parts.iter_mut().filter(|p| p.dirty) {
+            say_ours(&mut p.tree.root);
             q.set(&p.name, p.tree.write());
+        }
+    }
+    let texts: Vec<String> = q.names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).map(String::from).collect();
+    for n in texts {
+        let Some(b) = q.part(&n).ok().filter(|b| b.windows(ooxml::word_fields::ODF_FIELD.len()).any(|w| w == ooxml::word_fields::ODF_FIELD.as_bytes())) else { continue };
+        let mut t = Tree::read(&b).map_err(err)?;
+        if leave_out_unseen(&mut t.root) {
+            q.set(&n, t.write());
         }
     }
     if let Some((name, b)) = anywhere(&mut q) {
@@ -242,6 +272,10 @@ impl Editor {
             self.moved_marks = settle(&mut self.tree, &mut self.others, false);
         }
     }
+    /// Whether the document is only for this program.
+    pub(super) fn is_held(&mut self) -> bool {
+        anywhere(&mut self.q).is_some()
+    }
     /// The document as a DOCX that other programs open.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
         let b = self.held_bytes()?;
@@ -250,6 +284,8 @@ impl Editor {
     }
     /// Drawings, content controls and lines to sign on: what was cut keeps its number, and a copy gets another.
     fn numbers_of_its_own(&mut self, v: &mut [Elem]) {
+        #[cfg(test)]
+        many::WALKS.set(many::WALKS.get() + 1);
         let (mut drawings, mut controls, mut lines): (HashSet<String>, HashSet<String>, HashSet<String>) = Default::default();
         for r in [&self.tree.root].into_iter().chain(self.others.iter().map(|p| &p.tree.root)) {
             r.walk(&mut |x| match x.local() {
@@ -301,13 +337,32 @@ impl Editor {
                 });
             }
         }
+        // Where each one is, and the copies: both parts are gone over only once.
+        let mut places: [Option<(usize, HashMap<String, usize>)>; 2] = [None, None];
+        let (mut parts, mut made) = (vec![], vec![]);
         for (last, from, to) in copies {
-            let k = self.notes_part(last)?;
-            let Some(n) = self.others[k].tree.root.elems().find(|x| x.attr("id").as_ref() == Some(&from)).cloned() else { continue };
-            let mut n = self.tree.copy(&n);
+            let (k, at) = match &mut places[last as usize] {
+                Some(x) => x,
+                x => {
+                    let k = self.notes_part(last)?;
+                    let mut at = HashMap::new();
+                    for (i, h) in self.others[k].tree.root.children.iter().enumerate() {
+                        if let Child::E(n) = h {
+                            n.attr("id").into_iter().for_each(|id| { at.entry(id).or_insert(i); });
+                        }
+                    }
+                    x.insert((k, at))
+                }
+            };
+            let Some(Child::E(n)) = at.get(&from).and_then(|i| self.others[*k].tree.root.children.get(*i)) else { continue };
+            let mut n = self.tree.copy(n);
             number(&mut n, to);
             n.walk_mut(&mut without_marks);
-            self.numbers_of_its_own(std::slice::from_mut(&mut n));
+            parts.push(*k);
+            made.push(n);
+        }
+        self.numbers_of_its_own(&mut made);
+        for (k, n) in parts.into_iter().zip(made) {
             self.add_to_part(k, n);
         }
         Ok(())

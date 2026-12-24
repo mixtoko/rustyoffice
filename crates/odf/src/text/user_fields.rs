@@ -24,6 +24,7 @@ pub(super) fn word_field(instr: &str) -> Option<Field> {
             }
             Field::If(Box::new(c))
         }
+        "ADDIN" if instr.contains("OdfField") => Field::Odf(Box::new(super::odf_fields::OdfField::from_word(instr)?)),
         "ADDIN" => Field::OdfCondition(Box::new(condition::kept(instr)?)),
         "DOCVARIABLE" | "DOCPROPERTY" => {
             let w = ooxml::word_fields::words(&condition::without_nested(instr));
@@ -48,6 +49,7 @@ pub(super) fn instruction(f: &Field) -> Option<String> {
         Field::Variable(n, _) => format!(" DOCVARIABLE \"{}\" ", quoted(n)),
         Field::Property(n, _) => format!(" DOCPROPERTY \"{}\" ", quoted(n)),
         Field::OdfCondition(c) => condition::keep(c),
+        Field::Odf(f) => f.word(),
         _ => return None,
     })
 }

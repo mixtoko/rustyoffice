@@ -259,7 +259,8 @@ impl Editor {
         let o = what.range;
         let (dest, al, an) = Self::target(l, en, what, p.transpose)?;
         let from = crate::functions::quote_sheet(&l.sheets[what.sheet.min(l.sheets.len() - 1)].name);
-        let de: HashMap<(u32, u32), &(u32, u32, u16, Content, Value)> = what.cells.iter().map(|c| ((c.0, c.1), c)).collect();
+        let cells = what.all_cells();
+        let de: HashMap<(u32, u32), &(u32, u32, u16, Content, Value)> = cells.iter().map(|c| ((c.0, c.1), c)).collect();
         let target = &l.sheets[i];
         let mut v = Vec::new();
         for f in dest.f0..=dest.f1 {
@@ -452,5 +453,44 @@ mod tests {
         // Everything is undone step by step.
         e.undo(&mut l, false).unwrap();
         assert_eq!(show(&l, "C4"), "2");
+    }
+    /// What is copied to be taken later is the same, whatever happens to the sheet in the meantime.
+    #[test]
+    fn copied_for_later() {
+        use crate::clip_table::Table;
+        use std::sync::Arc;
+        let (mut l, mut e) = workbook();
+        let v = (0..60).flat_map(|f| [(f, 0, format!("{}", f % 7)), (f, 1, format!("=A{}*2", f + 1)), (f, 2, format!("a\"{f}"))]).collect();
+        e.write(&mut l, 0, v).unwrap();
+        e.style(&mut l, 0, Range::read("B1:B9").unwrap(), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        for filtered in [false, true] {
+            if filtered {
+                let h = Arc::make_mut(&mut l.sheets[0]);
+                (3..30).for_each(|f| h.height.set(f, f, 0.));
+                h.filter = Some(crate::filter::Filter { any: vec![vec![]], ..crate::filter::Filter::new(Range::read("A1:C60").unwrap()) });
+                assert!(h.has_filtered(0, 59));
+            }
+            for (r, cut) in [("A1:C60", false), ("A1:XFD1048576", false), ("B2:B2", false), ("A1:C60", true)] {
+                let r = Range::read(r).unwrap();
+                let h = l.sheets[0].clone();
+                assert_eq!(Table::text_of(&l, &h, r), Table::copy(&l, &h, r).tsv());
+                let (now, later) = (Editor::copy(&l, 0, r, String::new(), cut), Editor::copy_later(&Arc::new(l.clone()), 0, r, String::new(), cut));
+                e.write(&mut l, 0, vec![(0, 0, "changed".into())]).unwrap();
+                assert!(later.cells.is_empty() && !now.cells.is_empty());
+                assert_eq!(format!("{:?}", now.cells), format!("{:?}", later.all_cells()));
+                let mut after = |c: &Clipboard| {
+                    let done = e.paste(&mut l, 0, Range::single(70, 5), c, false).is_ok();
+                    let h = &l.sheets[0];
+                    let all = h.in_range(Range { f0: 0, c0: 0, f1: 200, c1: 20 }).map(|(f, c)| (f, c.col, c.style, l.editable(h, f, c.col as u32), l.visible(h, f, c.col as u32)));
+                    let o = (done, all.collect::<Vec<_>>());
+                    if done {
+                        e.undo(&mut l, false).unwrap();
+                    }
+                    o
+                };
+                assert_eq!(after(&now), after(&later));
+                e.undo(&mut l, false).unwrap();
+            }
+        }
     }
 }

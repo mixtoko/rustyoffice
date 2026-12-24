@@ -233,13 +233,12 @@ impl Elem {
     }
     /// By full name or, if not found, without prefix.
     pub fn attr(&self, n: &str) -> Option<String> {
-        let l = self.list();
-        let v = l.iter().find(|a| a.0 == n).or_else(|| l.iter().find(|a| local(a.0.as_bytes()) == n.as_bytes()))?.1;
+        let v = self.pairs().find(|a| a.0 == n).or_else(|| self.pairs().find(|a| local(a.0.as_bytes()) == n.as_bytes()))?.1;
         Some(unescape(v.as_bytes()).into_owned())
     }
     /// Attribute written exactly so, without prefix (`Id` does not find `x:Id`).
     pub fn plain_attr(&self, n: &str) -> Option<String> {
-        self.list().into_iter().find(|a| a.0 == n).map(|a| unescape(a.1.as_bytes()).into_owned())
+        self.pairs().find(|a| a.0 == n).map(|a| unescape(a.1.as_bytes()).into_owned())
     }
     /// Changes the attribute if it exists, keeping whatever prefix it has; otherwise adds it as `n`.
     pub fn set_attr(&mut self, n: &str, v: &str) {
@@ -288,25 +287,53 @@ impl Elem {
             self.children.insert(0, Child::T(escape(s).into()));
         }
     }
+    /// Where an element is if they are still numbered in the order they were read: only the
+    /// children on the way are looked at. The positions to it, from here.
+    fn guess(&self, id: u32) -> Option<Vec<usize>> {
+        let (mut e, mut path) = (self, vec![]);
+        while e.id != id {
+            let (i, next) = e.children.iter().enumerate().filter_map(|(i, h)| if let Child::E(x) = h { Some((i, x)) } else { None }).filter(|x| x.1.id <= id).max_by_key(|x| x.1.id)?;
+            path.push(i);
+            e = next;
+        }
+        Some(path)
+    }
     pub fn find(&self, id: u32) -> Option<&Elem> {
+        match self.guess(id) {
+            Some(p) => self.at_path(&p),
+            None => self.search(id),
+        }
+    }
+    fn search(&self, id: u32) -> Option<&Elem> {
+        #[cfg(test)]
+        tests::SEARCHED.set(tests::SEARCHED.get() + 1);
         if self.id == id {
             return Some(self);
         }
-        self.elems().find_map(|e| e.find(id))
+        self.elems().find_map(|e| e.search(id))
     }
     pub fn find_mut(&mut self, id: u32) -> Option<&mut Elem> {
+        match self.guess(id) {
+            Some(p) => self.at_path_mut(&p),
+            None => self.search_mut(id),
+        }
+    }
+    fn search_mut(&mut self, id: u32) -> Option<&mut Elem> {
         if self.id == id {
             return Some(self);
         }
-        self.elems_mut().find_map(|e| e.find_mut(id))
+        self.elems_mut().find_map(|e| e.search_mut(id))
     }
     /// Child positions from here down to the element.
     pub fn path(&self, id: u32) -> Option<Vec<usize>> {
+        self.guess(id).or_else(|| self.search_path(id))
+    }
+    fn search_path(&self, id: u32) -> Option<Vec<usize>> {
         if self.id == id {
             return Some(vec![]);
         }
         self.children.iter().enumerate().find_map(|(i, h)| match h {
-            Child::E(e) => e.path(id).map(|mut c| {
+            Child::E(e) => e.search_path(id).map(|mut c| {
                 c.insert(0, i);
                 c
             }),
@@ -572,6 +599,46 @@ fn utf16(b: &[u8], f: fn([u8; 2]) -> u16) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    thread_local! {
+        /// Elements looked at one after another.
+        pub(super) static SEARCHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    #[test]
+    fn elements_are_found_without_looking_at_all() {
+        let mut a = Tree::read(format!("<r>{}</r>", "<a><b/>x<c><d/></c></a>".repeat(200)).as_bytes()).unwrap();
+        fn all(e: &Elem, at: &mut Vec<usize>, o: &mut Vec<(u32, Vec<usize>)>) {
+            o.push((e.id, at.clone()));
+            for (i, h) in e.children.iter().enumerate() {
+                if let Child::E(e) = h {
+                    at.push(i);
+                    all(e, at, o);
+                    at.pop();
+                }
+            }
+        }
+        let check = |a: &mut Tree| {
+            let mut o = vec![];
+            all(&a.root, &mut vec![], &mut o);
+            for (id, path) in o {
+                assert_eq!(a.root.path(id), Some(path));
+                assert!(a.root.find(id).is_some_and(|e| e.id == id) && a.root.find_mut(id).is_some_and(|e| e.id == id));
+            }
+            assert!(a.root.find(1_000_000).is_none() && a.root.path(1_000_000).is_none());
+        };
+        let n = SEARCHED.get();
+        let ids: Vec<u32> = a.root.elems().map(|e| e.id).collect();
+        assert!(ids.iter().all(|id| a.root.find(*id).is_some()));
+        assert_eq!(SEARCHED.get(), n);
+        check(&mut a);
+        // What was moved or is new is found too.
+        let e = a.root.children.remove(150);
+        a.root.children.insert(3, e);
+        let first = a.root.elems().next().unwrap().clone();
+        let new = a.copy(&first);
+        a.root.children.insert(0, Child::E(new));
+        a.root.children[70..90].reverse();
+        check(&mut a);
+    }
     const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:a xmlns:w=\"u\" r:id='a\"b'><w:b  w:v=\"1 &gt; 0\"/> x&amp;y <!-- c --><![CDATA[<z>]]><w:c><d/></w:c></w:a>";
     #[test]
     fn lists_of_a_package_inside_of_themselves() {

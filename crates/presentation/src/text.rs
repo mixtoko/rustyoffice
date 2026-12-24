@@ -573,7 +573,8 @@ impl Slide<'_, '_> {
         let free = body("wrap") == Some("none");
         let (w, a) = (w - ml - mr, a - mt - mb);
         // Margins wider than the box move the middle of a text that does not need its width.
-        let x = x + ml + if free { (w - 1.).min(0.) / 2. } else { 0. };
+        let narrow = if free { (w - 1.).min(0.) / 2. } else { 0. };
+        let x = x + ml + narrow;
         let y = y + mt + if free && body("anchor") == Some("ctr") { a.min(0.) / 2. } else { 0. };
         let (w, a) = (w.max(1.), a.max(0.));
         let (mut scale, search) = fit_scale(&h.bodies);
@@ -625,9 +626,20 @@ impl Slide<'_, '_> {
             Some("b") => 1.,
             _ => 0.,
         };
-        let more = ps.iter().flat_map(|p| p.lines.iter().map(|l| l.width + p.left)).fold(0f32, f32::max);
+        // Without wrapping, LibreOffice does not measure the first line of a paragraph as it is: it takes
+        // its indent out once more (a hanging one makes it wider), unless it goes further in than the margin.
+        // Measured with margins and indents of both signs; what counts is that the block falls where there.
+        let extra = |p: &Paragraph, j: usize| match (free, j == 0 && p.bullet.is_none()) {
+            (false, _) => p.left,
+            (true, true) if p.indent > p.left + 0.01 => -p.indent,
+            (true, true) => -2. * p.indent,
+            (true, false) => 0.,
+        };
+        let more = ps.iter().flat_map(|p| p.lines.iter().enumerate().map(|(j, l)| l.width + extra(p, j))).fold(0f32, f32::max);
         // Centred in its box even if the text is not: all together, as wide as its longest line.
-        let side = if is_true(body("anchorCtr")) && more < w { (w - more) / 2. } else { 0. };
+        let side = if is_true(body("anchorCtr")) && (more < w || free) { (w - more) / 2. } else { 0. };
+        // One that is not centred keeps its margin, also in the box of a vertical line, that has no width.
+        let kept = if is_true(body("anchorCtr")) { 0. } else { narrow };
         let mut d = Batch::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         // What does not fit goes out by the other side of where it is anchored.
@@ -645,8 +657,8 @@ impl Slide<'_, '_> {
             // Each line is placed below in the whole width: already centred, or at the other end.
             let dx = match p.align {
                 1 => 0.,
-                2 => -side,
-                _ => side,
+                2 => kept - side,
+                _ => side - kept,
             };
             let xc = x + dx + (wc + stub) * col as f32;
             if j == 0 {

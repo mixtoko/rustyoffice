@@ -57,7 +57,7 @@ impl Editor {
         (self.reader.width, self.reader.height) = (w, h);
         self.reader.first = self.state.doc.as_ref().and_then(|d| d.first).unwrap_or_else(|| self.pres.root.attr("firstSlideNum").and_then(|v| v.parse().ok()).unwrap_or(1));
         let l = self.layers();
-        self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect(), scale: self.scale(), no_marks: false };
+        self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect(), scale: self.scale(), no_marks: false, paper: false };
     }
     /// Writes the state's settings into a copy of `presentation.xml` that is being saved.
     pub(crate) fn apply_doc(&self, pres: &mut Tree) {
@@ -373,11 +373,11 @@ mod tests {
         let x = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
         assert!(x.contains("name=\"Cota\"") && x.contains("measure=\"1\" layer=\"measurelines\""), "{x}");
         let p = e.page(0, &mut render::Fonts::default()).unwrap();
-        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if &*shape.text == "4,00 cm")));
+        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if &*shape.text == "4 cm")));
         // Moving an end changes the length.
         e.set_ends(0, id, (100., 100.), (100., 100. + 72. / 2.54 * 2.5), [None, None]).unwrap();
         let p = e.page(0, &mut render::Fonts::default()).unwrap();
-        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, rotation, .. } if &*shape.text == "2,50 cm" && (rotation - 90.).abs() < 0.1)));
+        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, rotation, .. } if &*shape.text == "2,5 cm" && (rotation - 90.).abs() < 0.1)));
         assert!(e.undo(false) && e.undo(false));
         assert!(!e.undo(false), "one step to insert it");
     }

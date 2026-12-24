@@ -1,0 +1,412 @@
+//! What Word has no word for goes through a DOCX and back, while nobody changes it.
+use super::tests::{odt, well_formed};
+use super::*;
+use document::edit::{CharFormat, Editor, PageSetup};
+
+fn part(b: &[u8], n: &str) -> String {
+    String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()).unwrap()
+}
+/// Its content after going through a DOCX, with the styles of its paragraphs first.
+fn back(b: &[u8]) -> String {
+    let docx = to_docx(b).unwrap().bytes;
+    well_formed(&docx);
+    part(&from_docx(&docx).unwrap().bytes, "content.xml")
+}
+fn letters(properties: &str) -> String {
+    let auto = format!(r#"<style:style style:name="T1" style:family="text"><style:text-properties {properties}/></style:style>"#);
+    odt_with(&auto, r#"<text:p>uno <text:span text:style-name="T1">dos</text:span> tres</text:p>"#)
+}
+fn odt_with(auto: &str, body: &str) -> String {
+    back(&odt("", auto, body, ""))
+}
+
+#[test]
+fn letters_keep_what_word_does_not_have() {
+    for p in [
+        r#"fo:font-weight="300""#,
+        r#"fo:font-style="oblique""#,
+        r#"style:text-underline-style="small-wave" style:text-underline-width="auto" style:text-underline-color="font-color""#,
+        r#"style:text-line-through-style="solid" style:text-line-through-text="X""#,
+        r#"fo:text-transform="capitalize""#,
+        r#"style:text-position="33% 58%""#,
+        r##"fo:color="#ff0000" loext:opacity="40%""##,
+        r#"fo:font-size="10.3pt""#,
+        r#"style:text-rotation-angle="90" style:text-rotation-scale="fixed""#,
+        r#"style:text-combine="lines" style:text-combine-start-char="(""#,
+        r#"style:text-blinking="true""#,
+        r#"style:text-emphasize="disc below""#,
+        r##"loext:shadow="#808080 0.1cm 0.1cm""##,
+        r#"fo:hyphenate="false""#,
+    ] {
+        let x = letters(p);
+        for a in p.split("\" ") {
+            assert!(x.contains(a.trim_end_matches('"')), "{a}: {x}");
+        }
+    }
+}
+
+#[test]
+fn what_is_changed_is_not_undone_by_what_was_kept() {
+    let auto = r#"<style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="300" style:text-blinking="true"/></style:style>"#;
+    let docx = to_docx(&odt("", auto, r#"<text:p><text:span text:style-name="T1">dos</text:span></text:p>"#, "")).unwrap().bytes;
+    let mut e = Editor::new(docx).unwrap();
+    let all = (e.start(), e.final_());
+    e.format_value(all, &[CharFormat::Bold(true)]).unwrap();
+    let x = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+    assert!(x.contains(r#"fo:font-weight="bold""#) && !x.contains(r#""300""#), "{x}");
+    assert!(x.contains(r#"style:text-blinking="true""#), "{x}");
+}
+
+#[test]
+fn paragraphs_keep_what_word_does_not_have() {
+    for p in [
+        r#"fo:text-align="justify" fo:text-align-last="justify" style:justify-single-word="true""#,
+        r#"style:auto-text-indent="true""#,
+        r#"style:line-spacing="0.3cm""#,
+        r#"fo:orphans="4" fo:widows="3""#,
+        r#"style:vertical-align="middle""#,
+        r##"style:shadow="#ff0000 -0.3cm -0.3cm""##,
+        r#"style:register-true="true""#,
+        r#"loext:word-spacing="120%""#,
+        r#"loext:hyphenation-zone="1cm""#,
+        r##"fo:border-top="7.51pt double #ff0000" style:border-line-width-top="0.088cm 0.088cm 0.088cm" fo:padding-top="0.3cm""##,
+    ] {
+        let x = odt_with(&format!(r#"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties {p}/></style:style>"#), r#"<text:p text:style-name="P1">uno</text:p>"#);
+        for a in p.split("\" ") {
+            assert!(x.contains(a.trim_end_matches('"')), "{a}: {x}");
+        }
+    }
+}
+
+#[test]
+fn tabs_keep_their_sign_and_their_fill() {
+    let auto = r#"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties><style:tab-stops><style:tab-stop style:position="4cm" style:type="char" style:char="."/><style:tab-stop style:position="8cm" style:leader-style="dotted" style:leader-text="*"/></style:tab-stops></style:paragraph-properties></style:style>"#;
+    let x = odt_with(auto, r#"<text:p text:style-name="P1">uno<text:tab/>1.5</text:p>"#);
+    assert!(x.contains(r#"style:char=".""#) && x.contains(r#"style:leader-text="*""#), "{x}");
+}
+
+#[test]
+fn a_drop_cap_of_a_word_is_still_of_a_word() {
+    let auto = r#"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties><style:drop-cap style:lines="3" style:length="word" style:style-name="Mi_20_letra"/></style:paragraph-properties></style:style>"#;
+    let styles = r##"<style:style style:name="Mi_20_letra" style:display-name="Mi letra" style:family="text"><style:text-properties fo:color="#ff0000"/></style:style>"##;
+    let docx = to_docx(&odt(styles, auto, r#"<text:p text:style-name="P1">Había una vez</text:p>"#, "")).unwrap().bytes;
+    let b = from_docx(&docx).unwrap().bytes;
+    let x = part(&b, "content.xml");
+    let name = part(&b, "styles.xml").split(r#"style:display-name="Mi letra""#).next().unwrap().rsplit("style:name=\"").next().unwrap().split('"').next().unwrap().to_string();
+    assert!(x.contains(r#"style:length="word""#) && x.contains(&format!("style:style-name=\"{name}\"")), "{name} {x}");
+}
+
+#[test]
+fn a_paragraph_that_breaks_its_words_does_not_make_the_others_do_it() {
+    let auto = r#"<style:style style:name="P1" style:family="paragraph"><style:text-properties fo:hyphenate="true" fo:hyphenation-remain-char-count="4" fo:hyphenation-push-char-count="3"/></style:style>"#;
+    let docx = to_docx(&odt("", auto, r#"<text:p text:style-name="P1">uno</text:p><text:p>dos</text:p>"#, "")).unwrap().bytes;
+    let b = from_docx(&docx).unwrap().bytes;
+    let default = part(&b, "styles.xml").split("</style:default-style>").next().unwrap().to_string();
+    assert!(!default.contains(r#"fo:hyphenate="true""#), "{default}");
+    let x = part(&b, "content.xml");
+    assert!(x.contains(r#"fo:hyphenate="true""#) && x.contains(r#"fo:hyphenation-remain-char-count="4""#), "{x}");
+}
+
+/// A page of a colour, with a header and mirrored, and one with nothing.
+fn two_pages() -> Vec<u8> {
+    let auto = r#"<style:style style:name="P1" style:family="paragraph" style:master-page-name="Color"/><style:style style:name="P2" style:family="paragraph" style:master-page-name="Standard"/>"#;
+    let master = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/><style:master-page style:name="Color" style:page-layout-name="pm9"><style:header><text:p>Cabecera</text:p></style:header></style:master-page>"#;
+    let b = odt("", auto, r#"<text:p text:style-name="P1">uno</text:p><text:p text:style-name="P2">dos</text:p>"#, master);
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    let layout = r##"<style:page-layout style:name="pm9" style:page-usage="mirrored"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="2cm" fo:background-color="#ffeecc" style:layout-grid-mode="line"><style:footnote-sep style:width="0.1cm" style:rel-width="60%"/></style:page-layout-properties><style:header-style><style:header-footer-properties svg:height="1.5cm" fo:margin-bottom="0.7cm" fo:margin-left="1cm"/></style:header-style></style:page-layout>"##;
+    q.set("styles.xml", s.replacen("<style:page-layout ", &format!("{layout}<style:page-layout "), 1).into_bytes());
+    q.write().unwrap()
+}
+#[test]
+fn each_page_keeps_its_color_and_its_layout() {
+    let docx = to_docx(&two_pages()).unwrap().bytes;
+    well_formed(&docx);
+    let s = part(&from_docx(&docx).unwrap().bytes, "styles.xml");
+    assert_eq!(s.matches(r##"fo:background-color="#FFEECC""##).count(), 1, "{s}");
+    assert_eq!(s.matches("<style:header>").count(), 1, "{s}");
+    for a in [r#"style:page-usage="mirrored""#, r#"style:layout-grid-mode="line""#, r#"style:rel-width="60%""#, r#"svg:height="1.5cm""#, r#"fo:margin-left="1cm""#] {
+        assert_eq!(s.matches(a).count(), 1, "{a} {s}");
+    }
+}
+#[test]
+fn a_page_that_is_changed_is_as_it_is_now() {
+    let mut e = Editor::new(to_docx(&two_pages()).unwrap().bytes).unwrap();
+    let all = (e.start(), e.final_());
+    e.page_color(all, Some(0x00AA00)).unwrap();
+    let s = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "styles.xml");
+    assert_eq!(s.matches(r##"fo:background-color="#00AA00""##).count(), 2, "{s}");
+    let d = PageSetup::from_section(&e.doc.sections[0]);
+    e.page_format((e.start(), e.start()), &PageSetup { margin: [72.; 4], ..d }).unwrap();
+    let s = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "styles.xml");
+    assert!(!s.contains(r#"fo:margin="2cm""#) && s.contains(r#"fo:margin-left="72pt""#), "{s}");
+}
+
+fn picture(properties: &str, attrs: &str, inside: &str) -> String {
+    let auto = format!(r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties {properties}/></style:style>"#);
+    odt_with(&auto, &format!(r#"<text:p>uno<draw:frame draw:style-name="fr1" draw:name="Mi marco" text:anchor-type="paragraph" svg:x="1cm" svg:y="1cm" svg:width="4cm" {attrs}>{inside}</draw:frame></text:p>"#))
+}
+#[test]
+fn frames_and_pictures_keep_what_word_does_not_have() {
+    let height = r#"svg:height="2cm""#;
+    let image = r#"<draw:image xlink:href="Pictures/a.png" xlink:type="simple"/>"#;
+    let text = "<draw:text-box><text:p>dentro</text:p></draw:text-box>";
+    for (p, only) in [
+        (r#"style:vertical-pos="from-top" style:vertical-rel="page-content" style:horizontal-pos="outside" style:horizontal-rel="page-end-margin""#, ""),
+        (r#"style:wrap="dynamic" style:number-wrapped-paragraphs="1""#, ""),
+        (r##"fo:background-color="#ffeeaa" style:background-transparency="60%""##, ""),
+        (r##"style:shadow="#808080 0.2cm 0.2cm""##, ""),
+        (r#"style:protect="content size position""#, ""),
+        (r#"style:print-content="false""#, ""),
+        (r#"loext:decorative="true""#, ""),
+        (r##"fo:border-top="0.06pt solid #000000" fo:border-bottom="7.51pt double #ff0000""##, "text"),
+        (r#"draw:textarea-vertical-align="middle""#, "text"),
+        (r#"draw:gamma="200%" draw:color-inversion="true""#, "image"),
+    ] {
+        for (kind, inside) in [("text", text), ("image", image)].iter().filter(|k| only.is_empty() || k.0 == only) {
+            let x = picture(p, height, inside);
+            for a in p.split("\" ") {
+                assert!(x.contains(a.trim_end_matches('"')), "{kind} {a}: {x}");
+            }
+            assert!(x.contains("draw:name=\"Mi marco\""), "{kind}: {x}");
+        }
+    }
+    for inside in [text, image] {
+        let x = picture("", r#"svg:height="2cm" style:rel-width="50%""#, &format!("{inside}<svg:title>Título</svg:title><svg:desc>Qué es</svg:desc>"));
+        assert!(x.contains(r#"style:rel-width="50%""#) && x.contains("<svg:title>Título</svg:title><svg:desc>Qué es</svg:desc>"), "{x}");
+    }
+}
+
+#[test]
+fn tables_keep_their_name_and_the_values_of_their_cells() {
+    let auto = r##"<style:style style:name="T" style:family="table"><style:table-properties style:width="17cm" fo:margin-left="1cm" fo:margin-right="2cm" table:align="margins" style:shadow="#808080 0.2cm 0.2cm"/></style:style><number:number-style style:name="N1"><number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/></number:number-style><style:style style:name="C" style:family="table-cell" style:data-style-name="N1"><style:table-cell-properties fo:border="0.5pt solid #000000" style:cell-protect="protected"/></style:style>"##;
+    let body = r#"<table:table table:name="Ventas" table:style-name="T" table:template-name="Academic"><table:table-column/><table:table-row><table:table-cell table:style-name="C" office:value-type="float" office:value="1234.567"><text:p>1.234,57</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
+    let styles = r#"<style:default-style style:family="table"><style:table-properties table:border-model="collapsing"/></style:default-style>"#;
+    let docx = to_docx(&odt(styles, auto, body, "")).unwrap().bytes;
+    let x = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    for a in [r#"table:name="Ventas""#, r#"table:template-name="Academic""#, r#"table:align="margins""#, r#"table:border-model="collapsing""#, r#"style:cell-protect="protected""#, r#"office:value-type="float" office:value="1234.567""#, "style:data-style-name="] {
+        assert!(x.contains(a), "{a}: {x}");
+    }
+    // What is typed over it is no longer that number.
+    let mut e = Editor::new(docx).unwrap();
+    let s = e.start();
+    e.write((s, s), "9", &[]).unwrap();
+    let x = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+    assert!(!x.contains("1234.567") && x.contains("91.234,57") && x.contains(r#"office:value-type="string""#), "{x}");
+}
+
+/// LibreOffice takes for a drawing what does not come from `Graphics`: it does not crop it nor turn it
+/// upside down, and says nothing of its name.
+#[test]
+fn a_picture_that_is_cropped_or_turned_is_still_a_picture() {
+    let image = r#"<draw:image xlink:href="Pictures/a.png" xlink:type="simple"/>"#;
+    for (p, a) in [
+        (r#"fo:clip="rect(0.01cm, 0cm, 0cm, 0cm)""#, "fo:clip=\"rect("),
+        (r#"style:mirror="vertical""#, "style:mirror=\"vertical\""),
+        (r##"fo:border="1.5pt solid #3355aa""##, "1.5pt solid #3355aa"),
+    ] {
+        let x = picture(&format!("{p} loext:decorative=\"true\""), r#"svg:height="2cm""#, image);
+        assert!(x.contains(a) && x.contains("style:parent-style-name=\"Graphics\"") && x.contains("draw:name=\"Mi marco\"") && x.contains("loext:decorative=\"true\""), "{x}");
+    }
+    let turn = "translate (-2cm -1cm) rotate (1.5707963267949) translate (2cm 1cm)";
+    let x = picture("", &format!(r#"svg:height="2cm" draw:transform="{turn}""#), image);
+    let said = x.split("draw:transform=\"").nth(1).unwrap();
+    assert!(said.starts_with("translate (-56.69pt -28.35pt) rotate (1.57"), "{said}");
+    assert!(x.contains("svg:x=\"28.35pt\"") && x.contains("Graphics"), "{x}");
+}
+
+#[test]
+fn text_beside_a_picture_in_the_middle_goes_before_it() {
+    let auto = r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="dynamic" style:mirror="horizontal" style:horizontal-pos="center" style:horizontal-rel="paragraph" style:vertical-pos="top" style:vertical-rel="paragraph"/></style:style>"#;
+    let body = format!(r#"<text:p><draw:frame draw:style-name="fr1" text:anchor-type="paragraph" svg:width="3cm" svg:height="2cm"><draw:image xlink:href="Pictures/a.png" xlink:type="simple"/></draw:frame>{}</text:p>"#, "palabra ".repeat(40));
+    let d = document::Document::from_package(&mut ooxml::Package::from_bytes(to_docx(&odt("", auto, &body, "")).unwrap().bytes).unwrap()).unwrap();
+    let p = layout::layout(&d, &mut render::Fonts::default());
+    let first = p[0].texts.iter().min_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap()).unwrap();
+    assert!(first.x < 80., "{}", first.x);
+}
+
+#[test]
+fn a_place_in_the_right_margin_is_in_the_right_margin() {
+    let image = r#"<draw:image xlink:href="Pictures/a.png" xlink:type="simple"/>"#;
+    let auto = r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="run-through" style:horizontal-pos="from-left" style:horizontal-rel="page-end-margin" style:vertical-pos="top" style:vertical-rel="paragraph"/></style:style>"#;
+    let body = format!(r#"<text:p>uno<draw:frame draw:style-name="fr1" text:anchor-type="paragraph" svg:x="0.5cm" svg:width="1cm" svg:height="1cm">{image}</draw:frame></text:p>"#);
+    let x = part(&to_docx(&odt("", auto, &body, "")).unwrap().bytes, "word/document.xml");
+    let at: f64 = x.split("<wp:posOffset>").nth(1).unwrap().split('<').next().unwrap().parse().unwrap();
+    assert!((at / 360_000. - 19.5).abs() < 0.02, "{at}");
+}
+
+#[test]
+fn fields_that_word_does_not_have_are_still_fields() {
+    let format = r#"<number:date-style style:name="N9"><number:day number:style="long"/><number:text>/</number:text><number:month number:style="long"/></number:date-style>"#;
+    for f in [
+        r#"<text:date style:data-style-name="N9" text:date-value="2026-12-23T10:00:00" text:date-adjust="PT168H00M00S">30/12</text:date>"#,
+        r#"<text:date style:data-style-name="N9" text:date-value="2026-12-23T10:00:00" text:fixed="true">23/12</text:date>"#,
+        r#"<text:page-number text:select-page="next" text:page-adjust="1" style:num-format="1">2</text:page-number>"#,
+        r#"<text:page-count style:num-format="I">III</text:page-count>"#,
+        r#"<text:author-name text:fixed="true">Pepe</text:author-name>"#,
+        r#"<text:sender-company></text:sender-company>"#,
+        r#"<text:sender-company text:fixed="true">Una &quot;casa&quot; &amp; \otra</text:sender-company>"#,
+        r#"<text:file-name text:display="name">carta</text:file-name>"#,
+        r#"<text:chapter text:display="number-and-name" text:outline-level="1">1 Uno</text:chapter>"#,
+        r#"<text:text-input text:description="pregunta">escrito</text:text-input>"#,
+        r#"<text:drop-down text:name="Lista"><text:label text:value="uno"/><text:label text:current-selected="true" text:value="dos"/>dos</text:drop-down>"#,
+        r#"<text:variable-set text:name="v" text:formula="ooow:3*4" office:value-type="float" office:value="12">12</text:variable-set>"#,
+        r#"<text:variable-get text:name="v">12</text:variable-get>"#,
+        r#"<text:hidden-text text:condition="ooow:1" text:string-value="oculto"></text:hidden-text>"#,
+    ] {
+        let x = odt_with(format, &format!("<text:p>a{f}b</text:p>"));
+        let name = &f[1..f.find([' ', '>']).unwrap()];
+        let got = x.split(&format!("<{name}")).nth(1).unwrap_or_else(|| panic!("{f}: {x}"));
+        let got = got.split(&format!("</{name}>")).next().unwrap();
+        let (attrs, inside) = f[1 + name.len()..].split_once('>').unwrap();
+        for a in attrs.split("\" ").map(|a| a.trim().trim_end_matches('"')).filter(|a| !a.is_empty() && !a.starts_with("style:data")) {
+            assert!(got.contains(a), "{a}: {got}");
+        }
+        assert_eq!(got.split_once('>').unwrap().1, inside.trim_end_matches(&format!("</{name}>")), "{f}");
+        assert_eq!(got.contains("style:data-style-name="), f.contains("data-style-name"), "{got}");
+        assert_eq!(x.contains(r#"<text:variable-decl office:value-type="float" text:name="v"/>"#), f.contains("variable-set"), "{x}");
+    }
+}
+
+#[test]
+fn a_field_of_another_that_says_what_is_not_known_is_only_its_text() {
+    for i in [r#" ADDIN RustyOffice.OdfField "office:scripts" "text:name=a" "#, " ADDIN RustyOffice.OdfField ", r#" ADDIN Other.OdfField "text:script" "#] {
+        assert!(odf_fields::OdfField::from_word(i).is_none(), "{i}");
+    }
+    let f = odf_fields::OdfField::from_word(r#" ADDIN RustyOffice.OdfField "text:script" "xlink:href=http://x" "text:name=a" "text:name=b" "#).unwrap();
+    assert_eq!(f.attrs, [("text:name", "a".to_string())]);
+}
+
+/// What an ODT is after somebody changes it: what they do always holds.
+fn edited(b: &[u8], change: impl FnOnce(&mut Editor)) -> String {
+    let mut e = Editor::new(to_docx(b).unwrap().bytes).unwrap();
+    change(&mut e);
+    let b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    part(&b, "content.xml") + &part(&b, "styles.xml")
+}
+fn one_paragraph(e: &Editor) -> document::edit::Selection {
+    let p = e.start().p;
+    (e.start(), document::edit::TextPos { p, i: e.len(p) })
+}
+
+#[test]
+fn letters_without_format_have_none() {
+    let auto = r##"<style:style style:name="T1" style:family="text"><style:text-properties style:text-rotation-angle="90" style:text-blinking="true" loext:shadow="#808080 0.1cm 0.1cm" fo:font-weight="300" style:text-emphasize="disc below"/></style:style>"##;
+    let b = odt("", auto, r#"<text:p>uno <text:span text:style-name="T1">dos</text:span></text:p>"#, "");
+    let has = |x: &str| ["text-rotation-angle=\"90", "text-blinking=\"true", "loext:shadow=\"#", "font-weight=\"300", "disc below"].map(|k| x.contains(k));
+    assert_eq!(has(&edited(&b, |_| {})), [true; 5]);
+    let x = edited(&b, |e| drop(e.format_value(one_paragraph(e), &[CharFormat::Clear]).unwrap()));
+    assert_eq!(has(&x), [false; 5], "{x}");
+}
+#[test]
+fn a_paragraph_with_another_style_or_another_border_has_those() {
+    use document::edit::ParaFormat;
+    let auto = r##"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Uno"><style:paragraph-properties fo:border="2pt dash-dot #112233" fo:padding="0.33cm" fo:text-align="justify" fo:text-align-last="center"/></style:style>"##;
+    let styles = r#"<style:style style:name="Uno" style:family="paragraph"><style:paragraph-properties loext:word-spacing="120%" loext:word-spacing-minimum="80%"/></style:style><style:style style:name="Dos" style:family="paragraph"/>"#;
+    let b = odt(styles, auto, r#"<text:p text:style-name="P1">uno</text:p>"#, "");
+    let x = edited(&b, |_| {});
+    assert!(x.contains("2pt dash-dot #112233") && x.contains(r#"fo:text-align-last="center""#), "{x}");
+    let x = edited(&b, |e| {
+        let id = e.style_names().into_iter().find(|s| s.name == "Dos").unwrap().id;
+        e.paragraphs_with(one_paragraph(e), &ParaFormat::Style(id)).unwrap();
+        e.paragraphs_with(one_paragraph(e), &ParaFormat::Align(document::Align::Right)).unwrap();
+    });
+    assert!(x.contains(r#"style:parent-style-name="Dos""#) && !x.contains(r#"style:parent-style-name="Uno""#) && x.contains(r#"fo:text-align="end""#) && !x.contains("text-align-last=\"center"), "{x}");
+    let x = edited(&b, |e| {
+        let c = document::edit::ParaChange { borders: Some(Default::default()), ..Default::default() };
+        e.paragraphs_with(one_paragraph(e), &ParaFormat::Change(Box::new(c))).unwrap();
+    });
+    assert!(!x.contains("dash-dot") && !x.contains("#112233"), "{x}");
+}
+#[test]
+fn a_picture_that_is_resized_or_moved_is_as_it_is_left() {
+    let image = r#"<draw:image xlink:href="Pictures/a.png" xlink:type="simple"/>"#;
+    let auto = r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="dynamic" style:horizontal-pos="outside" style:horizontal-rel="page" style:vertical-pos="middle" style:vertical-rel="paragraph"/></style:style>"#;
+    let b = odt("", auto, &format!(r#"<text:p>uno<draw:frame draw:style-name="fr1" text:anchor-type="paragraph" svg:width="4cm" style:rel-width="50%" svg:height="2cm">{image}</draw:frame></text:p>"#), "");
+    let id = |e: &Editor| {
+        let p = e.start().p;
+        (0..e.len(p)).find_map(|i| e.object_at(document::edit::TextPos { p, i })).unwrap()
+    };
+    let x = edited(&b, |_| {});
+    assert!(x.contains(r#"style:rel-width="50%""#) && x.contains(r#"style:horizontal-pos="outside""#), "{}", x.split("family=\"graphic").nth(1).unwrap());
+    let x = edited(&b, |e| drop(e.object_size((e.start(), e.start()), id(e), 200., 90.).unwrap()));
+    assert!(!x.contains(r#"style:rel-width="50%""#) && x.contains(r#"svg:width="200pt""#) && x.contains(r#"svg:height="90pt""#), "{x}");
+    let x = edited(&b, |e| drop(e.move_object((e.start(), e.start()), id(e), 33., e.start().p, 44.).unwrap()));
+    assert!(!x.contains(r#"style:horizontal-pos="outside""#) && !x.contains(r#"style:vertical-pos="middle""#) && x.contains(r#"svg:x="33pt""#), "{x}");
+}
+#[test]
+fn a_cell_with_other_borders_or_another_long_text_has_those() {
+    use document::edit::{CellLine, LineKind, Sides};
+    let long = "palabra ".repeat(80);
+    let auto = r##"<style:style style:name="C" style:family="table-cell"><style:table-cell-properties fo:border="2pt dash-dot #112233"/></style:style>"##;
+    let b = odt("", auto, &format!(r#"<table:table><table:table-column/><table:table-row><table:table-cell table:style-name="C" office:value-type="float" office:value="1234.567"><text:p>{}</text:p></table:table-cell></table:table-row></table:table><text:p/>"#, long.trim_end()), "");
+    assert!(edited(&b, |_| {}).contains("2pt dash-dot #112233"));
+    let x = edited(&b, |e| drop(e.write((e.start(), e.start()), "9", &[]).unwrap()));
+    assert!(!x.contains("1234.567") && x.contains("9palabra"), "{x}");
+    let sides = Sides { top: true, bottom: true, left: true, right: true, ..Default::default() };
+    let x = edited(&b, |e| drop(e.cell_borders((e.start(), e.start()), sides, Some(CellLine { kind: LineKind::Single, width: 1., color: 0x00AA00 })).unwrap()));
+    assert!(!x.contains("dash-dot") && x.to_ascii_lowercase().contains("1pt solid #00aa00"), "{x}");
+}
+#[test]
+fn a_page_gets_the_header_and_the_columns_that_are_put() {
+    use document::edit::{ColumnLayout, HeaderText};
+    let b = two_pages();
+    let x = edited(&b, |e| {
+        let end = e.final_();
+        e.set_header_text((end, end), false, &HeaderText { zones: ["Nueva".into(), String::new(), String::new()], more: false }).unwrap();
+    });
+    assert!(x.contains("Nueva") && x.matches("<style:header>").count() == 2, "{x}");
+    let x = edited(&b, |e| drop(e.set_column_layout((e.start(), e.start()), &ColumnLayout { count: 3, gap: 12., line: false, widths: vec![] }).unwrap()));
+    assert!(x.contains(r#"fo:column-count="3""#), "{x}");
+}
+#[test]
+fn a_page_layout_that_is_too_long_is_not_copied() {
+    let long = "9".repeat(3 << 20);
+    let e = super::dom::read(format!(r#"<style:page-layout xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><style:page-layout-properties fo:margin="{long}"/></style:page-layout>"#).as_bytes()).unwrap();
+    assert!(page_layout::Layout::read(&e).is_none());
+    let many = "<style:page-layout-properties/>".repeat(9999);
+    let e = super::dom::read(format!(r#"<style:page-layout xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">{many}</style:page-layout>"#).as_bytes()).unwrap();
+    assert!(page_layout::Layout::read(&e).is_none());
+}
+
+#[test]
+fn what_nobody_sees_is_only_in_an_odt() {
+    let hidden = |t: &str, is: bool| format!("<text:hidden-text text:condition=\"ooow:x eq 1\" text:string-value=\"{t}\" text:is-hidden=\"{is}\">{}</text:hidden-text>", if is { "" } else { t });
+    let f = |x: &str| format!("<text:p>a<text:sender-phone-work>{x}</text:sender-phone-work>b<text:sender-email text:fixed=\"true\">fijo@a</text:sender-email>{}{}</text:p>", hidden(&format!("oculto{}", &x[6..]), true), hidden("a la vista", false));
+    let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header>{}</style:header></style:master-page>"#, f("600333444"));
+    let b = odt("", "", &format!("{}<text:p><text:note text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body>{}</text:note-body></text:note></text:p>", f("600111222"), f("600555666")), &master);
+    let has = |b: &[u8]| {
+        let all: String = testdir::package::parts(b).unwrap().iter().map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+        assert!(["fijo@a", "a la vista", "x eq 1"].iter().all(|x| all.contains(x)));
+        // A text that is not hidden is both seen and in its field. An inserted document comes without its header.
+        let seen = all.matches("a la vista").count();
+        assert!(seen == 6 || seen == 4, "{seen}");
+        ["600111222", "600333444", "600555666"].map(|n| {
+            assert_eq!(all.contains(&format!("oculto{}", &n[6..])), all.contains(n), "{n}");
+            all.contains(n)
+        })
+    };
+    let held = to_docx(&b).unwrap().bytes;
+    assert_eq!(has(&from_docx(&held).unwrap().bytes), [true; 3]);
+    let mut e = Editor::new(held.clone()).unwrap();
+    assert_eq!(has(&from_docx(&e.held_bytes().unwrap()).unwrap().bytes), [true; 3]);
+    // To others: as it was, changed, inside another file and brought to a DOCX.
+    assert_eq!(has(&document::edit::for_word(held.clone()).unwrap().0), [false; 3]);
+    assert_eq!(has(&e.bytes().unwrap()), [false; 3]);
+    assert_eq!(has(&to_docx_for_others(&b).unwrap().bytes), [false; 3]);
+    let mut to = Editor::blank();
+    let patch = document::compare::run(to.snapshot(), ooxml::Package::from_bytes(held).unwrap(), document::compare::Task::Insert).unwrap();
+    let at = (to.start(), to.start());
+    to.insert_document(at, patch).unwrap();
+    let b = to.held_bytes().unwrap();
+    assert_eq!(has(&b), [false; 3]);
+    // They are still fields.
+    let b = from_docx(&b).unwrap().bytes;
+    assert!(part(&b, "content.xml").contains("<text:sender-phone-work></text:sender-phone-work>"));
+}
+#[test]
+fn a_list_with_many_options_keeps_them() {
+    let options: String = (0..150).map(|i| format!("<text:label text:value=\"opción {i}\"/>")).collect();
+    let x = odt_with("", &format!("<text:p><text:drop-down text:name=\"L\">{options}opción 3</text:drop-down></text:p>"));
+    assert_eq!(x.matches("<text:label ").count(), 150);
+}

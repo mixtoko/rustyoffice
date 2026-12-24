@@ -6,8 +6,8 @@ use crate::notes_page;
 const ORDER: [&str; 6] = ["cSld", "clrMap", "hf", "notesStyle", "extLst", ""];
 
 impl Editor {
-    fn notes_master_part(&self) -> Option<String> {
-        list_rels(&self.pres_rels, dir_of(&self.pres_part)).into_values().find(|r| r.kind == "notesMaster" && !r.external).map(|r| r.target)
+    fn notes_master_part(&mut self) -> Option<String> {
+        self.pres_links().all.values().find(|r| r.kind == "notesMaster" && !r.external).map(|r| r.target.clone())
     }
     /// The notes master as it is now, or a new one.
     fn notes_master_tree(&mut self) -> Arc<Tree> {

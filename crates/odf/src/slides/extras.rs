@@ -12,7 +12,11 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 8] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends", super::native::KEY];
+pub const KEYS: [&str; 10] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, super::native::KEY];
+/// A `draw:rect` or a `draw:ellipse`, instead of a custom shape.
+pub(super) const PLAIN: &str = "plain";
+/// `draw:display` of one that is only for the screen or only for the printer.
+pub(super) const DISPLAY: &str = "display";
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).

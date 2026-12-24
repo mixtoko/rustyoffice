@@ -70,6 +70,31 @@ fn filtered_from_the_header() {
     assert!(h.tables[0].filter.as_ref().is_some_and(|g| !g.criteria.is_empty()));
 }
 
+/// The filter key puts and takes away the buttons of the table where the cursor is, and what they hid.
+#[test]
+fn the_filter_key_works_in_a_table() {
+    let mut b = Bench::table();
+    table_key(&mut b);
+    act(&mut b, Act::Accept);
+    b.action(Action::FilterMenu(TABLE_BUTTON));
+    b.app.mark_filter(None);
+    b.app.mark_filter(Some(1));
+    b.app.accept_filter();
+    b.paint();
+    let hidden = |b: &mut Bench| (0..5).filter(|f| sheet(b).height.size(*f) == 0.).count();
+    assert_eq!(hidden(&mut b), 2);
+    assert!(b.app.filtered_here());
+    b.action(Action::Filter);
+    assert!(!b.app.filtered_here());
+    assert_eq!((hidden(&mut b), sheet(&mut b).tables[0].filter.is_none(), sheet(&mut b).filter.is_none()), (0, true, true));
+    b.action(Action::Filter);
+    assert_eq!(sheet(&mut b).tables[0].filter.as_ref().map(|g| (g.range, g.criteria.len())), Some((Range::read("A1:B5").unwrap(), 0)));
+    // Each time is one step.
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    assert_eq!((hidden(&mut b), sheet(&mut b).tables[0].filter.is_some()), (2, true));
+}
+
 #[test]
 fn header_row_and_colors() {
     let mut b = Bench::table();

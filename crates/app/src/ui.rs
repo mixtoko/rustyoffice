@@ -1147,6 +1147,7 @@ impl App {
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
         self.forget_copy(p.id);
+        self.spell.auto.forget_tab(p.id);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
         }
@@ -2639,6 +2640,9 @@ impl App {
                 self.writer.ctrl = m.ctrl;
                 self.dnd = Drag::Text;
                 return None;
+            }
+            if !m.shift {
+                self.leave_form();
             }
             match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                 Some(View::Sheet(v)) => v.press(x, y, m.shift),

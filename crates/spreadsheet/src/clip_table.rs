@@ -122,6 +122,19 @@ const MAX_TEXT: usize = 64 << 20;
 impl Table {
     /// What is shown in range `r` of sheet `h`, as `copy` puts it on the clipboard.
     pub fn copy(l: &Workbook, h: &Sheet, r: Range) -> Table {
+        let mut rows = vec![];
+        let mut t = Self::by_rows(l, h, r, &mut |_, row| rows.push(row));
+        t.rows.append(&mut rows);
+        t
+    }
+    /// The text of `copy`, without keeping the cells: of a big sheet they take hundreds of MB.
+    pub fn text_of(l: &Workbook, h: &Sheet, r: Range) -> String {
+        let mut s = String::new();
+        let t = Self::by_rows(l, h, r, &mut |cols, row| push_row(&mut s, &row, cols));
+        if t.single { t.tsv() } else { s }
+    }
+    /// Gives each row to `each`, with how many columns there are. One cell alone goes in what it returns.
+    fn by_rows(l: &Workbook, h: &Sheet, r: Range, each: &mut dyn FnMut(u32, Vec<CopiedCell>)) -> Table {
         let mut t = Table::default();
         let mut ids: HashMap<(u16, Option<u32>, bool), u16> = HashMap::new();
         let mut look_of = |style: u16, color: Option<u32>, number: bool, t: &mut Table| -> u16 {
@@ -178,7 +191,10 @@ impl Table {
             let mut row = vec![];
             for x in h.row(f).iter().filter(|x| x.col as u32 >= r.c0 && x.col as u32 <= c1) {
                 let s = l.text(h, x);
-                let text = s.formatted.text.replace('\u{2007}', " ");
+                let mut text = s.formatted.text;
+                if !text.is_ascii() {
+                    text = text.replace('\u{2007}', " ");
+                }
                 size += text.len() + 1;
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
                 let c = x.col as u32;
@@ -191,7 +207,7 @@ impl Table {
                 let k = row.partition_point(|x| x.col < m.c0 - r.c0);
                 row.insert(k, CopiedCell { col: m.c0 - r.c0, span: Some((m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1)), ..Default::default() });
             }
-            t.rows.push(row);
+            each(t.cols, row);
         }
         t
     }
@@ -232,27 +248,7 @@ impl Table {
             return self.rows.first().and_then(|r| r.first()).map(|c| c.text.clone()).unwrap_or_default();
         }
         let mut s = String::new();
-        for row in &self.rows {
-            let mut c = 0;
-            for x in row.iter().filter(|x| !x.text.is_empty() || x.span.is_none()) {
-                while c < x.col {
-                    s.push('\t');
-                    c += 1;
-                }
-                if x.text.contains(['\t', '\n', '"']) {
-                    s.push('"');
-                    s += &x.text.replace('"', "\"\"");
-                    s.push('"');
-                } else {
-                    s += &x.text;
-                }
-            }
-            while c + 1 < self.cols {
-                s.push('\t');
-                c += 1;
-            }
-            s.push('\n');
-        }
+        self.rows.iter().for_each(|row| push_row(&mut s, row, self.cols));
         s
     }
 
@@ -329,6 +325,28 @@ impl Table {
     }
 }
 
+/// A row of a table as text.
+fn push_row(s: &mut String, row: &[CopiedCell], cols: u32) {
+    let mut c = 0;
+    for x in row.iter().filter(|x| !x.text.is_empty() || x.span.is_none()) {
+        while c < x.col {
+            s.push('\t');
+            c += 1;
+        }
+        if x.text.contains(['\t', '\n', '"']) {
+            s.push('"');
+            s.push_str(&x.text.replace('"', "\"\""));
+            s.push('"');
+        } else {
+            s.push_str(&x.text);
+        }
+    }
+    while c + 1 < cols {
+        s.push('\t');
+        c += 1;
+    }
+    s.push('\n');
+}
 pub(crate) fn escape(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {

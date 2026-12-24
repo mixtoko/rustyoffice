@@ -155,7 +155,7 @@ pub fn join(v: &mut Vec<Block>, styles: &[Style], usual: f32, width: f32) {
             }
         }
         let w = f.width.unwrap_or(most.clamp(12., width.max(12.))) + 2. * PADDING;
-        waiting.push(Ins::TextBox(Box::new(TextBox { width: w, height: f.height.max(8.) + 2. * PADDING, anchor: Some(f.anchor), rise: 0., background: None, border: None, padding: [PADDING; 4], blocks, grows: !f.exact, link: None })));
+        waiting.push(Ins::TextBox(Box::new(TextBox { width: w, height: f.height.max(8.) + 2. * PADDING, anchor: Some(f.anchor), rise: 0., background: None, border: None, padding: [PADDING; 4], blocks, grows: !f.exact, link: None, name: String::new(), kept: Default::default() })));
     }
     if !waiting.is_empty() {
         // The last ones: with the paragraph before them, if there is one.

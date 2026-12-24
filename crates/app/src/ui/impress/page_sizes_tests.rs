@@ -85,7 +85,7 @@ fn thumbnails_are_alike_in_height_and_exports_are_not() {
     assert_eq!(b.app.slides().unwrap().current, 1);
     let Bench { app, .. } = &mut b;
     let mut f = Fonts::default();
-    let pages = app.slides().unwrap().every(&mut f);
+    let pages = app.slides().unwrap().every(false, &mut f);
     assert_eq!(pages.iter().map(|p| (p.width.round() as i32, p.height.round() as i32)).collect::<Vec<_>>(), [(842, 595), (400, 800), (842, 595)]);
     // The show and its strokes too.
     b.app.make(Action::Present);

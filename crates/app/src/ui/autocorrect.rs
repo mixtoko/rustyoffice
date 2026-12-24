@@ -25,6 +25,10 @@ pub(super) struct Auto {
 }
 
 impl Auto {
+    /// The tab is closed, or goes to another window: its words are collected there again.
+    pub fn forget_tab(&mut self, id: u64) {
+        self.words.remove(&id);
+    }
     /// The replacement tables are read again when next needed.
     pub fn forget_tables(&mut self) {
         self.tables.clear();
@@ -681,6 +685,10 @@ mod tests {
         assert_eq!(b.app.spell.auto.suggested.as_ref().map(|s| s.1.as_str()), Some("aordinario"));
         typed(&mut b, "\n");
         assert_eq!(word_text(&mut b), "extraordinario y extraordinario");
+        // Its words go with it.
+        assert_eq!(b.app.spell.auto.words.len(), 1);
+        b.app.close(b.app.current);
+        assert!(b.app.spell.auto.words.is_empty());
         // Off by default: no offer.
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);

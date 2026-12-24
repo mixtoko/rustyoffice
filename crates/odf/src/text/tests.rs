@@ -364,3 +364,17 @@ fn styles_of_word_in_another_language() {
     let x = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
     assert!(x.contains("style:name=\"Heading_20_1\" style:display-name=\"Heading 1\"") && !x.contains("Ttulo1"), "{x}");
 }
+/// The limit is for a row that says it is repeated, not for those written one by one.
+#[test]
+fn a_table_with_thousands_of_rows_is_read_whole() {
+    let rows = |n: usize| -> String { (0..n).map(|i| format!("<table:table-row><table:table-cell><text:p>f{i}</text:p></table:table-cell></table:table-row>")).collect() };
+    let read = |rows: &str| {
+        let d = odt_read::read(&odt("", "", &format!("<table:table><table:table-column/>{rows}</table:table>"), "")).unwrap();
+        let n = d.sections.iter().flat_map(|s| &s.blocks).find_map(|b| if let model::Block::T(t) = b { Some(t.rows.len()) } else { None });
+        (n.unwrap(), d.warnings.len())
+    };
+    assert_eq!(read(&rows(9000)), (9000, 0));
+    let bomb = "<table:table-row table:number-rows-repeated=\"4294967295\"><table:table-cell/></table:table-row>".repeat(20);
+    let (n, warned) = read(&bomb);
+    assert!(n < 9000 && warned == 1, "{n} {warned}");
+}

@@ -131,13 +131,13 @@ fn dimension_lines_are_kept_and_drawn_with_their_length() {
     // Drawn with its length.
     let mut e = presentation::edit::Editor::new(c.bytes.clone()).unwrap();
     let p = e.page(0, &mut render::Fonts::default()).unwrap();
-    assert!(p.commands.iter().any(|o| matches!(o, render::Command::Text { shape, .. } if &*shape.text == "6,00")), "as LibreOffice shows one that says nothing else");
+    assert!(p.commands.iter().any(|o| matches!(o, render::Command::Text { shape, .. } if &*shape.text == "6")), "as LibreOffice shows one that says nothing else");
     let back = from_pptx_drawing(&c.bytes).unwrap().bytes;
     let content = part(&back, "content.xml");
     assert!(content.contains("<draw:measure draw:name=\"M\"") && content.contains("draw:layer=\"measurelines\"") && content.contains("svg:x1=\"2cm\""), "{content}");
     assert!(content.contains("svg:x2=\"8cm\""), "{content}");
     // With the fields LibreOffice needs to show it.
-    assert!(content.contains("<text:measure text:kind=\"value\">6.00</text:measure><text:measure text:kind=\"unit\">cm</text:measure>"), "{content}");
+    assert!(content.contains("<text:measure text:kind=\"value\">6</text:measure><text:measure text:kind=\"unit\">cm</text:measure>"), "{content}");
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn how_a_dimension_line_is_written_survives() {
         assert!(slide.contains(m), "{m}: {slide}");
     }
     let c = part(&back, "content.xml");
-    for s in ["draw:line-distance=\"-1cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\"", ">6.00</text:measure><text:s/><text:measure text:kind=\"unit\">cm"] {
+    for s in ["draw:line-distance=\"-1cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\"", ">6</text:measure><text:s/><text:measure text:kind=\"unit\">cm"] {
         assert!(c.contains(s), "{s}: {c}");
     }
     assert!(!c.contains("draw:line-distance=\"0cm\""), "{c}");
@@ -222,7 +222,7 @@ fn a_drawing_to_scale() {
     q.set("ppt/presentation.xml", pres.replace("<p:extLst>", "<p:extLst><p:ext uri=\"urn:rustyoffice:odf\"><ro:layers xmlns:ro=\"urn:rustyoffice:odf\" scale=\"1:100 m\"/></p:ext>").into_bytes());
     let back = from_pptx_drawing(&q.write().unwrap()).unwrap().bytes;
     let (c, s) = (part(&back, "content.xml"), part(&back, "settings.xml"));
-    assert!(c.contains("draw:unit=\"m\"") && c.contains(">6.00<") && c.contains(">m<"), "{c}");
+    assert!(c.contains("draw:unit=\"m\"") && c.contains(">6<") && c.contains(">m<"), "{c}");
     assert!(s.contains("\"ScaleDenominator\" config:type=\"int\">100<"), "{s}");
     let again = to_pptx(&back).unwrap().bytes;
     assert!(part(&again, "ppt/presentation.xml").contains("scale=\"1:100 m\""));

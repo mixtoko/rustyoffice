@@ -73,6 +73,10 @@ pub fn xe_instruction(main: &str, sub: &str) -> String {
 
 /// Words of some field instructions: quotes group and `\"` is a quote.
 pub fn words(s: &str) -> Vec<String> {
+    words_up_to(s, 40)
+}
+/// The same, with as many as `most` and one.
+pub fn words_up_to(s: &str, most: usize) -> Vec<String> {
     let mut v = vec![];
     let mut c = s.chars().peekable();
     while let Some(x) = c.next() {
@@ -96,11 +100,52 @@ pub fn words(s: &str) -> Vec<String> {
             }
         }
         v.push(p);
-        if v.len() > 40 {
+        if v.len() > most {
             break;
         }
     }
     v
+}
+/// The Word field that stands for one that only OpenDocument has (`odf`, `odf_fields`): its element and,
+/// quoted, its attributes.
+pub const ODF_FIELD: &str = "RustyOffice.OdfField";
+/// Words of the longest of them.
+pub const ODF_WORDS: usize = 300;
+/// The one that says what the field has and nobody sees.
+pub const ODF_UNSEEN: &str = "ro:text";
+/// The instruction of an OpenDocument field.
+pub fn odf_field(element: &str, attrs: impl Iterator<Item = (String, String)>) -> String {
+    let mut o = format!(" ADDIN {ODF_FIELD} \"{element}\"");
+    for (k, v) in attrs {
+        // The marks of a field inside another are not to be found here.
+        let v: String = v.chars().filter(|c| !c.is_control()).collect();
+        o += &format!(" \"{k}={}\"", v.replace('\\', "\\\\").replace('"', "\\\""));
+    }
+    o + " "
+}
+/// What a field has and nobody sees: those of the sender, their data (a telephone, an address), and a
+/// hidden text, that text.
+fn unseen(element: &str, attrs: &[(String, String)]) -> Option<&'static str> {
+    let has = |k: &str| attrs.iter().any(|a| a.0 == k);
+    let shown = attrs.iter().any(|a| a.0 == "text:is-hidden" && a.1 == "false");
+    match element {
+        e if e.starts_with("text:sender-") => Some(ODF_UNSEEN),
+        "text:hidden-text" if !shown => Some("text:string-value"),
+        _ => None,
+    }
+    .filter(|k| has(k))
+}
+/// The instruction without what nobody sees, if it has something, for a file that goes to others.
+pub fn without_unseen(instr: &str) -> Option<String> {
+    if !instr.contains(ODF_FIELD) {
+        return None;
+    }
+    let v = words_up_to(instr, ODF_WORDS);
+    let element = v.get(2)?;
+    let mut all: Vec<_> = v.iter().skip(3).filter_map(|x| x.split_once('=')).map(|(a, b)| (a.to_string(), b.to_string())).collect();
+    let k = unseen(element, &all)?;
+    all.retain(|a| a.0 != k);
+    Some(odf_field(element, all.into_iter()))
 }
 /// Instructions for a new merge field, as Word writes them.
 pub fn merge_instruction(name: &str) -> String {
@@ -405,6 +450,9 @@ pub fn parse_number_in(s: &str, decimal: char) -> Option<f64> {
     }
     parse_number(s)
 }
+
+/// What an old form field for text asks for, in the order of the numbers of RTF.
+pub const FORM_TEXTS: [&str; 6] = ["regular", "number", "date", "currentDate", "currentTime", "calculated"];
 
 /// A number picture (`\#`) with the dot for decimals and the comma for thousands. Word writes and
 /// reads them as the system does: `#.##0,00` in Spanish is `#,##0.00`.
