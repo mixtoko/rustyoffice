@@ -807,7 +807,7 @@ mod macro_tests {
             assert!(String::from_utf8(q.part("content.xml").unwrap()).unwrap().contains("Standard.Module1.Main?language=Basic&amp;location=document"));
             // Of what is saved, nothing is remembered: they are looked for in the file.
             std::fs::write(&copy, &b).unwrap();
-            crate::kept::written(&copy);
+            crate::kept::written(&copy, crate::kept::stamp(&copy));
             assert!(for_saving(&copy, &copy, ooxml.clone()).unwrap().1.is_empty());
             let (b, lost) = for_saving(&d.join(format!("c.{office}")), &copy, ooxml).unwrap();
             assert_eq!(lost.iter().filter(|w| *w == odf::macros::NOTICE).count(), 1, "{ext}: {lost:?}");

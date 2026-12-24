@@ -1171,6 +1171,11 @@ impl App {
 
     pub fn handle_event(&mut self, e: Event) -> Option<WindowCommand> {
         let de = |v: &mut Vec<Tab>, id| v.iter_mut().position(|p| p.id == id);
+        // These may change the file of a tab, its password, its permission or its properties, and what
+        // is being written would bring those of before back.
+        if matches!(e, Event::Save(..) | Event::SaveFor(..) | Event::Modify(..) | Event::ModifyChecked(..) | Event::Signatures(..) | Event::PdfForm(..) | Event::Merge(_) | Event::RecoverNext) || matches!(&e, Event::Shared(m) if !matches!(m, shared::Message::Preview(..))) {
+            self.finish_saving();
+        }
         match e {
             Event::Open(v) => {
                 self.dropping = false;

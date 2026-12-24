@@ -1642,6 +1642,7 @@ impl Editor {
     }
     /// Another editor with the same to save, for doing it in another thread while this one goes on
     /// changing: they share the slides. It cannot undo. `None` if it cannot be made.
+    /// Every field is written here: of a new one it has to be decided whether what is saved needs it.
     pub fn fork(&self) -> Option<Editor> {
         // What was read to draw is not needed.
         let reader = Reader { width: self.reader.width, height: self.reader.height, first: self.reader.first, total: self.reader.total, layers: self.reader.layers.clone(), ..Default::default() };
@@ -1656,10 +1657,13 @@ impl Editor {
             pres_part: self.pres_part.clone(),
             pres: self.pres.clone(),
             pres_rels: self.pres_rels.clone(),
+            pres_links: None,
             kinds: self.kinds.clone(),
             state: self.state.clone(),
             done: vec![],
             gathering: 0,
+            group_from: None,
+            whole: self.whole,
             undone: vec![],
             next: self.next,
             base: self.base,
@@ -1673,6 +1677,7 @@ impl Editor {
             font_parts: self.font_parts.clone(),
             charts: self.charts.clone(),
             used: self.used.clone(),
+            free: self.free.clone(),
             written: self.written.clone(),
             en_memoria: self.en_memoria.clone(),
             originals: self.originals.clone(),

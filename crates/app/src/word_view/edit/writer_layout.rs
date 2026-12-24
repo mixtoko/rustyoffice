@@ -9,7 +9,7 @@ pub(super) const BACKGROUND_LAYOUT_FROM: usize = 40;
 /// Changes kept for the navigator; with more, it is rebuilt.
 const MAX_CHANGES: usize = 64;
 /// Pages whose header and footer are drawn again between two events.
-const HEADS_AT_ONCE: usize = 250;
+const HEADS_AT_ONCE: usize = if cfg!(test) { 10 } else { 250 };
 
 /// Layout being made in another thread, and changes not yet seen by the navigator.
 #[derive(Default)]
@@ -408,6 +408,11 @@ impl WordView {
     }
     /// The next pages that have the header from before.
     fn more_heads(&mut self, f: &mut Fonts, most: usize) -> bool {
+        if self.editing.as_ref().is_none_or(|e| e.background.heads.is_none()) {
+            return false;
+        }
+        // The texts of the header go before those of its page, and there may be more or fewer now.
+        let (s, more) = (self.selection().ok(), self.more_texts());
         let Some(e) = &mut self.editing else { return false };
         let Some(from) = e.background.heads else { return false };
         let n = self.pages.len();
@@ -417,6 +422,10 @@ impl WordView {
         if let (Some(_), Some(w)) = (e.background.heads, &e.background.wake) {
             w();
         }
+        if let Some(s) = s {
+            self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
+        }
+        self.keep_ranges(more);
         true
     }
     /// After a change: what is being laid out is still good, or is started again.

@@ -404,7 +404,7 @@ impl App {
             self.current = i;
             // Nobody asked for it: if it fails, the bar says so and there is a copy. What was being asked stays.
             let prompt = self.prompt.take();
-            if !self.save_behind(true) {
+            if !self.save_behind(true, self.tabs[i].stamp) {
                 self.write_to(path);
             }
             self.prompt = prompt;
@@ -413,6 +413,11 @@ impl App {
                 return;
             }
         }
+        self.copy_only(i);
+    }
+    /// The recovery copy, whether or not it could have been saved.
+    pub(super) fn copy_only(&mut self, i: usize) {
+        let id = self.tabs[i].id;
         let p = &mut self.tabs[i];
         // What was typed after the last drawing counts too.
         if let View::Slides(v) = &mut p.view {
@@ -470,6 +475,8 @@ impl App {
     /// The program ends. With nothing unsaved in any window (`all`) no copy is left; otherwise
     /// only those of this one go, if it has nothing unsaved itself: the rest will be offered.
     pub(crate) fn finish_recovery(&mut self, all: bool) {
+        // What is being written gets to the disk, or leaves a copy.
+        self.finish_saving();
         let Some(a) = self.common.recovery.storage.clone() else { return };
         if all {
             a.borrow_mut().finalize();
@@ -477,6 +484,8 @@ impl App {
         } else if !self.unsaved() {
             let ids: Vec<u64> = self.tabs.iter().map(|p| p.id).collect();
             ids.into_iter().for_each(|id| self.forget_copy(id));
+        }
+        if !all {
             a.borrow_mut().wait(Duration::from_secs(3));
         }
     }

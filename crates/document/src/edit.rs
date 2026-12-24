@@ -3895,8 +3895,60 @@ impl Editor {
     pub fn held(&mut self) -> Option<Held> {
         self.q.fork()?;
         self.put_parts();
-        let (texts, comments) = (self.said(&self.doc), self.doc.comments.clone());
-        Some(Held { q: self.q.fork()?, part: self.part.clone(), charts: self.charts.clone(), embedded: self.embedded.clone(), comments, texts })
+        let texts = self.said(&self.doc);
+        // Every field is here: of a new one it has to be decided whether what is saved needs it.
+        let Editor {
+            q,
+            part,
+            charts,
+            embedded,
+            doc,
+            // Already in the package.
+            tree: _,
+            others: _,
+            touched: _,
+            pre: _,
+            forms_only: _,
+            // What the file has says it again.
+            linked: _,
+            images: _,
+            apart: _,
+            // Only for changing it, looking in it and showing it.
+            groups: _,
+            author: _,
+            search: _,
+            format: _,
+            new_format: _,
+            within: _,
+            next_rev: _,
+            #[cfg(test)]
+                reread_alone: _,
+            #[cfg(test)]
+                cell_alone: _,
+            ids: _,
+            order: _,
+            form_hint: _,
+            pick_hints: _,
+            filling: _,
+            on_sections: _,
+            refused: _,
+            in_progress: _,
+            moved_marks: _,
+            links_touched: _,
+            done: _,
+            gathering: _,
+            undone: _,
+            next: _,
+            base: _,
+            saved: _,
+            pending: _,
+            change: _,
+            ranges: _,
+            page_labels: _,
+            last: _,
+            wide: _,
+        } = self;
+        Some(Held { q: q.fork()?, part: part.clone(), charts: charts.clone(), embedded: embedded.clone(), comments: doc.comments.clone(), texts })
     }
     /// The whole document, for this program and for what turns it into other formats: its notes and
     /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].

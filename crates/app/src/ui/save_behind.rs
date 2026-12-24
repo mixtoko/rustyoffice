@@ -13,10 +13,12 @@ type Wanted = Option<(Modify, Option<Password>)>;
 pub(super) struct Moment {
     version: Option<u64>,
     props: Option<ooxml::properties::Properties>,
+    /// The file as it was left, seen where it was written.
+    pub written: Option<Stamp>,
 }
 impl Moment {
     fn of(p: &Tab) -> Moment {
-        Moment { version: recover::version(p), props: p.props.as_ref().map(|x| x.0.clone()) }
+        Moment { version: recover::version(p), props: p.props.as_ref().map(|x| x.0.clone()), written: None }
     }
     pub fn mark_saved(self, p: &mut Tab) {
         if let Some(x) = &mut p.props {
@@ -32,6 +34,7 @@ impl Moment {
     }
 }
 struct Written {
+    stamp: Option<Stamp>,
     wanted: Wanted,
     lost: Vec<String>,
 }
@@ -46,8 +49,9 @@ pub(super) struct Saving {
 
 impl App {
     /// Saves the current tab in its own file in another thread, if it is big and nothing waits for
-    /// it. `false`: it has to be done here.
-    pub(super) fn save_behind(&mut self, alone: bool) -> bool {
+    /// it, over the file that `was` there: if it is another one by then, it is left alone. `false`: it
+    /// has to be done here.
+    pub(super) fn save_behind(&mut self, alone: bool, was: Option<Stamp>) -> bool {
         self.finish_saving();
         let files = &self.shared.files;
         let busy = files.copying || files.unasked || files.version.is_some() || files.lighter.is_some() || self.following != After::Nothing;
@@ -79,7 +83,7 @@ impl App {
             (View::Slides(v), _) => _ = v.editor.as_mut().map(|e| e.close_group()),
             _ => {}
         }
-        let (at, mut wanted, props, was) = (Moment::of(p), p.modify.for_save(None), p.props.as_ref().map(|x| x.0.clone()), p.stamp);
+        let (at, mut wanted, props) = (Moment::of(p), p.modify.for_save(None), p.props.as_ref().map(|x| x.0.clone()));
         let (to, seal) = (path.clone(), key.clone());
         let write = move || -> Result<Written, String> {
             let ooxml = work()?;
@@ -91,7 +95,7 @@ impl App {
                 return Err("Otro programa ha cambiado el archivo".into());
             }
             ooxml::save_atomic(&to, &b).map_err(|e| e.to_string())?;
-            Ok(Written { wanted, lost })
+            Ok(Written { stamp: stamp(&to), wanted, lost })
         };
         let (tx, result) = channel();
         let h = std::thread::Builder::new().name("guardar".into()).stack_size(16 << 20).spawn(move || {
@@ -123,11 +127,12 @@ impl App {
             }
         }
     }
-    fn saved_behind(&mut self, i: usize, s: Saving, r: Result<Written, String>) {
+    fn saved_behind(&mut self, i: usize, mut s: Saving, r: Result<Written, String>) {
         match r {
             Ok(mut w) => {
                 w.lost.retain(|t| !self.tabs[i].told.has(&s.path, t));
                 self.shared.files.lost.clone_from(&w.lost);
+                s.at.written = w.stamp;
                 self.is_written(i, &s.path, "Guardado", &w.lost, s.key, w.wanted, Some(s.at));
             }
             Err(e) => {
@@ -136,6 +141,12 @@ impl App {
                 // What was being asked stays.
                 if s.alone || prompt.is_some() {
                     self.prompt = prompt;
+                }
+                // Nobody has been asked: until it can be saved, there is a copy.
+                if s.alone {
+                    let told = self.tabs[i].note.clone();
+                    self.copy_only(i);
+                    self.tabs[i].note = told;
                 }
             }
         }

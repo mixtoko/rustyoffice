@@ -142,6 +142,7 @@ impl App {
         self.make(a)
     }
     pub(super) fn save(&mut self, following: After) -> Option<WindowCommand> {
+        self.finish_saving();
         if !self.confirm_cell(0, 0) {
             return None;
         }
@@ -171,7 +172,7 @@ impl App {
         if self.changed_outside(Action::Overwrite, Action::SaveAs) || self.ask_open_elsewhere(&path) {
             return None;
         }
-        if self.ask_csv() || self.asks_plain(&path) || self.save_behind(false) {
+        if self.ask_csv() || self.asks_plain(&path) || self.save_behind(false, self.tabs[self.current].stamp) {
             return None;
         }
         self.write_to(path)
@@ -635,10 +636,12 @@ impl App {
     /// The document of a tab is in that file, as it was `at` if something may have changed since.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn is_written(&mut self, i: usize, path: &Path, said: &str, lost: &[String], key: Option<crate::encrypted::Protection>, wanted: Option<(encryption::modify::Modify, Option<encryption::Password>)>, at: Option<super::save_behind::Moment>) {
+        // What it was when it was written: whatever somebody else has done since is theirs.
+        let now = at.as_ref().map_or_else(|| stamp(path), |m| m.written);
         let p = &mut self.tabs[i];
         crate::recent::record(path);
-        p.stamp = stamp(path);
-        crate::kept::written(path);
+        p.stamp = now;
+        crate::kept::written(path, now);
         crate::encrypted::saved(&p.path, path, key.as_ref());
         p.password = key;
         p.modify.saved(wanted);
@@ -755,8 +758,9 @@ impl App {
         }
     }
     pub(super) fn overwrite(&mut self) -> Option<WindowCommand> {
+        self.finish_saving();
         let r = self.tabs.get(self.current)?.path.clone();
-        if self.ask_csv() || self.asks_plain(&r) || self.save_behind(false) {
+        if self.ask_csv() || self.asks_plain(&r) || self.save_behind(false, stamp(&r)) {
             return None;
         }
         self.write_to(r)

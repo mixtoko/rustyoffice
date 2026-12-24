@@ -176,7 +176,7 @@ fn a_file_that_cannot_be_written() {
     assert!(std::fs::read(&p).unwrap() == before);
     // By itself nothing is asked, but it is said.
     b.app.prompt = None;
-    assert!(b.app.save_behind(true));
+    assert!(b.app.save_behind(true, b.app.tabs[0].stamp));
     b.app.finish_saving();
     assert!(b.app.prompt.is_none() && b.app.tabs[0].is_modified());
     mode(false);
@@ -186,10 +186,146 @@ fn a_file_that_cannot_be_written() {
     // Somebody else writes it at the last moment: theirs stays.
     change(&mut b, 2);
     b.app.tabs[0].stamp = None;
-    assert!(b.app.save_behind(true));
+    assert!(b.app.save_behind(true, b.app.tabs[0].stamp));
     let theirs = std::fs::read(&p).unwrap();
     b.app.finish_saving();
     assert!(b.app.tabs[0].is_modified() && std::fs::read(&p).unwrap() == theirs);
+}
+
+/// «Sobrescribir» what somebody else changed, and «Guardar» what is no longer there: it was asked with
+/// the file as it is now, and not as it was read.
+#[test]
+fn writing_over_what_somebody_changed() {
+    for gone in [false, true] {
+        let (_t, p, mut b) = opened("over", "docx");
+        change(&mut b, 1);
+        if gone {
+            std::fs::remove_file(&p).unwrap();
+        } else {
+            std::fs::write(&p, b"somebody else wrote this").unwrap();
+        }
+        b.app.save(After::Nothing);
+        assert!(!saving(&b) && b.app.prompt.take().is_some());
+        b.app.overwrite();
+        assert!(saving(&b));
+        b.app.finish_saving();
+        assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified(), "{gone}: {:?}", b.app.tabs[0].note);
+        assert!(said(&p).contains('x') && b.app.tabs[0].stamp == stamp(&p));
+        // But not over what is written after it was asked.
+        change(&mut b, 2);
+        assert!(b.app.save(After::Nothing).is_none() && saving(&b));
+        b.app.finish_saving();
+        assert!(!b.app.tabs[0].is_modified());
+    }
+}
+
+/// When the file cannot be saved by itself there is a copy at once, with the last that was typed.
+#[test]
+fn a_copy_of_what_does_not_save_itself() {
+    let (t, p, mut b) = opened("itself", "docx");
+    let store = b.app.common.recovery.storage.clone().unwrap();
+    b.app.common.recovery.autosave = Some(true);
+    let copy = t.join("copies").join(format!("{}-{}.docx", std::process::id(), b.app.tabs[0].id));
+    let mode = |on| {
+        let mut m = std::fs::metadata(&p).unwrap().permissions();
+        m.set_readonly(on);
+        std::fs::set_permissions(&p, m).unwrap();
+    };
+    mode(true);
+    for k in 1..3 {
+        change(&mut b, k);
+        b.app.common.recovery.activity = None;
+        b.app.recovery_tick();
+        assert!(saving(&b));
+        // Also what is typed while it fails.
+        change(&mut b, k);
+        b.wait_for(|e| matches!(e, Event::Saved));
+        store.borrow_mut().wait(Duration::from_secs(60));
+        assert!(!saving(&b) && b.app.tabs[0].is_modified() && copy.exists(), "{k}");
+        assert!(said(&copy).starts_with(&"x".repeat(2 * k)), "{k}");
+        // It is not tried in a loop.
+        b.app.recovery_tick();
+        assert!(!saving(&b));
+    }
+    mode(false);
+}
+
+/// Somebody else writes the file when it has just been written from here, before the window knows.
+#[test]
+fn somebody_writes_right_after() {
+    let (_t, p, mut b) = opened("after", "docx");
+    change(&mut b, 1);
+    b.app.save(After::Nothing);
+    // Written, but not told yet.
+    while !matches!(b.rx.recv_timeout(Duration::from_secs(60)).unwrap(), Event::Saved) {}
+    let ours = b.app.tabs[0].stamp;
+    std::fs::write(&p, b"somebody else wrote this").unwrap();
+    b.app.receive_saved();
+    assert!(!saving(&b) && b.app.tabs[0].stamp != ours && b.app.tabs[0].stamp != stamp(&p));
+    change(&mut b, 2);
+    b.app.save(After::Nothing);
+    assert!(!saving(&b) && b.app.prompt.is_some(), "it has to ask");
+    assert!(std::fs::read(&p).unwrap() == b"somebody else wrote this");
+}
+
+/// The system ends the program: what is being written gets to the disk, and what does not leaves a copy.
+#[test]
+fn the_program_ends_while_it_is_written() {
+    for fails in [false, true] {
+        let (t, p, mut b) = opened("ends", "docx");
+        let before = said(&p);
+        change(&mut b, 1);
+        if fails {
+            b.app.tabs[0].stamp = None;
+        }
+        assert!(b.app.save_behind(true, b.app.tabs[0].stamp));
+        let id = b.app.tabs[0].id;
+        crate::window::end([&mut b.app].into_iter(), false);
+        let copy = t.join("copies").join(format!("{}-{}.docx", std::process::id(), id));
+        assert_eq!((said(&p) != before, copy.exists()), (!fails, fails));
+        if fails {
+            assert!(said(&copy).starts_with('x'));
+        }
+    }
+}
+
+/// Saving twice in a row, typing in between, with the first one already in the disk and the window not
+/// told of it: that is not another program.
+#[test]
+fn twice_in_a_row() {
+    for ext in ["docx", "xlsx", "pptx"] {
+        let (_t, p, mut b) = opened("twice", ext);
+        let mut c = opened("once", ext);
+        change(&mut b, 1);
+        b.app.save(After::Nothing);
+        change(&mut b, 2);
+        while !matches!(b.rx.recv_timeout(Duration::from_secs(60)).unwrap(), Event::Saved) {}
+        assert!(saving(&b));
+        b.app.save(After::Nothing);
+        assert!(b.app.prompt.is_none() && saving(&b), "{ext}: {:?}", b.app.prompt.as_ref().map(|p| p.text.clone()));
+        b.app.finish_saving();
+        assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified(), "{ext}");
+        change(&mut c.2, 1);
+        change(&mut c.2, 2);
+        c.2.app.write_to(c.1.clone());
+        assert_eq!(said(&p), said(&c.1), "{ext}");
+    }
+}
+
+/// The password is taken away in the answer of a dialog, while the file is being saved with it.
+#[test]
+fn without_password_while_it_is_written() {
+    let (_t, p, mut b) = opened("unprotected", "docx");
+    let key = crate::encrypted::Protection::new(Password::take(&mut "secret".to_string()), false);
+    crate::encrypted::remember(&p, key.clone());
+    b.app.tabs[0].password = Some(key);
+    change(&mut b, 1);
+    assert!(b.app.save_behind(true, b.app.tabs[0].stamp));
+    let id = b.app.tabs[0].id;
+    b.app.handle_event(Event::SaveFor(id, SavePurpose::RemovePassword, Some(p.clone())));
+    b.app.finish_saving();
+    assert!(b.app.tabs[0].password.is_none() && !crate::encrypted::is_known(&p), "{:?}", b.app.tabs[0].note);
+    assert!(std::fs::read(&p).unwrap().starts_with(b"PK"));
 }
 
 /// A recovery copy has the document as it was when it was taken, whatever is done while it is made,

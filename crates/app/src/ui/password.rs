@@ -628,6 +628,7 @@ impl App {
     }
     /// Saves without the password: in place, or in the file chosen for it.
     fn save_unprotected(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        self.finish_saving();
         if crate::encrypted::is_plain_format(&path) {
             // A copy, asked about like any other: the tab stays protected.
             return self.save_not_export(id, path);

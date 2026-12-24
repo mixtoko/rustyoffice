@@ -341,3 +341,101 @@ fn typing_in_a_header_with_the_rest_on_its_way() {
     assert!(alone > 12 && later > 4, "{alone} {later}");
     assert!(v.bytes().unwrap() == w.bytes().unwrap());
 }
+
+/// A paragraph of the text on that page, and not of its header.
+fn body(v: &WordView, page: usize) -> TextPos {
+    let e = &v.editing.as_ref().unwrap().ed;
+    let t = v.pages[page].texts.iter().find(|t| t.source.p != 0 && !e.in_story(t.source.p) && t.shape.text.len() > 3).unwrap();
+    TextPos { p: t.source.p, i: t.source.begin + 2 }
+}
+
+/// The headers that come later may have more pieces than those they replace, before the text of their
+/// pages: what is selected there is still what it was.
+#[test]
+fn headers_that_arrive_leave_the_selection() {
+    use document::edit::HeaderText;
+    let mut e = Editor::new(long()).unwrap();
+    let s = (e.start(), e.start());
+    e.set_header_text(s, false, &HeaderText { zones: ["Report".into(), String::new(), "\u{E000}".into()], more: false }).unwrap();
+    let b = e.bytes().unwrap();
+    let mut f = Fonts::default();
+    let mut v = view(&b, &mut f);
+    v.wake_with(|| || ());
+    let Some(document::Block::Paragraph(p)) = v.document().unwrap().sections[0].headers[0].as_ref().unwrap().first() else { unreachable!() };
+    let at = TextPos { p: p.id, i: 3 };
+    let far = v.pages.len() - 3;
+    let (a, z) = (body(&v, far), body(&v, far + 1));
+    for at_end in [false, true] {
+        let pieces = v.pages[far].texts.len();
+        // Half of a word, with another look.
+        v.set_sel((TextPos { i: at_end as _, ..at }, at));
+        v.format_values(&mut f, &[document::edit::CharFormat::Bold(!at_end)]).unwrap();
+        assert!(v.editing.as_ref().unwrap().background.heads.is_some());
+        v.set_sel((a, z));
+        if at_end {
+            v.finish_with(Some(&mut f));
+        } else {
+            while v.in_background() {
+                v.receive_background(&mut f);
+            }
+        }
+        assert_ne!(v.pages[far].texts.len(), pieces);
+        assert_eq!(v.selection().ok(), Some((a, z)), "{at_end}");
+    }
+}
+
+/// Pages go away while the headers of the rest are on their way: none is left with the one from before.
+#[test]
+fn headers_that_arrive_to_fewer_pages() {
+    use document::edit::HeaderText;
+    let mut t = String::new();
+    for i in 0..90 {
+        t += &format!("# Part {i}\n\nParagraph {i}\n\n");
+    }
+    let mut e = Editor::new(document::plain::to_docx(t.as_bytes(), document::plain::Format::Markdown).unwrap().0).unwrap();
+    let s = (e.start(), e.start());
+    e.set_header_text(s, false, &HeaderText { zones: ["Report".into(), String::new(), String::new()], more: false }).unwrap();
+    // Every part begins on its own page.
+    let mut heads = vec![];
+    e.doc.sections[0].blocks.iter().for_each(|b| if let document::Block::Paragraph(p) = b { if p.text().starts_with("Part ") { heads.push(p.id) } });
+    for p in heads {
+        let at = TextPos { p, i: 0 };
+        e.write((at, at), "\u{c}", &[]).unwrap();
+    }
+    // From the sixth on they are of another section, whose pages are numbered from 1 again: what goes
+    // before does not lay them out again.
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let k = x.rfind("<w:sectPr").unwrap();
+    let (text, sect) = (&x[..k], &x[k..k + x[k..].find("</w:sectPr>").unwrap() + 11]);
+    let cut = text[..text.find("Part 5<").unwrap()].rfind("<w:p>").unwrap();
+    let margin = sect.find("<w:pgMar").unwrap();
+    let margin = margin + sect[margin..].find("/>").unwrap() + 2;
+    let x = format!("{}<w:p><w:pPr>{sect}</w:pPr></w:p>{}{}<w:pgNumType w:start=\"1\"/>{}</w:body></w:document>", &text[..cut], &text[cut..], &sect[..margin], &sect[margin..]);
+    q.set("word/document.xml", x.into_bytes());
+    let b = q.write().unwrap();
+    let mut f = Fonts::default();
+    let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+    v.wake_with(|| || ());
+    assert!(v.pages.len() >= 90, "{}", v.pages.len());
+    let Some(document::Block::Paragraph(p)) = v.document().unwrap().sections[0].headers[0].as_ref().unwrap().first() else { unreachable!() };
+    let (head, body) = (TextPos { p: p.id, i: 3 }, body(&v, 2));
+    let start = TextPos { i: 0, ..body };
+    for v in [&mut v, &mut w] {
+        v.set_sel((head, head));
+        v.write(&mut f, "x").unwrap();
+    }
+    v.receive_background(&mut f);
+    assert!(v.editing.as_ref().unwrap().background.heads.is_some_and(|n| n > 0 && n < v.pages.len()));
+    let n = v.pages.len();
+    for v in [&mut v, &mut w] {
+        // The breaks before it, one after another.
+        for _ in 0..2 {
+            v.set_sel((start, start));
+            v.edit(&mut f, |e, s| e.delete_forward(s.1, 1, false)).unwrap();
+        }
+    }
+    assert!(w.pages.len() < n, "{} {n}", w.pages.len());
+    v.finish_with(Some(&mut f));
+    assert!(shown(&v.pages) == shown(&w.pages));
+}
