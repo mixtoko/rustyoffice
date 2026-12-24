@@ -356,3 +356,78 @@ fn letters_are_kerned() {
     let own = styles.split("<style:default-style style:family=\"graphic\">").nth(1).unwrap().split("</style:default-style>").next().unwrap();
     assert!(own.contains("style:letter-kerning=\"true\""), "{own}");
 }
+
+/// What is said of letters that OOXML has no word for goes along with each run.
+#[test]
+fn letters_keep_what_only_odf_says_of_them() {
+    let through = |attrs: &str| {
+        let auto = format!(r#"<style:style style:name="t" style:family="text"><style:text-properties {attrs}/></style:style>"#);
+        let page = r#"<draw:rect svg:x="1cm" svg:y="1cm" svg:width="6cm" svg:height="2cm"><text:p>One <text:span text:style-name="t">two</text:span></text:p></draw:rect>"#;
+        let (pptx, back) = round_trip(&odg("", "", &auto, page));
+        (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"))
+    };
+    for t in [
+        r#"style:text-scale="150%""#,
+        r#"style:letter-kerning="false""#,
+        r#"style:font-relief="embossed""#,
+        r#"style:text-emphasize="dot above""#,
+        r##"style:text-overline-style="wave" style:text-overline-width="bold" style:text-overline-color="#cc0000""##,
+        r#"style:text-position="50% 100%""#,
+        r#"fo:font-weight="300""#,
+        r#"fo:text-transform="capitalize""#,
+    ] {
+        let (slide, content) = through(t);
+        assert_eq!(slide.matches("letters=").count(), 1, "{t}: {slide}");
+        let style = content.split("<style:text-properties").find(|s| s.contains(t)).unwrap_or_else(|| panic!("{t}: {content}"));
+        let name = t.split('=').next().unwrap();
+        assert_eq!(style.split("/>").next().unwrap().matches(&format!("{name}=")).count(), 1, "{style}");
+    }
+    let (_, content) = through(r#"style:text-line-through-style="solid" style:text-line-through-text="/""#);
+    assert!(content.contains("style:text-line-through-text=\"/\""), "{content}");
+    // What is as usual takes nothing.
+    let (slide, _) = through(r#"style:text-scale="100%" style:font-relief="none" style:text-emphasize="none" style:letter-kerning="true" fo:font-weight="bold" style:text-line-through-text="/""#);
+    assert!(!slide.contains("letters="), "{slide}");
+    // Nor does what cannot be.
+    let (slide, _) = through(r#"style:text-scale="1&quot;;x=3""#);
+    assert!(!slide.contains("letters="), "{slide}");
+}
+/// Raised letters that are lowered later do not go back.
+#[test]
+fn letters_that_changed_say_what_they_are_now() {
+    let c = |bold, base| super::model::Char { bold, base, more: Some("fo:font-weight=300;style:text-position=50% 100%;style:text-scale=90%".into()), ..Default::default() };
+    let odf = |c: super::model::Char, before: &str| {
+        let mut s = before.to_string();
+        super::letters::to_odf(&mut s, &c);
+        s
+    };
+    assert_eq!(odf(c(Some(true), Some(-20)), " fo:font-weight=\"bold\" style:text-position=\"-20% 58%\""), " fo:font-weight=\"bold\" style:text-position=\"-20% 58%\" style:text-scale=\"90%\"");
+    assert_eq!(odf(c(Some(false), Some(50)), " fo:font-weight=\"normal\" style:text-position=\"50% 58%\""), " fo:font-weight=\"300\" style:text-position=\"50% 100%\" style:text-scale=\"90%\"");
+}
+
+/// What is typed in LibreOffice in a shape saved without text goes in the middle, and not in a corner.
+#[test]
+fn a_shape_without_text_has_the_place_of_its_text() {
+    for shape in [r#"<draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#, r#"<draw:custom-shape draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="diamond"/></draw:custom-shape>"#, r#"<draw:polygon draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,0 400,0 200,200"/>"#] {
+        let (_, content) = plain("", shape);
+        let style = content.split("<style:style style:name=\"gr").nth(1).unwrap().split("</style:style>").next().unwrap();
+        for t in ["draw:textarea-horizontal-align=\"center\"", "draw:textarea-vertical-align=\"middle\"", "<style:paragraph-properties fo:text-align=\"center\"/>"] {
+            assert_eq!(style.matches(t).count(), 1, "{t}: {style}");
+        }
+    }
+}
+
+/// In LibreOffice the points of a path can be moved, and those of a custom shape cannot.
+#[test]
+fn the_paths_of_a_presentation_are_still_paths() {
+    let shapes = [
+        r#"<draw:polyline svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,200 200,0 400,200"/>"#,
+        r#"<draw:polygon svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,200 200,0 400,200"><text:p>Ab</text:p></draw:polygon>"#,
+        r#"<draw:path svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" svg:d="M0 200c0-100 200-200 400-200"/>"#,
+    ];
+    let mid = super::to_pptx(&super::fidelity_tests::with_picture("", &shapes.concat())).unwrap().bytes;
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    for t in ["<draw:polyline", "<draw:polygon", "<draw:path"] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+    assert!(!content.contains("<draw:custom-shape"), "{content}");
+}

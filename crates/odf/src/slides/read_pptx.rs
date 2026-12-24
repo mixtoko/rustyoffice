@@ -1225,6 +1225,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             shadow: r.child("effectLst").map(|e| e.child("outerShdw").is_some()),
             asian: other("ea"),
             complex: other("cs"),
+            more: super::letters::from_pptx(r),
         }
     }
 }

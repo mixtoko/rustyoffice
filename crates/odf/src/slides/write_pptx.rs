@@ -1183,7 +1183,7 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
     let link = l.link.as_ref().zip(ctx).and_then(|(l, ctx)| super::links::to_pptx(l, ctx.slides, |k, t, e| ctx.rels.set(k, t, e)));
     let under = l.underline.and_then(|u| u.kind.and(u.color));
     let glow = x.2.as_ref().filter(|_| tag == "a:rPr").cloned();
-    if glow.is_none() && l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow != Some(true) && l.asian.is_none() && l.complex.is_none() {
+    if l.more.is_none() && glow.is_none() && l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow != Some(true) && l.asian.is_none() && l.complex.is_none() {
         let _ = write!(x.0, "<{tag}{a}/>");
         return;
     }
@@ -1226,6 +1226,7 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         Some(l) => x.raw(&format!("{l}>{}</a:hlinkClick>", ooxml::link::keeps_colour("a"))),
         None => x.raw(&link),
     }
+    x.raw(&super::letters::to_pptx(l));
     let _ = write!(x.0, "</{tag}>");
 }
 

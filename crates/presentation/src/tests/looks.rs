@@ -156,6 +156,33 @@ fn letters_with_a_glow_have_it_under_them() {
     assert!(!of(&(glow + &run(""))).contains('g'));
 }
 
+#[test]
+fn letters_are_as_wide_and_as_raised_as_odf_says() {
+    let of = |kept: &str| {
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='5080000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2000' baseline='30000'><a:extLst><a:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' letters='{kept}'/></a:ext></a:extLst></a:rPr><a:t>Abc </a:t></a:r><a:r><a:rPr sz='2000'/><a:t>d</a:t></a:r></a:p></p:txBody></p:sp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        let t: Vec<_> = c.iter().filter_map(|c| if let Command::Text { x, size, shape, .. } = c { Some((*x, *size, shape.look)) } else { None }).collect();
+        (t[1].0 - t[0].0, t[0].1, t[0].2, c.iter().filter(|c| matches!(c, Command::Line { .. })).count())
+    };
+    let (usual, size, look, lines) = of("");
+    assert!((size - 13.2).abs() < 0.01 && look == render::LetterLook::default() && lines == 0);
+    let (wide, _, look, _) = of("style:text-scale=150%;style:font-relief=embossed");
+    assert!((wide / usual - 1.5).abs() < 0.01 && look.stretch == 1.5 && look.relief == 1, "{wide} {usual}");
+    assert_eq!(of("style:text-position=30% 100%").1, 20.);
+    assert_eq!(of("style:text-overline-style=solid;style:text-overline-type=double").3, 2);
+}
+
+#[test]
+fn hollow_letters_are_drawn_hollow() {
+    let of = |fill: &str| {
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='5080000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2000'><a:ln w='9525'><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill></a:ln>{fill}</a:rPr><a:t>Abc</a:t></a:r></a:p></p:txBody></p:sp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        c.iter().find_map(|c| if let Command::Text { color, shape, .. } = c { Some((*color, shape.look.outline)) } else { None }).unwrap()
+    };
+    assert_eq!(of("<a:noFill/>"), (0xFF0000, true));
+    assert_eq!(of("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill>"), (0x00FF00, false));
+}
+
 /// Letters can be told from their glow, or from the shadow of their shape: a page on its way to being
 /// redacted has neither, only the letters that are taken out.
 #[test]
