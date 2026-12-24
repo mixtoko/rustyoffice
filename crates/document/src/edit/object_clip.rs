@@ -116,6 +116,26 @@ impl Editor {
         clear_changes(&mut p);
         Ok(Clip(vec![p], part, true))
     }
+    /// Moves floating drawings by that much, in points. Each hangs from where it did. One that is
+    /// aligned with something stops being so: its box on the page says where it was.
+    pub fn nudge_objects(&mut self, sel: Selection, v: &[(u32, [f32; 4])], by: [f32; 2]) -> R<Selection> {
+        self.as_one(|e| {
+            let mut sel = sel;
+            for (id, bbox) in v {
+                sel = e.with_drawing(sel, *id, |e, d| {
+                    let m = frame_mut(d).filter(|m| m.is("anchor")).ok_or("los objetos en línea se mueven con el texto")?;
+                    for (k, axis) in ["positionH", "positionV"].into_iter().enumerate().filter(|a| by[a.0] != 0.) {
+                        let p = m.child(axis).ok_or("dibujo no válido")?;
+                        let now = p.child("posOffset").and_then(|o| o.text().trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 12_700.);
+                        let (from, at) = now.map_or((Some("page"), bbox[k]), |v| (None, v));
+                        put_offset(&mut e.tree, m, axis, from, (at + by[k]).clamp(-4000., 4000.));
+                    }
+                    Ok(())
+                })?;
+            }
+            Ok(sel)
+        })
+    }
     /// Where a drawing is in the text, if that is the same text (or header, or note) as `with`.
     pub fn anchor_of(&self, id: u32, with: TextPos) -> Option<TextPos> {
         let p = self.paragraph_of(id).filter(|p| self.part_at(*p) == self.part_at(with.p))?;
@@ -479,6 +499,24 @@ mod tests {
         assert_eq!([at(e, ids[0]), at(e, ids[1])], [[10., 5.], [30., 105.]]);
         // Those that stay are where they were.
         assert_eq!(at(e, v[1]), [10., 5.]);
+    }
+    #[test]
+    fn moved_a_little() {
+        let e = &mut open(&doc(&[p(&shape(1)), p(&shape(2).replace("<wp:posOffset>127000</wp:posOffset>", "<wp:align>right</wp:align>"))].concat(), PNG));
+        let v: Vec<_> = all(e).into_iter().map(|id| (id, [300., 90., 100., 50.])).collect();
+        let was = e.bytes().unwrap();
+        e.nudge_objects(end(e), &v, [2., 0.]).unwrap();
+        let at = |e: &Editor, k: usize, axis: &str| {
+            let p = super::super::objects::frame(e.root(v[k].0).find(v[k].0).unwrap()).unwrap().child(axis).unwrap().clone();
+            (p.attr("relativeFrom").unwrap(), p.child("posOffset").unwrap().text())
+        };
+        assert_eq!(at(e, 0, "positionH"), ("column".into(), "152400".into()));
+        // The one at the right is where it was seen.
+        assert_eq!(at(e, 1, "positionH"), ("page".into(), "3835400".into()));
+        assert_eq!(at(e, 1, "positionV"), ("paragraph".into(), "63500".into()));
+        // One step.
+        e.undo(false);
+        assert!(e.bytes().unwrap() == was);
     }
     #[test]
     fn a_box_does_not_go_into_another() {
