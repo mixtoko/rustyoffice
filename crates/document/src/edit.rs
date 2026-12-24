@@ -2358,8 +2358,10 @@ impl Editor {
         if together(&c.new_ones) == together(now) {
             return vec![];
         }
+        let mut released = vec![];
         for h in now {
             let Child::E(e) = h else { continue };
+            let mut any = false;
             e.walk_mut(&mut |x| {
                 if x.is("sdt") && x.child("sdtPr").is_some_and(loose) {
                     let t = |x: &Elem| {
@@ -2376,10 +2378,21 @@ impl Editor {
                     if was.is_none_or(|v| t(v) != t(x)) {
                         if let Some(pr) = x.child_mut("sdtPr") {
                             release(pr);
+                            any = true;
                         }
                     }
                 }
             });
+            if any {
+                released.push(e.clone());
+            }
+        }
+        // What is going to be read is how they are now.
+        for e in released {
+            match self.pending.paragraphs.last_mut().filter(|x| x.1.id == e.id) {
+                Some(x) => x.1 = e,
+                None => self.pending.all = true,
+            }
         }
         let root = self.root(c.parent);
         let Some(path) = root.path(c.parent) else { return vec![] };
