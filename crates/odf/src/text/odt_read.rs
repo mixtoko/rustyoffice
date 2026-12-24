@@ -180,6 +180,8 @@ struct Reader<'a> {
     telling: Vec<&'static str>,
     /// What each format of letters says and Word cannot, by its element.
     kept: std::cell::RefCell<HashMap<usize, Kept>>,
+    /// The layouts already copied, by their element.
+    layouts: HashMap<usize, Option<std::sync::Arc<super::page_layout::Layout>>>,
     default_style_el: Option<&'a E>,
     master_pages: Vec<&'a E>,
     lists: HashMap<(bool, String), usize>,
@@ -315,6 +317,7 @@ impl<'a> Reader<'a> {
             in_styles: false,
             telling: vec![],
             kept: Default::default(),
+            layouts: Default::default(),
             default_style_el: None,
             master_pages: vec![],
             lists: HashMap::new(),
@@ -1087,7 +1090,7 @@ impl<'a> Reader<'a> {
             p.margin[i] = margin;
             *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
         }
-        p.layout = pl.filter(|_| same).and_then(super::page_layout::Layout::read);
+        p.layout = pl.filter(|_| same).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone());
         self.page_fills(&mut p, [(Some(m), pl), (next, next_layout)], bands);
         p
     }
@@ -1537,6 +1540,21 @@ impl<'a> Reader<'a> {
             }
         }
     }
+    /// A field that Word does not have.
+    fn odf_field(&mut self, x: &'a E, ctx: &Ctx, o: &mut Vec<Ins>) -> bool {
+        use super::odf_fields::{OdfField, FORMAT, PICTURE};
+        let Some((mut f, text)) = OdfField::read(x) else { return false };
+        if let Some(n) = x.attr("style:data-style-name") {
+            let dated = matches!(f.element, "text:date" | "text:time" | "text:print-date" | "text:print-time");
+            if dated {
+                f.attrs.extend(self.style_el("data", n).and_then(date_picture).map(|p| (PICTURE, p)));
+            } else {
+                f.attrs.extend(self.number_code(n).map(|c| (FORMAT, c)));
+            }
+        }
+        o.push(Ins::Field { field: Field::Odf(Box::new(f)), text, pc: ctx.pc.clone() });
+        true
+    }
     /// How a paragraph of a deletion was, if it was not as the one it is in now.
     fn look_of(&mut self, e: &'a E) -> Option<Look> {
         let (name, list) = self.here.clone()?;
@@ -1819,12 +1837,10 @@ impl<'a> Reader<'a> {
                     o.push(Ins::FormatEnd);
                 }
             }
+            // One that is a field of Word when it shows something else.
+            _ if !(self.template && matches!(x.n.as_str(), "text:date" | "text:time") && x.attr("text:date-adjust").or(x.attr("text:time-adjust")).is_none()) && self.odf_field(x, ctx, o) => {}
             "text:page-number" => field(o, x.attr("style:num-format").filter(|f| !f.is_empty()).map_or(Field::Page, |f| Field::PageAs(super::looks::word_number(f))), x, ctx),
             "text:page-count" => field(o, Field::Pages, x, ctx),
-            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") && !self.template => {
-                text(o, x.text(), ctx);
-                *spacing = false;
-            }
             "text:date" | "text:time" => {
                 let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
                 field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)
@@ -1834,8 +1850,8 @@ impl<'a> Reader<'a> {
                 field(o, Field::Made(x.n.starts_with("text:modification"), picture), x, ctx)
             }
             n if super::properties::odf_field(n).is_some() => field(o, Field::Info(super::properties::odf_field(n).unwrap_or("COMMENTS")), x, ctx),
-            // The sender's details come from the user's settings, which are not the ones of
-            // whoever wrote the file; LibreOffice without them shows nothing.
+            // As the ones that are kept (`odf_fields`): without the details of its user LibreOffice
+            // shows nothing.
             n if n.starts_with("text:sender-") && x.attr("text:fixed") != Some("true") => {}
             "text:chapter" if x.attr("text:display") == Some("name") => {
                 let level = x.attr("text:outline-level").and_then(|n| n.parse().ok()).filter(|n| (1..=9).contains(n)).unwrap_or(1);
@@ -1986,7 +2002,7 @@ impl<'a> Reader<'a> {
         };
         let mut all = E::default();
         for s in self.graphic(f) {
-            for (n, v) in s.child("style:graphic-properties").iter().flat_map(|p| &p.a) {
+            for (n, v) in s.child("style:graphic-properties").iter().flat_map(|p| &p.a).filter(|(n, _)| super::kept::knows(GRAPHIC, n)) {
                 if !all.a.iter().any(|a| a.0 == *n) {
                     all.a.push((n.clone(), v.clone()));
                 }

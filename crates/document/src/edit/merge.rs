@@ -109,6 +109,7 @@ impl Editor {
     pub fn merge_template(&mut self) -> R<Template> {
         self.mend();
         self.q.refresh();
+        say_ours(&mut self.tree.root);
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         let b = self.written()?;

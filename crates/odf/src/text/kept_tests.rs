@@ -234,3 +234,172 @@ fn a_place_in_the_right_margin_is_in_the_right_margin() {
     let at: f64 = x.split("<wp:posOffset>").nth(1).unwrap().split('<').next().unwrap().parse().unwrap();
     assert!((at / 360_000. - 19.5).abs() < 0.02, "{at}");
 }
+
+#[test]
+fn fields_that_word_does_not_have_are_still_fields() {
+    let format = r#"<number:date-style style:name="N9"><number:day number:style="long"/><number:text>/</number:text><number:month number:style="long"/></number:date-style>"#;
+    for f in [
+        r#"<text:date style:data-style-name="N9" text:date-value="2026-12-23T10:00:00" text:date-adjust="PT168H00M00S">30/12</text:date>"#,
+        r#"<text:date style:data-style-name="N9" text:date-value="2026-12-23T10:00:00" text:fixed="true">23/12</text:date>"#,
+        r#"<text:page-number text:select-page="next" text:page-adjust="1" style:num-format="1">2</text:page-number>"#,
+        r#"<text:page-count style:num-format="I">III</text:page-count>"#,
+        r#"<text:author-name text:fixed="true">Pepe</text:author-name>"#,
+        r#"<text:sender-company></text:sender-company>"#,
+        r#"<text:sender-company text:fixed="true">Una &quot;casa&quot; &amp; \otra</text:sender-company>"#,
+        r#"<text:file-name text:display="name">carta</text:file-name>"#,
+        r#"<text:chapter text:display="number-and-name" text:outline-level="1">1 Uno</text:chapter>"#,
+        r#"<text:text-input text:description="pregunta">escrito</text:text-input>"#,
+        r#"<text:drop-down text:name="Lista"><text:label text:value="uno"/><text:label text:current-selected="true" text:value="dos"/>dos</text:drop-down>"#,
+        r#"<text:variable-set text:name="v" text:formula="ooow:3*4" office:value-type="float" office:value="12">12</text:variable-set>"#,
+        r#"<text:variable-get text:name="v">12</text:variable-get>"#,
+        r#"<text:hidden-text text:condition="ooow:1" text:string-value="oculto"></text:hidden-text>"#,
+    ] {
+        let x = odt_with(format, &format!("<text:p>a{f}b</text:p>"));
+        let name = &f[1..f.find([' ', '>']).unwrap()];
+        let got = x.split(&format!("<{name}")).nth(1).unwrap_or_else(|| panic!("{f}: {x}"));
+        let got = got.split(&format!("</{name}>")).next().unwrap();
+        let (attrs, inside) = f[1 + name.len()..].split_once('>').unwrap();
+        for a in attrs.split("\" ").map(|a| a.trim().trim_end_matches('"')).filter(|a| !a.is_empty() && !a.starts_with("style:data")) {
+            assert!(got.contains(a), "{a}: {got}");
+        }
+        assert_eq!(got.split_once('>').unwrap().1, inside.trim_end_matches(&format!("</{name}>")), "{f}");
+        assert_eq!(got.contains("style:data-style-name="), f.contains("data-style-name"), "{got}");
+        assert_eq!(x.contains(r#"<text:variable-decl office:value-type="float" text:name="v"/>"#), f.contains("variable-set"), "{x}");
+    }
+}
+
+#[test]
+fn a_field_of_another_that_says_what_is_not_known_is_only_its_text() {
+    for i in [r#" ADDIN RustyOffice.OdfField "office:scripts" "text:name=a" "#, " ADDIN RustyOffice.OdfField ", r#" ADDIN Other.OdfField "text:script" "#] {
+        assert!(odf_fields::OdfField::from_word(i).is_none(), "{i}");
+    }
+    let f = odf_fields::OdfField::from_word(r#" ADDIN RustyOffice.OdfField "text:script" "xlink:href=http://x" "text:name=a" "text:name=b" "#).unwrap();
+    assert_eq!(f.attrs, [("text:name", "a".to_string())]);
+}
+
+/// What an ODT is after somebody changes it: what they do always holds.
+fn edited(b: &[u8], change: impl FnOnce(&mut Editor)) -> String {
+    let mut e = Editor::new(to_docx(b).unwrap().bytes).unwrap();
+    change(&mut e);
+    let b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    part(&b, "content.xml") + &part(&b, "styles.xml")
+}
+fn one_paragraph(e: &Editor) -> document::edit::Selection {
+    let p = e.start().p;
+    (e.start(), document::edit::TextPos { p, i: e.len(p) })
+}
+
+#[test]
+fn letters_without_format_have_none() {
+    let auto = r##"<style:style style:name="T1" style:family="text"><style:text-properties style:text-rotation-angle="90" style:text-blinking="true" loext:shadow="#808080 0.1cm 0.1cm" fo:font-weight="300" style:text-emphasize="disc below"/></style:style>"##;
+    let b = odt("", auto, r#"<text:p>uno <text:span text:style-name="T1">dos</text:span></text:p>"#, "");
+    let has = |x: &str| ["text-rotation-angle=\"90", "text-blinking=\"true", "loext:shadow=\"#", "font-weight=\"300", "disc below"].map(|k| x.contains(k));
+    assert_eq!(has(&edited(&b, |_| {})), [true; 5]);
+    let x = edited(&b, |e| drop(e.format_value(one_paragraph(e), &[CharFormat::Clear]).unwrap()));
+    assert_eq!(has(&x), [false; 5], "{x}");
+}
+#[test]
+fn a_paragraph_with_another_style_or_another_border_has_those() {
+    use document::edit::ParaFormat;
+    let auto = r##"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Uno"><style:paragraph-properties fo:border="2pt dash-dot #112233" fo:padding="0.33cm" fo:text-align="justify" fo:text-align-last="center"/></style:style>"##;
+    let styles = r#"<style:style style:name="Uno" style:family="paragraph"><style:paragraph-properties loext:word-spacing="120%" loext:word-spacing-minimum="80%"/></style:style><style:style style:name="Dos" style:family="paragraph"/>"#;
+    let b = odt(styles, auto, r#"<text:p text:style-name="P1">uno</text:p>"#, "");
+    let x = edited(&b, |_| {});
+    assert!(x.contains("2pt dash-dot #112233") && x.contains(r#"fo:text-align-last="center""#), "{x}");
+    let x = edited(&b, |e| {
+        let id = e.style_names().into_iter().find(|s| s.name == "Dos").unwrap().id;
+        e.paragraphs_with(one_paragraph(e), &ParaFormat::Style(id)).unwrap();
+        e.paragraphs_with(one_paragraph(e), &ParaFormat::Align(document::Align::Right)).unwrap();
+    });
+    assert!(x.contains(r#"style:parent-style-name="Dos""#) && !x.contains(r#"style:parent-style-name="Uno""#) && x.contains(r#"fo:text-align="end""#) && !x.contains("text-align-last=\"center"), "{x}");
+    let x = edited(&b, |e| {
+        let c = document::edit::ParaChange { borders: Some(Default::default()), ..Default::default() };
+        e.paragraphs_with(one_paragraph(e), &ParaFormat::Change(Box::new(c))).unwrap();
+    });
+    assert!(!x.contains("dash-dot") && !x.contains("#112233"), "{x}");
+}
+#[test]
+fn a_picture_that_is_resized_or_moved_is_as_it_is_left() {
+    let image = r#"<draw:image xlink:href="Pictures/a.png" xlink:type="simple"/>"#;
+    let auto = r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="dynamic" style:horizontal-pos="outside" style:horizontal-rel="page" style:vertical-pos="middle" style:vertical-rel="paragraph"/></style:style>"#;
+    let b = odt("", auto, &format!(r#"<text:p>uno<draw:frame draw:style-name="fr1" text:anchor-type="paragraph" svg:width="4cm" style:rel-width="50%" svg:height="2cm">{image}</draw:frame></text:p>"#), "");
+    let id = |e: &Editor| {
+        let p = e.start().p;
+        (0..e.len(p)).find_map(|i| e.object_at(document::edit::TextPos { p, i })).unwrap()
+    };
+    let x = edited(&b, |_| {});
+    assert!(x.contains(r#"style:rel-width="50%""#) && x.contains(r#"style:horizontal-pos="outside""#), "{}", x.split("family=\"graphic").nth(1).unwrap());
+    let x = edited(&b, |e| drop(e.object_size((e.start(), e.start()), id(e), 200., 90.).unwrap()));
+    assert!(!x.contains(r#"style:rel-width="50%""#) && x.contains(r#"svg:width="200pt""#) && x.contains(r#"svg:height="90pt""#), "{x}");
+    let x = edited(&b, |e| drop(e.move_object((e.start(), e.start()), id(e), 33., e.start().p, 44.).unwrap()));
+    assert!(!x.contains(r#"style:horizontal-pos="outside""#) && !x.contains(r#"style:vertical-pos="middle""#) && x.contains(r#"svg:x="33pt""#), "{x}");
+}
+#[test]
+fn a_cell_with_other_borders_or_another_long_text_has_those() {
+    use document::edit::{CellLine, LineKind, Sides};
+    let long = "palabra ".repeat(80);
+    let auto = r##"<style:style style:name="C" style:family="table-cell"><style:table-cell-properties fo:border="2pt dash-dot #112233"/></style:style>"##;
+    let b = odt("", auto, &format!(r#"<table:table><table:table-column/><table:table-row><table:table-cell table:style-name="C" office:value-type="float" office:value="1234.567"><text:p>{}</text:p></table:table-cell></table:table-row></table:table><text:p/>"#, long.trim_end()), "");
+    assert!(edited(&b, |_| {}).contains("2pt dash-dot #112233"));
+    let x = edited(&b, |e| drop(e.write((e.start(), e.start()), "9", &[]).unwrap()));
+    assert!(!x.contains("1234.567") && x.contains("9palabra"), "{x}");
+    let sides = Sides { top: true, bottom: true, left: true, right: true, ..Default::default() };
+    let x = edited(&b, |e| drop(e.cell_borders((e.start(), e.start()), sides, Some(CellLine { kind: LineKind::Single, width: 1., color: 0x00AA00 })).unwrap()));
+    assert!(!x.contains("dash-dot") && x.to_ascii_lowercase().contains("1pt solid #00aa00"), "{x}");
+}
+#[test]
+fn a_page_gets_the_header_and_the_columns_that_are_put() {
+    use document::edit::{ColumnLayout, HeaderText};
+    let b = two_pages();
+    let x = edited(&b, |e| {
+        let end = e.final_();
+        e.set_header_text((end, end), false, &HeaderText { zones: ["Nueva".into(), String::new(), String::new()], more: false }).unwrap();
+    });
+    assert!(x.contains("Nueva") && x.matches("<style:header>").count() == 2, "{x}");
+    let x = edited(&b, |e| drop(e.set_column_layout((e.start(), e.start()), &ColumnLayout { count: 3, gap: 12., line: false, widths: vec![] }).unwrap()));
+    assert!(x.contains(r#"fo:column-count="3""#), "{x}");
+}
+#[test]
+fn a_page_layout_that_is_too_long_is_not_copied() {
+    let long = "9".repeat(3 << 20);
+    let e = super::dom::read(format!(r#"<style:page-layout xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><style:page-layout-properties fo:margin="{long}"/></style:page-layout>"#).as_bytes()).unwrap();
+    assert!(page_layout::Layout::read(&e).is_none());
+    let many = "<style:page-layout-properties/>".repeat(9999);
+    let e = super::dom::read(format!(r#"<style:page-layout xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">{many}</style:page-layout>"#).as_bytes()).unwrap();
+    assert!(page_layout::Layout::read(&e).is_none());
+}
+
+#[test]
+fn what_the_sender_has_and_nobody_sees_is_only_in_an_odt() {
+    let f = |x: &str| format!("<text:p>a<text:sender-phone-work>{x}</text:sender-phone-work>b<text:sender-email text:fixed=\"true\">fijo@a</text:sender-email></text:p>");
+    let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header>{}</style:header></style:master-page>"#, f("600333444"));
+    let b = odt("", "", &format!("{}<text:p><text:note text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body>{}</text:note-body></text:note></text:p>", f("600111222"), f("600555666")), &master);
+    let has = |b: &[u8]| {
+        let all: String = testdir::package::parts(b).unwrap().iter().map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+        assert!(all.contains("fijo@a"));
+        ["600111222", "600333444", "600555666"].map(|n| all.contains(n))
+    };
+    let held = to_docx(&b).unwrap().bytes;
+    assert_eq!(has(&from_docx(&held).unwrap().bytes), [true; 3]);
+    let mut e = Editor::new(held.clone()).unwrap();
+    assert_eq!(has(&from_docx(&e.held_bytes().unwrap()).unwrap().bytes), [true; 3]);
+    // To others: as it was, changed, inside another file and brought to a DOCX.
+    assert_eq!(has(&document::edit::for_word(held.clone()).unwrap().0), [false; 3]);
+    assert_eq!(has(&e.bytes().unwrap()), [false; 3]);
+    assert_eq!(has(&to_docx_for_others(&b).unwrap().bytes), [false; 3]);
+    let mut to = Editor::blank();
+    let patch = document::compare::run(to.snapshot(), ooxml::Package::from_bytes(held).unwrap(), document::compare::Task::Insert).unwrap();
+    let at = (to.start(), to.start());
+    to.insert_document(at, patch).unwrap();
+    let b = to.held_bytes().unwrap();
+    assert_eq!(has(&b), [false; 3]);
+    // They are still fields.
+    let b = from_docx(&b).unwrap().bytes;
+    assert!(part(&b, "content.xml").contains("<text:sender-phone-work></text:sender-phone-work>"));
+}
+#[test]
+fn a_list_with_many_options_keeps_them() {
+    let options: String = (0..150).map(|i| format!("<text:label text:value=\"opción {i}\"/>")).collect();
+    let x = odt_with("", &format!("<text:p><text:drop-down text:name=\"L\">{options}opción 3</text:drop-down></text:p>"));
+    assert_eq!(x.matches("<text:label ").count(), 150);
+}

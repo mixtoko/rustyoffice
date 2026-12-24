@@ -47,12 +47,24 @@ pub struct Statistics {
 /// Words and characters of a text. The whole document goes through it when editing starts: in one
 /// pass, and nearly always byte by byte.
 pub fn tally(t: &str) -> Count {
+    const SPACE: u8 = 1;
+    const CONTROL: u8 = 2;
+    const LETTER: u8 = 4;
+    const ASCII: [u8; 128] = {
+        let (mut v, mut i) = ([0; 128], 0);
+        while i < 128 {
+            let c = i as u8;
+            v[i] = if c == b' ' { SPACE } else if c.is_ascii_control() { CONTROL } else if c.is_ascii_alphanumeric() { LETTER } else { 0 };
+            i += 1;
+        }
+        v
+    };
     let mut n = Count::default();
     let (b, mut i, mut word) = (t.as_bytes(), 0, false);
     while let Some(&x) = b.get(i) {
-        let (space, control, letter) = if x < 0x80 {
+        let (space, control, letter) = if let Some(k) = ASCII.get(x as usize) {
             i += 1;
-            (x == b' ', x < b' ' || x == 0x7f, x.is_ascii_alphanumeric())
+            (k & SPACE != 0, k & CONTROL != 0, k & LETTER != 0)
         } else {
             let Some(c) = t.get(i..).and_then(|t| t.chars().next()) else { break };
             i += c.len_utf8();
@@ -263,6 +275,17 @@ impl WordView {
                         let mut n = 0;
                         while let Some(q) = p {
                             if let Some(para) = e.ed.paragraph(q) {
+                                // Whole, it was counted for the total. A drop cap is not counted the same there.
+                                let whole = q != s.0.p && q != s.1.p && para.prop.drop_cap.is_none();
+                                if let Some(known) = self.count.by.get(&q).filter(|_| whole) {
+                                    c += *known;
+                                    p = e.ed.neighbor(q, 1);
+                                    n += 1;
+                                    if n > 200_000 {
+                                        break;
+                                    }
+                                    continue;
+                                }
                                 let (d, h) = (if q == s.0.p { s.0.i } else { 0 }, if q == s.1.p { s.1.i } else { u32::MAX });
                                 c += tally(&live_text(para, d, h));
                             }

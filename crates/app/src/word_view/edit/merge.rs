@@ -1,6 +1,6 @@
 //! Mail merge in the view: preview with a record's data, and access to the editor.
 use super::*;
-use document::merge::{replace_blocks, FieldView, Data, Origin, Template};
+use document::merge::{comes_out_empty, replace_blocks, FieldView, Data, Origin, Template};
 use document::{paragraphs, Block, Document};
 use std::collections::HashMap;
 
@@ -13,6 +13,8 @@ pub(crate) struct Preview {
     fields: HashMap<u32, Vec<FieldView>>,
     /// Body blocks that hold fields, as they are: section, index and content.
     blocks: Vec<(usize, usize, Block)>,
+    /// Those of them that are not in `doc`, because they come out empty.
+    gone: Vec<(usize, usize)>,
     /// The record shown, and the next ones for `NEXT` fields.
     rows: Vec<usize>,
 }
@@ -20,6 +22,13 @@ pub(crate) struct Preview {
 /// Replacements for one record (or several, with `NEXT`), by paragraph.
 fn changes(c: &HashMap<u32, Vec<FieldView>>, d: &Data, rows: &[usize]) -> HashMap<u32, Vec<(u32, u32, String)>> {
     c.iter().map(|(p, v)| (*p, v.iter().map(|x| (x.a, x.b, rows.get(x.ahead as usize).map(|r| x.field.value_in(d, *r)).unwrap_or_default())).collect())).collect()
+}
+
+/// The blocks that only have fields and come out empty. The last one of a section stays, as in the
+/// merged document.
+fn empty_ones(doc: &Document, gone: &[(usize, usize)], blocks: &[(usize, usize, Block)], c: &HashMap<u32, Vec<(u32, u32, String)>>) -> Vec<(usize, usize)> {
+    let all = |s: usize| doc.sections[s].blocks.len() + gone.iter().filter(|g| g.0 == s).count();
+    blocks.iter().filter(|(s, b, x)| b + 1 < all(*s) && matches!(x, Block::Paragraph(p) if comes_out_empty(p, c))).map(|x| (x.0, x.1)).collect()
 }
 
 impl WordView {
@@ -36,10 +45,20 @@ impl WordView {
             p.rows = rows.to_vec();
             let c = changes(&p.fields, d, rows);
             let mut page_list = std::mem::take(&mut self.pages);
-            let mut all = false;
-            for (s, b, x) in &p.blocks {
+            let gone = empty_ones(&p.doc, &p.gone, &p.blocks, &c);
+            let mut all = gone != p.gone;
+            if all {
+                // Back to all of them, from first to last, and out with those of this record.
+                for (s, b, x) in p.blocks.iter().filter(|x| p.gone.contains(&(x.0, x.1))) {
+                    p.doc.sections[*s].blocks.insert(*b, x.clone());
+                }
+                gone.iter().rev().for_each(|(s, b)| drop(p.doc.sections[*s].blocks.remove(*b)));
+                p.gone = gone;
+            }
+            for (s, b, x) in p.blocks.iter().filter(|x| !p.gone.contains(&(x.0, x.1))) {
                 let mut x = x.clone();
                 replace_blocks(std::slice::from_mut(&mut x), &c);
+                let b = &(b - p.gone.iter().filter(|g| g.0 == *s && g.1 < *b).count());
                 p.doc.sections[*s].blocks[*b] = x;
                 // If a partial relayout fails, lay out everything at the end.
                 all = all || !layout::relayout(&p.doc, f, *s, *b, &mut page_list, &mut p.checkpoints);
@@ -77,13 +96,15 @@ impl WordView {
         for (s, b, _) in &blocks {
             replace_blocks(std::slice::from_mut(&mut doc.sections[*s].blocks[*b]), &c);
         }
+        let gone = empty_ones(&doc, &[], &blocks, &c);
+        gone.iter().rev().for_each(|(s, b)| drop(doc.sections[*s].blocks.remove(*b)));
         let (page_list, checkpoints) = layout::layout_editable(&doc, f);
         let (x, y) = (self.x, self.y);
         let originals = std::mem::take(&mut self.pages);
         let sel = self.sel.take();
         self.set_pages(page_list);
         (self.x, self.y) = (x, y);
-        self.preview = Some(Box::new(Preview { originals, sel, doc, checkpoints, fields, blocks, rows }));
+        self.preview = Some(Box::new(Preview { originals, sel, doc, checkpoints, fields, blocks, gone, rows }));
         Ok(())
     }
     /// Back to the document as is, with the cursor where it was.
