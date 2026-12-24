@@ -520,7 +520,11 @@ impl DocxWriter<'_> {
             let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{i}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() > 1 { "multilevel" } else { "singleLevel" });
             for (k, n) in l.levels.iter().take(9).enumerate() {
                 let fmt = n.format.word();
-                let _ = write!(o, "<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"{}\"/><w:numFmt w:val=\"{fmt}\"/>", n.start);
+                let fmt = match ooxml::word_fields::zeros(fmt) {
+                    Some(_) => format!("<mc:AlternateContent><mc:Choice Requires=\"w14\"><w:numFmt w:val=\"custom\" w:format=\"{fmt}\"/></mc:Choice><mc:Fallback><w:numFmt w:val=\"decimal\"/></mc:Fallback></mc:AlternateContent>"),
+                    None => format!("<w:numFmt w:val=\"{fmt}\"/>"),
+                };
+                let _ = write!(o, "<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"{}\"/>{fmt}", n.start);
                 match n.continues {
                     Continue::Tab => {}
                     Continue::Space => o.push_str("<w:suff w:val=\"space\"/>"),
@@ -1048,7 +1052,7 @@ impl DocxWriter<'_> {
                         let _ = write!(o, "<w:bookmarkEnd w:id=\"{id}\"/>");
                     }
                 }
-                Ins::Note { final_, body, pc } => {
+                Ins::Note { final_, body, pc, mark } => {
                     self.anywhere |= self.inside != Inside::Text;
                     let (n, tag) = if *final_ {
                         self.n_endnotes += 1;
@@ -1061,9 +1065,10 @@ impl DocxWriter<'_> {
                     r.vertical = Some(Vert::Super);
                     let rr = rpr(&r, None);
                     let ref_ = if *final_ { "endnoteReference" } else { "footnoteReference" };
-                    self.run(o, &rr, &format!("<w:{ref_} w:id=\"{n}\"/>"));
+                    let (follows, own) = mark.as_ref().map(|m| (" w:customMarkFollows=\"1\"", format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(m)))).unwrap_or_default();
+                    self.run(o, &rr, &format!("<w:{ref_}{follows} w:id=\"{n}\"/>{own}"));
                     let saved = self.change.take();
-                    self.prefix = Some(super::references::docx_note_mark(self.d, *final_));
+                    self.prefix = Some(super::references::docx_note_mark(self.d, *final_, mark.as_deref()));
                     let mut b = String::new();
                     let mut nrels = std::mem::take(if *final_ { &mut self.endnotes_rels } else { &mut self.notes_rels });
                     let was = std::mem::replace(&mut self.inside, Inside::Apart);

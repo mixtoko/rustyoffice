@@ -33,9 +33,13 @@ const MAX_LEVEL_TEXT: usize = 255;
 
 fn level(n: &Node) -> Level {
     let v = |k: &str| n.child(k).and_then(|x| x.attr("val"));
+    // One without a name goes apart, with another for those that do not know it.
+    let other = n.child("AlternateContent");
+    let zeros = other.and_then(|x| x.child("Choice")?.child("numFmt")).or(n.child("numFmt")).and_then(|x| x.attr("format")).filter(|f| ooxml::word_fields::zeros(f).is_some());
+    let fallback = || other?.child("Fallback")?.child("numFmt")?.attr("val");
     Level {
         start: v("start").and_then(|s| s.parse().ok()).unwrap_or(0),
-        format: v("numFmt").unwrap_or("decimal").into(),
+        format: zeros.or(v("numFmt")).or_else(fallback).unwrap_or("decimal").into(),
         text: v("lvlText").unwrap_or("").chars().take(MAX_LEVEL_TEXT).collect(),
         align: match v("lvlJc") {
             Some("right" | "end") => Align::Right,
@@ -86,7 +90,10 @@ pub fn number(n: i64, f: &str) -> String {
         "numberInDash" => format!("- {n} -"),
         "none" => String::new(),
         "chicago" => ["*", "†", "‡", "§"][(n - 1).rem_euclid(4) as usize].repeat(((n - 1) / 4 + 1).clamp(1, 9) as usize),
-        _ => n.to_string(),
+        f => match ooxml::word_fields::zeros(f) {
+            Some(w) => format!("{n:0w$}"),
+            None => n.to_string(),
+        },
     }
 }
 

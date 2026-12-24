@@ -4,10 +4,13 @@ use super::super::measures::{self, show as cm, CM};
 use super::*;
 use document::edit::{chapter_library, number_library, ListLevel, ListLevels};
 
-const FORMATS: [(&str, &str); 8] = [
+const FORMATS: [(&str, &str); 11] = [
     ("Viñeta", "bullet"),
     ("1, 2, 3…", "decimal"),
     ("01, 02, 03…", "decimalZero"),
+    ("001, 002, 003…", "001, 002, 003, ..."),
+    ("0001, 0002, 0003…", "0001, 0002, 0003, ..."),
+    ("00001, 00002, 00003…", "00001, 00002, 00003, ..."),
     ("a, b, c…", "lowerLetter"),
     ("A, B, C…", "upperLetter"),
     ("i, ii, iii…", "lowerRoman"),

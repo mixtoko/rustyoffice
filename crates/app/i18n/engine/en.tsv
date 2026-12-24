@@ -1055,6 +1055,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	The space between 
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tables with text around them are saved in their place in the text, without text around.
 Los cambios de formato registrados se guardan ya aceptados.	Tracked formatting changes are saved as already accepted.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Fields that the format does not have are saved as the text they show.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formulas that LibreOffice does not have are saved in ODT as their result.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formulas that are not alone in a cell are saved in ODT as their result.
 El espacio entre las celdas de una tabla no se guarda en RTF.	The space between the cells of a table is not saved in RTF.
 algunas transiciones se cambian por un fundido	some transitions are replaced with a fade

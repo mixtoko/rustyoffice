@@ -357,6 +357,28 @@ fn pieces(s: &str) -> Option<Vec<Piece>> {
     Some(v)
 }
 
+/// How many figures the numbers of these formats have at least. Word has no name for them, only
+/// this text, in a format of its own that older versions do not have.
+pub fn zeros(format: &str) -> Option<usize> {
+    ["001, 002, 003, ...", "0001, 0002, 0003, ...", "00001, 00002, 00003, ..."].iter().position(|f| *f == format).map(|i| i + 3)
+}
+/// The two lines and the space of a border of several, from the width that Word gives of it.
+/// `None` if its name is not one of them.
+pub fn compound_border(kind: &str, width: f32) -> Option<f32> {
+    // The thin line and the space next to it: of fixed width, or as wide as half the thick one.
+    let whole = match kind {
+        "double" | "triple" | "doubleWave" => return Some(width),
+        "thinThickSmallGap" | "thickThinSmallGap" => width + 1.5,
+        "thinThickThinSmallGap" => width + 3.,
+        "thinThickMediumGap" | "thickThinMediumGap" => 2. * width,
+        "thinThickThinMediumGap" => 3. * width,
+        "thinThickLargeGap" | "thickThinLargeGap" => width + 2.25,
+        "thinThickThinLargeGap" => width + 4.5,
+        _ => return None,
+    };
+    Some(whole / 3.)
+}
+
 /// LibreOffice Writer's table formula (`ooow:sum <A1:A3>`, `<A1>*<B2>`) as Word's, without
 /// `=`. `None` if it uses something Word's formulas do not have.
 pub fn lo_to_word(f: &str) -> Option<String> {
@@ -462,6 +484,8 @@ pub fn word_to_lo(f: &str, row: usize, col: usize, rows: usize, cols: usize) -> 
                     }
                     match p.get(k + 1)? {
                         Piece::Sep => k += 2,
+                        // LibreOffice writes `max <A1>|<B1>` in a DOCX as `max (A1)|(B1)`.
+                        Piece::Close if p.get(k + 2) == Some(&Piece::Sep) && p.get(k + 3) == Some(&Piece::Open) => k += 4,
                         Piece::Close => break,
                         _ => return None,
                     }
@@ -597,6 +621,8 @@ mod tests {
         assert_eq!(word_to_lo("A2*B3+1", 3, 1, 4, 2).as_deref(), Some("<A2>*<B3>+1"));
         assert_eq!(word_to_lo("AVERAGE(A1:A3, 7)", 0, 0, 4, 2).as_deref(), Some("mean <A1:A3>|7"));
         assert_eq!(word_to_lo("ROUND(A1, 2)", 0, 0, 4, 2), None);
+        assert_eq!(word_to_lo("max (A1:B2)|(A1)|(C3)", 0, 0, 4, 2).as_deref(), Some("max <A1:B2>|<A1>|<C3>"));
+        assert_eq!(word_to_lo("max (A1:B2)|", 0, 0, 4, 2), None);
         assert_eq!(word_to_lo("SUM(ABOVE)", 0, 0, 4, 2), None);
         assert_eq!(parse_number("1.234,5"), Some(1234.5));
     }

@@ -553,7 +553,8 @@ impl L<'_, '_> {
                 let mut v = Level { text: format!("%{}.", k + 1), left: 36. * (k + 1) as f32, ..Default::default() };
                 if let Some(lv) = lv {
                     v.start = val(lv, "w:start").and_then(|s| s.parse().ok()).unwrap_or(1);
-                    v.format = NumFormat::from_word(lv.child("w:numFmt").or_else(|| lv.path(&["mc:AlternateContent", "mc:Fallback", "w:numFmt"])).and_then(|f| f.attr("w:val")).unwrap_or("decimal"));
+                    let zeros = lv.path(&["mc:AlternateContent", "mc:Choice", "w:numFmt"]).or(lv.child("w:numFmt")).and_then(|f| f.attr("w:format")).filter(|f| ooxml::word_fields::zeros(f).is_some());
+                    v.format = NumFormat::from_word(zeros.or_else(|| lv.child("w:numFmt").or_else(|| lv.path(&["mc:AlternateContent", "mc:Fallback", "w:numFmt"])).and_then(|f| f.attr("w:val"))).unwrap_or("decimal"));
                     v.text = val(lv, "w:lvlText").unwrap_or("").to_string();
                     if v.format == NumFormat::Bullet {
                         // The circle of Word is an o of Courier New: RTF keeps it as it is.
@@ -1133,6 +1134,34 @@ impl L<'_, '_> {
         o
     }
     fn run_inside(&mut self, r: &E, o: &mut Vec<Ins>) {
+        let from = o.len();
+        self.run_pieces(r, o);
+        // The mark of a note without a number is the text that follows it, and starts the note.
+        for k in (from..o.len()).rev() {
+            if !matches!(&o[k], Ins::Note { mark: Some(m), .. } if m.is_empty()) {
+                continue;
+            }
+            let own = match o.get(k + 1) {
+                Some(Ins::Text { t, .. }) if !t.is_empty() => Some(t.clone()),
+                _ => None,
+            };
+            if own.is_some() {
+                o.remove(k + 1);
+            }
+            let Ins::Note { mark, body, .. } = &mut o[k] else { continue };
+            if let (Some(m), Some(Block::P(p))) = (&own, body.first_mut()) {
+                if let Some(Ins::Text { t, .. }) = p.ins.first_mut().filter(|i| matches!(i, Ins::Text { t, .. } if t.starts_with(m.as_str()))) {
+                    t.drain(..m.len());
+                    if t.is_empty() {
+                        p.ins.remove(0);
+                    }
+                    after_mark(body);
+                }
+            }
+            *mark = own;
+        }
+    }
+    fn run_pieces(&mut self, r: &E, o: &mut Vec<Ins>) {
         let (style, pc) = r.child("w:rPr").map(|x| self.rp_of(x)).unwrap_or_default();
         for x in r.elems() {
             match x.n.as_str() {
@@ -1249,23 +1278,13 @@ impl L<'_, '_> {
                     let mut body = self.blocks(&n);
                     self.fields = fields;
                     self.rels = saved_ones;
-                    // The note mark goes separately in ODF: drop the space that follows it.
-                    if let Some(Block::P(p)) = body.first_mut() {
-                        if matches!(p.ins.first(), Some(Ins::Tab { .. })) {
-                            p.ins.remove(0);
-                        }
-                        if let Some(Ins::Text { t, .. }) = p.ins.first_mut() {
-                            if t.starts_with(' ') {
-                                t.remove(0);
-                            }
-                        }
-                        if matches!(p.ins.first(), Some(Ins::Text { t, .. }) if t.is_empty()) {
-                            p.ins.remove(0);
-                        }
+                    let own = matches!(x.attr("w:customMarkFollows"), Some("1" | "true" | "on"));
+                    if !own {
+                        after_mark(&mut body);
                     }
                     let mut pn = pc.clone();
                     pn.vertical = None;
-                    o.push(Ins::Note { final_, body, pc: pn });
+                    o.push(Ins::Note { final_, body, pc: pn, mark: own.then(String::new) });
                 }
                 "w:commentReference" => {
                     // Comment without a range: it goes at this point.
@@ -1913,6 +1932,21 @@ fn collect_cells<'a>(t: &'a E, v: &mut Vec<&'a E>) {
     }
 }
 
+/// The mark of a note goes separately in ODF: drops the space that follows it.
+fn after_mark(body: &mut [Block]) {
+    let Some(Block::P(p)) = body.first_mut() else { return };
+    if matches!(p.ins.first(), Some(Ins::Tab { .. })) {
+        p.ins.remove(0);
+    }
+    if let Some(Ins::Text { t, .. }) = p.ins.first_mut() {
+        if t.starts_with(' ') {
+            t.remove(0);
+        }
+    }
+    if matches!(p.ins.first(), Some(Ins::Text { t, .. }) if t.is_empty()) {
+        p.ins.remove(0);
+    }
+}
 /// The branch of `mc:AlternateContent` that we understand.
 fn choose(x: &E) -> Option<&E> {
     let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14"))));
@@ -2165,9 +2199,9 @@ fn border_of(x: &E) -> Option<Border> {
         return None;
     }
     Some(Border {
-        width: x.attr("w:sz").and_then(|s| s.parse::<f32>().ok()).map_or(0.5, |s| (s / 8.).max(0.25)),
+        width: x.attr("w:sz").and_then(|s| s.parse::<f32>().ok()).map_or(0.5, |s| ooxml::word_fields::compound_border(v, s / 8.).unwrap_or(s / 8.).max(0.25)),
         style: match v {
-            "double" | "triple" | "thinThickSmallGap" | "thickThinSmallGap" => BorderStyle::Double,
+            v if ooxml::word_fields::compound_border(v, 1.).is_some() => BorderStyle::Double,
             "dotted" => BorderStyle::Points,
             "dashed" | "dotDash" | "dashSmallGap" => BorderStyle::Dashed,
             _ => BorderStyle::Simple,

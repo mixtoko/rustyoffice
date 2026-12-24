@@ -8,6 +8,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyWriter: a DOCX with a formula in a table that LibreOffice does not have, as `IF`, can be saved as ODT: its result stays.
+- RustyWriter: a note with a mark of its own (`*`) keeps it between DOCX, ODT and RTF, where it was seen twice or as one more number.
+- RustyWriter: lists numbered `001`, `0001` or `00001` are seen so and can be made.
+- RustyWriter: the borders of a thick and a thin line of a DOCX take what they do in Word.
+- **Charts: stacked lines with a value below zero pile up as in Excel and LibreOffice**, where that line fell to the axis. Marks that nobody chose
+  are different in each series, and the 3D lines and stock charts of an XLSX made with LibreOffice have their colours and no lines too many.
 - **RustyWriter: the tracked changes go to RTF and come back.** Saved as RTF, the inserted or deleted ends of paragraphs, rows, notes and fields were
   not marked: joining two paragraphs, for example, could not be rejected any more. The text that one inserted and another deleted keeps both.
 - **RustyWriter: an ODT keeps more of the tracked changes**: fields, empty rows and tables that were inserted, and the text that one inserted

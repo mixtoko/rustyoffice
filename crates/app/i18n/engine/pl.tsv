@@ -1034,6 +1034,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	Odstęp między ko
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabele otoczone tekstem są zapisywane na swoim miejscu w tekście, bez otaczania.
 Los cambios de formato registrados se guardan ya aceptados.	Śledzone zmiany formatowania są zapisywane jako już zaakceptowane.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Pola, których format nie ma, są zapisywane jako tekst, który pokazują.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formuły, których LibreOffice nie ma, są zapisywane w ODT jako ich wynik.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formuły, które nie są same w komórce, są zapisywane w ODT jako ich wynik.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Odstęp między komórkami tabeli nie jest zapisywany w RTF.
 algunas transiciones se cambian por un fundido	niektóre przejścia są zastępowane zanikaniem

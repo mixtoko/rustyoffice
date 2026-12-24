@@ -60,7 +60,8 @@ fn stack_up(g: &Group, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
                     if g.grouping == Grouping::Pct {
                         v = if tot[i] > 0. { v / tot[i] } else { 0. };
                     }
-                    let b = if v >= 0. || g.kind == Kind::Area { &mut pos[i] } else { &mut neg[i] };
+                    // Only bars go down from the axis on their own.
+                    let b = if v >= 0. || !matches!(g.kind, Kind::Bars { .. }) { &mut pos[i] } else { &mut neg[i] };
                     let a = *b;
                     *b += v;
                     Some((a, *b))
@@ -513,7 +514,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 }
                 _ => {
                     let point = |i: usize, w: f64| p.at(xpos(s, i), up_to(w));
-                    line(d, g, q, s, v, c, &own_color, &point);
+                    line(d, g, q, (s, first + on), v, c, &own_color, &point);
                     if extras {
                         tops.extend(v.iter().enumerate().filter_map(|(i, w)| w.map(|w| (i, xpos(s, i), up_to(w.1), up_to(w.1)))));
                     }
@@ -655,7 +656,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
 
 /// A line with its marks.
 #[allow(clippy::too_many_arguments)]
-fn line(d: &mut D, g: &Chart, q: &Group, s: &Series, v: &[Option<(f64, f64)>], c: Color, own: &impl Fn(usize) -> Color, at: &impl Fn(usize, f64) -> (f32, f32)) {
+fn line(d: &mut D, g: &Chart, q: &Group, (s, nth): (&Series, usize), v: &[Option<(f64, f64)>], c: Color, own: &impl Fn(usize) -> Color, at: &impl Fn(usize, f64) -> (f32, f32)) {
     let wide = d.stroke_of(s);
     // A single point would not be seen.
     let marks = q.markers || q.kind == Kind::Dispersion && !s.line && s.marker.is_none() || v.len() <= 1;
@@ -705,14 +706,14 @@ fn line(d: &mut D, g: &Chart, q: &Group, s: &Series, v: &[Option<(f64, f64)>], c
         dots.extend(v.iter().enumerate().filter_map(|(i, p)| Some((i, show(i, *p)?))));
     }
     if marked {
-        let dot = Series { marker: None, ..Default::default() };
+        let dot = Series { marker: Some(Marker { symbol: Symbol::Circle, ..Default::default() }), ..Default::default() };
         let mut ant = (f32::MIN, f32::MIN);
         for (i, p) in dots {
             if (ant.0 - p.0).abs() < 0.3 && (ant.1 - p.1).abs() < 0.3 {
                 continue;
             }
             ant = p;
-            d.mark(if lone { &dot } else { s }, marks, i, p, own(i));
+            d.mark((if lone { &dot } else { s }, nth), marks, i, p, own(i));
         }
     }
 }
