@@ -233,11 +233,36 @@ fn by_design(c: &Case, w: &Value, got: &str, ext: &str) -> bool {
         _ => false,
     }
 }
+/// A text with the time of now in it, `6:05:47 PM`, without its figures: the clock goes on between
+/// two looks.
+fn still(s: &str) -> String {
+    let b = s.as_bytes();
+    let digit = |i: usize| b.get(i).is_some_and(u8::is_ascii_digit);
+    if !(1..b.len()).any(|i| b[i] == b':' && digit(i - 1) && digit(i + 1) && digit(i + 2)) {
+        return s.into();
+    }
+    let mut o = String::new();
+    for c in s.chars() {
+        match c {
+            '0'..='9' if o.ends_with('#') => {}
+            '0'..='9' => o.push('#'),
+            c => o.push(c),
+        }
+    }
+    o
+}
+#[test]
+fn the_clock_goes_on() {
+    assert_eq!(still("6:05:47 PM"), still("6:05:48 PM"));
+    assert_eq!(still("9:59"), still("10:00"));
+    assert!(["18:05:47", "6:05 PM", "6:05:47 AM", "24/12/2026"].iter().all(|t| still(t) != still("6:05:47 PM")));
+    assert_eq!(still("16:9"), "16:9");
+}
 fn apart(c: &Case, want: &[Value], got: &[Value], ext: &str) -> Vec<String> {
     let mut o = vec![];
     for w in want.iter().filter(|w| !c.orders.contains(&w.id)) {
         match got.iter().find(|g| g.id == w.id) {
-            Some(g) if same(&w.now, &g.now, 0.021) || by_design(c, w, &g.now, ext) => {}
+            Some(g) if same(&w.now, &g.now, 0.021) || still(&w.now) == still(&g.now) || by_design(c, w, &g.now, ext) => {}
             Some(g) => o.push(format!("{} «{}» → «{}»", w.id, w.now, g.now)),
             // What goes with something that turned out to be another thing.
             None if ext == "again" => {}
