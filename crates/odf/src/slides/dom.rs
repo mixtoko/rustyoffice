@@ -99,8 +99,9 @@ impl El {
 /// broken file a number with a million digits took a minute.
 const MAX_LOOK: usize = 2000;
 pub fn drop_endless<K>(name: &str, a: &mut Vec<(K, String)>) {
-    // Not the condition of a `style:map`, that may have a list.
-    if (name.starts_with("style:") && name != "style:map" || name.ends_with("-properties")) && a.iter().any(|a| a.1.len() > MAX_LOOK) {
+    // Not the condition of a `style:map`, that may have a list, nor the address of a picture.
+    let is_look = name.starts_with("style:") && !matches!(name, "style:map" | "style:background-image") || name.ends_with("-properties");
+    if is_look && a.iter().any(|a| a.1.len() > MAX_LOOK) {
         a.retain(|a| a.1.len() <= MAX_LOOK);
     }
 }
