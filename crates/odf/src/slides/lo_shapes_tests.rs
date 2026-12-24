@@ -561,3 +561,28 @@ fn a_caption_has_the_line_that_libreoffice_traces() {
     let o = back(slide.replace(&format!("adj3\" fmla=\"val {bend}\""), "adj3\" fmla=\"val 90000\""));
     assert!(o.contains("<draw:custom-shape ") && !o.contains("draw:caption") && o.contains("draw:marker-start=\"Arrow\""), "{o}");
 }
+
+/// A dimension line below its points, and what it says that is not drawn here.
+#[test]
+fn what_a_dimension_line_says_is_kept() {
+    let odg = |more: &str| {
+        let auto = format!(r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000" draw:show-unit="true"{more}/></style:style>"##);
+        odg("", "", &auto, r#"<draw:measure draw:style-name="g" svg:x1="1cm" svg:y1="3cm" svg:x2="5cm" svg:y2="3cm"/>"#)
+    };
+    let of = |more: &str| super::to_pptx(&odg(more)).unwrap().bytes;
+    let slide = |b: &[u8]| part(b, "ppt/slides/slide1.xml");
+    let distance = |b: &[u8]| slide(b).split(" measure=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').nth(4).unwrap().to_string();
+    let said = " draw:placing=\"below\" draw:line-distance=\"1cm\" draw:guide-overhang=\"0.6cm\" draw:start-guide=\"0.8cm\" draw:measure-align=\"inside\" draw:unit=\"pc\"";
+    let mid = of(said);
+    assert_eq!((distance(&mid), distance(&of(" draw:line-distance=\"1cm\""))), ("-28.346".to_string(), "28.346".to_string()));
+    let back = |b: &[u8]| part(&super::from_pptx(b).unwrap().bytes, "content.xml");
+    let o = back(&mid);
+    for t in said.trim().split(" draw:").map(|t| format!(" draw:{}", t.trim_start_matches("draw:"))).chain([" draw:measure-vertical-align=\"automatic\"".into()]) {
+        assert_eq!(o.matches(&t).count(), 1, "{t}: {o}");
+    }
+    // Another look is that of here.
+    let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+    q.set("ppt/slides/slide1.xml", slide(&mid).replace(" measure=\"2 ", " measure=\"3 ").into_bytes());
+    let o = back(&q.write().unwrap());
+    assert!(o.contains("draw:line-distance=\"-1cm\"") && o.contains("draw:decimal-places=\"3\"") && !o.contains("draw:placing") && !o.contains("guide"), "{o}");
+}

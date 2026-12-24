@@ -713,6 +713,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             None if self.ours => 0,
             None => 288_000,
         };
+        let distance = if super::measured::is_below(g) { -distance } else { distance };
         let unit = Some(g("draw:unit").and_then(Unit::read).unwrap_or_default());
         MeasureLook {
             decimals: decimals.unwrap_or(2).min(MeasureLook::MOST_DECIMALS),
@@ -1160,7 +1161,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                         // One that says none is in centimetres, whatever the others say.
                         self.unit.set(Some(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read).unwrap_or_default()));
                     }
-                    f.extras.push(("measure".into(), self.measure_look(&custom).written()));
+                    let look = self.measure_look(&custom).written();
+                    f.extras.extend(super::measured::from_odf(|k| prop(&custom, "style:graphic-properties", k), &look).map(|v| (super::extras::MEASURED.into(), v)));
+                    f.extras.push(("measure".into(), look));
                 } else {
                     with_text(&mut f, e);
                 }
