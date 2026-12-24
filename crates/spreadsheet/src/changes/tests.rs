@@ -513,8 +513,12 @@ fn ambiguous(t: &Track) -> bool {
     places.values().any(|v| {
         let mut said = HashSet::new();
         v.iter().any(|g| g.at.row.gone != 0) && v.iter().any(|g| g.at.col.gone != 0) && v.iter().any(|g| {
-            // Any error is like another one.
-            let value = if matches!(g.was.value, Value::Error(_)) { "error".into() } else { format!("{:?}", g.was.value) };
+            // Any error is like another one, and TRUE like 1.
+            let value = match &g.was.value {
+                Value::Error(_) => "error".into(),
+                Value::Log(b) => format!("{:?}", Value::Num(*b as u8 as f64)),
+                x => format!("{x:?}"),
+            };
             !said.insert((value, g.was.formula.clone()))
         })
     })
