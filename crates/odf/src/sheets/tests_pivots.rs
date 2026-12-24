@@ -325,6 +325,37 @@ fn calculated_fields_are_not_lost_in_silence() {
     assert_eq!(l.visible(&l.sheets[0], 4, 6), "60");
 }
 
+/// OpenDocument finds the fields by the titles of the source: one that has been written again since the
+/// table was made does not leave the file without it.
+#[test]
+fn renamed_titles_through_ods() {
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Region;Sales;Year", "North;10;1", "South;20;2"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:C3").unwrap());
+    d.rows = vec![0];
+    d.values = vec![Data::new(1, Function::Sum)];
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    let mut through = |v: &[(u32, u32, &str)]| {
+        e.write(&mut l, 0, v.iter().map(|x| (x.0, x.1, x.2.to_string())).collect()).unwrap();
+        let ready = spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap();
+        let o = from_xlsx(&ready).unwrap();
+        let back = to_xlsx(&o.bytes).unwrap();
+        (o.warnings, back.warnings, back.bytes)
+    };
+    let (said, then, b) = through(&[(0, 0, "Zone"), (0, 2, "2026")]);
+    assert!(said.is_empty() && then.is_empty(), "{said:?} {then:?}");
+    let l2 = workbook(&b);
+    assert_eq!(Editor::new(b, false).unwrap().read_pivot(&l2, 1, 0).unwrap(), d);
+    // Cells of the table have no look of their own.
+    assert!(l2.styles.style(l2.sheets[1].style(0, 0)).fill.is_none());
+    // Two that change places are not known: it is said.
+    let (said, then, _) = through(&[(0, 0, "Sales"), (0, 1, "Other")]);
+    assert!(said.iter().any(|x| x.contains("ya no son las que eran")) && then.is_empty(), "{said:?} {then:?}");
+}
+
 /// The style of a pivot table is seen by others as the format of its cells, and comes back here as
 /// what it is.
 #[test]

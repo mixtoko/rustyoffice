@@ -8,6 +8,29 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **RustyCalc: a workbook with nested groups of rows could be saved as an ODS that did not open, or opened with everything under them missing.**
+  Since 0.5.0, when two groups started in rows one after the other that were equal, such as empty ones. Now they are written well, and those
+  files, which have all their data inside, are read whole: saving them again mends them.
+- **RustyCalc: an ODS that is damaged and missing something says so, and is not written over**, as with an XLSX. If its contents ended too soon, it was
+  opened as if that was all.
+- **RustyCalc: `SUBTOTAL` gave wrong results with hidden rows.** Its functions 1 to 11 counted the rows hidden by the filter of a table or by an
+  advanced filter, and did not count those hidden by hand, or in a folded group, where there were filter buttons but nothing filtered. And 101 to 111,
+  as `AGGREGATE`, kept their old result after hiding or showing rows by hand. To correct a workbook, open it, recalculate everything (Ctrl+Shift+F9)
+  and save it; if an advanced filter hid the rows, apply it again before.
+- RustyCalc: the rows that an advanced filter hides are still filtered rows after saving, in XLSX and in ODS, and in LibreOffice for ODS.
+- **RustyCalc: `SUMIF` and `AVERAGEIF` with fewer cells to add than to compare were not computed again** when what changed was one of the cells
+  that they add beyond those they are told.
+- **RustyCalc: paste special with an operation put a copied formula in place of what there was**, instead of operating with it; with an array formula, the
+  workbook could not be saved afterwards.
+- **RustyCalc: a pivot table was lost in ODS after changing a title of its source**, and one that no longer fits its source says that it is saved as
+  plain data.
+- **RustyCalc: equal rows or cells of an ODS with the same link kept only the first one**, and the comments of cells under a merged one were lost.
+- RustyCalc: a cell that is emptied no longer keeps its link.
+- RustyCalc: cells cannot be moved over the titles of a table, that would no longer say the names of its columns; and a new column between others
+  does not take the name of one of them.
+- RustyCalc: cells without a format in rows or columns that have one stay so in ODS, a sum of days that falls short of a whole one by the last bits is
+  not the day before, and an error inside an array is not one more formula.
+- RustyCalc: rows grow for what is sorted, filled, moved or pasted from another sheet, as when typing it.
 - RustyDraw and RustyImpress: a picture slanted in LibreOffice is drawn slanted, and is still so when saving.
 - RustyDraw and RustyImpress: a "Line Connector" of LibreOffice is drawn with the bit it has at each end, and the arrowhead of a curve points the way the curve goes.
 - RustyDraw: a dimension line that LibreOffice puts below what it measures is drawn there, and what else it says is kept when saving.

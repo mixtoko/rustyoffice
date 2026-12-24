@@ -450,6 +450,40 @@ fn saving_mends_a_workbook_with_an_attribute_twice() {
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
 }
 
+/// An ODS that versions 0.5.0 to 0.7.0 wrote broken is read whole, and saving it mends it. One
+/// that is missing something says so, and is not written over.
+#[test]
+fn a_broken_ods_is_mended_or_left_alone() {
+    let d = testdir::TempDir::new("mend-ods");
+    let p = d.join("a.ods");
+    std::fs::write(&p, include_bytes!("../../../odf/tests/fixtures/groups.ods")).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert_eq!(b.app.tabs[0].warnings, [odf::sheets::MENDED]);
+    b.app.make(Action::Save);
+    b.wait();
+    assert!(b.app.prompt.is_none(), "{:?}", b.app.tabs[0].note);
+    let saved = std::fs::read(&p).unwrap();
+    testdir::package::check("mended", &saved);
+    assert!(odf::sheets::to_xlsx(&saved).unwrap().warnings.is_empty());
+
+    let p = d.join("b.ods");
+    let mut q = ooxml::Package::from_bytes(saved).unwrap();
+    let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    q.set("content.xml", x.replacen("</table:table-row>", "</table:table-row></table:table-row-group>", 1).into_bytes());
+    let cut = q.write().unwrap();
+    std::fs::write(&p, &cut).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert_eq!(b.app.tabs[0].warnings, [odf::sheets::CUT]);
+    assert!(!b.app.can_edit());
+    b.app.make(Action::Save);
+    b.wait();
+    assert_eq!(std::fs::read(&p).unwrap(), cut);
+}
+
 /// What was said of a format is not known of another one that loses the same.
 #[test]
 fn what_is_lost_is_said_again_in_another_format() {

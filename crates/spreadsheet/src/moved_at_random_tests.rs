@@ -150,7 +150,7 @@ pub(crate) fn book(d: &mut Dice, shape: usize) -> Vec<u8> {
     e.bytes(&l).unwrap_or(b)
 }
 /// Everything there is to see in a workbook. The heights go apart: see `in_place::check`.
-fn seen(l: &Workbook) -> (String, String) {
+pub(crate) fn seen(l: &Workbook) -> (String, String) {
     let (mut s, mut t) = (format!("{:?}\n", l.names), String::new());
     for x in &l.sheets {
         let mut h = Sheet::clone(x);

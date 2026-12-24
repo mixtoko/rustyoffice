@@ -491,3 +491,47 @@ fn the_name_on_its_own_follows_the_table() {
     assert_eq!(l.sheets[0].validations[0].f1, "ROWS(Hoja1!$A$2:$C$4)>E1");
     assert_eq!(e.read_pivot(&l, 1, 0).unwrap().origin, Range::read("A1:C4").unwrap());
 }
+
+/// Moving cells over a header would leave the column with a name that its cell does not say.
+#[test]
+fn cells_are_not_moved_over_the_header_of_a_table() {
+    let b = crate::blank::template("Hoja1").write().unwrap();
+    let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let r = |s: &str| Range::read(s).unwrap();
+    e.write(&mut l, 0, [(0, 0, "Uno"), (0, 1, "Dos"), (1, 0, "1"), (1, 1, "2"), (4, 0, "7")].map(|x| (x.0, x.1, x.2.to_string())).to_vec()).unwrap();
+    e.create_table(&mut l, 0, r("A1:B3"), true, None).unwrap();
+    assert!(e.drag_cells(&mut l, 0, r("A5"), r("A1"), false).is_err());
+    assert!(e.drag_cells(&mut l, 0, r("A5"), r("A1"), true).is_err());
+    // Nor when it only covers a piece of it, blank or not, nor from another sheet.
+    assert!(e.drag_cells(&mut l, 0, r("A5:A6"), r("B1"), false).is_err());
+    assert!(e.drag_cells(&mut l, 0, r("E1:F2"), r("B1"), false).is_err());
+    assert!(e.drag_cells(&mut l, 0, r("A1"), r("D8"), false).is_err());
+    assert!(e.drag_cells(&mut l, 0, r("A1:A3"), r("D8"), false).is_err());
+    e.add_sheet(&mut l, 0).unwrap();
+    e.write(&mut l, 1, vec![(0, 0, "9".into()), (1, 0, "8".into())]).unwrap();
+    for (from, to) in [("A1", "A1"), ("A1:A2", "B1"), ("A2:C3", "B1"), ("D1:D2", "A1")] {
+        let what = Editor::copy(&l, 1, r(from), String::new(), true);
+        assert!(e.paste(&mut l, 0, r(to), &what, false).is_err(), "{from} {to}");
+    }
+    assert_eq!((l.visible(&l.sheets[0], 0, 0), l.visible(&l.sheets[0], 0, 1)), ("Uno".into(), "Dos".into()));
+    // Over its data, and the whole of it, yes.
+    e.drag_cells(&mut l, 0, r("A5"), r("A2"), false).unwrap();
+    e.drag_cells(&mut l, 0, r("A1:B3"), r("B2:C4"), false).unwrap();
+    assert_eq!((l.sheets[0].tables[0].range, l.visible(&l.sheets[0], 2, 1)), (r("B2:C4"), "7".into()));
+}
+
+/// A column that is put in, or typed beside, has a name of its own, and it is a text.
+#[test]
+fn new_columns_do_not_share_a_name() {
+    let (mut l, mut e) = book(&[&["Uno", "Dos"], &["1", "2"]]);
+    let r = |s: &str| Range::read(s).unwrap();
+    e.create_table(&mut l, 0, r("A1:B2"), true, None).unwrap();
+    e.write(&mut l, 0, vec![(1, 2, "3".into())]).unwrap();
+    assert_eq!(l.sheets[0].tables[0].columns, ["Uno", "Dos", "Columna3"]);
+    e.insert(&mut l, 0, Axis2::Columns, 2, 1).unwrap();
+    assert_eq!(l.sheets[0].tables[0].columns, ["Uno", "Dos", "Columna32", "Columna3"]);
+    e.write(&mut l, 0, vec![(0, 4, "12,40 €".into())]).unwrap();
+    assert_eq!(l.sheets[0].tables[0].columns[4], "12,40 €");
+    assert!(matches!(crate::eval::cell_value(&l, &l.sheets[0], 0, 4), Value::Txt(t) if t == "12,40 €"));
+}

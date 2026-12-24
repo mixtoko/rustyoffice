@@ -648,11 +648,14 @@ pub(crate) fn column_names(v: Vec<String>, base: &str) -> Vec<String> {
     // Those there are, and the number each one that is repeated goes for: a table may have as
     // many columns as a sheet.
     let (mut taken, mut next) = (std::collections::HashSet::new(), std::collections::HashMap::new());
+    // The ones that are made up do not take a name that another column has further on.
+    let given: std::collections::HashSet<String> = if v.iter().any(|t| t.trim().is_empty()) { v.iter().map(|t| t.trim().to_lowercase()).collect() } else { Default::default() };
     for (k, t) in v.into_iter().enumerate() {
         let t = t.trim().chars().take(255).collect::<String>();
+        let made_up = t.is_empty();
         let t = if t.is_empty() { format!("{base}{}", k + 1) } else { t };
         let mut n = t.clone();
-        while !taken.insert(n.to_lowercase()) {
+        while made_up && given.contains(&n.to_lowercase()) || !taken.insert(n.to_lowercase()) {
             let i = next.entry(t.to_lowercase()).or_insert(1u32);
             *i += 1;
             n = format!("{t}{i}");
@@ -671,6 +674,7 @@ mod tests {
         let names = |v: &[&str]| column_names(v.iter().map(|s| s.to_string()).collect(), "Col");
         assert_eq!(names(&["a", "A", "a2", "", "a", " b "]), ["a", "A2", "a22", "Col4", "a3", "b"]);
         // As many as a sheet has, all the same: it took minutes.
+        assert_eq!(names(&["", "Col1", "col12"]), ["Col13", "Col1", "col12"]);
         let v = column_names(vec!["x".into(); 16_384], "Col");
         assert_eq!((v[0].as_str(), v[16_383].as_str()), ("x", "x16384"));
     }

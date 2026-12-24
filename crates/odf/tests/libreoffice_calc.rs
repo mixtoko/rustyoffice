@@ -408,3 +408,91 @@ fn chart_areas_and_legend() {
         assert_eq!(g.series().map(|s| s.unlisted).collect::<Vec<_>>(), [true, false], "{way}");
     }
 }
+
+/// SUBTOTAL and AGGREGATE over rows hidden in every way: by a filter, by hand, by a folded group.
+#[test]
+#[ignore]
+fn totals_over_hidden_rows() {
+    use spreadsheet::filter::{Comparison, Condition, Criterion};
+    use spreadsheet::filter_more::Destination;
+    let but = |n: &str| Some(Criterion::Conditions { y: false, list: vec![Condition { op: Comparison::NotEquals, value: n.into() }] });
+    let r = |s: &str| Range::read(s).unwrap();
+    // Rows 2 to 9 have 1, 2, 4… in B, so that each sum says which rows it counted. The filters
+    // leave out row 4 (the 4), and row 6 (the 16) is hidden by hand.
+    type Do = Box<dyn Fn(&mut Editor, &mut Workbook, usize)>;
+    let hand = |e: &mut Editor, l: &mut Workbook, i: usize| e.show_rows(l, i, true, &[(5, 5)], false).unwrap();
+    let list = move |e: &mut Editor, l: &mut Workbook, i: usize| e.filter_values(l, i, Some(r("A1:B9"))).unwrap();
+    let filter = move |e: &mut Editor, l: &mut Workbook, i: usize| e.filter_by(l, i, 0, but("c"), None).unwrap();
+    let table = move |e: &mut Editor, l: &mut Workbook, i: usize| { e.create_table(l, i, r("A1:B9"), true, None).unwrap(); };
+    let in_table = move |e: &mut Editor, l: &mut Workbook, i: usize| e.filter_table(l, i, 0, 0, but("c")).unwrap();
+    let advanced = move |e: &mut Editor, l: &mut Workbook, i: usize| { e.advanced_filter(l, i, r("A1:B9"), Some((i, r("L1:L2"))), Destination::InPlace, false).unwrap(); };
+    let fold = move |e: &mut Editor, l: &mut Workbook, i: usize| { e.group(l, i, true, 5, 6, true).unwrap(); e.group_button(l, i, true, 7).unwrap(); };
+    let ways: Vec<(&str, Do)> = vec![
+        ("hand", Box::new(move |e, l, i| hand(e, l, i))),
+        ("buttons, hand", Box::new(move |e, l, i| { list(e, l, i); hand(e, l, i) })),
+        ("filter", Box::new(move |e, l, i| { list(e, l, i); filter(e, l, i) })),
+        ("filter, hand", Box::new(move |e, l, i| { list(e, l, i); filter(e, l, i); hand(e, l, i) })),
+        ("hand, filter", Box::new(move |e, l, i| { hand(e, l, i); list(e, l, i); filter(e, l, i) })),
+        ("filter, hand below", Box::new(move |e, l, i| { list(e, l, i); filter(e, l, i); e.show_rows(l, i, true, &[(9, 9)], false).unwrap() })),
+        ("table buttons, hand", Box::new(move |e, l, i| { table(e, l, i); hand(e, l, i) })),
+        ("table", Box::new(move |e, l, i| { table(e, l, i); in_table(e, l, i) })),
+        ("table, hand", Box::new(move |e, l, i| { table(e, l, i); in_table(e, l, i); hand(e, l, i) })),
+        ("advanced", Box::new(move |e, l, i| advanced(e, l, i))),
+        ("advanced, hand", Box::new(move |e, l, i| { advanced(e, l, i); hand(e, l, i) })),
+        ("folded", Box::new(move |e, l, i| fold(e, l, i))),
+        ("buttons, folded", Box::new(move |e, l, i| { list(e, l, i); fold(e, l, i) })),
+        ("filter, folded", Box::new(move |e, l, i| { list(e, l, i); filter(e, l, i); fold(e, l, i) })),
+    ];
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = book(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    for i in 0..ways.len() {
+        if i > 0 {
+            e.add_sheet(&mut l, i - 1).unwrap();
+        }
+        let mut v: Vec<(u32, u32, String)> = vec![(0, 0, "Letra".into()), (0, 1, "N".into()), (0, 11, "Letra".into()), (1, 11, "<>c".into())];
+        for (k, t) in ["a", "b", "c", "d", "e", "f", "g", "h", "i"].iter().enumerate() {
+            v.push((k as u32 + 1, 0, t.to_string()));
+            v.push((k as u32 + 1, 1, (1 << k).to_string()));
+            v.push((k as u32 + 1, 3, if k == 6 { "=1/0".into() } else if k == 7 { "=SUBTOTALES(9;D2:D4)".into() } else { (1 << k).to_string() }));
+        }
+        for k in 1..=11 {
+            v.push((20 + k, 0, format!("=SUBTOTALES({k};B2:B10)")));
+            v.push((20 + k, 1, format!("=SUBTOTALES({};B2:B10)", k + 100)));
+        }
+        for o in 0..8 {
+            v.push((21 + o, 2, format!("=AGREGAR(9;{o};B2:B10)")));
+            v.push((21 + o, 3, format!("=AGREGAR(9;{o};D2:D10)")));
+            v.push((21 + o, 4, format!("=AGREGAR(14;{o};B2:B10;5)")));
+        }
+        e.write(&mut l, i, v).unwrap();
+        ways[i].1(&mut e, &mut l, i);
+    }
+    let x = e.bytes(&l).unwrap();
+    let seen = |l: &Workbook, i: usize| (0..5).map(|c| (21..32).map(|f| l.visible(&l.sheets[i], f, c)).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let again = |b: Vec<u8>| { let mut l = book(&b); Editor::new(b, false).unwrap().recalculate_all(&mut l).unwrap(); l };
+    let ods = odf::sheets::from_xlsx(&x).unwrap().bytes;
+    let mut all = vec![("ours", l), ("xlsx again", again(x.clone())), ("ods again", again(odf::sheets::to_xlsx(&ods).unwrap().bytes))];
+    let lo = Lo::new("totals");
+    std::fs::create_dir_all(lo.0.join("profile/user")).unwrap();
+    // What it computes, not what the file says.
+    let always = ["OOXMLRecalcMode", "ODFRecalcMode"].map(|n| format!("<item oor:path=\"/org.openoffice.Office.Calc/Formula/Load\"><prop oor:name=\"{n}\" oor:op=\"fuse\"><value>0</value></prop></item>")).concat();
+    std::fs::write(lo.0.join("profile/user/registrymodifications.xcu"), format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">{always}</oor:items>")).unwrap();
+    all.extend(lo.trips(&x));
+    // What SUM counts, with 9 and with 109, as Excel says it: every row hidden under a filter that is
+    // on is of the filter, and with only its buttons it is hidden by hand.
+    let sums = [(511, 495), (511, 495), (507, 507), (491, 491), (507, 507), (251, 251), (511, 495), (507, 507), (491, 491), (507, 507), (491, 491), (511, 463), (511, 463), (459, 459)];
+    for (i, (way, _)) in ways.iter().enumerate() {
+        let own = seen(&all[0].1, i);
+        assert_eq!((own[0][8].as_str(), own[1][8].as_str()), (&*sums[i].0.to_string(), &*sums[i].1.to_string()), "{way}");
+        for (what, l) in &all {
+            // From XLSX, LibreOffice does not read the filters of the tables nor the advanced one, and
+            // takes what is hidden by hand under the buttons of a filter for filtered.
+            if what.starts_with("our xlsx") && (way.starts_with("table") || way.starts_with("advanced") || way.starts_with("buttons")) {
+                assert_eq!((&seen(l, i)[1], &seen(l, i)[2]), (&own[1], &own[2]), "{way}, {what}");
+            } else {
+                assert_eq!(seen(l, i), own, "{way}, {what}");
+            }
+        }
+    }
+}

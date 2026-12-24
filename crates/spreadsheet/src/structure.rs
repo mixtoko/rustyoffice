@@ -1480,6 +1480,10 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            // Without its titles the list of a filter begins in another row.
+            if rows && n < 0 && h.has_filtered(0, MAX_ROWS - 1) {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }
@@ -1548,6 +1552,9 @@ impl Editor {
         }
         self.structure_unlocked(l)?;
         self.is_valid_name(l, Some(i), n)?;
+        // Those that already looked for a sheet with that name find it.
+        let small = n.to_lowercase();
+        let waiting: Vec<Pos> = l.sheets.iter().enumerate().flat_map(|(j, h)| h.formulas.iter().filter(|x| h.formula(x.0, x.1 as u32).is_some_and(|t| t.contains('!') && t.to_lowercase().contains(&small))).map(move |x| (j, x.0, x.1 as u32))).collect();
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.operate(l, i, &Op::Rename(n.into()))?;
             s.sheet_xml(|v, _| {
@@ -1555,7 +1562,17 @@ impl Editor {
                     e.set_attr("name", n);
                 }
             })?;
-            s.reread(l)
+            s.reread(l)?;
+            if !waiting.is_empty() {
+                s.forget_graph();
+                let g = s.take_graph(l);
+                let mut what = g.affected(l, &waiting);
+                what.extend(waiting);
+                what.light_sort();
+                what.dedup();
+                s.recompute(l, &what, &mut vec![]);
+            }
+            Ok(())
         })
     }
     /// Changes the workbook's list of sheets.

@@ -285,6 +285,8 @@ pub enum Axis2 {
     Columns,
 }
 
+const HEADER: &str = "Es la cabecera de una tabla: escribe un nombre de columna";
+
 impl Editor {
     pub fn new(bytes: Vec<u8>, is_csv: bool) -> Result<Editor, Error> {
         if is_csv {
@@ -845,7 +847,7 @@ impl Editor {
                     return Err("Las tablas dinámicas no se pueden cambiar aquí".into());
                 }
                 if !self.moving && !self.renaming && h.tables.iter().any(|t| t.header && f == t.range.f0 && t.range.contains(f, c)) {
-                    return Err("Es la cabecera de una tabla: escribe un nombre de columna".into());
+                    return Err(HEADER.into());
                 }
             }
         }
@@ -969,7 +971,19 @@ impl Editor {
     pub fn delete(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
         let h = &l.sheets[i];
         let v: Vec<_> = h.in_range(r).filter(|(f, c)| (c.kind != Kind::Blank || c.formula) && !h.filtered(*f)).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), None)).collect();
-        self.change(l, i, v, r)
+        self.empty(l, i, v, r, &[r])
+    }
+    /// Empties those cells. A link is of the text there was, and goes with it.
+    pub(crate) fn empty(&mut self, l: &mut Workbook, i: usize, v: Vec<crate::cells::Change>, focus: Range, of: &[Range]) -> R<()> {
+        // What a filter hides stays.
+        let of: Vec<Range> = of.iter().copied().filter(|r| self.links_change(l, i, *r, false) && !l.sheets[i].has_filtered(r.f0, r.f1)).collect();
+        if of.is_empty() {
+            return self.change(l, i, v, focus);
+        }
+        self.whole(l, (i, focus), |s, l| {
+            s.unrecorded(|s| s.change(l, i, v, focus))?;
+            s.put_links(l, i, &of, vec![])
+        })
     }
     pub(crate) fn content(l: &Workbook, i: usize, f: u32, c: u32) -> Content {
         let h = &l.sheets[i];
@@ -1150,6 +1164,10 @@ impl Editor {
         if what.sheet == i && h.tables.iter().any(|t| !crate::areas::inside(t.range, o) && (crate::areas::intersect(t.range, o).is_some_and(|x| x.f0 == t.range.f0) || crate::areas::inside(t.range, dest))) {
             return Err("Rompería una tabla: esta operación no se puede hacer aquí".into());
         }
+        // What arrives would not be the name of its column.
+        if what.sheet == i && h.tables.iter().any(|t| t.header && !crate::areas::inside(t.range, o) && crate::areas::intersect(Range { f1: t.range.f0, ..t.range }, dest).is_some()) {
+            return Err(HEADER.into());
+        }
         let away = what.sheet != i;
         let from = &l.sheets[what.sheet];
         if away && from.tables.iter().any(|t| crate::areas::intersect(t.range, o).is_some_and(|x| x.f0 == t.range.f0)) {
@@ -1195,6 +1213,7 @@ impl Editor {
         if !used && !linked && !merges && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && (l.changes.is_none() || self.untracked) {
             let photos = self.change_unrecorded(l, all)?;
             self.record_cells(photos, (i, dest));
+            self.heights(l, i, (dest.f0..=dest.f1.min(dest.f0.saturating_add(5000))).collect());
             return Ok(dest);
         }
         self.whole(l, (i, dest), |s, l| {
@@ -1218,6 +1237,7 @@ impl Editor {
             })?;
             if used { s.carry(l, what.sheet, &op, dest) } else { Ok(()) }
         })?;
+        self.heights(l, i, (dest.f0..=dest.f1.min(dest.f0.saturating_add(5000))).collect());
         Ok(dest)
     }
     /// Merged cells that arrive with what is pasted: they replace the ones there were.
@@ -1533,12 +1553,16 @@ impl Editor {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatRows)?;
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
+            let hides = t == 0. || (f0..=f1).any(|f| h.height.size(f) == 0.);
             h.height.set(f0, f1, t);
             for f in f0..=f1 {
                 s.k[i].rows.entry(f).or_default().0 = Some((t, true));
                 if let Err(k) = h.fixed_heights.binary_search(&f) {
                     h.fixed_heights.insert(k, f);
                 }
+            }
+            if hides {
+                s.count_shown(l);
             }
             Ok(())
         })

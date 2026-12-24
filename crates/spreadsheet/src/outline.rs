@@ -258,6 +258,9 @@ impl Editor {
                 }
             }
             s.mark(i, rows, a.saturating_sub(1), b + 1);
+            if rows {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }
@@ -307,6 +310,9 @@ impl Editor {
                 }
             }
             s.mark(i, rows, g.0, r.unwrap_or(g.1).max(g.1));
+            if rows {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }
@@ -334,6 +340,9 @@ impl Editor {
                 s.show(l, i, rows, x, y - 1, m < n);
             }
             s.mark(i, rows, a.saturating_sub(1), b + 1);
+            if rows {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }
@@ -354,6 +363,9 @@ impl Editor {
             *n = Levels::default();
             p.clear();
             s.mark(i, rows, a.saturating_sub(1), b + 1);
+            if rows {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }

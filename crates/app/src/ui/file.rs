@@ -291,7 +291,7 @@ impl App {
     }
     /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
     fn damaged(&mut self) -> bool {
-        let excel = |p: &Path| p.extension().is_some_and(|e| ["xlsx", "xlsm", "xltx", "xltm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        let excel = |p: &Path| p.extension().is_some_and(|e| ["xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "fods"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         if self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Sheet(_)) && !p.is_loading && !p.modify.locked && excel(&p.path) && p.warnings.iter().any(|a| a == ::spreadsheet::DAMAGED)) {
             return true;
         }
@@ -818,7 +818,7 @@ impl App {
                 if p.editor.is_some() {
                     return true;
                 }
-                if v.workbook.sheets.iter().any(|h| h.truncated) || v.workbook.warnings.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
+                if p.warnings.iter().any(|a| a == odf::sheets::CUT) || v.workbook.sheets.iter().any(|h| h.truncated) || v.workbook.warnings.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
                     p.note = Some("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
                     return false;
                 }

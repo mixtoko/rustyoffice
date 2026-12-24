@@ -192,7 +192,11 @@ impl Editor {
             })
         };
         self.moving = false;
-        r
+        r?;
+        // Taller letters may have come to them.
+        let rows = touched.f0..touched.f1.saturating_add(1).min(l.sheets[i].used.0).min(touched.f0.saturating_add(5000));
+        self.heights(l, i, rows.collect());
+        Ok(())
     }
     /// Whatever would be cut in two is refused with its reason.
     fn can_shift(&mut self, h: &Sheet, zone: Range, r: Range, op: &Op, rows: bool) -> R<()> {
@@ -410,7 +414,7 @@ impl Editor {
         let Some(focus) = bounds(&v) else { return Ok(()) };
         let h = &l.sheets[i];
         let x = v.iter().flat_map(|r| h.in_range(*r)).filter(|(f, c)| (c.kind != Kind::Blank || c.formula) && !h.filtered(*f)).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), None)).collect();
-        self.change(l, i, x, focus)
+        self.empty(l, i, x, focus, &v)
     }
     /// Copies several ranges that share their columns, or their rows, as a single block.
     pub fn copy_many(l: &Workbook, i: usize, v: &[Range], text: String) -> R<Clipboard> {
@@ -616,6 +620,9 @@ impl Editor {
         drop(h);
         self.whole(l, (i, focus), |s, l| {
             spans.iter().for_each(|x| s.show(l, i, rows, x.0, x.1, show));
+            if rows {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }

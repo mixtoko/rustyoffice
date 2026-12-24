@@ -231,4 +231,80 @@ mod tests {
         assert_eq!(c.matches("<table:table-row-group").count(), 1);
         assert_eq!(workbook(&to_xlsx(&from_xlsx(&x).unwrap().bytes).unwrap().bytes).sheets[0].outline, e);
     }
+
+    /// Rows that are equal and each open a group. Versions 0.5.0 to 0.7.0 joined them as if they
+    /// were nothing else, and the file was broken: the files here are theirs.
+    #[test]
+    fn groups_that_start_in_equal_rows() {
+        let levels = |b: &[u8], i: usize| (0..9).map(|f| workbook(b).sheets[i].outline.rows.level(f)).collect::<Vec<_>>();
+        let nine = |b: &[u8], i: usize| { let l = workbook(b); l.visible(&l.sheets[i], 8, 0) };
+        let quiet = to_xlsx(include_bytes!("../../tests/fixtures/groups_quiet.ods")).unwrap();
+        assert_eq!((levels(&quiet.bytes, 0), nine(&quiet.bytes, 0)), (vec![0, 0, 0, 0, 1, 2, 1, 0, 0], "9".into()));
+        let b = to_xlsx(include_bytes!("../../tests/fixtures/groups.ods")).unwrap();
+        assert_eq!((&quiet.warnings, &b.warnings), (&vec![super::super::MENDED.to_string()], &vec![super::super::MENDED.to_string()]));
+        assert_eq!((levels(&b.bytes, 0), nine(&b.bytes, 0)), (vec![0, 0, 0, 0, 1, 2, 1, 0, 0], "9".into()));
+        assert_eq!((levels(&b.bytes, 1), nine(&b.bytes, 1)), (vec![0, 0, 1, 2, 3, 3, 1, 2, 0], "9".into()));
+        // Written now, it is whole.
+        let again = to_xlsx(&from_xlsx(&b.bytes).unwrap().bytes).unwrap();
+        assert!(again.warnings.is_empty(), "{:?}", again.warnings);
+        assert_eq!((levels(&again.bytes, 1), nine(&again.bytes, 1)), (levels(&b.bytes, 1), "9".into()));
+    }
+
+    /// What is closed too soon says that something is missing.
+    #[test]
+    fn a_table_closed_too_soon_is_not_whole() {
+        let row = |n: u32| format!("<table:table-row><table:table-cell office:value-type=\"float\" office:value=\"{n}\"/></table:table-row>");
+        let read = |body: &str| to_xlsx(&ods("", body, "", ""));
+        let table = |n: &str, x: &str| format!("<table:table table:name=\"{n}\">{x}</table:table>");
+        assert!(read(&table("H", &row(1))).unwrap().warnings.is_empty());
+        for body in [table("H", &format!("{}</table:table-row-group>{}", row(1), row(9))), format!("{}{}", table("H", &format!("{}</table:table-row-group>{}", row(1), row(9))), table("I", &row(2)))] {
+            assert_eq!(read(&body).unwrap().warnings, [super::super::CUT], "{body}");
+        }
+        assert!(read(&format!("<table:table table:name=\"H\">{}", row(1))).is_err());
+    }
+
+    /// Whatever the groups, over equal rows or not, with titles that repeat among them, the XML
+    /// that is written closes what it opens.
+    #[test]
+    fn any_groups_are_well_written() {
+        let mut dice = 7u64;
+        let mut roll = |n: u64| { dice = dice.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407); (dice >> 33) % n };
+        for case in 0..400 {
+            let (mut rows, mut cols, mut levels) = (String::new(), String::new(), vec![]);
+            for i in 1..=12 {
+                let (a, b) = (roll(5) * roll(2), roll(5) * roll(2));
+                levels.push((a as u8, b as u8));
+                let mut at = String::new();
+                if a > 0 { at.push_str(&format!(" outlineLevel=\"{a}\"")) }
+                if roll(4) == 0 { at.push_str(" hidden=\"1\"") }
+                rows.push_str(&match roll(3) { 0 => format!("<row r=\"{i}\"{at}><c r=\"A{i}\"><v>5</v></c></row>"), _ => format!("<row r=\"{i}\"{at}/>") });
+                cols.push_str(&format!("<col min=\"{i}\" max=\"{i}\" width=\"9\" customWidth=\"1\"{}/>", if b > 0 { format!(" outlineLevel=\"{b}\"") } else { String::new() }));
+            }
+            rows.push_str("<row r=\"13\"><c r=\"M13\"><v>13</v></c></row>");
+            let (a, b) = (1 + roll(8), 1 + roll(8));
+            let (c, d) = (1 + roll(8) as u32, 1 + roll(8) as u32);
+            let titles = match roll(3) { 0 => String::new(), _ => format!("<definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">H!${}:${},H!${a}:${}</definedName></definedNames>", spreadsheet::letters(c), spreadsheet::letters(c + d % 3), a + b % 3) };
+            let x = super::super::tests::xlsx_with(&format!("<cols>{cols}</cols><sheetData>{rows}</sheetData>"), &titles);
+            let o = from_xlsx(&x).unwrap().bytes;
+            let content = part(&o, "content.xml");
+            // Each thing that is opened is what is closed.
+            let mut open: Vec<&str> = vec![];
+            for t in content.split('<').skip(1).filter(|t| !t.starts_with('?')) {
+                let t = &t[..t.find('>').unwrap()];
+                let name = t.trim_start_matches('/').split([' ', '/']).next().unwrap();
+                match t.strip_prefix('/') {
+                    Some(_) => assert_eq!(open.pop(), Some(name), "{case}: {content}"),
+                    None if !t.ends_with('/') => open.push(name),
+                    None => {}
+                }
+            }
+            assert!(open.is_empty(), "{case}");
+            let back = to_xlsx(&o).unwrap();
+            assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+            let l = workbook(&back.bytes);
+            let e = &l.sheets[0].outline;
+            assert_eq!((0..12).map(|i| (e.rows.level(i), e.columns.level(i))).collect::<Vec<_>>(), levels, "{case}: {content}");
+            assert_eq!(l.visible(&l.sheets[0], 12, 12), "13", "{case}");
+        }
+    }
 }

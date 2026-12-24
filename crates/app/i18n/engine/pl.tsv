@@ -1211,3 +1211,6 @@ Los saltos de página, de columna o de sección insertados o eliminados con el c
 Los cambios registrados dentro de un campo se guardan ya aceptados.	Zmiany zarejestrowane wewnątrz pola są zapisywane jako już zaakceptowane.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Kolumny wstawione lub usunięte przy śledzeniu zmian są zapisywane w ODT bez oznaczenia.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Kolumny wstawione lub usunięte przy śledzeniu zmian są zapisywane w RTF bez oznaczenia.
+El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Plik jest uszkodzony i brakuje w nim części zawartości: wyświetlane jest tylko to, co udało się odczytać.
+Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Kolumny źródła tabeli przestawnej nie są już takie same: w ODS zostanie zapisana jako zwykłe dane.
+Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Ta tabela przestawna nie zgadza się z tytułami swojego źródła: nie można jej tutaj odtworzyć
