@@ -63,7 +63,31 @@ mod tests_cells;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {
-    read_ods::convert(odf)
+    read_ods::convert(odf, false)
+}
+/// The same to be read once and in memory: big sheets go without compressing. `packed_sheets` gives
+/// what `to_xlsx` does.
+pub fn to_xlsx_to_read(odf: &[u8]) -> ConvResult {
+    read_ods::convert(odf, true)
+}
+/// Compresses the sheets that `to_xlsx_to_read` left as they were. `None` if there are none.
+pub fn packed_sheets(xlsx: &[u8]) -> Option<Vec<u8>> {
+    let mut a = ooxml::archive(xlsx).ok()?;
+    let loose = |e: &zip::read::ZipFile<'_, _>| e.compression() == zip::CompressionMethod::Stored && e.name().is_ok_and(|n| n.starts_with("xl/worksheets/sheet"));
+    if !(0..a.len()).any(|i| a.by_index_raw(i).is_ok_and(|e| loose(&e))) {
+        return None;
+    }
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::with_capacity(xlsx.len() / 3)));
+    for i in 0..a.len() {
+        let mut e = a.by_index_raw(i).ok()?;
+        if loose(&e) {
+            z.start_file(e.name().ok()?.to_string(), read_ods::fast()).ok()?;
+            std::io::copy(&mut e, &mut z).ok()?;
+        } else {
+            z.raw_copy_file(e).ok()?;
+        }
+    }
+    Some(z.finish().ok()?.into_inner())
 }
 
 /// XLSX to ODS, in memory.

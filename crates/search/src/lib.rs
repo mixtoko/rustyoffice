@@ -643,9 +643,14 @@ impl Pattern {
         if !self.o.regex && !in_pieces(t, self.o) {
             // Without copying the text: this runs on every cell of a sheet at each key.
             let (a, m) = (&self.literal, self.o);
-            let (mut before, mut from) = (None, 0);
-            for (i, c) in t.char_indices() {
-                if i >= from && fold(c, m) == a[0] {
+            // What may become the first letter: itself, its capital, or something that is not ASCII.
+            let lower = if a[0].is_ascii() { a[0] as u8 } else { u8::MAX };
+            let upper = lower.to_ascii_uppercase();
+            let mut i = 0;
+            while let Some(n) = t.as_bytes()[i..].iter().position(|x| *x == lower || *x == upper || *x >= 0xc0) {
+                i += n;
+                let Some(c) = t[i..].chars().next() else { break };
+                if fold(c, m) == a[0] {
                     let mut end = i;
                     let mut k = 0;
                     for (j, d) in t[i..].char_indices() {
@@ -655,16 +660,17 @@ impl Pattern {
                         k += 1;
                         end = i + j + d.len_utf8();
                     }
-                    let loose = !self.o.word || (!before.is_some_and(is_word_char) && !t[end..].chars().next().is_some_and(is_word_char));
+                    let loose = !self.o.word || (!t[..i].chars().next_back().is_some_and(is_word_char) && !t[end..].chars().next().is_some_and(is_word_char));
                     if k == a.len() && loose {
                         r.push(vec![Some(i), Some(end)]);
                         if r.len() >= max {
                             break;
                         }
-                        from = end;
+                        i = end;
+                        continue;
                     }
                 }
-                before = Some(c);
+                i += c.len_utf8();
             }
             return r;
         }

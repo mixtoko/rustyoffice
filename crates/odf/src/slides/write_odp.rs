@@ -1324,8 +1324,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 // The length goes in fields: LibreOffice shows nothing without them.
                 _ if length.is_some() => {
                     let m = length.unwrap_or_default();
-                    let v = ctx.p.scale.of(&m).value(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32);
-                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v:.*}</text:measure>{}<text:measure text:kind=\"unit\">{unit}</text:measure></text:p>", m.decimals as usize, if m.show_unit { "<text:s/>" } else { "" }, unit = ctx.p.scale.of(&m).unit.name());
+                    let v = ctx.p.scale.figures(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32, &m);
+                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v}</text:measure>{}<text:measure text:kind=\"unit\">{unit}</text:measure></text:p>", if m.show_unit { "<text:s/>" } else { "" }, unit = ctx.p.scale.of(&m).unit.name());
                 }
                 _ => o.push_str("<text:p/>"),
             }

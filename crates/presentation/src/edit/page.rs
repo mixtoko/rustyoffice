@@ -373,11 +373,11 @@ mod tests {
         let x = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
         assert!(x.contains("name=\"Cota\"") && x.contains("measure=\"1\" layer=\"measurelines\""), "{x}");
         let p = e.page(0, &mut render::Fonts::default()).unwrap();
-        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if &*shape.text == "4,00 cm")));
+        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if &*shape.text == "4 cm")));
         // Moving an end changes the length.
         e.set_ends(0, id, (100., 100.), (100., 100. + 72. / 2.54 * 2.5), [None, None]).unwrap();
         let p = e.page(0, &mut render::Fonts::default()).unwrap();
-        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, rotation, .. } if &*shape.text == "2,50 cm" && (rotation - 90.).abs() < 0.1)));
+        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, rotation, .. } if &*shape.text == "2,5 cm" && (rotation - 90.).abs() < 0.1)));
         assert!(e.undo(false) && e.undo(false));
         assert!(!e.undo(false), "one step to insert it");
     }

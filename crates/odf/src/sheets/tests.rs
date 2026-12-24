@@ -1402,3 +1402,31 @@ fn a_picture_of_several_sheets_is_one_file() {
     let l = workbook(&to_xlsx(&o).unwrap().bytes);
     assert!(l.sheets.len() == 3 && l.sheets.iter().all(|h| matches!(&h.objects[0].content, spreadsheet::Content::Image(b) if b.as_slice() == PNG)));
 }
+
+/// A big sheet that is only going to be read comes without compressing, and compressed afterwards it has
+/// the same parts; a small one, or one with rows that repeat, comes compressed.
+#[test]
+fn big_sheets_to_read_are_not_compressed() {
+    let row = |i: u32| format!("<table:table-row><table:table-cell office:value-type=\"float\" office:value=\"{i}\"/><table:table-cell office:value-type=\"string\"><text:p>ñandú {}</text:p></table:table-cell></table:table-row>", i % 700);
+    let sheet = |name: &str, n: u32, more: &str| format!("<table:table table:name=\"{name}\">{}{more}</table:table>", (0..n).map(row).collect::<String>());
+    let many = "<table:table-row table:number-rows-repeated=\"5000\"><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row>";
+    let b = ods("", &[sheet("A", 40_000, ""), sheet("B", 3, ""), sheet("C", 40_000, many)].concat(), "", "");
+    let (usual, loose) = (to_xlsx(&b).unwrap().bytes, super::to_xlsx_to_read(&b).unwrap().bytes);
+    let mut a = ooxml::archive(&loose).unwrap();
+    let kinds: Vec<_> = (1..=3).map(|k| a.by_name(&format!("xl/worksheets/sheet{k}.xml")).unwrap().compression() == zip::CompressionMethod::Stored).collect();
+    assert_eq!(kinds, [true, false, false]);
+    // The same parts, in the same order and in as few bytes: how they were given to the compressor changes some.
+    let packed = super::packed_sheets(&loose).unwrap();
+    let parts = |b: &[u8]| {
+        let mut a = ooxml::archive(b).unwrap();
+        (0..a.len()).map(|i| {
+            let mut e = a.by_index(i).unwrap();
+            let mut v = vec![];
+            std::io::Read::read_to_end(&mut e, &mut v).unwrap();
+            (e.name().unwrap().to_string(), e.compression(), v)
+        }).collect::<Vec<_>>()
+    };
+    assert!(parts(&packed) == parts(&usual));
+    assert!(packed.len().abs_diff(usual.len()) < usual.len() / 50 && loose.len() > 2 * usual.len());
+    assert!(super::packed_sheets(&usual).is_none());
+}

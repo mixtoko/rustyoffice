@@ -471,27 +471,23 @@ impl App {
         }
         let v = self.sheet_view()?;
         // Text now; the HTML table when another program asks for it.
+        use ::spreadsheet::clip_table::Table;
         let (l, h) = (&v.workbook, v.sheet()?);
-        let table = || {
-            let t = ::spreadsheet::clip_table::Table::copy(l, &h, r);
-            let s = t.tsv();
-            (t, s)
-        };
-        let cells = || Editor::copy(l, sheet, r, String::new(), cut);
-        // With many rows, what goes to other programs and what stays here are made at once.
+        // Of many rows only the text is made now: the cells of the clipboard and the table are taken from the
+        // workbook as it is, which is kept.
         let many = r.f1.min(h.used.0).saturating_sub(r.f0) > 5_000;
-        let ((t, s), mut c) = if many {
-            std::thread::scope(|x| {
-                let other = std::thread::Builder::new().spawn_scoped(x, cells);
-                let t = table();
-                (t, other.ok().and_then(|o| o.join().ok()).unwrap_or_else(cells))
-            })
+        let s;
+        let (c, t): (_, Arc<dyn crate::clip::Render>) = if many {
+            let l = Arc::new(l.clone());
+            s = Table::text_of(&l, &h, r);
+            (Editor::copy_later(&l, sheet, r, s.clone(), cut), Arc::new(super::clip_io::CellsLater(l, sheet, r)))
         } else {
-            (table(), cells())
+            let t = Table::copy(l, &h, r);
+            s = t.tsv();
+            (Editor::copy(l, sheet, r, s.clone(), cut), Arc::new(super::clip_io::Cells(t)))
         };
-        c.text = s.clone();
         self.internal = Some((self.tabs[self.current].id, c, sheet));
-        self.offer(super::clip_io::Cells(t));
+        self.outgoing = Some(t);
         self.mark();
         // An empty cell can be copied too, to paste its format.
         Some(WindowCommand::Copy(if s.is_empty() { " ".into() } else { s }))
@@ -948,7 +944,6 @@ impl App {
         if !r.contains(f.unwrap_or(r.f0), c.unwrap_or(r.c0)) || f.is_none() && r.f1 - r.f0 < MAX_ROWS - 1 || c.is_none() && r.c1 - r.c0 < MAX_COLS - 1 {
             vh.press(sx, y, false);
         }
-        let filtered = vh.sheet().is_some_and(|h| h.filter.is_some());
         let frozen = vh.sheet().is_some_and(|h| h.frozen != (0, 0));
         v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), op("Borrar contenido", "Supr", Action::Backspace), op("Formato de celdas…", "Ctrl+1", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format))), op("Quitar formato", "", Action::ClearFormat)]);
         self.cell_options(&mut v);
@@ -968,6 +963,7 @@ impl App {
         } else {
             v.extend([super::calc_cells::entry("Insertar celdas…", "Ctrl+Mayús++", CellsOp::Insert), super::calc_cells::entry("Eliminar celdas…", "Ctrl+Mayús+-", CellsOp::Delete), rule()]);
         }
+        let filtered = self.filtered_here();
         v.extend([
             op("Ordenar de menor a mayor", "", Action::Sort(false)),
             op("Ordenar de mayor a menor", "", Action::Sort(true)),

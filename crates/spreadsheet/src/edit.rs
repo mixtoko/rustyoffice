@@ -111,6 +111,12 @@ pub(crate) struct Step {
     pub(crate) weight: usize,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Times all the formats, or one of them, were written.
+    pub(crate) static STYLES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub struct Editor {
     pub(crate) package: Package,
     pub(crate) csv: Option<csv::Origin>,
@@ -199,7 +205,10 @@ pub struct Clipboard {
     /// What was copied, to highlight it.
     pub mark: Range,
     /// Position, style, content and the result if it is a formula.
-    pub(crate) cells: Vec<(u32, u32, u16, Content, Value)>,
+    pub(crate) cells: Vec<CopiedCell>,
+    /// The workbook as it was, and what was copied of it, when there are too many cells to keep them twice:
+    /// `cells` is empty and `all_cells` gives them.
+    pub(crate) later: Option<(Arc<Workbook>, usize, Range)>,
     /// Merged cells, counted from the corner of the range.
     pub(crate) merged: Vec<Range>,
     /// Notes, counted from the corner, and validations with the cell their formulas are seen from.
@@ -215,6 +224,7 @@ pub struct Clipboard {
     /// The styles of the rows and columns, which are seen where there is no cell.
     pub(crate) under: Under,
 }
+pub(crate) type CopiedCell = (u32, u32, u16, Content, Value);
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Under {
     rows: Vec<(u32, u16)>,
@@ -231,6 +241,13 @@ impl Under {
     }
 }
 impl Clipboard {
+    /// Its cells, wherever they are.
+    pub(crate) fn all_cells(&self) -> std::borrow::Cow<'_, [CopiedCell]> {
+        match &self.later {
+            Some((l, i, r)) => Editor::cells_of(l, *i, *r, self.cut).into(),
+            None => self.cells.as_slice().into(),
+        }
+    }
     /// The style of a place of the block without a cell.
     pub(crate) fn style_under(&self, k: (u32, u32)) -> u16 {
         self.under.style(self.source(k))
@@ -948,19 +965,27 @@ impl Editor {
     // ---------- Copy, paste and fill ----------
 
     pub fn copy(l: &Workbook, i: usize, r: Range, text: String, cut: bool) -> Clipboard {
+        Clipboard { cells: Self::cells_of(l, i, r, cut), ..Self::copy_but_cells(l, i, r, text, cut) }
+    }
+    /// The same, taking the cells from `l`, which stays as it is, only when they are pasted.
+    pub fn copy_later(l: &Arc<Workbook>, i: usize, r: Range, text: String, cut: bool) -> Clipboard {
+        Clipboard { later: Some((l.clone(), i, r)), ..Self::copy_but_cells(l, i, r, text, cut) }
+    }
+    fn cells_of(l: &Workbook, i: usize, r: Range, cut: bool) -> Vec<CopiedCell> {
+        let h = &l.sheets[i];
+        let cell = |f: u32, k: u32, c: &Cell| (k, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, h, f, c.col as u32));
+        if !cut && h.has_filtered(r.f0, r.f1) {
+            // Only what is visible, together.
+            let view: HashMap<u32, u32> = (r.f0..=r.f1.min(h.used.0)).filter(|f| !h.filtered(*f)).zip(0..).collect();
+            return h.in_range(r).filter_map(|(f, c)| Some((f, *view.get(&f)?, c))).take(MAX_CELLS as usize).map(|(f, k, c)| cell(f, k, c)).collect();
+        }
+        h.in_range(r).take(MAX_CELLS as usize).map(|(f, c)| cell(f, f - r.f0, c)).collect()
+    }
+    fn copy_but_cells(l: &Workbook, i: usize, r: Range, text: String, cut: bool) -> Clipboard {
         let h = &l.sheets[i];
         if !cut && h.has_filtered(r.f0, r.f1) {
             // Only what is visible, together.
             let view: HashMap<u32, u32> = (r.f0..=r.f1.min(h.used.0)).filter(|f| !h.filtered(*f)).zip(0..).collect();
-            let cells = h
-                .in_range(r)
-                .filter_map(|(f, c)| Some((f, *view.get(&f)?, c)))
-                .take(MAX_CELLS as usize)
-                .map(|(f, k, c)| {
-                    let x = Self::copied(l, i, r, f, c.col as u32);
-                    (k, c.col as u32 - r.c0, c.style, x, crate::eval::cell_value(l, h, f, c.col as u32))
-                })
-                .collect();
             let n = (view.len() as u32).max(1);
             // The rows together that are seen, and where they get to.
             let mut runs: Vec<(u32, u32, u32)> = vec![];
@@ -982,9 +1007,8 @@ impl Editor {
                 let (x, y) = (some.first()?, some.last()?);
                 Some((x.2 + a.max(x.0) - x.0, y.2 + b.min(y.1) - y.0))
             });
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], links, notes, rules: vec![], carries, apart, under: Under::of(h, r.f0, r.f1) };
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells: vec![], later: None, merged: vec![], links, notes, rules: vec![], carries, apart, under: Under::of(h, r.f0, r.f1) };
         }
-        let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
         let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0.0, x.0.1)).map(|(p, t)| (p.0 - r.f0, p.1 - r.c0, t.clone())).collect();
         let mut rules = vec![];
@@ -992,7 +1016,7 @@ impl Editor {
             let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
             rules.extend(v.ranges.iter().filter_map(|g| crate::areas::intersect(*g, r)).map(|g| (g, corner, v.clone())));
         }
-        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, links: crate::links::copied(h, r), notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None, under: Under::of(h, r.f0, r.f1) }
+        Clipboard { text, cut, sheet: i, range: r, mark: r, cells: vec![], later: None, merged, links: crate::links::copied(h, r), notes, rules, carries: crate::carried_rules::CellRules::of(h, r), apart: None, under: Under::of(h, r.f0, r.f1) }
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
@@ -1022,8 +1046,9 @@ impl Editor {
             return Err("No cabe en la hoja".into());
         }
         let dest = Range { f0: en.f0, c0: en.c0, f1: end.0 as u32, c1: end.1 as u32 };
-        let de: HashMap<(u32, u32), (u16, &Content, &Value)> = what.cells.iter().map(|c| ((c.0, c.1), (c.2, &c.3, &c.4))).collect();
-        let mut v = Vec::with_capacity(what.cells.len());
+        let cells = what.all_cells();
+        let de: HashMap<(u32, u32), (u16, &Content, &Value)> = cells.iter().map(|c| ((c.0, c.1), (c.2, &c.3, &c.4))).collect();
+        let mut v = Vec::with_capacity(cells.len());
         for f in dest.f0..=dest.f1 {
             for c in dest.c0..=dest.c1 {
                 let k = ((f - dest.f0) % al, (c - dest.c0) % an);
@@ -1263,6 +1288,9 @@ impl Editor {
     pub(crate) fn styles_written(&mut self, l: &mut Workbook) {
         let Some(t) = self.styles.as_mut().filter(|t| t.is_modified) else { return };
         t.is_modified = false;
+        t.forget_said();
+        #[cfg(test)]
+        STYLES_READ.set(STYLES_READ.get() + 1);
         let (p, b) = (t.part.clone(), t.tree.write());
         l.styles = Arc::new(crate::styles::Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
         self.package.set(&p, b);
@@ -1273,35 +1301,43 @@ impl Editor {
         self.restyle_runs(l, i, &[r], &|_, f, c| what(f, c));
         // Nearly always there are a few styles, one for each column, and all of them change the same.
         let mut seen: Vec<(u16, Vec<Restyle>, u16)> = vec![];
-        let done = self.style_with(l, i, r, &mut |s, l, base, f, c| {
+        let done = self.style_with(l, i, r, &mut |s, _, base, f, c| {
             let what = what(f, c);
             if let Some(x) = seen.iter().find(|x| x.0 == base && x.1 == what) {
                 return Ok(x.2);
             }
-            let e = s.restyled(l, &mut memo, base, what.clone())?;
+            let e = s.restyled_unwritten(&mut memo, base, what.clone())?;
             if seen.len() < 32 {
                 seen.push((base, what, e));
             }
             Ok(e)
         });
+        self.styles_written(l);
         self.restyled.clear();
         done
     }
     /// Style that results from changing another; the ones already seen are not looked for again.
-    pub(crate) fn restyled(&mut self, l: &mut Workbook, memo: &mut Memo, base: u16, what: Vec<Restyle>) -> R<u16> {
+    /// `style_with` writes them all together once it has them: reading them again for each one takes
+    /// minutes in a sheet with thousands.
+    fn restyled_unwritten(&mut self, memo: &mut Memo, base: u16, what: Vec<Restyle>) -> R<u16> {
         let mut e = base;
         for x in what {
             let k = (e, format!("{x:?}"));
             e = match memo.get(&k) {
                 Some(y) => *y,
                 None => {
-                    let y = self.derive(l, e, &x)?;
+                    let y = self.table_styles()?.derive(e, &x)?;
                     memo.insert(k, y);
                     y
                 }
             };
         }
         Ok(e)
+    }
+    pub(crate) fn restyled(&mut self, l: &mut Workbook, memo: &mut Memo, base: u16, what: Vec<Restyle>) -> R<u16> {
+        let e = self.restyled_unwritten(memo, base, what);
+        self.styles_written(l);
+        e
     }
     /// Style `s` that also says it comes from `base`.
     pub(crate) fn marked(&mut self, l: &mut Workbook, memo: &mut Memo, s: u16, base: u16) -> R<u16> {
@@ -1331,6 +1367,7 @@ impl Editor {
                 }
             }
             drop(h);
+            self.styles_written(l);
             self.change(l, i, v, r)?;
             self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
             return Ok(());
@@ -1416,6 +1453,7 @@ impl Editor {
                     s.k[i].rows.entry(f).or_default().1 = true;
                 }
             }
+            s.styles_written(l);
             v.light_sort_by_key(|x| (x.0, x.1));
             v.dedup_by_key(|x| (x.0, x.1));
             let taller = v.iter().map(|x| x.0).filter(|f| *f < 5000).collect();
@@ -1650,7 +1688,7 @@ impl Editor {
             }
         }
         if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
-            self.free_objects(l, i, |_| true)?;
+            self.free_objects(l, i, None, |_| true)?;
         }
         let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
         let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;

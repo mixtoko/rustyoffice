@@ -27,6 +27,7 @@ pub(super) enum Name {
     Core(u8),
     Form,
     FormText,
+    FormFormat,
     FormHelp,
     Choice,
     IndexEntry,
@@ -41,6 +42,9 @@ pub(super) struct FormField {
     choices: Vec<String>,
     first: String,
     help: String,
+    format: String,
+    /// What a text is: `ooxml::word_fields::FORM_TEXTS`.
+    asks: i32,
     most: i32,
 }
 
@@ -324,11 +328,13 @@ impl Reader<'_> {
             "ffname" => self.name_of(Name::Form),
             "ffl" => self.name_of(Name::Choice),
             "ffmaxlen" => f.most = v,
+            "fftypetxt" => f.asks = v,
+            "ffformat" => self.name_of(Name::FormFormat),
             "ffdeftext" => self.name_of(Name::FormText),
             "ffhelptext" => self.name_of(Name::FormHelp),
             "u" | "uc" => return false,
             // Texts that are not used: its macros.
-            "ffformat" | "ffstattext" | "ffentrymcr" | "ffexitmcr" => self.state.dest = Dest::Skip,
+            "ffstattext" | "ffentrymcr" | "ffexitmcr" => self.state.dest = Dest::Skip,
             _ => {}
         }
         true
@@ -365,6 +371,9 @@ impl Reader<'_> {
             }
             _ => {
                 o.push_str("<w:textInput>");
+                if let Some(t) = usize::try_from(f.asks).ok().filter(|k| *k > 0).and_then(|k| ooxml::word_fields::FORM_TEXTS.get(k)) {
+                    let _ = write!(o, "<w:type w:val=\"{t}\"/>");
+                }
                 if !f.first.is_empty() {
                     o.push_str("<w:default w:val=\"");
                     xml_escape(&mut o, &f.first);
@@ -372,6 +381,11 @@ impl Reader<'_> {
                 }
                 if f.most > 0 {
                     let _ = write!(o, "<w:maxLength w:val=\"{}\"/>", f.most.min(32_767));
+                }
+                if !f.format.is_empty() {
+                    o.push_str("<w:format w:val=\"");
+                    xml_escape(&mut o, &f.format);
+                    o.push_str("\"/>");
                 }
                 o.push_str("</w:textInput>");
             }
@@ -421,11 +435,12 @@ impl Reader<'_> {
             Name::Title => self.extra_data.title = t.into(),
             Name::Creator => self.extra_data.author = t.into(),
             Name::Core(k) => self.extra_data.core[k as usize % 5] = t.into(),
-            Name::Form | Name::FormText | Name::FormHelp => {
+            Name::Form | Name::FormText | Name::FormHelp | Name::FormFormat => {
                 if let Some(f) = &mut self.extra_data.form {
                     *(match kind {
                         Name::Form => &mut f.name,
                         Name::FormText => &mut f.first,
+                        Name::FormFormat => &mut f.format,
                         _ => &mut f.help,
                     }) = t.into();
                 }

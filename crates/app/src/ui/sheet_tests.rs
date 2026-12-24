@@ -558,6 +558,34 @@ fn enter_goes_back_to_where_the_row_began() {
     }
     assert_eq!(["F1", "F2", "G1", "G2"].map(|a| b.value(a)), ["5", "2", "3", "4"]);
 }
+/// Going elsewhere ends it: coming back to the cell where it stopped begins another row.
+#[test]
+fn a_range_being_typed_is_over_when_another_cell_is_chosen() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.key(Key::Char('a'), true);
+    b.enter("1");
+    b.go_to("C7");
+    b.go_to("A2");
+    for s in ["2", "3"] {
+        b.write(s);
+        b.key(Key::Tab, false);
+    }
+    b.enter("4");
+    assert_eq!(["A1", "A2", "B2", "C2"].map(|a| b.value(a)), ["1", "2", "3", "4"]);
+    assert_eq!(b.sheet().selection().unwrap().1, (2, 0));
+    // The same with the mouse.
+    let (from, to) = (b.center("F1"), b.center("G2"));
+    b.drag(from, to);
+    b.enter("5");
+    for a in ["C7", "F2"] {
+        let at = b.center(a);
+        b.click(at.0, at.1);
+    }
+    b.write("6");
+    b.key(Key::Enter, false);
+    assert_eq!(b.sheet().selection().unwrap().1, (2, 5));
+}
 #[test]
 fn tab_and_enter_go_around_the_unlocked_cells() {
     let mut b = Bench::new();

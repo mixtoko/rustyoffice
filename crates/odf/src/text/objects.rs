@@ -121,7 +121,7 @@ pub(super) fn arranged(x: String, im: &Image) -> String {
 }
 /// The object as Word has it.
 pub(super) fn word(o: &Object, n: u32, im: &Image, seen: &Ins, picture: &str, data: &str) -> String {
-    let mut x = ooxml::embedded::word_object(n, &o.prog, picture, data, (im.width, im.height));
+    let mut x = ooxml::embedded::word_object(n, &o.prog, picture, data, (im.width, im.height), (im.width, im.height));
     if let Ins::Figure(f) = seen {
         let (style, shape, image) = dress(&f.shape);
         x = x.replacen("style=\"width:", &format!("style=\"{style}width:"), 1).replacen("o:ole=\"\"", &format!("o:ole=\"\"{shape}"), 1).replacen("<v:imagedata ", &format!("<v:imagedata{image} "), 1);

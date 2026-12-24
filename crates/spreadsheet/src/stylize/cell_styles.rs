@@ -167,6 +167,7 @@ impl Sheets {
     }
     /// Adds at the end, even if an equal one exists.
     fn push(&mut self, list: &str, e: Elem) -> R<usize> {
+        self.forget_said();
         let l = self.tree.root.child_mut(list).ok_or("estilos dañados")?;
         let n = l.elems().count();
         if n >= MAX_STYLES {
@@ -252,6 +253,7 @@ impl Sheets {
                 }
             }
         }
+        self.forget_said();
         self.is_modified = true;
         Ok(())
     }
@@ -271,6 +273,7 @@ impl Sheets {
         for x in l.elems_mut().filter(|x| x.attr("xfId").and_then(|v| v.parse::<u16>().ok()) == Some(k)) {
             x.set_attr("xfId", "0");
         }
+        self.forget_said();
         self.is_modified = true;
         Ok(())
     }
@@ -282,6 +285,7 @@ impl Editor {
         let t = self.table_styles()?;
         if t.is_modified {
             t.is_modified = false;
+            t.forget_said();
             let (p, b) = (t.part.clone(), t.tree.write());
             l.styles = Arc::new(Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
             self.package.set(&p, b);

@@ -477,6 +477,42 @@ mod image_tests {
         assert_eq!(l.sheets[0].objects.len(), 1);
     }
 
+    /// LibreOffice has wider columns than others for the same file: a picture that moves whole with
+    /// its cells goes on saying where it ends, and is as big as it was in each program.
+    #[test]
+    fn a_picture_that_moves_whole_still_says_where_it_ends() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.insert_image(&mut l, 0, (2, 1), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (320, 100)).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let d = "xl/drawings/drawing1.xml";
+        let x = String::from_utf8(q.part(d).unwrap()).unwrap();
+        let from = x.find("<xdr:ext ").unwrap();
+        let end = from + x[from..].find("/>").unwrap() + 2;
+        let to = "<xdr:to><xdr:col>6</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>7</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>";
+        q.set(d, format!("{}{to}{}", &x[..from], &x[end..]).replace("<xdr:oneCellAnchor", "<xdr:twoCellAnchor editAs=\"oneCell\"").replace("</xdr:oneCellAnchor>", "</xdr:twoCellAnchor>").into_bytes());
+        let b = q.write().unwrap();
+        let after = |axis, en, n| {
+            let q = || ooxml::Package::from_bytes(b.clone()).unwrap();
+            let mut l = Workbook::from_package(&mut q(), &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q()).unwrap();
+            let size = |l: &Workbook| bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor)[2..].to_vec();
+            let was = size(&l);
+            e.insert(&mut l, 0, axis, en, n).unwrap();
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            assert_eq!(size(&Workbook::from_package(&mut q, &mut |_| {}).unwrap()), was);
+            let x = String::from_utf8(q.part(d).unwrap()).unwrap();
+            let end = x.find("<xdr:to>").map(|i| x[i..].split("</xdr:to>").next().unwrap().to_string())?;
+            let n = |k: &str| end.split(&format!("<xdr:{k}>")).nth(1).unwrap().split('<').next().unwrap().parse::<u32>().unwrap();
+            Some((n("row"), n("col")))
+        };
+        use crate::edit::Axis2::*;
+        assert_eq!([after(Rows, 0, 3), after(Rows, 0, -1), after(Rows, 2, 1), after(Rows, 20, 1), after(Columns, 0, 2)], [(10, 6), (6, 6), (8, 6), (7, 6), (7, 8)].map(Some));
+        // Through the middle it would grow or shrink: there it says its size.
+        assert_eq!([after(Rows, 4, 3), after(Columns, 3, -1)], [None, None]);
+    }
+
     fn saved(e: &mut Editor, l: &Workbook) -> (ooxml::Package, Workbook) {
         let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
         let m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();

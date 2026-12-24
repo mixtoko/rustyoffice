@@ -759,7 +759,7 @@ impl Default for Print {
 impl Workbook {
     /// Areas that are printed and rows repeated on every page.
     pub fn print_area(&self, i: usize) -> (Vec<Range>, Option<(u32, u32)>) {
-        let name = |n: &str| self.names.iter().find(|x| x.sheet == Some(i) && x.name.eq_ignore_ascii_case(n)).map(|x| x.formula.as_str());
+        let name = |n: &str| self.names.called(n).find(|x| x.sheet == Some(i)).map(|x| x.formula.as_str());
         let areas = name("_xlnm.Print_Area").map(|s| parts(s).filter_map(Range::read).collect()).unwrap_or_default();
         let rows = name("_xlnm.Print_Titles").and_then(|s| {
             parts(s).find_map(|p| {
@@ -783,7 +783,7 @@ fn parts(s: &str) -> impl Iterator<Item = &str> {
 #[derive(Clone, Debug, Default)]
 pub struct Workbook {
     pub sheets: Vec<Arc<Sheet>>,
-    pub names: Arc<Vec<Name>>,
+    pub names: Arc<names::Names>,
     pub active: usize,
     pub texts: Arc<SharedStrings>,
     pub styles: Arc<Styles>,
@@ -924,15 +924,11 @@ impl Workbook {
     }
     /// Whether some sheet has that name defined.
     pub(crate) fn defined(&self, n: &str) -> bool {
-        !self.names.is_empty() && {
-            let n = n.to_lowercase();
-            self.names.iter().any(|x| x.name.to_lowercase() == n)
-        }
+        self.names.called(n).next().is_some()
     }
     /// Defined name as seen from a sheet: its own ones hide the workbook ones.
     pub fn name(&self, n: &str, sheet: usize) -> Option<&Name> {
-        let n = n.to_lowercase();
-        let v = || self.names.iter().filter(|x| x.name.to_lowercase() == n);
+        let v = || self.names.called(n);
         v().find(|x| x.sheet == Some(sheet)).or_else(|| v().find(|x| x.sheet.is_none()))
     }
     /// `Table1[Column]`, `Table1[[#This Row],[Column]]` and similar.

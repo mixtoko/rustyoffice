@@ -11,10 +11,38 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   goes on with its style.
 - **RustyCalc: a cell that undoes something of its named style, such as its bold or its background, got it back in an ODS file.**
 - **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
+- **RustyWriter: with the changes tracked, replacing a word written in several runs, or typing over it, could put the new text at the end
+  of the paragraph.** Word divides words like that all the time. It happened in every version until now.
+- **ODT: a table of more than 8,192 rows was cut when opened**, and the rest was lost when saving.
+- **RustyImpress: bold, size, color or a replacement in a slide with thousands of shapes, or a table with thousands of cells, could take
+  all the memory.** The slide was kept once for each shape. Now once, and it takes less than a second.
+- **RustyWriter: what is done to thousands of things at once takes time in proportion to how many there are**, and not to its square: bold
+  in a table of 4,000 rows (from minutes to 0.6 s), selecting everything found in it, replacing in a paragraph in thousands of pieces such
+  as those of a converted PDF, pasting 4,000 footnotes (31 s to 0.2 s), the list of bookmarks and the tracked changes of a long paragraph.
+- **RustyCalc: changing the format of a sheet with thousands of different ones** took up to minutes: with 4,000, from 104 s to less than 1 s.
+  Books with thousands of defined names open and calculate sooner.
+- RustyImpress: the comments panel, duplicating many slides and pasting many pictures or links no longer slow down with how many there are.
+- RustyImpress: ungrouping with a shape that is not a group also selected ungroups the others, and leaves that one as it is.
+- RustyWriter: in a protected form, the number and date fields of the old kind give their format to what is written when leaving them, as Word
+  does, and keep it in DOCX, ODT and RTF.
+- RustyWriter: with the changes hidden, a deleted drop cap was still painted, and replacing or deleting all the text of its paragraph left an
+  empty box.
+- **RustyWriter: a sheet inside a DOCX is seen whole in LibreOffice.** It hid its last row and column.
+- **RustyCalc: Ctrl+Shift+L inside a table puts and takes away the filter buttons of the table.** It said that it could not be done.
+- RustyCalc: "Remove duplicates" and the other data tools know the header of a list that has a column without a title, and the columns are
+  lined up in its dialog.
+- RustyCalc: after typing in a range or along a row and going to another cell, coming back to the cell where it stopped went on with the old
+  range on Tab or Enter.
+- RustyCalc: charts and pictures of an XLSX of LibreOffice were narrower there after inserting or deleting rows above them.
+- RustyDraw, RustyImpress: dimension lines say their length without zeros at the end ("10 cm", not "10.00 cm"), as LibreOffice, and their half
+  goes up.
+- The English menus had two ways of using capitals ("Slide Sorter" and "Notes page"); now all are as the first one. RustyDraw says "Master",
+  and not "Slide Master".
 - **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
   with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
   The number of the next page, or of one some pages away, is the one LibreOffice shows.
   What those of the sender have and is not seen, or a hidden text, is not written in a DOCX.
+- **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
 - ODT files with a very long page layout used by thousands of pages, or with thousands of attributes in a frame, open without delay.
 - **RustyWriter: searching finds a word whose first letter is a drop cap**, and replaces and copies it whole.
 - **RustyWriter, mail merge: when the last line of the letter was a field without data, two copies were joined in one.** The preview no
@@ -46,6 +74,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
 ### Faster
+- **RustyCalc: copying hundreds of thousands of rows takes a fifth of the memory**, opening a big ODS takes about a tenth less, and F9 in a big
+  workbook no longer goes through its formulas letter by letter.
+- **RustyWriter: in a document of 1,000 pages, bold on everything, undoing it and searching** take less than half, and Page Down after a
+  change no longer waits for the rest of the pages.
 - **RustyCalc**: formatting or copying a whole big sheet takes about half.
 - **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
 

@@ -401,6 +401,7 @@ impl SheetView {
         if w == 0. { 64. } else { w.ceil().clamp(16., 1000.) }
     }
     pub fn choose(&mut self, r: Range) {
+        self.leave_entry((r.f1, r.c1));
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (r.f0, r.c0);
             s.cur = (r.f1, r.c1);
@@ -1373,6 +1374,7 @@ impl SheetView {
     pub fn press(&mut self, x: f32, y: f32, extend: bool) {
         self.selected = None;
         let Some(d) = self.place(x, y) else { return };
+        self.leave_entry((d.0.unwrap_or(MAX_ROWS), d.1.unwrap_or(MAX_COLS)));
         let s = &mut self.est[self.idx];
         let (a, b) = match d {
             (None, None) => ((0, 0), (MAX_ROWS - 1, MAX_COLS - 1)),
@@ -1431,6 +1433,7 @@ impl SheetView {
         h.link(f, c).map(str::to_string)
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
+        self.leave_entry((f, c));
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (f.min(MAX_ROWS - 1), c.min(MAX_COLS - 1));
             s.cur = s.anchor;
@@ -1530,6 +1533,7 @@ impl SheetView {
         self.set_cursor(nf, nc, extend);
     }
     pub fn set_cursor(&mut self, f: u32, c: u32, extend: bool) {
+        self.leave_entry((f, c));
         let s = &mut self.est[self.idx];
         s.cur = (f, c);
         if !extend {
@@ -1571,7 +1575,7 @@ impl SheetView {
         // Dates apart from the other figures, which they would make senseless.
         let mut n = 0u64;
         let mut sums = [(0u64, 0f64, None); 2];
-        let mut dates: std::collections::HashMap<u16, bool> = Default::default();
+        let mut dates: Vec<Option<bool>> = vec![];
         // Most cells look like the one before: with a million, asking for each one would be seen.
         let mut last = None;
         // What is in two ranges counts once.
@@ -1581,7 +1585,11 @@ impl SheetView {
             if let Some(v) = self.workbook.number(c) {
                 let day = match last {
                     Some((x, day)) if x == c.style => day,
-                    _ => *dates.entry(c.style).or_insert_with(|| self.workbook.date_format(c.style).is_some()),
+                    _ => {
+                        let i = c.style as usize;
+                        dates.resize(dates.len().max(i + 1), None);
+                        *dates[i].get_or_insert_with(|| self.workbook.date_format(c.style).is_some())
+                    }
                 };
                 last = Some((c.style, day));
                 let (k, s, style) = &mut sums[day as usize];

@@ -242,3 +242,21 @@ fn line_between_paragraphs_and_shadow_of_the_box() {
     assert_eq!((w.len(), shade(&p)), (4, 4));
     assert!((w[3].2 - w[0].2) - (v[1].2 - v[0].2) - 2. * (3. + 3. + 1.) < 0.1, "{v:?} {w:?}");
 }
+
+#[test]
+fn a_deleted_drop_cap_goes_with_the_changes_hidden() {
+    let mut frame = par_in("H", 0);
+    frame.id = 7;
+    frame.prop.drop_cap = Some(DropCap { lines: 3, distance: 4., margin: false });
+    let mut new = frame.chunks[0].clone();
+    new.content = RunContent::Text("S".into());
+    frame.chunks.push(new);
+    let gone = Revision { kind: RevisionKind::Deleted, author: "Eva".into(), date: "".into() };
+    Arc::make_mut(&mut frame.chunks[0].prop).change = Some(Arc::new(gone));
+    let mut d = doc(vec![Block::Paragraph(frame), Block::Paragraph(par_in("abía una vez", 0))]);
+    let letters = |d: &Document| lay(d)[0].texts.iter().find(|t| t.source.p == 7).map(|t| (t.shape.text.to_string(), t.source.begin)).unwrap();
+    d.show_changes = true;
+    assert_eq!(letters(&d), ("HS".into(), 0));
+    d.show_changes = false;
+    assert_eq!(letters(&d), ("S".into(), 1));
+}
