@@ -2,6 +2,7 @@
 use super::dom::{self, El, Node};
 use super::geometry::{self, Calc};
 use super::language::Lang;
+use super::tips::LineSaid;
 use super::model::*;
 use ooxml::light_sort::LightSort as _;
 use super::{transition_from_smil, Zip};
@@ -662,17 +663,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         })
     }
 
-    fn line(&self, c: &[&El], unsaid: Option<&str>) -> Option<Line> {
-        let t = "style:graphic-properties";
-        let stroke = prop(c, t, "draw:stroke").or(unsaid)?;
+    fn line(&self, said: &LineSaid, unsaid: Option<&str>) -> Option<Line> {
+        let stroke = said.stroke.or(unsaid)?;
         if stroke == "none" {
             return Some(Line::default());
         }
-        let alpha = prop(c, t, "svg:stroke-opacity").and_then(|v| pct(v).map(|p| p / 100.).or_else(|| v.parse().ok())).unwrap_or(1f32).clamp(0., 1.);
-        let col = Color { rgb: prop(c, t, "svg:stroke-color").and_then(color).unwrap_or(0x3465A4), alpha };
-        let width = prop(c, t, "svg:stroke-width").and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
+        let alpha = said.opacity.and_then(|v| pct(v).map(|p| p / 100.).or_else(|| v.parse().ok())).unwrap_or(1f32).clamp(0., 1.);
+        let col = Color { rgb: said.color.and_then(color).unwrap_or(0x3465A4), alpha };
+        let width = said.width.and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
         let dash = if stroke == "dash" {
-            match prop(c, t, "draw:stroke-dash").and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
+            match said.dash.and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
                 Some(d) => {
                     let n1 = d.attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
                     let n2 = d.attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
@@ -690,16 +690,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         } else {
             DashStyle::Solid
         };
-        let arrowhead = |k: &str| prop(c, t, k).filter(|n| !n.is_empty()).map(|n| self.arrowhead(n));
+        let arrowhead = |n: Option<&str>| n.filter(|n| !n.is_empty()).map(|n| self.arrowhead(n));
         // As LibreOffice writes them, two, three or five times the line, which counts as 0.07 cm at least.
-        let head = |k: &str| {
-            let times = prop(c, t, k).and_then(length).filter(|w| *w > 0).map_or(3., |w| w as f64 / width.max(MIN_HEADED) as f64);
+        let head = |w: Option<&str>| {
+            let times = w.and_then(length).filter(|w| *w > 0).map_or(3., |w| w as f64 / width.max(MIN_HEADED) as f64);
             [if times < 2.5 { -1 } else if times > 4. { 1 } else { 0 }; 2]
         };
-        let (begin, end) = (arrowhead("draw:marker-start"), arrowhead("draw:marker-end"));
-        let heads = [begin.map_or([0; 2], |_| head("draw:marker-start-width")), end.map_or([0; 2], |_| head("draw:marker-end-width"))];
-        let cap = prop(c, t, "svg:stroke-linecap").and_then(|v| CAPS.iter().position(|x| x.1 == v)).map(|c| c as u8);
-        let join = prop(c, t, "draw:stroke-linejoin").and_then(|v| JOINS.iter().position(|x| *x == v)).map(|c| c as u8);
+        let (begin, end) = (arrowhead(said.heads[0].name), arrowhead(said.heads[1].name));
+        let heads = [begin.map_or([0; 2], |_| head(said.heads[0].width)), end.map_or([0; 2], |_| head(said.heads[1].width))];
+        let cap = said.cap.and_then(|v| CAPS.iter().position(|x| x.1 == v)).map(|c| c as u8);
+        let join = said.join.and_then(|v| JOINS.iter().position(|x| *x == v)).map(|c| c as u8);
         Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join })
     }
 
@@ -968,9 +968,12 @@ impl<'a, 'b> Odp<'a, 'b> {
         if let Some(r) = f.fill.as_ref().filter(|f| matches!(f, Fill::Gradient(g) if g.radial)).and_then(|_| self.way_it_runs(&look)) {
             f.extras.push((super::extras::RUNS.into(), r));
         }
-        f.line = self.line(&look, unsaid);
+        // Most frames have no line, and nothing else has to be looked for.
+        let stroke = prop(&look, "style:graphic-properties", "draw:stroke").or(unsaid);
+        let said = if stroke.is_none_or(|s| s == "none") { LineSaid { stroke, ..Default::default() } } else { LineSaid::of(&look) };
+        f.line = self.line(&said, unsaid);
         if let Some(l) = f.line.as_ref().filter(|l| l.begin.is_some() || l.end.is_some()) {
-            let t = super::tips::from_odf(|k| prop(&look, "style:graphic-properties", k), |n| self.objects.get(&("draw:marker", n)).copied(), l);
+            let t = super::tips::from_odf(&said, |n| self.objects.get(&("draw:marker", n)).copied(), l);
             f.extras.extend(t.map(|t| (super::extras::TIPS.into(), t)));
         }
         f.bbox = odf_box(e);
