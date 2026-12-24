@@ -68,6 +68,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.scale = super::extras::read_scale(&pres.node);
     l.p.margins = super::extras::read_margins(&pres.node);
     l.p.font_lines = super::extras::read_lines(&pres.node);
+    l.p.greatest_gap = super::extras::read_gaps(&pres.node);
     l.p.from_odf = super::extras::was_odf(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
     super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));

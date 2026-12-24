@@ -447,6 +447,8 @@ pub struct Cache {
     effects: effects::Made,
     /// It comes from ODF, where lines are as tall as the font shown.
     font_lines: bool,
+    /// Between two paragraphs there is the greatest of their spaces, and not both: it comes from ODF.
+    greatest_gap: bool,
     /// Some slide drawn says how many there are.
     counted: bool,
     /// Some slide says the name of the file or its author.
@@ -476,6 +478,7 @@ pub(crate) struct Engine<'a> {
     /// The text being set looks for the size at which it fits.
     pub finds_size: bool,
     pub font_lines: bool,
+    greatest_gap: bool,
     warnings: BTreeSet<String>,
     default: Option<Node>,
     tables: Option<Arc<Node>>,
@@ -503,7 +506,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, finds_size: false, font_lines: c.font_lines, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
@@ -1528,8 +1531,9 @@ impl Reader {
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok()).map(Arc::new);
-        let font_lines = x.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some("urn:rustyoffice:lines")));
-        let cache = Cache { font_lines, default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
+        let marked = |uri: &str| x.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(uri)));
+        let (font_lines, greatest_gap) = (marked("urn:rustyoffice:lines"), marked("urn:rustyoffice:gaps"));
+        let cache = Cache { font_lines, greatest_gap, default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
         Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), page: None, first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], every: false, total: 0 }
     }
     /// The colours of a slide, as it names them.
@@ -1688,6 +1692,11 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
         } else {
             None
         };
+        // The page is paper: what is seen through its colour is white.
+        let f = match f {
+            Some(Paint::Solid(c, alpha)) => Some(Paint::Solid(ooxml::theme::mix(0xFFFFFF, c, alpha as f64), 1.)),
+            f => f,
+        };
         let painted = f.clone();
         l.page_fill.clone_from(&f);
         match f {
@@ -1758,6 +1767,18 @@ mod tile_tests {
         let tiles: Vec<usize> = commands("lgCheck").iter().filter_map(|c| if let Command::Figure(f) = c { if let Some(Paint::Tiled(t)) = &f.fill { Some(t.places().count()) } else { None } } else { None }).collect();
         assert!(tiles.len() == 1 && tiles[0] > 100, "{tiles:?}");
         assert!(commands("ltUpDiag").len() > commands("solid").len());
+    }
+    /// The page is paper: through its colour what is seen is white, and so is a shape filled with it.
+    #[test]
+    fn a_background_seen_through_is_over_white() {
+        let mut q = template::fresh();
+        let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        let bg = "<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"3366CC\"><a:alpha val=\"30000\"/></a:srgbClr></a:solidFill><a:effectLst/></p:bgPr></p:bg>";
+        let shape = figure(9, 100, "<a:prstGeom prst=\"rect\"/>", "<a:p/>").replacen("<p:sp>", "<p:sp useBgFill=\"1\">", 1);
+        q.set("ppt/slides/slide1.xml", x.replacen("<p:cSld>", bg, 1).replacen("</p:spTree>", &format!("{shape}</p:spTree>"), 1).into_bytes());
+        let v = edit::Editor::from_package(q).unwrap().draw(0, &mut Fonts::default()).unwrap().0.commands.clone();
+        assert!(matches!(v[0], Command::Rect { color: 0xC2D1F0, .. }), "{:?}", v[0]);
+        assert!(v.iter().any(|c| matches!(c, Command::Rect { x: 100., color: 0xC2D1F0, .. })), "{v:?}");
     }
     fn drawn(shapes: &str) -> (Vec<Command>, Vec<ShapeView>) {
         let (p, v) = with(shapes).draw(0, &mut Fonts::default()).unwrap();

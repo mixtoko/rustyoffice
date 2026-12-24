@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
+  added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.
+- **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost
+  white, and some light greens had it white too.
+- RustyImpress and RustyDraw: the colour of a page that is seen through is as light as it should be. It was painted whole.
 - **ODG and ODP: lines with a least height, or with space added between them, are as in LibreOffice**, also with letters of several sizes in a
   paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were.
 - ODG and ODP: the length of a dimension line has the size, the font and the colour that LibreOffice gave it, and keeps its unit automatic. They were

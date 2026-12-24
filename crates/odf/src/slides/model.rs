@@ -825,6 +825,9 @@ pub struct Pres {
     /// Lines are as tall as the font shown, as in ODF, and not as PowerPoint makes those of a font that
     /// is not installed.
     pub font_lines: bool,
+    /// Between two paragraphs there is the greatest of what one asks for below and the other above, and not
+    /// both: so is ODF, unless its settings say otherwise.
+    pub greatest_gap: bool,
     /// It was an ODP or an ODG: its master pages are the ones it had.
     pub from_odf: bool,
     /// That of nearly all the text.

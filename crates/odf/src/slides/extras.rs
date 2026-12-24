@@ -107,11 +107,13 @@ pub fn layers_ext(layers: &[Layer], scale: Scale) -> String {
 
 /// Extension that says that lines are as tall as the font shown.
 const LINES: &str = "urn:rustyoffice:lines";
+/// Extension that says that the spaces of two paragraphs are not added up.
+const GAPS: &str = "urn:rustyoffice:gaps";
 /// Extension that says that it was an ODP or an ODG.
 const WAS_ODF: &str = "urn:rustyoffice:was-odf";
 /// Adds them to the `p:extLst` of `p:presentation`.
-pub fn with_marks(mut ext: String, font_lines: bool, from_odf: bool) -> String {
-    for (uri, name) in [(LINES, "lines"), (WAS_ODF, "was-odf")].into_iter().zip([font_lines, from_odf]).filter(|x| x.1).map(|x| x.0) {
+pub fn with_marks(mut ext: String, [font_lines, greatest_gap, from_odf]: [bool; 3]) -> String {
+    for (uri, name) in [(LINES, "lines"), (GAPS, "gaps"), (WAS_ODF, "was-odf")].into_iter().zip([font_lines, greatest_gap, from_odf]).filter(|x| x.1).map(|x| x.0) {
         let own = format!("<p:ext uri=\"{uri}\"><ro:{name} xmlns:ro=\"{URI}\"/></p:ext></p:extLst>");
         ext = ext.strip_suffix("</p:extLst>").unwrap_or("<p:extLst>").to_string() + &own;
     }
@@ -137,6 +139,9 @@ fn marked(pres: &Node, uri: &str) -> bool {
 }
 pub fn read_lines(pres: &Node) -> bool {
     marked(pres, LINES)
+}
+pub fn read_gaps(pres: &Node) -> bool {
+    marked(pres, GAPS)
 }
 pub fn was_odf(pres: &Node) -> bool {
     marked(pres, WAS_ODF)

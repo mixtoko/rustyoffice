@@ -170,6 +170,16 @@ fn level(l: &Node, n: usize) -> Option<&Node> {
     const N: [&str; 9] = ["lvl1pPr", "lvl2pPr", "lvl3pPr", "lvl4pPr", "lvl5pPr", "lvl6pPr", "lvl7pPr", "lvl8pPr", "lvl9pPr"];
     l.child(N[n.min(8)]).or_else(|| l.child("defPPr"))
 }
+impl crate::Engine<'_> {
+    /// What there is between two paragraphs, apart from what `over` puts already over the first line.
+    fn gap(&self, above: &Paragraph, p: &Paragraph) -> f32 {
+        if !self.greatest_gap {
+            return p.before + above.after;
+        }
+        let over = p.lines.first().map_or(0., |l| if p.adds { l.over } else { 0. });
+        (p.before.max(above.after) - over).max(0.)
+    }
+}
 /// The least height of the lines, or what is added to theirs, with the `lnSpc` that has the closest thing to it.
 fn odf_lines(ppr: &Node) -> Option<Result<f32, f32>> {
     let o = ppr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")?;
@@ -697,7 +707,8 @@ impl Slide<'_, '_> {
                 let mut q = self.paragraph(p, h, &mut counts, scale, if free { 1e5 } else { wc });
                 q.para = k;
                 // Nothing is added over the first line of all.
-                if let Some(l) = q.lines.first_mut().filter(|_| k == 0 && q.adds) {
+                // Nor over the first of a paragraph where spaces are added up; elsewhere it is one of them (`gap`).
+                if let Some(l) = q.lines.first_mut().filter(|_| (k == 0 || !self.m.greatest_gap) && q.adds) {
                     l.over = 0.;
                 }
                 self.m.letters = self.m.letters.saturating_sub(1 + q.pieces.len());
@@ -708,7 +719,7 @@ impl Slide<'_, '_> {
             let mut rows: Vec<(usize, usize, f32, f32)> = vec![];
             for (i, p) in ps.iter().enumerate() {
                 for (j, l) in p.lines.iter().enumerate() {
-                    let before = if j == 0 && i > 0 { p.before + ps[i - 1].after } else { 0. };
+                    let before = if j == 0 && i > 0 { self.m.gap(&ps[i - 1], p) } else { 0. };
                     let al = height_of(p, l);
                     rows.push((i, j, before, al));
                     total += before + al;
