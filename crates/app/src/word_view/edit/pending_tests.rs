@@ -218,6 +218,9 @@ fn everything_chosen_with_the_rest_on_its_way() {
                 v.finish_layout();
                 assert!(shown(&v.pages) == shown(&w.pages), "{y} {c}");
                 assert_eq!(v.selection().ok(), w.selection().ok(), "{y} {c}");
+                // The end of what is chosen is still seen.
+                let seen = |v: &WordView| v.end_height().is_some_and(|h| (v.y..v.y + 700.).contains(&h));
+                assert!(seen(&v) && seen(&w), "{y} {c}: {} {}", v.y, w.y);
             }
         }
     }
