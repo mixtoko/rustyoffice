@@ -76,6 +76,7 @@ impl Fit {
         match e.local() {
             "rPr" | "defRPr" | "endParaRPr" => by(e, "sz", s, 100.),
             "spcPts" => by(e, "val", s, 0.),
+            "odf" => ["least", "added"].iter().for_each(|k| by(e, k, s, 0.)),
             "pPr" => ["marL", "indent", "defTabSz"].iter().for_each(|k| by(e, k, s, 0.)),
             n if n.starts_with("lvl") && n.ends_with("pPr") => ["marL", "indent", "defTabSz"].iter().for_each(|k| by(e, k, s, 0.)),
             "tab" => by(e, "pos", s, 0.),

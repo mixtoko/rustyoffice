@@ -1,6 +1,6 @@
 //! Dimension lines (ODG `draw:measure`): a line shape that carries `measure` in its ODF extension
 //! is drawn with a tick across each end and its length, in the scale and unit of the drawing, along it.
-use ooxml::drawing_scale::{MeasureLook, MeasurePlace, Scale};
+use ooxml::drawing_scale::{MeasureLetters, MeasureLook, MeasurePlace, Scale};
 use render::{Color, Command, Dash, Fonts};
 use ooxml::xml::Node;
 
@@ -15,8 +15,10 @@ pub(crate) fn is_measure(shape: &Node) -> bool {
     of(shape).is_some()
 }
 
-/// Size of the letters.
-const SIZE: f32 = 10.;
+/// The letters it says it with, if they are not the usual ones.
+pub(crate) fn letters(shape: &Node) -> Option<MeasureLetters> {
+    crate::layers::odf_ext(shape)?.attr("figures").and_then(MeasureLetters::read)
+}
 /// What the lines towards the measured points leave before them, and go past the line.
 const GAP: f32 = 72. / 25.4;
 const OVER: f32 = 2. * GAP;
@@ -24,7 +26,7 @@ const OVER: f32 = 2. * GAP;
 /// The line that measures from `a` to `b`, in page points, in one or two pieces, with what goes
 /// around it: ticks, or lines towards the points it measures, and the length along it. `turned` are the
 /// degrees that its shape is turned.
-pub(crate) fn lay_out(a: (f32, f32), b: (f32, f32), turned: f32, width: f32, color: Color, scale: Scale, look: &MeasureLook, f: &mut Fonts) -> (Vec<(Vec<(f32, f32)>, bool)>, Vec<Command>) {
+pub(crate) fn lay_out(a: (f32, f32), b: (f32, f32), turned: f32, width: f32, color: Color, scale: Scale, look: &MeasureLook, letters: Option<MeasureLetters>, f: &mut Fonts) -> (Vec<(Vec<(f32, f32)>, bool)>, Vec<Command>) {
     let mut o = vec![];
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len = dx.hypot(dy);
@@ -52,20 +54,24 @@ pub(crate) fn lay_out(a: (f32, f32), b: (f32, f32), turned: f32, width: f32, col
     }
     let off = |p: (f32, f32)| (p.0 + uy * d, p.1 - ux * d);
     let (a, b) = (off(a), off(b));
-    let face = f.find("Carlito", false, false);
-    let shape = f.shape_text(&face, &scale.label(len, look));
-    let w = shape.width * SIZE;
+    let letters = letters.unwrap_or_else(|| MeasureLetters::usual(color));
+    let size = letters.size;
+    let face = f.find(&letters.font, letters.bold, letters.italic);
+    let label = scale.label(len, look);
+    let shape = f.shape_text(&face, &if letters.capitals { label.to_uppercase() } else { label });
+    let w = shape.width * size;
     let (mx, my) = ((a.0 + b.0) / 2., (a.1 + b.1) / 2.);
     let room = w / 2. + 3.;
     // A line too short for it keeps it above.
     let place = if look.place == MeasurePlace::Middle && len < 2. * room + 24. { MeasurePlace::Above } else { look.place };
     let up = match place {
-        MeasurePlace::Above => 3. + width / 2.,
-        MeasurePlace::Middle => -SIZE * 0.32,
-        MeasurePlace::Below => -(SIZE * 0.75 + 3. + width / 2.),
+        // Over it by what the letters go down.
+        MeasurePlace::Above => size * 0.21 + 0.9 + width / 2.,
+        MeasurePlace::Middle => -size * 0.32,
+        MeasurePlace::Below => -(size * 0.75 + 3. + width / 2.),
     };
     let (x, y) = (mx - rx * w / 2. + nx * up, my - ry * w / 2. + ny * up);
-    o.push(Command::Text { x, y, size: SIZE, color, shape, rotation: -ry.atan2(rx).to_degrees() });
+    o.push(Command::Text { x, y, size, color: letters.color.unwrap_or(0), shape, rotation: -ry.atan2(rx).to_degrees() });
     let pieces = match place {
         MeasurePlace::Middle => vec![(vec![a, (mx - ux * room, my - uy * room)], false), (vec![(mx + ux * room, my + uy * room), b], false)],
         _ => vec![(vec![a, b], false)],
@@ -81,14 +87,14 @@ mod tests {
     fn length_and_ticks() {
         let mut f = Fonts::default();
         let usual = MeasureLook::default();
-        let (v, o) = lay_out((0., 100.), (170.08, 100.), 0., 1., 0x000000, Scale::default(), &usual, &mut f);
+        let (v, o) = lay_out((0., 100.), (170.08, 100.), 0., 1., 0x000000, Scale::default(), &usual, None, &mut f);
         assert_eq!(v, [(vec![(0., 100.), (170.08, 100.)], false)]);
         assert_eq!(o.iter().filter(|x| matches!(x, Command::Line { .. })).count(), 2);
         let Some(Command::Text { y, rotation, shape, .. }) = o.last() else { panic!() };
         assert!(*y < 100. && rotation.abs() < 0.01, "above the line, level");
         assert_eq!(shape.text.replace(',', "."), "6 cm");
         // A vertical one reads bottom to top, left of the line.
-        let (_, o) = lay_out((50., 0.), (50., 100.), 0., 1., 0, Scale::read("1:50 m").unwrap(), &usual, &mut f);
+        let (_, o) = lay_out((50., 0.), (50., 100.), 0., 1., 0, Scale::read("1:50 m").unwrap(), &usual, None, &mut f);
         let Some(Command::Text { x, rotation, shape, .. }) = o.last() else { panic!() };
         assert_eq!(shape.text.replace(',', "."), "1.76 m");
         assert!(*x < 50. && (rotation - 90.).abs() < 0.01, "{x} {rotation}");
@@ -97,7 +103,7 @@ mod tests {
     #[test]
     fn turned_it_is_still_read_from_the_left() {
         let mut f = Fonts::default();
-        let mut at = |a, b, turned: f32| match lay_out(a, b, turned, 1., 0, Scale::default(), &MeasureLook::default(), &mut f).1.last() {
+        let mut at = |a, b, turned: f32| match lay_out(a, b, turned, 1., 0, Scale::default(), &MeasureLook::default(), None, &mut f).1.last() {
             Some(Command::Text { rotation, .. }) => (rotation - turned).rem_euclid(360.),
             _ => panic!(),
         };
@@ -116,17 +122,17 @@ mod tests {
         };
         let away = MeasureLook { decimals: 0, show_unit: false, place: MeasurePlace::Below, distance: 30., ..Default::default() };
         // Rightwards it goes above, and downwards to the right, as in LibreOffice.
-        let (v, o) = lay_out((0., 100.), (170.08, 100.), 0., 1., 0, Scale::default(), &away, &mut f);
+        let (v, o) = lay_out((0., 100.), (170.08, 100.), 0., 1., 0, Scale::default(), &away, None, &mut f);
         assert_eq!(v, [(vec![(0., 70.), (170.08, 70.)], false)]);
         assert!(text(&o).0 > 70. && text(&o).1 == "6");
         let Command::Line { y0, y1, .. } = o[0] else { panic!() };
         assert!(y0 < 100. && y0 > 95. && y1 < 70., "{y0} {y1}");
-        let (v, _) = lay_out((0., 0.), (0., 100.), 0., 1., 0, Scale::default(), &away, &mut f);
+        let (v, _) = lay_out((0., 0.), (0., 100.), 0., 1., 0, Scale::default(), &away, None, &mut f);
         assert_eq!(v[0].0[0], (30., 0.));
         // On the line, it is broken, unless there is no room.
         let middle = MeasureLook { place: MeasurePlace::Middle, ..Default::default() };
-        let (v, _) = lay_out((0., 100.), (170.08, 100.), 0., 1., 0, Scale::default(), &middle, &mut f);
+        let (v, _) = lay_out((0., 100.), (170.08, 100.), 0., 1., 0, Scale::default(), &middle, None, &mut f);
         assert!(v.len() == 2 && v[0].0[1].0 < v[1].0[0].0);
-        assert_eq!(lay_out((0., 100.), (20., 100.), 0., 1., 0, Scale::default(), &middle, &mut f).0.len(), 1);
+        assert_eq!(lay_out((0., 100.), (20., 100.), 0., 1., 0, Scale::default(), &middle, None, &mut f).0.len(), 1);
     }
 }

@@ -499,6 +499,22 @@ pub enum Space {
     /// 1 = single.
     Pct(f32),
     Pt(f32),
+    /// Only between lines, and only in ODF: the least height of each one, and what is added to its own.
+    Least(f32),
+    Added(f32),
+}
+impl Space {
+    /// What it comes to for those that do not have the last two, which depend on the letters.
+    pub fn plain(self, p: &Paragraph) -> Space {
+        let tall = |c: &Char| c.size.unwrap_or(18.) * if matches!(c.font.as_deref(), Some("Carlito" | "Calibri")) { 1.22 } else { 1.15 };
+        let line = || p.runs.iter().filter_map(|r| if let Run::Text(_, c) | Run::Field(_, _, c) = r { Some(tall(c)) } else { None }).reduce(f32::max).unwrap_or_else(|| tall(&p.end));
+        match self {
+            Space::Least(v) if v > line() => Space::Pt(v),
+            Space::Least(_) => Space::Pct(1.),
+            Space::Added(v) => Space::Pct(1. + (v / line()).clamp(0., 12.)),
+            s => s,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

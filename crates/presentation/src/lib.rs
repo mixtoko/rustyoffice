@@ -1091,7 +1091,7 @@ impl Slide<'_, '_> {
         let mut stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let measured = stroke.zip(measure::of(s)).map(|(t, look)| {
             let ends = [(g.fh, g.fv), (!g.fh, !g.fv)].map(|(x, y)| (g.x + if x { g.w } else { 0. }, g.y + if y { g.h } else { 0. }));
-            let (line, around) = measure::lay_out(ends[0], ends[1], g.rotation, t.thickness, t.color, self.m.layers.scale, &look, self.m.fonts);
+            let (line, around) = measure::lay_out(ends[0], ends[1], g.rotation, t.thickness, t.color, self.m.layers.scale, &look, measure::letters(s), self.m.fonts);
             if let Some(p) = v.first_mut() {
                 (p.contours, p.curves) = (line, vec![]);
             }

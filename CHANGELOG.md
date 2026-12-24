@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: lines with a least height, or with space added between them, are as in LibreOffice**, also with letters of several sizes in a
+  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were.
+- ODG and ODP: the length of a dimension line has the size, the font and the colour that LibreOffice gave it, and keeps its unit automatic. They were
+  always small letters in the colour of the line, also in what was saved.
 - **RustyCalc: the lines that go straight across or down are seen**, on the screen, on paper and in PDF, as arrows and connectors too. Only slanted ones
   were. They can be chosen with the mouse, and no longer slant a little when they are saved from XLSX to ODS.
 - RustyWriter: a line that goes straight across or down can be chosen with a click, and stays straight when it is made longer.
