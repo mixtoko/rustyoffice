@@ -1747,7 +1747,7 @@ impl Editor {
     pub fn bytes(&mut self, l: &Workbook) -> R<Vec<u8>> {
         // In the tests, whatever is saved has to be the same from another thread.
         #[cfg(test)]
-        let other = self.fork().map(|mut e| e.bytes_and(l, |_| ()).map(|x| x.0));
+        let other = self.fork().map(|e| e.into_bytes(l));
         let b = self.bytes_and(l, |_| ()).map(|x| x.0);
         #[cfg(test)]
         assert!(other.is_none_or(|o| o == b), "another file from a fork");
@@ -1761,6 +1761,11 @@ impl Editor {
             let t = then(&b);
             return Ok((b, t));
         }
+        let b = self.file(l)?;
+        Self::check(b, l, then)
+    }
+    /// The file as it is written, still to be checked.
+    fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
         self.dump(l)?;
         self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
@@ -1773,7 +1778,20 @@ impl Editor {
         }
         let b = self.package.write_linked();
         self.package.changes = kept;
-        let b = Arc::new(b.map_err(err)?);
+        Ok(Arc::new(b.map_err(err)?))
+    }
+    /// The same from one that is not needed after: what it has written goes away before the file is
+    /// read again, and the biggest sheet is not twice in memory.
+    pub fn into_bytes(mut self, l: &Workbook) -> R<Vec<u8>> {
+        if self.csv.is_some() {
+            return self.bytes_and(l, |_| ()).map(|x| x.0);
+        }
+        let b = self.file(l)?;
+        drop(self);
+        Self::check(b, l, |_| ()).map(|x| x.0)
+    }
+    /// The file, and what comes of it, if reading it gives this workbook.
+    fn check<T>(b: Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {
             let mut q = Package::from_shared(b.clone()).map_err(err)?;

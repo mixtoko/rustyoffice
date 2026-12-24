@@ -894,10 +894,13 @@ def diagrama(ruta):
         x, y, w, h = c
         return {0: (x + w / 2, y), 1: (x + w, y + h / 2), 2: (x + w / 2, y + h), 3: (x, y + h / 2)}[lado]
 
-    def flecha(a, la, b, lb, texto=None, tipo="standard"):
+    # The label of a line that goes down is beside its beginning, not at the arrow.
+    auto += auto[auto.index('<style:style style:name="gFlecha"'):].split("</style:style>")[0].replace('"gFlecha"', '"gBaja"').replace('vertical-align="bottom"', 'vertical-align="top"').replace('fo:padding-top="0cm"', 'fo:padding-top="0.25cm"') + "</style:style>"
+
+    def flecha(a, la, b, lb, texto=None, tipo="standard", estilo="gFlecha"):
         (x1, y1), (x2, y2) = punto(puntos[a], la), punto(puntos[b], lb)
         t = f"<text:p>{escape(texto)}</text:p>" if texto else ""
-        formas.append(f'<draw:connector draw:style-name="gFlecha" draw:type="{tipo}" draw:start-shape="{a}" draw:start-glue-point="{la}" '
+        formas.append(f'<draw:connector draw:style-name="{estilo}" draw:type="{tipo}" draw:start-shape="{a}" draw:start-glue-point="{la}" '
                       f'draw:end-shape="{b}" draw:end-glue-point="{lb}" svg:x1="{x1:.2f}cm" svg:y1="{y1:.2f}cm" svg:x2="{x2:.2f}cm" svg:y2="{y2:.2f}cm">{t}</draw:connector>')
 
     formas.append('<draw:frame draw:style-name="gTitulo" svg:x="1.2cm" svg:y="0.8cm" svg:width="18cm" svg:height="1.3cm"><draw:text-box>'
@@ -920,7 +923,7 @@ def diagrama(ruta):
     flecha("v", 1, "d", 3)
     flecha("d", 1, "p", 3, "Yes")
     flecha("p", 1, "e", 3)
-    flecha("d", 2, "r", 0, "No")
+    flecha("d", 2, "r", 0, "No", estilo="gBaja")
     flecha("r", 1, "a", 3)
     flecha("a", 0, "p", 2)
     contenido = (f'{CAB}<office:document-content {NS_ODF}><office:automatic-styles>{auto}</office:automatic-styles>'

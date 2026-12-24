@@ -319,6 +319,9 @@ impl App {
                 return false;
             }
             let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+            if m.ctrl && matches!(k, Key::Home | Key::End) {
+                v.prepare_edge(&mut self.fonts, k == Key::Home, m.shift);
+            }
             return v.move_cursor(k, m.shift, m.ctrl);
         }
         let (in_table, in_list, at_line_start) = (v.in_table(), v.in_list(), v.at_line_start());
