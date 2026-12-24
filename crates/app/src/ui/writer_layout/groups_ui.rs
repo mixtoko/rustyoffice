@@ -21,6 +21,53 @@ impl App {
         all.insert(0, ov);
         all
     }
+    /// All that is written in what is chosen.
+    fn chosen_texts(&mut self) -> Vec<document::edit::Selection> {
+        let ids: Vec<u32> = self.all_chosen().iter().map(|o| o.id).collect();
+        self.vw_layout().and_then(|v| v.with_editor(|e| ids.iter().flat_map(|id| e.texts_in(*id)).collect())).unwrap_or_default()
+    }
+    /// A format of the text goes to that of the shapes that are chosen, which stay so. `None`, as
+    /// always: there are none, or it is a picture in the line, which is one more letter.
+    pub(in crate::ui) fn format_chosen(&mut self, a: Action) -> Option<()> {
+        let all = self.all_chosen();
+        if all.is_empty() {
+            return None;
+        }
+        let texts = self.chosen_texts();
+        if texts.is_empty() {
+            return all[0].floating.then(|| self.notify("Lo elegido no tiene texto"));
+        }
+        let was = self.vw_layout()?.current_selection()?;
+        self.writer_layout.object = None;
+        // It is on or off for all of them as it is in the first.
+        self.vw_layout()?.go_to_pos(texts[0]);
+        if let Some(f) = self.format_of(a) {
+            self.edit_word(|e, _| {
+                e.as_one(|e| {
+                    for s in texts {
+                        match &f {
+                            word::Format::Letters(c) => e.format_value(s, std::slice::from_ref(c))?,
+                            word::Format::Paragraph(p) => e.paragraphs_with(s, p)?,
+                        };
+                    }
+                    Ok(was)
+                })
+            });
+        }
+        if let Some(v) = self.vw_layout() {
+            v.go_to_pos(was);
+        }
+        self.leave_chosen(all);
+        Some(())
+    }
+    /// With shapes chosen, a dialog about the text is for that of the first: it is selected.
+    pub(in crate::ui) fn into_chosen_text(&mut self) {
+        let Some(s) = self.chosen_texts().first().copied() else { return };
+        self.writer_layout.object = None;
+        if let Some(v) = self.vw_layout() {
+            v.go_to_pos(s);
+        }
+    }
     /// Leaves these chosen, or none.
     pub(in crate::ui) fn leave_chosen(&mut self, mut all: Vec<ObjectView>) {
         let tab = self.layout_tab();

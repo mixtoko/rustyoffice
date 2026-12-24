@@ -736,6 +736,12 @@ impl App {
         }
         m.extend([op("Hipervínculo…", "", Action::WriterLayout(Am::ObjectLink)), op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Duplicar", "Ctrl+D", Action::WriterLayout(Am::Duplicate)), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
         m.splice(0..0, inside);
+        if !self.more_chosen().is_empty() {
+            // These are for one alone.
+            let all = [Am::WrapMenu, Am::Border, Am::Fill, Am::Group, Am::Duplicate, Am::DeleteObject].map(Action::WriterLayout);
+            let any = |a: &Action| all.contains(a) || matches!(a, Action::Cut | Action::Copy | Action::Paste);
+            m.iter_mut().filter(|c| c.order.is_some_and(|a| !any(&a))).for_each(|c| c.off = true);
+        }
         self.menu_pos = (x, y);
         self.open_menu(x, y, m);
         true
@@ -797,8 +803,7 @@ impl App {
             Am::Wrap(k) => {
                 let Some(e) = WRAPS.get(k as usize) else { return };
                 let how = e.1;
-                self.edit_word(|ed, s| ed.wrap(s, id, how));
-                self.relocate_selected();
+                self.each_chosen(id, &|ed, s, id| ed.wrap(s, id, how));
             }
             Am::Rotate(right_side) => {
                 let data = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.image_data(id))).flatten();
@@ -878,7 +883,29 @@ impl App {
     fn relocate_selected(&mut self) {
         if let Some(o) = &mut self.writer_layout.object {
             o.ov.position.i = u32::MAX;
+            o.more.iter_mut().for_each(|o| o.position.i = u32::MAX);
         }
+    }
+    /// The same to all that are chosen, if this is one of them: those that can. They stay chosen,
+    /// wherever they go.
+    pub(super) fn each_chosen(&mut self, id: u32, f: &dyn Fn(&mut Editor, Selection, u32) -> Result<Selection, String>) {
+        let mut ids: Vec<u32> = self.all_chosen().iter().map(|o| o.id).collect();
+        if !ids.contains(&id) {
+            ids = vec![id];
+        }
+        self.edit_word(|e, s| {
+            e.as_one(|e| {
+                let (mut s, mut done, mut failed) = (s, false, None);
+                for id in &ids {
+                    match f(e, s, *id) {
+                        Ok(n) => (s, done) = (n, true),
+                        Err(x) => failed = Some(x),
+                    }
+                }
+                failed.filter(|_| !done).map_or(Ok(s), Err)
+            })
+        });
+        self.relocate_selected();
     }
     pub(super) fn accept_object(&mut self, d: &Dialog) -> Result<(), String> {
         let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
@@ -928,11 +955,11 @@ impl App {
                 }
                 let b = chosen_color(&d.fields[0].1, None).map(|c| (g, c));
                 let dash = (!d.is_same(2)).then(|| DASHES[d.selected(2).min(DASHES.len() - 1)].1);
-                self.edit_word(|e, s| e.object_line(s, id, b, dash));
+                self.each_chosen(id, &|e, s, id| e.object_line(s, id, b, dash));
             }
             Target::Fill(id) => {
                 let c = chosen_color(&d.fields[0].1, None);
-                self.edit_word(|e, s| e.object_fill(s, id, c));
+                self.each_chosen(id, &|e, s, id| e.object_fill(s, id, c));
             }
             Target::AltText(id) => {
                 let t = d.text(0);

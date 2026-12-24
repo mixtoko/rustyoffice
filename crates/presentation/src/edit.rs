@@ -57,7 +57,7 @@ pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
 pub use transfer::ClippedChart;
 mod transfer_sheet;
-pub use transfer_sheet::SheetShape;
+pub use transfer_sheet::{shapes_of_a_text, SheetShape};
 mod image_map;
 mod ink;
 mod resize;

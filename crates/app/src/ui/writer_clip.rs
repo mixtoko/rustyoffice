@@ -121,9 +121,16 @@ impl App {
         } else {
             self.selected_image().map(|(b, _)| Arc::new(Image(Arc::new(b))) as Arc<dyn Render>)
         };
+        // As shapes for the slides and the sheets, unless it is a chart or an object of its own.
+        let picture = one && self.selected_image().is_some();
+        let shapes = if known.is_none() || picture { self.shapes_for_others(&chosen) } else { None };
         match whole {
             Ok((w, named, clip)) => {
                 let others = known.or_else(|| Some(Arc::new(self.drawn_together(w.shown.as_ref()?, &chosen)?) as Arc<dyn Render>)).unwrap_or_else(|| Arc::new(Nothing));
+                let others = match shapes {
+                    Some(b) => Arc::new(clip::Both(Arc::new(clip::Ready(clip::SHAPES, Arc::new(b))), others)) as Arc<dyn Render>,
+                    None => others,
+                };
                 self.keep_copy(clip, named, w, true, others);
             }
             Err(e) if cut || known.is_none() => {
@@ -143,6 +150,13 @@ impl App {
             self.make(Action::WriterLayout(super::writer_layout::Am::DeleteObject));
         }
         Some(Some(WindowCommand::Copy(String::new())))
+    }
+    /// `None` if they cannot be shapes there.
+    fn shapes_for_others(&mut self, chosen: &[(u32, [f32; 4])]) -> Option<Vec<u8>> {
+        clip::guarded(|| {
+            let s = self.writer_editor(|e| e.for_slides(chosen))??;
+            presentation::edit::shapes_of_a_text(&s.xml, &s.pictures, &s.links, s.theme.as_deref())
+        })
     }
     fn keep_copy(&mut self, clip: Clip, named: Vec<(String, u64)>, w: Carried, partial: bool, others: Arc<dyn Render>) {
         let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
@@ -548,5 +562,48 @@ mod tests {
         assert!(b.app.paste_writer(&good, false));
         b.paint();
         assert_eq!(told(&mut b).len(), was.len());
+    }
+    /// In a slide and in a sheet they are shapes with their text, as it is in the document.
+    #[test]
+    fn shapes_for_the_others() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        for (kind, fill, x, y, text) in [(ShapeKind::TextBox, 0xFFFFFF, 100., 500., "Read me"), (ShapeKind::Ellipse, 0x4060FF, 260., 540., "Night")] {
+            let f = NewShape { kind, fill: Some(fill), shape_outline: Some((2., 0xCC0000)), text: text.into(), width: 120., height: 60., x: Some(x), y };
+            b.app.edit_word(|e, s| e.insert_shape(s, &f));
+        }
+        b.paint();
+        all(&mut b);
+        let mut m = take(&mut b, Action::Copy);
+        for drawing in [false, true] {
+            if drawing { b.app.new_drawing() } else { b.app.new_presentation() }
+            b.paint();
+            let n = b.app.slides().unwrap().shapes().len();
+            b.app.paste_from(&mut m);
+            b.paint();
+            let v = b.app.slides().unwrap();
+            let f = v.shapes()[n..].to_vec();
+            assert_eq!(f.len(), 2);
+            // In the middle, as far from each other as they were.
+            let (a, c) = (f[0].bbox, f[1].bbox);
+            assert_eq!([c[0] - a[0], c[1] - a[1], a[2], a[3]].map(f32::round), [160., 40., 120., 60.]);
+            assert!(a[1] > 0. && c[1] < 540., "{a:?} {c:?}");
+            let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+            testdir::package::check("shapes of a text in a slide", &bytes);
+            let x = String::from_utf8(ooxml::Package::from_bytes(bytes).unwrap().part("ppt/slides/slide1.xml").unwrap()).unwrap();
+            assert!(x.contains("Read me") && x.contains("Night") && x.contains("prst=\"ellipse\"") && x.contains("CC0000"), "{x}");
+        }
+        b.app.make(Action::New);
+        b.paint();
+        b.app.paste_from(&mut m);
+        b.paint();
+        let h = b.app.sheet_view().unwrap().sheet().unwrap();
+        let [o] = &h.objects[..] else { panic!("{}", h.objects.len()) };
+        assert!(!matches!(o.content, ::spreadsheet::Content::Image(_)));
+        let c = ::spreadsheet::objects::bbox(&h, &o.anchor).map(|v| (v * 0.75).round());
+        assert_eq!([c[2], c[3]], [280., 100.]);
+        let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+        testdir::package::check("shapes of a text in a sheet", &bytes);
     }
 }

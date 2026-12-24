@@ -14,6 +14,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   sized and moved with the arrows. It was seen and could not be reached. What floats in a header, as a watermark, is not chosen from the page.
 - RustyWriter: what is drawn, sized or grouped in a cell stays where it is seen, and what is struck out waiting to be deleted is not moved nor resized.
 - RustyCalc: a turned shape or picture is chosen where it is seen, and not where it would be without turning.
+- **RustyWriter: a format of the text, with shapes or text boxes chosen, goes to their text.** Bold, a colour or an alignment did nothing that could be
+  seen. If there is no text, it says so. The wrapping, the outline and the fill go to all the shapes that are chosen, and not only to the first.
+- A picture alone pasted from a sheet or a slide in a text is written as a picture. It was under the name of a shape.
 - **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
   added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.
 - **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost
@@ -181,6 +184,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **RustyWriter: copied shapes, text boxes and groups are shapes in a slide, a drawing and a sheet**, with their text as it is in the document. They came as a
+  picture. One that has a table, a field or a WordArt still does.
 - **RustyWriter: page format for the whole document or from the cursor on**, and not only for the section where it is. In the whole document only what is
   changed goes to every section, so those that lie on their side go on so.
 - RustyWriter: the size of a picture in percent of its original, and the exact turn of any shape or picture, in the size dialog.

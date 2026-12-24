@@ -532,3 +532,57 @@ fn struck_out_it_does_not_move() {
     drag(&mut b, p, (25., 15.), NO, false);
     assert_eq!(boxes(&mut b), was);
 }
+/// With shapes chosen, a format of the text is for theirs, and what they have is for all of them.
+#[test]
+fn what_is_ordered_goes_to_all_that_is_chosen() {
+    let mut b = three();
+    let v = all(&mut b);
+    let (a, c) = (v[0].id, v[1].id);
+    b.app.edit_word(|e, s| e.set_shape_text(s, c, "round\ntwo"));
+    b.paint();
+    let bold = |b: &mut Bench, id: u32| -> Vec<bool> {
+        let e = vw(b).editor().unwrap();
+        e.texts_in(id).iter().flat_map(|s| e.paragraph(s.0.p).unwrap().chunks.iter().map(|c| c.prop.bold).collect::<Vec<_>>()).collect()
+    };
+    b.app.choose_objects(&[a, c]);
+    b.app.make(Action::Bold);
+    b.app.make(Action::HAlign(2));
+    b.paint();
+    assert_eq!((bold(&mut b, a), bold(&mut b, c)), (vec![true], vec![true]));
+    assert_eq!(b.app.all_chosen().len(), 2);
+    let e = vw(&mut b).editor().unwrap();
+    let [s] = e.texts_in(c)[..] else { panic!() };
+    assert!([s.0.p, s.1.p].iter().all(|p| e.paragraph(*p).unwrap().prop.align == document::Align::Right) && s.0.p != s.1.p);
+    // Not the text they hang from.
+    let p = e.paragraph(e.start().p).unwrap();
+    assert!(p.prop.align == document::Align::Left && p.chunks.iter().all(|c| !c.prop.bold));
+    // Each is one step.
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert_eq!((bold(&mut b, a), bold(&mut b, c)), (vec![false], vec![false]));
+    // Without a letter, it is said.
+    let empty = v[2].id;
+    b.app.choose_objects(&[empty]);
+    let n = vw(&mut b).editor().unwrap().texts_in(empty).len();
+    b.app.make(Action::Bold);
+    assert_eq!(n, 0);
+    assert!(b.app.tabs[b.app.current].note.as_deref().is_some_and(|n| n.contains("texto")), "{:?}", b.app.tabs[b.app.current].note);
+    // The dialog has their text selected.
+    b.app.choose_objects(&[c]);
+    b.app.into_chosen_text();
+    assert_eq!(vw(&mut b).current_selection().unwrap(), vw(&mut b).editor().unwrap().texts_in(c)[0]);
+    // The wrapping of all of them, and only what is for several is offered.
+    b.app.choose_objects(&[a, c]);
+    b.app.object_cmd(Am::Wrap(1));
+    b.paint();
+    let e = vw(&mut b).editor().unwrap();
+    assert_eq!(e.object_info(a).unwrap().wrapper, e.object_info(c).unwrap().wrapper);
+    assert_ne!(e.object_info(a).unwrap().wrapper, e.object_info(empty).unwrap().wrapper);
+    b.app.choose_objects(&[a, c]);
+    let o = b.app.all_chosen()[0];
+    let p = at(&mut b, o, 0.1, 0.05);
+    assert!(b.app.object_menu(p.0, p.1));
+    let bar::List::Options(m) = &b.app.menu.as_ref().unwrap().what else { panic!() };
+    let off = |a: Am| m.iter().find(|c| c.order == Some(Action::WriterLayout(a))).unwrap().off;
+    assert!(off(Am::Size) && off(Am::ShapeText) && off(Am::AltText) && !off(Am::WrapMenu) && !off(Am::Border) && !off(Am::Group));
+}

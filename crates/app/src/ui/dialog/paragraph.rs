@@ -99,6 +99,7 @@ impl App {
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
+        self.into_chosen_text();
         let found = match self.view() {
             Some(View::Word(v)) => v.current_selection().and_then(|s| v.with_editor(|e| e.paragraph(s.1.p).map(|p| (p.prop.clone(), e.drop_cap_at(s.1.p)))).flatten()),
             _ => None,
