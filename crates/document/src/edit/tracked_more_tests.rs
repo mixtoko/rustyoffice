@@ -4,7 +4,7 @@ use super::tracked_wide_tests::*;
 use super::*;
 
 /// The place before the first letter of a text, or after its last one.
-fn place(e: &Editor, t: &str, after: bool) -> TextPos {
+pub(super) fn place(e: &Editor, t: &str, after: bool) -> TextPos {
     let found = e.ids.iter().find_map(|p| e.logical(*p).find(t).map(|i| TextPos { p: *p, i: (i + if after { t.len() } else { 0 }) as u32 }));
     found.unwrap_or_else(|| panic!("no {t:?} in {:?}", text(e)))
 }

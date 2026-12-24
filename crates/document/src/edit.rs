@@ -85,6 +85,7 @@ mod frames;
 mod find_format;
 mod cell_block;
 mod tracked_blocks;
+mod tracked_tables;
 mod table_changes;
 mod whole_text;
 #[cfg(test)]
@@ -95,6 +96,8 @@ mod tracked_wide_tests;
 mod tracked_chain_tests;
 #[cfg(test)]
 mod tracked_more_tests;
+#[cfg(test)]
+mod tracked_objects_tests;
 #[cfg(test)]
 mod many_tests;
 mod paragraph_tools;
@@ -661,6 +664,9 @@ fn set_t(e: &mut Elem, s: &str) {
 }
 /// With nothing inside but its properties.
 fn stub(e: &Elem) -> bool {
+    if e.is("sdt") {
+        return e.child("sdtContent").is_some_and(|c| c.elems().next().is_none());
+    }
     matches!(e.local(), "r" | "hyperlink" | "smartTag" | "ins" | "moveTo" | "del" | "moveFrom" | "Choice" | "AlternateContent" | "fldSimple")
         && e.elems().all(|h| matches!(h.local(), "rPr" | "smartTagPr" | "Fallback" | "bookmarkStart" | "bookmarkEnd" | "proofErr"))
         && e.elems().all(|h| !h.local().starts_with("bookmark"))
@@ -2336,7 +2342,13 @@ impl Editor {
                         texts(x, &mut o);
                         o
                     };
-                    if old(x.id).is_none_or(|v| t(v) != t(x)) {
+                    let was = old(x.id);
+                    // Its hint has just been put back.
+                    let hint = |x: &Elem| x.child("sdtPr").is_some_and(|q| q.child("showingPlcHdr").is_some());
+                    if was.is_some_and(|v| !hint(v)) && hint(x) {
+                        return;
+                    }
+                    if was.is_none_or(|v| t(v) != t(x)) {
                         if let Some(pr) = x.child_mut("sdtPr") {
                             release(pr);
                         }

@@ -1,6 +1,6 @@
 //! Track changes: record what is typed and deleted, and accept or reject it.
 use super::*;
-use crate::compare::table_cells;
+use crate::compare::{controls, table_cells};
 use crate::compare::resolve::{self, deletes, mark_deleted, undelete};
 pub(super) use crate::compare::resolve::is_wrapper as is_rev;
 
@@ -156,6 +156,14 @@ impl Editor {
     /// Puts some new elements at a position between two runs: with the changes tracked, as inserted
     /// by the author. Returns where they are.
     pub(super) fn put_new(&mut self, p: &mut Elem, f: &mut Vec<Font>, i: u32, v: Vec<Elem>) -> u32 {
+        // In a box to tick, or in a field with a value, there is no place for them.
+        if let Some((parent, k, at)) = super::forms::beside_value(p, f, i) {
+            let v = if self.doc.track_changes { vec![self.as_inserted(v)] } else { v };
+            if let Some(x) = p.at_path_mut(&parent) {
+                x.children.splice(k..k, v.into_iter().map(Child::E));
+            }
+            return at;
+        }
         if !self.doc.track_changes {
             // Neither in the link that ends there nor in the one the paragraph begins with.
             let edge = if leaves_link(p, f, i) { runs(f).find(|(a, x)| i > *a && i == a + x.len) } else { None };
@@ -600,6 +608,15 @@ impl Editor {
         let own_mark = x.child("pPr").and_then(|q| q.child("rPr")).and_then(|r| r.child("ins")).is_some_and(|m| self.is_own(m));
         own_mark && self.not_own(x).is_empty()
     }
+    /// The same of a paragraph, a table or a control.
+    pub(super) fn is_all_new(&self, x: &Elem) -> bool {
+        match x.local() {
+            "p" => self.is_new(x),
+            "tbl" => x.elems().filter(|r| !matches!(r.local(), "tblPr" | "tblGrid")).all(|r| self.is_own_row(r)),
+            "sdt" => x.child("sdtContent").is_some_and(|c| c.elems().all(|y| self.is_all_new(y))),
+            _ => true,
+        }
+    }
     /// Keeps in a `rPr` or a `pPr` how it was, as a tracked change, if it is another now.
     pub(super) fn note_format(&mut self, now: &mut Elem, mut old: Elem) {
         let kind = format!("{}Change", now.local());
@@ -1021,6 +1038,8 @@ impl Editor {
         };
         let (empty, had) = (anchors::empty_anchors(&e), signs(&e));
         let mark = resolve::mark_change(&e).map(|m| m.childless());
+        let swaps = controls::swaps(&e);
+        let full = controls::full(&e);
         let merges = match b {
             Blank::Wrapper(id) => {
                 resolve_wrapper(&mut e, id, accept);
@@ -1063,6 +1082,17 @@ impl Editor {
         if left.iter().all(|x| x.1) {
             left.iter().rev().for_each(|x| resolve_wrapper(&mut e, x.0, accept));
         }
+        // A control of which nothing is left goes, as when all of it is resolved at once.
+        for id in full {
+            if e.find(id).is_some_and(|x| !controls::is_full(x)) {
+                remove(&mut e, id);
+            }
+        }
+        for (id, s) in &swaps {
+            if let Some(x) = e.find_mut(*id) {
+                controls::settle(x, s);
+            }
+        }
         let mut gone: HashSet<_> = had.difference(&signs(&e)).cloned().collect();
         if accept {
             gone.extend(anchors::empty_anchors(&e).difference(&empty).cloned());
@@ -1079,6 +1109,16 @@ impl Editor {
             }
         }
         if merges && resolve::is_empty(&e) {
+            // Alone in a control, this one goes with it.
+            let root = self.root(pp);
+            let alone = root.find(pp).is_some_and(|x| x.is("sdtContent") && x.elems().count() == 1);
+            if let Some((c, k)) = root.path(pp).filter(|_| alone).and_then(|mut c| { c.pop(); c.pop().map(|k| (c, k)) }) {
+                let after = root.at_path(&c).filter(|x| x.children[k + 1..].iter().any(|h| matches!(h, Child::E(x) if resolve::is_block(x))));
+                if let Some(id) = after.map(|x| x.id) {
+                    self.subst(id, k, 1, vec![]);
+                    return Ok(());
+                }
+            }
             // It leaves nothing behind, unless it is the only paragraph there.
             let parent = self.root(pp).find(pp);
             let beside = |k: Option<usize>| k.and_then(|k| parent?.children.get(k)).is_some_and(|h| matches!(h, Child::E(x) if x.is("p")));

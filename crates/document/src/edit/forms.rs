@@ -2,13 +2,14 @@
 //! filling them in, typing inside the text ones, and creating the basic ones.
 use super::comments::put_at;
 use super::*;
+use crate::compare::{controls, resolve::undelete};
 use crate::fields::format_date;
 use crate::merge::Case;
 
 pub(super) const PROTECTED: &str = "el documento está protegido: solo se pueden rellenar sus campos";
 const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
 /// Order of the properties of a content control.
-const SDT_ORDER: &[&str] = &["rPr", "alias", "tag", "id", "lock", "placeholder", "temporary", "showingPlcHdr", "dataBinding", "checkbox", "comboBox", "date", "dropDownList", "text", "richText"];
+pub(crate) const SDT_ORDER: &[&str] = &["rPr", "alias", "tag", "id", "lock", "placeholder", "temporary", "showingPlcHdr", "dataBinding", "checkbox", "comboBox", "date", "dropDownList", "text", "richText"];
 const MAX_ITEMS: usize = 500;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -53,7 +54,7 @@ impl FormKind {
     }
 }
 
-fn on(e: Option<&Elem>, missing: bool) -> bool {
+pub(crate) fn on(e: Option<&Elem>, missing: bool) -> bool {
     e.map_or(missing, |x| !matches!(x.attr("val").as_deref(), Some("0" | "false" | "off")))
 }
 fn val(e: &Elem, k: &str) -> Option<String> {
@@ -64,7 +65,7 @@ fn item(x: &Elem) -> String {
     x.attr("displayText").filter(|s| !s.is_empty()).or_else(|| x.attr("value")).or_else(|| x.attr("val")).unwrap_or_default()
 }
 /// The glyph of a state of a checkbox, as it says or as Word does.
-fn glyph(c: &Elem, checked: bool) -> String {
+pub(crate) fn glyph(c: &Elem, checked: bool) -> String {
     let own = c.child(if checked { "checkedState" } else { "uncheckedState" }).and_then(|s| s.attr("val")).and_then(|v| u32::from_str_radix(&v, 16).ok()).and_then(char::from_u32).filter(|c| !c.is_control());
     own.unwrap_or(if checked { '☒' } else { '☐' }).to_string()
 }
@@ -308,6 +309,7 @@ impl Editor {
                 _ => return Err("ese campo es de otro tipo".into()),
             };
             if f.legacy {
+                e.unrecorded |= e.doc.track_changes && !e.forms_only;
                 return e.set_legacy(&f, &value, &text);
             }
             let hint = text.is_empty() && !matches!(value, FormValue::Check(_));
@@ -359,8 +361,9 @@ impl Editor {
             }
             // The format of what was there, or the one the control asks for.
             let mut rpr = None;
+            let struck = |r: &Elem| r.child("delText").is_some();
             x.walk(&mut |r| {
-                if r.is("r") && rpr.is_none() {
+                if r.is("r") && rpr.is_none() && !struck(r) {
                     rpr = Some(r.child("rPr").cloned());
                 }
             });
@@ -374,6 +377,12 @@ impl Editor {
                 let c = e.e("color", &[("val", "808080")]);
                 insert(&mut r, c, R_ORDER);
                 rpr = Some(r);
+            }
+            if e.doc.track_changes && !e.forms_only {
+                let linked = std::mem::replace(&mut e.linked, false);
+                let r = e.set_tracked(&f, x, pr, &text, rpr, hint);
+                e.linked = linked || hint;
+                return r;
             }
             let mut run = Some(e.run(&text, rpr.as_ref()));
             x.remove("sdtPr");
@@ -402,6 +411,72 @@ impl Editor {
             r?;
             Ok((f.start, TextPos { i: f.start.i + text.len() as u32, ..f.start }))
         })
+    }
+    /// The same with the changes tracked: what it said is struck out, and the new value put after it.
+    /// If it goes back to what was struck out, nothing has changed. `x` is the control, `pr` its
+    /// new properties.
+    fn set_tracked(&mut self, f: &FormField, mut x: Elem, pr: Elem, text: &str, rpr: Option<Elem>, hint: bool) -> R<Selection> {
+        x.remove("sdtPr");
+        x.children.insert(0, Child::E(pr));
+        if f.hint {
+            // Rejecting has to know that it was the hint.
+            x.walk_mut(&mut |r| if r.is("r") { self.as_hint(r) });
+        }
+        let own = x.child("sdtPr").cloned().ok_or("no se encuentra el campo")?;
+        let mut shown = text.len() as u32;
+        self.replace_elem(f.start.p, x)?;
+        let (pp, k, mut x) = self.place(f.start.p)?;
+        let mut fresh = self.run(text, rpr.as_ref());
+        if hint {
+            self.as_hint(&mut fresh);
+        }
+        let fresh = self.as_inserted(vec![fresh]);
+        let new = fresh.id;
+        let holder = if x.find(f.id).is_some() { x.find_mut(f.id).and_then(|x| x.child_mut("sdtContent")) } else { Some(&mut x) };
+        holder.ok_or("no se encuentra el campo")?.children.push(Child::E(fresh));
+        // It is put first: a control that is left empty goes.
+        let mut fonts = self.fonts(f.start.p);
+        let mut at = f.end.i - self.strike_at(&mut x, &mut fonts, f.start.i, f.end.i);
+        let holder = if x.find(f.id).is_some() { x.find_mut(f.id).and_then(|x| x.child_mut("sdtContent")) } else { Some(&mut x) };
+        if let Some(c) = holder {
+            let left: Vec<usize> = c.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(y) if !y.is("pPr"))).map(|x| x.0).collect();
+            if let [d, n] = left[..] {
+                let (mut said, mut back) = (String::new(), false);
+                let same = matches!((&c.children[d], &c.children[n]), (Child::E(a), Child::E(b)) if a.is("del") && self.is_own(a) && b.id == new);
+                if let Child::E(a) = &c.children[d] {
+                    a.walk(&mut |t| if t.is("delText") { said += &t.text() });
+                    // The hint of who made it may say something else.
+                    back = said == text || hint && a.elems().all(|r| controls::is_hint(r, &own));
+                }
+                if same && back {
+                    at -= said.len() as u32;
+                    shown = said.len() as u32;
+                    c.children.remove(n);
+                    if let Child::E(a) = c.children.remove(d) {
+                        let id = a.id;
+                        c.children.splice(d..d, a.children.into_iter().map(|mut h| {
+                            if let Child::E(r) = &mut h {
+                                undelete(r);
+                            }
+                            h
+                        }));
+                        if let Some(x) = x.find_mut(f.id).filter(|_| hint) {
+                            controls::settle(x, &controls::Swap::Hint(id));
+                        }
+                    }
+                }
+            }
+        }
+        self.set_paragraph(pp, k, x);
+        let a = TextPos { i: at, ..f.start };
+        Ok((a, TextPos { i: at + shown, ..a }))
+    }
+    fn as_hint(&mut self, r: &mut Elem) {
+        self.rpr(r, &[]);
+        let s = self.e("rStyle", &[("val", controls::HINT_STYLE)]);
+        if let Some(q) = r.child_mut("rPr").filter(|q| q.child("rStyle").is_none()) {
+            insert(q, s, R_ORDER);
+        }
     }
     /// Puts an element in the place of the one with its identifier, in a paragraph or around it.
     fn replace_elem(&mut self, p: u32, new: Elem) -> R<()> {
@@ -522,7 +597,7 @@ impl Editor {
         }
         let f = self.typing_form(a, a == b).filter(|f| a.p == b.p && a.i >= f.start.i && b.i <= f.end.i);
         // At the beginning, what is typed goes before the field, unless it is the only place for it.
-        let Some(f) = f.filter(|f| self.forms_only || a != b || a.i > f.start.i || f.hint) else {
+        let Some(f) = f.filter(|f| self.forms_only || a != b || a.i > f.start.i || f.hint || a.i == 0 && !f.kind.typed()) else {
             return self.forms_only.then(|| Err(PROTECTED.into()));
         };
         let whole = a.i == f.start.i && b.i == f.end.i;
@@ -547,7 +622,7 @@ impl Editor {
             return Some(Err(if matches!(f.kind, FormKind::Check(_)) { "en una casilla no se escribe: púlsala" } else { "elige un valor de la lista" }.into()));
         }
         // As a tracked change it is like any other text.
-        if self.doc.track_changes && !self.forms_only && !f.hint {
+        if self.doc.track_changes && !self.forms_only && !f.hint && !(whole && s.is_empty() && !f.legacy) {
             return None;
         }
         if f.hint || whole && (f.legacy || self.root(f.id).find(f.id).is_some_and(is_simple)) {
@@ -622,12 +697,18 @@ impl Editor {
     pub(super) fn insert_mark(&mut self, x: &mut Elem, f: &[Font], i: u32) -> u32 {
         if let Some((parent, k, at)) = beside_value(x, f, i) {
             let run = self.run("\t", None);
+            let run = self.new_in(x, &parent, run);
             if let Some(p) = x.at_path_mut(&parent) {
                 p.children.insert(k, Child::E(run));
                 return at;
             }
         }
         self.insert_at(x, f, i, "\t")
+    }
+    /// A run that goes in an element of a paragraph, as inserted if changes are tracked.
+    fn new_in(&mut self, x: &Elem, parent: &[usize], run: Elem) -> Elem {
+        let own = (1..=parent.len()).filter_map(|k| x.at_path(&parent[..k])).any(|p| p.is("ins") && self.is_own(p));
+        if self.doc.track_changes && !own { self.as_inserted(vec![run]) } else { run }
     }
     /// Text before a field that begins its paragraph.
     fn write_before(&mut self, f: &FormField, s: &str) -> Option<R<Selection>> {
@@ -637,6 +718,7 @@ impl Editor {
         Some(self.step((at, at), true, |e| {
             let (pp, i, mut x) = e.place(at.p)?;
             let run = e.run(s, None);
+            let run = e.new_in(&x, &parent, run);
             x.at_path_mut(&parent).ok_or("aquí no se puede escribir")?.children.insert(k, Child::E(run));
             e.set_paragraph(pp, i, x);
             let d = TextPos { i: at.i + s.len() as u32, ..at };
@@ -660,6 +742,7 @@ impl Editor {
             // The label of a box is as big as the box; the text of other fields may be a prompt in grey.
             let look = matches!(f.kind, FormKind::Check(_)).then(|| format_at(&x, &e.fonts(at.p), at.i)).flatten();
             let run = e.run(s, look.as_ref());
+            let run = e.new_in(&x, parent, run);
             x.at_path_mut(parent).ok_or("aquí no se puede escribir")?.children.insert(i + 1, Child::E(run));
             e.set_paragraph(pp, k, x);
             let d = TextPos { p: at.p, i: at.i + s.len() as u32 };
@@ -678,6 +761,10 @@ impl Editor {
                     remove(&mut x, id);
                 });
                 e.set_paragraph(pp, k, x);
+            } else if e.doc.track_changes && f.end.i > f.start.i && x.find(f.id).is_some() {
+                let mut fonts = e.fonts(at.p);
+                e.strike_at(&mut x, &mut fonts, f.start.i, f.end.i);
+                e.set_paragraph(pp, k, x);
             } else if x.find(f.id).is_some() {
                 remove(&mut x, f.id);
                 e.set_paragraph(pp, k, x);
@@ -688,6 +775,7 @@ impl Editor {
                 let parent = root.at_path(rest).ok_or("no se encuentra el campo")?.id;
                 let inside = root.find(f.id).and_then(|x| x.child("sdtContent")).map(|c| c.children.clone()).unwrap_or_default();
                 e.pending.all = true;
+                e.unrecorded |= e.doc.track_changes;
                 e.subst(parent, *i, 1, inside);
             }
             Ok((at, at))
@@ -727,11 +815,32 @@ impl Editor {
         self.step((at, at), false, |e| {
             let (pp, k, mut x) = e.place(at.p)?;
             let mut f = e.fonts(at.p);
-            let last = at.i == len(&f);
+            let last = !runs(&f).any(|(i, y)| i + y.len > at.i && !(y.deleted && e.doc.track_changes));
             let mut v = vec![sdt];
             if last && !check {
                 // Somewhere to go on writing after the field.
                 v.push(e.run(" ", None));
+            }
+            if e.doc.track_changes {
+                open_at(&mut x, &f, at.i);
+                let mut sdt = v.swap_remove(0);
+                let id = sdt.id;
+                if let Some(c) = sdt.child_mut("sdtContent") {
+                    e.wrap_inserted(c);
+                }
+                let i = e.put_outside(&mut x, &f, at.i, sdt, false);
+                // The room after it.
+                for r in v {
+                    let r = e.as_inserted(vec![r]);
+                    if let Some((k, c)) = x.path(id).and_then(|mut c| Some((c.pop()?, c))) {
+                        if let Some(c) = x.at_path_mut(&c) {
+                            c.children.insert(k + 1, Child::E(r));
+                        }
+                    }
+                }
+                e.set_paragraph(pp, k, x);
+                let end = TextPos { i: i + if check { 3 } else { hint_len }, ..at };
+                return Ok((if check { end } else { TextPos { i, ..at } }, end));
             }
             // Never inside a link nor another field: next to it.
             if let Some((c, m)) = border(&x, &f, at.i) {
@@ -755,6 +864,7 @@ impl Editor {
         let name = one_line(name.trim()).chars().take(64).collect::<String>();
         let id = f.id;
         self.step((f.start, f.start), false, |e| {
+            e.unrecorded |= e.doc.track_changes;
             let mut x = e.root(id).find(id).cloned().ok_or("no se encuentra el campo")?;
             let alias = e.e("alias", &[("val", &name)]);
             let fresh = items.map(|v| e.xml(&format!("<w:x>{}</w:x>", list_items(v))));

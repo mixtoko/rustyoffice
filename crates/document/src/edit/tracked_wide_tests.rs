@@ -570,6 +570,13 @@ pub(super) fn edits() -> Vec<Edit> {
         e.set_table_props(s, &TableProps { align: Align::Center, width: Some(77.), header: 1, rows_split: !p.rows_split, ..p })
     });
     add("equation", Caret, |e, s| e.insert_equation(s, &Default::default()));
+    add("form text", Caret, |e, s| e.insert_form(s, "f", &super::forms::FormKind::Text));
+    add("form box", Caret, |e, s| e.insert_form(s, "f", &super::forms::FormKind::Check(true)));
+    add("contents", Any, |e, s| e.insert_toc(s, &|_| Some(1)));
+    add("bibliography", Any, |e, s| e.insert_bibliography(s, "Sources"));
+    add("figures", Any, |e, s| e.insert_table_of_figures(s, "Figura", "Figures", &|_| Some(1)));
+    add("index", Any, |e, s| e.insert_alphabetical_index(s, "Index", true, &|_| Some(1)));
+    add("index entry", Any, |e, s| e.insert_index_entry(s, "word", ""));
     // What Word does not record either.
     let mut add = |name, on, make: Do| v.push(Edit { name, on, make, recorded: false });
     add("comment", Any, |e, s| e.set_comment(s, "nota"));
@@ -663,7 +670,9 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
                         o.push(("accept, at the edge".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
                     }
-                    if is != should && accept && level == Level::Text && matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to"].iter().any(|n| edit.name.starts_with(n)) {
+                    if is != should && accept && level == Level::Text && (matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to"].iter().any(|n| edit.name.starts_with(n))
+                        // Of one left with only what others deleted, an index takes the place.
+                        || matches!(name, "text of others" | "move") && matches!(edit.name, "contents" | "bibliography" | "figures" | "index")) {
                         // What is moved is a copy, without what somebody else had deleted in it: the
                         // break after it or a row. Without tracking they go on deleted elsewhere.
                         o.push(("accept, what others deleted".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));

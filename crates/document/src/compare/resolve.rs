@@ -175,6 +175,17 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     if !has_changes(e) {
         return;
     }
+    if e.is("sdt") {
+        let s = super::controls::swap(e);
+        resolve_inside(e, accept);
+        if let Some(s) = s {
+            super::controls::settle(e, &s);
+        }
+        return;
+    }
+    resolve_inside(e, accept);
+}
+fn resolve_inside(e: &mut Elem, accept: bool) {
     if e.local().ends_with("Pr") || matches!(e.local(), "tblGrid" | "tblPrEx") {
         return properties(e, accept);
     }

@@ -668,7 +668,8 @@ fn what_is_deleted_without_being_text_is_struck_out() {
     d.show_changes = true;
     let shown = build(&d);
     assert_eq!(together(&shown), "ab19ab 1");
-    let lines = |v: &[Page]| v[0].commands.iter().filter(|c| matches!(c, render::Command::Line { .. })).count();
+    // Not the bars in the margin.
+    let lines = |v: &[Page]| v[0].commands.iter().filter(|c| matches!(c, render::Command::Line { x0, x1, .. } if x0 != x1)).count();
     assert_eq!(lines(&shown), 3);
     let own: Vec<_> = shown[0].texts.iter().filter(|t| t.source.p != 0).map(|t| (t.source.p, t.source.begin)).collect();
     assert_eq!(own, [(7, 0), (7, 2), (8, 0)]);
