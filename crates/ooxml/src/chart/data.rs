@@ -5,6 +5,8 @@ use crate::tree::escape;
 use crate::Package;
 
 pub const MAX_ROWS: usize = 20_000;
+/// Bytes of the names of the categories, that every series has. Beyond them only the first one does.
+const MAX_NAMES: usize = 32 << 20;
 /// Name of the sheet of a new workbook.
 pub const SHEET: &str = "Sheet1";
 pub const BOOK_TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -134,6 +136,7 @@ pub fn apply(g: &mut Chart, t: &Table, sheet: &str) {
         g.groups[last].series.push(model.clone().unwrap_or(Series { line: true, ..Default::default() }));
     }
     let mut across: Option<usize> = None;
+    let mut names_left = MAX_NAMES;
     let mut kinds = g.groups.iter_mut().flat_map(|q| {
         let k = q.kind;
         q.series.iter_mut().map(move |s| (k, s))
@@ -152,9 +155,11 @@ pub fn apply(g: &mut Chart, t: &Table, sheet: &str) {
             s.refs[1] = x.and_then(range);
         } else {
             let x = categories.or(across);
-            s.categories = x.map(|x| (1..=n).map(|r| cell(r, x).text()).collect()).unwrap_or_default();
+            let names = |c: usize| (1..=n).map(|r| cell(r, c).text()).collect::<Vec<_>>();
+            (s.categories, s.levels) = if names_left > 0 { (x.map(names).unwrap_or_default(), levels.iter().map(|c| names(*c)).collect()) } else { Default::default() };
+            let long: usize = s.levels.iter().chain([&s.categories]).flatten().map(|t| t.len() + 24).sum();
+            names_left = names_left.saturating_sub(long);
             s.refs[1] = x.and_then(range);
-            s.levels = levels.iter().map(|c| (1..=n).map(|r| cell(r, *c).text()).collect()).collect();
             if let (Some(first), Some(c)) = (levels.last(), categories) {
                 s.refs[1] = Some(format!("{sheet}!${}$2:${}${}", letters(*first), letters(c), n + 1));
             }

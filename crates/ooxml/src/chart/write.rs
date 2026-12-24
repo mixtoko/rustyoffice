@@ -9,9 +9,9 @@ const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relatio
 pub const CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
 /// Slices with their colour written out.
 const MAX_SLICES: usize = 200;
-/// Axis numbers: those of the first pair and those of the second.
-/// The axis of the series of a surface.
+/// Axis number of the series of a surface.
 pub(super) const DEEP: u32 = 555555;
+/// Axis numbers: those of the first pair and those of the second.
 pub(super) const IDS: [(u32, u32); 2] = [(111111, 222222), (333333, 444444)];
 
 pub(super) fn fill(c: Color) -> String {

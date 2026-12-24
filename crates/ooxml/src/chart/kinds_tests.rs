@@ -177,3 +177,26 @@ fn surfaces_are_changed() {
     assert!(s.matches("<c:axId").count() == 6 && s.contains("serAx"), "{s}");
     assert_eq!((preset::kind_of(&b), b.series().count()), (preset::SURFACE, 3));
 }
+
+/// The names of a chart are not made again without end for each of its series.
+#[test]
+fn long_names_and_many_series() {
+    let theme = Theme::default();
+    let (n, long) = (16_000, "x".repeat(100));
+    let points = |t: &str| (0..n).map(|i| format!("<cx:pt idx=\"{i}\">{t}</cx:pt>")).collect::<String>();
+    let level = format!("<cx:lvl ptCount=\"{n}\">{}</cx:lvl>", points(&long));
+    let data: String = (1..256).map(|k| format!("<cx:data id=\"{k}\"><cx:numDim type=\"size\"><cx:lvl ptCount=\"1\"><cx:pt idx=\"0\">1</cx:pt></cx:lvl></cx:numDim></cx:data>")).collect();
+    let series: String = (0..256).map(|k| format!("<cx:series layoutId=\"sunburst\"><cx:dataId val=\"{k}\"/></cx:series>")).collect();
+    let x = format!(
+        "<cx:chartSpace xmlns:cx=\"{}\"><cx:chartData><cx:data id=\"0\"><cx:strDim type=\"cat\">{}</cx:strDim><cx:numDim type=\"size\"><cx:lvl ptCount=\"{n}\">{}</cx:lvl></cx:numDim></cx:data>{data}</cx:chartData><cx:chart><cx:plotArea><cx:plotAreaRegion>{series}</cx:plotAreaRegion></cx:plotArea></cx:chart></cx:chartSpace>",
+        modern::NAMESPACE,
+        level.repeat(6),
+        points("1")
+    );
+    let mut g = read(&Node::read(x.as_bytes()).unwrap(), &theme);
+    let t = data::table(&g);
+    data::apply(&mut g, &t, data::SHEET);
+    let all: usize = g.series().flat_map(|s| s.levels.iter().chain([&s.categories])).flatten().map(|t| t.len()).sum();
+    assert!(g.series().count() == 256 && g.series().next().unwrap().levels.len() == 5 && all < 48 << 20, "{all}");
+    assert!(g.series().last().unwrap().refs[1].is_some());
+}

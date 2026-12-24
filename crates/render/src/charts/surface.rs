@@ -3,6 +3,8 @@ use super::*;
 
 /// The most squares drawn each way: nobody could see more of them.
 const MOST: usize = 90;
+/// And the most pieces in which their bands cut them: with more, there are fewer squares.
+const MAX_PIECES: usize = 40_000;
 
 /// The surface of a chart, if it is one.
 pub(super) fn of(g: &Chart) -> Option<&Group> {
@@ -106,11 +108,24 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
     }
 
     // The sheet, from the back to the front.
-    let (columns, lines) = (places(n), places(deep));
     let along = |i: usize, n: usize| if n > 1 { i as f32 / (n - 1) as f32 } else { 0.5 };
     let across_at = |i: usize| if g.x.reversed { 1. - along(i, n) } else { along(i, n) };
     let height = |r: usize, c: usize| s.at(q.series[r].values.get(c).copied().flatten().unwrap_or(0.)).clamp(0., 1.);
     let wire = q.kind == Kind::Surface { wire: true };
+    let corners = |r: usize, c: usize| [(r, c), (r, c + 1), (r + 1, c + 1), (r + 1, c)];
+    let mut most = MOST;
+    let (columns, lines) = loop {
+        let (columns, lines) = (places(n, most), places(deep, most));
+        let pieces = |r: usize, c: usize| {
+            let (low, high) = corners(r, c).iter().map(|(r, c)| height(lines[*r], columns[*c])).fold((f32::MAX, f32::MIN), |b, h| (b.0.min(h), b.1.max(h)));
+            ((high - low) * heights.len() as f32 * 4.) as usize + 2
+        };
+        let all: usize = (1..lines.len()).flat_map(|r| (1..columns.len()).map(move |c| (r - 1, c - 1))).map(|(r, c)| pieces(r, c)).sum();
+        if all <= MAX_PIECES || most <= 10 {
+            break (columns, lines);
+        }
+        most /= 2;
+    };
     let mut cells: Vec<(f32, usize, usize)> = vec![];
     for r in 0..lines.len().saturating_sub(1) {
         for c in 0..columns.len().saturating_sub(1) {
@@ -120,7 +135,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
     }
     cells.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (_, r, c) in cells {
-        let p = [(r, c), (r, c + 1), (r + 1, c + 1), (r + 1, c)].map(|(r, c)| {
+        let p = corners(r, c).map(|(r, c)| {
             let (r, c) = (lines[r], columns[c]);
             [across_at(c), height(r, c), along(r, deep)]
         });
@@ -133,14 +148,20 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
                 continue;
             }
             let color = color(g, q, band);
+            let piece = |points: Vec<(f32, f32)>| {
+                // Its own border hides the join with the next one.
+                let stroke = Some(crate::Stroke { thickness: 0.6, color, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() });
+                Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill: Some(Paint::Solid(color, 1.)), stroke }))
+            };
+            if !wire && from <= low && high <= to {
+                d.o.push(piece(edge.clone()));
+                break;
+            }
             // Four triangles with the middle: the same from any side.
             for i in (0..4).filter(|_| !wire) {
                 let v = between(&[p[i], p[(i + 1) % 4], center], from, to);
                 if v.len() > 2 {
-                    // Its own border hides the join with the next one.
-                    let stroke = Some(crate::Stroke { thickness: 0.6, color, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() });
-                    let contours = vec![(v.into_iter().map(|p| seen.at(p)).collect(), true)];
-                    d.o.push(Command::Figure(Box::new(Figure { contours, fill: Some(Paint::Solid(color, 1.)), stroke })));
+                    d.o.push(piece(v.into_iter().map(|p| seen.at(p)).collect()));
                 }
             }
             if wire {
@@ -191,12 +212,12 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
         }
     }
 }
-/// Which of `n` points are drawn, the first and the last one among them.
-fn places(n: usize) -> Vec<usize> {
-    if n <= MOST + 1 {
+/// Which of `n` points are drawn, the first and the last one among them, for `most` squares.
+fn places(n: usize, most: usize) -> Vec<usize> {
+    if n <= most + 1 {
         return (0..n).collect();
     }
-    (0..=MOST).map(|i| i * (n - 1) / MOST).collect()
+    (0..=most).map(|i| i * (n - 1) / most).collect()
 }
 /// The part of a flat shape, or of a line, between two heights.
 fn between(v: &[[f32; 3]], from: f32, to: f32) -> Vec<[f32; 3]> {

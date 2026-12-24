@@ -969,6 +969,12 @@ mod tests {
         let t = testdir::CpuTimer::start();
         draw_new(&g, 0., 0., 400., 300., f);
         assert!(t.elapsed().as_millis() < 1_500, "{:?}", t.elapsed());
+        // As many bands as there can be, all of them in every square.
+        let mut g = make(200, 200, 15., 20., false);
+        g.y.step = Some(12.);
+        g.groups[0].series.iter_mut().enumerate().for_each(|(k, s)| s.values = (0..200).map(|i| Some(((i + k) % 2 * 1000) as f64)).collect());
+        let n = draw_new(&g, 0., 0., 400., 300., f).len();
+        assert!((1_000..60_000).contains(&n), "{n}");
     }
     #[test]
     fn all_kinds() {
