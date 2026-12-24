@@ -902,7 +902,8 @@ impl<'a> RtfWriter<'a> {
                     let mut t = String::new();
                     escape(&if sub.is_empty() { main.replace(':', "\\:") } else { format!("{}:{}", main.replace(':', "\\:"), sub.replace(':', "\\:")) }, &mut t);
                     let c = self.changed();
-                    let _ = write!(self.o, "{{{c}{{\\xe{{\\v {t}}}}}}}");
+                    // Outside, on rejecting it LibreOffice takes all that comes next.
+                    let _ = write!(self.o, "{{\\xe{{{c}\\v {t}}}}}");
                 }
                 Ins::Field { field, text, pc } => {
                     let instr = instruction(field);

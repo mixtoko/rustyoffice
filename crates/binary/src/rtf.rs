@@ -468,6 +468,8 @@ struct Reader<'a> {
     styles: BTreeMap<i32, Style>,
     /// Style, author or list text being read.
     name: String,
+    /// How the letters of the name are, if they are in a tracked change.
+    name_changed: Option<Chars>,
     /// Number, the one it is based on and whether it is of paragraph (1), of character (2) or none.
     style: (i32, Option<i32>, u8),
     authors: Vec<String>,
@@ -573,6 +575,7 @@ impl<'a> Reader<'a> {
             rgb: None,
             styles: BTreeMap::new(),
             name: String::new(),
+            name_changed: None,
             style: (0, None, 1),
             authors: vec![],
             end_mark: String::new(),
@@ -1631,6 +1634,8 @@ impl<'a> Reader<'a> {
             Dest::Form => return self.form_word(w, v),
             Dest::Math => return self.math_word(w, v),
             Dest::Name if matches!(self.state.opened, Opened::Math(math::Math::Run)) => return self.math_word(w, v),
+            // An index entry says inside who inserted or deleted it.
+            Dest::Name if matches!(w, "revised" | "revauth" | "revdttm" | "deleted" | "revauthdel" | "revdttmdel") => return false,
             Dest::Name => match w {
                 "u" | "uc" | "tab" | "emdash" | "endash" | "bullet" | "lquote" | "rquote" | "ldblquote" | "rdblquote" => return false,
                 _ => {}
