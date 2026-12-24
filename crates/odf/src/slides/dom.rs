@@ -95,6 +95,16 @@ impl El {
     }
 }
 
+/// Longest attribute of a style. It is read again for each paragraph or shape that has the style, so in a
+/// broken file a number with a million digits took a minute.
+const MAX_LOOK: usize = 2000;
+pub fn drop_endless<K>(name: &str, a: &mut Vec<(K, String)>) {
+    // Not the condition of a `style:map`, that may have a list.
+    if (name.starts_with("style:") && name != "style:map" || name.ends_with("-properties")) && a.iter().any(|a| a.1.len() > MAX_LOOK) {
+        a.retain(|a| a.1.len() <= MAX_LOOK);
+    }
+}
+
 /// Reads a whole XML document. The data is untrusted: depth and node limits, no DOCTYPE.
 pub fn read(b: &[u8]) -> Result<El, String> {
     let s = String::from_utf8_lossy(b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b));
@@ -186,6 +196,7 @@ pub fn read(b: &[u8]) -> Result<El, String> {
                     }
                 }
             }
+            drop_endless(&e.n, &mut e.a);
             if is_blank {
                 match stack.last_mut() {
                     Some(p) => put(p, Node::E(e)),

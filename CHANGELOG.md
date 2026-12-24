@@ -8,6 +8,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **A broken ODT, ODP or ODG with an endless number in a style** took minutes to open: it was read again for each paragraph or shape.
 - **RustyCalc: formulas that use a name gave a wrong result after deleting some cells with those below moving up**, when they were the last ones
   of what is named: they counted the cells that had taken their place. The result was right again when something else in the name changed, or
   when recalculating everything.
