@@ -97,7 +97,7 @@ fn huge_text_is_bounded() {
     let mut f = Fonts::default();
     let t = "W".repeat(10_000);
     let l = runs(&mut f, &[t.as_str(); 100], 50.);
-    let w = warp(&mut f, "textWave2", &defaults("textWave2"), 500., 500., &l, Options { align: 0.5, same_heights: true }).unwrap();
+    let w = warp(&mut f, "textWave2", &defaults("textWave2"), 500., 500., &l, Options { align: 0.5, same_heights: true, whole: None }).unwrap();
     assert!(w.letters.len() <= MAX_CHARS);
     assert!(w.letters.iter().flat_map(|l| &l.1).map(|c| c.0.len()).sum::<usize>() <= MAX_POINTS + MAX_CHARS * 64);
 }
@@ -141,4 +141,42 @@ fn outlines_are_simplified_but_keep_their_shape() {
     let s = super::simplify(c, 0.1);
     assert!(s.len() > 20 && s.len() < 100, "{}", s.len());
     assert!(s.iter().all(|p| (p.0.hypot(p.1) - 50.).abs() < 0.01));
+}
+
+/// The middle of the first and the last letter, and how high the first one is.
+fn over(name: &str, text: &[&str], size: f32, whole: Option<bool>) -> (Point, Point, f32) {
+    let f = &mut Fonts::default();
+    let l = runs(f, text, size);
+    let w = warp(f, name, &defaults(name), 200., 200., &l, Options { whole, ..Default::default() }).unwrap();
+    let middle = |k: usize| {
+        let (x0, y0, x1, y1) = bounds(&Warped { letters: vec![w.letters[k].clone()] });
+        ((x0 + x1) / 2., (y0 + y1) / 2.)
+    };
+    // The longest side of its first stem, whichever way it looks.
+    let v = &w.letters[0].1[0].0;
+    let long = (0..v.len()).map(|i| (v[i], v[(i + 1) % v.len()])).map(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1)).fold(0., f32::max);
+    (middle(0), middle(w.letters.len() - 1), long)
+}
+/// LibreOffice puts the middle of the letters on the arch, from its start.
+#[test]
+fn letters_ride_whole_over_an_arch() {
+    let from_centre = |p: Point| (p.0 - 100.).hypot(p.1 - 100.);
+    for (name, fits) in [("textArchUp", true), ("textArchUp", false), ("textCircle", true), ("textArchDown", true)] {
+        let (a, b, _) = over(name, &["HHHHHHHHHHHH"], 12., Some(fits));
+        assert!((from_centre(a) - 100.).abs() < 2. && (from_centre(b) - 100.).abs() < 2., "{name} {fits}: {a:?} {b:?}");
+        assert!(a.0 < 6., "{name} {fits}: {a:?}");
+        // As far as its end only if it is made to fit.
+        assert_eq!(b.0 > 190. || name == "textCircle" && b.0 < 6., fits, "{name} {b:?}");
+    }
+    let (.., own) = over("textArchUp", &["HH"], 12., Some(false));
+    let (.., big) = over("textArchUp", &["HH"], 12., Some(true));
+    let (.., small) = over("textArchUp", &["HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"], 40., Some(false));
+    assert!(own > 8. && own < 9. && big > own * 10. && small < 12., "{own} {big} {small}");
+    // Of two lines, an em apart, the middle of the first one; made to fit, that of both.
+    let (a, b, _) = over("textArchUp", &["H", "H"], 20., Some(false));
+    assert!((from_centre(a) - 100.).abs() < 2. && (from_centre(b) - 80.).abs() < 2., "{a:?} {b:?}");
+    let (a, b, _) = over("textArchUp", &["HHHHHHHHHHHH", "HHHHHHHHHHHH"], 20., Some(true));
+    assert!(((from_centre(a) + from_centre(b)) / 2. - 100.).abs() < 2. && from_centre(a) - from_centre(b) > 30., "{a:?} {b:?}");
+    // Along two paths nothing changes.
+    assert_eq!(over("textWave1", &["HH"], 12., Some(true)), over("textWave1", &["HH"], 12., None));
 }

@@ -201,10 +201,13 @@ pub struct Options {
     pub align: f32,
     /// Every letter as tall as the line (LibreOffice's "same letter heights").
     pub same_heights: bool,
+    /// Over a single path, as LibreOffice does: each letter turned whole, from its start and half over it.
+    /// With `true`, as big as the path is long; with `false`, only made smaller to fit.
+    pub whole: Option<bool>,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { align: 0.5, same_heights: false }
+        Options { align: 0.5, same_heights: false, whole: None }
     }
 }
 pub type Contours = Vec<(Vec<Point>, bool)>;
@@ -443,7 +446,7 @@ pub fn warp(f: &mut Fonts, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[V
         return None;
     }
     let mut hs = DefaultHasher::new();
-    (name, w.to_bits(), h.to_bits(), op.align.to_bits(), op.same_heights).hash(&mut hs);
+    (name, w.to_bits(), h.to_bits(), op.align.to_bits(), op.same_heights, op.whole).hash(&mut hs);
     adj.iter().for_each(|a| (&a.0, a.1.to_bits()).hash(&mut hs));
     for l in lines.iter().take(MAX_LINES) {
         l.len().hash(&mut hs);
@@ -490,6 +493,55 @@ fn stretched(flats: &[Flat], w: f32, h: f32, align: f32) -> Warped {
     }
     o
 }
+/// The lines of a text over a path, one below the other: see `Options::whole`.
+fn ride(t: &Track, lines: &[&Flat], fits: bool, budget: &mut usize, o: &mut Warped) {
+    let size = |l: &Flat| l.letters.iter().map(|l| l.3).fold(0f32, f32::max);
+    // The middle of what is drawn goes on the path: of them all if they are made to fit, and of the first one if not.
+    let (mut y, mut ink) = (0f32, (f32::MIN, f32::MAX));
+    let mut down = vec![];
+    for (i, l) in lines.iter().enumerate() {
+        y -= if i > 0 { size(l) } else { 0. };
+        down.push(y);
+        if !l.letters.is_empty() && (fits || ink.0 < ink.1) {
+            ink = (ink.0.max(l.ink.0 + y), ink.1.min(l.ink.1 + y));
+        }
+    }
+    let longest = lines.iter().map(|l| l.width).fold(0f32, f32::max);
+    if !(longest > 0. && t.len() > 0. && ink.0 > ink.1) {
+        return;
+    }
+    let mut k = t.len() / longest;
+    if !fits {
+        k = k.min(1.);
+    }
+    let middle = (ink.0 + ink.1) / 2.;
+    let side = |g: &(u16, Arc<Contours>, f32, f32, (f32, f32))| {
+        let (a, b) = g.1.iter().flat_map(|c| &c.0).fold((f32::MAX, f32::MIN), |b, p| (b.0.min(p.0), b.1.max(p.0)));
+        (g.2 + a * g.3, g.2 + b * g.3)
+    };
+    let ends = lines.iter().flat_map(|l| &l.letters).map(side).fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)));
+    // What is drawn takes the place of the longest one, with the space around its letters.
+    let apart = if ends.1 > ends.0 { longest / (ends.1 - ends.0) } else { 1. };
+    for (l, y) in lines.iter().zip(down) {
+        for g in &l.letters {
+            let points = g.1.iter().map(|c| c.0.len()).sum::<usize>();
+            if points > *budget {
+                return;
+            }
+            *budget -= points;
+            let (from, to) = side(g);
+            let at = |x: f32| t.point((x - ends.0) * apart * k);
+            let (a, b) = (at(from), at(to));
+            let long = (b.0 - a.0).hypot(b.1 - a.1);
+            let (cos, sin) = if long > 1e-6 { ((b.0 - a.0) / long, (b.1 - a.1) / long) } else { (1., 0.) };
+            let place = |p: &Point| {
+                let (u, v) = ((g.2 + p.0 * g.3 - (from + to) / 2.) * k, (p.1 * g.3 + y - middle) * k);
+                ((a.0 + b.0) / 2. + u * cos + v * sin, (a.1 + b.1) / 2. + u * sin - v * cos)
+            };
+            o.letters.push((g.0, g.1.iter().map(|(v, closed)| (v.iter().map(place).collect(), *closed)).collect()));
+        }
+    }
+}
 fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<Run>], op: Options) -> Warped {
     let tracks: Vec<Track> = guide_paths(name, adj, w, h).unwrap_or_default().into_iter().map(Track::new).collect();
     let mut chars = 0;
@@ -523,7 +575,9 @@ fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<R
         if mine.is_empty() {
             continue;
         }
-        if follow {
+        if let (true, Some(fits)) = (follow, op.whole) {
+            ride(&tracks[g], &mine, fits, &mut budget, &mut o);
+        } else if follow {
             let t = &tracks[g];
             let len = t.len();
             let mut drop = 0.;
@@ -578,6 +632,110 @@ fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<R
                 }
                 y0 += lh;
             }
+        }
+    }
+    o
+}
+
+/// How letters stand on the line they go along.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stand {
+    Turned,
+    Upright,
+    SlantX,
+    SlantY,
+}
+/// A shadow moved to the right and up, or as tall as `scale` and leaning by the sine `lean`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cast {
+    Moved(f32, f32),
+    Slanted { lean: f32, scale: f32 },
+}
+/// The style of the letters of the shadow.
+pub const CAST: u16 = u16::MAX;
+/// How text goes along the outline of a shape in LibreOffice, in points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Along {
+    pub stand: Stand,
+    /// Where a line shorter than its path goes: 0 start, 0.5 centre, 1 end; `None` to make it as long.
+    pub align: Option<f32>,
+    /// How far from its end it is.
+    pub start: f32,
+    /// How far from the path, outwards.
+    pub distance: f32,
+    /// The shadow of each letter, where the letter is before it is turned.
+    pub shadow: Option<Cast>,
+}
+/// Text along paths, one line in each: what does not fit in its path is not seen, nor are the lines without one.
+pub fn along(f: &mut Fonts, paths: &[(Vec<Point>, bool)], lines: &[Vec<Run>], how: Along) -> Warped {
+    let c = &mut f.fontwork;
+    let mut o = Warped::default();
+    let (mut budget, mut chars) = (MAX_POINTS, MAX_CHARS);
+    'lines: for ((path, closed), line) in paths.iter().zip(lines.iter().take(MAX_LINES)) {
+        let t = Track::new(path.iter().chain(path.first().filter(|_| *closed)).copied().collect());
+        let width: f32 = line.iter().map(|r| r.shape.width * r.size).sum();
+        if !(t.len() > 0. && width > 0. && width.is_finite() && t.len().is_finite()) {
+            continue;
+        }
+        let k = if how.align.is_none() { t.len() / width } else { 1. };
+        let spare = t.len() - width * k;
+        let mut at = match how.align {
+            None => 0.,
+            Some(a) if a <= 0. => how.start,
+            // Too long, it begins where the path does.
+            Some(a) if a >= 1. => (spare - how.start).max(0.),
+            Some(a) => (spare * a).max(0.),
+        };
+        for r in line {
+            let size = r.size.clamp(0.1, 4000.) * k;
+            // Each letter is as wide as it is alone, though the whole line is measured with its kerning.
+            let mut apart = 0.;
+            for g in &r.shape.glyphs {
+                let advance = r.shape.faces.get(g.face as usize).filter(|f| f.variations().next().is_none()).map(|f| f.font().glyph_metrics(&[]).scale(1.).advance_width(g.id)).filter(|w| g.advance > 0. && (w - g.advance).abs() < 0.25).unwrap_or(g.advance);
+                let from = at + (g.x + apart) * size;
+                let to = (from + advance * size).min(t.len());
+                apart += advance - g.advance;
+                if chars == 0 || from >= t.len() {
+                    continue 'lines;
+                }
+                chars -= 1;
+                let Some(face) = r.shape.faces.get(g.face as usize).filter(|_| from >= 0.) else { continue };
+                let outline = outline(c, face, g.id);
+                let points = outline.iter().map(|c| c.0.len()).sum::<usize>();
+                if points == 0 {
+                    continue;
+                }
+                if points > budget {
+                    return o;
+                }
+                budget -= points;
+                let (a, b) = (t.point(from), t.point(to));
+                let l = (b.0 - a.0).hypot(b.1 - a.1);
+                // Upwards, as the letters are.
+                let (cos, sin) = if l > 1e-6 { ((b.0 - a.0) / l, (a.1 - b.1) / l) } else { (1., 0.) };
+                let half = advance * size / 2.;
+                let place = |(x, y): Point, cast: Option<Cast>| {
+                    let (x, y) = (x * size, (y + g.y) * size);
+                    let (x, y) = match cast {
+                        None => (x, y),
+                        Some(Cast::Moved(dx, dy)) => (x + dx, y + dy),
+                        Some(Cast::Slanted { lean, scale }) => (x + y * scale * lean, y * scale * (1. - lean * lean).max(0.).sqrt()),
+                    };
+                    let (x, y) = match how.stand {
+                        Stand::Turned => (x * cos - y * sin, x * sin + y * cos),
+                        Stand::Upright => (x - half, y),
+                        Stand::SlantX => (x - half - y * sin, y * cos),
+                        Stand::SlantY => ((x - half) * cos, y + (x - half) * sin),
+                    };
+                    (a.0 + x - how.distance * sin, a.1 - y - how.distance * cos)
+                };
+                let mut add = |style, cast| o.letters.push((style, outline.iter().map(|(v, closed)| (v.iter().map(|p| place(*p, cast)).collect(), *closed)).collect()));
+                if how.shadow.is_some() {
+                    add(CAST, how.shadow);
+                }
+                add(r.style, None);
+            }
+            at += (r.shape.width + apart) * size;
         }
     }
     o

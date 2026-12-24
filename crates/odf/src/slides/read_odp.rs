@@ -1136,6 +1136,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 // Fontwork: the text is the drawing, along the paths of its type.
                 if let Some(w) = g.and_then(super::fontwork::read) {
                     f.kind = Kind::Geom { prst: "rect".into(), aj: vec![] };
+                    f.extras.extend(super::fontwork::told(&w).map(|v| (super::extras::WARPED.into(), v)));
                     f.text.get_or_insert_with(Default::default).warp = Some(w);
                 }
                 if let (Some(a), Some(t)) = (g.and_then(|g| g.attr("draw:text-rotate-angle")).and_then(|a| a.trim().trim_end_matches("deg").trim().parse::<f64>().ok()).filter(|a| a.is_finite() && *a != 0.), &mut f.text) {
@@ -1203,6 +1204,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 };
                 f.kind = Kind::Connector(prst.into());
                 f.fill = None;
+                if e.is("draw:line") && f.text.is_some() {
+                    f.extras.extend(super::curved::from_odf(&custom).map(|v| (super::extras::CURVED.into(), v)));
+                }
                 // The text of a line goes along it, from its beginning; that of a connector is level.
                 if e.is("draw:line") && f.text.as_ref().is_some_and(|t| t.paragraphs.iter().any(|p| !p.runs.is_empty())) {
                     let (dx, dy) = ((x2 - x1) as f64, (y2 - y1) as f64);
@@ -1327,6 +1331,10 @@ impl<'a, 'b> Odp<'a, 'b> {
             let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
             let kept = super::frame::from_odf(&look, &f, || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
             f.extras.extend(kept.map(|v| (super::extras::FRAME.into(), v)));
+            // Not that of a custom shape, whatever its style says.
+            if f.text.is_some() && !e.is("draw:custom-shape") {
+                f.extras.extend(super::curved::from_odf(&look).map(|v| (super::extras::CURVED.into(), v)));
+            }
         }
         Some(f)
     }

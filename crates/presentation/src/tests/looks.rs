@@ -295,3 +295,88 @@ fn a_curved_connector_of_libreoffice() {
     assert_eq!(path(true, "curvedConnector5"), path(false, "curvedConnector5"));
     assert_ne!(path(true, "curvedConnector4"), path(false, "curvedConnector4"));
 }
+
+/// The boxes of the letters of a text along its shape, and how many figures have a line.
+fn along(says: &str, geometry: &str, text: &str) -> (Vec<[f32; 4]>, usize) {
+    let lines: String = text.split('/').map(|t| format!("<a:p><a:r><a:rPr sz='1200'/><a:t>{t}</a:t></a:r></a:p>")).collect();
+    let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/><p:cNvSpPr/><p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' curved='{says}'/></p:ext></p:extLst></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x='1270000' y='1270000'/><a:ext cx='2540000' cy='1270000'/></a:xfrm>{geometry}<a:noFill/><a:ln w='12700'><a:solidFill><a:srgbClr val='00FF00'/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr/>{lines}</p:txBody></p:sp>");
+    let p = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0);
+    let figures: Vec<&Figure> = p.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(&**f) } else { None }).collect();
+    let bbox = |f: &Figure| f.contours.iter().flat_map(|c| &c.0).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+    (figures.iter().filter(|f| f.fill.is_some()).map(|f| bbox(f)).collect(), figures.iter().filter(|f| f.stroke.is_some()).count())
+}
+const OPEN: &str = "<a:custGeom><a:pathLst><a:path w='200' h='100' fill='none'><a:moveTo><a:pt x='0' y='0'/></a:moveTo><a:lnTo><a:pt x='200' y='0'/></a:lnTo><a:moveTo><a:pt x='0' y='100'/></a:moveTo><a:lnTo><a:pt x='200' y='100'/></a:lnTo></a:path></a:pathLst></a:custGeom>";
+
+/// The shape goes from (100, 100) to (300, 200), and its two lines go to the right.
+#[test]
+fn a_text_goes_along_the_lines_of_its_shape() {
+    let near = |a: f32, b: f32| (a - b).abs() < 2.5;
+    let (v, lines) = along("style=rotate;adjust=left", OPEN, "HHH/HH");
+    assert_eq!((v.len(), lines), (5, 1), "{v:?}");
+    // One paragraph over each.
+    assert!(near(v[0][0], 101.) && near(v[0][3], 100.) && v[0][1] < 93. && near(v[3][0], 101.) && near(v[3][3], 200.), "{v:?}");
+    let at = |says: &str| along(says, OPEN, "HHH").0;
+    let (left, right, centre) = (at("style=rotate;adjust=left;start=127000"), at("style=rotate;adjust=right;start=127000"), at("style=rotate;adjust=center;start=127000"));
+    assert!(near(left[0][0], 111.) && near(right[2][2], 289.) && near((centre[0][0] + centre[2][2]) / 2., 200.), "{left:?} {right:?} {centre:?}");
+    let all = at("style=rotate;adjust=autosize");
+    assert!(near(all[0][0], 106.) && all[2][2] > 285. && all[2][2] < 301. && all[0][3] - all[0][1] > 40., "{all:?}");
+    let up = at("style=rotate;adjust=left;distance=127000");
+    assert!(near(up[0][3], 90.), "{up:?}");
+    // From the other end, and below.
+    let back = at("style=rotate;adjust=left;mirror=true");
+    assert!(near(back[0][2], 299.) && near(back[0][1], 100.) && back[0][3] > 107., "{back:?}");
+    // What does not fit is not seen, but each line begins again.
+    let (long, _) = along("style=rotate;adjust=right", OPEN, &format!("{}/H", "H".repeat(60)));
+    assert!(long.len() > 20 && long.len() < 30 && near(long[0][0], 101.) && long[long.len() - 1][3] > 199., "{long:?}");
+    assert_eq!(along("style=rotate;hide-form=true", OPEN, "HHH").1, 0);
+    assert_eq!(along("style=rotate;outline=true;hide-form=true", OPEN, "HHH").1, 3);
+    // Without it, as always.
+    assert!(along("", OPEN, "HHH").0.is_empty());
+}
+#[test]
+fn a_text_along_a_closed_shape_begins_below_and_turns_left() {
+    let of = |prst: &str| along("style=rotate;adjust=left", &format!("<a:prstGeom prst='{prst}'><a:avLst/></a:prstGeom>"), "HHH").0;
+    for prst in ["rect", "ellipse"] {
+        let v = of(prst);
+        assert!(v[0][2] < 200.5 && v[0][2] > 197. && v[1][2] < v[0][0] && v[0][1] > 198., "{prst}: {v:?}");
+    }
+    let v = of("roundRect");
+    assert!(v[0][0] > 199.5 && v[1][0] > v[0][2] && v[0][3] < 201., "{v:?}");
+}
+#[test]
+fn how_the_letters_stand_along_a_shape() {
+    // Upwards to the right, at 45 degrees.
+    let up = "<a:custGeom><a:pathLst><a:path w='200' h='100' fill='none'><a:moveTo><a:pt x='0' y='100'/></a:moveTo><a:lnTo><a:pt x='100' y='0'/></a:lnTo></a:path></a:pathLst></a:custGeom>";
+    let of = |stand: &str, more: &str| along(&format!("style={stand};adjust=left{more}"), up, "H").0;
+    let size = |b: [f32; 4]| (b[2] - b[0], b[3] - b[1]);
+    let (turned, upright, x, y) = (of("rotate", "")[0], of("upright", "")[0], of("slant-x", "")[0], of("slant-y", "")[0]);
+    let (w, h) = size(upright);
+    let k = std::f32::consts::FRAC_1_SQRT_2;
+    let is = |b: [f32; 4], a: (f32, f32)| (size(b).0 - a.0).abs() < 0.3 && (size(b).1 - a.1).abs() < 0.3;
+    assert!(is(turned, ((w + h) * k, (w + h) * k)) && is(x, (w + h * k, h * k)) && is(y, (w * k, h + w * k)), "{turned:?} {upright:?} {x:?} {y:?}");
+    // The upright one is centred where it begins; the slanted one leans back.
+    assert!(((upright[0] + upright[2]) / 2. - 100.).abs() < 0.5 && x[0] < upright[0] - 4.);
+    // The shadow first: moved along the letter, or leaning.
+    let moved = of("rotate", ";shadow=slant;shadow-offset-x=127000;shadow-offset-y=0");
+    assert_eq!(moved.len(), 2);
+    assert!((moved[0][0] - moved[1][0] - 10. * k).abs() < 0.1 && (moved[1][1] - moved[0][1] - 10. * k).abs() < 0.1, "{moved:?}");
+    let leans = of("upright", ";shadow=none;shadow-offset-x=108000;shadow-offset-y=18000");
+    assert!((size(leans[0]).0 - w - h * 0.25).abs() < 0.3 && (size(leans[0]).1 - h * 0.433).abs() < 0.3, "{leans:?}");
+    assert_eq!(of("rotate", ";shadow=normal;shadow-offset-x=127000").len(), 1);
+}
+
+/// What LibreOffice says of a fontwork counts only when its shape says so.
+#[test]
+fn a_fontwork_of_libreoffice_fills_its_arch() {
+    let of = |says: &str, prst: &str| {
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/><p:cNvSpPr/><p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' warped='{says}'/></p:ext></p:extLst></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='2540000'/></a:xfrm><a:prstGeom prst='rect'/><a:noFill/></p:spPr><p:txBody><a:bodyPr><a:prstTxWarp prst='{prst}'><a:avLst/></a:prstTxWarp></a:bodyPr><a:p><a:pPr algn='ctr'/><a:r><a:rPr sz='1200'/><a:t>Hx</a:t></a:r></a:p></p:txBody></p:sp>");
+        let p = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0);
+        p.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(f.contours.iter().flat_map(|c| &c.0).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)])) } else { None }).collect::<Vec<_>>()
+    };
+    let wide = |v: &[[f32; 4]]| v[1][2] - v[0][0];
+    let (whole, own, other) = (of("scale=path", "textArchUp"), of("mode=path;scale=shape", "textArchUp"), of("", "textArchUp"));
+    assert!(wide(&whole) > 150. && wide(&own) < 25. && own[0][0] < 10. && other[0][0] > 80., "{whole:?} {own:?} {other:?}");
+    // Every letter as high as the others.
+    let high = |v: &[[f32; 4]]| (v[1][3] - v[1][1]) / (v[0][3] - v[0][1]);
+    assert!(high(&of("same=true", "textPlain")) > 0.98 && high(&of("same=false", "textPlain")) < 0.9);
+}

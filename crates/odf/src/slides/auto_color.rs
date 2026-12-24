@@ -119,7 +119,7 @@ fn shapes(v: &mut [Shape], back: &[Option<Fill>], levels: Option<&Levels>, g: &m
         if slot.is_some() && levels.is_none() {
             continue;
         }
-        let dark = g.of(f.fill.as_ref()).or_else(|| back.iter().find_map(|b| g.of(b.as_ref()))).unwrap_or(false);
+        let dark = g.of(f.fill.as_ref().filter(|_| super::extras::get(&f.extras, super::extras::CURVED).is_none())).or_else(|| back.iter().find_map(|b| g.of(b.as_ref()))).unwrap_or(false);
         match (slot, levels) {
             // It takes the colour of the master, unless here it is over something else.
             (Some(c), Some(l)) => paint(t, dark, &|level| match c {

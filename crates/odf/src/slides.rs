@@ -24,6 +24,7 @@ mod hatch;
 mod native;
 pub(crate) mod language;
 mod links;
+mod curved;
 mod frame;
 mod letters;
 mod caption;
