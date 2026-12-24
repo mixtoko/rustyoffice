@@ -35,6 +35,7 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
         count += q.series.len();
     }
     o += &axes(&g);
+    o += &g.table.as_ref().map(extras::table_part).unwrap_or_default();
     o += &look(&g.wall);
     o += "</c:plotArea>";
     if let Some(p) = g.legend {
@@ -156,6 +157,9 @@ pub(super) fn across(s: &Series, kind: Kind) -> Option<String> {
     if kind.is_xy() {
         return (!s.xs.is_empty()).then(|| format!("<c:xVal>{}</c:xVal>", numbers(f, s.xs.iter().map(|x| Some(*x)), s.xs.len(), None)));
     }
+    if let Some(f) = f.filter(|_| !s.levels.is_empty()) {
+        return Some(format!("<c:cat>{}</c:cat>", extras::levels_part(s, f)));
+    }
     let texts = s.categories.iter().any(|c| !c.is_empty());
     (texts || f.is_some()).then(|| format!("<c:cat>{}</c:cat>", strings(f, s.categories.iter().map(|c| &**c), s.categories.len())))
 }
@@ -233,14 +237,18 @@ fn place(p: LabelPos, kind: Kind, grouping: Grouping) -> Option<&'static str> {
         Best => "bestFit",
     })
 }
-/// `looks`: the `spPr` and `txPr` it already had.
-fn label_body(l: &Labels, kind: Kind, grouping: Grouping, looks: &str) -> String {
+/// `looks`: the `spPr` and `txPr` it already had. `point` is the one it is of, if it is of one.
+fn label_body(l: &Labels, kind: Kind, grouping: Grouping, looks: &str, point: Option<usize>) -> String {
     let mut o = String::new();
+    let text = point.map(|i| (i, extras::pieces(l))).filter(|t| !t.1.is_empty());
+    if let Some((i, t)) = &text {
+        o += &extras::text_part(t, &l.font, *i);
+    }
     if let Some(f) = &l.format {
         let _ = write!(o, "<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", escape(f));
     }
     o += looks;
-    if !looks.contains("txPr") {
+    if !looks.contains("txPr") && text.is_none() {
         o += &l.font.text_format();
     }
     if let Some(p) = l.pos.and_then(|p| place(p, kind, grouping)) {
@@ -252,6 +260,9 @@ fn label_body(l: &Labels, kind: Kind, grouping: Grouping, looks: &str) -> String
     if let Some(s) = &l.separator {
         let _ = write!(o, "<c:separator>{}</c:separator>", escape(s));
     }
+    if l.cells {
+        o += &extras::cells_ext(point.is_some());
+    }
     o
 }
 /// Labels of a series. `None`: nothing has to be said.
@@ -260,13 +271,13 @@ pub(super) fn labels(s: &Series, kind: Kind, grouping: Grouping, looks: &str) ->
         return None;
     }
     let mut o = String::from("<c:dLbls>");
-    let mut points: Vec<_> = s.point_labels.iter().collect();
+    let mut points = extras::one_by_one(s);
     points.light_sort_by_key(|p| p.0);
     for (i, l) in points {
-        let body = l.as_ref().map_or("<c:delete val=\"1\"/>".into(), |l| label_body(l, kind, grouping, looks));
+        let body = l.as_ref().map_or("<c:delete val=\"1\"/>".into(), |l| label_body(l, kind, grouping, looks, Some(i)));
         let _ = write!(o, "<c:dLbl><c:idx val=\"{i}\"/>{body}</c:dLbl>");
     }
-    Some(o + &label_body(&s.labels, kind, grouping, looks) + "</c:dLbls>")
+    Some(o + &label_body(&s.labels, kind, grouping, looks, None) + "</c:dLbls>")
 }
 
 /// `of` is the colour of its series, which it has unless it says another: LibreOffice does not draw
@@ -284,6 +295,8 @@ pub(super) fn trend(t: &Trend, of: Option<Color>) -> String {
         TrendKind::Power => ("power", String::new()),
         TrendKind::Poly(n) => ("poly", format!("<c:order val=\"{}\"/>", n.clamp(2, 6))),
         TrendKind::Moving(n) => ("movingAvg", format!("<c:period val=\"{}\"/>", n.clamp(2, 255))),
+        // Office has none: it goes in an extension.
+        TrendKind::Mean => return String::new(),
     };
     let _ = write!(o, "<c:trendlineType val=\"{kind}\"/>{extra}");
     let moving = matches!(t.kind, TrendKind::Moving(_));
@@ -403,6 +416,10 @@ pub(super) fn series(s: &Series, i: usize, q: &Group) -> String {
         o += &sizes(s);
         flag(&mut o, "bubble3D", false);
     }
+    let exts: String = extras::series_exts(s).into_iter().map(|x| x.1).collect();
+    if !exts.is_empty() {
+        let _ = write!(o, "<c:extLst>{exts}</c:extLst>");
+    }
     o + "</c:ser>"
 }
 pub fn has_marks(k: Kind) -> bool {
@@ -462,7 +479,8 @@ pub(super) fn tail(q: &Group, ids: Option<(String, String)>) -> String {
             let overlap = if q.grouping != Grouping::No { 100 } else { q.overlap };
             write!(o, "<c:gapWidth val=\"{}\"/><c:overlap val=\"{overlap}\"/>", q.gap)
         }
-        Kind::Lines => write!(o, "<c:marker val=\"{}\"/>", q.markers as u8),
+        Kind::Lines => write!(o, "{}<c:marker val=\"{}\"/>", between(q), q.markers as u8),
+        Kind::Area => write!(o, "{}", between(q)),
         Kind::Circular { stub } => {
             let hole = if stub { format!("<c:holeSize val=\"{}\"/>", q.hole.clamp(10, 90)) } else { String::new() };
             write!(o, "<c:firstSliceAng val=\"{}\"/>{hole}", q.angle.rem_euclid(360.) as u32)
@@ -470,8 +488,8 @@ pub(super) fn tail(q: &Group, ids: Option<(String, String)>) -> String {
         Kind::Bubbles => write!(o, "<c:bubbleScale val=\"100\"/><c:showNegBubbles val=\"0\"/>"),
         Kind::Stock if tag(q) == "stockChart" => {
             o += "<c:hiLowLines><c:spPr><a:ln w=\"9525\"><a:solidFill><a:srgbClr val=\"404040\"/></a:solidFill></a:ln></c:spPr></c:hiLowLines>";
-            let bar = |k: &str, c: Color| format!("<c:{k}><c:spPr>{}<a:ln w=\"9525\">{}</a:ln></c:spPr></c:{k}>", fill(c), fill(0x404040));
-            if q.candles { write!(o, "<c:upDownBars><c:gapWidth val=\"150\"/>{}{}</c:upDownBars>", bar("upBars", 0xFFFFFF), bar("downBars", 0x404040)) } else { Ok(()) }
+            o += &bodies(q);
+            Ok(())
         }
         _ => Ok(()),
     };
@@ -482,13 +500,24 @@ pub(super) fn tail(q: &Group, ids: Option<(String, String)>) -> String {
     }
     o + &marks(q)
 }
+/// The bars from the first series to the last one.
+fn bodies(q: &Group) -> String {
+    let bar = |k: &str, c: Color| format!("<c:{k}><c:spPr>{}<a:ln w=\"9525\">{}</a:ln></c:spPr></c:{k}>", fill(c), fill(0x404040));
+    if q.candles { format!("<c:upDownBars><c:gapWidth val=\"150\"/>{}{}</c:upDownBars>", bar("upBars", 0xFFFFFF), bar("downBars", 0x404040)) } else { String::new() }
+}
+/// What joins the points of the lines and areas of a category.
+pub(super) fn between(q: &Group) -> String {
+    let line = |k: &str, on: bool| if on { format!("<c:{k}><c:spPr><a:ln w=\"9525\">{}</a:ln></c:spPr></c:{k}>", fill(0x7F7F7F)) } else { String::new() };
+    let lines = q.kind == Kind::Lines;
+    line("dropLines", q.drops) + &line("hiLowLines", q.spans && lines) + &if lines { bodies(q) } else { String::new() }
+}
 /// What only ODF has.
 pub(super) fn marks(q: &Group) -> String {
-    if !q.counterclockwise && !q.inwards {
+    if !q.counterclockwise && !q.inwards && q.step == Step::No {
         return String::new();
     }
     let on = |k: &str, v: bool| if v { format!(" {k}=\"1\"") } else { String::new() };
-    format!("<c:extLst><c:ext uri=\"{ODF_URI}\" xmlns:ro=\"{ODF_URI}\"><ro:chart{}{}/></c:ext></c:extLst>", on("counterclockwise", q.counterclockwise), on("inwards", q.inwards))
+    format!("<c:extLst><c:ext uri=\"{ODF_URI}\" xmlns:ro=\"{ODF_URI}\"><ro:chart{}{}{}/></c:ext></c:extLst>", on("counterclockwise", q.counterclockwise), on("inwards", q.inwards), q.step.name().map(|n| format!(" step=\"{n}\"")).unwrap_or_default())
 }
 fn group(q: &Group, from: usize) -> String {
     let t = tag(q);
@@ -628,6 +657,7 @@ pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), seco
         if let Some(s) = a.minor_step {
             let _ = write!(o, "<c:minorUnit val=\"{s}\"/>");
         }
+        o += &a.units.as_ref().map(extras::units_part).unwrap_or_default();
     }
     o + &format!("</c:{tag}>")
 }

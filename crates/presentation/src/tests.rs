@@ -155,6 +155,13 @@ fn a_free_form_of_four_points_is_not_its_box() {
     assert_eq!(red.unwrap()[0], (140., 100.));
 }
 
+/// The text of a field was not written there: it is not spell checked.
+#[test]
+fn fields_are_not_spell_checked() {
+    let p = make(&format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:cNvSpPr txBox='1'/><p:nvPr/></p:nvSpPr><p:spPr>{}<a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>Hola </a:t></a:r><a:fld id='x' type='other'><a:t>zzyx</a:t></a:fld></a:p></p:txBody></p:sp>", xf("")), "");
+    let v: Vec<_> = p.pages[0].texts.iter().map(|t| (t.shape.text.trim().to_string(), t.source.lang == document::lang::NO_PROOFING)).filter(|t| !t.0.is_empty()).collect();
+    assert_eq!(v, [("Hola".to_string(), false), ("zzyx".to_string(), true)]);
+}
 #[test]
 fn fontwork_is_drawn_bent_with_its_run_paint() {
     let warp = |prst: &str, rpr: &str| format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:cNvSpPr txBox='1'/><p:nvPr/></p:nvSpPr><p:spPr>{}<a:prstGeom prst='rect'/><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap='none'><a:prstTxWarp prst='{prst}'><a:avLst/></a:prstTxWarp></a:bodyPr><a:p><a:r>{rpr}<a:t>Hola</a:t></a:r></a:p></p:txBody></p:sp>", xf(""));

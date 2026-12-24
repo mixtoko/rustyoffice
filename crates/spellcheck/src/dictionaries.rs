@@ -71,7 +71,7 @@ pub fn user_dirs_in(root: &Path) -> Vec<PathBuf> {
         .map(|e| e.path())
         .take(500)
         .collect();
-    v.sort_unstable();
+    v.light_sort();
     v
 }
 /// The user's language folders, or none in tests that give their own folders.

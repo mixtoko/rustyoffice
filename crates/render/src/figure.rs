@@ -1,4 +1,5 @@
 //! Figures with several contours, fills of any kind and a stroke.
+pub use pixels::oval_way;
 use crate::{Color, Dash};
 use std::sync::Arc;
 use swash::zeno::{Cap, Command, Join, PathBuilder, Stroke as ZenoStroke, Style, Vector};
@@ -10,6 +11,9 @@ pub enum Paint {
     Solid(Color, f32),
     Linear { a: (f32, f32), b: (f32, f32), stops: Vec<GradientStop> },
     Radial { center: (f32, f32), radio: f32, stops: Vec<GradientStop> },
+    /// Out to the edge of an ellipse, which the matrix makes of a circle of radius 1 around the origin,
+    /// from the line in its middle (`pixels::oval_way`).
+    Oval { m: [f32; 6], stops: Vec<GradientStop> },
     /// From a rectangle inside a box out to its sides. The matrix takes the unit square to the box,
     /// as that of a picture; `focus` (left, top, right, bottom) is the rectangle, in that square.
     Rectangular { m: [f32; 6], focus: [f32; 4], stops: Vec<GradientStop> },
@@ -23,7 +27,7 @@ impl Paint {
     pub fn shaded(mut self, k: f32) -> Paint {
         match &mut self {
             Paint::Solid(c, _) => *c = shaded(*c, k),
-            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter_mut().for_each(|s| s.1 = shaded(s.1, k)),
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Oval { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter_mut().for_each(|s| s.1 = shaded(s.1, k)),
             Paint::Image { .. } | Paint::Tiled(_) => {}
         }
         self
@@ -31,7 +35,7 @@ impl Paint {
     /// The colours of a gradient.
     pub fn stops(&self) -> Option<&[GradientStop]> {
         match self {
-            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => Some(stops),
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Oval { stops, .. } | Paint::Rectangular { stops, .. } => Some(stops),
             _ => None,
         }
     }
@@ -138,14 +142,14 @@ impl Figure {
         match &mut self.fill {
             Some(Paint::Linear { a, b, .. }) => (*a, *b) = (f(*a), f(*b)),
             Some(Paint::Radial { center, .. }) => *center = f(*center),
-            Some(Paint::Image { m, .. } | Paint::Rectangular { m, .. }) => place(m, f),
+            Some(Paint::Image { m, .. } | Paint::Oval { m, .. } | Paint::Rectangular { m, .. }) => place(m, f),
             Some(Paint::Tiled(t)) => place(&mut t.m, f),
             _ => {}
         }
     }
 }
 
-/// Moves where a matrix takes the unit square.
+/// Moves where a matrix takes the unit square, or the circle.
 fn place(m: &mut [f32; 6], f: &dyn Fn((f32, f32)) -> (f32, f32)) {
     let (o, u, v) = (f((m[4], m[5])), f((m[0] + m[4], m[1] + m[5])), f((m[2] + m[4], m[3] + m[5])));
     *m = [u.0 - o.0, u.1 - o.1, v.0 - o.0, v.1 - o.1, o.0, o.1];

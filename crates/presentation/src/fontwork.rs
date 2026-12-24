@@ -1,5 +1,6 @@
 //! Fontwork shapes: text bent along a text warp (`a:prstTxWarp` in the text's `bodyPr`), painted
 //! with the fill, outline and shadow of its runs.
+use crate::along::Curved;
 use crate::shadow::Shadow;
 use crate::{Batch, Slide};
 use ooxml::xml::Node;
@@ -66,8 +67,17 @@ struct Look {
 impl Slide<'_, '_> {
     /// Draws the text of `tx` bent by `warp` in the box `[x, y, w, h]`. `shadow` is the shape's,
     /// for letters without one of their own when the shape has no fill or line.
-    pub(crate) fn fontwork(&mut self, tx: &Node, h: &crate::text::Inheritance, warp: &Warp, [x, y, w, hh]: [f32; 4], shadow: Option<Shadow>, o: &mut Batch) {
+    /// With `curved`, along those paths instead. `says`: what LibreOffice does and the warp does not say.
+    pub(crate) fn fontwork(&mut self, tx: &Node, h: &crate::text::Inheritance, warp: &Warp, [x, y, w, hh]: [f32; 4], shadow: Option<Shadow>, curved: Option<(&Curved, Option<Stroke>)>, says: &str, o: &mut Batch) {
+        let told = |v: &str| says.split(';').any(|p| p == v);
         let (lines, align) = self.fontwork_lines(tx, h);
+        let whole = (told("scale=shape") || told("scale=path")).then(|| told("scale=path"));
+        let align = match whole {
+            Some(_) if told("side=center") => 0.5,
+            Some(_) if told("side=right") => 1.,
+            Some(_) => 0.,
+            None => align,
+        };
         let paragraphs: Vec<&Node> = tx.all_items("p").collect();
         let rels = self.rels.clone();
         let mut keys: Vec<(usize, u32, Color)> = vec![];
@@ -96,7 +106,10 @@ impl Slide<'_, '_> {
             }
             runs.push(v);
         }
-        let Some(bent) = fontwork::warp(self.m.fonts, &warp.0, &warp.1, w, hh, &runs, Options { align, same_heights: false }) else { return };
+        let begin = o.cmds.len();
+        let along = curved.map(|c| Arc::new(fontwork::along(self.m.fonts, &c.0.paths, &runs, c.0.how)));
+        let (x, y) = if along.is_some() { (0., 0.) } else { (x, y) };
+        let Some(bent) = along.or_else(|| fontwork::warp(self.m.fonts, &warp.0, &warp.1, w, hh, &runs, Options { align, same_heights: told("same=true"), whole })) else { return };
         let moved = |c: &fontwork::Contours| -> Vec<(Vec<(f32, f32)>, bool)> { c.iter().map(|(v, closed)| (v.iter().map(|p| (p.0 + x, p.1 + y)).collect(), *closed)).collect() };
         // Shadows first, all of them under every letter.
         for (k, look) in looks.iter().enumerate() {
@@ -106,15 +119,21 @@ impl Slide<'_, '_> {
                 s.draw(&v, look.fill.is_some(), look.stroke, 0., &mut self.m.effects, &mut o.cmds);
             }
         }
+        if let Some((c, _)) = curved {
+            for (_, letter) in bent.letters.iter().filter(|l| l.0 == fontwork::CAST) {
+                o.cmds.push(Command::Figure(Box::new(Figure { contours: letter.clone(), fill: Some(Paint::Solid(c.shadow.0, c.shadow.1)), stroke: None })));
+            }
+        }
         for (k, letter) in &bent.letters {
             let Some(look) = looks.get(*k as usize) else { continue };
             if look.fill.is_none() && look.stroke.is_none() {
                 continue;
             }
-            o.cmds.push(Command::Figure(Box::new(Figure { contours: moved(letter), fill: look.fill.clone(), stroke: look.stroke })));
+            o.cmds.push(Command::Figure(Box::new(Figure { contours: moved(letter), fill: look.fill.clone(), stroke: curved.and_then(|c| c.1).or(look.stroke) })));
         }
         // Found by search and read aloud, though not where each letter is.
         let n = lines.len().max(1) as f32;
+        let [x, y, _, hh] = if curved.is_some() { crate::figures_box(&o.cmds[begin..]).unwrap_or([x, y, w, hh]) } else { [x, y, w, hh] };
         for (i, l) in lines.iter().enumerate() {
             let mut px = x;
             for (j, p) in l.iter().enumerate() {

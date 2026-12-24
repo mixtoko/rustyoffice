@@ -65,7 +65,7 @@ struct Base<'a> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let content = dom::read(&z.read("content.xml").ok_or("falta content.xml")?)?;
+    let (content, cut) = dom::read_whole(&z.read("content.xml").ok_or("falta content.xml")?)?;
     let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
     let about = z.read("meta.xml");
     let meta = about.as_ref().and_then(|b| dom::read(b).ok());
@@ -75,6 +75,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if let Some(s) = settings {
         p.guides = super::guides::from_odf(&s);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
+    }
+    if cut {
+        p.warnings.insert(crate::CUT.trim_end_matches('.').into());
     }
     if z.names.iter().any(|n| crate::macros::is_macro(n)) {
         // It gets its full stop with the others.
@@ -155,7 +158,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         }
     }
     o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
-    let mut p = Pres { font_lines: pres_el.attr("ro:lines") != Some("even"), layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    let mut p = Pres { from_odf: true, font_lines: pres_el.attr("ro:lines") != Some("even"), layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
@@ -242,7 +245,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
             // Footer, date and number that the master shows on this slide.
             let master_def = p.masters.get(master).cloned().unwrap_or_default();
-            for (k, class) in [("presentation:display-footer", Class::Footer), ("presentation:display-page-number", Class::Number), ("presentation:display-date-time", Class::Date)] {
+            for (k, class) in [("presentation:display-date-time", Class::Date), ("presentation:display-footer", Class::Footer), ("presentation:display-page-number", Class::Number)] {
                 if a(k) != Some("true") {
                     continue;
                 }
@@ -322,7 +325,12 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             super::model::shrink(f, &master_def);
             inherit_fit(f, &master_def);
         }
-        l.shapes.splice(0..0, shapes);
+        // What the master shows is behind what is drawn on the slide.
+        let titles = shapes.iter().take_while(|f| f.placeholder.is_some()).count();
+        shapes.splice(titles..titles, std::mem::take(&mut l.shapes));
+        // There may be thousands of slides, each with its spare room.
+        shapes.shrink_to_fit();
+        l.shapes = shapes;
         l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
             if n.elems().any(|e| (e.n.starts_with("draw:") || e.n.starts_with("dr3d:")) && &*e.n != "draw:page-thumbnail" && e.attr("presentation:class").is_none()) {
@@ -375,6 +383,7 @@ fn resolve_links(shapes: &mut [Shape]) {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
             }
+            let spaced = super::connectors::spaced(f);
             let Some(en) = f.link else {
                 if !super::connectors::routed(f) {
                     super::connectors::bend(f);
@@ -396,6 +405,9 @@ fn resolve_links(shapes: &mut [Shape]) {
             };
             let new = Link { begin: fix_end(en.begin, a), end: fix_end(en.end, b) };
             f.link = (new.begin.is_some() || new.end.is_some()).then_some(new);
+            if let (true, Some((a, _)), Some((b, _))) = (spaced, new.begin, new.end) {
+                super::connectors::keep_away(f, &m[&a].0, &m[&b].0);
+            }
             if !super::connectors::routed(f) {
                 super::connectors::orient(f);
                 super::connectors::bend(f);
@@ -434,7 +446,8 @@ pub fn length(s: &str) -> Option<Emu> {
         "" => CM / 100.,
         _ => return None,
     };
-    Some((v * f).clamp(-1e12, 1e12) as Emu)
+    // To the nearest one: cut short, a length would lose a bit each time it is saved.
+    Some((v * f).clamp(-1e12, 1e12).round() as Emu)
 }
 
 fn pct(s: &str) -> Option<f32> {
@@ -700,7 +713,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let heads = [begin.map_or([0; 2], |_| head(said.heads[0].width)), end.map_or([0; 2], |_| head(said.heads[1].width))];
         let cap = said.cap.and_then(|v| CAPS.iter().position(|x| x.1 == v)).map(|c| c as u8);
         let join = said.join.and_then(|v| JOINS.iter().position(|x| *x == v)).map(|c| c as u8);
-        Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join })
+        Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join, double: false })
     }
 
     /// How a dimension line says its length.
@@ -908,6 +921,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
                 n if n.starts_with("draw:") && !matches!(n, "draw:page-thumbnail" | "draw:layer-set") => {
                     if let Some(mut f) = self.shape(e, style_scope, p) {
+                        // Written as an ordinary one because of what it has of its own.
+                        let foot = e.attr("ro:place").and_then(class_of).filter(|c| depth == 0 && f.placeholder.is_none() && matches!(c, Class::Footer | Class::Date | Class::Number));
+                        f.placeholder = f.placeholder.or(foot.map(|class| Bookmark { class, idx: None }));
                         if let Some(Fill::Gradient(g)) = &mut f.fill {
                             // In ODF a gradient neither turns nor is mirrored with its shape.
                             let (w, h) = f.bbox.around();
@@ -1045,6 +1061,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 } else if let Some(t) = e.child("table:table") {
                     let mut t = self.table(t, style_scope, p);
                     fill_frame(&mut t, f.bbox.h);
+                    if let Some(n) = e.child("table:table").and_then(|t| t.attr("table:template-name")).filter(|n| super::table_style::TEMPLATES.contains(n)) {
+                        f.extras.push((super::extras::TEMPLATE.into(), n.into()));
+                    }
                     f.kind = Kind::Table(t);
                 } else if let Some(c) = chart {
                     f.kind = Kind::Chart(p.charts.len());
@@ -1119,6 +1138,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 // Fontwork: the text is the drawing, along the paths of its type.
                 if let Some(w) = g.and_then(super::fontwork::read) {
                     f.kind = Kind::Geom { prst: "rect".into(), aj: vec![] };
+                    let side = prop(&custom, "style:graphic-properties", "draw:textarea-horizontal-align");
+                    f.extras.extend(super::fontwork::told(&w, side).map(|v| (super::extras::WARPED.into(), v)));
                     f.text.get_or_insert_with(Default::default).warp = Some(w);
                 }
                 if let (Some(a), Some(t)) = (g.and_then(|g| g.attr("draw:text-rotate-angle")).and_then(|a| a.trim().trim_end_matches("deg").trim().parse::<f64>().ok()).filter(|a| a.is_finite() && *a != 0.), &mut f.text) {
@@ -1186,6 +1207,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 };
                 f.kind = Kind::Connector(prst.into());
                 f.fill = None;
+                if e.is("draw:line") && f.text.is_some() {
+                    f.extras.extend(super::curved::from_odf(&custom).map(|v| (super::extras::CURVED.into(), v)));
+                }
                 // The text of a line goes along it, from its beginning; that of a connector is level.
                 if e.is("draw:line") && f.text.as_ref().is_some_and(|t| t.paragraphs.iter().any(|p| !p.runs.is_empty())) {
                     let (dx, dy) = ((x2 - x1) as f64, (y2 - y1) as f64);
@@ -1199,11 +1223,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                     if e.attr("draw:type") == Some("lines") {
                         f.extras.push((super::extras::STUBS.into(), "1".into()));
                     }
+                    let far = super::extras::SPACINGS.map(|k| prop(&custom, "style:graphic-properties", k).and_then(length).unwrap_or(0));
                     if let Some(d) = e.attr("svg:d").filter(|_| e.attr("ro:route").is_none()) {
                         super::connectors::drawn(&mut f, d, e.attr("draw:line-skew").unwrap_or(""));
                     }
-                    let far = super::extras::SPACINGS.map(|k| prop(&custom, "style:graphic-properties", k).and_then(length).unwrap_or(0));
                     if far != [0; 4] {
+                        if e.attr("ro:route").is_none() && e.attr("draw:line-skew").is_none() {
+                            f.extras.push(("spaced".into(), String::new()));
+                        }
                         f.extras.push((super::extras::SPACING.into(), far.map(|v| v.to_string()).join(" ")));
                     }
                     super::connectors::keep_skew(&mut f, e.attr("draw:line-skew").unwrap_or(""), e.attr("svg:d").unwrap_or(""));
@@ -1307,6 +1334,10 @@ impl<'a, 'b> Odp<'a, 'b> {
             let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
             let kept = super::frame::from_odf(&look, &f, e.is("draw:frame"), || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
             f.extras.extend(kept.map(|v| (super::extras::FRAME.into(), v)));
+            // Not that of a custom shape, whatever its style says.
+            if f.text.is_some() && !e.is("draw:custom-shape") {
+                f.extras.extend(super::curved::from_odf(&look).map(|v| (super::extras::CURVED.into(), v)));
+            }
         }
         Some(f)
     }
@@ -2020,7 +2051,7 @@ fn body_props(c: &[&El]) -> Body {
     if a("style:shrink-to-fit") == Some("true") || matches!(a("draw:fit-to-size"), Some("shrink-to-fit" | "true")) {
         let part = |k: &str| a(k).and_then(|v| v.parse::<f32>().ok()).map(|v| v / 100.);
         cu.fitting = Some(Wrap::Shrink(part("ro:font-scale").unwrap_or(1.).clamp(0.01, 1.), part("ro:line-reduction").unwrap_or(0.).clamp(0., 0.9)));
-    } else if a("draw:auto-grow-height") == Some("true") {
+    } else if a("draw:auto-grow-height") == Some("true") || a("ro:grows") == Some("true") {
         cu.fitting = Some(Wrap::Shape);
     } else if a("draw:auto-grow-height") == Some("false") {
         cu.fitting = Some(Wrap::Nothing);
@@ -2254,6 +2285,8 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
     }
 }
 
+/// The lines around a cell that are not whole.
+pub(super) const BORDERS: [(&str, DashStyle); 5] = [("dotted", DashStyle::Point), ("dashed", DashStyle::Dash), ("fine-dashed", DashStyle::ShortDash), ("dash-dot", DashStyle::ShortDashDot), ("dash-dot-dot", DashStyle::ShortDashDotDot)];
 /// `0.5pt solid #000000` to a line.
 fn odf_border(s: &str, exact: bool) -> Option<Line> {
     let t: Vec<&str> = s.split_whitespace().collect();
@@ -2263,6 +2296,7 @@ fn odf_border(s: &str, exact: bool) -> Option<Line> {
     // LibreOffice draws the borders of these tables, and takes them to PPTX, twice as wide as it says.
     let width = t.iter().find_map(|x| length(x)).map_or(9525, |v| v.clamp(0, 10_000_000) * if exact { 1 } else { 2 });
     let col = t.iter().find_map(|x| color(x)).unwrap_or(0);
-    let dash = if t.contains(&"dotted") { DashStyle::Point } else if t.contains(&"dashed") { DashStyle::Dash } else { DashStyle::Solid };
-    Some(Line { color: Some(Color::from_rgb(col)), width, dash, ..Default::default() })
+    let dash = BORDERS.iter().find(|b| t.contains(&b.0)).map_or(DashStyle::Solid, |b| b.1);
+    let double = t.iter().any(|k| k.starts_with("double") || k.starts_with("thinthick") || k.starts_with("thickthin"));
+    Some(Line { color: Some(Color::from_rgb(col)), width, dash, double, ..Default::default() })
 }

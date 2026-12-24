@@ -91,7 +91,7 @@ impl Definition {
     /// The fields that go with a column of dates in groups, the biggest unit first: without its
     /// years, a month would be that of all of them.
     pub fn with_column(&self, column: usize) -> Vec<usize> {
-        let v: BTreeMap<Unit, usize> = self.extra.iter().enumerate().filter(|x| x.1.base == column).filter_map(|(k, x)| if let By::Steps { unit: Some(u), .. } = &x.by { Some((*u, self.width() + k)) } else { None }).collect();
+        let v: BTreeMap<Unit, usize> = small_map(self.extra.iter().enumerate().filter(|x| x.1.base == column).filter_map(|(k, x)| if let By::Steps { unit: Some(u), .. } = &x.by { Some((*u, self.width() + k)) } else { None }));
         v.into_values().rev().collect()
     }
     /// Groups a column of dates by those units, all with the same bounds. The smallest one stays

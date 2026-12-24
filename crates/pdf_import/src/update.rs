@@ -3,6 +3,7 @@
 //! way every reader takes the same. The rest of the crate reads broken files as well as it
 //! can; here anything that is not as it should be is an error, since two readers may then see
 //! two different documents.
+use ooxml::light_sort::LightSort as _;
 use crate::file::{Entry, File};
 use crate::object::{is_white, Dict, Lexer, Obj, Stream, Tok};
 use std::cell::Cell;
@@ -461,7 +462,7 @@ pub(crate) fn read(f: &File, end: usize, later: &[usize], last: usize, old: &Dic
         if let Some(s) = o.as_stream().filter(|s| s.dict.get(b"Type").and_then(Obj::as_name) == Some(b"ObjStm")) {
             let has = inside(f, s, budget)?;
             let mut said = packed.remove(&(i, num)).unwrap_or_default();
-            said.sort_unstable();
+            said.light_sort();
             if h != 0 || said.len() != has.len() || said.iter().zip(&has).enumerate().any(|(i, ((k, n), m))| *k as usize != i || n != m) {
                 return no("an object stream of an update has other objects than it should");
             }

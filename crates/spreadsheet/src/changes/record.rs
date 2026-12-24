@@ -1,4 +1,5 @@
 //! What is changed while changes are recorded, and what happens to those already there.
+use ooxml::light_sort::LightSort as _;
 use super::follow::{shifted, Act, Cut, Space};
 use super::refs::{ends_in, parse, sheet_of, Piece};
 use super::*;
@@ -359,7 +360,7 @@ impl Editor {
         }
         // They are of the same axis, and do not overlap.
         let mut in_order = runs.to_vec();
-        in_order.sort_unstable_by_key(|r| r.1);
+        in_order.light_sort_by_key(|r| r.1);
         let ends = |r: &refs::Ref, axis: Axis| {
             let side = if axis == Axis::Rows { r.rows } else { r.cols };
             side.is_some_and(|(a, b)| [a, b].iter().any(|x| in_order.partition_point(|r| r.1 <= x.n).checked_sub(1).is_some_and(|k| ends_in(r, axis, i, in_order[k].1, in_order[k].2))))

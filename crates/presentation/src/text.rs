@@ -93,8 +93,14 @@ struct Char {
     scale: f32,
     /// Position of its run among the paragraph's children.
     run: u32,
+    /// What a field says: nobody wrote it here.
+    computed: bool,
 }
 impl Char {
+    /// Fields are not spell checked.
+    fn source(&self) -> layout::SourcePos {
+        layout::SourcePos { lang: if self.computed { document::lang::NO_PROOFING } else { document::lang::UNSPECIFIED }, ..Default::default() }
+    }
     fn info(&self) -> GlyphInfo {
         let size = if self.rise != 0. { self.size / self.kept.raised } else { self.size } / if self.small { SMALL } else { 1. };
         GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background }
@@ -314,6 +320,7 @@ impl Slide<'_, '_> {
             background: r.and_then(|r| r.child("highlight")).and_then(|h| self.theme.color_dml(h)),
             link,
             run: 0,
+            computed: false,
         }
     }
 
@@ -376,6 +383,7 @@ impl Slide<'_, '_> {
             }
             let mut l = self.letter(rpr, h, &lvl, own_items, scale.0);
             l.run = ri as u32;
+            l.computed = r.is("fld");
             // How many are drawn for each letter: `ß` in capitals is two.
             let many: Vec<usize> = if edit && l.caps > 0 { t.chars().map(|c| c.to_uppercase().count()).collect() } else { vec![] };
             // Which letters are drawn as small capitals.
@@ -769,37 +777,43 @@ fn percent_sign(s: &str) -> Option<f32> {
 }
 
 fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piece>) {
-    let mut put = |t: &str, short: bool, f: &mut Fonts| {
-        let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size * l.kept.wide + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
+    let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size * l.kept.wide + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
+    let piece = |f: &mut Fonts, t: &str, short: bool| {
         let a = measure(f, t);
         let u = t.trim_end_matches(' ');
         let useful = if u.len() < t.len() { measure(f, u) } else { a };
-        o.push(Piece::Word { letter: k, text: t.into(), useful, width: a, short, begin: 0, end: 0 });
+        Piece::Word { letter: k, text: t.into(), useful, width: a, short, begin: 0, end: 0 }
     };
+    // One that fills its box is not broken for a rounding, as in a line, nor because it is written with
+    // a font in the place of another a little narrower.
+    let fits = width + 0.1 + if l.face.unknown { width.max(0.) * 0.15 } else { 0. };
     let oriental = |c: char| matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
     for word in s.split_inclusive([' ', '-', '\u{200b}']) {
         let short = word.ends_with([' ', '-', '\u{200b}']);
-        let mut begin = 0;
-        // Longer than a line, or written without spaces: broken by letters.
-        let long = word.len() > 12 && (word.len() > 2000 || f.width(&l.face, word.trim_end()) * l.size * l.kept.wide > width);
-        // Not measured yet, or what it takes up to here.
-        let mut acc: Option<f32> = None;
-        for (i, c) in word.char_indices() {
-            if i > begin && (oriental(c) || long) {
-                if long {
-                    acc = Some(match acc {
-                        None => f.width(&l.face, &word[begin..i]) * l.size * l.kept.wide,
-                        Some(a) => a + f.width(&l.face, c.encode_utf8(&mut [0; 4])) * l.size * l.kept.wide,
-                    });
-                }
-                // What takes no space (thousands of accents in a row) is broken too.
-                if !long || acc.unwrap_or(0.) + l.size > width || i - begin > 2000 {
-                    put(&word[begin..i], true, f);
-                    (begin, acc) = (i, None);
-                }
+        let endless = word.len() > 2000;
+        if !endless {
+            // Nearly all fit.
+            let p = piece(f, word, short);
+            if matches!(p, Piece::Word { useful, .. } if useful <= fits) && (word.is_ascii() || !word.chars().any(oriental)) {
+                o.push(p);
+                continue;
             }
         }
-        put(&word[begin..], short, f);
+        // Longer than a line, or written without spaces: broken by letters.
+        let long = endless || measure(f, word.trim_end()) > fits;
+        let mut begin = 0;
+        // What it takes up to here.
+        let mut acc = 0.;
+        for (i, c) in word.char_indices() {
+            let takes = if long && c != ' ' { f.width(&l.face, c.encode_utf8(&mut [0; 4])) * l.size * l.kept.wide + l.spacing } else { 0. };
+            // What takes no space goes with its letter, but thousands of accents in a row are broken too.
+            if i > begin && (oriental(c) || long && (takes > 0. && acc + takes > width || i - begin > 2000)) {
+                o.push(piece(f, &word[begin..i], true));
+                (begin, acc) = (i, 0.);
+            }
+            acc += takes;
+        }
+        o.push(piece(f, &word[begin..], short));
     }
 }
 
@@ -985,7 +999,7 @@ impl Paragraph {
                 let log = self.logical.get(begin..end).unwrap_or("").to_string();
                 o.checkpoints.push(Checkpoint { para: self.para, begin, end, line: nl, x: px, y, h: al, size: e.size, shape: shape.clone(), log, letter: e.info() });
             }
-            o.texts.push(PageText { turn: 0, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: Default::default() });
+            o.texts.push(PageText { turn: 0, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: e.source() });
         }
     }
     /// The text of some pieces, and where each one starts in it.

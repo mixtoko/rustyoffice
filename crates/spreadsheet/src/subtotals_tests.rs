@@ -92,3 +92,18 @@ fn scattered_rows_go_in_one_step() {
     e.undo(&mut l, false).unwrap();
     assert_eq!((column(&l, 0).len(), column(&l, 3)[0].as_str()), (201, "20100"));
 }
+
+/// A formula that spilled and has no longer room gave cells to others, and they are computed again.
+#[test]
+fn a_spill_that_the_totals_block() {
+    let (mut l, mut e) = workbook(&["Zona;Tipo;Ventas", "Norte;a;1", "Norte;b;2", "Sur;a;4", "Sur;b;8"]);
+    e.write(&mut l, 0, (1..5).map(|f| (f, 2, String::new())).collect()).unwrap();
+    e.write(&mut l, 0, vec![(1, 2, "=ORDENAR(B2:B5)".into())]).unwrap();
+    e.write(&mut l, 0, (1..5).map(|f| (f, 3, format!("=LARGO(C{})", f + 1))).collect()).unwrap();
+    assert_eq!(column(&l, 3)[1..], ["1", "1", "1", "1"]);
+    e.subtotals(&mut l, 0, &sums("A1:C5", 0)).unwrap();
+    assert_eq!(column(&l, 2)[1], "#¡DESBORDAMIENTO!");
+    assert_eq!(column(&l, 3), ["", "#¡DESBORDAMIENTO!", "0", "", "0", "0", "", ""]);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(column(&l, 3)[1..], ["1", "1", "1", "1"]);
+}

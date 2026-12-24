@@ -1390,6 +1390,7 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            s.show_new_titles(l, i, &h, &op);
             Ok(())
         })
     }
@@ -1482,12 +1483,25 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            s.show_new_titles(l, i, &h, &op);
             // Without its titles the list of a filter begins in another row.
             if rows && n < 0 && h.has_filtered(0, MAX_ROWS - 1) {
                 s.count_shown(l);
             }
             Ok(())
         })
+    }
+    /// The first row that is left of a filtered list takes the place of the titles that `op` deleted
+    /// from `before`. It has the buttons, and nobody would show it again if it stayed hidden.
+    fn show_new_titles(&mut self, l: &mut Workbook, i: usize, before: &crate::Sheet, op: &Op) {
+        for r in before.filtering() {
+            if move_range(Range { f1: r.f0, ..r }, op).is_some() {
+                continue;
+            }
+            if let Some(f) = move_range(r, op).map(|r| r.f0).filter(|f| l.sheets[i].height.size(*f) == 0.) {
+                self.shown_or_hidden(l, i, (f, f), &|_| true);
+            }
+        }
     }
     /// Inserts one row before each row of `pos` (sorted) in a single pass over the book:
     /// the same result as one insertion per position, from the bottom up. For callers that

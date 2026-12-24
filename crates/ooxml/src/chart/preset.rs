@@ -57,6 +57,9 @@ pub fn set_kind(g: &mut Chart, kind: usize) {
     let old: Vec<(Kind, Series)> = std::mem::take(&mut g.groups).into_iter().flat_map(|q| q.series.into_iter().map(move |s| (q.kind, s))).collect();
     let first = group(kind);
     let new = first.kind;
+    if new.is_round() || new.is_xy() || matches!(new, Kind::Radar { .. }) {
+        g.table = None;
+    }
     let was_round = old.iter().any(|(k, _)| k.is_round());
     let mut series: Vec<Series> = vec![];
     for (from, mut s) in old {
@@ -68,6 +71,9 @@ pub fn set_kind(g: &mut Chart, kind: usize) {
             let xs: Vec<Option<f64>> = (0..n).map(|i| s.categories.get(i)?.trim().parse().ok().filter(|x: &f64| x.is_finite())).collect();
             s.xs = if n > 0 && xs.iter().all(Option::is_some) { xs.into_iter().flatten().collect() } else { (1..=n).map(|i| i as f64).collect() };
             s.categories.clear();
+            if !std::mem::take(&mut s.levels).is_empty() {
+                s.refs[1] = None;
+            }
         } else if !new.is_xy() && from.is_xy() {
             s.categories = s.xs.drain(..).map(|x| crate::format::general(x, 8)).collect();
         }

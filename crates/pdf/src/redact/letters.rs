@@ -254,7 +254,7 @@ pub fn find(commands: &[Command], want: &str) -> Vec<Found> {
             for (a, b) in places(&text, want) {
                 let (a, b) = (at.get(&a).copied().unwrap_or(0), at.get(&b).copied().unwrap_or(r.len()));
                 let mut h: Vec<usize> = r[a..b].iter().filter_map(|c| c.1).collect();
-                h.sort_unstable();
+                h.light_sort();
                 h.dedup();
                 let ends = |i: usize| r.get(i).is_some_and(|c| edges.contains(&c.1));
                 if h.is_empty() || whole && !(ends(a) && ends(b - 1)) || hits.len() >= MAX_FOUND || !known.insert(h.clone()) {
@@ -349,7 +349,7 @@ pub(super) fn covered(commands: &[Command], areas: &[Area], ink: &mut Ink) -> Ve
             o.push(s.replace('\n', " "));
         }
     }
-    o.sort();
+    o.light_sort();
     o.dedup();
     o.retain(|s| s.chars().filter(|c| c.is_alphanumeric()).count() > 3);
     o

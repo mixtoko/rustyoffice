@@ -550,7 +550,7 @@ impl Editor {
         let part = match list_rels(pres_rels, &dir).into_values().find(|r| r.kind == "tableStyles" && !r.external) {
             Some(r) => r.target,
             None => {
-                let p = self.free_part("ppt", "tableStyles", "xml");
+                let p = self.saved_part("", "ppt", "tableStyles", "xml");
                 add_rel(pres_rels, &dir, "tableStyles", &p, false);
                 new_ct.push((p.clone(), "application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml".into()));
                 p

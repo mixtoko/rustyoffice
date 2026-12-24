@@ -386,7 +386,7 @@ fn typing_in_a_cell_reads_only_that_cell() {
     // The style gives the first row and the odd ones another look.
     let look = e.table_looks("").into_iter().find(|l| l.own.is_some_and(|o| o.0 == LookKind::Bands)).unwrap();
     let look = TableLook { style: look.style, parts: [true, false, true, false, true, false] };
-    let mut s = e.insert_table_as((at, at), 3, 2, true, Some(&look)).unwrap();
+    let mut s = e.insert_table_as((at, at), 3, 2, true, &NewLook::Style(look)).unwrap();
     s = e.write(s, "fuera", &[]).unwrap();
     s = e.split(s).unwrap();
     s = e.insert_table(s, 2, 2).unwrap();

@@ -453,3 +453,26 @@ fn a_text_drawn_as_figures_is_marked_too() {
         assert!(letters(&p[0].commands) <= 2, "{turned}: {:?}", letters(&p[0].commands));
     }
 }
+/// The letters along the outline of a shape in an ODF drawing go with their shadow and their lines.
+#[test]
+fn a_text_along_a_shape_is_marked_too() {
+    for says in ["", " drawooo:fontwork-outline=\"true\" drawooo:fontwork-shadow=\"slant\" drawooo:fontwork-shadow-offset-x=\"1cm\" drawooo:fontwork-shadow-offset-y=\"1cm\"", " drawooo:fontwork-hide-form=\"true\""] {
+        let shape = |y: u32, t: &str| format!("<draw:ellipse draw:style-name=\"g\" svg:x=\"3cm\" svg:y=\"{y}cm\" svg:width=\"5cm\" svg:height=\"3cm\"><text:p>{t}</text:p></draw:ellipse>");
+        let names: String = [("office", "office"), ("style", "style"), ("text", "text"), ("draw", "drawing"), ("fo", "xsl-fo-compatible"), ("svg", "svg-compatible")].iter().map(|(k, v)| format!(" xmlns:{k}=\"urn:oasis:names:tc:opendocument:xmlns:{v}:1.0\"")).collect();
+        let flat = format!("<office:document{names} xmlns:drawooo=\"http://openoffice.org/2010/draw\" office:mimetype=\"application/vnd.oasis.opendocument.graphics\"><office:automatic-styles><style:page-layout style:name=\"L\"><style:page-layout-properties fo:page-width=\"20cm\" fo:page-height=\"20cm\"/></style:page-layout><style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" svg:stroke-width=\"0.1cm\" draw:fill=\"none\" drawooo:fontwork-style=\"rotate\"{says}/></style:style></office:automatic-styles><office:master-styles><style:master-page style:name=\"M\" style:page-layout-name=\"L\"/></office:master-styles><office:body><office:drawing><draw:page draw:master-page-name=\"M\">{}{}</draw:page></office:drawing></office:body></office:document>", shape(3, "Zoraida"), shape(13, "Another"));
+        let mut e = presentation::edit::Editor::new(odf::slides::to_pptx(flat.as_bytes()).unwrap().bytes).unwrap();
+        let f = &mut Fonts::default();
+        let letters = |c: &[Command]| c.iter().filter(|c| matches!(c, Command::Figure(_))).count();
+        let mut p = vec![e.unmarked(0, f).unwrap()];
+        let n = letters(&p[0].commands);
+        assert!(n >= 14, "{says}: {n}");
+        let said: Vec<_> = pdf::redact::as_figures(&p[0].texts).filter(|t| t.1.contains("Zoraida")).collect();
+        assert_eq!(said.len(), 1, "{says}");
+        // The box is that of everything that is drawn of it, the shadow too.
+        let areas = vec![vec![said[0].0]];
+        pdf::redact::redact(&mut p, &areas, false, &AtomicBool::new(false)).unwrap();
+        // The other one is as it was, and of this one there may only be its outline and the black box.
+        let left = letters(&p[0].commands);
+        assert!(!pdf::redact::as_figures(&p[0].texts).any(|t| t.1.contains("Zoraida")) && left >= n / 2 && left <= n / 2 + 2, "{says}: {left} of {n}");
+    }
+}

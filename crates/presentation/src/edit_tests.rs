@@ -9,6 +9,11 @@ fn part(b: &[u8], n: &str) -> String {
     String::from_utf8(q.part(n).unwrap()).unwrap()
 }
 /// First shape with text on a slide: (shape, body).
+fn subtitle(e: &mut Editor, i: usize) -> (u32, u32) {
+    let v = e.draw(i, &mut Fonts::default()).unwrap().1;
+    let f = v.iter().find(|f| f.placeholder.as_deref() == Some("subTitle")).unwrap();
+    (f.id, f.text.as_ref().unwrap().body)
+}
 fn title(e: &mut Editor, i: usize) -> (u32, u32) {
     let (_, v) = e.draw(i, &mut Fonts::default()).unwrap();
     let f = v.iter().find(|f| f.text.is_some()).unwrap();
@@ -141,7 +146,7 @@ fn shapes_move_color_copy_and_order() {
 #[test]
 fn text_with_format_and_bullets() {
     let mut e = Editor::blank();
-    let (f, c) = title(&mut e, 0);
+    let (f, c) = subtitle(&mut e, 0);
     let (c, pos) = e.write(0, f, c, P0, P0, "Hola mundo", &[]).unwrap();
     let (c, pos) = e.split(0, f, c, pos, pos).unwrap();
     e.write(0, f, c, pos, pos, "segunda", &[TextFormat::Bold(true)]).unwrap();
@@ -178,7 +183,7 @@ fn text_with_format_and_bullets() {
 #[test]
 fn copied_text_goes_with_its_format() {
     let mut e = Editor::blank();
-    let (f, c) = title(&mut e, 0);
+    let (f, c) = subtitle(&mut e, 0);
     let (c, _) = e.write(0, f, c, P0, P0, "Hola mundo\nsegunda\ntercera", &[]).unwrap();
     let at = |p, i| BodyPos { p, i };
     e.format_value(0, f, c, at(0, 5), at(0, 10), &TextFormat::Bold(true)).unwrap();

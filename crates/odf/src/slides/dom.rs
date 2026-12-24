@@ -108,6 +108,10 @@ pub fn drop_endless<K>(name: &str, a: &mut Vec<(K, String)>) {
 
 /// Reads a whole XML document. The data is untrusted: depth and node limits, no DOCTYPE.
 pub fn read(b: &[u8]) -> Result<El, String> {
+    read_whole(b).map(|x| x.0)
+}
+/// The same, and `true` if it ended too soon: there is more after it, which is not in it.
+pub fn read_whole(b: &[u8]) -> Result<(El, bool), String> {
     let s = String::from_utf8_lossy(b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b));
     let s: &str = &s;
     let bad = || "XML dañado".to_string();
@@ -151,7 +155,7 @@ pub fn read(b: &[u8]) -> Result<El, String> {
             let e = stack.pop().ok_or_else(bad)?;
             match stack.last_mut() {
                 Some(p) => put(p, Node::E(e)),
-                None => return Ok(e),
+                None => return Ok((e, ooxml::tree::goes_on(&s[i..]))),
             }
         } else {
             // Opening tag: the quotes of the attributes must be skipped.
@@ -201,7 +205,7 @@ pub fn read(b: &[u8]) -> Result<El, String> {
             if is_blank {
                 match stack.last_mut() {
                     Some(p) => put(p, Node::E(e)),
-                    None => return Ok(e),
+                    None => return Ok((e, ooxml::tree::goes_on(&s[i..]))),
                 }
             } else {
                 stack.push(e);

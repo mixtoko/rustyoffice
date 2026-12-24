@@ -1,4 +1,5 @@
 //! CSV: numbers, amounts and dates are values shown as they were written, and the rest is text.
+use ooxml::light_sort::LightSort as _;
 use crate::csv_reading::{decoded, Reading};
 use crate::csv_values::{decimal_mark, plain_figure, value, Look};
 use crate::styles::{Style, Styles};
@@ -26,7 +27,15 @@ pub(crate) fn encode_char(c: char) -> Option<u8> {
     }
 }
 
+/// The text with its lines ended as those of the other files, if they only had the mark of the old
+/// Macs, and whether they had it.
+pub(crate) fn with_breaks(s: String) -> (String, bool) {
+    if s.contains('\n') || !s.contains('\r') { (s, false) } else { (s.replace('\r', "\n"), true) }
+}
 pub fn decode(b: Vec<u8>) -> String {
+    with_breaks(as_it_is(b)).0
+}
+fn as_it_is(b: Vec<u8>) -> String {
     if b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]) {
         let le = b[0] == 0xFF;
         let u: Vec<u16> = b[2..]
@@ -101,7 +110,34 @@ fn separator_and_doubt(s: &str) -> (u8, bool) {
         (m, t, **c == b';')
     }).unwrap_or(&b',');
     let (min, _, same) = count(sep);
+    if min == 0 && !same && sep == b',' && only_in_values(s) {
+        // The first that no line has: with none, nothing is separated.
+        if let Some(x) = [b';', b'\t', b'|'].into_iter().find(|c| count(*c).1 == 0) {
+            return (x, false);
+        }
+    }
     (sep, min == 0 && !same)
+}
+/// Whether the commas of a file, which not all its lines have, are those of its only column: of its
+/// decimals, where they are written so, or of its sentences.
+fn only_in_values(s: &str) -> bool {
+    let mut end = s.len().min(64 * 1024);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    let lines = || s[..end].lines().filter(|l| !l.is_empty()).take(200);
+    let bare = |l: &str| !l.contains('"');
+    let mut with = lines().filter(|l| l.contains(',')).peekable();
+    if with.peek().is_none() || !lines().all(bare) {
+        return false;
+    }
+    if ooxml::regional::current().decimal == ',' && with.clone().all(|l| l.matches(',').count() == 1 && value(l, b',').is_some()) {
+        return true;
+    }
+    // Under a title, all the lines of a list have as many.
+    let mut rest = lines().skip_while(|l| !l.contains(',')).map(|l| l.matches(',').count());
+    let first = rest.next();
+    with.all(|l| l.split(',').skip(1).all(|x| x.is_empty() || x.starts_with(' '))) && rest.any(|n| Some(n) != first)
 }
 
 pub fn read(s: String, name: String) -> Workbook {
@@ -305,6 +341,20 @@ pub(crate) enum Code {
     /// One byte for each letter.
     Bytes(Encoding),
 }
+impl Code {
+    /// The one its first bytes say.
+    fn of(b: &[u8]) -> Option<Code> {
+        match b {
+            [0xFF, 0xFE, ..] => Some(Code::Utf16(true)),
+            [0xFE, 0xFF, ..] => Some(Code::Utf16(false)),
+            [0xEF, 0xBB, 0xBF, ..] => Some(Code::Utf8(true)),
+            _ => None,
+        }
+    }
+}
+fn brk(s: &str) -> &'static str {
+    if s.contains("\r\n") { "\r\n" } else { "\n" }
+}
 /// The original file, to change only the lines that need it.
 #[derive(Clone)]
 pub struct Origin {
@@ -313,6 +363,8 @@ pub struct Origin {
     pub(crate) sep: u8,
     pub(crate) mark: u8,
     pub(crate) brk: &'static str,
+    /// Its lines end as those of the old Macs: `s` has the others in their place.
+    pub(crate) old_mac: bool,
 }
 /// What a field says, without its quotes.
 pub(crate) fn unquoted(t: &str) -> std::borrow::Cow<'_, str> {
@@ -336,19 +388,27 @@ pub(crate) fn unquoted(t: &str) -> std::borrow::Cow<'_, str> {
 }
 impl Origin {
     pub fn new(b: Vec<u8>, tabs: bool) -> Origin {
-        let code = match &b[..] {
-            [0xFF, 0xFE, ..] => Code::Utf16(true),
-            [0xFE, 0xFF, ..] => Code::Utf16(false),
-            [0xEF, 0xBB, 0xBF, ..] => Code::Utf8(true),
-            _ if std::str::from_utf8(&b).is_ok() => Code::Utf8(false),
-            _ => Code::Bytes(not_utf8(&b)),
-        };
-        let s = decode(b);
-        let brk = if s.contains("\r\n") { "\r\n" } else { "\n" };
+        let code = Code::of(&b).unwrap_or_else(|| if std::str::from_utf8(&b).is_ok() { Code::Utf8(false) } else { Code::Bytes(not_utf8(&b)) });
+        let (s, old_mac) = with_breaks(as_it_is(b));
         let sep = separator(&s, tabs);
-        let mut o = Origin { mark: b'.', sep, s, code, brk };
+        let mut o = Origin { mark: b'.', sep, code, brk: brk(&s), s, old_mac };
         o.mark = decimal_mark(&o.s[o.begin()..], sep);
         o
+    }
+    /// The one of a file read with these options, whose text is `s`; none if its lines are not those
+    /// of the sheet.
+    fn read_with(s: String, code: Code, old_mac: bool, o: &Options) -> Option<Origin> {
+        let named = s.starts_with("sep=");
+        // The file is written with the separator it names.
+        let same = !named || separator(&s, false) == o.sep;
+        if !same || o.from != named as u32 || o.join || o.quotes != Some(b'"') || o.cuts.is_some() || o.kinds.contains(&ColumnKind::Hide) {
+            return None;
+        }
+        Some(Origin { mark: if o.point { b'.' } else { b',' }, sep: o.sep, code, brk: brk(&s), s, old_mac })
+    }
+    /// Whether tabs separate its values.
+    pub(crate) fn has_tabs(&self) -> bool {
+        self.sep == b'\t'
     }
     /// Where the values start, after the line that names the separator.
     pub(crate) fn begin(&self) -> usize {
@@ -480,7 +540,7 @@ pub fn decode_with(b: &[u8], c: Encoding) -> String {
     if b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]) || b.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return decode(b.to_vec());
     }
-    letters(b, c)
+    with_breaks(letters(b, c)).0
 }
 /// The same without looking for that mark.
 fn letters(b: &[u8], c: Encoding) -> String {
@@ -516,7 +576,7 @@ const MOST_FIELDS: usize = MAX_COLS as usize;
 /// Hands over the lines cut always at the same letters, without the spaces around the fields.
 fn each_fixed<'a>(s: &'a str, from: u32, cuts: &[u32], each: &mut dyn FnMut(&mut Fields<'a>) -> bool) {
     let mut cuts: Vec<usize> = cuts.iter().filter(|c| **c > 0).map(|c| *c as usize).collect();
-    cuts.sort_unstable();
+    cuts.light_sort();
     cuts.dedup();
     cuts.truncate(MOST_FIELDS - 1);
     let mut v = vec![];
@@ -726,18 +786,25 @@ pub(crate) fn input(t: &str, kind: ColumnKind, point: bool) -> String {
         }
     }
 }
-/// All of the file, whose encoding was guessed by its start.
-fn decode_whole(b: Vec<u8>, c: Encoding) -> String {
-    match String::from_utf8(b) {
-        Ok(s) if c == Encoding::Utf8 && !s.starts_with('\u{feff}') => s,
-        Ok(s) => decode_with(s.as_bytes(), c),
+/// All of the file, whose encoding was guessed by its start, with the one it has and whether its
+/// lines end as those of the old Macs.
+fn decode_whole(b: Vec<u8>, c: Encoding) -> (String, Code, bool) {
+    let marked = Code::of(&b);
+    let own = |c| marked.unwrap_or(if c == Encoding::Utf8 { Code::Utf8(false) } else { Code::Bytes(c) });
+    let (s, code) = match String::from_utf8(b) {
+        Ok(s) if c == Encoding::Utf8 && marked.is_none() => (s, own(c)),
+        Ok(s) if marked.is_some() => (as_it_is(s.into_bytes()), own(c)),
+        Ok(s) => (letters(s.as_bytes(), c), own(c)),
         Err(e) => {
-            let b = e.as_bytes();
+            let b = e.into_bytes();
             // The first accent comes later, and nothing in it is UTF-8: it is the usual alternative.
             let other = c == Encoding::Utf8 && b.utf8_chunks().all(|x| x.valid().is_ascii());
-            decode_with(b, if other { not_utf8(b) } else { c })
+            let c = if other { not_utf8(&b) } else { c };
+            (if marked.is_some() { as_it_is(b) } else { letters(&b, c) }, own(c))
         }
-    }
+    };
+    let (s, old_mac) = with_breaks(s);
+    (s, code, old_mac)
 }
 /// A workbook with the CSV read with these options, ready to edit.
 pub fn import(b: &[u8], o: &Options, name: &str) -> Result<(Workbook, crate::edit::Editor), String> {
@@ -748,7 +815,7 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     if b.len() as u64 > MAX {
         return Err("El archivo es demasiado grande".into());
     }
-    let s = decode_whole(b, o.code);
+    let (s, code, old_mac) = decode_whole(b, o.code);
     let mut q = crate::blank::template(name);
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(|e| e.to_string())?;
     let mut e = crate::edit::Editor::from_package(q).map_err(|e| e.to_string())?;
@@ -799,7 +866,6 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
         f += 1;
         result.is_ok() && !stop.load(Relaxed)
     });
-    drop(s);
     result?;
     if stop.load(Relaxed) {
         return Err(String::new());
@@ -822,6 +888,8 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     if cut {
         Arc::make_mut(&mut l.sheets[0]).warnings.push(CUT.into());
     }
+    // Saved again as a CSV, it goes on as it was.
+    e.read_from(Origin::read_with(s, code, old_mac, o));
     Ok((l, e))
 }
 /// Puts in the sheet being made what would be there if that was typed. `raw` is what stays if it is

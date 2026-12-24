@@ -431,6 +431,10 @@ pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
             if p > 0. && q > 0. && x.fixed_heights.binary_search(&f).is_err() && y.row(f).iter().any(|c| c.kind != Kind::Blank && (b.styles.style(c.style).wrap_text || b.styles.style(c.style).rotation != 0)) {
                 continue;
             }
+            // Nor the size of what an array has reached.
+            if p > 0. && q > p && y.row(f).iter().any(|c| y.arrays.covering(f, c.col as u32).is_some_and(|a| a.is_dynamic())) {
+                continue;
+            }
             // Rows are never made shorter while the workbook is open.
             assert!((p - q).abs() < 0.1 || p > q && q > 0. && x.fixed_heights.binary_search(&f).is_err(), "{} row {}: {p} {q}", x.name, f + 1);
         }

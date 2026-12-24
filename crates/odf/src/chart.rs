@@ -10,6 +10,7 @@
 use ooxml::xml::Node;
 use ooxml::Package;
 
+mod extras;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -184,6 +185,8 @@ impl Kind {
     }
 }
 
+/// Those of the series that do not say theirs, in the order they are drawn.
+const AUTOMATIC: [&str; 9] = ["diamond", "square", "arrow-up", "x", "asterisk", "circle", "plus", "circle", "horizontal-bar"];
 /// Names of the same thing in ODF and in DrawingML.
 const SYMBOLS: &[(&str, &str)] = &[
     ("square", "square"),

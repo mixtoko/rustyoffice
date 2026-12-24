@@ -484,6 +484,51 @@ fn a_broken_ods_is_mended_or_left_alone() {
     assert_eq!(std::fs::read(&p).unwrap(), cut);
 }
 
+/// A text or some slides that end too soon say so and are left alone, packed or flat.
+#[test]
+fn a_text_or_slides_cut_short_are_left_alone() {
+    let d = testdir::TempDir::new("cut-short");
+    let docx = {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        e.write((s, s), "one\ntwo", &[]).unwrap();
+        e.bytes().unwrap()
+    };
+    let text = odf::text::from_docx(&docx).unwrap().bytes;
+    let slides = presentation::edit::Editor::blank().bytes().unwrap();
+    let (deck, drawing) = (odf::slides::from_pptx(&slides).unwrap().bytes, odf::slides::from_pptx_drawing(&slides).unwrap().bytes);
+    for (n, whole, part, end) in [
+        ("a.odt", text, "content.xml", "</text:p>"),
+        ("a.odp", deck, "content.xml", "</draw:page>"),
+        ("a.odg", drawing, "content.xml", "</draw:page>"),
+        ("a.docx", docx, "word/document.xml", "</w:p>"),
+        ("a.pptx", slides, "ppt/slides/slide1.xml", "</p:sp>"),
+    ] {
+        let mut q = ooxml::Package::from_bytes(whole).unwrap();
+        let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+        assert!(x.contains(end), "{n}");
+        // Those of the formats of Office are read by the names of what they close.
+        let closes = match n {
+            "a.docx" => "</w:body></w:document>".into(),
+            "a.pptx" => "</p:spTree></p:cSld></p:sld>".into(),
+            _ => "</office:text>".repeat(3),
+        };
+        let x = x.replacen(end, &format!("{end}{closes}"), 1).into_bytes();
+        q.set(part, x);
+        let cut = q.write().unwrap();
+        let p = d.join(n);
+        std::fs::write(&p, &cut).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        assert!(b.app.tabs[0].warnings.iter().any(|w| w == odf::CUT), "{n}: {:?}", b.app.tabs[0].warnings);
+        assert!(!b.app.can_edit(), "{n}");
+        b.app.make(Action::Save);
+        b.wait();
+        assert_eq!(std::fs::read(&p).unwrap(), cut, "{n}");
+    }
+}
+
 /// What was said of a format is not known of another one that loses the same.
 #[test]
 fn what_is_lost_is_said_again_in_another_format() {

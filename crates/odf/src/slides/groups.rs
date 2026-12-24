@@ -9,6 +9,10 @@ pub(super) fn turn(v: &mut [Shape], g: &Rect) {
     let center = (g.x as f64 + g.w as f64 / 2., g.y as f64 + g.h as f64 / 2.);
     each(v, center, g);
 }
+/// Whether there is one like that among these shapes, however deep.
+pub(super) fn any(v: &[Shape], like: &dyn Fn(&Shape) -> bool) -> bool {
+    v.iter().any(|f| like(f) || matches!(&f.kind, Kind::Group(v) if any(v, like)))
+}
 fn each(v: &mut [Shape], center: (f64, f64), g: &Rect) {
     for f in v {
         if let Kind::Group(v) = &mut f.kind {

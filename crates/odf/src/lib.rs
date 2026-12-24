@@ -16,6 +16,8 @@ pub mod text;
 pub mod vector;
 pub mod versions;
 
+pub use ooxml::CUT;
+
 /// Result of a conversion.
 #[derive(Debug, Default)]
 pub struct Converted {

@@ -1,5 +1,6 @@
 //! Several objects of a sheet copied at once, to put them in the same sheet, in another one or in
 //! another workbook.
+use ooxml::light_sort::LightSort as _;
 use crate::controls::{corners, Control, Kind};
 use crate::edit::{Editor, R};
 use crate::objects_many::{around, emu, frame_of, set_frame, Hold, Item, DML};
@@ -52,7 +53,7 @@ impl Editor {
         let mut out = Copied::default();
         let Some(h) = l.sheets.get(i) else { return out };
         let mut v = items.to_vec();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         self.package.refresh();
         let part = self.drawing(i);

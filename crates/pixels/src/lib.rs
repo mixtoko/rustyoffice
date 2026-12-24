@@ -341,6 +341,15 @@ impl<'a> Canvas<'a> {
             *d = blend(*d, c, cover_buf * a >> 8);
         });
     }
+    /// The same, out to the edge of an ellipse (`oval_way`).
+    pub fn cover_oval(&mut self, c: &[&[(f32, f32)]], table: &[(Color, u32)], m: &[f32; 6]) {
+        let Some(way) = oval_way(m) else { return };
+        self.cover(c, false, |x, y, d, cover_buf| {
+            let k = way(x as f32 + 0.5, y as f32 + 0.5) * 255.;
+            let (c, a) = table[k.clamp(0., 255.) as usize];
+            *d = blend(*d, c, cover_buf * a >> 8);
+        });
+    }
     /// The same, from the rectangle `focus` of the unit square out to the sides of that square,
     /// which `m` takes to its place.
     pub fn cover_rectangular(&mut self, c: &[&[(f32, f32)]], table: &[(Color, u32)], m: &[f32; 6], focus: &[f32; 4]) {
@@ -598,6 +607,37 @@ pub fn argb(px: &[u8]) -> Vec<u32> {
     px.chunks_exact(4).map(|p| u32::from_be_bytes([p[3], p[0], p[1], p[2]])).collect()
 }
 
+/// How far out each point is, from 0 to 1, in the ellipse that `m` makes of a circle of radius 1 around the
+/// origin. As those of LibreOffice, it narrows as much on all sides: a long one ends in a line, not in a
+/// point. `None` for one without width or height.
+pub fn oval_way(m: &[f32; 6]) -> Option<impl Fn(f32, f32) -> f32> {
+    let m = *m;
+    let det = m[0] * m[3] - m[1] * m[2];
+    let (a, b) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
+    let least = a.min(b);
+    (det != 0. && det.is_finite() && least > 0. && a.max(b).is_finite()).then_some(move |x: f32, y: f32| {
+        let (px, py) = (x - m[4], y - m[5]);
+        // Along each axis, in its units.
+        let (x, y) = (((px * m[3] - py * m[2]) / det * a).abs(), ((py * m[0] - px * m[1]) / det * b).abs());
+        if (x / a).hypot(y / b) >= 1. {
+            return 1.;
+        }
+        // How much narrower the ellipse through the point is: from more than that, each step comes nearer.
+        let mut d = (a - x).min(b - y).min(least);
+        for _ in 0..8 {
+            let (p, q) = ((a - d).max(1e-6), (b - d).max(1e-6));
+            let (u, v) = (x / p, y / q);
+            let slope = 2. * (u * u / p + v * v / q);
+            let step = (u * u + v * v - 1.) / slope;
+            if !(step > least * 1e-4) {
+                break;
+            }
+            d -= step;
+        }
+        (1. - d / least).clamp(0., 1.)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -634,6 +674,30 @@ mod tests {
         let ink: Vec<bool> = (0..40).map(|i| px[i * 41] != 0xFFFFFF).collect();
         let starts = (0..40).filter(|i| ink[*i] && (*i == 0 || !ink[*i - 1])).count();
         assert!((6..=7).contains(&starts), "{starts}");
+    }
+    /// Its colours go as far as the axes of the ellipse, however it is turned.
+    #[test]
+    fn a_gradient_of_ellipses() {
+        let table: Vec<(Color, u32)> = (0..256).map(|i| (i, 256)).collect();
+        let at = |m: [f32; 6]| {
+            let mut px = vec![0xFFFFFF; 100 * 100];
+            Canvas::new(&mut px, 100, 100).cover_oval(&[&[(0., 0.), (100., 0.), (100., 100.), (0., 100.)]], &table, &m);
+            [(50, 50), (70, 50), (50, 70), (95, 50)].map(|(x, y)| (px[y * 100 + x] & 0xFFFFFF) as i32)
+        };
+        let near = |a: [i32; 4], b: [i32; 4]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 5);
+        // It ends in a line from 30 to 70, that is all of the first colour.
+        let wide = at([40., 0., 0., 20., 50.5, 50.5]);
+        assert!(near(wide, [0, 0, 255, 255]), "{wide:?}");
+        let turned = at([0., 40., -20., 0., 50.5, 50.5]);
+        assert!(near(turned, [0, 255, 0, 255]), "{turned:?}");
+        // Each point is in the ellipse that is that much narrower.
+        let way = oval_way(&[90., 0., 0., 30., 0., 0.]).unwrap();
+        for k in 0..400 {
+            let (t, d) = ((k as f32 * 0.7).sin_cos(), 30. * (k as f32 / 400.));
+            let got = way((90. - d) * t.0, (30. - d) * t.1);
+            assert!((got - (1. - d / 30.)).abs() < 0.01, "{k}: {got} {d}");
+        }
+        assert_eq!(at([0.; 6]), [0xFFFFFF; 4]);
     }
     #[test]
     fn many_pixels_are_blended_as_one() {

@@ -1,6 +1,7 @@
 //! Encrypts legacy files, only for the tests and the seeds of the fuzzer (LibreOffice writes
 //! just one of the schemes). RustyOffice never saves these formats. The layout is worked out
 //! here on its own, not with the walk of `binary::protected` that it tests.
+use ooxml::light_sort::LightSort as _;
 use super::{single_byte, utf16, BlockKey, Rc4Info, XorKey};
 use crate::cfb_writer::{self, Node};
 use crate::primitives::{md5, Hash};
@@ -235,7 +236,7 @@ fn ppt(streams: &mut [(String, Vec<u8>)], scheme: Scheme, password: &str) -> Opt
     };
     objects.push((session, record(w, 0x0F, 0x2F14, &h)));
     // As PowerPoint does, one entry for each run of identifiers.
-    objects.sort_unstable();
+    objects.light_sort();
     let runs = objects.chunk_by(|a, b| a.0 + 1 == b.0);
     let list: Vec<u8> = runs.flat_map(|r| std::iter::once(r[0].0 | r.len() << 20).chain(r.iter().map(|o| o.1))).flat_map(|v| (v as u32).to_le_bytes()).collect();
     let dir = record(w, 0, 0x1772, &list);
@@ -247,7 +248,7 @@ fn ppt(streams: &mut [(String, Vec<u8>)], scheme: Scheme, password: &str) -> Opt
     put(u, 12, 0xF3D1_C4DF);
     put(u, 16, edit);
     if let Some(d) = photos.map(|i| &mut streams[i].1) {
-        pictures.sort_unstable();
+        pictures.light_sort();
         pictures.dedup();
         pictures.retain(|p| p + 8 <= d.len());
         for p in pictures {

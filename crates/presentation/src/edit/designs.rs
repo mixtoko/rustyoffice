@@ -426,9 +426,9 @@ impl Editor {
         e.poner_tamano(w, h)?;
         e.import_slides(self, picked, 1, true)?;
         e.delete_slide(0)?;
-        // The design of the empty presentation is not needed.
+        // The design of the empty presentation is not needed, unless some slide has that same one.
         if e.entries().len() > 1 {
-            e.delete_master(MASTER)?;
+            let _ = e.delete_master(MASTER);
         }
         e.bytes()
     }

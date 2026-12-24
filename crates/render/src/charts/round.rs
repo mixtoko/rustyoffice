@@ -22,8 +22,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
     let texts: Vec<Vec<String>> = shown.iter().map(|s| texts(s)).collect();
     if shown.iter().any(|s| outside(s)) {
         let ink = inks[0].of(usize::MAX);
-        let wide = texts[0].iter().map(|t| d.width(t, ink)).fold(0., f32::max).min(a.w * 0.25);
-        r = (a.h / 2. - ink.t * 1.6).min(a.w / 2. - wide - ink.t * 0.6).max(r * 0.3).min(r);
+        let wide = texts[0].iter().map(|t| d.size(t, ink).0).fold(0., f32::max).min(a.w * 0.25);
+        let lines = texts[0].iter().map(|t| t.matches('\n').count()).max().unwrap_or(0) as f32;
+        r = (a.h / 2. - ink.t * (1.6 + lines * 1.2)).min(a.w / 2. - wide - ink.t * 0.6).max(r * 0.3).min(r);
     }
     // Those that are pulled out need room.
     let away = |s: &Series, i: usize| s.point_explosion.iter().find(|p| p.0 == i).map_or(s.explosion, |p| p.1) as f32 / 100.;
@@ -67,7 +68,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
                 if out {
                     let m = point(mid, r + ink.t * 0.7);
                     let side = (0.5 - mid.cos() * 0.9).clamp(0., 1.);
-                    d.text(t, m.0, m.1 + ink.t * 0.35, ink, side);
+                    // Several lines grow away from the pie.
+                    let grow = ink.t * 0.6 * t.matches('\n').count() as f32 * mid.sin();
+                    d.block(t, m.0, m.1 + grow, ink, side);
                 } else if k > 0.02 {
                     let at = if stub { (r + ri) / 2. } else { r * match l.pos {
                         Some(LabelPos::Center) => 0.5,
@@ -76,7 +79,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
                     } };
                     let m = point(mid, at);
                     let ink = inks[nth].inside(i, c);
-                    d.text(t, m.0, m.1 + ink.t * 0.35, &ink, 0.5);
+                    d.block(t, m.0, m.1, &ink, 0.5);
                 }
             }
             begin += turn * angle;

@@ -122,11 +122,6 @@ impl App {
         let r = match k {
             Key::Esc => self.common_op(Op::Close),
             Key::Enter => accept.and_then(|o| self.common_op(o)),
-            Key::Tab if matches!(d, Dialog::Templates(_)) => {
-                self.menu_start();
-                self.first_entry();
-                None
-            }
             Key::Char('v') if m.ctrl => self.common_field().map(|_| WindowCommand::Paste),
             Key::Char('c' | 'x') if m.ctrl => {
                 let c = self.common_field()?;
@@ -253,7 +248,7 @@ impl App {
     /// Single-line text field of a dialog.
     pub(super) fn paint_common_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, t: &Theme) {
         o.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: t.field });
-        o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., t.accent));
+        o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., self.field_edge(t)));
         let face = self.fonts.find("Carlito", false, false);
         let e = self.paint_field(o, c, [bbox[0] + 6., bbox[1] + 1., bbox[2] - 12., bbox[3] - 2.], &face, SIZE, t.text, t);
         self.drawn_fields.push((FieldId::Common, e));

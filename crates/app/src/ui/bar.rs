@@ -946,7 +946,9 @@ impl App {
                 o.push(Command::Text { x: x - dx + from_right(f, w, size), y: base, size, color, shape: f.clone(), rotation: 0. });
             }
         }
-        o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
+        if !self.ring_shown {
+            o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
+        }
         o.push(Command::EndClip);
         self.compose.field = Some([(x + xc - dx).clamp(x, x + w), y0 + lc as f32 * step, 1.3, step]);
         super::access::field(bbox, &c.text);

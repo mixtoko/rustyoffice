@@ -277,7 +277,7 @@ pub(crate) fn read(l: &Workbook, d: &mut Definition, t: &Node, columns: usize) -
             }
         }
     }
-    let dated: BTreeMap<usize, _> = crate::timelines::filters(t).into_iter().collect();
+    let dated: BTreeMap<usize, _> = ooxml::light_sort::small_map(crate::timelines::filters(t));
     for f in t.child("filters").into_iter().flat_map(|x| x.all_items("filter")) {
         const OTHER: &str = "tiene filtros por etiqueta o por valor";
         let field = f.num::<usize>("fld").ok_or(OTHER)?;

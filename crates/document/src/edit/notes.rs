@@ -428,13 +428,22 @@ impl Editor {
         if let Some(m) = &mut mark {
             m.remove("rPrChange");
         }
-        let gap = runs.next().and_then(|r| r.elems().find(|x| !x.is("rPr"))).filter(|x| x.is("tab")).map(|x| self.tree.copy(x));
+        let gap = runs.next();
+        // The size comes from the style, or from the text of the other one if it has its own.
+        let mut size = runs.next().or(gap).and_then(|r| r.child("rPr")).map(|x| self.tree.copy(x));
+        if let Some(z) = &mut size {
+            z.children.retain(|c| matches!(c, Child::E(x) if matches!(x.local(), "sz" | "szCs")));
+        }
+        let size = size.filter(|z| !z.children.is_empty());
+        let gap = gap.and_then(|r| r.elems().find(|x| !x.is("rPr"))).filter(|x| x.is("tab")).map(|x| self.tree.copy(x));
         for (i, r) in p.children.iter_mut().filter_map(|c| if let Child::E(x) = c { Some(x) } else { None }).filter(|x| x.is("r")).enumerate() {
             match i {
                 0 => if let (Some(x), Some(m)) = (r.child_mut("rPr"), &mark) { *x = m.clone() },
                 _ => {
-                    // The size comes from the style.
                     r.remove("rPr");
+                    if let Some(z) = &size {
+                        r.children.insert(0, Child::E(self.tree.copy(z)));
+                    }
                     if let (Some(x), Some(g)) = (r.child_mut("t"), &gap) {
                         *x = g.clone();
                     }

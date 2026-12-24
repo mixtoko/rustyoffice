@@ -268,6 +268,9 @@ impl SlidesView {
         }
     }
 
+    fn scale(&self) -> ooxml::drawing_scale::Scale {
+        self.editor.as_ref().map_or(self.read_scale, |e| e.scale())
+    }
     fn rulers(&self, o: &mut Vec<Command>, f: &mut Fonts, t: &Theme) {
         let s = self.position;
         let [lx, ly, lw, lh] = s.canvas;
@@ -299,9 +302,19 @@ impl SlidesView {
         o.push(Command::Rect { x: lx + RULER - 1., y: ly, w: 1., h: lh, color: t.line });
         // Numbers every 1, 2, 5 or 10 units, never closer than 36 pixels; ticks every one
         // (or ten to a number, or one) if they are at least 5 pixels apart.
-        let cm = units::unit().points() * s.k;
-        let step = [1., 2., 5., 10., 20., 50., 100., 200., 500.].into_iter().find(|p| p * cm >= 36.).unwrap_or(1000.);
-        let minor = if cm >= 5. { 1. } else if step >= 10. && step / 10. * cm >= 5. { step / 10. } else { step };
+        let scale = Some(self.scale()).filter(|c| c.paper != c.real);
+        let (cm, step, minor) = match scale {
+            // With a scale, in what is drawn: a metre may be a lot of paper, or very little.
+            Some(c) => scaled_ticks(c.on_paper(1.) * s.k),
+            None => {
+                let cm = units::unit().points() * s.k;
+                let step = [1., 2., 5., 10., 20., 50., 100., 200., 500.].into_iter().find(|p| p * cm >= 36.).unwrap_or(1000.);
+                (cm, step, if cm >= 5. { 1. } else if step >= 10. && step / 10. * cm >= 5. { step / 10. } else { step })
+            }
+        };
+        let every = ((step / minor).round() as i64).max(1);
+        let decimals = if step >= 1. { 0 } else { (-step.log10() - 1e-3).ceil() as usize };
+        let comma = if ooxml::text_language().starts_with("en") { "." } else { "," };
         let face = f.find("Carlito", false, false);
         let size = 9.;
         for horizontal in [true, false] {
@@ -313,7 +326,7 @@ impl SlidesView {
                 if at < from || at > until {
                     continue;
                 }
-                let number = (v / step).fract().abs() < 1e-4;
+                let number = i % every == 0;
                 let len = if number { 6. } else { 3. };
                 if horizontal {
                     o.push(Command::Rect { x: at, y: ly + RULER - 1. - len, w: 1., h: len, color: t.muted });
@@ -321,7 +334,7 @@ impl SlidesView {
                     o.push(Command::Rect { x: lx + RULER - 1. - len, y: at, w: len, h: 1., color: t.muted });
                 }
                 if number && v != 0. || number && i == 0 {
-                    let shape = f.shape_text(&face, &format!("{}", v as i64));
+                    let shape = f.shape_text(&face, &format!("{v:.decimals$}").replace('.', comma));
                     if horizontal {
                         o.push(Command::Text { x: at + 2., y: ly + 9., size, color: t.muted, shape, rotation: 0. });
                     } else {
@@ -334,10 +347,42 @@ impl SlidesView {
     }
 }
 
+/// Pixels of a unit, how many of them there are between numbers and between ticks.
+fn scaled_ticks(unit: f32) -> (f32, f32, f32) {
+    let step = (-4..7).flat_map(|k| [1., 2., 5.].map(|m| m * 10f32.powi(k))).find(|p| p * unit >= 36.).unwrap_or(1e7);
+    (unit, step, [step / 10., step / 5., step / 2.].into_iter().find(|p| p * unit >= 5.).unwrap_or(step))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::ui::tests::Bench;
+
+    /// Just opened, before anything is edited, the rulers measured the paper.
+    #[test]
+    fn a_drawing_opens_with_its_scale() {
+        let mut b = Bench::new();
+        b.app.new_drawing();
+        b.app.prepare_slides().unwrap();
+        let to = ooxml::drawing_scale::Scale { real: 50, ..Default::default() };
+        b.app.with_slides(|v, _| v.editor.as_mut().unwrap().set_scale(to)).unwrap();
+        let dir = testdir::TempDir::new("scale");
+        let id = b.app.tabs[0].id;
+        b.app.save_to(id, dir.join("a.odg"));
+        let mut b = Bench::new();
+        b.app.open(dir.join("a.odg"));
+        b.wait();
+        let (v, _) = b.app.slides_view().unwrap();
+        assert!(v.editor.is_none() && v.scale().real == 50);
+    }
+    #[test]
+    fn ticks_of_a_drawing_to_scale() {
+        // A metre at 1:50 is 2 cm of paper; at 1:1000, one millimetre; and a millimetre at 100:1.
+        for (unit, step, minor) in [(75.6, 0.5, 0.1), (3.78, 10., 2.), (378., 0.1, 0.02), (40., 1., 0.2)] {
+            let (u, s, m) = scaled_ticks(unit);
+            assert!(u == unit && (s / step - 1.).abs() < 1e-3 && (m / minor - 1.).abs() < 1e-3, "{unit}: {s} {m}");
+        }
+    }
 
     #[test]
     fn what_is_drawn_or_sized_sticks_to_the_shapes_around() {

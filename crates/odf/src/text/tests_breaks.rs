@@ -394,6 +394,20 @@ fn a_tracked_field() {
     assert_eq!(s.matches("<text:page-number").count(), 1, "{s}");
 }
 
+/// The mark of an equation inserted with tracking was lost when opening.
+#[test]
+fn a_tracked_equation() {
+    let math = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mi>x</mi></semantics></math>";
+    let frame = format!("<draw:frame text:anchor-type=\"as-char\"><draw:object>{math}</draw:object></draw:frame>");
+    let b = file(&inserted(1, "Ana"), &format!("<text:p>one<text:change-start text:change-id=\"c1\"/>{frame}<text:change-end text:change-id=\"c1\"/>two</text:p>"));
+    let mut q = Package::from_bytes(to_docx(&b).unwrap().bytes).unwrap();
+    let s = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let (i, m, z) = (s.find("<w:ins "), s.find("<m:oMath"), s.find("</w:ins>"));
+    assert!(i.is_some() && i < m && m < z, "{s}");
+    let s = part(&saved(&b));
+    assert!(s.find("<text:change-start") < s.find("<draw:frame") && s.find("<draw:frame") < s.find("<text:change-end"), "{s}");
+}
+
 /// The columns of a section that was deleted cannot be put back: it is said.
 #[test]
 fn a_deleted_section_with_columns_is_told() {

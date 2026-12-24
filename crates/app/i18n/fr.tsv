@@ -370,7 +370,8 @@ Incremento  	Incrément
 Juntar los separadores seguidos	Fusionner les séparateurs
 La primera fila es el encabezado	La plage contient des étiquettes de colonne
 Lineal	Linéaire
-Lo de la derecha de la columna se sobrescribe.	Ce qui se trouve à droite de la colonne est écrasé.
+¿Sobrescribir lo que hay a la derecha?	Écraser ce qui se trouve à droite ?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	En séparant le texte, on perd ce qui est déjà écrit dans ces colonnes.
 Luego por      	Puis par       
 Límite          	Valeur finale   
 Mes	Mois
@@ -4869,3 +4870,27 @@ hay algo en el documento que no se puede guardar	quelque chose dans le document 
 Guardando…	Enregistrement…
 Guardar sin el registro	Enregistrer sans le registre
 Copia de recuperación: {}	Copie de récupération : {}
+El formato va con el contenido	Le format suit le contenu
+Barras de la primera a la última serie	Barres de la première à la dernière série
+Billones	Billions
+Cientos	Centaines
+Cientos de miles	Centaines de milliers
+Cientos de millones	Centaines de millions
+Con el texto de	Avec le texte de
+Con sus colores	Avec leurs couleurs
+Decenas de miles	Dizaines de milliers
+Decenas de millones	Dizaines de millions
+En escalones	En escalier
+Escribirlas	Les afficher
+Línea nueva	Nouvelle ligne
+Líneas de máximo a mínimo	Lignes haut/bas
+Líneas hasta el eje	Lignes de projection
+Microsoft Office las dibuja rectas.	Microsoft Office les dessine droites.
+Miles	Milliers
+Miles de millones	Milliards
+Millones	Millions
+Mostrar los datos debajo	Afficher les données en dessous
+Puede llevar {}	Peut contenir {}
+Un rango de celdas, una para cada punto.	Une plage de cellules, une par point.
+categoría	catégorie
+dato::Etiqueta	Étiquette

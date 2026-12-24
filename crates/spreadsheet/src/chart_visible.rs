@@ -88,6 +88,16 @@ fn leave_out(s: &mut Series, gone: &[bool]) {
     }
     keep(&mut s.values, &out);
     keep(&mut s.categories, &out);
+    keep(&mut s.label_cells, &out);
+    for l in &mut s.levels {
+        // The name of a group goes on to the first of it that is seen.
+        for i in 0..l.len().saturating_sub(1) {
+            if out(i) && l[i + 1].is_empty() {
+                l[i + 1] = std::mem::take(&mut l[i]);
+            }
+        }
+        keep(l, &out);
+    }
     keep(&mut s.xs, &out);
     keep(&mut s.sizes, &out);
     // The new number of each point.

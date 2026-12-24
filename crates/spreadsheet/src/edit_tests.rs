@@ -223,7 +223,7 @@ fn csv() {
         (e.bytes(&l).unwrap(), l, e)
     };
     assert_eq!(ida("a;b\r\n\"x\";  2 ;\r\n\r\n".as_bytes(), &[(1, 1, "a;b")]).0, b"a;b\r\n\"x\";\"a;b\";\r\n\r\n");
-    assert_eq!(ida(b"a,b\n1,2", &[(3, 1, "di \"no\""), (0, 0, "")]).0, b",b\n1,2\n\n,\"di \"\"no\"\"\"\n");
+    assert_eq!(ida(b"a,b\n1,2", &[(3, 1, "di \"no\""), (0, 0, "")]).0, b",b\n1,2\n\n,\"di \"\"no\"\"\"");
     assert_eq!(ida(b"a\xf1o;1\n", &[(0, 1, "\u{20ac}")]).0, b"a\xf1o;\x80\n");
     assert_eq!(ida(b"a\xf1o;1\n", &[(0, 1, "\u{3b1}")]).0, "\u{feff}año;α\n".as_bytes());
     assert_eq!(ida(b"\xff\xfea\0;\0b\0", &[(0, 1, "c")]).0, b"\xff\xfea\0;\0c\0");
@@ -1032,4 +1032,79 @@ fn formats_together_or_one_by_one() {
         }
     }
     assert_eq!(all(&l, &mut e), all(&l2, &mut e2));
+}
+
+/// FILE=big.xlsx cargo test --release -p spreadsheet memory_of_saving -- --ignored --nocapture
+/// Peak of each half of a save over what there was open, in MB, and its time (Linux).
+#[test]
+#[ignore]
+fn memory_of_saving() {
+    let b = std::fs::read(std::env::var("FILE").unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let mem = |k: &str| std::fs::read_to_string("/proc/self/status").unwrap().lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()).unwrap() / 1024.;
+    let start = || {
+        std::fs::write("/proc/self/clear_refs", "5").unwrap();
+        (mem("VmRSS:"), std::time::Instant::now())
+    };
+    for many in [1, 2000] {
+        e.write(&mut l, 0, (0..many).map(|f| (f * 40 + 3, 1, format!("{f}"))).collect()).unwrap();
+        for _ in 0..3 {
+            let (base, t) = start();
+            let mut other = e.fork().unwrap();
+            let file = other.file(&l).unwrap();
+            let (wrote, t1) = (mem("VmHWM:") - base, t.elapsed());
+            drop(other);
+            let (now, t) = start();
+            Editor::verify(&file, &l, |_| ()).unwrap();
+            println!("{many} changes: writing +{wrote:.0} MB {t1:?}; checking +{:.0} MB {:?}, {} bytes", mem("VmHWM:") - base.min(now), t.elapsed(), file.len());
+        }
+    }
+}
+
+/// What was in the last row or column is taken away: there is room again, without saving.
+#[test]
+fn an_emptied_edge_leaves_room() {
+    let (rows, cols) = (crate::MAX_ROWS, crate::MAX_COLS);
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "1"), ("B2", "2"), ("XFD1", "x"), ("A1048576", "y")]);
+    assert_eq!(l.sheets[0].used, (rows, cols));
+    assert!(e.insert(&mut l, 0, Axis2::Rows, 0, 1).is_err() && e.insert(&mut l, 0, Axis2::Columns, 0, 1).is_err());
+    e.delete(&mut l, 0, r("A1048576")).unwrap();
+    assert_eq!(l.sheets[0].used, (2, cols));
+    e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+    e.undo(&mut l, false).unwrap();
+    e.delete(&mut l, 0, r("XFD1")).unwrap();
+    assert_eq!(l.sheets[0].used, (2, 2));
+    e.insert(&mut l, 0, Axis2::Columns, 0, 1).unwrap();
+    // Undone, it is there again and nothing fits.
+    for _ in 0..2 {
+        e.undo(&mut l, false).unwrap();
+    }
+    assert_eq!(l.sheets[0].used, (2, cols));
+    assert!(e.insert(&mut l, 0, Axis2::Columns, 0, 1).is_err());
+    // A cell that keeps its look has nothing, and one that is not at the edge changes nothing.
+    e.style(&mut l, 0, r("XFD1"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+    put(&mut e, &mut l, &[("XFD1", ""), ("B1", "3"), ("A2", "")]);
+    assert_eq!(l.sheets[0].used, (2, 2));
+    let g = saved(&mut e, &l);
+    assert_eq!(g.sheets[0].used, l.sheets[0].used);
+    e.delete(&mut l, 0, r("A1:XFD1048576")).unwrap();
+    assert_eq!(l.sheets[0].used, (0, 0));
+}
+/// Emptying a long sheet from its end, cell by cell, does not go through all of it each time.
+#[test]
+fn emptying_from_the_end_is_quick() {
+    let (mut l, mut e) = empty();
+    e.write(&mut l, 0, (0..60_000).flat_map(|f| [(f, 0, "1".to_string()), (f, 1, "2".to_string())]).collect()).unwrap();
+    let mut h = (*l.sheets[0]).clone();
+    let t = testdir::CpuTimer::start();
+    for f in (59_000..60_000).rev() {
+        let c = h.cell(f, 1).map(|c| crate::Cell { kind: crate::Kind::Blank, datum: 0, ..*c });
+        h.set_many(vec![(f, 1, c, None)]);
+        let c = h.cell(f, 0).map(|c| crate::Cell { kind: crate::Kind::Blank, datum: 0, ..*c });
+        h.set_many(vec![(f, 0, c, None)]);
+        assert_eq!(h.used, (f, 2));
+    }
+    assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
 }

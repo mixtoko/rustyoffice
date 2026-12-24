@@ -295,3 +295,8 @@ pub fn unsaved() -> Editor {
 pub fn drawings() -> Vec<Sample> {
     all(DRAWING, Editor::blank_drawing, 0)
 }
+/// Puts one of the things above in a slide that is already there.
+pub fn put(e: &mut Editor, i: usize, name: &str) -> R {
+    let f = BOTH.iter().chain(SLIDES).chain(DRAWING).find(|f| f.0 == name).ok_or("no such thing")?;
+    (f.3)(e, i)
+}

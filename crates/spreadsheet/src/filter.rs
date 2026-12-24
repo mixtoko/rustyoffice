@@ -186,7 +186,7 @@ impl Filter {
     }
     pub(crate) fn read(n: &Node, dxfs: &[crate::styles::Dxf]) -> Option<Filter> {
         let range = Range::read(n.attr("ref")?)?;
-        Some(Filter { criteria: Filter::columns(n, range, dxfs).into_iter().collect(), ..Filter::new(range) })
+        Some(Filter { criteria: ooxml::light_sort::small_map(Filter::columns(n, range, dxfs)), ..Filter::new(range) })
     }
     fn columns(n: &Node, range: Range, dxfs: &[crate::styles::Dxf]) -> Branch {
         let mut criteria = vec![];
@@ -383,7 +383,7 @@ impl crate::Sheet {
         self.filtering().any(|r| (f0.max(r.f0 + 1)..=f1.min(r.f1)).any(|f| self.height.size(f) == 0.))
     }
     /// The lists that a filter leaves without some rows, with their titles.
-    fn filtering(&self) -> impl Iterator<Item = Range> + '_ {
+    pub(crate) fn filtering(&self) -> impl Iterator<Item = Range> + '_ {
         let tables = self.tables.iter().filter_map(|t| t.filter.as_ref());
         self.filter.iter().chain(tables).filter(|g| g.active()).map(|g| g.range).chain(self.advanced)
     }
@@ -660,6 +660,39 @@ impl Editor {
 mod tests {
     use super::*;
     use crate::blank;
+
+    /// Without its titles, the first row that is left takes their place: it is seen, it can be
+    /// filtered from it, and it counts.
+    #[test]
+    fn a_list_without_its_titles() {
+        for apart in [false, true] {
+            let mut q = blank::template("H");
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q).unwrap();
+            let v = [("K", "V"), ("x", "1"), ("y", "2"), ("x", "4"), ("y", "8"), ("", ""), ("", "=SUBTOTAL(9,B2:B5)")];
+            e.write(&mut l, 0, v.iter().enumerate().flat_map(|(f, x)| [(f as u32, 0, x.0.to_string()), (f as u32, 1, x.1.to_string())]).collect()).unwrap();
+            e.filter_values(&mut l, 0, Range::read("A1:B5")).unwrap();
+            e.filter_column(&mut l, 0, 0, Some(vec!["x".into()])).unwrap();
+            let seen = |l: &Workbook| (0..6).map(|f| l.sheets[0].height.size(f) > 0.).collect::<Vec<_>>();
+            let total = |l: &Workbook| l.sheets[0].formulas.first().map(|x| l.visible(&l.sheets[0], x.0, 1)).unwrap();
+            assert_eq!((seen(&l), total(&l)), (vec![true, true, false, true, false, true], "5".into()));
+            // The titles and the row after them, or also the one that is seen further on.
+            if apart {
+                e.remove_rows_at(&mut l, 0, vec![0, 1, 3]).unwrap();
+                assert_eq!((seen(&l)[..3].to_vec(), total(&l)), (vec![true, false, true], "2".into()));
+            } else {
+                e.insert(&mut l, 0, crate::edit::Axis2::Rows, 0, -2).unwrap();
+                assert_eq!((seen(&l)[..4].to_vec(), total(&l)), (vec![true, true, false, true], "6".into()));
+            }
+            let b = e.bytes(&l).unwrap();
+            let m = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+            assert_eq!((seen(&m), total(&m)), (seen(&l), total(&l)));
+            e.undo(&mut l, false).unwrap();
+            assert_eq!((seen(&l), total(&l)), (vec![true, true, false, true, false, true], "5".into()));
+            e.undo(&mut l, true).unwrap();
+            assert_eq!((seen(&m), total(&m)), (seen(&l), total(&l)));
+        }
+    }
 
     /// Those hidden by hand count in the first functions and not in those from 101; those that a filter
     /// hides, of the sheet or of a table, in none.

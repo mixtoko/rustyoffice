@@ -801,8 +801,28 @@ pub fn charts() -> Vec<Vec<u8>> {
     for kind in 0..ooxml::chart::preset::COUNT {
         let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind);
     }
+    if let Some(spreadsheet::Content::Chart(g)) = l.sheets[0].objects.first().map(|o| o.content.clone()) {
+        // The first one with everything that is less common.
+        use ooxml::chart::{Bit, Labels, Step, Trend, TrendKind, Units};
+        let mut g = (*g).clone();
+        ooxml::chart::preset::set_kind(&mut g, ooxml::chart::preset::LINES);
+        g.table = Some(Default::default());
+        g.y.units = Some(Units { by: 1000., shown: true, text: Some("k".into()) });
+        for q in &mut g.groups {
+            (q.drops, q.spans, q.candles, q.step) = (true, true, true, Step::CenterX);
+            for s in &mut q.series {
+                s.levels = vec![vec!["T1".into(), String::new(), "T2".into()]];
+                s.refs[1] = Some("Datos!$A$2:$B$4".into());
+                s.trends.push(Trend::new(TrendKind::Mean));
+                (s.labels.cells, s.label_ref) = (true, Some("Datos!$C$2:$C$4".into()));
+                s.point_labels = vec![(1, Some(Labels { text: vec![Bit::Text("a\nb ".into()), Bit::Value, Bit::Percent, Bit::Cell], value: true, ..Default::default() }))];
+            }
+        }
+        let _ = e.set_chart(&mut l, 0, 0, &g);
+    }
     let Ok(xlsx) = e.bytes(&l) else { return v };
     let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };
+    v.extend(greedy_charts(&xlsx));
     let object = ooxml::Package::from_bytes(ods.bytes.clone()).ok().and_then(|mut q| q.part("Chart 1/content.xml").ok()).and_then(|b| String::from_utf8(b.to_vec()).ok()).unwrap_or_default();
     v.extend([xlsx, ods.bytes]);
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
@@ -835,6 +855,37 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
     v.push(object_that_lacks_another());
+    v
+}
+/// Charts of a few KB that ask for much more: long names in many labels, caches that say to be long,
+/// and rows with several levels repeated. Not so much that each round takes seconds: the limits have
+/// tests of their own. `book`: an XLSX with charts, of which the first is changed.
+fn greedy_charts(book: &[u8]) -> Vec<Vec<u8>> {
+    let c = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+    let c15 = "http://schemas.microsoft.com/office/drawing/2012/chart";
+    let part = |body: String| format!("{X}<c:chartSpace xmlns:c=\"{c}\" xmlns:c15=\"{c15}\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><c:chart><c:plotArea><c:barChart>{body}</c:barChart></c:plotArea></c:chart></c:chartSpace>");
+    let fields = "<a:fld id=\"{0}\" type=\"SERIESNAME\"><a:t>x</a:t></a:fld>".repeat(50);
+    let labels: String = (0..200).map(|i| format!("<c:dLbl><c:idx val=\"{i}\"/><c:tx><c:rich><a:p>{fields}</a:p></c:rich></c:tx><c:showVal val=\"1\"/></c:dLbl>")).collect();
+    let points: String = (0..200).map(|i| format!("<c:pt idx=\"{i}\"><c:v>1</c:v></c:pt>")).collect();
+    let names = part(format!("<c:ser><c:tx><c:v>{}</c:v></c:tx><c:dLbls>{labels}</c:dLbls><c:val><c:numLit><c:ptCount val=\"200\"/>{points}</c:numLit></c:val></c:ser>", "N".repeat(20_000)));
+    let level = "<c:lvl><c:pt idx=\"9999\"><c:v>a</c:v></c:pt></c:lvl>".repeat(6);
+    let long = part(format!("<c:ser><c:cat><c:multiLvlStrRef><c:f>Datos!$A$1:$F$2</c:f><c:multiLvlStrCache><c:ptCount val=\"10000\"/>{level}</c:multiLvlStrCache></c:multiLvlStrRef></c:cat><c:val><c:numLit><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numLit></c:val><c:extLst><c:ext uri=\"{{02D57815-91ED-43cb-92C2-25804820EDAC}}\"><c15:datalabelsRange><c15:f>Datos!$A$1</c15:f><c15:dlblRangeCache><c:ptCount val=\"10000\"/></c15:dlblRangeCache></c15:datalabelsRange></c:ext></c:extLst></c:ser>").repeat(10));
+    let mut v = vec![];
+    for x in [names, long] {
+        let mut z = crate::mutate::unzip(book).unwrap_or_default();
+        if let Some(p) = z.iter_mut().find(|p| p.0.starts_with("xl/charts/chart")) {
+            p.1 = x.into_bytes();
+            v.push(rezip(&z, true));
+        }
+    }
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
+    let levels = "<text:list-item><text:p>g</text:p></text:list-item>".repeat(6);
+    let series = "<chart:series chart:values-cell-range-address=\"local-table.$B$1:.$B$600\"/>".repeat(10);
+    v.push(z(&[
+        ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()),
+        ("content.xml", format!("{X}<office:document-content {ns}><office:body><office:spreadsheet><table:table table:name=\"H\"><table:table-row><table:table-cell><draw:frame svg:width=\"8cm\" svg:height=\"5cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>")),
+        ("Object 1/content.xml", format!("{X}<office:document-content {ns}><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"local-table.$A$1:.$A$600\"/></chart:axis><chart:axis chart:dimension=\"y\"/>{series}</chart:plot-area><table:table table:name=\"local-table\"><table:table-rows><table:table-row table:number-rows-repeated=\"600\"><table:table-cell office:value-type=\"string\"><text:p>g</text:p><text:list>{levels}</text:list></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>")),
+    ]));
     v
 }
 /// An ODP with an object that calls another, which is not there: it is kept as it is.

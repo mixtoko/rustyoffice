@@ -200,6 +200,15 @@ impl App {
             c.all();
         }
     }
+    /// The field that has the keyboard, if any.
+    pub(super) fn data_focused(&self) -> Option<u8> {
+        match self.data.panel.as_ref()? {
+            Panel::Pivot(p) => p.focus.then_some(0),
+            Panel::Csv(p) => p.focus,
+            Panel::GoalSeek(p) => Some(p.focus).filter(|i| (*i as usize) < p.fields.len()),
+            Panel::Subtotals(_) => None,
+        }
+    }
     /// Text field being typed in a panel.
     pub(super) fn data_field(&mut self, i: u8) -> Option<&mut TextField> {
         match self.data.panel.as_mut()? {
@@ -321,7 +330,7 @@ impl App {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn panel_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, i: u8, focus: bool, t: &Theme) {
         o.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: t.field });
-        o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., if focus { t.accent } else { t.line }));
+        o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., if focus && !self.ring_shown { t.accent } else { t.line }));
         let face = self.fonts.find("Carlito", false, false);
         if focus {
             let e = self.paint_field(o, c, [bbox[0] + 5., bbox[1] + 1., bbox[2] - 10., bbox[3] - 2.], &face, SIZE, t.text, t);
