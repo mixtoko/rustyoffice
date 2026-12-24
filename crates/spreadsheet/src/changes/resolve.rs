@@ -22,7 +22,7 @@ const MANY_STUCK: usize = 1_000;
 /// Rows that come or go at once.
 const MANY_ROWS: u64 = 100_000;
 /// Going over them to put cells back, against only looking at them.
-const EACH_TIME: usize = 10;
+const EACH_TIME: usize = 25;
 /// A move of what something else than cells uses, against one of only cells: all is written and read again.
 const READ_AGAIN: usize = 10;
 const TOO_MANY: &str = "Son demasiados cambios de una vez: acéptalos o recházalos por partes";
