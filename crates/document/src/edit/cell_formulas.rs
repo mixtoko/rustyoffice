@@ -94,6 +94,10 @@ pub(super) fn set_results(e: &mut Editor, p: &mut Elem, value: &mut dyn FnMut(&s
     for c in p.elems_mut().filter(|x| x.is("sdt")).filter_map(|x| x.child_mut("sdtContent")) {
         changed |= set_results(e, c, value);
     }
+    // Those somebody inserted.
+    for c in p.elems_mut().filter(|x| matches!(x.local(), "ins" | "moveTo")) {
+        changed |= set_results(e, c, value);
+    }
     // Simple fields.
     for f in p.elems_mut().filter(|x| x.is("fldSimple")) {
         let Some(i) = f.attr("instr") else { continue };

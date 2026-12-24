@@ -10,7 +10,46 @@ use crate::compare::table_cells::{self, cells, rows};
 #[derive(Clone, Copy, Default)]
 pub(super) struct Around {
     pub whole: Option<(Blank, bool)>,
+    /// Who inserted and who deleted that row or column: what others did in it is apart.
+    pub who: [u64; 2],
     pub table: Option<u32>,
+}
+/// Something to tell an author from the others.
+pub(super) fn who(mark: Option<&Elem>) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    mark.and_then(|m| m.attr("author")).hash(&mut h);
+    h.finish()
+}
+/// Those of a changed row or cell.
+pub(super) fn authors(x: &Elem) -> [u64; 2] {
+    let marks: Vec<&Elem> = if x.is("tr") { x.child("trPr").into_iter().flat_map(|q| q.elems()).filter(|m| changes::is_rev(m)).collect() } else { table_cells::mark(x).into_iter().collect() };
+    let of = |del: bool| marks.iter().copied().find(|m| resolve::deletes(m) == del).or(marks.first().copied());
+    [who(of(false)), who(of(true))]
+}
+/// Settles what somebody inserted, or deleted, in a row or a cell that stays; not what others did.
+pub(super) fn settle_those(e: &mut Elem, by: u64, del: bool) {
+    let theirs = |x: &Elem| (changes::is_rev(x) || table_cells::is_mark(x)) && resolve::deletes(x) == del && who(Some(x)) == by;
+    let mut v = Vec::with_capacity(e.children.len());
+    let marks = matches!(e.local(), "trPr" | "rPr" | "tcPr");
+    for h in std::mem::take(&mut e.children) {
+        match h {
+            Child::E(x) if theirs(&x) && marks => {}
+            Child::E(mut x) if theirs(&x) => {
+                if del {
+                    x.children.iter_mut().for_each(|h| if let Child::E(y) = h { resolve::undelete(y) });
+                }
+                settle_those(&mut x, by, del);
+                v.append(&mut x.children);
+            }
+            Child::E(mut x) => {
+                settle_those(&mut x, by, del);
+                v.push(Child::E(x));
+            }
+            h => v.push(h),
+        }
+    }
+    e.children = v;
 }
 fn first_paragraph(e: &Elem) -> Option<u32> {
     e.elems().find_map(|x| if x.is("p") { Some(x.id) } else { first_paragraph(x) })
@@ -39,11 +78,13 @@ impl Editor {
         for (k, x) in up.iter().enumerate() {
             if a.whole.is_none() && is_changed_row(x) {
                 a.whole = Some((Blank::Row(x.id), first_paragraph(x) == Some(p)));
+                a.who = authors(x);
             }
             if a.whole.is_none() && x.is("tc") && table_cells::mark(x).is_some() {
                 let of = up[k..].iter().find(|t| t.is("tbl")).and_then(|t| table_cells::columns(t).into_iter().find(|v| v.contains(&x.id)));
                 if let Some(v) = of {
                     a.whole = Some((Blank::Column(v[0]), v[0] == x.id && first_paragraph(x) == Some(p)));
+                    a.who = authors(x);
                 }
             }
             if a.table.is_none() && x.is("tbl") && first_paragraph(x) == Some(p) && changed_table(x).is_some() {
@@ -66,9 +107,12 @@ impl Editor {
             table_cells::resolve_properties(&mut t, accept);
         } else {
             let ids: HashSet<u32> = table_cells::columns(&t).into_iter().find(|v| v.contains(&id)).ok_or("no se encuentra la tabla")?.into_iter().collect();
+            let marks: HashMap<u32, (u64, bool)> = rows(&t).flat_map(cells).filter(|c| ids.contains(&c.id)).filter_map(|c| table_cells::mark(c).map(|m| (c.id, (who(Some(m)), resolve::deletes(m))))).collect();
             table_cells::resolve_cells(&mut t, accept, Some(&ids));
-            for r in t.elems_mut().filter(|x| x.is("tr")) {
-                r.elems_mut().filter(|x| ids.contains(&x.id)).for_each(|x| resolve::resolve(x, accept));
+            for x in t.elems_mut().filter(|x| x.is("tr")).flat_map(|r| r.elems_mut()) {
+                if let Some((by, del)) = marks.get(&x.id) {
+                    settle_those(x, *by, *del);
+                }
             }
             t.children.retain(|h| !matches!(h, Child::E(r) if r.is("tr") && !r.elems().any(|x| matches!(x.local(), "tc" | "sdt" | "customXml"))));
             if rows(&t).next().is_none() && !t.elems().any(|x| matches!(x.local(), "sdt" | "customXml")) {
