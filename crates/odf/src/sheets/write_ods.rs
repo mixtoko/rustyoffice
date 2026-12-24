@@ -72,10 +72,24 @@ struct Xf {
     style: u32,
     /// The one its cells have without the look of their table (see `spreadsheet::for_ods`).
     plain: Option<usize>,
+    /// What LibreOffice said and Excel does not.
+    kept: super::cell_kept::Looks,
+}
+
+/// How a format of an XLSX with that font, border, alignment and protection is written in an ODS.
+pub(super) fn looks_of(font: &str, border: Option<&str>, inside: &str) -> [String; 3] {
+    let read = |s: &str| Node::read(s.as_bytes()).ok();
+    let x = Xlsx::default();
+    let more = read(&format!("<xf>{inside}</xf>")).unwrap_or_default();
+    let (c, p) = x.cell_props(None, border.and_then(read).as_ref(), more.child("alignment"), more.child("protection"));
+    [c, p, read(font).map(|f| Xlsx::text_props(&x.font(&f), None)).unwrap_or_default()]
 }
 
 #[derive(Default)]
 struct Xlsx {
+    /// The looks of the default style and of the named ones.
+    base_looks: Vec<[String; 3]>,
+    with_general: bool,
     /// Attributes of `office:spreadsheet` when the structure is protected.
     structure: Option<String>,
     /// Named cell styles.
@@ -638,6 +652,7 @@ impl Xlsx {
                 protect: x.child("protection").cloned(),
                 style: x.num("xfId").unwrap_or(0),
                 plain: x.num("roBase"),
+                kept: super::cell_kept::Looks::from_xlsx(x),
             });
         }
         for i in 0..self.xfs.len() {
@@ -765,7 +780,7 @@ impl Xlsx {
                     let style = h.child("rPr").map(|p| {
                         format = true;
                         let f = self.font(p);
-                        self.text_style(&f)
+                        self.text_style(&f, &super::cell_kept::Looks::from_xlsx(p))
                     });
                     runs.push((x, style.flatten()));
                 }
@@ -775,8 +790,10 @@ impl Xlsx {
         (t, format.then_some(runs))
     }
 
-    fn text_style(&mut self, f: &Font) -> Option<String> {
-        let p = Self::text_props(f, None);
+    fn text_style(&mut self, f: &Font, kept: &super::cell_kept::Looks) -> Option<String> {
+        let mut o = [String::new(), String::new(), Self::text_props(f, None)];
+        kept.put(&mut o);
+        let [.., p] = o;
         if p.is_empty() {
             return None;
         }
@@ -958,6 +975,26 @@ impl Xlsx {
         (c, p)
     }
 
+    /// The three groups of properties of a cell format (`cell_kept::PARTS`), all of them said.
+    fn looks(&self, x: &Xf) -> [String; 3] {
+        let fill = self.fills.get(x.fill).copied().flatten();
+        let (c, p) = self.cell_props(fill, self.borders.get(x.border), x.align.as_ref(), x.protect.as_ref());
+        let mut o = [c, p, Self::text_props(self.fonts.get(x.font).unwrap_or(&Font::default()), None)];
+        x.kept.put(&mut o);
+        o
+    }
+    /// The same, as it is written for a format based on the named style in that place, or on the default one.
+    fn looks_on(&self, x: &Xf, parent: Option<usize>) -> [String; 3] {
+        let mut o = self.looks(x);
+        super::cell_kept::on(&self.base_looks[parent.map_or(0, |k| k + 1)], &mut o);
+        o
+    }
+    fn gather_looks(&mut self) {
+        let base = self.looks(&self.xfs.first().cloned().unwrap_or_default());
+        let named = self.named.formats().map(|x| self.looks(x));
+        self.base_looks = std::iter::once(base).chain(named).collect();
+    }
+
     /// Data style for an Excel code; returns its name.
     fn data_style(&mut self, id: u32) -> Option<String> {
         if let Some(n) = self.written_data.get(&id) {
@@ -971,9 +1008,17 @@ impl Xlsx {
         Some(n)
     }
 
+    /// The style of numbers without a format.
+    fn general(&mut self) -> String {
+        if !std::mem::replace(&mut self.with_general, true) {
+            self.auto.push_str("<number:number-style style:name=\"N0\"><number:number number:min-integer-digits=\"1\"/></number:number-style>");
+        }
+        "N0".into()
+    }
+
     fn cell_styles_xml(&mut self) -> String {
         let mut o = String::new();
-        let base = self.fonts.first().cloned();
+        self.gather_looks();
         for i in 1..self.xfs.len() {
             if let Some(k) = self.xfs[i].plain.filter(|_| self.used[i]) {
                 self.used[k] = true;
@@ -984,7 +1029,9 @@ impl Xlsx {
                 continue;
             }
             let x = self.xfs[i].clone();
-            let data = self.data_style(x.format);
+            let on = self.named.at(&x);
+            // It undoes the one of its named style.
+            let data = self.data_style(x.format).or_else(|| on.is_some_and(|k| self.code(self.named.format(k)).is_some()).then(|| self.general()));
             o.push_str(&format!("<style:style style:name=\"ce{i}\" style:family=\"table-cell\" style:parent-style-name=\"{}\"", self.parent_style(&x)));
             if let Some(d) = data {
                 o.push_str(&format!(" style:data-style-name=\"{d}\""));
@@ -995,19 +1042,7 @@ impl Xlsx {
                 None => {}
             }
             o.push('>');
-            let fill = self.fills.get(x.fill).copied().flatten();
-            let (c, p) = self.cell_props(fill, self.borders.get(x.border), x.align.as_ref(), x.protect.as_ref());
-            if !c.is_empty() {
-                o.push_str(&format!("<style:table-cell-properties{c}/>"));
-            }
-            if !p.is_empty() {
-                o.push_str(&format!("<style:paragraph-properties{p}/>"));
-            }
-            let f = self.fonts.get(x.font).cloned().unwrap_or_default();
-            let t = Self::text_props(&f, base.as_ref());
-            if !t.is_empty() {
-                o.push_str(&format!("<style:text-properties{t}/>"));
-            }
+            o.push_str(&super::cell_kept::xml(&self.looks_on(&x, on)));
             o.push_str("</style:style>");
         }
         o
@@ -2215,7 +2250,7 @@ impl Xlsx {
                 });
                 let style = own.or_else(|| r.num::<usize>("dxfId")).filter(|i| *i < self.dxfs.len()).map(|i| {
                     self.used_dxfs.insert(i);
-                    format!("Excel_Condicional_{i}")
+                    self.named_of_dxf(i).map_or_else(|| format!("Excel_Condicional_{i}"), String::from)
                 });
                 let style = style.unwrap_or_else(|| "Default".into());
                 let cond = |v: String| format!("<calcext:condition calcext:apply-style-name=\"{style}\" calcext:value=\"{}\" calcext:base-cell-address=\"{}\"/>", escaped(&v), escaped(&base));
@@ -2727,8 +2762,7 @@ impl Xlsx {
         let x0 = self.xfs.first().cloned().unwrap_or_default();
         let f0 = self.fonts.get(x0.font).cloned().unwrap_or(font0);
         let text0 = Self::text_props(&f0, None);
-        let fill0 = self.fills.get(x0.fill).copied().flatten();
-        let (c0, p0) = self.cell_props(fill0, self.borders.get(x0.border), x0.align.as_ref(), x0.protect.as_ref());
+        let [c0, p0, letters0] = self.looks(&x0);
         let mut common = String::new();
         let data0 = self.code(x0.format).and_then(|c| numbers::style("N0Defecto", &c)).map(|x| {
             common.push_str(&x);
@@ -2750,6 +2784,9 @@ impl Xlsx {
         // Conditional formatting styles.
         let base = Some(&f0);
         for i in std::mem::take(&mut self.used_dxfs) {
+            if self.named_of_dxf(i).is_some() {
+                continue;
+            }
             let d = self.dxfs[i].clone();
             let f = d.child("font").map(|f| self.font(f));
             let fill = d.child("fill").and_then(|f| f.child("patternFill")).and_then(|p| p.child("bgColor").and_then(|c| self.color(c)).or_else(|| p.child("fgColor").and_then(|c| self.color(c))));
@@ -2801,7 +2838,7 @@ impl Xlsx {
         let markers: String = if self.shapes > 0 { std::iter::once(super::shapes::MARKER).chain(self.gradients.values().map(String::as_str)).collect() } else { String::new() };
         let rows = self.row_default.map(|h| format!("<style:default-style style:family=\"table-row\"><style:table-row-properties style:row-height=\"{h}pt\" style:use-optimal-row-height=\"true\"/></style:default-style>")).unwrap_or_default();
         let styles = format!(
-            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{text0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{letters0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
             data0.as_ref().map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default(),
             if c0.is_empty() { String::new() } else { format!("<style:table-cell-properties{c0}/>") },
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },

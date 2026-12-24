@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: ODS files keep the looks of cells that Excel does not have**, while nobody changes them: borders of any width, double lines
+  and diagonals; shadows, padding, turned and stacked texts; hidden formulas and cells that are not printed; outlined, embossed and spaced letters,
+  overlines and shadows, also in a piece of the text. Named styles are still based on the ones they were, and a rule of conditional formatting
+  goes on with its style.
+- **RustyCalc: a cell that undoes something of its named style, such as its bold or its background, got it back in an ODS file.**
 - **Some 25 preset shapes of PowerPoint and Word had another outline**: the explosions were a star, the cloud a flower, the tape a wave, the
   bar of the "no" symbol did not go from corner to corner, the "or" and the summing junction of flow charts had no cross, the striped arrow no
   stripes, and arrows with callouts, suns and divisions came apart with other values.
