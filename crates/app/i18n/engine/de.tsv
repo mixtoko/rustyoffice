@@ -1231,3 +1231,4 @@ Los saltos de página, de columna o de sección insertados o eliminados con el c
 Los cambios registrados dentro de un campo se guardan ya aceptados.	Aufgezeichnete Änderungen innerhalb eines Feldes werden als angenommen gespeichert.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Mit der Änderungsverfolgung eingefügte oder gelöschte Spalten werden in ODT ohne Markierung gespeichert.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Mit der Änderungsverfolgung eingefügte oder gelöschte Spalten werden in RTF ohne Markierung gespeichert.
+El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Die Datei ist beschädigt und ein Teil des Inhalts fehlt: Es wird nur angezeigt, was gelesen werden konnte.

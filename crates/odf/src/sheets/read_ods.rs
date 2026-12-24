@@ -110,6 +110,62 @@ pub(super) fn is_own(meta: &[u8]) -> (bool, bool) {
     (matches!(next, Some(b'<' | b'/')), next == Some(&b'<'))
 }
 fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
+    let r = read_measured(b, structured);
+    if !matches!(&r, Err(_) | Ok(Ods { cut: true, .. })) {
+        return r;
+    }
+    // One that this program wrote wrong is read as it had to be.
+    if let Some(mut x) = mended(b).and_then(|b| read_measured(&b, structured).ok()).filter(|x| !x.cut) {
+        x.warning(super::MENDED);
+        return Ok(x);
+    }
+    r.map(|mut x| {
+        x.warning(super::CUT);
+        x
+    })
+}
+/// Versions 0.5.0 to 0.7.0 joined equal rows that each opened a group, and wrote that those groups
+/// were rows: `<table:table-row table:number-rows-repeated="2"-group>`. With them opened again as
+/// many times as it says, each before its row, nothing is missing. `None`: it is not that.
+fn mended(b: &[u8]) -> Option<Vec<u8>> {
+    if !b.starts_with(b"PK") {
+        return groups_again(b);
+    }
+    let mut q = ooxml::Package::from_bytes(b.to_vec()).ok()?;
+    let x = groups_again(&q.part("content.xml").ok()?)?;
+    q.set("content.xml", x);
+    q.write().ok()
+}
+fn groups_again(b: &[u8]) -> Option<Vec<u8>> {
+    const START: &[u8] = b"<table:table-row table:number-rows-repeated=\"";
+    const END: &[u8] = b"</table:table-row>";
+    let find = memchr::memmem::Finder::new(START);
+    let (mut o, mut done, mut at) = (vec![], 0, 0);
+    while let Some(i) = find.find(&b[at..]) {
+        let from = at + i;
+        at = from + START.len();
+        let digits = b[at..].iter().take_while(|c| c.is_ascii_digit()).count();
+        if !b[at + digits..].starts_with(b"\"-group") {
+            continue;
+        }
+        // There are no more levels than that.
+        let n: usize = std::str::from_utf8(&b[at..at + digits]).ok()?.parse().ok().filter(|n| (2..=7).contains(n))?;
+        let rest = at + digits + 1;
+        let end = rest + memchr::memmem::find(&b[rest..], END)? + END.len();
+        o.extend_from_slice(&b[done..from]);
+        for _ in 0..n {
+            o.extend_from_slice(b"<table:table-row");
+            o.extend_from_slice(&b[rest..end]);
+        }
+        (done, at) = (end, end);
+    }
+    if done == 0 {
+        return None;
+    }
+    o.extend_from_slice(&b[done..]);
+    Some(o)
+}
+fn read_measured(b: &[u8], structured: bool) -> Result<Ods, String> {
     match read_with(b, structured, None) {
         // A table whose columns have a format: before its rows it has to be known whether they
         // reach the last one. Few files need it, and nearly nothing of this one has been read yet.
@@ -263,6 +319,8 @@ struct Ods {
     /// Pivot tables (`data-pilot-table`), translated when the sheets are complete.
     pivots: Vec<Node>,
     not_a_sheet: bool,
+    /// Its XML ended before the file did.
+    cut: bool,
     /// `workbookProtection`, when the structure is protected.
     structure: Option<String>,
 
@@ -1009,6 +1067,17 @@ impl Ods {
                 Ev::Text => {}
             }
         }
+        // What is closed more times than it was opened ends too soon.
+        if matches!(part, Part::Content | Part::Flat) {
+            self.cut |= loop {
+                match l.next() {
+                    Ok(Ev::Text) => {}
+                    Ok(Ev::Open) => break true,
+                    Err(Error::Corrupt(e)) => break e == ooxml::xml::UNBALANCED,
+                    _ => break false,
+                }
+            };
+        }
         Ok(())
     }
 
@@ -1096,7 +1165,11 @@ impl Ods {
             match l.next()? {
                 Ev::Open if l.name() == b"spreadsheet" => self.workbook(l)?,
                 Ev::Open => {
-                    self.not_a_sheet = true;
+                    // After a sheet, it is one that was closed too soon.
+                    match self.sheets.is_empty() {
+                        true => self.not_a_sheet = true,
+                        false => self.cut = true,
+                    }
                     skip(l)?;
                 }
                 Ev::Close => return Ok(()),

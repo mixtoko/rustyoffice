@@ -492,12 +492,14 @@ struct Run {
 }
 impl Run {
     const START: &'static str = "<table:table-row";
+    /// The same start, and of something else.
+    const GROUP: &'static str = "<table:table-row-group";
     /// Takes the row just written from `begin` on. True if it was equal to the ones before it.
     fn add(&mut self, t: &mut String, begin: usize) -> bool {
         // What has one place, or refers to one, is not repeated.
         let alone = ["table:formula=", "-spanned=", "<office:annotation", "<draw:", "table-header-rows>"];
         let (old, new) = t.split_at(begin);
-        if self.n > 0 && self.begin + self.len == begin && old[self.begin..] == *new && new.starts_with(Self::START) && !alone.iter().any(|x| new.contains(x)) {
+        if self.n > 0 && self.begin + self.len == begin && old[self.begin..] == *new && new.starts_with(Self::START) && !new.starts_with(Self::GROUP) && !alone.iter().any(|x| new.contains(x)) {
             t.truncate(begin);
             self.n += 1;
             return true;

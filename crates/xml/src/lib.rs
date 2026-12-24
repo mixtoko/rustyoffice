@@ -10,6 +10,8 @@ use std::ops::Range;
 const BLOCK: usize = 64 * 1024;
 const MAX_TOKEN: usize = 64 << 20;
 pub const MAX_DEPTH: usize = 256;
+/// Why something is corrupt: it closes more than it opens.
+pub const UNBALANCED: &str = "XML mal cerrado";
 /// Elements and attributes kept in trees per part (about 600 MB).
 pub const MAX_NODES: usize = 6_000_000;
 
@@ -424,7 +426,7 @@ impl<'a> Reader<'a> {
     fn at_tag(&mut self, closes: bool, is_blank: bool) -> Result<Ev, Error> {
         if closes {
             if self.depth == 0 {
-                return Err(Error::Corrupt("XML mal cerrado".into()));
+                return Err(Error::Corrupt(UNBALANCED.into()));
             }
             self.depth -= 1;
             return Ok(Ev::Close);

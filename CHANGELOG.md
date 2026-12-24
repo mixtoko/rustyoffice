@@ -8,6 +8,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **RustyCalc: a workbook with nested groups of rows could be saved as an ODS that did not open, or opened with everything under them missing.**
+  Since 0.5.0, when two groups started in rows one after the other that were equal, such as empty ones. Now they are written well, and those
+  files, which have all their data inside, are read whole: saving them again mends them.
+- **RustyCalc: an ODS that is damaged and missing something says so, and is not written over**, as with an XLSX. If its contents ended too soon, it was
+  opened as if that was all.
 - **RustyCalc: `SUBTOTAL` gave wrong results with hidden rows.** Its functions 1 to 11 counted the rows hidden by the filter of a table or by an
   advanced filter, and did not count those hidden by hand, or in a folded group, where there were filter buttons but nothing filtered. And 101 to 111,
   as `AGGREGATE`, kept their old result after hiding or showing rows by hand. To correct a workbook, open it, recalculate everything (Ctrl+Shift+F9)

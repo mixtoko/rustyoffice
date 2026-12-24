@@ -1232,3 +1232,4 @@ Los saltos de página, de columna o de sección insertados o eliminados con el c
 Los cambios registrados dentro de un campo se guardan ya aceptados.	Tracked changes inside a field are saved as already accepted.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Columns inserted or deleted with change tracking are saved in ODT without their mark.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Columns inserted or deleted with change tracking are saved in RTF without their mark.
+El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	The file is damaged and some of its content is missing: only what could be read is shown.

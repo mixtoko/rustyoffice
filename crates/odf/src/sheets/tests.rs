@@ -223,6 +223,20 @@ fn huge_repeats_are_cheap() {
     assert_eq!(show(&l, 1, "A1000001"), "fin");
 }
 
+/// A book of one sheet, `H`, with that inside and that more in the workbook.
+pub(super) fn xlsx_with(inside: &str, more: &str) -> Vec<u8> {
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    Package::new(&[
+        ("_rels/.rels", &format!("<Relationships><Relationship Id=\"a\" Type=\"{r}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{r}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"h\"/></sheets>{more}</workbook>")),
+        ("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id=\"h\" Type=\"{r}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>")),
+        ("xl/worksheets/sheet1.xml", &format!("<worksheet xmlns=\"{M}\">{inside}</worksheet>")),
+    ])
+    .write()
+    .unwrap()
+}
+
 /// Found by the fuzzer: a merged range down to the last row was written as a million single
 /// rows of covered cells; a 5 KB XLSX took 450 MB to save as ODS.
 #[test]
