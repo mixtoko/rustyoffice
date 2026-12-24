@@ -381,6 +381,7 @@ fn resolve_links(shapes: &mut [Shape]) {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
             }
+            let spaced = super::connectors::spaced(f);
             let Some(en) = f.link else {
                 if !super::connectors::routed(f) {
                     super::connectors::bend(f);
@@ -402,6 +403,9 @@ fn resolve_links(shapes: &mut [Shape]) {
             };
             let new = Link { begin: fix_end(en.begin, a), end: fix_end(en.end, b) };
             f.link = (new.begin.is_some() || new.end.is_some()).then_some(new);
+            if let (true, Some((a, _)), Some((b, _))) = (spaced, new.begin, new.end) {
+                super::connectors::keep_away(f, &m[&a].0, &m[&b].0);
+            }
             if !super::connectors::routed(f) {
                 super::connectors::orient(f);
                 super::connectors::bend(f);
@@ -1212,11 +1216,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                     if e.attr("draw:type") == Some("lines") {
                         f.extras.push((super::extras::STUBS.into(), "1".into()));
                     }
+                    let far = super::extras::SPACINGS.map(|k| prop(&custom, "style:graphic-properties", k).and_then(length).unwrap_or(0));
                     if let Some(d) = e.attr("svg:d").filter(|_| e.attr("ro:route").is_none()) {
                         super::connectors::drawn(&mut f, d, e.attr("draw:line-skew").unwrap_or(""));
                     }
-                    let far = super::extras::SPACINGS.map(|k| prop(&custom, "style:graphic-properties", k).and_then(length).unwrap_or(0));
                     if far != [0; 4] {
+                        if e.attr("ro:route").is_none() && e.attr("draw:line-skew").is_none() {
+                            f.extras.push(("spaced".into(), String::new()));
+                        }
                         f.extras.push((super::extras::SPACING.into(), far.map(|v| v.to_string()).join(" ")));
                     }
                     super::connectors::keep_skew(&mut f, e.attr("draw:line-skew").unwrap_or(""), e.attr("svg:d").unwrap_or(""));

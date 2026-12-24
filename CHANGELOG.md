@@ -33,6 +33,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: a table made with LibreOffice keeps its design, its shadow, its layer, and the double and dash-dot lines and the
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
+- RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
+  shapes as far as they say.
+- RustyDraw and RustyImpress: in a table made with LibreOffice, the rows of a merged cell share its height, and turned text is placed, as there.
 ### Added
 - RustyWriter: a table can be inserted without borders (Table > Insert Custom Table), to put things side by side.
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
