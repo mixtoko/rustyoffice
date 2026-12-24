@@ -477,3 +477,17 @@ fn indexes_that_word_does_not_have() {
     let c = part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml");
     assert!(!c.contains("-index-source") && all.iter().all(|(t, _)| c.contains(&format!("de {t} 1"))) && c.matches("Título<").count() == 4, "{c}");
 }
+/// A piece with a name that nothing can have is not copied: no program would open what is saved.
+#[test]
+fn broken_names_in_the_source_of_an_index() {
+    for bad in ["text:index-a\"b", "text:index-<b", "text:index-a&b", "text:9-entry-template"] {
+        let index = format!(r#"<text:user-index text:name="U"><text:user-index-source text:index-name="x"><{bad} text:style-name="X"/><text:user-index-entry-template text:style-name="X"><text:index-entry-text/><{bad}/></text:user-index-entry-template></text:user-index-source><text:index-body><text:p>uno</text:p></text:index-body></text:user-index>"#);
+        let Ok(docx) = to_docx(&odt("", "", &index, MASTER)) else { continue };
+        let odt = from_docx(&docx.bytes).unwrap().bytes;
+        well_formed(&odt);
+        let c = part(&odt, "content.xml");
+        assert!(c.contains("<text:user-index ") && !c.contains(bad), "{bad}: {c}");
+        // A quote takes with it what comes until the next one.
+        assert!(c.contains("<text:index-entry-text/>") || bad.contains('"'), "{bad}: {c}");
+    }
+}

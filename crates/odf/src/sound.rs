@@ -10,7 +10,7 @@ fn blank(c: char) -> bool {
 fn is_char(c: char) -> bool {
     !matches!(c, '\0'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}')
 }
-fn good_name(n: &str) -> bool {
+pub(crate) fn good_name(n: &str) -> bool {
     let ok = |p: &str| p.starts_with(|c: char| c.is_alphabetic() || c == '_') && p.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '·'));
     n.split_once(':').map_or_else(|| ok(n), |(a, b)| ok(a) && ok(b))
 }

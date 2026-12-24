@@ -64,7 +64,7 @@ fn copy(x: &E, deep: u8, o: &mut String) -> Option<()> {
         (o.len() + t.len() <= MAX).then_some(())?;
         o.push_str(&xml_escape(&t));
     }
-    for y in x.elems().filter(|y| deep < 3 && y.n.starts_with("text:index-") | y.n.ends_with("-entry-template") && y.n.starts_with("text:")) {
+    for y in x.elems().filter(|y| deep < 3 && (y.n.starts_with("text:index-") || y.n.ends_with("-entry-template") && y.n.starts_with("text:")) && crate::sound::good_name(&y.n)) {
         copy(y, deep + 1, o)?;
     }
     if o.len() == start && !x.is("text:index-title-template") {
