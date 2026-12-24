@@ -5,9 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Faster
+- **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyCalc: cells that read a dynamic array are computed again when adding subtotals leaves it without room.
+- RustyCalc: conditional formats, validations and the conditions of an advanced filter do not take the text of a circular formula, which has no
+  result, for something to compare with.
 - **RustyImpress: animating a slide that already had a transition wrote both in the wrong order in the PPTX**, which the format does not allow and
   PowerPoint may refuse. Since 0.3.0, with any transition chosen from the menu and an animation added after it. A presentation saved so says it on
   opening, and saving it again mends it.
@@ -124,6 +128,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   outline.
 
 ### Added
+- RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
 - **RustyCalc: tracked changes** (Edit > Track changes, Ctrl+Shift+C). What is typed, cleared or pasted, the rows, columns and sheets inserted
   or deleted and the cells moved are recorded with their author and date. They are seen with a frame of the colour of their author and, under
   the mouse, who, when and what there was before; and in a side panel, filtered by author, kind and date, where one, several or all are
