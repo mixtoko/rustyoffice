@@ -542,8 +542,11 @@ impl App {
         match k {
             Key::Esc if p.focus => p.focus = false,
             Key::Esc if p.items.is_some() => p.go_back(),
-            Key::Esc => self.data.panel = None,
-            Key::Enter => self.accept_pivot(),
+            Key::Esc => self.close_data(),
+            Key::Enter => {
+                self.stop_pointing();
+                self.accept_pivot()
+            }
             Key::Tab if p.changes.is_none() => {
                 p.focus = !p.focus;
                 p.add_sheet = !p.focus && p.add_sheet;

@@ -104,6 +104,7 @@ impl App {
             Ok(())
         };
         let mut f = Form::new("Consolidar", items, Box::new(apply));
+        f.cells = &[(1, Points::Several("\n")), (6, Points::Cell)];
         f.labels = 200.;
         self.open_form(f, vec![(1, if from.is_empty() { from } else { from + "\n" }), (6, to)]);
     }
@@ -136,6 +137,7 @@ impl App {
         let mut f = Form::new("Escenarios", items, Box::new(|_, _| Ok(())));
         f.button = None;
         f.width = 520.;
+        f.cells = &[(7, Points::Several("; ")), (8, Points::Range)];
         f.press = Box::new(move |app, d, items, id| {
             let k = items.iter().find_map(|x| if let Item::List(1, _, _, k) = x { Some(*k) } else { None }).unwrap_or(0);
             let here = |app: &mut App| app.sheet_view().and_then(|v| v.workbook.sheets.get(i).cloned());
@@ -208,6 +210,7 @@ impl App {
         };
         let mut f = Form::new("Operaciones múltiples", items, Box::new(apply));
         f.labels = 220.;
+        f.cells = &[(1, Points::Range), (2, Points::Cell), (3, Points::Cell)];
         f.width = 520.;
         f.press = Box::new(move |app, _, items, _| {
             app.dialog_edit(|e, v| e.remove_data_tables(&mut v.workbook, i, r))?;
@@ -252,6 +255,7 @@ impl App {
         let mut form = Form::new("Solver", items, Box::new(apply));
         form.width = 520.;
         form.labels = 180.;
+        form.cells = &[(1, Points::Cell), (4, Points::Several("; ")), (5, Points::Argument), (6, Points::Several("; ")), (7, Points::Several("; "))];
         form.visible = |v, id| id != 3 || v.choice(2) == 2;
         let at = if formula { Range::single(f, c).a1() } else { String::new() };
         self.open_form(form, vec![(1, at), (3, String::new()), (4, String::new()), (5, String::new()), (6, String::new()), (7, String::new())]);
@@ -305,6 +309,7 @@ impl App {
             Ok(())
         };
         let mut f = Form::new("Análisis estadístico", items, Box::new(apply));
+        f.cells = &[(2, Points::Range)];
         f.labels = 180.;
         f.visible = |v, id| match id {
             4 | 5 => v.choice(1) == 2,
@@ -336,6 +341,8 @@ impl App {
             let look = Look { color: v.color(2).unwrap_or(0x808080), intensity, titles: v.on(3), total: v.on(4), bands: v.on(5), first_column: v.on(6) };
             app.dialog_edit(|e, w| e.autoformat(&mut w.workbook, j, r, &look))
         };
-        self.open_form(Form::new("Formato de tabla", items, Box::new(apply)), vec![(7, r.a1())]);
+        let mut f = Form::new("Formato de tabla", items, Box::new(apply));
+        f.cells = &[(7, Points::Range)];
+        self.open_form(f, vec![(7, r.a1())]);
     }
 }

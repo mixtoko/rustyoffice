@@ -173,7 +173,7 @@ impl App {
     pub(super) fn subtotals_key(&mut self, k: Key) {
         let Some(Panel::Subtotals(p)) = &mut self.data.panel else { return };
         match k {
-            Key::Esc => self.data.panel = None,
+            Key::Esc => self.close_data(),
             Key::Enter => self.accept_subtotals(),
             Key::Up => {
                 p.selected = p.selected.saturating_sub(1);
