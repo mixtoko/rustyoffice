@@ -948,7 +948,6 @@ impl App {
         if !r.contains(f.unwrap_or(r.f0), c.unwrap_or(r.c0)) || f.is_none() && r.f1 - r.f0 < MAX_ROWS - 1 || c.is_none() && r.c1 - r.c0 < MAX_COLS - 1 {
             vh.press(sx, y, false);
         }
-        let filtered = vh.sheet().is_some_and(|h| h.filter.is_some());
         let frozen = vh.sheet().is_some_and(|h| h.frozen != (0, 0));
         v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), op("Borrar contenido", "Supr", Action::Backspace), op("Formato de celdas…", "Ctrl+1", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format))), op("Quitar formato", "", Action::ClearFormat)]);
         self.cell_options(&mut v);
@@ -968,6 +967,7 @@ impl App {
         } else {
             v.extend([super::calc_cells::entry("Insertar celdas…", "Ctrl+Mayús++", CellsOp::Insert), super::calc_cells::entry("Eliminar celdas…", "Ctrl+Mayús+-", CellsOp::Delete), rule()]);
         }
+        let filtered = self.filtered_here();
         v.extend([
             op("Ordenar de menor a mayor", "", Action::Sort(false)),
             op("Ordenar de mayor a menor", "", Action::Sort(true)),
