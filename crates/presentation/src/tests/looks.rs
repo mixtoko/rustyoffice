@@ -125,3 +125,15 @@ fn the_colour_of_a_link_is_that_of_the_theme() {
     assert_eq!(of(""), Some(0x123456));
     assert_eq!(of(&ooxml::link::keeps_colour("a")), Some(0x00FF00));
 }
+
+#[test]
+fn the_outline_goes_over_the_lines_of_a_hatch() {
+    let s = "<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='1270000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/><a:pattFill prst='horz'><a:fgClr><a:srgbClr val='FF0000'/></a:fgClr><a:bgClr><a:srgbClr val='FFFF00'/></a:bgClr></a:pattFill><a:ln w='50800'><a:solidFill><a:srgbClr val='0000FF'/></a:solidFill></a:ln></p:spPr></p:sp>";
+    let c = read(&mut package(s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+    let kinds: String = c.iter().filter_map(|c| match c {
+        Command::Figure(f) => Some(if f.stroke.is_some() { if f.fill.is_some() { 'b' } else { 's' } } else { 'f' }),
+        Command::Line { color: 0xFF0000, .. } => Some('l'),
+        _ => None,
+    }).collect();
+    assert!(kinds.starts_with("fl") && kinds.ends_with("ls") && !kinds.contains('b'), "{kinds}");
+}
