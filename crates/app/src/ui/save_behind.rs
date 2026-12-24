@@ -76,7 +76,7 @@ impl App {
         // An error here is told by the usual way.
         let Ok(key) = crate::encrypted::for_save(None, p.password.as_ref(), &path) else { return false };
         let to = if crate::formats::translated(&path) || crate::formats::target_kind(&path, &path).is_some() { For::Copy } else { For::Others };
-        let Ok(work) = p.later_in(to, path.parent()) else { return false };
+        let Ok(work) = p.later_in(to, path.parent(), alone) else { return false };
         // What comes next is another step to undo, as after any saving.
         match (&mut p.view, &mut p.editor) {
             (View::Word(v), _) => v.close_group(),
@@ -86,8 +86,11 @@ impl App {
         let (at, mut wanted, props) = (Moment::of(p), p.modify.for_save(None), p.props.as_ref().map(|x| x.0.clone()));
         let (to, seal) = (path.clone(), key.clone());
         let write = move || -> Result<Written, String> {
-            let ooxml = work()?;
+            let (ooxml, without) = work()?;
             let (b, mut lost) = super::tools::properties::for_saving(&to, &to, props.as_ref(), ooxml)?;
+            if without {
+                lost.push(::spreadsheet::changes::LEFT_OUT.into());
+            }
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = super::signing::strip(b)?;
             let b = crate::encrypted::seal(seal.as_ref(), b)?;

@@ -52,7 +52,16 @@ pub(super) fn seen_with(l: &Workbook, styles: bool) -> String {
                 let (x, e) = (h.formula(f, c).map(|x| plain(&names, i, &x)), if styles { h.style(f, c) } else { 0 });
                 // The letters of a text of several formats.
                 let runs = h.cell(f, c).and_then(|x| l.rich_runs(x)).map(|v| v.iter().map(|r| (r.begin, r.font.bold)).collect::<Vec<_>>());
-                if let Some(v) = runs {
+                // Nor are pieces with nothing in them; one alone with the letters of its cell is like a text without them.
+                let runs = runs.map(|mut v| {
+                    let len = h.cell(f, c).map_or(0, |x| l.raw(h, x).len());
+                    v.retain(|r| r.0 < len);
+                    v.reverse();
+                    v.dedup_by_key(|r| r.0);
+                    v.reverse();
+                    v
+                });
+                if let Some(v) = runs.filter(|v| !matches!(v[..], [] | [(0, false)])) {
                     let _ = write!(s, " {v:?}");
                 }
                 if !t.is_empty() && t != "Empty" || x.is_some() || e != 0 {
@@ -112,9 +121,61 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor, order: bool) -> String
     assert_eq!(l.changes.as_ref().and_then(|t| t.flaw(l)), None, "{k} in {i}: {f} {c} {n} {r:?} to {to} {tf} {tc}: {:?}", l.changes);
     format!("{k} in {i}: {f} {c} {n} {r:?} to {to} {tf} {tc} {text} {done:?}")
 }
+/// What few files have: any error, also those that nobody computes here, texts with pieces that say
+/// nothing, dates, and names of sheets that need care.
+pub(super) const ODD_ERRORS: [&str; 20] = ["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!", "#GETTING_DATA", "#BUSY!", "#CONNECT!", "#BLOCKED!", "#UNKNOWN!", "#FIELD!", "#EXTERNAL!", "#PYTHON!", "#TIMEOUT!", "#NEW_ONE!", "not an error"];
+pub(super) const ODD_TEXTS: [&str; 10] = [
+    "<r><t></t></r><r><rPr><b/></rPr><t>x</t></r>",
+    "<r><rPr><b/></rPr><t></t></r>",
+    "<r><t/></r><r><rPr><i/></rPr><t/></r>",
+    "<r><rPr><b/></rPr><t>_x000D_</t></r>",
+    "<r><rPr><b/></rPr><t>_x000D_</t></r><r><t>a</t></r>",
+    "<t>_x000D_</t>",
+    "<t>_x005F_x000D_ a_x0001_b</t>",
+    "<t xml:space=\"preserve\">  a &lt;b&gt; &amp;amp; ]]&gt;\n\tc  </t>",
+    "<t></t>",
+    "<t>&#x1F600; &#xE000;</t>",
+];
+fn odd(d: &mut Dice, b: Vec<u8>) -> Vec<u8> {
+    let mut q = Package::from_bytes(b).unwrap();
+    let texts = String::from_utf8(q.part("xl/sharedStrings.xml").unwrap()).unwrap();
+    // The standard has no place for that character.
+    let first = texts.matches("<si>").count();
+    q.set("xl/sharedStrings.xml", texts.replace("</sst>", &(ODD_TEXTS.map(|t| format!("<si>{}</si>", t.replace("_x0001_", ""))).concat() + "</sst>")).into_bytes());
+    for p in crate::reader::parts(&mut q, "xl/workbook.xml").unwrap() {
+        let s = String::from_utf8(q.part(&p).unwrap()).unwrap();
+        let mut o = String::new();
+        for (k, x) in s.split("<c ").enumerate() {
+            let whole = x.split_once("><v>").filter(|(a, _)| k > 0 && !a.contains(" t=") && !a.contains('<')).and_then(|(a, z)| Some((a, z.split_once("</v>")?.1)));
+            let one = match d.roll(5) {
+                // Those two are only results: without their formula, or in an array, they are another one once written.
+                0 | 1 => format!(" t=\"e\"><v>{}", d.one(&ODD_ERRORS.map(|x| if matches!(x, "#SPILL!" | "#CALC!") { "#NUM!" } else { x }))),
+                2 | 3 => format!(" t=\"s\"><v>{}", first + d.roll(ODD_TEXTS.len())),
+                _ => format!(" t=\"b\"><v>{}", d.roll(2)),
+            };
+            o += if k > 0 { "<c " } else { "" };
+            match whole {
+                // What fills an array stays.
+                Some((a, z)) if !z.starts_with("</c></row>") && d.roll(2) == 0 && !o.ends_with("</f><v>2</v></c><c ") => o += &format!("{a}{one}</v>{z}"),
+                _ => o += x,
+            }
+        }
+        q.set(&p, o.into_bytes());
+    }
+    let (mut l, mut e) = open(&q.write().unwrap());
+    let name = d.one(&["Tres hojas", "O'Brien & Co", "R1C1", "  dos  ", "a\u{a0}b", "2026 «x» \"y\" <z>", "日本", "_x000D_"]);
+    if name != "Tres hojas" {
+        e.rename(&mut l, 2, name).unwrap();
+    }
+    e.bytes(&l).unwrap()
+}
 fn begin(seed: u64) -> (Dice, Vec<u8>) {
     let mut d = Dice(seed.wrapping_mul(6_151) + 5);
-    let (mut l, mut e) = open(&book(&mut d, 1));
+    let mut b = book(&mut d, 1);
+    if seed % 2 == 1 {
+        b = odd(&mut d, b);
+    }
+    let (mut l, mut e) = open(&b);
     // What an intersection gives depends on the row of its formula, and it is not computed again when
     // the rows of another sheet move.
     for i in 0..l.sheets.len() {
@@ -438,6 +499,8 @@ fn saved_as_opendocument() {
         let (mut d, b) = begin(seed);
         // What that format changes is changed from the start.
         let (mut l, mut e) = open(&through_ods(&through_ods(&b, true), true));
+        // An empty text is no cell there, and who reads it does not know yet.
+        e.recalculate_all(&mut l).unwrap();
         let bare = seen_with(&l, false);
         e.sign_as("Ana & <Luis>");
         e.record_changes(&mut l, true).unwrap();
@@ -478,6 +541,8 @@ fn rejected_after_opening() {
         }
         let b = e.bytes(&l).unwrap();
         let (mut l, mut e) = open(&through_ods(&through_ods(&b, true), true));
+        // An empty text is no cell there, and who reads it does not know yet.
+        e.recalculate_all(&mut l).unwrap();
         let bare = seen_with(&l, false);
         e.sign_as("Ana & <Luis>");
         e.record_changes(&mut l, true).unwrap();
@@ -707,7 +772,8 @@ fn as_libreoffice_reads_them() {
         let [x, y] = without_lost(&x, &y);
         // It computes again the formulas of the history, and forgets what a deleted sheet had.
         let sheet = x.contains(" delete Sheets ");
-        let plain = |s: &str| s.lines().filter(|r| !sheet || !r.starts_with("ghost ")).map(|r| r.strip_suffix(" true").and_then(|r| r.split_once('^')).map_or(r.to_string(), |(a, _)| format!("{a} formula"))).collect::<Vec<_>>();
+        // Nor does it tell an empty text from a zero.
+        let plain = |s: &str| s.replace("Txt(\"\")", "Num(0.0)").lines().filter(|r| !sheet || !r.starts_with("ghost ")).map(|r| r.strip_suffix(" true").and_then(|r| r.split_once('^')).map_or(r.to_string(), |(a, _)| format!("{a} formula"))).collect::<Vec<_>>();
         assert_eq!(plain(&x), plain(&y), "{said}--- ours\n{x}--- theirs\n{y}");
     }
 }

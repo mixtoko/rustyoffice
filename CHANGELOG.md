@@ -13,6 +13,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   them, and saving says so: other programs open the cells as they are now.
 
 ### Fixed
+- **RustyCalc: the errors of newer versions of Excel (`#PYTHON!`, `#BUSY!`, `#CONNECT!`...) keep their name** when they are typed over, saved
+  or taken to ODS, where they became a broken formula.
 - **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
   curves, subtitles, error bars, gradients, stock charts and where each thing is.
 - The label of a horizontal line that is anchored above it was two millimetres too low.

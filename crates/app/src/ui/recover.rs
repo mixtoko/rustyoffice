@@ -49,6 +49,8 @@ pub(crate) struct Recovery {
     save_as: bool,
     /// It was told that the copies cannot be written.
     cannot: bool,
+    /// Tabs of which it was told that their copy goes without the tracked changes.
+    without_log: std::collections::HashSet<u64>,
     /// What was being written in a dialog when those recovered ended badly.
     pub(super) unaccepted: Option<String>,
     #[cfg(test)]
@@ -266,6 +268,13 @@ impl App {
         let Some(a) = &r.storage else { return };
         let failed = a.borrow().failures();
         for crate::recovery::Failure { id, why, again } in failed {
+            // There is one, but not with everything.
+            if why == ::spreadsheet::changes::LEFT_OUT {
+                if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id).filter(|_| r.without_log.insert(id)) {
+                    p.note = Some(trf!("Copia de recuperación: {}", crate::lang::message(&why)));
+                }
+                continue;
+            }
             // What cannot be copied waits for the next change: never in a loop.
             if again {
                 r.copied.remove(&id);
@@ -405,7 +414,9 @@ impl App {
             // Nobody asked for it: if it fails, the bar says so and there is a copy. What was being asked stays.
             let prompt = self.prompt.take();
             if !self.save_behind(true, self.tabs[i].stamp) {
+                self.shared.files.alone = true;
                 self.write_to(path);
+                self.shared.files.alone = false;
             }
             self.prompt = prompt;
             self.current = before;
@@ -437,7 +448,7 @@ impl App {
         match (b, &self.common.recovery.storage) {
             // Encrypted where it is written, like its document: never in the clear on disk.
             (Ok(b), Some(a)) => a.borrow_mut().save_with(id, info, move || {
-                let b = b()?;
+                let (b, without) = b()?;
                 let (b, left) = match cell {
                     Some((sheet, pos, text)) => with_cell(b, csv, sheet, pos, text),
                     None => (b, None),
@@ -446,7 +457,7 @@ impl App {
                     Some(t) => super::unaccepted::put(b, &t),
                     None => b,
                 };
-                Ok(crate::encrypted::seal(password.as_ref(), restrict(b)).ok())
+                Ok(crate::encrypted::seal(password.as_ref(), restrict(b)).ok().map(|b| (b, without)))
             }),
             (Err(e), _) => self.tabs[i].note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}

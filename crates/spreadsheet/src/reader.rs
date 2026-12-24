@@ -223,6 +223,7 @@ impl ReadState<'_> {
         if own.is_empty() {
             return;
         }
+        h.warnings.push("hay fórmulas escritas sobre las celdas de una matricial: no se han leído".into());
         let gone: std::collections::HashSet<(u32, u32)> = own.iter().map(|x| x.0).collect();
         h.formulas.retain(|x| !gone.contains(&(x.0, x.1 as u32)));
         for (p, anchor) in own {
@@ -459,7 +460,7 @@ impl ReadState<'_> {
                                         b"b" => (Kind::Bool, matches!(es(), "1" | "true") as u64),
                                         b"e" => (
                                             Kind::Error,
-                                            ERRORS.iter().position(|x| x.0 == es()).unwrap_or(99) as u64,
+                                            crate::error_code(es()) as u64,
                                         ),
                                         b"d" => match iso_date(es(), self.f1904) {
                                             Some(x) => (Kind::Num, x.to_bits()),

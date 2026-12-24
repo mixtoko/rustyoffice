@@ -725,6 +725,8 @@ fn hostile_changes(xlsx: &[u8], ods: &[u8]) -> Vec<Vec<u8>> {
         own(5_000, &|k| format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"out\" x=\"r\" h=\"0\" at=\"7\" tie=\"{k}\" n=\"1000000\"/>")),
         own(300, &|k| format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"out\" x=\"r\" h=\"0\" at=\"{}\" tie=\"0\" n=\"1000000\"/>", if k == 300 { "7".into() } else { format!("5@{}", k + 1) })),
     ];
+    // Cells and moves in turns.
+    let turns = own(6_000, &|k| if k % 2 == 1 { format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"cell\" at=\"0.{k}.9\" y=\"n\"><v>1</v></c>") } else { format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"move\" from=\"0;{k}+1;20+1;\" to=\"0;{k}+1;22+1;\"/>") });
     let within = |b: &[u8], part: &str, f: &dyn Fn(String) -> Option<String>| {
         let mut q = ooxml::Package::from_bytes(b.to_vec()).ok()?;
         let s = f(String::from_utf8(q.part(part).ok()?).ok()?)?;
@@ -737,7 +739,7 @@ fn hostile_changes(xlsx: &[u8], ods: &[u8]) -> Vec<Vec<u8>> {
             Some(format!("{a}<table:tracked-changes>{x}{}", rest.get(rest.find("</table:tracked-changes>")?..)?))
         })
     });
-    let xlsx = of_xlsx.iter().filter_map(|x| {
+    let xlsx = of_xlsx.iter().chain([&turns]).filter_map(|x| {
         within(xlsx, "customXml/item1.xml", &|s| {
             // With numbers for all of them; the authors stay.
             let (first, rest) = s.split_once(" next=\"")?;

@@ -100,7 +100,7 @@ fn value(l: &Workbook, h: &Sheet, x: &crate::Cell) -> Value {
         Kind::Blank => Empty,
         Kind::Num => Num(f64::from_bits(x.datum)),
         Kind::Bool => Log(x.datum != 0),
-        Kind::Error => Error(x.datum.min(99) as u8),
+        Kind::Error => Error(x.datum.min(255) as u8),
         _ => Txt(l.raw(h, x).into()),
     }
 }

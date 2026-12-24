@@ -110,7 +110,7 @@ pub struct Store {
     /// The documents whose last copy could not be written, and why.
     failed: Arc<Mutex<Vec<Failure>>>,
 }
-/// A copy that is not there.
+/// A copy that is not there, or without all there was.
 pub struct Failure {
     pub id: u64,
     pub why: String,
@@ -179,10 +179,11 @@ impl Store {
     /// Copy of a document. It replaces the previous one of the same document.
     #[cfg(test)]
     pub fn save(&mut self, id: u64, info: Info, b: Vec<u8>) {
-        self.save_with(id, info, || Ok(Some(b)));
+        self.save_with(id, info, || Ok(Some((b, false))));
     }
-    /// The same, made in the thread that writes. Without a result nothing is written.
-    pub fn save_with(&mut self, id: u64, info: Info, make: impl FnOnce() -> Result<Option<Vec<u8>>, String> + Send + 'static) {
+    /// The same, made in the thread that writes: with `true`, without the tracked changes of its
+    /// workbook, and that is told. Without a result nothing is written.
+    pub fn save_with(&mut self, id: u64, info: Info, make: impl FnOnce() -> Result<Option<(Vec<u8>, bool)>, String> + Send + 'static) {
         let session = (!self.session).then(|| (self.session_file(), format!("pid={}\ninicio={}\n", self.pid, self.start)));
         self.session = true;
         self.alive.insert(id);
@@ -197,7 +198,7 @@ impl Store {
                 let _ = write_atomic(&r, s.as_bytes());
             }
             let fail = |why, again| failed.lock().unwrap_or_else(PoisonError::into_inner).push(Failure { id, why, again });
-            let b = match make() {
+            let (b, without) = match make() {
                 Ok(Some(b)) => b,
                 Ok(None) => return,
                 Err(e) => return fail(e, false),
@@ -208,7 +209,10 @@ impl Store {
             }
             // The info file goes afterwards: a copy without an info file is not offered.
             if let Err(e) = write_atomic(&copy, &b).and_then(|()| write_atomic(&token, text.as_bytes())) {
-                fail(ooxml::why_not_written(&e), true);
+                return fail(ooxml::why_not_written(&e), true);
+            }
+            if without {
+                fail(::spreadsheet::changes::LEFT_OUT.into(), false);
             }
         }));
     }

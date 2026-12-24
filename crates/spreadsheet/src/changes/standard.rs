@@ -26,30 +26,36 @@ fn escape(t: &str) -> String {
 }
 fn paragraphs(o: &mut String, t: &str) {
     for line in t.split('\n') {
-        o.push_str("<text:p>");
-        let mut before = ' ';
-        let mut spaces = 0;
-        let end = |o: &mut String, n: &mut u32| {
-            if *n > 0 {
-                let _ = write!(o, "<text:s text:c=\"{n}\"/>");
-            }
-            *n = 0;
-        };
-        for c in line.chars() {
-            if c == ' ' && before == ' ' {
-                spaces += 1;
-                continue;
-            }
-            end(o, &mut spaces);
-            match c {
-                '\t' => o.push_str("<text:tab/>"),
-                _ => o.push_str(&escape(c.encode_utf8(&mut [0; 4]))),
-            }
-            before = c;
+        paragraph(o, line);
+    }
+}
+fn paragraph(o: &mut String, line: &str) {
+    o.push_str("<text:p>");
+    let mut before = ' ';
+    let mut spaces = 0;
+    let end = |o: &mut String, n: &mut u32| {
+        // LibreOffice does not look here at how many there are.
+        if *n <= 8 {
+            o.push_str(&"<text:s/>".repeat(*n as usize));
+        } else {
+            let _ = write!(o, "<text:s text:c=\"{n}\"/>");
+        }
+        *n = 0;
+    };
+    for c in line.chars() {
+        if c == ' ' && before == ' ' {
+            spaces += 1;
+            continue;
         }
         end(o, &mut spaces);
-        o.push_str("</text:p>");
+        match c {
+            '\t' => o.push_str("<text:tab/>"),
+            _ => o.push_str(&escape(c.encode_utf8(&mut [0; 4]))),
+        }
+        before = c;
     }
+    end(o, &mut spaces);
+    o.push_str("</text:p>");
 }
 /// What a cell had. `at`: the sheet, the row and the column its formula is in.
 fn cell(o: &mut String, w: &Was, at: (u32, u32, u32)) {
@@ -72,12 +78,13 @@ fn cell(o: &mut String, w: &Was, at: (u32, u32, u32)) {
             None
         }
         Value::Txt(t) => Some(t.clone()),
-        Value::Error(e) => Some(crate::ERRORS.get(*e as usize).map_or(String::new(), |t| t.0.to_string())),
+        Value::Error(e) => Some(crate::error_name(*e as usize).unwrap_or("#VALUE!").to_string()),
     };
     match text {
         Some(t) => {
             o.push_str(" office:value-type=\"string\">");
-            paragraphs(o, &t);
+            // LibreOffice forgets the formula if its result needs more than letters, and it is computed again anyway.
+            if w.formula.is_some() { paragraph(o, &t.split_whitespace().collect::<Vec<_>>().join(" ")) } else { paragraphs(o, &t) }
             o.push_str("</table:change-track-table-cell>");
         }
         None => o.push_str("/>"),

@@ -105,3 +105,45 @@ fn many_deletions() {
         println!("   reject {:.0} ms", timed(|| println!("   {:?}", e.decide_all(&mut l, false))).0);
     }
 }
+/// Moves to be rejected: some rows of a sheet of 100,000 cells, and thousands of separate columns.
+#[test]
+#[ignore]
+fn many_moves() {
+    crate::in_place::UNCHECKED.set(true);
+    for used in [false, true] {
+        for n in std::env::var("MOVES").map_or(vec![100u32, 300, 1000], |n| vec![n.parse().unwrap()]) {
+            let (mut l, mut e) = big();
+            // A name that reads one cell of each.
+            if used {
+                let all: Vec<String> = (0..n).map(|k| format!("Uno!$A${}", k * 9 + 1)).collect();
+                for (k, v) in all.chunks(100).enumerate() {
+                    e.define_name(&mut l, None, &format!("Todo{k}_"), None, &format!("={}", v.join("+"))).unwrap();
+                }
+            }
+            e.sign_as("Eva");
+            e.record_changes(&mut l, true).unwrap();
+            let (t, ()) = timed(|| (0..n).for_each(|k| {
+                let (from, to) = (Range { f0: k * 9, c0: 0, f1: k * 9 + 1, c1: 2 }, Range::single(k * 9, 12));
+                let clip = Editor::copy(&l, 0, from, String::new(), true);
+                e.paste(&mut l, 0, to, &clip, false).unwrap();
+            }));
+            println!("rejecting");
+            let (r, d) = timed(|| e.decide_all(&mut l, false));
+            println!("{n} moves (used: {used}): {t:.0} ms; reject {r:.0} ms, {d:?}");
+        }
+    }
+    for n in [2_000u32, 8_000] {
+        let mut q = crate::blank::template("Uno");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.sign_as("Eva");
+        e.write(&mut l, 0, (0..25_000u32).map(|k| (k / 100, k % 100, k.to_string())).collect()).unwrap();
+        let mut t = Track { recording: true, ..Track::new(&l) };
+        let spans = (0..n).map(|k| Span { line: Line::at(2 * k + 1), n: 1 }).collect();
+        t.author_id("Eva").unwrap();
+        t.list.push(Arc::new(Change { id: 1, author: 0, date: "2026-12-01T10:00:00".into(), note: None, state: State::Pending, rejects: 0, what: What::Insert { axis: Axis::Columns, sheet: Line::at(0), spans } }));
+        t.next = 2;
+        l.changes = Some(Arc::new(t));
+        println!("{n} columns: reject {:.0} ms, {:?}", { let (t, r) = timed(|| e.decide_all(&mut l, false)); println!("{r:?}"); t }, l.changes.as_ref().map(|t| t.list.len()));
+    }
+}

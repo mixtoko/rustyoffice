@@ -1200,4 +1200,6 @@ hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no s
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Niektóre obszary z łączem w obrazie nie są zachowywane: jest ich za dużo lub są niezrozumiałe.
 Ese cambio ya no está	Tej zmiany już nie ma
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Hasło jednej z chronionych sekcji jest niezrozumiałe: pozostaje chroniona bez niego.
-el registro de cambios no se podría volver a leer, y no se ha guardado nada: acepta todos los cambios registrados y guarda otra vez	rejestru zmian nie dałoby się ponownie odczytać i nic nie zapisano: zaakceptuj wszystkie zarejestrowane zmiany i zapisz ponownie
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	rejestru zmian nie dałoby się ponownie odczytać i nic nie zapisano: możesz zapisać skoroszyt bez niego
+el registro de cambios no se podría volver a leer: el archivo va sin él	rejestru zmian nie dałoby się ponownie odczytać: plik go nie zawiera
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	w komórkach formuły macierzowej są zapisane inne formuły: nie zostały odczytane

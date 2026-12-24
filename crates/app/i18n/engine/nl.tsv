@@ -1200,4 +1200,6 @@ hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no s
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen.
 Ese cambio ya no está	Die wijziging is er niet meer
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Het wachtwoord van een beveiligde sectie wordt niet begrepen: ze blijft zonder wachtwoord beveiligd.
-el registro de cambios no se podría volver a leer, y no se ha guardado nada: acepta todos los cambios registrados y guarda otra vez	het wijzigingenoverzicht zou niet meer te lezen zijn, en er is niets opgeslagen: accepteer alle bijgehouden wijzigingen en sla opnieuw op
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	het wijzigingenoverzicht zou niet meer te lezen zijn, en er is niets opgeslagen: u kunt de werkmap zonder dit overzicht opslaan
+el registro de cambios no se podría volver a leer: el archivo va sin él	het wijzigingenoverzicht zou niet meer te lezen zijn: het bestand bevat het niet
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	er staan formules in cellen van een matrixformule: ze zijn niet gelezen

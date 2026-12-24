@@ -21,7 +21,8 @@ mod tests;
 use crate::edit::{Content, Fills};
 use crate::eval::Value;
 use crate::{Range, Sheet, Workbook};
-pub(crate) use part::{any, before_ods, for_ods, load, save, UNREADABLE};
+pub(crate) use part::{any, before_ods, for_ods, is_notice, load, save};
+pub use part::{LEFT_OUT, UNREADABLE};
 pub(crate) use record::Grown;
 pub use resolve::Decided;
 use std::collections::HashMap;
@@ -163,7 +164,7 @@ impl Was {
             (None, Value::Num(n)) => l.styles.format(self.style).number(*n, l.f1904).text,
             (None, Value::Txt(t)) => t.clone(),
             (None, Value::Log(b)) => crate::logical(*b).into(),
-            (None, Value::Error(e)) => ooxml::regional::current().errors.get(*e as usize).copied().unwrap_or_default().into(),
+            (None, Value::Error(e)) => crate::functions::error_local(*e as usize).into(),
             (None, _) => String::new(),
         };
         if t.len() > LONG { t.chars().take(LONG).chain(['…']).collect() } else { t }
@@ -353,6 +354,14 @@ pub(crate) fn is_lost(l: &Workbook, again: &Workbook) -> bool {
 }
 
 impl Track {
+    /// One that cannot be read again, for the tests of whoever saves: there should be no other way to have it.
+    #[doc(hidden)]
+    pub fn spoil(l: &mut Workbook, with_key: bool) {
+        if let Some(t) = l.changes.as_mut().map(Arc::make_mut) {
+            t.next = 0;
+            t.key = with_key.then(|| "key".into());
+        }
+    }
     pub(crate) fn new(l: &Workbook) -> Track {
         let mut t = Track { recording: false, authors: Default::default(), list: vec![], ghosts: Default::default(), looks: Default::default(), merged: Default::default(), kept: Default::default(), next: 1, names: Arc::new(l.sheets.iter().map(|h| h.name.clone()).collect()), key: None, texts: 0, filled: 0, pieces: 0, generation: 0 };
         t.touched();

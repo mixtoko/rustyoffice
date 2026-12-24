@@ -277,3 +277,118 @@ fn many_changes() {
     run(&mut b, Op::Author(1));
     assert!(b.app.calc.changes.as_ref().unwrap().author.is_some());
 }
+
+mod without_log {
+    use super::*;
+    use crate::recovery::Store;
+    use encryption::office;
+
+    /// A workbook in a file, big enough to be saved behind or not, with changes that could not be read again.
+    fn spoiled(d: &Path, name: &str, big: bool, key: bool) -> (Bench, PathBuf) {
+        let p = d.join(name);
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.join(format!("copies-{name}"))));
+        b.app.common.recovery.autosave = Some(false);
+        b.action(Action::New);
+        b.app.edit(|e, v| e.write(&mut v.workbook, 0, (0..if big { 6000 } else { 6 }).map(|i| (i / 6, i % 6 + 1, i.to_string())).collect()));
+        b.app.write_to(p.clone());
+        assert!(!b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
+        run(&mut b, Op::Record);
+        write(&mut b, "Ana", "B2", "cambiado");
+        b.app.edit(|_, v| {
+            ::spreadsheet::changes::Track::spoil(&mut v.workbook, key);
+            Ok(())
+        });
+        (b, p)
+    }
+    fn read(b: Vec<u8>) -> (String, bool, Vec<String>) {
+        let b = if odf::kind(&b).is_some() { odf::sheets::to_xlsx(&b).unwrap().bytes } else { b };
+        let l = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        (l.visible(&l.sheets[0], 1, 1), l.changes.is_some(), l.warnings.clone())
+    }
+    fn answers(b: &Bench) -> Vec<Action> {
+        b.app.prompt.as_ref().map(|p| p.buttons.iter().map(|x| x.1).collect()).unwrap_or_default()
+    }
+    fn good(p: &Path) {
+        assert_eq!(read(std::fs::read(p).unwrap()), ("cambiado".into(), false, vec![]), "{p:?}");
+    }
+
+    /// It is asked, whoever makes the file, and nothing of the workbook is lost.
+    #[test]
+    fn there_is_always_a_way_to_save() {
+        let d = testdir::TempDir::new("without-log");
+        for (k, (ext, big, key)) in [("xlsx", false, false), ("xlsx", false, true), ("ods", false, true), ("xlsx", true, false), ("ods", true, true)].into_iter().enumerate() {
+            let (mut b, p) = spoiled(&d, &format!("a{k}.{ext}"), big, key);
+            let before = std::fs::read(&p).unwrap();
+            b.action(Action::Save);
+            assert_eq!(b.app.tabs[0].saving.is_some(), big);
+            b.app.finish_saving();
+            assert_eq!(answers(&b), [Action::WithoutLog, Action::SaveAs, Action::Save, Action::Cancelled], "{ext} {big}: {:?}", b.app.tabs[0].note);
+            assert!(std::fs::read(&p).unwrap() == before && b.app.tabs[0].is_modified());
+            b.app.reply(Action::WithoutLog);
+            b.app.finish_saving();
+            assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
+            good(&p);
+            // They are still there to be undone.
+            b.action(Action::Undo);
+            assert_eq!(b.app.track().unwrap().list().len(), 1);
+        }
+    }
+    /// The password chosen for another file goes on being for it.
+    #[test]
+    fn with_the_password_that_was_chosen() {
+        let d = testdir::TempDir::new("without-log-key");
+        for own in [false, true] {
+            let (mut b, p) = spoiled(&d, "a.xlsx", false, true);
+            let p = if own { p } else { d.join("b.xlsx") };
+            let id = b.app.tabs[0].id;
+            b.app.handle_event(SavePurpose::SetPassword.answer(id, Some(p.clone())));
+            crate::ui::password::tests::choose_password(&mut b, "uno");
+            assert_eq!(answers(&b)[0], Action::WithoutLog, "{:?}", b.app.tabs[0].note);
+            b.app.reply(Action::WithoutLog);
+            let b = std::fs::read(&p).unwrap();
+            assert_eq!(read(office::decrypt(&b, "uno").unwrap()), ("cambiado".into(), false, vec![]), "{own}");
+        }
+    }
+    /// Nobody is there to be asked, or there is another file: it goes without them, saying so.
+    #[test]
+    fn what_is_not_asked_goes_without_them() {
+        let d = testdir::TempDir::new("without-log-alone");
+        let told = |b: &Bench| b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("el archivo va sin él"));
+        let tick = |b: &mut Bench| {
+            b.paint();
+            b.app.common.recovery.activity = None;
+            b.app.handle_event(Event::Recover);
+            b.app.finish_saving();
+            b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(std::time::Duration::from_secs(20));
+            b.paint();
+        };
+        for big in [false, true] {
+            // A recovery copy.
+            let (mut b, p) = spoiled(&d, &format!("a{big}.xlsx"), big, true);
+            tick(&mut b);
+            assert!(told(&b) && b.app.track().is_some(), "{:?}", b.app.tabs[0].note);
+            let copy = std::fs::read_dir(d.join(format!("copies-a{big}.xlsx"))).unwrap().flatten().find(|e| e.path().extension().is_some_and(|x| x == "xlsx")).unwrap();
+            good(&copy.path());
+            // Once is enough.
+            b.app.tabs[0].note = None;
+            write(&mut b, "Ana", "C3", "7");
+            tick(&mut b);
+            assert!(!told(&b));
+            // A copy that is asked for.
+            b.app.shared.files.copying = true;
+            let c = d.join(&format!("copy{big}.xlsx"));
+            b.app.write_to(c.clone());
+            b.app.shared.files.copying = false;
+            good(&c);
+            assert!(told(&b));
+            assert!(b.app.shared.files.lost.iter().any(|x| x == ::spreadsheet::changes::LEFT_OUT) && b.app.track().is_some());
+            // What saves itself.
+            b.app.common.recovery.autosave = Some(true);
+            write(&mut b, "Ana", "C3", "8");
+            tick(&mut b);
+            assert!(told(&b) && !b.app.tabs[0].is_modified() && b.app.prompt.is_none(), "{:?}", b.app.tabs[0].note);
+            good(&p);
+        }
+    }
+}

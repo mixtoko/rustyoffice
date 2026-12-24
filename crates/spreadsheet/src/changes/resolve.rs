@@ -21,6 +21,10 @@ type Item = (u32, u32, Option<Content>, Option<u16>);
 const MANY_STUCK: usize = 1_000;
 /// Rows that come or go at once.
 const MANY_ROWS: u64 = 100_000;
+/// Going over them to put cells back, against only looking at them.
+const EACH_TIME: usize = 10;
+/// A move of what something else than cells uses, against one of only cells: all is written and read again.
+const READ_AGAIN: usize = 10;
 const TOO_MANY: &str = "Son demasiados cambios de una vez: acéptalos o recházalos por partes";
 const TOUCHED: &str = "Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios";
 
@@ -61,7 +65,7 @@ fn leans(c: &Change, x: &Change) -> bool {
     }
 }
 
-/// What putting one back takes besides going over the others, in the same measure.
+/// What putting one back takes besides going over the others, in the same measure. Of several cells, the first.
 fn cost(l: &Workbook, c: &Change) -> usize {
     let one = |i: Line| 40_000 + if l.sheets.len() > 1 { 2_000 * l.sheets.len() } else { 0 } + l.sheets.get(i.n as usize).filter(|_| i.gone == 0).map_or(0, |h| 2 * h.cells.len());
     // The whole workbook is read again.
@@ -73,6 +77,7 @@ fn cost(l: &Workbook, c: &Change) -> usize {
         // They come by pieces.
         What::Delete(d) => one(d.sheet) * d.n.div_ceil(MANY_ROWS as u32) as usize,
         What::Move(m) => one(m.from.sheet) + one(m.to.sheet),
+        What::Cell { at, .. } => one(at.sheet),
         _ => 0,
     }
 }
@@ -283,6 +288,9 @@ impl Editor {
         // Those that could not be rejected keep what they need.
         let mut stuck: Vec<Arc<Change>> = vec![];
         let mut work = 0;
+        if ids.iter().filter(|id| l.changes.as_ref().and_then(|t| t.get(**id)).is_some_and(|c| matches!(c.what, What::Move(_)))).nth(1).is_some() {
+            self.rows_later(l)?;
+        }
         // Those from this one on are not tried together again.
         let mut one_by_one = NEVER;
         while let Some(id) = ids.pop() {
@@ -298,6 +306,15 @@ impl Editor {
                     ids.pop();
                 }
                 let n = some.len();
+                // All the others are gone over, copied and put in order each time: there may be as many times
+                // as cells, with other changes in between.
+                work += EACH_TIME * l.changes.as_ref().map_or(0, |t| t.items()) + cost(l, &c);
+                if work > MOST_WORK {
+                    stuck.extend(some.iter().filter_map(|x| l.changes.as_ref()?.get(*x)).cloned());
+                    o.left += n;
+                    o.why.get_or_insert_with(|| TOO_MANY.into());
+                    continue;
+                }
                 match self.unrecorded(|s| s.whole(l, (l.active, Range::single(0, 0)), |s, l| s.reject_cells(l, &some))) {
                     Ok(()) => o.done += n,
                     Err(e) => {
@@ -310,7 +327,8 @@ impl Editor {
             }
             let held = !stuck.is_empty() && matches!(c.what, What::Insert { .. } | What::Move(_)) && (stuck.len() > MANY_STUCK || stuck.iter().any(|x| leans(&c, x)));
             // Each one goes over all of them, and changes the sheet or the workbook.
-            work += l.changes.as_ref().map_or(0, |t| t.items()) + cost(l, &c);
+            let its = cost(l, &c);
+            work += l.changes.as_ref().map_or(0, |t| t.items()) + its;
             if work > MOST_WORK {
                 stuck.push(c);
                 o.left += 1;
@@ -338,6 +356,7 @@ impl Editor {
                     continue;
                 }
             }
+            let states = self.moves();
             let r = if held {
                 Err(TOUCHED.into())
             } else { self.unrecorded(|s| {
@@ -352,6 +371,10 @@ impl Editor {
                     s.give_back_formulas(l)
                 })
             }) };
+            // It took a state of its own, besides the one of here.
+            if matches!(c.what, What::Move(_)) && self.moves() - states > 1 {
+                work += (READ_AGAIN - 1) * its;
+            }
             match r {
                 Ok(()) => o.done += 1,
                 Err(e) => {

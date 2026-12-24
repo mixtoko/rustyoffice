@@ -285,10 +285,132 @@ fn never_saved_if_it_cannot_be_read() {
     let t = Arc::make_mut(l.changes.as_mut().unwrap());
     let What::Cell { at, .. } = &mut Arc::make_mut(&mut t.list[0]).what else { panic!() };
     at.sheet = Line::at(9);
-    
-    assert_eq!(e.bytes(&l).unwrap_err(), part::UNREADABLE);
+    // Not even with a password, that does not let anybody accept them.
+    for key in [None, Some("a key".into())] {
+        Arc::make_mut(l.changes.as_mut().unwrap()).key = key;
+        assert_eq!(e.bytes(&l).unwrap_err(), part::UNREADABLE);
+        assert_eq!(e.fork().unwrap().bytes(&l).unwrap_err(), part::UNREADABLE);
+        // But there is always a way.
+        let (b, (), without) = e.bytes_or_without(&l, |_| ()).unwrap();
+        let read = open(&b).0;
+        assert!(without && l.changes.is_some() && read.changes.is_none() && read.warnings.is_empty(), "{:?}", read.warnings);
+        assert_eq!(seen_with(&read, true), seen_with(&l, true));
+        let was = l.changes.clone();
+        e.drop_changes(&mut l).unwrap();
+        assert!(l.changes.is_none());
+        e.bytes(&l).unwrap();
+        e.undo(&mut l, false);
+        // Whether they are recorded is not one of the things that are undone.
+        assert_eq!(format!("{:?}", l.changes.as_ref().unwrap().list), format!("{:?}", was.unwrap().list));
+    }
     l.changes = good;
-    e.bytes(&l).unwrap();
+    assert!(!e.bytes_or_without(&l, |_| ()).unwrap().2);
+}
+/// Each kind of cell there may be in a file is deleted, written over, moved and taken with its row; it can
+/// always be saved, in the two formats, and it comes back as it was.
+#[test]
+fn odd_cells_are_recorded_and_saved() {
+    use super::tests::{ODD_ERRORS, ODD_TEXTS};
+    let mut cells: Vec<String> = ODD_ERRORS.map(|x| format!("t=\"e\"><v>{x}</v>")).into();
+    cells.extend((0..ODD_TEXTS.len()).map(|k| format!("t=\"s\"><v>{k}</v>")));
+    cells.extend(ODD_TEXTS.map(|t| format!("t=\"inlineStr\"><is>{t}</is>")));
+    cells.extend(["t=\"b\"><v>0</v>", "t=\"e\"><v></v>", "t=\"n\"><v>1e300</v>", "t=\"d\"><v>2026-05-04</v>", "t=\"str\"><v></v>", "t=\"e\"><f>1+1</f><v>#BUSY!</v>", "><f t=\"array\" ref=\"A{r}:B{r}\">C1:D1</f><v>0</v>"].map(String::from));
+    for name in ["Uno", "a&#13;b", "a&#10;b&#9;c", "a&#13;&#10;b", " x ", "_x000D_", "'", "&#xFFFD;"] {
+        let mut q = Package::from_bytes(crate::blank::template("Uno").write().unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+        q.set("xl/workbook.xml", s.replace("name=\"Uno\"", &format!("name=\"{name}\"")).into_bytes());
+        let part = crate::reader::parts(&mut q, "xl/workbook.xml").unwrap()[0].clone();
+        let rows: String = cells.iter().enumerate().map(|(k, x)| format!("<row r=\"{0}\"><c r=\"A{0}\" {1}</c></row>", 3 * k + 1, x.replace("{r}", &(3 * k + 1).to_string()))).collect();
+        q.set(&part, format!("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>{rows}</sheetData></worksheet>").into_bytes());
+        q.set("xl/sharedStrings.xml", format!("<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{}</sst>", ODD_TEXTS.map(|t| format!("<si>{t}</si>")).concat()).into_bytes());
+        ooxml::parts::add_relationship(&mut q, "xl/workbook.xml", "xl/sharedStrings.xml", "sharedStrings").unwrap();
+        let b = q.write().unwrap();
+        for way in 0..4 {
+            let (mut l, mut e) = open(&b);
+            if way == 0 {
+                assert_eq!(l.visible(&l.sheets[0], 3 * 16, 0), "#PYTHON!");
+            }
+            let first = seen_with(&l, false);
+            e.record_changes(&mut l, true).unwrap();
+            for k in (0..cells.len() as u32).rev() {
+                let r = Range { f0: 3 * k, c0: 0, f1: 3 * k, c1: 1 };
+                match way {
+                    0 => e.delete(&mut l, 0, r).unwrap(),
+                    // An array is not written over by parts, nor goes with a row.
+                    1 | 2 if k as usize == cells.len() - 1 => {}
+                    1 => e.write(&mut l, 0, vec![(3 * k, 0, "otra cosa".into())]).unwrap(),
+                    2 => e.insert(&mut l, 0, Axis2::Rows, 3 * k, -1).unwrap(),
+                    _ => {
+                        // Over what there is, and what comes is odd as well.
+                        let clip = Editor::copy(&l, 0, r, String::new(), true);
+                        e.paste(&mut l, 0, Range::single(3 * k + 1, 0), &clip, false).unwrap();
+                    }
+                }
+            }
+            let n = all(&l).len();
+            assert!(n >= cells.len() - 4, "{name} {way}: {n}");
+            let x = e.bytes(&l).unwrap_or_else(|x| panic!("{name} {way}: {x}"));
+            for (ods, b) in [(false, x.clone()), (true, through_ods(&x, true)), (true, through_ods(&x, false))] {
+                let (mut l, mut e) = open(&b);
+                assert_eq!(all(&l).len(), n, "{name} {way} {ods}: {:?}", l.warnings);
+                assert_eq!(e.decide_all(&mut l, false).unwrap().left, 0);
+                // Going through the other format changes some of them, whatever is recorded.
+                if !ods {
+                    super::tests::same(&first.replace("Error(7)", "Error(2)"), &seen_with(&l, false), &format!("{name} {way}"));
+                }
+                e.bytes(&l).unwrap();
+            }
+        }
+    }
+}
+/// Those that cannot be read, or that go no further, are always told.
+#[test]
+fn what_is_left_is_told() {
+    let (mut l, mut e) = book();
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "x".into())]).unwrap();
+    let b = e.bytes(&l).unwrap();
+    assert_eq!(crate::for_ods_and(&b).unwrap().1, Vec::<String>::new());
+    let (mut q, s) = item(&b);
+    q.set("customXml/item1.xml", s.replace("k=\"cell\"", "k=\"other\"").into_bytes());
+    let broken = q.write().unwrap();
+    assert_eq!(open(&broken).0.warnings, [part::BROKEN]);
+    // On its way to OpenDocument it is not in the file any more.
+    assert_eq!(crate::for_ods_and(&broken).unwrap().1, [part::BROKEN]);
+    // The part of an OpenDocument file, with nothing of the standard next to it.
+    let (mut l, mut e) = book();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    q.set(part::FROM_ODS, b"<track/>".to_vec());
+    l = open(&q.write().unwrap()).0;
+    assert!(l.changes.is_none());
+    assert_eq!(l.warnings, [part::BROKEN]);
+}
+/// A formula in a cell that an array fills is not read, and it is told.
+#[test]
+fn formulas_over_an_array() {
+    let sheet = |b1: &str| {
+        let mut q = Package::from_bytes(crate::blank::template("Uno").write().unwrap()).unwrap();
+        let part = crate::reader::parts(&mut q, "xl/workbook.xml").unwrap()[0].clone();
+        q.set(&part, format!("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:B1\">C1:D1</f><v>0</v></c><c r=\"B1\">{b1}<v>0</v></c></row></sheetData></worksheet>").into_bytes());
+        open(&q.write().unwrap()).0.sheets[0].warnings.clone()
+    };
+    assert_eq!(sheet(""), Vec::<String>::new());
+    let told = sheet("<f>1+1</f>");
+    assert!(told.len() == 1 && told[0].contains("matricial"), "{told:?}");
+}
+/// Cells and moves in turns: each group of cells goes over all the others.
+#[test]
+fn cells_and_moves_in_turns() {
+    let n = 20_000;
+    let one = |k: usize| if k % 2 == 1 { format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"cell\" at=\"0.{k}.9\" y=\"n\"><v>1</v></c>") } else { format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"move\" from=\"0;{k}+1;20+1;\" to=\"0;{k}+1;22+1;\"/>") };
+    let (mut l, mut e) = read(&(1..=n).map(one).collect::<String>()).unwrap();
+    crate::in_place::UNCHECKED.set(true);
+    let time = testdir::CpuTimer::start();
+    let r = e.decide_all(&mut l, false).unwrap();
+    println!("{:?} {r:?}", time.elapsed());
+    assert!(r.done > 100 && r.done + r.left == n && r.why.as_ref().is_some_and(|w| w.contains("demasiados")), "{r:?}");
+    assert!(time.elapsed().as_secs() < 15, "{:?}", time.elapsed());
+    crate::in_place::UNCHECKED.set(false);
 }
 /// What is typed again after undoing it, once nothing is recorded any more, still says who did it.
 #[test]

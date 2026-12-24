@@ -1192,7 +1192,7 @@ impl Editor {
         // Merged cells that were there would hide what arrives.
         let merges = !brings.is_empty() || l.sheets[i].merged.iter().any(|m| crate::areas::inside(*m, dest));
         let linked = self.links_change(l, i, dest, !what.links.is_empty());
-        if !used && !linked && !merges && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && l.changes.is_none() {
+        if !used && !linked && !merges && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && (l.changes.is_none() || self.untracked) {
             let photos = self.change_unrecorded(l, all)?;
             self.record_cells(photos, (i, dest));
             return Ok(dest);
@@ -1780,7 +1780,23 @@ impl Editor {
             gathering: false,
             late: Default::default(),
             computing: false,
+            untracked: false,
+            grown: None,
+            // The tracked changes go in the workbook. This is who makes the next one.
+            author: self.author.clone(),
         })
+    }
+    /// The file with all the changes, or without the tracked ones if they could not be read again: then
+    /// it says so, and whoever asks for it has to tell it with [`crate::changes::LEFT_OUT`].
+    pub fn bytes_or_without<T>(&mut self, l: &Workbook, then: impl Fn(&[u8]) -> T) -> R<(Vec<u8>, T, bool)> {
+        match self.bytes_and(l, &then) {
+            Err(e) if e == crate::changes::UNREADABLE => {
+                let mut l = l.clone();
+                l.changes = None;
+                self.bytes_and(&l, then).map(|(b, t)| (b, t, true))
+            }
+            r => r.map(|(b, t)| (b, t, false)),
+        }
     }
     /// The file with all the changes, already checked.
     pub fn bytes(&mut self, l: &Workbook) -> R<Vec<u8>> {

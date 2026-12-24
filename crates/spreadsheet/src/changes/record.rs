@@ -80,6 +80,17 @@ impl Editor {
         self.unsaved();
         Ok(())
     }
+    /// The workbook goes on without those there are, whatever protects them: for the ones that could not
+    /// be saved. It can be undone.
+    pub fn drop_changes(&mut self, l: &mut Workbook) -> R<()> {
+        if l.changes.is_none() {
+            return Ok(());
+        }
+        self.whole(l, (l.active, Range::single(0, 0)), |_, l| {
+            l.changes = None;
+            Ok(())
+        })
+    }
     /// What cannot be done while changes are recorded.
     pub(crate) fn not_recording(&self, l: &Workbook) -> R<()> {
         if self.tracks(l) { Err(NOT_NOW.into()) } else { Ok(()) }

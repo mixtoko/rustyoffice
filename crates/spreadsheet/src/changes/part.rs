@@ -24,7 +24,14 @@ pub(crate) const STANDARD: &str = "customXml/rustyoffice-changes.xml";
 pub(crate) const FOREIGN: &str = "los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa";
 pub(super) const UNSURE: &str = "el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después";
 pub(crate) const BROKEN: &str = "los cambios registrados no se han podido leer";
-pub(crate) const UNREADABLE: &str = "el registro de cambios no se podría volver a leer, y no se ha guardado nada: acepta todos los cambios registrados y guarda otra vez";
+/// Why nothing was saved: see [`Editor::bytes_or_without`] and [`Editor::drop_changes`].
+pub const UNREADABLE: &str = "el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él";
+/// What is said of a file that had to go without them.
+pub const LEFT_OUT: &str = "el registro de cambios no se podría volver a leer: el archivo va sin él";
+/// What reading a file says of them.
+pub(crate) fn is_notice(w: &str) -> bool {
+    [FOREIGN, UNSURE, BROKEN].contains(&w)
+}
 
 fn text(o: &mut String, name: &str, t: &str) {
     let _ = write!(o, "<{name}>{}</{name}>", escape(&ooxml::escape_x(t)).replace('\r', "&#13;"));
@@ -78,7 +85,7 @@ fn was(w: &Was, texts: &crate::SharedStrings, plain: bool) -> (String, String) {
             None => value('t', t.clone()),
         },
         Value::Log(b) => value('b', (*b as u8).to_string()),
-        Value::Error(e) => value('e', e.to_string()),
+        Value::Error(e) => value('e', crate::error_name(*e as usize).unwrap_or("#VALUE!").into()),
     }
     if w.style != 0 {
         let _ = write!(a, " s=\"{}\"", w.style);
@@ -352,7 +359,9 @@ impl Track {
                 _ => return None,
             }
         }
-        if !names.iter().eq(l.sheets.iter().map(|h| &h.name)) {
+        // Line breaks and tabs are not the same once read again, nor in an attribute as in a text.
+        let seen = |n: &String| n.chars().filter(|c| !c.is_whitespace() && !c.is_control()).collect::<String>();
+        if !names.iter().map(seen).eq(l.sheets.iter().map(|h| seen(&h.name))) {
             return None;
         }
         (t.authors, t.ghosts, t.looks, t.merged, t.kept) = (Arc::new(authors), Arc::new(ghosts), Arc::new(looks), Arc::new(merged), Arc::new(kept));
@@ -488,9 +497,11 @@ fn inside(r: &mut Reader, texts: &mut usize, mut letters: Option<Letters>, mut f
                 if let (b"si", Some((l, fonts, runs))) = (&name[..], &mut letters) {
                     let (t, v) = crate::reader::read_si(r, &l.styles, fonts).ok()?;
                     *texts += t.len();
-                    if *texts > 4 * MAX_TEXTS || v.is_empty() || runs.replace(v).is_some() {
+                    if *texts > 4 * MAX_TEXTS || runs.is_some() {
                         return None;
                     }
+                    // Without any it is a text like the others: those with nothing in them are not written.
+                    **runs = Some(v).filter(|v| !v.is_empty());
                     f(b"v", t)?;
                     continue;
                 }
@@ -568,9 +579,9 @@ fn to_was(r: &Reader) -> Option<Was> {
     };
     Some(Was { value, shared: None, formula: None, array, style: r.attr_num("s").unwrap_or(0) })
 }
-/// Those of dynamic arrays are only results: a file cannot have them without the formula.
+/// The one of an array that does not fit is only a result: a file cannot have it without the formula.
 fn settle(w: &mut Was) {
-    if w.formula.is_none() && matches!(w.value, Value::Error(e) if e > 6) {
+    if w.formula.is_none() && matches!(w.value, Value::Error(crate::eval::SPILL)) {
         w.value = Value::Error(2);
     }
 }
@@ -580,7 +591,7 @@ fn fill(w: &mut Was, name: &[u8], t: String) -> Option<()> {
         (b"v", Value::Num(n)) => *n = t.parse().ok()?,
         (b"v", Value::Txt(x)) => *x = t,
         (b"v", Value::Log(b)) => *b = t == "1",
-        (b"v", Value::Error(e)) => *e = t.parse().ok().filter(|e| (*e as usize) < crate::ERRORS.len())?,
+        (b"v", Value::Error(e)) => *e = t.parse().ok().filter(|e| (*e as usize) < crate::ERRORS.len()).unwrap_or_else(|| crate::error_code(&t)),
         _ => return None,
     }
     Some(())
@@ -646,6 +657,9 @@ pub(crate) fn load(q: &mut Package, l: &mut Workbook) {
             t.formulas_of(l, false);
             l.changes = Some(Arc::new(t));
             return;
+        }
+        if !q.exists(STANDARD) {
+            l.warnings.push(BROKEN.into());
         }
     }
     if q.exists(STANDARD) {

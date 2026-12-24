@@ -154,6 +154,26 @@ impl Editor {
         LATER.set(LATER.get() + 1);
         Ok(())
     }
+    /// Before many changes, each of which looks at what is around the rows of the parts: they have
+    /// nothing else until they are written again.
+    pub(crate) fn rows_later(&mut self, l: &Workbook) -> R<()> {
+        #[cfg(test)]
+        if AT_ONCE.get() {
+            return Ok(());
+        }
+        if self.is_fresh() || !self.each_its_part(l) {
+            return Ok(());
+        }
+        self.dump_around(l)?;
+        for (j, h) in l.sheets.iter().enumerate() {
+            if self.k[j].moved.is_none() && self.lift(h, j)? {
+                if let Some(m) = &mut self.k[j].moved {
+                    m.count = h.rows.len();
+                }
+            }
+        }
+        Ok(())
+    }
     /// All the sheets are known, and each one has its own part.
     fn each_its_part(&self, l: &Workbook) -> bool {
         let count = self.parts.len();

@@ -1220,4 +1220,6 @@ hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no s
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises.
 Ese cambio ya no está	Cette modification n’existe plus
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Le mot de passe d'une section protégée n'est pas compris : elle reste protégée sans lui.
-el registro de cambios no se podría volver a leer, y no se ha guardado nada: acepta todos los cambios registrados y guarda otra vez	le registre des modifications ne pourrait pas être relu, et rien n’a été enregistré : acceptez toutes les modifications suivies et enregistrez de nouveau
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	le registre des modifications ne pourrait pas être relu, et rien n’a été enregistré : vous pouvez enregistrer le classeur sans lui
+el registro de cambios no se podría volver a leer: el archivo va sin él	le registre des modifications ne pourrait pas être relu : le fichier ne le contient pas
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	il y a des formules écrites sur les cellules d'une formule matricielle : elles n'ont pas été lues

@@ -177,7 +177,8 @@ impl Editor {
             self.not_recording(l)?;
         }
         self.moving = true;
-        let r = if used || l.changes.is_some() {
+        // Rejecting changes has its own state to go back to, and says to them what moves.
+        let r = if used || l.changes.is_some() && !self.untracked {
             self.whole(l, (i, focus), |s, l| {
                 s.track_op(l, i, op)?;
                 s.change_unrecorded(l, all)?;
