@@ -16,6 +16,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: after emptying the last row or the last column there is room to insert others, without saving and opening the file.
 - RustyCalc: in ODS, `SUM(Jan:Feb!A1)` is no longer turned into `SUM('Jan:Feb'!A1:A1)`, the widest columns do not shrink, what a merged cell
   covers does not take its alignment, and a table whose name is also that of a cell is kept.
+- **RustyImpress: cutting all the slides and pasting them back** pasted a picture of them in the slide that was left, if they had more than one layout.
+- RustyDraw and RustyImpress: in ODP and ODG, a stretched text stays so when its shape loses its background.
+- RustyDraw and RustyImpress: a dimension line is not converted to a curve, which was saved without its length; and the shadow just given to a line that
+  has a color for its inside is seen at once, and not only when the file is opened again.
+- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text.
+- RustyCalc: after deleting the titles of a filtered list, the first row that is left takes their place and is seen, also if the filter hid it: it stayed
+  hidden with the buttons on it, and `SUBTOTAL` counted it.
+- **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
+- Charts: labels written by hand or taken from cells showed the value of the point.
+- Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
   shapes as far as they say.
 - RustyDraw and RustyImpress: in a table made with LibreOffice, the rows of a merged cell share its height, and turned text is placed, as there.
@@ -53,6 +63,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
+  data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
+  lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down
+  bars are only understood by RustyOffice in ODF files, and steps and means only by RustyOffice in Office ones.
+- **Charts: categories in two or more columns** (a year and its months) are drawn in levels, each group under its own.
 - **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
   typed first replaced what was there.
 - **RustyImpress: in an ODP with only its title slide, Ctrl+M adds a slide with title and contents**, as in a new presentation, instead of another title.
@@ -69,6 +84,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
 
 ### Faster
+- **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
+  immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
 
 ### Smaller
@@ -99,7 +116,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   date (Edit > Track changes, Ctrl+Shift+C). They are seen with a frame of the colour of their author and, under the mouse, who, when and what
   there was before.
 - **A side panel lists them**, filtered by author, kind and date, to accept or reject one, several or all, and each one can have a comment.
-  Rejecting a deletion brings back the cells with their formats, sizes and formulas.
+  Rejecting a deletion brings back the cells with their formats, sizes and formulas. What could not come back as it was, such as the last column
+  of a table or one that a formula names, is not deleted while changes are recorded, and it says so.
 - **ODS: the tracked changes of LibreOffice are read and written**, so they go from one program to the other. In XLSX only RustyCalc sees
   them, and saving says so: other programs open the cells as they are now.
 
@@ -139,11 +157,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
 - RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
 - **With the changes tracked, what AutoCorrect changed left the cursor a letter back**, and the next word went before the space: «delta» and
-  then «new words» gave «Deltanewwords ».
+  then «new words» gave «Deltanewwords ». It also looked at what is struck out, so typing over the first word of a paragraph left a letter of it.
 - Saving in ODT or RTF says which tracked changes these formats have no place for, and cells are not merged across a column with its insertion or
   deletion to be decided.
 
 ### RustyWriter
+- **After typing a web address and Enter, the next paragraph was blue and underlined, as a link.** And what was typed right after inserting a link
+  lost the size or the bold there was before it.
 - **The indexes of an ODT keep their name, their protection and what their entries are made of**, and those of the user, of objects and of tables
   without a caption stay as they are, with the entries marked for them, which go to a DOCX as `TC` fields.
 - A table of contents lists the `TC` entries it asks for, and only the headings it asks for. The letters that head each part of an alphabetical

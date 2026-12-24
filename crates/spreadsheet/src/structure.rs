@@ -1370,6 +1370,7 @@ impl Editor {
         if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
+        self.can_come_back(l, i, &Op::Gone(gone.clone()))?;
         self.whole(l, (i, focus), |s, l| {
             let g = s.take_graph(l);
             let mut start: Vec<Pos> = s.fold_arrays(l, i, &cut);
@@ -1389,6 +1390,7 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            s.show_new_titles(l, i, &h, &op);
             Ok(())
         })
     }
@@ -1449,6 +1451,7 @@ impl Editor {
         if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
+        self.can_come_back(l, i, &op)?;
         let focus = if rows { Range { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: en, f1: MAX_ROWS - 1, c1: en + k - 1 } };
         self.whole(l, (i, focus), |s, l| {
             // What changes its result: whoever used what was removed and whoever looks at positions.
@@ -1480,12 +1483,25 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            s.show_new_titles(l, i, &h, &op);
             // Without its titles the list of a filter begins in another row.
             if rows && n < 0 && h.has_filtered(0, MAX_ROWS - 1) {
                 s.count_shown(l);
             }
             Ok(())
         })
+    }
+    /// The first row that is left of a filtered list takes the place of the titles that `op` deleted
+    /// from `before`. It has the buttons, and nobody would show it again if it stayed hidden.
+    fn show_new_titles(&mut self, l: &mut Workbook, i: usize, before: &crate::Sheet, op: &Op) {
+        for r in before.filtering() {
+            if move_range(Range { f1: r.f0, ..r }, op).is_some() {
+                continue;
+            }
+            if let Some(f) = move_range(r, op).map(|r| r.f0).filter(|f| l.sheets[i].height.size(*f) == 0.) {
+                self.shown_or_hidden(l, i, (f, f), &|_| true);
+            }
+        }
     }
     /// Inserts one row before each row of `pos` (sorted) in a single pass over the book:
     /// the same result as one insertion per position, from the bottom up. For callers that
@@ -1672,10 +1688,11 @@ impl Editor {
         if l.sheets.iter().any(|h| !h.pivots.is_empty()) {
             return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
         }
+        let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
+        self.can_come_back(l, i, gone)?;
         self.whole(l, (i.saturating_sub(1), Range::single(0, 0)), |s, l| {
             s.track_sheet_gone(l, i)?;
             let name = l.sheets[i].name.clone();
-            let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
             // Formulas that used the sheet: they will give #¡REF!.
             let lost = |t: &str| fix(t, false, &name, gone).is_some();
             let names = names_that(l, &lost);

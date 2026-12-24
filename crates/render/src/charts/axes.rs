@@ -119,9 +119,12 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     }
     let horizontal = g.groups.iter().any(|q| q.kind == Kind::Bars { horizontal: true });
     let xy = g.groups.iter().all(|q| q.kind.is_xy());
-    // From edge to edge.
-    let edge = g.from_the_axis();
     let n = g.groups.iter().map(num_cats).max().unwrap_or(0).max(1);
+    let formats = [&g.y, &g.y2].map(|a| a.format.as_deref());
+    let table = if horizontal || xy { None } else { under::Table::new(d, g, n, formats, &a) };
+    // From edge to edge. The columns of a table have each point in their middle.
+    let edge = g.from_the_axis() && table.is_none();
+    let levels = if xy { vec![] } else { under::levels(g, n) };
     let data: Vec<_> = g.groups.iter().map(|q| stack_up(q, n)).collect();
     let second = g.groups.iter().any(|q| q.secondary);
     let axis = |k: usize| if k == 1 { &g.y2 } else { &g.y };
@@ -196,6 +199,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     };
     let (xe, ye) = (end(&g.x, g.y.reversed), end(&g.y, g.x.reversed));
     let y2e = !ye;
+    let by = |a: &Axis| a.units.as_ref().map_or(1., |u| u.by);
     let shown = |a: &Axis| !a.hidden && a.ticks != Ticks::None;
     // How far up the line of the categories goes and how far along that of the values, from 0 to 1,
     // if they are not at an edge. Their texts go with them, unless they are sent elsewhere.
@@ -229,18 +233,39 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         title(d, &g.y2, !horizontal, y2e);
     }
 
+    // What the numbers are divided by, in small letters at the end of its axis.
+    for (x, vertical, end) in [(&g.x, false, xe), (&g.y, !horizontal, ye), (&g.y2, !horizontal, y2e)].into_iter().filter(|x| (x.0 != &g.x || xy) && (second || !std::ptr::eq(x.0, &g.y2))) {
+        let Some(s) = x.units.as_ref().filter(|u| u.shown && !x.hidden).map(|u| u.label().replace('\n', " ")) else { continue };
+        let ink = d.ink(&Font::default(), &g.font, 1., false);
+        let s = d.crop(&s, &ink, if vertical { a.h } else { a.w });
+        let (room, half) = (ink.t * 1.5, d.width(&s, &ink) / 2.);
+        if vertical {
+            d.vertical(&s, if end { a.x + a.w - ink.t * 0.2 } else { a.x + ink.t }, a.y + half + ink.t * 0.3, &ink);
+            a.w -= room;
+            a.x += if end { 0. } else { room };
+        } else {
+            d.text(&s, a.x + a.w - half - ink.t * 0.3, if end { a.y + ink.t } else { a.y + a.h - ink.t * 0.2 }, &ink, 0.5);
+            a.h -= room;
+            a.y += if end { room } else { 0. };
+        }
+    }
+
     // Room for the texts at each side: before and after, along each direction.
-    let texts_of = |k: usize, s: &Scale| if (k == 0 || second) && shown(axis(k)) { s.texts(axis(k).format.as_deref(), pct[k]) } else { vec![] };
+    let texts_of = |k: usize, s: &Scale| if (k == 0 || second) && shown(axis(k)) { s.texts(axis(k).format.as_deref(), pct[k], by(axis(k))) } else { vec![] };
     let mut texts = [0, 1].map(|k| texts_of(k, &scales[k]));
     let wide = |d: &mut D, v: &[String], ink: &Ink| if v.is_empty() { 0. } else { v.iter().take(200).map(|s| d.width(s, ink)).fold(0., f32::max) + ink.t * 0.6 };
     let mut room = [t * 0.5, t * 0.5, t * 0.5, t * 0.5]; // left, right, top, bottom
-    let mut cat_room = 0.;
+    // The groups of the categories go after their names: how much each level takes, and where the first starts.
+    let level = ix.t * 1.5;
+    let deeper = if shown(&g.x) || table.is_some() { level * levels.len() as f32 } else { 0. };
+    let mut names_deep = 0.;
     // Degrees the texts under the plot area turn, and how long they may be.
     let (mut x_turn, mut x_long) = (0f32, 0f32);
     let tallest = a.h * 0.5;
     if horizontal {
         if shown(&g.x) {
-            cat_room = wide(d, &cats, &ix).min(a.w * 0.35 + ix.t * 0.6);
+            names_deep = wide(d, &cats, &ix).min(a.w * 0.35 + ix.t * 0.6);
+            let cat_room = (names_deep + deeper).min(a.w * 0.6);
             let k = inside(&g.x, x_line(&scales[0])).map_or(0., |k| if g.y.reversed { 1. - k } else { k });
             room[xe as usize] = (cat_room - k * (a.w - cat_room)).max(room[xe as usize]);
         }
@@ -259,8 +284,12 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 room[e as usize] = (wide - at * (a.w - wide)).max(room[e as usize]);
             }
         }
-        if shown(&g.x) {
-            let names = across.as_ref().map(|x| x.texts(g.x.format.as_deref(), false));
+        if let Some(t) = &table {
+            // The names of the categories are its header.
+            (names_deep, room[0]) = (level, room[0].max(t.names_wide));
+            room[3] = room[3].max(level + deeper + t.height() + ix.t * 0.3);
+        } else if shown(&g.x) {
+            let names = across.as_ref().map(|x| x.texts(g.x.format.as_deref(), false, by(&g.x)));
             let names = names.as_ref().unwrap_or(&cats);
             let long = names.iter().take(500).map(|s| d.width(s, &ix)).fold(0., f32::max);
             let band = (a.w - room[0] - room[1]) / names.len().max(1) as f32;
@@ -269,7 +298,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             x_turn = g.x.turn.unwrap_or(if lean { 45. } else { 0. });
             let (sn, cs) = x_turn.to_radians().sin_cos();
             x_long = if x_turn == 0. { long } else { long.min(((tallest - ix.t) / sn.abs().max(0.01)).max(0.)) };
-            let deep = depth(x_long, ix.t, x_turn);
+            names_deep = depth(x_long, ix.t, x_turn);
+            let deep = names_deep + deeper;
             let k = inside(&g.x, x_line(&scales[0])).map_or(0., |k| if g.y.reversed { 1. - k } else { k });
             let edge = &mut room[if xe { 2 } else { 3 }];
             *edge = (deep - k * (a.h - deep)).max(*edge);
@@ -372,7 +402,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         if g.x.minor_grid {
             x.minor().iter().for_each(|v| rule(d, x.at(*v), false, mix(0xFFFFFF, GRID_COLOR, 0.45)));
         }
-        let texts = x.texts(g.x.format.as_deref(), false);
+        let texts = x.texts(g.x.format.as_deref(), false, by(&g.x));
         for (v, s) in x.marks().iter().zip(texts) {
             if g.x.grid {
                 rule(d, x.at(*v), false, g.x.grid_color.unwrap_or(GRID_COLOR));
@@ -386,12 +416,20 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             let every = (n / MAX_MARKS).max(1);
             (0..=n).step_by(every).for_each(|i| rule(d, i as f32 / n as f32, false, g.x.grid_color.unwrap_or(GRID_COLOR)));
         }
-        if !shown(&g.x) {
+        if let Some(own) = &table {
+            let head = r.y + r.h;
+            let brk = ((ix.t * 2. / band).ceil() as usize).max(1);
+            for i in (0..n).step_by(brk) {
+                let s = d.crop(&cats[i], &ix, band * brk as f32 * 0.96);
+                d.text(&s, r.x + center(i), head + ix.t * 1.1, &ix, 0.5);
+            }
+            own.draw(d, g, (r.x, band, n), (head, head + level, head + level + deeper), &center);
+        } else if !shown(&g.x) {
         } else if horizontal {
             let t = ix.t;
             let brk = ((t * 1.1 / band).ceil() as usize).max(1);
             for i in (0..n).step_by(brk) {
-                let s = d.crop(&cats[i], &ix, cat_room - t * 0.4);
+                let s = d.crop(&cats[i], &ix, names_deep - t * 0.4);
                 let q = p.at(center(i), 0.);
                 d.text(&s, edge_x + if xe { t * 0.4 } else { -t * 0.4 }, q.1 + t * 0.35, &ix, !xe as u8 as f32);
             }
@@ -403,6 +441,46 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             for i in (0..n).step_by(brk) {
                 let s = d.crop(&cats[i], &ix, if x_turn == 0. { band * brk as f32 * 0.98 } else { x_long + 0.1 });
                 d.beside(&s, r.x + center(i), edge_y, &ix, x_turn, xe);
+            }
+        }
+    }
+
+    // The groups of the categories, with a line between each two.
+    if deeper > 0. {
+        let ends = |a: usize, b: usize| {
+            let half = if edge { along / (n - 1).max(1) as f32 } else { band } / 2.;
+            let (p, q) = (center(a), center(b));
+            ((p.min(q) - half).max(0.), (p.max(q) + half).min(along))
+        };
+        // From the plot area outwards.
+        let out = if xe && table.is_none() { -1. } else { 1. };
+        let sides = if horizontal { (edge_x, -out) } else { (if table.is_some() { r.y + r.h } else { edge_y }, out) };
+        for (k, spans) in levels.iter().enumerate() {
+            let from = names_deep + level * k as f32;
+            let mut last: Option<f32> = None;
+            for (a, b, name) in spans {
+                let (c0, c1) = ends(*a, *b);
+                // Too many to be told apart.
+                if last.is_some_and(|l| (c1 - l).abs() < 3.) {
+                    continue;
+                }
+                last = Some(c1);
+                let mid = sides.0 + sides.1 * (from + level * 0.5);
+                let far = sides.0 + sides.1 * (from + level);
+                for c in [c0, c1] {
+                    if horizontal {
+                        d.line(sides.0, r.y + r.h - c, far, r.y + r.h - c, 1., LINE_COLOR);
+                    } else {
+                        d.line(r.x + c, sides.0, r.x + c, far, 1., LINE_COLOR);
+                    }
+                }
+                let name = d.crop(name, &ix, c1 - c0 - ix.t * 0.3);
+                let c = (c0 + c1) / 2.;
+                if horizontal {
+                    d.vertical(&name, mid + ix.t * 0.35, r.y + r.h - c, &ix);
+                } else {
+                    d.text(&name, r.x + c, mid + ix.t * 0.35, &ix, 0.5);
+                }
             }
         }
     }
@@ -442,6 +520,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         let base = up_to(s_axis.base());
         if q.kind == Kind::Stock {
             stock(d, q, &p, band, &center, &up_to);
+        } else if across.is_none() && (q.drops || q.spans || q.candles) {
+            joined(d, q, &data[gi], &p, (band, base), &center, &up_to);
         }
         for (on, s) in q.series.iter().enumerate() {
             let c = color_of(g, s, first + on);
@@ -553,7 +633,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             }
             if s.labels.any() || !s.point_labels.is_empty() {
                 let format = Some(axis(side).format.as_deref().filter(|_| !pct[side]).unwrap_or("General"));
-                let writer = Writer::new(s, format);
+                let writer = Writer { by: if pct[side] { 1. } else { by(axis(side)) }, ..Writer::new(s, format) };
                 let inks = Inks::new(d, s, &g.font);
                 let stacked = q.grouping != Grouping::No && q.kind.stacks();
                 let mut last = [f32::MIN; 4];
@@ -579,10 +659,11 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                     let pos = l.pos.unwrap_or(usual);
                     let ink = inks.of(i);
                     let t = ink.t;
-                    let w = d.width(&text, ink);
+                    let (w, high) = d.size(&text, ink);
+                    let more = (high - t) / 2.;
                     let sign = if v1 < v0 { -1. } else { 1. };
                     // Centre of the label.
-                    let half = if horizontal { w / 2. } else { t * 0.4 };
+                    let half = if horizontal { w / 2. } else { t * 0.4 + more };
                     let gap = t * 0.35 + half;
                     let (mut x, mut y) = match pos {
                         LabelPos::Center | LabelPos::Best if bar || q.kind == Kind::Area => p.at(at, (v0 + v1) / 2.),
@@ -592,21 +673,21 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                         _ => p.at(at, v1),
                     };
                     match pos {
-                        LabelPos::Top => y -= t * 0.9,
-                        LabelPos::Bottom => y += t * 0.9,
+                        LabelPos::Top => y -= t * 0.9 + more,
+                        LabelPos::Bottom => y += t * 0.9 + more,
                         LabelPos::Left => x -= w / 2. + t * 0.6,
                         LabelPos::Right => x += w / 2. + t * 0.6,
                         _ => {}
                     }
                     let inside = matches!(pos, LabelPos::Center | LabelPos::InsideEnd | LabelPos::InsideBase | LabelPos::Best) && (bar || matches!(q.kind, Kind::Area | Kind::Bubbles));
                     // One on top of another would not be read.
-                    let b = [x - w / 2., y - t * 0.5, x + w / 2., y + t * 0.5];
+                    let b = [x - w / 2., y - high * 0.5, x + w / 2., y + high * 0.5];
                     if b[0] < last[2] && b[2] > last[0] && b[1] < last[3] && b[3] > last[1] {
                         continue;
                     }
                     last = b;
                     d.labels -= 1;
-                    labels.push((text, x, y + t * 0.35, w, if inside { inks.inside(i, own_color(i)) } else { ink.clone() }));
+                    labels.push((text, x, y, w, if inside { inks.inside(i, own_color(i)) } else { ink.clone() }));
                 }
             }
             if !s.trends.is_empty() {
@@ -650,7 +731,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         }
     }
     for (s, x, y, _, ink) in labels {
-        d.text(&s, x, y, &ink, 0.5);
+        d.block(&s, x, y, &ink, 0.5);
     }
 }
 
@@ -670,7 +751,8 @@ fn line(d: &mut D, g: &Chart, q: &Group, (s, nth): (&Series, usize), v: &[Option
     };
     if s.line {
         // Without anything special, each stretch on its own; two points on the same dot are one.
-        let plain = !s.dashed && !s.smooth;
+        let stepped = q.step != Step::No && matches!(q.kind, Kind::Lines | Kind::Dispersion);
+        let plain = !s.dashed && !s.smooth && !stepped;
         let one_color = s.point_colors.is_empty();
         let gap = g.blanks != Blanks::Span;
         let mut runs: Vec<Vec<(f32, f32)>> = vec![vec![]];
@@ -699,7 +781,7 @@ fn line(d: &mut D, g: &Chart, q: &Group, (s, nth): (&Series, usize), v: &[Option
             ant = Some(p);
         }
         if !plain {
-            let runs = runs.into_iter().filter(|r| r.len() > 1).map(|r| (if s.smooth { curve(&r) } else { r }, false)).collect();
+            let runs = runs.into_iter().filter(|r| r.len() > 1).map(|r| (if stepped { steps(&r, q.step) } else if s.smooth { curve(&r) } else { r }, false)).collect();
             d.path(runs, wide, c, if s.dashed { Dash::Dashed } else { Dash::Solid });
         }
     } else if marked {
@@ -714,6 +796,59 @@ fn line(d: &mut D, g: &Chart, q: &Group, (s, nth): (&Series, usize), v: &[Option
             }
             ant = p;
             d.mark((if lone { &dot } else { s }, nth), marks, i, p, own(i));
+        }
+    }
+}
+
+/// A line that goes from each point to the next by steps.
+fn steps(p: &[(f32, f32)], how: Step) -> Vec<(f32, f32)> {
+    let mut o = Vec::with_capacity(p.len() * 3);
+    o.extend(p.first());
+    for w in p.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        match how {
+            Step::No => {}
+            Step::Start => o.push((b.0, a.1)),
+            Step::End => o.push((a.0, b.1)),
+            Step::CenterX => o.extend([((a.0 + b.0) / 2., a.1), ((a.0 + b.0) / 2., b.1)]),
+            Step::CenterY => o.extend([(a.0, (a.1 + b.1) / 2.), (b.0, (a.1 + b.1) / 2.)]),
+        }
+        o.push(b);
+    }
+    o
+}
+
+/// The lines from the points of a category to the axis and to one another, and the bars from the
+/// first series to the last one.
+fn joined(d: &mut D, q: &Group, data: &[Vec<Option<(f64, f64)>>], p: &Plot, (band, base): (f32, f32), center: &dyn Fn(usize) -> f32, up_to: &dyn Fn(f64) -> f32) {
+    let thin = 1f32.max(d.t * 0.08);
+    let half = (band * 0.2).max(0.5);
+    let bodies = q.candles && data.len() > 1;
+    let mut last = f32::MIN;
+    for i in 0..num_cats(q) {
+        let at = |s: &Vec<Option<(f64, f64)>>| s.get(i).copied().flatten().map(|v| v.1);
+        let (lo, hi) = data.iter().filter_map(at).fold((f64::MAX, f64::MIN), |m, v| (m.0.min(v), m.1.max(v)));
+        let c = center(i);
+        // Thousands of them on the same dots are one.
+        if lo > hi || (c - last).abs() < 0.3 {
+            continue;
+        }
+        last = c;
+        let mut l = |a: f32, b: f32| {
+            let (a, b) = (p.at(c, a), p.at(c, b));
+            d.line(a.0, a.1, b.0, b.1, thin, 0x7F7F7F);
+        };
+        if q.drops {
+            l(base, up_to(hi));
+        }
+        if q.spans && !q.drops {
+            l(up_to(lo), up_to(hi));
+        }
+        if let (true, Some(a), Some(b)) = (bodies, at(&data[0]), at(&data[data.len() - 1])) {
+            let (x, y) = (p.at(c - half, up_to(a)), p.at(c + half, up_to(b)));
+            let (x0, y0, w, h) = (x.0.min(y.0), x.1.min(y.1), (x.0 - y.0).abs(), (x.1 - y.1).abs().max(1.));
+            d.o.push(Command::Rect { x: x0, y: y0, w, h, color: if b >= a { 0xFFFFFF } else { 0x404040 } });
+            d.o.extend(crate::frame(x0, y0, w, h, thin, 0x404040));
         }
     }
 }
@@ -795,6 +930,10 @@ fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plo
             let mut v = points.clone();
             v.light_sort_by(|a, b| a.0.total_cmp(&b.0));
             moving(&v, k as usize)
+        } else if t.kind == TrendKind::Mean {
+            let mean = points.iter().map(|p| p.1).sum::<f64>() / points.len().max(1) as f64;
+            let (a, b) = across.map_or((0.5, n as f64 + 0.5), |a| (a.v0, a.v1));
+            if points.is_empty() { vec![] } else { vec![(a, mean), (b, mean)] }
         } else {
             let Some(f) = Fit::new(t, &points) else { continue };
             if t.equation {
@@ -819,7 +958,7 @@ fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plo
             let r = &p.r;
             let x = (x - w / 2.).clamp(r.x + w / 2., (r.x + r.w - w / 2.).max(r.x + w / 2.));
             let yy = (yy - t * 0.8 - nth as f32 * t * 1.2).min(r.y + r.h - t * 0.4).max(r.y + t);
-            labels.push((text, x, yy, w, ink.clone()));
+            labels.push((text, x, yy - t * 0.35, w, ink.clone()));
         }
     }
 }

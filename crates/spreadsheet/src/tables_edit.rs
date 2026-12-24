@@ -10,7 +10,7 @@ use crate::tables::{self, Total};
 use crate::{areas, Kind, Name, Range, Sheet, Table, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{Child, Elem, Tree};
 use ooxml::xml::Node;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -326,7 +326,7 @@ impl Editor {
         Some(r.and_then(|_| one.map_or(Ok(()), |p| self.fill_column(l, i, p))))
     }
     /// The names typed in headers rename their columns, and the formulas that use them.
-    fn write_headers(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, String)]) -> R<()> {
+    pub(crate) fn write_headers(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, String)]) -> R<()> {
         let focus = crate::edit::bbox(v.iter().map(|x| (x.0, x.1))).unwrap_or(Range::single(0, 0));
         let mut v = v.to_vec();
         self.whole(l, (i, focus), |s, l| {
@@ -363,7 +363,8 @@ impl Editor {
         let id = self.version();
         let r = (|| {
             let mut r = vec![];
-            let renamed = |x: &&(u32, u32, String)| !names.iter().any(|y| (y.0, y.1) == (x.0, x.1));
+            let titles: BTreeSet<(u32, u32)> = names.iter().map(|y| (y.0, y.1)).collect();
+            let renamed = |x: &&(u32, u32, String)| !titles.contains(&(x.0, x.1));
             for (f, c, t) in v.iter().filter(renamed).chain(&names) {
                 let (x, fmt) = self.read(l, i, *f, *c, t)?;
                 let e = fmt.map(|k| self.derive(l, l.sheets[i].style(*f, *c), &crate::Restyle::Format(k.into()))).transpose()?;
@@ -1077,17 +1078,17 @@ fn grow(l: &Workbook, h: &Sheet, v: &[(u32, u32, String)]) -> Option<(Vec<Table>
             c1 += 1;
         }
         if c1 > t.range.c1 && free_for(h, Range { c0: t.range.c1 + 1, c1, ..n.range }, Some(k)) {
-            for c in t.range.c1 + 1..=c1 {
-                let typed = v.iter().find(|x| t.header && (x.0, x.1) == (t.range.f0, c)).map(|x| x.2.trim_start_matches('\'').to_string());
-                let shown = typed.clone().unwrap_or_else(|| if t.header { l.visible(h, t.range.f0, c) } else { String::new() });
-                let mut all = n.columns.clone();
-                all.push(shown);
-                let name = tables::column_names(all, label("Columna")).pop().unwrap_or_default();
+            // All at once: a whole row typed next to the table gives it as many columns as a sheet has.
+            let title: HashMap<u32, &str> = if t.header { v.iter().rev().filter(|x| x.0 == t.range.f0).map(|x| (x.1, x.2.trim_start_matches('\''))).collect() } else { HashMap::new() };
+            let mut all = n.columns.clone();
+            all.extend((t.range.c1 + 1..=c1).map(|c| title.get(&c).map_or_else(|| if t.header { l.visible(h, t.range.f0, c) } else { String::new() }, |x| x.to_string())));
+            let id = n.free_id();
+            for (k, (c, name)) in (t.range.c1 + 1..=c1).zip(tables::column_names(all, label("Columna")).into_iter().skip(t.columns.len())).enumerate() {
                 // What is typed may be read as a number or a date: a header is a text.
-                if typed.is_some() || t.header && h.cell(t.range.f0, c).is_none_or(|x| !matches!(x.kind, Kind::SharedStr | Kind::Inline) || x.formula || l.raw(h, x) != name) {
+                if title.contains_key(&c) || t.header && h.cell(t.range.f0, c).is_none_or(|x| !matches!(x.kind, Kind::SharedStr | Kind::Inline) || x.formula || l.raw(h, x) != name) {
                     names.push((t.range.f0, c, format!("'{name}")));
                 }
-                n.column_ids.push(n.free_id());
+                n.column_ids.push(id.saturating_add(k as u32));
                 n.columns.push(name);
                 n.totals_row.push(Total::None);
                 n.calculated.push(None);

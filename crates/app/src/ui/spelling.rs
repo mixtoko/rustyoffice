@@ -932,6 +932,27 @@ mod tests {
         }
     }
 
+    /// What is struck out is not part of what is being typed: neither its letters nor its place.
+    #[test]
+    fn autocorrect_does_not_look_at_what_is_struck_out() {
+        for (there, letters, then, after, rejected) in [("alpha beta", 5, "new day ", "New day  beta", "alpha beta"), ("alpha", 5, "new day ", "New day ", "alpha"), ("alpha", 1, "o ", "O lpha", "alpha"), ("Uno. dos", 0, "yo. ", "Yo. Uno. dos", "Uno. dos")] {
+            let mut b = bench();
+            typed(&mut b, there);
+            b.app.spell_cmd(Oo::Autocorrect);
+            b.action(Action::Writer(crate::ui::writer::Extra::Track));
+            vw(&mut b).to_start();
+            for _ in 0..letters {
+                b.app.key(Key::Right, Mods { shift: true, ..Default::default() }, None);
+            }
+            typed(&mut b, then);
+            b.action(Action::Writer(crate::ui::writer::Extra::DecideAll(true)));
+            assert_eq!(text(&mut b), after, "{there:?} {then:?}");
+            b.action(Action::Undo);
+            b.action(Action::Writer(crate::ui::writer::Extra::DecideAll(false)));
+            assert_eq!(text(&mut b), rejected, "{there:?} {then:?}");
+        }
+    }
+
     #[test]
     fn f7_panel() {
         let mut b = bench();

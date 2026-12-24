@@ -131,7 +131,8 @@ impl Editor {
         if tracks && how.is_none() && !s.contains(['\t', '\n', '\u{b}', '\u{c}']) {
             let left = runs(f).find(|(a, x)| i > *a && i <= a + x.len && x.id != 0 && x.text && !x.deleted);
             // But not into the result of a field that ends there: it is lost when it is worked out again.
-            let left = left.filter(|_| !matches!(border(p, f, i), Some((_, Cut::After))));
+            // Nor into a link: what follows it is not of it.
+            let left = left.filter(|_| !matches!(border(p, f, i), Some((_, Cut::After))) && !leaves_link(p, f, i));
             if let Some((a, x)) = left {
                 if rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)) && alternate(p, x.id).is_none() {
                     if let Some(t) = p.find_mut(x.id) {
@@ -143,7 +144,7 @@ impl Editor {
                 }
             }
         }
-        let rpr = how.unwrap_or_else(|| if leaves_link(p, f, i) { None } else { format_at(p, f, i) });
+        let rpr = how.unwrap_or_else(|| links::format_typed(p, f, i));
         let mut fresh = self.run(s, rpr.as_ref());
         if tracks {
             let mut w = self.rev_mark("ins");
