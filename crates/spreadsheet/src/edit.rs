@@ -660,6 +660,12 @@ impl Editor {
             }
         }
     }
+    /// The last step changed more of the record than its list of changes: `areas`, as they were.
+    pub(crate) fn areas_before(&mut self, areas: &Arc<Vec<crate::changes::Area>>) {
+        if let Some(g) = self.done.last_mut().and_then(|p| p.grown.as_mut()) {
+            g.areas = Some(areas.clone());
+        }
+    }
     /// A step with only the tables of a sheet, as they were.
     pub(crate) fn record_tables(&mut self, i: usize, old: Vec<crate::Table>, focus: Range) {
         self.record(What::Tables(vec![], i, old), (i, focus));
