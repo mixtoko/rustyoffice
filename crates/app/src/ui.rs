@@ -62,6 +62,7 @@ mod writer_clip;
 mod shape_clip;
 mod shape_letters;
 mod sheet_text;
+mod shape_find;
 #[cfg(test)]
 mod sheet_text_tests;
 pub(crate) mod text_moves;
@@ -1343,9 +1344,8 @@ impl App {
             Event::Pages(id, name, r) => self.pages_read(id, name, *r),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
-                    if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                        v.set_matches(r);
-                    }
+                    let master = self.master();
+                    self.sheet_hits(r, master.as_ref());
                 }
             }
             Event::Dark(o) => self.dark = o,
@@ -2057,17 +2057,21 @@ impl App {
             return;
         }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
+        // What is being written is looked at as it is now.
+        if !self.leave_shape_text() {
+            return;
+        }
         self.cycle_options();
         let master = self.master_of(&s);
         // In a huge sheet, searching on every key would freeze the window.
         if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             let Some(master) = master.clone() else {
-                v.matches.clear();
+                v.forget_hits();
                 return;
             };
             let scope = v.scope();
             if !master.empty() && many_cells(v, &scope.sheets) {
-                v.matches.clear();
+                v.forget_hits();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
                 let thread = move || {
@@ -2083,7 +2087,11 @@ impl App {
             }
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.find_pattern(&master.unwrap_or_else(search::Pattern::nothing)),
+            Some(View::Sheet(v)) => {
+                let p = master.unwrap_or_else(search::Pattern::nothing);
+                let cells = crate::sheet_view::found(&v.workbook, &v.scope(), &p, &Default::default());
+                self.sheet_hits(cells, Some(&p));
+            }
             Some(View::Word(v)) => v.find(&s),
             Some(View::Slides(_)) => self.find_slides(&s),
             _ => {}
@@ -2104,8 +2112,10 @@ impl App {
                 if many_cells(v, &scope.sheets) {
                     self.close_search();
                 } else {
-                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &scope, &p, &Default::default())).unwrap_or_default();
-                    v.which = v.which.min(v.matches.len().saturating_sub(1));
+                    let p = master.unwrap_or_else(search::Pattern::nothing);
+                    v.matches = crate::sheet_view::found(&v.workbook, &scope, &p, &Default::default());
+                    v.in_shapes = v.found_in_shapes(&p, &mut self.fonts);
+                    v.which = v.which.min(v.hit_count().saturating_sub(1));
                 }
             }
             Some(View::Word(v)) => v.find_again(&s),
@@ -2125,7 +2135,7 @@ impl App {
         for p in &mut self.tabs {
             match &mut p.view {
                 View::Sheet(v) => {
-                    v.matches.clear();
+                    v.forget_hits();
                     v.only = None;
                 }
                 View::Word(v) => {
@@ -2139,7 +2149,7 @@ impl App {
     }
     fn next(&mut self, d: i32) {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.next(d),
+            Some(View::Sheet(_)) => self.next_sheet_hit(d),
             Some(View::Word(v)) => v.next(d),
             Some(View::Slides(_)) => self.next_slides_match(d),
             _ => {}

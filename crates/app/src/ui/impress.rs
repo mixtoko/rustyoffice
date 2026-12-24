@@ -51,7 +51,7 @@ mod clip;
 pub(super) mod objects;
 mod object_format;
 mod crop;
-mod paragraph;
+pub(super) mod paragraph;
 mod arrange;
 pub(super) mod letter_format;
 mod cells;
@@ -229,7 +229,7 @@ pub(super) struct InText {
     pub x: Option<f32>,
 }
 impl InText {
-    fn range(&self) -> (BodyPos, BodyPos) {
+    pub(super) fn range(&self) -> (BodyPos, BodyPos) {
         (self.cur.min(self.anchor), self.cur.max(self.anchor))
     }
 }
@@ -939,6 +939,10 @@ impl App {
     }
     /// Several changes of the same paragraphs, as one step to undo.
     fn paragraph_formats(&mut self, x: impl Fn(&[(usize, u8)]) -> Vec<ParaFormat>) {
+        if self.sheet_view().is_some() {
+            self.shape_paragraphs(x);
+            return;
+        }
         let ids = self.affected();
         self.with_slides(|v, f| {
             let i = v.current;
@@ -1005,6 +1009,9 @@ impl App {
         }
         if let Op::SlideShow(_) = o {
             return self.show_op(o);
+        }
+        if let (Op::Extra(OpX::Obj(x)), Some(View::Sheet(_))) = (o, self.view()) {
+            return self.sheet_paragraph_op(x);
         }
         self.slides()?;
         if self.outside_master(o) {
@@ -1277,12 +1284,7 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_color(v.current, &ids, false, c));
             }
             Action::Backspace => return self.impress_op(Op::DeleteShapes),
-            Action::HAlign(k) => self.paragraph_format(|_| ParaFormat::Align(k)),
-            Action::Indent(d) => self.paragraph_format(|_| ParaFormat::Level(d as i32)),
-            Action::ListText(n) => self.paragraph_format(|act| {
-                let wants = 1 + n as u8;
-                ParaFormat::Bullet(if act.iter().all(|x| x.1 == wants) { 0 } else { wants })
-            }),
+            Action::HAlign(_) | Action::Indent(_) | Action::ListText(_) | Action::LineRule(_) => self.paragraph_formats(|now| paragraph::paragraph_asked(a, now).into_iter().collect()),
             _ => {
                 let x = self.slides().map(|v| v.appearance())?;
                 let f = match a {
@@ -1376,6 +1378,11 @@ impl App {
             }
         }
     }
+    /// Whether that is what was copied from the text of a slide.
+    pub(super) fn own_slide_text(&self, s: &str) -> bool {
+        let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
+        self.copied_text.as_ref().is_some_and(|c| clean(&c.text) == clean(s))
+    }
     pub(super) fn paste_slides(&mut self, s: &str, plain: bool) {
         let s = s.replace("\r\n", "\n");
         let Some(v) = self.slides() else { return };
@@ -1384,8 +1391,7 @@ impl App {
             return;
         }
         // What goes to the system clipboard also serves to recognise it when pasting.
-        let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
-        let own = self.copied_text.clone().filter(|c| !plain && clean(&c.text) == clean(&s));
+        let own = self.copied_text.clone().filter(|_| !plain && self.own_slide_text(&s));
         let Some(v) = self.slides() else { return };
         if v.text.is_some() {
             if let Some(c) = own {

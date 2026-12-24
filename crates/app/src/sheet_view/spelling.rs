@@ -37,10 +37,14 @@ pub struct SheetMisspellings {
     /// Verdict of each word seen (true: unknown), so a new text only checks new words.
     words: RefCell<HashMap<u64, bool, FastBuildHasher>>,
     version: Cell<u64>,
+    /// How many times what was seen has been forgotten.
+    forgotten: Cell<u64>,
     /// Checking on in this frame (read once per frame).
     active: Cell<bool>,
     start: Cell<Option<Instant>>,
     is_missing: Cell<bool>,
+    /// Some text was checked with a dictionary that is still loading.
+    half: Cell<bool>,
     pub seen: RefCell<Vec<SeenWord>>,
 }
 
@@ -58,6 +62,7 @@ impl SheetMisspellings {
     pub fn start(&self) {
         self.start.set(None);
         self.is_missing.set(false);
+        self.half.set(false);
         self.seen.borrow_mut().clear();
         let Some(r) = &self.rev else {
             self.active.set(false);
@@ -75,11 +80,21 @@ impl SheetMisspellings {
             self.forget();
         }
     }
+    /// It changes when what was found may be another thing.
+    pub fn version(&self) -> u64 {
+        // Off, there is nothing.
+        if self.active.get() { self.forgotten.get() } else { u64::MAX - 1 }
+    }
     /// Some text was left for the next frame.
     pub fn is_missing(&self) -> bool {
         self.is_missing.get()
     }
+    /// What was found in this frame may not be all.
+    pub fn unfinished(&self) -> bool {
+        self.is_missing.get() || self.half.get()
+    }
     pub fn forget(&self) {
+        self.forgotten.set(self.forgotten.get() + 1);
         self.memo.borrow_mut().clear();
         self.words.borrow_mut().clear();
     }
@@ -112,6 +127,8 @@ impl SheetMisspellings {
         // A dictionary still loading: try again when it arrives.
         if full {
             memo.insert(h, m.clone());
+        } else {
+            self.half.set(true);
         }
         (!m.is_empty()).then_some(m)
     }

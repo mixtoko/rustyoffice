@@ -1,13 +1,16 @@
 //! The text of a shape that is being written over the cells. It is apart from the workbook until it
 //! is left, as the cell being typed is: a key only lays out that text, however many shapes there are.
 use super::shapes::{loose, PT};
+use super::spelling::SheetMisspellings;
 use super::*;
 use crate::ui::text_moves::{self, Around};
+use crate::word_view::spelling::wavy;
 use ooxml::text_edit::{self as text, BodyPos, ParaFormat, TextFormat};
 use ooxml::tree::{Elem, Tree};
 use presentation::loose::Laid;
-use presentation::GlyphInfo;
+use presentation::{GlyphInfo, ParaInfo};
 use render::{Figure, Paint};
+use spreadsheet::shape_text::set_paragraphs;
 use spreadsheet::shapes::{Shape, Written};
 
 /// What going back keeps at most, in bytes, and in steps.
@@ -40,12 +43,19 @@ pub struct Writing {
     typing: bool,
     /// For this size, in points; nothing if the text has changed.
     laid: Option<((f32, f32), Laid)>,
+    /// The words that are not in the dictionary, with the version of the checker that said so; nothing if
+    /// the text has changed.
+    wrong: Option<(u64, Vec<(BodyPos, BodyPos)>)>,
 }
 
 fn said(e: &Elem) -> String {
     let mut o = String::new();
     e.write(&mut o);
     o
+}
+/// The words that are wrong and that somebody wrote: not in what a program works out.
+pub fn own_words<'a>(m: &'a [(u32, u32)], said: &'a text::Said) -> impl Iterator<Item = (usize, usize)> + 'a {
+    m.iter().map(|w| (w.0 as usize, w.1 as usize)).filter(|(a, b)| !said.worked_out.iter().any(|f| *a < f.1 && f.0 < *b))
 }
 /// Where a member of a group is, or the shape itself.
 fn member_box([x, y, w, h]: Rect, p: &[f32; 4]) -> Rect {
@@ -61,7 +71,7 @@ impl Writing {
     pub fn new(at: (usize, usize, usize), shape: &Shape, tree: Tree) -> Writing {
         let first = said(&tree.root);
         let shape = Shape { text: String::new(), ..shape.clone() };
-        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None };
+        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
         w.cur = w.end();
         w.anchor = w.cur;
         w
@@ -133,12 +143,16 @@ impl Writing {
             }
             self.after.clear();
         }
-        (self.cur, self.anchor, self.column, self.laid) = (to, to, None, None);
+        (self.cur, self.anchor, self.column, self.laid, self.wrong) = (to, to, None, None, None);
     }
     pub fn write(&mut self, s: &str) {
         let (a, b) = self.range();
         let format = std::mem::take(&mut self.pending);
         self.act(a == b && s.chars().count() == 1, |t, x, p| if a == b { text::write(t, x, a, s, &format, p) } else { text::replace(t, x, a, b, s, &format, p) });
+    }
+    /// Writes over some place, and leaves the cursor behind.
+    pub fn write_over(&mut self, a: BodyPos, b: BodyPos, s: &str) {
+        self.act(false, |t, x, p| text::replace(t, x, a, b, s, &[], p));
     }
     /// Writes over a part of the paragraph of the cursor, which stays at the same letter.
     pub fn correct(&mut self, from: usize, until: usize, s: &str, format: &[TextFormat]) {
@@ -155,6 +169,11 @@ impl Writing {
             let v = v.iter().map(|e| t.copy(e)).collect();
             text::paste(t, x, a, b, v, p)
         });
+    }
+    /// Writes a text with letters of several looks.
+    pub fn write_pieces(&mut self, s: &str, pieces: &[(usize, Vec<TextFormat>)]) {
+        let (a, b) = self.range();
+        self.act(false, |t, x, p| text::write_pieces(t, x, a, b, s, pieces, p));
     }
     /// Another paragraph, or only another line.
     pub fn split(&mut self, line: bool) {
@@ -192,11 +211,18 @@ impl Writing {
             self.anchor = anchor;
         }
     }
-    pub fn paragraphs(&mut self, f: ParaFormat) {
+    /// The level and the list of the paragraphs that are chosen.
+    pub fn lists(&self) -> Vec<(usize, u8)> {
+        let (a, b) = self.range();
+        let all = self.laid.iter().flat_map(|l| &l.1.view.paragraphs);
+        all.skip(a.p).take(b.p + 1 - a.p).map(|p| (p.level, p.bullet)).collect()
+    }
+    /// Gives a look to those, which are now like that.
+    pub fn paragraphs(&mut self, looks: &[ParaFormat], now: &[(usize, u8)]) {
         let (a, b) = self.range();
         let (cur, anchor) = (self.cur, self.anchor);
         self.act(false, |t, x, p| {
-            text::paragraphs_with(t, x, a.p, b.p, f, &[], p);
+            set_paragraphs(t, x, a.p, b.p, looks, now, p);
             cur
         });
         self.anchor = anchor;
@@ -217,7 +243,40 @@ impl Writing {
         let Some((e, at)) = from.pop() else { return };
         to.push((std::mem::replace(&mut self.tree.root, e), self.cur));
         (self.cur, self.anchor, self.column, self.laid, self.typing) = (at, at, None, None, false);
+        self.wrong = None;
         self.pending.clear();
+    }
+
+    /// Whether there is something to undo and to do again.
+    pub fn can_go_back(&self) -> (bool, bool) {
+        (!self.before.is_empty(), !self.after.is_empty())
+    }
+
+    // ---------- Spelling ----------
+
+    /// Looks for the words that are not in the dictionary, if the text has changed.
+    fn check(&mut self, spell: &SheetMisspellings) {
+        let version = spell.version();
+        if self.wrong.as_ref().is_some_and(|w| w.0 == version) {
+            return;
+        }
+        let mut v = vec![];
+        for (p, said) in text::said(&self.tree.root.to_node()).enumerate() {
+            let Some(m) = spell.marks(&said.text) else { continue };
+            v.extend(own_words(&m, &said).map(|(a, b)| (BodyPos { p, i: a }, BodyPos { p, i: b })));
+        }
+        // What had no time, or no dictionary yet, is looked at again.
+        self.wrong = Some((if spell.unfinished() { u64::MAX } else { version }, v));
+    }
+    /// Those that are underlined: the one that ends at the cursor is still being typed.
+    fn marked(&self) -> impl Iterator<Item = &(BodyPos, BodyPos)> {
+        self.wrong.iter().flat_map(|v| &v.1).filter(|x| self.cur != self.anchor || x.1 != self.cur)
+    }
+    /// The one of those at a point of the text, before turning it.
+    fn wrong_at(&self, (x, y): (f32, f32)) -> Option<(BodyPos, BodyPos)> {
+        let tv = &self.laid.as_ref()?.1.view;
+        let hit = |w: &&(BodyPos, BodyPos)| text_moves::marks(tv, w.0, w.1).iter().any(|c| inside(*c, x, y));
+        self.wrong.as_ref()?.1.iter().find(hit).copied()
     }
 
     // ---------- Going around ----------
@@ -256,9 +315,9 @@ impl Writing {
     pub fn letter(&self) -> Option<GlyphInfo> {
         text_moves::letter_at(&self.laid.as_ref()?.1.view, self.cur, self.anchor)
     }
-    /// The side of its paragraph.
-    pub fn side(&self) -> Option<u8> {
-        self.laid.as_ref()?.1.view.paragraphs.get(self.range().0.p).map(|p| p.align)
+    /// The paragraph at the cursor, or the first of those that are chosen.
+    pub fn paragraph(&self) -> Option<&ParaInfo> {
+        self.laid.as_ref()?.1.view.paragraphs.get(self.range().0.p)
     }
 }
 
@@ -284,8 +343,40 @@ impl SheetView {
         };
         found.map(|(i, _, s)| (i, s.clone()))
     }
+    /// That one of an object, if it can be written in.
+    pub fn this_member(&self, k: usize, member: usize) -> Option<(usize, Shape)> {
+        let o = self.workbook.sheets.get(self.idx)?.objects.get(k).filter(|o| o.with_text().is_some())?;
+        let c = match &o.content {
+            Content::Group(v) => &v.get(member)?.1,
+            c => c,
+        };
+        takes_text(c).map(|s| (member, s.clone()))
+    }
+    /// The first paragraph that a change is for: in the text that is being written, or of the shapes chosen.
+    pub fn paragraph_to_change(&self, f: &mut Fonts) -> Option<ParaInfo> {
+        if let Some(w) = &self.writing {
+            return w.paragraph().cloned();
+        }
+        let h = self.workbook.sheets.get(self.idx)?;
+        let s = self.picks().iter().filter_map(|x| h.objects.get(x.object()?)).find_map(|o| o.with_text())?;
+        let laid = loose(s, &*s.text_written()?, None, &self.workbook.styles.theme).laid((300., 300.), f);
+        laid.view.paragraphs.into_iter().next()
+    }
     pub fn is_writing(&self) -> bool {
         self.writing.is_some()
+    }
+    /// The start of what is chosen in the text that is being written.
+    pub fn writing_from(&self) -> Option<InShape> {
+        let w = self.writing.as_ref()?;
+        let (a, b) = w.range();
+        Some(InShape { sheet: w.sheet, object: w.object, member: w.member, a, b })
+    }
+    /// Whether that is what is chosen: in its text or, if it cannot be written in, the object.
+    pub fn shows_in_shape(&self, x: &InShape) -> bool {
+        match self.writing_from() {
+            Some(w) => w == *x,
+            None => self.idx == x.sheet && self.selected == Some(x.object),
+        }
     }
     /// Lays out what is being written, if it has changed: what moves the cursor needs it.
     pub fn lay_writing(&mut self, f: &mut Fonts) {
@@ -331,6 +422,21 @@ impl SheetView {
         let (ex, ey) = (EDGE.min(b[2] / 4.), EDGE.min(b[3] / 4.));
         inside([b[0] + ex, b[1] + ey, b[2] - 2. * ex, b[3] - 2. * ey], p.0, p.1)
     }
+    /// The word that is not in the dictionary at a point of the window, and where it is.
+    pub fn wrong_word_at(&self, x: f32, y: f32) -> Option<(InShape, String)> {
+        let p = self.writing_box(Some((x, y))).and_then(|b| self.in_writing(b, (x, y)))?;
+        let w = self.writing.as_ref()?;
+        let (a, b) = w.wrong_at(p)?;
+        Some((InShape { a, b, ..self.writing_from()? }, w.says(a.p).get(a.i..b.i)?.to_string()))
+    }
+    /// The middle of the lines under those words, in the window, if nothing is turned.
+    #[cfg(test)]
+    pub fn marks_of_words(&self) -> Vec<(f32, f32)> {
+        let (Some(b), Some(w)) = (self.writing_box(None), &self.writing) else { return vec![] };
+        let Some((size, laid)) = &w.laid else { return vec![] };
+        let boxes = w.marked().flat_map(|x| text_moves::marks(&laid.view, x.0, x.1));
+        boxes.map(|[x, y, w, h]| (b[0] + (x + w / 2.) / size.0 * b[2], b[1] + (y + h * 0.92) / size.1 * b[3])).collect()
+    }
     /// Takes the cursor of that text to a point.
     pub fn write_at(&mut self, x: f32, y: f32, extend: bool) {
         let Some(p) = self.writing_box(Some((x, y))).or_else(|| self.writing_box(None)).and_then(|b| self.in_writing(b, (x, y))) else { return };
@@ -361,6 +467,9 @@ impl SheetView {
             return false;
         }
         self.lay_writing(f);
+        if let Some(w) = &mut self.writing {
+            w.check(&self.spell);
+        }
         let Some(w) = &self.writing else { return false };
         let Some((_, laid)) = &w.laid else { return false };
         shapes::draw(&w.shape, b, z, &mut self.letters, &self.workbook.styles.theme, f, o);
@@ -379,6 +488,12 @@ impl SheetView {
         for [x, y, w, h] in text_moves::marks(&laid.view, from, to) {
             let corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(on).to_vec();
             o.push(Command::Figure(Figure { contours: vec![(corners, true)], fill: Some(Paint::Solid(CHOSEN, 0.3)), stroke: None }.into()));
+        }
+        for [x, y, w, h] in w.marked().flat_map(|x| text_moves::marks(&laid.view, x.0, x.1)) {
+            if let Command::Polygon { mut points, color } = wavy(x, x + w, y + h * 0.92, 1. / k) {
+                points.iter_mut().for_each(|p| *p = on(*p));
+                o.push(Command::Polygon { points, color });
+            }
         }
         if let Some((x, y, h)) = text_moves::cursor_pos(&laid.view, w.cur) {
             let (p, q) = (on((x, y)), on((x, y + h)));

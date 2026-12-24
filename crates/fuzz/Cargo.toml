@@ -20,6 +20,7 @@ ooxml.workspace=true
 odf.workspace=true
 binary.workspace=true
 encryption.workspace=true
+search.workspace=true
 spreadsheet.workspace=true
 document.workspace=true
 presentation.workspace=true
