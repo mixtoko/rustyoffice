@@ -133,6 +133,8 @@ struct Ctx<'a> {
     page_idx: usize,
     /// Shapes of the page that some connector names: the only ones that get a `draw:id`.
     alive: std::collections::HashSet<u32>,
+    /// How much the line of those with a connector goes out of them.
+    lines: HashMap<u32, f64>,
     /// (shape, paragraph) that effects of the page build by themselves: they get an `xml:id`.
     para_targets: std::collections::HashSet<(u32, u32)>,
     /// Shape whose text is being written.
@@ -276,7 +278,7 @@ fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
 
 /// In three pieces: the one in the middle, the pages, may be very long to put it together again.
 fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> [String; 3] {
-    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
+    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut body = String::new();
     // What the notes and the handouts say, the same in every slide.
     let (mut footers, notes_quotes, notes_date) = p.notes_master.as_ref().filter(|_| !drawing).map(super::notes_master::declared).unwrap_or_default();
@@ -288,7 +290,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         let id = format!("pagina{}", i + 1);
         // Page style: background, hidden, transition and what it shows from the master.
         ctx.page_idx = i + 1;
-        ctx.alive = alive(&l.shapes);
+        (ctx.alive, ctx.lines) = alive(&l.shapes);
         // Animated shapes are named by their effects.
         ctx.alive.extend(super::animations::targets(&l.animations, &l.shapes));
         ctx.para_targets = if drawing { Default::default() } else { super::animations::paragraph_targets(&l.animations) };
@@ -456,10 +458,10 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
 }
 
 /// Ids of the shapes of a page that some connector names and that are on the page.
-fn alive(v: &[Shape]) -> std::collections::HashSet<u32> {
-    fn collect(v: &[Shape], exist: &mut std::collections::HashSet<u32>, quoted: &mut Vec<u32>) {
+fn alive(v: &[Shape]) -> (std::collections::HashSet<u32>, HashMap<u32, f64>) {
+    fn collect(v: &[Shape], exist: &mut HashMap<u32, f64>, quoted: &mut Vec<u32>) {
         for f in v {
-            exist.extend(f.id);
+            exist.extend(f.id.map(|i| (i, super::connectors::out_of(f))));
             if let Some(e) = &f.link {
                 quoted.extend(e.begin.iter().chain(e.end.iter()).map(|x| x.0));
             }
@@ -468,10 +470,10 @@ fn alive(v: &[Shape]) -> std::collections::HashSet<u32> {
             }
         }
     }
-    let (mut exist, mut quoted) = (Default::default(), vec![]);
+    let (mut exist, mut quoted) = (HashMap::new(), vec![]);
     collect(v, &mut exist, &mut quoted);
-    quoted.retain(|i| exist.contains(i));
-    quoted.into_iter().collect()
+    let lines: HashMap<u32, f64> = quoted.into_iter().filter_map(|i| Some((i, *exist.get(&i)?))).collect();
+    (lines.keys().copied().collect(), lines)
 }
 
 /// OOXML connection point (0 top, 1 left, 2 bottom, 3 right) to the ODF one (0 top,
@@ -492,7 +494,7 @@ pub(super) fn quotes(f: &str) -> String {
 }
 
 fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
-    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: true, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
+    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: true, drawing, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut master_pages = String::new();
     let mut common = String::new();
     let used = super::page_sizes::used(p);
@@ -1460,7 +1462,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 p if p.starts_with("curved") => ("draw:connector", " draw:type=\"curve\""),
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
-            let mut refs = if tag == "draw:connector" { super::connectors::written_skew(f) } else { String::new() };
+            let mut refs = if tag == "draw:connector" { super::connectors::written_skew(f, f.link.map_or([0.; 2], |l| [l.begin, l.end].map(|e| e.and_then(|e| ctx.lines.get(&e.0)).copied().unwrap_or(0.)))) } else { String::new() };
             refs += &super::connectors::route(f);
             // Which sides were chosen by hand: ODF always says the side.
             if let Some(v) = super::extras::get(&f.extras, "sides").filter(|_| f.link.is_some() && tag == "draw:connector") {

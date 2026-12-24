@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: a connector that goes round two shapes went further from them each time** that LibreOffice and this program saved the file in turns, once
+  something of it had been moved. A curved one also keeps the curve that LibreOffice gives it.
 - **RustyImpress: a presentation that goes from LibreOffice to RustyOffice and back looks the same.** The subtitles went up in their places, the
   tables without a design lost the colour of their cells, and the footer changed its font, and its size the second time. LibreOffice also knows
   again which layout each slide has.

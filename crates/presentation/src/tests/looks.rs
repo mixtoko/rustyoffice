@@ -290,7 +290,7 @@ fn a_text_fitted_to_its_frame_is_stretched() {
 #[test]
 fn a_curved_connector_of_libreoffice() {
     let s = "<p:cxnSp><p:nvCxnSpPr><p:cNvPr id='4' name='t'/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm flipH='1'><a:off x='0' y='0'/><a:ext cx='1270000' cy='1270000'/></a:xfrm><a:prstGeom prst='PRST'><a:avLst/></a:prstGeom><a:ln w='12700'><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill></a:ln></p:spPr></p:cxnSp>";
-    let path = |ours: bool, prst: &str| {
+    let path_of = |s: &str, ours: bool, prst: &str| {
         let mut q = package(&s.replace("PRST", prst), "");
         if ours {
             q.set("ppt/presentation.xml", b"<p:presentation xmlns:p='p' xmlns:r='r'><p:sldIdLst><p:sldId id='1' r:id='r0'/></p:sldIdLst><p:sldSz cx='6350000' cy='3810000'/><p:extLst><p:ext uri='urn:rustyoffice:lines'/></p:extLst></p:presentation>".to_vec());
@@ -298,6 +298,7 @@ fn a_curved_connector_of_libreoffice() {
         let v = read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
         v.into_iter().find_map(|c| if let Command::Figure(f) = c { f.stroke.is_some().then(|| f.contours[0].0.clone()) } else { None }).unwrap()
     };
+    let path = |ours: bool, prst: &str| path_of(s, ours, prst);
     // How far it goes before it is a tenth of the way down: from the right, for it is mirrored.
     let early = |v: &[(f32, f32)]| 100. - v.iter().find(|p| p.1 >= 10.).unwrap().0;
     let (there, here) = (path(false, "curvedConnector3"), path(true, "curvedConnector3"));
@@ -307,6 +308,9 @@ fn a_curved_connector_of_libreoffice() {
     // With five legs both draw the same.
     assert_eq!(path(true, "curvedConnector5"), path(false, "curvedConnector5"));
     assert_ne!(path(true, "curvedConnector4"), path(false, "curvedConnector4"));
+    // Unless LibreOffice draws it as PowerPoint does.
+    let s = s.replace("<p:nvPr/>", "<p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><o:odf xmlns:o='urn:rustyoffice:odf' rounded='1'/></p:ext></p:extLst></p:nvPr>");
+    assert_eq!(path_of(&s, true, "curvedConnector3"), there);
 }
 
 /// The boxes of the letters of a text along its shape, and how many figures have a line.

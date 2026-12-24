@@ -1006,8 +1006,8 @@ impl Slide<'_, '_> {
             Some(p) => {
                 let aj = |k: &str| adjust_value(p, k);
                 let n = p.attr("prst").unwrap_or("rect");
-                // What comes from ODF has the curves of LibreOffice.
-                let own = n.strip_prefix("curvedConnector").filter(|_| self.m.font_lines).and_then(|k| {
+                // What comes from ODF has the curves of LibreOffice, unless it draws them as PowerPoint does.
+                let own = n.strip_prefix("curvedConnector").filter(|_| self.m.font_lines && layers::odf_ext(s).and_then(|o| o.attr("rounded")).is_none()).and_then(|k| {
                     let mut v = geometry::preset(&format!("bentConnector{k}"), &aj, g.w, g.h)?;
                     let c = &mut v.first_mut()?.contours.first_mut()?.0;
                     *c = geometry::rounded_corners(c)?;
