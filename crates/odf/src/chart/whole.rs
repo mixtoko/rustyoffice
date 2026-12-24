@@ -21,18 +21,18 @@ pub(crate) struct Original {
 /// Nothing that runs, that is outside or that needs another file goes from one file to another.
 fn is_plain(x: &str) -> bool {
     let own = |l: &str| l.starts_with("=\"..\"") || l.starts_with("=\".\"") || l.starts_with("=\"\"");
-    !["<!", "event-listener", ":scripts", ":script ", "script-data", "fill-image", "<draw:image", ":object"].iter().any(|k| x.contains(k)) && x.split(":href").skip(1).all(own)
+    !["<!", "event-listener", ":scripts", ":script ", "<script", "script-data", "fill-image", "<draw:image", "<image", ":object", "<object"].iter().any(|k| x.contains(k)) && x.split(":href").skip(1).all(own)
 }
 
 impl Original {
-    /// That of the object whose `content.xml` is at `path`.
-    pub fn at(path: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Option<Original> {
-        let content = read(path)?;
-        let styles = read(&format!("{}styles.xml", path.strip_suffix("content.xml")?));
-        Original::new(&content, styles)
+    /// That of the object whose `content.xml` is at `path`. `start` gives the first bytes of a part.
+    pub fn at(content: &[u8], path: &str, start: &mut dyn FnMut(&str, usize) -> Option<Vec<u8>>) -> Option<Original> {
+        if content.len() > MAX {
+            return None;
+        }
+        Original::new(content, start(&format!("{}styles.xml", path.strip_suffix("content.xml")?), MAX + 1)?)
     }
-    fn new(content: &[u8], styles: Option<Vec<u8>>) -> Option<Original> {
-        let styles = styles.unwrap_or_default();
+    fn new(content: &[u8], styles: Vec<u8>) -> Option<Original> {
         if content.len() + styles.len() > MAX {
             return None;
         }
@@ -92,7 +92,7 @@ pub(crate) fn give_back(part: &Node, data: Data, o: Object) -> Object {
             return None;
         }
         let of = |k: &str| x.child(k).map_or("", |n| &n.text);
-        let mut was = Original::new(of("content").as_bytes(), Some(of("styles").as_bytes().to_vec()))?;
+        let mut was = Original::new(of("content").as_bytes(), of("styles").as_bytes().to_vec())?;
         if from_cells {
             let at = was.content.find(NO_TABLE)?;
             was.content.replace_range(at..at + NO_TABLE.len(), &o.xml[table(&o.xml)?]);

@@ -2631,11 +2631,12 @@ impl Ods {
         let mut objects = crate::objects::Objects::default();
         let mut seen: HashMap<String, Option<(usize, Arc<Vec<u8>>)>> = HashMap::new();
         for i in 0..self.charts.len() {
-            let mut path = None;
+            let (mut path, mut was) = (None, None);
             let (node, picture) = match std::mem::replace(&mut self.charts[i], Chart::Lost) {
                 Chart::Inline(n) => (Some(n), None),
                 Chart::Pending(p, picture) => {
-                    let n = q.as_mut().and_then(|q| budget.object(q, &p));
+                    let (n, how) = q.as_mut().and_then(|q| budget.object(q, &p)).unzip();
+                    was = how.flatten();
                     path = Some(p);
                     (n, picture)
                 }
@@ -2645,8 +2646,7 @@ impl Ods {
                 }
             };
             if let Some(mut part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
-                let at = path.as_ref().zip(q.as_mut()).and_then(|(p, q)| Some((crate::chart::content_path(p, |p| q.exists(p))?, q)));
-                if let Some(w) = at.and_then(|(p, q)| crate::chart::Original::at(&p, &mut |n| q.part(n).ok())) {
+                if let Some(w) = was {
                     crate::chart::keep(&mut part.xml, &w, crate::chart::Data::Sheets(""));
                 }
                 self.charts[i] = Chart::Done(part.xml);

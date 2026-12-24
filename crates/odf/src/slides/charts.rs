@@ -36,10 +36,9 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
         }
         None => {
             let path = chart::content_path(o.attr("xlink:href")?, |p| z.exists(p))?;
-            let doc = budget.read(&z.read(&path)?)?;
-            if chart::is_chart(&doc) {
-                was = chart::Original::at(&path, &mut |n| z.read(n));
-            }
+            let b = z.read(&path)?;
+            let doc = budget.read(&b)?;
+            was = budget.original(&doc, &b, &path, &mut |p, most| z.start(p, most));
             doc
         }
     };

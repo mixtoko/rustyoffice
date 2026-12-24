@@ -25,6 +25,8 @@ pub(crate) use write::from_ooxml;
 /// Charts read from one file, and the XML of all of them together.
 pub(crate) const MAX_CHARTS: usize = 500;
 const MAX_XML: usize = 64 << 20;
+/// Of all the charts of a file, as they were.
+const MAX_KEPT: usize = 16 << 20;
 /// A single chart: its XML, its series and the values kept in it.
 const MAX_CHART_XML: usize = 16 << 20;
 const MAX_SERIES: usize = 256;
@@ -69,10 +71,12 @@ pub(crate) struct Object {
 pub(crate) struct Budget {
     charts: usize,
     bytes: usize,
+    /// What may still be kept of them as they were.
+    kept: usize,
 }
 impl Default for Budget {
     fn default() -> Self {
-        Budget { charts: MAX_CHARTS, bytes: MAX_XML }
+        Budget { charts: MAX_CHARTS, bytes: MAX_XML, kept: MAX_KEPT }
     }
 }
 impl Budget {
@@ -89,9 +93,27 @@ impl Budget {
     pub fn read(&mut self, b: &[u8]) -> Option<Node> {
         self.takes(b.len()).then(|| Node::read(b).ok())?
     }
-    /// The subdocument of an embedded object of an ODF package, by its `xlink:href`.
-    pub fn object(&mut self, q: &mut Package, href: &str) -> Option<Node> {
-        self.read(&q.part(&content_path(href, |p| q.exists(p))?).ok()?)
+    /// The subdocument of an embedded object of an ODF package, by its `xlink:href`, and how it was
+    /// if it is a chart.
+    pub fn object(&mut self, q: &mut Package, href: &str) -> Option<(Node, Option<Original>)> {
+        let path = content_path(href, |p| q.exists(p))?;
+        let b = q.part(&path).ok()?;
+        let n = self.read(&b)?;
+        let was = self.original(&n, &b, &path, &mut |p, most| q.start(p, most));
+        Some((n, was))
+    }
+    /// How the chart of a `content.xml` was. Of its styles no more is read than what can be kept: many
+    /// frames may have the same object, with huge ones.
+    pub fn original(&mut self, n: &Node, content: &[u8], path: &str, start: &mut dyn FnMut(&str, usize) -> Option<Vec<u8>>) -> Option<Original> {
+        if !is_chart(n) || content.len() > self.kept {
+            return None;
+        }
+        // All that is read counts, of use or not.
+        let mut read = content.len();
+        let o = Original::at(content, path, &mut |p, most| start(p, most).inspect(|b| read += b.len()));
+        let left = self.kept.checked_sub(read);
+        self.kept = left.unwrap_or(0);
+        o.filter(|_| left.is_some())
     }
 }
 

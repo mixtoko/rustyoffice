@@ -13,11 +13,8 @@ pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>, budget: &mut Bud
     let doc = match o.child("office:document") {
         Some(d) => super::formulas::node(d)?,
         None => {
-            let (q, href) = (q?, o.attr("xlink:href")?);
-            let doc = budget.object(q, href)?;
-            if chart::is_chart(&doc) {
-                was = chart::content_path(href, |p| q.exists(p)).and_then(|p| chart::Original::at(&p, &mut |n| q.part(n).ok()));
-            }
+            let (doc, how) = budget.object(q?, o.attr("xlink:href")?)?;
+            was = how;
             doc
         }
     };
