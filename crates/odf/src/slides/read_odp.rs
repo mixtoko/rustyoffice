@@ -820,6 +820,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
         }
         self.shapes(m, Scope::Styles, p, &mut master_def.shapes, 0);
+        resolve_links(&mut master_def.shapes);
         if let Some(c) = m.path(&["loext:theme", "loext:theme-colors"]) {
             let one = |n: &str| c.all_items("loext:color").find(|x| x.attr("loext:name") == Some(n)).and_then(|x| x.attr("loext:color")).and_then(color);
             master_def.colors = Some(THEME.map(|(_, n, usual)| one(n).unwrap_or(usual)));

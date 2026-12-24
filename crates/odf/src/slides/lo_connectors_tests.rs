@@ -251,3 +251,31 @@ fn a_curve_as_that_of_powerpoint_is_where_it_was_drawn() {
     let (slide, _) = between(&format!(r#"draw:type="curve" {GLUE} svg:d="{d}""#), ["1.9", "1.85", "2.8", "3.85"], "");
     assert_eq!(route(&slide), ("curvedConnector5".into(), vec![667, 519, 414]));
 }
+
+/// The shapes of a master page have nobody else to look at them.
+#[test]
+fn a_connector_of_a_master_page_goes_as_it_was_drawn() {
+    let own = |k: &str, skew: &str, d: &str| format!(r#"<draw:connector draw:name="{k}" draw:style-name="c" {skew} svg:x1="2.6cm" svg:y1="17.35cm" svg:x2="4.4cm" svg:y2="19.35cm" svg:d="{d}"/>"#);
+    let masters = format!(r#"<style:master-page style:name="M" style:page-layout-name="PM1">{}{}</style:master-page>"#, own("K", "", "M2600 17350h400v2000h1400"), own("L", r#"draw:line-skew="0.7cm""#, "M2600 17350h900v2000h900"));
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(odg("", "", "", ""))).unwrap();
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    for k in 0..z.len() {
+        let mut f = z.by_index(k).unwrap();
+        let (n, mut b) = (f.name().unwrap().to_string(), vec![]);
+        std::io::Read::read_to_end(&mut f, &mut b).unwrap();
+        if n == "styles.xml" {
+            let s = String::from_utf8(b).unwrap();
+            let (before, after) = s.split_once("<style:master-page").unwrap();
+            let after = after.split_once("</office:master-styles>").unwrap().1;
+            b = format!("{before}{masters}</office:master-styles>{after}").into_bytes();
+        }
+        w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut w, &b).unwrap();
+    }
+    let pptx = to_pptx(&w.finish().unwrap().into_inner()).unwrap().bytes;
+    let m = part(&pptx, "ppt/slideMasters/slideMaster1.xml");
+    assert_eq!(route(&m), ("bentConnector3".into(), vec![222]));
+    assert_eq!(route(&m.replace("name=\"K\"", "").replace("name=\"L\"", "name=\"K\"")), ("bentConnector3".into(), vec![889]));
+    let back = part(&from_pptx_drawing(&pptx).unwrap().bytes, "styles.xml");
+    assert!(back.contains("draw:line-skew=\"0.7cm\""), "{back}");
+}
