@@ -473,7 +473,20 @@ impl DocReader<'_> {
                     match field_kind(&i) {
                         FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
                         // Struck out whole, as the ones with marks.
-                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => self.has_changes = true,
+                        t if x.child("del").is_some() && x.all_items("r").next().is_none() => {
+                            self.has_changes = true;
+                            let mut c = base.clone();
+                            if let Some(r) = x.find("rPr") {
+                                self.e.apply_char(&mut c, r);
+                            }
+                            c.change = x.child("del").map(|m| Arc::new(revision(m, RevisionKind::Deleted)));
+                            let what = match t {
+                                FieldKind::Page => RunContent::PageNum,
+                                FieldKind::Live => live_field(&i, x.children.iter().flat_map(|m| m.all_items("r")).flat_map(|r| r.all_items("delText")).map(|t| t.text.as_str()).collect()),
+                                _ => RunContent::PageCount,
+                            };
+                            self.put(v, &c.into(), RunContent::Gone(what.into()), 0, false);
+                        }
                         t => {
                             let mut c = base.clone();
                             if let Some(r) = x.find("rPr") {
@@ -562,7 +575,18 @@ impl DocReader<'_> {
                         if let Some(k) = self.fields.pop() {
                             let inside = self.fields.iter().all(|k| k.result && k.kind == FieldKind::Other);
                             match field_kind(&k.instr) {
-                                _ if self.deleted || c.hidden => {}
+                                _ if c.hidden => {}
+                                k_of if self.deleted => {
+                                    let what = match k_of {
+                                        FieldKind::Page => RunContent::PageNum,
+                                        FieldKind::Pages => RunContent::PageCount,
+                                        FieldKind::Live => live_field(&k.instr, k.cache),
+                                        FieldKind::Other => continue,
+                                    };
+                                    if inside {
+                                        self.put(v, c, RunContent::Gone(what.into()), 0, false);
+                                    }
+                                }
                                 // Its end stands for all of it (`shown_field`).
                                 FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, x.id, false),
                                 FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, x.id, false),
@@ -587,7 +611,7 @@ impl DocReader<'_> {
                         k.instr.push_str(&x.text);
                     }
                 }
-                "t" if matches!(self.fields.last(), Some(k) if k.result && k.kind == FieldKind::Live) => {
+                "t" | "delText" if matches!(self.fields.last(), Some(k) if k.result && k.kind == FieldKind::Live) => {
                     if let Some(k) = self.fields.last_mut().filter(|k| k.cache.len() < 2000) {
                         k.cache.push_str(&x.text);
                     }
@@ -603,6 +627,16 @@ impl DocReader<'_> {
                     self.deleted = true;
                     for o in o {
                         self.put(v, c, RunContent::Object(o.into()), x.id, false);
+                    }
+                }
+                "br" | "cr" if self.deleted && !c.hidden => self.put(v, c, RunContent::Gone(RunContent::Text("\u{21b5}".into()).into()), 0, false),
+                "footnoteReference" | "endnoteReference" if self.deleted && !c.hidden && !self.in_note => {
+                    // The number it would have.
+                    let k = x.is("endnoteReference") as usize;
+                    if !matches!(x.attr("customMarkFollows"), Some("1" | "true" | "on")) {
+                        let mark = number(self.note_count[k] + 1, &self.notes_format[k]);
+                        let raised = Arc::new(PropC { position: 1, ..(**c).clone() });
+                        self.put(v, &raised, RunContent::Gone(RunContent::Text(mark).into()), 0, false);
                     }
                 }
                 _ if c.hidden || self.deleted => {}

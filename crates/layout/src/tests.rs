@@ -651,3 +651,29 @@ fn how_many_times_a_header_is_laid_out() {
     }
     assert!(p[0].width != p[p.len() - 1].width);
 }
+/// A page number, the mark of a note or a break that were deleted: struck out, where they were, and
+/// nowhere for the cursor. A paragraph with nothing more has its place, as an empty one.
+#[test]
+fn what_is_deleted_without_being_text_is_struck_out() {
+    let gone = Some(Arc::new(Revision { kind: RevisionKind::Deleted, author: "Eva".into(), date: "".into() }));
+    let run = |x: RunContent| Run { prop: Arc::new(PropC { change: gone.clone(), size: 12., ..Default::default() }), content: RunContent::Gone(x.into()) };
+    let mut p = para("ab");
+    p.id = 7;
+    let after = p.chunks[0].clone();
+    p.chunks.extend([run(RunContent::PageNum), run(RunContent::Text("9".into())), after]);
+    let mut alone = para("");
+    alone.id = 8;
+    alone.chunks = vec![run(RunContent::PageNum)];
+    let mut d = doc(vec![Block::Paragraph(p), Block::Paragraph(alone)]);
+    d.show_changes = true;
+    let shown = build(&d);
+    assert_eq!(together(&shown), "ab19ab 1");
+    let lines = |v: &[Page]| v[0].commands.iter().filter(|c| matches!(c, render::Command::Line { .. })).count();
+    assert_eq!(lines(&shown), 3);
+    let own: Vec<_> = shown[0].texts.iter().filter(|t| t.source.p != 0).map(|t| (t.source.p, t.source.begin)).collect();
+    assert_eq!(own, [(7, 0), (7, 2), (8, 0)]);
+    d.show_changes = false;
+    let hidden = build(&d);
+    assert_eq!((together(&hidden).as_str(), lines(&hidden)), ("abab", 0));
+    assert!(hidden[0].texts.iter().any(|t| t.source.p == 8), "no place for the cursor");
+}

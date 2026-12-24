@@ -652,6 +652,7 @@ impl Reader<'_> {
                     }
                     continue;
                 }
+                RunContent::Gone(_) => continue,
                 RunContent::PageNum | RunContent::PageCount | RunContent::Field(_) => {
                     self.lost.layout = true;
                     continue;

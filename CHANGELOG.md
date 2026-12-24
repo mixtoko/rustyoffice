@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: with the changes tracked, what is deleted and has no letters is seen on the page**: page numbers, dates, marks of notes and
+  breaks are struck out, as the text.
+- RustyWriter: with the changes tracked, a table put in a row that somebody else had inserted can be accepted or rejected apart, deleting a table
+  just inserted does not join the paragraphs around it, and changing the case of a word takes all of it when it has letters struck out.
+- RustyWriter: a caption inserted and deleted again leaves no style in the paragraph above.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
   shapes as far as they say.
 - RustyDraw and RustyImpress: in a table made with LibreOffice, the rows of a merged cell share its height, and turned text is placed, as there.

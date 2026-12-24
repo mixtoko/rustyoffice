@@ -282,3 +282,86 @@ fn the_cursor_stays_where_it_was_when_deciding_on_everything() {
         }
     }
 }
+/// The text just written after a number that is worked out again does not go into it.
+#[test]
+fn what_replaces_own_text_after_a_field_is_not_lost() {
+    let v = same(&p(&r("ab")), |e| {
+        e.insert_caption(caret(place(e, "b", true)), "Figura", "pie").unwrap();
+        let s = (place(e, ": pie", false), place(e, ": pie", true));
+        keys(e, s, " new").unwrap();
+        // The numbers are put again.
+        let s = caret(place(e, "a", true));
+        e.insert_caption(s, "Figura", "first").unwrap();
+    });
+    assert!(v.contains(&"P Figura 2 new".into()), "{v:?}");
+}
+/// A table of the same author in a row that another one inserted is a change apart.
+#[test]
+fn an_own_table_in_a_row_of_another_one_is_in_the_list() {
+    let row = |c: &str| format!("<w:tr><w:trPr><w:ins w:id=\"8\" w:author=\"Ana\"/></w:trPr>{c}</w:tr>");
+    let bytes = bytes_of(&format!("{}{}", table(1, &[cell("", &p(&r("a"))), row(&cell("", &pp("", &by("ins", "Ana", &r("b")))))]), p(&r("z"))));
+    let before = text(&open(&bytes));
+    let mut e = open(&bytes);
+    e.doc.track_changes = true;
+    let s = caret(place(&e, "b", true));
+    e.insert_table(s, 1, 2).unwrap();
+    for d in [1, -1] {
+        assert!(e.next_change(e.start(), d).is_some());
+    }
+    let v: Vec<_> = e.list_changes().into_iter().filter(|c| c.author != "Ana").collect();
+    assert!(!v.is_empty());
+    let s = caret(e.start());
+    e.resolve_changes(s, &v, false).unwrap();
+    assert_eq!(text(&e).into_iter().filter(|x| x != "P ").collect::<Vec<_>>(), before.into_iter().filter(|x| x != "P ").collect::<Vec<_>>());
+    assert_eq!(e.list_changes()[0].author, "Ana");
+}
+/// Its end was struck out, and nothing was joined to it for the table that followed.
+#[test]
+fn deleting_an_own_table_does_not_join_what_was_around_it() {
+    for all_of_it in [false, true] {
+        let v = same(&[p(&r("abc")), p(&r("de")), p(&r("f"))].concat(), |e| {
+            let s = (place(e, "bc", false), place(e, "de", true));
+            e.paste_html(s, "<table><tr><td>t</td><td>u</td></tr></table>").unwrap();
+            if all_of_it {
+                e.remove_table(place(e, "t", false)).unwrap();
+            } else {
+                let s = e.spread((place(e, "t", false), place(e, "f", false)));
+                e.write(s, "", &[]).unwrap();
+            }
+        });
+        assert_eq!((v[0].as_str(), v.iter().any(|x| x == "P f")), ("P a", true), "{v:?}");
+    }
+}
+#[test]
+fn what_is_struck_out_in_a_word_does_not_divide_it() {
+    let v = same(&p(&r("one abx ycd two")), |e| {
+        delete(e, "x y");
+        e.letter_case(caret(place(e, "one a", true)), Some(LetterCase::Upper)).unwrap();
+    });
+    assert_eq!(v[0], "P one ABCD two");
+}
+#[test]
+fn a_section_break_in_an_empty_item_of_a_list_can_be_rejected() {
+    let item = |x: &str| pp("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>", x);
+    let v = same(&[item(&r("a")), item(""), p(&r("z"))].concat(), |e| {
+        let s = caret(TextPos { p: e.ids[1], i: 0 });
+        let n = e.done.len();
+        e.section_break(s).unwrap();
+        assert_eq!(e.done.len(), n + 1);
+    });
+    assert_eq!(v[0], "P a", "{v:?}");
+}
+/// Of what is deleted, all is seen: also what has no letters. But it takes no place in the text.
+#[test]
+fn what_is_deleted_without_being_text_is_drawn() {
+    let del = |x: &str| by("del", "Ana", x);
+    for (x, live) in [("<w:r><w:br/></w:r>", false), (NOTE, false), (&field("PAGE", &r("1")), true), (&field("DATE", &r("1/1/26")), true)] {
+        let e = open(&bytes_of(&p(&format!("{}{}{}", r("a"), del(x), r("b")))));
+        let q = e.paragraph(e.ids[0]).unwrap();
+        assert_eq!((q.logical().as_str(), q.chunks.len()), ("ab", 3), "{x}");
+        let RunContent::Gone(g) = &q.chunks[1].content else { panic!("{:?}", q.chunks[1]) };
+        assert_eq!(!matches!(&**g, RunContent::Text(_)), live, "{x}");
+        assert!(q.chunks[1].prop.change.is_some());
+        assert_eq!(q.whole_letters(2), 2);
+    }
+}
