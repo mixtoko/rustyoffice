@@ -62,6 +62,16 @@ fn letters_of_several_formats() {
     e.write(&mut l, 0, vec![(0, 0, "otro".into())]).unwrap();
     e.insert(&mut l, 0, Axis2::Rows, 8, -1).unwrap();
     let mut b = e.bytes(&l).unwrap();
+    // Read again without what was read before, the texts of the workbook have other numbers.
+    let (mut l, mut e) = open(&b);
+    let texts = l.texts.clone();
+    l.texts = Default::default();
+    let mut other = crate::rich::Rich::new("cursiva", e.cell_letters(&l, 0, 0, 0).unwrap());
+    other.format(1, 3, &[crate::stylize::Restyle::Italic(true)]);
+    e.untracked(|e| e.write_rich(&mut l, 0, vec![(1, 5, crate::rich::Typed::Rich(other))])).unwrap();
+    super::rebind(&mut l, &texts);
+    assert_eq!(e.decide_all(&mut l, false).unwrap().left, 0);
+    assert_eq!((letters(&l, 0, 0), letters(&l, 8, 3)), (first.clone(), first.clone()));
     for ods in [false, true, true, false] {
         if ods {
             b = through_ods(&b, true);
