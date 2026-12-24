@@ -1,6 +1,7 @@
 //! Accepts or rejects every tracked change of a tree in one pass.
 use super::Op;
 use ooxml::tree::{Child, Elem};
+use std::collections::HashSet;
 
 /// Wrapper of inserted, deleted or moved text.
 pub(crate) fn is_wrapper(e: &Elem) -> bool {
@@ -43,9 +44,13 @@ pub(crate) fn mark_deleted(e: &mut Elem) {
     e.elems_mut().for_each(mark_deleted);
 }
 
+/// The sign of a comment, which nobody sees in the text.
+pub(crate) fn is_sign(r: &Elem) -> bool {
+    r.is("r") && r.child("commentReference").is_some() && r.elems().all(|x| matches!(x.local(), "rPr" | "commentReference"))
+}
 /// Something that shows in a paragraph, and not only its properties or loose marks.
 fn is_content(e: &Elem) -> bool {
-    !matches!(
+    !is_sign(e) && !matches!(
         e.local(),
         "pPr" | "bookmarkStart" | "bookmarkEnd" | "proofErr" | "commentRangeStart" | "commentRangeEnd" | "permStart" | "permEnd" | "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
     )
@@ -131,6 +136,39 @@ fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
     Some(k)
 }
 
+/// A row where some vertical merge begins.
+pub(crate) fn begins_merge(r: &Elem) -> bool {
+    r.elems().filter_map(|c| c.child("tcPr")?.child("vMerge")).any(|m| m.attr("val").as_deref() == Some("restart"))
+}
+/// The vertical merges that began in a row that goes begin in the next one.
+pub(crate) fn hand_over<'a>(gone: &Elem, after: impl Iterator<Item = &'a mut Child>) {
+    let begins = |c: &Elem| c.child("tcPr").and_then(|p| p.child("vMerge")).map(|m| m.attr("val").as_deref() == Some("restart"));
+    let span = |c: &Elem| c.child("tcPr").and_then(|p| p.child("gridSpan")).and_then(|g| g.attr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 1000);
+    let skipped = |r: &Elem| r.child("trPr").and_then(|p| p.child("gridBefore")).and_then(|g| g.attr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0).min(1000);
+    let mut places = HashSet::new();
+    let mut k = skipped(gone);
+    for c in gone.elems().filter(|x| x.is("tc")) {
+        if begins(c) == Some(true) {
+            places.insert(k);
+        }
+        k += span(c);
+    }
+    if places.is_empty() {
+        return;
+    }
+    let Some(r) = after.filter_map(|h| if let Child::E(x) = h { x.is("tr").then_some(x) } else { None }).next() else { return };
+    let mut k = skipped(r);
+    for c in r.elems_mut().filter(|x| x.is("tc")) {
+        let n = span(c);
+        if places.contains(&k) && begins(c) == Some(false) {
+            if let Some(m) = c.child_mut("tcPr").and_then(|p| p.child_mut("vMerge")) {
+                let pre = m.prefix().to_string();
+                m.set_attr(&if pre.is_empty() { "val".into() } else { format!("{pre}:val") }, "restart");
+            }
+        }
+        k += n;
+    }
+}
 /// Resolves what an element has inside, without its own mark.
 pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     if !has_changes(e) {
@@ -141,6 +179,15 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     }
     if e.is("tbl") {
         wrapped(&mut e.children, accept);
+        let goes = |h: &Child| matches!(h, Child::E(x) if x.is("tr") && x.child("trPr").is_some_and(|q| q.elems().any(|m| is_wrapper(m) && deletes(m) == accept)));
+        for k in 0..e.children.len() {
+            if goes(&e.children[k]) {
+                let (a, b) = e.children.split_at_mut(k + 1);
+                if let Some(Child::E(r)) = a.last() {
+                    hand_over(r, b.iter_mut());
+                }
+            }
+        }
         e.children.retain_mut(|h| {
             let Child::E(x) = h else { return true };
             let keep = !x.is("tr") || take_state(x.child_mut("trPr"), accept).unwrap_or(true);
