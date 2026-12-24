@@ -685,7 +685,9 @@ impl<'a> Engine<'a> {
         let mut done = drawn.len();
         for (k, l) in ls.into_iter().enumerate() {
             if let Some(height) = gaps.get(k).copied().filter(|g| *g > 0.) {
-                v.push(Piece { height, ..Default::default() });
+                // It goes with the line under it, so what ties the one above ties it too.
+                let tied = k > 0 && v.last().is_some_and(|z| z.tied);
+                v.push(Piece { height, tied, ..Default::default() });
             }
             self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, &mut done, v);
         }
@@ -1157,17 +1159,24 @@ impl<'a> Engine<'a> {
                 if p.prop.keep_lines && beginning && !self.is_blank && full {
                     n = 0;
                 }
-                if p.prop.widow_control && n > 0 {
-                    if full && total - n == 1 && n > 1 {
-                        n -= 1;
+                // The parts of a line that an object cuts in two are one line, and go together.
+                let starts: Vec<usize> = (0..total).filter(|k| *k == 0 || ls[*k].1 != ls[k - 1].1).collect();
+                let mut fit = starts.iter().filter(|k| **k < n).count();
+                if n < total && !starts.contains(&n) {
+                    fit -= 1;
+                }
+                if p.prop.widow_control && fit > 0 {
+                    if full && starts.len() - fit == 1 && fit > 1 {
+                        fit -= 1;
                     }
-                    if beginning && n == 1 && total > 1 && !self.is_blank {
-                        n = 0;
+                    if beginning && fit == 1 && starts.len() > 1 && !self.is_blank {
+                        fit = 0;
                     }
                 }
-                if n == 0 && self.is_blank {
-                    n = 1;
+                if fit == 0 && self.is_blank {
+                    fit = 1;
                 }
+                n = starts.get(fit).copied().unwrap_or(total);
                 notes = (0..n).flat_map(|k| ls[k].0.notes.clone()).collect::<Vec<_>>().pipe(|v| self.measure_notes(&v));
             }
             let para_end = full && n == total && ls.last().is_some_and(|l| l.2 >= at.len());

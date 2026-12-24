@@ -485,6 +485,7 @@ impl WordView {
                         After::Nothing => {}
                         After::Tab => s.push('\t'),
                         After::Paragraph if ends.contains(&t.source.p) => s.push('\t'),
+                        After::Paragraph if self.pages[i].texts.get(q + 1).is_some_and(|n| spelling::is_drop_cap(t, n)) => {}
                         After::Line | After::Paragraph => s.push('\n'),
                     }
                 }
@@ -543,7 +544,8 @@ impl WordView {
                     position.push((s.len(), q, b, b + c.len_utf8()));
                     s.push(c);
                 }
-                if t.following != After::Nothing {
+                // The letters of a drop cap are of the first word of the text beside them.
+                if t.following != After::Nothing && !p.texts.get(q + 1).is_some_and(|n| spelling::is_drop_cap(t, n)) {
                     position.push((s.len(), q, usize::MAX, 0));
                     s.push('\n');
                 }
