@@ -699,7 +699,9 @@ impl OdtWriter<'_> {
                 let _ = write!(o, "<text:outline-style style:name=\"Outline\">{levels}</text:outline-style>");
             } else {
                 let levels = self.levels(l, false);
-                let _ = write!(o, "<text:list-style style:name=\"{}\">{levels}</text:list-style>", xml_escape(&self.lists[i]));
+                let (n, shown) = (&self.lists[i], super::odt_read::decode(&self.lists[i]));
+                let label = if shown == *n { String::new() } else { format!(" style:display-name=\"{}\"", xml_escape(&shown)) };
+                let _ = write!(o, "<text:list-style style:name=\"{}\"{label}>{levels}</text:list-style>", xml_escape(n));
             }
         }
         o.push_str(&std::mem::take(&mut self.label_styles));

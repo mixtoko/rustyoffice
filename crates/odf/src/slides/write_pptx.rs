@@ -182,7 +182,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), p.font_lines, p.from_odf), &p.guides))
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), p.font_lines, p.from_odf), p.margins), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;

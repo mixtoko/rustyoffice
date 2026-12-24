@@ -177,6 +177,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     // As LibreOffice: A4 for a drawing.
     let usual = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
+    p.margins = super::page_sizes::margins(styles, master_pages.first().copied());
     let (page_places, clamped) = places.of_pages(pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:master-page-name")), usual);
     (p.width, p.height) = page_places.document;
     if clamped {

@@ -583,7 +583,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let objects = definitions(ctx.com);
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
-    let layouts = used.layouts(cm);
+    let layouts = used.layouts(cm, p.margins);
     // The notes page is only needed in a presentation.
     let (nw, nh) = p.notes_master.as_ref().map_or((7_560_000, 10_692_000), |m| m.size);
     let mut named = [false; AUTO_LAYOUTS.len()];

@@ -77,3 +77,12 @@ fn a_table_with_no_design_looks_as_the_shapes() {
         assert!(x.split("<table:table-cell").count() > 1 && x.contains("draw:fill-color=\"#112233\""), "{x}");
     }
 }
+
+#[test]
+fn the_margins_of_a_page_are_kept() {
+    let margins = r#"fo:margin-top="1cm" fo:margin-bottom="2cm" fo:margin-left="1.5cm" fo:margin-right="0.5cm""#;
+    let b = relayout(&deck("", "", "", r#"<draw:page draw:master-page-name="Home"/>"#), &|n, x| if n == "styles.xml" { x.replace("<style:page-layout-properties ", &format!("<style:page-layout-properties {margins} ")) } else { x });
+    for x in turns(&b) {
+        assert!(x.split("style:name=\"PM1\"").nth(1).unwrap().split("/>").next().unwrap().contains(margins), "{x}");
+    }
+}

@@ -786,6 +786,8 @@ pub struct Pres {
     pub warnings: std::collections::BTreeSet<String>,
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,
+    /// Margins of the pages, that only programs which print them look at: left, top, right and bottom.
+    pub margins: [Emu; 4],
     pub guides: Vec<Guide>,
     /// Scale of a drawing and unit of its dimension lines.
     pub scale: ooxml::drawing_scale::Scale,

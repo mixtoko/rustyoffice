@@ -47,6 +47,16 @@ pub(crate) struct Pages {
     pub pages: Vec<(usize, Option<Size>)>,
 }
 
+/// The margins of the first one, if they leave some page.
+pub(crate) fn margins(styles: &El, first: Option<&El>) -> [Emu; 4] {
+    let name = first.and_then(|m| m.attr("style:page-layout-name"));
+    let layouts = styles.path(&["office:automatic-styles"]).into_iter().flat_map(|s| s.all_items("style:page-layout"));
+    let Some(l) = layouts.into_iter().find(|l| l.attr("style:name") == name).and_then(|l| l.child("style:page-layout-properties")) else { return [0; 4] };
+    let of = |k: &str| l.attr(k).and_then(length).unwrap_or(0);
+    let m = ["left", "top", "right", "bottom"].map(|k| of(&format!("fo:margin-{k}")).clamp(0, 100_000_000));
+    if m[0] + m[2] < of("fo:page-width") && m[1] + m[3] < of("fo:page-height") { m } else { [0; 4] }
+}
+
 pub(crate) fn masters<'a>(styles: &'a El, pages: &[&'a El]) -> Places<'a> {
     let mut layouts: HashMap<&str, Size> = HashMap::new();
     for l in styles.path(&["office:automatic-styles"]).into_iter().flat_map(|s| s.all_items("style:page-layout")) {
@@ -164,11 +174,12 @@ impl AllUsed {
         self.by_page.get(&place_of(l, p)).and_then(|k| self.list.get(*k)).map_or("Patron1", |u| &u.name)
     }
     /// The page layouts: `PM1`, `PM2`…
-    pub fn layouts(&self, cm: fn(Emu) -> String) -> String {
+    pub fn layouts(&self, cm: fn(Emu) -> String, margins: [Emu; 4]) -> String {
+        let [left, top, right, bottom] = margins.map(cm);
         let mut o = String::new();
         for (k, (w, h)) in self.sizes.iter().enumerate() {
             let orient = if w >= h { "landscape" } else { "portrait" };
-            let _ = write!(o, "<style:page-layout style:name=\"PM{}\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{orient}\"/></style:page-layout>", k + 1, cm(*w), cm(*h));
+            let _ = write!(o, "<style:page-layout style:name=\"PM{}\"><style:page-layout-properties fo:margin-top=\"{top}\" fo:margin-bottom=\"{bottom}\" fo:margin-left=\"{left}\" fo:margin-right=\"{right}\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{orient}\"/></style:page-layout>", k + 1, cm(*w), cm(*h));
         }
         o
     }
