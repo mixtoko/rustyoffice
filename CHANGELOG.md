@@ -11,6 +11,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: at a decimal tab stop, numbers have their separator there. They ended there, as at a right one.
 - ODP and ODG: a picture that is repeated and moved by more than its own size starts where it should.
 - Pictures from a file are put at the size that their resolution says, as in LibreOffice and as when they are pasted, and that is their original size.
+- **RustyWriter: a turned picture in a line of text is seen whole in LibreOffice when saved as ODT.** It was cut by the box it had before turning, also in
+  cells and headers.
+- **RustyWriter: in ODT, a line break is as tall as its letters.** With letters smaller than those of the document, the lines of a paragraph broken by hand
+  were further apart than in LibreOffice, and there too once the file was saved. The space added between lines depends on the size of the letters.
+- RustyImpress and RustyDraw: a long word in a paragraph with margins is broken where the line ends, and does not go over the margin. Without wrapping,
+  the margin on the right counts as in LibreOffice.
 - PPTX: dashed lines written with lengths of their own, as LibreOffice does when their ends are round or square, are seen dashed and not continuous. They
   were continuous in documents too.
 - **ODT and ODS: a custom property called "Category" was lost when the file was saved** after changing something in File > Properties, and in ODT after

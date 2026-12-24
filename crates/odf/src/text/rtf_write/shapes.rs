@@ -74,7 +74,7 @@ pub fn order(ins: &[Ins]) -> Vec<usize> {
             }
             Ins::LinkEnd | Ins::FormEnd | Ins::ChangeEnd(_) => open = open.saturating_sub(1),
             // It would be on another page.
-            Ins::Break(Break::Page | Break::Column) => before = None,
+            Ins::Break(Break::Page | Break::Column, _) => before = None,
             i if before.is_none() && floats(i) => before = Some(if open > 0 { began } else { k }),
             i if open == 0 && boxed(i) => {
                 if let Some(b) = &mut before {

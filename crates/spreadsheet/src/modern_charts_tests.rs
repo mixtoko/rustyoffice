@@ -356,3 +356,66 @@ fn rows_that_say_it_are_followed_too() {
     assert!(text(&mut e, &l, PART).contains(">77<"));
     assert_eq!(of(&saved(&l, &mut e), k).series().next().unwrap().values[0], Some(77.));
 }
+
+/// `n` sheets with a chart of 2016 each, with the names of Excel.
+fn many_sheets(n: usize) -> Vec<u8> {
+    let (mut l, mut e) = book();
+    e.insert_chart(&mut l, 0, range("A1:B5"), CHARTS.len()).unwrap();
+    let mut q = ooxml::Package::from_bytes(like_excel(e.bytes(&l).unwrap())).unwrap();
+    let text = |q: &mut ooxml::Package, p: &str| String::from_utf8(q.part(p).unwrap()).unwrap();
+    let own = ["xl/worksheets/sheet1.xml", "xl/worksheets/_rels/sheet1.xml.rels", "xl/drawings/drawing1.xml", "xl/drawings/_rels/drawing1.xml.rels", "xl/charts/chartEx1.xml"].map(|p| (p, text(&mut q, p)));
+    let [mut book, mut rels, mut types] = ["xl/workbook.xml", "xl/_rels/workbook.xml.rels", "[Content_Types].xml"].map(|p| text(&mut q, p));
+    let names = book[book.find("<definedName ").unwrap()..book.find("</definedNames>").unwrap()].to_string();
+    let count = names.matches("<definedName ").count();
+    let types_of = |p: &str| {
+        let i = types.find(&format!("<Override PartName=\"/{p}\"")).unwrap();
+        types[i..i + types[i..].find("/>").unwrap() + 2].to_string()
+    };
+    let each = [types_of(own[0].0), types_of(own[2].0), types_of(own[4].0)].concat();
+    let (mut sheets, mut more, mut links, mut said) = (String::new(), String::new(), String::new(), String::new());
+    for k in 2..=n {
+        let numbered = |s: &str| s.replace("sheet1.xml", &format!("sheet{k}.xml")).replace("drawing1.xml", &format!("drawing{k}.xml")).replace("chartEx1.xml", &format!("chartEx{k}.xml"));
+        // From the last one, as the new numbers have old ones in them.
+        let renamed = |s: &str| (0..count).rev().fold(s.to_string(), |s, i| s.replace(&format!("_xlchart.v1.{i}<"), &format!("_xlchart.v1.{}<", k * count + i)).replace(&format!("_xlchart.v1.{i}\""), &format!("_xlchart.v1.{}\"", k * count + i)));
+        for (p, s) in &own {
+            q.set(&numbered(p), renamed(&numbered(s)).into_bytes());
+        }
+        sheets += &format!("<sheet name=\"H{k}\" sheetId=\"{}\" r:id=\"rIdH{k}\"/>", k + 100);
+        links += &format!("<Relationship Id=\"rIdH{k}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{k}.xml\"/>");
+        more += &renamed(&names).replace("Datos", &format!("H{k}"));
+        said += &numbered(&each);
+    }
+    book = book.replace("</sheets>", &(sheets + "</sheets>")).replace("</definedNames>", &(more + "</definedNames>"));
+    rels = rels.replace("</Relationships>", &(links + "</Relationships>"));
+    types = types.replace("</Types>", &(said + "</Types>"));
+    for (p, s) in [("xl/workbook.xml", book), ("xl/_rels/workbook.xml.rels", rels), ("[Content_Types].xml", types)] {
+        q.set(p, s.into_bytes());
+    }
+    q.write().unwrap()
+}
+/// Each chart looked for its names in the drawings of all the sheets.
+#[test]
+fn a_chart_in_each_of_many_sheets() {
+    let (mut l, mut e) = opened(many_sheets(400));
+    let reference = |h: &crate::Sheet| match &h.objects[0].content {
+        Content::Chart(g) => g.series().next().unwrap().refs[2].clone().unwrap(),
+        _ => panic!(),
+    };
+    assert_eq!((l.sheets.len(), reference(&l.sheets[399])), (400, "'H400'!$B$2:$B$5".to_string()));
+    let mut g = of(&l, 0);
+    g.title = Some("Otro".into());
+    e.set_chart(&mut l, 0, 0, &g).unwrap();
+    // The names of one that goes, and only those, are not in the file.
+    let names = l.names.iter().count();
+    e.remove_object(&mut l, 7, 0).unwrap();
+    let t = testdir::CpuTimer::start();
+    let b = e.file(&l).unwrap();
+    let time = t.elapsed();
+    testdir::package::check("many charts", &b);
+    let n = Workbook::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap();
+    assert_eq!(n.names.iter().count(), names - names / 400);
+    assert!(n.sheets.iter().enumerate().all(|(i, h)| if i == 7 { h.objects.is_empty() } else { reference(h) == reference(&l.sheets[i]) }));
+    assert_eq!(of(&n, 0).title.as_deref(), Some("Otro"));
+    // It took more than 900 here, and the machines that test it are slower.
+    assert!(time.as_millis() < 800, "{time:?}");
+}
