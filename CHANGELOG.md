@@ -22,19 +22,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: a table made with LibreOffice keeps its design, its shadow, its layer, and the double and dash-dot lines and the
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
-- **RustyWriter: tracked changes that lost text or put it elsewhere.** A column break inside what had just been typed was not inserted, copying or
-  moving paragraphs joined with tracking took only a part of them, and sorting looked at the deleted text. What is typed in a row or column that
-  one deleted before stays when accepting.
-- **RustyWriter: accepting that somebody inserted a paragraph, a row or a column also accepted what another person had deleted in it**, without
-  having it in the list. They are now two changes, and rejecting that an inserted row was deleted leaves it inserted.
-- RustyWriter: a deleted line break, page break, note, date or page number is in the list of tracked changes and can be accepted or rejected alone;
-  rejecting one by one the changes of a pasted table joins again the paragraph it was in; and accepting some of a list does not stop at a table
-  that goes with its last row.
-- **RustyWriter: deleting from after a text box to a table that follows it emptied the text box**, and from one cell to another with a text box in
-  one of them nothing was deleted.
-- RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
-- RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
-
 ### Added
 - RustyWriter: a table can be inserted without borders (Table > Insert Custom Table), to put things side by side.
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
@@ -94,6 +81,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   other text.
 - A deleted field of a document of Word keeps what it was, and rejecting it brings the field back.
 - Accepting that some text goes takes its comments and bookmarks along, as deleting it does. They stayed there on nothing.
+- **RustyWriter: tracked changes that lost text or put it elsewhere.** A column break inside what had just been typed was not inserted, copying or
+  moving paragraphs joined with tracking took only a part of them, and sorting looked at the deleted text. What is typed in a row or column that
+  one deleted before stays when accepting.
+- **RustyWriter: accepting that somebody inserted a paragraph, a row or a column also accepted what another person had deleted in it**, without
+  having it in the list. They are now two changes, and rejecting that an inserted row was deleted leaves it inserted.
+- RustyWriter: a deleted line break, page break, note, date or page number is in the list of tracked changes and can be accepted or rejected alone;
+  rejecting one by one the changes of a pasted table joins again the paragraph it was in; and accepting some of a list does not stop at a table
+  that goes with its last row.
+- **RustyWriter: deleting from after a text box to a table that follows it emptied the text box**, and from one cell to another with a text box in
+  one of them nothing was deleted.
+- RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
+- RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
+- **With the changes tracked, what AutoCorrect changed left the cursor a letter back**, and the next word went before the space: «delta» and
+  then «new words» gave «Deltanewwords ».
 - Saving in ODT or RTF says which tracked changes these formats have no place for, and cells are not merged across a column with its insertion or
   deletion to be decided.
 
