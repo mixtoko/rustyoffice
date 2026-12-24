@@ -814,6 +814,19 @@ impl L<'_, '_> {
                 blocks.extend(self.index.take().map(Block::Index));
                 blocks.push(Block::Close(name));
             }
+            "w:sdt" if self.index.is_none() && super::index_source::other(c).is_some() => {
+                let Some((mut i, titles)) = super::index_source::other(c) else { return };
+                let (from, sections) = (blocks.len(), self.doc.sections.len());
+                for y in c.child("w:sdtContent").into_iter().flat_map(|x| x.elems()) {
+                    self.in_body(y, blocks, headers);
+                }
+                // With a section or another index in it, it is what it shows.
+                if self.doc.sections.len() == sections && self.index.is_none() && blocks[from..].iter().all(|b| matches!(b, Block::P(_) | Block::T(_))) {
+                    i.title = blocks.drain(from..).collect();
+                    i.blocks = i.title.split_off(titles.min(i.title.len()));
+                    blocks.push(Block::Index(i));
+                }
+            }
             "w:sdt" | "w:customXml" => {
                 let gallery = c.child("w:sdtPr").and_then(|p| p.child("w:docPartObj")).and_then(|p| val(p, "w:docPartGallery"));
                 if let (Some(x), true) = (c.child("w:sdtContent"), gallery.is_some_and(|g| super::references::GALLERIES.contains(&g))) {
@@ -821,6 +834,7 @@ impl L<'_, '_> {
                     // LibreOffice puts several of them in the same control.
                     let mut from = blocks.len();
                     let mut sections = self.doc.sections.len();
+                    let mut source = c.child("w:sdtPr").and_then(|p| p.child("w:docPartObj")).and_then(super::index_source::Source::from_word);
                     for y in x.elems() {
                         self.in_body(y, blocks, headers);
                         if self.doc.sections.len() != sections {
@@ -830,6 +844,7 @@ impl L<'_, '_> {
                             let title: Vec<Block> = blocks.drain(from..blocks.len() - 1).collect();
                             if let Some(Block::Index(i)) = blocks.last_mut() {
                                 i.title = title;
+                                i.source = source.take();
                             }
                             from = blocks.len();
                         }
@@ -1944,7 +1959,11 @@ fn field_kind(instr: &str) -> Option<Field> {
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
             let (main, sub) = ooxml::word_fields::parse_xe(instr)?;
-            Field::IndexEntry { main, sub }
+            Field::IndexEntry { main, sub, strong: ooxml::word_fields::xe_is_main(instr) }
+        }
+        "TC" => {
+            let (text, level, index) = ooxml::word_fields::parse_tc(instr)?;
+            Field::TocEntry { text, level, index }
         }
         // One that ODF cannot say is what it shows, with the fields that has.
         _ => return super::user_fields::word_field(instr).filter(|f| !matches!(f, Field::If(c) if !super::user_fields::fits_odf(c))),

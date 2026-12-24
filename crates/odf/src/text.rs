@@ -17,6 +17,7 @@ mod indents;
 pub(crate) mod kept;
 mod odf_fields;
 mod header_back;
+mod index_source;
 mod page_layout;
 mod linked;
 mod looks;

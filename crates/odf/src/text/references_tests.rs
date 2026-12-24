@@ -370,3 +370,110 @@ fn threads_of_comments_both_ways() {
     let docx = to_docx(&odt("", "", &format!("<text:p>{ring}</text:p>"), MASTER)).unwrap().bytes;
     assert_eq!(Editor::new(docx).unwrap().doc.comments.len(), 3);
 }
+
+/// The name of an index, its protection and what its entries are made of come back with it.
+#[test]
+fn indexes_keep_their_source() {
+    let styles = r#"<style:style style:name="Mi_20_nivel" style:display-name="Mi nivel" style:family="paragraph"/><style:style style:name="Letra_20_mía" style:display-name="Letra mía" style:family="text"/>"#;
+    let entry = r#"<text:index-entry-text text:style-name="Letra_20_mía"/><text:index-entry-span> &lt;p. </text:index-entry-span><text:index-entry-page-number/>"#;
+    let alphabetical = format!(r#"<text:alphabetical-index text:protected="true" text:name="Mis &amp; voces"><text:alphabetical-index-source text:alphabetical-separators="true" text:ignore-case="false" text:combine-entries="false" text:comma-separated="true" fo:language="es" fo:country="ES"><text:index-title-template text:style-name="Mi_20_nivel">Voces &amp; más</text:index-title-template><text:alphabetical-index-entry-template text:outline-level="1" text:style-name="Mi_20_nivel">{entry}</text:alphabetical-index-entry-template></text:alphabetical-index-source><text:index-body><text:index-title text:name="z"><text:p>Voces &amp; más</text:p></text:index-title><text:p>uno &lt;p. 1</text:p></text:index-body></text:alphabetical-index>"#);
+    let untitled = alphabetical.replace("Voces &amp; más", "").replace("<text:p></text:p>", "").replace("Mis &amp; voces", "Otras");
+    let tables = r#"<text:table-index text:name="Tablas"><text:table-index-source text:caption-sequence-name="Tabla" text:caption-sequence-format="category-and-value"><text:index-title-template/><text:table-index-entry-template text:style-name="Mi_20_nivel"><text:index-entry-chapter/><text:index-entry-text/></text:table-index-entry-template></text:table-index-source><text:index-body><text:p>Tabla 1</text:p></text:index-body></text:table-index>"#;
+    let contents = r#"<text:table-of-content text:name="Sumario1"><text:table-of-content-source text:outline-level="3" text:index-scope="chapter"><text:index-title-template/><text:table-of-content-entry-template text:outline-level="1" text:style-name="Mi_20_nivel"><text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/></text:table-of-content-entry-template></text:table-of-content-source><text:index-body><text:p>Uno<text:tab/>1</text:p></text:index-body></text:table-of-content>"#;
+    let docx = to_docx(&odt(styles, "", &format!("{contents}<text:h text:outline-level=\"1\">Uno</text:h>{alphabetical}<text:p>x</text:p>{untitled}<text:p>x</text:p>{tables}<text:p>x</text:p>"), MASTER)).unwrap().bytes;
+    // The styles are called as they are read, and not as each file has them.
+    let named = |b: &[u8]| {
+        let mut c = part(b, "content.xml");
+        for s in part(b, "styles.xml").split("<style:style ").skip(1) {
+            let of = |k: &str| s.split('>').next().unwrap().split(&format!("style:{k}=\"")).nth(1).map(|x| x.split('"').next().unwrap());
+            if let (Some(n), Some(shown)) = (of("name"), of("display-name")) {
+                c = c.replace(&format!("text:style-name=\"{n}\""), &format!("text:style-name=\"({shown})\""));
+            }
+        }
+        c
+    };
+    let sources = |b: &[u8]| {
+        let b = from_docx(b).unwrap().bytes;
+        well_formed(&b);
+        let c = named(&b);
+        // Saved again, the same.
+        let again = named(&from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes);
+        let of = |c: &str| c.split("-source").skip(1).step_by(2).map(String::from).collect::<Vec<_>>();
+        assert_eq!(of(&again), of(&c));
+        ["table-of-content", "alphabetical-index", "table-index"].map(|t| c.split(&format!("<text:{t} ")).skip(1).map(|x| x.split("<text:index-body>").next().unwrap().to_string()).collect::<Vec<_>>())
+    };
+    let [toc, alpha, table] = sources(&docx);
+    assert_eq!((toc.len(), alpha.len(), table.len()), (1, 2, 1));
+    assert!(toc[0].starts_with("text:name=\"Sumario1\">") && toc[0].contains("text:index-scope=\"chapter\"") && toc[0].contains("text:style-name=\"(Mi nivel)\""), "{}", toc[0]);
+    for (a, name, title) in [(&alpha[0], "Mis &amp; voces", "Voces &amp; más"), (&alpha[1], "Otras", "")] {
+        assert!(a.contains(&format!("text:name=\"{name}\"")) && a.contains("text:protected=\"true\""), "{a}");
+        for x in ["text:alphabetical-separators=\"true\"", "text:ignore-case=\"false\"", "text:comma-separated=\"true\"", "fo:country=\"ES\"", "&lt;p. </text:index-entry-span>", &format!("<text:index-title-template text:style-name=\"(Mi nivel)\">{title}</")] {
+            assert!(a.contains(x), "{x}: {a}");
+        }
+        assert!(a.contains("<text:index-entry-text text:style-name=\"(Letra mía)\"/>"), "{a}");
+    }
+    assert!(table[0].contains("text:caption-sequence-format=\"category-and-value\"") && !table[0].contains("tab-stop"), "{}", table[0]);
+    // Once it is brought up to date it is the same; with other options, only its name stays.
+    let mut e = Editor::new(docx).unwrap();
+    let s = (e.start(), e.start());
+    let mut o = e.toc_options().unwrap();
+    e.put_toc(s, &o, &|_| Some(1)).unwrap();
+    assert_eq!(sources(&e.bytes().unwrap())[0], toc);
+    let leader = o.leader.replace('-');
+    let s = (e.start(), e.start());
+    e.put_toc(s, &o, &|_| Some(1)).unwrap();
+    let now = &sources(&e.bytes().unwrap())[0][0];
+    assert!(now.contains("style:leader-char=\"-\""), "{now}");
+    o.leader = leader;
+    o.levels = 2;
+    let s = (e.start(), e.start());
+    e.put_toc(s, &o, &|_| Some(1)).unwrap();
+    let now = &sources(&e.bytes().unwrap())[0][0];
+    assert!(now.contains("text:name=\"Sumario1\"") && now.contains("text:outline-level=\"2\"") && !now.contains("index-scope"), "{now}");
+    // What is not known, or not XML, does not come in.
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = part(&e.bytes().unwrap(), "word/document.xml");
+    assert!(x.contains("ro:source=\"&lt;text:alphabetical"), "{x}");
+    q.set("word/document.xml", x.replace("ro:source=\"&lt;text:alphabetical", "ro:source=\"&lt;&lt;text:alphabetical").replace("ro:source=\"&lt;text:table-index-source", "ro:source=\"&lt;text:table-index-source onload=&quot;x&quot;").into_bytes());
+    let [_, alpha, table] = sources(&q.write().unwrap());
+    assert!(alpha.iter().all(|a| !a.contains("fo:country") && a.contains("text:name=\"")) && !table[0].contains("onload"), "{alpha:?} {table:?}");
+}
+/// Indexes that Word does not have, and what is marked for them, come back to be made again.
+#[test]
+fn indexes_that_word_does_not_have() {
+    let index = |tag: &str, source: &str| format!(r#"<text:{tag} text:name="de {tag}"><text:{tag}-source {source}><text:index-title-template>Título</text:index-title-template><text:{tag}-entry-template text:style-name="X"><text:index-entry-text/></text:{tag}-entry-template></text:{tag}-source><text:index-body><text:index-title text:name="z"><text:p>Título</text:p></text:index-title><text:p>de {tag} 1</text:p></text:index-body></text:{tag}>"#);
+    let all = [("user-index", r#"text:use-index-marks="true" text:index-name="Mis &quot;cosas&quot;""#), ("object-index", r#"text:use-math-objects="true""#), ("table-index", r#"text:use-caption="false" text:caption-sequence-name="Tabla""#), ("illustration-index", r#"text:use-caption="false""#)];
+    let marks = r#"<text:p>a<text:toc-mark text:string-value="suelto &amp; &quot;más\&quot;" text:outline-level="2"/><text:user-index-mark text:string-value="propio" text:index-name="Mis &quot;cosas&quot;" text:outline-level="3"/><text:toc-mark-start text:id="i1" text:outline-level="1"/>b c<text:toc-mark-end text:id="i1"/><text:alphabetical-index-mark text:string-value="voz" text:key1="clave" text:main-entry="true"/><text:alphabetical-index-mark text:string-value="otra"/></text:p>"#;
+    let body = all.iter().map(|(t, s)| index(t, s) + "<text:p>x</text:p>").collect::<String>() + marks;
+    let docx = to_docx(&odt("", "", &body, MASTER)).unwrap();
+    let mut e = Editor::new(docx.bytes).unwrap();
+    let seen = texts(&e);
+    assert_eq!(seen.iter().filter(|t| *t == "Título").count(), 4, "{seen:?}");
+    assert!(seen.iter().any(|t| t == "ab c"), "{seen:?}");
+    assert!(!e.has_toc());
+    let s = (e.start(), e.start());
+    e.write(s, "más ", &[]).unwrap();
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    well_formed(&odt);
+    let c = part(&odt, "content.xml");
+    for (t, s) in all {
+        assert!(c.contains(&format!("<text:{t} text:name=\"de {t}\"><text:{t}-source {s}><text:index-title-template>")), "{t}: {c}");
+        let body = c.split(&format!("</text:{t}-source>")).nth(1).unwrap().split(&format!("</text:{t}>")).next().unwrap();
+        assert!(body.contains("</text:index-title>") && body.split("</text:index-title>").nth(1).unwrap().contains(&format!("de {t} 1")), "{body}");
+    }
+    for m in [
+        r#"<text:toc-mark text:string-value="suelto &amp; &quot;más\&quot;" text:outline-level="2"/>"#,
+        r#"<text:user-index-mark text:string-value="propio" text:index-name="Mis &quot;cosas&quot;" text:outline-level="3"/>"#,
+        r#"<text:toc-mark text:string-value="b c" text:outline-level="1"/>"#,
+        r#"<text:alphabetical-index-mark text:string-value="voz" text:key1="clave" text:main-entry="true"/>"#,
+        r#"<text:alphabetical-index-mark text:string-value="otra"/>"#,
+    ] {
+        assert!(c.contains(m), "{m}: {c}");
+    }
+    // Without what was kept of it, an index is what it shows.
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = part(&e.bytes().unwrap(), "word/document.xml").replace("ro:source=", "ro:other=");
+    q.set("word/document.xml", x.into_bytes());
+    let c = part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml");
+    assert!(!c.contains("-index-source") && all.iter().all(|(t, _)| c.contains(&format!("de {t} 1"))) && c.matches("Título<").count() == 4, "{c}");
+}

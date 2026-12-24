@@ -8,6 +8,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyWriter: the indexes of an ODT keep their name, their protection and what their entries are made of when saving, and an index of tables is still one.
+- RustyWriter: the letters that head each part of an alphabetical index go to LibreOffice and come from it.
+- RustyWriter: an ODT keeps its indexes of the user, of objects and of tables without a caption, and the entries marked for them or for the table of contents,
+  that go to a DOCX as `TC` fields.
 - **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow letters are drawn hollow, in PPTX too.
 - **ODG and ODP: what is typed in LibreOffice in a shape saved here without text goes in its middle**, and not in a corner.
 - **ODP: polygons, polylines and curves stay as such**, so LibreOffice still lets their points be moved. They became custom shapes.

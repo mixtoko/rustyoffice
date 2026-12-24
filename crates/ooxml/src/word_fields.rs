@@ -71,6 +71,24 @@ pub fn xe_instruction(main: &str, sub: &str) -> String {
     if clean(sub).is_empty() { format!("XE \"{}\"", esc(main)) } else { format!("XE \"{}:{}\"", esc(main), esc(sub)) }
 }
 
+/// Whether an `XE` marks the main place of its entry, which Word has in bold.
+pub fn xe_is_main(instr: &str) -> bool {
+    words(instr).iter().skip(2).any(|w| w.eq_ignore_ascii_case("\\b"))
+}
+/// The entry of an index that a `TC` marks: its text, its level and what the index is called, if it is not the table of contents.
+pub fn parse_tc(instr: &str) -> Option<(String, u8, Option<String>)> {
+    let w = words(instr);
+    let text = clean(w.get(1).filter(|_| w[0].eq_ignore_ascii_case("TC"))?);
+    let after = |k: &str| w.iter().skip(2).position(|x| x.eq_ignore_ascii_case(k)).and_then(|i| w.get(i + 3));
+    let level = after("\\l").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
+    let name = after("\\f").map(|n| clean(n)).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case("C"));
+    (!text.is_empty()).then_some((text, level, name))
+}
+pub fn tc_instruction(text: &str, level: u8, name: Option<&str>) -> String {
+    let quoted = |s: &str| format!("\"{}\"", clean(s).replace('\\', "\\\\").replace('"', "\\\""));
+    format!("TC {}{} \\l {level}", quoted(text), name.map_or(String::new(), |n| format!(" \\f {}", quoted(n))))
+}
+
 /// Words of some field instructions: quotes group and `\"` is a quote.
 pub fn words(s: &str) -> Vec<String> {
     words_up_to(s, 40)
@@ -498,6 +516,18 @@ pub fn date_picture(p: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn marked_entries() {
+        for (text, level, name) in [("a \"b\" c\\d", 3, None), ("x", 9, Some("My \"list\"")), ("\\l 5", 1, Some("B"))] {
+            assert_eq!(parse_tc(&tc_instruction(text, level, name)), Some((text.into(), level, name.map(String::from))));
+        }
+        assert_eq!(parse_tc(" TC \"one\" \\f C \\l \"2\" \\n "), Some(("one".into(), 2, None)));
+        assert_eq!(parse_tc("tc one \\l 77"), Some(("one".into(), 9, None)));
+        for x in ["", "TC", "TC \"\"", "TOC \"x\"", "TC \" \" \\l 2"] {
+            assert_eq!(parse_tc(x), None, "{x}");
+        }
+        assert!(xe_is_main("XE \"a\" \\b") && !xe_is_main("XE \"\\\\b\"") && !xe_is_main("XE \"a\" \\i"));
+    }
     #[test]
     fn numbers_and_pictures_as_each_language_writes_them() {
         assert_eq!(parse_number_in("1.200 €", ','), Some(1200.));
