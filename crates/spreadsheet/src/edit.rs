@@ -1097,8 +1097,9 @@ impl Editor {
         // It takes the place of all that the row had there.
         let used = l.sheets[i].used;
         let cells = what.all_cells();
-        // The empty cells with a look of their own, below what is written, go too.
+        // The empty cells with a look of their own, below what is written, go too if they fit.
         let own = cells.iter().fold((0, 0), |a, c| (a.0.max(c.0 + 1), a.1.max(c.1 + 1)));
+        let own = (own.0.min(MAX_ROWS.saturating_sub(en.f0)), own.1.min(MAX_COLS.saturating_sub(en.c0)));
         let more = (if whole.0 { al.max(own.0).max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(own.1).max(used.1.saturating_sub(en.c0)) } else { an });
         if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
             (al, an) = more;

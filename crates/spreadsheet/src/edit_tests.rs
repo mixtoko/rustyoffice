@@ -1107,6 +1107,11 @@ fn a_whole_column_takes_its_empty_cells() {
         let c = Editor::copy(&l, 0, Range { f0: 8, c0: 0, f1: 8, c1: crate::MAX_COLS - 1 }, String::new(), cut);
         e.paste(&mut l, 0, r("A12"), &c, false).unwrap();
         assert_eq!([1, 2, 7, 8].map(|c| l.sheets[0].style(11, c)), [0, bold, bold, 0], "{cut}");
+        // Pasted lower, what does not fit is not a reason to leave the rest.
+        e.style(&mut l, 0, r("C1048576"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+        let c = Editor::copy(&l, 0, Range { f0: 0, c0: 2, f1: crate::MAX_ROWS - 1, c1: 2 }, String::new(), cut);
+        e.paste(&mut l, 0, r("E20"), &c, false).unwrap();
+        assert_eq!(l.sheets[0].style(19, 4), l.sheets[0].style(if cut { 19 } else { 0 }, if cut { 4 } else { 2 }));
     }
 }
 /// Emptying a long sheet from its end, cell by cell, does not go through all of it each time.
