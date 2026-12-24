@@ -63,19 +63,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Smaller
 - The program takes 0.5 MB less: some tables are kept compressed and code that was repeated is there once.
 
-### Tracked changes in RustyCalc
-- **A side panel lists them**, filtered by author, kind and date, to accept or reject one, several or all, and each one can have a comment.
-  Rejecting a deletion brings back the cells with their formats, sizes and formulas. What could not come back as it was, such as the last column
-  of a table or one that a formula names, is not deleted while changes are recorded, and it says so.
-
-### Tracked changes in RustyWriter
-- **With the changes tracked, what AutoCorrect changed left the cursor a letter back**, and the next word went before the space: «delta» and
-  then «new words» gave «Deltanewwords ». It also looked at what is struck out, so typing over the first word of a paragraph left a letter of it.
-
-### RustyWriter
-- **After typing a web address and Enter, the next paragraph was blue and underlined, as a link.** And what was typed right after inserting a link
-  lost the size or the bold there was before it.
-
 ## [0.8.0-alpha] - 2026-12-24
 
 ### Fixed first
@@ -101,7 +88,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   date (Edit > Track changes, Ctrl+Shift+C). They are seen with a frame of the colour of their author and, under the mouse, who, when and what
   there was before.
 - **A side panel lists them**, filtered by author, kind and date, to accept or reject one, several or all, and each one can have a comment.
-  Rejecting a deletion brings back the cells with their formats, sizes and formulas.
+  Rejecting a deletion brings back the cells with their formats, sizes and formulas. What could not come back as it was, such as the last column
+  of a table or one that a formula names, is not deleted while changes are recorded, and it says so.
 - **ODS: the tracked changes of LibreOffice are read and written**, so they go from one program to the other. In XLSX only RustyCalc sees
   them, and saving says so: other programs open the cells as they are now.
 
@@ -141,11 +129,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
 - RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
 - **With the changes tracked, what AutoCorrect changed left the cursor a letter back**, and the next word went before the space: «delta» and
-  then «new words» gave «Deltanewwords ».
+  then «new words» gave «Deltanewwords ». It also looked at what is struck out, so typing over the first word of a paragraph left a letter of it.
 - Saving in ODT or RTF says which tracked changes these formats have no place for, and cells are not merged across a column with its insertion or
   deletion to be decided.
 
 ### RustyWriter
+- **After typing a web address and Enter, the next paragraph was blue and underlined, as a link.** And what was typed right after inserting a link
+  lost the size or the bold there was before it.
 - **The indexes of an ODT keep their name, their protection and what their entries are made of**, and those of the user, of objects and of tables
   without a caption stay as they are, with the entries marked for them, which go to a DOCX as `TC` fields.
 - A table of contents lists the `TC` entries it asks for, and only the headings it asks for. The letters that head each part of an alphabetical
