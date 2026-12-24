@@ -18,6 +18,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in the paragraph dialog, the colour, line or width of the borders is changed without making the sides that differ all the same, and
   tab stops with raised dots, or with any other sign in ODT, keep them. A dashed line of a shape is seen with its own dashes.
 - RustyWriter: the borders dialog of a table starts from the line that the cell has.
+- RustyWriter: a value of a dialog that is more than what can be typed in it, as a page border with art of 20 points or a line spacing of 20 lines, no
+  longer keeps the rest from being changed, nor is it cut. And cropping one side of a picture leaves the other ones exactly as they were.
+- RustyWriter: updating an alphabetical index keeps its columns and what else its field says, instead of leaving it in only one.
 - **ODG and ODP: a paragraph or a shape with a font of its own had that of its style** when LibreOffice had written the file: a paragraph or a whole
   shape changed to another font was seen, and saved, in the usual one. Words chosen inside a text did keep theirs.
 - RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
@@ -139,6 +142,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **RustyWriter: page format for the whole document or from the cursor on**, and not only for the section where it is. In the whole document only what is
+  changed goes to every section, so those that lie on their side go on so.
+- RustyWriter: the size of a picture in percent of its original, and the exact turn of any shape or picture, in the size dialog.
+- RustyWriter: a table of contents may list other styles, each at the level that is said, and an index entry can be marked at once in every paragraph that has the
+  selected text.
+- **RustyCalc: the paper and the margins of a sheet, in figures**, with those of the header and the footer (Format > Page Format).
+- RustyCalc: font, size, bold, italic, underline and colour for each zone of the headers and footers.
+- RustyCalc: paste special of everything except borders, or only of the column widths; and subtotals with each group on a new page.
 - RustyWriter: page borders side by side and measured from the text or from the edge of the paper; objects placed to the left, centred, to the right, at the top or
   at the bottom of the page, the margins or the text; dashes for the outline of shapes and pictures; raised dots before a tab stop, and 1.15
   line spacing in the paragraph dialog.

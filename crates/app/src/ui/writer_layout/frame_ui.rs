@@ -76,6 +76,7 @@ impl App {
                     }
                 }
             }
+            Target::Size(..) => super::objects::follow_size(d),
             Target::Fill(_) if !d.is_same(0) && d.fields.len() > 1 => d.fields[1].1 = Value::Check(false),
             _ => {}
         }

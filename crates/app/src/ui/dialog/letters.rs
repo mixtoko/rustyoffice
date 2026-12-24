@@ -73,10 +73,14 @@ impl Character {
     }
     /// What has to change, or what is wrong.
     pub fn changes(&self, d: &Dialog) -> Result<Vec<super::super::letters::Change>, String> {
-        picker::read_size(d.text(SIZE)).ok_or("El tamaño va de 1 a 1638 puntos")?;
-        number(d.text(SPACING).trim_end_matches("pt")).filter(|v| v.abs() <= 200.).ok_or("El espacio entre letras va de -200 a 200 puntos")?;
-        number(d.text(RAISE).trim_end_matches("pt")).filter(|v| v.abs() <= 200.).ok_or("La altura va de -200 a 200 puntos")?;
-        stretch(d.text(STRETCH)).ok_or("La anchura de las letras va del 1 al 600 %")?;
+        // What was there does, also out of what can be typed.
+        let same = |id: u8, was: String| d.text(id).trim() == was;
+        let raise = self.before.raise.unwrap_or(0.);
+        picker::read_size(d.text(SIZE)).or(same(SIZE, picker::size_text(self.before.size)).then_some(self.before.size)).ok_or("El tamaño va de 1 a 1638 puntos")?;
+        number(d.text(SPACING).trim_end_matches("pt")).filter(|v| v.abs() <= 200. || same(SPACING, points(self.before.spacing))).ok_or("El espacio entre letras va de -200 a 200 puntos")?;
+        number(d.text(RAISE).trim_end_matches("pt")).filter(|v| v.abs() <= 200. || same(RAISE, points(raise))).ok_or("La altura va de -200 a 200 puntos")?;
+        let wide = self.before.fx.unwrap_or_default().stretch;
+        stretch(d.text(STRETCH)).or(same(STRETCH, wide.to_string()).then_some(wide)).ok_or("La anchura de las letras va del 1 al 600 %")?;
         Ok(self.before.changes(&self.result(d)))
     }
     /// With what is in the fields; those that make no sense, as they were.

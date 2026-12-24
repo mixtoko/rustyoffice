@@ -148,7 +148,7 @@ impl App {
             Target::NoteLine(old) => {
                 let number = |i: usize, max: f32, wrong: &str| {
                     let v = d.text(i).trim().trim_end_matches('%').trim().replace(',', ".").parse::<f32>().ok();
-                    v.filter(|v| *v > 0. && *v <= max).ok_or_else(|| crate::lang::tr(wrong).to_string())
+                    v.filter(|v| *v > 0. && *v <= max || d.is_same(i)).ok_or_else(|| crate::lang::tr(wrong).to_string())
                 };
                 let was = old.unwrap_or(USUAL_LINE);
                 let line = if d.is_checked(0) {
@@ -179,7 +179,9 @@ impl App {
                     if i != 0 || NUMBER_FORMATS.iter().any(|x| x.1 == n.format) {
                         n.format = NUMBER_FORMATS[i.min(NUMBER_FORMATS.len() - 1)].1.into();
                     }
-                    n.start = whole(first + 1, 9999).ok_or_else(|| crate::lang::tr("Las notas empiezan en un número de 1 a 9999").to_string())?;
+                    if !d.is_same(first + 1) {
+                        n.start = whole(first + 1, 9999).ok_or_else(|| crate::lang::tr("Las notas empiezan en un número de 1 a 9999").to_string())?;
+                    }
                     n.restart = RESTARTS[d.selected(first + 2).min(2)].1;
                     if k == 0 {
                         n.place = PLACES[d.selected(3).min(2)].1;

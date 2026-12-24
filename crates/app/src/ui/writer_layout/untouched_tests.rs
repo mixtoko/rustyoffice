@@ -16,6 +16,8 @@ const SECTION: &str = r#"<w:sectPr><w:footnotePr><w:numFmt w:val="chicago"/></w:
 
 fn opened(body: &str) -> Bench {
     let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/styles.xml").unwrap().to_vec()).unwrap();
+    q.set("word/styles.xml", x.replace("</w:styles>", "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"Annex\"><w:name w:val=\"annex 1\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/></w:style></w:styles>").into_bytes());
     let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
     let (a, z) = (x.find("<w:body>").unwrap() + 8, x.find("</w:body>").unwrap());
     q.set("word/document.xml", format!("{}{body}{SECTION}{}", &x[..a], &x[z..]).into_bytes());
@@ -213,4 +215,86 @@ fn table_borders_start_from_those_of_the_cell() {
     let d = b.app.writer_layout.dialog.as_ref().unwrap();
     assert!(matches!(d.fields[3].1, Value::Color(Some(0xFF0000))));
     assert!(matches!(&d.fields[1].1, Value::Choose(1, _)));
+}
+
+#[test]
+fn the_size_in_percent_and_its_turn() {
+    let mut b = with_object();
+    let (_, new) = changed(&mut b, Am::Size, |b| {
+        let d = b.app.writer_layout.dialog.as_ref().unwrap();
+        // A shape has no size of its own to compare with.
+        assert_eq!((d.fields.len(), d.text(3)), (4, "0".into()));
+        set(b, 3, "30");
+    });
+    assert!(new.contains("rot=\"1800000") && !new.contains("<wp:extent "), "{new}");
+    let (_, new) = changed(&mut b, Am::Size, |b| assert_eq!(b.app.writer_layout.dialog.as_ref().unwrap().text(3), "30"));
+    assert_eq!(new, "");
+}
+
+#[test]
+fn the_page_of_all_the_sections_or_from_here() {
+    let section = |w: u32, h: u32, top: u32| format!("<w:sectPr><w:pgSz w:w=\"{w}\" w:h=\"{h}\"/><w:pgMar w:top=\"{top}\" w:right=\"1000\" w:bottom=\"1000\" w:left=\"1000\" w:header=\"700\" w:footer=\"700\" w:gutter=\"0\"/></w:sectPr>");
+    let one = |t: &str, s: String| format!("<w:p><w:pPr>{s}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let body = format!("{}{}<w:p><w:r><w:t>last</w:t></w:r></w:p>", one("first", section(11906, 16838, 1100)), one("lying", section(16838, 11906, 1200)));
+    let mut b = opened(&body);
+    // Only the margin that is changed, in all.
+    let (_, new) = changed(&mut b, Am::PageFormat, |b| {
+        set(b, 6, "3");
+        pick(b, 15, 1);
+    });
+    assert_eq!(new.matches("w:left=\"1701 ").count(), 2, "{new}");
+    assert!(new.contains("w:top=\"1100 ") && new.contains("w:top=\"1200 ") && !new.contains("pgSz"), "{new}");
+    // From the cursor on: a section starts there.
+    let sections = |b: &mut Bench| vw(b).with_editor(|e| e.doc.sections.iter().map(|s| (s.width.round(), s.height.round())).collect::<Vec<_>>()).unwrap();
+    let was = sections(&mut b);
+    b.app.key(Key::Right, Mods::default(), None);
+    b.app.key(Key::Right, Mods::default(), None);
+    changed(&mut b, Am::PageFormat, |b| {
+        pick(b, 0, 2);
+        pick(b, 15, 2);
+    });
+    let now = sections(&mut b);
+    assert_eq!((now.len(), now[0], now[1], &now[2..]), (4, was[0], (420., 595.), &was[1..]));
+    b.app.make(Action::Undo);
+    assert_eq!(sections(&mut b), was);
+    // As this one, all of them.
+    changed(&mut b, Am::PageFormat, |b| pick(b, 15, 1));
+    assert!(sections(&mut b).iter().all(|s| *s == was[0]));
+}
+
+#[test]
+fn a_contents_with_other_styles() {
+    let body = "<w:p><w:pPr><w:pStyle w:val=\"Annex\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p><w:p><w:r><w:t>dos</w:t></w:r></w:p>";
+    let mut b = opened(body);
+    let names = vw(&mut b).with_editor_mut(|e| e.styles_to_list()).unwrap();
+    let k = names.iter().position(|n| n.0.eq_ignore_ascii_case("annex 1")).unwrap_or_else(|| panic!("{names:?}"));
+    let (_, new) = changed(&mut b, Am::Contents, |b| {
+        pick(b, 6, k as u16 + 1);
+        let t = b.app.writer_layout.dialog.as_ref().unwrap().text(5);
+        assert_eq!(t, format!("{}: 1", names[k].1));
+        set(b, 5, &t.replace(": 1", ": 2"));
+    });
+    assert!(new.contains(&format!("{},2", names[k].0)) || xml(&mut b).contains(&format!("{},2", names[k].0)), "{new}");
+    b.app.writer_layout_cmd(Am::Contents);
+    set(&mut b, 5, "nada: 1");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+}
+
+/// What is out of what can be typed does not keep the rest from being changed.
+#[test]
+fn a_value_out_of_its_range_stays() {
+    const WILD: &str = "<w:sectPr><w:footnotePr><w:numStart w:val=\"0\"/></w:footnotePr><w:pgSz w:w=\"11907\" w:h=\"16839\"/><w:pgMar w:top=\"1000\" w:right=\"1000\" w:bottom=\"1000\" w:left=\"1000\" w:header=\"709\" w:footer=\"40000\" w:gutter=\"0\"/><w:pgBorders w:offsetFrom=\"page\"><w:top w:val=\"apples\" w:sz=\"160\" w:space=\"24\" w:color=\"FF0000\"/></w:pgBorders></w:sectPr>";
+    let picture = DRAWING.replace("<a:ln w=\"", "<a:ln w=\"9");
+    let mut b = opened(&format!("<w:p><w:pPr><w:spacing w:line=\"4800\" w:lineRule=\"auto\"/>{WILD}</w:pPr><w:r><w:rPr><w:spacing w:val=\"6000\"/></w:rPr><w:t>uno</w:t></w:r></w:p><w:p><w:r>{picture}</w:r></w:p>"));
+    let (gone, new) = changed(&mut b, Am::PageBorders, |b| drop(b.app.writer_layout_cmd(Am::Color(2, Some(0x00FF00)))));
+    assert!(new.contains("00FF00") && new.contains("w:sz=\"160"), "{gone} / {new}");
+    let (_, new) = changed(&mut b, Am::PageFormat, |b| set(b, 11, "4"));
+    assert!(new.contains("w:start=\"4") && !new.contains("pgMar"), "{new}");
+    let was = xml(&mut b);
+    b.app.open_para_form(0);
+    b.app.dialog.as_mut().unwrap().set(2, "1");
+    accept(&mut b);
+    let new = only(&xml(&mut b), &was).join(" ");
+    assert!(!new.contains("w:line="), "{new}");
 }
