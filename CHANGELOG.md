@@ -5,6 +5,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: with the changes tracked, replacing a word written in several runs put the new one at the end of the paragraph**, and
+  left the old one struck out in its place. Word divides words like that all the time. It happened in every version until now.
+- **ODT: a table of more than 8,192 rows was cut when opened**, and the rest was lost when saving.
+- **RustyImpress: bold, size, color or a replacement in a slide with thousands of shapes, or a table with thousands of cells, could take
+  all the memory.** The slide was kept once for each shape. Now once, and it takes less than a second.
+- **RustyWriter: what is done to thousands of things at once takes time in proportion to how many there are**, and not to its square: bold
+  in a table of 4,000 rows (from minutes to 0.6 s), selecting everything found in it, replacing in a paragraph in thousands of pieces such
+  as those of a converted PDF, pasting 4,000 footnotes (31 s to 0.2 s), the list of bookmarks and the tracked changes of a long paragraph.
+- **RustyCalc: changing the format of a sheet with thousands of different ones** took up to minutes: with 4,000, from 104 s to less than 1 s.
+  Books with thousands of defined names open and calculate sooner.
+- RustyImpress: the comments panel, duplicating many slides and pasting many pictures or links no longer slow down with how many there are.
+- RustyImpress: ungrouping with a shape that is not a group also selected ungroups the others, and leaves that one as it is.
 - RustyWriter: in a protected form, the number and date fields of the old kind give their format to what is written when leaving them, as Word
   does, and keep it in DOCX, ODT and RTF.
 - RustyWriter: with the changes hidden, a deleted drop cap was still painted, and replacing or deleting all the text of its paragraph left an

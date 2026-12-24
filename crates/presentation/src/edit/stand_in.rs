@@ -137,7 +137,7 @@ impl Editor {
     }
     /// A group of changes to many texts, whose fonts are looked at together when all are done.
     pub(super) fn fonts_at_the_end<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
-        self.group(|e| {
+        self.at_once(|e| {
             e.stand_in.waiting = Some(Default::default());
             let r = f(e);
             let all = e.stand_in.waiting.take().unwrap_or_default();

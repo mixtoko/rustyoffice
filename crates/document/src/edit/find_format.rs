@@ -78,6 +78,7 @@ impl Editor {
             isolate(&mut self.tree, x, f, *b as u32);
         }
         let records = if self.doc.track_changes { self.not_own(x) } else { HashSet::new() };
+        let homes = many::Homes::of(x);
         let mut done = HashSet::new();
         let mut k = 0;
         for (begin, g) in runs(f) {
@@ -88,8 +89,8 @@ impl Editor {
             if g.id == 0 || begin < q.0 as u32 || begin + g.len > q.1 as u32 {
                 continue;
             }
-            let Some(c) = path(x, g.id) else { continue };
-            let Some(r) = x.at_path_mut(&c[..c.len() - 1]).filter(|r| done.insert(r.id)) else { continue };
+            let run = homes.runs_of(&Font { text: true, ..g });
+            let Some(r) = run.first().and_then(|r| homes.find_mut(x, *r)).filter(|r| done.insert(r.id)) else { continue };
             self.rpr(r, &[]);
             let id = r.id;
             if let Some(k) = r.child_mut("rPr") {

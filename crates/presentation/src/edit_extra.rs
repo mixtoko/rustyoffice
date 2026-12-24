@@ -302,12 +302,17 @@ impl Editor {
         let format = look_changes(look);
         let keep = by.is_empty() && !format.is_empty();
         let mut v: Vec<(&Match, String)> = vec![];
+        // The text of the last one: there may be thousands in the same.
+        let mut last: ((usize, u32), Vec<String>) = ((usize::MAX, 0), vec![]);
         for x in h {
             let t = if keep {
                 String::new()
             } else {
-                let line = if x.body == Match::NOTES { self.notes_text(x.slide).split('\n').nth(x.from.p).unwrap_or_default().to_string() } else { self.logical(x.slide, x.body, x.from.p) };
-                pattern.substitute(&line, (x.from.i, x.until.i), by)
+                if last.0 != (x.slide, x.body) {
+                    let lines = if x.body == Match::NOTES { self.notes_text(x.slide).split('\n').map(String::from).collect() } else { self.lines_of(x.slide, x.body).unwrap_or_default() };
+                    last = ((x.slide, x.body), lines);
+                }
+                pattern.substitute(last.1.get(x.from.p).map_or("", |s| s), (x.from.i, x.until.i), by)
             };
             v.push((x, t));
         }
@@ -320,15 +325,20 @@ impl Editor {
             for some in v.chunk_by(|a, b| a.0.slide == b.0.slide).filter_map(|c| c.split(|x| x.0.body != Match::NOTES).next()) {
                 e.replace_in_notes(some, keep, format)?;
             }
-            for (x, by) in v.iter().filter(|x| x.0.body != Match::NOTES) {
-                let (mut body, mut until) = (x.body, x.until);
-                if !keep {
-                    (body, until) = e.write(x.slide, x.shape, x.body, x.from, x.until, by, &[])?;
-                }
-                if !format.is_empty() && x.from != until {
-                    e.format_values(x.slide, x.shape, body, x.from, until, format)?;
-                }
-                e.close_group();
+            // Those of a text all together: each time it is copied.
+            for some in v.chunk_by(|a, b| (a.0.slide, a.0.shape, a.0.body) == (b.0.slide, b.0.shape, b.0.body)) {
+                let Some((x, _)) = some.first().filter(|x| x.0.body != Match::NOTES) else { continue };
+                e.text(x.slide, x.shape, x.body, false, |a, t, p| {
+                    for (x, by) in some {
+                        let mut until = x.until;
+                        if !keep {
+                            until = if x.from != x.until { text_edit::replace(a, t, x.from, x.until, by, &[], p) } else { text_edit::write(a, t, x.from, by, &[], p) };
+                        }
+                        if x.from != until {
+                            format.iter().for_each(|f| text_edit::format_value(a, t, x.from, until, f, p));
+                        }
+                    }
+                })?;
             }
             Ok(v.len())
         })

@@ -117,7 +117,8 @@ impl Editor {
             Some(x) => list_rels(&x.1, dir_of(part)),
             None => self.q.relationships(part),
         };
-        read(&mut self.q, &rels, &list_rels(&self.pres_rels, dir_of(&self.pres_part)))
+        let own = self.pres_links().all.clone();
+        read(&mut self.q, &rels, &own)
     }
     fn change_comments(&mut self, i: usize, f: impl FnOnce(&mut Vec<Comment>) -> R<()>) -> R<()> {
         let mut v = (*self.comments(i)).clone();

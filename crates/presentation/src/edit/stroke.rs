@@ -697,6 +697,10 @@ impl Editor {
             Ok(id)
         })
     }
+    /// Whether a shape is a group that can be undone.
+    pub fn is_group(&mut self, i: usize, id: u32) -> bool {
+        self.xml(i).ok().and_then(|x| scoped(&x.0)).is_some_and(|t| t.elems().any(|e| e.id == id && e.is("grpSp")))
+    }
     /// Takes the shapes out of a group, where the group showed them. Returns them.
     pub fn ungroup(&mut self, i: usize, id: u32) -> R<Vec<u32>> {
         self.free(i, &[id])?;
