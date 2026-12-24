@@ -383,7 +383,11 @@ impl Editor {
         })();
         match r {
             Ok(()) => {
+                let were: Vec<(u32, Range)> = old.iter().map(|t| (t.id, t.range)).collect();
                 self.attach_tables(id, i, old);
+                if self.version() != id {
+                    self.tables_grown(l, i, &were);
+                }
                 Ok(())
             }
             Err(e) => {
@@ -759,6 +763,7 @@ impl Editor {
             let mut v = l.sheets[i].tables.clone();
             v[k] = n;
             s.swap_tables(l, i, v);
+            s.forget_area(l, i, t.id);
             s.put(l, i, header)?;
             if t.totals {
                 s.switch_totals(l, i, k, true)?;
@@ -792,6 +797,7 @@ impl Editor {
     }
     /// Removes the part of a table and what points to it.
     fn drop_part(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
+        self.forget_area(l, i, t.id);
         let sheet = self.parts[i].clone();
         // Whatever kind they say they are: all of those that point to it go with the part.
         let rels: Vec<String> = self.package.relationships(&sheet).into_iter().filter(|(_, r)| r.target.eq_ignore_ascii_case(&t.part)).map(|x| x.0).collect();

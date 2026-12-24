@@ -469,38 +469,58 @@ fn where_libreoffice_puts_a_text_is_kept() {
     }
 }
 
-/// LibreOffice puts a line wider than its shape on the side the shape itself says, not its paragraphs.
+/// LibreOffice puts a text wider than its shape on the side the shape itself says, not its paragraphs.
 #[test]
 fn a_text_wider_than_its_shape_stays_on_its_side() {
-    let shapes = [
-        r#"rect draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#,
-        r#"ellipse draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#,
-        r#"polygon draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,0 400,0 400,200 0,200""#,
-        r#"custom-shape draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#,
-    ];
-    for shape in shapes {
-        let tag = shape.split(' ').next().unwrap();
-        // What the shape and its paragraphs say, and what is saved: the side of the shape, and that of its own style.
-        for (wrap, side, align, sides, own) in [
-            ("no-wrap", "justify", "center", ["justify", ""], "center"),
-            ("no-wrap", "justify", "end", ["justify", ""], "right"),
-            ("no-wrap", "justify", "start", ["justify", ""], ""),
-            ("no-wrap", "center", "center", ["center", "center"], ""),
-            ("no-wrap", "center", "end", ["center", "center"], ""),
-            ("no-wrap", "right", "center", ["right", "right"], ""),
+    let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    let geometry = "<draw:enhanced-geometry draw:type=\"rectangle\"/>";
+    let shapes = [("rect", "", ""), ("ellipse", "", ""), ("polygon", r#" svg:viewBox="0 0 400 200" draw:points="0,0 400,0 400,200 0,200""#, ""), ("custom-shape", "", geometry)];
+    for (tag, more, inside) in shapes {
+        // What the shape says of its text, its paragraphs and the shape as if it was one; and what is saved in it.
+        for (side, align, own, saved) in [
+            ("justify", "center", "center", "center"),
+            ("justify", "right", "right", "right"),
+            ("justify", "start", "start", ""),
+            // It is not a side for LibreOffice, which draws them from the left edge.
+            ("justify", "end", "end", ""),
+            ("justify", "center", "", ""),
+            ("justify", "right", "end", ""),
+            ("justify", "end", "right", "right"),
+            ("justify", "center", "right", "right"),
+            ("center", "center", "center", ""),
+            ("center", "end", "end", ""),
+            ("right", "center", "center", ""),
         ] {
+            let paragraph = |n: &str, v: &str| format!(r#"<style:style style:name="{n}" style:family="paragraph"><style:paragraph-properties fo:text-align="{v}"/></style:style>"#);
             let styles = format!(
-                r##"<style:style style:name="k" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#eeeeee" draw:textarea-horizontal-align="{side}" draw:textarea-vertical-align="middle" fo:wrap-option="{wrap}"/></style:style><style:style style:name="q" style:family="paragraph"><style:paragraph-properties fo:text-align="{align}"/></style:style>"##
+                r##"<style:style style:name="k" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#eeeeee" draw:textarea-horizontal-align="{side}" draw:textarea-vertical-align="middle" fo:wrap-option="no-wrap"/></style:style>{}{}"##,
+                paragraph("q", align),
+                if own.is_empty() { String::new() } else { paragraph("own", own) }
             );
-            let body = format!(r#"<draw:{shape}><text:p text:style-name="q">One two three four</text:p><text:p text:style-name="q">Ab</text:p>{}</draw:{tag}>"#, if tag == "custom-shape" { "<draw:enhanced-geometry draw:type=\"rectangle\"/>" } else { "" });
-            let saved = super::from_pptx(&super::to_pptx(&super::fidelity_tests::with_picture(&styles, &body)).unwrap().bytes).unwrap().bytes;
-            let content = part(&saved, "content.xml");
-            let name = content.split_once(&format!("<draw:{tag}")).and_then(|c| c.1.split_once("draw:style-name=\"")).and_then(|c| c.1.split_once('"')).unwrap_or_else(|| panic!("{tag}: {content}")).0;
-            let style = content.split_once(&format!("<style:style style:name=\"{name}\"")).unwrap().1.split_once("</style:style>").unwrap().0;
-            let value = |n: &str| style.split_once(&format!("{n}=\"")).map_or("", |v| v.1.split_once('"').unwrap().0);
+            let whole = if own.is_empty() { "" } else { r#" draw:text-style-name="own""# };
+            let body = format!(r#"<draw:{tag} draw:style-name="k"{whole} {place}{more}><text:p text:style-name="q">One two three four</text:p><text:p text:style-name="q">Ab</text:p>{inside}</draw:{tag}>"#);
+            let mid = super::to_pptx(&super::fidelity_tests::with_picture(&styles, &body)).unwrap().bytes;
+            // What is written in the style of the shape: its side, and that of its text.
+            let written = |mid: &[u8]| {
+                let content = part(&super::from_pptx(mid).unwrap().bytes, "content.xml");
+                let name = content.split_once(&format!("<draw:{tag}")).and_then(|c| c.1.split_once("draw:style-name=\"")).and_then(|c| c.1.split_once('"')).unwrap_or_else(|| panic!("{tag}: {content}")).0;
+                let style = content.split_once(&format!("<style:style style:name=\"{name}\"")).unwrap().1.split_once("</style:style>").unwrap().0;
+                ["draw:textarea-horizontal-align", "fo:text-align"].map(|n| style.split_once(&format!("{n}=\"")).map_or("", |v| v.1.split_once('"').unwrap().0).to_string())
+            };
+            let [said, align_said] = written(&mid);
             // Nothing said is as "justify".
-            assert!(sides.contains(&value("draw:textarea-horizontal-align")), "{tag} {side} {align}: {style}");
-            assert_eq!(value("fo:text-align"), own, "{tag} {side} {align}: {style}");
+            assert!(said == side || side == "justify" && said.is_empty(), "{tag} {side} {align} {own}: {said}");
+            assert_eq!(align_said, saved, "{tag} {side} {align} {own}");
+            // Without what it was in ODF, as one of a PPTX, a path has the side of its paragraphs.
+            if tag == "polygon" && side == "justify" && align != "start" {
+                let mut q = ooxml::Package::from_bytes(mid).unwrap();
+                let n = "ppt/slides/slide1.xml";
+                let x = String::from_utf8(q.part(n).unwrap()).unwrap();
+                let (before, after) = x.split_once(" frame=\"").unwrap_or((&x, "\""));
+                q.set(n, format!("{before}{}", after.split_once('"').unwrap().1).into_bytes());
+                let expected = if align == "center" { ["center", ""] } else { ["", "right"] };
+                assert_eq!(written(&q.write().unwrap()), expected, "{align} {own}");
+            }
         }
     }
 }

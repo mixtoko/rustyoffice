@@ -1516,7 +1516,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             super::curved::to_odf(&mut place, f);
             g += &place;
             g += &margins(&t);
-            let pp = if blank { CENTERED } else { side_of_all(&t, &place) };
+            let pp = if blank { CENTERED } else { side_of_all(f, &t, &place) };
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
@@ -1549,7 +1549,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             } else if t.vertical && !turned {
                 vertical_text(t.upwards)
             } else if !text_box && !turned && t.warp.is_none() {
-                side_of_all(&t, &place)
+                side_of_all(f, &t, &place)
             } else {
                 ""
             };
@@ -1622,15 +1622,14 @@ pub(super) fn path_place(f: &Shape) -> String {
 }
 /// The alignment of the shape itself, for one whose text does not wrap and has no side in its attributes `place`:
 /// when a line is wider than the shape, LibreOffice looks there, and not at the paragraphs, to know where it begins.
-fn side_of_all(t: &Body, place: &str) -> &'static str {
+fn side_of_all(f: &Shape, t: &Body, place: &str) -> &'static str {
     let side = place.split_once("draw:textarea-horizontal-align=\"").map(|p| p.1);
-    if t.wrap != Some(false) || side.is_some_and(|v| !v.starts_with("justify\"")) || t.paragraphs.windows(2).any(|p| p[0].align != p[1].align) {
+    if t.wrap != Some(false) || side.is_some_and(|v| !v.starts_with("justify\"")) {
         return "";
     }
-    match t.paragraphs.first() {
-        Some(p) if p.align == Some(Align::Center) => CENTERED,
-        // Not "end", that it does not take for a side here.
-        Some(p) if p.align == Some(Align::Right) && p.rtl != Some(true) => "<style:paragraph-properties fo:text-align=\"right\"/>",
+    match super::frame::own_align(f).unwrap_or_else(|| super::frame::implied(t)) {
+        "center" => CENTERED,
+        "right" => "<style:paragraph-properties fo:text-align=\"right\"/>",
         _ => "",
     }
 }

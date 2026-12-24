@@ -542,7 +542,7 @@ fn deletions_that_could_not_come_back() {
         Sheet,
     }
     use Gone::*;
-    let some: [(&str, Cells, Gone, bool); 23] = [
+    let some: [(&str, Cells, Gone, bool); 26] = [
         ("nobody names it", &[(0, 0, 6, "=SUM(T[Day])"), (0, 1, 6, "=SUM(B2:B5)+SUM(A:A)")], Cols(1, 1), true),
         ("a column", &[(0, 0, 6, "=SUM(T[Qty])")], Cols(1, 1), false),
         ("from another sheet", &[(1, 0, 0, "=SUM(T[Qty])")], Cols(1, 1), false),
@@ -551,16 +551,19 @@ fn deletions_that_could_not_come_back() {
         ("this row", &[(0, 2, 6, "=T[@Qty]*2")], Cols(1, 1), false),
         ("its title", &[(0, 0, 6, "=T[[#Headers],[Qty]]")], Cols(1, 1), false),
         ("another column", &[(0, 0, 6, "=SUM(T[Qty])")], Cols(2, 1), true),
-        ("the last column", &[], Cols(3, 1), false),
-        ("the first column", &[], Cols(0, 1), false),
+        ("the last column", &[], Cols(3, 1), true),
+        ("the first column", &[], Cols(0, 1), true),
         ("the whole table", &[(1, 0, 0, "=ROWS(T)")], Cols(0, 4), false),
         ("columns out of it", &[(1, 0, 0, "=SUM(T[Qty])")], Cols(5, 1), true),
         ("rows in the middle", &[(1, 0, 0, "=SUM(T[Qty])")], Rows(2, 2), true),
         ("the first row of data", &[(1, 0, 0, "=SUM(T[Qty])")], Rows(1, 1), true),
-        ("the last row", &[], Rows(4, 1), false),
-        ("rows up to the last one", &[], Rows(3, 2), false),
+        ("the last row", &[], Rows(4, 1), true),
+        ("the last row, that somebody reads", &[(1, 0, 0, "=SUM(T[Qty])"), (1, 1, 0, "=ROWS(T)")], Rows(4, 1), true),
+        ("the last column, of a table named as a whole", &[(1, 0, 0, "=COLUMNS(T)")], Cols(3, 1), true),
+        ("the first columns", &[(1, 0, 0, "=SUM(T[Day])")], Cols(0, 2), true),
+        ("rows up to the last one", &[], Rows(3, 2), true),
         ("rows apart", &[(1, 0, 0, "=SUM(T[Qty])")], Some(&[1, 3]), true),
-        ("rows apart with the last one", &[], Some(&[1, 4]), false),
+        ("rows apart with the last one", &[], Some(&[1, 4]), true),
         ("rows below", &[(1, 0, 0, "=SUM(T[Qty])")], Rows(7, 3), true),
         ("the sheet, named from another", &[(1, 0, 0, "=SUM(T[Qty])")], Sheet, false),
         ("the sheet, named as a whole", &[(1, 0, 0, "=ROWS(T)")], Sheet, false),

@@ -5,6 +5,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: several pictures chosen and cut came back as only one when pasted.** What is cut or copied, one thing or many, comes back as it was:
+  pictures, text boxes, shapes, groups, charts and embedded objects keep their size, place, wrapping, name, description, link, crop, turn and effects,
+  in the same document, in another one and in another window.
+- **RustyWriter: text boxes, shapes and groups can be cut and copied.** Cutting them did nothing.
+- RustyCalc: a picture that is cut or copied alone keeps its size, name, description and crop.
+- What cannot be taken to the clipboard is not cut, and it is said.
+- **RustyCalc: a row inserted just above the totals of a table is filtered with the others.** It was in the table but not in its filter, and the file
+  was saved with both saying different things.
+- **RustyCalc: rejecting tracked changes gives a table and a filtered list the size that they had.** A table that grew with what was typed next to it, or a
+  filter that went on with it, stays larger no more; and the last rows and columns of a table can be deleted with the changes tracked, and are its own
+  again when that is rejected. It said that this could not be done while tracking. The row that took the place of the titles of a filter is hidden
+  again.
 - **RustyImpress: a presentation that goes from LibreOffice to RustyOffice and back looks the same.** The subtitles went up in their places, the
   tables without a design lost the colour of their cells, and the footer changed its font, and its size the second time. LibreOffice also knows
   again which layout each slide has.
@@ -28,7 +40,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   is taken back.
 - RustyWriter: a document with text of one author in a row of a table that another one had deleted can be saved as ODT. It said that it would lose text.
 - **ODP and ODG: a text wider than its shape stayed centered here and began at the left edge of the shape in LibreOffice** once saved. It is now in
-  its place there too, also with its paragraphs on the right.
+  its place there too. And one that LibreOffice puts on another side than that of its paragraphs is seen here as there, and stays so when it is saved.
 - `--screenshot --script` says which step asks for a key, a button or an order that is not there, with the most similar name, and ends with an error
   once the image is written.
 - RustyDraw: the pages added from the menus to an ODG that was opened are blank, instead of having the places of a title and a text.
