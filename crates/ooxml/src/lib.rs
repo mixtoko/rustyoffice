@@ -6,6 +6,7 @@ mod linked;
 pub mod image_map;
 pub mod named_section;
 pub mod note_signs;
+pub mod odf_lines;
 pub mod tree;
 pub mod parts;
 pub mod format;

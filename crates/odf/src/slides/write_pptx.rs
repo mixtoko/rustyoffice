@@ -1059,10 +1059,14 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
 }
 
 fn space(x: &mut Xml, k: &str, e: &Space) {
-    let _ = match e {
-        Space::Pct(p) => write!(x.0, "<{k}><a:spcPct val=\"{}\"/></{k}>", (p * 100_000.).round().clamp(0., 13_200_000.) as i64),
-        Space::Pt(p) | Space::Least(p) | Space::Added(p) => write!(x.0, "<{k}><a:spcPts val=\"{}\"/></{k}>", (p * 100.).round().clamp(0., 158_400.) as i64),
-    };
+    let (kind, v) = space_value(e);
+    let _ = write!(x.0, "<{k}><a:{kind} val=\"{v}\"/></{k}>");
+}
+fn space_value(e: &Space) -> (&'static str, i64) {
+    match e {
+        Space::Pct(p) => ("spcPct", (p * 100_000.).round().clamp(0., 13_200_000.) as i64),
+        Space::Pt(p) | Space::Least(p) | Space::Added(p) => ("spcPts", (p * 100.).round().clamp(0., 158_400.) as i64),
+    }
 }
 
 /// Paragraph properties (`a:pPr` or `a:lvlNpPr`) with their default font. `of` has the letters of its lines.
@@ -1161,7 +1165,9 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
         Some(Space::Added(v)) => Some(("added", v)),
         _ => None,
     } {
-        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" {k}=\"{1}\"/></a:ext></a:extLst>", super::extras::URI, (v * 100.).round().clamp(0., 158_400.) as i64);
+        let (kind, with) = p.line_spacing.map_or(("", 0), |s| space_value(&s.plain(of)));
+        let with = ooxml::odf_lines::stamp(kind, &with.to_string());
+        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" {k}=\"{1}\" with=\"{with}\"/></a:ext></a:extLst>", super::extras::URI, (v * 100.).round().clamp(0., 158_400.) as i64);
     }
     let _ = write!(x.0, "</{tag}>");
 }

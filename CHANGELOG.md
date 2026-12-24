@@ -24,7 +24,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tab stops with raised dots, or with any other sign in ODT, keep them. A dashed line of a shape is seen with its own dashes.
 - RustyWriter: the borders dialog of a table starts from the line that the cell has.
 - **ODG and ODP: lines with a least height, or with space added between them, are as in LibreOffice**, also with letters of several sizes in a
-  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were.
+  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were,
+  and in a PPTX the lines are not one over another either when the letters are made bigger.
 - ODG and ODP: the length of a dimension line has the size, the font and the colour that LibreOffice gave it, and keeps its unit automatic. They were
   always small letters in the colour of the line, also in what was saved.
 - **RustyCalc: the lines that go straight across or down are seen**, on the screen, on paper and in PDF, as arrows and connectors too. Only slanted ones
