@@ -1134,6 +1134,51 @@ fn cells_pasted_at_the_end_of_a_paragraph_leave_its_end_alone() {
     let v = marked_paragraphs(&e);
     assert_eq!((&v[0][..], &v[v.len() - 2][..], &v[v.len() - 1][..]), ("a", " ins", "b"));
 }
+/// Without going through all the others for each one.
+#[test]
+fn many_comments_are_accepted_and_rejected() {
+    let n = 20_000;
+    let one = |i: usize, w: &str| {
+        let who = "w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"";
+        let t = if w == "del" { "delText" } else { "t" };
+        format!(
+            "<w:p><w:pPr><w:rPr><w:{w} w:id=\"{i}\" {who}/></w:rPr></w:pPr><w:commentRangeStart w:id=\"{i}\"/><w:{w} w:id=\"{i}\" {who}><w:r><w:{t}>a</w:{t}></w:r></w:{w}><w:commentRangeEnd w:id=\"{i}\"/><w:{w} w:id=\"{i}\" {who}><w:r><w:commentReference w:id=\"{i}\"/></w:r></w:{w}></w:p>"
+        )
+    };
+    for w in ["del", "ins"] {
+        let body: String = (0..n).map(|i| one(i, w)).chain([p(&r("z"))]).collect();
+        let bytes = bytes_of(&body);
+        for accept in [true, false] {
+            let mut e = open(&bytes);
+            let s = (e.start(), e.start());
+            let t = testdir::CpuTimer::start();
+            e.resolve_all_changes(s, accept).unwrap();
+            let t = t.elapsed();
+            let mut left = 0;
+            e.tree.root.walk(&mut |x| left += x.is("commentRangeStart") as usize);
+            assert_eq!(left, if (w == "ins") == accept { n } else { 0 });
+            assert!(t.as_secs() < 5, "{w} {accept}: {t:?}");
+        }
+    }
+}
+/// Moves or sorts some paragraphs of a document of a thousand pages, to count what it takes.
+#[test]
+#[ignore]
+fn work_in_a_long_document() {
+    let body: String = (0..12_000).map(|i| p(&r(&format!("{i} {}", "some words of a line of text ".repeat(9))))).collect();
+    let mut e = open(&bytes_of(&body));
+    e.doc.track_changes = true;
+    let what = std::env::var("DO").unwrap_or_default();
+    for k in 0..10 {
+        let s = at(&e, 5000 + 20 * k, 0);
+        let to = at(&e, 5002 + 20 * k, 1);
+        match &what[..] {
+            "move" => drop(e.move_paragraphs((s, s), true).unwrap()),
+            "sort" => drop(e.sort_paragraphs((s, to), &SortBy { keys: vec![(None, true)], ..Default::default() }).unwrap()),
+            _ => {}
+        }
+    }
+}
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {
     let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));

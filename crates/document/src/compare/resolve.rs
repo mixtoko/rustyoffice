@@ -337,7 +337,7 @@ fn join(mut a: Elem, mut b: Elem, second: bool) -> Elem {
 }
 
 /// The comments whose sign goes when the changes of an element are resolved.
-fn comments_lost(e: &Elem, accept: bool, goes: bool, v: &mut Vec<String>) {
+fn comments_lost(e: &Elem, accept: bool, goes: bool, v: &mut HashSet<String>) {
     if goes && e.is("commentReference") {
         v.extend(e.attr("id"));
     }
@@ -346,26 +346,13 @@ fn comments_lost(e: &Elem, accept: bool, goes: bool, v: &mut Vec<String>) {
     }
 }
 /// Takes away what marks the text of some comments.
-fn drop_ranges(e: &mut Elem, ids: &[String]) {
+fn drop_ranges(e: &mut Elem, ids: &HashSet<String>) {
     e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "commentRangeStart" | "commentRangeEnd") && x.attr("id").is_some_and(|id| ids.contains(&id))));
     e.elems_mut().for_each(|x| drop_ranges(x, ids));
 }
 /// Resolves some consecutive blocks. `needs`: a paragraph has to remain at the end of the container.
 /// `after`: there is a paragraph right before them. `ends`: nothing else comes after.
 fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Vec<Child> {
-    let mut lost = vec![];
-    for h in &v {
-        if let Child::E(e) = h {
-            comments_lost(e, accept, is_wrapper(e) && deletes(e) == accept, &mut lost);
-        }
-    }
-    let mut out = joined(v, accept, needs, after, ends);
-    if !lost.is_empty() {
-        out.iter_mut().for_each(|h| if let Child::E(e) = h { drop_ranges(e, &lost) });
-    }
-    out
-}
-fn joined(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Vec<Child> {
     let mut out: Vec<Option<Child>> = Vec::with_capacity(v.len());
     // Paragraph whose mark goes away, waiting for the next one.
     let mut waiting: Option<usize> = None;
@@ -498,7 +485,18 @@ pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
                 break;
             }
         }
-        let new = list(c.children[i..j].to_vec(), accept, true, after, j == n);
+        let mut lost = HashSet::new();
+        for h in &c.children[i..j] {
+            if let Child::E(e) = h {
+                comments_lost(e, accept, is_wrapper(e) && deletes(e) == accept, &mut lost);
+            }
+        }
+        let mut old = c.children[i..j].to_vec();
+        // Before, for them not to pile up in the paragraph that stays.
+        if !lost.is_empty() {
+            old.iter_mut().for_each(|h| if let Child::E(e) = h { drop_ranges(e, &lost) });
+        }
+        let new = list(old, accept, true, after, j == n);
         v.push(Op { parent: c.id, i, n: j - i, new });
         after = true;
         i = j;
