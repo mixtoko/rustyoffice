@@ -25,7 +25,7 @@ pub fn sample() -> (Vec<u8>, u32) {
     let c = e.insertar_conector(1, (120., 170.), (400., 350.), ["none", "triangle"], ends, ConnectorKind::Straight).unwrap();
     (e.bytes().unwrap(), c)
 }
-/// Only the title slide: its master page stays alone and with its name, and the next slide has contents.
+/// Its master page stays alone and with its name, whatever its slides have.
 #[test]
 fn an_odp_keeps_its_only_master_page() {
     let names = |b: &[u8]| -> Vec<String> {
@@ -41,12 +41,8 @@ fn an_odp_keeps_its_only_master_page() {
     e.write(0, title, 0, BodyPos::default(), BodyPos::default(), "x", &[]).unwrap();
     assert_eq!(names(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes), ["Blue Sky"]);
     e.new_slide(Some(0), 1).unwrap();
-    let two = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
-    let n = names(&two);
-    assert!(n.len() == 2 && n[0] == "Blue Sky" && n[1].starts_with("Blue Sky - "), "{n:?}");
-    // And so they stay.
-    let mut e = Editor::new(super::to_pptx(&two).unwrap().bytes).unwrap();
-    assert_eq!(names(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes), n);
+    // Nor does a slide with contents make another one.
+    assert_eq!(names(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes), ["Blue Sky"]);
     // A master with its title in the middle, as that of a title slide: that of the next one goes over its text.
     let mut e = Editor::new(super::to_pptx(doc(7).as_bytes()).unwrap().bytes).unwrap();
     e.new_slide(Some(0), 1).unwrap();

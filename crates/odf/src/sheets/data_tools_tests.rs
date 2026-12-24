@@ -111,6 +111,25 @@ fn shapes_of_libreoffice() {
     assert_eq!((v[3].text.as_str(), v[3].fill), ("Caja", None));
 }
 
+/// What a shape does not say is in the default style of the file, not in what we would choose.
+#[test]
+fn a_shape_of_libreoffice_keeps_its_letter_and_its_space() {
+    let content = r##"<?xml version="1.0"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3"><office:automatic-styles><style:style style:name="gr1" style:family="graphic" style:parent-style-name="Default"/></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="H"><table:shapes><draw:custom-shape draw:style-name="gr1" svg:width="1cm" svg:height="1cm" svg:x="2cm" svg:y="3cm"><text:p>Go</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 Z N"/></draw:custom-shape></table:shapes><table:table-column/><table:table-row><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"##;
+    let default = r#"<style:default-style style:family="graphic"><style:graphic-properties fo:wrap-option="no-wrap"/><style:text-properties fo:font-family="&apos;Liberation Serif&apos;" fo:font-size="12pt"/></style:default-style><style:style style:name="Default" style:family="graphic"/>"#;
+    let mut z = ooxml::Package::from_bytes(crate::sheets::from_xlsx(&spreadsheet::blank::template("H").write().unwrap()).unwrap().bytes).unwrap();
+    let styles = String::from_utf8(z.part("styles.xml").unwrap()).unwrap().replacen("<office:styles>", &format!("<office:styles>{default}"), 1);
+    z.set("styles.xml", styles.into_bytes());
+    z.set("content.xml", content.into());
+    let mut b = z.write().unwrap();
+    for _ in 0..2 {
+        b = from_xlsx(&to_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let c = String::from_utf8(ooxml::Package::from_bytes(b.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+        for x in ["fo:font-size=\"12pt\"", "fo:font-family=\"Liberation Serif\"", "fo:wrap-option=\"no-wrap\"", "fo:padding-left=\"0cm\"", "fo:padding-top=\"0cm\""] {
+            assert!(c.contains(x), "{x}: {c}");
+        }
+    }
+}
+
 #[test]
 fn data_tables_and_scenarios_come_back() {
     use spreadsheet::Range;

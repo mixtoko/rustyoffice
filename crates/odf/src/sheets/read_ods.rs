@@ -306,6 +306,8 @@ struct Ods {
     /// Height that the file gives to the rows that say none, in points. LibreOffice never writes it
     /// and fits them to their letters; this program does, for the sheet to keep its measures.
     row_default: Option<f64>,
+    /// What the shapes have when no style says it.
+    shape_default: Option<Node>,
     fonts: HashMap<String, String>,
     views: HashMap<String, View>,
     active: Option<String>,
@@ -1131,6 +1133,8 @@ impl Ods {
             if n == "default-style" {
                 if h.attr("family") == Some("table-cell") {
                     self.default = Some(h);
+                } else if h.attr("family") == Some("graphic") {
+                    self.shape_default = Some(h);
                 } else if h.attr("family") == Some("table-row") {
                     self.row_default = h.child("table-row-properties").and_then(|p| p.attr("row-height")).and_then(points).filter(|a| *a > 0. && *a < 410.);
                 }
@@ -2671,14 +2675,21 @@ impl Ods {
             if family == "gradient" {
                 return self.common.get(&format!("/{name}")).filter(|n| n.is("gradient"))?.attr(k).map(String::from);
             }
+            if family == "font" {
+                return self.fonts.get(name).cloned();
+            }
             let mut n = self.style(family, name);
+            if element.is_empty() {
+                return n?.attr("parent-style-name").filter(|p| self.common.contains_key(&format!("{family}/{p}"))).map(String::from);
+            }
             for _ in 0..20 {
-                if let Some(v) = n?.child(element).and_then(|e| e.attr(k)) {
+                let Some(x) = n else { break };
+                if let Some(v) = x.child(element).and_then(|e| e.attr(k)) {
                     return Some(v.to_string());
                 }
-                n = n?.attr("parent-style-name").and_then(|p| self.style(family, p));
+                n = x.attr("parent-style-name").and_then(|p| self.style(family, p));
             }
-            None
+            self.shape_default.as_ref().filter(|_| family == "graphic")?.child(element)?.attr(k).map(String::from)
         };
         let Some(r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");

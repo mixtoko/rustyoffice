@@ -589,7 +589,7 @@ impl L<'_, '_> {
                 let lv = a.children("w:lvl").find(|x| x.attr("w:ilvl").and_then(|v| v.parse::<u8>().ok()) == Some(k));
                 levels.push(self.level(lv, k));
             }
-            self.doc.lists.push(List { name: None, levels });
+            self.doc.lists.push(List { name: val(a, "w:name").filter(|n| n.len() <= 200).map(String::from), levels });
             self.abstract_nums.insert(id.to_string(), self.doc.lists.len() - 1);
         }
         let mut copies = 0;

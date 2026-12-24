@@ -89,12 +89,17 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
         (None, _) => g += " draw:fill=\"none\"",
     }
     let body = x.child("txBody");
-    let place = match body.and_then(|b| b.child("bodyPr")).and_then(|b| b.attr("anchor")) {
+    let inside = body.and_then(|b| b.child("bodyPr"));
+    let place = match inside.and_then(|b| b.attr("anchor")) {
         Some("ctr") => "middle",
         Some("b") => "bottom",
         _ => "top",
     };
-    let _ = write!(g, " draw:textarea-horizontal-align=\"justify\" draw:textarea-vertical-align=\"{place}\" draw:auto-grow-height=\"false\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\" fo:wrap-option=\"wrap\"");
+    let _ = write!(g, " draw:textarea-horizontal-align=\"justify\" draw:textarea-vertical-align=\"{place}\" draw:auto-grow-height=\"false\" fo:wrap-option=\"{}\"", if inside.and_then(|b| b.attr("wrap")) == Some("none") { "no-wrap" } else { "wrap" });
+    for (k, side, usual) in [("tIns", "top", "0.125cm"), ("bIns", "bottom", "0.125cm"), ("lIns", "left", "0.25cm"), ("rIns", "right", "0.25cm")] {
+        let own = inside.and_then(|b| b.num::<f64>(k)).filter(|v| v.is_finite()).map(|v| cm((v / EMU).clamp(0., 1000.)));
+        let _ = write!(g, " fo:padding-{side}=\"{}\"", own.as_deref().unwrap_or(usual));
+    }
     let mut styles = format!("<style:style style:name=\"sh{id}\" style:family=\"graphic\"><style:graphic-properties{g}/>");
     // LibreOffice bends the letters with the look of the shape, not with that of their runs.
     let whole = styles.len();
@@ -202,7 +207,8 @@ pub struct Read {
     pub turn: f64,
     pub xml: String,
 }
-/// Finds a property of a style and its parents: family, name, element and attribute.
+/// Finds a property of a style and its parents: family, name, element and attribute. With no element, whether it
+/// comes from a named style. Of a `font`, its family.
 pub type Find<'a> = dyn Fn(&str, &str, &str, &str) -> Option<String> + 'a;
 
 /// `text`: with the pieces of text in order, as `mixed_node` leaves them.
@@ -322,11 +328,13 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         return Some(Read { at, size, turn, xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
     }
     let inner = m.child("text-box").unwrap_or(m);
+    let no_wrap = m.is("custom-shape") && g("wrap-option").as_deref() == Some("no-wrap");
     let mut body = String::new();
     for p in inner.children.iter().filter(|p| p.is("p") || p.is("h")).take(2000) {
         let ps = p.attr("style-name").unwrap_or("");
         let align = find("paragraph", ps, "paragraph-properties", "text-align").or_else(|| find("graphic", style, "paragraph-properties", "text-align"));
-        // Without anything said, the text of a shape is centered and that of a box is not.
+        // Without anything said, the text of a shape is centered and that of a box is not. LibreOffice says
+        // it when it is not so.
         let align = match align.as_deref() {
             Some("center") => "ctr",
             Some("end" | "right") => "r",
@@ -352,7 +360,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
                 *o += " u=\"sng\"";
             }
             let _ = write!(o, ">{}", paint.clone().unwrap_or_else(|| solid(&of("color").as_deref().and_then(color_hex).unwrap_or_else(|| "000000".into()))));
-            if let Some(f) = of("font-family") {
+            if let Some(f) = of("font-family").or_else(|| of("font-name").and_then(|n| find("font", &n, "", ""))) {
                 let _ = write!(o, "<a:latin typeface=\"{}\"/>", escaped(f.trim_matches('\'')));
             }
             let _ = write!(o, "</a:rPr><a:t>{}</a:t></a:r>", escaped(t));
@@ -378,7 +386,16 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     };
     let inside = match &bent {
         Some(w) => format!("<a:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"{anchor}\">{}<a:noAutofit/></a:bodyPr>", fontwork::pptx(w)),
-        None => format!("<a:bodyPr wrap=\"square\" anchor=\"{anchor}\"/>"),
+        None => {
+            // A named style that says nothing of the space around the text leaves none.
+            let unsaid = if find("graphic", style, "", "").is_some() { 0. } else { -1. };
+            let side = |k: &str, k2: &str| {
+                let v = g(k2).or_else(|| g("padding")).and_then(|v| points(&v)).unwrap_or(unsaid);
+                if v < 0. { String::new() } else { format!(" {k}=\"{}\"", (v.min(1000.) * EMU).round() as i64) }
+            };
+            let sides = side("lIns", "padding-left") + &side("tIns", "padding-top") + &side("rIns", "padding-right") + &side("bIns", "padding-bottom");
+            format!("<a:bodyPr wrap=\"{}\"{sides} anchor=\"{anchor}\"/>", if no_wrap { "none" } else { "square" })
+        }
     };
     let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody>{inside}<a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
     Some(Read { at, size, turn, xml })

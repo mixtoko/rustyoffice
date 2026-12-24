@@ -58,6 +58,8 @@ mod look_tests;
 #[cfg(test)]
 mod round_trip_tests;
 #[cfg(test)]
+mod turns_tests;
+#[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]
 mod draw_tests;
