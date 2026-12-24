@@ -465,3 +465,50 @@ fn ribbons_and_stock_charts_of_libreoffice() {
     assert_eq!(of(&r).color, Some(0xFF0000), "{r}");
     assert_eq!([of(&chart("stockChart", "")).line, of(&chart("stockChart", &line(""))).line, of(&chart("lineChart", "")).line], [false, true, true]);
 }
+/// The extension of the texts of the labels may have other things in it, and they stay.
+#[test]
+fn what_else_is_in_an_extension_stays() {
+    let other = "<c15:categoryFilterExceptions><c15:categoryFilterException><c15:sqref>Datos!$A$3</c15:sqref></c15:categoryFilterException></c15:categoryFilterExceptions>";
+    let stranger = "<c:ext uri=\"{11111111-2222-3333-4444-555555555555}\"><x:y xmlns:x=\"urn:x\" z=\"1\"/></c:ext>";
+    let own = |inner: &str| format!("<c:extLst><c:ext uri=\"{}\" xmlns:c15=\"{}\">{inner}</c:ext>{stranger}</c:extLst>", extras::CELLS_URI, extras::C15);
+    let range = "<c15:datalabelsRange><c15:f>Datos!$C$2:$C$3</c15:f><c15:dlblRangeCache><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>uno</c:v></c:pt></c15:dlblRangeCache></c15:datalabelsRange>";
+    let part = |inner: &str| format!("<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><c:chart><c:plotArea><c:lineChart><c:grouping val=\"standard\"/><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Datos!$B$2:$B$3</c:f><c:numCache><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>4</c:v></c:pt></c:numCache></c:numRef></c:val><c:smooth val=\"0\"/>{}</c:ser></c:lineChart></c:plotArea></c:chart></c:chartSpace>", own(inner));
+    let update = |x: &str, f: &dyn Fn(&mut Chart)| {
+        let mut g = parsed(x.as_bytes());
+        // As the dialog leaves it.
+        let t = data::table(&g);
+        data::apply(&mut g, &t, data::SHEET);
+        f(&mut g);
+        String::from_utf8(edit::update(x.as_bytes(), &g, &Theme::default()).unwrap()).unwrap()
+    };
+    let both = part(&format!("{other}{range}"));
+    let mean = |g: &mut Chart| g.groups[0].series[0].trends.push(Trend::new(TrendKind::Mean));
+    let changes: [(&str, &dyn Fn(&mut Chart)); 5] = [
+        ("title", &|g| g.title = Some("Otro".into())),
+        ("texts", &|g| g.groups[0].series[0].label_cells = vec!["dos".into(), "tres".into()]),
+        ("mean", &mean),
+        ("kind", &|g| preset::set_kind(g, preset::RING)),
+        ("no texts", &|g| {
+            let s = &mut g.groups[0].series[0];
+            (s.label_ref, s.label_cells) = (None, vec![]);
+        }),
+    ];
+    for (name, f) in changes {
+        let r = update(&both, f);
+        assert_ne!(r, both, "{name}");
+        if name != "kind" {
+            assert!(r.contains("Datos!$A$3") && r.contains(other), "{name}: {r}");
+            assert!(r.contains("urn:x"), "{name}: {r}");
+        }
+        let s = parsed(r.as_bytes()).groups[0].series[0].clone();
+        assert_eq!(s.label_ref.is_some(), name != "no texts", "{name}: {r}");
+        assert_eq!(r.matches(extras::CELLS_URI).count(), 1, "{name}: {r}");
+    }
+    assert!(update(&both, changes[1].1).contains("dos"));
+    // With nothing else in it, the extension goes; the mean goes and comes alone.
+    let r = update(&part(range), changes[4].1);
+    assert!(!r.contains(extras::CELLS_URI) && r.contains("urn:x"), "{r}");
+    let with = update(&both, &mean);
+    let without = update(&with, &|g| g.groups[0].series[0].trends.clear());
+    assert!(with.contains("ro:mean") && !without.contains("ro:mean") && without.contains(other) && without.contains("uno"), "{without}");
+}

@@ -572,20 +572,9 @@ fn regroup(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
         }
     }
     if (old.counterclockwise, old.inwards, old.step) != (new.counterclockwise, new.inwards, new.step) {
-        if let Some(l) = e.child_mut("extLst") {
-            l.children.retain(|h| !matches!(h, Child::E(x) if x.attr("uri").as_deref() == Some(ODF_URI)));
-            if l.elems().next().is_none() {
-                e.remove("extLst");
-            }
-        }
         let s = w::marks(new);
-        if !s.is_empty() {
-            let mut l = m.make(&s);
-            match e.child_mut("extLst") {
-                Some(own) => own.children.append(&mut l.children),
-                None => insert(e, l, GROUP),
-            }
-        }
+        let ext = s.strip_prefix("<c:extLst>").and_then(|s| s.strip_suffix("</c:extLst>"));
+        re_extend(m, e, (ODF_URI, "chart", ("xmlns:ro", ODF_URI)), ext, GROUP);
     }
 }
 
@@ -763,9 +752,13 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
             error_bars(m, e, if ka.is_xy() == kb.is_xy() { &old.errors } else { &[] }, &new.errors, kb);
         }
     }
-    let exts = extras::series_exts(new);
-    if moved || extras::series_exts(old) != exts {
-        re_extend(m, e, &exts);
+    let (was, now) = (extras::series_exts(old), extras::series_exts(new));
+    for (uri, child, space) in [(extras::CELLS_URI, "datalabelsRange", ("xmlns:c15", extras::C15)), (ODF_URI, "mean", ("xmlns:ro", ODF_URI))] {
+        let of = |v: &[(&str, String)]| v.iter().find(|x| x.0 == uri).map(|x| x.1.clone());
+        let now = of(&now);
+        if moved || of(&was) != now {
+            re_extend(m, e, (uri, child, space), now.as_deref(), SERIES);
+        }
     }
 }
 /// The number of a point, or of its label.
@@ -783,16 +776,27 @@ fn same_labels(e: &Elem, old: &Series, new: &Series) -> Vec<(usize, Elem)> {
     v.light_sort_by_key(|x| x.0);
     v
 }
-/// The extensions of a series that are known here. The others stay.
-fn re_extend(m: &mut Maker, e: &mut Elem, new: &[(&str, String)]) {
-    if let Some(l) = e.child_mut("extLst") {
-        let ours = |x: &Elem| x.attr("uri").is_some_and(|u| [extras::CELLS_URI, ODF_URI].iter().any(|k| u.eq_ignore_ascii_case(k)));
-        l.children.retain(|h| !matches!(h, Child::E(x) if ours(x)));
-    }
-    if !new.is_empty() {
-        let l = have(m, e, "c:extLst", SERIES);
-        for (_, s) in new {
-            l.children.push(Child::E(m.make(s)));
+/// Leaves the extension `uri` with what `new` (a whole `c:ext`) says in `child`, or without it. What
+/// else is in it stays, like the other extensions.
+fn re_extend(m: &mut Maker, e: &mut Elem, (uri, child, space): (&str, &str, (&str, &str)), new: Option<&str>, order: &[&str]) {
+    let new = new.map(|s| m.make(s));
+    let is_it = |h: &Child| matches!(h, Child::E(x) if x.is("ext") && x.attr("uri").is_some_and(|u| u.eq_ignore_ascii_case(uri)));
+    let place = e.child("extLst").and_then(|l| l.children.iter().position(is_it));
+    match (place, new) {
+        (None, None) => return,
+        (None, Some(x)) => have(m, e, "c:extLst", order).children.push(Child::E(x)),
+        (Some(k), new) => {
+            let l = have(m, e, "c:extLst", order);
+            let Child::E(x) = &mut l.children[k] else { return };
+            let at = x.children.iter().position(|h| matches!(h, Child::E(x) if x.is(child))).unwrap_or(0);
+            x.remove(child);
+            if let Some(mut c) = new.and_then(|n| n.child(child).cloned()) {
+                c.set_attr(space.0, space.1);
+                x.children.insert(at.min(x.children.len()), Child::E(c));
+            }
+            if x.elems().next().is_none() {
+                l.children.remove(k);
+            }
         }
     }
     if e.child("extLst").is_some_and(|l| l.elems().next().is_none()) {
