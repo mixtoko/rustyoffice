@@ -21,6 +21,8 @@ mod gallery;
 mod measures;
 mod preferences;
 mod recover;
+mod later;
+mod save_behind;
 mod unaccepted;
 mod imposition;
 mod poster;
@@ -172,6 +174,8 @@ pub enum Event {
     Painted,
     /// Dictionary loaded or suggestions ready.
     Spelling,
+    /// A file written in another thread is ready.
+    Saved,
     /// Time for the recovery copy (or autosave).
     Recover,
     /// The next step of recovering copies with a password.
@@ -380,6 +384,8 @@ pub struct Tab {
     told: Told,
     /// How the CSV it comes from was read, until its band is closed.
     csv: Option<Box<csv_band::Band>>,
+    /// Its file is being written in another thread.
+    saving: Option<Box<save_behind::Saving>>,
 }
 type Stamp = (std::time::SystemTime, u64);
 fn stamp(p: &Path) -> Option<Stamp> {
@@ -1040,13 +1046,14 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            saving: None,
         });
         self.choose(self.tabs.len() - 1);
         self.launch(id, path, closed);
     }
     /// Reads the current tab again if the file has changed.
     pub fn check(&mut self) {
-        let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading) else { return };
+        let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && p.saving.is_none()) else { return };
         let s = stamp(&p.path);
         if s.is_some() && s != p.stamp && s != p.unreadable && p.conversion.is_none() {
             if p.is_modified() || p.cell.is_some() {
@@ -1136,6 +1143,7 @@ impl App {
         }
     }
     fn close(&mut self, i: usize) {
+        self.finish_saving();
         if i >= self.tabs.len() {
             return;
         }
@@ -1163,6 +1171,11 @@ impl App {
 
     pub fn handle_event(&mut self, e: Event) -> Option<WindowCommand> {
         let de = |v: &mut Vec<Tab>, id| v.iter_mut().position(|p| p.id == id);
+        // These may change the file of a tab, its password, its permission or its properties, and what
+        // is being written would bring those of before back.
+        if matches!(e, Event::Save(..) | Event::SaveFor(..) | Event::Modify(..) | Event::ModifyChecked(..) | Event::Signatures(..) | Event::PdfForm(..) | Event::Merge(_) | Event::RecoverNext) || matches!(&e, Event::Shared(m) if !matches!(m, shared::Message::Preview(..))) {
+            self.finish_saving();
+        }
         match e {
             Event::Open(v) => {
                 self.dropping = false;
@@ -1304,6 +1317,7 @@ impl App {
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
+            Event::Saved => self.receive_saved(),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),
             Event::WriterLayout(id) => self.layout_ready(id),
@@ -2118,6 +2132,10 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        // What is only of the text does not wait for the file being written.
+        if !matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::Tab(_) | Action::Sheet(_)) {
+            self.finish_saving();
+        }
         self.note_order(a);
         if !matches!(a, Action::FilterMark(_) | Action::FilterSort(_) | Action::FilterAccept) {
             self.filter = None;

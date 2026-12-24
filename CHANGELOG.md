@@ -104,6 +104,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
 ### Faster
+- **Big files are saved, and copied for recovery, while you go on working.** The window no longer stops until the file is in the disk, which
+  took from a tenth of a second to a whole one in documents of 1,000 pages, workbooks of 100,000 rows and presentations of 500 slides.
+  What is typed meanwhile is still there, and unsaved, and closing waits for the file.
+- **RustyWriter: typing in a header, a footer or a text box of a document of 1,000 pages** answers as fast as in the text. Each letter took up
+  to ten times longer.
 - **RustyCalc: copying hundreds of thousands of rows takes a fifth of the memory**, opening a big ODS takes about a tenth less, and F9 in a big
   workbook no longer goes through its formulas letter by letter.
 - **RustyWriter: in a document of 1,000 pages, bold on everything, undoing it and searching** take less than half, and Page Down after a

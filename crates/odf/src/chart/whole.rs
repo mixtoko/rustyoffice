@@ -2,6 +2,7 @@
 //! one (its spaces, its lights, where each thing is…) has no word in Office. It goes back as it was
 //! while what the part says is the same.
 use super::{from_ooxml, is_chart, Data, Object};
+use crate::sound::is_sound;
 use ooxml::theme::Theme;
 use ooxml::tree::{Child, Tree};
 use ooxml::xml::Node;
@@ -37,7 +38,9 @@ impl Original {
             return None;
         }
         let o = Original { content: std::str::from_utf8(content).ok()?.to_string(), styles: String::from_utf8(styles).ok()? };
-        (is_plain(&o.content) && is_plain(&o.styles)).then_some(o)
+        // It is written as it came: a broken one would not be read by others.
+        let good = |x: &str| is_plain(x) && is_sound(x);
+        (good(&o.content) && (o.styles.is_empty() || good(&o.styles))).then_some(o)
     }
 }
 
@@ -96,6 +99,8 @@ pub(crate) fn give_back(part: &Node, data: Data, o: Object) -> Object {
         if from_cells {
             let at = was.content.find(NO_TABLE)?;
             was.content.replace_range(at..at + NO_TABLE.len(), &o.xml[table(&o.xml)?]);
+            // Our table goes by the prefixes that the other one had.
+            is_sound(&was.content).then_some(())?;
         }
         let read = |x: &str| Node::read(x.as_bytes()).ok();
         (is_chart(&read(&was.content)?) && (was.styles.is_empty() || read(&was.styles)?.is("document-styles"))).then_some(was)

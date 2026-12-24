@@ -475,7 +475,7 @@ impl App {
     pub(super) fn layout_ready(&mut self, id: u64) {
         if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
             let View::Word(v) = &mut p.view else { return };
-            if v.receive_background() {
+            if v.receive_background(&mut self.fonts) {
                 // Those from before have just been freed: tens of MB in a long document.
                 crate::platform::release_memory();
                 if self.query.is_some() && self.tabs.get(self.current).is_some_and(|p| p.id == id) {
@@ -495,7 +495,7 @@ impl App {
             let em = em.clone();
             move || em(Event::WriterLayout(id))
         });
-        if !typing && v.finish_layout() {
+        if !typing && v.finish_with(Some(&mut self.fonts)) {
             crate::platform::release_memory();
             if self.query.is_some() {
                 self.find_again_here();

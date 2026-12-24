@@ -206,3 +206,79 @@ fn a_logo_beside_the_text_does_not_lay_out_everything_again() {
         r => assert!(r == Relaid::Cut && h.stale().unwrap() < p.len() / 2, "{:?} of {}", h.stale(), p.len()),
     }
 }
+
+/// What is typed in a header or a footer is drawn on every page without laying out their text, as
+/// long as they do not take more room; and what is drawn is what laying out everything gives.
+#[test]
+fn a_header_is_drawn_again_alone() {
+    let stop = AtomicBool::new(false);
+    let mut stayed = 0;
+    for kind in 0..5 {
+        let mut d = doc(kind);
+        let line = |id, words| { let Block::Paragraph(p) = para(id, words) else { unreachable!() }; Block::Paragraph(p) };
+        for (i, s) in d.sections.iter_mut().enumerate() {
+            (s.header_dist, s.footer_dist) = (4., 6.);
+            s.title_page = i == 0;
+            if kind != 4 {
+                s.headers[0] = Some(Arc::new(vec![line(9000 + i as u32, 1)]));
+            }
+            s.headers[1] = Some(Arc::new(vec![line(9100 + i as u32, 2)]));
+        }
+        d.even_and_odd_headers = kind == 0;
+        d.sections[0].headers[2] = Some(Arc::new(vec![line(9200, 0)]));
+        let mut f = Fonts::default();
+        let mut dice = Dice(kind as u64 + 77);
+        let (mut p, mut h) = layout_editable(&d, &mut f);
+        for step in 0..60 {
+            let sec = dice.throw(d.sections.len());
+            let (footer, slot) = (dice.throw(3) == 0, dice.throw(3));
+            let mut wait = None;
+            if dice.throw(3) == 0 {
+                // With part of the pages still on their way.
+                let b = 20 + dice.throw(15);
+                d.sections[sec].blocks[b] = para(3000 + step, dice.throw(40));
+                if relayout_upto(&d, &mut f, (sec, b), 0, Some(1), &mut p, &mut h) == Relaid::No {
+                    (p, h) = layout_editable(&d, &mut f);
+                }
+                wait = h.stale().map(|_| h.pending().layout(&d, &mut f, &stop).unwrap());
+            }
+            let before = d.clone();
+            let s = &mut d.sections[sec];
+            let Some(z) = (if footer { &mut s.footers } else { &mut s.headers })[slot].as_mut() else {
+                if let Some(r) = wait {
+                    h.complete(&mut p, r);
+                }
+                continue;
+            };
+            let Some(Block::Paragraph(q)) = Arc::make_mut(z).last_mut() else { continue };
+            let mut run = q.chunks.last().unwrap().clone();
+            run.content = RunContent::Text("more ".repeat([1, 1, 2, 30][dice.throw(4)]).into());
+            q.chunks.push(run);
+            if q.chunks.len() > 5 {
+                q.chunks.truncate(3);
+            }
+            let whole = layout_editable(&d, &mut f);
+            let room = |d: &Document, f: &mut Fonts| layout_editable(d, f).0.iter().map(|p| p.texts.iter().filter(|t| t.source.p < 9000 && t.source.p > 0).map(|t| t.y.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>();
+            if !heads_stay(&d, &mut f, &mut h) {
+                (p, h) = whole;
+                continue;
+            }
+            stayed += 1;
+            if wait.is_none() {
+                assert!(room(&before, &mut f) == room(&d, &mut f), "{kind}, step {step}");
+            }
+            if let Some(r) = wait {
+                h.complete(&mut p, r);
+            }
+            // In two times, as when it is done between other things.
+            let half = p.len() / 2;
+            redo_heads(&d, &mut f, &mut p[half..], &mut h);
+            redo_heads(&d, &mut f, &mut p[..half], &mut h);
+            let (seen, right) = (shown(&p), shown(&whole.0));
+            let other = (0..right.len()).find(|i| seen.get(*i) != Some(&right[*i]));
+            assert!(other.is_none() && seen.len() == right.len(), "{kind}, step {step}, section {sec} {footer} {slot}: page {other:?}");
+            assert!(h.points.iter().zip(&whole.1.points).all(|(a, b)| a.same(b)));
+        }
+    }
+    assert!(stayed > 60, "{stayed}");
+}

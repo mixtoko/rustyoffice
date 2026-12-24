@@ -387,6 +387,10 @@ fn nothing_else_is_kept_of_a_chart() {
     }
     assert!(!kept(&with(&" ".repeat(300 << 10)), "", Data::Own).contains("ro:original"));
     assert!(!kept(&object, &" ".repeat(300 << 10), Data::Own).contains("ro:original"));
+    // One that is broken would be written broken.
+    for (a, b) in [("xmlns:chart=", "xmlns:fo=\"\" xmlns:chart="), ("<chart:plot-area ", "<chart:plot-area a=\"\" a=\"\" "), ("<chart:plot-area ", "<chart:plot-area xx:a=\"\" ")] {
+        assert!(object.contains(a) && !kept(&object.replacen(a, b, 1), "", Data::Own).contains("ro:original"), "{a}");
+    }
     let p = kept(&object, SAMPLE_STYLES, Data::Own);
     for (a, b) in [("&lt;office:document-styles", "&lt;office:x"), ("&lt;chart:plot-area", "&lt;draw:image/&gt;&lt;chart:plot-area"), ("stamp=\"", "stamp=\"0")] {
         assert!(p.contains(a), "{a}");
