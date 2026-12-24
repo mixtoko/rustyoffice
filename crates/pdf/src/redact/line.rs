@@ -111,7 +111,7 @@ fn natural(s: &Shape, size: f32) -> Option<Fitted> {
 }
 
 /// Along the line and down the page, of a point, and back.
-fn turned(x: f32, y: f32, (sin, cos): (f32, f32)) -> (f32, f32) {
+pub(super) fn turned(x: f32, y: f32, (sin, cos): (f32, f32)) -> (f32, f32) {
     (x * cos - y * sin, x * sin + y * cos)
 }
 fn back(u: f32, v: f32, (sin, cos): (f32, f32)) -> (f32, f32) {
@@ -283,7 +283,7 @@ fn seen(b: Area, t: (f32, f32)) -> Area {
 }
 /// The box of a drawing as a line sees it: before it was cut, but at an angle that box is of
 /// another shape, and its own points are looked at.
-fn extent(c: &Command, whole: Option<&Area>, rotation: f32, t: (f32, f32)) -> Area {
+pub(super) fn extent(c: &Command, whole: Option<&Area>, rotation: f32, t: (f32, f32)) -> Area {
     if rotation % 90. == 0. {
         return seen(whole.copied().unwrap_or_default(), t);
     }

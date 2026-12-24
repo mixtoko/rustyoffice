@@ -12,6 +12,7 @@
 //! text that follows on the same line begins, which is rounded to points, and where the lines break.
 mod check;
 mod cut;
+mod dress;
 mod letters;
 mod line;
 mod pictures;
@@ -109,7 +110,10 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
             let b = bbox(l);
             b.iter().all(|v| v.is_finite()) && !areas.iter().any(|a| meets(b, *a)) && !targets.contains(&l.target) && !o.secrets.touch_link(&l.target)
         });
-        let commands = std::mem::take(&mut p.commands);
+        let mut commands = std::mem::take(&mut p.commands);
+        if !areas.is_empty() {
+            dress::take_off(&mut commands, &areas, &mut ink);
+        }
         // Only what is drawn: no texts apart, comments, notes, names or tables.
         *p = Page { width: p.width, height: p.height, links, ..Default::default() };
         let mut done = Ok(());

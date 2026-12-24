@@ -20,6 +20,86 @@ pub struct Layout {
     pub xml: String,
     /// How the page was in the DOCX (`stamp`).
     pub seen: String,
+    /// How tall what was drawn behind its header and its footer was (`header_back`).
+    pub backs: [Option<f32>; 2],
+}
+
+/// The style of the first page, where another follows it. For Word both are one, with a header for its first page.
+#[derive(Clone, Debug, PartialEq)]
+pub struct First {
+    pub name: Option<String>,
+    pub layout: Layout,
+    /// Where a paragraph makes room that only one of the two needs: a bit for each `PADS`.
+    pub pads: u8,
+}
+/// In the footer, of the first page, at the beginning.
+const PADS: [(bool, bool, bool); 8] = [(false, true, true), (false, true, false), (false, false, true), (false, false, false), (true, true, true), (true, true, false), (true, false, true), (true, false, false)];
+pub fn pad(footer: bool, first: bool, at_start: bool) -> u8 {
+    PADS.iter().position(|p| *p == (footer, first, at_start)).map_or(0, |i| 1 << i)
+}
+fn color(l: &E) -> Option<String> {
+    l.child("style:page-layout-properties").and_then(|p| p.attr("fo:background-color")).and_then(super::odt_read::hex)
+}
+impl First {
+    /// Only if they have the same colour: a page has just one here.
+    pub fn read(name: Option<String>, l: &E, next: &E, pads: u8) -> Option<(First, Arc<Layout>)> {
+        (color(l) == color(next)).then_some(())?;
+        Some((First { name, layout: Layout::clone(&*Layout::read(l)?), pads }, Layout::read(next)?))
+    }
+    pub fn word(&self) -> String {
+        let name = self.name.as_ref().map(|n| format!(" ro:first-page=\"{}\"", xml_escape(n))).unwrap_or_default();
+        format!("{name} ro:first=\"{} {} {}\"", self.pads, self.layout.usage.unwrap_or("all"), xml_escape(&self.layout.xml))
+    }
+    pub fn from_word(s: &E) -> Option<First> {
+        let (pads, l) = s.attr("ro:first")?.split_once(' ')?;
+        Some(First { name: s.attr("ro:first-page").and_then(page_style_name), layout: Layout::clone(&*Layout::parse(l)?), pads: pads.parse().ok()? })
+    }
+    /// The two pages that `p` was, if it is still as it was made of them.
+    pub fn split(&self, d: &Doc, p: &Page) -> Option<(Page, Page)> {
+        let l = p.layout.as_ref().filter(|l| p.side.is_none() && l.holds(d, p))?;
+        let one = |c: &HeaderSet| c.first_line.is_some() || c.normal.is_none();
+        if !one(&p.header) || !one(&p.footer) || p.header.first_line.is_none() && p.footer.first_line.is_none() {
+            return None;
+        }
+        let (mut a, mut b) = (Page { first: None, ..p.clone() }, Page { first: None, ..p.clone() });
+        for footer in [false, true] {
+            let (a, b) = if footer { (&mut a.footer, &mut b.footer) } else { (&mut a.header, &mut b.header) };
+            *a = HeaderSet { normal: a.first_line.take().filter(|b| !b.is_empty()), ..Default::default() };
+            b.first_line = None;
+            for (first, set) in [(true, a), (false, b)] {
+                for at_start in [true, false] {
+                    if self.pads & pad(footer, first, at_start) == 0 {
+                        continue;
+                    }
+                    let v = set.normal.as_mut()?;
+                    let i = if at_start { 0 } else { v.len().checked_sub(1)? };
+                    if !matches!(v.get(i)?, Block::P(p) if p.ins.is_empty() && matches!(p.pp.line_spacing, Some(LineRule::Exact(_)))) {
+                        return None;
+                    }
+                    v.remove(i);
+                }
+            }
+        }
+        a.style_name = self.name.clone();
+        a.layout = Some(Arc::new(self.layout.clone()));
+        b.layout = Some(l.clone());
+        for p in [&mut a, &mut b] {
+            let seen = stamp(d, p);
+            if let Some(l) = &mut p.layout {
+                Arc::make_mut(l).seen = seen;
+            }
+        }
+        Some((a, b))
+    }
+}
+
+/// What tells a page from the others: with its layout as it was, the layout says all of its measures.
+pub fn key(d: &Doc, p: &Page) -> Page {
+    if let Some(l) = p.layout.as_ref().filter(|l| p.first.is_none() && l.holds(d, p)) {
+        let layout = Some(Arc::new(Layout { seen: String::new(), backs: [None; 2], ..Layout::clone(l) }));
+        return Page { style_name: p.style_name.clone(), header: p.header.clone(), footer: p.footer.clone(), side: p.side, background: p.background.clone(), layout, ..Default::default() };
+    }
+    Page { page_num_start: None, ..p.clone() }
 }
 
 fn usage(u: Option<&str>) -> Option<&'static str> {
@@ -55,17 +135,23 @@ fn copy(e: &E, deep: u8, o: &mut String) -> bool {
 impl Layout {
     pub fn read(l: &E) -> Option<Arc<Layout>> {
         let mut xml = String::new();
-        (copy(l, 0, &mut xml) && !xml.is_empty()).then(|| Arc::new(Layout { usage: usage(l.attr("style:page-usage")), xml, seen: String::new() }))
+        (copy(l, 0, &mut xml) && !xml.is_empty()).then(|| Arc::new(Layout { usage: usage(l.attr("style:page-usage")), xml, seen: String::new(), backs: [None; 2] }))
     }
     /// The attributes of `w:sectPr`.
     pub fn word(&self, d: &Doc, p: &Page) -> String {
-        format!(" ro:layout=\"{} {}\" ro:seen=\"{}\"", self.usage.unwrap_or("all"), xml_escape(&self.xml), xml_escape(&stamp(d, p)))
+        let backs = super::header_back::heights(&self.xml, p);
+        let backs = if backs == [None; 2] { String::new() } else { format!(" ro:backs=\"{}\"", backs.map(|h| h.map_or("-".into(), |h| format!("{h:.2}"))).join(" ")) };
+        format!(" ro:layout=\"{} {}\" ro:seen=\"{}\"{backs}", self.usage.unwrap_or("all"), xml_escape(&self.xml), xml_escape(&stamp(d, p)))
     }
     pub fn from_word(s: &E) -> Option<Arc<Layout>> {
-        let (u, xml) = s.attr("ro:layout").filter(|l| l.len() <= MAX + 10)?.split_once(' ')?;
+        let mut backs = s.attr("ro:backs").unwrap_or("").split(' ').map(|h| h.parse().ok());
+        let backs = [backs.next().flatten(), backs.next().flatten()];
+        Some(Arc::new(Layout { seen: s.attr("ro:seen")?.to_string(), backs, ..Layout::clone(&*Layout::parse(s.attr("ro:layout")?)?) }))
+    }
+    fn parse(l: &str) -> Option<Arc<Layout>> {
+        let (u, xml) = Some(l).filter(|l| l.len() <= MAX + 10)?.split_once(' ')?;
         let whole = format!("<style:page-layout xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" style:page-usage=\"{}\">{xml}</style:page-layout>", usage(Some(u)).unwrap_or("all"));
-        let l = Layout::read(&super::dom::read(whole.as_bytes()).ok()?)?;
-        Some(Arc::new(Layout { seen: s.attr("ro:seen")?.to_string(), ..Layout::clone(&l) }))
+        Layout::read(&super::dom::read(whole.as_bytes()).ok()?)
     }
     /// Whether the page is still as it was.
     pub fn holds(&self, d: &Doc, p: &Page) -> bool {
@@ -129,6 +215,15 @@ pub fn borrowed(p: &Page, even: bool) -> String {
             if first && c.first_line.is_none() {
                 o.push(format!("{k}1"));
             }
+        } else {
+            // Only in some pages: the others, or the first one, have none.
+            if even && c.even_pages.is_none() {
+                o.push(format!("{k}e"));
+            }
+            o.push(format!("{k}n"));
+        }
+        if c.first_line.as_ref().is_some_and(Vec::is_empty) {
+            o.push(format!("{k}0"));
         }
     }
     if o.is_empty() { String::new() } else { format!(" ro:borrowed=\"{}\"", o.join(" ")) }
@@ -141,6 +236,8 @@ pub fn give_back(said: &str, k: &str, c: &mut HeaderSet) {
             "" if empty(&c.normal) && empty(&c.even_pages) && empty(&c.first_line) => *c = HeaderSet::default(),
             "e" if c.even_pages == c.normal => c.even_pages = None,
             "1" if c.first_line == c.normal => c.first_line = None,
+            "n" if empty(&c.normal) => c.normal = None,
+            "0" if empty(&c.first_line) => c.first_line = Some(vec![]),
             _ => {}
         }
     }

@@ -13,7 +13,7 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
 pub const KEYS: [&str; 17] = [TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
-/// A `draw:rect` or a `draw:ellipse`, instead of a custom shape.
+/// A `draw:rect`, a `draw:ellipse` or a path, instead of a custom shape.
 pub(super) const PLAIN: &str = "plain";
 /// The glow of the text, `radius rrggbb opacity`. PPTX has it in each run, so it is not an attribute of the extension.
 pub(super) const LETTERS: &str = "letters";
