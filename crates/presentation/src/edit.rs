@@ -26,6 +26,7 @@ mod stand_in;
 pub use stand_in::Swapped;
 mod page;
 mod master;
+mod master_text;
 mod show;
 mod notes;
 mod notes_master;
@@ -1649,7 +1650,15 @@ impl Editor {
     }
     /// Several formats of the same letters.
     pub fn format_values(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, v: &[TextFormat]) -> R<u32> {
-        self.text(i, shape, body, false, |a, t, p| v.iter().for_each(|f| text_edit::format_value(a, t, from, until, f, p))).map(|r| r.0)
+        let own = |e: &mut Self| e.text(i, shape, body, false, |a, t, p| v.iter().for_each(|f| text_edit::format_value(a, t, from, until, f, p))).map(|r| r.0);
+        if i < MASTER {
+            return own(self);
+        }
+        self.at_once(|e| {
+            let c = own(e)?;
+            e.inherited_letters(i, shape, c, from.p.min(until.p), from.p.max(until.p), v)?;
+            Ok(c)
+        })
     }
     /// Changes the case of some letters. Returns the body and where they end now.
     pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
@@ -1665,7 +1674,15 @@ impl Editor {
                 return Ok(body);
             }
         }
-        self.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f, current, p)).map(|r| r.0)
+        let own = |e: &mut Self| e.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f.clone(), current, p)).map(|r| r.0);
+        if i < MASTER {
+            return own(self);
+        }
+        self.at_once(|e| {
+            let c = own(e)?;
+            e.inherited_paragraphs(i, shape, c, from.min(until), from.max(until), &f, current)?;
+            Ok(c)
+        })
     }
     /// Text between two positions of a body.
     pub fn text_between(&mut self, i: usize, body: u32, from: BodyPos, until: BodyPos) -> String {

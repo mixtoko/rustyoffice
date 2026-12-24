@@ -152,6 +152,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
         v.ensure(f);
         let Some(id) = v.shapes().iter().find(|f| is_empty(f) && is_text(f)).map(|f| f.id).filter(|_| !v.in_master()) else { return false };
+        v.panel_focus = false;
         self.type_in(id);
         true
     }
@@ -265,6 +266,18 @@ mod tests {
         write(&mut b, "72");
         key(&mut b, Key::Enter, false, false);
         assert_eq!(v(&mut b).appearance().size, 72.);
+    }
+    /// In the panel, Enter makes a slide and what is typed next is its title.
+    #[test]
+    fn a_slide_made_in_the_panel_is_written_too() {
+        let mut b = deck();
+        v(&mut b).panel_focus = true;
+        key(&mut b, Key::Enter, false, false);
+        write(&mut b, "Uno");
+        key(&mut b, Key::Enter, true, false);
+        write(&mut b, "Dos");
+        assert_eq!(v(&mut b).num(), 3);
+        assert_eq!(said(&mut b), ["Uno", "Dos"]);
     }
     #[test]
     fn a_slide_is_written_from_the_keyboard() {

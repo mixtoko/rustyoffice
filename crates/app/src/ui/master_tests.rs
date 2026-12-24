@@ -63,9 +63,12 @@ fn master_is_edited_on_canvas() {
     b.app.make(Action::Impress(Op::New(1)));
     assert_eq!(vl(&mut b).num(), n);
     assert!(vl(&mut b).in_master());
-    // Esc twice: first the choice, then the view.
+    // Esc undoes the choice; one more does not leave the view.
     key(&mut b, Key::Esc);
     key(&mut b, Key::Esc);
+    assert!(vl(&mut b).in_master() && vl(&mut b).sel.is_empty());
+    b.app.make(Action::Impress(Op::Mode(0)));
+    b.paint();
     assert!(!vl(&mut b).in_master());
     assert_eq!(vl(&mut b).current, 1);
     let after = bbox(&mut b, "title");
@@ -158,8 +161,8 @@ fn edited_master_survives_odp() {
         key(&mut b, Key::Down);
     }
     let and_master = bbox(&mut b, "title")[1];
-    key(&mut b, Key::Esc);
-    key(&mut b, Key::Esc);
+    b.app.make(Action::Impress(Op::Mode(0)));
+    b.paint();
     let slide_y = bbox(&mut b, "title")[1];
     let bytes = b.app.tabs[0].bytes().unwrap();
     let odp = odf::slides::from_pptx(&bytes).unwrap();

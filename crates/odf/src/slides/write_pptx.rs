@@ -348,7 +348,16 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
             if matches!(m.class, Class::Date | Class::Footer | Class::Number) {
                 g.empty = false;
             }
+            let begin = x.0.len();
             shape(&mut x, &g, ctx, Role::Master);
+            // Its levels, to be chosen there: nothing else says how they are.
+            if m.class == Class::Body {
+                let mut empty = Xml(String::new(), x.1, None);
+                empty_paragraph(&mut empty);
+                if let Some(i) = x.0[begin..].rfind(&empty.0) {
+                    x.0.replace_range(begin + i..begin + i + empty.0.len(), &ooxml::in_text_language(ooxml::body_levels()));
+                }
+            }
         } else {
             shape(&mut x, f, ctx, Role::Normal);
         }

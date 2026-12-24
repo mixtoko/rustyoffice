@@ -472,7 +472,8 @@ impl App {
         match k {
             Key::PageUp | Key::Up | Key::Left => v.other_master(-1),
             Key::PageDown | Key::Down | Key::Right => v.other_master(1),
-            Key::Esc => v.exit_master(),
+            // One too many does not leave: what came next would go on a slide. Its button closes it.
+            Key::Esc => {}
             _ => return None,
         }
         Some(true)
