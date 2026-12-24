@@ -93,8 +93,8 @@ impl Target {
             Target::Svg => seeds::svg(),
             Target::Encryption => seeds::encryption(),
             Target::Slides => seeds::slides(),
-            // And the two books with greedy charts, the first ones.
-            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(2)).collect(),
+            // And the books with greedy charts and with those of Office 2016, the first ones.
+            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(5)).collect(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
@@ -424,6 +424,18 @@ impl Target {
                 "loext:data-labels-cell-range",
                 "chart:data-label",
                 "chart:mean-value",
+                "ro:modern",
+                "waterfall",
+                "funnel",
+                "clusteredColumn",
+                "paretoLine",
+                "boxWhisker",
+                "treemap",
+                "sunburst",
+                "cx:subtotals",
+                "cx:binCount",
+                "cx:binSize",
+                "cx:lvl",
                 "text:list-item",
             ],
         }
@@ -1109,9 +1121,11 @@ fn odf(b: &[u8]) -> bool {
     let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
     for n in 1..=8 {
         for folder in ["xl", "word", "ppt"] {
-            let name = format!("{folder}/charts/chart{n}.xml");
-            if let (Ok(x), Ok(part)) = (q.xml(&name), q.part(&name)) {
-                chart(&x, &part);
+            for name in ["chart", "chartEx", "chartex"] {
+                let name = format!("{folder}/charts/{name}{n}.xml");
+                if let (Ok(x), Ok(part)) = (q.xml(&name), q.part(&name)) {
+                    chart(&x, &part);
+                }
             }
         }
     }
@@ -1224,11 +1238,18 @@ fn chapters(b: &[u8]) {
 
 /// Everything that is done with a chart: draw it, change it and write it.
 fn chart(x: &ooxml::xml::Node, part: &[u8]) {
-    use ooxml::chart::{book, data, edit, preset, read, write};
+    use ooxml::chart::{book, data, edit, modern, preset, read, write};
     let theme = Default::default();
     let g = read(x, &theme);
     let _ = render::charts::draw_new(&g, 0., 0., 300., 200., &mut Default::default());
     let _ = write::write(&g, None);
+    for k in 0..modern::COUNT {
+        let mut n = g.clone();
+        preset::set_kind(&mut n, preset::COUNT + k);
+        let _ = render::charts::draw_new(&n, 0., 0., 300., 200., &mut Default::default());
+        let _ = modern::write(&n);
+        let _ = edit::update(part, &n, &theme);
+    }
     let t = data::table(&g);
     let _ = book::updated(None, &g, &t, &t);
     for kind in [preset::LINES, preset::RING, preset::BUBBLES] {
@@ -1578,7 +1599,11 @@ fn sheets(b: &[u8]) -> bool {
         }
     }
     if let Ok(c) = odf::sheets::from_xlsx(&xlsx) {
-        whole("XLSX to ODS", Some(&xlsx), &c.bytes);
+        // An object that was broken in the ODS is kept as it came, and goes back so.
+        let kept = |p: &String| p.starts_with("Embedded ");
+        if odf::kind(b).is_none() || !testdir::package::problems(&c.bytes).iter().all(kept) {
+            whole("XLSX to ODS", Some(&xlsx), &c.bytes);
+        }
     }
     true
 }
