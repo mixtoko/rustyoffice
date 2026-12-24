@@ -2729,6 +2729,16 @@ impl Ods {
         target
     }
 
+    /// The kind of a chart, if it is one of those of Office 2016.
+    fn modern_at(&self, m: &Floating) -> Option<ooxml::chart::Modern> {
+        match m.content {
+            Placed::Chart(i) => match self.charts.get(i)? {
+                Chart::Done(x) => crate::chart::modern(x),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
     /// What an anchor has inside: a picture, a chart, a shape or a group. `rel` is how its part is
     /// called in the drawing; the pictures are noted with theirs. `next`: the numbers given.
     fn inside(&self, m: &Floating, rel: &str, next: &mut usize, pictures: &mut Vec<(String, String)>) -> String {
@@ -2745,6 +2755,10 @@ impl Ods {
         }
         if let Placed::Shape(x) = &m.content {
             x.replacen("{who}", &who, 1)
+        } else if let Some(k) = self.modern_at(m) {
+            let space = ooxml::chart::modern::NAMESPACE;
+            let f = format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{space}\"><cx:chart xmlns:cx=\"{space}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>");
+            ooxml::chart::modern::alternate(&k, "xdr", &f, (e(m.w), e(m.h)))
         } else if chart {
             format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
         } else {
@@ -3163,11 +3177,15 @@ impl Ods {
                     d.push_str(&Self::anchor(&h, m, &body));
                     if let Placed::Chart(i) = &m.content {
                         charts += 1;
+                        let (part, content, kind) = match self.modern_at(m) {
+                            Some(_) => (format!("chartEx{charts}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
+                            None => (format!("chart{charts}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
+                        };
                         if let Chart::Done(x) = &self.charts[*i] {
-                            set(&mut z, &format!("xl/charts/chart{charts}.xml"), x.as_bytes(), true)?;
+                            set(&mut z, &format!("xl/charts/{part}.xml"), x.as_bytes(), true)?;
                         }
-                        kinds.push_str(&format!("<Override PartName=\"/xl/charts/chart{charts}.xml\" ContentType=\"{}\"/>", crate::chart::CONTENT_TYPE));
-                        dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{R}/chart\" Target=\"../charts/chart{charts}.xml\"/>"));
+                        kinds.push_str(&format!("<Override PartName=\"/xl/charts/{part}.xml\" ContentType=\"{content}\"/>"));
+                        dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{kind}\" Target=\"../charts/{part}.xml\"/>"));
                     }
                 }
                 for (rel, p) in pictures {

@@ -157,6 +157,16 @@ pub(crate) fn is_chart(doc: &Node) -> bool {
     doc.path(&["body", "chart", "chart"]).is_some()
 }
 
+/// What a part is, if it is a chart of those that Office added in 2016.
+pub(crate) fn modern(part: &str) -> Option<ooxml::chart::Modern> {
+    let head = part.get(..part.find("chartSpace")? + 2_000).unwrap_or(part);
+    if !head.contains(ooxml::chart::modern::NAMESPACE) {
+        return None;
+    }
+    let n = Node::read(part.as_bytes()).ok().filter(ooxml::chart::modern::is_modern)?;
+    ooxml::chart::read(&n, &Default::default()).modern
+}
+
 /// Kinds of chart that both formats have.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {

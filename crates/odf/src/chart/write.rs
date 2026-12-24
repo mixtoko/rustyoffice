@@ -181,6 +181,30 @@ fn address(f: &str, sheet: &str) -> Option<String> {
 
 /// The ODF chart of a chart part, drawn at `size` points; `None` if it has no kind that ODF has.
 pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64)) -> Option<Object> {
+    if ooxml::chart::modern::is_modern(part) {
+        // ODF has none of these: it goes as the chart it looks like, with its own data. A workbook
+        // keeps next to it what it is.
+        let g = ooxml::chart::read(part, theme);
+        let mut like = g.plain().into_owned();
+        if matches!(g.modern, Some(ooxml::chart::Modern::Boxes { .. })) && like.y.min.is_none() {
+            // LibreOffice does not count the error bars, which are the whiskers here, when it chooses the axis.
+            let low = g.series().flat_map(|s| &s.values).flatten().copied().fold(0., f64::min);
+            if low < 0. {
+                let step = 10f64.powf((-low).log10().floor());
+                like.y.min = Some((low / step).floor() * step).filter(|m| m.is_finite());
+            }
+        }
+        let like = Node::read(ooxml::chart::write::write(&like, None).as_bytes()).ok()?;
+        let mut o = from_ooxml(&like, theme, Data::Own, size)?;
+        if g.modern.is_some() && matches!(data, Data::Sheets(_)) {
+            let x = ooxml::chart::modern::write(&g);
+            let x = x.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;").replace('\r', "&#13;").replace('\n', "&#10;").replace('\t', "&#9;");
+            if x.len() <= super::MAX_CHART_XML / 4 {
+                o.xml = o.xml.replacen("<chart:chart ", &format!("<chart:chart ro:modern=\"{x}\" "), 1);
+            }
+        }
+        return Some(o);
+    }
     let ch = part.child("chart")?;
     let area = ch.child("plotArea")?;
     let groups: Vec<(Kind, &Node)> = area.children.iter().filter_map(|g| Some((kind(g)?, g))).take(64).collect();

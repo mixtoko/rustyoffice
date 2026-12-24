@@ -983,7 +983,9 @@ impl Slide<'_, '_> {
                 }
                 "AlternateContent" => {
                     let valid = |n: &&Node| !n.children.is_empty();
-                    if let Some(c) = s.child("Fallback").filter(valid).or(s.child("Choice")) {
+                    // In place of a chart of Office 2016 there is only a picture, or a text.
+                    let modern = |c: &&Node| c.child("graphicFrame").is_some_and(|f| f.path(&["graphic", "graphicData", "chart"]).is_some());
+                    if let Some(c) = s.child("Choice").filter(modern).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
                         self.tree(c, rels, step, bookmarks, depth + 1, o);
                     }
                 }

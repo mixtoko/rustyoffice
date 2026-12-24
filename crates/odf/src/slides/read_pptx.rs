@@ -719,7 +719,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                     o.push(f);
                 }
                 "AlternateContent" => {
-                    if let Some(x) = s.child("Fallback").or(s.child("Choice")) {
+                    // In place of a chart of Office 2016 there is only a picture, or a text.
+                    let modern = |c: &&Node| c.child("graphicFrame").is_some_and(|f| f.path(&["graphic", "graphicData", "chart"]).is_some());
+                    if let Some(x) = s.child("Choice").filter(modern).or(s.child("Fallback")).or(s.child("Choice")) {
                         self.tree(x, part, c, o, step, depth + 1, from_master);
                     }
                 }

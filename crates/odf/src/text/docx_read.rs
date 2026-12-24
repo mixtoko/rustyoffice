@@ -1601,7 +1601,7 @@ impl L<'_, '_> {
         f
     }
     fn painted_chart(&mut self, gd: &E, size: (f32, f32)) -> Option<usize> {
-        let path = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?.target.clone();
+        let path = self.rels.get(gd.find("c:chart").or_else(|| gd.find("cx:chart"))?.attr("r:id")?).filter(|r| !r.external)?.target.clone();
         self.read_theme();
         let c = ooxml::chart::parts::chart_of(&mut self.q, &path, self.theme.as_ref()?)?;
         let png = self.paint.as_mut()?(&c, size)?;
@@ -1609,7 +1609,7 @@ impl L<'_, '_> {
         Some(self.doc.media.len() - 1)
     }
     fn chart(&mut self, gd: &E, size: (f32, f32)) -> Option<Chart> {
-        let r = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?;
+        let r = self.rels.get(gd.find("c:chart").or_else(|| gd.find("cx:chart"))?.attr("r:id")?).filter(|r| !r.external)?;
         let path = r.target.clone();
         self.read_theme();
         super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
@@ -1969,7 +1969,7 @@ fn after_mark(body: &mut [Block]) {
 }
 /// The branch of `mc:AlternateContent` that we understand.
 fn choose(x: &E) -> Option<&E> {
-    let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14"))));
+    let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14" | "cx1" | "cx2" | "cx3" | "cx4" | "cx5" | "cx6" | "cx7" | "cx8"))));
     choice.or(x.child("mc:Fallback"))
 }
 

@@ -573,3 +573,14 @@ fn labels_that_were_not_written_are_the_usual_ones() {
     let hand = "<chart:data-label><text:p>Pico</text:p></chart:data-label>";
     assert_eq!(doc(&format!("<chart:data-point chart:style-name=\"l\" chart:repeated=\"3\">{hand}</chart:data-point>")), [(0, true, true), (1, true, false), (2, true, false)]);
 }
+/// A repeated row with a long text is not copied for each one.
+#[test]
+fn a_long_text_in_a_repeated_row_is_there_once() {
+    let long = "g".repeat(100_000);
+    let x = format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:table=\"t\" xmlns:text=\"x\"><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"local-table.$A$1:.$A$32000\"/></chart:axis><chart:axis chart:dimension=\"y\"/><chart:series chart:values-cell-range-address=\"local-table.$B$1:.$B$32000\"/></chart:plot-area><table:table table:name=\"local-table\"><table:table-rows><table:table-row table:number-rows-repeated=\"32000\"><table:table-cell office:value-type=\"string\"><text:p>{long}</text:p></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>");
+    let n = Node::read(x.as_bytes()).unwrap();
+    let t = testdir::CpuTimer::start();
+    let p = to_ooxml(&n, Data::Own).unwrap();
+    assert!(p.xml.len() < 20 << 20 && p.book.is_none());
+    assert!(t.elapsed().as_millis() < 1_500, "{:?}", t.elapsed());
+}
