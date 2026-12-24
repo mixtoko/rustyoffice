@@ -219,19 +219,21 @@ impl Writer {
         self.of(l, s, i, v, part)
     }
     fn of(&self, l: &Labels, s: &Series, i: usize, v: Option<f64>, part: Option<f64>) -> String {
+        // No more is drawn, and the same name may be in many labels.
+        let short = |t: &str| t.chars().take(200).collect::<String>();
         let category = || {
             let x = s.xs.get(i).map(|x| ooxml::format::general(*x, 8));
-            s.categories.get(i).filter(|c| !c.is_empty()).cloned().or(x).unwrap_or_else(|| (i + 1).to_string())
+            s.categories.get(i).filter(|c| !c.is_empty()).map(|t| short(t)).or(x).unwrap_or_else(|| (i + 1).to_string())
         };
         let value = || v.map(|v| self.format.number(v / self.by, false).text.trim().to_string());
         let percent = || part.map(|p| self.percent.number(p, false).text.trim().to_string());
-        let cell = || s.label_cells.get(i).filter(|c| !c.is_empty()).cloned();
+        let cell = || s.label_cells.get(i).filter(|c| !c.is_empty()).map(|t| short(t));
         if !l.text.is_empty() {
             let of = |b: &Bit| match b {
                 Bit::Text(t) => Some(t.clone()),
                 Bit::Value => value(),
                 Bit::Category => Some(category()),
-                Bit::Series => Some(s.name.clone()),
+                Bit::Series => Some(short(&s.name)),
                 Bit::Percent => percent(),
                 Bit::Cell => cell(),
             };
@@ -242,7 +244,7 @@ impl Writer {
             o.extend(cell());
         }
         if l.series {
-            o.push(s.name.clone());
+            o.push(short(&s.name));
         }
         if l.category {
             o.push(category());
@@ -662,6 +664,38 @@ mod tests {
         let all = said(&g);
         for x in ["Miles", "bien", "12", "Solo 5", "12000"] {
             assert!(all.iter().any(|t| t == x), "{x}: {all:?}");
+        }
+    }
+    /// The groups of the categories are all there also from right to left and from top to bottom,
+    /// and the lines of the table do not cross their names.
+    #[test]
+    fn groups_of_categories_backwards_and_over_a_table() {
+        let t = |v: [&str; 6]| v.map(String::from).to_vec();
+        let s = Series { categories: t(["a", "b", "c", "d", "e", "f"]), levels: vec![t(["T1", "", "T2", "", "T3", ""])], values: vec![Some(1.); 6], ..Default::default() };
+        for horizontal in [false, true] {
+            for reversed in [false, true] {
+                let mut g = Chart { groups: vec![Group { kind: Kind::Bars { horizontal }, series: vec![s.clone()], ..Default::default() }], ..Default::default() };
+                g.x.reversed = reversed;
+                let all = said(&g);
+                assert!(["T1", "T2", "T3"].iter().all(|x| all.iter().any(|t| t == x)), "{horizontal} {reversed}: {all:?}");
+            }
+        }
+        let mut g = Chart { groups: vec![Group { series: vec![s], ..Default::default() }], ..Default::default() };
+        g.table = Some(Default::default());
+        let v = draw_new(&g, 0., 0., 500., 350., &mut Fonts::default());
+        let (tx, ty) = v.iter().find_map(|c| if let Command::Text { shape, x, y, .. } = c { (*shape.text == *"T2").then_some((*x, *y)) } else { None }).unwrap();
+        let crossed = v.iter().filter(|c| matches!(c, Command::Line { x0, x1, y0, y1, .. } if x0 == x1 && y0.min(*y1) < ty - 3. && y0.max(*y1) > ty && (x0 - tx).abs() < 12.)).count();
+        assert_eq!(crossed, 0);
+    }
+    #[test]
+    fn a_long_name_is_short_in_the_labels() {
+        let label = Labels { series: true, category: true, cells: true, text: vec![Bit::Series, Bit::Category, Bit::Cell], ..Default::default() };
+        let long = "n".repeat(100_000);
+        let s = Series { name: long.clone(), categories: vec![long.clone()], label_cells: vec![long], values: vec![Some(1.)], ..Default::default() };
+        for l in [label.clone(), Labels { text: vec![], ..label }] {
+            let q = Group { series: vec![Series { labels: l, ..s.clone() }], ..Default::default() };
+            let v = said(&Chart { groups: vec![q], ..Default::default() });
+            assert!(v.iter().all(|t| t.len() < 1_000), "{:?}", v.iter().map(|t| t.len()).collect::<Vec<_>>());
         }
     }
     #[test]

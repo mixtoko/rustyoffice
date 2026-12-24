@@ -72,8 +72,9 @@ impl Table {
         let wide = names.iter().map(|s| d.width(s, &ink)).fold(0., f32::max);
         Some(Table { names, cells, row: ink.t * 1.5, names_wide: wide + key + ink.t * 0.8, ink, keys: look.keys, look })
     }
-    /// Under `top`, with the categories from `x` on, `band` wide each. `head`: where their names start.
-    pub fn draw(&self, d: &mut D, g: &Chart, (x, band, n): (f32, f32, usize), (head, top): (f32, f32), center: &dyn Fn(usize) -> f32) {
+    /// Under `top`, with the categories from `x` on, `band` wide each. `head`: where their names start, and
+    /// `groups`, those of their groups, that have lines of their own.
+    pub fn draw(&self, d: &mut D, g: &Chart, (x, band, n): (f32, f32, usize), (head, groups, top): (f32, f32, f32), center: &dyn Fn(usize) -> f32) {
         let t = self.ink.t;
         let (left, right, low) = (x - self.names_wide, x + band * n as f32, top + self.height());
         for (r, name) in self.names.iter().enumerate() {
@@ -100,7 +101,14 @@ impl Table {
             (1..self.names.len()).for_each(|r| d.line(left, top + self.row * r as f32, right, top + self.row * r as f32, 1., color));
         }
         if self.look.vertical && band > 3. {
-            (1..n).for_each(|i| d.line(x + band * i as f32, head, x + band * i as f32, low, 1., color));
+            for x in (1..n).map(|i| x + band * i as f32) {
+                if groups < top {
+                    d.line(x, head, x, groups, 1., color);
+                    d.line(x, top, x, low, 1., color);
+                } else {
+                    d.line(x, head, x, low, 1., color);
+                }
+            }
         }
         if self.look.horizontal || self.look.outline {
             d.line(left, top, right, top, 1., color);

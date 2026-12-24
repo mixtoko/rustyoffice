@@ -423,7 +423,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 let s = d.crop(&cats[i], &ix, band * brk as f32 * 0.96);
                 d.text(&s, r.x + center(i), head + ix.t * 1.1, &ix, 0.5);
             }
-            own.draw(d, g, (r.x, band, n), (head, head + level + deeper), &center);
+            own.draw(d, g, (r.x, band, n), (head, head + level, head + level + deeper), &center);
         } else if !shown(&g.x) {
         } else if horizontal {
             let t = ix.t;
@@ -457,14 +457,14 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         let sides = if horizontal { (edge_x, -out) } else { (if table.is_some() { r.y + r.h } else { edge_y }, out) };
         for (k, spans) in levels.iter().enumerate() {
             let from = names_deep + level * k as f32;
-            let mut last = f32::MIN;
+            let mut last: Option<f32> = None;
             for (a, b, name) in spans {
                 let (c0, c1) = ends(*a, *b);
                 // Too many to be told apart.
-                if c1 - last < 3. {
+                if last.is_some_and(|l| (c1 - l).abs() < 3.) {
                     continue;
                 }
-                last = c1;
+                last = Some(c1);
                 let mid = sides.0 + sides.1 * (from + level * 0.5);
                 let far = sides.0 + sides.1 * (from + level);
                 for c in [c0, c1] {
