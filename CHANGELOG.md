@@ -60,6 +60,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
 
 ### Faster
+- **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
+  immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
 
 ### Smaller
