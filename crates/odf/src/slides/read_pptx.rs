@@ -169,6 +169,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 /// Layouts of a master that differ only in the placeholders they do without are one ODP master:
 /// a slide says which ones it has.
 fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>) {
+    // Each one is compared with those before it: thousands of layouts would take minutes.
+    if !(2..=200).contains(&p.masters.len()) {
+        return;
+    }
     // The placeholders, by their kind, and the rest in their order.
     let look = |m: &Master| {
         let mut v: Vec<Shape> = m.shapes.iter().map(|f| Shape { id: None, name: Default::default(), ..f.clone() }).collect();
