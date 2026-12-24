@@ -4,7 +4,7 @@ use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::measures;
 use super::objects::{cm, obj, trim, OpO};
 use super::*;
-use presentation::edit::{NUMBERS, SIGNS};
+use presentation::edit::{number_kind, number_sample, MAX_STOPS, NUMBERS, SIGNS};
 use presentation::{ParaInfo, Spacing};
 
 const LINE: u8 = 10;
@@ -16,6 +16,25 @@ const FIRST: u8 = 15;
 const FIRST_VALUE: u8 = 16;
 const LIST: u8 = 17;
 const START: u8 = 18;
+const ALIGN: u8 = 19;
+const RIGHT: u8 = 20;
+const PAGE: u8 = 21;
+const OWN: u8 = 22;
+const COLOR: u8 = 23;
+const AS_TEXT: u8 = 24;
+const SIZE: u8 = 25;
+const STOPS: u8 = 26;
+const STOP: u8 = 27;
+const KIND: u8 = 28;
+const ADD: u8 = 29;
+const REMOVE: u8 = 30;
+const CLEAR: u8 = 31;
+const PAGES: [&str; 3] = ["Sangrías y espaciado", "Viñetas y números", "Tabuladores"];
+const ALIGNMENTS: [&str; 4] = ["Izquierda", "Centrada", "Derecha", "Justificada"];
+const KINDS: [&str; 4] = ["Izquierda", "Centro", "Derecha", "Decimal"];
+/// After the bullets and the numbers of the list: another character, and what the file has that is not one of them.
+const OTHER: usize = 1 + SIGNS.len() + NUMBERS.len();
+const OF_FILE: usize = OTHER + 1;
 /// Line spacings with a name; then a multiple and an exact height.
 const LINES: [(&str, f32); 4] = [("Sencillo", 1.), ("1,15 líneas", 1.15), ("1,5 líneas", 1.5), ("Doble", 2.)];
 
@@ -24,8 +43,18 @@ struct Paragraph {
     /// First line: none, further in or out of the rest.
     first: usize,
     list: usize,
+    page: usize,
+    align: usize,
+    /// Of the bullet: none is that of the text.
+    color: Option<u32>,
+    stops: Vec<(f32, u8)>,
+    stop: usize,
+    kind: usize,
+    /// The kind of number of the file, or nothing if its bullet is a picture.
+    file: Option<Option<&'static str>>,
     was: Vec<(u8, String)>,
     before: (usize, usize, usize),
+    para: ParaInfo,
 }
 
 impl SlidesView {
@@ -42,8 +71,9 @@ impl SlidesView {
 /// Place in the list of lists: none, the bullets and the numbers.
 fn list_of(p: &ParaInfo) -> usize {
     match p.bullet {
-        1 => 1 + SIGNS.iter().position(|s| p.sign.starts_with(*s)).unwrap_or(0),
-        2 => 1 + SIGNS.len() + NUMBERS.iter().position(|n| n.1 == p.sign).unwrap_or(0),
+        1 if p.sign.is_empty() => OF_FILE,
+        1 => SIGNS.iter().position(|s| p.sign.starts_with(*s)).map_or(OTHER, |k| 1 + k),
+        2 => NUMBERS.iter().position(|n| n.1 == p.sign).map_or(OF_FILE, |k| 1 + SIGNS.len() + k),
         _ => 0,
     }
 }
@@ -67,8 +97,10 @@ impl App {
         };
         let first = if p.indent.abs() < 0.05 { 0 } else if p.indent > 0. { 1 } else { 2 };
         let list = list_of(&p);
-        let was = vec![(LINE_VALUE, value), (BEFORE, trim(points(p.before, p.letter.size))), (AFTER, trim(points(p.after, p.letter.size))), (LEFT, cm(p.left)), (FIRST_VALUE, cm(p.indent.abs())), (START, p.start.to_string())];
-        self.open_dialog(Box::new(Paragraph { line, first, list, was: was.clone(), before: (line, first, list) }), was, LINE);
+        let was = vec![(LINE_VALUE, value), (BEFORE, trim(points(p.before, p.letter.size))), (AFTER, trim(points(p.after, p.letter.size))), (LEFT, cm(p.left)), (FIRST_VALUE, cm(p.indent.abs())), (START, p.start.to_string()), (RIGHT, cm(p.right)), (OWN, if list == OTHER { p.sign.clone() } else { String::new() }), (SIZE, trim((p.sign_size * 100.).round())), (STOP, p.tabs.first().map_or(String::new(), |t| cm(t.0)))];
+        let file = (list == OF_FILE).then(|| number_kind(&p.sign));
+        let kind = p.tabs.first().map_or(0, |t| t.1 as usize);
+        self.open_dialog(Box::new(Paragraph { line, first, list, page: 0, align: p.align as usize, color: p.sign_color, stops: p.tabs.clone(), stop: 0, kind, file, was: was.clone(), before: (line, first, list), para: p }), was, ALIGN);
     }
     pub(super) fn list_menu(&mut self) {
         let current = self.slides().and_then(|v| v.current_paragraph()).map_or(0, |p| list_of(&p));
@@ -91,6 +123,65 @@ impl App {
 fn tag(s: &str) -> Control {
     Control::Column(150., vec![vec![Control::Label(units::label(s))]])
 }
+impl Paragraph {
+    /// Puts the tab stop that is typed, in place of the one that was there.
+    fn add_stop(&mut self, s: &str) -> Result<(), String> {
+        if s.trim().is_empty() {
+            return Err("Escribe la posición de la tabulación".into());
+        }
+        let at = measures::between(s, 0. ..=100. * measures::CM)?;
+        let same = |x: &(f32, u8)| (x.0 - at).abs() < 0.5;
+        if self.stops.len() >= MAX_STOPS && !self.stops.iter().any(same) {
+            return Err(trf!("Un párrafo no lleva más de {} tabulaciones", MAX_STOPS));
+        }
+        self.stops.retain(|x| !same(x));
+        self.stop = self.stops.iter().filter(|x| x.0 < at).count();
+        self.stops.insert(self.stop, (at, self.kind as u8));
+        Ok(())
+    }
+    fn show_stop(&mut self, d: &mut Dialog) {
+        let t = self.stops.get(self.stop);
+        d.set(STOP, &t.map_or(String::new(), |t| cm(t.0)));
+        self.kind = t.map_or(self.kind, |t| t.1 as usize);
+    }
+    fn bullets(&self) -> Vec<Vec<Control>> {
+        let tr = |s: &str| crate::lang::tr(s).to_string();
+        let mut lists = vec![tr("Sin viñetas")];
+        lists.extend(SIGNS.iter().map(|s| s.to_string()));
+        lists.extend(NUMBERS.iter().map(|n| n.0.to_string()));
+        lists.push(tr("Otro carácter"));
+        if let Some(f) = self.file {
+            lists.push(f.map_or_else(|| tr("La del archivo"), number_sample));
+        }
+        let mut l = vec![tag("Viñeta o número"), Control::Dropdown { id: LIST, width: 200., options: lists, selected: self.list }];
+        if self.list == OTHER {
+            l.push(Control::TextField { id: OWN, width: 60. });
+        }
+        let mut v = vec![l];
+        if self.numbered() {
+            v.push(vec![tag("Empieza en"), Control::TextField { id: START, width: 70. }]);
+        }
+        if self.list > 0 {
+            v.push(vec![tag("Color"), Control::Color { id: COLOR, color: self.color }, Control::Checkbox { id: AS_TEXT, text: "Como el texto".into(), on: self.color.is_none() }]);
+            v.push(vec![tag("Tamaño (%)"), Control::TextField { id: SIZE, width: 70. }]);
+        }
+        v
+    }
+    fn numbered(&self) -> bool {
+        (1 + SIGNS.len()..OTHER).contains(&self.list) || self.list == OF_FILE && matches!(self.file, Some(Some(_)))
+    }
+    fn tab_stops(&self) -> Vec<Vec<Control>> {
+        let tr = |s: &str| crate::lang::tr(s).to_string();
+        let text = |s: &str| Control::Column(110., vec![vec![Control::Label(units::label(s))]]);
+        let stops = self.stops.iter().map(|t| format!("{} {}   {}", cm(t.0), measures::unit().symbol(), tr(KINDS[t.1 as usize % 4]))).collect();
+        let form = vec![
+            vec![text("Posición"), Control::TextField { id: STOP, width: 70. }, Control::Label(measures::unit().symbol().into())],
+            vec![text("Alineación"), Control::Dropdown { id: KIND, width: 140., options: KINDS.map(tr).to_vec(), selected: self.kind }],
+            vec![Control::Button { id: ADD, text: "Poner".into() }, Control::Button { id: REMOVE, text: "Quitar".into() }, Control::Button { id: CLEAR, text: "Quitar todas".into() }],
+        ];
+        vec![vec![Control::List { id: STOPS, width: 210., rows: 6, options: stops, selected: self.stop }, Control::Column(280., form)]]
+    }
+}
 impl Content for Paragraph {
     fn title(&self) -> String {
         "Párrafo".into()
@@ -100,6 +191,11 @@ impl Content for Paragraph {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let tr = |s: &str| crate::lang::tr(s).to_string();
+        let mut v = vec![vec![Control::Tabs { id: PAGE, options: PAGES.to_vec(), selected: self.page }]];
+        if self.page > 0 {
+            v.extend(if self.page == 1 { self.bullets() } else { self.tab_stops() });
+            return v;
+        }
         let mut lines: Vec<String> = LINES.iter().map(|l| tr(l.0)).collect();
         lines.extend([tr("Múltiple"), tr("Exacto (pt)")]);
         let mut a = vec![tag("Interlineado"), Control::Dropdown { id: LINE, width: 200., options: lines, selected: self.line }];
@@ -110,14 +206,10 @@ impl Content for Paragraph {
         if self.first > 0 {
             c.push(Control::TextField { id: FIRST_VALUE, width: 70. });
         }
-        let mut lists = vec![tr("Sin viñetas")];
-        lists.extend(SIGNS.iter().map(|s| s.to_string()));
-        lists.extend(NUMBERS.iter().map(|n| n.0.to_string()));
-        let mut l = vec![tag("Viñeta o número"), Control::Dropdown { id: LIST, width: 200., options: lists, selected: self.list }];
-        if self.list > SIGNS.len() {
-            l.extend([Control::Label("Empieza en".into()), Control::TextField { id: START, width: 60. }]);
-        }
-        vec![a, vec![tag("Espacio antes (pt)"), Control::TextField { id: BEFORE, width: 70. }, tag("Espacio después (pt)"), Control::TextField { id: AFTER, width: 70. }], vec![tag("Sangría izquierda (cm)"), Control::TextField { id: LEFT, width: 70. }], c, l]
+        let align = vec![tag("Alineación"), Control::Dropdown { id: ALIGN, width: 200., options: ALIGNMENTS.map(tr).to_vec(), selected: self.align }];
+        let field = |id| Control::TextField { id, width: 70. };
+        v.extend([align, vec![tag("Sangría izquierda (cm)"), field(LEFT), tag("Sangría derecha (cm)"), field(RIGHT)], c, a, vec![tag("Espacio antes (pt)"), field(BEFORE), tag("Espacio después (pt)"), field(AFTER)]]);
+        v
     }
     fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         match a {
@@ -136,22 +228,89 @@ impl Content for Paragraph {
                 }
                 self.first = k as usize;
             }
-            Act::Choose(LIST, k) => self.list = k as usize,
+            Act::Choose(LIST, k) => {
+                self.list = k as usize;
+                if self.list == OTHER {
+                    d.focus = OWN;
+                }
+            }
+            Act::Choose(PAGE, k) => {
+                self.page = k as usize % PAGES.len();
+                d.focus = [ALIGN, LIST, STOP][self.page];
+            }
+            Act::Choose(ALIGN, k) => self.align = k as usize,
+            Act::Color(COLOR, c) => self.color = c,
+            Act::Toggle(AS_TEXT) => self.color = if self.color.is_some() { None } else { Some(self.para.sign_color.unwrap_or(self.para.letter.color)) },
+            Act::Choose(STOPS, k) => {
+                self.stop = k as usize;
+                self.show_stop(d);
+            }
+            Act::Choose(KIND, k) => {
+                self.kind = k as usize;
+                // The one chosen, if no other is being typed.
+                if let Some(t) = self.stops.get_mut(self.stop).filter(|t| cm(t.0) == d.text(STOP).trim()) {
+                    t.1 = k as u8;
+                }
+            }
+            Act::Button(ADD) => d.note = self.add_stop(&d.text(STOP).to_string()).err(),
+            Act::Button(REMOVE) if self.stop < self.stops.len() => {
+                self.stops.remove(self.stop);
+                self.stop = self.stop.min(self.stops.len().saturating_sub(1));
+                self.show_stop(d);
+            }
+            Act::Button(CLEAR) => {
+                self.stops.clear();
+                self.stop = 0;
+                self.show_stop(d);
+            }
             _ => {}
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        // One that was typed and not put.
+        let typed = d.text(STOP).trim().to_string();
+        if self.page == 2 && !typed.is_empty() && typed != self.stops.get(self.stop).map_or(String::new(), |t| cm(t.0)) {
+            self.add_stop(&typed)?;
+        }
         let changed = |id: u8| !self.was.iter().any(|w| w.0 == id && w.1 == d.text(id).trim());
         let value = |id: u8, max: f64| number(d.text(id)).filter(|v| (0.0..=max).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), 0, trim(max as f32)));
         let length = |id: u8| measures::between(d.text(id), 0. ..=100. * measures::CM);
         let mut v = vec![];
         // The list first: it sets indents of its own, which the ones written here change.
-        if self.list != self.before.2 || self.list > SIGNS.len() && changed(START) {
-            v.push(match self.list {
-                0 => ParaFormat::Bullet(0),
-                k if k <= SIGNS.len() => ParaFormat::Sign(SIGNS[k - 1]),
-                k => ParaFormat::Number(NUMBERS[(k - 1 - SIGNS.len()) % NUMBERS.len()].1, value(START, 32_767.)?.round().max(1.) as u32),
+        if self.list != self.before.2 || self.numbered() && changed(START) || self.list == OTHER && changed(OWN) {
+            let number = |kind| Ok::<_, String>(ParaFormat::Number(kind, value(START, 32_767.)?.round().max(1.) as u32));
+            let of_file = self.file.flatten();
+            v.extend(match self.list {
+                0 => Some(ParaFormat::Bullet(0)),
+                k if k <= SIGNS.len() => Some(ParaFormat::Sign(SIGNS[k - 1])),
+                OTHER => {
+                    let mut c = d.text(OWN).trim().chars();
+                    Some(ParaFormat::Sign(c.next().filter(|_| c.next().is_none()).ok_or("Escribe un solo carácter para la viñeta")?))
+                },
+                k if k < OTHER => Some(number(NUMBERS[(k - 1 - SIGNS.len()) % NUMBERS.len()].1)?),
+                _ => of_file.map(number).transpose()?,
             });
+        }
+        if self.list > 0 {
+            let color = (self.color != self.para.sign_color).then_some(self.color);
+            let size = if changed(SIZE) {
+                let x = number(d.text(SIZE)).filter(|v| (25. ..=400.).contains(v));
+                Some(x.ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(SIZE).trim(), 25, 400))? as f32 / 100.)
+            } else {
+                None
+            };
+            if color.is_some() || size.is_some() {
+                v.push(ParaFormat::SignLook { color, size });
+            }
+        }
+        if self.align != self.para.align as usize {
+            v.push(ParaFormat::Align(self.align as u8));
+        }
+        if changed(RIGHT) {
+            v.push(ParaFormat::Right(length(RIGHT)?));
+        }
+        if self.stops != self.para.tabs {
+            v.push(ParaFormat::Tabs(self.stops.clone().into()));
         }
         let line = if self.line != self.before.0 || self.line >= LINES.len() && changed(LINE_VALUE) {
             Some(match self.line {
@@ -236,6 +395,7 @@ mod tests {
         b.app.make(obj(OpO::Paragraph));
         b.paint();
         b.app.dialog_action(Act::Choose(LINE, 2));
+        b.app.dialog_action(Act::Choose(PAGE, 1));
         b.app.dialog_action(Act::Choose(LIST, 1 + SIGNS.len() as u16 + 5));
         let d = b.app.dialog.as_mut().unwrap();
         d.set(BEFORE, "6");
@@ -252,6 +412,52 @@ mod tests {
         b.paint();
         let p = b.app.slides().unwrap().current_paragraph().unwrap();
         assert!(p.bullet == 0 && p.before != Spacing::Points(6.));
+    }
+    #[test]
+    fn alignment_right_margin_look_of_the_bullet_and_tab_stops() {
+        let mut b = bench();
+        b.app.make(Action::All);
+        b.app.make(obj(OpO::Paragraph));
+        b.app.dialog_action(Act::Choose(ALIGN, 2));
+        b.app.dialog.as_mut().unwrap().set(RIGHT, "1");
+        b.app.dialog_action(Act::Choose(PAGE, 1));
+        b.app.dialog_action(Act::Choose(LIST, OTHER as u16));
+        b.app.dialog.as_mut().unwrap().set(OWN, "→");
+        b.app.dialog.as_mut().unwrap().set(SIZE, "150");
+        b.app.dialog_action(Act::Color(COLOR, Some(0x12AB34)));
+        b.app.dialog_action(Act::Choose(PAGE, 2));
+        b.app.dialog.as_mut().unwrap().set(STOP, "4");
+        b.app.dialog_action(Act::Button(ADD));
+        b.app.dialog_action(Act::Choose(KIND, 3));
+        // This one is not put, only typed.
+        b.app.dialog.as_mut().unwrap().set(STOP, "2");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        for k in 0..2 {
+            let p = para(&mut b, k);
+            assert!(p.align == 2 && (p.right - measures::CM).abs() < 0.1 && p.sign == "→" && p.sign_color == Some(0x12AB34) && p.sign_size == 1.5, "{p:?}");
+            assert!(p.tabs.len() == 2 && (p.tabs[0].0 - 2. * measures::CM).abs() < 0.1 && p.tabs[0].1 == 3 && p.tabs[1].1 == 0, "{p:?}");
+        }
+        // Back to that of the text, and without stops.
+        b.app.make(obj(OpO::Paragraph));
+        b.app.dialog_action(Act::Toggle(AS_TEXT));
+        b.app.dialog_action(Act::Button(CLEAR));
+        b.app.dialog_action(Act::Accept);
+        let p = para(&mut b, 0);
+        assert!(p.sign_color.is_none() && p.tabs.is_empty() && p.sign == "→", "{p:?}");
+    }
+    #[test]
+    fn a_number_of_the_file_that_is_not_offered_stays() {
+        let mut b = bench();
+        b.app.make(Action::All);
+        b.app.paragraph_format(|_| ParaFormat::Number("arabicPlain", 3));
+        b.paint();
+        b.app.make(obj(OpO::Paragraph));
+        b.app.dialog_action(Act::Choose(PAGE, 1));
+        b.app.dialog.as_mut().unwrap().set(START, "5");
+        b.app.dialog_action(Act::Accept);
+        let p = para(&mut b, 0);
+        assert!(p.sign == "arabicPlain" && p.start == 5, "{p:?}");
     }
     #[test]
     fn the_buttons_of_the_direction_only_with_text_to_the_left() {

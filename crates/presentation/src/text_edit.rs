@@ -35,7 +35,7 @@ pub enum TextFormat {
     /// `None` removes it.
     Link(Option<(String, String, String, Option<String>)>),
 }
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ParaFormat {
     /// 0 left, 1 centre, 2 right, 3 justified.
     Align(u8),
@@ -50,12 +50,32 @@ pub enum ParaFormat {
     Spacing { line: Option<Spacing>, before: Option<Spacing>, after: Option<Spacing> },
     /// Left margin and what the first line adds to it, in points.
     Indent { left: Option<f32>, first: Option<f32> },
+    /// Right margin, in points.
+    Right(f32),
+    /// The colour of the bullet or number (`None` inside: that of the text) and how large it is, beside the text.
+    SignLook { color: Option<Option<u32>>, size: Option<f32> },
+    /// The tab stops, in points, with `STOP_KINDS`: none are the usual ones.
+    Tabs(std::sync::Arc<[(f32, u8)]>),
     /// Right to left (`rtl="1"`), or left to right.
     /// With the side it is aligned to from then on (0 left, 2 right; others stay as they are).
     Direction(bool, u8),
 }
 /// Bullet signs offered.
 pub const SIGNS: [char; 8] = ['•', '–', '○', '▪', '►', '✓', '★', '◆'];
+/// How the text goes at a tab stop: at its right, around it, at its left or by its decimal point.
+pub(crate) const STOP_KINDS: [&str; 4] = ["l", "ctr", "r", "dec"];
+/// Most tab stops of a paragraph, as in PowerPoint.
+pub const MAX_STOPS: usize = 32;
+/// The other kinds of number of a file that are known here.
+const MORE_NUMBERS: [&str; 7] = ["arabicPlain", "alphaLcPeriod", "alphaLcParenBoth", "alphaUcParenR", "alphaUcParenBoth", "romanLcParenR", "romanUcParenR"];
+/// A kind of number of a file, for `ParaFormat::Number`.
+pub fn number_kind(s: &str) -> Option<&'static str> {
+    NUMBERS.iter().map(|n| n.1).chain(MORE_NUMBERS).find(|k| *k == s)
+}
+/// The first three of a kind of number.
+pub fn number_sample(kind: &str) -> String {
+    [1, 2, 3].map(|n| crate::text::numeral(n, kind)).join(" ")
+}
 /// Kinds of number offered: an example and how the file names it.
 pub const NUMBERS: [(&str, &str); 7] = [("1. 2. 3.", "arabicPeriod"), ("1) 2) 3)", "arabicParenR"), ("(1) (2) (3)", "arabicParenBoth"), ("a) b) c)", "alphaLcParenR"), ("A. B. C.", "alphaUcPeriod"), ("i. ii. iii.", "romanLcPeriod"), ("I. II. III.", "romanUcPeriod")];
 
@@ -800,7 +820,7 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
         }
         let mut ppr = p2.child("pPr").cloned().expect("pPr");
         let (level, has_bullet) = current.get(pi - from.min(until)).copied().unwrap_or((0, 0));
-        match f {
+        match f.clone() {
             ParaFormat::Align(k) => ppr.set_attr("algn", ["l", "ctr", "r", "just"][k as usize % 4]),
             ParaFormat::Direction(rtl, side) => {
                 ppr.set_attr("rtl", if rtl { "1" } else { "0" });
@@ -837,6 +857,41 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                     e.children.push(Child::E(c));
                     insert(&mut ppr, e, PPR_ORDER);
                 }
+            }
+            ParaFormat::Right(v) => ppr.set_attr("marR", &((v.clamp(0., 4032.) * 12_700.).round() as i64).to_string()),
+            ParaFormat::SignLook { color, size } => {
+                if let Some(c) = color {
+                    for k in ["buClrTx", "buClr"] {
+                        ppr.remove(k);
+                    }
+                    let mut e = a.new(&name(pre, if c.is_some() { "buClr" } else { "buClrTx" }));
+                    if let Some(c) = c {
+                        let mut x = a.new(&name(pre, "srgbClr"));
+                        x.set_attr("val", &format!("{:06X}", c & 0xFF_FFFF));
+                        e.children.push(Child::E(x));
+                    }
+                    insert(&mut ppr, e, PPR_ORDER);
+                }
+                if let Some(v) = size {
+                    for k in ["buSzTx", "buSzPct", "buSzPts"] {
+                        ppr.remove(k);
+                    }
+                    let mut e = a.new(&name(pre, "buSzPct"));
+                    e.set_attr("val", &((v.clamp(0.25, 4.) * 100_000.).round() as i64).to_string());
+                    insert(&mut ppr, e, PPR_ORDER);
+                }
+            }
+            ParaFormat::Tabs(stops) => {
+                ppr.remove("tabLst");
+                // Empty, not those of its style.
+                let mut e = a.new(&name(pre, "tabLst"));
+                for (at, kind) in stops.iter().take(MAX_STOPS) {
+                    let mut t = a.new(&name(pre, "tab"));
+                    t.set_attr("pos", &((at.clamp(0., 4032.) * 12_700.).round() as i64).to_string());
+                    t.set_attr("algn", STOP_KINDS[*kind as usize % 4]);
+                    e.children.push(Child::E(t));
+                }
+                insert(&mut ppr, e, PPR_ORDER);
             }
             ParaFormat::Indent { left, first } => {
                 for (k, v, low) in [("marL", left, 0.), ("indent", first, -4032.)] {

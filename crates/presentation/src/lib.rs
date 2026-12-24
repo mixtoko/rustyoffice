@@ -302,6 +302,12 @@ pub struct ParaInfo {
     pub sign: String,
     /// Number of the first one.
     pub start: u32,
+    /// Colour of the bullet or number, if it is not that of the text, and its size beside the text.
+    pub sign_color: Option<u32>,
+    pub sign_size: f32,
+    pub right: f32,
+    /// In points, and 0 left, 1 centre, 2 right and 3 decimal.
+    pub tabs: Vec<(f32, u8)>,
 }
 impl Checkpoint {
     /// Distance from the start of the run to a logical byte.

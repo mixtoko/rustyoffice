@@ -273,7 +273,7 @@ impl Desk {
                     ParaFormat::Number("romanUcPeriod", 4),
                     ParaFormat::Indent { left: Some(40.), first: Some(-20.) },
                 ]);
-                e.paragraphs(i, id, body, a.p, b.p, f, &[])?;
+                e.paragraphs(i, id, body, a.p, b.p, f.clone(), &[])?;
                 format!("paragraphs {f:?} {at}")
             }
             15 => {

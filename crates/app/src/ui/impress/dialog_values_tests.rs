@@ -103,8 +103,8 @@ fn cases() -> Vec<Case> {
         c("names", shape, tool(DrawCmd::NamesDialog), None, &[]),
         c("names of a drawn shape", drawn, tool(DrawCmd::NamesDialog), None, &[]),
         c("page", drawn, tool(DrawCmd::PageDialog), None, &[]),
-        c("paragraph", shape, obj(OpO::Paragraph), None, &[]),
-        c("paragraph of a drawn shape", drawn, obj(OpO::Paragraph), None, &[]),
+        c("paragraph", shape, obj(OpO::Paragraph), Some((21, 3)), &[]),
+        c("paragraph of a drawn shape", drawn, obj(OpO::Paragraph), Some((21, 3)), &[]),
         c("letters", shape, Action::Dialog(Act::Open(Open::Letters)), None, &[]),
         c("letters of a drawn shape", drawn, Action::Dialog(Act::Open(Open::Letters)), None, &[]),
         c("click", shape, obj(OpO::ClickAction), None, &[]),
@@ -221,6 +221,8 @@ fn by_design(c: &Case, w: &Value, got: &str, ext: &str) -> bool {
         ("paragraph", 14) => n(&w.now) == Some(0.),
         ("paragraph", 15) => ext == "again" && w.now == crate::lang::tr("Como las demás"),
         ("table", 25) => w.now == crate::lang::tr("Sin cambios"),
+        // That of the next one.
+        ("paragraph", 28) => ext == "again",
         ("paragraph", 10) => w.now == crate::lang::tr("Múltiple"),
         ("page", 11) => w.now == crate::lang::tr("Personalizado"),
         // An address that was not written, and one as it is written on the web.
