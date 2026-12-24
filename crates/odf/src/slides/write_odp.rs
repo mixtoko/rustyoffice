@@ -1268,7 +1268,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 let h = ctx.media.get(*middle).cloned().unwrap_or_default();
                 let _ = write!(o, "{}{}", ctx.object(f), picture(&h));
             }
-            Kind::Table(t) => table(o, t, ctx),
+            Kind::Table(t) => table(o, t, &f.extras, ctx),
             Kind::Chart(i) => o.push_str(&super::charts::object(*i)),
             _ => {
                 o.push_str("<draw:text-box>");
@@ -1325,9 +1325,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{place}>{plugin}{}{}{listener}{description}</draw:frame>", ctx.object(f), picture(&h));
         }
         Kind::Table(t) => {
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
+            let shadow = super::look::Look { shadow: f.look.shadow.clone(), ..Default::default() };
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}{}/>", super::look::odf_style(&shadow, false), super::look::odf_locks(&f.look)));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", position(&Rect { rot: 0., h: table_height(t), ..f.bbox }));
-            table(o, t, ctx);
+            table(o, t, &f.extras, ctx);
             let _ = write!(o, "{listener}{description}</draw:frame>");
         }
         Kind::Chart(i) => {
@@ -1688,9 +1689,11 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
 fn table_height(t: &Table) -> Emu {
     t.rows.iter().fold(0, |a: Emu, r| a.saturating_add(r.0.max(0)))
 }
-fn table(o: &mut String, t: &Table, ctx: &mut Ctx) {
+fn table(o: &mut String, t: &Table, extras: &[(String, String)], ctx: &mut Ctx) {
     let parts: String = super::table_style::FLAGS.iter().zip(t.parts).filter(|x| x.1).map(|x| format!(" table:{}=\"true\"", x.0 .1)).collect();
-    let style = t.style.as_ref().map(|s| format!(" table:template-name=\"{}\"", xml_escape(s))).unwrap_or_default();
+    // That of LibreOffice, unless another was chosen here. Its cells say all they have.
+    let template = super::extras::get(extras, super::extras::TEMPLATE).filter(|_| t.style.as_deref().is_none_or(|s| s == ooxml::table_styles::PLAIN));
+    let style = template.or(t.style.as_deref()).map(|s| format!(" table:template-name=\"{}\"", xml_escape(s))).unwrap_or_default();
     let _ = write!(o, "<table:table{style}{parts}>");
     for c in &t.cols {
         let n = ctx.auto.set("table-column", "co", format!("><style:table-column-properties style:column-width=\"{}\" style:use-optimal-column-width=\"false\"/>", cm(*c)));
@@ -1726,9 +1729,16 @@ fn table(o: &mut String, t: &Table, ctx: &mut Ctx) {
                         Some(c) => {
                             let kind = match l.dash {
                                 DashStyle::Solid => "solid",
-                                DashStyle::Point | DashStyle::Dot => "dotted",
-                                _ => "dashed",
+                                DashStyle::Dot => "dotted",
+                                DashStyle::DashDot | DashStyle::LongDashDot => "dash-dot",
+                                DashStyle::LongDashDotDot => "dash-dot-dot",
+                                d => super::read_odp::BORDERS.iter().find(|b| b.1 == d).map_or("dashed", |b| b.0),
                             };
+                            let kind = if l.double { "double" } else { kind };
+                            if l.double {
+                                let part = cm(l.width / 6);
+                                let _ = write!(borders, " style:border-line-width-{k}=\"{part} {part} {part}\"");
+                            }
                             // Half of it, as LibreOffice does (`read_odp::odf_border`).
                             format!("{} {kind} {}", pt(l.width as f32 / PT as f32 / 2.), hex(c.rgb))
                         }

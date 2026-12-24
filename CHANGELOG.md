@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyDraw and RustyImpress: a word wider than its cell or its box is broken** however short it is, instead of going over what is beside it.
+- **RustyDraw and RustyImpress: the lines of text of an ODP or an ODG are as high as in LibreOffice**, where with some fonts they took a little more.
+- RustyDraw and RustyImpress: a table made with LibreOffice keeps its design, its shadow, its layer, and the double and dash-dot lines and the
+  hatches of its cells, and they are drawn so.
+- RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 - **RustyWriter: tracked changes that lost text or put it elsewhere.** A column break inside what had just been typed was not inserted, copying or
   moving paragraphs joined with tracking took only a part of them, and sorting looked at the deleted text. What is typed in a row or column that
   one deleted before stays when accepting.

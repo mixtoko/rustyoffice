@@ -312,6 +312,7 @@ impl Painter {
             }
             Some(Paint::Linear { a, b, stops }) => l.cover_linear(&c, &table(stops), *a, *b),
             Some(Paint::Radial { center, radio, stops }) => l.cover_radial(&c, &table(stops), *center, *radio),
+            Some(Paint::Oval { m, stops }) => l.cover_oval(&c, &table(stops), m),
             Some(Paint::Rectangular { m, focus, stops }) => l.cover_rectangular(&c, &table(stops), m, focus),
             Some(Paint::Image { data, clip, m, alpha, look }) => {
                 let (w, h) = (red(m[0].hypot(m[1])).max(1), red(m[2].hypot(m[3])).max(1));

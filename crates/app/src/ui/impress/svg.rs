@@ -134,6 +134,15 @@ pub(super) fn from_page(p: &Page) -> String {
                         s.push_str("</radialGradient></defs>\n");
                         format!("url(#{i})")
                     }
+                    Some(Paint::Oval { m, stops }) => {
+                        let i = id();
+                        let _ = write!(s, "<defs><radialGradient id=\"{i}\" gradientUnits=\"userSpaceOnUse\" cx=\"0\" cy=\"0\" r=\"1\" gradientTransform=\"matrix({})\">", m.map(n).join(" "));
+                        for (t, c, al) in stops {
+                            let _ = write!(s, "<stop offset=\"{}\" stop-color=\"{}\" stop-opacity=\"{}\"/>", n(*t), color(*c), n(*al));
+                        }
+                        s.push_str("</radialGradient></defs>\n");
+                        format!("url(#{i})")
+                    }
                     Some(Paint::Rectangular { m, focus, stops }) => {
                         // SVG has none: a straight one towards each side, cut by the outline.
                         let i = id();

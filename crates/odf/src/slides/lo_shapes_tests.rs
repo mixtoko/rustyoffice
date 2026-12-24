@@ -646,3 +646,40 @@ fn a_connector_of_lines_is_drawn_with_its_bits() {
     assert_eq!(points("lines"), [[10, 10], [10, 15], [50, 35], [50, 40]]);
     assert_eq!(points("line"), [[10, 10], [50, 40]]);
 }
+
+/// What a table of LibreOffice has besides its cells goes and comes back.
+#[test]
+fn a_table_keeps_template_shadow_hatch_and_borders() {
+    let common = r##"<draw:hatch draw:name="H" draw:style="double" draw:color="#0000aa" draw:distance="0.3cm" draw:rotation="0"/>"##;
+    let cell = |n: &str, body: &str| format!(r#"<style:style style:name="{n}" style:family="table-cell">{body}</style:style>"#);
+    let border = |n: &str, b: &str| cell(n, &format!(r##"<style:paragraph-properties fo:border="3pt {b} #cc0000"/>"##));
+    let auto = [
+        r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:shadow="visible" draw:shadow-offset-x="0.2cm" draw:shadow-offset-y="0.2cm" draw:shadow-color="#808080"/></style:style>"##.to_string(),
+        cell("c0", r#"<loext:graphic-properties draw:fill="hatch" draw:fill-hatch-name="H"/>"#),
+        border("c1", "double"),
+        border("c2", "dash-dot"),
+        border("c3", "dash-dot-dot"),
+        border("c4", "fine-dashed"),
+        cell("c5", ""),
+    ].concat();
+    let cells: String = (0..6).map(|k| format!(r#"<table:table-cell table:style-name="c{k}"><text:p>a</text:p></table:table-cell>"#)).collect();
+    let page = |template: &str| format!(r#"<draw:frame draw:name="F" draw:style-name="g" draw:layer="Mine" svg:x="1cm" svg:y="1cm" svg:width="12cm" svg:height="1cm"><table:table table:template-name="{template}">{}<table:table-row>{cells}</table:table-row></table:table></draw:frame>"#, "<table:table-column/>".repeat(6));
+    let (pptx, back) = round_trip(&odg(common, "", &auto, &page("blue-dark")));
+    let (content, styles) = (part(&back, "content.xml"), part(&back, "styles.xml"));
+    for t in ["table:template-name=\"blue-dark\"", "draw:shadow=\"visible\"", "draw:shadow-offset-x=\"0.200cm\"", "draw:layer=\"Mine\"", "3pt double #cc0000", "3pt dash-dot #cc0000", "3pt dash-dot-dot #cc0000", "3pt fine-dashed #cc0000", "style:border-line-width-left=\"0.0353cm 0.0353cm 0.0353cm\""] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+    assert!(styles.contains("draw:distance=\"0.300cm\""), "{styles}");
+    // What the last cell does not say, it must not take from the template.
+    let last = content.split("<table:table-cell").nth(6).unwrap().split('"').nth(1).unwrap().to_string();
+    let last = content.split(&format!("style:name=\"{last}\"")).nth(1).unwrap().split("</style:style>").next().unwrap();
+    assert!(last.contains("draw:fill=\"none\"") && last.contains("fo:border-right=\"none\""), "{last}");
+    // With a style chosen here, it has no template.
+    let slide = part(&pptx, "ppt/slides/slide1.xml").replace(ooxml::table_styles::PLAIN, "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}");
+    let other = super::tests::relayout(&pptx, &|n, t| if n == "ppt/slides/slide1.xml" { slide.clone() } else { t });
+    let content = part(&super::from_pptx(&other).unwrap().bytes, "content.xml");
+    assert!(!content.contains("blue-dark") && content.contains("{5C22544A"), "{content}");
+    // A name nobody knows is of no use.
+    let (_, back) = round_trip(&odg(common, "", &auto, &page("Mine")));
+    assert!(!part(&back, "content.xml").contains("template-name=\"Mine\""));
+}
