@@ -70,7 +70,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
 - RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
 - **With the changes tracked, what AutoCorrect changed left the cursor a letter back**, and the next word went before the space: «delta» and
-  then «new words» gave «Deltanewwords ».
+  then «new words» gave «Deltanewwords ». It also looked at what is struck out, so typing over the first word of a paragraph left a letter of it.
 - Saving in ODT or RTF says which tracked changes these formats have no place for, and cells are not merged across a column with its insertion or
   deletion to be decided.
 
