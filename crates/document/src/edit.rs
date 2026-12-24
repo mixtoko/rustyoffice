@@ -1,5 +1,6 @@
 //! Editing of a document on top of its original XML: only what is touched changes.
 use ooxml::light_sort::LightSort as _;
+use crate::compare::resolve;
 use crate::*;
 use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
@@ -86,6 +87,8 @@ mod cell_block;
 mod whole_text;
 #[cfg(test)]
 mod tracked_tests;
+#[cfg(test)]
+mod tracked_wide_tests;
 #[cfg(test)]
 mod many_tests;
 mod paragraph_tools;
@@ -449,6 +452,15 @@ fn in_cells(b: &mut Block, p: u32) -> Option<(&mut Vec<Block>, usize)> {
 /// What depends on what comes earlier in the document, or affects what comes after.
 fn depends(e: &Elem) -> bool {
     is_note(e) || depends_but_notes(e) || e.elems().any(depends)
+}
+/// Whether two blocks have the same paragraphs, with those of their boxes.
+fn same_inside(a: &Block, b: &Block) -> bool {
+    let ids = |b: &Block| {
+        let mut v = vec![];
+        paragraphs(std::slice::from_ref(b), &mut |p| v.push(p.id));
+        v
+    };
+    ids(a) == ids(b)
 }
 fn is_note(e: &Elem) -> bool {
     matches!(e.local(), "footnoteReference" | "endnoteReference")
@@ -943,6 +955,49 @@ fn path(p: &Elem, id: u32) -> Option<Vec<usize>> {
 fn in_link(p: &Elem, id: u32) -> bool {
     p.path(id).is_some_and(|c| (0..c.len()).any(|n| p.at_path(&c[..n]).is_some_and(|e| e.is("hyperlink"))))
 }
+/// What is typed at a position goes after the link that ends there.
+fn leaves_link(p: &Elem, f: &[Font], i: u32) -> bool {
+    let linked = |x: Option<(u32, Font)>| x.is_some_and(|(_, x)| x.id != 0 && in_link(p, x.id));
+    // What is struck out after it is as if it were not there.
+    linked(runs(f).find(|(a, x)| i > *a && i == a + x.len)) && !linked(runs(f).find(|(a, x)| *a >= i && x.len > 0 && !x.deleted))
+}
+/// The links, the controls and the fields a piece of the text is in, from the outside in.
+fn holders(p: &Elem, fields: &[Field], id: u32) -> Vec<u32> {
+    let c = p.path(id).unwrap_or_default();
+    let mut v: Vec<u32> = (1..c.len()).filter_map(|k| p.at_path(&c[..k])).filter(|e| matches!(e.local(), "hyperlink" | "sdt" | "fldSimple")).map(|e| e.id).collect();
+    v.extend(fields.iter().filter(|c| !c.simple && c.inside.contains(&id)).filter_map(|c| c.end.or(c.begin)));
+    v
+}
+/// How far a stretch goes on inside what holds a piece of its text.
+fn same_holder(p: &Elem, f: &[Font], id: u32, a: u32, b: u32) -> u32 {
+    let v = fields(p);
+    let own = holders(p, &v, id);
+    let end = runs(f).filter(|(i, x)| x.len > 0 && i + x.len > a && *i < b).find(|(_, x)| holders(p, &v, x.id) != own);
+    end.map_or(b, |x| x.0.clamp(a, b))
+}
+/// A stretch that has been replaced: where its new text begins, from its start, how much of it is gone
+/// and how long the new one is.
+struct Done {
+    from: u32,
+    to: u32,
+    at: u32,
+    gone: u32,
+    len: u32,
+}
+/// Where a place is after replacing some stretches, in order.
+fn carried_along(v: &[Done], i: u32) -> u32 {
+    let mut moved = 0;
+    for x in v {
+        if i < x.to {
+            let i = if i <= x.from { i } else { x.from + x.at + (i - x.from).min(x.len) };
+            return (i64::from(i) + moved).max(0) as u32;
+        }
+        moved += i64::from(x.len) - i64::from(x.gone);
+    }
+    (i64::from(i) + moved).max(0) as u32
+}
+/// Format for what is written, if it is not that of its place.
+type Look = Option<Option<Elem>>;
 fn clean_rpr(e: &Elem) -> Elem {
     let mut e = e.clone();
     for n in ["ins", "del", "moveFrom", "moveTo", "rPrChange"] {
@@ -1332,7 +1387,12 @@ impl Editor {
         let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| Some((i, s.blocks.iter().position(|b| matches!(b, Block::Paragraph(p) if p.id == new.id))?)))?;
         let notes = notes_of(&self.doc.sections[s].blocks[b..=b]);
         let (mut v, changes) = self.read_alone_inside(&[old], &[new], &notes, spans)?;
-        let (Some(Block::Paragraph(mut a)), Some(Block::Paragraph(mut n)), None) = (v.next(), v.next(), v.next()) else { return None };
+        let (a, n) = (v.next()?, v.next()?);
+        // A box that is struck out or hidden, or comes back, brings paragraphs or takes them away.
+        if !same_inside(&a, &n) {
+            return None;
+        }
+        let (Block::Paragraph(mut a), Block::Paragraph(mut n), None) = (a, n, v.next()) else { return None };
         let Block::Paragraph(current) = &mut self.doc.sections[s].blocks[b] else { return None };
         // Only valid if reading it alone gives the same as reading it in place.
         a.mark = current.mark.clone();
@@ -1436,7 +1496,7 @@ impl Editor {
         // Lists count from what comes before: typing does not change that.
         let listed = |b: &[Block]| b.iter().any(|b| !matches!(b, Block::Paragraph(p) if p.mark.is_none() && p.prop.num.is_none()));
         match (&mut a[..], &mut n[..], current) {
-            ([Block::Paragraph(a)], [Block::Paragraph(n)], [Block::Paragraph(c)]) => (a.mark, n.mark) = (c.mark.clone(), c.mark.clone()),
+            ([Block::Paragraph(a)], [Block::Paragraph(n)], [Block::Paragraph(c)]) if a.prop.num == n.prop.num => (a.mark, n.mark) = (c.mark.clone(), c.mark.clone()),
             (_, n, c) if listed(n) || listed(c) => return None,
             _ => {}
         }
@@ -1603,7 +1663,7 @@ impl Editor {
         let current = self.doc.notes[i].blocks.get_mut(k..k + old.len())?;
         let listed = |b: &[Block]| b.iter().any(|b| !matches!(b, Block::Paragraph(p) if p.mark.is_none() && p.prop.num.is_none()));
         match (&mut a[..], &mut n[..], &*current) {
-            ([Block::Paragraph(a)], [Block::Paragraph(n)], [Block::Paragraph(c)]) => (a.mark, n.mark) = (c.mark.clone(), c.mark.clone()),
+            ([Block::Paragraph(a)], [Block::Paragraph(n)], [Block::Paragraph(c)]) if a.prop.num == n.prop.num => (a.mark, n.mark) = (c.mark.clone(), c.mark.clone()),
             (_, n, c) if listed(n) || listed(c) => return None,
             _ => {}
         }
@@ -2362,18 +2422,17 @@ impl Editor {
         r
     }
     /// Types at a position of a single paragraph.
-    fn insert_at(&mut self, p: &mut Elem, f: &[Font], i: u32, s: &str) {
+    fn insert_at(&mut self, p: &mut Elem, f: &[Font], i: u32, s: &str) -> u32 {
         self.insert_as(p, f, i, s, None)
     }
-    /// With `how`, always in a separate run with the format of that other position.
-    fn insert_as(&mut self, p: &mut Elem, f: &[Font], i: u32, s: &str, how: Option<u32>) {
+    /// With `how`, always in a separate run with that format.
+    fn insert_as(&mut self, p: &mut Elem, f: &[Font], i: u32, s: &str, how: Look) -> u32 {
         if s.is_empty() {
-            return;
+            return i;
         }
         // With track changes, or next to deleted text, typing goes outside the changes.
         if self.doc.track_changes || runs(f).any(|(a, x)| x.deleted && i >= a && i <= a + x.len) {
-            let rpr = how.map(|c| format_at(p, f, c));
-            return self.insert_tracked(p, f, i, s, self.doc.track_changes, rpr);
+            return self.insert_tracked(p, f, i, s, self.doc.track_changes, how, false);
         }
         open_at(p, f, i);
         let border = border(p, f, i);
@@ -2382,7 +2441,7 @@ impl Editor {
         let right = runs(f).find(|(a, x)| *a == i && x.len > 0);
         let at_edge = left.is_some_and(|(a, x)| i == a + x.len);
         // At the end of a link, typing goes outside it.
-        let leaves_link = left.is_some_and(|(_, x)| at_edge && x.id != 0 && in_link(p, x.id)) && !right.is_some_and(|(_, x)| x.id != 0 && in_link(p, x.id));
+        let leaves_link = at_edge && leaves_link(p, f, i);
         let special = how.is_some() || s.contains(['\t', '\n', '\u{b}', '\u{c}']);
         let target = left.filter(|(_, x)| text(x) && !leaves_link).or(right.filter(|(_, x)| text(x) && (leaves_link || left.is_none_or(|y| y.1.id == 0)) && !(i == 0 && in_link(p, x.id))));
         // After a field, always outside; before it, in the previous text if there is any.
@@ -2394,9 +2453,9 @@ impl Editor {
                 v.insert_str((i - a) as usize, s);
                 set_t(t, &v);
             }
-            return;
+            return i;
         }
-        let rpr = if leaves_link { None } else { format_at(p, f, how.unwrap_or(i)) };
+        let rpr = if leaves_link { None } else { how.unwrap_or_else(|| format_at(p, f, i)) };
         let fresh = self.run(s, rpr.as_ref());
         if let Some((c, m)) = border {
             if let Some((d, k)) = split_apart(&mut self.tree, p, &c, m) {
@@ -2404,13 +2463,13 @@ impl Editor {
                     x.children.insert(k, Child::E(fresh));
                 }
             }
-            return;
+            return i;
         }
         if leaves_link {
             // Right after the link, which hangs from the paragraph.
             let k = left.and_then(|(_, x)| p.path(x.id)).map_or(p.children.len(), |c| c[0] + 1);
             p.children.insert(k, Child::E(fresh));
-            return;
+            return i;
         }
         let mut f = f.to_vec();
         isolate(&mut self.tree, p, &mut f, i);
@@ -2431,32 +2490,43 @@ impl Editor {
                 p.children.insert(k, Child::E(fresh));
             }
         }
+        i
     }
-    /// Replaces a stretch with another text, with the format of its start. Returns how much of it
-    /// is gone: with the changes tracked, what is struck out is still there.
-    fn replace_in(&mut self, p: &mut Elem, f: &[Font], a: u32, b: u32, s: &str) -> u32 {
+    /// Replaces a stretch with another text, with the format of its start. Returns how much of it is
+    /// gone, as with the changes tracked what is struck out is still there, and where the text is.
+    fn replace_in(&mut self, p: &mut Elem, f: &[Font], a: u32, b: u32, s: &str) -> (u32, u32) {
+        // The number of a note stays.
+        let a = runs(f).find(|(i, x)| x.id == 0 && a >= *i && a < i + x.len).map_or(a, |(i, x)| (i + x.len).min(b));
         if a == b {
-            self.insert_at(p, f, a, s);
-            return 0;
-        }
-        if self.doc.track_changes {
-            let rpr = format_at(p, f, a + 1);
-            let mut f = f.to_vec();
-            let q = self.strike_at(p, &mut f, a, b);
-            self.insert_tracked(p, &f, b - q, s, true, Some(rpr));
-            return q;
+            return (0, self.insert_at(p, f, a, s));
         }
         let x = runs(f).find(|(i, x)| a >= *i && a < i + x.len && x.text && x.id != 0);
-        // Changing a whole field, or stepping out of it, is written separately.
-        let separate = x.is_some_and(|(_, x)| {
-            alternate(p, x.id).is_some()
+        // Changing a whole field, or stepping out of it, is written separately. And what somebody
+        // deleted is not written in, or it would be deleted too.
+        let separate = x.is_none_or(|(_, x)| {
+            x.deleted
+                || alternate(p, x.id).is_some()
                 || fields(p).iter().find(|c| c.inside.contains(&x.id)).is_some_and(|c| {
                     let v = || runs(f).filter(|(_, y)| y.len > 0 && c.inside.contains(&y.id));
                     let (d, h) = (v().map(|y| y.0).min().unwrap_or(0), v().map(|y| y.0 + y.1.len).max().unwrap_or(0));
                     b > h || a == d && b == h
                 })
-        });
-        match x.filter(|_| !separate && !s.contains(['\t', '\n', '\u{b}', '\u{c}']) && !s.is_empty()) {
+        }) || s.contains(['\t', '\n', '\u{b}', '\u{c}']);
+        if self.doc.track_changes {
+            let rpr = format_at(p, f, a + 1);
+            let mut f = f.to_vec();
+            // Where its first letter is: in the same link, control or field.
+            let until = match x.filter(|_| !separate) {
+                Some((_, x)) => same_holder(p, &f, x.id, a, b),
+                None => b,
+            };
+            let mut gone = self.strike_at(p, &mut f, until, b);
+            let before = self.strike_at(p, &mut f, a, until);
+            gone += before;
+            let at = until - before;
+            return (gone, self.insert_tracked(p, &f, at, s, true, Some(rpr), !separate));
+        }
+        match x.filter(|_| !separate && !s.is_empty()) {
             Some((i, x)) => {
                 let end = i + x.len;
                 delete_in(p, f, end.max(a), b.max(end));
@@ -2468,11 +2538,12 @@ impl Editor {
             }
             None => {
                 // First it is written after and separately: what is deleted does not move.
-                self.insert_as(p, f, b, s, Some(a + 1));
+                let rpr = format_at(p, f, a + 1);
+                self.insert_as(p, f, b, s, Some(rpr));
                 delete_in(p, f, a, b);
             }
         }
-        b - a
+        (b - a, a)
     }
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
@@ -2491,9 +2562,11 @@ impl Editor {
                 n
             }
         };
-        // The section ends in the second one; identifiers are not repeated.
+        // The section ends in the second one, and so does the mark that was there, if somebody inserted
+        // or deleted it; identifiers are not repeated.
         if let Some(pp) = p.child_mut("pPr") {
             pp.remove("sectPr");
+            changes::drop_marks(pp);
         }
         d.remove_attr("paraId");
         d.remove_attr("textId");
@@ -2510,12 +2583,70 @@ impl Editor {
         }
         d
     }
+    /// What has just been cut before the cursor is as what follows, when all there is between is struck
+    /// out: without tracking there would be nothing else.
+    fn as_what_follows(&mut self, x: &mut Elem) {
+        if !self.doc.has_changes || !resolve::emptied(x, true) {
+            return;
+        }
+        let line = self.line_of(x.id);
+        let Some((z, _)) = line.split_last().filter(|(_, v)| !v.is_empty() && v[1..].iter().all(|p| self.struck(*p, 0))) else { return };
+        let Some(z) = self.place(*z).ok().map(|z| z.2).filter(|z| !resolve::emptied(z, true)) else { return };
+        let mut q = z.child("pPr").map(|q| self.tree.copy(q)).unwrap_or_else(|| self.e("pPr", &[]));
+        for n in ["sectPr", "rPr", "pPrChange"] {
+            q.remove(n);
+        }
+        self.new_format(x, Some(q));
+    }
+    /// Another format for a paragraph that is being made, keeping its mark. If rejecting what is new
+    /// leaves something in it, that it was another is told.
+    fn new_format(&mut self, x: &mut Elem, q: Option<Elem>) {
+        let old = x.child("pPr").cloned();
+        let mark = old.as_ref().and_then(|q| q.child("rPr")).cloned();
+        let told = self.doc.track_changes && !resolve::emptied(x, false);
+        x.remove("pPr");
+        if q.is_none() && mark.is_none() && !told {
+            return;
+        }
+        let mut q = q.unwrap_or_else(|| self.e("pPr", &[]));
+        if told {
+            let old = old.unwrap_or_else(|| self.e("pPr", &[]));
+            self.note_format(&mut q, old);
+        }
+        x.children.insert(0, Child::E(q));
+        set_mark(x, mark);
+    }
+    /// What follows a paragraph that has just been cut, after what is struck out, is as the part
+    /// before: without tracking they would have been one, `line`, and then two of that format. Only if
+    /// it is `sel` that has made them one.
+    fn line_as(&mut self, sel: Selection, line: &[u32], x: Option<Elem>) -> R<()> {
+        let end = self.normalized(sel).1.p;
+        let Some((z, before)) = line.split_last().filter(|(z, v)| **z == end && self.doc.track_changes && !v.is_empty() && !self.struck(**z, 0)) else { return Ok(()) };
+        if before[1..].iter().any(|p| !self.struck(*p, 0)) {
+            return Ok(());
+        }
+        let q = x.unwrap_or_else(|| self.e("pPr", &[]));
+        self.format_as(*z, q)
+    }
     /// Joins the second paragraph to the first one.
     fn join_at(&mut self, a: &mut Elem, b: &mut Elem, a_empty: bool, b_empty: bool) {
         let pa = a.child("pPr").cloned();
         let pb = b.child("pPr").cloned();
         let section = pb.as_ref().and_then(|p| p.child("sectPr")).cloned();
+        // The mark that stays is that of the second one, though the format may be of the first.
+        let marks = changes::marks_of(pb.as_ref());
         let mut pp = if a_empty && !b_empty { pb } else { pa };
+        if let Some(p) = &mut pp {
+            changes::drop_marks(p);
+        }
+        if !marks.is_empty() {
+            let mut p = pp.take().unwrap_or_else(|| self.e("pPr", &[]));
+            self.rpr(&mut p, PPR_ORDER);
+            if let Some(r) = p.child_mut("rPr") {
+                r.children.splice(0..0, marks);
+            }
+            pp = Some(p);
+        }
         if let Some(p) = &mut pp {
             p.remove("sectPr");
         }
@@ -2590,14 +2721,73 @@ impl Editor {
     }
     /// Deletes what something else is going to replace. What stays struck out is before it.
     fn delete_before(&mut self, s: Selection) -> R<TextPos> {
-        if self.doc.track_changes { self.delete_tracked(s).map(|s| s.1) } else { self.delete_sel(s) }
+        if !self.doc.track_changes {
+            return self.delete_sel(s);
+        }
+        let after = self.new_goes_after(s);
+        let r = self.delete_tracked(s)?;
+        if after || r.0 == r.1 {
+            return Ok(r.1);
+        }
+        self.reread()?;
+        Ok(self.past_struck(r.0))
+    }
+    /// Past what is struck out of the link, control or field that a place is in, if nothing else of
+    /// it follows: without it, the place would be at its end.
+    fn past_struck(&self, s: TextPos) -> TextPos {
+        let Ok((_, _, p)) = self.place(s.p) else { return s };
+        let (f, v) = (self.fonts(s.p), fields(&p));
+        let Some((_, left)) = runs(&f).find(|(a, x)| x.id != 0 && s.i > *a && s.i <= a + x.len) else { return s };
+        for h in holders(&p, &v, left.id) {
+            let of = |x: &Font| x.id != 0 && holders(&p, &v, x.id).contains(&h);
+            let after = || runs(&f).filter(|(a, x)| a + x.len > s.i && of(x));
+            if after().all(|x| x.1.deleted) {
+                return TextPos { i: after().map(|(a, x)| a + x.len).fold(s.i, u32::max), ..s };
+            }
+        }
+        s
+    }
+    /// With the changes tracked, what replaces a selection goes after what is struck out, as in the
+    /// other programs. But not if it would be in another paragraph, link, control or field than
+    /// without tracking them: then, before it.
+    fn new_goes_after(&self, s: Selection) -> bool {
+        let (a, b) = self.but_floats(self.reach(s));
+        if a.p != b.p {
+            return false;
+        }
+        let Ok((_, _, p)) = self.place(a.p) else { return true };
+        let f = self.fonts(a.p);
+        // The number of a note cannot be struck out.
+        if runs(&f).any(|(i, x)| x.id == 0 && i < b.i && i + x.len > a.i) {
+            return false;
+        }
+        let v = fields(&p);
+        let of = |x: Option<(u32, Font)>| x.map(|x| holders(&p, &v, x.1.id)).unwrap_or_default();
+        let own = of(runs(&f).find(|(i, x)| a.i > *i && a.i <= i + x.len));
+        let next = runs(&f).find(|(i, x)| *i >= b.i && x.len > 0);
+        let same = runs(&f).filter(|(i, x)| x.len > 0 && i + x.len > a.i && *i < b.i).all(|x| of(Some(x)) == own);
+        same && of(next) == own
+    }
+    /// The same for a table: from the start of a paragraph, it goes before it.
+    fn delete_for_table(&mut self, s: Selection) -> R<TextPos> {
+        if self.doc.track_changes && self.but_floats(self.reach(s)).0.i == 0 { self.delete_tracked(s).map(|s| s.0) } else { self.delete_before(s) }
+    }
+    /// The format of what replaces a selection: that of its first letter.
+    fn look_of(&self, s: Selection) -> Look {
+        let (a, b) = self.but_floats(self.reach(s));
+        if a == b || a.p == b.p && a.i >= b.i {
+            return None;
+        }
+        let f = self.fonts(a.p);
+        // Beginning at the end of a paragraph, there is no letter of it.
+        (a.i < len(&f)).then(|| self.root(a.p).find(a.p).and_then(|p| format_at(p, &f, a.i + 1)))
     }
     /// Deletes forwards: as [`Self::delete`], but the cursor passes what stays struck out.
     pub fn delete_onwards(&mut self, s: Selection) -> R<Selection> {
         if !self.doc.track_changes || self.ranges_of(s).is_some() || self.typing_form(s.1, true).is_some() {
             return self.delete(s);
         }
-        self.step(s, false, |e| e.delete_before(s).map(|x| (x, x)))
+        self.step(s, false, |e| e.delete_tracked(s).map(|x| (x.1, x.1)))
     }
     pub fn delete(&mut self, s: Selection) -> R<Selection> {
         if let Some(r) = self.type_in_form(s, "") {
@@ -2614,10 +2804,11 @@ impl Editor {
         let t = self.logical(s.p);
         let i = s.i as usize;
         if d < 0 && i == 0 || d > 0 && i >= t.len() {
-            if d < 0 && self.paragraph(s.p).is_some_and(|p| p.prop.num.is_some()) {
+            let shown = self.shown_as(s.p);
+            if d < 0 && self.paragraph(shown).is_some_and(|p| p.prop.num.is_some()) {
                 return self.leave_list(s);
             }
-            if let Some(d) = self.indent_to_lose(s.p).filter(|_| d < 0) {
+            if let Some(d) = self.indent_to_lose(shown).filter(|_| d < 0) {
                 return self.paragraphs_with((s, s), &ParaFormat::Change(Box::new(d)));
             }
             // Going back from the top of a page or a column removes the break first.
@@ -2645,7 +2836,8 @@ impl Editor {
                 return Ok((s, s));
             }
             let r = (TextPos { p: a, i: self.len(a) }, TextPos { p: b, i: 0 });
-            return self.step((s, s), false, |e| e.delete_sel(r).map(|x| (x, x)));
+            // Forwards, the cursor passes the mark that stays there struck out.
+            return self.step((s, s), false, |e| if d > 0 && e.doc.track_changes { e.delete_tracked(r).map(|x| (x.1, x.1)) } else { e.delete_sel(r).map(|x| (x, x)) });
         }
         let n = skip(&t, i, d, word) as u32;
         let other = TextPos { p: s.p, i: n };
@@ -2678,26 +2870,24 @@ impl Editor {
         // A break is an order of the menus: undoing it does not take what was typed before.
         let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
         self.step(sel, typed, |e| {
-            let (mut a, mut b) = e.reach(sel);
+            let (mut a, b) = e.reach(sel);
             if a.p == b.p {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
                 // With the changes tracked only what the author had just written is really gone.
                 let tracks = e.doc.track_changes;
                 let before = if tracks { anchors::empty_anchors(&x) } else { anchors::emptied_by(&x, &f, a.i, b.i) };
-                let gone = e.replace_in(&mut x, &f, a.i, b.i, s);
+                let (_, at) = e.replace_in(&mut x, &f, a.i, b.i, s);
                 if tracks { anchors::drop_emptied(&mut x, &before) } else { anchors::drop_anchors(&mut x, &before) }
                 e.set_paragraph(pp, i, x);
-                if e.doc.track_changes {
-                    b.i -= gone;
-                    a = b;
-                }
+                a.i = at;
             } else {
+                let look = e.look_of(sel);
                 a = e.delete_before(sel)?;
                 e.reread()?;
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
-                e.insert_at(&mut x, &f, a.i, s);
+                a.i = e.insert_as(&mut x, &f, a.i, s, look);
                 e.set_paragraph(pp, i, x);
             }
             let d = TextPos { p: a.p, i: a.i + s.len() as u32 };
@@ -2718,13 +2908,17 @@ impl Editor {
             return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.paste_text(d, &s)));
         }
         self.step(sel, false, |e| {
+            let look = e.look_of(sel);
             let a = e.delete_before(sel)?;
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
-            let rpr = format_at(&x, &f, a.i);
+            let rpr = look.unwrap_or_else(|| format_at(&x, &f, a.i));
             let v: Vec<&str> = s.split('\n').collect();
+            let (line, start) = (e.line_of(a.p), e.all_struck_before(&f, a.i));
             let mut end = e.split_at_pos(&mut x, &f, a.i);
+            e.as_what_follows(&mut x);
+            let format = x.child("pPr").cloned();
             let mut new_ones = vec![];
             if !v[0].is_empty() {
                 let t = e.pasted_run(v[0], rpr.as_ref());
@@ -2758,6 +2952,9 @@ impl Editor {
             new_ones.insert(0, Child::E(x));
             new_ones.push(Child::E(end));
             e.subst(pp, i, 1, new_ones);
+            if !start {
+                e.line_as(sel, &line, format)?;
+            }
             Ok((d, d))
         })
     }
@@ -2766,10 +2963,38 @@ impl Editor {
         // At the start of the text, what floats beside it goes on with it.
         let start = self.past_floats(sel.0, -1);
         let sel = if sel.0 == sel.1 && start.i == 0 && sel.0.i < self.len(sel.0.p) { (start, start) } else { sel };
-        if sel.0 == sel.1 && self.len(sel.0.p) == 0 && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some()) {
-            return self.paragraphs_with(sel, &ParaFormat::List(None));
+        if sel.0 == sel.1 && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some()) {
+            // Empty, or with nothing in it that is not struck out.
+            let line = self.line_of(sel.0.p);
+            if line.iter().all(|p| self.struck(*p, 0)) {
+                return self.paragraphs_with(self.whole_line(&line), &ParaFormat::List(None)).map(|_| sel);
+            }
         }
         self.split_into(sel, false)
+    }
+    fn all_struck_before(&self, f: &[Font], i: u32) -> bool {
+        runs(f).all(|(a, x)| x.deleted || x.len == 0 || a >= i)
+    }
+    /// Nothing in it from a place on that is not struck out.
+    fn struck(&self, p: u32, from: u32) -> bool {
+        runs(&self.fonts(p)).all(|(a, x)| x.deleted || a + x.len <= from.max(a))
+    }
+    /// A paragraph and those it will be one with when the marks that are deleted go.
+    fn line_of(&self, p: u32) -> Vec<u32> {
+        let mut v = vec![p];
+        while let Some(next) = v.last().filter(|p| self.doc.has_changes && self.mark_is_deleted(**p)).and_then(|p| self.story_neighbor(*p, 1)) {
+            v.push(next);
+        }
+        v
+    }
+    /// The one that gives its format to the line of a paragraph: that which has something not struck
+    /// out.
+    fn shown_as(&self, p: u32) -> u32 {
+        if self.doc.has_changes { self.line_of(p).into_iter().find(|p| !self.struck(*p, 0)).unwrap_or(p) } else { p }
+    }
+    fn whole_line(&self, v: &[u32]) -> Selection {
+        let (a, b) = (v[0], v[v.len() - 1]);
+        (TextPos { p: a, i: 0 }, TextPos { p: b, i: self.len(b) })
     }
     /// Page break: it ends its paragraph, and what follows the cursor is another at the top of the next page, so that
     /// its style and format do not reach what stays before. Inside a table, a break in the text.
@@ -2781,30 +3006,36 @@ impl Editor {
     }
     fn split_into(&mut self, sel: Selection, page: bool) -> R<Selection> {
         self.step(sel, false, |e| {
+            let look = e.look_of(sel);
             let a = e.delete_before(sel)?;
             e.reread()?;
             let mut at = a.i;
             if page {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
-                e.insert_at(&mut x, &f, a.i, "\u{c}");
+                at = e.insert_as(&mut x, &f, a.i, "\u{c}", look) + 1;
                 e.set_paragraph(pp, i, x);
                 e.reread()?;
-                at += 1;
             }
             let f = e.fonts(a.p);
             let style = e.paragraph(a.p).map(|p| p.prop.style.clone()).unwrap_or_default();
             let (pp, i, mut x) = e.place(a.p)?;
             let mut d = e.split_at_pos(&mut x, &f, at);
+            let line = e.line_of(a.p);
+            let more = !e.struck(a.p, at) || line[1..].iter().any(|p| !e.struck(*p, 0));
+            let start = e.all_struck_before(&f, a.i);
+            e.as_what_follows(&mut x);
+            let format = x.child("pPr").cloned();
             // The break alone before a heading or a list is neither.
-            if page && a.i == 0 {
-                x.remove("pPr");
+            if page && start {
+                e.new_format(&mut x, None);
             }
             // After a heading, normal text follows.
-            if a.i > 0 && at >= len(&f) {
+            if !start && !more {
                 if let Some(next) = e.next_style(&style) {
                     let sect_pr = d.child("pPr").and_then(|p| p.child("sectPr")).cloned();
                     let marks = changes::marks_of(d.child("pPr"));
+                    let old = d.child("pPr").cloned();
                     d.remove("pPr");
                     let mut q = e.e("pPr", &[]);
                     let s = e.e("pStyle", &[("val", &next)]);
@@ -2815,6 +3046,11 @@ impl Editor {
                         q.children.push(Child::E(r));
                     }
                     q.children.extend(sect_pr.map(Child::E));
+                    if e.doc.track_changes && resolve::emptied(&x, false) {
+                        // Without what is new it is all there is.
+                        let old = old.unwrap_or_else(|| e.e("pPr", &[]));
+                        e.note_format(&mut q, old);
+                    }
                     d.children.insert(0, Child::E(q));
                 }
             }
@@ -2824,6 +3060,9 @@ impl Editor {
             }
             e.touched.insert(x.id);
             e.subst(pp, i, 1, vec![Child::E(x), Child::E(d)]);
+            if !start {
+                e.line_as(sel, &line, format)?;
+            }
             Ok((s, s))
         })
     }
@@ -2838,6 +3077,10 @@ impl Editor {
         // Deleted text is not copied, and inserted text becomes normal text.
         for e in &mut r.0 {
             clear_changes(e);
+            // The number of the note it was in is of that note.
+            e.walk_mut(&mut |x| if x.is("r") {
+                x.children.retain(|h| !matches!(h, Child::E(y) if matches!(y.local(), "footnoteRef" | "endnoteRef")));
+            });
         }
         whole_text::whole_fields(&mut r.0);
         Some(r)
@@ -2880,7 +3123,7 @@ impl Editor {
             }
         }
         self.step(sel, false, |e| {
-            let a = e.delete_before(sel)?;
+            let a = if r.0.iter().take(2).any(|x| x.is("tbl")) { e.delete_for_table(sel)? } else { e.delete_before(sel)? };
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
@@ -2890,13 +3133,17 @@ impl Editor {
                 let open = v.len() == 1 || v.last().is_some_and(|x| x.is("p"));
                 e.mark_pasted(&mut v, open);
             }
+            let line = e.line_of(a.p);
+            // If there is something in it, and after the cursor.
+            let rest = !e.struck(a.p, a.i) || line[1..].iter().any(|p| !e.struck(*p, 0));
+            let bare_line = !rest && e.struck(a.p, 0);
             let mut end = e.split_at_pos(&mut x, &f, a.i);
             e.touched.insert(x.id);
             let n = v.len();
             let mut last = v.pop().ok_or("no hay nada que pegar")?;
             if n == 1 {
                 // Within the same paragraph.
-                let format = last.child("pPr").cloned().filter(|_| !r.2 && f.is_empty());
+                let format = last.child("pPr").cloned().filter(|_| !r.2 && bare_line);
                 last.remove("pPr");
                 x.children.append(&mut last.children);
                 if let Some(mut q) = format {
@@ -2916,27 +3163,48 @@ impl Editor {
                 let t = e.len(mark) - (len(&f) - a.i);
                 return Ok((TextPos { p: mark, i: t }, TextPos { p: mark, i: t }));
             }
+            e.as_what_follows(&mut x);
             let mut first = v.remove(0);
-            let empty = a.i == 0;
+            // All there is before is struck out: the format is that of the pasted one, and that it was
+            // another is told.
+            let empty = e.all_struck_before(&f, a.i);
+            let was = x.child("pPr").cloned();
             e.join_at(&mut x, &mut first, empty, false);
+            if e.doc.track_changes && empty && !resolve::emptied(&x, false) {
+                let was = was.unwrap_or_else(|| e.e("pPr", &[]));
+                if let Some(q) = x.child_mut("pPr") {
+                    e.note_format(q, was);
+                }
+            }
             if e.doc.track_changes {
                 e.mark_paragraph(&mut x, "ins");
             }
             let mark = last.id;
             let remaining = len(&f) - a.i;
             // Without its mark, the last one joins the one it falls in, unless there was nothing there.
-            let joins = r.2 && len(&f) > 0;
+            let joins = r.2 && !bare_line;
             let old = end.child("pPr").cloned();
-            e.join_at(&mut last, &mut end, joins, !joins && remaining == 0);
+            e.join_at(&mut last, &mut end, joins, !joins && !rest);
             e.same_mark(&mut last, old);
+            // It would have been that of all that follows.
+            let format = last.child("pPr").cloned();
+            let given = !joins || !empty;
             // A table goes where the empty line was, and not after it.
             // But two tables with nothing between them would be one.
             let below_table = i > 0 && matches!(e.root(pp).find(pp).and_then(|q| q.children.get(i - 1)), Some(Child::E(t)) if t.is("tbl"));
+            let below_deleted = e.doc.track_changes && i > 0 && matches!(e.root(pp).find(pp).and_then(|q| q.children.get(i - 1)), Some(Child::E(t)) if whole_text::struck_table(t));
+            if below_deleted && a.i == 0 && v.first().is_some_and(|t| t.is("tbl")) && !x.elems().any(|e| !e.is("pPr")) {
+                // Only until that table goes, or this one.
+                e.mark_paragraph(&mut x, "del");
+            }
             let bare = a.i == 0 && !below_table && v.first().is_some_and(|t| t.is("tbl")) && !x.elems().any(|e| !e.is("pPr"));
             let mut new_ones = if bare { vec![] } else { vec![Child::E(x)] };
             new_ones.extend(v.into_iter().map(Child::E));
             new_ones.push(Child::E(last));
             e.subst(pp, i, 1, new_ones);
+            if given {
+                e.line_as(sel, &line, format)?;
+            }
             e.reread()?;
             let s = TextPos { p: mark, i: e.len(mark) - remaining };
             Ok((s, s))
@@ -2971,6 +3239,12 @@ impl Editor {
                     if let Some(s) = only {
                         v.retain(|x| x.0 == s.i as usize);
                     }
+                    // What somebody deleted would be there again.
+                    if e.doc.has_changes {
+                        let f = e.fonts(p);
+                        let gone: Vec<_> = runs(&f).filter(|(_, x)| x.deleted && x.len > 0).map(|(a, x)| (a as usize, (a + x.len) as usize)).collect();
+                        v.retain(|x| !gone.iter().any(|g| x.0 < g.1 && g.0 < x.1));
+                    }
                     e.keep_format(p, &mut v);
                     places.push((p, v));
                 }
@@ -2997,26 +3271,32 @@ impl Editor {
                     let (inside, others) = if e.doc.track_changes { (vec![], (0..v.len()).collect()) } else { many::sort_out(&x, &f, &v) };
                     let mut grown: Vec<(u32, i64)> = inside.iter().flat_map(|y| &y.changes).map(|y| (v[y.2].1 as u32, v[y.2].2.len() as i64 - (y.1 - y.0) as i64)).collect();
                     n += grown.len();
+                    // Of each one, how much is gone and where the new text is.
+                    let mut done: Vec<Done> = v.iter().map(|x| Done { from: x.0 as u32, to: x.1 as u32, at: 0, gone: (x.1 - x.0) as u32, len: x.2.len() as u32 }).collect();
                     let tracked: Vec<(u32, u32)> = if e.doc.track_changes { v.iter().map(|x| (x.0 as u32, x.1 as u32)).collect() } else { vec![] };
                     if tracked.len() > 1 {
                         e.by_windows(&mut x, &mut f.clone(), &tracked, true, &mut |e, x, f, at, which| {
-                            for (d, h, a) in v[which].iter().rev() {
+                            for k in which.rev() {
+                                let (d, h, a) = &v[k];
                                 let (d, h) = (*d as u32 - at, *h as u32 - at);
-                                let removed = if a.is_empty() { e.strike_at(x, &mut f.clone(), d, h) } else { e.replace_in(x, f, d, h, a) };
+                                let (removed, to) = if a.is_empty() { (e.strike_at(x, &mut f.clone(), d, h), d) } else { e.replace_in(x, f, d, h, a) };
+                                (done[k].gone, done[k].at) = (removed, to.saturating_sub(d));
                                 grown.push((h + at, a.len() as i64 - removed as i64));
                                 n += 1;
                             }
                         });
                     }
-                    for (d, h, a) in others.into_iter().filter(|_| tracked.len() < 2).rev().map(|k| &v[k]) {
-                        let removed = if a.is_empty() && e.doc.track_changes {
-                            e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32)
+                    for k in others.into_iter().filter(|_| tracked.len() < 2).rev() {
+                        let (d, h, a) = &v[k];
+                        let (removed, to) = if a.is_empty() && e.doc.track_changes {
+                            (e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32), *d as u32)
                         } else if a.is_empty() {
                             delete_in(&mut x, &f, *d as u32, *h as u32);
-                            (h - d) as u32
+                            ((h - d) as u32, *d as u32)
                         } else {
                             e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
                         };
+                        (done[k].gone, done[k].at) = (removed, to.saturating_sub(*d as u32));
                         // What is struck out is still there.
                         grown.push((*h as u32, a.len() as i64 - removed as i64));
                         n += 1;
@@ -3026,8 +3306,10 @@ impl Editor {
                     }
                     e.move_within(p, &grown);
                     if only.is_some() {
-                        let q = TextPos { p, i: v.first().map_or(0, |x| x.0 + x.2.len()) as u32 };
+                        let q = TextPos { p, i: done.first().map_or(0, |x| x.from + x.at + x.len) };
                         end = (q, q);
+                    } else if end.1.p == p {
+                        end.1.i = carried_along(&done, end.1.i);
                     }
                     // Nothing left of a drop cap: it is not there, instead of being an empty line.
                     if places.len() == 2 && p == places[0].0 && !e.doc.track_changes && crate::compare::resolve::is_empty(&x) {
@@ -3040,7 +3322,8 @@ impl Editor {
                 n -= again;
             }
             if only.is_none() {
-                // The cursor stays where it was; in a paragraph that is shorter now, at its end.
+                // The cursor stays in the text where it was.
+                e.reread()?;
                 let (q, t) = (end.1, e.logical(end.1.p));
                 let i = (0..=(q.i as usize).min(t.len())).rev().find(|i| t.is_char_boundary(*i)).unwrap_or(0);
                 end = (TextPos { i: i as u32, ..q }, TextPos { i: i as u32, ..q });

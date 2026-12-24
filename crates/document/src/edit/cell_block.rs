@@ -192,7 +192,7 @@ impl Editor {
         let at = self.reach(sel).0;
         let Ok(t) = self.in_table_of(at.p) else {
             return self.step(sel, false, |e| {
-                let a = e.delete_before(sel)?;
+                let a = e.delete_for_table(sel)?;
                 e.reread()?;
                 let mut n = e.tree.copy(clip);
                 e.make_own(std::slice::from_mut(&mut n), a.p)?;
@@ -206,9 +206,19 @@ impl Editor {
                 if a.i == 0 {
                     e.subst(pp, i, 0, vec![Child::E(n)]);
                 } else {
+                    let line = e.line_of(a.p);
+                    let start = e.all_struck_before(&f, a.i);
                     let end = e.split_at_pos(&mut x, &f, a.i);
+                    e.as_what_follows(&mut x);
+                    let format = x.child("pPr").cloned();
+                    if e.doc.track_changes {
+                        e.mark_paragraph(&mut x, "ins");
+                    }
                     e.touched.insert(x.id);
                     e.subst(pp, i, 1, vec![Child::E(x), Child::E(n), Child::E(end)]);
+                    if !start {
+                        e.line_as(sel, &line, format)?;
+                    }
                 }
                 e.near(sel.0, target)
             });

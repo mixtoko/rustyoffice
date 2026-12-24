@@ -50,6 +50,11 @@ pub(super) fn whole_fields(v: &mut [Elem]) {
     }
 }
 
+/// A table with every row deleted.
+pub(super) fn struck_table(t: &Elem) -> bool {
+    t.is("tbl") && t.child("tr").is_some() && t.elems().filter(|r| !r.local().ends_with("Pr") && !r.is("tblGrid")).all(|r| r.is("tr") && r.child("trPr").is_some_and(|q| q.child("del").is_some()))
+}
+
 impl Editor {
     /// From the start to the end of the text a paragraph is in: the body, a note, a header, a
     /// footer or a text box. The boxes anchored in it are not ends of it.
