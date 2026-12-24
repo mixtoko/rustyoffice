@@ -26,6 +26,7 @@ pub(crate) mod language;
 mod links;
 mod frame;
 mod letters;
+mod tips;
 pub(crate) mod look;
 pub(crate) mod outlines;
 pub(crate) mod page_sizes;

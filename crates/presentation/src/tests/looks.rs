@@ -198,3 +198,26 @@ fn what_is_redacted_has_no_glow() {
     assert_eq!(images(&e.draw(0, &mut f).unwrap().0.commands), 2);
     assert_eq!(images(&e.unmarked(0, &mut f).unwrap().commands), 0);
 }
+
+/// The line stops inside its arrowheads, whose tips are where it ended.
+#[test]
+fn a_line_does_not_go_through_its_arrowheads() {
+    let of = |tips: &str| {
+        let s = format!("<p:cxnSp><p:nvCxnSpPr><p:cNvPr id='4' name='t'/><p:cNvCxnSpPr/><p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' tips='{tips}'/></p:ext></p:extLst></p:nvPr></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x='0' y='1270000'/><a:ext cx='1270000' cy='0'/></a:xfrm><a:prstGeom prst='line'/><a:ln w='25400'><a:solidFill><a:srgbClr val='FF0000'><a:alpha val='50000'/></a:srgbClr></a:solidFill><a:tailEnd type='triangle' w='lg' len='lg'/></a:ln></p:spPr></p:cxnSp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        let of = |filled: bool| c.iter().find_map(|c| if let Command::Figure(f) = c { (f.fill.is_some() == filled).then(|| f.contours[0].0.clone()) } else { None }).unwrap();
+        (of(true), of(false).last().unwrap().0)
+    };
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01;
+    // Five times the line: ten points.
+    let (head, end) = of("");
+    assert!(near(head[0], (100., 100.)) && near(head[1], (90., 95.)) && (end - 92.).abs() < 0.01, "{head:?} {end}");
+    let (head, end) = of("25400;;1 254000 381000 0");
+    assert!(near(head[0], (100., 100.)) && near(head[1], (70., 90.)) && (end - 76.).abs() < 0.01, "{head:?} {end}");
+    let (head, end) = of("25400;;1 254000 381000 1");
+    assert!(near(head[0], (115., 100.)) && near(head[1], (85., 90.)) && (end - 91.).abs() < 0.01, "{head:?} {end}");
+    // Those of a line of another width, or of another size, are not its.
+    for other in ["12700;;1 254000 381000 0", "25400;;0 254000 381000 0", "25400;;1 0 381000 0", "x"] {
+        assert_eq!(of(other).1, 92., "{other}");
+    }
+}

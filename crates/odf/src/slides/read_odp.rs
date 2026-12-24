@@ -969,6 +969,10 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push((super::extras::RUNS.into(), r));
         }
         f.line = self.line(&look, unsaid);
+        if let Some(l) = f.line.as_ref().filter(|l| l.begin.is_some() || l.end.is_some()) {
+            let t = super::tips::from_odf(|k| prop(&look, "style:graphic-properties", k), |n| self.objects.get(&("draw:marker", n)).copied(), l);
+            f.extras.extend(t.map(|t| (super::extras::TIPS.into(), t)));
+        }
         f.bbox = odf_box(e);
         if let Some(Fill::Image { tile: Some(t), .. }) = &mut f.fill {
             f.extras.extend(super::pictures::parts(t, &f.bbox, |k| prop(&look, "style:graphic-properties", k)).map(|v| (super::extras::TILE.into(), v)));

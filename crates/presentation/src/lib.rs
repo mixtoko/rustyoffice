@@ -2,6 +2,7 @@
 pub(crate) use ooxml::{in_text_language, text_language};
 pub mod anim;
 pub mod animation;
+mod arrowheads;
 pub mod animation_pane;
 pub mod boolean;
 pub mod curve;
@@ -1059,11 +1060,12 @@ impl Slide<'_, '_> {
         if level_picture {
             fill = fill.map(|p| unturned(p, &g));
         }
+        let tips = layers::odf_ext(s).and_then(|e| e.attr("tips"));
         // LibreOffice draws the line of a picture around it.
         let rim = stroke.filter(|_| s.is("pic") && layers::odf_ext(s).is_some_and(|o| o.attr("rim").is_some())).map_or(0., |t| t.thickness / 2.);
         // Over a pattern or a picture there are no shades to paint.
         let plain = tiled.is_none() && !matches!(fill, Some(Paint::Image { .. }));
-        for t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
+        for mut t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
             let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));
             let re = if t.fill { fill.clone().map(|f| t.shaded(f)) } else { None };
@@ -1085,7 +1087,7 @@ impl Slide<'_, '_> {
                 (None, _) if tr.is_none() => {}
                 (re, _) => {
                     if let Some(tr) = &tr {
-                        arrowheads(&lns, &t.contours, tr, &mut d);
+                        arrowheads::draw(&lns, tips, &mut t.contours, tr, re.is_none(), &mut d.cmds);
                     }
                     // The outline goes over the lines of a hatch.
                     let over = tr.filter(|_| lines.is_some() || rim > 0.);
@@ -1398,31 +1400,6 @@ fn mirror(d: &mut Batch, g: TextPos) {
     for t in &mut d.texts {
         let p = f((t.x + t.w / 2., t.y + t.h / 2.));
         (t.x, t.y) = (p.0 - t.w / 2., p.1 - t.h / 2.);
-    }
-}
-
-/// Arrowheads on the open ends.
-fn arrowheads(lns: &[&Node], c: &[(Vec<(f32, f32)>, bool)], t: &Stroke, o: &mut Batch) {
-    for (k, v) in [("headEnd", true), ("tailEnd", false)] {
-        let Some(e) = lns.iter().find_map(|l| l.child(k)).filter(|e| !matches!(e.attr("type"), None | Some("none"))) else { continue };
-        let Some((p, false)) = (if v { c.first() } else { c.last() }) else { continue };
-        let p: Vec<_> = if v { p.clone() } else { p.iter().rev().copied().collect() };
-        let Some(a) = p.first().copied() else { continue };
-        let Some(b) = p.iter().find(|q| (q.0 - a.0).hypot(q.1 - a.1) > 0.5) else { continue };
-        let l = (b.0 - a.0).hypot(b.1 - a.1);
-        let (ux, uy) = ((b.0 - a.0) / l, (b.1 - a.1) / l);
-        let mid = |k: &str| match e.attr(k) { Some("sm") => 2., Some("lg") => 5., _ => 3. } * t.thickness.max(1.2);
-        let (len, width) = (mid("len"), mid("w") / 2.);
-        let en = |d: f32, n: f32| (a.0 + ux * d - uy * n, a.1 + uy * d + ux * n);
-        // The head sticks out to cover the square end of the line.
-        let s = -t.thickness * 0.6;
-        let points = match e.attr("type") {
-            Some("oval") => (0..16).map(|i| { let q = i as f32 / 16. * std::f32::consts::TAU; en(q.cos() * len / 2., q.sin() * width) }).collect(),
-            Some("diamond") => vec![en(-len / 2., 0.), en(0., width), en(len / 2., 0.), en(0., -width)],
-            Some("stealth") => vec![en(s, 0.), en(len, width), en(len * 0.6, 0.), en(len, -width)],
-            _ => vec![en(s, 0.), en(len, width), en(len, -width)],
-        };
-        o.cmds.push(Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill: Some(Paint::Solid(t.color, t.alpha)), stroke: None })));
     }
 }
 

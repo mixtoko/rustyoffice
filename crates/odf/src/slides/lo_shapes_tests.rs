@@ -474,3 +474,35 @@ fn what_an_old_shape_cannot_do_is_not_kept() {
     assert!(slide.contains(";draw:textarea-horizontal-align=right\"") && !slide.contains("auto-grow"), "{slide}");
     assert!(back.contains("draw:textarea-horizontal-align=\"right\""), "{back}");
 }
+
+/// An arrowhead is as big as ODF says, not one of three sizes, and a new one is as long as wide.
+#[test]
+fn arrowheads_are_as_big_as_they_were() {
+    let marker = r#"<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>"#;
+    let auto = r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" svg:stroke-color="#000000" draw:marker-start="Arrow" draw:marker-start-width="0.3cm" draw:marker-end="Arrow" draw:marker-end-width="0.9cm" draw:marker-end-center="true"/></style:style>"##;
+    let line = r#"<draw:line draw:style-name="g" svg:x1="1cm" svg:y1="1cm" svg:x2="6cm" svg:y2="1cm"/>"#;
+    let mid = super::to_pptx(&odg(marker, "", auto, line)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("tips=\"36000;0 108000 162000 0;1 324000 486000 1\""), "{slide}");
+    let back = |b: &[u8]| {
+        let b = super::from_pptx(b).unwrap().bytes;
+        (part(&b, "content.xml"), part(&b, "styles.xml"))
+    };
+    let (content, styles) = back(&mid);
+    for t in ["draw:marker-start=\"Arrow\"", "draw:marker-start-width=\"0.3cm\"", "draw:marker-end=\"Arrow\"", "draw:marker-end-width=\"0.9cm\"", "draw:marker-end-center=\"true\""] {
+        assert_eq!(content.matches(t).count(), 1, "{t}: {content}");
+    }
+    assert!(styles.contains("viewBox=\"0 0 20 30\""), "{styles}");
+    // Another line, or another size of one of the heads: as here, for what changed.
+    let mut change = |from: &str, to: &str| {
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        assert!(slide.contains(from), "{from}: {slide}");
+        q.set("ppt/slides/slide1.xml", slide.replacen(from, to, 1).into_bytes());
+        back(&q.write().unwrap())
+    };
+    let (content, styles) = change("w=\"36000\"", "w=\"72000\"");
+    assert!(content.contains("draw:marker-start-width=\"0.6cm\"") && content.contains("draw:marker-end-width=\"1cm\"") && content.contains("draw:marker-end=\"Arrow_20_equal\""), "{content}");
+    assert!(styles.contains("draw:name=\"Arrow_20_equal\" draw:display-name=\"Arrow equal\" svg:viewBox=\"0 0 20 20\""), "{styles}");
+    let (content, _) = change(" w=\"lg\" len=\"lg\"", "");
+    assert!(content.contains("draw:marker-start-width=\"0.3cm\"") && content.contains("draw:marker-end-width=\"0.3cm\""), "{content}");
+}

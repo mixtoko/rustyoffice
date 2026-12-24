@@ -102,7 +102,8 @@ struct CommonStyles {
     /// `draw:hatch` definitions, with `{}` where the name goes.
     tramas: Defs,
     images: Vec<(String, String)>,
-    arrowheads: Vec<ArrowHead>,
+    /// With the drawing of LibreOffice, or as long as wide, as in PowerPoint.
+    arrowheads: Vec<(ArrowHead, bool)>,
     dashes: Vec<DashStyle>,
     fonts: Vec<String>,
     /// There are letters of Asian or complex scripts, which have a font, a size and a weight of their own.
@@ -604,8 +605,8 @@ fn definitions(com: &CommonStyles) -> String {
     for (n, h) in &com.images {
         let _ = write!(objects, "<draw:fill-image draw:name=\"{n}\" xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
     }
-    for pu in &com.arrowheads {
-        objects += marker_def(*pu);
+    for (head, long) in &com.arrowheads {
+        objects += marker_def(*head, *long);
     }
     for g in &com.dashes {
         objects += &dash_def(*g);
@@ -613,8 +614,11 @@ fn definitions(com: &CommonStyles) -> String {
     objects
 }
 
-fn marker_def(p: ArrowHead) -> &'static str {
+fn marker_def(p: ArrowHead, long: bool) -> &'static str {
     match p {
+        ArrowHead::Triangle if !long => "<draw:marker draw:name=\"Arrow_20_equal\" draw:display-name=\"Arrow equal\" svg:viewBox=\"0 0 20 20\" svg:d=\"M10 0l-10 20h20z\"/>",
+        ArrowHead::Arrow if !long => "<draw:marker draw:name=\"Line_20_Arrow_20_equal\" draw:display-name=\"Line Arrow equal\" svg:viewBox=\"0 0 20 20\" svg:d=\"M10 0l10 18-2 2-8-14-8 14-2-2z\"/>",
+        ArrowHead::Stealth if !long => "<draw:marker draw:name=\"Arrow_20_concave_20_equal\" draw:display-name=\"Arrow concave equal\" svg:viewBox=\"0 0 20 20\" svg:d=\"M10 0l-10 20 10-8 10 8z\"/>",
         ArrowHead::Triangle => "<draw:marker draw:name=\"Arrow\" svg:viewBox=\"0 0 20 30\" svg:d=\"M10 0l-10 30h20z\"/>",
         ArrowHead::Oval => "<draw:marker draw:name=\"Circle\" svg:viewBox=\"0 0 1131 1131\" svg:d=\"M462 1118l-102-29-102-51-93-72-72-93-51-102-29-102-13-105 13-102 29-106 51-102 72-89 93-72 102-50 102-34 106-9 101 9 106 34 98 50 93 72 72 89 51 102 29 106 13 102-13 105-29 102-51 102-72 93-93 72-98 51-106 29-101 13z\"/>",
         ArrowHead::Diamond => "<draw:marker draw:name=\"Square_20_45\" draw:display-name=\"Square 45\" svg:viewBox=\"0 0 1131 1131\" svg:d=\"M0 564l564 567 567-567-567-564z\"/>",
@@ -622,8 +626,11 @@ fn marker_def(p: ArrowHead) -> &'static str {
         ArrowHead::Stealth => "<draw:marker draw:name=\"Arrow_20_concave\" draw:display-name=\"Arrow concave\" svg:viewBox=\"0 0 1131 1580\" svg:d=\"M1013 1491l118 89-567-1580-564 1580 114-85 136-68 148-46 161-17 161 13 153 46z\"/>",
     }
 }
-fn arrowhead_name(p: ArrowHead) -> &'static str {
+pub(super) fn head_name(p: ArrowHead, long: bool) -> &'static str {
     match p {
+        ArrowHead::Triangle if !long => "Arrow_20_equal",
+        ArrowHead::Arrow if !long => "Line_20_Arrow_20_equal",
+        ArrowHead::Stealth if !long => "Arrow_20_concave_20_equal",
         ArrowHead::Triangle => "Arrow",
         ArrowHead::Oval => "Circle",
         ArrowHead::Diamond => "Square_20_45",
@@ -783,12 +790,12 @@ fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {
         let _ = write!(s, " draw:stroke-linejoin=\"{}\"", JOINS[j as usize % 3]);
     }
     for (k, p, size) in [("start", l.begin, l.heads[0]), ("end", l.end, l.heads[1])] {
-        let width = cm(l.width.max(MIN_HEADED) * [2, 3, 5][(size[0] + 1).clamp(0, 2) as usize]);
+        let width = cm(l.width.max(MIN_HEADED) * TIMES[(size[0] + 1).clamp(0, 2) as usize]);
         if let Some(p) = p {
-            if !ctx.com.arrowheads.contains(&p) {
-                ctx.com.arrowheads.push(p);
+            if !ctx.com.arrowheads.contains(&(p, false)) {
+                ctx.com.arrowheads.push((p, false));
             }
-            let _ = write!(s, " draw:marker-{k}=\"{}\" draw:marker-{k}-width=\"{width}\" draw:marker-{k}-center=\"{}\"", arrowhead_name(p), matches!(p, ArrowHead::Oval | ArrowHead::Diamond));
+            let _ = write!(s, " draw:marker-{k}=\"{}\" draw:marker-{k}-width=\"{width}\" draw:marker-{k}-center=\"{}\"", head_name(p, false), matches!(p, ArrowHead::Oval | ArrowHead::Diamond));
         }
     }
     s
@@ -1213,6 +1220,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     }
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);
+        super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
     }
     // Of a picture, also of one in a placeholder: what is cropped of it and how it is mirrored.
     let mut bbox = f.bbox;
@@ -1390,6 +1398,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g = super::look::odf_style(&f.look, false) + " draw:fill=\"none\"";
                 if let Some(l) = &f.line {
                     g += &line_attrs(l, ctx);
+                    super::tips::to_odf(&mut g, f, &mut ctx.com.arrowheads);
                 }
             } else if f.fill.is_none() {
                 g += " draw:fill=\"none\"";
