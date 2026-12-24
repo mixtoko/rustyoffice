@@ -116,7 +116,7 @@ impl WordCounts {
     pub fn change(&mut self, c: Change, d: &Document) {
         self.sel = None;
         match c {
-            Change::Nothing | Change::Comments => {}
+            Change::Nothing | Change::Comments | Change::Story => {}
             Change::Paragraph(s, b) => {
                 let Some(block) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else {
                     self.total = None;

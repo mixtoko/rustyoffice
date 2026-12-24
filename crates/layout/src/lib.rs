@@ -129,6 +129,8 @@ pub struct Page {
     pub number: u32,
     /// That number as its section writes it, such as `iv`.
     pub label: String,
+    #[doc(hidden)]
+    pub head: pages::heads::Head,
 }
 impl Page {
     pub fn text(&self) -> String {
@@ -324,6 +326,8 @@ pub struct Checkpoints {
     /// The last change did not reach the pages that are not right, nor what `pending` gave for them.
     apart: bool,
     cells: Option<cells::Cells>,
+    /// What the headers and footers of the pages laid out leave for the text.
+    rooms: Vec<pages::heads::Room>,
 }
 impl Checkpoints {
     /// The cells of the tables that change are kept laid out, for the next change. Only if what is
@@ -361,6 +365,7 @@ impl Checkpoints {
         pages.extend(new);
         self.points.truncate(i);
         self.points.extend(h.points);
+        pages::heads::add_rooms(&mut self.rooms, h.rooms);
         (self.fresh, self.valid, self.touched, self.count, self.shows_total) = (self.points.len(), usize::MAX, None, pages.len(), h.shows_total);
     }
 }
@@ -392,8 +397,8 @@ impl Pending {
             let mut f = f.of_document(d.fonts.as_ref());
             let mut m = pages::Engine::new(d, &mut f, None);
             (m.marks, m.stop) = (self.marks, Some(stop));
-            if let Some((pages, points, shows_total)) = m.rest(h, self.count, self.shows_total) {
-                return Some(Rest { from: Some(n), pages, points: Checkpoints { points, shows_total, ..Default::default() } });
+            if let Some((pages, points, shows_total, rooms)) = m.rest(h, self.count, self.shows_total) {
+                return Some(Rest { from: Some(n), pages, points: Checkpoints { points, shows_total, rooms, ..Default::default() } });
             }
         }
         let (pages, points) = settle(d, f, true, &mut |_| {}, Some(stop));
@@ -423,13 +428,13 @@ pub fn layout_first(d: &Document, f: &mut Fonts, n: usize, pages: &mut [Page]) -
         return None;
     }
     let mut f = f.of_document(d.fonts.as_ref());
-    let (v, points, shows_total) = pages::Engine::new(d, &mut f, None).first(n, count)?;
+    let (v, points, shows_total, rooms) = pages::Engine::new(d, &mut f, None).first(n, count)?;
     let valid = v.len();
     if valid == 0 || points.is_empty() {
         return None;
     }
     pages.iter_mut().zip(v).for_each(|(p, x)| *p = x);
-    Some(Checkpoints { fresh: points.len(), points, valid, count, shows_total, ..Default::default() })
+    Some(Checkpoints { fresh: points.len(), points, valid, count, shows_total, rooms, ..Default::default() })
 }
 /// The most times a document is laid out for its notes numbered by page to settle: a longer mark
 /// may move a line, and with it a note, to another page.
@@ -448,7 +453,7 @@ fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(V
         if editable {
             m.checkpoints = Some(vec![]);
         }
-        let (p, uses_total, shows_total, mut points) = if round == 0 { m.all_with(advance) } else { m.all_with(&mut |_| {}) };
+        let (p, uses_total, shows_total, mut points, rooms) = if round == 0 { m.all_with(advance) } else { m.all_with(&mut |_| {}) };
         round += 1;
         let next = marks.as_ref().map(|_| d.marks_by_page(p.iter().map(|p| &p.notes[..])));
         let settled = next == marks || round >= ROUNDS;
@@ -458,7 +463,7 @@ fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(V
             if uses_total && total != Some(count) {
                 points.clear();
             }
-            return (p, Checkpoints { fresh: points.len(), points, valid: usize::MAX, marks, count, shows_total, ..Default::default() });
+            return (p, Checkpoints { fresh: points.len(), points, valid: usize::MAX, marks, count, shows_total, rooms, ..Default::default() });
         }
         if uses_total {
             total = Some(p.len());
@@ -513,6 +518,18 @@ pub fn relayout_upto(d: &Document, f: &mut Fonts, at: (usize, usize), blocks: is
     let r = m.relayout(sec, block, more, p, h);
     h.apart &= blocks == 0;
     r
+}
+
+/// After a change of what is written in headers and footers: whether the text of the pages stays
+/// where it was. Then only [`redo_heads`] is left, for all the pages.
+pub fn heads_stay(d: &Document, f: &mut Fonts, h: &mut Checkpoints) -> bool {
+    let mut f = f.of_document(d.fonts.as_ref());
+    pages::Engine::new(d, &mut f, None).heads_stay(h)
+}
+/// Draws again only the header and the footer of some pages.
+pub fn redo_heads(d: &Document, f: &mut Fonts, pages: &mut [Page], h: &mut Checkpoints) {
+    let mut f = f.of_document(d.fonts.as_ref());
+    pages::Engine::new(d, &mut f, None).redo_heads(pages, h);
 }
 
 /// The pages from `from` (at most `n`) laid out at once from the closest milestone, as an

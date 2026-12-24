@@ -66,7 +66,7 @@ fn typing_with_the_rest_on_its_way() {
             if (i + k) % 5 == 0 && v.in_background() {
                 rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
                 while rx.try_recv().is_ok() {}
-                v.receive_background();
+                v.receive_background(&mut f);
             }
             if (i + k) % 7 == 0 {
                 v.finish_layout();
@@ -108,7 +108,7 @@ fn several_selections_with_the_rest_on_its_way() {
     }
     assert!(v.in_background() && !w.in_background());
     rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
-    assert!(v.receive_background());
+    assert!(v.receive_background(&mut f));
     assert_eq!((v.selection().ok(), v.more_texts()), (Some(last), vec![one]));
     assert!(shown(&v.pages) == shown(&w.pages));
     assert!(v.bytes().unwrap() == w.bytes().unwrap());
@@ -140,7 +140,7 @@ fn a_click_does_not_wait_for_the_rest() {
         assert!(v.selection().unwrap().1.p > s.1.p && v.selection().unwrap().0 == s.0, "{page}");
         if v.in_background() {
             rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
-            assert!(v.receive_background());
+            assert!(v.receive_background(&mut f));
         }
         assert!(shown(&v.pages) == shown(&whole.pages), "{page}");
     }
@@ -270,4 +270,74 @@ fn typing_after_undoing_everything() {
         v.finish_layout();
         assert!(shown(&v.pages) == shown(&w.pages), "{steps}");
     }
+}
+
+/// What is typed in a header or a footer is seen at once where the cursor is and gets to the other
+/// pages later, without laying them out again unless it takes more room.
+#[test]
+fn typing_in_a_header_with_the_rest_on_its_way() {
+    use document::edit::HeaderText;
+    let mut e = Editor::new(long()).unwrap();
+    let s = (e.start(), e.start());
+    e.set_header_text(s, false, &HeaderText { zones: ["Report".into(), String::new(), "\u{E000}".into()], more: false }).unwrap();
+    e.set_header_text(s, true, &HeaderText { zones: ["Page \u{E000} of \u{E001}".into(), String::new(), String::new()], more: false }).unwrap();
+    let b = e.bytes().unwrap();
+    let mut f = Fonts::default();
+    let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+    let (tx, rx) = mpsc::channel();
+    v.wake_with(|| move || tx.send(()).unwrap_or_default());
+    let story = |v: &WordView, footer: bool| {
+        let s = &v.document().unwrap().sections[0];
+        let Some(document::Block::Paragraph(p)) = (if footer { &s.footers } else { &s.headers })[0].as_ref().unwrap().first() else { unreachable!() };
+        p.id
+    };
+    let body = place(&w, 1);
+    let (mut alone, mut later) = (0, 0);
+    // L: a long text, that takes more lines; B: something in the body; w: what was left arrives.
+    for footer in [false, true] {
+        for (i, c) in "xxwxzyzwBxbBxLxxwbzzxBxLzx".chars().enumerate() {
+            for v in [&mut v, &mut w] {
+                let p = if c == 'B' { body.p } else { story(v, footer) };
+                let at = TextPos { p, i: 1 };
+                v.set_sel((at, at));
+                match c {
+                    'b' => v.edit(&mut f, |e, s| e.delete_forward(s.1, -1, false)).unwrap(),
+                    'z' | 'y' => _ = v.undo(&mut f, c == 'y'),
+                    'L' => v.write(&mut f, &"many words ".repeat(90)).unwrap(),
+                    'B' => v.edit(&mut f, |e, s| e.split(s)).unwrap(),
+                    'w' => {}
+                    _ => v.write(&mut f, "x").unwrap(),
+                }
+            }
+            let place = format!("footer {footer}, step {i} ({c})");
+            let b = &v.editing.as_ref().unwrap().background;
+            alone += (b.heads.is_some() && b.job.is_none()) as usize;
+            later += b.job.is_some() as usize;
+            assert_eq!(v.selection().ok(), w.selection().ok(), "{place}");
+            assert_eq!(v.word_count(), w.word_count(), "{place}");
+            // What is seen is right, but for how many pages there are.
+            if !footer && v.editing.as_ref().unwrap().background.job.is_none() {
+                let here = v.page_at(v.y);
+                assert!(shown(&v.pages[here..here + 1]) == shown(&w.pages[here..here + 1]), "{place}");
+            }
+            if c == 'w' {
+                while v.in_background() {
+                    rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
+                    v.receive_background(&mut f);
+                }
+            }
+            if i % 5 == 4 {
+                v.finish_layout();
+            }
+            if !v.in_background() {
+                assert!(shown(&v.pages) == shown(&w.pages), "{place}");
+            }
+        }
+        v.finish_with(Some(&mut f));
+        assert!(shown(&v.pages) == shown(&w.pages) && !v.in_background());
+        let e = &w.editing.as_ref().unwrap().ed;
+        assert!(shown(&layout::layout_editable(&e.doc, &mut f).0) == shown(&w.pages));
+    }
+    assert!(alone > 12 && later > 4, "{alone} {later}");
+    assert!(v.bytes().unwrap() == w.bytes().unwrap());
 }

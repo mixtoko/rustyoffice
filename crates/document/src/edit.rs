@@ -341,6 +341,8 @@ pub enum Change {
     Join(usize, usize),
     /// Only the comments, which do not move the text.
     Comments,
+    /// The text of a header or a footer, and nothing of the rest.
+    Story,
     All,
 }
 /// The cells a paragraph is in, the innermost first: its table, its first column and itself.
@@ -1338,7 +1340,17 @@ impl Editor {
     fn reread_cell(&mut self, old: &[&Elem], new: &[&Elem]) -> Option<Option<(usize, usize)>> {
         let first = new.first()?.id;
         let g = *self.groups.get(&first)? as usize;
-        if old.iter().chain(new).any(|e| depends(e)) || g > 0 && g <= self.doc.notes.len() {
+        // Around the fields of a header, such as the number of the page, only text may change.
+        let fields = |e: &Elem| {
+            let mut plain = true;
+            e.walk(&mut |x| plain &= !(is_note(x) || depends_by_itself(x)) || matches!(x.local(), "fldChar" | "instrText" | "fldSimple"));
+            plain
+        };
+        let same = match (old, new) {
+            ([old], [new]) if g > 0 => fields(old) && fields(new) && only_text(old, new),
+            _ => false,
+        };
+        if !same && old.iter().chain(new).any(|e| depends(e)) || g > 0 && g <= self.doc.notes.len() {
             return None;
         }
         let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
@@ -1923,8 +1935,7 @@ impl Editor {
         if let Some(at) = at {
             #[cfg(debug_assertions)]
             self.check_reading()?;
-            // All the pages show a header.
-            let c = at.map_or(Change::All, |(s, b)| if single { Change::Paragraph(s, b) } else { Change::Block(s, b) });
+            let c = at.map_or(Change::Story, |(s, b)| if single { Change::Paragraph(s, b) } else { Change::Block(s, b) });
             self.change = if self.change == Change::Nothing || self.change == c { c } else { Change::All };
             return Ok(());
         }

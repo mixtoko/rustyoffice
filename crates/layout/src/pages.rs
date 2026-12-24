@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 mod drop_cap;
 mod frames;
+pub(crate) mod heads;
 mod letterhead;
 mod line_numbers;
 pub(crate) mod linked;
@@ -29,7 +30,7 @@ pub(crate) struct Piece {
     /// The row of a table inside a cell, still to be drawn (`table::drawn`).
     pub row: Option<Box<crate::table::LaidTable>>,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 struct Excluded {
     bbox: [f32; 4],
     whole: bool,
@@ -186,6 +187,8 @@ pub(crate) struct Engine<'a> {
     limit: Option<f32>,
     remaining_notes: Vec<Piece>,
     heights: HashMap<(usize, usize, bool), f32>,
+    /// What they leave for the text.
+    pub rooms: Vec<heads::Room>,
     /// Something laid out does not depend only on its text: it shows the number of the page, a
     /// field, a note or a comment.
     pub varies: bool,
@@ -356,6 +359,7 @@ impl<'a> Engine<'a> {
             limit: None,
             remaining_notes: vec![],
             heights: HashMap::new(),
+            rooms: vec![],
             varies: false,
             cells: None,
             stories: vec![],
@@ -415,14 +419,7 @@ impl<'a> Engine<'a> {
     fn area(&self, footer: bool, p: &PageState) -> Option<Arc<Vec<Block>>> {
         let s = &self.doc.sections[p.sec];
         let z = if footer { &s.footers } else { &s.headers };
-        let i = if s.title_page && p.first_line {
-            1
-        } else if self.doc.even_and_odd_headers && p.num % 2 == 0 {
-            2
-        } else {
-            0
-        };
-        z[i].clone()
+        z[self.slot(p)].clone()
     }
     fn story_height(&mut self, footer: bool) -> f32 {
         let p = self.page_list.last().cloned().unwrap_or_default();
@@ -452,6 +449,7 @@ impl<'a> Engine<'a> {
             self.story_objects(boxes, footer, &mut h, k);
         }
         self.heights.insert(k, h);
+        self.keep_room(&p, footer, &z, h);
         h
     }
     /// The objects of a header or footer that push the text aside, each with where its paragraph
@@ -1733,6 +1731,7 @@ impl<'a> Engine<'a> {
             return Relaid::No;
         }
         c.shows_total |= self.shows_total;
+        heads::add_rooms(&mut c.rooms, std::mem::take(&mut self.rooms));
         let new_items: Vec<PageState> = self.page_list.drain(base..end).collect();
         let whole = !self.cut && (c.stale().is_none() || self.found.is_none_or(|j| j >= c.fresh));
         if self.found.is_none() && !self.cut {
@@ -1776,7 +1775,7 @@ impl<'a> Engine<'a> {
 
     /// The pages from the one that starts at milestone `h` to the end. Nothing if they do not go
     /// with the earlier ones.
-    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool)> {
+    pub fn rest(mut self, h: Checkpoint, count: usize, shows_total: bool) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
         let (sec, from, base) = (h.sec, h.block, h.page_list - 1);
         self.total = count;
         self.checkpoints = Some(vec![]);
@@ -1790,10 +1789,11 @@ impl<'a> Engine<'a> {
         let v: Vec<PageState> = self.page_list.drain(base..).collect();
         self.total = end;
         let points = self.checkpoints.take().unwrap_or_default();
-        Some((v.into_iter().map(|p| self.close(p, false)).collect(), points, shows))
+        let pages = v.into_iter().map(|p| self.close(p, false)).collect();
+        Some((pages, points, shows, self.rooms))
     }
     /// The first `n` pages, in a document known to have `count`. Nothing if it ends before.
-    pub fn first(mut self, n: usize, count: usize) -> Option<(Vec<Page>, Vec<Checkpoint>, bool)> {
+    pub fn first(mut self, n: usize, count: usize) -> Option<(Vec<Page>, Vec<Checkpoint>, bool, Vec<heads::Room>)> {
         self.total = count;
         self.checkpoints = Some(vec![]);
         self.until = (n + 1).min(MAX_PAGES - 1);
@@ -1812,7 +1812,7 @@ impl<'a> Engine<'a> {
         let v = std::mem::take(&mut self.page_list);
         let points = self.checkpoints.take().unwrap_or_default();
         let pages = v.into_iter().map(|p| self.close(p, false)).collect();
-        Some((pages, points, self.shows_total))
+        Some((pages, points, self.shows_total, self.rooms))
     }
     /// Nobody waits for this any more.
     pub fn stopped(&self) -> bool {
@@ -1843,9 +1843,9 @@ impl<'a> Engine<'a> {
         Some((from, v.into_iter().map(|p| self.close(p, true)).collect()))
     }
 
-    pub fn all_with(mut self, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, bool, bool, Vec<Checkpoint>) {
+    pub fn all_with(mut self, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, bool, bool, Vec<Checkpoint>, Vec<heads::Room>) {
         if self.doc.sections.is_empty() {
-            return (vec![], false, false, vec![]);
+            return (vec![], false, false, vec![], vec![]);
         }
         self.in_body = true;
         let mut warned = false;
@@ -1881,7 +1881,7 @@ impl<'a> Engine<'a> {
         let uses = self.uses_total;
         let checkpoints = self.checkpoints.take().unwrap_or_default();
         let pages = page_list.into_iter().map(|p| self.close(p, false)).collect();
-        (pages, uses, self.shows_total, checkpoints)
+        (pages, uses, self.shows_total, checkpoints, self.rooms)
     }
 
     /// Joins the layers of a page and adds header, footer and notes.
@@ -1889,30 +1889,12 @@ impl<'a> Engine<'a> {
         self.in_body = false;
         self.forget_areas();
         let s = &self.doc.sections[p.sec];
-        self.page_num = number(p.num, &s.page_num_format);
-        self.page_value = (p.num, p.sec);
         self.closing = self.doc.shows_headings.then(|| (p.headings.clone(), p.earlier.clone()));
         let margin = s.margins(self.doc.mirrored, p.num);
         let w = s.width - margin[1] - margin[3];
-        let mut d = DrawList::default();
-        if let Some(color) = self.doc.background.filter(|c| *c != 0xFFFFFF) {
-            d.cmds.push(Command::Rect { x: 0., y: 0., w: s.width, h: s.height, color });
-        }
-        let (mut overlay, mut texts) = (DrawList::default(), DrawList::default());
-        for footer in [false, true] {
-            let Some(z) = self.area(footer, &p) else { continue };
-            if provisional && z.is_empty() {
-                continue;
-            }
-            let (layer, height) = self.story(&z, p.sec, margin[3], footer, w, &mut d);
-            let y = if footer { s.height - s.footer_dist - height } else { s.header_dist };
-            texts.put(layer, margin[3], y);
-        }
-        // Like Word and LibreOffice, the border goes round the header and the footer too, and over what
-        // is behind the page.
-        let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
-        page_borders(&mut d.cmds, s, margin, areas);
-        d.put(texts, 0., 0.);
+        let mut d = self.head(&p, provisional);
+        let head = Self::head_mark(&p, &d);
+        let mut overlay = DrawList::default();
         crate::depth::sort(&p.layers, &mut p.behind, &mut p.in_front);
         d.put(p.behind, 0., 0.);
         // Vertical margin of the section: only for single pages, such as covers.
@@ -1960,7 +1942,7 @@ impl<'a> Engine<'a> {
         let mut seen = std::collections::HashSet::new();
         d.balloons.light_sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
-        Page { width: s.width, height: s.height, margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
+        Page { width: s.width, height: s.height, margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, head, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
     }
 
     /// Header or footer. Most say the same in all the pages, and are laid out once.
