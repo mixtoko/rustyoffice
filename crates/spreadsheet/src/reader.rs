@@ -16,7 +16,7 @@ fn large_range() -> Error {
 }
 
 /// Text of `on` or `is`, with its runs if it has its own formatting. Ignores the phonetic guide.
-fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
+pub(crate) fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
     let (mut t, mut v) = (String::new(), vec![]);
     loop {
         match l.next()? {
@@ -202,6 +202,9 @@ impl ReadState<'_> {
         if !in_order {
             reorder(h);
         }
+        if h.arrays.wide().any(|a| a.fill == Fill::Fixed) {
+            self.only_the_array(h);
+        }
         h.cells.shrink_to_fit();
         h.rows.shrink_to_fit();
         h.formulas.shrink_to_fit();
@@ -209,6 +212,28 @@ impl ReadState<'_> {
         r
     }
 
+    /// In a broken file, cells that a fixed array fills have a formula of their own: the array is
+    /// who gives them their value.
+    #[inline(never)]
+    fn only_the_array(&self, h: &mut Sheet) {
+        let fixed = |h: &Sheet, f: u32, c: u32| h.arrays.filling(f, c).filter(|a| a.fill == Fill::Fixed).map(|a| a.anchor());
+        let all = h.arrays.wide().filter(|a| a.fill == Fill::Fixed).map(|a| a.range).reduce(|a, b| Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) });
+        let Some(all) = all else { return };
+        let own: Vec<((u32, u32), (u32, u32))> = h.formulas.iter().map(|x| (x.0, x.1 as u32)).filter(|p| all.contains(p.0, p.1)).filter_map(|p| Some((p, fixed(h, p.0, p.1)?))).collect();
+        if own.is_empty() {
+            return;
+        }
+        let gone: std::collections::HashSet<(u32, u32)> = own.iter().map(|x| x.0).collect();
+        h.formulas.retain(|x| !gone.contains(&(x.0, x.1 as u32)));
+        for (p, anchor) in own {
+            if let Some(c) = h.cell_mut(p.0, p.1) {
+                c.formula = false;
+            }
+            if h.no_value.remove(&p) && self.retry.borrow().last() != Some(&anchor) {
+                self.retry.borrow_mut().push(anchor);
+            }
+        }
+    }
     /// The array of a cell with a formula. Apart from the loop of the cells, which nearly never
     /// have one.
     #[inline(never)]
