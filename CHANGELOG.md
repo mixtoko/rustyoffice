@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
+- Charts: labels written by hand or taken from cells showed the value of the point.
+- Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
   shapes as far as they say.
 - RustyDraw and RustyImpress: in a table made with LibreOffice, the rows of a merged cell share its height, and turned text is placed, as there.
@@ -42,6 +45,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
+  data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
+  lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down
+  bars are only understood by RustyOffice in ODF files, and steps and means only by RustyOffice in Office ones.
+- **Charts: categories in two or more columns** (a year and its months) are drawn in levels, each group under its own.
 - **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
   typed first replaced what was there.
 - **RustyImpress: in an ODP with only its title slide, Ctrl+M adds a slide with title and contents**, as in a new presentation, instead of another title.

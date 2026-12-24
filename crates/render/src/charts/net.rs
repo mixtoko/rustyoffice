@@ -44,7 +44,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
         }
     }
     if !g.y.hidden && g.y.ticks != Ticks::None {
-        for (v, text) in marks.iter().zip(s.texts(g.y.format.as_deref(), false)) {
+        for (v, text) in marks.iter().zip(s.texts(g.y.format.as_deref(), false, 1.)) {
             d.text(&text, cx - up.t * 0.4, cy - r * s.at(*v) + up.t * 0.35, &up, 1.);
         }
     }
@@ -81,7 +81,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
                 d.path(runs, w, c, if x.dashed { Dash::Dashed } else { Dash::Solid });
             }
             let inks = Inks::new(d, x, &g.font);
-            let writer = x.labels.any().then(|| Writer::new(x, g.y.format.as_deref()));
+            let writer = (x.labels.any() || !x.point_labels.is_empty()).then(|| Writer::new(x, g.y.format.as_deref()));
             for (i, p) in points.iter().enumerate() {
                 let Some(p) = p else { continue };
                 if !filled {
@@ -89,7 +89,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
                 }
                 if let Some(w) = &writer {
                     let ink = inks.of(i);
-                    d.text(&w.text(x, i, value(i), None), p.0, p.1 - ink.t * 0.5, ink, 0.5);
+                    d.block(&w.text(x, i, value(i), None), p.0, p.1 - ink.t * 0.85, ink, 0.5);
                 }
             }
         }

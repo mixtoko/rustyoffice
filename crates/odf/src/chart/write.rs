@@ -87,6 +87,11 @@ struct W<'a> {
     data: Data<'a>,
     table: Vec<Column>,
     ranges: Vec<String>,
+    /// The levels over the categories, from the nearest.
+    levels: Vec<Vec<String>>,
+    /// Texts of cells and of levels that may still be read, and bytes of fields to write.
+    texts: usize,
+    fields: std::rc::Rc<std::cell::Cell<usize>>,
     /// Text of the whole chart: what each element does not say.
     text: Option<&'a Node>,
 }
@@ -218,7 +223,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         Data::Sheets(h) if series.iter().all(|s| s.n.child("val").or(s.n.child("yVal")).and_then(formula).is_some_and(|f| address(f, h).is_some())) && !series.is_empty() => data,
         _ => Data::Own,
     };
-    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], text: part.child("txPr") };
+    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], levels: vec![], texts: ooxml::chart::extras::MAX_TEXTS, fields: std::rc::Rc::new(extras::FIELDS_TEXT.into()), text: part.child("txPr") };
     w.table.push(Column { title: String::new(), title_range: None, range: None, cells: Cells::Texts(vec![]) });
     let mut x = String::new();
 
@@ -293,7 +298,10 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     }
     if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(part.child("roundedCorners").is_some())) {
         p += " chart:interpolation=\"cubic-spline\"";
+    } else if let Some(s) = extras::steps(groups.iter().map(|g| g.1)) {
+        let _ = write!(p, " chart:interpolation=\"{s}\"");
     }
+    p += &extras::between(groups.iter().map(|g| g.1));
     if base.is_round() {
         let a = first.child("firstSliceAng").and_then(|a| a.num::<f64>("val")).filter(|a| a.is_finite()).unwrap_or(0.);
         let _ = write!(p, " chart:angle-offset=\"{}\"", (90. - a).rem_euclid(360.).round() as i64);
@@ -305,6 +313,13 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     let blanks = val(ch, "dispBlanksAs").and_then(|v| to_left(BLANKS, v)).unwrap_or("leave-gap");
     let _ = write!(p, " chart:include-hidden-cells=\"{}\" chart:auto-position=\"true\" chart:auto-size=\"true\" chart:treat-empty-cells=\"{blanks}\"", !flag(ch, "plotVisOnly").unwrap_or(true));
     let style = w.st.name(&p, "", "", None);
+    if let Some(t) = area.child("dTable").filter(|_| !base.is_round()) {
+        let on = |k: &str| flag(t, k).unwrap_or(false);
+        let props = format!(" loext:show-horizontal-border=\"{}\" loext:show-vertical-border=\"{}\" loext:show-outline=\"{}\" loext:show-keys=\"{}\"", on("showHorzBorder"), on("showVertBorder"), on("showOutline"), on("showKeys"));
+        let text = w.font(t.child("txPr"), 10.);
+        let own = w.st.name(&props, "", &text, None);
+        let _ = write!(x, "<loext:data-table chart:style-name=\"{own}\"/>");
+    }
     let _ = write!(x, "<chart:plot-area chart:style-name=\"{style}\">");
 
     // Categories: those of the first series that has them. Texts for the X of some points too.
@@ -317,6 +332,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
             Data::Own if v.is_empty() => None,
             Data::Own => Some(format!("local-table.$A$2:.$A${}", v.len() + 1)),
         };
+        w.levels = ooxml::chart::extras::levels(c, &mut w.texts);
         w.table[0].cells = Cells::Texts(v);
         w.table[0].range = categories.clone();
         w.ranges.extend(categories.iter().cloned());
@@ -355,7 +371,7 @@ fn only_texts(n: &Node) -> bool {
     values_of(n).iter().all(Option::is_none) && texts_of(n).iter().flatten().any(|t| !t.is_empty())
 }
 /// Name of a series: literal, or the copy of its cell.
-fn name_of(t: &Node) -> String {
+pub(super) fn name_of(t: &Node) -> String {
     match t.child("v") {
         Some(v) => v.text.trim().to_string(),
         None => texts_of(t).into_iter().flatten().collect::<Vec<_>>().join(" "),
@@ -542,6 +558,7 @@ impl W<'_> {
             let num = |k: &str| b.child(k).and_then(|g| g.num::<i64>("val"));
             let _ = write!(p, " chart:gap-width=\"{}\" chart:overlap=\"{}\"", num("gapWidth").unwrap_or(150).clamp(0, 500), num("overlap").unwrap_or(0).clamp(-100, 100));
         }
+        p += &n.map(extras::units).unwrap_or_default();
         let format = n.and_then(|n| n.child("numFmt"));
         let linked = format.is_none_or(|f| matches!(f.attr("sourceLinked"), Some("1" | "true")));
         let _ = write!(p, " chart:link-data-style-to-source=\"{linked}\"");
@@ -650,6 +667,9 @@ impl W<'_> {
         let labels = n.child("dLbls").or(s.group.child("dLbls"));
         let (lp, code) = labels.map(|l| label(l, s.kind)).unwrap_or_default();
         p += &lp;
+        if !s.kind.is_round() && ooxml::chart::extras::mean(n, self.theme).is_some() {
+            p += " chart:mean-value=\"true\"";
+        }
         let text = self.font(labels.and_then(|l| l.child("txPr")), 10.);
         let style = self.st.name(&p, &g, &text, code.as_deref());
 
@@ -690,6 +710,12 @@ impl W<'_> {
             let _ = write!(x, "<chart:domain table:cell-range-address=\"{}\"/>", escaped(&d));
         }
         if !s.kind.is_round() {
+            if let Some(m) = ooxml::chart::extras::mean(n, self.theme) {
+                let line = format!(" draw:stroke=\"solid\" svg:stroke-color=\"{}\"", hex(m.color.unwrap_or(0x59_5959)));
+                let style = self.st.name("", &line, "", None);
+                let name = m.name.map(|n| format!(" ro:name=\"{}\"", escaped(&n))).unwrap_or_default();
+                let _ = write!(x, "<chart:mean-value chart:style-name=\"{style}\"{name}/>");
+            }
             for t in n.all_items("trendline").take(8) {
                 self.trend(x, t);
             }
@@ -717,6 +743,8 @@ impl W<'_> {
         }
         own.light_sort();
         own.dedup();
+        let (range, cells) = ooxml::chart::extras::label_cells(n, &mut self.texts);
+        let said = extras::Said::new(n, cells, self.fields.clone());
         let mut next = 0;
         let skip = |x: &mut String, k: usize| {
             if k > 0 {
@@ -753,12 +781,16 @@ impl W<'_> {
                 code = f;
                 text = self.font(l.child("txPr").or(labels.and_then(|l| l.child("txPr"))), 10.);
             }
-            if g.is_empty() && c.is_empty() {
+            let own = texts.get(&at).and_then(|l| extras::data_label(l, at, range.as_deref(), &|b| said.of(b, at)));
+            if g.is_empty() && c.is_empty() && own.is_none() {
                 skip(x, 1);
                 continue;
             }
             let style = self.st.name(&c, &g, &text, code.as_deref());
-            let _ = write!(x, "<chart:data-point chart:style-name=\"{style}\"/>");
+            let _ = match own {
+                Some(l) => write!(x, "<chart:data-point chart:style-name=\"{style}\">{l}</chart:data-point>"),
+                None => write!(x, "<chart:data-point chart:style-name=\"{style}\"/>"),
+            };
         }
         skip(x, count - next.min(count));
     }
@@ -833,10 +865,14 @@ impl W<'_> {
             *x += "</table:table-cell>";
         }
         *x += "</table:table-row></table:table-header-rows><table:table-rows>";
+        let mut groups = vec![];
         for f in 0..rows {
             *x += "<table:table-row>";
-            for c in cols {
+            for (k, c) in cols.iter().enumerate() {
                 match &c.cells {
+                    Cells::Texts(v) if k == 0 && !self.levels.is_empty() => {
+                        let _ = write!(x, "<table:table-cell office:value-type=\"string\">{}", extras::category(v.get(f).and_then(|t| t.as_deref()).unwrap_or(""), &self.levels, &mut groups, f));
+                    }
                     Cells::Texts(v) => {
                         let t = v.get(f).and_then(|t| t.as_deref()).map(escaped);
                         // Without categories they are numbered.

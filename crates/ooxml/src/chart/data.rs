@@ -156,6 +156,7 @@ pub fn apply(g: &mut Chart, t: &Table, sheet: &str) {
         s.point_colors.retain(|p| p.0 < n);
         s.point_explosion.retain(|p| p.0 < n);
         s.point_labels.retain(|p| p.0 < n);
+        s.levels.iter_mut().chain([&mut s.label_cells]).filter(|v| !v.is_empty()).for_each(|v| v.resize(n, String::new()));
     }
 }
 
