@@ -865,7 +865,8 @@ impl<'a> RtfWriter<'a> {
         // What is open, and what closes it.
         let mut open: Vec<bool> = vec![];
         let none = PropC::default();
-        for (at, i) in ins.iter().enumerate() {
+        for at in shapes::order(ins) {
+            let i = &ins[at];
             if self.drawn && !matches!(i, Ins::FormEnd) {
                 continue;
             }

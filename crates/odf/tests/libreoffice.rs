@@ -350,3 +350,53 @@ fn sections_and_notes_through_libreoffice() {
     assert_eq!(e.note_numbering(false).restart, NoteRestart::Page);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// After a floating picture, a text box took one line more: it and what is under it went down.
+#[test]
+fn a_text_box_after_a_picture_stays_in_its_place_in_rtf() {
+    if soffice().is_none() {
+        eprintln!("sin LibreOffice: se salta");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-rtf-box-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut png = std::io::Cursor::new(vec![]);
+    image::RgbImage::from_pixel(8, 4, image::Rgb([200, 40, 40])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let anchor = |n: u32, x: i64, y: i64, w: i64, h: i64, uri: &str, inside: &str| {
+        format!(r#"<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="{n}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>{x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>{y}</wp:posOffset></wp:positionV><wp:extent cx="{w}" cy="{h}"/><wp:wrapSquare wrapText="bothSides"/><wp:docPr id="{n}" name="n{n}"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="{uri}">{inside}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#)
+    };
+    let frame = |w: i64, h: i64| format!(r#"<a:xfrm><a:off x="0" y="0"/><a:ext cx="{w}" cy="{h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#);
+    let picture = |n: u32, x: i64, y: i64, w: i64, h: i64| {
+        anchor(n, x, y, w, h, "http://schemas.openxmlformats.org/drawingml/2006/picture", &format!(r#"<pic:pic><pic:nvPicPr><pic:cNvPr id="{n}" name="p"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdP"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>{}</pic:spPr></pic:pic>"#, frame(w, h)))
+    };
+    let boxed = anchor(13, 4_300_000, 304_800, 1_500_000, 800_000, "http://schemas.microsoft.com/office/word/2010/wordprocessingShape", &format!(r#"<wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr>{}</wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>caja</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp>"#, frame(1_500_000, 800_000)));
+    let long = "Largo y con varias palabras seguidas para que ocupe unas cuantas de sus líneas. ".repeat(4);
+    let mut q = document::blank::template();
+    let part = "word/document.xml";
+    let id = ooxml::parts::add_part(&mut q, part, "word/media/p.png", png.into_inner(), "image", "image/png").unwrap();
+    let body = format!("<w:p>{}<w:r><w:t>Primero.</w:t></w:r></w:p><w:p>{}{boxed}<w:r><w:t>{long}</w:t></w:r></w:p><w:p/>", picture(11, 0, 457_200, 1_800_000, 1_200_000), picture(12, 2_400_000, 304_800, 1_500_000, 1_500_000)).replace("rIdP", &id);
+    q.set(part, format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body>{body}</w:body></w:document>"#).into_bytes());
+    let docx = q.write().unwrap();
+    let (rtf, odt) = (dir.join("rtf.rtf"), dir.join("odt.odt"));
+    std::fs::write(&rtf, odf::text::to_rtf(&docx, &mut |_, _| None).unwrap().bytes).unwrap();
+    std::fs::write(&odt, odf::text::from_docx(&docx).unwrap().bytes).unwrap();
+    let places: Vec<_> = convert(&dir, "pdf", &[&rtf, &odt])
+        .iter()
+        .filter_map(|p| {
+            let t = Command::new("pdftotext").arg("-bbox").arg(p).arg("-").output().ok()?;
+            let t = String::from_utf8_lossy(&t.stdout).into_owned();
+            let at = |w: &str| {
+                let l = t.lines().find(|l| l.contains(&format!(">{w}<"))).unwrap_or_else(|| panic!("{w}: {t}"));
+                [1, 3].map(|k| l.split('"').nth(k).unwrap().parse::<f32>().unwrap())
+            };
+            Some(["Primero.", "Largo", "caja"].map(at))
+        })
+        .collect();
+    if let [a, b] = &places[..] {
+        // From the paragraph it hangs from: the lines are not exactly as high in both.
+        let from = |p: &[[f32; 2]; 3]| [p[2][0], p[2][1] - p[1][1]];
+        assert!(from(a).iter().zip(from(b)).all(|(x, y)| (x - y).abs() < 1.) && (a[2][1] - b[2][1]).abs() < 4., "{places:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

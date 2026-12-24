@@ -11,6 +11,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: text boxes, shapes and groups can be cut and copied.** Cutting them did nothing.
 - RustyCalc: a picture that is cut or copied alone keeps its size, name, description and crop.
 - What cannot be taken to the clipboard is not cut, and it is said.
+- RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
+- **RTF: a group is opened as a group**, with the names of what it has inside, and not as loose shapes.
+- RTF: a text box in the same paragraph as a floating picture is in its place in LibreOffice. It went down one line.
 - **RustyCalc: a row inserted just above the totals of a table is filtered with the others.** It was in the table but not in its filter, and the file
   was saved with both saying different things.
 - **RustyCalc: rejecting tracked changes gives a table and a filtered list the size that they had.** A table that grew with what was typed next to it, or a
