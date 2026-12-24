@@ -32,6 +32,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   styles and the space between paragraphs.
 - **RustyWriter: with the changes tracked, columns inserted or deleted are recorded, and so are the looks of tables and cells**: shading,
   borders, margins, turned text, widths, heights and styles. They left no trace. Each can be accepted or rejected, also those in files of Word.
+  Of a column with a merged cell across, only its text is.
 - RustyWriter: with the changes tracked, merging or splitting cells and tables, which is not recorded, says so the first time.
 - RustyWriter: a tracked change of only the format of a paragraph, with no other change in the document, was not in the list of changes nor found
   going to the next one.

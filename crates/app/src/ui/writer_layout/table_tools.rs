@@ -48,8 +48,8 @@ impl App {
             }
             Am::TableProps => self.table_props_dialog(),
             Am::TableAutoFormat => self.open_table_look(),
-            Am::SplitTable => self.edit_word_unrecorded(|e, s| e.split_table(s)),
-            Am::JoinTables => self.edit_word_unrecorded(|e, s| e.join_tables(s)),
+            Am::SplitTable => self.edit_word(|e, s| e.split_table(s)),
+            Am::JoinTables => self.edit_word(|e, s| e.join_tables(s)),
             _ => {}
         }
     }

@@ -272,6 +272,7 @@ impl Editor {
             return Err("elige varias celdas de una misma fila o de una misma columna".into());
         }
         self.step(sel, false, |e| {
+            e.unrecorded |= e.doc.track_changes;
             let InTable { parent, i, mut table, .. } = t;
             let mut target = None;
             if fs.len() == 1 {
@@ -334,6 +335,7 @@ impl Editor {
     pub fn split_cell(&mut self, cur: TextPos) -> R<Selection> {
         let t = self.in_table_of(cur.p)?;
         self.step((cur, cur), false, |e| {
+            e.unrecorded |= e.doc.track_changes;
             let InTable { parent, i, mut table, row, cell } = t;
             let Child::E(f) = &table.children[row] else { return Err("fila no válida".into()) };
             let c = cells(f).nth(cell).ok_or("celda no válida")?.clone();

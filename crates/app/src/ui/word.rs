@@ -141,20 +141,16 @@ impl App {
     pub(super) fn edit_word(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) {
         self.edit_word_boxed(Box::new(op));
     }
-    /// The same for what is not recorded with the changes tracked, as in Word: it is said, once.
-    pub(super) fn edit_word_unrecorded(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) {
-        let steps = |a: &Self| match a.view() {
-            Some(View::Word(v)) => v.editor().filter(|e| e.doc.track_changes).map(|e| e.undo_step_count()),
-            _ => None,
-        };
-        let before = steps(self);
-        self.edit_word_boxed(Box::new(op));
-        if steps(self) != before && before.is_some() && !std::mem::replace(&mut self.told_unrecorded, true) {
+    fn edit_word_boxed(&mut self, op: crate::word_view::Operation) {
+        let mut unrecorded = false;
+        self.in_word(|v, f| {
+            let r = v.edit_boxed(f, op);
+            unrecorded = v.editor_mut().is_some_and(|e| std::mem::take(&mut e.unrecorded)) && r.is_ok();
+            r
+        });
+        if unrecorded && !std::mem::replace(&mut self.told_unrecorded, true) {
             self.notify("Este cambio no queda registrado: no se podrá rechazar");
         }
-    }
-    fn edit_word_boxed(&mut self, op: crate::word_view::Operation) {
-        self.in_word(|v, f| v.edit_boxed(f, op));
     }
     pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
         if matches!(a, Action::Copy | Action::Cut) {

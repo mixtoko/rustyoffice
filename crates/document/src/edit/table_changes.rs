@@ -90,21 +90,29 @@ impl Editor {
         self.tcpr_mut(c).children.push(Child::E(w));
     }
     /// Leaves struck out the cells of these columns of the grid. `false` if all of them are new, and
-    /// there is nothing to leave.
+    /// there is nothing to leave. With a cell across them, only their text: of the cells LibreOffice
+    /// would take that one too on accepting. Once it is gone, there is nothing to leave either.
     pub(super) fn strike_columns(&mut self, table: &mut Elem, (a, b): (usize, usize)) -> bool {
         let inside = |r: &Elem| -> Vec<u32> { cells(r).zip(table_cells::places(r)).filter(|(_, p)| a <= p.0 && p.1 <= b).map(|(c, _)| c.id).collect() };
         if rows(table).all(|r| self.is_own_row(r) || cells(r).filter(|c| inside(r).contains(&c.id)).all(|c| self.is_own_cell(c))) {
             return false;
         }
+        let across = rows(table).any(|r| table_cells::places(r).iter().any(|p| (p.0 < a || b < p.1) && p.0 < b && a < p.1));
+        if across {
+            let holds = |c: &Elem| c.elems().any(|x| if x.is("p") { !resolve::is_empty(x) } else { !x.is("tcPr") });
+            if !rows(table).any(|r| cells(r).filter(|c| inside(r).contains(&c.id)).any(holds)) {
+                return false;
+            }
+        }
         for r in table.elems_mut().filter(|x| x.is("tr")) {
             let ids = inside(r);
-            if !ids.is_empty() && ids.len() == cells(r).count() {
+            if !across && !ids.is_empty() && ids.len() == cells(r).count() {
                 self.strike_one(r, false);
                 continue;
             }
             for c in r.elems_mut().filter(|c| ids.contains(&c.id)) {
                 self.strike_cell(c);
-                if c.child("tcPr").is_some_and(|q| q.child("cellDel").is_some()) {
+                if across || c.child("tcPr").is_some_and(|q| q.child("cellDel").is_some()) {
                     continue;
                 }
                 let w = self.rev_mark("cellDel");

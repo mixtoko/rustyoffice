@@ -672,6 +672,11 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
                         o.push(("accept, format of what follows".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
                     }
+                    if is != should && name == "merged cells" && ["column after", "no column"].contains(&edit.name) {
+                        // With a cell across the column it is not recorded, or only its text.
+                        o.push(("column across a cell".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
+                        break;
+                    }
                     if is != should {
                         o.push((format!("{} {level:?}", if accept { "accept" } else if recorded { "reject" } else { "not recorded" }), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
@@ -801,7 +806,7 @@ fn save_edited() {
 }
 /// What must never happen. The rest has its reason: see [`tried`].
 fn grave(w: &Wrong) -> bool {
-    const LEFT: [&str; 5] = ["not recorded", "accept, what others deleted", "accept, at the edge", "accept, format of what follows", "cursor nowhere without tracking"];
+    const LEFT: [&str; 6] = ["column across a cell", "not recorded", "accept, what others deleted", "accept, at the edge", "accept, format of what follows", "cursor nowhere without tracking"];
     !w.what.ends_with(" Marks") && !LEFT.iter().any(|x| w.what.starts_with(x))
 }
 /// A few of all of them, always the same.
@@ -1168,9 +1173,10 @@ fn grid_of(e: &Editor) -> Vec<String> {
 #[test]
 fn columns_are_recorded_with_their_widths() {
     let doc = || open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
-    for name in ["column after", "no column"] {
+    // Those without a cell across.
+    for (name, places) in [("column after", [1, 2, 4, 6]), ("no column", [1, 2, 6, 6])] {
         let make = edits().into_iter().find(|x| x.name == name).unwrap().make;
-        for k in [1, 2, 3, 4, 6] {
+        for k in places {
             let edited = |tracks: bool| {
                 let mut e = doc();
                 e.doc.track_changes = tracks;
@@ -1191,6 +1197,32 @@ fn columns_are_recorded_with_their_widths() {
                 e.resolve_all_changes(s, accept).unwrap();
                 assert_eq!(&grid_of(&e), right, "{name} {k} {accept}");
             }
+        }
+    }
+}
+/// LibreOffice takes the whole column of an inserted or deleted cell, and with it the text of a cell
+/// that goes across: there only the text is marked.
+#[test]
+fn a_column_under_a_merged_cell_loses_no_text() {
+    let make = |name: &str| edits().into_iter().find(|x| x.name == name).unwrap().make;
+    for name in ["column after", "no column"] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+        e.doc.track_changes = true;
+        let s = at(&e, 3, 0);
+        let s = make(name)(&mut e, (s, s)).unwrap();
+        assert!(std::mem::take(&mut e.unrecorded) == (name == "column after"));
+        assert!(!grid_of(&e).iter().any(|x| x.starts_with("cell") || x.ends_with("Change")));
+        let all = |e: &Editor| e.ids.iter().map(|p| e.logical(*p)).collect::<String>();
+        assert_eq!(all(&e), "abcdefg");
+        if name == "no column" {
+            // Once the text is gone, the column can go.
+            e.resolve_all_changes(s, true).unwrap();
+            assert_eq!(all(&e), "abcefg");
+            let s = at(&e, 3, 0);
+            make(name)(&mut e, (s, s)).unwrap();
+            assert!(e.unrecorded);
+            assert_eq!(grid_of(&e)[..2], ["2000", "2000"]);
+            assert_eq!((grid_of(&e)[2].as_str(), all(&e).as_str()), ("row", "abcefg"));
         }
     }
 }

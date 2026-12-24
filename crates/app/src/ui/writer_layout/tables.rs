@@ -103,8 +103,8 @@ impl App {
     pub(super) fn layout_table_cmd(&mut self, a: Am) {
         match a {
             Am::TableBefore(column) => self.edit_word(|e, s| e.table_before(s.1, column)),
-            Am::Merge => self.edit_word_unrecorded(|e, s| e.merge_cells(s)),
-            Am::Divide => self.edit_word_unrecorded(|e, s| e.split_cell(s.1)),
+            Am::Merge => self.edit_word(|e, s| e.merge_cells(s)),
+            Am::Divide => self.edit_word(|e, s| e.split_cell(s.1)),
             Am::TableToText | Am::TextToTable => self.convert_dialog(a == Am::TextToTable),
             Am::CellsMenu => {
                 let row = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.table_row(s.p))).flatten());

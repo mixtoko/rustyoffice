@@ -114,6 +114,10 @@ impl Editor {
             }
             let mut target = None;
             let was = table.clone();
+            // With a cell across the new column, LibreOffice would take that one too on rejecting,
+            // with its text: the column is not recorded then.
+            let recorded = e.doc.track_changes && !rows(&table).any(|(_, f)| places(f).iter().any(|p| p.0 < g && g < p.1));
+            e.unrecorded |= e.doc.track_changes && !recorded;
             let width: f32 = grid(&table).iter().sum();
             let of_cursor = c.t.row;
             for (k, f) in table.children.iter_mut().enumerate() {
@@ -149,7 +153,7 @@ impl Editor {
                     let Child::E(x) = f.children[at[like]].clone() else { continue };
                     let mut x = e.empty_cell(&x);
                     e.set_span(&mut x, 1);
-                    if e.doc.track_changes {
+                    if recorded {
                         e.mark_cell(&mut x);
                     }
                     if k == of_cursor {
@@ -164,7 +168,9 @@ impl Editor {
             }
             e.fit_cells(&mut table);
             table_styles::forget_places(&mut table);
-            e.note_table(&was, &mut table);
+            if recorded {
+                e.note_table(&was, &mut table);
+            }
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(cur, target)
         })
@@ -209,6 +215,8 @@ impl Editor {
                 e.subst(parent, i, 1, vec![Child::E(table)]);
                 return e.near(cur, target);
             }
+            let recorded = !rows(&table).any(|(_, f)| places(f).iter().any(|p| (p.0 < a || b < p.1) && p.0 < b && a < p.1));
+            e.unrecorded |= e.doc.track_changes && !recorded;
             let common = |x: (usize, usize)| x.1.min(b).saturating_sub(x.0.max(a));
             let mut empty = vec![];
             for (k, f) in table.children.iter_mut().enumerate() {
@@ -261,7 +269,9 @@ impl Editor {
             };
             e.fit_cells(&mut table);
             table_styles::forget_places(&mut table);
-            e.note_table(&was, &mut table);
+            if recorded {
+                e.note_table(&was, &mut table);
+            }
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(cur, target)
         })
