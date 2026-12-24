@@ -42,6 +42,10 @@ pub(super) enum Blank {
     Whole,
     /// Inserted or deleted table row, with all it holds.
     Row(u32),
+    /// The inserted or deleted cells of a column: the first of them.
+    Column(u32),
+    /// Changed properties of a table, its rows and its cells.
+    Table(u32),
     /// Changed paragraph format.
     Paragraph,
 }
@@ -605,7 +609,7 @@ impl Editor {
         if now.child(&kind).is_some() || format!("{:?}", now.to_node()) == format!("{:?}", old.to_node()) {
             return;
         }
-        for n in ["rPr", "sectPr", "ins", "del", "moveFrom", "moveTo"] {
+        for n in ["rPr", "sectPr", "ins", "del", "moveFrom", "moveTo", "cellIns", "cellDel"] {
             old.remove(n);
         }
         let mut c = self.rev_mark(&kind);
@@ -768,12 +772,15 @@ impl Editor {
         if s.i >= len(&f) && self.mark_of(s.p).is_some() {
             return Some(Blank::Mark);
         }
-        e.child("pPr").and_then(|x| x.child("pPrChange")).map(|_| Blank::Paragraph)
+        if e.child("pPr").and_then(|x| x.child("pPrChange")).is_some() {
+            return Some(Blank::Paragraph);
+        }
+        self.changed_around(s.p).table.map(Blank::Table)
     }
     /// The change a paragraph is in entirely: its row, or itself.
     fn whole(&self, p: u32, e: &Elem) -> Option<Blank> {
-        if let Some(r) = self.in_changed_row(p) {
-            return Some(Blank::Row(r.0));
+        if let Some((b, _)) = self.changed_around(p).whole {
+            return Some(b);
         }
         Self::changed_whole(e).then_some(Blank::Whole)
     }
@@ -783,22 +790,6 @@ impl Editor {
         let same = |x: &Elem| is_rev(x) && deletes(x) == deletes(m) && x.attr("author") == m.attr("author");
         let holds = |x: &Elem| same(x) || matches!(x.local(), "pPr" | "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "proofErr") || matches!(x.local(), "hyperlink" | "fldSimple") && x.elems().all(same);
         e.elems().all(holds) && e.elems().any(|x| !x.is("pPr"))
-    }
-    /// Inserted or deleted row a paragraph is in, and whether it is its first paragraph.
-    fn in_changed_row(&self, p: u32) -> Option<(u32, bool)> {
-        if !self.doc.has_changes || !self.in_table(p) {
-            return None;
-        }
-        let r = self.root(p);
-        let c = r.path(p)?;
-        let t = (0..c.len()).rev().filter_map(|k| r.at_path(&c[..k])).find(|x| x.is("tr") && x.child("trPr").is_some_and(|t| t.elems().any(is_rev)))?;
-        let mut first = None;
-        t.walk(&mut |x| {
-            if first.is_none() && x.is("p") {
-                first = Some(x.id);
-            }
-        });
-        Some((t.id, first == Some(p)))
     }
     /// What a change spans in its paragraph.
     fn scope(&self, p: u32, b: Blank) -> Selection {
@@ -818,26 +809,24 @@ impl Editor {
         let (a, b) = match b {
             Blank::Wrapper(id) | Blank::Format(id) => r(id).unwrap_or((0, 0)),
             Blank::Mark => (end, end),
-            Blank::Paragraph | Blank::Whole | Blank::Row(_) => (0, end),
+            Blank::Paragraph | Blank::Whole | Blank::Row(_) | Blank::Column(_) | Blank::Table(_) => (0, end),
         };
         (TextPos { p, i: a }, TextPos { p, i: b })
     }
-    /// Changes of a paragraph, in order.
-    fn changes_of(&self, p: u32) -> Vec<(Selection, Blank)> {
-        let Some(para) = self.paragraph(p) else { return vec![] };
-        let Some(e) = self.root(p).find(p) else { return vec![] };
-        Self::changes_in(para, e, self.in_changed_row(p))
-    }
-    /// The same, knowing already the paragraph and the changed row it is in (and if it is its first paragraph).
-    pub(super) fn changes_in(para: &Paragraph, e: &Elem, row: Option<(u32, bool)>) -> Vec<(Selection, Blank)> {
+    /// The changes of a paragraph, in the order of its text, knowing what of a table it is in.
+    pub(super) fn changes_in(para: &Paragraph, e: &Elem, around: table_changes::Around) -> Vec<(Selection, Blank)> {
         let all = |b: Blank| vec![(Self::scope_in(e, &para.fonts, b), b)];
-        if let Some((r, first)) = row {
-            return if first { all(Blank::Row(r)) } else { vec![] };
+        let mut v = around.table.map_or(vec![], |t| all(Blank::Table(t)));
+        if let Some((b, first)) = around.whole {
+            if first {
+                v.extend(all(b));
+            }
+            return v;
         }
         if Self::changed_whole(e) {
-            return all(Blank::Whole);
+            v.extend(all(Blank::Whole));
+            return v;
         }
-        let mut v = vec![];
         if e.child("pPr").and_then(|x| x.child("pPrChange")).is_some() {
             v.push((Self::scope_in(e, &para.fonts, Blank::Paragraph), Blank::Paragraph));
         }
@@ -864,15 +853,17 @@ impl Editor {
         let k = *self.order.get(&from.p).unwrap_or(&0);
         let n = self.ids.len();
         // Looking closely at every paragraph of a long document would take seconds.
-        let mut changed = HashSet::new();
-        std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)).for_each(|r| paragraphs_with_changes(r, false, &mut changed));
+        let mut changed = HashMap::new();
+        for r in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
+            change_list::each_changed(r, &mut |e, around| {
+                changed.insert(e.id, (e, around));
+            });
+        }
         for step in 0..=n {
             let j = if d >= 0 { (k + step) % n } else { (k + n * 2 - step) % n };
             let p = self.ids[j];
-            if !changed.contains(&p) {
-                continue;
-            }
-            let mut v = self.changes_of(p);
+            let (Some((e, around)), Some(para)) = (changed.get(&p), self.paragraph(p)) else { continue };
+            let mut v = Self::changes_in(para, e, *around);
             if d < 0 {
                 v.reverse();
             }
@@ -940,6 +931,9 @@ impl Editor {
             }
             return Ok(());
         }
+        if let Blank::Column(_) | Blank::Table(_) = b {
+            return self.resolve_in_table(b, accept);
+        }
         let at = self.place(p)?;
         self.resolve_at(at, b, accept)
     }
@@ -960,7 +954,7 @@ impl Editor {
                 resolve_format(&mut e, "pPr", accept);
                 false
             }
-            Blank::Row(_) => false,
+            Blank::Row(_) | Blank::Column(_) | Blank::Table(_) => false,
             Blank::Mark | Blank::Whole => {
                 if b == Blank::Whole {
                     let pp = e.child("pPr").cloned();
@@ -1042,14 +1036,6 @@ fn take_mark(a: &mut Elem, b: &Elem) {
     if let Some(m) = m {
         insert(pp, m, PPR_ORDER);
     }
-}
-/// Paragraphs with some change, or in a row that has one.
-fn paragraphs_with_changes(e: &Elem, inside: bool, v: &mut HashSet<u32>) {
-    let inside = inside || e.is("tr") && e.child("trPr").is_some_and(resolve::has_changes);
-    if e.is("p") && (inside || resolve::has_changes(e)) {
-        v.insert(e.id);
-    }
-    e.elems().for_each(|x| paragraphs_with_changes(x, inside, v));
 }
 /// Removes the wrapper of a change, keeping or removing what it holds.
 fn resolve_wrapper(p: &mut Elem, id: u32, accept: bool) {

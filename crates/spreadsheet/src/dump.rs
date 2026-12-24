@@ -1,7 +1,7 @@
 //! Carries the changes of a sheet into its XML, leaving everything else as it was.
 use ooxml::light_sort::LightSort as _;
 use crate::chunks::{attributes, with_attrs, children, split, next, Chunk};
-use crate::{letters, cell_ref, Formula, Sheet, Workbook, Kind, ERRORS, MAX_COLS, MAX_ROWS};
+use crate::{letters, cell_ref, Formula, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{escape, Tree, Elem, Child};
 use ooxml::Error;
 use std::collections::{BTreeMap, BTreeSet};
@@ -137,7 +137,7 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), 
         Kind::Bool => ("b", v(if x.datum != 0 { "1" } else { "0" })),
         // Excel gives these two another name in the file and computes them when it opens it.
         Kind::Error if x.datum == crate::eval::SPILL as u64 || x.datum == crate::eval::CALC as u64 && array.is_some() => ("e", v("#VALUE!")),
-        Kind::Error => ("e", v(ERRORS.get(x.datum as usize).map_or("#VALUE!", |e| e.0))),
+        Kind::Error => ("e", v(crate::error_name(x.datum as usize).unwrap_or("#VALUE!"))),
         _ if x.formula => ("str", v(&cell_text(l.raw(h, x)))),
         Kind::SharedStr if l.texts.is_new(x.datum) => {
             let mut s = format!("<{pre}is>");

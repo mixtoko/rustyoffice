@@ -788,9 +788,23 @@ impl DocxWriter<'_> {
     /// The field of an index around its last result: it starts in the first paragraph and ends in
     /// the last one.
     fn index(&mut self, x: &Index, followed: bool, o: &mut String, rels: &mut Rels) {
+        if let (IndexKind::Other(_), Some(s)) = (&x.kind, &x.source) {
+            let _ = write!(o, "<w:sdt><w:sdtPr><w:docPartObj{} ro:titles=\"{}\"/></w:sdtPr><w:sdtContent>", s.word(x), x.title.len());
+            self.then = true;
+            self.blocks(&x.title, o, rels);
+            self.then = followed;
+            self.blocks(&x.blocks, o, rels);
+            if x.title.is_empty() && x.blocks.is_empty() {
+                o.push_str("<w:p/>");
+            }
+            o.push_str("</w:sdtContent></w:sdt>");
+            return;
+        }
         let (instr, gallery) = super::references::index_instruction(x);
+        let gallery = gallery.or(x.source.as_ref().map(|_| "Index"));
         if let Some(g) = gallery {
-            let _ = write!(o, "<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"{g}\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>");
+            let source = x.source.as_ref().map_or(String::new(), |s| s.word(x));
+            let _ = write!(o, "<w:sdt><w:sdtPr><w:docPartObj{source}><w:docPartGallery w:val=\"{g}\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>");
         }
         self.then = true;
         self.blocks(&x.title, o, rels);
@@ -895,9 +909,14 @@ impl DocxWriter<'_> {
                     };
                     self.run(o, "", x);
                 }
-                Ins::Field { field: Field::IndexEntry { main, sub }, pc, .. } => {
+                Ins::Field { field: f @ (Field::IndexEntry { .. } | Field::TocEntry { .. }), pc, .. } => {
                     let r = rpr(pc, None);
-                    let instr = xml_escape(&ooxml::word_fields::xe_instruction(main, sub));
+                    let instr = match f {
+                        Field::IndexEntry { main, sub, strong } => ooxml::word_fields::xe_instruction(main, sub) + if *strong { " \\b" } else { "" },
+                        Field::TocEntry { text, level, index } => ooxml::word_fields::tc_instruction(text, *level, index.as_deref()),
+                        _ => String::new(),
+                    };
+                    let instr = xml_escape(&instr);
                     self.run(o, &r, "<w:fldChar w:fldCharType=\"begin\"/>");
                     self.run(o, &r, &format!("<w:instrText xml:space=\"preserve\"> {instr} </w:instrText>"));
                     self.run(o, &r, "<w:fldChar w:fldCharType=\"end\"/>");
@@ -973,7 +992,7 @@ impl DocxWriter<'_> {
                             seq = xml_escape(&i);
                             seq.as_str()
                         }
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::If(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::TocEntry { .. } | Field::Formula(_) | Field::If(_) => unreachable!(),
                     };
                     let r = rpr(pc, None);
                     let format = match field {

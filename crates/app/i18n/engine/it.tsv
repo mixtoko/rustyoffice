@@ -1189,6 +1189,20 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Troppi collegamenti in una volta: incolla solo le formule o i valori
 Elige una opción	Scegli un'opzione
 Elige una fecha	Scegli una data
+los cambios registrados no se guardan	le modifiche registrate non vengono salvate
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Ci sono troppe modifiche registrate perché altri programmi le vedano: le avrà solo RustyOffice.
+Los cambios registrados del archivo no se han podido leer.	Non è stato possibile leggere le modifiche registrate del file.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Non si può fare mentre si registrano le modifiche: interrompi prima la registrazione
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Ci sono troppe modifiche registrate: accettane o rifiutane alcune, o interrompi la registrazione
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	il file non dice di quale foglio sono alcune modifiche registrate: vanno con il foglio eliminato dopo
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	le modifiche registrate non sono state caricate: il file è stato modificato dopo con un altro programma
+los cambios registrados no se han podido leer	non è stato possibile leggere le modifiche registrate
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Taglierebbe una formula di matrice: qui non si può fare
+El registro de cambios está protegido con una contraseña en el archivo	La registrazione delle modifiche è protetta da una password nel file
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un CSV non conserva le modifiche registrate: salvalo come Excel per registrarle
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Le celle spostate o quelle di origine sono cambiate dopo: annulla prima quelle modifiche
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Troppe modifiche in una volta: accettale o rifiutale a parti
+Ya no hay cambios registrados	Non ci sono più modifiche registrate
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	cambiando l'ordine, alcune forme ne coprirebbero altre: usa Disponi
 escribe el título	scrivi il titolo
 el espacio de firma ya no está en el documento	la riga della firma non è più nel documento
@@ -1205,4 +1219,8 @@ No se ha podido escribir la imagen	Non è stato possibile scrivere l'immagine
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Si cambiano solo i colori delle immagini a punti, come PNG o JPEG
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	alcune aree con collegamento di un'immagine non si conservano: sono troppe o non si capiscono
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Alcune aree con collegamento di un'immagine non si conservano: sono troppe o non si capiscono.
+Ese cambio ya no está	Questa modifica non c'è più
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	La password di una sezione protetta non si capisce: resta protetta senza.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	il registro delle modifiche non si potrebbe rileggere, e non è stato salvato nulla: puoi salvare la cartella di lavoro senza
+el registro de cambios no se podría volver a leer: el archivo va sin él	il registro delle modifiche non si potrebbe rileggere: il file ne è privo
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	ci sono formule scritte sulle celle di una formula matrice: non sono state lette

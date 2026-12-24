@@ -1301,6 +1301,26 @@ fn rows_and_columns(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workb
     }
 }
 
+/// Goes on recording, accepts or rejects one of each `way` and then rejects the others, with rows
+/// that come and go in between, and undoes it all.
+fn tracked(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, way: usize, good: bool) {
+    use spreadsheet::edit::Axis2;
+    let before = e.can().0;
+    let all = |l: &spreadsheet::Workbook| l.changes.iter().flat_map(|t| t.list()).map(|c| c.id).collect::<Vec<u32>>();
+    let _ = e.record_changes(&mut l, true);
+    let _ = (e.insert(&mut l, 0, Axis2::Rows, 1, 2), e.insert(&mut l, 0, Axis2::Columns, 1, -1), e.write(&mut l, 0, vec![(2, 0, "=A1".into())]));
+    let ids: Vec<u32> = all(&l).into_iter().step_by(way + 1).collect();
+    let _ = e.decide(&mut l, &ids, way == 1);
+    whole_book(e, &l, good);
+    let ids = all(&l);
+    let _ = e.decide(&mut l, &ids, false);
+    whole_book(e, &l, good);
+    if let Some(Ok(Some(b))) = e.bytes(&l).ok().map(|b| spreadsheet::for_ods(&b)) {
+        let _ = odf::sheets::from_xlsx(&b);
+    }
+    while e.can().0 != before && e.undo(&mut l, false).is_some() {}
+}
+
 /// Clicks on the slicers, changes what they filter and removes them.
 fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     for i in 0..l.sheets.len().min(3) {
@@ -1513,6 +1533,16 @@ fn sheets(b: &[u8]) -> bool {
             let _ = e.bytes(&l);
             let _ = e.break_book(&mut l, 0);
             let _ = e.bytes(&l);
+        }
+    }
+    if l.changes.is_some() {
+        // A sheet that is somewhere else in the workbook stays there when it is removed.
+        let named = Package::from_bytes(xlsx.clone()).ok().and_then(|mut q| q.part("xl/workbook.xml").ok()).map_or(0, |b| String::from_utf8_lossy(&b).matches("<sheet ").count());
+        let good = good && named == l.sheets.len();
+        for way in 0..3 {
+            if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+                tracked(&mut e, l.clone(), way, good);
+            }
         }
     }
     if l.sheets.iter().any(|h| !h.pivots().is_empty()) {

@@ -28,6 +28,16 @@ pub struct TableProps {
     pub with_next: bool,
 }
 
+/// The columns and the cells wider or narrower; not what a tracked change says that they were.
+fn scale_widths(x: &mut Elem, scale: f32) {
+    if x.is("gridCol") || x.is("tcW") && x.attr("type").as_deref().is_none_or(|k| k == "dxa") {
+        if let Some(w) = x.attr("w").and_then(|w| w.parse::<f32>().ok()) {
+            let k = format!("{}:w", x.prefix());
+            x.set_attr(&k, &((w * scale).round() as i64).to_string());
+        }
+    }
+    x.elems_mut().filter(|x| !x.local().ends_with("Change")).for_each(|x| scale_widths(x, scale));
+}
 fn twips(v: f32) -> String {
     ((v * 20.).round() as i64).to_string()
 }
@@ -129,6 +139,7 @@ impl Editor {
         };
         let p = p.clone();
         self.step(sel, false, |e| {
+            let before = t.clone();
             if t.child("tblPr").is_none() {
                 let x = e.e("tblPr", &[]);
                 t.children.insert(0, Child::E(x));
@@ -160,14 +171,7 @@ impl Editor {
             }
             // The columns follow the new width.
             if scale != 1. {
-                t.walk_mut(&mut |x| {
-                    if x.is("gridCol") || x.is("tcW") && x.attr("type").as_deref().is_none_or(|k| k == "dxa") {
-                        if let Some(w) = x.attr("w").and_then(|w| w.parse::<f32>().ok()) {
-                            let k = format!("{}:w", x.prefix());
-                            x.set_attr(&k, &((w * scale).round() as i64).to_string());
-                        }
-                    }
-                });
+                scale_widths(&mut t, scale);
             }
             let rs = rows_of(&t);
             for (n, k) in rs.iter().enumerate() {
@@ -196,6 +200,7 @@ impl Editor {
                     }
                 }
             }
+            e.note_table(&before, &mut t);
             e.subst(parent, i, 1, vec![Child::E(t)]);
             Ok(sel)
         })
@@ -210,6 +215,7 @@ impl Editor {
             return Err("el cursor está en la primera fila: no hay nada que dividir".into());
         }
         self.step(sel, false, |e| {
+            e.unrecorded |= e.doc.track_changes;
             let mut a = t.clone();
             let mut b = e.tree.copy(&t);
             // The first half keeps the rows before, the second the rest (and the table's properties).
@@ -247,6 +253,7 @@ impl Editor {
             _ => return Err("no hay otra tabla justo después".into()),
         };
         self.step(sel, false, |e| {
+            e.unrecorded |= e.doc.track_changes;
             let mut a = t;
             let rows: Vec<Child> = next.children.iter().filter(|h| matches!(h, Child::E(x) if x.is("tr"))).cloned().collect();
             a.children.extend(rows);

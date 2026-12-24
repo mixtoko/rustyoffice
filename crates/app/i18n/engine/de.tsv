@@ -1189,6 +1189,20 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Zu viele Links auf einmal: Füge nur die Formeln oder die Werte ein
 Elige una opción	Option wählen
 Elige una fecha	Datum wählen
+los cambios registrados no se guardan	die nachverfolgten Änderungen werden nicht gespeichert
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Es gibt zu viele nachverfolgte Änderungen, als dass andere Programme sie sehen könnten: Nur RustyOffice wird sie haben.
+Los cambios registrados del archivo no se han podido leer.	Die nachverfolgten Änderungen der Datei konnten nicht gelesen werden.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Das geht nicht, solange Änderungen aufgezeichnet werden: Beenden Sie zuerst die Aufzeichnung
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Es gibt zu viele nachverfolgte Änderungen: Nehmen Sie einige an oder lehnen Sie sie ab, oder beenden Sie die Aufzeichnung
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	die Datei sagt nicht, zu welcher Tabelle einige nachverfolgte Änderungen gehören: Sie gehen mit der Tabelle, die danach gelöscht wurde
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	die nachverfolgten Änderungen wurden nicht geladen: Die Datei wurde danach mit einem anderen Programm geändert
+los cambios registrados no se han podido leer	die nachverfolgten Änderungen konnten nicht gelesen werden
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Eine Matrixformel würde zerschnitten: Das geht hier nicht
+El registro de cambios está protegido con una contraseña en el archivo	Die Änderungsaufzeichnung ist in der Datei mit einem Passwort geschützt
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Eine CSV-Datei speichert keine nachverfolgten Änderungen: Speichern Sie sie als Excel, um sie aufzuzeichnen
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Die verschobenen Zellen oder die an ihrem Ursprung haben sich danach geändert: Machen Sie zuerst diese Änderungen rückgängig
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Zu viele Änderungen auf einmal: Nehmen Sie sie in Teilen an oder lehnen Sie sie in Teilen ab
+Ya no hay cambios registrados	Es gibt keine nachverfolgten Änderungen mehr
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	mit anderer Reihenfolge würden Formen andere verdecken: bitte mit Anordnen erledigen
 escribe el título	bitte den Titel eingeben
 el espacio de firma ya no está en el documento	die Signaturzeile ist nicht mehr im Dokument
@@ -1205,4 +1219,8 @@ No se ha podido escribir la imagen	Das Bild konnte nicht geschrieben werden
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Nur die Farben von Pixelbildern wie PNG oder JPEG lassen sich ändern
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	einige Bereiche mit Link in einem Bild bleiben nicht erhalten: Es sind zu viele oder sie werden nicht verstanden
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Einige Bereiche mit Link in einem Bild bleiben nicht erhalten: Es sind zu viele oder sie werden nicht verstanden.
+Ese cambio ya no está	Diese Änderung ist nicht mehr da
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Das Kennwort eines geschützten Bereichs wird nicht verstanden: er bleibt ohne es geschützt.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	die Änderungsaufzeichnung könnte nicht wieder gelesen werden, und es wurde nichts gespeichert: Sie können die Arbeitsmappe ohne sie speichern
+el registro de cambios no se podría volver a leer: el archivo va sin él	die Änderungsaufzeichnung könnte nicht wieder gelesen werden: Die Datei enthält sie nicht
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	in Zellen einer Matrixformel stehen eigene Formeln: Sie wurden nicht gelesen
