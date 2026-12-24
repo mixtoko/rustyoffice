@@ -1046,6 +1046,7 @@ impl Slide<'_, '_> {
                 Some(p) if t.fill && t.shade == 0. => Some(p.clone()),
                 _ => re,
             };
+            let mut outline = None;
             // The common case takes the fast path.
             match (re, straight) {
                 (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(solid_box(&g, c)),
@@ -1060,11 +1061,17 @@ impl Slide<'_, '_> {
                     if let Some(tr) = &tr {
                         arrowheads(&lns, &t.contours, tr, &mut d);
                     }
-                    d.cmds.push(Command::Figure(Box::new(Figure { contours: t.contours, fill: re, stroke: tr })));
+                    // The outline goes over the lines of a hatch.
+                    let over = tr.filter(|_| lines.is_some());
+                    outline = over.map(|s| Command::Figure(Box::new(Figure { contours: t.contours.clone(), fill: None, stroke: Some(s) })));
+                    if over.is_none() || re.is_some() {
+                        d.cmds.push(Command::Figure(Box::new(Figure { contours: t.contours, fill: re, stroke: tr.filter(|_| over.is_none()) })));
+                    }
                 }
             }
             if let Some((h, c)) = lines {
-                hatch::lines(&c, h, &mut d.cmds);
+                hatch::lines_turned(&c, h, g.rotation, (g.x + g.w / 2., g.y + g.h / 2.), &mut d.cmds);
+                d.cmds.extend(outline);
             }
         }
         d.cmds.extend(measured.into_iter().flatten());

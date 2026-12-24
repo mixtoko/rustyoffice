@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
+  outline.
+- **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight.
 - **RustyWriter: with the changes tracked, what was typed right before a field of Word, such as the author or the title, was lost**, and right
   after it the first letter was.
 - **RustyWriter: with the changes tracked, deleting or typing over a selection with a text box in it left a copy of the text of the box** in the
