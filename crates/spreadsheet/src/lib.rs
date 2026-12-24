@@ -912,11 +912,21 @@ pub(crate) fn logical(b: bool) -> &'static str {
 
 pub mod chart_visible;
 
+/// Categories in several columns (or rows, if the values go along one) are levels: the nearest to
+/// the axis is the last one. In that order.
+fn levels((h, r): (usize, Range), (_, values): (usize, Range)) -> Option<Vec<(usize, Range)>> {
+    let down = values.c0 == values.c1 && values.f1 > values.f0;
+    if r.c0 == r.c1 || r.f0 == r.f1 {
+        return None;
+    }
+    Some(if down { (r.c0..=r.c1).rev().take(6).map(|c| (h, Range { c0: c, c1: c, ..r })).collect() } else { (r.f0..=r.f1).rev().take(6).map(|f| (h, Range { f0: f, f1: f, ..r })).collect() })
+}
+
 impl Workbook {
     /// The chart with the values its cells have now.
     /// Some programs save charts without a copy of their data, and others an old one.
     pub fn refreshed_chart(&self, g: &Chart, sheet: usize) -> Chart {
-        let read = |r: &Option<String>| {
+        let place = |r: &Option<String>| {
             let r = r.as_deref()?;
             let h = match r.rsplit_once('!') {
                 Some((n, _)) => self.sheet_index(&parse::sheet_name(&format!("{n}!")))?,
@@ -924,8 +934,10 @@ impl Workbook {
             };
             let r = Range::read(r)?;
             let n = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
-            (n <= 20_000).then(|| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (h, f, c))).collect::<Vec<_>>())
+            (n <= 20_000).then_some((h, r))
         };
+        let cells = |(h, r): (usize, Range)| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (h, f, c))).collect::<Vec<_>>();
+        let read = |r: &Option<String>| place(r).map(cells);
         let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.sheets[h].cell(f, c).and_then(|x| self.number(x)));
         let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.sheets[h], f, c)).collect::<Vec<_>>();
         let mut g = g.clone();
@@ -939,7 +951,12 @@ impl Workbook {
             if let Some(v) = read(&s.refs[0]) {
                 s.name = txt(v).join(" ");
             }
-            if let Some(v) = read(&s.refs[1]) {
+            if let Some(v) = place(&s.refs[1]).and_then(|c| levels(c, place(&s.refs[2])?)) {
+                let mut v = v.into_iter().map(|c| txt(cells(c)));
+                s.categories = v.next().unwrap_or_default();
+                s.levels = v.collect();
+            } else if let Some(v) = read(&s.refs[1]) {
+                s.levels.clear();
                 if points || !s.xs.is_empty() {
                     s.xs = num(v.clone()).enumerate().map(|(i, x)| x.unwrap_or(i as f64 + 1.)).collect();
                 }
@@ -950,6 +967,9 @@ impl Workbook {
             }
             if let Some(v) = read(&s.size_ref) {
                 s.sizes = num(v).map(|x| x.unwrap_or(0.)).collect();
+            }
+            if let Some(v) = read(&s.label_ref) {
+                s.label_cells = txt(v);
             }
         }
         g

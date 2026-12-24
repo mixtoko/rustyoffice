@@ -25,6 +25,25 @@ pub fn sample() -> (Vec<u8>, u32) {
     let c = e.insertar_conector(1, (120., 170.), (400., 350.), ["none", "triangle"], ends, ConnectorKind::Straight).unwrap();
     (e.bytes().unwrap(), c)
 }
+/// A slide without its text has another layout when it is opened again, and the same design.
+#[test]
+fn a_design_is_written_once_whatever_its_slides_have() {
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.new_slide(Some(1), 1).unwrap();
+    let odp = |e: &mut Editor| super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let count = |b: &[u8]| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part("styles.xml").unwrap()).unwrap().matches("<style:master-page ").count();
+    let first = odp(&mut e);
+    let mut e = Editor::new(super::to_pptx(&first).unwrap().bytes).unwrap();
+    let v = e.draw(2, &mut render::Fonts::default()).unwrap().1;
+    let body = v.iter().max_by(|a, b| a.bbox[1].total_cmp(&b.bbox[1])).unwrap().id;
+    e.delete_shapes(2, &[body]).unwrap();
+    let second = odp(&mut e);
+    let mut e = Editor::new(super::to_pptx(&second).unwrap().bytes).unwrap();
+    let (a, b) = (e.layout_of(1), e.layout_of(2));
+    assert_ne!(a, b);
+    assert_eq!((count(&first), count(&second), count(&odp(&mut e))), (2, 2, 2));
+}
 #[test]
 fn masters_guides_and_glue_points() {
     let (b, _) = sample();

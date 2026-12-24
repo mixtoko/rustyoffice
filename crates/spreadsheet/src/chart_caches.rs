@@ -79,7 +79,7 @@ impl Editor {
 }
 
 fn each(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) -> bool {
-    if e.is("strRef") || e.is("numRef") {
+    if ["strRef", "numRef", "multiLvlStrRef", "datalabelsRange"].iter().any(|k| e.is(k)) {
         return refresh(e, parent, l, t, left).unwrap_or(false);
     }
     let name = e.local().to_string();
@@ -110,6 +110,9 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
         return None;
     }
     let numbers = e.is("numRef");
+    if e.is("multiLvlStrRef") {
+        return levels(e, l, h, r, t, left);
+    }
     let of = |f, c| match numbers {
         true => h.cell(f, c).and_then(|x| l.number(x)).map(|n| n.to_string()),
         false => Some(l.visible(h, f, c)).filter(|s| !s.is_empty()),
@@ -127,10 +130,39 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
     if numbers && matches!(parent, "cat" | "xVal") && now.iter().any(Option::is_none) {
         return None;
     }
-    let kind = if numbers { "numCache" } else { "strCache" };
-    let cache = e.child(kind)?;
+    let kind = if numbers { "numCache" } else if e.is("datalabelsRange") { "dlblRangeCache" } else { "strCache" };
+    renew(e.child_mut(kind)?, now, numbers, true, t)
+}
+
+/// Categories in several columns, or rows if there are more columns than rows: the first level
+/// is the last of them.
+fn levels(e: &mut Elem, l: &Workbook, h: &crate::Sheet, r: Range, t: &mut Tree, left: &mut u64) -> Option<bool> {
+    let cache = e.child_mut("multiLvlStrCache")?;
+    let across = cache.elems().filter(|x| x.is("lvl")).count() as u32;
+    let (rows, cols) = (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1);
+    // How it goes is what its levels and its points say.
+    let points = cache.child("ptCount").and_then(|c| c.attr("val")).and_then(|v| v.parse::<u32>().ok());
+    let down = cols == across && (rows != across || points == Some(rows));
+    if !down && rows != across {
+        return None;
+    }
+    let mut changed = false;
+    for (i, x) in cache.elems_mut().filter(|x| x.is("lvl")).enumerate() {
+        let i = i as u32;
+        let now: Vec<Option<String>> = if down { (r.f0..=r.f1).map(|f| (f, r.c1 - i)).collect::<Vec<_>>() } else { (r.c0..=r.c1).map(|c| (r.f1 - i, c)).collect() }.into_iter().map(|(f, c)| Some(l.visible(h, f, c)).filter(|s| !s.is_empty())).collect();
+        *left = left.saturating_sub(now.iter().flatten().map(|x| x.len() as u64 / 32).sum());
+        if *left == 0 {
+            return None;
+        }
+        changed |= renew(x, now, false, false, t)?;
+    }
+    Some(changed)
+}
+
+/// Leaves the points of a cache as they are `now`. Those that say the same stay as they came.
+fn renew(cache: &mut Elem, now: Vec<Option<String>>, numbers: bool, counted: bool, t: &mut Tree) -> Option<bool> {
     let mut was: Vec<Option<&Elem>> = vec![None; now.len()];
-    let whole = cache.child("ptCount").and_then(|c| c.attr("val")).is_some_and(|n| n == now.len().to_string());
+    let whole = !counted || cache.child("ptCount").and_then(|c| c.attr("val")).is_some_and(|n| n == now.len().to_string());
     for p in cache.elems().filter(|p| p.is("pt")) {
         if let Some(x) = p.attr("idx").and_then(|i| i.parse::<usize>().ok()).and_then(|i| was.get_mut(i)) {
             *x = Some(p);
@@ -146,12 +178,15 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
         return Some(false);
     }
     let was: Vec<Option<Elem>> = now.iter().zip(was).map(|(a, p)| p.filter(|_| same(a, p)).cloned()).collect();
-    let cache = e.child_mut(kind)?;
     let pre = cache.prefix().to_string();
     let pre = if pre.is_empty() { pre } else { format!("{pre}:") };
     cache.children.retain(|c| !matches!(c, Child::E(e) if e.is("pt") || e.is("ptCount")));
-    let mut points = vec![t.new(&format!("{pre}ptCount"))];
-    points[0].set_attr("val", &now.len().to_string());
+    let mut points = vec![];
+    if counted {
+        let mut n = t.new(&format!("{pre}ptCount"));
+        n.set_attr("val", &now.len().to_string());
+        points.push(n);
+    }
     for (i, (a, p)) in now.into_iter().zip(was).enumerate() {
         let Some(a) = a else { continue };
         let p = p.unwrap_or_else(|| {

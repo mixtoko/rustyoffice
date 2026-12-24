@@ -4,8 +4,11 @@ use ooxml::drawing_scale::{MeasureLook, MeasurePlace, Scale};
 use render::{Color, Command, Dash, Fonts};
 use ooxml::xml::Node;
 
-/// How it says its length, if the shape is a dimension line.
+/// How it says its length, if the shape is a dimension line: one made a curve is no longer.
 pub(crate) fn of(shape: &Node) -> Option<MeasureLook> {
+    if !shape.is("cxnSp") {
+        return None;
+    }
     crate::layers::odf_ext(shape)?.attr("measure").map(MeasureLook::read)
 }
 pub(crate) fn is_measure(shape: &Node) -> bool {

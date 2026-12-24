@@ -8,12 +8,14 @@ pub mod book;
 pub mod carry;
 pub mod data;
 pub mod edit;
+pub mod extras;
 pub mod font;
 pub mod parts;
 pub mod preset;
 #[cfg(test)]
 mod tests;
 pub mod write;
+pub use extras::{Bit, DataTable, Step, Units};
 pub use font::Font;
 
 const MAX_POINTS: usize = 100_000;
@@ -85,6 +87,10 @@ pub struct Labels {
     pub series: bool,
     /// The colour of the legend, beside the text.
     pub key: bool,
+    /// The text of the cell of each point: see `Series::label_cells`.
+    pub cells: bool,
+    /// Written by hand, instead of all that.
+    pub text: Vec<Bit>,
     pub pos: Option<LabelPos>,
     pub format: Option<String>,
     pub separator: Option<String>,
@@ -92,7 +98,7 @@ pub struct Labels {
 }
 impl Labels {
     pub fn any(&self) -> bool {
-        self.value || self.percent || self.category || self.series
+        self.value || self.percent || self.category || self.series || self.cells || !self.text.is_empty()
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -127,6 +133,8 @@ pub enum TrendKind {
     Poly(u8),
     /// Period.
     Moving(u32),
+    /// The mean of the values, that only ODF has.
+    Mean,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trend {
@@ -173,6 +181,9 @@ pub struct Series {
     /// In the order of the points: see `point_color`.
     pub point_colors: Vec<(usize, Color)>,
     pub categories: Vec<String>,
+    /// The levels over the categories (the year of some months), from the nearest: what covers
+    /// several of them is only in the first one.
+    pub levels: Vec<Vec<String>>,
     pub xs: Vec<f64>,
     pub values: Vec<Option<f64>>,
     /// Size of each bubble.
@@ -195,6 +206,9 @@ pub struct Series {
     /// Cells the name, categories and values come from.
     pub refs: [Option<String>; 3],
     pub size_ref: Option<String>,
+    /// Texts of some cells for the labels, and where they are.
+    pub label_cells: Vec<String>,
+    pub label_ref: Option<String>,
     /// It is not in the legend.
     pub unlisted: bool,
     /// Which series of the file this one is, counting all of them, to keep what it had.
@@ -235,12 +249,16 @@ pub struct Group {
     pub markers: bool,
     /// Each point of a single series in its own colour.
     pub vary: bool,
-    /// Stock with bodies from open to close.
+    /// Bodies from the first series to the last one: from open to close in stock.
     pub candles: bool,
+    /// Lines from the highest point of each category to the axis, and to the lowest one.
+    pub drops: bool,
+    pub spans: bool,
+    pub step: Step,
 }
 impl Default for Group {
     fn default() -> Self {
-        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, markers: false, vary: false, candles: false }
+        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No }
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -314,6 +332,7 @@ pub struct Axis {
     pub marks: Marks,
     pub minor_marks: Marks,
     pub line: AxisLine,
+    pub units: Option<Units>,
 }
 /// What to do where there is no value.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -351,6 +370,8 @@ pub struct Chart {
     pub area: Look,
     /// Those of the rectangle of the data, which has none.
     pub wall: Look,
+    /// The data written under the chart.
+    pub table: Option<DataTable>,
     /// That of all the texts that do not say theirs.
     pub font: Font,
     /// Pivot table it shows, as `pivotSource` names it (`[Book]Sheet!Name`).
@@ -456,6 +477,15 @@ pub fn points(n: &Node) -> Vec<Option<String>> {
     v
 }
 
+/// The first ones, up to those that are left, without the room of the rest.
+fn within<T>(mut v: Vec<T>, left: &mut usize) -> Vec<T> {
+    if v.len() > *left {
+        v.truncate(*left);
+        v.shrink_to_fit();
+    }
+    *left -= v.len();
+    v
+}
 /// Numbers stored for a reference (or written as literals), by position.
 pub fn numbers(n: &Node) -> Vec<Option<f64>> {
     let Some(c) = n.find("numCache").or_else(|| n.find("numLit")) else { return vec![] };
@@ -504,6 +534,8 @@ fn labels(d: &Node, theme: &Theme) -> Option<Labels> {
         category: on(d, "showCatName"),
         series: on(d, "showSerName"),
         key: on(d, "showLegendKey"),
+        cells: extras::shows_cells(d),
+        text: extras::written(d),
         pos: match val(d, "dLblPos") {
             Some("ctr") => Some(LabelPos::Center),
             Some("inEnd") => Some(LabelPos::InsideEnd),
@@ -633,6 +665,7 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
         marks: marks("majorTickMark"),
         minor_marks: marks("minorTickMark"),
         line: painted(a.path(&["spPr", "ln"]), theme),
+        units: extras::units(a),
     }
 }
 
@@ -687,8 +720,11 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
     g.hidden_cells = val(c, "plotVisOnly").is_some_and(|v| v == "0" || v == "false");
     let Some(area) = c.child("plotArea") else { return g };
     g.wall = look(area.child("spPr"), theme);
+    g.table = extras::data_table(area, theme);
     let mut main: Option<Option<&Node>> = None;
-    let (mut left, mut count) = (MAX_ALL, 0);
+    let (mut left, mut count, mut texts) = (MAX_ALL, 0, extras::MAX_TEXTS);
+    // The categories, the X and the sizes: as many of each as of values.
+    let mut others = [MAX_ALL; 3];
     for h in &area.children {
         let val = |k: &str| val(h, k);
         let kind = match &*h.name {
@@ -734,6 +770,9 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             },
             vary: on(h, "varyColors"),
             candles: h.child("upDownBars").is_some(),
+            drops: matches!(kind, Kind::Lines | Kind::Area) && h.child("dropLines").is_some(),
+            spans: kind == Kind::Lines && h.child("hiLowLines").is_some(),
+            step: extras::own(h, "chart").and_then(|c| c.attr("step")).map_or(Step::No, Step::named),
             ..Default::default()
         };
         if !kind.is_round() {
@@ -773,10 +812,14 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             };
             let points_of = |k: &'static str| s.all_items("dPt").filter_map(move |d| Some((index(d)?, d.child(k)?)));
             let mut values = s.child("val").or(s.child("yVal")).map(numbers).unwrap_or_default();
-            values.truncate(left);
-            left -= values.len();
+            values = within(values, &mut left);
             let ln = sp.and_then(|p| p.child("ln"));
-            q.series.push(Series {
+            let (label_ref, mut label_cells) = extras::label_cells(s, &mut texts);
+            extras::pad(&mut label_cells, values.len(), &mut texts);
+            let categories: Vec<String> = within(s.child("cat").map(points).unwrap_or_default(), &mut others[0]).into_iter().map(Option::unwrap_or_default).collect();
+            let mut levels = s.child("cat").map(|c| extras::levels(c, &mut texts)).unwrap_or_default();
+            levels.iter_mut().for_each(|l| extras::pad(l, categories.len(), &mut texts));
+            let mut one = Series {
                 name: s.child("tx").map(name).unwrap_or_default(),
                 color,
                 point_colors: {
@@ -784,17 +827,17 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                     v.light_sort_by_key(|p| p.0);
                     v
                 },
-                categories: s.child("cat").map(points).unwrap_or_default().into_iter().map(Option::unwrap_or_default).collect(),
-                xs: s
-                    .child("xVal")
-                    .map(numbers)
-                    .unwrap_or_default()
+                categories,
+                xs: within(s.child("xVal").map(numbers).unwrap_or_default(), &mut others[1])
                     .into_iter()
                     .enumerate()
                     .map(|(i, x)| x.unwrap_or(i as f64 + 1.))
                     .collect(),
+                levels,
                 values,
-                sizes: s.child("bubbleSize").map(numbers).unwrap_or_default().into_iter().map(|v| v.unwrap_or(0.)).collect(),
+                label_cells,
+                label_ref,
+                sizes: within(s.child("bubbleSize").map(numbers).unwrap_or_default(), &mut others[2]).into_iter().map(|v| v.unwrap_or(0.)).collect(),
                 labels: s.child("dLbls").map_or_else(|| group_labels.clone(), |d| labels(d, theme)).unwrap_or_default(),
                 point_labels: s.child("dLbls").into_iter().flat_map(|d| d.all_items("dLbl")).filter_map(|d| Some((index(d)?, labels(d, theme)))).collect(),
                 // In a stock chart Excel always says when they are not seen; LibreOffice, nothing.
@@ -806,13 +849,15 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                 marker: s.child("marker").map(|m| marker(m, theme)).map(|m| Marker { color: m.color.filter(|c| color != Some(*c)), ..m }),
                 explosion: num(s, "explosion").map_or(0, |v| v.clamp(0., 400.) as u32),
                 point_explosion: points_of("explosion").filter_map(|(i, e)| Some((i, e.num::<u32>("val")?.min(400)))).collect(),
-                trends: s.all_items("trendline").take(MAX_TRENDS).filter_map(|t| trend(t, theme)).collect(),
+                trends: s.all_items("trendline").take(MAX_TRENDS).filter_map(|t| trend(t, theme)).chain(extras::mean(s, theme)).collect(),
                 errors: s.all_items("errBars").take(2).filter_map(|e| error_bars(e, kind.is_xy(), theme)).collect(),
                 refs: [&["tx", "tx"], &["cat", "xVal"], &["val", "yVal"]].map(|k| formula(s.child(k[0]).or(s.child(k[1]))?)),
                 size_ref: s.child("bubbleSize").and_then(formula),
                 unlisted: false,
                 origin: Some(count),
-            });
+            };
+            extras::tidy(&mut one);
+            q.series.push(one);
             count += 1;
         }
         if q.series.iter().all(|s| s.values.is_empty()) {

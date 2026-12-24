@@ -522,10 +522,16 @@ impl App {
                     if tabs || ext == "csv" {
                         // A copy: the open workbook stays the one it was.
                         let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
-                        let mut b = super::import::export(&v.workbook, v.idx, &output);
+                        let mut b = vec![];
+                        // Read from a file with other options, it goes on as that one was.
+                        if !(becomes && e.goes_on_as_csv(tabs) && output == Default::default()) {
+                            b = super::import::export(&v.workbook, v.idx, &output);
+                            if becomes {
+                                e.set_csv(std::mem::take(&mut b), tabs);
+                            }
+                        }
                         if becomes {
                             // A copy has what is seen. This is all there will be: a number goes with all its decimals.
-                            e.set_csv(b, tabs);
                             b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
                             lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.has(&path, x)).map(|t| crate::lang::tr(t).to_string()).collect();
                         }

@@ -27,10 +27,13 @@ const KEPT: [(&str, &str); 16] = [
     ("fo:min-height", "0cm"),
     ("fo:min-width", "0cm"),
 ];
+const SIDE: usize = 0;
 /// From here on, only while the shape is as big.
 const SIZES: usize = 14;
 const NOT_PLAIN: [usize; 3] = [2, 3, 6];
 const WRAP: usize = 6;
+const WIDER: usize = 3;
+const STRETCHED: usize = 4;
 /// The place in `KEPT`.
 fn place_of(n: &str) -> Option<usize> {
     // All of them are asked, for each shape: a `match` looks first at how long they are.
@@ -55,6 +58,8 @@ fn place_of(n: &str) -> Option<usize> {
     })
 }
 
+/// Which letter of `state` is the alignment of the paragraphs.
+const ALIGN: usize = 2;
 /// What is known of the text, to see if it has changed.
 fn state(f: &Shape) -> String {
     let Some(t) = &f.text else { return "-".into() };
@@ -96,6 +101,10 @@ pub(super) fn from_odf(styles: &[&El], f: &Shape, boxed: bool, written: impl FnO
         // LibreOffice says in every file that nothing wraps, and wraps its text boxes. One with a background is
         // written as a shape, that does as it is told.
         found[WRAP] = None;
+        // One that gets wider with its text does not stretch it.
+        if found[WIDER] == Some("true") && found[STRETCHED].is_some_and(stretches) {
+            found[STRETCHED] = None;
+        }
     }
     if found.iter().all(|v| v.is_none()) {
         return None;
@@ -122,11 +131,14 @@ pub(super) fn from_odf(styles: &[&El], f: &Shape, boxed: bool, written: impl FnO
     }
     (!o.is_empty()).then(|| format!("{};{} {}{o}", state(f), f.bbox.w, f.bbox.h))
 }
-/// Puts it among the attributes `s` of the shape, if its text is as it was.
+/// Puts it among the attributes `s` of the shape, if its text is as it was. Another alignment of its paragraphs
+/// only changes the side the text is on: it is still stretched, or moves.
 pub(super) fn to_odf(s: &mut String, f: &Shape) {
     let Some(v) = super::extras::get(&f.extras, FRAME) else { return };
     let mut parts = v.split(';');
-    if parts.next() != Some(&state(f)) {
+    let (now, was) = (state(f), parts.next().unwrap_or(""));
+    let aligned = now == was;
+    if !aligned && !(now.len() == was.len() && now.bytes().zip(was.bytes()).enumerate().all(|(k, (a, b))| k == ALIGN || a == b)) {
         return;
     }
     let size: Vec<Emu> = parts.next().unwrap_or("").split(' ').filter_map(|v| v.parse().ok()).collect();
@@ -134,11 +146,18 @@ pub(super) fn to_odf(s: &mut String, f: &Shape) {
     let mut seen = [false; KEPT.len()];
     for (n, v) in parts.filter_map(|p| p.split_once('=')).filter(|p| valid_value(p.1)) {
         let Some(k) = KEPT.iter().position(|k| k.0 == n) else { continue };
-        if k >= SIZES && (!same || length(v).is_none()) || std::mem::replace(&mut seen[k], true) {
+        if k == SIDE && !aligned || k >= SIZES && (!same || length(v).is_none()) || std::mem::replace(&mut seen[k], true) {
             continue;
         }
         super::letters::put(s, n, v);
+        // A shape whose text does not wrap is written as a box that gets wider with it once it has no background.
+        if k == STRETCHED && stretches(v) && s.contains(" draw:auto-grow-width=") {
+            super::letters::put(s, KEPT[WIDER].0, "false");
+        }
     }
+}
+fn stretches(v: &str) -> bool {
+    matches!(v, "true" | "all")
 }
 
 #[test]

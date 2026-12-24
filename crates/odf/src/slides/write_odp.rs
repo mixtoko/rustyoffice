@@ -1005,6 +1005,7 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         s += if o { " fo:text-shadow=\"1pt 1pt\"" } else { " fo:text-shadow=\"none\"" };
     }
     if let Some(b) = l.base.filter(|b| *b != 0) {
+        // As big as they are drawn, that is what is seen when the file is opened again.
         let _ = write!(s, " style:text-position=\"{}% 66%\"", b.clamp(-100, 100));
     }
     if let Some(l) = l.lang {
