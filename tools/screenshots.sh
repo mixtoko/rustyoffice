@@ -31,8 +31,6 @@ cap() {
   env -u WAYLAND_DISPLAY -u DISPLAY HOME="$T/home" RUSTYOFFICE_LANG=en LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 \
     RUSTYOFFICE_DICTIONARIES="$T/dic" XDG_CONFIG_HOME="$T/config" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
     XDG_DATA_HOME="$T/data" timeout 60 "$B" --screenshot "$@" >"$T/said" 2>&1 || { cat "$T/said"; return 1; }
-  # A step of the script whose button is no longer there.
-  if grep "nothing is called" "$T/said" | cut -c1-200; then return 1; fi
 }
 DOC=$T/home/Documents
 SIZE=(--size 1600x1000)

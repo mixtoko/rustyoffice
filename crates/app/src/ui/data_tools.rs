@@ -83,6 +83,21 @@ fn cmd(t: Tool) -> Action {
     Action::Data(data::DataAction::Tool(t))
 }
 
+/// The named orders of a script (`o:`), to say which one looks like one that is not there.
+const ORDERS: &[&str] = &[
+    "accion", "advanced-filter", "analysis", "area", "arrange-menu", "breaks", "calculation", "campo", "cards", "cells", "clasificador", "combinar-celdas",
+    "combinar-formas", "combine=", "comentario", "comentarios", "compare=", "compute-menu", "conectar-lineas", "configurar-presentacion", "consolidate",
+    "controls-menu", "curva", "data-table", "delante-de", "dependents", "desproteger-hoja", "detras-de", "dibujar-trayectoria", "dictionaries", "disenos",
+    "dividir-celda", "dividir-lineas", "duplicar", "en-curva", "ensayar", "entrar-grupo", "envelope", "errors", "esquema", "expandir", "filtro-estandar",
+    "fondo", "fondo-todas", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "guardar-plantilla", "guia", "importar",
+    "impresion-hoja", "insert-cells", "insert=", "insertar-medio", "ir-a", "labels", "linea", "menu-curvas", "menu-diseno", "menu-fondo", "menu-guias",
+    "menu-patrones", "menu-presentacion", "menu-tema", "more-cells", "nombres", "normal", "opciones-medio", "opciones-transicion", "otro-efecto", "pagina-notas",
+    "panel-animacion", "parrafo", "paso-rejilla", "patron", "patron-notas", "patron-nuevo", "personalizadas", "pie", "pivot-chart", "place", "plantillas",
+    "png-todas", "precedents", "preferences", "preferencias", "presentar-personalizada", "propiedades", "proteger", "proteger-hoja", "proteger-libro", "puntos",
+    "recortar", "rejilla", "rellenar-imagen", "resumen", "row-height", "salir-grupo", "save-template", "scenarios", "series", "shape", "slicer-settings",
+    "slicers", "solver", "sort", "sparklines", "split", "styles=", "table", "table-design", "table-look", "tema", "templates", "timelines", "tipo-punto",
+    "use-controls", "vinetas",
+];
 impl App {
     /// Entries of the «Datos» menu.
     pub(super) fn tool_entries(&mut self) -> Vec<bar::Choice> {
@@ -174,7 +189,10 @@ impl App {
             "arrange-menu" => Tool::Menu(Group::Arrange),
             "place" => Tool::Objects(super::objects::Ask::Place),
             "compute-menu" => Tool::Menu(Group::Compute),
-            _ => return,
+            _ => {
+                self.no_such_order = Some(ORDERS.iter().map(|s| s.to_string()).collect());
+                return;
+            }
         };
         self.data_tool(t);
     }

@@ -677,6 +677,8 @@ pub struct App {
     prompt: Option<file::Prompt>,
     /// The button the keyboard went to in the question with this text.
     prompt_at: Option<(String, usize)>,
+    /// The names there are, if a script asked for an order that is not one (`Screen::unknown_order`).
+    pub(crate) no_such_order: Option<Vec<String>>,
     /// What has the keyboard in a panel without controls of its own, and whether it had it when painting began.
     ring: Option<ring::Ring>,
     ring_shown: bool,
@@ -950,6 +952,7 @@ impl App {
             calc: Default::default(),
             prompt: None,
             prompt_at: None,
+            no_such_order: None,
             ring: None,
             ring_shown: false,
             told_unrecorded: false,

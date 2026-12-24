@@ -120,10 +120,6 @@ impl App {
             "en-curva" => OpO::Curve(CurveCmd::ToCurve),
             "menu-curvas" => OpO::Curve(CurveCmd::Menu),
             "combinar-formas" => OpO::Curve(CurveCmd::Combine(n())),
-            "importar" => {
-                self.open_import(Path::new(a));
-                return None;
-            }
             "resumen" => OpO::Deck(DeckCmd::Summary),
             "expandir" => OpO::Deck(DeckCmd::Expand),
             "patron-notas" => OpO::Deck(DeckCmd::NotesMaster),

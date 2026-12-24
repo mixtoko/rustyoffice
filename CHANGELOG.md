@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- `--screenshot --script` says which step asks for a key, a button or an order that is not there, with the most similar name, and ends with an error
+  once the image is written.
 - RustyDraw: the pages added from the menus to an ODG that was opened are blank, instead of having the places of a title and a text.
 - RustyDraw and RustyImpress: the length of a dimension line that is turned is written at once in the direction it has when the file is opened again.
 - **Charts in ODF: the marks of the series and the letters over bars and slices are saved as they are seen.** The automatic marks came back smaller and
