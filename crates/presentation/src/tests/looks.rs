@@ -90,6 +90,15 @@ fn an_elliptical_gradient_of_libreoffice_is_an_ellipse() {
     assert!(of("", "ellipsoid 0 50 50 0", 1).is_none());
 }
 #[test]
+fn a_line_with_a_colour_inside_has_the_shadow_of_a_line() {
+    let of = |fill: &str| {
+        let path = "<a:custGeom><a:pathLst><a:path w='200' h='100' fill='none'><a:moveTo><a:pt x='0' y='0'/></a:moveTo><a:lnTo><a:pt x='100' y='100'/></a:lnTo><a:lnTo><a:pt x='200' y='0'/></a:lnTo></a:path></a:pathLst></a:custGeom>";
+        let rest = format!("{fill}<a:ln w='12700'><a:solidFill><a:srgbClr val='0000FF'/></a:solidFill></a:ln><a:effectLst><a:outerShdw blurRad='0' dist='38100'><a:srgbClr val='000000'/></a:outerShdw></a:effectLst>");
+        painted(&look(&xf(""), &rest).replace("<a:prstGeom prst='rect'/>", path)).len()
+    };
+    assert_eq!(of("<a:noFill/>"), of("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill>"));
+}
+#[test]
 fn a_wide_shadow_has_no_steps() {
     let of = |blur: u32| {
         let v = painted(&look(&xf(""), &format!("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill><a:effectLst><a:outerShdw blurRad='{blur}' dist='0'><a:srgbClr val='000000'><a:alpha val='50000'/></a:srgbClr></a:outerShdw></a:effectLst>")));

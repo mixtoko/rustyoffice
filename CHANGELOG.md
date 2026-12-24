@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyImpress: cutting all the slides and pasting them back** pasted a picture of them in the slide that was left, if they had more than one layout.
+- RustyDraw and RustyImpress: in ODP and ODG, a stretched text stays so when its shape loses its background.
+- RustyDraw and RustyImpress: a dimension line is not converted to a curve, which was saved without its length; and the shadow just given to a line that
+  has a color for its inside is seen at once, and not only when the file is opened again.
+- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text.
 - RustyCalc: after deleting the titles of a filtered list, the first row that is left takes their place and is seen, also if the filter hid it: it stayed
   hidden with the buttons on it, and `SUBTOTAL` counted it.
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.

@@ -139,6 +139,18 @@ fn slides_travel_as_bytes() {
     o.import_slides(&mut c, &[0], 3, true).unwrap();
     assert_eq!((o.num(), masters(&mut o, Class::Master).len()), (4, 1));
 }
+/// One has the design of the empty presentation they travel in, and another does not.
+#[test]
+fn slides_of_two_designs_travel_together() {
+    let mut e = Editor::blank();
+    e.ensure_masters();
+    let m = e.copy_master(MASTER).unwrap();
+    e.set_background(m, Background::Color(0x112233)).unwrap();
+    let k = e.layouts().len() - 5;
+    e.new_slide(Some(0), k).unwrap();
+    let mut c = Editor::new(e.slides_bytes(&[0, 1]).unwrap()).unwrap();
+    assert_eq!((c.num(), masters(&mut c, Class::Master).len()), (2, 2));
+}
 #[test]
 fn masters_are_added_named_and_deleted() {
     let mut e = Editor::blank();

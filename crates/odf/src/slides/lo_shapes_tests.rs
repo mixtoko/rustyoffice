@@ -488,6 +488,20 @@ fn a_text_box_with_a_background_wraps() {
     }
 }
 
+/// A text box that gets wider with its text does not stretch it in LibreOffice.
+#[test]
+fn a_stretched_text_stays_so_without_a_background() {
+    let default = r#"<style:default-style style:family="graphic"><style:graphic-properties fo:wrap-option="no-wrap"/></style:default-style>"#;
+    let auto = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="solid" draw:fill-color="#ddffdd" draw:fit-to-size="true" draw:auto-grow-height="false"/></style:style>"##;
+    let page = r#"<draw:custom-shape draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><text:p>Ab</text:p><draw:enhanced-geometry draw:type="rectangle"/></draw:custom-shape>"#;
+    let mid = super::to_pptx(&odg(default, "", auto, page)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    let mut q = ooxml::Package::from_bytes(mid).unwrap();
+    q.set("ppt/slides/slide1.xml", slide.replace("<a:solidFill><a:srgbClr val=\"DDFFDD\"/></a:solidFill>", "<a:noFill/>").into_bytes());
+    let content = part(&super::from_pptx_drawing(&q.write().unwrap()).unwrap().bytes, "content.xml");
+    assert!(content.contains("<draw:text-box>") && content.contains("draw:fit-to-size=\"true\"") && !content.contains("draw:auto-grow-width=\"true\""), "{content}");
+}
+
 /// Those raised here are written as big as they are drawn (`presentation::text`), and the others as they were.
 #[test]
 fn raised_letters_are_as_big_as_they_were_seen() {
