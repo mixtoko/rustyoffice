@@ -191,6 +191,9 @@ fn docx_to_odt_and_back() {
     let docx = e.bytes().unwrap();
     let odt = from_docx(&docx).unwrap();
     assert_eq!(odf_kind(&odt.bytes), Some(crate::Kind::Text));
+    // Where its tabs go is said: a new document does not, and it is half an inch.
+    let mut q = ooxml::Package::from_bytes(odt.bytes.clone()).unwrap();
+    assert!(String::from_utf8_lossy(&q.part("styles.xml").unwrap()).contains("style:tab-stop-distance=\"36pt\""));
     let roundtrip = to_docx(&odt.bytes).unwrap();
     assert_eq!(doc_texts(&open_docx(&roundtrip.bytes)), doc_texts(&open_docx(&docx)));
 }
