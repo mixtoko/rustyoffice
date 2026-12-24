@@ -56,6 +56,71 @@ impl Editor {
         let (b, k, _) = self.place(p).ok()?;
         (a == b && i + 1 == k).then_some(prev)
     }
+    /// The two paragraphs that are one for who reads them, the one of the drop cap `p` and the one
+    /// it goes with. With `either`, `p` may be the second one.
+    pub(super) fn cap_and_rest(&self, p: u32, either: bool) -> Option<(u32, u32)> {
+        let cap = if self.paragraph(p)?.prop.drop_cap.is_some() { p } else { self.drop_cap_frame(p).filter(|_| either)? };
+        let rest = if cap == p { self.neighbor(p, 1)? } else { p };
+        (self.drop_cap_frame(rest) == Some(cap)).then_some((cap, rest))
+    }
+    /// What to replace in the letters of a drop cap and in the text after them, read together. A
+    /// match that takes from both gives the letters as many as they had, and is counted once: how
+    /// many are there twice.
+    pub(super) fn replacements_past_cap(&self, (cap, rest): (u32, u32), pattern: &search::Pattern, by: &str, only: Option<TextPos>, only_look: bool) -> (Vec<(u32, Vec<(usize, usize, String)>)>, usize) {
+        let (head, tail) = (self.logical(cap), self.logical(rest));
+        let cut = head.len();
+        let (mut a, mut b) = (vec![], vec![]);
+        let mut across = false;
+        for (d, h, by) in pattern.replacements(&format!("{head}{tail}"), by) {
+            if h <= cut && d < cut {
+                a.push((d, h, by));
+            } else if d >= cut {
+                b.push((d - cut, h - cut, by));
+            } else {
+                across = true;
+                let k = by.char_indices().nth(head[d..].chars().count()).map_or(by.len(), |x| x.0);
+                a.push((d, cut, by[..k].to_string()));
+                b.push((0, h - cut, by[k..].to_string()));
+            }
+        }
+        for (p, t, v) in [(cap, &head, &mut a), (rest, &tail, &mut b)] {
+            self.keep_within(p, t, v, false);
+            self.keep_format(p, v);
+        }
+        // Both parts of the one across, or none.
+        let whole = across && a.last().is_some_and(|x| x.1 == cut) && b.first().is_some_and(|x| x.0 == 0);
+        if across && !whole {
+            a.retain(|x| x.1 != cut);
+            b.retain(|x| x.0 != 0);
+        }
+        if let Some(s) = only {
+            let before = |x: &(usize, usize, String)| x.0 == s.i as usize;
+            if s.p == rest {
+                b.retain(|x| before(x) && !(whole && x.0 == 0));
+                a.clear();
+            } else {
+                a.retain(before);
+                b.retain(|x| whole && x.0 == 0 && a.last().is_some_and(|x| x.1 == cut));
+            }
+        }
+        let mut twice = whole && !a.is_empty() && !b.is_empty();
+        // Left without letters, it takes the next one of the text.
+        if let ([(0, h, new)], false) = (&mut a[..], only_look) {
+            let from = if whole { b.first().map_or(0, |x| x.1) } else { 0 };
+            let gap = tail[from..].len() - tail[from..].trim_start().len();
+            let next = tail[from + gap..].chars().next().filter(|c| !matches!(c, '\u{fffc}' | '\u{1}'));
+            if let Some(c) = next.filter(|_| *h == cut && new.is_empty()) {
+                let end = from + gap + c.len_utf8();
+                let free = b.get(whole as usize).is_none_or(|x| x.0 >= end);
+                if free {
+                    new.push(c);
+                    if whole { b[0].1 = end } else { b.insert(0, (0, end, String::new())) }
+                    twice = true;
+                }
+            }
+        }
+        (vec![(cap, a), (rest, b)], twice as usize)
+    }
     /// The drop cap of the paragraph at `p`, as the dialog shows it.
     pub fn drop_cap_at(&self, p: u32) -> Option<DropCapSettings> {
         let f = self.drop_cap_frame(p)?;

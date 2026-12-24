@@ -41,6 +41,29 @@ pub struct Changes {
     pub(crate) results: bool,
 }
 impl Changes {
+    /// Notes what has changed in many cells, nearly always in order. Putting them together with those
+    /// that there were is faster than looking for the place of each one.
+    pub(crate) fn mark(&mut self, mut v: Vec<((u32, u32), u8)>) {
+        if v.len() < 64 || v.len() < self.cells.len() / 8 {
+            for (p, q) in v {
+                *self.cells.entry(p).or_default() |= q;
+            }
+            return;
+        }
+        // Stable, and quick with two lists in order one behind the other.
+        v.extend(std::mem::take(&mut self.cells));
+        v.sort_by_key(|x| x.0);
+        v.dedup_by(|b, a| {
+            let same = a.0 == b.0;
+            if same {
+                a.1 |= b.1;
+            }
+            same
+        });
+        self.cells = v.into_iter().collect();
+    }
+}
+impl Changes {
     /// Notes the width or the style of some columns. What later ones say again is forgotten, so
     /// that formatting the same columns all day long does not pile up.
     pub(crate) fn column(&mut self, c: Columns) {
@@ -749,5 +772,29 @@ mod tests {
         let odd = format!("{}{}", &s[i..], &s[..i]);
         assert!(shared(&odd, &touched, 4).is_none());
         assert!(alone(&odd, &touched).is_none());
+    }
+}
+
+#[cfg(test)]
+mod mark_tests {
+    use super::*;
+
+    /// Noted all together or one by one it is the same.
+    #[test]
+    fn many_marks() {
+        let mut n = 9u32;
+        let mut rnd = move |k: u32| {
+            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+            (n >> 14) % k
+        };
+        let (mut a, mut b) = (Changes::default(), BTreeMap::new());
+        for round in 0..200 {
+            let v: Vec<((u32, u32), u8)> = (0..rnd(300)).map(|i| ((if round % 2 == 0 { i } else { rnd(200) }, rnd(5)), 1 << rnd(3))).collect();
+            for (p, q) in &v {
+                *b.entry(*p).or_default() |= *q;
+            }
+            a.mark(v);
+            assert_eq!(a.cells, b);
+        }
     }
 }

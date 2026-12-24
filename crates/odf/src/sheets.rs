@@ -60,7 +60,31 @@ mod tests_roundtrip;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {
-    read_ods::convert(odf)
+    read_ods::convert(odf, false)
+}
+/// The same to be read once and in memory: big sheets go without compressing. `packed_sheets` gives
+/// what `to_xlsx` does.
+pub fn to_xlsx_to_read(odf: &[u8]) -> ConvResult {
+    read_ods::convert(odf, true)
+}
+/// Compresses the sheets that `to_xlsx_to_read` left as they were. `None` if there are none.
+pub fn packed_sheets(xlsx: &[u8]) -> Option<Vec<u8>> {
+    let mut a = ooxml::archive(xlsx).ok()?;
+    let loose = |e: &zip::read::ZipFile<'_, _>| e.compression() == zip::CompressionMethod::Stored && e.name().is_ok_and(|n| n.starts_with("xl/worksheets/sheet"));
+    if !(0..a.len()).any(|i| a.by_index_raw(i).is_ok_and(|e| loose(&e))) {
+        return None;
+    }
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::with_capacity(xlsx.len() / 3)));
+    for i in 0..a.len() {
+        let mut e = a.by_index_raw(i).ok()?;
+        if loose(&e) {
+            z.start_file(e.name().ok()?.to_string(), read_ods::fast()).ok()?;
+            std::io::copy(&mut e, &mut z).ok()?;
+        } else {
+            z.raw_copy_file(e).ok()?;
+        }
+    }
+    Some(z.finish().ok()?.into_inner())
 }
 
 /// XLSX to ODS, in memory.
@@ -72,7 +96,12 @@ pub fn from_xlsx(ooxml: &[u8]) -> ConvResult {
 }
 
 /// Zero-based column to letters: 0 gives `A`.
-pub(crate) fn col_letters(mut c: u32) -> String {
+pub(crate) fn col_letters(c: u32) -> String {
+    let mut o = String::new();
+    push_letters(&mut o, c);
+    o
+}
+fn push_letters(o: &mut String, mut c: u32) {
     let mut v = [0u8; 4];
     let mut n = 0;
     loop {
@@ -83,8 +112,7 @@ pub(crate) fn col_letters(mut c: u32) -> String {
         }
         c = c / 26 - 1;
     }
-    v[..n].reverse();
-    String::from_utf8_lossy(&v[..n]).into_owned()
+    o.extend(v[..n].iter().rev().map(|b| *b as char));
 }
 
 /// Letters to zero-based column; `None` if they are not letters or exceed 16,384.
@@ -104,7 +132,7 @@ pub(crate) fn col_number(s: &str) -> Option<u32> {
 
 /// Writes `A1`.
 pub(crate) fn cell(o: &mut String, f: u32, c: u32) {
-    o.push_str(&col_letters(c));
+    push_letters(o, c);
     push_num(o, f + 1);
 }
 

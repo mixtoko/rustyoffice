@@ -12,22 +12,44 @@ pub struct Element {
     pub attributes: Vec<(String, String, String)>,
     pub children: Vec<Element>,
     pub text: String,
+    /// The document tells those who do not know its namespace to go past it (`mc:Ignorable`).
+    pub ignored: bool,
+    /// What it has, or itself, of a namespace that Office does not know and nothing says that can be ignored.
+    pub foreign: Option<String>,
+}
+
+/// Namespaces that Office knows.
+fn is_known(ns: &str) -> bool {
+    ["http://schemas.openxmlformats.org/", "http://schemas.microsoft.com/", "http://purl.", "http://www.w3.org/", "urn:schemas-microsoft-com:"].iter().any(|k| ns.starts_with(k)) || ns.is_empty()
 }
 
 impl Element {
     pub fn read(b: &[u8]) -> Result<Element, String> {
         let s = std::str::from_utf8(b).map_err(|_| "not UTF-8")?;
         let mut open = vec![Element::default()];
+        // With how deep the element that says each one is.
+        let mut ignorable: Vec<(usize, String)> = vec![];
         events(s, &mut |e| match e {
-            Event::Open(t) => open.push(Element {
-                ns: t.ns.into(),
-                name: t.name.into(),
-                attributes: t.attrs.iter().map(|a| (a.0.into(), a.1.into(), a.2.clone())).collect(),
-                ..Default::default()
-            }),
+            Event::Open(t) => {
+                if t.attrs.iter().any(|a| a.0 == MC && a.1 == "Ignorable") {
+                    ignorable.extend(t.named.iter().map(|n| (open.len(), n.to_string())));
+                }
+                let can_go = |ns: &str| ignorable.iter().any(|n| n.1 == ns);
+                let mut names = std::iter::once((t.ns, t.name)).chain(t.attrs.iter().map(|a| (a.0, a.1)));
+                let foreign = names.find(|n| !is_known(n.0) && !can_go(n.0)).map(|n| n.1.to_string());
+                open.push(Element {
+                    ns: t.ns.into(),
+                    name: t.name.into(),
+                    attributes: t.attrs.iter().map(|a| (a.0.into(), a.1.into(), a.2.clone())).collect(),
+                    ignored: can_go(t.ns),
+                    foreign,
+                    ..Default::default()
+                })
+            }
             Event::Text(t) => open.last_mut().unwrap().text += &t,
             Event::Close => {
                 let e = open.pop().unwrap();
+                ignorable.retain(|n| n.0 < open.len());
                 open.last_mut().unwrap().children.push(e);
             }
         })?;

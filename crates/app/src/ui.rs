@@ -55,6 +55,8 @@ mod csv_band;
 mod object_clip;
 mod shape_clip;
 mod sheet_group;
+mod sheet_tabs;
+mod filling;
 mod slicers;
 mod controls;
 mod console;
@@ -608,6 +610,8 @@ enum Drag {
     Time { object: usize, from: usize, extend: bool },
     /// Something over the picture of a dialog.
     Board,
+    /// The tab of a sheet.
+    SheetTab(usize),
     /// The thumb of a bar over the cells, held this far from its beginning.
     Control { k: usize, grab: f32 },
 }
@@ -1143,6 +1147,7 @@ impl App {
         crate::pdf_open::forget(&p.path);
         crate::kept::forget(&p.path);
         self.forget_copy(p.id);
+        self.spell.auto.forget_tab(p.id);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
         }
@@ -1782,6 +1787,7 @@ impl App {
                 }
             }
         }
+        self.paint_sheet_gap(o, y, t);
         if x + 28. < right {
             self.button(o, "+", x + 2., y + 1., FOOTER_HEIGHT - 2., Action::NewSheet, t);
         }
@@ -2392,6 +2398,7 @@ impl App {
                 return (true, if rows { Cursor::RowResize } else { Cursor::ColResize });
             }
             Drag::Break => return self.break_drag(x, y),
+            Drag::SheetTab(_) => return (true, Cursor::Arrow),
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
@@ -2539,6 +2546,9 @@ impl App {
         }
         if let Some(Action::Sheet(i)) = a {
             if self.press_tab(i, m) {
+                if m.ctrl {
+                    self.hold_sheet_tab(i, x, y);
+                }
                 return None;
             }
         }
@@ -2578,7 +2588,11 @@ impl App {
                     return None;
                 }
             }
-            return self.menu_choice(from, a);
+            let c = self.menu_choice(from, a);
+            if let Action::Sheet(i) = a {
+                self.hold_sheet_tab(i, x, y);
+            }
+            return c;
         }
         let x = self.sheet_x(x, y);
         self.pressed.0 = x;
@@ -2627,6 +2641,9 @@ impl App {
                 self.dnd = Drag::Text;
                 return None;
             }
+            if !m.shift {
+                self.leave_form();
+            }
             match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                 Some(View::Sheet(v)) => v.press(x, y, m.shift),
                 Some(View::Word(v)) if m.alt && !m.shift && v.slides.is_none() => v.press_block(x, y),
@@ -2666,6 +2683,11 @@ impl App {
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
             Drag::Split { rows } => self.release_split(rows, x, y),
             Drag::Break => self.release_break(x, y),
+            // The brush is for cells.
+            Drag::SheetTab(i) => {
+                self.release_sheet_tab(i, x, y);
+                return None;
+            }
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::Control { .. } => self.control_release(),
             Drag::Board => self.board_release(),

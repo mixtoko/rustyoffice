@@ -58,6 +58,8 @@ mod cells;
 pub(super) mod action;
 mod comments;
 pub(super) mod place_shape;
+#[cfg(test)]
+mod many_tests;
 mod curve_edit;
 mod drag_cache;
 mod group_edit;
@@ -450,14 +452,14 @@ impl SlidesView {
         self.finished.insert(show, p);
     }
     /// The pages for the PDF and for printing: those of the slides in `shown`. Those of a drawing
-    /// carry the layers that are printed, not those that are seen.
-    pub fn every(&mut self, f: &mut Fonts) -> Vec<Page> {
+    /// carry the layers that are printed, not those that are seen. `paper`: they go to a printer.
+    pub fn every(&mut self, paper: bool, f: &mut Fonts) -> Vec<Page> {
         let shown = self.shown();
-        self.pages_of(&shown, f)
+        self.pages_of(&shown, paper, f)
     }
-    pub(super) fn pages_of(&mut self, slides: &[usize], f: &mut Fonts) -> Vec<Page> {
+    pub(super) fn pages_of(&mut self, slides: &[usize], paper: bool, f: &mut Fonts) -> Vec<Page> {
         let drawing = self.is_drawing();
-        slides.iter().copied().filter_map(|i| self.editor.as_mut().filter(|_| drawing).and_then(|e| e.printed(i, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
+        slides.iter().copied().filter_map(|i| self.editor.as_mut().filter(|_| drawing || paper).and_then(|e| e.printed(i, paper, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
     }
     /// The slides that are printed: hidden ones are left out, as LibreOffice does, unless all
     /// of them are hidden.
@@ -506,6 +508,8 @@ impl SlidesView {
     }
     /// Lays out a single shape again after typing in it.
     fn relayout(&mut self, id: u32, f: &mut Fonts) {
+        #[cfg(test)]
+        many_tests::ALONE.set(many_tests::ALONE.get() + 1);
         let (Some(e), Some(h)) = (&mut self.editor, &mut self.sheet) else { return };
         let show = e.version(h.i);
         let Some(k) = h.shapes.iter().position(|x| x.id == id) else { return };
@@ -530,6 +534,35 @@ impl SlidesView {
         if self.editor.as_ref().is_some_and(|e| e.flat().is_none()) {
             self.store_done(show, p);
         }
+    }
+    /// Lays out again some shapes whose text changed, and makes them fit. If they are many, the whole
+    /// slide once: each one by itself goes over all of it.
+    fn relayout_all(&mut self, ids: &[u32], f: &mut Fonts) {
+        const FEW: usize = 8;
+        if ids.len() <= FEW {
+            for id in ids {
+                self.relayout(*id, f);
+                self.refit(*id, f);
+            }
+            return;
+        }
+        self.sheet = None;
+        self.ensure(f);
+        let set = |t: &presentation::TextView, h: f32| match t.frame.fit {
+            presentation::Fit::None => true,
+            presentation::Fit::Grow => (t.height + (h - t.bbox[3]).max(0.) - h).abs() < 0.5,
+            presentation::Fit::Shrink => false,
+        };
+        let i = self.current;
+        for id in ids {
+            if self.shape(*id).and_then(|s| Some(set(s.text.as_ref()?, s.bbox[3]))).unwrap_or(true) {
+                continue;
+            }
+            if let Some(e) = &mut self.editor {
+                let _ = e.refit(i, *id, f);
+            }
+        }
+        self.ensure(f);
     }
     /// After its text changed: the shape as tall as it, or its letters smaller, if it is set so.
     fn refit(&mut self, id: u32, f: &mut Fonts) {
@@ -860,7 +893,7 @@ impl App {
             let tables: Vec<_> = ids.iter().map(|id| v.table_bodies(*id)).collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut changed = vec![];
-            e.group(|e| {
+            e.at_once(|e| {
                 for (id, table) in ids.iter().zip(&tables) {
                     // In a table, all of the cells chosen.
                     if let Some(bodies) = table {
@@ -887,13 +920,12 @@ impl App {
                 }
                 Ok(())
             })?;
-            for (id, c) in changed {
-                if let Some(t) = v.text.as_mut().filter(|t| t.shape == id && c != 0) {
-                    t.body = c;
+            for (id, c) in &changed {
+                if let Some(t) = v.text.as_mut().filter(|t| t.shape == *id && *c != 0) {
+                    t.body = *c;
                 }
-                v.relayout(id, f);
-                v.refit(id, f);
             }
+            v.relayout_all(&changed.iter().map(|x| x.0).collect::<Vec<_>>(), f);
             Ok(())
         });
     }
@@ -923,7 +955,7 @@ impl App {
             }
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut changed = vec![];
-            e.group(|e| {
+            e.at_once(|e| {
                 for (id, body, a, b, act) in &data {
                     let mut c = *body;
                     for f in x(act) {
@@ -933,15 +965,14 @@ impl App {
                 }
                 Ok(())
             })?;
-            for (k, (id, body, c)) in changed.iter().enumerate() {
+            for (id, body, c) in &changed {
                 if let Some(t) = v.text.as_mut().filter(|t| t.shape == *id && t.body == *body) {
                     t.body = *c;
                 }
-                if changed.get(k + 1).is_none_or(|n| n.0 != *id) {
-                    v.relayout(*id, f);
-                    v.refit(*id, f);
-                }
             }
+            let mut ids: Vec<u32> = changed.iter().map(|x| x.0).collect();
+            ids.dedup();
+            v.relayout_all(&ids, f);
             Ok(())
         });
     }
@@ -1428,11 +1459,10 @@ impl App {
                         v.sel = vec![id];
                     }
                     let group = v.shape(id).is_some_and(|f| f.group);
-                    let cell = v.cell_at(id, sx, sy).map(|c| (c.row, c.col));
-                    v.extra.menu_cell = cell;
+                    let cell = v.menu_on_cell(id, sx, sy);
                     let multiline = v.sel.len() > 1;
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
-                    if cell.is_some() {
+                    if cell {
                         o.extend(self.table_options());
                         o.extend(self.cell_menu());
                         o.push(rule());
@@ -1507,3 +1537,6 @@ mod master_tests;
 #[cfg(test)]
 #[path = "impress/first_gesture_tests.rs"]
 mod first_gesture_tests;
+#[cfg(test)]
+#[path = "impress/find_tests.rs"]
+mod find_tests;

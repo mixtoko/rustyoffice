@@ -47,12 +47,24 @@ pub struct Statistics {
 /// Words and characters of a text. The whole document goes through it when editing starts: in one
 /// pass, and nearly always byte by byte.
 pub fn tally(t: &str) -> Count {
+    const SPACE: u8 = 1;
+    const CONTROL: u8 = 2;
+    const LETTER: u8 = 4;
+    const ASCII: [u8; 128] = {
+        let (mut v, mut i) = ([0; 128], 0);
+        while i < 128 {
+            let c = i as u8;
+            v[i] = if c == b' ' { SPACE } else if c.is_ascii_control() { CONTROL } else if c.is_ascii_alphanumeric() { LETTER } else { 0 };
+            i += 1;
+        }
+        v
+    };
     let mut n = Count::default();
     let (b, mut i, mut word) = (t.as_bytes(), 0, false);
     while let Some(&x) = b.get(i) {
-        let (space, control, letter) = if x < 0x80 {
+        let (space, control, letter) = if let Some(k) = ASCII.get(x as usize) {
             i += 1;
-            (x == b' ', x < b' ' || x == 0x7f, x.is_ascii_alphanumeric())
+            (k & SPACE != 0, k & CONTROL != 0, k & LETTER != 0)
         } else {
             let Some(c) = t.get(i..).and_then(|t| t.chars().next()) else { break };
             i += c.len_utf8();
@@ -83,7 +95,13 @@ fn live_text(p: &Paragraph, from: u32, until: u32) -> String {
     s
 }
 fn count_paragraph(p: &Paragraph) -> Count {
-    tally(&live_text(p, 0, u32::MAX))
+    let t = live_text(p, 0, u32::MAX);
+    let mut n = tally(&t);
+    // The word that begins in a drop cap is counted in the paragraph it belongs to.
+    if p.prop.drop_cap.is_some() && t.chars().last().is_some_and(char::is_alphanumeric) {
+        n.words = n.words.saturating_sub(1);
+    }
+    n
 }
 
 /// Count of the document body: per paragraph, so only the one that changes is redone.
@@ -257,6 +275,17 @@ impl WordView {
                         let mut n = 0;
                         while let Some(q) = p {
                             if let Some(para) = e.ed.paragraph(q) {
+                                // Whole, it was counted for the total. A drop cap is not counted the same there.
+                                let whole = q != s.0.p && q != s.1.p && para.prop.drop_cap.is_none();
+                                if let Some(known) = self.count.by.get(&q).filter(|_| whole) {
+                                    c += *known;
+                                    p = e.ed.neighbor(q, 1);
+                                    n += 1;
+                                    if n > 200_000 {
+                                        break;
+                                    }
+                                    continue;
+                                }
                                 let (d, h) = (if q == s.0.p { s.0.i } else { 0 }, if q == s.1.p { s.1.i } else { u32::MAX });
                                 c += tally(&live_text(para, d, h));
                             }
@@ -489,6 +518,17 @@ mod tests {
             assert_eq!(tally(&t), plain(&t), "{t:?}");
         }
         assert_eq!(thousands(1234567), "1.234.567");
+    }
+    #[test]
+    fn a_word_that_begins_in_a_drop_cap_is_one() {
+        let mut e = document::edit::Editor::blank();
+        let s = (e.start(), e.start());
+        let s = e.write(s, "Había una vez", &[]).unwrap();
+        let words = |e: &document::edit::Editor| WordCounts::default().total(&e.doc);
+        let before = words(&e);
+        assert_eq!(before, Count { words: 3, letters: 13 });
+        e.set_drop_cap(s, Some(document::edit::DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+        assert_eq!(words(&e), before);
     }
     #[test]
     fn thousands_in_english() {

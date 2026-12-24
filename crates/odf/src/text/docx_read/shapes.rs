@@ -180,6 +180,6 @@ impl L<'_, '_> {
             a.y += if a.v_align.is_none() { top } else { 0. };
             a.margin = [a.margin[0] + top, a.margin[1] + bottom, a.margin[2] + left, a.margin[3] + right];
         }
-        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor, room })))
+        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor, room, kept: Default::default() })))
     }
 }

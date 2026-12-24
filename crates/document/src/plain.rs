@@ -823,6 +823,8 @@ impl Reader<'_> {
 /// The document in the format of the file it came from (`before`), with its encoding and line
 /// breaks, and what is lost.
 pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str) -> (Vec<u8>, Vec<String>) {
+    let joined = crate::typography::without_drop_caps(d);
+    let d = joined.as_ref().unwrap_or(d);
     let mut r = Reader { f, lost: Lost::default(), d, room: Default::default(), maps: 0, after: vec![], depth: 0 };
     let before = before.filter(|b| b.len() <= MAX);
     let (enc, old) = match before {

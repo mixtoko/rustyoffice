@@ -348,7 +348,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
             let mut largest = 0f64;
             for (p, n) in &v {
                 let h = &l.sheets[p.0];
-                let x = Ctx::new(l, h, (p.1, p.2), (p.1, p.2));
+                let x = Ctx::new(l, h, (p.1, p.2), n.base);
                 let Some(new) = n.e.as_ref().and_then(|e| x.compute(e)) else {
                     good = false;
                     break;

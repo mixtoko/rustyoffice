@@ -347,3 +347,35 @@ fn a_label_before_a_list() {
         assert!(text(&e).starts_with(&format!("{before}b{}", e.pick_hints[0])), "{}", text(&e));
     }
 }
+
+/// A number, a date or capitals, as the old field asks for, when leaving it.
+#[test]
+fn an_old_field_gives_its_format_to_what_was_written() {
+    let format = |kind: &str, picture: &str, typed: &str| {
+        let ff = format!("<w:textInput><w:type w:val=\"{kind}\"/><w:format w:val=\"{picture}\"/></w:textInput>");
+        let mut e = editor(&format!("<w:p>{}</w:p>", legacy(&ff, "FORMTEXT", typed)), Some("forms"));
+        let s = (e.start(), at(&e, typed.len() as u32));
+        let (f, t) = e.form_with_format(s)?;
+        assert_eq!(e.form_with_format((s.1, s.1)), Some((f.clone(), t.clone())));
+        e.set_form(&f, FormValue::Text(t)).unwrap();
+        assert!(e.form_with_format((e.start(), e.start())).is_none(), "once");
+        Some(text(&e))
+    };
+    let of = |s: &str| Some(s.to_string());
+    ooxml::regional::with_regional(ooxml::regional::Regional::EsEs, || {
+        assert_eq!(format("number", "#,##0.00", "1234,5"), of("1.234,50"));
+        assert_eq!(format("number", "#.##0,00 €", "1234,5"), of("1.234,50 €"));
+        assert_eq!(format("number", "0%", "21"), of("21%"));
+        assert_eq!(format("number", "0.00", "nada"), None);
+        assert_eq!(format("number", "", "5"), None);
+        assert_eq!(format("date", "dd/MM/yyyy", "1/2/2026"), of("01/02/2026"));
+        assert_eq!(format("date", "dd/MM/yyyy", "mañana"), None);
+        assert_eq!(format("regular", "UPPERCASE", "ana"), of("ANA"));
+        assert_eq!(format("regular", "Title case", "ana maría"), of("Ana María"));
+    });
+    ooxml::regional::with_regional(ooxml::regional::Regional::EnUs, || assert_eq!(format("number", "#,##0.00", "1234.5"), of("1,234.50")));
+    // Only when it is being filled in.
+    let ff = "<w:textInput><w:type w:val=\"number\"/><w:format w:val=\"0.00\"/></w:textInput>";
+    let e = editor(&format!("<w:p>{}</w:p>", legacy(ff, "FORMTEXT", "5")), None);
+    assert!(e.form_with_format((e.start(), e.start())).is_none());
+}

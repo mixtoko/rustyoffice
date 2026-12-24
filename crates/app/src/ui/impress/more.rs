@@ -271,11 +271,16 @@ impl App {
                     let (i, groups) = (v.current, v.sel.clone());
                     let mut loose = vec![];
                     // Every selected group, as one step to undo.
-                    v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                    v.editor.as_mut().ok_or("no se puede editar")?.at_once(|e| {
                         for id in &groups {
+                            // What is not a group stays as it is, beside those that are.
+                            if groups.len() > 1 && !e.is_group(i, *id) {
+                                loose.push(*id);
+                                continue;
+                            }
                             loose.extend(e.ungroup(i, *id)?);
                         }
-                        Ok(())
+                        if groups.len() > 1 && loose == groups { Err("no es un grupo".into()) } else { Ok(()) }
                     })?;
                     v.sel = loose;
                     Ok(())
@@ -419,10 +424,23 @@ impl App {
             4 => (false, c, Table::Behind),
             _ => (false, c, Table::Remove),
         };
-        self.with_slides(|v, _| {
+        self.with_slides(|v, f| {
+            let writing = v.text.clone().zip(cell);
             v.leave_text();
             v.sel = vec![id];
-            v.editor.as_mut().ok_or("no se puede editar")?.table_lines(v.current, id, rows, n, action)
+            v.editor.as_mut().ok_or("no se puede editar")?.table_lines(v.current, id, rows, n, action)?;
+            // It goes on in the same cell, or what is typed next would go to the first one.
+            v.ensure(f);
+            if let Some((t, (row, col))) = writing {
+                let cells = v.shape(id).map_or(&[][..], |s| &s.cells);
+                let same = cells.iter().find(|c| c.text.body == t.body).map(|c| (c.text.body, t.cur));
+                // Its row or column went away: in the one that took its place.
+                let near = || cells.iter().min_by_key(|c| c.row.abs_diff(row) + c.col.abs_diff(col)).map(|c| (c.text.body, BodyPos::default()));
+                if let Some((body, at)) = same.or_else(near) {
+                    v.write_cell(id, body, at);
+                }
+            }
+            Ok(())
         });
     }
     /// Options for a table, in its right-click menu.
@@ -484,7 +502,12 @@ impl App {
     }
     fn match_slides(&mut self, master: Option<search::Pattern>) -> Vec<Match> {
         let Some(p) = master else { return vec![] };
-        let Some(found) = self.slides().and_then(|v| v.editor.as_mut()).map(|e| e.find_pattern(&p)) else { return vec![] };
+        let Some(v) = self.slides() else { return vec![] };
+        v.sync_notes();
+        let drawing = v.is_drawing();
+        let Some(mut found) = v.editor.as_mut().map(|e| e.find_pattern(&p)) else { return vec![] };
+        // The pages of a drawing have none to see.
+        found.retain(|m| m.body != Match::NOTES || !drawing);
         self.slides_with_format(found, &p)
     }
     /// After a change: the results again, without moving.
@@ -516,8 +539,28 @@ impl App {
             v.extra.mode = Mode::Normal;
         }
         v.extra.picked.clear();
-        if let Err(e) = v.go_to(h.slide) {
+        let notes = h.body == Match::NOTES;
+        let ready = v.leave_notes().and_then(|_| v.go_to(h.slide)).and_then(|_| match &mut v.editor {
+            Some(e) if notes => {
+                e.leave_groups();
+                Ok(())
+            }
+            Some(e) => e.reach(h.slide, h.shape),
+            None => Ok(()),
+        });
+        if let Err(e) = ready {
             self.notify(e);
+            return;
+        }
+        if notes {
+            v.leave_text();
+            v.sel.clear();
+            v.without_notes = false;
+            let mut c = TextField::new(&v.notes_of(h.slide));
+            let line: usize = c.text.split('\n').take(h.from.p).map(|l| l.len() + 1).sum();
+            c.set(line + h.from.i, false);
+            c.set(line + h.until.i, true);
+            v.notes_field = Some(c);
             return;
         }
         v.ensure(fonts);
@@ -537,6 +580,7 @@ impl App {
         let Some(master) = self.master_of(&s) else { return };
         let Some(n) = self.with_slides(|v, _| {
             v.leave_text();
+            v.leave_notes()?;
             v.editor.as_mut().ok_or("no se puede editar")?.replace_look(&h, &master, by, look)
         }) else {
             return;

@@ -199,3 +199,46 @@ fn reserved_chars_and_garbage() {
     assert!(p.fields.is_empty());
     assert_eq!(read(p.generate(&data(), &[0], &mut continues).unwrap()).1, 1);
 }
+
+#[test]
+fn number_and_date_pictures() {
+    let v = |instr: &str, x: &str| parse_field(instr).unwrap().value(x);
+    ooxml::regional::with_regional(ooxml::regional::Regional::EsEs, || {
+        assert_eq!(v("MERGEFIELD Importe \\# \"#.##0,00 €\"", "1250,5"), "1.250,50 €");
+        assert_eq!(v("MERGEFIELD Importe \\# #,##0.00 \\* MERGEFORMAT", "1.250"), "1.250,00");
+        assert_eq!(v("MERGEFIELD Importe \\# 0,00 \\b \"son \"", "pendiente"), "son pendiente");
+        assert_eq!(v("MERGEFIELD Vence \\@ \"d 'de' MMMM 'de' yyyy\"", "15/01/2027"), "15 de enero de 2027");
+        assert_eq!(v("MERGEFIELD Vence \\@ \"dd/MM/yyyy\"", "2027-01-15"), "15/01/2027");
+        for x in ["32/01/2027", "1/2/3/4", "99999999999999999999/1/2027", "mañana", ""] {
+            assert_eq!(v("MERGEFIELD Vence \\@ \"d MMMM\"", x), x);
+        }
+    });
+    ooxml::regional::with_regional(ooxml::regional::Regional::EnUs, || {
+        assert_eq!(v("MERGEFIELD Due \\@ \"d MMMM yyyy\"", "1/15/2027"), "15 January 2027");
+        assert_eq!(v("MERGEFIELD Total \\# \"$#,##0.00\"", "1,250"), "$1,250.00");
+    });
+}
+
+/// A copy whose last line is a field without data is still a copy, on its own page.
+#[test]
+fn an_empty_field_at_the_end_keeps_the_copies_apart() {
+    let f = |n: &str| format!("<w:p><w:fldSimple w:instr=\" MERGEFIELD {n} \"><w:r><w:t>x</w:t></w:r></w:fldSimple></w:p>");
+    let t = Template::from_docx(docx(&(f("Nombre") + &f("&quot;Dirección 2&quot;")))).unwrap();
+    let (v, n) = read(t.generate(&data(), &[0, 1, 2], &mut continues).unwrap());
+    assert_eq!((v, n), (["Ana", "", "Luis", "Piso 3", "Eva <&>"].map(String::from).to_vec(), 3));
+}
+
+#[test]
+fn a_line_with_only_empty_fields_goes_from_the_preview() {
+    let line = |id, s: &str| Paragraph { id, chunks: vec![Run { prop: Default::default(), content: RunContent::Text(s.into()) }], ..Default::default() };
+    let c: std::collections::HashMap<_, _> = [(7, vec![(0, 5, String::new()), (6, 11, String::new())])].into_iter().collect();
+    assert!(comes_out_empty(&line(7, "«Aa» «Bb»"), &[(7, vec![(0, 6, String::new()), (7, 13, String::new())])].into_iter().collect()));
+    assert!(!comes_out_empty(&line(7, "xxxxx,yyyyy"), &c) && !comes_out_empty(&line(8, "xxxxx yyyyy"), &c) && !comes_out_empty(&line(7, "xxxxx yyyyy\t"), &c));
+    let cell = |v: Vec<Paragraph>| Cell { columns: 1, union: UnionV::No, blocks: v.into_iter().map(Block::Paragraph).collect(), background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
+    let cells = vec![cell(vec![line(7, "xxxxx yyyyy"), line(8, "fin")]), cell(vec![line(8, "a"), line(7, "xxxxx yyyyy")])];
+    let mut b = vec![Block::Table(Table { grid: vec![], rows: vec![Row { cells, ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] })];
+    replace_blocks(&mut b, &c);
+    let mut v = vec![];
+    paragraphs(&b, &mut |p| v.push(p.logical()));
+    assert_eq!(v, ["fin", "a", " "]);
+}

@@ -560,6 +560,8 @@ fn page(title: &str, lang: &str, body: &str, kind: &str) -> String {
 
 /// The document as an EPUB 3 book.
 pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
+    let joined = crate::typography::without_drop_caps(d);
+    let d = joined.as_ref().unwrap_or(d);
     let title = [op.title.trim(), d.field_data.title.trim()].into_iter().find(|t| !t.is_empty()).unwrap_or("Documento").to_string();
     let author = [op.author.trim(), d.field_data.author.trim()].into_iter().find(|t| !t.is_empty()).unwrap_or("").to_string();
     let lang = lang::main_language(d).unwrap_or_else(|| if op.lang.trim().is_empty() { "es-ES".into() } else { op.lang.trim().to_string() });

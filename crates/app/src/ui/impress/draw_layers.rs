@@ -51,6 +51,15 @@ impl App {
             let _ = self.load_slides();
         }
     }
+    /// The same before printing: also in the presentations of LibreOffice, whose shapes may be only for
+    /// the printer or only for the screen.
+    pub(in crate::ui) fn load_to_print(&mut self, paper: bool) {
+        self.load_drawing();
+        let odf = |p: &std::path::Path| p.extension().is_some_and(|e| ["odp", "otp", "fodp"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if paper && self.in_slides() && self.tabs.get(self.current).is_some_and(|p| odf(&p.path)) {
+            let _ = self.load_slides();
+        }
+    }
 }
 
 impl LayersDialog {

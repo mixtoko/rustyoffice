@@ -83,12 +83,45 @@ fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<Shared
     })
 }
 
+/// Styles are one or two figures.
+fn small(b: &[u8]) -> Option<u16> {
+    match b {
+        [a @ b'0'..=b'9'] => Some((a - b'0') as u16),
+        [a @ b'0'..=b'9', c @ b'0'..=b'9'] => Some((a - b'0') as u16 * 10 + (c - b'0') as u16),
+        _ => number(b),
+    }
+}
 fn num(b: &[u8]) -> Option<f64> {
     let b = b.trim_ascii();
-    if !b.is_empty() && b.len() <= 15 && b.iter().all(|c| c.is_ascii_digit()) {
-        return Some(b.iter().fold(0u64, |a, c| a * 10 + (c - b'0') as u64) as f64);
+    usual_num(b).or_else(|| std::str::from_utf8(b).ok()?.parse::<f64>().ok().filter(|x| x.is_finite()))
+}
+/// Up to fifteen figures, with a point and a sign or without them: the figures and the power of ten
+/// are exact, so what comes out of dividing them is the nearest number, as with the general way.
+fn usual_num(b: &[u8]) -> Option<f64> {
+    const POWERS: [f64; 16] = [1., 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
+    let (minus, b) = match b {
+        [b'-', rest @ ..] => (true, rest),
+        _ => (false, b),
+    };
+    if b.is_empty() || b.len() > 16 {
+        return None;
     }
-    std::str::from_utf8(b).ok()?.parse::<f64>().ok().filter(|x| x.is_finite())
+    let (mut n, mut figures, mut point) = (0u64, 0, None);
+    for c in b {
+        match c {
+            b'0'..=b'9' => {
+                n = n * 10 + (c - b'0') as u64;
+                figures += 1;
+            }
+            b'.' if point.is_none() => point = Some(figures),
+            _ => return None,
+        }
+    }
+    if figures == 0 || figures > 15 {
+        return None;
+    }
+    let x = n as f64 / POWERS[figures - point.unwrap_or(figures)];
+    Some(if minus { -x } else { x })
 }
 
 fn iso_date(t: &str, f1904: bool) -> Option<f64> {
@@ -278,11 +311,8 @@ impl ReadState<'_> {
                         match l.next()? {
                             Ev::Open if l.name() == b"c" => {
                                 let [r, s, t_attr, cm] = l.attrs([b"r", b"s", b"t", b"cm"]);
-                                let c = r
-                                    .and_then(|r| std::str::from_utf8(r).ok())
-                                    .and_then(cell_ref)
-                                    .map_or(col, |r| r.1);
-                                let style = s.and_then(number::<u16>).unwrap_or(0);
+                                let c = r.and_then(crate::cell_ref_of).map_or(col, |r| r.1);
+                                let style = s.and_then(small).unwrap_or(0);
                                 let mut t = [0u8; 9];
                                 let tb = t_attr.unwrap_or(b"n");
                                 let nt = tb.len().min(9);
@@ -300,7 +330,7 @@ impl ReadState<'_> {
                                                 has_v = true;
                                                 loop {
                                                     match l.next()? {
-                                                        Ev::Text => value.extend_from_slice(l.text().as_bytes()),
+                                                        Ev::Text => l.text_into(&mut value),
                                                         Ev::Close => break,
                                                         Ev::Open => {
                                                             l.text_until_end()?;
@@ -363,7 +393,8 @@ impl ReadState<'_> {
                                     *in_order = false;
                                 }
                                 col = c + 1;
-                                let es = std::str::from_utf8(&value).unwrap_or("").trim();
+                                // Numbers have no use for it.
+                                let es = || std::str::from_utf8(&value).unwrap_or("").trim();
                                 let txt_kind = &t[..nt];
                                 let put = |h: &mut Sheet, s: &str| -> Result<(Kind, u64), Error> {
                                     let a = h.texts.len();
@@ -391,7 +422,7 @@ impl ReadState<'_> {
                                     }
                                 } else {
                                     match txt_kind {
-                                        b"s" => match es.parse::<usize>() {
+                                        b"s" => match es().parse::<usize>() {
                                             Ok(i) if i < self.texts.file as usize => (Kind::SharedStr, i as u64),
                                             _ => (Kind::Blank, 0),
                                         },
@@ -400,18 +431,18 @@ impl ReadState<'_> {
                                             ooxml::unescape(&mut x);
                                             put(h, &x)?
                                         }
-                                        b"b" => (Kind::Bool, (es == "1" || es == "true") as u64),
+                                        b"b" => (Kind::Bool, matches!(es(), "1" | "true") as u64),
                                         b"e" => (
                                             Kind::Error,
-                                            ERRORS.iter().position(|x| x.0 == es).unwrap_or(99) as u64,
+                                            ERRORS.iter().position(|x| x.0 == es()).unwrap_or(99) as u64,
                                         ),
-                                        b"d" => match iso_date(es, self.f1904) {
+                                        b"d" => match iso_date(es(), self.f1904) {
                                             Some(x) => (Kind::Num, x.to_bits()),
-                                            None => put(h, es)?,
+                                            None => put(h, es())?,
                                         },
                                         _ => match num(&value) {
                                             Some(x) => (Kind::Num, x.to_bits()),
-                                            None => put(h, es)?,
+                                            None => put(h, es())?,
                                         },
                                     }
                                 };
@@ -1147,10 +1178,10 @@ impl Workbook {
             }));
             parts.push(r.target.clone());
         }
-        let names = n.child("definedNames").map(|d| d.all_items("definedName").filter_map(|d| {
+        let names: Option<Vec<Name>> = n.child("definedNames").map(|d| d.all_items("definedName").filter_map(|d| {
             Some(Name { name: d.attr("name")?.into(), sheet: d.num("localSheetId"), formula: crate::arrays::known_names(d.text.trim().into()) })
         }).collect());
-        l.names = Arc::new(names.unwrap_or_default());
+        l.names = Arc::new(names.unwrap_or_default().into());
         if let Some(p) = n.child("workbookProtection") {
             l.structure = matches!(p.attr("lockStructure"), Some("1" | "true"));
             l.workbook_keys = crate::protection::read_keys(&|k: &str| p.attr(k).map(String::from), true);
@@ -1409,6 +1440,30 @@ pub(crate) mod tests {
         for (word, gone) in [("1", true), ("true", true), ("0", false), ("false", false)] {
             let l = workbook(&format!("<cols><col min='4' max='4' width='9.14' hidden='{word}'/></cols><sheetData><row r='1'><c r='D1'><v>7</v></c></row></sheetData>"), &[], "");
             assert_eq!(l.sheets[0].width.size(3) == 0., gone, "{word}");
+        }
+    }
+    #[test]
+    fn numbers_as_the_library_reads_them() {
+        let mut q = 77u64;
+        let mut next = |n: u64| {
+            q = q.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (q >> 20) % n
+        };
+        let mut v: Vec<String> = ["0", "-0", "-0.0", ".5", "5.", ".", "-", "", "1.2.3", "+1", "1e5", "1E-3", " 7 ", "0.1", "007", "999999999999999", "9999999999999999", "0.00000000000001", "inf", "NaN", "1-2"].map(String::from).to_vec();
+        for _ in 0..100_000 {
+            let (sign, figures) = (["", "-"][next(2) as usize], next(17) as usize + 1);
+            let mut s: String = (0..figures).map(|_| (b'0' + next(10) as u8) as char).collect();
+            if next(4) > 0 {
+                s.insert(next(figures as u64 + 1) as usize, '.');
+            }
+            v.push(format!("{sign}{s}"));
+        }
+        for s in v {
+            let before = s.trim().parse::<f64>().ok().filter(|x| x.is_finite());
+            assert_eq!(num(s.as_bytes()).map(f64::to_bits), before.map(f64::to_bits), "{s}");
+        }
+        for s in ["0", "7", "12", "65535", "65536", "+3", " 4 ", "", "x", "1x"] {
+            assert_eq!(small(s.as_bytes()), number::<u16>(s.as_bytes()), "{s}");
         }
     }
     #[test]

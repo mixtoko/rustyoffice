@@ -7,6 +7,8 @@ use crate::*;
 use ooxml::tree::{escape, insert, Tree, Elem, Child};
 use ooxml::Package;
 use ooxml::condition::{self, Condition};
+use crate::fields::{days, format_date};
+use crate::table_formula::{format_number, parse_number_in};
 use ooxml::word_fields::words;
 pub use ooxml::word_fields::merge_instruction as instruction;
 use std::collections::HashMap;
@@ -111,6 +113,10 @@ pub struct Field {
     pub after: String,
     /// `\* Upper`, `Lower`, `FirstCap` or `Caps`.
     pub shift: Case,
+    /// How a number is written (`\\#`).
+    pub picture: Option<String>,
+    /// How a date is written (`\\@`).
+    pub date: Option<String>,
     /// It is `NEXT` and shows nothing: what follows belongs to the next record.
     pub next: bool,
     /// It is an `IF` with merge fields inside, and gives one of its two texts.
@@ -162,7 +168,8 @@ pub fn parse_field(instr: &str) -> Option<Field> {
                     _ => c.shift,
                 }
             }
-            "\\@" | "\\#" => {}
+            "\\#" => c.picture = Some(next).filter(|p| p.contains(['0', '#']) && p.len() <= 60),
+            "\\@" => c.date = Some(next).filter(|p| !p.is_empty() && p.len() <= 60),
             _ => {
                 i += 1;
                 continue;
@@ -172,17 +179,27 @@ pub fn parse_field(instr: &str) -> Option<Field> {
     }
     Some(c)
 }
-/// What a field without data shows.
-pub fn label(name: &str) -> String {
-    format!("«{name}»")
+/// The seconds from 1970 of a date as a sheet shows it: `2027-01-15`, or with the day and the
+/// month in the order of the interface.
+pub(crate) fn date_in(v: &str) -> Option<i64> {
+    let mut p = v.trim().split(['/', '-', '.']).map(|x| if x.bytes().all(|c| c.is_ascii_digit()) { x.parse::<i64>().ok().map(|n| (n, x.len())) } else { None });
+    let (a, b, c) = (p.next()??, p.next()??, p.next()??);
+    if p.next().is_some() {
+        return None;
+    }
+    let (y, m, d) = match (a.1, c.1) {
+        (4, 1..=2) => (a.0, b.0, c.0),
+        (1..=2, 4) if ooxml::regional::current().day_first => (c.0, b.0, a.0),
+        (1..=2, 4) => (c.0, a.0, b.0),
+        _ => return None,
+    };
+    let known = (1..=12).contains(&m) && (1..=31).contains(&d);
+    known.then(|| days(y, m, d)).flatten().map(|x| x * 86_400)
 }
-impl Field {
-    /// Text shown with the value of the cell.
-    pub fn value(&self, v: &str) -> String {
-        if v.is_empty() {
-            return String::new();
-        }
-        let v = match self.shift {
+impl Case {
+    /// A text with these letters.
+    pub(crate) fn of(self, v: &str) -> String {
+        match self {
             Case::Equals => v.to_string(),
             Case::Upper => v.to_uppercase(),
             Case::Lowercase => v.to_lowercase(),
@@ -203,8 +220,25 @@ impl Field {
                 }
                 o
             }
-        };
-        format!("{}{v}{}", self.before, self.after)
+        }
+    }
+}
+/// What a field without data shows.
+pub fn label(name: &str) -> String {
+    format!("«{name}»")
+}
+impl Field {
+    /// Text shown with the value of the cell.
+    pub fn value(&self, v: &str) -> String {
+        if v.is_empty() {
+            return String::new();
+        }
+        // The data come as the sheet shows them, in the language of the interface.
+        let decimal = ooxml::regional::current().decimal;
+        let number = self.picture.as_deref().and_then(|p| Some(format_number(parse_number_in(v, decimal)?, Some(p), decimal == ',')));
+        let date = self.date.as_deref().and_then(|p| Some(format_date(date_in(v)?, p, ooxml::regional::current().code)));
+        let v = number.or(date).unwrap_or_else(|| v.to_string());
+        format!("{}{}{}", self.before, self.shift.of(&v), self.after)
     }
     /// Value of record `row`; empty if the data does not have that field.
     pub fn value_in(&self, d: &Data, row: usize) -> String {
@@ -439,6 +473,19 @@ fn value(v: &mut Vec<Run>, prop: &Arc<PropC>, s: &str) {
         }
     }
 }
+/// Whether a paragraph has only fields and none gives anything with these changes: the merged
+/// document does not have it, so that an address has no empty lines.
+pub fn comes_out_empty(p: &Paragraph, changes: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) -> bool {
+    let Some(v) = c_of(changes, p.id).filter(|v| !v.is_empty() && v.iter().all(|x| x.2.is_empty())) else { return false };
+    let t = p.logical();
+    let mut end = 0;
+    let mut only = true;
+    for (a, b) in v.iter().map(|x| (x.0 as usize, x.1 as usize)).chain([(t.len(), t.len())]) {
+        only &= t.get(end..a.max(end)).is_some_and(|s| s.chars().all(|c| c.is_whitespace() && !c.is_control()));
+        end = end.max(b);
+    }
+    only
+}
 /// Replaces the fields in the paragraphs of some blocks, tables and text boxes included.
 /// `changes` is keyed by paragraph id, as in `substitute`.
 pub fn replace_blocks(b: &mut [Block], changes: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
@@ -464,7 +511,13 @@ pub fn replace_blocks(b: &mut [Block], changes: &std::collections::HashMap<u32, 
                     }
                 }
             }
-            Block::Table(t) => t.rows.iter_mut().flat_map(|f| &mut f.cells).for_each(|c| replace_blocks(&mut c.blocks, changes)),
+            Block::Table(t) => t.rows.iter_mut().flat_map(|f| &mut f.cells).for_each(|c| {
+                // As in the merged document, the last one stays.
+                let last = c.blocks.iter().rposition(|b| matches!(b, Block::Paragraph(_))).unwrap_or(0);
+                let mut i = 0..;
+                c.blocks.retain(|b| i.next() >= Some(last) || !matches!(b, Block::Paragraph(p) if comes_out_empty(p, changes)));
+                replace_blocks(&mut c.blocks, changes);
+            }),
         }
     }
 }
@@ -858,7 +911,9 @@ fn mark_cells(e: &mut Elem, fields: &[Field]) {
 fn block(e: &Elem, optional: bool) -> Block2 {
     let mut s = String::new();
     e.write(&mut s);
-    Block2 { pieces: pieces(&s), optional: optional && only_fields(e).is_some() }
+    // The one with the end of a section stays: without it two sections, or two copies, would be one.
+    let ends = e.child("pPr").is_some_and(|p| p.child("sectPr").is_some());
+    Block2 { pieces: pieces(&s), optional: optional && !ends && only_fields(e).is_some() }
 }
 
 impl Template {

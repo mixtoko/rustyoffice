@@ -8,11 +8,33 @@ use crate::text_edit;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Match {
     pub slide: usize,
-    /// Top-level shape (a table's frame for text in a cell).
+    /// The shape, in a group or not (a table's frame for text in a cell).
     pub shape: u32,
+    /// `Match::NOTES` for the speaker notes, by lines.
     pub body: u32,
     pub from: BodyPos,
     pub until: BodyPos,
+}
+
+impl Match {
+    /// Stands for the notes among the bodies: no element has it.
+    pub const NOTES: u32 = u32::MAX - 1;
+}
+
+/// The bodies of text of some shapes and of those in their groups, in order.
+fn bodies_of<'a>(e: &'a Elem, v: &mut Vec<(u32, &'a Elem)>) {
+    for f in e.elems() {
+        match f.local() {
+            "sp" | "cxnSp" => v.extend(f.child("txBody").map(|t| (f.id, t))),
+            "graphicFrame" => f.walk(&mut |e| {
+                if e.is("tc") {
+                    v.extend(e.child("txBody").map(|t| (f.id, t)));
+                }
+            }),
+            "grpSp" => bodies_of(f, v),
+            _ => {}
+        }
+    }
 }
 
 /// At most this many results, so a huge presentation stays responsive.
@@ -226,7 +248,8 @@ impl Editor {
         p.commands.extend(v.iter().flat_map(|x| x.track.iter().cloned()));
         Ok((p, v))
     }
-    /// Text matching `what` in every slide, in order: shapes and table cells.
+    /// Text matching `what` in every slide, in order: shapes, also those in groups, table cells
+    /// and speaker notes.
     pub fn find(&mut self, what: &str, shift: bool) -> Vec<Match> {
         match search::Pattern::new(what, search::Options { caps: shift, ..Default::default() }) {
             Ok(p) if !what.contains('\n') => self.find_pattern(&p),
@@ -241,26 +264,25 @@ impl Editor {
         }
         for d in 0..self.num() {
             let Ok(x) = self.xml(d) else { continue };
-            let Some(t) = tree_of(&x.0.root) else { continue };
-            for f in t.elems() {
-                let mut bodies = vec![];
-                if f.is("sp") {
-                    bodies.extend(f.child("txBody"));
-                } else if f.is("graphicFrame") {
-                    f.walk(&mut |e| {
-                        if e.is("tc") {
-                            bodies.extend(e.child("txBody"));
+            let mut bodies = vec![];
+            if let Some(t) = tree_of(&x.0.root) {
+                bodies_of(t, &mut bodies);
+            }
+            for (shape, tx) in bodies {
+                for (p, para) in tx.elems().filter(|e| e.is("p")).enumerate() {
+                    for (a, b) in pattern.find_matches_up_to(&text_edit::logical(para), MAX_MATCHES) {
+                        v.push(Match { slide: d, shape, body: tx.id, from: BodyPos { p, i: a }, until: BodyPos { p, i: b } });
+                        if v.len() >= MAX_MATCHES {
+                            return v;
                         }
-                    });
+                    }
                 }
-                for tx in bodies {
-                    for (p, para) in tx.elems().filter(|e| e.is("p")).enumerate() {
-                        for (a, b) in pattern.find_matches_up_to(&text_edit::logical(para), MAX_MATCHES) {
-                            v.push(Match { slide: d, shape: f.id, body: tx.id, from: BodyPos { p, i: a }, until: BodyPos { p, i: b } });
-                            if v.len() >= MAX_MATCHES {
-                                return v;
-                            }
-                        }
+            }
+            for (p, line) in self.notes_text(d).split('\n').enumerate() {
+                for (a, b) in pattern.find_matches_up_to(line, MAX_MATCHES) {
+                    v.push(Match { slide: d, shape: 0, body: Match::NOTES, from: BodyPos { p, i: a }, until: BodyPos { p, i: b } });
+                    if v.len() >= MAX_MATCHES {
+                        return v;
                     }
                 }
             }
@@ -280,8 +302,18 @@ impl Editor {
         let format = look_changes(look);
         let keep = by.is_empty() && !format.is_empty();
         let mut v: Vec<(&Match, String)> = vec![];
+        // The text of the last one: there may be thousands in the same.
+        let mut last: ((usize, u32), Vec<String>) = ((usize::MAX, 0), vec![]);
         for x in h {
-            let t = if keep { String::new() } else { pattern.substitute(&self.logical(x.slide, x.body, x.from.p), (x.from.i, x.until.i), by) };
+            let t = if keep {
+                String::new()
+            } else {
+                if last.0 != (x.slide, x.body) {
+                    let lines = if x.body == Match::NOTES { self.notes_text(x.slide).split('\n').map(String::from).collect() } else { self.lines_of(x.slide, x.body).unwrap_or_default() };
+                    last = ((x.slide, x.body), lines);
+                }
+                pattern.substitute(last.1.get(x.from.p).map_or("", |s| s), (x.from.i, x.until.i), by)
+            };
             v.push((x, t));
         }
         self.replace_each(v, keep, &format)
@@ -290,15 +322,23 @@ impl Editor {
         // From the last to the first, so earlier places stay where they were.
         v.light_sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
         self.fonts_at_the_end(|e| {
-            for (x, by) in &v {
-                let (mut body, mut until) = (x.body, x.until);
-                if !keep {
-                    (body, until) = e.write(x.slide, x.shape, x.body, x.from, x.until, by, &[])?;
-                }
-                if !format.is_empty() && x.from != until {
-                    e.format_values(x.slide, x.shape, body, x.from, until, format)?;
-                }
-                e.close_group();
+            for some in v.chunk_by(|a, b| a.0.slide == b.0.slide).filter_map(|c| c.split(|x| x.0.body != Match::NOTES).next()) {
+                e.replace_in_notes(some, keep, format)?;
+            }
+            // Those of a text all together: each time it is copied.
+            for some in v.chunk_by(|a, b| (a.0.slide, a.0.shape, a.0.body) == (b.0.slide, b.0.shape, b.0.body)) {
+                let Some((x, _)) = some.first().filter(|x| x.0.body != Match::NOTES) else { continue };
+                e.text(x.slide, x.shape, x.body, false, |a, t, p| {
+                    for (x, by) in some {
+                        let mut until = x.until;
+                        if !keep {
+                            until = if x.from != x.until { text_edit::replace(a, t, x.from, x.until, by, &[], p) } else { text_edit::write(a, t, x.from, by, &[], p) };
+                        }
+                        if x.from != until {
+                            format.iter().for_each(|f| text_edit::format_value(a, t, x.from, until, f, p));
+                        }
+                    }
+                })?;
             }
             Ok(v.len())
         })
@@ -459,6 +499,83 @@ mod tests {
         assert_eq!(e.find("gata", false).len(), 3);
         // "GATO" keeps its capital G.
         assert_eq!(e.find("Gata", true).len(), 2);
+    }
+
+    #[test]
+    fn finds_and_replaces_in_groups_and_notes() {
+        let mut e = Editor::blank();
+        let mut f = Fonts::default();
+        let ids: Vec<u32> = (0..3).map(|k| e.insert_shape(0, 0, [20. + 120. * k as f32, 300., 100., 60.]).unwrap()).collect();
+        for (k, t) in ["un gato", "gato y gato", "suelto gato"].iter().enumerate() {
+            e.write(0, ids[k], 0, BodyPos::default(), BodyPos::default(), t, &[]).unwrap();
+        }
+        let inner = e.group_shapes(0, &[(ids[0], [20., 300., 100., 60.]), (ids[1], [140., 300., 100., 60.])]).unwrap();
+        e.set_notes(0, "Hablar del gato.\nY del Gato otra vez, gato.").unwrap();
+        e.format_notes(0, 0..6, &TextFormat::Bold(true)).unwrap();
+        e.duplicate(0).unwrap();
+        let h = e.find("gato", false);
+        assert_eq!(h.len(), 14, "{h:?}");
+        assert_eq!(h.iter().filter(|m| m.body == Match::NOTES).map(|m| (m.slide, m.from.p, m.from.i)).collect::<Vec<_>>(), [(0, 0, 11), (0, 1, 6), (0, 1, 21), (1, 0, 11), (1, 1, 6), (1, 1, 21)]);
+        // Into its group to show it, and out for one that is in none.
+        let within = h.iter().find(|m| m.slide == 0 && m.shape == ids[1]).unwrap().shape;
+        e.reach(0, within).unwrap();
+        assert_eq!(e.inside_of(), Some((0, &[inner][..])));
+        assert!(e.draw(0, &mut f).unwrap().1.iter().any(|s| s.id == within));
+        e.reach(0, ids[2]).unwrap();
+        assert!(e.inside_of().is_none());
+        assert_eq!(e.replace(&h, "perrito").unwrap(), 14);
+        assert!(e.find("gato", false).is_empty());
+        assert_eq!(e.notes(1), "Hablar del perrito.\nY del perrito otra vez, perrito.");
+        assert!(e.rich_notes(0).text == e.notes(1));
+        e.undo(false);
+        assert_eq!(e.find("gato", false).len(), 14);
+        // Saved and read again, with what was found in the notes of the file.
+        let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+        let h = e.find("Gato", true);
+        assert_eq!(h.len(), 2);
+        let look = search::Format { bold: Some(true), ..Default::default() };
+        e.replace_look(&h, &search::Pattern::new("Gato", Default::default()).unwrap(), "", &look).unwrap();
+        assert_eq!(e.notes(0), "Hablar del gato.\nY del Gato otra vez, gato.");
+        assert_eq!(e.replace(&h, "Pez").unwrap(), 2);
+        let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!(e.find("Pez", true).len(), 2);
+    }
+
+    /// Hundreds of changes in a paragraph leave it in one piece, with its look: in as many as
+    /// changes, each one would take longer than the one before.
+    #[test]
+    fn many_changes_do_not_split_the_text() {
+        let mut e = Editor::blank();
+        let id = e.insert_shape(0, 0, [20., 300., 100., 60.]).unwrap();
+        let text = "un gato, ".repeat(300);
+        e.write(0, id, 0, BodyPos::default(), BodyPos::default(), &text, &[]).unwrap();
+        e.set_notes(0, &format!("{text}\n{text}")).unwrap();
+        e.format_notes(0, 0..text.len(), &TextFormat::Bold(true)).unwrap();
+        let h = e.find("gato", false);
+        assert_eq!(e.replace(&h, "perrito").unwrap(), 900);
+        let after = "un perrito, ".repeat(300);
+        assert!(e.notes(0) == format!("{after}\n{after}"));
+        let look = e.rich_notes(0).runs;
+        assert!(look.len() <= 3 && look[0].1.bold && !look.last().unwrap().1.bold, "{look:?}");
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        for part in ["ppt/slides/slide1.xml", "ppt/notesSlides/notesSlide1.xml"] {
+            let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+            assert!(x.matches("perrito").count() >= 300 && x.matches("<a:r>").count() < 10, "{part}");
+        }
+        e.undo(false);
+        assert_eq!(e.find("gato", false).len(), 900);
+    }
+    /// Longer notes than can be written here, from another program: a change does not cut them.
+    #[test]
+    fn very_long_notes_are_not_cut() {
+        let mut e = Editor::blank();
+        e.set_notes(0, &"a".repeat(100_000)).unwrap();
+        let h = e.find("a", false);
+        e.replace(&h[..1], "bcd").unwrap();
+        let now = e.notes(0);
+        assert_eq!(now.len(), 100_002);
+        e.set_notes(0, &now.replace("bcd", "xyz")).unwrap();
+        assert_eq!(e.notes(0).len(), 100_002);
     }
 
     #[test]

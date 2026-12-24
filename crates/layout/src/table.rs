@@ -131,6 +131,10 @@ fn border_width(l: &Option<Side>) -> f32 {
 }
 
 impl LaidTable {
+    /// What there is in it, to know what it takes.
+    pub(crate) fn size(&self) -> usize {
+        self.rows.iter().flat_map(|r| &r.cells).flat_map(|c| &c.pieces).map(|p| 1 + p.d.texts.len() + p.d.cmds.len() + p.row.as_ref().map_or(0, |r| r.size())).sum()
+    }
     /// Row `i` in a table of its own, if it can be split when it is inside a cell.
     pub(crate) fn alone(&mut self, i: usize) -> Option<LaidTable> {
         let f = self.rows.get_mut(i)?;
@@ -197,8 +201,7 @@ impl Engine<'_> {
                 let pieces = if k.union == UnionV::Continue || k.turn != 0 {
                     VecDeque::new()
                 } else {
-                    self.in_cell = true;
-                    self.stack_waiting(&k.blocks, (w - k.margin[1] - k.margin[3]).max(4.)).into()
+                    self.cell_pieces(k, f.texts.get(m.cells.len()), (w - k.margin[1] - k.margin[3]).max(4.)).into()
                 };
                 let height = pieces.iter().map(|p| p.height).sum::<f32>() + margin[0] + margin[2];
                 if !m.exact && k.union == UnionV::No {

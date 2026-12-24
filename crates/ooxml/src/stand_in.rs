@@ -119,7 +119,7 @@ fn contents(b: Bytes) -> Contents {
     o
 }
 /// Whether it is worth looking for objects in a package.
-fn has_objects(b: &Bytes) -> bool {
+pub fn has_objects(b: &Bytes) -> bool {
     Package::from_shared(b.clone()).is_ok_and(|q| q.names().any(|n| n.contains("/embeddings/")))
 }
 

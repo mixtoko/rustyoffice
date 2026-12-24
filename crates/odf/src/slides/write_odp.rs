@@ -1096,8 +1096,11 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     let title = super::extras::get(&f.extras, "title").map(|t| format!("<svg:title>{}</svg:title>", xml_escape(t))).unwrap_or_default();
     let description = title + &f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
     name += &super::look::odf_own(&f.look);
-    if f.hidden {
-        name += " drawooo:display=\"none\"";
+    match super::extras::get(&f.extras, super::extras::DISPLAY) {
+        Some("printer") if f.hidden => name += " drawooo:display=\"printer\"",
+        _ if f.hidden => name += " drawooo:display=\"none\"",
+        Some("screen") => name += " drawooo:display=\"screen\"",
+        _ => {}
     }
     let click = f.click.as_ref().filter(|_| f.clip.is_none());
     // A drawing has no show: there a click only follows links.
@@ -1321,8 +1324,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 // The length goes in fields: LibreOffice shows nothing without them.
                 _ if length.is_some() => {
                     let m = length.unwrap_or_default();
-                    let v = ctx.p.scale.of(&m).value(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32);
-                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v:.*}</text:measure><text:measure text:kind=\"unit\">{unit}</text:measure></text:p>", m.decimals as usize, unit = ctx.p.scale.of(&m).unit.name());
+                    let v = ctx.p.scale.figures(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32, &m);
+                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v}</text:measure>{}<text:measure text:kind=\"unit\">{unit}</text:measure></text:p>", if m.show_unit { "<text:s/>" } else { "" }, unit = ctx.p.scale.of(&m).unit.name());
                 }
                 _ => o.push_str("<text:p/>"),
             }
@@ -1372,12 +1375,27 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),
                 _ => String::new(),
             };
-            let across = if t.warp.is_some() || t.centered { "center" } else { grows_from(&t, text_box) };
+            let plain = if text_box || turned { None } else { plain_shape(f) };
+            let across = match (&t.warp, t.centered, plain.is_some() || t.wrap == Some(false)) {
+                (Some(_), ..) | (_, true, _) => "center",
+                (_, _, true) if !text_box => match t.paragraphs.first().and_then(|p| p.align) {
+                    Some(Align::Right) => "right",
+                    Some(Align::Center) => "center",
+                    _ => "left",
+                },
+                _ => grows_from(&t, text_box),
+            };
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"{across}\"{g}"), Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
                 paragraphs(o, &t.paragraphs, ctx, false, &[]);
                 let _ = write!(o, "</draw:text-box>{listener}{description}</draw:frame>");
+                return;
+            }
+            if let Some((tag, more)) = plain {
+                let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{more}>{listener}", position(&f.bbox));
+                paragraphs(o, &t.paragraphs, ctx, false, &[]);
+                let _ = write!(o, "{description}</{tag}>");
                 return;
             }
             let turn = super::groups::mirrored_turn(f.bbox.rot, f.bbox.fh != f.bbox.fv);
@@ -1387,6 +1405,37 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let _ = write!(o, "{description}</draw:custom-shape>");
         }
     }
+}
+
+/// One of the oldest shapes of LibreOffice, that came as such and still is: its element, and its corners or
+/// its angles.
+pub(super) fn plain_shape(f: &Shape) -> Option<(&'static str, String)> {
+    super::extras::get(&f.extras, super::extras::PLAIN)?;
+    // They do not wrap their text, nor turn it by itself.
+    let (Kind::Geom { prst, aj }, false, false) = (&f.kind, f.bbox.fh, f.bbox.fv) else { return None };
+    if f.text.as_ref().is_some_and(|t| (t.wrap != Some(false) && !matches!(t.fitting, Some(Wrap::Shrink(..)))) || t.turn != 0. || t.upright || t.warp.is_some()) {
+        return None;
+    }
+    let n = |k: &str| aj.iter().find(|a| a.0 == k).map(|a| a.1);
+    let kind = match prst.as_str() {
+        "rect" => return Some(("draw:rect", String::new())),
+        "roundRect" => {
+            let r = (n("adj").unwrap_or(16_667).clamp(0, 50_000) as f64 / 100_000. * f.bbox.w.min(f.bbox.h) as f64) as Emu;
+            return Some(("draw:rect", format!(" draw:corner-radius=\"{}\"", cm(r))));
+        }
+        "ellipse" => return Some(("draw:ellipse", String::new())),
+        "pie" => "section",
+        "chord" => "cut",
+        "arc" => "arc",
+        _ => return None,
+    };
+    // The angles that are seen, to those of the circle before it is squashed.
+    let (w, h) = (f.bbox.w.max(1) as f64, f.bbox.h.max(1) as f64);
+    let angle = |k: &str| {
+        let g = (-(n(k)? as f64) / 60_000.).to_radians();
+        Some((w * g.sin()).atan2(h * g.cos()).to_degrees().rem_euclid(360.))
+    };
+    Some(("draw:ellipse", format!(" draw:kind=\"{kind}\" draw:start-angle=\"{:.2}deg\" draw:end-angle=\"{:.2}deg\"", angle("adj2")?, angle("adj1")?)))
 }
 
 /// Where the text of a shape is, across. A box that grows with its text does it from the side its
@@ -1476,10 +1525,7 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
     }
     // The box of the text, always: LibreOffice would take the one of its own shape, in its own units.
     let areas = |prst: &str, w: f64, h: f64, aj: &dyn Fn(&str) -> Option<f32>| {
-        let a = render::presets::text_area(prst, aj, w as f32, h as f32).map(|a| a.map(f64::from)).unwrap_or_else(|| {
-            let [l, t, r, b] = ooxml::shapes::text_area(prst).map(|v| v as f64);
-            [w * l, h * t, w * (1. - r), h * (1. - b)]
-        });
+        let a = render::presets::text_box(prst, aj, w as f32, h as f32);
         format!(" draw:text-areas=\"{} {} {} {}\"", a[0].round(), a[1].round(), a[2].round(), a[3].round())
     };
     // Hundredths of a millimetre.

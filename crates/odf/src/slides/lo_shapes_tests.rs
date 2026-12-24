@@ -1,0 +1,97 @@
+//! What LibreOffice writes for its own shapes and that others have no reason to: paths without a box,
+//! corners that do not stretch, faces with a shade, and old shapes that never wrap their text.
+use super::draw_tests::{odg, part, round_trip};
+use super::model::{Kind, Rect, Shape};
+
+const RED: &str = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="solid" draw:fill-color="#ff0000"/></style:style>"##;
+
+/// The slide of a page with a custom shape of 4 x 2 cm, and the content written back.
+fn custom(geometry: &str) -> (String, String) {
+    let page = format!(r#"<draw:custom-shape draw:name="F" draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><text:p>Ab</text:p><draw:enhanced-geometry {geometry}/></draw:custom-shape>"#);
+    let (pptx, back) = round_trip(&odg("", "", RED, &page));
+    (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"))
+}
+/// The content written back for a page with one old shape, and its slide.
+fn plain(style: &str, shape: &str) -> (String, String) {
+    let auto = format!(r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="solid" draw:fill-color="#ff0000" {style}/></style:style>"##);
+    let (pptx, back) = round_trip(&odg("", "", &auto, shape));
+    (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"))
+}
+
+#[test]
+fn a_path_without_its_box_is_in_the_units_of_libreoffice() {
+    let (slide, _) = custom(r#"draw:type="mso-spt100" draw:enhanced-path="M 0 0 L 21600 10800 0 21600 Z N""#);
+    assert!(slide.contains("<a:path w=\"21600\" h=\"21600\""), "{slide}");
+}
+
+#[test]
+fn a_path_that_stretches_keeps_its_corners() {
+    // Twice as wide as tall: 43200 units across, and the right edge goes with them.
+    let (slide, _) = custom(r#"svg:viewBox="0 0 21600 21600" draw:type="non-primitive" draw:path-stretchpoint-x="10800" draw:path-stretchpoint-y="10800" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 5400 21600 Z N""#);
+    assert!(slide.contains("<a:path w=\"43200\" h=\"21600\""), "{slide}");
+    assert!(slide.contains("<a:pt x=\"43200\" y=\"0\"/>") && slide.contains("<a:pt x=\"5400\" y=\"21600\"/>"), "{slide}");
+}
+
+#[test]
+fn the_values_of_its_shapes_are_those_of_the_preset() {
+    let (slide, _) = custom(r#"svg:viewBox="0 0 21600 21600" draw:type="octagon" draw:modifiers="2160" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 Z N""#);
+    assert!(slide.contains("prst=\"octagon\"") && slide.contains("fmla=\"val 10000\""), "{slide}");
+}
+
+#[test]
+fn shapes_that_libreoffice_would_stretch_are_not_written_as_its_own() {
+    for (prst, own) in [("octagon", "octagon"), ("plus", "cross"), ("heart", "heart"), ("sun", "sun"), ("flowChartAlternateProcess", "flowchart-alternate-process")] {
+        let (_, back) = custom(&format!(r#"draw:type="ooxml-{prst}""#));
+        assert!(back.contains(&format!("draw:type=\"ooxml-{prst}\"")) && !back.contains(&format!("draw:type=\"{own}\"")), "{back}");
+    }
+}
+
+#[test]
+fn the_faces_of_its_shapes_have_their_shade() {
+    let faces = r#"draw:enhanced-path="M 0 0 L 21600 0 21600 21600 Z N M 0 0 L 21600 0 10800 10800 Z N M 21600 0 L 21600 21600 10800 10800 Z N M 21600 21600 L 0 21600 10800 10800 Z N M 0 21600 L 0 0 10800 10800 Z N""#;
+    let (slide, _) = custom(&format!(r#"svg:viewBox="0 0 21600 21600" draw:type="quad-bevel" {faces}"#));
+    assert!(slide.contains("fill=\"lighten") && slide.contains("fill=\"darken"), "{slide}");
+    let (slide, _) = custom(&format!(r#"svg:viewBox="0 0 21600 21600" draw:type="non-primitive" {faces}"#));
+    assert!(!slide.contains("fill=\"lighten") && !slide.contains("fill=\"darken"), "{slide}");
+}
+
+#[test]
+fn old_shapes_never_wrap_their_text() {
+    for shape in ["rect", "ellipse"] {
+        let page = format!(r#"<draw:{shape} draw:name="F" draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm"><text:p>Uno dos tres cuatro cinco seis</text:p></draw:{shape}>"#);
+        let (slide, back) = plain(r#"fo:wrap-option="wrap" draw:textarea-horizontal-align="center""#, &page);
+        assert!(slide.contains("wrap=\"none\"") && slide.contains("anchorCtr=\"1\""), "{slide}");
+        assert!(back.contains(&format!("<draw:{shape} draw:name=\"F\"")), "{back}");
+        assert!(back.contains("draw:textarea-horizontal-align=\"center\""), "{back}");
+    }
+}
+
+#[test]
+fn old_shapes_keep_their_corners_and_their_angles() {
+    let (_, back) = plain("", r#"<draw:rect draw:name="F" draw:style-name="g" draw:corner-radius="0.5cm" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#);
+    assert!(back.contains("<draw:rect draw:name=\"F\"") && back.contains("draw:corner-radius=\"0.5cm\""), "{back}");
+    let (_, back) = plain("", r#"<draw:ellipse draw:name="F" draw:style-name="g" draw:kind="section" draw:start-angle="30" draw:end-angle="200" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#);
+    let angle = |k: &str| -> f64 { back.split_once(&format!("draw:{k}-angle=\"")).unwrap().1.split("deg").next().unwrap().parse().unwrap() };
+    assert!(back.contains("<draw:ellipse draw:name=\"F\"") && back.contains("draw:kind=\"section\""), "{back}");
+    assert!((angle("start") - 30.).abs() < 0.1 && (angle("end") - 200.).abs() < 0.1, "{back}");
+}
+
+/// A size as big as a file can say does not stop the program.
+#[test]
+fn an_enormous_rounded_rectangle_is_written() {
+    let mut f = Shape::fresh(Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), i64::MAX)] });
+    f.bbox = Rect { w: i64::MAX, h: i64::MAX, ..Default::default() };
+    f.extras.push((super::extras::PLAIN.into(), "1".into()));
+    assert!(super::write_odp::plain_shape(&f).is_some_and(|p| p.0 == "draw:rect"));
+}
+
+#[test]
+fn where_a_shape_is_seen_survives() {
+    let rect = |k: &str| format!(r#"<draw:rect xmlns:drawooo="http://openoffice.org/2010/draw" draw:name="F" draw:style-name="g" drawooo:display="{k}" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#);
+    // Only for the printer, LibreOffice does not show it either.
+    for (k, hidden) in [("printer", true), ("screen", false), ("none", true)] {
+        let (slide, back) = plain("", &rect(k));
+        assert_eq!(slide.contains("hidden=\"1\""), hidden, "{k}: {slide}");
+        assert!(back.contains(&format!("drawooo:display=\"{k}\"")), "{k}: {back}");
+    }
+}

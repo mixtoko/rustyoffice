@@ -1,4 +1,5 @@
 //! Numbered and bulleted lists.
+use crate::number_words::in_words;
 use crate::Align;
 use ooxml::xml::Node;
 use std::collections::{HashMap, HashSet};
@@ -173,11 +174,13 @@ impl Numbering {
     }
     /// Advances the count and returns the paragraph's marker.
     pub fn next(&mut self, num: i64, l: usize) -> Option<String> {
-        self.next_mark(num, l).map(|m| m.0)
+        self.next_mark(num, l, "").map(|m| m.0)
     }
-    /// The same, with where the number itself starts and ends in the marker.
-    pub fn next_mark(&mut self, num: i64, l: usize) -> Option<(String, (u16, u16))> {
+    /// The same, with where the number itself starts and ends in the marker. `language` is that of
+    /// the numbers in words.
+    pub fn next_mark(&mut self, num: i64, l: usize, language: &str) -> Option<(String, (u16, u16))> {
         let l = l.min(8);
+        let language = if language.is_empty() { ooxml::regional::current().code } else { language };
         let abs = self.nums.get(&num)?.0;
         let forced = self.nums.get(&num)?.1.get(&l).and_then(|o| o.0);
         let start = |s: &Self, i: usize| s.level(num, i).map_or(1, |n| n.start);
@@ -213,7 +216,9 @@ impl Numbering {
                     let f = self.level(num, i).map_or("decimal", |n| n.format.as_str());
                     let f = if nv.legal && i < l { "decimal" } else { f };
                     let from = at.map_or(o.len(), |a| a.0);
-                    o.push_str(&number(c[i].unwrap_or(1), f));
+                    let n = c[i].unwrap_or(1);
+                    let words = matches!(f, "ordinalText" | "cardinalText").then(|| in_words(n, f == "ordinalText", language)).flatten();
+                    o.push_str(&words.unwrap_or_else(|| number(n, f)));
                     at = Some((from, o.len()));
                 }
                 _ => o.push(ch),
@@ -234,6 +239,14 @@ mod tests {
         let mut s = |i, l| n.next(i, l).unwrap();
         assert_eq!([s(1, 0), s(1, 1), s(1, 1), s(1, 0), s(1, 1), s(2, 0), s(2, 0)], ["1.", "1.a.", "1.b.", "2.", "2.a.", "5.", "6."]);
         assert_eq!(n.next(9, 0), None);
+    }
+    #[test]
+    fn in_words_of_the_language_of_the_text() {
+        let x = "<n><abstractNum abstractNumId='0'><lvl ilvl='0'><start val='1'/><numFmt val='ordinalText'/><lvlText val='%1.-'/></lvl><lvl ilvl='1'><start val='99'/><numFmt val='cardinalText'/><lvlText val='%2'/></lvl></abstractNum><num numId='1'><abstractNumId val='0'/></num></n>";
+        let mut n = Numbering::read(&Node::read(x.as_bytes()).unwrap());
+        let mut s = |l, g: &str| n.next_mark(1, l, g).unwrap().0;
+        assert_eq!([s(0, "es-ES"), s(0, "es-ES"), s(0, "en-US"), s(0, "ja-JP")], ["Primero.-", "Segundo.-", "Third.-", "4.-"]);
+        assert_eq!([s(1, "es-ES"), s(1, "es-ES")], ["Noventa y nueve", "100"]);
     }
     /// Found by the fuzzer: a level text of a megabyte made the marker a single unbreakable
     /// word that the layout took seconds to break, line by line.

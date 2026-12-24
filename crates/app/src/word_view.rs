@@ -24,6 +24,12 @@ const FIGURE_SPACE: f32 = 14.;
 /// Pixels per point at 100 %.
 const PX_PER_PT: f32 = 96. / 72.;
 
+#[cfg(test)]
+thread_local! {
+    /// Times the last paragraphs of all the cells were looked for.
+    pub(crate) static CELL_ENDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 struct Pos {
     page_idx: usize,
@@ -457,11 +463,21 @@ impl WordView {
         }
     }
     fn text_of(&self, a: Pos, b: Pos) -> String {
+        self.text_with(a, b, &mut None)
+    }
+    /// With the last paragraphs of the cells, which are found the first time: a selection may have
+    /// thousands of stretches.
+    fn text_with(&self, a: Pos, b: Pos, ends: &mut Option<std::collections::HashSet<u32>>) -> String {
         let mut s = String::new();
         let ours = self.between((a, b));
+        let none = Default::default();
         let ends = match self.editor() {
-            Some(e) if self.pages[a.page_idx..=b.page_idx].iter().any(|p| !p.tables.is_empty()) => e.cell_ends(),
-            _ => Default::default(),
+            Some(e) if self.pages[a.page_idx..=b.page_idx].iter().any(|p| !p.tables.is_empty()) => {
+                #[cfg(test)]
+                CELL_ENDS.set(CELL_ENDS.get() + ends.is_none() as usize);
+                &*ends.get_or_insert_with(|| e.cell_ends())
+            }
+            _ => &none,
         };
         // Paragraphs of a table already read: its titles come again on every page.
         let mut read = std::collections::HashSet::<u32>::new();
@@ -485,6 +501,7 @@ impl WordView {
                         After::Nothing => {}
                         After::Tab => s.push('\t'),
                         After::Paragraph if ends.contains(&t.source.p) => s.push('\t'),
+                        After::Paragraph if self.pages[i].texts.get(q + 1).is_some_and(|n| spelling::is_drop_cap(t, n)) => {}
                         After::Line | After::Paragraph => s.push('\n'),
                     }
                 }
@@ -536,28 +553,22 @@ impl WordView {
             return;
         }
         for (i, p) in self.pages.iter().enumerate() {
-            // The page as one text, with where each character comes from.
-            let (mut s, mut position) = (String::new(), vec![]);
+            // The page as one text, with where each piece begins.
+            let (mut s, mut begins) = (String::new(), vec![]);
             for (q, t) in p.texts.iter().enumerate() {
-                for (b, c) in t.shape.text.char_indices() {
-                    position.push((s.len(), q, b, b + c.len_utf8()));
-                    s.push(c);
-                }
-                if t.following != After::Nothing {
-                    position.push((s.len(), q, usize::MAX, 0));
+                begins.push(s.len());
+                s.push_str(&t.shape.text);
+                // The letters of a drop cap are of the first word of the text beside them.
+                if t.following != After::Nothing && !p.texts.get(q + 1).is_some_and(|n| spelling::is_drop_cap(t, n)) {
                     s.push('\n');
                 }
             }
-            let remaining = search::MAX_MATCHES.saturating_sub(self.matches.len());
+            let first = self.matches.len();
+            let remaining = search::MAX_MATCHES.saturating_sub(first);
             for (a, b) in master.find_matches_up_to(&s, remaining) {
-                let (k0, k1) = (position.partition_point(|x| x.0 < a), position.partition_point(|x| x.0 < b));
-                let mut r: Vec<(usize, usize, usize)> = vec![];
-                for (_, q, a, b) in position[k0..k1].iter().filter(|x| x.2 != usize::MAX) {
-                    match r.last_mut() {
-                        Some(u) if u.0 == *q => u.2 = u.2.max(*b),
-                        _ => r.push((*q, *a, *b)),
-                    }
-                }
+                let (k0, k1) = (begins.partition_point(|x| *x <= a).saturating_sub(1), begins.partition_point(|x| *x < b));
+                let part = |q: usize| (q, a.saturating_sub(begins[q]), (b - begins[q]).min(p.texts[q].shape.text.len()));
+                let r: Vec<(usize, usize, usize)> = (k0..k1).map(part).filter(|x| x.1 < x.2).collect();
                 if [ok.as_ref(), self.within()].into_iter().flatten().any(|ok| !Self::in_ranges(p, &r, ok)) {
                     continue;
                 }
@@ -565,6 +576,14 @@ impl WordView {
                     self.matches.push((i, r));
                 }
             }
+            // The header and the footer come before the text in the page: they are left for the end.
+            let editing = self.editing.as_ref();
+            self.matches[first..].sort_by_key(|h| {
+                h.1.first().and_then(|q| p.texts.get(q.0)).is_some_and(|t| match editing {
+                    Some(e) if t.source.p != 0 => e.ed.in_story(t.source.p),
+                    _ => t.y + t.h <= p.margin[0] || t.y >= p.height - p.margin[2],
+                })
+            });
         }
     }
     pub fn next(&mut self, d: i32) {

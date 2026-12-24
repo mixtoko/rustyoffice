@@ -14,7 +14,7 @@ mod shapes;
 /// The line between columns.
 const SEPARATOR: &str = "<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>";
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
 fn change_info(author: &str, date: &str) -> String {
     let date = if date.is_empty() { "1970-01-01T00:00:00" } else { date };
@@ -153,6 +153,12 @@ struct OdtWriter<'a> {
     drawings: shapes::Drawings,
     /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
     frame_style: bool,
+    /// The styles by their kind and by their name as an ODT writes it.
+    encoded: std::cell::OnceCell<HashMap<(String, String), String>>,
+    /// The variables of the text, and their type.
+    variables: std::collections::BTreeMap<String, String>,
+    /// The names of its tables.
+    tables: std::collections::HashSet<String>,
     /// The same with `Graphics`, that of the pictures.
     picture_style: bool,
     next_table: u32,
@@ -256,6 +262,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         object: None,
         drawings: Default::default(),
         frame_style: false,
+        encoded: Default::default(),
+        variables: Default::default(),
+        tables: Default::default(),
         picture_style: false,
         next_table: 1,
         next_section: 1,
@@ -382,6 +391,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         format!("<text:sequence-decls>{d}</text:sequence-decls>{changes}")
     };
     let changes = changes + &e.used_fields.declarations(d);
+    let variables: String = e.variables.iter().map(|(n, kind)| format!("<text:variable-decl office:value-type=\"{}\" text:name=\"{}\"/>", xml_escape(kind), xml_escape(n))).collect();
+    let changes = if variables.is_empty() { changes } else { format!("<text:variable-decls>{variables}</text:variable-decls>{changes}") };
     let (mut font_lines, mut font_parts) = (String::new(), vec![]);
     let fonts = super::fonts::to_odt(&e.fonts, &d.fonts, Some((&mut font_lines, &mut font_parts)));
     let content = format!(
@@ -502,7 +513,7 @@ impl OdtWriter<'_> {
     fn find_outline(&mut self) {
         let mut candidates = None;
         for s in &self.d.styles {
-            if let (Some(n), Some((l, k))) = (s.pp.outline, s.list.filter(|l| l.0 != NO_LIST)) {
+            if let (Some(n), Some((l, k))) = (s.pp.outline.filter(|n| *n > 0), s.list.filter(|l| l.0 != NO_LIST)) {
                 if k + 1 == n && candidates.is_none_or(|c| c == l) {
                     candidates = Some(l);
                 } else {
@@ -513,7 +524,7 @@ impl OdtWriter<'_> {
         // Not if other paragraphs are in it, or it is named in the text: the numbering of the
         // outline is only of the headings, and it goes on apart from the one of a list.
         let apart = |l: usize| {
-            let mut used = self.d.styles.iter().any(|s| s.pp.outline.is_none() && s.list.is_some_and(|x| x.0 == l));
+            let mut used = self.d.styles.iter().any(|s| s.pp.outline.is_none_or(|n| n == 0) && s.list.is_some_and(|x| x.0 == l));
             for s in &self.d.sections {
                 super::references::each_paragraph(&s.blocks, &mut |p| used |= p.list.as_ref().is_some_and(|x| x.list == l));
             }
@@ -558,222 +569,33 @@ impl OdtWriter<'_> {
     // ---------- Properties ----------
 
     fn text_props(&mut self, c: &PropC) -> String {
-        let mut o = String::new();
-        if let Some(f) = &c.font {
-            self.fonts.insert(f.clone());
-            let _ = write!(o, " style:font-name=\"{}\"", xml_escape(f));
-        }
-        if let Some(f) = &c.font_east_asia {
-            self.fonts.insert(f.clone());
-            let _ = write!(o, " style:font-name-asian=\"{}\"", xml_escape(f));
-        }
-        if let Some(f) = &c.font_complex {
-            self.fonts.insert(f.clone());
-            let _ = write!(o, " style:font-name-complex=\"{}\"", xml_escape(f));
-        }
-        if let Some(t) = c.size {
-            let t = pt(t);
-            let _ = write!(o, " fo:font-size=\"{t}\" style:font-size-asian=\"{t}\"");
-        }
-        if let Some(t) = c.size_complex.or(c.size) {
-            let _ = write!(o, " style:font-size-complex=\"{}\"", pt(t));
-        }
-        let weight = |b: bool| if b { "bold" } else { "normal" };
-        if let Some(b) = c.bold {
-            let v = weight(b);
-            let _ = write!(o, " fo:font-weight=\"{v}\" style:font-weight-asian=\"{v}\"");
-        }
-        if let Some(b) = c.bold_complex.or(c.bold) {
-            let _ = write!(o, " style:font-weight-complex=\"{}\"", weight(b));
-        }
-        let slant = |b: bool| if b { "italic" } else { "normal" };
-        if let Some(b) = c.italic {
-            let v = slant(b);
-            let _ = write!(o, " fo:font-style=\"{v}\" style:font-style-asian=\"{v}\"");
-        }
-        if let Some(b) = c.italic_complex.or(c.italic) {
-            let _ = write!(o, " style:font-style-complex=\"{}\"", slant(b));
-        }
-        if let Some(l) = &c.lang_complex {
-            let (a, b) = l.split_once('-').unwrap_or((l, ""));
-            let _ = write!(o, " style:language-complex=\"{}\"", xml_escape(a));
-            if !b.is_empty() {
-                let _ = write!(o, " style:country-complex=\"{}\"", xml_escape(b));
-            }
-        }
-        super::looks::underline_odf(c, &mut o);
-        super::looks::to_odf(c, &mut o);
-        match c.strike {
-            Some(0) => o.push_str(" style:text-line-through-style=\"none\""),
-            Some(2) => o.push_str(" style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""),
-            Some(_) => o.push_str(" style:text-line-through-style=\"solid\""),
-            None => {}
-        }
-        let raise = c.raise.filter(|r| *r != 0. && !matches!(c.vertical, Some(Vert::Super | Vert::Sub)));
-        match c.vertical {
-            _ if raise.is_some() => {
-                let p = raise.unwrap_or(0.) / c.size.unwrap_or(11.).max(1.) * 100.;
-                let _ = write!(o, " style:text-position=\"{}% 100%\"", p.round().clamp(-100., 100.));
-            }
-            Some(Vert::Super) => o.push_str(" style:text-position=\"super 58%\""),
-            Some(Vert::Sub) => o.push_str(" style:text-position=\"sub 58%\""),
-            Some(Vert::Normal) => o.push_str(" style:text-position=\"0% 100%\""),
-            None => {}
-        }
-        match c.color.as_deref() {
-            Some("auto") => o.push_str(" style:use-window-font-color=\"true\""),
-            Some(x) => {
-                let _ = write!(o, " fo:color=\"#{x}\"");
-            }
-            None => {}
-        }
-        match c.highlight.as_deref() {
-            Some("transparent") => o.push_str(" fo:background-color=\"transparent\""),
-            Some(x) => {
-                let _ = write!(o, " fo:background-color=\"#{x}\"");
-            }
-            None => {}
-        }
-        if let Some(v) = c.small_caps {
-            let _ = write!(o, " fo:font-variant=\"{}\"", if v { "small-caps" } else { "normal" });
-        }
-        // LibreOffice keeps both in one property and the last one wins: no capitals would undo the small ones.
-        if let Some(v) = c.caps.filter(|v| *v || c.small_caps != Some(true)) {
-            let _ = write!(o, " fo:text-transform=\"{}\"", if v { "uppercase" } else { "none" });
-        }
-        if c.hidden == Some(true) {
-            o.push_str(" text:display=\"none\"");
-        }
-        if let Some(v) = c.char_spacing {
-            let _ = write!(o, " fo:letter-spacing=\"{}\"", if v == 0. { "normal".into() } else { pt(v) });
-        }
-        if let Some(v) = c.kern {
-            let _ = write!(o, " style:letter-kerning=\"{v}\"");
-        }
-        if let Some(v) = c.scale {
-            let _ = write!(o, " style:text-scale=\"{v}%\"");
-        }
-        if let Some(l) = &c.lang {
-            let (a, b) = l.split_once('-').unwrap_or((l, if l == NOT_CHECKED { "none" } else { "" }));
-            let _ = write!(o, " fo:language=\"{}\"", xml_escape(a));
-            if !b.is_empty() {
-                let _ = write!(o, " fo:country=\"{}\"", xml_escape(b));
-            }
-        }
-        if let Some(v) = c.shape_outline {
-            let _ = write!(o, " style:text-outline=\"{v}\"");
-        }
-        if let Some(v) = c.shadow {
-            let _ = write!(o, " fo:text-shadow=\"{}\"", if v { "1pt 1pt" } else { "none" });
-        }
+        self.fonts.extend([&c.font, &c.font_east_asia, &c.font_complex].into_iter().flatten().cloned());
+        let mut o = letter_attrs(c);
+        c.kept.put(super::kept::LETTERS, &mut o);
         o
     }
-
+    /// `x` with the style that comes after `mark` called as it is here: it has the name of the ODT.
+    fn with_names(&self, mut x: String, mark: &str, kind: StyleKind) -> String {
+        if let Some((from, to)) = x.find(mark).map(|i| i + mark.len()).and_then(|i| Some((i, i + x[i..].find('"')?))) {
+            let ids = self.encoded.get_or_init(|| {
+                let mut m = HashMap::new();
+                for s in &self.d.styles {
+                    m.entry((format!("{:?}", s.kind), encode(&s.name))).or_insert_with(|| s.id.clone());
+                }
+                m
+            });
+            if let Some(n) = ids.get(&(format!("{kind:?}"), x[from..to].to_string())).and_then(|id| self.names.get(id)) {
+                x.replace_range(from..to, &xml_escape(n));
+            }
+        }
+        x
+    }
     fn para_props(&self, p: &PropP, page_num: Option<u32>) -> (String, String) {
-        let mut o = String::new();
-        let mut children = String::new();
-        if let Some(a) = p.align {
-            let v = match a {
-                Align::Left => "start",
-                Align::Center => "center",
-                Align::Right => "end",
-                Align::Just => "justify",
-            };
-            let _ = write!(o, " fo:text-align=\"{v}\"");
-            // LibreOffice looks at the paragraph for how much the spaces may shrink.
-            if a == Align::Just && !self.d.no_shrink {
-                o.push_str(" loext:word-spacing-minimum=\"75%\" loext:word-spacing-maximum=\"133%\"");
-            }
-        }
-        for (v, k) in [(p.left, "fo:margin-left"), (p.right, "fo:margin-right"), (p.first_line, "fo:text-indent"), (p.before, "fo:margin-top"), (p.after, "fo:margin-bottom")] {
-            if let Some(v) = v {
-                let _ = write!(o, " {k}=\"{}\"", pt(v));
-            }
-        }
-        match p.line_spacing {
-            Some(LineRule::Prop(f)) => {
-                let _ = write!(o, " fo:line-height=\"{}%\"", (f * 100.).round() as i64);
-            }
-            Some(LineRule::Exact(v)) => {
-                let _ = write!(o, " fo:line-height=\"{}\"", pt(v));
-            }
-            Some(LineRule::AtLeast(v)) => {
-                let _ = write!(o, " style:line-height-at-least=\"{}\"", pt(v));
-            }
-            None => {}
-        }
-        if let Some(v) = p.keep_next {
-            let _ = write!(o, " fo:keep-with-next=\"{}\"", if v { "always" } else { "auto" });
-        }
-        if let Some(v) = p.keep_lines {
-            let _ = write!(o, " fo:keep-together=\"{}\"", if v { "always" } else { "auto" });
-        }
-        if let Some(v) = p.widow_control {
-            let n = if v { 2 } else { 0 };
-            let _ = write!(o, " fo:widows=\"{n}\" fo:orphans=\"{n}\"");
-        }
-        if let Some(v) = p.contextual {
-            let _ = write!(o, " style:contextual-spacing=\"{v}\"");
-        }
-        if let Some(v) = p.page_break_before {
-            let _ = write!(o, " fo:break-before=\"{}\"", if v { "page" } else { "auto" });
-        }
-        if let Some(f) = &p.background {
-            let _ = write!(o, " fo:background-color=\"#{f}\"");
-        }
-        if let Some(v) = p.box_shadow {
-            o.push_str(if v { " style:shadow=\"#808080 3pt 3pt\"" } else { " style:shadow=\"none\"" });
-        }
-        // LibreOffice only knows how to give each paragraph a box of its own.
-        match &p.between {
-            Some(Some(b)) => {
-                let _ = write!(o, " style:join-border=\"false\" ro:border-between=\"{}\" ro:padding-between=\"{}\"", border(b), pt(b.space));
-            }
-            Some(None) => o.push_str(" style:join-border=\"true\""),
-            None => {}
-        }
-        if let Some(b) = &p.borders {
-            let seen = b.clone().map(|b| b.map(|b| b.filter(|b| !super::typography::unseen(b, p.background.as_deref()))));
-            o.push_str(&borders(&seen, true));
-            for (b, k) in b.iter().zip(["top", "bottom", "left", "right"]) {
-                if let Some(Some(b)) = b.as_ref().map(|b| b.as_ref().filter(|b| super::typography::unseen(b, p.background.as_deref()))) {
-                    let _ = write!(o, " fo:padding-{k}=\"{}\"", pt(b.space));
-                }
-            }
-        }
-        if let Some(v) = p.rtl {
-            let _ = write!(o, " style:writing-mode=\"{}\"", if v { "rl-tb" } else { "lr-tb" });
-        }
-        if let Some(n) = page_num {
-            let _ = write!(o, " style:page-number=\"{n}\"");
-        }
-        let (a, h) = super::typography::odt_paragraph_props(p);
-        o.push_str(&a);
-        if let Some(t) = &p.tabs {
-            children.push_str("<style:tab-stops>");
-            for x in t {
-                let kind = match x.kind {
-                    TabKind::Left => "left",
-                    TabKind::Center => "center",
-                    TabKind::Right => "right",
-                    TabKind::Decimal => "char\" style:char=\",",
-                    TabKind::Clear => continue,
-                };
-                let _ = write!(children, "<style:tab-stop style:position=\"{}\" style:type=\"{kind}\"", pt(x.pos));
-                if let Some(r) = x.fill {
-                    let style = match r {
-                        '.' | '·' => "dotted",
-                        '-' => "dash",
-                        _ => "solid",
-                    };
-                    let _ = write!(children, " style:leader-style=\"{style}\" style:leader-text=\"{}\"", xml_escape(&r.to_string()));
-                }
-                children.push_str("/>");
-            }
-            children.push_str("</style:tab-stops>");
-        }
-        children.push_str(&h);
-        (o, children)
+        let mut a = paragraph_attrs(p, page_num, self.d.no_shrink);
+        p.kept.put(super::kept::PARAGRAPH, &mut a);
+        let c = paragraph_children(p);
+        let c = self.with_names(c, CAP_STYLE, StyleKind::Character);
+        (a, c)
     }
 
     fn common(&mut self) -> String {
@@ -790,7 +612,8 @@ impl OdtWriter<'_> {
         let (pa, ph) = self.para_props(&dp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
         let (hp, ht) = super::typography::odt_hyphen_attrs(d);
-        let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d) + &ht;
+        let mut tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d) + &ht;
+        d.default_pp.breaks.put(super::kept::BREAKS, &mut tp);
         let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}{hp}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
         if !d.styles.iter().any(|s| self.name(&s.id) == "Standard") {
             o.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
@@ -814,7 +637,9 @@ impl OdtWriter<'_> {
             if let Some(p) = next.filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == StyleKind::Paragraph)) {
                 let _ = write!(o, " style:next-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
-            if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
+            if s.pp.outline == Some(0) {
+                o.push_str(" style:default-outline-level=\"\"");
+            } else if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
                 let _ = write!(o, " style:default-outline-level=\"{n}\"");
             }
             if s.list.is_some_and(|l| l.0 == NO_LIST) {
@@ -835,7 +660,7 @@ impl OdtWriter<'_> {
             }
             let mut t = self.text_props(&s.pc);
             if s.kind == StyleKind::Paragraph {
-                t.push_str(super::typography::odt_hyphens(&s.pp));
+                t.push_str(&super::typography::odt_hyphens(&s.pp));
             }
             if !t.is_empty() {
                 let _ = write!(o, "<style:text-properties{t}/>");
@@ -931,38 +756,13 @@ impl OdtWriter<'_> {
 
     // ---------- Pages ----------
 
-    fn master_page_of(&mut self, p: &Page, pages: &mut String, master_pages: &mut String) -> String {
-        let mut key = p.clone();
-        key.page_num_start = None;
-        if let Some((_, n)) = self.master_pages.iter().find(|(x, _)| *x == key) {
-            return n.clone();
-        }
-        // The page that starts in an odd or an even one, and the one that goes on after it.
-        let follows = p.side.map(|_| self.master_page_of(&Page { side: None, ..p.clone() }, pages, master_pages));
-        let i = self.master_pages.len() + 1;
-        // The name it had. Two that are no longer alike cannot share it.
-        let wanted = p.style_name.clone().unwrap_or_else(|| if i == 1 { "Standard".into() } else { format!("Pagina{i}") });
-        let free = |n: &str| {
-            let n = encode(n);
-            !self.master_pages.iter().any(|(_, x)| *x == n)
-        };
-        let shown = if free(&wanted) { wanted } else { (i.max(2)..).map(|k| format!("{wanted} {k}")).find(|n| free(n)).unwrap_or_default() };
-        let name = encode(&shown);
-        let label = if shown == name { String::new() } else { format!(" style:display-name=\"{}\"", xml_escape(&shown)) };
-        let any = |c: &HeaderSet| c.normal.is_some() || c.first_line.as_ref().is_some_and(|b| !b.is_empty());
-        let (header, footer) = (any(&p.header), any(&p.footer));
+    fn page_layout(&self, p: &Page, i: usize, usage: &str, (header, footer): (bool, bool), pages: &mut String) {
         let m = p.margin;
         let top = if header { p.header_dist.min(m[0]) } else { m[0] };
         let bottom = if footer { p.footer_dist.min(m[2]) } else { m[2] };
         // A border sits between the margin and the text: ODF's margin ends where it starts.
         let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.whole());
         let mg = [(top - stub(0)).max(0.), (bottom - stub(1)).max(0.), (m[3] + p.gutter - stub(2)).max(0.), (m[1] - stub(3)).max(0.)];
-        let usage = match p.side {
-            Some(true) => " style:page-usage=\"right\"",
-            Some(false) => " style:page-usage=\"left\"",
-            None if self.d.mirrored => " style:page-usage=\"mirrored\"",
-            None => "",
-        };
         let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
         if let Some(f) = &p.background {
             let _ = write!(pages, " fo:background-color=\"#{f}\"");
@@ -1004,6 +804,41 @@ impl OdtWriter<'_> {
             // without a gap its text goes up to the top.
             let height = (m[2] - bottom).max(0.);
             let _ = write!(pages, "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"{}\" style:dynamic-spacing=\"true\"/></style:footer-style>", pt(height), pt((height - 2.85).max(0.)));
+        }
+    }
+    fn master_page_of(&mut self, p: &Page, pages: &mut String, master_pages: &mut String) -> String {
+        let mut key = p.clone();
+        key.page_num_start = None;
+        if let Some((_, n)) = self.master_pages.iter().find(|(x, _)| *x == key) {
+            return n.clone();
+        }
+        // The page that starts in an odd or an even one, and the one that goes on after it.
+        let follows = p.side.map(|_| self.master_page_of(&Page { side: None, ..p.clone() }, pages, master_pages));
+        let i = self.master_pages.len() + 1;
+        // The name it had. Two that are no longer alike cannot share it.
+        let wanted = p.style_name.clone().unwrap_or_else(|| if i == 1 { "Standard".into() } else { format!("Pagina{i}") });
+        let free = |n: &str| {
+            let n = encode(n);
+            !self.master_pages.iter().any(|(_, x)| *x == n)
+        };
+        let shown = if free(&wanted) { wanted } else { (i.max(2)..).map(|k| format!("{wanted} {k}")).find(|n| free(n)).unwrap_or_default() };
+        let name = encode(&shown);
+        let label = if shown == name { String::new() } else { format!(" style:display-name=\"{}\"", xml_escape(&shown)) };
+        let any = |c: &HeaderSet| c.normal.is_some() || c.first_line.as_ref().is_some_and(|b| !b.is_empty());
+        let (header, footer) = (any(&p.header), any(&p.footer));
+        let m = p.margin;
+        let usage = match p.side {
+            Some(true) => " style:page-usage=\"right\"",
+            Some(false) => " style:page-usage=\"left\"",
+            None if self.d.mirrored => " style:page-usage=\"mirrored\"",
+            None => "",
+        };
+        let kept = p.layout.as_ref().filter(|l| l.holds(self.d, p));
+        if let Some(l) = kept {
+            let usage = l.usage.map_or(usage.to_string(), |u| format!(" style:page-usage=\"{u}\""));
+            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(l.written(p.background.as_deref()), " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
+        } else {
+            self.page_layout(p, i, usage, (header, footer), pages);
         }
         pages.push_str("</style:page-layout>");
         let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
@@ -1207,7 +1042,7 @@ impl OdtWriter<'_> {
         if column {
             a.push_str(" fo:break-before=\"column\"");
         }
-        let tp = if empty { self.text_props(&p.pc) } else { String::new() } + super::typography::odt_hyphens(pp);
+        let tp = if empty { self.text_props(&p.pc) } else { String::new() } + &super::typography::odt_hyphens(pp);
         let off = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) && p.style.as_ref().is_some_and(|s| self.in_lists.contains(s));
         let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() && !off {
             style.clone()
@@ -1319,7 +1154,7 @@ impl OdtWriter<'_> {
     /// A table with text around it goes in a frame, as LibreOffice does it.
     fn floating_table(&mut self, t: &Table) {
         let Some(f) = &t.float else { return };
-        let (props, attrs) = Self::placement(Some(&f.anchor()));
+        let (props, attrs) = placement(Some(&f.anchor()));
         self.frame_style = true;
         let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props} fo:padding=\"0pt\" fo:border=\"none\" fo:background-color=\"transparent\" draw:fill=\"none\"/>"));
         let n = self.next_frame;
@@ -1453,6 +1288,22 @@ impl OdtWriter<'_> {
                     }
                     spacing = false;
                 }
+                Ins::Field { field: Field::Odf(f), text: t, pc } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    use super::odf_fields::{FORMAT, PICTURE};
+                    let time = f.element.ends_with("time");
+                    let style = f.told(PICTURE).map(|p| self.pool().data(p, time)).or_else(|| self.pool().number(f.told(FORMAT)?));
+                    if let Some((n, kind)) = f.declares() {
+                        self.variables.entry(n.to_string()).or_insert_with(|| kind.to_string());
+                    }
+                    o.push_str(&f.odf(t, style.as_deref()));
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                }
                 Ins::Field { field: field @ (Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_)), text: t, pc } => {
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -1516,7 +1367,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -1755,7 +1606,7 @@ impl OdtWriter<'_> {
     }
     /// Style of a frame and its anchor and position attributes.
     fn frame(&mut self, anchor: Option<&Anchor>, extra: &str) -> (String, String) {
-        let (props, attrs) = Self::placement(anchor);
+        let (props, attrs) = placement(anchor);
         let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
         (st, attrs)
     }
@@ -1763,86 +1614,44 @@ impl OdtWriter<'_> {
     fn z_index(&self, a: Option<&Anchor>, n: u32) -> u32 {
         a.and_then(|a| a.depth).map_or(n, |z| self.d.depths.range(..z).count() as u32)
     }
-    /// Those of `placement`, for something that may be higher or lower in its line.
-    fn lifted(anchor: Option<&Anchor>, rise: f32, height: f32) -> (String, String) {
-        let (mut props, mut attrs) = Self::placement(anchor);
-        if anchor.is_none() && rise != 0. {
-            props = props.replace("\"top\"", "\"from-top\"");
-            let _ = write!(attrs, " svg:y=\"{}\"", pt(-rise - height));
-        }
-        (props, attrs)
-    }
-    /// Properties and attributes that say where something goes.
-    fn placement(anchor: Option<&Anchor>) -> (String, String) {
-        match anchor {
-            None => ("style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"".to_string(), " text:anchor-type=\"as-char\"".to_string()),
-            Some(a) => {
-                let wrap = match a.fitting {
-                    Wrap::Square => match a.side {
-                        WrapSide::Both => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
-                        WrapSide::Left => "style:wrap=\"left\" style:number-wrapped-paragraphs=\"no-limit\"",
-                        WrapSide::Right => "style:wrap=\"right\" style:number-wrapped-paragraphs=\"no-limit\"",
-                        WrapSide::Largest => "style:wrap=\"dynamic\" style:number-wrapped-paragraphs=\"no-limit\"",
-                    },
-                    Wrap::TopAndBottom => "style:wrap=\"none\"",
-                    Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
-                    Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",
-                };
-                let hpos = match a.h_align {
-                    Some(HAlign::Left) => "left",
-                    Some(HAlign::Center) => "center",
-                    Some(HAlign::Right) => "right",
-                    None => "from-left",
-                };
-                let hrel = match a.rel_h {
-                    RelH::Page => "page",
-                    RelH::Margin => "page-content",
-                    RelH::Column => "paragraph",
-                    RelH::Character => "char",
-                };
-                let vpos = match a.v_align {
-                    Some(VAlign::Top) => "top",
-                    Some(VAlign::Center) => "middle",
-                    Some(VAlign::Bottom) => "bottom",
-                    None => "from-top",
-                };
-                let vrel = match a.rel_v {
-                    RelV::Page => "page",
-                    RelV::Margin => "page-content",
-                    RelV::Paragraph => "paragraph",
-                    RelV::Line => "line",
-                };
-                let m = a.margin.map(pt);
-                let m = format!(" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", m[0], m[1], m[2], m[3]);
-                let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
-                (
-                    format!("{wrap} style:vertical-pos=\"{vpos}\" style:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
-                    format!(" text:anchor-type=\"{anchor_type}\" svg:x=\"{}\" svg:y=\"{}\"", pt(a.x), pt(a.y)),
-                )
-            }
-        }
-    }
     fn image(&mut self, im: &Image, o: &mut String) {
+        self.picture(im, "", 0., o);
+    }
+    /// `more` is what else its style has, and `turn` the degrees it is turned, clockwise.
+    pub(super) fn picture(&mut self, im: &Image, more: &str, turn: f64, o: &mut String) {
         let Some(path) = self.media_path(im.middle) else { return };
-        let (props, attrs) = Self::lifted(im.anchor.as_ref(), im.rise, im.height);
-        let extra = if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() };
+        let (props, attrs) = placed(im.anchor.as_ref(), im.rise, im.height);
+        let mut look = props + &picture_look(im) + more;
+        im.kept.look.put(super::kept::GRAPHIC, &mut look);
         // Without `Graphics` behind it LibreOffice takes it for a drawing: it has no caption, no crop
         // and no text around it as a picture has.
         // A line to sign on has to be one, or it is only a picture there.
         let parent = im.signature.is_none().then_some("Graphics");
         self.picture_style |= parent.is_some();
-        let st = self.pool().set("graphic", "fr", parent, "", &format!("<style:graphic-properties {props}{extra}/>"));
+        let st = self.pool().set("graphic", "fr", parent, "", &format!("<style:graphic-properties {look}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);
         let called = if im.name.is_empty() { format!("{}{n}", ooxml::word("Imagen")) } else { xml_escape(&im.name).to_string() };
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
+        let mut attrs = format!("{attrs} svg:width=\"{}\" svg:height=\"{}\"", pt(im.width), pt(im.height));
+        if !im.description.is_empty() {
+            let _ = write!(attrs, " svg:desc=\"{}\"", xml_escape(&im.description));
+        }
+        im.kept.frame.put(super::kept::FRAME, &mut attrs);
+        if turn != 0. {
+            let (x, y) = (im.width / 2., im.height / 2.);
+            let _ = write!(attrs, " draw:transform=\"translate ({} {}) rotate ({}) translate ({} {})\"", pt(-x), pt(-y), (360. - turn).to_radians(), pt(x), pt(y));
+        }
+        let said = ["title", "desc"].map(|k| (k, super::kept::take(&mut attrs, &format!("svg:{k}"))));
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}\"{attrs} draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", xml_escape(&path));
         if let Some(m) = &im.map {
             let natural = self.d.media.get(im.middle).and_then(|m| crate::sheets::natural(&m.1));
             o.push_str(&m.odf(natural.unwrap_or((im.width as f64, im.height as f64))));
         }
-        if !im.description.is_empty() {
-            let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
+        for (k, v) in &said {
+            if let Some(v) = v {
+                let _ = write!(o, "<svg:{k}>{v}</svg:{k}>");
+            }
         }
         if let Some(l) = &im.signature {
             o.push_str(&l.odf());
@@ -1850,34 +1659,28 @@ impl OdtWriter<'_> {
         o.push_str("</draw:frame>");
     }
     fn text_box(&mut self, c: &TextBox, o: &mut String) {
-        let [top, right, bottom, left] = c.padding.map(pt);
-        let mut extra = if [&right, &bottom, &left].iter().all(|v| **v == top) { format!(" fo:padding=\"{top}\"") } else { format!(" fo:padding-top=\"{top}\" fo:padding-right=\"{right}\" fo:padding-bottom=\"{bottom}\" fo:padding-left=\"{left}\"") };
-        match &c.background {
-            Some(f) => {
-                let _ = write!(extra, " fo:background-color=\"#{f}\" draw:fill=\"solid\" draw:fill-color=\"#{f}\"");
-            }
-            None => extra.push_str(" fo:background-color=\"transparent\" draw:fill=\"none\""),
-        }
-        match &c.border {
-            Some(b) => {
-                let _ = write!(extra, " fo:border=\"{}\"", border(b));
-            }
-            None => extra.push_str(" fo:border=\"none\""),
-        }
         // Without `Frame` behind it LibreOffice takes the box for a drawing, which cannot have
         // sections: it does not open the document.
-        let (props, attrs) = Self::lifted(c.anchor.as_ref(), c.rise, c.height);
+        let (props, attrs) = placed(c.anchor.as_ref(), c.rise, c.height);
+        let mut look = props + &frame_look(c, c.border.as_ref());
+        c.kept.look.put(super::kept::GRAPHIC, &mut look);
         self.frame_style = true;
-        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props}{extra}/>"));
+        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {look}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(c.anchor.as_ref(), n);
         let d = self.d;
         let link = c.link.and_then(|l| self.linked.get_or_insert_with(|| super::linked::Names::of(d)).next(l));
         let grows = c.grows && link.is_none();
-        let (name, next) = link.unwrap_or_else(|| (format!("Cuadro{n}"), None));
+        let (name, next) = link.unwrap_or_else(|| (if c.name.is_empty() { format!("Cuadro{n}") } else { xml_escape(&c.name).to_string() }, None));
         let next = next.map_or(String::new(), |n| format!(" draw:chain-next-name=\"{n}\""));
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{name}\"{attrs} svg:width=\"{}\"{} draw:z-index=\"{z}\"><draw:text-box{next}{}>", pt(c.width), if grows { String::new() } else { format!(" svg:height=\"{}\"", pt(c.height)) }, if grows { format!(" fo:min-height=\"{}\"", pt(c.height)) } else { String::new() });
+        let mut attrs = format!("{attrs} svg:width=\"{}\" svg:height=\"{}\"", pt(c.width), pt(c.height));
+        c.kept.frame.put(super::kept::FRAME, &mut attrs);
+        if grows {
+            super::kept::take(&mut attrs, "svg:height");
+        }
+        let said: String = ["title", "desc"].iter().filter_map(|k| Some(format!("<svg:{k}>{}</svg:{k}>", super::kept::take(&mut attrs, &format!("svg:{k}"))?))).collect();
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{name}\"{attrs} draw:z-index=\"{z}\"><draw:text-box{next}{}>", if grows { format!(" fo:min-height=\"{}\"", pt(c.height)) } else { String::new() });
         let saved = (self.master_page.take(), self.brk.take());
         let mut b = String::new();
         self.blocks(&c.blocks, &mut b);
@@ -1886,7 +1689,7 @@ impl OdtWriter<'_> {
             b.push_str("<text:p/>");
         }
         o.push_str(&b);
-        o.push_str("</draw:text-box></draw:frame>");
+        let _ = write!(o, "</draw:text-box>{said}</draw:frame>");
     }
 
     /// Text as a fontwork shape, the way LibreOffice writes its watermarks.
@@ -1962,33 +1765,8 @@ impl OdtWriter<'_> {
     fn table(&mut self, t: &Table, o: &mut String) {
         let n = self.next_table;
         self.next_table += 1;
-        let total: f32 = t.columns.iter().sum();
-        let width = t.width.unwrap_or(total).max(1.);
-        let align = match t.align {
-            Some(Align::Center) => "center",
-            Some(Align::Right) => "right",
-            _ => "left",
-        };
-        // In its frame, the share of the text would be that of the frame.
-        let percent = t.percent.filter(|_| t.float.is_none());
-        let mut props = format!("{} style:width=\"{}\" table:align=\"{align}\"", percent.map(|p| format!(" style:rel-width=\"{}%\"", p.round().max(1.))).unwrap_or_default(), pt(width));
-        for (k, v) in ["top", "bottom"].iter().zip(t.space) {
-            if v > 0. {
-                let _ = write!(props, " fo:margin-{k}=\"{}\"", pt(v));
-            }
-        }
-        if let Some(s) = t.indent {
-            let _ = write!(props, " fo:margin-left=\"{}\"", pt(s));
-        }
-        if let Some(f) = &t.background {
-            let _ = write!(props, " fo:background-color=\"#{f}\"");
-        }
-        if let Some(s) = t.cell_spacing {
-            let _ = write!(props, " ro:cell-spacing=\"{}\"", pt(s));
-        }
-        if t.rtl {
-            props.push_str(" style:writing-mode=\"rl-tb\"");
-        }
+        let mut props = table_attrs(t);
+        t.kept.put(super::kept::TABLE, &mut props);
         if let Some((last, others)) = t.rows.split_last() {
             let stays = |f: &Row| !f.cells.is_empty() && f.cells.iter().all(|c| matches!(c.blocks.first(), Some(Block::P(p)) if p.pp.keep_next == Some(true)));
             if !others.is_empty() && others.iter().all(stays) {
@@ -2010,8 +1788,11 @@ impl OdtWriter<'_> {
         }
         let mp = master_page.map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
         let st = self.pool().set("table", "Tabla", None, &mp, &format!("<style:table-properties{props}/>"));
-        let called = ooxml::word("Tabla");
-        let _ = write!(o, "<table:table table:name=\"{called}{n}\" table:style-name=\"{st}\"{}>", t.float.as_ref().map(|f| f.odf(t.percent)).unwrap_or_default());
+        let mut called = String::new();
+        t.name.put(super::kept::TABLE_NAME, &mut called);
+        let own = super::kept::take(&mut called, "table:name").filter(|x| self.tables.insert(x.clone()));
+        let own = own.unwrap_or_else(|| (n..).map(|n| format!("{}{n}", ooxml::word("Tabla"))).find(|x| self.tables.insert(x.clone())).unwrap_or_default());
+        let _ = write!(o, "<table:table table:name=\"{own}\"{called} table:style-name=\"{st}\"{}>", t.float.as_ref().map(|f| f.odf(t.percent)).unwrap_or_default());
         for (k, v) in [("title", &t.title), ("desc", &t.description)] {
             if !v.is_empty() {
                 let _ = write!(o, "<table:{k}>{}</table:{k}>", xml_escape(v));
@@ -2077,7 +1858,7 @@ impl OdtWriter<'_> {
                 if let Some(f) = &c.background {
                     let _ = write!(cp, " fo:background-color=\"#{f}\"");
                 }
-                cp.push_str(&borders(&c.borders, c.fill.is_none()));
+                cp.push_str(&cell_look(c));
                 if !c.borders.iter().any(|b| matches!(b, Some(Some(_)))) {
                     if !c.borders.iter().any(|b| b.is_some()) {
                         cp.push_str(" fo:border=\"none\"");
@@ -2085,12 +1866,6 @@ impl OdtWriter<'_> {
                 }
                 if let Some(r) = c.fill {
                     let _ = write!(cp, " fo:padding-top=\"{}\" fo:padding-bottom=\"{}\" fo:padding-left=\"{}\" fo:padding-right=\"{}\"", pt(r[0]), pt(r[1]), pt(r[2]), pt(r[3]));
-                }
-                match c.turn {
-                    0 => {}
-                    1 => cp.push_str(" style:writing-mode=\"tb-rl\""),
-                    // Not in ODF 1.3: LibreOffice reads the second one.
-                    _ => cp.push_str(" loext:writing-mode=\"bt-lr\""),
                 }
                 if let Some(v) = c.valign {
                     let v = match v {
@@ -2100,10 +1875,21 @@ impl OdtWriter<'_> {
                     };
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
-                let format = cell_formula(&c.blocks).and_then(|(f, _)| number_picture(&f)).and_then(|code| self.pool().number(&code)).map(|n| format!(" style:data-style-name=\"{n}\"")).unwrap_or_default();
+                c.kept.put(super::kept::CELL, &mut cp);
+                let mut own = cell_text(c);
+                c.value.put(super::kept::VALUE, &mut own);
+                super::kept::take(&mut own, "ro:text");
+                let own_format = super::kept::take(&mut own, "ro:format").and_then(|f| self.pool().number(&ooxml::xml::unescape(f.as_bytes())));
+                let format = cell_formula(&c.blocks).and_then(|(f, ..)| number_picture(&f)).and_then(|code| self.pool().number(&code)).or(own_format).map(|n| format!(" style:data-style-name=\"{n}\"")).unwrap_or_default();
                 let st = self.pool().set("table-cell", "TCel", None, &format, &format!("<style:table-cell-properties{cp}/>"));
-                let value = match cell_formula(&c.blocks).and_then(|(f, t)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t))) {
-                    Some((f, t)) => format!(" office:value-type=\"float\" office:value=\"{}\" table:formula=\"ooow:{}\"", ooxml::word_fields::parse_number(&t).unwrap_or(0.), xml_escape(&f)),
+                let value = match cell_formula(&c.blocks).and_then(|(f, t, l)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t, l))) {
+                    Some((f, t, language)) => {
+                        // `1.650` is a thousand and more in Spanish.
+                        let decimal = ooxml::word_fields::decimal_of(language.or(self.d.default_rp.lang.as_deref()).unwrap_or_default());
+                        let n = ooxml::word_fields::parse_number_in(&t, decimal).unwrap_or(0.);
+                        format!(" office:value-type=\"float\" office:value=\"{n}\" table:formula=\"ooow:{}\"", xml_escape(&f))
+                    }
+                    None if !own.is_empty() => own,
                     None => " office:value-type=\"string\"".into(),
                 };
                 let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{a}>");
@@ -2126,11 +1912,378 @@ impl OdtWriter<'_> {
     }
 }
 
-/// The formula of a cell and the text of its result, if the cell is one.
-fn cell_formula(b: &[Block]) -> Option<(String, String)> {
+/// Properties and attributes that say where something goes.
+pub(super) fn placement(anchor: Option<&Anchor>) -> (String, String) {
+    match anchor {
+        None => ("style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"".to_string(), " text:anchor-type=\"as-char\"".to_string()),
+        Some(a) => {
+            let wrap = match a.fitting {
+                Wrap::Square => match a.side {
+                    WrapSide::Both => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    WrapSide::Left => "style:wrap=\"left\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    WrapSide::Right => "style:wrap=\"right\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    WrapSide::Largest => "style:wrap=\"dynamic\" style:number-wrapped-paragraphs=\"no-limit\"",
+                },
+                Wrap::TopAndBottom => "style:wrap=\"none\"",
+                Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
+                Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",
+            };
+            let hpos = match a.h_align {
+                Some(HAlign::Left) => "left",
+                Some(HAlign::Center) => "center",
+                Some(HAlign::Right) => "right",
+                None => "from-left",
+            };
+            let hrel = match a.rel_h {
+                RelH::Page => "page",
+                RelH::Margin => "page-content",
+                RelH::Column => "paragraph",
+                RelH::Character => "char",
+            };
+            let vpos = match a.v_align {
+                Some(VAlign::Top) => "top",
+                Some(VAlign::Center) => "middle",
+                Some(VAlign::Bottom) => "bottom",
+                None => "from-top",
+            };
+            let vrel = match a.rel_v {
+                RelV::Page => "page",
+                RelV::Margin => "page-content",
+                RelV::Paragraph => "paragraph",
+                RelV::Line => "line",
+            };
+            let m = a.margin.map(pt);
+            let m = format!(" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", m[0], m[1], m[2], m[3]);
+            let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
+            (
+                format!("{wrap} style:vertical-pos=\"{vpos}\" style:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
+                format!(" text:anchor-type=\"{anchor_type}\" svg:x=\"{}\" svg:y=\"{}\"", pt(a.x), pt(a.y)),
+            )
+        }
+    }
+}
+/// Those of `placement`, for something that may be higher or lower in its line. As in a DOCX, that
+/// is in half points.
+pub(super) fn placed(anchor: Option<&Anchor>, rise: f32, height: f32) -> (String, String) {
+    let (mut props, mut attrs) = placement(anchor);
+    let rise = (rise * 2.).round() / 2.;
+    if anchor.is_none() && rise != 0. {
+        props = props.replace("\"top\"", "\"from-top\"");
+        let _ = write!(attrs, " svg:y=\"{}\"", pt(-rise - height));
+    }
+    (props, attrs)
+}
+/// The style of a picture that is cropped, turned, flipped or with a line, as LibreOffice has it in
+/// a text; nothing if it is more than that.
+pub(super) fn figure_look(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<String> {
+    let (im, more, _) = shapes::plain_picture(f, media)?;
+    Some(placement(im.anchor.as_ref()).0 + &picture_look(&im) + &more)
+}
+/// How a text box is, besides where.
+fn frame_look(c: &TextBox, line: Option<&Border>) -> String {
+    let [top, right, bottom, left] = c.padding.map(pt);
+    let mut extra = if [&right, &bottom, &left].iter().all(|v| **v == top) { format!(" fo:padding=\"{top}\"") } else { format!(" fo:padding-top=\"{top}\" fo:padding-right=\"{right}\" fo:padding-bottom=\"{bottom}\" fo:padding-left=\"{left}\"") };
+    match &c.background {
+        Some(f) => {
+            let _ = write!(extra, " fo:background-color=\"#{f}\" draw:fill=\"solid\" draw:fill-color=\"#{f}\"");
+        }
+        None => extra.push_str(" fo:background-color=\"transparent\" draw:fill=\"none\""),
+    }
+    match line {
+        Some(b) => {
+            let _ = write!(extra, " fo:border=\"{}\"", border(b));
+        }
+        None => extra.push_str(" fo:border=\"none\""),
+    }
+    extra
+}
+fn picture_look(im: &Image) -> String {
+    if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() }
+}
+/// The attributes of its style, for one that comes back from a DOCX.
+pub(super) fn box_look(c: &TextBox) -> String {
+    let border = c.border.clone().map(|b| Border { style: BorderStyle::Simple, ..b });
+    placed(c.anchor.as_ref(), c.rise, c.height).0 + &frame_look(c, border.as_ref())
+}
+pub(super) fn image_look(im: &Image) -> String {
+    placed(im.anchor.as_ref(), im.rise, im.height).0 + &picture_look(im)
+}
+/// The borders of a cell and where its text goes.
+pub(super) fn cell_look(c: &Cell) -> String {
+    borders(&c.borders, c.fill.is_none())
+        + match c.turn {
+            0 => "",
+            1 => " style:writing-mode=\"tb-rl\"",
+            // Not in ODF 1.3: LibreOffice reads the second one.
+            _ => " loext:writing-mode=\"bt-lr\"",
+        }
+}
+/// The text of a cell, as an attribute.
+pub(super) fn cell_text(c: &Cell) -> String {
+    let t: Vec<String> = c.blocks.iter().map(|b| if let Block::P(p) = b { p.text() } else { "-".into() }).collect();
+    format!(" ro:text=\"{}\"", xml_escape(&t.join(" ")))
+}
+/// The attributes of `style:table-properties` that do not depend on its rows.
+pub(super) fn table_attrs(t: &Table) -> String {
+    let total: f32 = t.columns.iter().sum();
+    let width = t.width.unwrap_or(total).max(1.);
+    let align = match t.align {
+        Some(Align::Center) => "center",
+        Some(Align::Right) => "right",
+        _ => "left",
+    };
+    // In its frame, the share of the text would be that of the frame.
+    let percent = t.percent.filter(|_| t.float.is_none());
+    let mut props = format!("{} style:width=\"{}\" table:align=\"{align}\"", percent.map(|p| format!(" style:rel-width=\"{}%\"", p.round().max(1.))).unwrap_or_default(), pt(width));
+    for (k, v) in ["top", "bottom"].iter().zip(t.space) {
+        if v > 0. {
+            let _ = write!(props, " fo:margin-{k}=\"{}\"", pt(v));
+        }
+    }
+    if let Some(s) = t.indent {
+        let _ = write!(props, " fo:margin-left=\"{}\"", pt(s));
+    }
+    if let Some(f) = &t.background {
+        let _ = write!(props, " fo:background-color=\"#{f}\"");
+    }
+    if let Some(s) = t.cell_spacing {
+        let _ = write!(props, " ro:cell-spacing=\"{}\"", pt(s));
+    }
+    if t.rtl {
+        props.push_str(" style:writing-mode=\"rl-tb\"");
+    }
+    props
+}
+
+const CAP_STYLE: &str = " style:style-name=\"";
+/// The attributes of `style:text-properties` for these letters.
+pub(super) fn letter_attrs(c: &PropC) -> String {
+    let mut o = String::new();
+    if let Some(f) = &c.font {
+        let _ = write!(o, " style:font-name=\"{}\"", xml_escape(f));
+    }
+    if let Some(f) = &c.font_east_asia {
+        let _ = write!(o, " style:font-name-asian=\"{}\"", xml_escape(f));
+    }
+    if let Some(f) = &c.font_complex {
+        let _ = write!(o, " style:font-name-complex=\"{}\"", xml_escape(f));
+    }
+    if let Some(t) = c.size {
+        let t = pt(t);
+        let _ = write!(o, " fo:font-size=\"{t}\" style:font-size-asian=\"{t}\"");
+    }
+    if let Some(t) = c.size_complex.or(c.size) {
+        let _ = write!(o, " style:font-size-complex=\"{}\"", pt(t));
+    }
+    let weight = |b: bool| if b { "bold" } else { "normal" };
+    if let Some(b) = c.bold {
+        let v = weight(b);
+        let _ = write!(o, " fo:font-weight=\"{v}\" style:font-weight-asian=\"{v}\"");
+    }
+    if let Some(b) = c.bold_complex.or(c.bold) {
+        let _ = write!(o, " style:font-weight-complex=\"{}\"", weight(b));
+    }
+    let slant = |b: bool| if b { "italic" } else { "normal" };
+    if let Some(b) = c.italic {
+        let v = slant(b);
+        let _ = write!(o, " fo:font-style=\"{v}\" style:font-style-asian=\"{v}\"");
+    }
+    if let Some(b) = c.italic_complex.or(c.italic) {
+        let _ = write!(o, " style:font-style-complex=\"{}\"", slant(b));
+    }
+    if let Some(l) = &c.lang_complex {
+        let (a, b) = l.split_once('-').unwrap_or((l, ""));
+        let _ = write!(o, " style:language-complex=\"{}\"", xml_escape(a));
+        if !b.is_empty() {
+            let _ = write!(o, " style:country-complex=\"{}\"", xml_escape(b));
+        }
+    }
+    super::looks::underline_odf(c, &mut o);
+    super::looks::to_odf(c, &mut o);
+    match c.strike {
+        Some(0) => o.push_str(" style:text-line-through-style=\"none\""),
+        Some(2) => o.push_str(" style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""),
+        Some(_) => o.push_str(" style:text-line-through-style=\"solid\""),
+        None => {}
+    }
+    let raise = c.raise.filter(|r| *r != 0. && !matches!(c.vertical, Some(Vert::Super | Vert::Sub)));
+    match c.vertical {
+        _ if raise.is_some() => {
+            let p = raise.unwrap_or(0.) / c.size.unwrap_or(11.).max(1.) * 100.;
+            let _ = write!(o, " style:text-position=\"{}% 100%\"", p.round().clamp(-100., 100.));
+        }
+        Some(Vert::Super) => o.push_str(" style:text-position=\"super 58%\""),
+        Some(Vert::Sub) => o.push_str(" style:text-position=\"sub 58%\""),
+        Some(Vert::Normal) => o.push_str(" style:text-position=\"0% 100%\""),
+        None => {}
+    }
+    match c.color.as_deref() {
+        Some("auto") => o.push_str(" style:use-window-font-color=\"true\""),
+        Some(x) => {
+            let _ = write!(o, " fo:color=\"#{x}\"");
+        }
+        None => {}
+    }
+    match c.highlight.as_deref() {
+        Some("transparent") => o.push_str(" fo:background-color=\"transparent\""),
+        Some(x) => {
+            let _ = write!(o, " fo:background-color=\"#{x}\"");
+        }
+        None => {}
+    }
+    if let Some(v) = c.small_caps {
+        let _ = write!(o, " fo:font-variant=\"{}\"", if v { "small-caps" } else { "normal" });
+    }
+    // LibreOffice keeps both in one property and the last one wins: no capitals would undo the small ones.
+    if let Some(v) = c.caps.filter(|v| *v || c.small_caps != Some(true)) {
+        let _ = write!(o, " fo:text-transform=\"{}\"", if v { "uppercase" } else { "none" });
+    }
+    if c.hidden == Some(true) {
+        o.push_str(" text:display=\"none\"");
+    }
+    if let Some(v) = c.char_spacing {
+        let _ = write!(o, " fo:letter-spacing=\"{}\"", if v == 0. { "normal".into() } else { pt(v) });
+    }
+    if let Some(v) = c.kern {
+        let _ = write!(o, " style:letter-kerning=\"{v}\"");
+    }
+    if let Some(v) = c.scale {
+        let _ = write!(o, " style:text-scale=\"{v}%\"");
+    }
+    if let Some(l) = &c.lang {
+        let (a, b) = l.split_once('-').unwrap_or((l, if l == NOT_CHECKED { "none" } else { "" }));
+        let _ = write!(o, " fo:language=\"{}\"", xml_escape(a));
+        if !b.is_empty() {
+            let _ = write!(o, " fo:country=\"{}\"", xml_escape(b));
+        }
+    }
+    if let Some(v) = c.shape_outline {
+        let _ = write!(o, " style:text-outline=\"{v}\"");
+    }
+    if let Some(v) = c.shadow {
+        let _ = write!(o, " fo:text-shadow=\"{}\"", if v { "1pt 1pt" } else { "none" });
+    }
+    o
+}
+/// Those of `style:paragraph-properties`.
+pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool) -> String {
+    let mut o = String::new();
+    if let Some(a) = p.align {
+        let v = match a {
+            Align::Left => "start",
+            Align::Center => "center",
+            Align::Right => "end",
+            Align::Just => "justify",
+        };
+        let _ = write!(o, " fo:text-align=\"{v}\"");
+        // LibreOffice looks at the paragraph for how much the spaces may shrink.
+        if a == Align::Just && !no_shrink {
+            o.push_str(" loext:word-spacing-minimum=\"75%\" loext:word-spacing-maximum=\"133%\"");
+        }
+    }
+    for (v, k) in [(p.left, "fo:margin-left"), (p.right, "fo:margin-right"), (p.first_line, "fo:text-indent"), (p.before, "fo:margin-top"), (p.after, "fo:margin-bottom")] {
+        if let Some(v) = v {
+            let _ = write!(o, " {k}=\"{}\"", pt(v));
+        }
+    }
+    match p.line_spacing {
+        Some(LineRule::Prop(f)) => {
+            let _ = write!(o, " fo:line-height=\"{}%\"", (f * 100.).round() as i64);
+        }
+        Some(LineRule::Exact(v)) => {
+            let _ = write!(o, " fo:line-height=\"{}\"", pt(v));
+        }
+        Some(LineRule::AtLeast(v)) => {
+            let _ = write!(o, " style:line-height-at-least=\"{}\"", pt(v));
+        }
+        None => {}
+    }
+    if let Some(v) = p.keep_next {
+        let _ = write!(o, " fo:keep-with-next=\"{}\"", if v { "always" } else { "auto" });
+    }
+    if let Some(v) = p.keep_lines {
+        let _ = write!(o, " fo:keep-together=\"{}\"", if v { "always" } else { "auto" });
+    }
+    if let Some(v) = p.widow_control {
+        let n = if v { 2 } else { 0 };
+        let _ = write!(o, " fo:widows=\"{n}\" fo:orphans=\"{n}\"");
+    }
+    if let Some(v) = p.contextual {
+        let _ = write!(o, " style:contextual-spacing=\"{v}\"");
+    }
+    if let Some(v) = p.page_break_before {
+        let _ = write!(o, " fo:break-before=\"{}\"", if v { "page" } else { "auto" });
+    }
+    if let Some(f) = &p.background {
+        let _ = write!(o, " fo:background-color=\"#{f}\"");
+    }
+    if let Some(v) = p.box_shadow {
+        o.push_str(if v { " style:shadow=\"#808080 3pt 3pt\"" } else { " style:shadow=\"none\"" });
+    }
+    // LibreOffice only knows how to give each paragraph a box of its own.
+    match &p.between {
+        Some(Some(b)) => {
+            let _ = write!(o, " style:join-border=\"false\" ro:border-between=\"{}\" ro:padding-between=\"{}\"", border(b), pt(b.space));
+        }
+        Some(None) => o.push_str(" style:join-border=\"true\""),
+        None => {}
+    }
+    if let Some(b) = &p.borders {
+        let seen = b.clone().map(|b| b.map(|b| b.filter(|b| !super::typography::unseen(b, p.background.as_deref()))));
+        o.push_str(&borders(&seen, true));
+        for (b, k) in b.iter().zip(["top", "bottom", "left", "right"]) {
+            if let Some(Some(b)) = b.as_ref().map(|b| b.as_ref().filter(|b| super::typography::unseen(b, p.background.as_deref()))) {
+                let _ = write!(o, " fo:padding-{k}=\"{}\"", pt(b.space));
+            }
+        }
+    }
+    if let Some(v) = p.rtl {
+        let _ = write!(o, " style:writing-mode=\"{}\"", if v { "rl-tb" } else { "lr-tb" });
+    }
+    if let Some(n) = page_num {
+        let _ = write!(o, " style:page-number=\"{n}\"");
+    }
+    o.push_str(&super::typography::odt_paragraph_props(p).0);
+    o
+}
+/// Its tab stops and its drop cap.
+fn paragraph_children(p: &PropP) -> String {
+    let mut children = String::new();
+    if let Some(t) = &p.tabs {
+        children.push_str("<style:tab-stops>");
+        for x in t {
+            let kind = match x.kind {
+                TabKind::Left => "left",
+                TabKind::Center => "center",
+                TabKind::Right => "right",
+                TabKind::Decimal => "char",
+                TabKind::Clear => continue,
+            };
+            let _ = write!(children, "<style:tab-stop style:position=\"{}\" style:type=\"{kind}\"", pt(x.pos));
+            if x.kind == TabKind::Decimal {
+                let _ = write!(children, " style:char=\"{}\"", xml_escape(x.sign.unwrap_or(',').encode_utf8(&mut [0; 4])));
+            }
+            if let Some(r) = x.fill {
+                let style = match r {
+                    '.' | '·' => "dotted",
+                    '-' => "dash",
+                    _ => "solid",
+                };
+                let _ = write!(children, " style:leader-style=\"{style}\" style:leader-text=\"{}\"", xml_escape(&r.to_string()));
+            }
+            children.push_str("/>");
+        }
+        children.push_str("</style:tab-stops>");
+    }
+    children.push_str(&super::typography::odt_paragraph_props(p).1);
+    children
+}
+
+/// The formula of a cell, the text of its result and its language, if the cell is one.
+fn cell_formula(b: &[Block]) -> Option<(String, String, Option<&str>)> {
     let Some(Block::P(p)) = b.first() else { return None };
     p.ins.iter().find_map(|i| match i {
-        Ins::Field { field: Field::Formula(f), text, .. } => Some((f.clone(), text.clone())),
+        Ins::Field { field: Field::Formula(f), text, pc } => Some((f.clone(), text.clone(), pc.lang.as_deref())),
         _ => None,
     })
 }
@@ -2148,7 +2301,7 @@ fn empty_cells(tag: &str, n: usize, o: &mut String) {
 fn number_picture(f: &str) -> Option<String> {
     let w = ooxml::word_fields::words(f);
     let code = w.iter().position(|x| x == "\\#").and_then(|i| w.get(i + 1))?;
-    (!code.is_empty() && code.len() <= 200).then(|| code.replace('\'', "\""))
+    (!code.is_empty() && code.len() <= 200).then(|| ooxml::word_fields::us_picture(&code.replace('\'', "\"")))
 }
 
 /// Comments: paragraphs only.

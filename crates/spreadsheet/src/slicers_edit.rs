@@ -254,7 +254,7 @@ impl Editor {
     /// The slicers of the sheet keep their size when rows are hidden: their anchor no longer
     /// follows the cell where they ended.
     pub(crate) fn free_slicers(&mut self, l: &Workbook, i: usize) -> R<()> {
-        self.free_objects(l, i, |o| matches!(o.content, Content::Slicer(_)))
+        self.free_objects(l, i, None, |o| matches!(o.content, Content::Slicer(_)))
     }
 
     /// New slicers, side by side at the right of what they filter. Returns their sheet and which

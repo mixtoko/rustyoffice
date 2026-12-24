@@ -107,6 +107,8 @@ pub struct SheetView {
     pub overlay: overlay::Overlay,
     /// A table being typed with Tab and Enter.
     entry: Option<entry::Entry>,
+    /// The cells that were selected when one of them began to be typed, if there were several.
+    pub typed_over: Vec<Range>,
     /// Columns widened by the program to fit a number: they can be widened again.
     grown: std::collections::HashSet<(usize, u32)>,
 }
@@ -200,7 +202,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -399,6 +401,7 @@ impl SheetView {
         if w == 0. { 64. } else { w.ceil().clamp(16., 1000.) }
     }
     pub fn choose(&mut self, r: Range) {
+        self.leave_entry((r.f1, r.c1));
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (r.f0, r.c0);
             s.cur = (r.f1, r.c1);
@@ -1011,9 +1014,14 @@ impl SheetView {
             HAlign::Right if h.rtl => HAlign::Left,
             a => a,
         };
+        let mut shape = None;
         if tc.number.is_some() && est.rotation == 0 {
             let fmt = l.styles.format(c.style);
-            if f.width(&base.face, &text) * base.size > width + pad && !est.shrink {
+            let s = f.shape_text(&base.face, &text);
+            if s.width * base.size <= width + pad {
+                shape = Some(s);
+            }
+            if shape.is_none() && !est.shrink {
                 // A number does not overflow: it is rounded or shown as hash marks.
                 let v = tc.number.unwrap_or(0.);
                 let short = fmt.is_general().then(|| (1..15).rev().map(|n| ooxml::format::general(v, n)).find(|s| f.width(&base.face, s) * base.size <= width + pad)).flatten();
@@ -1046,6 +1054,46 @@ impl SheetView {
                 }
                 return;
             }
+        }
+        let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
+        let marks = (est.rotation == 0 && !self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline)).then(|| self.spell.marks(l.raw(h, c))).flatten();
+        // Nearly every cell of a sheet: one line of one run with nothing else, drawn as the general way
+        // below would, without making the lines and runs that it needs.
+        let simple = est.rotation == 0 && b[2] == whole[2] && !h.rtl && !wraps && !est.shrink && align != HAlign::CenterContinuous && marks.is_none()
+            && fu.position == 0 && !base.underline && !fu.underline && !base.strike
+            && text.len() <= 4000 && !text.bytes().any(|b| b == b'\n' || b == b'\r') && !render::bidi::has_rtl(&text) && l.rich_runs(c).is_none();
+        #[cfg(test)]
+        let simple = simple && !NO_SHORT_CUT.get();
+        if simple {
+            let shape = shape.unwrap_or_else(|| f.shape_text(&base.face, &text));
+            let w = shape.width * base.size;
+            let asc = ((base.face.ascent + base.face.line_gap) * base.size).max(0.);
+            let total = asc + (base.face.descent * base.size).max(0.);
+            let y = match est.v {
+                VAlign::Top => b[1] + 0.5 * z,
+                VAlign::Center => b[1] + (b[3] - total) / 2.,
+                VAlign::Bottom => b[1] + b[3] - total - 0.5 * z,
+            };
+            let overflows = w > b[2] - pad || total > b[3];
+            if overflows {
+                let (a, d) = if tc.number.is_some() { (b[0], b[0] + b[2]) } else { (lim.0.max(-1e5).min(b[0]), lim.1.min(1e5).max(b[0] + b[2])) };
+                let (a, d) = match align {
+                    HAlign::Right => (a, b[0] + b[2]),
+                    HAlign::Center => (a, d),
+                    _ => (b[0], d),
+                };
+                o.push(Command::Clip { x: a, y: b[1], w: d - a, h: b[3] });
+            }
+            let x = match align {
+                HAlign::Right => b[0] + b[2] - pad - indent - w,
+                HAlign::Center => b[0] + (b[2] - w) / 2.,
+                _ => b[0] + pad + indent,
+            };
+            o.push(Command::Text { x, y: y + asc, size: base.size, color, shape, rotation: 0. });
+            if overflows {
+                o.push(Command::EndClip);
+            }
+            return;
         }
         let mut runs = vec![];
         match l.rich_runs(c).filter(|_| text == l.raw(h, c)) {
@@ -1107,7 +1155,6 @@ impl SheetView {
             self.rotated(est.rotation as f32, align, est.v, &runs, &base, fu, b, pad, f, o);
             return;
         }
-        let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
         let mut ls = compose(&runs, wraps.then_some(width), b[3], f);
         if wraps && b[2] < whole[2] && ls.iter().map(|l| l.height()).sum::<f32>() > b[3] {
             // Better below the button than with a line less.
@@ -1158,7 +1205,6 @@ impl SheetView {
             };
             o.push(Command::Clip { x: a, y: b[1], w: d - a, h: b[3] });
         }
-        let marks = (!self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline)).then(|| self.spell.marks(l.raw(h, c))).flatten();
         let mut positions = vec![];
         for n in &ls {
             let x = match align {
@@ -1328,6 +1374,7 @@ impl SheetView {
     pub fn press(&mut self, x: f32, y: f32, extend: bool) {
         self.selected = None;
         let Some(d) = self.place(x, y) else { return };
+        self.leave_entry((d.0.unwrap_or(MAX_ROWS), d.1.unwrap_or(MAX_COLS)));
         let s = &mut self.est[self.idx];
         let (a, b) = match d {
             (None, None) => ((0, 0), (MAX_ROWS - 1, MAX_COLS - 1)),
@@ -1386,6 +1433,7 @@ impl SheetView {
         h.link(f, c).map(str::to_string)
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
+        self.leave_entry((f, c));
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (f.min(MAX_ROWS - 1), c.min(MAX_COLS - 1));
             s.cur = s.anchor;
@@ -1485,6 +1533,7 @@ impl SheetView {
         self.set_cursor(nf, nc, extend);
     }
     pub fn set_cursor(&mut self, f: u32, c: u32, extend: bool) {
+        self.leave_entry((f, c));
         let s = &mut self.est[self.idx];
         s.cur = (f, c);
         if !extend {
@@ -1523,18 +1572,33 @@ impl SheetView {
         if !several && (r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r)) {
             return None;
         }
-        let (mut n, mut k, mut s) = (0u64, 0u64, 0f64);
-        let mut style = None;
+        // Dates apart from the other figures, which they would make senseless.
+        let mut n = 0u64;
+        let mut sums = [(0u64, 0f64, None); 2];
+        let mut dates: Vec<Option<bool>> = vec![];
+        // Most cells look like the one before: with a million, asking for each one would be seen.
+        let mut last = None;
         // What is in two ranges counts once.
         let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
         for (_, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
             n += (c.kind != Kind::Blank) as u64;
             if let Some(v) = self.workbook.number(c) {
-                k += 1;
-                s += v;
+                let day = match last {
+                    Some((x, day)) if x == c.style => day,
+                    _ => {
+                        let i = c.style as usize;
+                        dates.resize(dates.len().max(i + 1), None);
+                        *dates[i].get_or_insert_with(|| self.workbook.date_format(c.style).is_some())
+                    }
+                };
+                last = Some((c.style, day));
+                let (k, s, style) = &mut sums[day as usize];
+                *k += 1;
+                *s += v;
                 style.get_or_insert(c.style);
             }
         }
+        let (k, s, style) = sums[(sums[0].0 == 0) as usize];
         // As the first figure is written: amounts add up to an amount.
         let format = style.and_then(|x| self.workbook.total_format(x));
         if let Some(f) = style.and_then(|x| self.workbook.date_format(x)).filter(|_| k > 0) {
@@ -1719,6 +1783,70 @@ fn button_side(b: Rect, z: f32) -> Option<f32> {
 /// How a cell of a table looks with the table's style.
 fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_styles::Look> {
     h.styled(&l.styles, f, c)
+}
+
+// To compare the short way of drawing a cell with the general one.
+#[cfg(test)]
+thread_local!(static NO_SHORT_CUT: StdCell<bool> = const { StdCell::new(false) });
+
+#[cfg(test)]
+mod cell_tests {
+    use super::*;
+    use spreadsheet::Restyle;
+
+    /// The short way of most cells draws exactly what the general one does, whatever the format.
+    #[test]
+    fn the_short_way_draws_the_same() {
+        let texts = ["12", "-1234567.891", "0", "una frase bastante larga para una celda", "x", "a\nb", "TRUE", "=1/0", "=\"\"", "=A1*3", "שלום", "0.00001234", "Ünï", " "];
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..140u32).map(|i| (i, i % 4, texts[i as usize % texts.len()].to_string())).collect()).unwrap();
+        let mut q = 5u32;
+        let mut next = |n: u32| {
+            q = q.wrapping_mul(1664525).wrapping_add(1013904223);
+            (q >> 16) % n
+        };
+        for i in 0..140 {
+            let rare = |n: u32| n == 0;
+            let look = vec![
+                Restyle::HAlign([HAlign::General, HAlign::Left, HAlign::Center, HAlign::Right, HAlign::Justify, HAlign::CenterContinuous][next(6) as usize]),
+                Restyle::VAlign([VAlign::Top, VAlign::Center, VAlign::Bottom][next(3) as usize]),
+                Restyle::Size([8., 11., 11., 30.][next(4) as usize]),
+                Restyle::Bold(rare(next(3))),
+                Restyle::Fit(rare(next(6))),
+                Restyle::Shrink(rare(next(8))),
+                Restyle::Strike(rare(next(12))),
+                Restyle::Underline(rare(next(12))),
+                Restyle::Position(if rare(next(12)) { 1 } else { 0 }),
+                Restyle::Indent(next(6) / 5 * 3),
+                Restyle::Rotation(if rare(next(12)) { 45 } else { 0 }),
+                Restyle::Format(["General", "0.00", "#,##0", "_(* #,##0.00_)", "0%"][next(5) as usize].into()),
+            ];
+            e.style(&mut l, 0, Range { f0: i, c0: 0, f1: i, c1: 3 }, &|_, _| look.clone()).unwrap();
+        }
+        let mut simple = 0;
+        for (width, z, paper) in [(64., 1., false), (30., 1., true), (150., 0.75, true), (9., 1.3, false)] {
+            e.width(&mut l, 0, 0, 3, width).unwrap();
+            let mut f = Fonts::default();
+            let mut draw = |general: bool| {
+                NO_SHORT_CUT.set(general);
+                let mut v = SheetView::fresh(l.clone());
+                v.paper = paper;
+                let h = v.sheet().unwrap();
+                let o = v.on_paper(&h, Range { f0: 0, c0: 0, f1: 139, c1: 3 }, (None, None), z, &mut f).commands;
+                NO_SHORT_CUT.set(false);
+                o
+            };
+            let (a, b) = (draw(false), draw(true));
+            assert_eq!(a.len(), b.len());
+            for (a, b) in a.iter().zip(&b) {
+                assert_eq!(format!("{a:?}"), format!("{b:?}"));
+            }
+            simple += a.iter().filter(|c| matches!(c, Command::Text { .. })).count();
+        }
+        assert!(simple > 300, "{simple}");
+    }
 }
 
 #[cfg(test)]

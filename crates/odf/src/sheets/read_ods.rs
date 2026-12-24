@@ -6,7 +6,7 @@ use ooxml::form_controls as fc;
 use ooxml::light_sort::LightSort as _;
 use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
-use ooxml::xml::{unescape, local, Ev, Reader, Node};
+use ooxml::xml::{unescape, unescape_into, local, Ev, Reader, Node};
 use ooxml::Error;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -63,14 +63,40 @@ fn corrupt(s: &str) -> Error {
     Error::Corrupt(s.into())
 }
 
-pub fn convert(b: &[u8]) -> ConvResult {
+pub fn convert(b: &[u8], to_read: bool) -> ConvResult {
     // The formulas that name tables only count if all those tables are there: otherwise other
     // programs would say that the file is broken.
     let mut x = read(b, true)?;
     if x.tables_named.iter().any(|n| !x.table_names.contains(n)) {
         x = read(b, false)?;
     }
-    x.finalize()
+    x.finalize(to_read)
+}
+/// How the parts that only this program reads are compressed.
+pub(super) fn fast() -> zip::write::SimpleFileOptions {
+    zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(1))
+}
+/// Rows with fewer bytes than this are always compressed, and those with more do not fit in memory
+/// as they are.
+const LOOSE: std::ops::Range<usize> = 1 << 20..128 << 20;
+/// Writes a text and frees it little by little: it may be half of the memory in use.
+fn write_freeing(mut s: String, o: &mut impl Write) -> std::io::Result<()> {
+    // A few pieces: where giving back the end of a text copies the rest, many would take long.
+    let piece = (s.len() / 8).max(1 << 20);
+    let mut pieces = vec![];
+    while s.len() > piece {
+        let mut k = s.len() - piece;
+        while !s.is_char_boundary(k) {
+            k -= 1;
+        }
+        pieces.push(s.split_off(k));
+        s.shrink_to_fit();
+    }
+    pieces.push(s);
+    while let Some(s) = pieces.pop() {
+        o.write_all(s.as_bytes())?;
+    }
+    Ok(())
 }
 /// Empty rows repeated more than this are not written with the format of their columns.
 pub(super) const MANY_ROWS: u32 = 4096;
@@ -517,24 +543,24 @@ impl CellAttrs {
         let num = |v: &[u8]| std::str::from_utf8(v).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(1).max(1);
         for (k, v) in l.attributes() {
             match local(k) {
-                b"style-name" => self.style.push_str(&unescape(v)),
-                b"value-type" if k.starts_with(b"office") => self.kind.push_str(&unescape(v)),
-                b"value-type" => self.calc.push_str(&unescape(v)),
-                b"value" => self.value.push_str(&unescape(v)),
-                b"date-value" => self.date.push_str(&unescape(v)),
-                b"time-value" => self.time.push_str(&unescape(v)),
-                b"boolean-value" => self.logical.push_str(&unescape(v)),
+                b"style-name" => unescape_into(&mut self.style, v),
+                b"value-type" if k.starts_with(b"office") => unescape_into(&mut self.kind, v),
+                b"value-type" => unescape_into(&mut self.calc, v),
+                b"value" => unescape_into(&mut self.value, v),
+                b"date-value" => unescape_into(&mut self.date, v),
+                b"time-value" => unescape_into(&mut self.time, v),
+                b"boolean-value" => unescape_into(&mut self.logical, v),
                 b"string-value" => self.string = Some(unescape(v).into_owned()),
-                b"formula" => self.formula.push_str(&unescape(v)),
-                b"content-validation-name" => self.validation.push_str(&unescape(v)),
+                b"formula" => unescape_into(&mut self.formula, v),
+                b"content-validation-name" => unescape_into(&mut self.validation, v),
                 b"number-columns-repeated" => self.rep = num(v),
                 b"number-columns-spanned" => self.cspan = num(v),
                 b"number-rows-spanned" => self.rspan = num(v),
                 b"number-matrix-columns-spanned" => self.merged_cols = num(v),
                 b"number-matrix-rows-spanned" => self.merged_rows = num(v),
                 b"spill" if k.starts_with(b"ro:") => self.spill = v == b"true",
-                b"structured" if k.starts_with(b"ro:") => self.structured.push_str(&unescape(v)),
-                b"source" if k.starts_with(b"ro:") => self.source.push_str(&unescape(v)),
+                b"structured" if k.starts_with(b"ro:") => unescape_into(&mut self.structured, v),
+                b"source" if k.starts_with(b"ro:") => unescape_into(&mut self.source, v),
                 _ => {}
             }
         }
@@ -763,7 +789,12 @@ pub(super) fn date_serial(s: &str, f1904: bool) -> Option<f64> {
         let se: f64 = p.next().unwrap_or("0").parse().ok()?;
         v += (h * 3600. + mi * 60. + se) / 86400.;
     }
-    Some(v)
+    Some(as_typed(v))
+}
+/// The number somebody typed, and not the nearest one that comes out of its seconds.
+fn as_typed(v: f64) -> f64 {
+    let r = (v * 1e9).round() / 1e9;
+    if (r - v).abs() < 1.5e-10 && v.fract() != 0. && (r * 1e6).round() / 1e6 == r { r } else { v }
 }
 
 /// ISO 8601 duration (`PT10H30M00S`, `-P1DT2H`) in days.
@@ -795,7 +826,7 @@ pub(super) fn time_serial(s: &str) -> Option<f64> {
             }
         }
     }
-    v.is_finite().then_some(if neg { -v } else { v })
+    v.is_finite().then(|| as_typed(if neg { -v } else { v }))
 }
 
 fn num_text(v: f64) -> String {
@@ -1707,8 +1738,7 @@ impl Ods {
                     let row = st.row;
                     // Style: the cell's, otherwise the row's, otherwise the column's.
                     let own_xf = if !a.style.is_empty() {
-                        let e = a.style.clone();
-                        Some(self.xf(&e))
+                        Some(self.xf(&a.style))
                     } else {
                         row_xf
                     };
@@ -1771,12 +1801,14 @@ impl Ods {
                         }
                         let n = n.min(fit as u32);
                         self.copies += n as u64 - 1;
-                        for j in 0..n {
+                        for j in 0..n - 1 {
                             let mut c = CellX { col: col + j, s: xf, kind: cell.kind, matrix: cell.matrix, dynamic: cell.dynamic, ..Default::default() };
                             c.v.push_str(&cell.v);
                             c.f.push_str(&cell.f);
                             Self::set(st, c);
                         }
+                        cell.col = col + n - 1;
+                        Self::set(st, cell);
                         max_col = col + n;
                     } else if xf != Self::column_xf(h, col) {
                         st.gaps.push((col, n, xf));
@@ -2682,7 +2714,8 @@ impl Ods {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn finalize(mut self) -> ConvResult {
+    /// `to_read`: big sheets are not compressed.
+    fn finalize(mut self, to_read: bool) -> ConvResult {
         if self.sheets.is_empty() {
             return Err("La hoja de cálculo no tiene ninguna hoja.".into());
         }
@@ -2694,8 +2727,11 @@ impl Ods {
         if self.sheets.iter().all(|h| h.hidden) {
             self.sheets[0].hidden = false;
         }
-        let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(self.sheets.iter().map(|h| h.data.len() / 4).sum::<usize>() + (1 << 16))));
-        let fast = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(1));
+        // The copies of a row take nothing once compressed.
+        let to_read = to_read && LOOSE.end > self.sheets.iter().map(|h| h.data.len()).sum();
+        let loose = |h: &Sheet| to_read && h.repeats.is_empty() && h.data.len() >= LOOSE.start;
+        let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(self.sheets.iter().map(|h| if loose(h) { h.data.len() } else { h.data.len() / 4 }).sum::<usize>() + (1 << 16))));
+        let fast = fast();
         let saved = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
         let bad = |e: &dyn std::fmt::Display| format!("No se pudo crear el libro: {e}");
         let set = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], compress: bool| -> Result<(), String> {
@@ -2915,9 +2951,14 @@ impl Ods {
             }
             // `sheetData` in the middle, without copying it.
             xml.push_str("<sheetData>");
-            z.start_file(format!("xl/worksheets/sheet{k}.xml"), fast).map_err(|e| bad(&e))?;
+            let loose = loose(&h);
+            z.start_file(format!("xl/worksheets/sheet{k}.xml"), if loose { saved } else { fast }).map_err(|e| bad(&e))?;
             z.write_all(xml.as_bytes()).map_err(|e| bad(&e))?;
-            std::io::copy(&mut h.rows(), &mut z).map_err(|e| bad(&e))?;
+            if loose {
+                write_freeing(std::mem::take(&mut h.data), &mut z).map_err(|e| bad(&e))?;
+            } else {
+                std::io::copy(&mut h.rows(), &mut z).map_err(|e| bad(&e))?;
+            }
             z.write_all(format!("</sheetData>{queue}{extra}{}</worksheet>", super::data_bars::ext_list(&std::mem::take(&mut self.x.twins), &h.sparklines)).as_bytes()).map_err(|e| bad(&e))?;
             if !rels.is_empty() {
                 set(&mut z, &format!("xl/worksheets/_rels/sheet{k}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{rels}</Relationships>").as_bytes(), true)?;
@@ -4102,6 +4143,9 @@ mod tests {
         for d in ["999999-12-31", "-999999-01-01"] {
             assert!(date_serial(d, false).is_some_and(f64::is_finite), "{d}");
         }
+        assert_eq!(date_serial("2023-12-23T18:08:47.04", false), Some(45283.7561));
+        // As LibreOffice writes it.
+        assert_eq!(time_serial("PT241874H18M40.320000000S"), Some(10078.0963));
         assert_eq!(time_serial("PT12H00M00S"), Some(0.5));
         assert_eq!(time_serial("PT36H"), Some(1.5));
         assert_eq!(time_serial("-PT6H"), Some(-0.25));

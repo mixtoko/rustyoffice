@@ -186,3 +186,88 @@ fn typing_in_notes_and_cells() {
         }
     }
 }
+
+/// Bold on everything, undoing it and moving by pages only wait for what is seen and the ends of what
+/// is chosen; the rest arrives after, and is that of laying out everything.
+#[test]
+fn everything_chosen_with_the_rest_on_its_way() {
+    let b = long();
+    let mut f = Fonts::default();
+    let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+    v.wake_with(|| || ());
+    let bold = [document::edit::CharFormat::Size(15.)];
+    for y in [0., 9000.] {
+        for v in [&mut v, &mut w] {
+            v.all();
+            v.scroll_to(true, y);
+        }
+        for c in "fzyzyf".chars() {
+            for v in [&mut v, &mut w] {
+                match c {
+                    'f' => v.format_values(&mut f, &bold).unwrap(),
+                    _ => _ = v.undo(&mut f, c == 'y'),
+                }
+            }
+            assert!(v.in_background(), "{y} {c}");
+            assert_eq!(v.selection().ok(), w.selection().ok(), "{y} {c}");
+            let count = v.word_count();
+            assert_eq!(count, w.word_count());
+            w.count = Default::default();
+            assert_eq!(count, w.word_count());
+            if c != 'y' {
+                v.finish_layout();
+                assert!(shown(&v.pages) == shown(&w.pages), "{y} {c}");
+                assert_eq!(v.selection().ok(), w.selection().ok(), "{y} {c}");
+                // The end of what is chosen is still seen.
+                let seen = |v: &WordView| v.end_height().is_some_and(|h| (v.y..v.y + 700.).contains(&h));
+                assert!(seen(&v) && seen(&w), "{y} {c}: {} {}", v.y, w.y);
+            }
+        }
+    }
+    // After Enter at the beginning the next page is ready, and the last ones are not.
+    let s = place(&w, 0);
+    for v in [&mut v, &mut w] {
+        v.scroll_to(true, 0.);
+        v.set_sel((s, s));
+        v.edit(&mut f, |e, s| e.split(s)).unwrap();
+    }
+    assert!(v.in_background() && v.next_pages_ready());
+    for v in [&mut v, &mut w] {
+        v.move_cursor(Key::PageDown, false, false);
+    }
+    assert_eq!(v.selection().ok(), w.selection().ok());
+    v.scroll_to(true, v.top(50));
+    assert!(!v.next_pages_ready());
+    v.finish_layout();
+    assert!(v.next_pages_ready());
+}
+
+/// Typing where what was chosen ended, before the rest arrives.
+#[test]
+fn typing_after_undoing_everything() {
+    let b = long();
+    let mut f = Fonts::default();
+    let bold = [document::edit::CharFormat::Bold(true)];
+    for steps in ["fzyz>x", "f>x", "fz>x", "fz<xe", "fzy>exb"] {
+        let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+        v.wake_with(|| || ());
+        for v in [&mut v, &mut w] {
+            v.all();
+        }
+        for (i, c) in steps.chars().enumerate() {
+            for v in [&mut v, &mut w] {
+                match c {
+                    'f' => v.format_values(&mut f, &bold).unwrap(),
+                    'z' | 'y' => _ = v.undo(&mut f, c == 'y'),
+                    '>' | '<' => _ = v.move_cursor(if c == '>' { Key::Right } else { Key::Left }, false, false),
+                    'e' => v.edit(&mut f, |e, s| e.split(s)).unwrap(),
+                    'b' => v.edit(&mut f, |e, s| e.delete_forward(s.1, -1, false)).unwrap(),
+                    _ => v.write(&mut f, "x").unwrap(),
+                }
+            }
+            assert_eq!(v.selection().ok(), w.selection().ok(), "{steps} {i}");
+        }
+        v.finish_layout();
+        assert!(shown(&v.pages) == shown(&w.pages), "{steps}");
+    }
+}

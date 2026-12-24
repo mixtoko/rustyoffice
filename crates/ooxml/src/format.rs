@@ -1,7 +1,6 @@
 //! Excel number and date formats, displayed according to the locale.
 use crate::regional::{current, separates, Conventions};
 use crate::theme::Color;
-use std::fmt::Write;
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Formatted {
@@ -46,6 +45,24 @@ struct Section {
     indian: Option<bool>,
     scale: i32,
     p: Vec<P>,
+    places: Places,
+}
+/// Where the pieces of a section are, found once: a big sheet asks for each one of its cells.
+#[derive(Clone, Copy, Debug, Default)]
+struct Places {
+    date: bool,
+    fraction: bool,
+    /// It has `@` or General.
+    whole: bool,
+    text: bool,
+    /// The decimal point and the exponent, or past the end.
+    point: usize,
+    exp: usize,
+    /// Digits before the point, after it and of the exponent.
+    ne: usize,
+    nd: usize,
+    exp_dig: usize,
+    percents: i32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -338,7 +355,28 @@ fn section(t: &str) -> Option<Section> {
             }
         }
     }
+    s.places = Places::of(&s.p);
     Some(s)
+}
+
+impl Places {
+    fn of(v: &[P]) -> Places {
+        let place = |f: fn(&P) -> bool| v.iter().position(f).unwrap_or(usize::MAX);
+        let (point, exp) = (place(|p| *p == P::Point), place(|p| matches!(p, P::Exp(_))));
+        let digits = |r: &dyn Fn(usize) -> bool| v.iter().enumerate().filter(|(i, p)| matches!(p, P::Dig(_)) && r(*i)).count();
+        Places {
+            date: v.iter().any(is_date),
+            fraction: v.contains(&P::Bar) && v.iter().any(|p| matches!(p, P::Dig(_))),
+            whole: v.contains(&P::General) || v.contains(&P::Text),
+            text: v.contains(&P::Text),
+            point,
+            exp,
+            ne: digits(&|i| i < point.min(exp)),
+            nd: digits(&|i| i > point && i < exp),
+            exp_dig: digits(&|i| i > exp),
+            percents: v.iter().filter(|p| **p == P::Pct).count() as i32,
+        }
+    }
 }
 
 fn is_date(p: &P) -> bool {
@@ -352,15 +390,41 @@ fn last_date(p: &[P]) -> Option<&P> {
     p.iter().rev().find(|x| is_date(x))
 }
 
-/// Decimal digits rounded half up, as Excel does (15 significant digits).
-fn round(v: f64, dec: usize) -> (String, String) {
+/// Writes a number with this many figures at least, without going through `format!`.
+fn put_figures(o: &mut String, mut n: u64, width: usize) {
+    let mut b = [b'0'; 20];
+    let mut i = b.len();
+    while n > 0 {
+        i -= 1;
+        b[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+    }
+    for _ in b.len()..width {
+        o.push('0');
+    }
+    for c in &b[i.min(b.len().saturating_sub(width))..] {
+        o.push(*c as char);
+    }
+}
+
+/// Decimal digits rounded half up, as Excel does (15 significant digits): those of the whole part,
+/// none for zero, followed by the decimals, and how many the first ones are.
+fn round(v: f64, dec: usize) -> (String, usize) {
     round_usual(v.abs(), dec).unwrap_or_else(|| round_any(v, dec))
 }
+const POWERS: [u64; 20] = {
+    let mut t = [1; 20];
+    let mut i = 1;
+    while i < t.len() {
+        t[i] = t[i - 1] * 10;
+        i += 1;
+    }
+    t
+};
 /// The same for the numbers of nearly every cell, with whole numbers: a big sheet has millions.
-fn round_usual(v: f64, dec: usize) -> Option<(String, String)> {
-    let zeros = |n| "0".repeat(n);
+fn round_usual(v: f64, dec: usize) -> Option<(String, usize)> {
     if v == 0. {
-        return Some((String::new(), zeros(dec)));
+        return Some(("0".repeat(dec), 0));
     }
     if !(0.01..1e15).contains(&v) {
         return None;
@@ -372,28 +436,27 @@ fn round_usual(v: f64, dec: usize) -> Option<(String, String)> {
     }
     let bits = v.to_bits();
     let (m, right) = (bits & ((1 << 52) - 1) | 1 << 52, 1075 - (bits >> 52) as i32);
-    let x = m as u128 * 10u128.pow(p as u32);
+    let x = m as u128 * POWERS[p] as u128;
     let (whole, rest, half) = (x >> right, x & ((1 << right) - 1), 1 << (right - 1));
     // In the middle, whatever the standard library does.
     if rest == half {
         return None;
     }
-    let ten = |n: usize| 10u64.pow(n as u32);
     let (mut n, mut kept) = ((whole + (rest > half) as u128) as u64, p);
     if p > dec {
-        let unit = ten(p - dec);
+        let unit = POWERS[p - dec];
         n = n / unit + (n % unit >= unit / 2) as u64;
         kept = dec;
     }
-    let (whole, rest) = (n / ten(kept), n % ten(kept));
-    let mut after = String::with_capacity(dec);
-    if kept > 0 {
-        let _ = write!(after, "{rest:0kept$}");
-    }
-    after.extend(std::iter::repeat_n('0', dec - kept));
-    Some((if whole == 0 { String::new() } else { whole.to_string() }, after))
+    let (whole, rest) = (n / POWERS[kept], n % POWERS[kept]);
+    let mut o = String::with_capacity(16 + dec);
+    put_figures(&mut o, whole, 0);
+    let int_part = o.len();
+    put_figures(&mut o, rest, kept);
+    o.extend(std::iter::repeat_n('0', dec - kept));
+    Some((o, int_part))
 }
-fn round_any(v: f64, dec: usize) -> (String, String) {
+fn round_any(v: f64, dec: usize) -> (String, usize) {
     let s = format!("{:.14e}", v.abs());
     let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
     let e: i32 = e.parse().unwrap_or(0);
@@ -429,9 +492,8 @@ fn round_any(v: f64, dec: usize) -> (String, String) {
         }
     }
     d.resize(int_part + dec, 0);
-    let t: String = d.iter().map(|x| (x + b'0') as char).collect();
-    let (a, b) = t.split_at(int_part);
-    (a.trim_start_matches('0').to_string(), b.to_string())
+    let zeros = d[..int_part].iter().take_while(|x| **x == 0).count();
+    (d[zeros..].iter().map(|x| (x + b'0') as char).collect(), int_part - zeros)
 }
 
 /// General format with a maximum number of digits.
@@ -461,14 +523,20 @@ pub fn general(v: f64, max: usize) -> String {
     } else {
         max.saturating_sub(int_part).min(9)
     };
-    let (e, f) = round(v, dec);
+    let (digits, int_part) = round(v, dec);
+    let (e, f) = digits.split_at(int_part);
     let f = f.trim_end_matches('0');
-    let e = if e.is_empty() { "0" } else { &e };
-    if f.is_empty() {
-        if e == "0" { "0".into() } else { format!("{symbol}{e}") }
-    } else {
-        format!("{symbol}{e}{}{f}", current().decimal)
+    if e.is_empty() && f.is_empty() {
+        return "0".into();
     }
+    let mut o = String::with_capacity(digits.len() + 4);
+    o.push_str(symbol);
+    o.push_str(if e.is_empty() { "0" } else { e });
+    if !f.is_empty() {
+        o.push(current().decimal);
+        o.push_str(f);
+    }
+    o
 }
 
 
@@ -617,7 +685,7 @@ impl Format {
         }
         // The text section does not count for numbers.
         let mut n = self.s.len().min(3);
-        if n > 1 && n == self.s.len() && self.s[n - 1].p.contains(&P::Text) {
+        if n > 1 && n == self.s.len() && self.s[n - 1].places.text {
             n -= 1;
         }
         if n == 0 {
@@ -652,10 +720,10 @@ impl Format {
             (0, false)
         };
         let s = &self.s[i];
-        let mut o = Formatted { color: s.color, ..Default::default() };
-        if s.p.iter().any(is_date) {
+        let mut o = Formatted { text: String::with_capacity(16), color: s.color, fill: None };
+        if s.places.date {
             s.date(v, f1904, &mut o, !abs);
-        } else if s.p.iter().any(|p| *p == P::Bar) && s.p.iter().any(|p| matches!(p, P::Dig(_))) {
+        } else if s.places.fraction {
             s.fraction(v, &mut o, !abs);
         } else {
             s.num(v, &mut o, !abs);
@@ -671,38 +739,33 @@ impl Section {
     fn num(&self, v: f64, o: &mut Formatted, symbol: bool) {
         let cv = current();
         let indian = self.indian.unwrap_or(cv.indian);
-        let pct = self.p.iter().filter(|p| **p == P::Pct).count() as i32;
-        let mut a = v.abs() * 100f64.powi(pct) / 1000f64.powi(self.scale);
-        let point = self.p.iter().position(|p| *p == P::Point).unwrap_or(usize::MAX);
-        let exp = self.p.iter().position(|p| matches!(p, P::Exp(_))).unwrap_or(usize::MAX);
-        let dig = |r: &dyn Fn(usize) -> bool| {
-            self.p.iter().enumerate().filter(|(i, p)| matches!(p, P::Dig(_)) && r(*i)).count()
-        };
-        let ne = dig(&|i| i < point.min(exp));
-        let nd = dig(&|i| i > point && i < exp);
+        let Places { point, exp, ne, nd, exp_dig, percents, whole, .. } = self.places;
+        let mut a = v.abs();
+        if percents != 0 || self.scale != 0 {
+            a = a * 100f64.powi(percents) / 1000f64.powi(self.scale);
+        }
         let mut e = 0i32;
         if exp != usize::MAX && a != 0. {
             let step = ne.max(1) as i32;
             e = a.log10().floor() as i32;
             e = e.div_euclid(step) * step;
             let m = a / 10f64.powi(e);
-            let (x, _) = round(m, nd);
-            if x.len() > step as usize {
+            if round(m, nd).1 > step as usize {
                 e += step;
             }
             a /= 10f64.powi(e);
         }
-        let (int_part, dec) = round(a, nd);
+        let (digits, int_part) = round(a, nd);
+        let (int_part, dec) = digits.split_at(int_part);
         let zero = int_part.is_empty() && dec.bytes().all(|b| b == b'0');
         let has_digits = ne + nd > 0;
-        if symbol && v < 0. && (!zero && has_digits || self.p.contains(&P::General) || self.p.contains(&P::Text)) {
+        if symbol && v < 0. && (!zero && has_digits || whole) {
             o.text.push('-');
         }
         let int_part = int_part.as_bytes();
         let dec = dec.as_bytes();
         let next = dec.iter().rposition(|b| *b != b'0').map_or(0, |i| i + 1);
         let (mut ie, mut id) = (0, 0);
-        let exp_dig = dig(&|i| i > exp);
         let mut exp_done = false;
         for (i, p) in self.p.iter().enumerate() {
             match p {
@@ -862,7 +925,10 @@ impl Section {
         let (h, mi, s) = (secs / 3600 % 24, secs / 60 % 60, secs % 60);
         let (a, me, d, weekday) = calendar(day, f1904);
         let ap = self.p.contains(&P::AmPm);
-        let w = |o: &mut Formatted, x: i64, n: usize| o.text.push_str(&format!("{x:0n$}"));
+        let w = |o: &mut Formatted, x: i64, n: usize| match u64::try_from(x) {
+            Ok(x) => put_figures(&mut o.text, x, n.max(1)),
+            _ => o.text.push_str(&format!("{x:0n$}")),
+        };
         let cv: &Conventions = match self.language {
             1 => &crate::regional::ES_ES,
             2 => &crate::regional::EN_US,

@@ -6,6 +6,7 @@
 use ooxml::light_sort::LightSort as _;
 use std::collections::{HashMap, HashSet};
 pub use super::deletions::DeletedBreak;
+pub use super::kept::Kept;
 pub use super::typography::{DropCap, LineNumbering};
 
 /// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
@@ -89,10 +90,13 @@ pub struct PropC {
     pub bold_complex: Option<bool>,
     pub italic_complex: Option<bool>,
     pub lang_complex: Option<String>,
+    /// What an ODT says and is not in the others.
+    pub kept: Kept,
 }
 impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
+        self.kept.over(super::kept::LETTERS, &o.kept, || super::odt_write::letter_attrs(o));
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
         m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
     }
@@ -134,6 +138,8 @@ pub struct Tab {
     pub pos: f32,
     pub kind: TabKind,
     pub fill: Option<char>,
+    /// What a decimal one lines up, if an ODT says it.
+    pub sign: Option<char>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BorderStyle {
@@ -182,6 +188,7 @@ pub struct PropP {
     pub between: Option<Option<Border>>,
     pub box_shadow: Option<bool>,
     /// Outline level, 1 to 9.
+    /// From 1 on; zero takes away the one of the style it comes from, as the title of an index does.
     pub outline: Option<u8>,
     pub rtl: Option<bool>,
     pub drop_cap: Option<DropCap>,
@@ -189,10 +196,19 @@ pub struct PropP {
     pub frame: Option<Box<super::frames::Frame>>,
     pub hyphenate: Option<bool>,
     pub line_numbers: Option<bool>,
+    /// What an ODT says and is not in the others, and the same of its hyphenation and its drop cap.
+    pub kept: Kept,
+    pub breaks: Kept,
+    pub cap: Kept,
 }
 impl PropP {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropP) {
+        self.kept.over(super::kept::PARAGRAPH, &o.kept, || super::odt_write::paragraph_attrs(o, None, true));
+        self.breaks.over(super::kept::BREAKS, &o.breaks, String::new);
+        if o.drop_cap.is_some() {
+            self.cap.clone_from(&o.cap);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
         m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
@@ -371,6 +387,8 @@ pub enum Field {
     If(Box<ooxml::condition::Condition>),
     /// One of OpenDocument that `IF` does not have, with its two texts.
     OdfCondition(Box<[String; 3]>),
+    /// One of OpenDocument that has nothing like it in Word.
+    Odf(Box<super::odf_fields::OdfField>),
     /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
     /// the cell's `table:formula`.
     Formula(String),
@@ -453,6 +471,7 @@ pub struct Image {
     pub signature: Option<Box<ooxml::signature_line::SignatureLine>>,
     /// Its areas with a link.
     pub map: Option<Box<ooxml::image_map::ImageMap>>,
+    pub kept: super::kept::FrameKept,
 }
 /// The name of a picture; that of a watermark says that it is one, and is not kept.
 pub fn picture_name(n: &str) -> String {
@@ -486,6 +505,9 @@ pub struct TextBox {
     pub grows: bool,
     /// Its text goes on in another one, or comes from it.
     pub link: Option<BoxLink>,
+    /// Empty if it has none.
+    pub name: String,
+    pub kept: super::kept::FrameKept,
 }
 /// The place of a text box in a chain of them. The first one has all the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -504,6 +526,8 @@ pub struct Figure {
     pub anchor: Option<Anchor>,
     /// Room around it when it goes in the line: top, right, bottom and left, in points.
     pub room: [f32; 4],
+    /// Only of a picture.
+    pub kept: super::kept::FrameKept,
 }
 /// Text drawn as a shape (watermarks, WordArt): stretched to its box and turned.
 #[derive(Clone, Debug, PartialEq)]
@@ -553,6 +577,8 @@ pub struct Form {
     /// Of the old text ones: what it starts with and its most letters.
     pub first: String,
     pub max: Option<u32>,
+    /// What it asks for (`number`, `date`…) and how it is written once filled in.
+    pub format: [String; 2],
     pub help: String,
 }
 
@@ -708,10 +734,12 @@ pub struct Cell {
     /// Text turned a quarter, clockwise (1) or anticlockwise (-1).
     pub turn: i8,
     pub blocks: Vec<Block>,
+    pub kept: Kept,
+    pub value: Kept,
 }
 impl Default for Cell {
     fn default() -> Cell {
-        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, turn: 0, blocks: vec![] }
+        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, turn: 0, blocks: vec![], kept: Kept::default(), value: Kept::default() }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -745,6 +773,8 @@ pub struct Table {
     pub float: Option<super::floating_tables::Float>,
     /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).
     pub rtl: bool,
+    pub kept: Kept,
+    pub name: Kept,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -822,6 +852,8 @@ pub struct Page {
     pub borders: [Option<Border>; 4],
     /// Width of each column and the gap after it, when they differ.
     pub col_widths: Vec<(f32, f32)>,
+    /// Its layout, as the ODT said it.
+    pub layout: Option<std::sync::Arc<super::page_layout::Layout>>,
 }
 impl Page {
     /// The width of the text, without its margins.
@@ -853,6 +885,7 @@ impl Default for Page {
             page_num_format: None,
             borders: Default::default(),
             col_widths: vec![],
+            layout: None,
         }
     }
 }
@@ -1070,7 +1103,7 @@ impl Doc {
             }
             at?.pp.outline
         };
-        by_id.values().filter_map(|s| Some((s.id.clone(), level(s)?))).collect()
+        by_id.values().filter_map(|s| Some((s.id.clone(), level(s).filter(|n| *n > 0)?))).collect()
     }
     /// Text of all the body paragraphs, to check conversions.
     pub fn texts(&self) -> Vec<String> {

@@ -34,6 +34,34 @@ impl App {
         tops.into_iter().chain(subs).find(|g| self.entries_of(Action::Menus(*g)).iter().any(|c| c.order == Some(a) && !c.off))
     }
 }
+/// In English every word of the menus has a capital, but the small ones. In the other languages
+/// that is only the first, but in German and in names.
+#[test]
+fn the_same_capitals_in_all_the_menus() {
+    const SMALL: &str = " a an the and or nor of in on at to for from by with as into per vs via not than ";
+    set_global(Lang::En);
+    // These say what they do.
+    let examples = ["Sentence case", "tOGGLE cASE"];
+    let mut wrong = vec![];
+    for make in APPS {
+        let mut b = bench(make);
+        let mut left: Vec<Go> = (0..b.app.menus_count()).map(Go::Top).collect();
+        while let Some(g) = left.pop() {
+            for c in b.app.entries_of(Action::Menus(g)) {
+                if let Some(Action::Menus(g @ Go::Sub(..))) = c.order {
+                    left.push(g);
+                }
+                let t = crate::lang::tr(&c.text).trim().to_string();
+                let small = |w: &str| SMALL.contains(&format!(" {w} "));
+                if t.split([' ', '/']).skip(1).any(|w| w.starts_with(|c: char| c.is_ascii_lowercase()) && !small(w)) && !wrong.contains(&t) && !examples.contains(&&*t) {
+                    wrong.push(t);
+                }
+            }
+        }
+    }
+    set_global(Lang::Es);
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
 /// RustyOffice makes the four kinds of document at the top of the menu, whatever is open; each
 /// program alone, only its own.
 #[test]

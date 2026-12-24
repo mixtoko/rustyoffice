@@ -31,10 +31,11 @@ impl Editor {
             looks.clear();
         }
         let ruled = !title && !(h.conditional.is_empty() && h.validations.is_empty());
-        if looks.is_empty() && !ruled {
+        let end = at.saturating_add(n - 1);
+        let in_table = rows && h.tables.iter().any(|t| (t.range.f0 + 1..=t.range.f1).contains(&at));
+        if looks.is_empty() && !ruled && !in_table {
             return self.insert(l, i, axis, at, n as i64);
         }
-        let end = at.saturating_add(n - 1);
         let focus = if rows { Range { f0: at, f1: end, c0: 0, c1: MAX_COLS - 1 } } else { Range { f0: 0, f1: MAX_ROWS - 1, c0: at, c1: end } };
         self.whole(l, (i, focus), |s, l| {
             s.unrecorded(|s| s.insert(l, i, axis, at, n as i64))?;
@@ -43,6 +44,9 @@ impl Editor {
                 v.light_sort_by_key(|x| (x.0, x.1));
             }
             s.change_unrecorded(l, vec![(i, v)])?;
+            if in_table {
+                s.fill_inserted(l, i, (at, end))?;
+            }
             if !ruled {
                 return Ok(());
             }
