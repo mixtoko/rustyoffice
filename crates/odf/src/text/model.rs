@@ -482,6 +482,8 @@ pub fn picture_name(n: &str) -> String {
 pub struct Chart {
     /// The `c:chartSpace` part for Word, or the `content.xml` of the object for ODF.
     pub xml: String,
+    /// The `styles.xml` of the object for ODF, if it has one.
+    pub styles: String,
     /// Workbook with its data, which Word opens to edit them.
     pub book: Option<Vec<u8>>,
     pub width: f32,
@@ -582,6 +584,20 @@ pub struct Form {
     pub help: String,
 }
 
+/// Where a link goes, what is read when pointing at it and the window that it asks for.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Link {
+    pub to: String,
+    pub tip: Option<String>,
+    pub window: Option<String>,
+}
+impl Link {
+    pub fn new(to: impl Into<String>, tip: Option<&str>, window: Option<&str>) -> Link {
+        let own = |v: Option<&str>| v.filter(|v| !v.is_empty() && v.len() <= 2000).map(String::from);
+        Link { to: to.into(), tip: own(tip), window: own(window) }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ins {
     Text { t: String, style: Option<String>, pc: PropC },
@@ -589,7 +605,7 @@ pub enum Ins {
     Break(Break),
     Field { field: Field, text: String, pc: PropC },
     /// Target: address or `#bookmark`.
-    LinkStart(String),
+    LinkStart(Link),
     LinkEnd,
     /// A form field, whose content goes until `FormEnd`.
     FormStart(Box<Form>),

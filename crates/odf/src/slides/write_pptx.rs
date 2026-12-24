@@ -483,9 +483,18 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
         let attrs: String = t.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect();
         let effect = if t.name.is_empty() { String::new() } else { format!("<p:{}{attrs}/>", t.name) };
         let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
-        let body = format!("{adv}>{effect}{sound}</p:transition>");
+        let later = t.smil.as_ref().and_then(|s| super::LATER.iter().find(|l| (l.2, l.3, l.4) == (&*s[0], &*s[1], &*s[3])));
+        let kept = t.smil.as_ref().map(|s| super::extras::ext(&format!(" smil=\"{}\"", super::dom::xml_escape(&s.join("|"))))).unwrap_or_default();
+        let body = format!("{adv}>{effect}{sound}{kept}</p:transition>");
         // PowerPoint 2007 only knows three lengths; the exact one goes in an alternative.
         match t.dur_ms.filter(|d| !t.name.is_empty() && !matches!(d, 500 | 750 | 1000)) {
+            d if later.is_some() => {
+                let (name, attrs, ..) = later.unwrap();
+                let (pre, year) = if name.starts_with("p15") { ("p15", 2012) } else { ("p14", 2010) };
+                let p15 = if pre == "p15" { format!(" xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/{year}/main\"") } else { String::new() };
+                let dur = d.map(|d| format!(" p14:dur=\"{d}\"")).unwrap_or_default();
+                let _ = write!(x.0, "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"{p15} Requires=\"{pre}\"><p:transition{speed}{dur}{adv}><{name}{attrs}/>{sound}{kept}</p:transition></mc:Choice><mc:Fallback><p:transition{speed}{body}</mc:Fallback></mc:AlternateContent>");
+            }
             Some(d) => _ = write!(x.0, "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition{speed} p14:dur=\"{d}\"{body}</mc:Choice><mc:Fallback><p:transition{speed}{body}</mc:Fallback></mc:AlternateContent>"),
             None => _ = write!(x.0, "<p:transition{speed}{body}"),
         }
@@ -615,7 +624,7 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             x.raw("</a:solidFill>");
         }
         Fill::Gradient(g) => {
-            x.raw("<a:gradFill rotWithShape=\"1\"><a:gsLst>");
+            let _ = write!(x.0, "<a:gradFill rotWithShape=\"{}\"><a:gsLst>", !g.stays as u8);
             for (p, c) in &g.stops {
                 let _ = write!(x.0, "<a:gs pos=\"{}\">", (p.clamp(0., 1.) * 100_000.).round() as i64);
                 srgb(x, c);
@@ -932,7 +941,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                     let begin = x.0.len();
                     body(x, t, ctx, f.placeholder.is_some() && role == Role::Normal);
                     // The box of a connector turns to leave its shapes; its label does not.
-                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| !t.upright && f.bbox.rot != 0. && matches!(f.kind, Kind::Connector(_))) {
+                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| !t.upright && f.bbox.rot != 0. && matches!(&f.kind, Kind::Connector(p) if p != "line")) {
                         x.0.insert_str(begin + i + 9, " upright=\"1\"");
                     }
                 }

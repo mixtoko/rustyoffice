@@ -575,7 +575,13 @@ impl Slide<'_, '_> {
         // Margins wider than the box move the middle of a text that does not need its width.
         let narrow = if free { (w - 1.).min(0.) / 2. } else { 0. };
         let x = x + ml + narrow;
-        let y = y + mt + if free && body("anchor") == Some("ctr") { a.min(0.) / 2. } else { 0. };
+        // Nor do they push it: the box of a horizontal line, that has no height, is turned over.
+        let short = match body("anchor") {
+            Some("ctr") => 0.5,
+            Some("b") => 0.,
+            _ => 1.,
+        };
+        let y = y + mt + if free { a.min(0.) * short } else { 0. };
         let (w, a) = (w.max(1.), a.max(0.));
         let (mut scale, search) = fit_scale(&h.bodies);
         let cols = body("numCol").and_then(|c| c.parse::<usize>().ok()).unwrap_or(1).clamp(1, 16);

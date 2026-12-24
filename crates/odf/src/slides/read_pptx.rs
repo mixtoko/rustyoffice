@@ -240,7 +240,7 @@ fn inherited<'n>(tree: &'n Node, class: Class, idx: Option<u32>, kind: &str, mas
 fn still(n: &Node, f: &mut Fill, b: &Rect) {
     let stays = n.child("gradFill").and_then(|g| g.attr("rotWithShape")).is_some_and(|v| matches!(v, "0" | "false"));
     if let (true, Fill::Gradient(g)) = (stays, f) {
-        *g = g.on_page(&Rect { rot: 0., ..*b }).in_shape(b);
+        *g = Gradient { stays: true, ..g.on_page(&Rect { rot: 0., ..*b }).in_shape(b) };
     }
 }
 
@@ -330,7 +330,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
                     ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
                 };
-                Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
+                Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), stays: false, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
                 let m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;
@@ -559,8 +559,13 @@ impl<'z, 'b> Reader<'z, 'b> {
         // One with a length of its own has an alternative for the programs that only know three.
         let two = s.node.all_items("AlternateContent").map(|a| ["Choice", "Fallback"].map(|k| a.child(k).and_then(|f| f.child("transition")))).find(|v| v.iter().any(Option::is_some));
         if let Some(t) = s.node.child("transition").or_else(|| two.and_then(|v| v[1].or(v[0]))) {
+            let t_node = t;
             l.transition = transition(t);
-            let fancy = t.children.iter().chain(two.and_then(|v| v[0]).into_iter().flat_map(|t| &t.children)).any(|e| !known_transition(&e.name));
+            let smil = later_transition(two.and_then(|v| v[0]).unwrap_or(t));
+            let fancy = smil.is_none() && t.children.iter().chain(two.and_then(|v| v[0]).into_iter().flat_map(|t| &t.children)).any(|e| !known_transition(&e.name));
+            if let Some(t) = &mut l.transition {
+                t.smil = kept_transition(two.and_then(|v| v[1]).unwrap_or(t_node), t).or(smil);
+            }
             if fancy {
                 self.p.warnings.insert("algunas transiciones se cambian por un fundido".into());
             }
@@ -1420,12 +1425,32 @@ impl super::animations::Source for Effects<'_, '_, '_> {
 fn known_transition(n: &str) -> bool {
     ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb", "sndAc", "extLst"].contains(&n)
 }
+/// What a transition of PowerPoint 2010 or later is in ODF.
+fn later_transition(t: &Node) -> Option<[String; 4]> {
+    let e = t.children.iter().find(|h| !matches!(&*h.name, "sndAc" | "extLst"))?;
+    let l = super::LATER.iter().find(|l| {
+        let name = l.0.split_once(':').map(|n| n.1);
+        // Which way it goes does not matter, but for the two that would be another.
+        name == Some(&*e.name) && (&*e.name != "prism" || matches!(e.attr("isInverted"), Some("1" | "true")) == !l.1.is_empty()) && (&*e.name != "prstTrans" || e.attr("prst") == Some("fallOver"))
+    })?;
+    Some([l.2, l.3, "", l.4].map(String::from))
+}
+/// What it was in the ODF it came from, if it is still the nearest to that.
+fn kept_transition(node: &Node, t: &Transition) -> Option<[String; 4]> {
+    let kept = node.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))?.child("odf")?.attr("smil")?;
+    let mut parts = kept.splitn(4, '|').map(|p| p.chars().take(40).collect::<String>());
+    let s: [String; 4] = std::array::from_fn(|_| parts.next().unwrap_or_default());
+    let some = |i: usize| Some(s[i].as_str()).filter(|v| !v.is_empty());
+    let near = super::transition_from_smil(some(0), some(1), some(2), some(3))?;
+    ((&near.name, &near.attrs) == (&t.name, &t.attrs)).then_some(s)
+}
 fn transition(t: &Node) -> Option<Transition> {
     let dur_ms = t.num::<u32>("dur").or_else(|| match t.attr("spd") {
         Some("slow") => Some(1000),
         Some("fast") => Some(500),
         Some(_) => Some(750),
-        None => None,
+        // The schema's default.
+        None => t.children.iter().any(|h| !matches!(&*h.name, "sndAc" | "extLst")).then_some(500),
     });
     let auto_ms = t.num::<u32>("advTm");
     let e = t.children.iter().find(|h| !matches!(&*h.name, "sndAc" | "extLst"));
@@ -1445,7 +1470,7 @@ fn transition(t: &Node) -> Option<Transition> {
     if name.is_empty() && auto_ms.is_none() && !no_click {
         return None;
     }
-    Some(Transition { name, attrs, dur_ms, auto_ms, no_click, sound: None })
+    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, sound: None })
 }
 
 /// Node that contains another one, to read a loose fill as if it were `spPr`.

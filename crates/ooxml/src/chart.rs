@@ -341,6 +341,8 @@ pub struct Chart {
     /// Second value axis, for the groups that use it.
     pub y2: Axis,
     pub blanks: Blanks,
+    /// Lines and areas begin on the axis, and not half a category after it. `None`: areas do.
+    pub on_marks: Option<bool>,
     /// Also what is in hidden rows and columns, which is left out if nothing is said.
     pub hidden_cells: bool,
     pub colors: Vec<Color>,
@@ -355,6 +357,12 @@ pub struct Chart {
     pub pivot: Option<String>,
 }
 impl Chart {
+    /// Whether the first category is on the axis.
+    pub fn from_the_axis(&self) -> bool {
+        let mut on_axes = self.groups.iter().filter(|q| !q.kind.is_round());
+        let areas = on_axes.clone().all(|q| q.kind == Kind::Area);
+        on_axes.all(|q| matches!(q.kind, Kind::Area | Kind::Lines)) && self.on_marks.unwrap_or(areas)
+    }
     /// The legend has the points of the only series, and not the series.
     pub fn lists_points(&self) -> bool {
         self.groups.iter().any(|q| q.kind.is_round() || q.vary && !q.kind.is_line() && self.series().count() == 1)
@@ -733,6 +741,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             match main {
                 None => {
                     (g.x, g.y) = (axis(x, theme), axis(y, theme));
+                    g.on_marks = y.and_then(|y| self::val(y, "crossBetween")).map(|c| c == "midCat").filter(|c| *c != (kind == Kind::Area) && matches!(kind, Kind::Area | Kind::Lines));
                     main = Some(y);
                 }
                 Some(m) => {

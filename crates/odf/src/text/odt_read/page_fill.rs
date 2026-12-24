@@ -80,7 +80,9 @@ fn page_fill_job(props: &E, page: Option<&E>, [w, h]: [String; 2], number: usize
     let mut set = |k: &str, v: &str| own.a.push((k.into(), v.to_string()));
     set("draw:stroke", "none");
     if let Some(e) = Some(props).filter(rich).or_else(|| page.filter(rich)) {
-        e.a.iter().filter(|(k, _)| k.starts_with("draw:fill") || k.starts_with("draw:opacity") || k.starts_with("draw:gradient") || k == "style:repeat" || k == "draw:tile-repeat-offset").for_each(|(k, v)| set(k, v));
+        let all = e.a.iter().map(|(k, v)| (k.as_str(), v.as_str()));
+        let known = all.filter(|(k, _)| k.starts_with("draw:fill") || k.starts_with("draw:opacity") || k.starts_with("draw:gradient") || matches!(*k, "style:repeat" | "draw:tile-repeat-offset"));
+        crate::sound::attributes(known).into_iter().for_each(|(k, v)| set(k, v));
     } else {
         // As files before draw:fill say it, and other programs.
         let i = props.child("style:background-image").filter(|i| i.attr("xlink:href").is_some_and(|h| !h.is_empty()) || i.child("office:binary-data").is_some())?;

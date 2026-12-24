@@ -53,7 +53,10 @@ struct L<'b, 'p> {
     nums: HashMap<String, (usize, Vec<(u8, u32)>)>,
     num_inst: HashMap<String, u32>,
     abstract_inst: HashMap<usize, u32>,
-    started: std::collections::HashSet<u32>,
+    last_inst: HashMap<usize, u32>,
+    /// The levels of each numbering that have already been there, and its count.
+    started: std::collections::HashSet<(String, u8)>,
+    counts: HashMap<u32, [Option<u32>; 9]>,
     next_inst: u32,
     notes: HashMap<String, E>,
     endnotes: HashMap<String, E>,
@@ -86,7 +89,7 @@ struct L<'b, 'p> {
     even_pages: bool,
     gutter_top: bool,
     /// The link of the text being read.
-    in_link: Option<String>,
+    in_link: Option<Link>,
     /// The alphabetical index being read: whether it has letter headings, and its blocks.
     index: Option<Index>,
     /// An index closed in the paragraph being read.
@@ -120,7 +123,9 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         nums: HashMap::new(),
         num_inst: HashMap::new(),
         abstract_inst: HashMap::new(),
+        last_inst: HashMap::new(),
         started: Default::default(),
+        counts: Default::default(),
         next_inst: 1,
         notes: HashMap::new(),
         endnotes: HashMap::new(),
@@ -596,8 +601,13 @@ impl L<'_, '_> {
 
     fn in_list(&mut self, num: &str, level: u8) -> Option<ListRef> {
         let (list, changes) = self.nums.get(num)?.clone();
-        // Numbers with the same abstract format continue the count, unless they start over.
-        let inst = if changes.is_empty() {
+        // Numbers with the same abstract format continue the count, unless they start over. One that
+        // only does so in deeper levels goes on in the list that there was.
+        let whole = changes.iter().any(|c| c.0 == 0);
+        let before = self.last_inst.get(&list).filter(|_| !whole && !changes.is_empty()).copied();
+        let inst = if let Some(i) = before {
+            *self.num_inst.entry(num.to_string()).or_insert(i)
+        } else if !whole {
             *self.abstract_inst.entry(list).or_insert_with(|| {
                 self.next_inst += 1;
                 self.next_inst
@@ -608,12 +618,22 @@ impl L<'_, '_> {
                 self.next_inst
             })
         };
-        let restart = if self.started.insert(inst) {
-            changes.iter().find(|c| c.0 == level).map(|c| c.1).filter(|v| Some(*v) != self.doc.lists[list].levels.get(level as usize).map(|n| n.start))
-        } else {
-            None
-        };
-        Some(ListRef { list, instance: inst, level: level.min(8), restart, unnumbered: false })
+        self.last_inst.insert(list, inst);
+        // Each level begins at its number the first time that it is there. It is only said where ODF
+        // would count another: one before, deeper, takes also the first number of those it skips.
+        let level = level.min(8);
+        let l = level as usize;
+        let start = |k: usize| self.doc.lists[list].levels.get(k).map_or(1, |n| n.start);
+        let c = self.counts.entry(inst).or_default();
+        let next = c[l].map_or(start(l), |n: u32| n.saturating_add(1));
+        let own = changes.iter().find(|c| c.0 == level).map(|c| c.1).filter(|_| self.started.insert((num.to_string(), level)));
+        let restart = own.filter(|v| *v != next);
+        c[l] = Some(restart.unwrap_or(next));
+        c[l + 1..].fill(None);
+        for (k, x) in c[..l].iter_mut().enumerate() {
+            *x = x.or(Some(start(k)));
+        }
+        Some(ListRef { list, instance: inst, level, restart, unnumbered: false })
     }
 
     // ---------- Sections ----------
@@ -922,6 +942,7 @@ impl L<'_, '_> {
                     if let Some(a) = x.attr("w:anchor").filter(|a| !a.is_empty() && !d.contains('#')) {
                         d = format!("{d}#{a}");
                     }
+                    let d = Link::new(d, x.attr("w:tooltip"), x.attr("w:tgtFrame"));
                     o.push(Ins::LinkStart(d.clone()));
                     let outside = self.in_link.replace(d);
                     self.inline(x, o);
@@ -1116,7 +1137,7 @@ impl L<'_, '_> {
                             } else if c.kind.is_none() {
                                 if let Some(u) = field_link(&c.instr) {
                                     c.link = true;
-                                    o.push(Ins::LinkStart(u));
+                                    o.push(Ins::LinkStart(Link::new(u, None, None)));
                                 }
                             }
                         }
@@ -1211,7 +1232,7 @@ impl L<'_, '_> {
                             _ => {}
                         }
                         // Its own link, instead of that of the text around it.
-                        let own = x.elems().find_map(|f| f.path(&["wp:docPr", "a:hlinkClick"])).and_then(|h| h.attr("r:id")).and_then(|r| self.rels.get(r)).map(|r| r.target.clone()).filter(|t| !t.is_empty());
+                        let own = x.elems().find_map(|f| f.path(&["wp:docPr", "a:hlinkClick"])).and_then(|h| Some((h, h.attr("r:id").and_then(|r| self.rels.get(r))?))).filter(|(_, r)| !r.target.is_empty()).map(|(h, r)| Link::new(r.target.clone(), h.attr("tooltip"), h.attr("tgtFrame")));
                         let around = own.as_ref().and(self.in_link.clone());
                         if around.is_some() {
                             end_link(o);

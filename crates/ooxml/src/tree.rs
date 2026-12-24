@@ -290,6 +290,34 @@ impl Elem {
     /// Where an element is if they are still numbered in the order they were read: only the
     /// children on the way are looked at. The positions to it, from here.
     fn guess(&self, id: u32) -> Option<Vec<usize>> {
+        self.halves(id).or_else(|| self.children_one_by_one(id))
+    }
+    /// The same if those of each element are in order too, without looking at all of them.
+    fn halves(&self, id: u32) -> Option<Vec<usize>> {
+        let (mut e, mut path) = (self, vec![]);
+        while e.id != id {
+            let (mut from, mut to, mut last) = (0, e.children.len(), None);
+            while from < to {
+                let middle = from + (to - from) / 2;
+                // What is not an element goes with the one before it.
+                let k = (from..=middle).rev().find_map(|k| if let Child::E(x) = &e.children[k] { Some((k, x)) } else { None });
+                match k {
+                    Some((k, x)) if x.id > id => to = k,
+                    _ => {
+                        last = k.or(last);
+                        from = middle + 1;
+                    }
+                }
+            }
+            let (i, next) = last?;
+            path.push(i);
+            e = next;
+        }
+        Some(path)
+    }
+    fn children_one_by_one(&self, id: u32) -> Option<Vec<usize>> {
+        #[cfg(test)]
+        tests::SEARCHED.set(tests::SEARCHED.get() + 1);
         let (mut e, mut path) = (self, vec![]);
         while e.id != id {
             let (i, next) = e.children.iter().enumerate().filter_map(|(i, h)| if let Child::E(x) = h { Some((i, x)) } else { None }).filter(|x| x.1.id <= id).max_by_key(|x| x.1.id)?;

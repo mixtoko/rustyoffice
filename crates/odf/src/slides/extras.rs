@@ -12,11 +12,21 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 10] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, super::native::KEY];
+pub const KEYS: [&str; 14] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// A `draw:rect` or a `draw:ellipse`, instead of a custom shape.
 pub(super) const PLAIN: &str = "plain";
 /// `draw:display` of one that is only for the screen or only for the printer.
 pub(super) const DISPLAY: &str = "display";
+/// `draw:line-skew` of a connector, and the way it had with it.
+pub(super) const SKEWS: &str = "skews";
+/// A connector of lines (`draw:type="lines"`): straight, but for a bit at each end.
+pub(super) const STUBS: &str = "lines";
+/// How far from its shapes a connector bends: across and down, at its start and at its end.
+pub(super) const SPACING: &str = "spacing";
+pub(super) const SPACINGS: [&str; 4] = ["draw:start-line-spacing-horizontal", "draw:start-line-spacing-vertical", "draw:end-line-spacing-horizontal", "draw:end-line-spacing-vertical"];
+/// How a gradient runs in ODF, when OOXML has nothing like it: `style angle cx cy border|` and how it was
+/// written there, to know if it is still the same.
+pub(super) const RUNS: &str = "gradient";
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).

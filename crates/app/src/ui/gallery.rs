@@ -265,6 +265,16 @@ impl App {
             return Err("falta el nombre".into());
         }
         let i = self.tabs.iter().position(|p| p.id == tab).ok_or("el documento se ha cerrado")?;
+        let (b, ext) = self.template_of(i)?;
+        let d = templates::folder().ok_or("no hay carpeta de plantillas")?;
+        std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+        // Never overwrites another template.
+        let target = (1..1000).map(|n| if n == 1 { d.join(format!("{name}.{ext}")) } else { d.join(format!("{name} ({n}).{ext}")) }).find(|r| !r.exists()).ok_or("ya hay demasiadas con ese nombre")?;
+        crate::settings::write_atomic(&target, &b).map_err(|e| e.to_string())?;
+        Ok(target)
+    }
+    /// The template that a tab makes, and its extension.
+    pub(super) fn template_of(&mut self, i: usize) -> Result<(Vec<u8>, &'static str), String> {
         if i != self.current {
             self.choose(i);
         }
@@ -297,13 +307,7 @@ impl App {
             }
             _ => return Err("este documento no se puede guardar como plantilla".into()),
         };
-        let (b, ext) = templates::to_template(b, ext)?;
-        let d = templates::folder().ok_or("no hay carpeta de plantillas")?;
-        std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-        // Never overwrites another template.
-        let target = (1..1000).map(|n| if n == 1 { d.join(format!("{name}.{ext}")) } else { d.join(format!("{name} ({n}).{ext}")) }).find(|r| !r.exists()).ok_or("ya hay demasiadas con ese nombre")?;
-        crate::settings::write_atomic(&target, &b).map_err(|e| e.to_string())?;
-        Ok(target)
+        templates::to_template(crate::formats::for_others(b), ext)
     }
 
     // ---------- Drawing ----------

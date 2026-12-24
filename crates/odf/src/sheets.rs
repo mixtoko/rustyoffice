@@ -16,6 +16,8 @@ pub(crate) fn natural(b: &[u8]) -> Option<(f64, f64)> {
 
 pub(crate) mod formulas;
 mod books;
+mod cell_kept;
+mod page_kept;
 mod logos;
 mod controls;
 mod objects;
@@ -57,6 +59,10 @@ mod tests_filters;
 mod tests_books;
 #[cfg(test)]
 mod tests_roundtrip;
+#[cfg(test)]
+mod tests_cells;
+#[cfg(test)]
+mod tests_pages;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

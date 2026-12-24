@@ -164,6 +164,42 @@ mod tests {
         let gear = crate::geometry::preset("gear6", &|_| None, 200., 200.).unwrap();
         assert!(gear[0].contours[0].0.len() > 24 && gear[0].fill && gear[0].line);
     }
+    /// Points of some outlines that other programs draw from the same definitions, in a shape of 200 by 100.
+    #[test]
+    fn outlines_are_those_of_the_standard() {
+        let all = |n: &str, v: f32| -> Vec<Point> { crate::geometry::preset(n, &|_| Some(v).filter(|v| *v != 0.), 200., 100.).unwrap().iter().flat_map(|g| &g.contours).flat_map(|c| c.0.clone()).collect() };
+        let shapes: &[(&str, f32, &[Point])] = &[
+            // Two arcs on each side, the first one downwards.
+            ("flowChartPunchedTape", 0., &[(0., 10.), (50., 20.), (150., 0.), (200., 90.)]),
+            ("irregularSeal1", 0., &[(134.46, 0.), (78.56, 100.)]),
+            ("irregularSeal2", 0., &[(136.94, 0.), (45.53, 100.)]),
+            ("decagon", 0., &[(0., 50.), (130.9, 0.)]),
+            ("dodecagon", 0., &[(73.2, 0.), (0., 36.6)]),
+            // The bar goes from corner to corner, and is as thick as the ring.
+            ("noSmoking", 0., &[(0., 50.), (100., 0.)]),
+            // The disc grows when the value does not, and the rays get to its edge.
+            ("sun", 12_500., &[(25., 50.), (0., 50.), (170.7, 14.64)]),
+            ("sun", 40_000., &[(80., 50.)]),
+            ("moon", 0., &[(0., 50.), (100., 50.)]),
+            // Their lines inside.
+            ("flowChartOr", 0., &[(100., 0.), (100., 100.), (0., 50.), (200., 50.)]),
+            ("flowChartSummingJunction", 0., &[(29.29, 14.64), (170.71, 85.36)]),
+            // The stripes of its tail.
+            ("stripedRightArrow", 0., &[(3.125, 25.), (6.25, 25.), (12.5, 25.), (15.625, 25.)]),
+            // As much as there is room for.
+            ("rightArrowCallout", 90_000., &[(110., 0.), (110., 100.), (200., 50.)]),
+            ("quadArrow", 90_000., &[(0., 50.), (100., 0.), (100., 100.)]),
+        ];
+        for (name, value, points) in shapes {
+            let v = all(name, *value);
+            for q in *points {
+                assert!(v.iter().any(|p| (p.0 - q.0).hypot(p.1 - q.1) < 1.5), "{name} {value}: {q:?} is not in {v:?}");
+            }
+        }
+        // More than a turn is a whole one, not what is left of it.
+        let pie = crate::geometry::preset("pie", &|k| Some(if k == "adj1" { 0. } else { 24_300_000. }), 200., 100.).unwrap();
+        assert!(pie[0].contours[0].0.iter().any(|p| p.0 < 1.));
+    }
     #[test]
     fn odd_sizes_and_values_do_no_harm() {
         for n in AREAS.lines().filter_map(|l| l.split('|').next()).chain(["arc", "blockArc"]) {

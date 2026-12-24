@@ -77,3 +77,26 @@ fn replaces_in_groups_and_notes() {
     let mut e = Editor::new(bytes).unwrap();
     assert_eq!((e.find("gato", false).len(), e.find("perro", false).len()), (0, 3));
 }
+
+/// What PowerPoint writes for a box with an equation: its text is found, and the box is chosen.
+#[test]
+fn the_text_beside_an_equation_is_found_but_not_changed() {
+    let bx = |t: &str| format!("<p:sp><p:nvSpPr><p:cNvPr id=\"20\" name=\"E\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"1270000\" y=\"1270000\"/><a:ext cx=\"2540000\" cy=\"635000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:p>{t}</a:p></p:txBody></p:sp>");
+    let both = format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" Requires=\"a14\">{}</mc:Choice><mc:Fallback>{}</mc:Fallback></mc:AlternateContent></p:spTree>", bx("<a:r><a:t>Área: </a:t></a:r><a14:m/>"), bx("<a:r><a:t> </a:t></a:r>"));
+    let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    let slide = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    q.set("ppt/slides/slide1.xml", slide.replace("</p:spTree>", &both).into_bytes());
+    let mut b = Bench::new();
+    b.open("e.pptx", &q.write().unwrap());
+    b.press_key(Key::Char('f'), true, false);
+    type_text(&mut b, "área");
+    let v = b.app.slides().unwrap();
+    assert_eq!((v.extra.matches.len(), v.sel.len(), v.text.is_none()), (1, 1, true));
+    assert!(v.shape(v.sel[0]).is_some());
+    b.app.make(Action::ReplaceField);
+    type_text(&mut b, "x");
+    b.app.make(Action::Replace(false));
+    b.paint();
+    assert_eq!(b.app.tabs[b.app.current].note.as_deref(), Some("no se puede editar"));
+    assert_eq!(b.app.slides().unwrap().extra.matches.len(), 1);
+}

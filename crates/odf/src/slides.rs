@@ -58,7 +58,11 @@ mod draw_tests;
 #[cfg(test)]
 mod embedded_tests;
 #[cfg(test)]
+mod lo_connectors_tests;
+#[cfg(test)]
 mod lo_shapes_tests;
+#[cfg(test)]
+mod transitions_tests;
 
 use crate::{Converted, ConvResult};
 use model::Transition;
@@ -349,6 +353,14 @@ impl<'b> Zip<'b> {
         self.remaining = self.remaining.saturating_sub(v.len() as u64);
         Some(v)
     }
+    /// The first `most` bytes of a part, which may have more: none if it is not there.
+    pub fn start(&mut self, n: &str, most: usize) -> Option<Vec<u8>> {
+        let mut v = vec![];
+        let Some(i) = self.z.index_for_name(n.trim_start_matches('/')) else { return Some(v) };
+        self.z.by_index(i).ok()?.take((most as u64).min(self.remaining)).read_to_end(&mut v).ok()?;
+        self.remaining -= v.len() as u64;
+        Some(v)
+    }
     pub fn exists(&self, n: &str) -> bool {
         self.z.index_for_name(n.trim_start_matches('/')).is_some()
     }
@@ -389,12 +401,12 @@ pub(crate) use ooxml::picture::dimensions;
 const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("fade", "", "", "fade", "crossfade", false),
     ("fade", "thruBlk", "1", "fade", "fadeOverColor", false),
+    ("push", "dir", "l", "pushWipe", "fromRight", false),
     ("push", "dir", "u", "pushWipe", "fromBottom", false),
     ("push", "dir", "d", "pushWipe", "fromTop", false),
-    ("push", "dir", "l", "pushWipe", "fromRight", false),
     ("push", "dir", "r", "pushWipe", "fromLeft", false),
-    ("wipe", "dir", "r", "barWipe", "leftToRight", false),
     ("wipe", "dir", "l", "barWipe", "leftToRight", true),
+    ("wipe", "dir", "r", "barWipe", "leftToRight", false),
     ("wipe", "dir", "d", "barWipe", "topToBottom", false),
     ("wipe", "dir", "u", "barWipe", "topToBottom", true),
     ("cover", "dir", "l", "slideWipe", "fromRight", false),
@@ -405,32 +417,39 @@ const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("cover", "dir", "ru", "slideWipe", "fromBottomLeft", false),
     ("cover", "dir", "ld", "slideWipe", "fromTopRight", false),
     ("cover", "dir", "rd", "slideWipe", "fromTopLeft", false),
-    // Uncover: the old slide leaves towards that side (as LibreOffice writes it).
-    ("pull", "dir", "l", "slideWipe", "fromLeft", true),
-    ("pull", "dir", "r", "slideWipe", "fromRight", true),
-    ("pull", "dir", "u", "slideWipe", "fromTop", true),
-    ("pull", "dir", "d", "slideWipe", "fromBottom", true),
+    // Uncover: the old slide leaves towards that side, which is where a new one from the opposite would go.
+    ("pull", "dir", "l", "slideWipe", "fromRight", true),
+    ("pull", "dir", "r", "slideWipe", "fromLeft", true),
+    ("pull", "dir", "u", "slideWipe", "fromBottom", true),
+    ("pull", "dir", "d", "slideWipe", "fromTop", true),
+    ("pull", "dir", "lu", "slideWipe", "fromBottomRight", true),
+    ("pull", "dir", "ru", "slideWipe", "fromBottomLeft", true),
+    ("pull", "dir", "ld", "slideWipe", "fromTopRight", true),
+    ("pull", "dir", "rd", "slideWipe", "fromTopLeft", true),
     ("split", "orient", "horz", "barnDoorWipe", "horizontal", false),
     ("split", "orient", "vert", "barnDoorWipe", "vertical", false),
     ("dissolve", "", "", "dissolve", "default", false),
-    ("blinds", "dir", "vert", "blindsWipe", "vertical", false),
     ("blinds", "dir", "horz", "blindsWipe", "horizontal", false),
+    ("blinds", "dir", "vert", "blindsWipe", "vertical", false),
     ("checker", "dir", "horz", "checkerBoardWipe", "across", false),
     ("checker", "dir", "vert", "checkerBoardWipe", "down", false),
     ("circle", "", "", "ellipseWipe", "circle", false),
     ("diamond", "", "", "irisWipe", "diamond", false),
     ("plus", "", "", "fourBoxWipe", "cornersOut", false),
     ("wedge", "", "", "fanWipe", "centerTop", false),
+    ("wheel", "spokes", "4", "pinWheelWipe", "fourBlade", false),
     ("wheel", "spokes", "1", "pinWheelWipe", "oneBlade", false),
     ("wheel", "spokes", "2", "pinWheelWipe", "twoBladeVertical", false),
-    ("wheel", "spokes", "4", "pinWheelWipe", "fourBlade", false),
-    ("randomBar", "dir", "vert", "randomBarWipe", "vertical", false),
     ("randomBar", "dir", "horz", "randomBarWipe", "horizontal", false),
-    ("random", "", "", "random", "random", false),
+    ("randomBar", "dir", "vert", "randomBarWipe", "vertical", false),
+    ("random", "", "", "random", "", false),
+    ("zoom", "", "", "irisWipe", "rectangle", false),
+    ("zoom", "dir", "in", "irisWipe", "rectangle", true),
+    // As it was written once.
     ("zoom", "", "", "zoom", "", false),
     ("zoom", "dir", "in", "zoom", "", true),
-    ("strips", "dir", "rd", "waterfallWipe", "horizontalLeft", false),
     ("strips", "dir", "lu", "waterfallWipe", "horizontalLeft", true),
+    ("strips", "dir", "rd", "waterfallWipe", "horizontalLeft", false),
     ("strips", "dir", "ld", "waterfallWipe", "horizontalRight", false),
     ("strips", "dir", "ru", "waterfallWipe", "horizontalRight", true),
     ("comb", "dir", "horz", "pushWipe", "combHorizontal", false),
@@ -438,24 +457,41 @@ const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("newsflash", "", "", "zoom", "rotateIn", false),
     ("wheel", "spokes", "3", "pinWheelWipe", "threeBlade", false),
     ("wheel", "spokes", "8", "pinWheelWipe", "eightBlade", false),
+    ("cut", "thruBlk", "1", "barWipe", "fadeOverColor", false),
 ];
 
-/// ODF transition (`smil:type`, `smil:subtype`, `smil:direction`) to the model.
-pub(crate) fn transition_from_smil(kind: Option<&str>, sub: Option<&str>, dir: Option<&str>, _color: Option<&str>) -> Option<Transition> {
+/// Those of ODF that only PowerPoint 2010 and later have: element, its attributes, type, subtype and colour.
+pub(crate) const LATER: &[(&str, &str, &str, &str, &str)] = &[
+    ("p14:vortex", "", "miscShapeWipe", "vertical", ""),
+    ("p14:ripple", "", "miscShapeWipe", "horizontal", ""),
+    ("p14:glitter", " pattern=\"hexagon\"", "miscShapeWipe", "diamond", ""),
+    ("p14:honeycomb", "", "miscShapeWipe", "heart", ""),
+    ("p14:prism", " isInverted=\"1\"", "miscShapeWipe", "cornersIn", ""),
+    ("p14:prism", "", "miscShapeWipe", "cornersOut", ""),
+    ("p14:flip", " dir=\"l\"", "miscShapeWipe", "topToBottom", ""),
+    ("p14:switch", " dir=\"r\"", "miscShapeWipe", "bottomRight", ""),
+    ("p14:flash", "", "fade", "fadeOverColor", "#ffffff"),
+    ("p15:prstTrans", " prst=\"fallOver\"", "miscShapeWipe", "leftToRight", ""),
+];
+
+/// ODF transition (`smil:type`, `smil:subtype`, `smil:direction`, `smil:fadeColor`) to the model.
+pub(crate) fn transition_from_smil(kind: Option<&str>, sub: Option<&str>, dir: Option<&str>, color: Option<&str>) -> Option<Transition> {
     let kind = kind?;
     let reverse = dir == Some("reverse");
-    let row = TRANSITIONS
-        .iter()
-        .find(|t| t.3 == kind && sub.is_none_or(|s| s == t.4) && t.5 == reverse)
-        .or_else(|| TRANSITIONS.iter().find(|t| t.3 == kind && sub.is_none_or(|s| s == t.4)))
+    let color = color.filter(|c| sub == Some("fadeOverColor") && *c != "#000000").unwrap_or_default().to_lowercase();
+    let exact = TRANSITIONS.iter().find(|t| color.is_empty() && t.3 == kind && sub.unwrap_or_default() == t.4 && (t.5 == reverse || t.0 == "split"));
+    let row = exact
+        .or_else(|| TRANSITIONS.iter().find(|t| color.is_empty() && t.3 == kind && sub.is_none_or(|s| s == t.4)))
         .or_else(|| TRANSITIONS.iter().find(|t| t.3 == kind))
+        .or_else(|| TRANSITIONS.iter().find(|t| kind == "clockWipe" && t.4 == "oneBlade"))
         .unwrap_or(&TRANSITIONS[0]);
     let mut attrs = if row.1.is_empty() { vec![] } else { vec![(row.1.to_string(), row.2.to_string())] };
     // Split closes in when reversed.
     if row.0 == "split" {
         attrs.push(("dir".into(), if reverse { "in" } else { "out" }.into()));
     }
-    Some(Transition { name: row.0.into(), attrs, ..Default::default() })
+    let smil = exact.is_none().then(|| [kind.to_string(), sub.unwrap_or_default().to_string(), if reverse { "reverse" } else { "" }.to_string(), color]);
+    Some(Transition { name: row.0.into(), attrs, smil, ..Default::default() })
 }
 
 /// Model transition to SMIL: type, subtype and whether it is reversed.

@@ -358,12 +358,13 @@ fn typing_in_a_header_reads_only_that_part() {
     let cell = s.1;
     for at in [TextPos { p: foot, i: 1 }, cell] {
         let mut s = (at, at);
+        e.take_change();
         for c in ["a", "b"] {
             s = e.write(s, c, &[]).unwrap();
-            assert_eq!((e.take_change(), e.reread_alone), (Change::All, true), "{c}");
+            assert_eq!((e.take_change(), e.reread_alone), (Change::Story, true), "{c}");
         }
         s = e.split(s).unwrap();
-        assert_eq!((e.take_change(), e.reread_alone), (Change::All, true));
+        assert_eq!((e.take_change(), e.reread_alone), (Change::Story, true));
         s = e.write(s, "c", &[]).unwrap();
         assert!(e.reread_alone);
         s = e.delete((TextPos { i: 0, ..s.1 }, s.1)).unwrap();
@@ -1984,4 +1985,35 @@ fn tables_inside_tables_end() {
     }
     assert!(n > 5, "{n}");
     e.write(s, "dentro", &[]).unwrap();
+}
+/// With each letter in a text box all the document was read again.
+#[test]
+fn typing_in_a_text_box_reads_only_its_paragraph() {
+    let vml = "<w:r><w:pict><v:shape xmlns:v=\"urn:schemas-microsoft-com:vml\" id=\"b1\" type=\"#_x0000_t202\" style=\"position:absolute;width:120pt;height:80pt\"><v:textbox><w:txbxContent><w:p><w:r><w:t>box</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r>";
+    let mut e = editor_with(&format!("<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two </w:t></w:r>{vml}<w:r><w:t> three</w:t></w:r></w:p><w:p><w:r><w:t>four</w:t></w:r></w:p>"));
+    let mut p = 0;
+    all_paragraphs(&e.doc, &mut |x| if x.text() == "box" { p = x.id });
+    assert!(p != 0);
+    let at = TextPos { p, i: 1 };
+    let mut s = (at, at);
+    let texts = |e: &Editor| {
+        let mut v = vec![];
+        all_paragraphs(&e.doc, &mut |x| v.push(x.text()));
+        v
+    };
+    let before = texts(&e);
+    e.take_change();
+    for (c, kind) in [("a", Change::Paragraph(0, 1)), ("\n", Change::Block(0, 1)), ("b", Change::Paragraph(0, 1))] {
+        s = if c == "\n" { e.split(s).unwrap() } else { e.write(s, c, &[]).unwrap() };
+        assert_eq!((e.take_change(), e.reread_alone), (kind, true), "{c:?}");
+    }
+    assert_eq!(texts(&e).iter().filter(|t| ["ba", "box"].contains(&t.as_str())).count(), 2, "{:?}", texts(&e));
+    // Backspace: the letter, and then the paragraph.
+    s = e.delete_forward(s.1, -1, false).unwrap();
+    assert_eq!((e.take_change(), e.reread_alone), (Change::Paragraph(0, 1), true));
+    e.delete_forward(s.1, -1, false).unwrap();
+    assert_eq!((e.take_change(), e.reread_alone), (Change::Block(0, 1), true));
+    while e.undo(false).is_some() {}
+    assert_eq!(texts(&e), before);
+    e.bytes().unwrap();
 }

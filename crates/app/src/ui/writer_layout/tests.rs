@@ -402,3 +402,44 @@ fn a_chosen_object_is_looked_for_once() {
     b.paint();
     assert!(b.app.writer_layout.turns.is_some_and(|t| t.0 != of && t.1));
 }
+
+/// In columns that end at the same height, the text goes round what is dropped in one of them and
+/// its paragraph may change column: it stays where it was left, in one step.
+#[test]
+fn a_shape_dropped_in_another_column_stays_there() {
+    let body: String = (0..24).map(|k| format!("<w:p><w:r><w:t>{k} {}</w:t></w:r></w:p>", "palabras de un texto cualquiera ".repeat(3 + k % 4))).collect();
+    let end = "<w:p><w:pPr><w:sectPr><w:type w:val=\"continuous\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\"/><w:cols w:num=\"2\" w:space=\"400\"/></w:sectPr></w:pPr></w:p><w:p><w:r><w:t>fin</w:t></w:r></w:p>";
+    let mut wrong = vec![];
+    for (fx, fy) in [(0.62, 0.12), (0.62, 0.25), (0.62, 0.38), (0.12, 0.3), (0.62, 0.45)] {
+        let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        let i = x.find("<w:body>").unwrap() + 8;
+        let j = x.rfind("<w:sectPr").unwrap();
+        q.set("word/document.xml", format!("{}{body}{end}{}", &x[..i], x[j..].replacen("<w:sectPr>", "<w:sectPr><w:type w:val=\"continuous\"/>", 1)).into_bytes());
+        let mut b = Bench::new();
+        b.open("columns.docx", &q.write().unwrap());
+        b.app.prepare_word().unwrap();
+        b.app.edit_word(|e, _| Ok((e.start(), e.start())));
+        b.paint();
+        b.app.writer_layout_cmd(Am::Shape(1));
+        key(&mut b, Key::Enter, Mods::default());
+        let c = vw(&mut b).object_places()[0];
+        b.click(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+        let o = b.app.refreshed_selection().expect("chosen");
+        b.app.edit_word(|e, s| e.wrap(s, o.id, document::edit::Wrapper::Square));
+        b.paint();
+        let o = vw(&mut b).find_object(o.id, 0).unwrap();
+        let v = vw(&mut b);
+        let (pw, ph) = (v.pages[0].width, v.pages[0].height);
+        let to = (pw * fx, ph * fy);
+        let mouse = (to.0 + o.bbox[2] / 2., to.1 + o.bbox[3] / 2.);
+        b.app.drop_object(o.id, (0, mouse.0, mouse.1), (0, to.0, to.1));
+        let n = vw(&mut b).find_object(o.id, 0).unwrap();
+        if n.page_idx != 0 || (n.bbox[0] - to.0).abs() > 2. || (n.bbox[1] - to.1).abs() > 2. {
+            wrong.push(format!("to {to:?}: {:?}", n.bbox));
+        }
+        b.app.make(Action::Undo);
+        assert_eq!(vw(&mut b).find_object(o.id, 0).map(|n| n.bbox), Some(o.bbox));
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

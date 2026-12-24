@@ -450,10 +450,27 @@ pub(crate) fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {
 
 /// Change to a text body. Returns where the cursor ends up.
 pub(crate) fn with_body<T>(a: &mut Tree, body: u32, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
-    let mut tx = a.root.find(body)?.clone();
-    let pre = pre(&tx);
+    let path = a.root.path(body)?;
+    with_body_at(a, &path, f)
+}
+/// The same in a shape: a body just made is not where its number says, and only the shape is gone over.
+pub(crate) fn with_body_of<T>(a: &mut Tree, shape: u32, body: u32, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
+    let within = a.root.path(shape).and_then(|mut p| {
+        p.extend(a.root.at_path(&p)?.path(body)?);
+        Some(p)
+    });
+    match within {
+        Some(p) => with_body_at(a, &p, f),
+        None => with_body(a, body, f),
+    }
+}
+/// Nothing but the body changes: it stays where it was.
+fn with_body_at<T>(a: &mut Tree, path: &[usize], f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
+    let mut tx = a.root.at_path(path)?.clone();
+    let (id, pre) = (tx.id, pre(&tx));
     let r = f(a, &mut tx, &pre);
-    *a.root.find_mut(body)? = tx;
+    let there = a.root.at_path(path).is_some_and(|e| e.id == id);
+    *(if there { a.root.at_path_mut(path) } else { a.root.find_mut(id) })? = tx;
     Some(r)
 }
 
@@ -909,7 +926,7 @@ mod tests {
         let s = String::from_utf8(a.write()).unwrap();
         s[s.find("<a:lstStyle/>").unwrap() + 13..s.len() - 11].to_string()
     }
-    fn with_body_of(a: &mut Tree, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> BodyPos) -> BodyPos {
+    fn in_body(a: &mut Tree, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> BodyPos) -> BodyPos {
         let id = a.root.id;
         with_body(a, id, f).unwrap()
     }
@@ -919,33 +936,33 @@ mod tests {
     fn what_replaces_a_text_looks_like_it() {
         let whole = "<a:p><a:r><a:rPr lang='es-ES' b='1' sz='2400'/><a:t>Hola</a:t></a:r><a:endParaRPr lang='es-ES'/></a:p>";
         let mut a = body(whole);
-        with_body_of(&mut a, |a, t, p| replace(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 4 }, "Adiós\nmundo", &[], p));
+        in_body(&mut a, |a, t, p| replace(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 4 }, "Adiós\nmundo", &[], p));
         assert!(!xml(&a).contains("<a:rPr lang='es-ES'/>") && xml(&a).matches("<a:rPr lang='es-ES' b='1' sz='2400'/>").count() == 2, "{}", xml(&a));
         // The first word in bold, written again: the one after it does not count.
         let mut a = body(P);
-        with_body_of(&mut a, |a, t, p| replace(a, t, BodyPos { p: 0, i: 5 }, BodyPos { p: 0, i: 0 }, "Eh ", &[TextFormat::Italic(true)], p));
+        in_body(&mut a, |a, t, p| replace(a, t, BodyPos { p: 0, i: 5 }, BodyPos { p: 0, i: 0 }, "Eh ", &[TextFormat::Italic(true)], p));
         let x = xml(&a).replace('"', "'");
         assert!(x.contains("b='1' i='1'/><a:t>Eh </a:t>"), "{x}");
         // Deleted first and then written.
         let mut a = body(whole);
-        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 4 }, p));
-        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Ya", &[], p));
+        in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 4 }, p));
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Ya", &[], p));
         assert!(xml(&a).replace('"', "'").contains("sz='2400'/><a:t>Ya</a:t>"), "{}", xml(&a));
     }
     #[test]
     fn types_and_deletes() {
         let mut a = body(P);
-        let r = with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 5 }, "gran ", &[], p));
+        let r = in_body(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 5 }, "gran ", &[], p));
         assert_eq!(r, BodyPos { p: 0, i: 10 });
         assert_eq!(text(&a.root), "Hola gran mundo");
         // What is typed follows the run before it, in bold.
         assert!(xml(&a).contains("<a:t>Hola gran </a:t>"));
-        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 3 }, BodyPos { p: 0, i: 12 }, p));
+        in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 3 }, BodyPos { p: 0, i: 12 }, p));
         assert_eq!(text(&a.root), "Holndo");
-        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 6 }, p));
+        in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 6 }, p));
         assert_eq!(text(&a.root), "");
         assert_eq!(xml(&a), "<a:p><a:endParaRPr lang='es-ES'/></a:p>");
-        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Nuevo\nDos", &[TextFormat::Italic(true)], p));
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Nuevo\nDos", &[TextFormat::Italic(true)], p));
         assert_eq!(text(&a.root), "Nuevo\nDos");
         assert!(xml(&a).contains("<a:rPr lang=\"es-ES\" i=\"1\"/><a:t>Nuevo</a:t>"), "{}", xml(&a));
     }
@@ -957,40 +974,40 @@ mod tests {
         let was = xml(&a);
         let (from, until) = (BodyPos::default(), BodyPos { p: 1, i: 0 });
         let v = chosen(&a.root, from, until).0;
-        with_body_of(&mut a, |a, t, p| delete(a, t, from, until, p));
+        in_body(&mut a, |a, t, p| delete(a, t, from, until, p));
         assert_eq!(xml(&a), was[was.find("</a:p>").unwrap() + 6..]);
-        with_body_of(&mut a, |a, t, p| paste(a, t, from, from, v, p));
+        in_body(&mut a, |a, t, p| paste(a, t, from, from, v, p));
         let plain = |s: String| s.replace("<a:endParaRPr sz='900'/>", "");
         assert_eq!(plain(xml(&a)), plain(was));
         // Up to the middle of the next one, which stays as it was too.
-        with_body_of(&mut a, |a, t, p| delete(a, t, from, BodyPos { p: 1, i: 1 }, p));
+        in_body(&mut a, |a, t, p| delete(a, t, from, BodyPos { p: 1, i: 1 }, p));
         assert!(xml(&a).starts_with("<a:p><a:pPr lvl='2'/><a:r><a:rPr i='1'/><a:t>wo</a:t>"), "{}", xml(&a));
         // From inside the first one, or with nothing left of the last, it is the first one that stays.
         for (from, until) in [(BodyPos { p: 0, i: 1 }, BodyPos { p: 1, i: 1 }), (BodyPos::default(), BodyPos { p: 2, i: 5 })] {
             let mut a = body(lines);
-            with_body_of(&mut a, |a, t, p| delete(a, t, from, until, p));
+            in_body(&mut a, |a, t, p| delete(a, t, from, until, p));
             assert!(xml(&a).starts_with("<a:p><a:pPr algn='ctr'/>"), "{}", xml(&a));
         }
     }
     #[test]
     fn splits_and_joins_paragraphs() {
         let mut a = body(&P.replace("<a:p>", "<a:p><a:pPr algn='ctr'/>"));
-        let r = with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 2 }, p));
+        let r = in_body(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 2 }, p));
         assert_eq!(r, BodyPos { p: 1, i: 0 });
         assert_eq!(text(&a.root), "Ho\nla mundo");
         assert_eq!(xml(&a).matches("algn='ctr'").count(), 2, "{}", xml(&a));
-        with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 1, i: 8 }, p));
+        in_body(&mut a, |a, t, p| split(a, t, BodyPos { p: 1, i: 8 }, p));
         assert_eq!(text(&a.root), "Ho\nla mundo\n");
-        let r = with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 1, i: 0 }, p));
+        let r = in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 1, i: 0 }, p));
         assert_eq!((r, text(&a.root)), (BodyPos { p: 0, i: 2 }, "Hola mundo\n".into()));
-        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 1 }, BodyPos { p: 1, i: 0 }, p));
+        in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 1 }, BodyPos { p: 1, i: 0 }, p));
         assert_eq!(text(&a.root), "H");
         assert_eq!(para_count(&a.root), 1);
     }
     #[test]
     fn format_by_range() {
         let mut a = body(P);
-        with_body_of(&mut a, |a, t, p| {
+        in_body(&mut a, |a, t, p| {
             format_value(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 0, i: 7 }, &TextFormat::Color(Some(0xFF0000)), p);
             BodyPos::default()
         });
@@ -998,7 +1015,7 @@ mod tests {
         let s = xml(&a);
         assert!(s.contains("<a:t>Ho</a:t>") && s.contains("<a:t>la </a:t>") && s.contains("<a:t>mu</a:t>") && s.contains("<a:t>ndo</a:t>"), "{s}");
         assert_eq!(s.matches("FF0000").count(), 2, "{s}");
-        with_body_of(&mut a, |a, t, p| {
+        in_body(&mut a, |a, t, p| {
             format_value(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 10 }, &TextFormat::Size(32.), p);
             paragraphs_with(a, t, 0, 0, ParaFormat::Bullet(1), &[(0, 0)], p);
             paragraphs_with(a, t, 0, 0, ParaFormat::Align(1), &[(0, 1)], p);
@@ -1013,19 +1030,19 @@ mod tests {
     fn breaks_and_fields_count() {
         let mut a = body("<a:p><a:r><a:t>uno</a:t></a:r><a:br/><a:fld type='slidenum'><a:t>7</a:t></a:fld></a:p>");
         assert_eq!(text(&a.root), "uno\n7");
-        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 4 }, "n.º ", &[], p));
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 4 }, "n.º ", &[], p));
         assert_eq!(text(&a.root), "uno\nn.º 7");
-        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 0, i: 5 }, p));
+        in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 0, i: 5 }, p));
         assert_eq!(text(&a.root), "un.º 7");
-        let p = with_body_of(&mut a, |a, t, p| line_break(a, t, BodyPos { p: 0, i: 2 }, p));
+        let p = in_body(&mut a, |a, t, p| line_break(a, t, BodyPos { p: 0, i: 2 }, p));
         assert_eq!((text(&a.root).as_str(), p), ("un\n.º 7", BodyPos { p: 0, i: 3 }));
-        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 3 }, "n", &[], p));
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 3 }, "n", &[], p));
         assert_eq!(text(&a.root), "un\nn.º 7");
         // Garbage: out-of-place positions break nothing.
-        with_body_of(&mut a, |a, t, p| line_break(a, t, BodyPos { p: 9, i: 99 }, p));
-        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 9, i: 99 }, "x", &[], p));
-        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 99 }, BodyPos { p: 5, i: 0 }, p));
-        with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 999 }, p));
+        in_body(&mut a, |a, t, p| line_break(a, t, BodyPos { p: 9, i: 99 }, p));
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos { p: 9, i: 99 }, "x", &[], p));
+        in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 99 }, BodyPos { p: 5, i: 0 }, p));
+        in_body(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 999 }, p));
     }
     /// A place inside a letter is the one before it, whatever is done there.
     #[test]
@@ -1047,11 +1064,11 @@ mod tests {
             for (x, y) in (0..=T.len() + 1).flat_map(|x| (0..=T.len() + 1).map(move |y| (x, y))) {
                 let done = |x: usize, y: usize| {
                     let mut a = body(P);
-                    with_body_of(&mut a, |a, t, p| {
+                    in_body(&mut a, |a, t, p| {
                         let end = BodyPos { p: 0, i: usize::MAX };
                         replace(a, t, BodyPos::default(), end, T, &[], p)
                     });
-                    let r = with_body_of(&mut a, |a, t, p| op(a, t, BodyPos { p: 0, i: x }, BodyPos { p: 0, i: y }, p));
+                    let r = in_body(&mut a, |a, t, p| op(a, t, BodyPos { p: 0, i: x }, BodyPos { p: 0, i: y }, p));
                     (r, text(&a.root))
                 };
                 let (r, s) = done(x, y);
