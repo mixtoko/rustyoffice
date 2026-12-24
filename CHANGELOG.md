@@ -43,6 +43,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   typing with the shape chosen do it too, Esc goes back to the shape, and a click outside leaves it. It was asked for in a dialog, which is still in the
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
+### Faster
+- **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
+  **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each
+  row. With 30,000 rows, changing a cell took from 2 to 43 seconds; it takes less than a tenth of one. Sorting rows with running totals is six times faster.
+- **RustyWriter: Ctrl+F with everything selected** took half a minute or more in a document of 5,000 pages, and is immediate. So is opening the dialog of captions
+  in a long document, and bringing indexes and references up to date takes a third less.
+- **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for
+  redaction looked for each one among the rest: 5,000 in bold took from 1.4 to 5 seconds, and take 0.3.
+
 ### Fixed
 - **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
 - RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
