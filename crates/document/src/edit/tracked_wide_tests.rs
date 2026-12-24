@@ -1453,6 +1453,25 @@ fn nothing_is_typed_into_a_field_just_inserted() {
         }
     }
 }
+/// Nor in a link just inserted, as without tracking.
+#[test]
+fn nothing_is_typed_into_a_link_just_inserted() {
+    for tracks in [false, true] {
+        let mut e = open(&bytes_of(&p(&r("ab"))));
+        e.doc.track_changes = tracks;
+        let s = at(&e, 0, 2);
+        let s = e.set_link((s, s), "http://a.es", "link").unwrap();
+        let mut end = s.1;
+        end.i = e.len(end.p);
+        let s = keys(&mut e, (end, end), "xy").unwrap();
+        keys(&mut e, (TextPos { p: s.1.p, i: s.1.i - 1 }, s.1), "z").unwrap();
+        let x = e.place(end.p).unwrap().2;
+        let (mut all, mut linked) = (String::new(), String::new());
+        x.walk(&mut |t| if t.is("t") { all += &t.text() });
+        x.walk(&mut |h| if h.is("hyperlink") { h.walk(&mut |t| if t.is("t") { linked += &t.text() }) });
+        assert_eq!((all.as_str(), linked.as_str()), ("ablinkxz", "link"), "{tracks}");
+    }
+}
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {
     let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
