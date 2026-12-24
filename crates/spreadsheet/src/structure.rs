@@ -1285,7 +1285,7 @@ impl Editor {
                         // When all its cells go away, it stays as big as it was.
                         (Some(a), Some(b)) if gone(a) && gone(b) => {
                             put("from", to(a), false);
-                            put("to", (to(a) + b.saturating_sub(a)).min(if rows { crate::MAX_ROWS } else { crate::MAX_COLS } - 1), false);
+                            put("to", to(a).saturating_add(b.saturating_sub(a)).min(if rows { crate::MAX_ROWS } else { crate::MAX_COLS } - 1), false);
                         }
                         (Some(a), Some(b)) => {
                             put("from", to(a), gone(a));
