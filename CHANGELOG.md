@@ -8,6 +8,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **RustyImpress: animating a slide that already had a transition wrote both in the wrong order in the PPTX**, which the format does not allow and
+  PowerPoint may refuse. Since 0.3.0, with any transition chosen from the menu and an animation added after it. A presentation saved so says it on
+  opening, and saving it again mends it.
+- RustyCalc: a table or sparklines added to an XLSX sheet that has form controls of Excel are written after the controls, as the format asks.
 - **RustyWriter: saving a DOCX as ODT keeps the numbers of a list that goes on after another one of its kind began at its own number**, and the
   levels that a list changes of its definition.
 - RustyWriter: an ODT with lists that go on after another one of their style shows the numbers LibreOffice gives them.

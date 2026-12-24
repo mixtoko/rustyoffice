@@ -204,3 +204,15 @@ fn many_sheets_that_are_the_same_part() {
     // Each control moves once each time.
     assert_eq!(l.sheets[0].controls[0].anchor[2], 8);
 }
+
+/// The controls are in an alternative, and what goes after them in a sheet has to be written after it.
+#[test]
+fn a_table_goes_after_the_controls() {
+    let (mut l, mut e) = book("");
+    e.write(&mut l, 0, vec![(20, 5, "a".into()), (21, 5, "1".into())]).unwrap();
+    e.create_table(&mut l, 0, Range { f0: 20, c0: 5, f1: 21, c1: 5 }, true, None).unwrap();
+    let x = Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part("xl/worksheets/sheet1.xml").unwrap();
+    let x = ooxml::tree::Tree::read(&x).unwrap();
+    let names: Vec<&str> = x.root.elems().map(|n| n.local()).collect();
+    assert_eq!(names[names.len() - 3..], ["legacyDrawing", "AlternateContent", "tableParts"]);
+}

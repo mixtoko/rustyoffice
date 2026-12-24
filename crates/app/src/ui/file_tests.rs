@@ -479,3 +479,35 @@ fn what_is_lost_is_said_again_in_another_format() {
     assert!(b.app.tabs[0].path == d.join("a.odt") && note.contains("puede faltar") && note.contains("campos"), "{note}");
     assert!(b.app.tabs[0].told.lost.is_empty());
 }
+
+/// 0.3.0 to 0.7.0 wrote the animations of a slide before its transition. Opening one says so, and saving it,
+/// although nothing has changed, mends it.
+#[test]
+fn saving_mends_a_presentation_with_the_animations_out_of_order() {
+    use ::presentation::{animation::Effect, edit::{mend::DAMAGED, Editor}, transition::{Direction, Kind, Transition}};
+    let d = testdir::TempDir::new("mend-slides");
+    let (p, slide) = (d.join("a.pptx"), "ppt/slides/slide1.xml");
+    let mut e = Editor::blank();
+    e.set_transition(0, Transition { kind: Kind::Push, dir: Direction::Left, ms: 700 }).unwrap();
+    let id = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    e.set_effect(0, &[id], Some((Effect::Appear, false))).unwrap();
+    let good = e.bytes().unwrap();
+    let mut q = ooxml::Package::from_bytes(good.clone()).unwrap();
+    let text = |q: &mut ooxml::Package| String::from_utf8(q.part(slide).unwrap()).unwrap();
+    let x = text(&mut q);
+    let (a, b, end) = (x.find("<mc:AlternateContent").unwrap(), x.find("<p:timing>").unwrap(), x.find("</p:timing>").unwrap() + "</p:timing>".len());
+    q.set(slide, [&x[..a], &x[b..end], &x[a..b], &x[end..]].concat().into_bytes());
+    std::fs::write(&p, q.write().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert_eq!(b.app.tabs[0].warnings, [DAMAGED]);
+    b.app.make(Action::Save);
+    b.wait();
+    assert!(b.app.tabs[0].warnings.is_empty() && b.app.prompt.is_none(), "{:?}", b.app.tabs[0].note);
+    let saved = std::fs::read(&p).unwrap();
+    testdir::package::check("mended", &saved);
+    assert_eq!(text(&mut ooxml::Package::from_bytes(saved).unwrap()), x);
+    b.app.make(Action::Save);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
+}

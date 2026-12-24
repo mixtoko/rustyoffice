@@ -289,11 +289,15 @@ impl App {
         }
         r
     }
-    /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
+    /// A document that other programs may not open, written so by an earlier version: saving it mends it.
     fn damaged(&mut self) -> bool {
         let excel = |p: &Path| p.extension().is_some_and(|e| ["xlsx", "xlsm", "xltx", "xltm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         if self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Sheet(_)) && !p.is_loading && !p.modify.locked && excel(&p.path) && p.warnings.iter().any(|a| a == ::spreadsheet::DAMAGED)) {
             return true;
+        }
+        let slides = |p: &Path| p.extension().is_some_and(|e| ["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Slides(_)) && !p.is_loading && !p.modify.locked && slides(&p.path) && p.warnings.iter().any(|a| a == ::presentation::edit::mend::DAMAGED)) {
+            return self.load_slides().is_ok();
         }
         let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         // One that asks for a password to be changed is not written over without it.
@@ -674,7 +678,7 @@ impl App {
         }
         super::impress::names::tell(p);
         App::tell_word(p, &mut self.fonts);
-        p.warnings.retain(|a| a != document::edit::DAMAGED);
+        p.warnings.retain(|a| a != document::edit::DAMAGED && a != ::presentation::edit::mend::DAMAGED);
         match at {
             Some(m) => m.mark_saved(p),
             None => p.mark_saved(),
