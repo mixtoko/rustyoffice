@@ -44,6 +44,8 @@ pub(super) struct CalcState {
     pub drop_place: bool,
     /// The mouse chooses objects, not cells.
     pub arrow: bool,
+    /// The shape or the control that the next drag draws.
+    pub drawing: Option<super::draw_over::Drawing>,
     /// Several objects copied, and how many times that was done.
     pub several: Option<super::objects::Several>,
     /// What was copied from the text of a shape.

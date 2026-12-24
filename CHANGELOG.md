@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
+  data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and
+  Alt draws it from its centre. It is left chosen, and a text box ready to be written in. The dialog is still in Edit the Shape.
+- RustyWriter: Shift and Alt do the same while a shape is drawn, Enter puts it at the cursor without a dialog, and those of More Shapes are drawn too.
 - **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
@@ -50,6 +54,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc: with a search open and its result in a shape there were two cursors. Only the box that takes the keys has one.
 - **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
 - RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
 - ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.

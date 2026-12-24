@@ -1703,3 +1703,4 @@ Ya hay un archivo «{}»	Já existe um arquivo “{}”
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as planilhas de macros do Excel 4 não são deste formato, e o Excel pode não abrir o arquivo: salve-o como .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	as planilhas de macros do Excel 4 são salvas como planilhas normais
 {} de {}: el resto no se puede cambiar	{} de {}: o restante não pode ser alterado
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arraste na planilha para desenhá-lo. Um clique o coloca no tamanho normal; Enter, na célula; Esc cancela.

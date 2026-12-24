@@ -4085,7 +4085,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Spacja
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter wstawia go przy kursorze; Esc anuluje.
 Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	czcionka {} z pliku PDF nie zawiera „{}”: ten wiersz jest pisany podobną czcionką {}
@@ -4103,7 +4103,7 @@ Copiar la dirección del enlace	Kopiuj adres łącza
 Insertar leyenda…	Wstaw podpis…
 Color de fondo de la celda…	Kolor tła komórki…
 Sombreado: otro color…	Cieniowanie: inny kolor…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Przeciągnij go na miejsce i kliknij poza nim, aby zacząć go używać
+Pulsa fuera de él para empezar a usarlo	Kliknij poza nim, aby zacząć go używać
 Barra de desplazamiento	Pasek przewijania
 Botón de opción	Przycisk opcji
 Casilla de verificación	Pole wyboru
@@ -5013,3 +5013,4 @@ las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra
 las hojas de macros de Excel 4 se guardan como hojas normales	arkusze makr Excel 4 są zapisywane jako zwykłe arkusze
 Ajustar al papel	Dopasuj do papieru
 {} de {}: el resto no se puede cambiar	{} z {}: reszty nie można zmienić
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Przeciągnij po arkuszu, aby narysować. Kliknięcie wstawia w zwykłym rozmiarze; Enter wstawia na komórce; Esc anuluje.

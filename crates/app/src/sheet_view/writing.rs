@@ -25,6 +25,8 @@ pub struct Writing {
     pub object: usize,
     /// Which one of a group.
     pub member: usize,
+    /// The keys are for something else, such as the box of the search: it has the only cursor.
+    pub elsewhere: bool,
     /// How it is, without its text.
     shape: Shape,
     outline: Option<std::sync::Arc<ooxml::xml::Node>>,
@@ -67,7 +69,7 @@ impl Writing {
     pub fn new(at: (usize, usize, usize), shape: &Shape, tree: Tree) -> Writing {
         let first = said(&tree.root);
         let shape = Shape { text: String::new(), ..shape.clone() };
-        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
+        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, elsewhere: false, outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
         w.cur = w.end();
         w.anchor = w.cur;
         w
@@ -447,7 +449,7 @@ impl SheetView {
     /// The cursor in the window, for the input methods.
     pub fn writing_caret(&self) -> Option<Rect> {
         let b = self.writing_box(None)?;
-        let w = self.writing.as_ref()?;
+        let w = self.writing.as_ref().filter(|w| !w.elsewhere)?;
         let (size, laid) = w.laid.as_ref()?;
         let (x, y, h) = text_moves::cursor_pos(&laid.view, w.cur)?;
         let on = |p| {
@@ -493,7 +495,7 @@ impl SheetView {
                 o.push(Command::Polygon { points, color });
             }
         }
-        if let Some((x, y, h)) = text_moves::cursor_pos(&laid.view, w.cur) {
+        if let Some((x, y, h)) = text_moves::cursor_pos(&laid.view, w.cur).filter(|_| !w.elsewhere) {
             let (p, q) = (on((x, y)), on((x, y + h)));
             // Of the colour of its letters, that are seen over whatever there is.
             let color = w.letter().map_or(0, |l| l.color);

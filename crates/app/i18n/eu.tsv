@@ -4085,7 +4085,7 @@ tecla::Inicio	Hasiera
 tecla::Fin	Amaiera
 tecla::Retroceso	Atzera-tekla
 tecla::Espacio	Zuriunea
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, kurtsorea dagoen lekuan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	PDFaren {} letra-tipoak ez dauka «{}»: lerro hori {} letra-tipoarekin idazten da, antzekoa baita
@@ -4103,7 +4103,7 @@ Copiar la dirección del enlace	Kopiatu estekaren helbidea
 Insertar leyenda…	Txertatu epigrafea…
 Color de fondo de la celda…	Gelaxkaren atzeko planoaren kolorea…
 Sombreado: otro color…	Itzaldura: beste kolore bat…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrastatu bere lekura eta egin klik kanpoan erabiltzen hasteko
+Pulsa fuera de él para empezar a usarlo	Egin klik kanpoan erabiltzen hasteko
 Barra de desplazamiento	Korritze-barra
 Botón de opción	Aukera-botoia
 Casilla de verificación	Kontrol-laukia
@@ -5013,3 +5013,4 @@ las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 makro-orriak orri arrunt gisa gordetzen dira
 Ajustar al papel	Doitu paperera
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, gelaxkan; Esc teklak bertan behera uzten du.

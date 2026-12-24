@@ -4149,7 +4149,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Space
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter puts it at the cursor; Esc cancels.
 Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	the font {} of the PDF does not have “{}”: that line is written with {}, which looks like it
@@ -4167,7 +4167,7 @@ Copiar la dirección del enlace	Copy Link Address
 Insertar leyenda…	Insert Caption…
 Color de fondo de la celda…	Cell Background Color…
 Sombreado: otro color…	Shading: Other Color…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Drag it into place, and click outside it to start using it
+Pulsa fuera de él para empezar a usarlo	Click outside it to start using it
 Barra de desplazamiento	Scroll bar
 Botón de opción	Option button
 Casilla de verificación	Check box
@@ -5078,3 +5078,4 @@ las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 macro sheets are saved as ordinary sheets
 Ajustar al papel	Fit to paper
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Drag on the sheet to draw it. A click puts it at its usual size; Enter puts it on the cell; Esc cancels.
