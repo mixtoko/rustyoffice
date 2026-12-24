@@ -4262,7 +4262,7 @@ impl Editor {
         #[cfg(test)]
         let other = self.held().map(Held::held_bytes);
         let b = self.written()?;
-        let b = self.checked(b, &self.said(&self.doc));
+        let b = checked(b, &self.said(&self.doc), &self.marked());
         #[cfg(test)]
         assert!(other.is_none_or(|o| o == b), "another file from what is held");
         b
@@ -4292,30 +4292,38 @@ impl Editor {
         self.parsed_parts();
         self.save_tracking();
     }
-    /// The file, once read again to see that it says that.
-    fn checked(&self, b: Vec<u8>, said: &[String]) -> R<Vec<u8>> {
-        let b = std::sync::Arc::new(b);
-        let read = (|| {
-            let mut q = Package::from_shared(b.clone())?;
-            let part = q.primary()?;
-            let a = Tree::read(&q.part(&part)?)?;
-            Document::read(&mut q, &part, &a.root.to_node(), &mut Default::default())
-        })()
-        .map_err(err)?;
-        if self.said(&read) != said {
-            return Err("al comprobar el archivo no salía lo mismo; no se ha tocado el original".into());
-        }
-        Ok(std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
-    }
     /// The texts and the comments of a document, of those that are marked in this one.
     fn said(&self, d: &Document) -> Vec<String> {
-        let marked = self.marked();
-        let mut v = vec![];
-        all_paragraphs(d, &mut |p| v.push(p.logical()));
-        let parent = |c: &crate::Comment| c.parent.and_then(|p| d.comments.get(p)).map(|p| p.id.clone());
-        v.extend(d.comments.iter().filter(|c| marked.contains(&("comment", c.id.clone()))).map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, parent(c), c.resolved)));
-        v
+        said(d, &self.marked())
     }
+}
+fn said(d: &Document, marked: &HashSet<(&'static str, String)>) -> Vec<String> {
+    let mut v = vec![];
+    all_paragraphs(d, &mut |p| v.push(p.logical()));
+    let parent = |c: &crate::Comment| c.parent.and_then(|p| d.comments.get(p)).map(|p| p.id.clone());
+    v.extend(d.comments.iter().filter(|c| marked.contains(&("comment", c.id.clone()))).map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, parent(c), c.resolved)));
+    v
+}
+/// The file, once read again to see that it says that. Each form of the text goes away as soon as
+/// the next one is there.
+fn checked(b: Vec<u8>, wanted: &[String], marked: &HashSet<(&'static str, String)>) -> R<Vec<u8>> {
+    let b = std::sync::Arc::new(b);
+    let read = (|| {
+        let mut q = Package::from_shared(b.clone())?;
+        let part = q.primary()?;
+        let xml = q.part(&part)?;
+        let a = Tree::read(&xml)?;
+        drop(xml);
+        let root = a.root.to_node();
+        drop(a);
+        Document::read(&mut q, &part, &root, &mut Default::default())
+    })()
+    .map_err(err)?;
+    if said(&read, marked) != wanted {
+        return Err("al comprobar el archivo no salía lo mismo; no se ha tocado el original".into());
+    }
+    drop(read);
+    Ok(std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
 }
 
 /// What a document has to save, apart from the editor: see [`Editor::held`].
@@ -4340,14 +4348,16 @@ impl Held {
     /// What [`Editor::held_bytes`] would have given.
     pub fn held_bytes(self) -> R<Vec<u8>> {
         let (mut e, said) = self.editor()?;
-        let b = e.written()?;
-        e.checked(b, &said)
+        let (b, marked) = (e.written()?, e.marked());
+        // Only the file is needed to check it.
+        drop(e);
+        checked(b, &said, &marked)
     }
     /// What [`Editor::bytes`] would have given.
     pub fn bytes(self) -> R<Vec<u8>> {
         let (mut e, said) = self.editor()?;
         let b = e.written()?;
-        let b = e.checked(b, &said)?;
+        let b = checked(b, &said, &e.marked())?;
         e.for_others(b)
     }
 }

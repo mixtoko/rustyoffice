@@ -46,7 +46,7 @@ impl Tab {
                         if let Some(d) = folder {
                             e.place_books(&mut l, &d);
                         }
-                        e.bytes(&l)
+                        e.into_bytes(&l)
                     }));
                 }
             }

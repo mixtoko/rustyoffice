@@ -75,6 +75,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   What is typed meanwhile is still there, and unsaved, and closing waits for the file.
 - **RustyWriter: typing in a header, a footer or a text box of a document of 1,000 pages** answers as fast as in the text. Each letter took up
   to ten times longer.
+- **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
+- **Saving a big DOCX, ODT, ODP or ODG** needs less memory on top of what the open document takes: about half in presentations and drawings,
+  and a third or less in documents.
 
 ## [0.6.3-alpha] - 2026-12-24
 
