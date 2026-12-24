@@ -80,6 +80,7 @@ fn turning_the_tracking_on_is_saved() {
         let mut c = Bench::new();
         c.app.open(path.clone());
         c.wait();
+        c.app.prepare_word().unwrap();
         assert!(ed(&c).doc.track_changes == on && !c.app.unsaved());
     }
 }
