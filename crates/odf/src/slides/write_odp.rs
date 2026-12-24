@@ -794,7 +794,7 @@ fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {
     s
 }
 
-const BLANK: &str = " draw:textarea-vertical-align=\"middle\"";
+const BLANK: &str = " draw:textarea-horizontal-align=\"center\" draw:textarea-vertical-align=\"middle\"";
 const CENTERED: &str = "<style:paragraph-properties fo:text-align=\"center\"/>";
 fn body_attrs(t: &Body, text_box: bool) -> String {
     let mut s = String::new();
@@ -804,9 +804,6 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
             TextAnchor::Medium => " draw:textarea-vertical-align=\"middle\"",
             TextAnchor::Bottom => " draw:textarea-vertical-align=\"bottom\"",
         };
-    }
-    if let Some([l, tt, r, b]) = t.margins {
-        s += &paddings([l, tt, r, b]);
     }
     match t.fitting {
         Some(Wrap::Shrink(font, line)) => {
@@ -834,6 +831,10 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
 
 /// Those of PowerPoint when nobody says.
 const USUAL_PADDING: [Emu; 4] = [91_440, 45_720, 91_440, 45_720];
+/// Apart from `body_attrs`: writing them takes long, and that is also asked when reading.
+fn margins(t: &Body) -> String {
+    t.margins.map_or(String::new(), paddings)
+}
 fn paddings([l, t, r, b]: [Emu; 4]) -> String {
     format!(" fo:padding-left=\"{}\" fo:padding-top=\"{}\" fo:padding-right=\"{}\" fo:padding-bottom=\"{}\"", cm(l), cm(t), cm(r), cm(b))
 }
@@ -1239,7 +1240,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         }
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
-        g += &body_attrs(&t, true);
+        g += &(body_attrs(&t, true) + &margins(&t));
         let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
         let est = if g.is_empty() && pp.is_empty() && glow.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
@@ -1322,7 +1323,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:fill=\"none\"";
             }
             if let Some(t) = f.text.as_ref().filter(|t| t.margins.is_some() || t.wrap.is_some()) {
-                g += &body_attrs(t, false);
+                g += &(body_attrs(t, false) + &margins(t));
             }
             let length = super::extras::get(&f.extras, "measure").map(MeasureLook::read);
             let letters = if let Some(m) = &length {
@@ -1397,7 +1398,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:stroke=\"none\"";
             }
             let blank = f.text.is_none() && c.fill;
-            g += &if blank { format!("{BLANK} draw:textarea-horizontal-align=\"center\" draw:auto-grow-height=\"false\"") } else { body_attrs(&t, false) };
+            let mut place = path_place(f);
+            super::frame::to_odf(&mut place, f);
+            g += &place;
+            g += &margins(&t);
             let pp = if blank { CENTERED } else { "" };
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
@@ -1407,7 +1411,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         }
         _ => {
             let t = f.text.clone().unwrap_or_default();
-            let text_box = f.fill.as_ref().is_none_or(|r| *r == Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") && f.bbox.rot == 0. && f.text.as_ref().is_some_and(|t| t.warp.is_none());
+            let text_box = is_text_box(f);
             if f.fill.is_none() {
                 g += " draw:fill=\"none\"";
             }
@@ -1416,7 +1420,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             // What is typed later in a shape without text goes in its middle.
             let blank = f.text.is_none() && !text_box;
-            g += &if blank { BLANK.to_string() } else { body_attrs(&t, text_box) };
+            let mut place = place(f);
+            super::frame::to_odf(&mut place, f);
+            g += &place;
+            g += &margins(&t);
             // LibreOffice only turns the letters of a shape, and when it is said among what is drawn.
             let turned = t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"));
             let text_box = text_box && !turned;
@@ -1430,20 +1437,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 _ => glow,
             };
             let plain = if text_box || turned { None } else { plain_shape(f) };
-            if blank && plain.is_none() {
-                g += " draw:auto-grow-height=\"false\"";
-            }
-            let across = if blank { "center" } else { match (&t.warp, t.centered, plain.is_some() || t.wrap == Some(false)) {
-                (Some(_), ..) | (_, true, _) => "center",
-                (_, _, true) if !text_box && t.paragraphs.windows(2).any(|p| p[0].align != p[1].align) => "justify",
-                (_, _, true) if !text_box => match t.paragraphs.first().and_then(|p| p.align) {
-                    Some(Align::Right) => "right",
-                    Some(Align::Center) => "center",
-                    _ => "left",
-                },
-                _ => grows_from(&t, text_box),
-            } };
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"{across}\"{g}"), Some(&t))));
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&g, Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
                 paragraphs(o, &t.paragraphs, ctx, false, &[]);
@@ -1462,6 +1456,41 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             o.push_str(&odf_geometry(f));
             let _ = write!(o, "{description}</draw:custom-shape>");
         }
+    }
+}
+
+/// Whether it is written as a frame, and not as a shape.
+fn is_text_box(f: &Shape) -> bool {
+    f.fill.as_ref().is_none_or(|r| *r == Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") && f.bbox.rot == 0. && f.text.as_ref().is_some_and(|t| t.warp.is_none())
+}
+/// The attributes that say where the text of a shape goes. In one without text, what is typed later
+/// goes in its middle.
+pub(super) fn place(f: &Shape) -> String {
+    let text_box = is_text_box(f);
+    let Some(t) = &f.text else {
+        return format!("{BLANK}{}", if plain_shape(f).is_none() { " draw:auto-grow-height=\"false\"" } else { "" });
+    };
+    let turned = t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"));
+    let upright_box = text_box && !turned;
+    let plain = !upright_box && !turned && plain_shape(f).is_some();
+    let across = match (&t.warp, t.centered, plain || t.wrap == Some(false)) {
+        (Some(_), ..) | (_, true, _) => "center",
+        (_, _, true) if !upright_box && t.paragraphs.windows(2).any(|p| p[0].align != p[1].align) => "justify",
+        (_, _, true) if !upright_box => match t.paragraphs.first().and_then(|p| p.align) {
+            Some(Align::Right) => "right",
+            Some(Align::Center) => "center",
+            _ => "left",
+        },
+        _ => grows_from(t, upright_box),
+    };
+    format!(" draw:textarea-horizontal-align=\"{across}\"{}", body_attrs(t, text_box))
+}
+/// Those of a path.
+pub(super) fn path_place(f: &Shape) -> String {
+    match &f.text {
+        None if matches!(&f.kind, Kind::Custom(v) if v[0].fill) => format!("{BLANK} draw:auto-grow-height=\"false\""),
+        None => String::new(),
+        Some(t) => body_attrs(t, false),
     }
 }
 

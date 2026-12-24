@@ -5,7 +5,7 @@ use crate::functions::{quote_sheet, tokens, Token};
 use crate::recalc::{Graph, Pos};
 use crate::{letters, Workbook, Name, Range};
 use ooxml::tree::{Elem, Child};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 /// The names of a workbook, in the order of the file, and where each one is. Every formula with a
@@ -152,6 +152,36 @@ pub fn range_of_ref(l: &Workbook, text: &str, sheet: usize) -> Option<(usize, Ra
     Some((h, Range::read(r)?))
 }
 
+/// Whether a formula says one of those names, in small letters.
+fn says(t: &str, names: &HashSet<String>) -> bool {
+    // Cheap test first: most formulas do not even contain the text.
+    if names.len() < 8 {
+        let m = t.to_lowercase();
+        if !names.iter().any(|b| m.contains(b.as_str())) {
+            return false;
+        }
+    }
+    tokens(t).iter().any(|x| matches!(x, Token::Ident(s) if names.contains(&s.to_lowercase())))
+}
+/// The formulas that say one of them.
+fn users(l: &Workbook, names: &HashSet<String>) -> Vec<Pos> {
+    if names.is_empty() {
+        return vec![];
+    }
+    l.sheets.iter().enumerate().flat_map(|(i, h)| h.formulas.iter().filter(|(f, c, _)| h.formula(*f, *c as u32).is_some_and(|t| says(&t, names))).map(move |(f, c, _)| (i, *f, *c as u32))).collect()
+}
+/// Formulas that use a name that does not say what it did, also through other names.
+pub(crate) fn users_of_changed(l: &Workbook, before: &Names) -> Vec<Pos> {
+    let was: HashSet<(&str, Option<usize>, &str)> = before.iter().map(|n| (&*n.name, n.sheet, &*n.formula)).collect();
+    let mut all: HashSet<String> = l.names.iter().filter(|n| !was.contains(&(&*n.name, n.sheet, &*n.formula))).map(|n| n.name.to_lowercase()).collect();
+    let mut last = all.clone();
+    while !last.is_empty() {
+        last = l.names.iter().filter(|n| !all.contains(&n.name.to_lowercase()) && says(&n.formula, &last)).map(|n| n.name.to_lowercase()).collect();
+        all.extend(last.iter().cloned());
+    }
+    users(l, &all)
+}
+
 impl Editor {
     /// Defines a name, or changes `before` (name and scope) into it. `cell_ref` is what the
     /// user wrote, in Spanish, with or without `=`.
@@ -263,18 +293,8 @@ impl Editor {
 
     /// Formulas that use these names get their result again, and so does whatever uses them.
     pub(crate) fn recompute_names(&mut self, l: &mut Workbook, names: &[Option<&str>]) {
-        let searched: Vec<String> = names.iter().flatten().map(|n| n.to_lowercase()).collect();
-        let mut users: Vec<Pos> = vec![];
-        for (i, h) in l.sheets.iter().enumerate() {
-            for (f, c, _) in &h.formulas {
-                let Some(t) = h.formula(*f, *c as u32) else { continue };
-                // Cheap test first: most formulas do not even contain the text.
-                let m = t.to_lowercase();
-                if searched.iter().any(|b| m.contains(b.as_str())) && tokens(&t).iter().any(|x| matches!(x, Token::Ident(s) if searched.contains(&s.to_lowercase()))) {
-                    users.push((i, *f, *c as u32));
-                }
-            }
-        }
+        let searched: HashSet<String> = names.iter().flatten().map(|n| n.to_lowercase()).collect();
+        let users = users(l, &searched);
         // Names feed the graph: it is built again for the new definitions.
         self.forget_graph();
         if users.is_empty() {

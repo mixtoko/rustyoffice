@@ -209,7 +209,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
                     e.blocks(&s.blocks, &mut body, &mut rels);
                     e.sections.cut(&mut body);
                     // As low as it can be: a table may fill its page, as in an envelope.
-                    let _ = write!(body, "<w:p><w:pPr><w:widowControl w:val=\"0\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/><w:ind w:left=\"0\" w:right=\"0\" w:firstLine=\"0\"/><w:rPr><w:sz w:val=\"2\"/></w:rPr>{sect}</w:pPr></w:p>");
+                    let _ = write!(body, "<w:p ro:end=\"1\"><w:pPr><w:widowControl w:val=\"0\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/><w:ind w:left=\"0\" w:right=\"0\" w:firstLine=\"0\"/><w:rPr><w:sz w:val=\"2\"/></w:rPr>{sect}</w:pPr></w:p>");
                 }
             }
         } else {

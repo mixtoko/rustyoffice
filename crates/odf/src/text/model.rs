@@ -820,8 +820,8 @@ pub enum Block {
 pub enum IndexKind {
     #[default]
     Alphabetical,
-    /// Headings down to `levels`, and these other styles with their level.
-    Contents { levels: u8, links: bool, pages: bool, styles: Vec<(String, u8)> },
+    /// Headings down to `levels` (0: none), these other styles with their level and what is marked for it.
+    Contents { levels: u8, links: bool, pages: bool, styles: Vec<(String, u8)>, marks: Option<ooxml::word_fields::TocMarks> },
     /// The captions of a sequence.
     Figures(String),
     Bibliography,
@@ -835,6 +835,9 @@ pub struct Index {
     /// Groups the entries under their initial letter.
     pub letters: bool,
     pub blocks: Vec<Block>,
+    /// Its title is the paragraphs before its section, as many as these and with this text (`index_source::sum`):
+    /// it goes over all of the columns of the index.
+    pub before: Option<(usize, u64)>,
     /// What the ODT it comes from says of it.
     pub source: Option<std::sync::Arc<super::index_source::Source>>,
 }
