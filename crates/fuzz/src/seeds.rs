@@ -871,7 +871,16 @@ pub fn modern_charts() -> Option<Vec<Vec<u8>>> {
         e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 4, c1: 2 + k as u32 % 2 }, CHARTS.len() + k).ok()?;
     }
     let xlsx = e.bytes(&l).ok()?;
-    let mut v = vec![odf::sheets::from_xlsx(&xlsx).ok()?.bytes, xlsx];
+    // As Excel leaves them, with hidden names in place of the ranges and no copy of the data, and two
+    // frames that show the same one.
+    let mut z = crate::mutate::unzip(&xlsx)?;
+    testdir::charts::like_excel(&mut z);
+    let d = z.iter_mut().find(|p| p.0 == "xl/drawings/drawing1.xml")?;
+    let s = String::from_utf8(std::mem::take(&mut d.1)).ok()?;
+    let (i, j) = (s.find("<xdr:oneCellAnchor")?, s.find("</xdr:oneCellAnchor>")? + "</xdr:oneCellAnchor>".len());
+    d.1 = format!("{}{}{}", &s[..j], &s[i..j], &s[j..]).into_bytes();
+    let excel = rezip(&z, true);
+    let mut v = vec![odf::sheets::from_xlsx(&xlsx).ok()?.bytes, xlsx, excel];
     // In a text and in a slide, where nobody inserts them here: the usual one that they have is changed.
     let mut g = preset::sample(0, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
     let (_, book) = carry::detached(None, &g, &Default::default()).ok()?;
@@ -911,6 +920,12 @@ pub fn modern_charts() -> Option<Vec<Vec<u8>>> {
             }
             *b = s.into_bytes();
         }
+        // And one that is not known, a map, with a picture for whoever cannot draw it.
+        let mut map = z.clone();
+        for (_, b) in map.iter_mut().filter(|p| p.0 == name) {
+            *b = part.replacen("layoutId=\"waterfall\"", "layoutId=\"regionMap\"", 1).into_bytes();
+        }
+        v.push(rezip(&map, true));
         let b = rezip(&z, true);
         v.push(if around { odf::text::from_docx(&b) } else { odf::slides::from_pptx(&b) }.ok()?.bytes);
         v.push(b);
@@ -1595,13 +1610,14 @@ mod tests {
         assert!(has(&o[1], "409") && has(&o[1], "textRotation") && has(&o[1], "Dos"));
         assert!(has(&pivot_chart().unwrap(), "pivotSource"));
         let m = modern_charts().unwrap();
-        assert_eq!(m.len(), 6);
+        assert_eq!(m.len(), 9);
         // Everybody reads them: ODF as the chart that they look like, the rest as what they are.
         assert!(has(&m[0], "ro:modern") && has(&m[1], "layoutId=\"waterfall\""));
-        assert!(["odt", "odp"].iter().zip([&m[2], &m[4]]).all(|(_, b)| has(b, "chart:series") && has(b, "Aumento")));
+        assert!(has(&m[2], "_xlchart.v1.0") && [&m[3], &m[6]].iter().all(|b| has(b, "regionMap")));
+        assert!(["odt", "odp"].iter().zip([&m[4], &m[7]]).all(|(_, b)| has(b, "chart:series") && has(b, "Aumento")));
         assert!(m.iter().all(|b| testdir::package::problems(b).is_empty()), "{:?}", m.iter().map(|b| testdir::package::problems(b)).collect::<Vec<_>>());
         let open = |k: usize| ooxml::Package::from_bytes(m[k].clone()).unwrap();
-        let (mut text, mut slide) = (document::edit::Editor::from_package(open(3)).unwrap(), presentation::edit::Editor::from_package(open(5)).unwrap());
+        let (mut text, mut slide) = (document::edit::Editor::from_package(open(5)).unwrap(), presentation::edit::Editor::from_package(open(8)).unwrap());
         let kinds = [(0..60).find_map(|i| text.chart(i)).unwrap().0.modern, (0..60).find_map(|i| slide.chart(0, i, &mut Default::default())).unwrap().0.modern];
         assert!(kinds.iter().all(|k| matches!(k, Some(ooxml::chart::Modern::Waterfall { .. }))), "{kinds:?}");
         let [text, sheet] = &macros()[..] else { panic!("two files with macros") };

@@ -94,7 +94,7 @@ impl Target {
             Target::Encryption => seeds::encryption(),
             Target::Slides => seeds::slides(),
             // And the books with greedy charts and with those of Office 2016, the first ones.
-            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(5)).collect(),
+            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(6)).collect(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
@@ -1248,7 +1248,10 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
         preset::set_kind(&mut n, preset::COUNT + k);
         let _ = render::charts::draw_new(&n, 0., 0., 300., 200., &mut Default::default());
         let _ = modern::write(&n);
-        let _ = edit::update(part, &n, &theme);
+        // One of the other family gets a new part: it is never changed into one of these.
+        if g.modern.is_some() {
+            let _ = edit::update(part, &n, &theme);
+        }
     }
     let t = data::table(&g);
     let _ = book::updated(None, &g, &t, &t);
@@ -1388,10 +1391,19 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
 fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     use spreadsheet::edit::Axis2;
     use spreadsheet::objects_many::{Hold, Item, Order};
-    // Each chart is copied and saved a dozen times: with those of many points it is all the time there is.
-    let points = |h: &spreadsheet::Sheet| -> usize { h.objects.iter().map(|o| if let spreadsheet::Content::Chart(g) = &o.content { g.series().map(|s| s.values.len()).sum() } else { 0 }).sum() };
-    if l.sheets.iter().map(|h| points(h)).sum::<usize>() > 10_000 {
-        return;
+    // Each chart is copied and saved a dozen times: those of many points, that would be all the time
+    // there is, go first.
+    let mut left = 10_000usize;
+    for i in 0..l.sheets.len() {
+        for k in (0..l.sheets[i].objects.len()).rev() {
+            let spreadsheet::Content::Chart(g) = &l.sheets[i].objects[k].content else { continue };
+            match left.checked_sub(g.series().map(|s| s.values.len()).sum()) {
+                Some(n) => left = n,
+                // One that cannot be removed is in a sheet where nothing can be done.
+                None if e.remove_object(&mut l, i, k).is_err() => return,
+                None => {}
+            }
+        }
     }
     for i in 0..l.sheets.len().min(3) {
         let all = |l: &spreadsheet::Workbook| -> Vec<Item> { (0..l.sheets[i].objects.len().min(8)).map(Item::Object).chain((0..l.sheets[i].controls.len().min(3)).map(Item::Control)).collect() };
@@ -1604,9 +1616,15 @@ fn sheets(b: &[u8]) -> bool {
         }
     }
     if let Ok(c) = odf::sheets::from_xlsx(&xlsx) {
-        // An object that was broken in the ODS is kept as it came, and goes back so.
-        let kept = |p: &String| p.starts_with("Embedded ");
-        if odf::kind(b).is_none() || !testdir::package::problems(&c.bytes).iter().all(kept) {
+        // An object that was broken in the ODS is kept as it came, and goes back so: that, and
+        // nothing else that is wrong in what it has inside.
+        let said = |p: &str| p.split_once(": ").map_or(String::new(), |x| x.1.to_string());
+        let known = || {
+            let before: Vec<String> = testdir::package::problems(b).iter().filter(|p| p.starts_with("Embedded ")).map(|p| said(p)).collect();
+            let v = testdir::package::problems(&c.bytes);
+            !v.is_empty() && v.iter().all(|p| p.starts_with("Embedded ") && before.contains(&said(p)))
+        };
+        if odf::kind(b).is_none() || !known() {
             whole("XLSX to ODS", Some(&xlsx), &c.bytes);
         }
     }
