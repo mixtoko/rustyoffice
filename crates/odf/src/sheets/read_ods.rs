@@ -1115,6 +1115,7 @@ impl Ods {
                     }
                     b"calculation-settings" => {
                         let t = l.node()?;
+                        self.calculation.push_str(&super::page_kept::settings_xlsx(&t));
                         if let Some(d) = t.child("null-date").and_then(|n| n.attr("date-value")) {
                             self.date1904 = d.starts_with("1904");
                         }
@@ -2596,6 +2597,10 @@ impl Ods {
                     if n.attr("hidden") == Some("true") || n.attr("range-usable-as") == Some("hidden") {
                         more.push_str(" hidden=\"1\"");
                     }
+                    let uses = usable(n.attr("range-usable-as").unwrap_or(""));
+                    if !uses.is_empty() {
+                        more.push_str(&format!(" ro:usable=\"{uses}\""));
+                    }
                     self.names.push((name.into(), sheet, f, more))
                 }
                 _ => self.warning("Algún rango con nombre no se pudo traducir."),
@@ -3101,7 +3106,8 @@ impl Ods {
         if active {
             o.push_str(" tabSelected=\"1\"");
         }
-        if v.gridlines.or(self.gridlines) == Some(false) {
+        // LibreOffice shows it where both say so.
+        if v.gridlines == Some(false) || self.gridlines == Some(false) {
             o.push_str(" showGridLines=\"0\"");
         }
         if v.headers.or(self.headers) == Some(false) {
@@ -3318,6 +3324,7 @@ impl Ods {
             o.push_str("</hyperlinks>");
         }
         let p = self.page(h).unwrap_or_default();
+        let from = o.len();
         if p.gridlines || p.headers || p.center.0 || p.center.1 {
             o.push_str("<printOptions");
             for (on, k) in [(p.center.0, "horizontalCentered"), (p.center.1, "verticalCentered"), (p.headers, "headings"), (p.gridlines, "gridLines")] {
@@ -3359,8 +3366,13 @@ impl Ods {
         if let Some(n) = p.first_line {
             o.push_str(&format!(" firstPageNumber=\"{n}\" useFirstPageNumber=\"1\""));
         }
+        let at = o.len();
         o.push_str("/>");
         o.push_str(&p.header_footer);
+        if let (Some(master), Ok(x)) = (self.master_page(h), Node::read(format!("<worksheet>{}</worksheet>", &o[from..]).as_bytes())) {
+            let kept = super::page_kept::xlsx(self.page_layout(master), master, &super::write_ods::page_looks(&x, p.fit.is_some()));
+            o.insert_str(at, &kept);
+        }
         for (n, v, max) in [("rowBreaks", &h.breaks.0, MAX_COLS - 1), ("colBreaks", &h.breaks.1, MAX_ROWS - 1)] {
             if !v.is_empty() {
                 let v = &v[..v.len().min(1026)];
@@ -3383,13 +3395,17 @@ impl Ods {
         let font = p.get("font-family").map(|f| f.trim_matches(['\'', '"']).to_string()).or_else(|| p.get("font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())));
         Some(super::header_footer::Look::read(&|k| p.get(k), font))
     }
+    fn master_page(&self, h: &Sheet) -> Option<&Node> {
+        self.master_pages.get(h.master_page.as_deref().unwrap_or("Default"))
+    }
+    fn page_layout(&self, master: &Node) -> Option<&Node> {
+        let k = format!("page-layout/{}", master.attr("page-layout-name")?);
+        self.auto_styles.get(&k).or_else(|| self.common.get(&k)).or_else(|| self.auto.get(&k))
+    }
     fn page(&self, h: &Sheet) -> Option<Page> {
-        let master_page = self.master_pages.get(h.master_page.as_deref().unwrap_or("Default"))?;
+        let master_page = self.master_page(h)?;
         let mut p = Page::default();
-        let page_setup = master_page.attr("page-layout-name").and_then(|n| {
-            let k = format!("page-layout/{n}");
-            self.auto_styles.get(&k).or_else(|| self.common.get(&k)).or_else(|| self.auto.get(&k))
-        });
+        let page_setup = self.page_layout(master_page);
         let mut header_height = (0., 0.);
         if let Some(d) = page_setup {
             if let Some(x) = d.child("page-layout-properties") {
@@ -3495,6 +3511,11 @@ impl Ods {
                     }
                     "date-is" => {
                         let dxf = c.attr("style").map(|s| self.dxf(s)).map(|d| format!(" dxfId=\"{d}\"")).unwrap_or_default();
+                        if let Some(k) = YEARS.iter().position(|y| Some(y.0) == c.attr("date")) {
+                            rules.push_str(&format!("<cfRule type=\"expression\"{stop}{dxf} priority=\"{priority}\"><formula>{}</formula></cfRule>", escaped(&year_rule(&first_line, k))));
+                            priority += 1;
+                            continue;
+                        }
                         let p = match c.attr("date") {
                             Some("today") => "today",
                             Some("yesterday") => "yesterday",
@@ -3707,6 +3728,18 @@ fn deviations(v: &str, sqref: &[String]) -> Option<(String, String)> {
     (v == away_from_average(&first, &all.join("~"), above, n)).then(|| (format!(" type=\"aboveAverage\"{} stdDev=\"{n}\"", if above { "" } else { " aboveAverage=\"0\"" }), String::new()))
 }
 
+/// What LibreOffice offers a name for.
+pub(super) fn usable(v: &str) -> String {
+    ["print-range", "filter", "repeat-row", "repeat-column"].into_iter().filter(|k| v.split_whitespace().any(|x| x == *k)).collect::<Vec<_>>().join(" ")
+}
+
+/// The rules of a year, which Excel does not have: they go as formulas, with how many years from now.
+pub(super) const YEARS: [(&str, &str); 3] = [("last-year", "-1"), ("this-year", ""), ("next-year", "+1")];
+/// The formula for one of them in the cell `c`.
+pub(super) fn year_rule(c: &str, k: usize) -> String {
+    format!("AND(ISNUMBER({c}),YEAR({c})=YEAR(TODAY()){})", YEARS[k].1)
+}
+
 /// `calcext:condition` condition to `cfRule` attributes and content.
 fn condition_xml(v: &str, first_line: &str) -> Option<(String, String)> {
     let v = v.trim();
@@ -3750,8 +3783,8 @@ fn condition_xml(v: &str, first_line: &str) -> Option<(String, String)> {
         "below-average" => return simple("aboveAverage", " aboveAverage=\"0\""),
         "above-equal-average" => return simple("aboveAverage", " equalAverage=\"1\""),
         "below-equal-average" => return simple("aboveAverage", " aboveAverage=\"0\" equalAverage=\"1\""),
-        "error" => return Some((" type=\"containsErrors\"".into(), format!("<formula>ISERROR({first_line})</formula>"))),
-        "no-error" => return Some((" type=\"notContainsErrors\"".into(), format!("<formula>NOT(ISERROR({first_line}))</formula>"))),
+        "error" | "is-error" => return Some((" type=\"containsErrors\"".into(), format!("<formula>ISERROR({first_line})</formula>"))),
+        "no-error" | "is-no-error" => return Some((" type=\"notContainsErrors\"".into(), format!("<formula>NOT(ISERROR({first_line}))</formula>"))),
         _ => {}
     }
     for (n, extra) in [("top-elements", ""), ("bottom-elements", " bottom=\"1\""), ("top-percent", " percent=\"1\""), ("bottom-percent", " bottom=\"1\" percent=\"1\"")] {
@@ -4073,7 +4106,8 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
     if v.attr("allow-empty-cell") != Some("false") {
         o.push_str(" allowBlank=\"1\"");
     }
-    if v.attr("display-list") == Some("none") {
+    // LibreOffice writes «no».
+    if matches!(v.attr("display-list"), Some("none" | "no")) {
         o.push_str(" showDropDown=\"1\"");
     }
     if let Some(a) = v.child("help-message") {

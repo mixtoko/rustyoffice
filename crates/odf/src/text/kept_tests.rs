@@ -295,7 +295,7 @@ fn letters_without_format_have_none() {
     let b = odt("", auto, r#"<text:p>uno <text:span text:style-name="T1">dos</text:span></text:p>"#, "");
     let has = |x: &str| ["text-rotation-angle=\"90", "text-blinking=\"true", "loext:shadow=\"#", "font-weight=\"300", "disc below"].map(|k| x.contains(k));
     assert_eq!(has(&edited(&b, |_| {})), [true; 5]);
-    let x = edited(&b, |e| drop(e.format_value(one_paragraph(e), &[CharFormat::Clear]).unwrap()));
+    let x = edited(&b, |e| { let _ = e.format_value(one_paragraph(e), &[CharFormat::Clear]).unwrap(); });
     assert_eq!(has(&x), [false; 5], "{x}");
 }
 #[test]
@@ -329,9 +329,9 @@ fn a_picture_that_is_resized_or_moved_is_as_it_is_left() {
     };
     let x = edited(&b, |_| {});
     assert!(x.contains(r#"style:rel-width="50%""#) && x.contains(r#"style:horizontal-pos="outside""#), "{}", x.split("family=\"graphic").nth(1).unwrap());
-    let x = edited(&b, |e| drop(e.object_size((e.start(), e.start()), id(e), 200., 90.).unwrap()));
+    let x = edited(&b, |e| { let _ = e.object_size((e.start(), e.start()), id(e), 200., 90.).unwrap(); });
     assert!(!x.contains(r#"style:rel-width="50%""#) && x.contains(r#"svg:width="200pt""#) && x.contains(r#"svg:height="90pt""#), "{x}");
-    let x = edited(&b, |e| drop(e.move_object((e.start(), e.start()), id(e), 33., e.start().p, 44.).unwrap()));
+    let x = edited(&b, |e| { let _ = e.move_object((e.start(), e.start()), id(e), 33., e.start().p, 44.).unwrap(); });
     assert!(!x.contains(r#"style:horizontal-pos="outside""#) && !x.contains(r#"style:vertical-pos="middle""#) && x.contains(r#"svg:x="33pt""#), "{x}");
 }
 #[test]
@@ -341,10 +341,10 @@ fn a_cell_with_other_borders_or_another_long_text_has_those() {
     let auto = r##"<style:style style:name="C" style:family="table-cell"><style:table-cell-properties fo:border="2pt dash-dot #112233"/></style:style>"##;
     let b = odt("", auto, &format!(r#"<table:table><table:table-column/><table:table-row><table:table-cell table:style-name="C" office:value-type="float" office:value="1234.567"><text:p>{}</text:p></table:table-cell></table:table-row></table:table><text:p/>"#, long.trim_end()), "");
     assert!(edited(&b, |_| {}).contains("2pt dash-dot #112233"));
-    let x = edited(&b, |e| drop(e.write((e.start(), e.start()), "9", &[]).unwrap()));
+    let x = edited(&b, |e| { let _ = e.write((e.start(), e.start()), "9", &[]).unwrap(); });
     assert!(!x.contains("1234.567") && x.contains("9palabra"), "{x}");
     let sides = Sides { top: true, bottom: true, left: true, right: true, ..Default::default() };
-    let x = edited(&b, |e| drop(e.cell_borders((e.start(), e.start()), sides, Some(CellLine { kind: LineKind::Single, width: 1., color: 0x00AA00 })).unwrap()));
+    let x = edited(&b, |e| { let _ = e.cell_borders((e.start(), e.start()), sides, Some(CellLine { kind: LineKind::Single, width: 1., color: 0x00AA00 })).unwrap(); });
     assert!(!x.contains("dash-dot") && x.to_ascii_lowercase().contains("1pt solid #00aa00"), "{x}");
 }
 #[test]
@@ -356,7 +356,7 @@ fn a_page_gets_the_header_and_the_columns_that_are_put() {
         e.set_header_text((end, end), false, &HeaderText { zones: ["Nueva".into(), String::new(), String::new()], more: false }).unwrap();
     });
     assert!(x.contains("Nueva") && x.matches("<style:header>").count() == 2, "{x}");
-    let x = edited(&b, |e| drop(e.set_column_layout((e.start(), e.start()), &ColumnLayout { count: 3, gap: 12., line: false, widths: vec![] }).unwrap()));
+    let x = edited(&b, |e| { let _ = e.set_column_layout((e.start(), e.start()), &ColumnLayout { count: 3, gap: 12., line: false, widths: vec![] }).unwrap(); });
     assert!(x.contains(r#"fo:column-count="3""#), "{x}");
 }
 #[test]
