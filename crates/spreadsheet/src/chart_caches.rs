@@ -40,10 +40,11 @@ impl Stale {
     /// Whether some reference of the chart, which is looked for without reading its XML, has
     /// cells that were touched.
     fn asks(&self, chart: &[u8], l: &Workbook, parts: &[String]) -> bool {
-        if self.all {
-            return true;
-        }
         let Ok(s) = std::str::from_utf8(chart) else { return true };
+        if self.all {
+            // One with its own data has nothing to ask for.
+            return ooxml::chart::modern::names_in(s).next().is_some();
+        }
         ooxml::chart::modern::names_in(s).any(|f| {
             if f.contains('&') {
                 return true;
