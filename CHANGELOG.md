@@ -51,6 +51,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: the length of a dimension line that is turned is written at once in the direction it has when the file is opened again.
 - **Charts in ODF: the marks of the series and the letters over bars and slices are saved as they are seen.** The automatic marks came back smaller and
   with other shapes, and white letters over a dark slice came back grey.
+- RustyDraw and RustyImpress: a box of turned text that grows with it does it in width when it is edited. Its height was changed, and its words broken.
 ### Added
 - **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
   typed first replaced what was there.

@@ -550,14 +550,14 @@ impl SlidesView {
         }
         self.sheet = None;
         self.ensure(f);
-        let set = |t: &presentation::TextView, h: f32| match t.frame.fit {
+        let set = |t: &presentation::TextView, b: [f32; 4]| match t.frame.fit {
             presentation::Fit::None => true,
-            presentation::Fit::Grow => (t.height + (h - t.bbox[3]).max(0.) - h).abs() < 0.5,
+            presentation::Fit::Grow => t.grown(b).is_none(),
             presentation::Fit::Shrink => false,
         };
         let i = self.current;
         for id in ids {
-            if self.shape(*id).and_then(|s| Some(set(s.text.as_ref()?, s.bbox[3]))).unwrap_or(true) {
+            if self.shape(*id).and_then(|s| Some(set(s.text.as_ref()?, s.bbox))).unwrap_or(true) {
                 continue;
             }
             if let Some(e) = &mut self.editor {
