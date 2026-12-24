@@ -1232,3 +1232,5 @@ Los cambios registrados dentro de un campo se guardan ya aceptados.	Le modifiche
 Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Le colonne inserite o eliminate con il controllo delle modifiche si salvano in ODT senza segno.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Le colonne inserite o eliminate con il controllo delle modifiche si salvano in RTF senza segno.
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Il file è danneggiato e manca parte del contenuto: viene mostrato solo ciò che è stato possibile leggere.
+Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Le colonne dell'origine di una tabella pivot non sono più quelle di prima: in ODS viene salvata come dati normali.
+Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Questa tabella pivot non corrisponde ai titoli della sua origine: non può essere ricreata qui

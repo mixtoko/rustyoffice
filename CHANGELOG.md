@@ -18,6 +18,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   as `AGGREGATE`, kept their old result after hiding or showing rows by hand. To correct a workbook, open it, recalculate everything (Ctrl+Shift+F9)
   and save it; if an advanced filter hid the rows, apply it again before.
 - RustyCalc: the rows that an advanced filter hides are still filtered rows after saving, in XLSX and in ODS, and in LibreOffice for ODS.
+- **RustyCalc: `SUMIF` and `AVERAGEIF` with fewer cells to add than to compare were not computed again** when what changed was one of the cells
+  that they add beyond those they are told.
+- **RustyCalc: paste special with an operation put a copied formula in place of what there was**, instead of operating with it; with an array formula, the
+  workbook could not be saved afterwards.
+- **RustyCalc: a pivot table was lost in ODS after changing a title of its source**, and one that no longer fits its source says that it is saved as
+  plain data.
+- **RustyCalc: equal rows or cells of an ODS with the same link kept only the first one**, and the comments of cells under a merged one were lost.
+- RustyCalc: a cell that is emptied no longer keeps its link.
+- RustyCalc: cells cannot be moved over the titles of a table, that would no longer say the names of its columns; and a new column between others
+  does not take the name of one of them.
+- RustyCalc: cells without a format in rows or columns that have one stay so in ODS, a sum of days that falls short of a whole one by the last bits is
+  not the day before, and an error inside an array is not one more formula.
+- RustyCalc: rows grow for what is sorted, filled, moved or pasted from another sheet, as when typing it.
 - **RustyWriter: saving a DOCX as ODT keeps the numbers of a list that goes on after another one of its kind began at its own number**, and the
   levels that a list changes of its definition.
 - RustyWriter: an ODT with lists that go on after another one of their style shows the numbers LibreOffice gives them.

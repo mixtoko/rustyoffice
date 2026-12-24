@@ -63,6 +63,8 @@ fn corrupt(s: &str) -> Error {
     Error::Corrupt(s.into())
 }
 
+/// Links of a sheet.
+const MAX_LINKS: u32 = 10_000;
 pub fn convert(b: &[u8], to_read: bool) -> ConvResult {
     // The formulas that name tables only count if all those tables are there: otherwise other
     // programs would say that the file is broken.
@@ -717,6 +719,8 @@ struct ReadState {
     n: usize,
     /// Empty formatted cells waiting to know whether something comes after them.
     gaps: Vec<(u32, u32, u32)>,
+    /// Those that say they have the one of their column: it only tells something in a row that has another.
+    bare: Vec<(u32, u32, u32)>,
     /// Merged ranges that reach the current row, with the style of their first cell.
     spans: Vec<((u32, u32, u32, u32), u32)>,
     /// Empty formatted rows waiting.
@@ -734,6 +738,14 @@ struct ReadState {
     y: f64,
     attr: CellAttrs,
     content: Content,
+}
+impl ReadState {
+    fn gap(&mut self, col: u32, n: u32, xf: u32) {
+        match self.gaps.last_mut() {
+            Some(g) if g.2 == xf && g.0 + g.1 == col => g.1 += n,
+            _ => self.gaps.push((col, n, xf)),
+        }
+    }
 }
 
 pub(super) fn skip(l: &mut Reader) -> Result<(), Error> {
@@ -1790,7 +1802,18 @@ impl Ods {
         h.cols.get(i).filter(|x| x.begin <= c).map_or(0, |x| x.xf)
     }
 
+    /// The same, and the first column after it that may have another.
+    fn column_run(h: &Sheet, c: u32) -> (u32, u32) {
+        let i = h.cols.partition_point(|x| x.end <= c);
+        match h.cols.get(i) {
+            Some(x) if x.begin <= c => (x.xf, x.end),
+            Some(x) => (0, x.begin),
+            None => (0, u32::MAX),
+        }
+    }
+
     fn row(&mut self, l: &mut Reader, h: &mut Sheet, st: &mut ReadState) -> Result<(), Error> {
+        let links = h.links.len();
         let (mut style, mut rep, mut vis, mut default) = (None, 1u32, None, None);
         for (k, v) in l.attributes() {
             match local(k) {
@@ -1834,6 +1857,7 @@ impl Ods {
         fmt.xf = row_xf.filter(|x| *x != 0);
         st.n = 0;
         st.gaps.clear();
+        st.bare.clear();
         st.spans.retain(|x| x.0.2 >= st.row);
         let mut col = 0u32;
         let mut max_col = 0u32;
@@ -1858,6 +1882,11 @@ impl Ods {
                     }
                     let a = &st.attr;
                     let n = a.rep.min(MAX_COLS.saturating_sub(col));
+                    if let Some(c) = st.content.comment.take().filter(|_| n > 0) {
+                        let author = c.child("creator").map(|x| x.text.trim().to_string()).unwrap_or_default();
+                        let visible = c.attr("display") == Some("true");
+                        h.comments.push((st.row, col, author, paragraphs(&c), visible));
+                    }
                     if n == 0 || covered && !hidden {
                         if covered {
                             for m in std::mem::take(&mut st.content.frames) {
@@ -1869,6 +1898,10 @@ impl Ods {
                             }
                         }
                         let a = &st.attr;
+                        // It may be of a range that goes beyond what is merged.
+                        if n > 0 && !a.validation.is_empty() {
+                            validated(&mut row_validations, &a.validation, col, n);
+                        }
                         col = col.saturating_add(a.rep).min(MAX_COLS);
                         continue;
                     }
@@ -1894,17 +1927,13 @@ impl Ods {
                         h.merged.push((row, col, f1, c1));
                     }
                     if !a.validation.is_empty() {
-                        match row_validations.last_mut() {
-                            Some(v) if v.0 == a.validation && v.2 + 1 == col => v.2 = col + n - 1,
-                            _ => row_validations.push((a.validation.clone(), col, col + n - 1)),
-                        }
-                    }
-                    if let Some(c) = st.content.comment.take() {
-                        let author = c.child("creator").map(|x| x.text.trim().to_string()).unwrap_or_default();
-                        let visible = c.attr("display") == Some("true");
-                        h.comments.push((row, col, author, paragraphs(&c), visible));
+                        validated(&mut row_validations, &a.validation, col, n);
                     }
                     if let Some(e) = st.content.link.take() {
+                        // One of each cell, when they are several equal ones.
+                        for j in 1..n.min(MAX_LINKS.saturating_sub(h.links.len() as u32)) {
+                            h.links.push((row, col + j, e.clone()));
+                        }
                         h.links.push((row, col, e));
                     }
                     for m in std::mem::take(&mut st.content.frames) {
@@ -1938,26 +1967,46 @@ impl Ods {
                         }
                         let n = n.min(fit as u32);
                         self.copies += n as u64 - 1;
+                        // Without a style of its own, each has that of its column.
+                        let of = |c: u32| if own_xf.is_none() && n > 1 && cell.f.is_empty() { Self::column_xf(h, c) } else { xf };
                         for j in 0..n - 1 {
-                            let mut c = CellX { col: col + j, s: xf, kind: cell.kind, matrix: cell.matrix, dynamic: cell.dynamic, ..Default::default() };
+                            let mut c = CellX { col: col + j, s: of(col + j), kind: cell.kind, matrix: cell.matrix, dynamic: cell.dynamic, ..Default::default() };
                             c.v.push_str(&cell.v);
                             c.f.push_str(&cell.f);
                             Self::set(st, c);
                         }
                         cell.col = col + n - 1;
+                        cell.s = of(cell.col);
                         Self::set(st, cell);
                         max_col = col + n;
-                    } else if xf != Self::column_xf(h, col) {
-                        st.gaps.push((col, n, xf));
-                    } else if xf != 0 && !many && !st.whole {
-                        let k = n.min(MAX_INHERITED.0.saturating_sub(inherited));
-                        if self.inherited + k as u64 > MAX_INHERITED.1 {
-                            st.whole = true;
-                        } else if k > 0 {
-                            inherited += k;
-                            self.inherited += k as u64;
-                            st.gaps.push((col, k, xf));
+                    } else {
+                        // By stretches of columns with the same format.
+                        let end = col + n;
+                        while col < end {
+                            let (base, until) = Self::column_run(h, col);
+                            let k = until.min(end) - col;
+                            let xf = own_xf.unwrap_or(base);
+                            let mut said = !st.attr.style.is_empty() && k < 256;
+                            if xf != base {
+                                st.gap(col, k, xf);
+                                said = false;
+                            } else if xf != 0 && !many && !st.whole {
+                                let k = k.min(MAX_INHERITED.0.saturating_sub(inherited));
+                                if self.inherited + k as u64 > MAX_INHERITED.1 {
+                                    st.whole = true;
+                                } else if k > 0 {
+                                    inherited += k;
+                                    self.inherited += k as u64;
+                                    st.gap(col, k, xf);
+                                    said = false;
+                                }
+                            }
+                            if said {
+                                st.bare.push((col, k, xf));
+                            }
+                            col += k;
                         }
+                        continue;
                     }
                     col += n;
                 }
@@ -1982,6 +2031,19 @@ impl Ods {
             } else {
                 self.warning("Se omitió el formato de algunas celdas vacías.");
             }
+        }
+        if let Some(own) = fmt.xf.filter(|_| !st.bare.is_empty()) {
+            for (c0, k, x) in std::mem::take(&mut st.bare) {
+                if x == own {
+                    continue;
+                }
+                for j in 0..k.min(1024 - loose) {
+                    Self::set(st, CellX { col: c0 + j, s: x, ..Default::default() });
+                }
+                loose = (loose + k).min(1024);
+            }
+            let n = st.n;
+            st.cells[..n].sort_by_key(|c| c.col);
         }
         let _ = max_col;
         let rep = rep.min(MAX_ROWS.saturating_sub(st.row));
@@ -2015,6 +2077,13 @@ impl Ods {
             self.repeated += n * left.saturating_sub(1) as u64;
             if left < rep {
                 self.warning("La hoja es demasiado grande: faltan filas.");
+            }
+            // The links of a row that is several are in all of them.
+            for k in links..h.links.len() {
+                for j in 1..left.min(MAX_LINKS.saturating_sub(h.links.len() as u32)) {
+                    let (f, c, e) = h.links[k].clone();
+                    h.links.push((f + j, c, e));
+                }
             }
             let after = RowFormat { folded: false, ..fmt };
             let tail = if left > repeats::MANY || left > 1 && st.n >= repeats::WIDE { Self::copy(h, st, after) } else { None };
@@ -3456,7 +3525,7 @@ impl Ods {
         }
         if !h.links.is_empty() {
             o.push_str("<hyperlinks>");
-            for (f, c, (e, tip)) in h.links.iter().take(10_000) {
+            for (f, c, (e, tip)) in h.links.iter().take(MAX_LINKS as usize) {
                 o.push_str("<hyperlink ref=\"");
                 cell(&mut o, *f, *c);
                 o.push('"');
@@ -3867,6 +3936,13 @@ fn arguments(s: &str) -> Vec<String> {
     v
 }
 
+/// Some cells of a row are of a validation: they go on from those before if they can.
+fn validated(v: &mut Vec<(String, u32, u32)>, name: &str, col: u32, n: u32) {
+    match v.last_mut() {
+        Some(v) if v.0 == name && v.2 + 1 == col => v.2 = col + n - 1,
+        _ => v.push((name.to_string(), col, col + n - 1)),
+    }
+}
 fn fx(s: &str) -> Option<String> {
     formulas::to_excel(&format!("of:={}", s.trim())).ok()
 }

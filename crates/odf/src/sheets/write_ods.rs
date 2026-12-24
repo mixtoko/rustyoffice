@@ -466,6 +466,8 @@ struct WriteState<'a> {
     validation_order: Vec<usize>,
     /// Row style (custom format) for the gaps.
     row_style: Option<usize>,
+    /// The array formulas so far: the first and last row and column of each.
+    matrices: Vec<(u32, u32, u32, u32)>,
     /// Style of the rows without a height of their own, if the default style is not theirs.
     default_row: Option<String>,
     /// The rows that are not in the file are hidden.
@@ -1579,6 +1581,7 @@ impl Xlsx {
             merge_order,
             validation_order,
             row_style: None,
+            matrices: vec![],
             default_row,
             default_hidden,
             titles_open: false,
@@ -1873,7 +1876,8 @@ impl Xlsx {
                         (Some(a), false) if (a - default_height).abs() > SAME_HEIGHT => Some(self.row_style(a, false)),
                         _ => e.default_row.clone(),
                     };
-                    e.row_style = style.and_then(|s| self.cell_style(s));
+                    // Without format, that is not the one of its columns.
+                    e.row_style = style.and_then(|s| self.cell_style(s).or((s == 0 && !e.styled_cols.is_empty()).then_some(0)));
                     let begin = t.len();
                     self.row(t, e, f, 1, height_style.as_deref(), hidden, &mut cells);
                     let quiet = run.add(t, begin) && !hidden && multiple.is_empty() && e.d.links.is_empty();
@@ -2047,7 +2051,7 @@ impl Xlsx {
                 break;
             }
             let is_blank = C { col, ..Default::default() };
-            self.repeated_cell(t, e, f, &is_blank, n);
+            self.repeated_cell(t, e, f, &is_blank, n, false);
             written = true;
             col += n;
         }
@@ -2064,20 +2068,21 @@ impl Xlsx {
     }
 
     fn cell(&mut self, t: &mut String, e: &mut WriteState, f: u32, c: &C) {
-        self.repeated_cell(t, e, f, c, 1);
+        self.repeated_cell(t, e, f, c, 1, true);
     }
 
     /// Writes a cell (or `n` identical empty ones) with whatever applies: merge, validation, comment.
-    fn repeated_cell(&mut self, t: &mut String, e: &mut WriteState, f: u32, c: &C, n: u32) {
+    /// `there`, the workbook has it and not only its place.
+    fn repeated_cell(&mut self, t: &mut String, e: &mut WriteState, f: u32, c: &C, n: u32, there: bool) {
         let d = e.d;
         let col = c.col;
         let comb = e.comb.iter().map(|i| d.merged[*i]).find(|r| col >= r.1 && col <= r.3);
         let covered = comb.is_some_and(|r| (r.0, r.1) != (f, col));
         t.push_str(if covered { "<table:covered-table-cell" } else { "<table:table-cell" });
         let is_blank = c.v.is_empty() && c.f.is_none() && c.rich.is_none();
-        let style = if is_blank && c.s == 0 { e.row_style } else { self.cell_style(c.s) };
-        // An Excel cell with style 0 does not inherit its column's style, as it would in ODF.
-        let style = style.or_else(|| (!is_blank && e.styled_cols.iter().any(|x| col >= x.0 && col < x.1)).then_some(0));
+        let style = if !there { e.row_style } else { self.cell_style(c.s) };
+        // An Excel cell with style 0 does not inherit its row's nor its column's style, as it would in ODF.
+        let style = style.or_else(|| (there && (e.row_style.is_some() || e.styled_cols.iter().any(|x| col >= x.0 && col < x.1))).then_some(0));
         match style {
             Some(0) => t.push_str(" table:style-name=\"Default\""),
             Some(s) => {
@@ -2132,6 +2137,10 @@ impl Xlsx {
                     xml_escape(t, &x);
                     t.push('"');
                     if let Some((fs, cs)) = c.matrix {
+                        if fs > 1 || cs > 1 {
+                            e.matrices.retain(|m| m.2 >= f);
+                            e.matrices.push((f, col, f + (fs - 1), col + (cs - 1)));
+                        }
                         t.push_str(&format!(" table:number-matrix-columns-spanned=\"{cs}\" table:number-matrix-rows-spanned=\"{fs}\""));
                     }
                 }
@@ -2176,7 +2185,8 @@ impl Xlsx {
             b'e' => {
                 // What is no error would be a formula of any kind.
                 let v = Some(c.v.trim()).filter(|v| v.starts_with('#')).unwrap_or("#VALUE!").to_string();
-                if c.f.is_none() {
+                // What an array leaves is not a formula of its own.
+                if c.f.is_none() && !e.matrices.iter().any(|m| (m.0..=m.2).contains(&f) && (m.1..=m.3).contains(&col)) {
                     // An error typed by hand: in ODF it can only be a formula.
                     t.push_str(" table:formula=\"");
                     xml_escape(t, &format!("of:={}", if v == "#N/A" { "NA()".into() } else { v.clone() }));
@@ -3347,6 +3357,8 @@ const MAX_DATE: f64 = 2_958_466.;
 /// Excel serial number to ODF ISO date.
 fn iso_date(v: f64, f1904: bool) -> String {
     let v = v.clamp(0., MAX_DATE);
+    // A sum of days that falls short by the last bits is seen as the whole one.
+    let v = if (v - v.round()).abs() < 1e-9 { v.round() } else { v };
     let base = if f1904 { super::days(1904, 1, 1) } else { super::days(1899, 12, 30) };
     let d = v.floor();
     let (y, m, dd) = civil(base + d as i64);

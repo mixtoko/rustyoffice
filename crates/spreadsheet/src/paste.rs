@@ -316,7 +316,11 @@ impl Editor {
                     new = Content::from_value(x.map(|x| x.4.clone()).unwrap_or(Value::Empty));
                 }
                 if p.operation != Operation::Nothing {
-                    // Only a copied number operates with what is underneath; otherwise it is simply pasted.
+                    // What an array says in each cell operates as the number that it is.
+                    if new.array != crate::edit::Fills::One || new.covered {
+                        new = Content::from_value(x.map(|x| x.4.clone()).unwrap_or(Value::Empty));
+                    }
+                    // A copied text is simply pasted.
                     let s = match (&new.formula, x.map(|x| &x.4)) {
                         (None, Some(Value::Num(n))) => Some(*n),
                         (None, None) => Some(0.),
@@ -327,6 +331,20 @@ impl Editor {
                     // Empty with empty does not write a zero.
                     if is_blank && bottom.is_none_or(|a| a.kind == Kind::Blank && !a.formula) {
                         continue;
+                    }
+                    if let Some(t) = &new.formula {
+                        // A copied formula goes after what there is, as one more operand.
+                        let before = match bottom.map(|_| crate::eval::cell_value(l, target, f, c)) {
+                            _ if bottom.is_some_and(|a| a.formula) => target.formula(f, c).map(|t| format!("({t})")),
+                            None | Some(Value::Empty) => Some("0".into()),
+                            Some(Value::Num(n)) => Some(n.to_string()),
+                            _ => None,
+                        };
+                        new.formula = match before {
+                            Some(b) if b == "0" && p.operation == Operation::Add => Some(t.clone()),
+                            Some(b) => Some(format!("{b}{}({t})", symbol(p.operation))),
+                            None => continue,
+                        };
                     }
                     if let Some(s) = s {
                         let formula = bottom.filter(|a| a.formula).and_then(|_| target.formula(f, c));
@@ -370,6 +388,25 @@ mod tests {
     fn show(l: &Workbook, a1: &str) -> String {
         let (f, c) = crate::cell_ref(a1).unwrap();
         l.visible(&l.sheets[0], f, c)
+    }
+
+    /// A copied formula operates too, and an array does it with its numbers.
+    #[test]
+    fn formulas_and_arrays_operate() {
+        let (mut l, mut e) = workbook();
+        e.write(&mut l, 0, [(0, 0, "1"), (1, 0, "2"), (0, 2, "5"), (1, 2, "=A1*3"), (3, 2, "t"), (0, 1, "=A1+1")].map(|x| (x.0, x.1, x.2.to_string())).to_vec()).unwrap();
+        let add = Special { operation: Operation::Add, ..Default::default() };
+        let c = Editor::copy(&l, 0, Range::read("B1").unwrap(), String::new(), false);
+        e.paste_special(&mut l, 0, Range::read("C1:C4").unwrap(), &c, add).unwrap();
+        let f = |l: &Workbook, f: u32| l.sheets[0].formula(f, 2);
+        assert_eq!((f(&l, 0), f(&l, 1), f(&l, 2), f(&l, 3)), (Some("5+(B1+1)".into()), Some("(A1*3)+(B2+1)".into()), Some("B3+1".into()), None));
+        assert_eq!(["C1", "C2", "C3", "C4"].map(|a| show(&l, a)), ["8", "4", "1", "t"]);
+        e.write_array(&mut l, 0, Range::read("E1:E2").unwrap(), "=A1:A2*2").unwrap();
+        e.write(&mut l, 0, vec![(0, 6, "10".into()), (1, 6, "=A2".into())]).unwrap();
+        let c = Editor::copy(&l, 0, Range::read("E1:E2").unwrap(), String::new(), false);
+        e.paste_special(&mut l, 0, Range::read("G1").unwrap(), &c, add).unwrap();
+        assert_eq!(["G1", "G2"].map(|a| show(&l, a)), ["12", "6"]);
+        assert!(e.bytes(&l).is_ok());
     }
 
     #[test]

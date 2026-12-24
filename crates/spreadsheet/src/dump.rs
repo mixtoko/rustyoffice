@@ -149,6 +149,10 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), 
     };
     // A formula that stays the same keeps its marks, like the one of dynamic arrays.
     let rest = before.filter(|_| x.formula && what & CONTENT == 0).map(|t| with_attrs(t.attrs, &[("r", None), ("s", None), ("t", None), ("vm", None)])).unwrap_or_default();
+    // One that says nothing would stay without format when its row or its column get one.
+    if formula.is_empty() && value.is_empty() && style.is_none() && rest.is_empty() && h.style_without(f, c) == 0 {
+        return Ok(());
+    }
     let _ = write!(o, "<{pre}c r=\"{}{}\"", letters(c), f + 1);
     if let Some(s) = style {
         let _ = write!(o, " s=\"{s}\"");

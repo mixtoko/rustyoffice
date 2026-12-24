@@ -1083,7 +1083,8 @@ fn grow(l: &Workbook, h: &Sheet, v: &[(u32, u32, String)]) -> Option<(Vec<Table>
                 let mut all = n.columns.clone();
                 all.push(shown);
                 let name = tables::column_names(all, label("Columna")).pop().unwrap_or_default();
-                if typed.as_deref() != Some(name.as_str()) && (t.header && h.cell(t.range.f0, c).is_none_or(|x| l.raw(h, x) != name)) {
+                // What is typed may be read as a number or a date: a header is a text.
+                if typed.is_some() || t.header && h.cell(t.range.f0, c).is_none_or(|x| !matches!(x.kind, Kind::SharedStr | Kind::Inline) || x.formula || l.raw(h, x) != name) {
                     names.push((t.range.f0, c, format!("'{name}")));
                 }
                 n.column_ids.push(n.free_id());
