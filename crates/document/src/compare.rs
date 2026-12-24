@@ -7,6 +7,7 @@ pub mod diff;
 mod import;
 pub mod resolve;
 mod side;
+pub(crate) mod table_cells;
 pub(crate) use side::{rels_of, Rel, Rels};
 #[cfg(test)]
 mod tests;

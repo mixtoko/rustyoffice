@@ -26,7 +26,7 @@ fn index_from_word_to_odt_and_back() {
     let c = part(&o.bytes, "content.xml");
     assert!(c.contains("<text:alphabetical-index-mark text:string-value=\"manzana\" text:key1=\"Fruta\"/>"), "{c}");
     assert!(c.contains("<text:alphabetical-index-mark text:string-value=\"Árbol\"/>"), "{c}");
-    assert!(c.contains("<text:alphabetical-index ") && c.contains("text:alphabetic-separators=\"true\""), "{c}");
+    assert!(c.contains("<text:alphabetical-index ") && c.contains("text:alphabetical-separators=\"true\""), "{c}");
     assert!(c.contains(">manzana, 2<"), "{c}");
     // Back to Word: the entries and the index are still there.
     let back = to_docx(&o.bytes).unwrap().bytes;
@@ -54,6 +54,9 @@ fn index_from_libreoffice() {
     assert_eq!(e.alphabetical_index_title().as_deref(), Some("Índice"));
     let c = part(&from_docx(&x).unwrap().bytes, "content.xml");
     assert!(c.contains("<text:index-title") && c.matches(">Índice<").count() >= 1, "{c}");
+    // The name that RustyOffice gave to its letters is read, and written as LibreOffice has it.
+    assert!(part(&x, "word/document.xml").contains("INDEX \\h"));
+    assert!(c.contains("text:alphabetical-separators=\"true\"") && !c.contains("alphabetic-"), "{c}");
 }
 
 #[test]
@@ -117,6 +120,134 @@ fn table_formulas_both_ways() {
     assert_eq!(n, 2);
     let x = part(&f.bytes().unwrap(), "word/document.xml");
     assert!(x.contains("=A1*B1") && x.contains("=SUM(A1:B1)"), "{x}");
+}
+
+/// A formula that LibreOffice does not have leaves its result: before, such a document could not be saved.
+#[test]
+fn formulas_that_only_word_has_leave_their_result() {
+    let body = r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell><text:p>2</text:p></table:table-cell><table:table-cell table:formula="ooow:&lt;A1&gt;*3" office:value-type="float" office:value="6"><text:p>6</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
+    let docx = to_docx(&odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    assert!(x.contains(" =A1*3 "), "{x}");
+    for (f, there) in [("IF(A1&gt;1,2,3)", None), ("SUM(A1,A1*2)", None), ("SUM(ABOVE)", None), ("foo(A1)", None), ("", None), ("max (A1:A1)|(A1)", Some("max &lt;A1:A1&gt;|&lt;A1&gt;")), ("(A1)+(A1)", Some("(&lt;A1&gt;)+(&lt;A1&gt;)")), ("SUM(LEFT)", Some("sum &lt;A1:A1&gt;"))] {
+        let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+        q.set("word/document.xml", x.replace(" =A1*3 ", &format!(" ={f} ")).into_bytes());
+        let o = from_docx(&q.write().unwrap()).unwrap();
+        let c = part(&o.bytes, "content.xml");
+        assert!(c.contains(">6<"), "{f}: {c}");
+        assert_eq!((c.contains("table:formula="), o.warnings.len()), (there.is_some(), usize::from(there.is_none())), "{f}: {:?}", o.warnings);
+        assert!(there.is_none_or(|t| c.contains(&format!("table:formula=\"ooow:{t}\""))), "{f}: {c}");
+    }
+}
+
+/// A note with a mark of its own does not count, and neither its text nor the note say it twice.
+#[test]
+fn notes_with_a_mark_of_their_own() {
+    let note = |class: &str, own: &str, t: &str| format!("<text:note text:note-class=\"{class}\"><text:note-citation{own}>x</text:note-citation><text:note-body><text:p>{t}</text:p></text:note-body></text:note>");
+    let body = format!("<text:p>a{}b{}c{}d{}</text:p>", note("footnote", "", "una"), note("footnote", " text:label=\"*&lt;4\"", "propia"), note("footnote", "", "dos"), note("endnote", " text:label=\"†\"", "fin"));
+    let docx = to_docx(&odt("", "", &body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    assert!(x.contains("<w:footnoteReference w:customMarkFollows=\"1\" w:id=\"2\"/><w:t xml:space=\"preserve\">*&lt;4</w:t></w:r>") && x.matches("customMarkFollows").count() == 2, "{x}");
+    let n = part(&docx, "word/footnotes.xml");
+    assert!(n.contains("<w:t xml:space=\"preserve\">*&lt;4</w:t></w:r>") && n.matches("<w:footnoteRef/>").count() == 2, "{n}");
+    let seen = |docx: &[u8]| {
+        let c = part(&from_docx(docx).unwrap().bytes, "content.xml");
+        for t in ["<text:note-citation>1</text:note-citation>", "<text:note-citation text:label=\"*&lt;4\">*&lt;4</text:note-citation>", "<text:note-citation>2</text:note-citation>", "<text:note-citation text:label=\"†\">†</text:note-citation>"] {
+            assert!(c.contains(t), "{t}: {c}");
+        }
+        assert!(["una", "propia", "dos", "fin"].iter().all(|t| c.contains(&format!(">{t}</text:p>"))) && c.contains("</text:note>c"), "{c}");
+        assert!(!c.contains("<text:tab/>") && !c.contains("<text:s/>") && !c.contains("> "), "{c}");
+    };
+    seen(&docx);
+    // As LibreOffice writes it, with a tab and the mark in its style; and Word, in another run.
+    let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+    q.set("word/footnotes.xml", n.replacen("*&lt;4</w:t></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>", "*&lt;4</w:t></w:r><w:r><w:tab/></w:r>", 1).into_bytes());
+    seen(&q.write().unwrap());
+    // Without the mark that it says, it is one more.
+    let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+    q.set("word/document.xml", x.replace("<w:t xml:space=\"preserve\">*&lt;4</w:t>", "").into_bytes());
+    let c = part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml");
+    assert!(c.contains("<text:note-citation>3</text:note-citation>") && !c.contains("text:label=\"*"), "{c}");
+    let r = String::from_utf8(to_rtf(&docx, &mut |_, _| None).unwrap().bytes).unwrap();
+    assert_eq!((r.matches("\\chftn ").count(), r.matches("*<4").count()), (4, 2), "{r}");
+}
+
+/// The count of pages keeps its own numbers.
+#[test]
+fn the_count_of_pages_in_other_numbers() {
+    let docx = to_docx(&odt("", "", "<text:p>de <text:page-count>3</text:page-count></text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    for (switch, seen) in [("ROMAN", " style:num-format=\"I\""), ("alphabetic", " style:num-format=\"a\" style:num-letter-sync=\"true\""), ("Arabic", "")] {
+        let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+        let x = part(&docx, "word/document.xml");
+        assert!(x.contains("\" NUMPAGES \""), "{x}");
+        q.set("word/document.xml", x.replace("\" NUMPAGES \"", &format!("\" NUMPAGES \\* {switch} \\* MERGEFORMAT \"")).into_bytes());
+        let docx = q.write().unwrap();
+        let c = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+        assert!(c.contains(&format!("<text:page-count{seen}>3</text:page-count>")), "{switch}: {c}");
+        let r = String::from_utf8(to_rtf(&docx, &mut |_, _| None).unwrap().bytes).unwrap();
+        assert_eq!(r.contains(&format!("NUMPAGES \\\\* {switch}")), !seen.is_empty(), "{r}");
+    }
+}
+
+/// A list that goes on after another one of its style has the number LibreOffice gives it.
+#[test]
+fn lists_that_go_on_after_another_of_their_style() {
+    let auto = r#"<text:list-style style:name="L"><text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1"/><text:list-level-style-number text:level="2" style:num-suffix="." style:num-format="1" text:display-levels="2"/></text:list-style>"#;
+    let list = |id: &str, on: &str, items: &str| format!("<text:list xml:id=\"{id}\" text:style-name=\"L\"{}>{items}</text:list>", if on.is_empty() { String::new() } else { format!(" text:continue-list=\"{on}\"") });
+    let one = "<text:list-item><text:p>x</text:p></text:list-item>";
+    let two = format!("<text:list-item><text:p>x</text:p><text:list>{one}</text:list></text:list-item>");
+    let body = [list("a", "", &format!("{one}{two}")), list("b", "", one), list("c", "a", &two), list("d", "b", one), list("e", "c", one)].concat();
+    let mut b = to_docx(&odt(auto, "", &body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    for round in 0..3 {
+        let e = document::edit::Editor::new(b.clone()).unwrap();
+        let mut labels = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| labels.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+        assert_eq!(labels, ["1.", "2.", "2.1.", "1.", "3.", "3.1.", "2.", "4."], "{round}");
+        b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    }
+}
+
+/// Numbers with more zeros: Word has no name for them.
+#[test]
+fn lists_with_two_or_more_zeros() {
+    let styles = r#"<text:list-style style:name="L"><text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="001, 002, 003, ..."/><text:list-level-style-number text:level="2" style:num-format="00001, 00002, 00003, ..."/></text:list-style>"#;
+    let body = r#"<text:list text:style-name="L"><text:list-item><text:p>a</text:p><text:list><text:list-item><text:p>b</text:p></text:list-item></text:list></text:list-item></text:list>"#;
+    let docx = to_docx(&odt(styles, "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    let x = part(&docx, "word/numbering.xml");
+    assert!(x.contains("<mc:Choice Requires=\"w14\"><w:numFmt w:val=\"custom\" w:format=\"001, 002, 003, ...\"/></mc:Choice><mc:Fallback><w:numFmt w:val=\"decimal\"/></mc:Fallback>"), "{x}");
+    let mut e = editor(&docx);
+    let p = e.start().p;
+    let (levels, _) = e.list_levels(p).unwrap();
+    assert_eq!((&levels[0].format[..], &levels[1].format[..]), ("001, 002, 003, ...", "00001, 00002, 00003, ..."));
+    assert_eq!(e.paragraph(p).unwrap().mark.as_ref().map(|m| m.text.clone()).as_deref(), Some("001."));
+    let c = part(&from_docx(&docx).unwrap().bytes, "styles.xml") + &part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    assert!(c.contains("style:num-format=\"001, 002, 003, ...\"") && c.contains("style:num-format=\"00001, 00002, 00003, ...\""), "{c}");
+    // Another text for them, and then other numbers.
+    for (format, n) in [("001, 002, 003, ...", 1), ("upperRoman", 0)] {
+        let mut l = levels.clone();
+        (l[0].format, l[0].text) = (format.into(), "(%1)".into());
+        e.set_list((TextPos { p, i: 0 }, TextPos { p, i: 0 }), &l).unwrap();
+        assert_eq!(e.list_levels(p).unwrap().0[0], l[0]);
+        let x = part(&e.bytes().unwrap(), "word/numbering.xml");
+        let last = &x[x.rfind("w:abstractNum ").unwrap()..];
+        let last = &last[..last.find("</w:lvl>").unwrap()];
+        assert_eq!((last.matches("AlternateContent>").count(), last.matches("custom").count(), last.matches("numFmt").count()), (n, n, 1 + n), "{last}");
+    }
+}
+
+/// The borders of a thick and a thin line take what they do in Word, not three times the thick one.
+#[test]
+fn borders_of_a_thick_and_a_thin_line() {
+    let docx = to_docx(&odt("", "", "<text:p>a</text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    for (kind, whole) in [("thinThickSmallGap", "7.5pt"), ("thickThinMediumGap", "12pt"), ("thinThickThinSmallGap", "9pt"), ("double", "18pt")] {
+        let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+        let changed = x.replacen("<w:pPr>", &format!("<w:pPr><w:pBdr><w:top w:val=\"{kind}\" w:sz=\"48\" w:color=\"FF0000\"/></w:pBdr>"), 1);
+        assert_ne!(x, changed, "{x}");
+        q.set("word/document.xml", changed.into_bytes());
+        let c = part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml");
+        assert!(c.contains(&format!("fo:border-top=\"{whole} double #FF0000\"")), "{kind}: {c}");
+    }
 }
 
 #[test]
@@ -317,4 +448,33 @@ fn the_title_of_an_index_is_not_a_heading() {
     let back = to_docx(&odt).unwrap().bytes;
     assert_eq!(levels(&back), [None, Some(0)]);
     assert!(part(&back, "word/styles.xml").contains("<w:outlineLvl w:val=\"9\"/>"));
+}
+
+/// Thousands of notes with their own mark in one run, and of tables inserted with their paragraphs.
+#[test]
+fn thousands_of_marked_notes_and_inserted_tables() {
+    const N: usize = 20_000;
+    let docx = to_docx(&odt("", "", "<text:p>a<text:note text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body><text:p>n</text:p></text:note-body></text:note></text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    let i = x.find("<w:p>").or_else(|| x.find("<w:p ")).unwrap();
+    let with = |body: &str| {
+        let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+        q.set("word/document.xml", format!("{}{body}{}", &x[..i], &x[i..]).into_bytes());
+        q.write().unwrap()
+    };
+    let t = testdir::CpuTimer::start();
+    let references: String = (0..N).map(|k| format!("<w:footnoteReference w:customMarkFollows=\"1\" w:id=\"{}\"/><w:t>*</w:t>", k + 9)).collect();
+    let all: String = (0..N).map(|k| format!("<w:footnote w:id=\"{}\"><w:p><w:r><w:t>* n</w:t></w:r></w:p></w:footnote>", k + 9)).collect();
+    let mut q = ooxml::Package::from_bytes(with(&format!("<w:p><w:r>{references}</w:r></w:p>"))).unwrap();
+    let n = part(&docx, "word/footnotes.xml").replace("</w:footnotes>", &(all + "</w:footnotes>"));
+    q.set("word/footnotes.xml", n.into_bytes());
+    let notes = q.write().unwrap();
+    let r = String::from_utf8(to_rtf(&notes, &mut |_, _| None).unwrap().bytes).unwrap();
+    assert!(r.matches("{\\footnote").count() > N);
+    let who = "w:author=\"Ana\" w:date=\"2026-01-01T00:00:00Z\"";
+    let row = format!("<w:tbl><w:tr><w:trPr><w:ins w:id=\"1\" {who}/></w:trPr><w:tc><w:p><w:ins w:id=\"4\" w:author=\"Luis\"><w:r><w:t>c</w:t></w:r></w:ins></w:p></w:tc></w:tr></w:tbl>");
+    let one = format!("<w:p><w:pPr><w:rPr><w:ins w:id=\"2\" {who}/></w:rPr></w:pPr><w:ins w:id=\"3\" {who}><w:r><w:t>b</w:t></w:r></w:ins></w:p>");
+    let tables = with(&(one + &row).repeat(N));
+    assert!(to_rtf(&tables, &mut |_, _| None).is_ok());
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
 }

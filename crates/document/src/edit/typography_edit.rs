@@ -152,7 +152,11 @@ impl Editor {
             let (parent, mut k, mut x) = e.place(target)?;
             // Out with the old frame: its letters go back to the start of the paragraph.
             if let Some(f) = frame {
-                let (_, _, fx) = e.place(f)?;
+                let (beside, _, fx) = e.place(f)?;
+                // That of a box anchored in the letter is not the paragraph the letter is of.
+                if beside != parent || k == 0 {
+                    return Err("la letra capital no tiene párrafo".into());
+                }
                 let ff = e.fonts(target);
                 let rpr = format_at(&x, &ff, 0);
                 let mut runs: Vec<Child> = vec![];

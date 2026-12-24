@@ -238,6 +238,9 @@ Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Ein
 4 semáforos	4 Ampeln
 5 barras	5 Balken
 5 cuartos	5 Viertel
+3 estrellas	3 Sterne
+3 triángulos	3 Dreiecke
+5 cuadros	5 Kästchen
 5 flechas	5 Pfeile
 5 flechas grises	5 graue Pfeile
 Al revés	Umkehren
@@ -3669,6 +3672,8 @@ Tipo: {} ▾	Art: {} ▾
 Todos los autores	Alle Autoren
 Todos los tipos	Alle Arten
 {} (fila): {}	{} (Zeile): {}
+{} (columna): {}	{} (Spalte): {}
+{} (tabla)	{} (Tabelle)
 {} de {} cambios	{} von {} Änderungen
 # Accessibility check
 1 aviso	1 Hinweis
@@ -4689,7 +4694,7 @@ No se ha guardado «{}»	„{}“ wurde nicht gespeichert
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Wenn beide speichern, geht die Arbeit aus einem davon verloren.
 Guardar lo vuelve a crear donde estaba.	Beim Speichern wird sie am alten Ort neu angelegt.
 Palabras parecidas (Alt+P)	Ähnliche Wörter (Alt+P)
-El orden nuevo no queda en el registro de cambios.	Die neue Reihenfolge wird nicht als Änderung aufgezeichnet.
+Este cambio no queda registrado: no se podrá rechazar	Diese Änderung wird nicht aufgezeichnet: Sie kann nicht abgelehnt werden
 Encabezado y pie	Kopf- und Fußzeile
 Encuadernación	Bindung
 Márgenes	Seitenränder
@@ -4733,6 +4738,29 @@ Cerrar de todos modos	Trotzdem schließen
 Elige una opción	Option wählen
 Elige una fecha	Datum wählen
 Tabla {}	Tabelle {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	in einer XLSX-Datei sieht nur RustyCalc die nachverfolgten Änderungen: In anderen Programmen sind die Zellen wie jetzt, ohne ihren Verlauf
+1 columna	1 Spalte
+1 fila	1 Zeile
+Antes: {}	Vorher: {}
+Aquí no hay ningún cambio registrado	Hier gibt es keine nachverfolgte Änderung
+Ese cambio está en algo que ya no está	Diese Änderung liegt in etwas, das nicht mehr da ist
+Los últimos 30 días	Die letzten 30 Tage
+Los últimos 7 días	Die letzten 7 Tage
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Änderungen werden aufgezeichnet. In einer XLSX-Datei sieht sie nur RustyCalc, in einer ODS-Datei auch LibreOffice
+Todas las fechas	Alle Daten
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Die gelöschten Zellen sind mit Formaten und Formeln wieder da; Objekte, Kommentare, Gültigkeitsregeln und bedingte Formate, die sie hatten, sind nicht in der Aufzeichnung
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Änderungen werden nicht mehr aufgezeichnet. Die aufgezeichneten bleiben in der Arbeitsmappe, bis Sie sie annehmen oder ablehnen
+columna {}	Spalte {}
+columnas {}	Spalten {}
+en algo que ya no está	in etwas, das nicht mehr da ist
+fila {}	Zeile {}
+filas {}	Zeilen {}
+hoja {}	Tabelle {}
+{} antes de {}	{} vor {}
+{} cambios siguen sin rechazar: {}	{} Änderungen sind noch nicht abgelehnt: {}
+{} filas	{} Zeilen
+{} (ya no se puede rechazar)	{} (kann nicht mehr abgelehnt werden)
+Cambios registrados, con su autor y lo que había antes: {}	Nachverfolgte Änderungen, mit Autor und vorherigem Inhalt: {}
 Diapositivas sin título	Folien ohne Titel
 Orden de lectura distinto	Andere Lesereihenfolge
 ese texto ya no está	dieser Text ist nicht mehr da
@@ -4817,6 +4845,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Sie kann 
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Nur OpenDocument-Dateien behalten Versionen: Speichern Sie diese zuerst als .odt, .ods, .odp oder .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Nur die ersten {} werden gezeigt; die anderen bleiben in der Datei
 ¿Borrar la versión del {}?	Version vom {} löschen?
+Comentario del cambio	Kommentar zur Änderung
+Comentario del cambio…	Kommentar zur Änderung…
 Plegar la sección	Abschnitt reduzieren
 Desplegar la sección	Abschnitt erweitern
 Plegar todas las secciones	Alle Abschnitte reduzieren
@@ -4831,5 +4861,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	E
 En un DOCX solo la pide este programa.	In einer DOCX-Datei verlangt es nur dieses Programm.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	eine DOCX-Datei hat keinen Platz für das Kennwort eines geschützten Bereichs: nur dieses Programm verlangt es
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	das Kennwort eines Blatts oder der Arbeitsmappenstruktur ist von einer Art, die Excel nicht versteht: dort lässt sich der Schutz ohne es aufheben
+Quitarlos del libro	Aus der Mappe entfernen
+Solo los {} con más cambios	Nur die {} mit den meisten Änderungen
+Ya no queda en el libro nada de los cambios decididos antes	Von den früher entschiedenen Änderungen ist nichts mehr in der Mappe
+{} más, ya decididos en otro programa	{} weitere, schon in einem anderen Programm entschieden
 hay algo en el documento que no se puede guardar	etwas im Dokument lässt sich nicht speichern
 Guardando…	Wird gespeichert…
+Guardar sin el registro	Ohne die Aufzeichnung speichern
+Copia de recuperación: {}	Wiederherstellungskopie: {}

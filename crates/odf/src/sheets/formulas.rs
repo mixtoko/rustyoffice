@@ -532,7 +532,13 @@ fn end_error(b: &[u8], i: usize) -> usize {
             return i + e.len();
         }
     }
-    i + 1
+    // `#BUSY!`, `#PYTHON!` and those to come.
+    let n = b[i + 1..].iter().take(40).take_while(|c| c.is_ascii_uppercase() || **c == b'_').count();
+    if n > 1 && b.get(i + 1 + n) == Some(&b'!') { i + n + 2 } else { i + 1 }
+}
+/// An error of those that no formula gives, and nothing else.
+pub(super) fn is_other_error(s: &str) -> bool {
+    s.starts_with('#') && !ERRORS[..9].contains(&s) && end_error(s.as_bytes(), 0) == s.len()
 }
 
 /// Excel to OpenFormula, with `of:=` in front. `df` and `dc` shift the relative references

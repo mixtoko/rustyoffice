@@ -71,7 +71,7 @@ impl RunFont {
     fn extras(&self) -> impl Iterator<Item = &(Box<str>, Box<str>)> {
         self.items.iter().filter(|x| !KNOWN.contains(&&*x.0) || &*x.0 == "u" && self.font.underline && !x.1.is_empty() && !x.1.contains("\"single\""))
     }
-    fn looks_like(&self, o: &RunFont) -> bool {
+    pub(crate) fn looks_like(&self, o: &RunFont) -> bool {
         self.font == o.font && self.extras().eq(o.extras())
     }
     /// The same with a change; those that are not of the letters do nothing.
@@ -178,12 +178,33 @@ impl SharedStrings {
         self.rich_runs.insert(i, runs);
         Some(i as u64)
     }
+    /// None has several formats.
+    pub(crate) fn is_plain(&self) -> bool {
+        self.rich_runs.is_empty()
+    }
+    /// The letters of one, if it is still that text and it has several formats. `plain`: with no
+    /// colours of the theme.
+    pub(crate) fn runs(&self, d: u64, text: &str, plain: bool) -> Option<std::borrow::Cow<'_, [Run]>> {
+        let runs = self.rich_runs.get(&(d as u32)).filter(|v| !v.is_empty() && self.get(d as usize) == text)?;
+        Some(if plain { without_theme(runs).into() } else { runs.into() })
+    }
     /// The file has no entry for it: it goes whole in its cell.
     pub(crate) fn is_new(&self, i: u64) -> bool {
         i >= self.file as u64
     }
 }
 
+/// The same with colours that do not depend on the theme.
+fn without_theme(runs: &[Run]) -> Vec<Run> {
+    let own = |r: &Run| {
+        let mut f = (*r.font).clone();
+        if !f.is_own() {
+            f.change(&Restyle::Color(f.font.color));
+        }
+        Run { begin: r.begin, font: Arc::new(f) }
+    };
+    runs.iter().map(own).collect()
+}
 /// The runs of a text, as they go inside `si` or `is`.
 pub(crate) fn write(o: &mut String, pre: &str, text: &str, runs: &[Run], escaped: impl Fn(&str) -> String) {
     let mut put = |a: usize, b: usize, f: Option<&RunFont>| {
@@ -721,17 +742,7 @@ impl Workbook {
     }
     /// Brings a text with runs of another workbook; its colours stop depending on that theme.
     pub(crate) fn bring_rich(&mut self, from: &Workbook, d: u64) -> Option<u64> {
-        let runs = from.texts.rich_runs.get(&(d as u32))?;
-        let runs = runs
-            .iter()
-            .map(|r| {
-                let mut f = (*r.font).clone();
-                if !f.is_own() {
-                    f.change(&Restyle::Color(f.font.color));
-                }
-                Run { begin: r.begin, font: Arc::new(f) }
-            })
-            .collect();
+        let runs = without_theme(from.texts.rich_runs.get(&(d as u32))?);
         Arc::make_mut(&mut self.texts).add(from.texts.get(d as usize), runs)
     }
 }

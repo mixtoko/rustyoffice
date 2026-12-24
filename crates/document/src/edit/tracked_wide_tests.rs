@@ -3,30 +3,30 @@
 //! document of before, and the cursor is where it would be.
 use super::*;
 
-fn r(t: &str) -> String {
+pub(super) fn r(t: &str) -> String {
     format!("<w:r w:rsidR=\"00A1\"><w:t xml:space=\"preserve\">{t}</w:t></w:r>")
 }
 /// With some properties.
-fn rr(pr: &str, t: &str) -> String {
+pub(super) fn rr(pr: &str, t: &str) -> String {
     format!("<w:r w:rsidRPr=\"00B2\"><w:rPr>{pr}</w:rPr><w:t xml:space=\"preserve\">{t}</w:t></w:r>")
 }
-fn p(t: &str) -> String {
+pub(super) fn p(t: &str) -> String {
     format!("<w:p>{t}</w:p>")
 }
-fn pp(pr: &str, t: &str) -> String {
+pub(super) fn pp(pr: &str, t: &str) -> String {
     format!("<w:p><w:pPr>{pr}</w:pPr>{t}</w:p>")
 }
-fn by(kind: &str, who: &str, t: &str) -> String {
+pub(super) fn by(kind: &str, who: &str, t: &str) -> String {
     let t = if matches!(kind, "del" | "moveFrom") { t.replace("<w:t ", "<w:delText ").replace("</w:t>", "</w:delText>") } else { t.to_string() };
     format!("<w:{kind} w:id=\"90\" w:author=\"{who}\" w:date=\"2026-01-02T03:04:05Z\">{t}</w:{kind}>")
 }
-fn cell(pr: &str, t: &str) -> String {
+pub(super) fn cell(pr: &str, t: &str) -> String {
     format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/>{pr}</w:tcPr>{t}</w:tc>")
 }
-fn table(cols: usize, rows: &[String]) -> String {
+pub(super) fn table(cols: usize, rows: &[String]) -> String {
     format!("<w:tbl><w:tblPr/><w:tblGrid>{}</w:tblGrid>{}</w:tbl>", "<w:gridCol w:w=\"2000\"/>".repeat(cols), rows.iter().map(|r| if r.starts_with("<w:tr") { r.clone() } else { format!("<w:tr>{r}</w:tr>") }).collect::<String>())
 }
-fn field(instr: &str, result: &str) -> String {
+pub(super) fn field(instr: &str, result: &str) -> String {
     let c = |k: &str| format!("<w:r><w:fldChar w:fldCharType=\"{k}\"/></w:r>");
     format!("{}<w:r><w:instrText xml:space=\"preserve\"> {instr} </w:instrText></w:r>{}{result}{}", c("begin"), c("separate"), c("end"))
 }
@@ -34,16 +34,16 @@ fn picture() -> String {
     const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
     format!("<w:r><w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\"><wp:extent cx=\"127000\" cy=\"127000\"/><wp:docPr id=\"5\" name=\"i\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"i\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId90\"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>")
 }
-fn text_box(t: &str) -> String {
+pub(super) fn text_box(t: &str) -> String {
     const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
     format!("<w:r><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"wps\"><w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\"><wp:extent cx=\"1270000\" cy=\"635000\"/><wp:docPr id=\"6\" name=\"c\" descr=\"alt\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:spPr><a:prstGeom prst=\"rect\"/></wps:spPr><wps:txbx><w:txbxContent>{t}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback><w:pict/></mc:Fallback></mc:AlternateContent></w:r>")
 }
-const NOTE: &str = "<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:footnoteReference w:id=\"2\"/></w:r>";
+pub(super) const NOTE: &str = "<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:footnoteReference w:id=\"2\"/></w:r>";
 const PROOF: &str = "<w:proofErr w:type=\"spellStart\"/>";
 const C0: [&str; 2] = ["<w:commentRangeStart w:id=\"0\"/>", "<w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r>"];
 const B0: [&str; 2] = ["<w:bookmarkStart w:id=\"70\" w:name=\"sitio\"/>", "<w:bookmarkEnd w:id=\"70\"/>"];
 /// Who edits.
-const ME: &str = "Yo";
+pub(super) const ME: &str = "Yo";
 
 /// Each kind of document, small enough to go over all of its places.
 pub(super) fn bodies() -> Vec<(&'static str, String)> {
@@ -86,7 +86,7 @@ pub(super) fn bodies() -> Vec<(&'static str, String)> {
 }
 
 /// The document with a comment, a note, styles and a list.
-fn bytes_of(body: &str) -> Vec<u8> {
+pub(super) fn bytes_of(body: &str) -> Vec<u8> {
     const M: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     let mut q = crate::blank::template();
     q.set("word/document.xml", format!("<w:document xmlns:w=\"{M}\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
@@ -104,7 +104,7 @@ fn bytes_of(body: &str) -> Vec<u8> {
     }
     q.write().unwrap()
 }
-fn open(b: &[u8]) -> Editor {
+pub(super) fn open(b: &[u8]) -> Editor {
     let mut e = Editor::new(b.to_vec()).unwrap();
     e.author = ME.into();
     e
@@ -279,6 +279,16 @@ impl<'a> Canon<'a> {
                 self.now += &format!("<{}>", x.local());
                 x.elems().for_each(|y| self.inline(y, ""));
             }
+            // The same as with its parts in runs.
+            "fldSimple" => {
+                if !self.loose {
+                    self.now += &format!("<begin><{}><separate>", x.attr("instr").unwrap_or_default());
+                }
+                x.elems().for_each(|y| self.inline(y, ""));
+                if !self.loose {
+                    self.now += "<end>";
+                }
+            }
             n => {
                 let tag = !self.loose && self.level >= Level::Letters && matches!(n, "hyperlink" | "sdt") || !self.loose && n == "fldSimple";
                 let before = self.now.clone();
@@ -307,7 +317,7 @@ impl<'a> Canon<'a> {
 pub(super) fn seen(e: &Editor, level: Level) -> Vec<String> {
     seen_as(e, level, false)
 }
-fn seen_as(e: &Editor, level: Level, loose: bool) -> Vec<String> {
+pub(super) fn seen_as(e: &Editor, level: Level, loose: bool) -> Vec<String> {
     let mut notes = HashMap::new();
     for o in &e.others {
         for n in o.tree.root.elems().filter(|n| matches!(n.local(), "footnote" | "endnote")) {
@@ -316,15 +326,19 @@ fn seen_as(e: &Editor, level: Level, loose: bool) -> Vec<String> {
     }
     let mut c = Canon { level, loose, names: HashMap::new(), out: vec![], now: String::new(), look: String::new(), notes };
     c.blocks(e.tree.root.child("body").unwrap());
+    for o in e.others.iter().filter(|o| matches!(o.tree.root.local(), "hdr" | "ftr")) {
+        c.out.push(o.tree.root.local().into());
+        c.blocks(&o.tree.root);
+    }
     c.out
 }
-fn marks_in(v: &[String]) -> Vec<String> {
+pub(super) fn marks_in(v: &[String]) -> Vec<String> {
     let mut v: Vec<String> = v.iter().flat_map(|s| s.split('<')).filter(|s| ["bookmark", "comment", "sign"].iter().any(|k| s.starts_with(k))).filter_map(|s| s.split('>').next()).map(String::from).collect();
     v.sort();
     v
 }
 /// What there is before a place, without what is deleted.
-fn before(e: &Editor, s: TextPos) -> String {
+pub(super) fn before(e: &Editor, s: TextPos) -> String {
     let mut o = String::new();
     // The text of a box is not before that of the paragraph it hangs from, nor after it.
     for p in e.ids.iter().filter(|p| e.same_story(**p, s.p)) {
@@ -341,7 +355,7 @@ fn before(e: &Editor, s: TextPos) -> String {
     }
     format!("{o}<nowhere>")
 }
-fn places(e: &Editor) -> Vec<TextPos> {
+pub(super) fn places(e: &Editor) -> Vec<TextPos> {
     e.ids.iter().flat_map(|p| {
         let t = e.logical(*p);
         (0..=t.len()).filter(|i| t.is_char_boundary(*i)).map(|i| TextPos { p: *p, i: i as u32 }).collect::<Vec<_>>()
@@ -350,21 +364,21 @@ fn places(e: &Editor) -> Vec<TextPos> {
 
 /// When an edit is tried, and what is kept of it when it is rejected.
 #[derive(Clone, Copy, PartialEq)]
-enum On {
+pub(super) enum On {
     /// With and without something selected.
     Any,
     Caret,
     Selection,
 }
-type Do = fn(&mut Editor, Selection) -> R<Selection>;
+pub(super) type Do = fn(&mut Editor, Selection) -> R<Selection>;
 /// An edit; last, what is not recorded on purpose: it is there after rejecting.
 pub(super) struct Edit {
     pub name: &'static str,
-    on: On,
+    pub on: On,
     pub make: Do,
-    recorded: bool,
+    pub recorded: bool,
 }
-fn keys(e: &mut Editor, mut s: Selection, t: &str) -> R<Selection> {
+pub(super) fn keys(e: &mut Editor, mut s: Selection, t: &str) -> R<Selection> {
     for c in t.chars() {
         s = e.write(s, &c.to_string(), &[])?;
     }
@@ -544,6 +558,17 @@ pub(super) fn edits() -> Vec<Edit> {
     add("text to table", Selection, |e, s| e.text_to_table(s, "\t", false));
     add("sort the table", Caret, |e, s| e.sort_table(s.1, &SortBy { keys: vec![(Some(0), true)], ..Default::default() }));
     add("shade the cell", Any, |e, s| e.cell_props(s, &CellProps { shading: Some(Some(0xFF)), ..Default::default() }));
+    add("borders of the cell", Any, |e, s| e.cell_borders(s, Sides { top: true, bottom: true, left: true, right: true, rows: true, columns: true }, Some(CellLine { kind: LineKind::Double, width: 1., color: 0xFF })));
+    add("margins of the cell", Any, |e, s| e.set_cell_margins(s, [1., 2., 3., 4.], false));
+    add("margins of the table", Any, |e, s| e.set_cell_margins(s, [1., 2., 3., 4.], true));
+    add("turn the cell", Any, |e, s| e.turn_cell_text(s, 1));
+    add("height of the row", Any, |e, s| e.set_rows_height(s, false, Some((40., true))));
+    add("width of the column", Caret, |e, s| e.set_columns_width(s, &[], 33.));
+    add("look of the table", Any, |e, s| e.set_table_look(s, &TableLook { style: String::new(), parts: [true; 6] }, true));
+    add("table in the middle", Any, |e, s| {
+        let p = e.table_props(s.1.p).ok_or("none")?;
+        e.set_table_props(s, &TableProps { align: Align::Center, width: Some(77.), header: 1, rows_split: !p.rows_split, ..p })
+    });
     add("equation", Caret, |e, s| e.insert_equation(s, &Default::default()));
     // What Word does not record either.
     let mut add = |name, on, make: Do| v.push(Edit { name, on, make, recorded: false });
@@ -560,7 +585,7 @@ pub(super) struct Wrong {
     pub body: &'static str,
     pub said: String,
 }
-fn guarded<T>(f: impl FnOnce() -> T) -> Result<T, String> {
+pub(super) fn guarded<T>(f: impl FnOnce() -> T) -> Result<T, String> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(|e| e.downcast_ref::<String>().cloned().or(e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())
 }
 /// An edit in a place, with and without tracking.
@@ -600,7 +625,8 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
         say("cursor nowhere", String::new());
     } else {
         let (is, should) = ((before(&e, s.0), before(&e, s.1)), (before(&plain, ps.0), before(&plain, ps.1)));
-        if is != should {
+        // Sorting the rows takes the cursor along, but not one that somebody else had deleted.
+        if is != should && !(name == "rows of others" && edit.name == "sort the table") {
             say("cursor", format!("{is:?} {should:?}"));
         }
     }
@@ -637,11 +663,22 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
                         o.push(("accept, at the edge".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
                     }
-                    if is != should && accept && level == Level::Paragraphs && (a.0 != b.0 || edit.name == "backspace three times" || name == "marks of others") {
+                    if is != should && accept && level == Level::Text && matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to"].iter().any(|n| edit.name.starts_with(n)) {
+                        // What is moved is a copy, without what somebody else had deleted in it: the
+                        // break after it or a row. Without tracking they go on deleted elsewhere.
+                        o.push(("accept, what others deleted".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
+                        break;
+                    }
+                    if is != should && accept && level == Level::Paragraphs && (a.0 != b.0 || edit.name.starts_with("move par") || edit.name == "backspace three times" || name == "marks of others") {
                         // Two paragraphs with a deleted mark between them are one with the format of the
                         // first, or of the second if nothing of the first stays. The marks do not say
                         // when each thing was deleted, nor by whom first: without tracking that counts.
                         o.push(("accept, format of what follows".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
+                        break;
+                    }
+                    if is != should && name == "merged cells" && ["column after", "no column"].contains(&edit.name) {
+                        // With a cell across the column it is not recorded, or only its text.
+                        o.push(("column across a cell".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
                     }
                     if is != should {
@@ -734,9 +771,46 @@ fn sweep_all() {
     let v = sweep(&|i| i % every == 0, env("BODY").as_deref(), env("EDIT").as_deref());
     println!("{}", told(&v, env("EXAMPLES").and_then(|n| n.parse().ok()).unwrap_or(1)));
 }
+/// Saves in OUT some of the documents before editing and after, with and without tracking, for other
+/// programs to accept and reject them.
+#[test]
+#[ignore]
+fn save_edited() {
+    let env = |n: &str| std::env::var(n).ok();
+    let out = env("OUT").expect("OUT: where to");
+    let every: usize = env("EVERY").and_then(|n| n.parse().ok()).unwrap_or(97);
+    let mut k = 0;
+    for (name, body) in bodies() {
+        let bytes = bytes_of(&body);
+        std::fs::write(format!("{out}/{name}.docx"), open(&bytes).bytes().unwrap()).unwrap();
+        let v = places(&open(&bytes)).len();
+        for x in edits().iter().filter(|x| env("EDIT").is_none_or(|n| n.split(',').any(|n| x.name == n))) {
+            for (a, b) in (0..v).flat_map(|a| (a..v).map(move |b| (a, b))).filter(|q| x.on == On::Any || (x.on == On::Caret) == (q.0 == q.1)) {
+                k += 1;
+                if k % every != 0 {
+                    continue;
+                }
+                let saved = |tracks: bool| {
+                    let mut e = open(&bytes);
+                    e.doc.track_changes = tracks;
+                    let p = places(&e);
+                    let s = if a == b { (p[a], p[a]) } else { e.spread((p[a], p[b])) };
+                    if !e.same_story(s.0.p, s.1.p) { return Err("".into()) }
+                    (x.make)(&mut e, s)?;
+                    e.bytes()
+                };
+                if let (Ok(plain), Ok(tracked)) = (saved(false), saved(true)) {
+                    for (how, bytes) in [("plain", plain), ("tracked", tracked)] {
+                        std::fs::write(format!("{out}/{name}@{}@{a}-{b}@{how}.docx", x.name), bytes).unwrap();
+                    }
+                }
+            }
+        }
+    }
+}
 /// What must never happen. The rest has its reason: see [`tried`].
 fn grave(w: &Wrong) -> bool {
-    const LEFT: [&str; 4] = ["not recorded", "accept, at the edge", "accept, format of what follows", "cursor nowhere without tracking"];
+    const LEFT: [&str; 6] = ["column across a cell", "not recorded", "accept, what others deleted", "accept, at the edge", "accept, format of what follows", "cursor nowhere without tracking"];
     !w.what.ends_with(" Marks") && !LEFT.iter().any(|x| w.what.starts_with(x))
 }
 /// A few of all of them, always the same.
@@ -826,6 +900,21 @@ fn what_went_wrong_once() {
         ("text box", "0:2-2:0", &["footnote", "paste html", "paste lines", "picture"]),
         ("text box", "0:2-2:1", &["delete the selection", "paste it all"]),
         ("text box", "0:3-0:3", &["backspace three times"]),
+        ("merged cells", "1:0-1:0", &["no row", "no table", "row after", "row before", "table to text", "table to paragraphs"]),
+        ("merged cells", "2:0-2:0", &["no row", "row before", "table"]),
+        ("table in a table", "2:0-2:0", &["no row", "no table", "row after", "sort the table", "table to text"]),
+        ("table in a table", "5:0-5:0", &["next cell", "no table", "sort the table"]),
+        ("rows of others", "2:0-2:0", &["no row", "row before", "row after", "no table"]),
+        ("tables together", "0:0-0:0", &["no row", "no table", "table to paragraphs"]),
+        ("headings", "0:1-1:1", &["move paragraphs up", "sort", "text to table"]),
+        ("lists", "0:0-1:1", &["move paragraphs down", "sort", "text to table"]),
+        ("comment and bookmark over two", "1:0-2:0", &["move paragraphs down and up", "sort"]),
+        ("comment and bookmark in a word", "0:1-0:3", &["link", "text to table", "style of letters", "more spacing"]),
+        ("link", "0:2-0:2", &["link", "no link"]),
+        ("own changes", "0:2-0:6", &["link", "style of letters", "more spacing", "move paragraphs down"]),
+        ("sections", "1:1-1:1", &["caption", "table"]),
+        ("text of others", "0:4-0:4", &["link"]),
+        ("note", "0:0-0:1", &["link", "caption", "move paragraphs down", "text to table"]),
         ("word in pieces", "0:0-0:0", &["replace one"]),
         ("words", "0:5-2:1", &["write in bold"]),
     ];
@@ -846,7 +935,7 @@ fn what_went_wrong_once() {
 }
 
 /// Edits one of the documents, and gives the text with its marks, accepted and rejected.
-fn after(name: &str, tracks: bool, make: impl Fn(&mut Editor) -> R<Selection>) -> [Vec<String>; 3] {
+pub(super) fn after(name: &str, tracks: bool, make: impl Fn(&mut Editor) -> R<Selection>) -> [Vec<String>; 3] {
     let body = bodies().into_iter().find(|b| b.0 == name).unwrap().1;
     let done = || {
         let mut e = open(&bytes_of(&body));
@@ -866,7 +955,7 @@ fn after(name: &str, tracks: bool, make: impl Fn(&mut Editor) -> R<Selection>) -
 fn untouched(name: &str) -> Vec<String> {
     after(name, true, |e| Ok((e.start(), e.start())))[2].clone()
 }
-fn at(e: &Editor, k: usize, i: u32) -> TextPos {
+pub(super) fn at(e: &Editor, k: usize, i: u32) -> TextPos {
     TextPos { p: e.ids[k], i }
 }
 #[test]
@@ -893,6 +982,534 @@ fn deleting_past_a_text_box_does_not_copy_its_text() {
         assert_eq!(accepted.concat(), format!("P {typed}"));
         assert_eq!(rejected, untouched("text box"));
     }
+}
+/// All together and from the list; one that was on nothing before stays.
+#[test]
+fn a_comment_and_a_bookmark_go_with_their_text() {
+    let point = "<w:bookmarkStart w:id=\"7\" w:name=\"punto\"/><w:bookmarkEnd w:id=\"7\"/>";
+    let body = bodies().into_iter().find(|b| b.0 == "comment and bookmark in a word").unwrap().1.replacen("<w:p>", &format!("<w:p>{point}"), 1);
+    let marks = |e: &Editor| marks_in(&seen(e, Level::Marks)).len();
+    for one_by_one in [false, true] {
+        for (accept, left) in [(true, 2), (false, 7)] {
+            let mut e = open(&bytes_of(&body));
+            e.doc.track_changes = true;
+            let s = e.delete((at(&e, 0, 0), at(&e, 0, 4))).unwrap();
+            assert_eq!(marks(&e), 7);
+            if one_by_one {
+                let v = e.list_changes();
+                e.resolve_changes(s, &v, accept).unwrap();
+            } else {
+                e.resolve_all_changes(s, accept).unwrap();
+            }
+            assert_eq!(marks(&e), left, "{one_by_one} {accept}");
+        }
+    }
+}
+/// The text of the paragraphs, each with what happens to its mark.
+fn marked_paragraphs(e: &Editor) -> Vec<String> {
+    e.ids.iter().map(|p| {
+        let x = e.root(*p).find(*p).unwrap();
+        format!("{}{}", e.logical(*p), resolve::mark_change(x).map_or(String::new(), |m| format!(" {}", m.local())))
+    }).collect()
+}
+#[test]
+fn a_deleted_table_stays_struck_out() {
+    let edit = |name: &str| edits().into_iter().find(|x| x.name == name).unwrap().make;
+    for (name, rows) in [("no table", 2), ("no row", 1), ("table to text", 2)] {
+        let make = edit(name);
+        let go = |e: &mut Editor| { let s = at(e, 1, 0); make(e, (s, s)) };
+        let [_, accepted, rejected] = after("merged cells", true, go);
+        assert_eq!(accepted, after("merged cells", false, go)[0], "{name}");
+        assert_eq!(rejected, untouched("merged cells"), "{name}");
+        // As Word writes it: the row, its text and the marks of its paragraphs.
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+        e.doc.track_changes = true;
+        go(&mut e).unwrap();
+        let mut n = (0, 0);
+        e.tree.root.walk(&mut |x| {
+            n.0 += (x.is("tr") && x.child("trPr").is_some_and(|q| q.child("del").is_some())) as usize;
+            n.1 += (x.is("delText") && ["b", "c"].contains(&x.text().as_str())) as usize;
+        });
+        assert_eq!(n, (rows, 2), "{name}");
+    }
+}
+#[test]
+fn a_row_accepted_alone_hands_its_merge_over() {
+    for (accept, rows) in [(true, 1), (false, 2)] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+        e.doc.track_changes = true;
+        let s = at(&e, 1, 0);
+        e.table(s, false, true).unwrap();
+        let s = at(&e, 1, 0);
+        e.decide((s, s), accept).unwrap();
+        assert!(!e.doc.has_changes);
+        let mut starts = vec![];
+        e.tree.root.walk(&mut |x| if x.is("tr") { starts.push(resolve::begins_merge(x)) });
+        assert_eq!((starts.len(), starts[0]), (rows, true));
+    }
+}
+#[test]
+fn moved_paragraphs_leave_theirs_struck_out() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b")), p(&r("c"))].concat()));
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 1);
+    let s = e.move_paragraphs((s, s), false).unwrap();
+    assert_eq!(marked_paragraphs(&e), ["a del", "b", "a ins", "c"]);
+    // It goes on from there, and it is not struck out twice.
+    let s = e.move_paragraphs(s, false).unwrap();
+    assert_eq!(marked_paragraphs(&e), ["a del", "b", "c ins", "a"]);
+    assert_eq!((e.logical(s.0.p), s.0.i), ("a".to_string(), 1));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(marked_paragraphs(&e), ["a", "b", "c"]);
+}
+/// Other programs would leave the field there, with nothing around it to say that it goes.
+#[test]
+fn a_simple_field_struck_out_goes_with_its_instruction() {
+    for typed in ["", "x"] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "simple field").unwrap().1));
+        e.doc.track_changes = true;
+        let s = (at(&e, 0, 0), at(&e, 0, e.len(e.ids[0])));
+        if typed.is_empty() { e.delete(s).unwrap() } else { keys(&mut e, s, typed).unwrap() };
+        let (mut left, mut struck, mut new) = (0, 0, 0);
+        e.tree.root.walk(&mut |x| match x.local() {
+            "fldSimple" | "instrText" => left += 1,
+            "del" => x.walk(&mut |y| struck += matches!(y.local(), "fldChar" | "delInstrText") as usize),
+            // Not inside the field.
+            "ins" => x.walk(&mut |y| new += y.is("t") as usize),
+            _ => {}
+        });
+        assert_eq!((left, struck, new), (0, 4, typed.len()), "{typed}");
+    }
+}
+/// What ends a cell, or goes before a table, has to stay: with its mark deleted or inserted, other
+/// programs leave there an empty paragraph.
+#[test]
+fn the_last_paragraph_of_a_cell_keeps_its_mark() {
+    let cell = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{}{}</w:tc></w:tr></w:tbl>{}", p(&r("a")), p(&r("b")), p(&r("c")));
+    let mut e = open(&bytes_of(&cell));
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 0);
+    e.move_paragraphs((s, s), false).unwrap();
+    assert_eq!(marked_paragraphs(&e), ["a del", "b ins", "a", "c"]);
+    for (accept, now) in [(true, ["b", "a", "c"]), (false, ["a", "b", "c"])] {
+        e.resolve_all_changes((s, s), accept).unwrap();
+        assert_eq!(marked_paragraphs(&e), now);
+        e.undo(false);
+    }
+}
+#[test]
+fn a_table_made_of_text_goes_before_what_was_there() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b")), p(&r("c"))].concat()));
+    e.doc.track_changes = true;
+    let s = (at(&e, 0, 0), at(&e, 1, 1));
+    e.text_to_table(s, "\t", false).unwrap();
+    let body: Vec<String> = e.tree.root.child("body").unwrap().elems().map(|x| x.local().to_string()).collect();
+    assert_eq!(body, ["tbl", "p", "p", "p", "sectPr"]);
+    assert_eq!(marked_paragraphs(&e)[2..], ["a del", "b del", "c"]);
+}
+#[test]
+fn a_rejected_comment_leaves_no_marks() {
+    let name = "comment and bookmark in a word";
+    let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == name).unwrap().1));
+    let marks = |e: &Editor| {
+        let mut n = 0;
+        e.tree.root.walk(&mut |x| n += matches!(x.local(), "commentRangeStart" | "commentRangeEnd" | "commentReference") as usize);
+        n
+    };
+    let was = marks(&e);
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 0);
+    let all = (s, at(&e, 0, e.len(e.ids[0])));
+    (edits().into_iter().find(|x| x.name == "duplicate").unwrap().make)(&mut e, all).unwrap();
+    assert_eq!(marks(&e), 2 * was);
+    e.resolve_all_changes((s, s), false).unwrap();
+    assert_eq!(marks(&e), was);
+}
+/// LibreOffice does not delete a text with its format changed too.
+#[test]
+fn a_struck_out_text_has_no_change_of_format() {
+    for first in [true, false] {
+        let [marked, accepted, rejected] = after("words", true, |e| {
+            let s = (at(e, 0, 4), at(e, 0, 6));
+            let bold = |e: &mut Editor| e.format_value(s, &[CharFormat::Bold(true)]).map(drop);
+            if first {
+                bold(e)?;
+            }
+            e.delete(s)?;
+            if !first {
+                bold(e)?;
+            }
+            let mut n = 0;
+            e.tree.root.walk(&mut |x| if x.is("del") { x.walk(&mut |y| n += y.is("rPrChange") as usize) });
+            assert_eq!(n, 0, "{first}");
+            Ok(s)
+        });
+        assert_eq!(accepted[0].replace("  ", " "), "P the ab", "{marked:?}");
+        assert_eq!(rejected, untouched("words"));
+    }
+}
+/// The format has no links inside what is inserted, and LibreOffice loses their text when it accepts.
+#[test]
+fn a_link_goes_out_of_what_somebody_inserted() {
+    for i in [2, 3] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "text of others").unwrap().1));
+        let s = at(&e, 0, i);
+        e.set_link((s, s), "https://example.com", "link").unwrap();
+        let mut n = (0, 0);
+        e.tree.root.walk(&mut |x| {
+            n.0 += x.is("hyperlink") as usize;
+            n.1 += (matches!(x.local(), "ins" | "del") && { let mut h = false; x.walk(&mut |y| h |= y.is("hyperlink")); h }) as usize;
+        });
+        assert_eq!(n, (1, 0), "{i}");
+        e.resolve_all_changes((s, s), true).unwrap();
+        assert!(seen(&e, Level::Text)[0].contains("link"));
+    }
+}
+#[test]
+fn cells_pasted_at_the_end_of_a_paragraph_leave_its_end_alone() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+    e.doc.track_changes = true;
+    let make = edits().into_iter().find(|x| x.name == "paste cells").unwrap().make;
+    let s = at(&e, 0, 1);
+    make(&mut e, (s, s)).unwrap();
+    let v = marked_paragraphs(&e);
+    assert_eq!((&v[0][..], &v[v.len() - 2][..], &v[v.len() - 1][..]), ("a", " ins", "b"));
+}
+/// A document with its cells: the widths of the columns, and of each cell what it covers and says.
+fn grid_of(e: &Editor) -> Vec<String> {
+    let mut v = vec![];
+    e.tree.root.walk(&mut |x| {
+        let val = |n: &str, a: &str| x.child("tcPr").and_then(|q| q.child(n)).and_then(|s| s.attr(a)).unwrap_or_default();
+        match x.local() {
+            "gridCol" => v.push(x.attr("w").unwrap_or_default()),
+            "tr" => v.push("row".into()),
+            "tc" => {
+                let mut t = String::new();
+                x.walk(&mut |y| if matches!(y.local(), "t" | "delText") { t += &y.text() });
+                v.push(format!("{t} {} {}", val("gridSpan", "val"), val("tcW", "w")).trim_end().replace("  ", " "));
+            }
+            "tblGridChange" | "tcPrChange" | "cellIns" | "cellDel" => v.push(x.local().into()),
+            _ => {}
+        }
+    });
+    v
+}
+/// What the edits of the columns leave accepting and rejecting, all together and from the list.
+#[test]
+fn columns_are_recorded_with_their_widths() {
+    let doc = || open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+    // Those without a cell across.
+    for (name, places) in [("column after", [1, 2, 4, 6]), ("no column", [1, 2, 6, 6])] {
+        let make = edits().into_iter().find(|x| x.name == name).unwrap().make;
+        for k in places {
+            let edited = |tracks: bool| {
+                let mut e = doc();
+                e.doc.track_changes = tracks;
+                let s = at(&e, k, 0);
+                make(&mut e, (s, s)).map(|_| e)
+            };
+            let (plain, was) = (grid_of(&edited(false).unwrap()), grid_of(&doc()));
+            for (accept, right) in [(true, &plain), (false, &was)] {
+                let mut e = edited(true).unwrap();
+                let s = (e.start(), e.start());
+                let v = e.list_changes();
+                assert_eq!(v.iter().map(|c| c.of).collect::<Vec<_>>(), [ChangeOf::Column], "{name} {k}: {v:?}");
+                e.resolve_changes(s, &v, accept).unwrap();
+                assert_eq!(&grid_of(&e), right, "{name} {k} {accept}, from the list");
+                assert!(!e.doc.has_changes);
+                e.undo(false).unwrap();
+                assert_eq!(e.list_changes().len(), v.len());
+                e.resolve_all_changes(s, accept).unwrap();
+                assert_eq!(&grid_of(&e), right, "{name} {k} {accept}");
+            }
+        }
+    }
+}
+/// LibreOffice takes the whole column of an inserted or deleted cell, and with it the text of a cell
+/// that goes across: there only the text is marked.
+#[test]
+fn a_column_under_a_merged_cell_loses_no_text() {
+    let make = |name: &str| edits().into_iter().find(|x| x.name == name).unwrap().make;
+    for name in ["column after", "no column"] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+        e.doc.track_changes = true;
+        let s = at(&e, 3, 0);
+        let s = make(name)(&mut e, (s, s)).unwrap();
+        assert!(std::mem::take(&mut e.unrecorded) == (name == "column after"));
+        assert!(!grid_of(&e).iter().any(|x| x.starts_with("cell") || x.ends_with("Change")));
+        let all = |e: &Editor| e.ids.iter().map(|p| e.logical(*p)).collect::<String>();
+        assert_eq!(all(&e), "abcdefg");
+        if name == "no column" {
+            // Once the text is gone, the column can go.
+            e.resolve_all_changes(s, true).unwrap();
+            assert_eq!(all(&e), "abcefg");
+            let s = at(&e, 3, 0);
+            make(name)(&mut e, (s, s)).unwrap();
+            assert!(e.unrecorded);
+            assert_eq!(grid_of(&e)[..2], ["2000", "2000"]);
+            assert_eq!((grid_of(&e)[2].as_str(), all(&e).as_str()), ("row", "abcefg"));
+        }
+    }
+}
+#[test]
+fn a_marked_column_is_not_merged_with_others() {
+    let two = |a: &str, b: &str| [cell("", &p(&r(a))), cell("", &p(&r(b)))].concat();
+    for removes in [true, false] {
+        let mut e = open(&bytes_of(&[table(2, &[two("a", "b"), two("c", "d")]), p(&r("e"))].concat()));
+        e.doc.track_changes = true;
+        let s = at(&e, 1, 0);
+        e.table(s, true, removes).unwrap();
+        // The deleted one is the second; the inserted one goes after it.
+        let (from, last) = if removes { (0, 3) } else { (1, 5) };
+        let across = (at(&e, from, 0), at(&e, from + 1, 0));
+        assert!(e.merge_cells(across).is_err());
+        assert!(e.merge_cells((across.0, at(&e, last, 0))).is_err());
+        // Down the column nothing is lost.
+        e.merge_cells((at(&e, 0, 0), at(&e, if removes { 2 } else { 3 }, 1))).unwrap();
+        e.undo(false);
+        e.resolve_all_changes(across, true).unwrap();
+        assert!(e.merge_cells((at(&e, 0, 0), at(&e, 1, 0))).is_ok());
+    }
+}
+/// With the cursor in one of its cells, each column is decided apart.
+#[test]
+fn a_column_of_somebody_else_is_decided_alone() {
+    let mark = |kind: &str, who: &str| format!("<w:{kind} w:id=\"5\" w:author=\"{who}\"/>");
+    let row = |a: &str| [cell("", &p(&r(a))), cell(&mark("cellIns", "Ana"), &p(&by("ins", "Ana", &r("x")))), cell(&mark("cellDel", "Luis"), &p(&by("del", "Luis", &r("y"))))].concat();
+    let body = format!("{}{}", table(3, &[row("a"), row("b")]), p(&r("c")));
+    for (k, accept, right) in [
+        (1, true, "2000 2000 2000 row a|x|y cellDel| row b|x|y cellDel|"),
+        (4, false, "2000 2000 row a|y cellDel| row b|y cellDel|"),
+        (2, true, "2000 2000 row a|x cellIns| row b|x cellIns|"),
+        (5, false, "2000 2000 2000 row a|x cellIns|y row b|x cellIns|y"),
+    ] {
+        let mut e = open(&bytes_of(&body));
+        assert_eq!(e.list_changes().iter().map(|c| (c.of, c.author.clone(), c.text.clone())).collect::<Vec<_>>(), [(ChangeOf::Column, "Ana".into(), "x x".into()), (ChangeOf::Column, "Luis".into(), "y y".to_string())]);
+        let s = at(&e, k, 0);
+        e.decide((s, s), accept).unwrap();
+        let seen = grid_of(&e).join(" ").replace(" 2000 cell", " cell");
+        let flat = |t: &str| t.replace('|', " ").split_whitespace().filter(|w| *w != "2000").collect::<Vec<_>>().join(" ");
+        assert_eq!(flat(&seen), flat(right), "{k} {accept}");
+        assert_eq!(e.tree.root.child("body").unwrap().child("tbl").unwrap().child("tblGrid").unwrap().elems().count(), right.matches("2000").count());
+        assert_eq!(e.list_changes().len(), 1);
+    }
+}
+/// The only change there is can be a format: it is listed, and found going to the next one.
+#[test]
+fn a_change_of_only_the_format_of_a_paragraph_is_found() {
+    let change = "<w:jc w:val=\"center\"/><w:pPrChange w:id=\"1\" w:author=\"Ana\"><w:pPr/></w:pPrChange>";
+    let e = open(&bytes_of(&[p(&r("a")), pp(change, &r("b"))].concat()));
+    assert_eq!(e.list_changes().len(), 1);
+    assert_eq!(e.next_change(e.start(), 1).map(|s| s.0.p), Some(e.ids[1]));
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+    e.doc.track_changes = true;
+    let s = at(&e, 1, 0);
+    (edits().into_iter().find(|x| x.name == "centre").unwrap().make)(&mut e, (s, s)).unwrap();
+    assert_eq!(e.list_changes().len(), 1);
+}
+#[test]
+fn the_looks_of_a_cell_are_recorded() {
+    for (accept, right) in [(true, 1), (false, 0)] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+        e.doc.track_changes = true;
+        let s = at(&e, 3, 0);
+        let look = |c: u32| CellProps { shading: Some(Some(c)), ..Default::default() };
+        e.cell_props((s, s), &look(0xFF)).unwrap();
+        // Another one on top is still the same change.
+        e.cell_props((s, s), &look(0xFF00)).unwrap();
+        e.turn_cell_text((s, s), 1).unwrap();
+        // What says how it was goes last.
+        let mut last = vec![];
+        e.tree.root.walk(&mut |x| if x.child("tcPrChange").is_some() { last.push(x.elems().last().unwrap().local().to_string()) });
+        assert_eq!(last, ["tcPrChange"]);
+        let v = e.list_changes();
+        assert_eq!(v.iter().map(|c| (c.kind, c.of)).collect::<Vec<_>>(), [(ChangeKind::Format, ChangeOf::Table)]);
+        e.resolve_changes((s, s), &v, accept).unwrap();
+        let mut n = (0, 0);
+        e.tree.root.walk(&mut |x| {
+            n.0 += (x.is("shd") && x.attr("fill").as_deref() == Some("00FF00")) as usize;
+            n.1 += (x.local().ends_with("PrChange") || x.is("textDirection") && !accept) as usize;
+        });
+        assert_eq!(n, (right, 0));
+        assert!(!e.doc.has_changes);
+    }
+}
+/// Without going through all the others for each one.
+#[test]
+fn many_comments_are_accepted_and_rejected() {
+    let n = 20_000;
+    let one = |i: usize, w: &str| {
+        let who = "w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"";
+        let t = if w == "del" { "delText" } else { "t" };
+        format!(
+            "<w:p><w:pPr><w:rPr><w:{w} w:id=\"{i}\" {who}/></w:rPr></w:pPr><w:commentRangeStart w:id=\"{i}\"/><w:{w} w:id=\"{i}\" {who}><w:r><w:{t}>a</w:{t}></w:r></w:{w}><w:commentRangeEnd w:id=\"{i}\"/><w:{w} w:id=\"{i}\" {who}><w:r><w:commentReference w:id=\"{i}\"/></w:r></w:{w}></w:p>"
+        )
+    };
+    for w in ["del", "ins"] {
+        let body: String = (0..n).map(|i| one(i, w)).chain([p(&r("z"))]).collect();
+        let bytes = bytes_of(&body);
+        for accept in [true, false] {
+            let mut e = open(&bytes);
+            let s = (e.start(), e.start());
+            let t = testdir::CpuTimer::start();
+            e.resolve_all_changes(s, accept).unwrap();
+            let t = t.elapsed();
+            let mut left = 0;
+            e.tree.root.walk(&mut |x| left += x.is("commentRangeStart") as usize);
+            assert_eq!(left, if (w == "ins") == accept { n } else { 0 });
+            assert!(t.as_secs() < 5, "{w} {accept}: {t:?}");
+        }
+    }
+}
+/// What stays of each paragraph goes to the one they are joined into, once.
+#[test]
+fn many_paragraphs_are_joined() {
+    let n = 20_000;
+    let who = "w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"";
+    for (w, text) in [("del", "delText"), ("ins", "t"), ("del", ""), ("ins", "")] {
+        let one = |i: usize| {
+            let t = if text.is_empty() { r("a") } else { format!("<w:{w} w:id=\"{i}\" {who}><w:r><w:{text}>a</w:{text}></w:r></w:{w}>") };
+            format!("<w:p><w:pPr><w:rPr><w:{w} w:id=\"{i}\" {who}/></w:rPr></w:pPr><w:bookmarkStart w:id=\"{i}\" w:name=\"b{i}\"/>{t}<w:bookmarkEnd w:id=\"{i}\"/></w:p>")
+        };
+        let mut e = open(&bytes_of(&(0..n).map(one).chain([p(&r("z"))]).collect::<String>()));
+        let s = (e.start(), e.start());
+        let t = testdir::CpuTimer::start();
+        e.resolve_all_changes(s, w == "del").unwrap();
+        let t = t.elapsed();
+        let mut names = vec![];
+        e.tree.root.walk(&mut |x| if x.is("bookmarkStart") { names.extend(x.attr("name")) });
+        // Those on text that is accepted as deleted go with it.
+        assert_eq!(names, (0..if text == "delText" { 0 } else { n }).map(|i| format!("b{i}")).collect::<Vec<_>>());
+        assert_eq!(e.ids.len(), 1);
+        assert!(t.as_secs() < 5, "{w} {text}: {t:?}");
+    }
+}
+/// Moves or sorts some paragraphs of a document of a thousand pages, to count what it takes.
+#[test]
+#[ignore]
+fn work_in_a_long_document() {
+    let body: String = (0..12_000).map(|i| p(&r(&format!("{i} {}", "some words of a line of text ".repeat(9))))).collect();
+    let mut e = open(&bytes_of(&body));
+    e.doc.track_changes = true;
+    let what = std::env::var("DO").unwrap_or_default();
+    for k in 0..10 {
+        let s = at(&e, 5000 + 20 * k, 0);
+        let to = at(&e, 5002 + 20 * k, 1);
+        match &what[..] {
+            "move" => drop(e.move_paragraphs((s, s), true).unwrap()),
+            "sort" => drop(e.sort_paragraphs((s, to), &SortBy { keys: vec![(None, true)], ..Default::default() }).unwrap()),
+            _ => {}
+        }
+    }
+}
+/// What is written in the result of a field is lost when it is worked out again.
+#[test]
+fn nothing_is_typed_into_a_field_just_inserted() {
+    for name in ["caption", "date", "page number", "page count", "field", "reference"] {
+        let Some(edit) = edits().into_iter().find(|x| x.name == name) else { continue };
+        for tracks in [false, true] {
+            // What is typed after it, before the text that is there or in its place.
+            for (own, away, with) in [("", 0, "Q"), ("z: t", 0, "Q"), ("z: t", 4, "Q"), ("z: t", 4, "QQ Q"), ("z: t", 4, "Q\tQ"), ("z: t", 3, "Q"), ("z: t", 1, "Q")] {
+                for apart in [false, true] {
+                    let mut e = open(&bytes_of(&format!("{}{}", p(&format!("<w:bookmarkStart w:id=\"70\" w:name=\"sitio\"/>{}<w:bookmarkEnd w:id=\"70\"/>", r("ab"))), p(&r("c")))));
+                    e.doc.track_changes = tracks;
+                    let s = at(&e, 0, 2);
+                    let s = (edit.make)(&mut e, (s, s)).unwrap();
+                    // Where the field of that paragraph ends.
+                    let place = |e: &Editor| {
+                        e.ids.iter().find_map(|q| {
+                            let (_, _, x) = e.place(*q).ok()?;
+                            let f = e.fonts(*q);
+                            let c = fields(&x).into_iter().next()?;
+                            runs(&f).filter(|(_, y)| c.inside.contains(&y.id)).map(|(a, y)| TextPos { p: *q, i: a + y.len }).last()
+                        })
+                    };
+                    let Some(end) = place(&e) else { panic!("{name}: {s:?}") };
+                    let rest = e.len(end.p);
+                    e.write((end, TextPos { p: end.p, i: rest }), "", &[]).unwrap();
+                    keys(&mut e, (end, end), own).unwrap();
+                    let from = TextPos { p: end.p, i: end.i + own.len() as u32 - away };
+                    let to = TextPos { p: end.p, i: end.i + own.len() as u32 };
+                    let s = if apart {
+                        e.write((from, to), "", &[]).unwrap()
+                    } else {
+                        (from, to)
+                    };
+                    if with.contains('\t') { e.write(s, with, &[]).unwrap() } else { keys(&mut e, s, with).unwrap() };
+                    let x = e.place(end.p).unwrap().2;
+                    let said = format!("{name} {tracks} {own:?} {away} {with:?} {apart}: {}", e.logical(end.p));
+                    let mut n = 0;
+                    x.walk(&mut |t| if t.is("t") { n += t.text().matches('Q').count() });
+                    assert_eq!(n, with.matches('Q').count(), "{said}");
+                    for c in fields(&x) {
+                        x.walk(&mut |t| assert!(!(t.is("t") && c.inside.contains(&t.id) && t.text().contains('Q')), "{said}"));
+                    }
+                    let mut end = String::new();
+                    x.walk(&mut |t| if t.is("t") { end += &t.text() });
+                    assert!(end.replace(' ', "").ends_with(&format!("{}{}", &own[..own.len() - away as usize], with).replace([' ', '\t'], "")), "{said} {end}");
+                }
+            }
+        }
+    }
+}
+/// Nor in a link just inserted, as without tracking.
+#[test]
+fn nothing_is_typed_into_a_link_just_inserted() {
+    for tracks in [false, true] {
+        let mut e = open(&bytes_of(&p(&r("ab"))));
+        e.doc.track_changes = tracks;
+        let s = at(&e, 0, 2);
+        let s = e.set_link((s, s), "http://a.es", "link").unwrap();
+        let mut end = s.1;
+        end.i = e.len(end.p);
+        let s = keys(&mut e, (end, end), "xy").unwrap();
+        keys(&mut e, (TextPos { p: s.1.p, i: s.1.i - 1 }, s.1), "z").unwrap();
+        let x = e.place(end.p).unwrap().2;
+        let (mut all, mut linked) = (String::new(), String::new());
+        x.walk(&mut |t| if t.is("t") { all += &t.text() });
+        x.walk(&mut |h| if h.is("hyperlink") { h.walk(&mut |t| if t.is("t") { linked += &t.text() }) });
+        assert_eq!((all.as_str(), linked.as_str()), ("ablinkxz", "link"), "{tracks}");
+    }
+}
+/// What follows a link has the letters there were before it, in its paragraph and in the next one.
+#[test]
+fn after_a_link_the_format_goes_on() {
+    let big = "<w:rPr><w:b/><w:sz w:val=\"40\"/></w:rPr>";
+    for (rpr, own) in [("", vec![]), (big, vec!["b", "sz"])] {
+        for tracks in [false, true] {
+            for enter in [false, true] {
+                let mut e = open(&bytes_of(&p(&format!("<w:r>{rpr}<w:t>ab</w:t></w:r>"))));
+                e.doc.track_changes = tracks;
+                let s = at(&e, 0, 2);
+                let s = e.set_link((s, s), "http://a.es", "link").unwrap();
+                let end = TextPos { p: s.1.p, i: e.len(s.1.p) };
+                let s = if enter { e.split((end, end)).unwrap() } else { (end, end) };
+                keys(&mut e, s, "xy").unwrap();
+                let mut looks = vec![];
+                e.tree.root.walk(&mut |r| {
+                    let mut t = String::new();
+                    r.elems().filter(|t| t.is("t")).for_each(|x| t += &x.text());
+                    if r.is("r") && t.contains('x') {
+                        looks.push(r.child("rPr").map(|q| q.elems().map(|x| x.local().to_string()).collect::<Vec<_>>()).unwrap_or_default());
+                    }
+                });
+                assert_eq!(looks, [own.clone()], "{rpr} {tracks} {enter}");
+            }
+        }
+    }
+}
+#[test]
+fn captions_after_a_rejected_one_have_their_number_again() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+    let s = at(&e, 1, 0);
+    e.insert_caption((s, s), "Figura", "two").unwrap();
+    let was = seen(&e, Level::Text);
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 0);
+    e.insert_caption((s, s), "Figura", "one").unwrap();
+    e.resolve_all_changes((s, s), false).unwrap();
+    assert_eq!(seen(&e, Level::Text), was);
 }
 #[test]
 fn notes_dates_and_page_numbers_are_recorded() {
@@ -961,4 +1578,23 @@ fn what_replaces_a_word_in_several_runs_goes_in_its_place() {
         });
         assert_eq!(tracked, plain, "{v:?} {from}..{to}");
     }
+}
+/// A long table with a column inserted by somebody: going to the next change looks once at all of it.
+#[test]
+fn long_table_with_a_column() {
+    let n = 4_000;
+    let mark = "<w:cellIns w:id=\"5\" w:author=\"Ana\"/>";
+    let row = [cell("", &p(&r("a"))), cell(mark, &p(&by("ins", "Ana", &r("x")))), cell("", &p(&r("b")))].concat();
+    let body = format!("{}{}{}", table(3, &vec![row; n]), p(&by("ins", "Ana", &r("end"))), p(&r("c")));
+    let mut e = open(&bytes_of(&body));
+    let t = testdir::CpuTimer::start();
+    assert_eq!(e.list_changes().len(), 2);
+    let s = e.start();
+    let first = e.next_change(s, 1).unwrap();
+    let last = e.next_change(first.1, 1).unwrap();
+    assert_eq!((last.0.p, last), (at(&e, 3 * n, 0).p, e.next_change(s, -1).unwrap()));
+    let k = at(&e, 3 * n / 2 + 1, 0);
+    e.decide((k, k), true).unwrap();
+    assert_eq!(e.list_changes().len(), 1);
+    assert!(t.elapsed().as_secs() < 3, "{:?}", t.elapsed());
 }

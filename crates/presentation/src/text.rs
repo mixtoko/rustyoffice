@@ -1,6 +1,6 @@
 //! Text of shapes: paragraphs with bullets, autofit and alignment.
 use crate::{emu, is_true, Checkpoint, Fit, Slide, GlyphInfo, Batch, ParaInfo, Spacing, TextFrame, Way};
-use render::{Face, Color, Shape, Fonts, Command, Dash};
+use render::{Face, Color, Shape, Fonts, Command, Dash, LetterLook};
 use layout::{letter_space, wave, PageLink, PageText, After};
 use document::Underline;
 use ooxml::xml::Node;
@@ -11,6 +11,60 @@ mod stacked;
 /// Size of the small capitals.
 const SMALL: f32 = 0.8;
 
+/// What of the letters only ODF says, in the extension of its `rPr`.
+#[derive(Clone, Copy)]
+struct Kept {
+    /// How wide they are, 1 as in their font.
+    wide: f32,
+    relief: i8,
+    /// Only the outline of the letters.
+    hollow: bool,
+    /// Lines over them: none, one or two.
+    over: u8,
+    /// The size of raised and lowered letters, as a part of the others.
+    raised: f32,
+    /// How much they were raised when that was said, as a percentage: another height has the usual size.
+    at: i32,
+}
+/// The size of raised and lowered letters when nobody says.
+const USUAL_RAISED: f32 = 0.66;
+impl Default for Kept {
+    fn default() -> Kept {
+        Kept { wide: 1., relief: 0, hollow: false, over: 0, raised: USUAL_RAISED, at: 0 }
+    }
+}
+impl Kept {
+    fn of(rpr: &Node) -> Option<Kept> {
+        let v = rpr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")?.attr("letters")?;
+        let mut o = Kept::default();
+        let part = |v: &str| v.strip_suffix('%').and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| (1.0..=1000.).contains(v)).map(|v| v / 100.);
+        for (k, v) in v.split(';').take(32).filter_map(|p| p.split_once('=')) {
+            match k {
+                "style:text-scale" => o.wide = part(v).unwrap_or(1.),
+                "style:font-relief" => o.relief = if v == "embossed" { 1 } else { -1 },
+                "style:text-overline-style" => o.over = 1,
+                "style:text-overline-type" if v == "double" => o.over = 2,
+                "style:text-position" => {
+                    let mut v = v.split_whitespace();
+                    o.at = match v.next() {
+                        Some("super") => 33,
+                        Some("sub") => -33,
+                        x => x.and_then(|x| x.strip_suffix('%')?.parse::<f32>().ok()).unwrap_or(0.) as i32,
+                    };
+                    o.raised = v.next().and_then(part).unwrap_or(0.58);
+                }
+                _ => {}
+            }
+        }
+        Some(o)
+    }
+    fn dress(&self, shaped: &Arc<Shape>, gap: f32) -> Arc<Shape> {
+        if self.wide == 1. && self.relief == 0 && !self.hollow {
+            return letter_space(shaped, gap);
+        }
+        Arc::new(shaped.dressed(LetterLook { stretch: self.wide, relief: self.relief, outline: self.hollow, ..LetterLook::default() }, gap))
+    }
+}
 /// Look of a run of text.
 #[derive(Clone)]
 struct Char {
@@ -22,6 +76,7 @@ struct Char {
     base: f32,
     underline: Option<Underline>,
     underline_color: Option<Color>,
+    kept: Kept,
     /// 0 none, 1 single, 2 double.
     strike: u8,
     /// 0 as written, 1 capitals, 2 small capitals, and if it is a small one of these.
@@ -41,7 +96,7 @@ struct Char {
 }
 impl Char {
     fn info(&self) -> GlyphInfo {
-        let size = if self.rise != 0. { self.size / 0.66 } else { self.size } / if self.small { SMALL } else { 1. };
+        let size = if self.rise != 0. { self.size / self.kept.raised } else { self.size } / if self.small { SMALL } else { 1. };
         GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background }
     }
 }
@@ -176,6 +231,12 @@ pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
 /// Sizes tried to make a text fit: part of the letter size and what the lines lose.
 pub(crate) const SCALES: [(f32, f32); 13] = [(1., 0.), (1., 0.1), (0.925, 0.1), (0.85, 0.1), (0.85, 0.2), (0.775, 0.2), (0.7, 0.2), (0.625, 0.2), (0.55, 0.2), (0.475, 0.2), (0.4, 0.2), (0.325, 0.2), (0.25, 0.2)];
 
+/// What the margins of a text leave of its box.
+pub(crate) fn inside(bodies: &[&Node], [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    let margin = |k: &str, d: f32| bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 500.);
+    let (l, t) = (margin("lIns", 7.2), margin("tIns", 3.6));
+    [x + l, y + t, (w - l - margin("rIns", 7.2)).max(1.), (h - t - margin("bIns", 3.6)).max(1.)]
+}
 /// The size the file says the text is drawn at because it would not fit, and whether it is to be
 /// found here: it asks for the text to fit but whoever wrote it did not say how small.
 fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
@@ -219,7 +280,12 @@ impl Slide<'_, '_> {
         let cut = if h.color.is_some() { lvl[..own_items].iter().filter(|n| n.child("defRPr").is_some()).count() + r.is_some() as usize } else { usize::MAX };
         let color = defs.iter().take(cut).find_map(fill).or(h.color.map(|c| c.1)).or_else(|| defs.iter().skip(cut.min(defs.len())).find_map(fill));
         let color = if link.is_some() && !r.is_some_and(ooxml::link::own_colour) { self.theme.by_name("hlink").or(color) } else { color };
+        let mut kept = defs.iter().find_map(|d| Kept::of(d)).unwrap_or_default();
+        kept.hollow = defs.iter().find(|d| d.children.iter().any(|c| c.name.ends_with("Fill"))).is_some_and(|d| d.child("noFill").and(d.path(&["ln", "solidFill"])).is_some());
         let rise = attr("baseline").and_then(percent_sign).unwrap_or(0.);
+        if (rise * 100. - kept.at as f32).abs() > 0.5 {
+            kept.raised = USUAL_RAISED;
+        }
         Char {
             family: family.as_str().into(),
             bold,
@@ -229,7 +295,8 @@ impl Slide<'_, '_> {
             color: color.unwrap_or_else(|| self.theme.colors[0]),
             rise: rise * size,
             base: rise,
-            size: if rise != 0. { size * 0.66 } else { size },
+            size: if rise != 0. { size * kept.raised } else { size },
+            kept,
             underline: attr("u").and_then(Underline::from_drawing).or(link.is_some().then_some(Underline::Simple)),
             underline_color: defs.iter().find_map(|d| d.path(&["uFill", "solidFill"]).or_else(|| d.path(&["uLn", "solidFill"]))).and_then(|f| self.theme.color_dml(f)),
             strike: match attr("strike") {
@@ -703,7 +770,7 @@ fn percent_sign(s: &str) -> Option<f32> {
 
 fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piece>) {
     let mut put = |t: &str, short: bool, f: &mut Fonts| {
-        let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
+        let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size * l.kept.wide + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
         let a = measure(f, t);
         let u = t.trim_end_matches(' ');
         let useful = if u.len() < t.len() { measure(f, u) } else { a };
@@ -714,15 +781,15 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
         let short = word.ends_with([' ', '-', '\u{200b}']);
         let mut begin = 0;
         // Longer than a line, or written without spaces: broken by letters.
-        let long = word.len() > 12 && (word.len() > 2000 || f.width(&l.face, word.trim_end()) * l.size > width);
+        let long = word.len() > 12 && (word.len() > 2000 || f.width(&l.face, word.trim_end()) * l.size * l.kept.wide > width);
         // Not measured yet, or what it takes up to here.
         let mut acc: Option<f32> = None;
         for (i, c) in word.char_indices() {
             if i > begin && (oriental(c) || long) {
                 if long {
                     acc = Some(match acc {
-                        None => f.width(&l.face, &word[begin..i]) * l.size,
-                        Some(a) => a + f.width(&l.face, c.encode_utf8(&mut [0; 4])) * l.size,
+                        None => f.width(&l.face, &word[begin..i]) * l.size * l.kept.wide,
+                        Some(a) => a + f.width(&l.face, c.encode_utf8(&mut [0; 4])) * l.size * l.kept.wide,
                     });
                 }
                 // What takes no space (thousands of accents in a row) is broken too.
@@ -872,9 +939,9 @@ impl Paragraph {
             }
             let odd = seen.is_some_and(|p| p.level % 2 == 1);
             let shaped = if odd { f.shape_dir(&e.face, &t, true, true) } else { f.shape_text(&e.face, &t) };
-            let shape = letter_space(&shaped, e.spacing / e.size);
+            let shape = e.kept.dress(&shaped, e.spacing / e.size);
             let visible = if self.bidi {
-                if t.ends_with(' ') { f.width(&e.face, t.trim_end_matches(' ')) * e.size } else { an }
+                if t.ends_with(' ') { f.width(&e.face, t.trim_end_matches(' ')) * e.size * e.kept.wide } else { an }
             } else if i == l.pieces.len() { shape.x_of(t.trim_end_matches(' ').len()) * e.size } else { an };
             if let Some(c) = e.background {
                 o.cmds.push(Command::Rect { x: px, y, w: an, h: al, color: c });
@@ -893,6 +960,9 @@ impl Paragraph {
                     line(through - g, g, e.color, Dash::Solid);
                     line(through + g, g, e.color, Dash::Solid);
                 }
+            }
+            for k in 0..e.kept.over {
+                line(yb - e.size * 0.84 - g * 2. * k as f32, g, e.color, Dash::Solid);
             }
             if let Some(u) = e.underline {
                 let (y, c) = (base + e.size * 0.12, e.underline_color.unwrap_or(e.color));
@@ -961,7 +1031,7 @@ impl Paragraph {
             for &(a, b, level) in &runs {
                 let w = if runs.len() == 1 { pw } else {
                     let shape = f.shape_dir(&e.face, &text[a..b], true, level % 2 == 1);
-                    shape.width * e.size + if e.spacing == 0. { 0. } else { e.spacing * shape.glyphs.len() as f32 }
+                    shape.width * e.size * e.kept.wide + if e.spacing == 0. { 0. } else { e.spacing * shape.glyphs.len() as f32 }
                 };
                 let more = if b == text.len() && text.ends_with(' ') && i + 1 < l.pieces.len() { stretch } else { 0. };
                 v.push(Seen { x: 0., k, w, more, part: (a, b), level });

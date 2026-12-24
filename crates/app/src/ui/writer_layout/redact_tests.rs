@@ -246,3 +246,59 @@ fn inflated_bytes_of_every_part() {
         }
     }
 }
+
+/// What a covered word was dressed with does not measure it: two words of other widths, and of as
+/// many letters, give the same file.
+#[test]
+fn what_dresses_a_covered_word_does_not_measure_it() {
+    let kinds = [
+        ("plain", ""),
+        ("underlined", "<w:u w:val=\"single\"/>"),
+        ("double", "<w:strike/><w:u w:val=\"double\" w:color=\"FF0000\"/>"),
+        ("wave", "<w:dstrike/><w:u w:val=\"wave\"/>"),
+        ("shaded", "<w:u w:val=\"single\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"FFFF00\"/>"),
+        ("raised", "<w:position w:val=\"16\"/><w:u w:val=\"single\"/>"),
+        ("small and raised", "<w:strike/><w:u w:val=\"single\"/><w:vertAlign w:val=\"superscript\"/>"),
+        ("wide", "<w:spacing w:val=\"60\"/><w:w w:val=\"150\"/><w:u w:val=\"thick\"/>"),
+        ("boxed", "<w:bdr w:val=\"single\" w:sz=\"8\" w:space=\"1\" w:color=\"FF0000\"/>"),
+        ("capitals", "<w:smallCaps/><w:outline/><w:shadow/><w:u w:val=\"single\"/>"),
+    ];
+    let mut bad = vec![];
+    for ((kind, look), align) in kinds.iter().flat_map(|k| [(k, "left"), (k, "both"), (k, "right")]) {
+        let files = ["MMMMMMMMMMMM", "iiiiiiiiiiii"].map(|name| {
+            let mut q = document::blank::template();
+            let r = |look: &str, t: &str| format!("<w:r><w:rPr>{look}</w:rPr><w:t xml:space=\"preserve\">{t}</w:t></w:r>");
+            let more = "de la otra parte y de los testigos que firman con ella ".repeat(3);
+            let body = format!("<w:p><w:pPr><w:jc w:val=\"{align}\"/></w:pPr>{}{}{}</w:p><w:p>{}</w:p>", r("", "Firma ante el notario "), r(look, name), r("", &format!(" en nombre {more}")), r(look, name));
+            q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}</w:body></w:document>").into_bytes());
+            let mut b = bench("");
+            let i = b.app.current;
+            let App { tabs, fonts, .. } = &mut b.app;
+            let Some(View::Word(v)) = tabs.get_mut(i).map(|p| &mut p.view) else { panic!("a document") };
+            v.set_editor(document::edit::Editor::new(q.write().unwrap()).unwrap(), fonts);
+            b.app.tabs[i].title = "x.docx".into();
+            b.paint();
+            b.app.writer_layout_cmd(Am::Redact(RedactOp::All));
+            set(&mut b, 0, name);
+            accept(&mut b);
+            let (mut t, _) = b.app.redacted_job().unwrap();
+            let dir = testdir::TempDir::new("redact-dressed");
+            t.op.created = Some(1);
+            t.target = crate::ui::paper::Target::File(dir.path().join("x.pdf"));
+            crate::ui::paper::compose(t, "x", &std::sync::atomic::AtomicBool::new(false)).unwrap();
+            let mut f = std::fs::read(dir.path().join("x.pdf")).unwrap();
+            // The six letters before the name of a font only count the fonts written so far.
+            for i in 6..f.len() {
+                if f[i] == b'+' && f[i - 6..i].iter().all(|c| c.is_ascii_uppercase()) {
+                    f[i - 6..i].fill(b'A');
+                }
+            }
+            f
+        });
+        assert!(said(&files[0]).contains("notario"), "{kind}");
+        if files[0] != files[1] {
+            bad.push((kind, align));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}

@@ -238,7 +238,9 @@ struct Reader<'a> {
     /// How many deletions with tables or lists the one being read is in.
     deep: u8,
     /// Open index marks that span text: identifier, where the text starts and the keys.
-    index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
+    index_marks: Vec<(&'a E, Place, Option<String>, Option<String>)>,
+    /// The same for the other indexes.
+    toc_marks: Vec<(&'a E, Place)>,
     /// Data styles already read, as Excel's codes. Headers have their own under the same names.
     codes: HashMap<(bool, String), Option<String>>,
     pointed: super::references::Pointed,
@@ -357,6 +359,7 @@ impl<'a> Reader<'a> {
             times: HashMap::new(),
             deep: 0,
             index_marks: vec![],
+            toc_marks: vec![],
             codes: HashMap::new(),
             pointed: super::references::Pointed::read(content),
             source: None,
@@ -458,6 +461,7 @@ impl<'a> Reader<'a> {
             self.sections.pop();
         }
         self.doc.sections = std::mem::take(&mut self.sections);
+        super::index_source::unmarked(&mut self.doc.sections);
         super::typography::settle_hyphenation(&mut self.doc);
         if !super::named_sections::any_visible(self.doc.sections.iter().flat_map(|s| &s.blocks)) {
             self.doc.sections.last_mut().unwrap().blocks.push(Block::P(Paragraph::default()));
@@ -1048,7 +1052,8 @@ impl<'a> Reader<'a> {
         };
         // Of the header and the footer of this page and of the next one, from where to where they go.
         let mut bands = [[None; 2]; 2];
-        let mut same = next.is_none();
+        let mut same = true;
+        let mut padded = 0;
         for (i, kind, k) in [(0, "style:header-style", "fo:margin-top"), (2, "style:footer-style", "fo:margin-bottom")] {
             let band = |e: (f32, f32, Option<f32>), pl: Option<&E>| e.2.map(|_| (e.0, e.1 - area(pl, kind).1));
             let set = if i == 0 { &p.header } else { &p.footer };
@@ -1077,9 +1082,12 @@ impl<'a> Reader<'a> {
             };
             same &= even_gap <= 1.;
             let set = if i == 0 { &mut p.header } else { &mut p.footer };
-            for (b, [outer, inner]) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])] {
+            for (k, (b, [outer, inner])) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])].into_iter().enumerate() {
                 for (h, at_start) in [(outer, i == 0), (inner, i == 2)] {
                     if h > 1. {
+                        if k < 2 {
+                            padded |= super::page_layout::pad(i == 2, k == 0, at_start);
+                        }
                         let pp = PropP { line_spacing: Some(LineRule::Exact(h.min(1500.))), before: Some(0.), after: Some(0.), ..Default::default() };
                         let b = b.get_or_insert_default();
                         b.insert(if at_start { 0 } else { b.len() }, Block::P(Paragraph { pp, ..Default::default() }));
@@ -1090,7 +1098,12 @@ impl<'a> Reader<'a> {
             p.margin[i] = margin;
             *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
         }
-        p.layout = pl.filter(|_| same).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone());
+        if let (Some(_), Some(a), Some(b), true) = (next, pl, next_layout, same) {
+            if let Some((f, l)) = super::page_layout::First::read(style_name(m), a, b, padded) {
+                (p.first, p.layout) = (Some(std::sync::Arc::new(f)), Some(l));
+            }
+        }
+        p.layout = p.layout.or_else(|| pl.filter(|_| same && next.is_none()).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone()));
         self.page_fills(&mut p, [(Some(m), pl), (next, next_layout)], bands);
         p
     }
@@ -1176,7 +1189,7 @@ impl<'a> Reader<'a> {
                     self.columns = cols;
                     self.cut_columns();
                 }
-                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let named = super::named_sections::from_odt(c, props, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
                 self.set(named.into_iter().map(|s| Block::Open(Box::new(s))).collect());
                 for x in c.elems() {
@@ -1204,8 +1217,22 @@ impl<'a> Reader<'a> {
                 if let Some(p) = first.and_then(|x| if x.is("text:index-title") { x.elems().next() } else { Some(x) }) {
                     self.new_page(p);
                 }
-                let b = self.block(c);
+                let (props, cols) = self.section_columns(c);
+                let outside = self.columns;
+                self.columns = cols.or(outside);
+                let mut b = self.block(c);
+                if cols.is_some() {
+                    if let [Block::Index(x)] = &mut b[..] {
+                        self.set(super::index_source::take_title(x));
+                    }
+                    self.cut_columns();
+                }
                 self.set(b);
+                if cols.is_some() {
+                    self.one_by_one = props.is_some_and(|p| p.attr("text:dont-balance-text-columns") == Some("true"));
+                    self.columns = outside;
+                    self.cut_columns();
+                }
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
                 self.doc.warn("Los índices se ven como texto: no se actualizan.");
@@ -1272,10 +1299,11 @@ impl<'a> Reader<'a> {
             }
             "table:table" => vec![Block::T(self.table(c))],
             "text:section" => {
-                if self.section_columns(c).1.is_some() {
+                let (props, cols) = self.section_columns(c);
+                if cols.is_some() {
                     self.doc.warn("Una sección con columnas se queda en una sola columna.");
                 }
-                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let named = super::named_sections::from_odt(c, props, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
                 let inside = self.blocks(c);
                 named.map(|s| Block::Open(Box::new(s))).into_iter().chain(inside).chain(name.map(Block::Close)).collect()
@@ -1289,6 +1317,10 @@ impl<'a> Reader<'a> {
                     } else {
                         x.blocks.extend(self.block(y));
                     }
+                }
+                x.source = super::index_source::Source::read(c, &x);
+                if matches!(x.kind, IndexKind::Other(_)) {
+                    self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 }
                 vec![Block::Index(x)]
             }
@@ -1475,7 +1507,9 @@ impl<'a> Reader<'a> {
         // A change may go over several paragraphs.
         ins.extend(self.formatted.as_ref().map(|f| Ins::FormatStart(f.1.clone())));
         let around = self.here.replace((e.attr("text:style-name"), list.clone()));
+        let open: Vec<(usize, Mark)> = self.insertion().zip(self.open.last()).map(|(m, o)| (o.1, *m)).into_iter().collect();
         self.inline(e, &ctx, &mut ins, &mut spacing);
+        ins = super::changes::flat(ins, &open);
         self.here = around;
         ins.extend(self.formatted.as_ref().map(|_| Ins::FormatEnd));
         let mut before = std::mem::replace(&mut self.before, was);
@@ -1521,7 +1555,7 @@ impl<'a> Reader<'a> {
     /// The insertion that is open, if there is one.
     fn insertion(&self) -> Option<Box<Mark>> {
         let (author, date) = who(self.changes.get(&self.open.last()?.0)?.child("text:insertion")?);
-        Some(Box::new(Mark { kind: ChangeKind::Insertion, author, date }))
+        Some(Box::new(Mark { kind: ChangeKind::Insertion, author, date, inserted: None }))
     }
 
     /// The level and the indents of a paragraph.
@@ -1704,10 +1738,11 @@ impl<'a> Reader<'a> {
             "text:note" => {
                 let final_ = x.attr("text:note-class") == Some("endnote");
                 let body = x.child("text:note-body").map(|b| self.blocks(b)).unwrap_or_default();
-                let mark = self.pointed.note_mark(x);
-                o.extend(mark.clone().map(Ins::BookmarkStart));
-                o.push(Ins::Note { final_, body, pc: ctx.pc.clone() });
-                o.extend(mark.map(Ins::BookmarkEnd));
+                let bookmark = self.pointed.note_mark(x);
+                let mark = x.child("text:note-citation").and_then(|c| c.attr("text:label")).filter(|l| !l.is_empty()).map(Into::into);
+                o.extend(bookmark.clone().map(Ins::BookmarkStart));
+                o.push(Ins::Note { final_, body, pc: ctx.pc.clone(), mark });
+                o.extend(bookmark.map(Ins::BookmarkEnd));
                 *spacing = false;
             }
             "draw:frame" => {
@@ -1780,10 +1815,11 @@ impl<'a> Reader<'a> {
                     }
                     return;
                 }
-                let (kind, d) = if let Some(d) = r.child("text:insertion") {
-                    (ChangeKind::Insertion, d)
-                } else if let Some(d) = r.child("text:deletion") {
+                // LibreOffice puts both in what was inserted and deleted later.
+                let (kind, d) = if let Some(d) = r.child("text:deletion") {
                     (ChangeKind::Deleted, d)
+                } else if let Some(d) = r.child("text:insertion") {
+                    (ChangeKind::Insertion, d)
                 } else {
                     return;
                 };
@@ -1801,8 +1837,9 @@ impl<'a> Reader<'a> {
                     if *times > 16 {
                         return;
                     }
-                    let end = Mark { kind, author: author.clone(), date: date.clone() };
-                    o.push(Ins::ChangeStart { id, kind, author, date });
+                    let was = r.child("text:insertion").map(who).or_else(|| self.insertion().map(|m| (m.author, m.date)));
+                    let end = Mark { kind, author, date, inserted: was.map(Box::new) };
+                    o.push(end.start(id));
                     if d.elems().all(|p| p.is("text:p") || p.is("text:h") || p.is("office:change-info")) {
                         let mut first = true;
                         for p in d.elems().filter(|p| !p.is("office:change-info")) {
@@ -1824,7 +1861,7 @@ impl<'a> Reader<'a> {
                     o.push(Ins::ChangeEnd(id));
                 } else if kind == ChangeKind::Insertion && self.open.len() < 256 {
                     self.open.push((x.attr("text:change-id").unwrap_or("").to_string(), id));
-                    o.push(Ins::ChangeStart { id, kind, author, date });
+                    o.push(Ins::ChangeStart { id, kind, author, date, inserted: None });
                 }
             }
             "text:change-end" => {
@@ -1931,27 +1968,36 @@ impl<'a> Reader<'a> {
                 }
             }
             "text:alphabetical-index-mark" => {
-                if let Some(f) = index_entry(x.attr("text:key1"), x.attr("text:key2"), x.attr("text:string-value").unwrap_or("")) {
+                if let Some(f) = index_entry(x.attr("text:key1"), x.attr("text:key2"), x.attr("text:string-value").unwrap_or(""), x) {
                     o.push(Ins::Field { field: f, text: String::new(), pc: ctx.pc.clone() });
                 }
             }
             "text:alphabetical-index-mark-start" if self.index_marks.len() < 100 => {
                 let key = |k: &str| x.attr(k).map(String::from);
-                self.index_marks.push((x.attr("text:id").unwrap_or("").to_string(), plain(o).len(), key("text:key1"), key("text:key2")));
+                self.index_marks.push((x, place(o), key("text:key1"), key("text:key2")));
             }
             "text:alphabetical-index-mark-end" => {
                 let id = x.attr("text:id").unwrap_or("");
-                if let Some(k) = self.index_marks.iter().rposition(|m| m.0 == id) {
-                    let (_, from, k1, k2) = self.index_marks.remove(k);
+                if let Some(k) = self.index_marks.iter().rposition(|m| m.0.attr("text:id").unwrap_or("") == id) {
+                    let (start, from, k1, k2) = self.index_marks.remove(k);
                     // Text joins the run before it, so the mark keeps how much text there was.
-                    let t = plain(o).get(from..).unwrap_or_default().to_string();
-                    if let Some(f) = index_entry(k1.as_deref(), k2.as_deref(), &t) {
+                    let t = text_since(o, from);
+                    if let Some(f) = index_entry(k1.as_deref(), k2.as_deref(), &t, start) {
                         o.push(Ins::Field { field: f, text: String::new(), pc: ctx.pc.clone() });
                     }
                 }
             }
-            "text:hidden-text" | "text:hidden-paragraph" | "text:toc-mark-end" | "text:user-index-mark-end" => {}
-            "text:toc-mark" | "text:user-index-mark" => {}
+            "text:hidden-text" | "text:hidden-paragraph" => {}
+            "text:toc-mark" | "text:user-index-mark" => o.extend(toc_entry(x, x.attr("text:string-value").unwrap_or("")).map(|field| Ins::Field { field, text: String::new(), pc: ctx.pc.clone() })),
+            "text:toc-mark-start" | "text:user-index-mark-start" if self.toc_marks.len() < 100 => self.toc_marks.push((x, place(o))),
+            "text:toc-mark-end" | "text:user-index-mark-end" => {
+                let is = |m: &(&E, Place)| m.0.n.strip_suffix("-start") == x.n.strip_suffix("-end") && m.0.attr("text:id") == x.attr("text:id");
+                if let Some(k) = self.toc_marks.iter().rposition(is) {
+                    let (start, from) = self.toc_marks.remove(k);
+                    let t = text_since(o, from);
+                    o.extend(toc_entry(start, &t).map(|field| Ins::Field { field, text: String::new(), pc: ctx.pc.clone() }));
+                }
+            }
             "draw:object" | "draw:object-ole" => {}
             "text:sequence-decls" | "text:variable-decls" | "text:user-field-decls" | "office:forms" | "text:tracked-changes" => {}
             _ => self.inline(x, ctx, o, spacing),
@@ -2571,6 +2617,7 @@ impl<'a> Reader<'a> {
         let whole = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties"));
         if row.mark.is_none() && whole.is_some_and(|p| p.attr("loext:text-changes-only") == Some("false")) {
             row.mark = super::deletions::of_row(&row);
+            super::changes::untold(&mut row);
         }
         // The color of the row is seen through the cells without one.
         if let Some(color) = whole.and_then(|p| p.attr("fo:background-color")).and_then(hex) {
@@ -2654,20 +2701,36 @@ fn text(o: &mut Vec<Ins>, s: String, ctx: &Ctx) {
     o.push(Ins::Text { t: s, style: ctx.style.clone(), pc: ctx.pc.clone() });
 }
 /// The text of some pieces, to cut the one that a range index mark spans.
-fn plain(o: &[Ins]) -> String {
-    o.iter().filter_map(|i| if let Ins::Text { t, .. } = i { Some(t.as_str()) } else { None }).collect()
+/// Where a paragraph goes by now: a piece, and how much of its text there is.
+type Place = (usize, usize);
+fn place(o: &[Ins]) -> Place {
+    match o.last() {
+        Some(Ins::Text { t, .. }) => (o.len() - 1, t.len()),
+        _ => (o.len(), 0),
+    }
+}
+/// The text there is after a place.
+fn text_since(o: &[Ins], (piece, from): Place) -> String {
+    let each = o.iter().enumerate().skip(piece).filter_map(|(k, i)| if let Ins::Text { t, .. } = i { t.as_str().get(if k == piece { from } else { 0 }..) } else { None });
+    each.collect()
 }
 fn page_zero(root: &E) -> bool {
     root.attr("office:version").and_then(|v| v.parse::<f32>().ok()).is_some_and(|v| v >= 1.3)
 }
+fn toc_entry(mark: &E, text: &str) -> Option<Field> {
+    let text = ooxml::word_fields::clean(text);
+    let level = mark.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
+    let index = mark.n.starts_with("text:user").then(|| Some(ooxml::word_fields::clean(mark.attr("text:index-name").unwrap_or(""))).filter(|n| !n.is_empty()).unwrap_or_else(|| "User-Defined".into()));
+    (!text.is_empty()).then_some(Field::TocEntry { text, level, index })
+}
 /// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
-fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str) -> Option<Field> {
+fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str, mark: &E) -> Option<Field> {
     let clean = ooxml::word_fields::clean;
     let (main, sub) = match key1.map(clean).filter(|k| !k.is_empty()) {
         Some(k) => (k, [key2.map(clean).unwrap_or_default(), clean(value)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")),
         None => (clean(value), String::new()),
     };
-    (!main.is_empty()).then_some(Field::IndexEntry { main, sub })
+    (!main.is_empty()).then_some(Field::IndexEntry { main, sub, strong: mark.attr("text:main-entry") == Some("true") })
 }
 
 fn field(o: &mut Vec<Ins>, c: Field, x: &E, ctx: &Ctx) {

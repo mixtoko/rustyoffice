@@ -10,6 +10,7 @@ const YELLOW: u32 = 0xF0B323;
 const GREEN: u32 = 0x3DA34B;
 const GRAY: u32 = 0x8C8C8C;
 const BLACK: u32 = 0x262626;
+const STAR: u32 = 0xE8A317;
 
 fn circle(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, color: u32) {
     let points = (0..20).map(|i| {
@@ -136,6 +137,31 @@ pub fn icon(o: &mut Vec<Command>, k: u8, i: u8, b: Rect, px: f32) {
                 o.push(Command::Rect { x: cx - r + k as f32 * w, y: cy + r - h, w: w - px, h, color });
             }
         }
+        "3Stars" => {
+            // Empty, half full and full.
+            let star = |r: f32| (0..10).map(move |k| {
+                let (a, d) = ((k as f32 * 36. - 90.).to_radians(), if k % 2 == 0 { r } else { r * 0.42 });
+                (cx + d * a.cos(), cy + r * 0.05 + d * a.sin())
+            });
+            o.push(Command::Polygon { points: star(r).collect(), color: if i == 0 { GRAY } else { STAR } });
+            if i < 2 {
+                let inside = r - 1.8 * px.max(r * 0.12);
+                let points = star(inside).enumerate().filter(|p| i == 0 || p.0 <= 5).map(|p| p.1);
+                o.push(Command::Polygon { points: points.collect(), color: 0xFFFFFF });
+            }
+        }
+        "3Triangles" => match i {
+            0 => o.push(Command::Polygon { points: vec![(cx - r * 0.9, cy - r * 0.5), (cx + r * 0.9, cy - r * 0.5), (cx, cy + r * 0.5)], color: RED }),
+            1 => o.push(Command::Rect { x: cx - r * 0.9, y: cy - r * 0.2, w: r * 1.8, h: r * 0.4, color: YELLOW }),
+            _ => o.push(Command::Polygon { points: vec![(cx - r * 0.9, cy + r * 0.5), (cx + r * 0.9, cy + r * 0.5), (cx, cy - r * 0.5)], color: GREEN }),
+        },
+        "5Boxes" => {
+            // Bottom left, bottom right, top right and top left.
+            for (k, (x, y)) in [(0., 1.), (1., 1.), (1., 0.), (0., 0.)].into_iter().enumerate() {
+                let color = if (k as u8) < i { 0x2F6EBA } else { 0xC9D6E8 };
+                o.push(Command::Rect { x: cx - r + x * r, y: cy - r + y * r, w: r - px, h: r - px, color });
+            }
+        }
         "5Quarters" => {
             circle(o, cx, cy, r * 0.9, BLACK);
             circle(o, cx, cy, r * 0.9 - px.max(1.), 0xFFFFFF);
@@ -241,4 +267,23 @@ pub fn sparkline(o: &mut Vec<Command>, l: &Workbook, current: usize, m: &Sparkli
         }
     }
     o.push(Command::EndClip);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Every icon of every set is painted, and not as the others of its set.
+    #[test]
+    fn all_the_icons_are_painted() {
+        for (k, (name, n)) in spreadsheet::rules::ICONS.iter().enumerate() {
+            let mut before = vec![];
+            for i in 0..*n {
+                let mut o = vec![];
+                icon(&mut o, k as u8, i, [0., 0., 60., 20.], 1.);
+                let o = format!("{o:?}");
+                assert!(o != "[]" && !before.contains(&o), "{name} {i}");
+                before.push(o);
+            }
+        }
+    }
 }

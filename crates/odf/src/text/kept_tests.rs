@@ -375,8 +375,8 @@ fn a_page_gets_the_header_and_the_columns_that_are_put() {
 }
 #[test]
 fn a_page_layout_that_is_too_long_is_not_copied() {
-    let long = "9".repeat(3 << 20);
-    let e = super::dom::read(format!(r#"<style:page-layout xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><style:page-layout-properties fo:margin="{long}"/></style:page-layout>"#).as_bytes()).unwrap();
+    let long: String = (0..3000).map(|i| format!(" fo:a{i}=\"{}\"", "9".repeat(1000))).collect();
+    let e = super::dom::read(format!(r#"<style:page-layout xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><style:page-layout-properties{long}/></style:page-layout>"#).as_bytes()).unwrap();
     assert!(page_layout::Layout::read(&e).is_none());
     let many = "<style:page-layout-properties/>".repeat(9999);
     let e = super::dom::read(format!(r#"<style:page-layout xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">{many}</style:page-layout>"#).as_bytes()).unwrap();

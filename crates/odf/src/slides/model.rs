@@ -235,6 +235,8 @@ pub struct Line {
 }
 /// LibreOffice counts a thinner line as this one to size its arrowheads.
 pub const MIN_HEADED: Emu = 25_200;
+/// How many times as wide as the line each size of arrowhead is.
+pub const TIMES: [Emu; 3] = [2, 3, 5];
 /// Ends of a line, in PPTX and in ODF.
 pub const CAPS: [(&str, &str); 3] = [("flat", "butt"), ("rnd", "round"), ("sq", "square")];
 /// Corners of a line, with the same name in both.
@@ -558,6 +560,8 @@ pub struct Char {
     /// The fonts of Asian and of complex scripts, if they are not the main one.
     pub asian: Option<String>,
     pub complex: Option<String>,
+    /// What only ODF says of them (`letters::from_odf`).
+    pub more: Option<Box<str>>,
 }
 impl Char {
     /// Fills in what is missing from `o`.
@@ -565,7 +569,7 @@ impl Char {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex);
+        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more);
     }
     /// Only what each of these letters says too: the others would inherit the rest.
     pub fn shared(mut self, runs: &[Run]) -> Char {
@@ -574,7 +578,7 @@ impl Char {
             macro_rules! c {
                 ($($k:ident),*) => {$( if c.$k.is_none() { self.$k = None; } )*};
             }
-            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex);
+            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more);
         }
         self
     }

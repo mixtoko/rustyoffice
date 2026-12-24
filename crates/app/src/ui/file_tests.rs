@@ -450,6 +450,40 @@ fn saving_mends_a_workbook_with_an_attribute_twice() {
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
 }
 
+/// An ODS that versions 0.5.0 to 0.7.0 wrote broken is read whole, and saving it mends it. One
+/// that is missing something says so, and is not written over.
+#[test]
+fn a_broken_ods_is_mended_or_left_alone() {
+    let d = testdir::TempDir::new("mend-ods");
+    let p = d.join("a.ods");
+    std::fs::write(&p, include_bytes!("../../../odf/tests/fixtures/groups.ods")).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert_eq!(b.app.tabs[0].warnings, [odf::sheets::MENDED]);
+    b.app.make(Action::Save);
+    b.wait();
+    assert!(b.app.prompt.is_none(), "{:?}", b.app.tabs[0].note);
+    let saved = std::fs::read(&p).unwrap();
+    testdir::package::check("mended", &saved);
+    assert!(odf::sheets::to_xlsx(&saved).unwrap().warnings.is_empty());
+
+    let p = d.join("b.ods");
+    let mut q = ooxml::Package::from_bytes(saved).unwrap();
+    let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    q.set("content.xml", x.replacen("</table:table-row>", "</table:table-row></table:table-row-group>", 1).into_bytes());
+    let cut = q.write().unwrap();
+    std::fs::write(&p, &cut).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert_eq!(b.app.tabs[0].warnings, [odf::sheets::CUT]);
+    assert!(!b.app.can_edit());
+    b.app.make(Action::Save);
+    b.wait();
+    assert_eq!(std::fs::read(&p).unwrap(), cut);
+}
+
 /// What was said of a format is not known of another one that loses the same.
 #[test]
 fn what_is_lost_is_said_again_in_another_format() {
@@ -478,4 +512,36 @@ fn what_is_lost_is_said_again_in_another_format() {
     let note = b.app.tabs[0].note.clone().unwrap();
     assert!(b.app.tabs[0].path == d.join("a.odt") && note.contains("puede faltar") && note.contains("campos"), "{note}");
     assert!(b.app.tabs[0].told.lost.is_empty());
+}
+
+/// 0.3.0 to 0.7.0 wrote the animations of a slide before its transition. Opening one says so, and saving it,
+/// although nothing has changed, mends it.
+#[test]
+fn saving_mends_a_presentation_with_the_animations_out_of_order() {
+    use ::presentation::{animation::Effect, edit::{mend::DAMAGED, Editor}, transition::{Direction, Kind, Transition}};
+    let d = testdir::TempDir::new("mend-slides");
+    let (p, slide) = (d.join("a.pptx"), "ppt/slides/slide1.xml");
+    let mut e = Editor::blank();
+    e.set_transition(0, Transition { kind: Kind::Push, dir: Direction::Left, ms: 700 }).unwrap();
+    let id = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    e.set_effect(0, &[id], Some((Effect::Appear, false))).unwrap();
+    let good = e.bytes().unwrap();
+    let mut q = ooxml::Package::from_bytes(good.clone()).unwrap();
+    let text = |q: &mut ooxml::Package| String::from_utf8(q.part(slide).unwrap()).unwrap();
+    let x = text(&mut q);
+    let (a, b, end) = (x.find("<mc:AlternateContent").unwrap(), x.find("<p:timing>").unwrap(), x.find("</p:timing>").unwrap() + "</p:timing>".len());
+    q.set(slide, [&x[..a], &x[b..end], &x[a..b], &x[end..]].concat().into_bytes());
+    std::fs::write(&p, q.write().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert_eq!(b.app.tabs[0].warnings, [DAMAGED]);
+    b.app.make(Action::Save);
+    b.wait();
+    assert!(b.app.tabs[0].warnings.is_empty() && b.app.prompt.is_none(), "{:?}", b.app.tabs[0].note);
+    let saved = std::fs::read(&p).unwrap();
+    testdir::package::check("mended", &saved);
+    assert_eq!(text(&mut ooxml::Package::from_bytes(saved).unwrap()), x);
+    b.app.make(Action::Save);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
 }

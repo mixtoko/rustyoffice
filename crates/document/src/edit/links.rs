@@ -45,9 +45,46 @@ fn is_link_style(v: &str) -> bool {
     v.contains("hyperlink") || v.contains("hipervnculo") || v.contains("hipervínculo") || v.contains("internetlink")
 }
 
+/// The letters of what was a link do not look like one.
+pub(super) fn unlinked(z: &mut Elem) {
+    z.walk_mut(&mut |r| {
+        if !r.is("r") {
+            return;
+        }
+        if let Some(pr) = r.child_mut("rPr") {
+            without_look(pr);
+        }
+    });
+}
+fn without_look(pr: &mut Elem) {
+    if pr.child("rStyle").and_then(|s| s.attr("val")).is_some_and(|v| is_link_style(&v)) {
+        pr.remove("rStyle");
+    }
+    if pr.child("color").and_then(|s| s.attr("val")).is_some_and(|v| matches!(v.to_uppercase().as_str(), "0563C1" | "0000FF" | "000080" | "467886")) {
+        pr.remove("color");
+        pr.remove("u");
+    }
+}
+/// The format of what is typed at a position: after a link, that of its letters without the look of a link.
+pub(super) fn format_typed(p: &Elem, f: &[Font], i: u32) -> Option<Elem> {
+    let mut r = format_at(p, f, i)?;
+    if leaves_link(p, f, i) {
+        without_look(&mut r);
+    }
+    Some(r).filter(|r| !r.children.is_empty())
+}
+/// From where to where a link goes in the text of its paragraph.
+fn link_span(p: &Elem, f: &[Font], id: u32) -> Option<(u32, u32)> {
+    let mut its = HashSet::new();
+    p.find(id)?.walk(&mut |x| {
+        its.insert(x.id);
+    });
+    runs(f).filter(|(_, x)| x.id != 0 && x.len > 0 && its.contains(&x.id)).map(|(a, x)| (a, a + x.len)).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+}
+
 impl Editor {
     /// Splits the paragraph at a position all the way to the top. Returns the index where the second part starts.
-    fn split_to_top(&mut self, p: &mut Elem, f: &[Font], i: u32) -> usize {
+    pub(super) fn split_to_top(&mut self, p: &mut Elem, f: &[Font], i: u32) -> usize {
         let Some((c, m)) = point(p, f, i) else {
             return if i == 0 { after_ppr(p) } else { p.children.len() };
         };
@@ -129,6 +166,15 @@ impl Editor {
                     let c = x.path(y.id)?;
                     (1..c.len()).find_map(|n| x.at_path(&c[..n]).filter(|z| z.is("hyperlink")).map(|z| z.id))
                 });
+                if let Some(id) = inside.filter(|id| e.is_kept_link(&x, *id)) {
+                    // Another link with the same text, and this one struck out.
+                    let s = link_span(&x, &f, id).ok_or("no se encuentra el enlace")?;
+                    let gone: u32 = runs(&f).filter(|(i, y)| y.deleted && *i >= s.0 && *i < a.i).map(|(i, y)| y.len.min(a.i - i)).sum();
+                    let at = e.redo_stretch(&mut x, s, Some(h))?;
+                    e.set_paragraph(pp, k, x);
+                    let c = TextPos { i: at + a.i - s.0 - gone, ..a };
+                    return Ok((c, c));
+                }
                 if let Some(id) = inside {
                     let old = x.find_mut(id).ok_or("no se encuentra el enlace")?;
                     old.remove_attr("anchor");
@@ -140,15 +186,31 @@ impl Editor {
                     e.set_paragraph(pp, k, x);
                     return Ok(sel);
                 }
+                // Inside what is struck out, after it.
+                let a = e.outside_deletion(a);
+                b = a;
                 let t: String = if text.trim().is_empty() { d.trim_start_matches("mailto:").to_string() } else { text.chars().filter(|c| !c.is_control()).take(1000).collect() };
-                let mut f2 = f.clone();
                 let r = e.run(&t, format_at(&x, &f, a.i).as_ref());
                 h.children.push(Child::E(r));
                 e.paint_link(&mut h);
-                put_at(&mut e.tree, &mut x, &mut f2, a.i, vec![h]);
+                if e.doc.track_changes {
+                    e.wrap_inserted(&mut h);
+                    open_at(&mut x, &f, a.i);
+                    b.i = e.put_outside(&mut x, &f, a.i, h, false) + t.len() as u32;
+                    e.set_paragraph(pp, k, x);
+                    return Ok((b, b));
+                }
+                // Not in what somebody has inserted, where there can be no links.
+                open_at(&mut x, &f, a.i);
+                b.i = e.put_outside(&mut x, &f, a.i, h, false) + t.len() as u32;
                 e.set_paragraph(pp, k, x);
-                b.i += t.len() as u32;
                 return Ok((b, b));
+            }
+            if e.doc.track_changes {
+                let gone: u32 = runs(&f).filter(|(i, y)| y.deleted && *i < b.i && i + y.len > a.i).map(|(i, y)| (i + y.len).min(b.i) - i.max(a.i)).sum();
+                let at = e.redo_stretch(&mut x, (a.i, b.i), Some(h))?;
+                e.set_paragraph(pp, k, x);
+                return Ok((TextPos { i: at, ..a }, TextPos { i: at + b.i - a.i - gone, ..a }));
             }
             let kb = e.split_to_top(&mut x, &f, b.i);
             let n0 = x.children.len();
@@ -243,7 +305,7 @@ impl Editor {
         r.children.insert(0, Child::E(pr));
     }
     /// Link colour and underline on the runs.
-    fn paint_link(&mut self, h: &mut Elem) {
+    pub(super) fn paint_link(&mut self, h: &mut Elem) {
         let mut v = vec![];
         h.walk(&mut |r| {
             if r.is("r") {
@@ -258,12 +320,17 @@ impl Editor {
             }
         }
     }
+    /// With the changes tracked, a link with something that this author has not just inserted.
+    fn is_kept_link(&self, p: &Elem, id: u32) -> bool {
+        self.doc.track_changes && p.find(id).is_some_and(|z| !self.not_own(z).is_empty()) && changes::rev_of(p, id).is_none_or(|r| !r.is("ins") || !self.is_own(r))
+    }
     /// Removes the links from the selection or from the cursor, keeping their text.
     pub fn remove_link(&mut self, sel: Selection) -> R<Selection> {
         let (a, b) = self.reach(sel);
         let ps = self.spans((a, b));
         let mut any = false;
         let r = self.step(sel, false, |e| {
+            let mut to = [sel.0, sel.1];
             for p in ps {
                 let f = e.fonts(p);
                 let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { len(&f) });
@@ -285,29 +352,31 @@ impl Editor {
                     continue;
                 }
                 any = true;
+                let (kept, ids): (Vec<u32>, Vec<u32>) = ids.into_iter().partition(|id| e.is_kept_link(&x, *id));
                 for id in ids {
                     let Some(c) = x.path(id) else { continue };
                     let Some((n, rest)) = c.split_last() else { continue };
                     let Some(parent) = x.at_path_mut(rest) else { continue };
                     let Some(Child::E(mut z)) = parent.children.get(*n).cloned() else { continue };
-                    z.walk_mut(&mut |r| {
-                        if !r.is("r") {
-                            return;
-                        }
-                        let Some(pr) = r.child_mut("rPr") else { return };
-                        if pr.child("rStyle").and_then(|s| s.attr("val")).is_some_and(|v| is_link_style(&v)) {
-                            pr.remove("rStyle");
-                        }
-                        if pr.child("color").and_then(|s| s.attr("val")).is_some_and(|v| matches!(v.to_uppercase().as_str(), "0563C1" | "0000FF" | "000080" | "467886")) {
-                            pr.remove("color");
-                            pr.remove("u");
-                        }
-                    });
+                    unlinked(&mut z);
                     parent.children.splice(*n..*n + 1, z.children.into_iter().filter(|h| !matches!(h, Child::E(y) if y.is("rPr"))));
                 }
                 e.set_paragraph(pp, k, x);
+                // The same text without a link, and that of the link struck out.
+                for id in kept {
+                    e.reread()?;
+                    let f = e.fonts(p);
+                    let (pp, k, mut x) = e.place(p)?;
+                    let Some((d, h)) = link_span(&x, &f, id) else { continue };
+                    let at = e.redo_stretch(&mut x, (d, h), None)?;
+                    e.set_paragraph(pp, k, x);
+                    let gone = |i: u32| runs(&f).filter(|(a, y)| y.deleted && *a >= d && *a < i).map(|(a, y)| y.len.min(i - a)).sum::<u32>();
+                    for t in to.iter_mut().filter(|t| t.p == p && t.i > d) {
+                        t.i = if t.i <= h { at + t.i - d - gone(t.i) } else { at + t.i - d - gone(h) };
+                    }
+                }
             }
-            Ok(sel)
+            Ok((to[0], to[1]))
         })?;
         if !any {
             return Err("ahí no hay ningún enlace".into());
@@ -480,7 +549,7 @@ impl Editor {
         // Inside the result of another field it would be lost with it: after that field.
         let worked_out = |c: &&Field| !super::contents::first_word(&super::references::instruction(&x, c), "HYPERLINK");
         let a = fields(&x).iter().filter(worked_out).filter_map(|c| super::references::result_span(&f, c)).find(|(b, e)| *b < a.i && a.i < *e).map_or(a, |(_, e)| TextPos { p: a.p, i: e });
-        let rpr = look.unwrap_or_else(|| if leaves_link(&x, &f, a.i) { None } else { format_at(&x, &f, a.i) });
+        let rpr = look.unwrap_or_else(|| format_typed(&x, &f, a.i));
         let v = runs(self, rpr.as_ref());
         let before = len(&f);
         let at = self.put_new(&mut x, &mut f, a.i, v);

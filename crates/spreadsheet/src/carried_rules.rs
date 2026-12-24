@@ -202,7 +202,7 @@ impl Ruled for CfRule {
     fn look(&self) -> u64 {
         let d = &self.def;
         // The colours and the ends of a scale tell apart those without formulas.
-        let more = (!self.by_cell()).then(|| format!("{:?}{:?}{:?}{}{}", d.colors, d.limits, d.bar, d.icons, d.range));
+        let more = (!self.by_cell()).then(|| format!("{:?}{:?}{:?}{}{:?}{}", d.colors, d.limits, d.bar, d.icons, d.own_icons, d.range));
         hashed((self.dxf, &d.kind, &d.operator, &d.text, d.formulas.len(), more))
     }
     fn key(&self) -> u64 {
@@ -482,13 +482,21 @@ impl Editor {
     }
     /// [`Editor::change`] of cells of one sheet, with the rules they take, as one step.
     pub(crate) fn change_with_rules(&mut self, l: &mut Workbook, i: usize, v: Vec<crate::cells::Change>, focus: Range, c: Carried) -> R<()> {
+        // Taller letters may have come to them.
+        let mut rows: Vec<u32> = v.iter().map(|x| x.0).filter(|f| *f - focus.f0.min(*f) <= 5000).collect();
+        rows.dedup();
         if c.is_empty() {
-            return self.change(l, i, v, focus);
+            self.change(l, i, v, focus)?;
+        } else {
+            self.whole(l, (i, focus), |s, l| {
+                s.change_unrecorded(l, vec![(i, v)])?;
+                s.put_rules(l, i, c)
+            })?;
         }
-        self.whole(l, (i, focus), |s, l| {
-            s.change_unrecorded(l, vec![(i, v)])?;
-            s.put_rules(l, i, c)
-        })
+        if !rows.is_empty() {
+            self.heights(l, i, rows);
+        }
+        Ok(())
     }
 }
 

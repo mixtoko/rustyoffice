@@ -79,7 +79,7 @@ impl Workbook {
     }
     /// The error of a cell.
     pub fn fault(&self, i: usize, f: u32, c: u32) -> Option<u8> {
-        self.sheets.get(i)?.cell(f, c).filter(|x| x.kind == Kind::Error).map(|x| x.datum.min(99) as u8)
+        self.sheets.get(i)?.cell(f, c).filter(|x| x.kind == Kind::Error).map(|x| x.datum.min(255) as u8)
     }
     /// First cell with an error among those that a formula reads.
     pub fn faulty_precedent(&self, i: usize, f: u32, c: u32) -> Option<Pos> {
@@ -111,7 +111,7 @@ impl Workbook {
             .take(max)
             .map(|(f, x)| {
                 let cell = (f, x.col as u32);
-                Fault { cell, error: x.datum.min(99) as u8, origin: self.faulty(i, cell.0, cell.1, &mut steps) == Some(None) }
+                Fault { cell, error: x.datum.min(255) as u8, origin: self.faulty(i, cell.0, cell.1, &mut steps) == Some(None) }
             })
             .collect()
     }

@@ -238,6 +238,9 @@ Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um 
 4 semáforos	4 semáforos
 5 barras	5 barras
 5 cuartos	5 quartos
+3 estrellas	3 estrelas
+3 triángulos	3 triângulos
+5 cuadros	5 quadrados
 5 flechas	5 setas
 5 flechas grises	5 setas cinzentas
 Al revés	Inverter
@@ -3669,6 +3672,8 @@ Tipo: {} ▾	Tipo: {} ▾
 Todos los autores	Todos os autores
 Todos los tipos	Todos os tipos
 {} (fila): {}	{} (linha): {}
+{} (columna): {}	{} (coluna): {}
+{} (tabla)	{} (tabela)
 {} de {} cambios	{} de {} alterações
 # Accessibility check
 1 aviso	1 aviso
@@ -4689,7 +4694,7 @@ No se ha guardado «{}»	«{}» não foi guardado
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se ambos o guardarem, perde-se o trabalho feito num deles.
 Guardar lo vuelve a crear donde estaba.	Ao guardar, é criado de novo onde estava.
 Palabras parecidas (Alt+P)	Palavras semelhantes (Alt+P)
-El orden nuevo no queda en el registro de cambios.	A nova ordem não fica no registo de alterações.
+Este cambio no queda registrado: no se podrá rechazar	Esta alteração não fica registada: não poderá ser rejeitada
 Encabezado y pie	Cabeçalho e rodapé
 Encuadernación	Encadernação
 Márgenes	Margens
@@ -4733,6 +4738,29 @@ Cerrar de todos modos	Fechar mesmo assim
 Elige una opción	Escolha uma opção
 Elige una fecha	Escolha uma data
 Tabla {}	Tabela {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	num XLSX as alterações registadas só são vistas pelo RustyCalc: noutros programas as células estão como agora, sem o seu histórico
+1 columna	1 coluna
+1 fila	1 linha
+Antes: {}	Antes: {}
+Aquí no hay ningún cambio registrado	Aqui não há nenhuma alteração registada
+Ese cambio está en algo que ya no está	Essa alteração está em algo que já não existe
+Los últimos 30 días	Os últimos 30 dias
+Los últimos 7 días	Os últimos 7 dias
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	As alterações são registadas. Num XLSX só o RustyCalc as verá; num ODS, também o LibreOffice
+Todas las fechas	Todas as datas
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Voltam as células eliminadas, com os seus formatos e fórmulas; os objetos, comentários, validações e formatos condicionais que tivessem não estão no registo
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	As alterações já não são registadas. As registadas continuam no livro até as aceitar ou rejeitar
+columna {}	coluna {}
+columnas {}	colunas {}
+en algo que ya no está	em algo que já não existe
+fila {}	linha {}
+filas {}	linhas {}
+hoja {}	folha {}
+{} antes de {}	{} antes de {}
+{} cambios siguen sin rechazar: {}	{} alterações continuam por rejeitar: {}
+{} filas	{} linhas
+{} (ya no se puede rechazar)	{} (já não pode ser rejeitado)
+Cambios registrados, con su autor y lo que había antes: {}	Alterações registadas, com o autor e o que havia antes: {}
 Diapositivas sin título	Diapositivos sem título
 Orden de lectura distinto	Ordem de leitura diferente
 ese texto ya no está	esse texto já não está aí
@@ -4817,6 +4845,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Não pode
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Só os documentos OpenDocument guardam versões: guarde antes este como .odt, .ods, .odp ou .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Só se mostram as primeiras {}; as outras continuam no ficheiro
 ¿Borrar la versión del {}?	Eliminar a versão de {}?
+Comentario del cambio	Comentário da alteração
+Comentario del cambio…	Comentário da alteração…
 Plegar la sección	Recolher a secção
 Desplegar la sección	Expandir a secção
 Plegar todas las secciones	Recolher todas as secções
@@ -4831,5 +4861,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	�
 En un DOCX solo la pide este programa.	Num DOCX só este programa a pede.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	um DOCX não tem onde pôr a palavra-passe de uma secção protegida: só este programa a pede
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	a palavra-passe de uma folha ou da estrutura do livro é de um tipo que o Excel não entende: nele a proteção retira-se sem ela
+Quitarlos del libro	Retirá-las do livro
+Solo los {} con más cambios	Só os {} com mais alterações
+Ya no queda en el libro nada de los cambios decididos antes	Já não resta no livro nada das alterações decididas antes
+{} más, ya decididos en otro programa	Mais {}, já decididas noutro programa
 hay algo en el documento que no se puede guardar	há algo no documento que não pode ser guardado
 Guardando…	A guardar…
+Guardar sin el registro	Guardar sem o registo
+Copia de recuperación: {}	Cópia de recuperação: {}

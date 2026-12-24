@@ -208,6 +208,38 @@ mod tests {
             assert!(!copy.contains("<drawing"), "{copy}");
         }
     }
+    /// The highest number a sheet can have: the next one is not after it.
+    #[test]
+    fn after_the_last_number() {
+        let (l, mut e) = workbook();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+        assert!(s.contains("sheetId=\"1\""), "{s}");
+        q.set("xl/workbook.xml", s.replace("sheetId=\"1\"", &format!("sheetId=\"{}\"", u32::MAX)).into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.copy_sheet(&mut l, 0).unwrap();
+        e.add_sheet(&mut l, 0).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+        assert!(s.contains("sheetId=\"1\"") && s.contains("sheetId=\"2\""), "{s}");
+    }
+    /// Something that is not a sheet among them does not change which one is removed.
+    #[test]
+    fn something_else_among_the_sheets() {
+        let (mut l, mut e) = workbook();
+        e.add_sheet(&mut l, 0).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+        q.set("xl/workbook.xml", s.replace("<sheets>", "<sheets><other/><sheet name=\"no\" sheetId=\"9\" r:id=\"nowhere\"/>").replacen("<sheet ", "<sheeet ", 2).into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let first = l.sheets[0].name.clone();
+        e.remove_sheet(&mut l, 1).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        assert_eq!(l.sheets.iter().map(|h| h.name.clone()).collect::<Vec<_>>(), [first]);
+    }
     #[test]
     fn a_copy_of_a_copy() {
         let (mut l, mut e) = workbook();

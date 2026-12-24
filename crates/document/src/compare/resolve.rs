@@ -1,6 +1,8 @@
 //! Accepts or rejects every tracked change of a tree in one pass.
 use super::Op;
 use ooxml::tree::{Child, Elem};
+use crate::edit::anchors;
+use std::collections::HashSet;
 
 /// Wrapper of inserted, deleted or moved text.
 pub(crate) fn is_wrapper(e: &Elem) -> bool {
@@ -43,9 +45,13 @@ pub(crate) fn mark_deleted(e: &mut Elem) {
     e.elems_mut().for_each(mark_deleted);
 }
 
+/// The sign of a comment, which nobody sees in the text.
+pub(crate) fn is_sign(r: &Elem) -> bool {
+    r.is("r") && r.child("commentReference").is_some() && r.elems().all(|x| matches!(x.local(), "rPr" | "commentReference"))
+}
 /// Something that shows in a paragraph, and not only its properties or loose marks.
 fn is_content(e: &Elem) -> bool {
-    !matches!(
+    !is_sign(e) && !matches!(
         e.local(),
         "pPr" | "bookmarkStart" | "bookmarkEnd" | "proofErr" | "commentRangeStart" | "commentRangeEnd" | "permStart" | "permEnd" | "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
     )
@@ -121,7 +127,7 @@ fn properties(e: &mut Elem, accept: bool) {
     e.elems_mut().filter(|x| x.local().ends_with("Pr") || x.is("tblGrid") || x.is("tblPrEx")).for_each(|x| properties(x, accept));
 }
 /// Removes a mark of change among the properties; `Some(false)` if its element has to go.
-fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
+pub(super) fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
     let pr = pr?;
     let is_mark = |x: &Elem| is_wrapper(x) || matches!(x.local(), "cellIns" | "cellDel");
     pr.elems().find(|x| is_mark(x))?;
@@ -131,6 +137,39 @@ fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
     Some(k)
 }
 
+/// A row where some vertical merge begins.
+pub(crate) fn begins_merge(r: &Elem) -> bool {
+    r.elems().filter_map(|c| c.child("tcPr")?.child("vMerge")).any(|m| m.attr("val").as_deref() == Some("restart"))
+}
+/// The vertical merges that began in a row that goes begin in the next one.
+pub(crate) fn hand_over<'a>(gone: &Elem, after: impl Iterator<Item = &'a mut Child>) {
+    let begins = |c: &Elem| c.child("tcPr").and_then(|p| p.child("vMerge")).map(|m| m.attr("val").as_deref() == Some("restart"));
+    let span = |c: &Elem| c.child("tcPr").and_then(|p| p.child("gridSpan")).and_then(|g| g.attr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 1000);
+    let skipped = |r: &Elem| r.child("trPr").and_then(|p| p.child("gridBefore")).and_then(|g| g.attr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0).min(1000);
+    let mut places = HashSet::new();
+    let mut k = skipped(gone);
+    for c in gone.elems().filter(|x| x.is("tc")) {
+        if begins(c) == Some(true) {
+            places.insert(k);
+        }
+        k += span(c);
+    }
+    if places.is_empty() {
+        return;
+    }
+    let Some(r) = after.filter_map(|h| if let Child::E(x) = h { x.is("tr").then_some(x) } else { None }).next() else { return };
+    let mut k = skipped(r);
+    for c in r.elems_mut().filter(|x| x.is("tc")) {
+        let n = span(c);
+        if places.contains(&k) && begins(c) == Some(false) {
+            if let Some(m) = c.child_mut("tcPr").and_then(|p| p.child_mut("vMerge")) {
+                let pre = m.prefix().to_string();
+                m.set_attr(&if pre.is_empty() { "val".into() } else { format!("{pre}:val") }, "restart");
+            }
+        }
+        k += n;
+    }
+}
 /// Resolves what an element has inside, without its own mark.
 pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     if !has_changes(e) {
@@ -141,6 +180,16 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     }
     if e.is("tbl") {
         wrapped(&mut e.children, accept);
+        super::table_cells::resolve_cells(e, accept, None);
+        let goes = |h: &Child| matches!(h, Child::E(x) if x.is("tr") && x.child("trPr").is_some_and(|q| q.elems().any(|m| is_wrapper(m) && deletes(m) == accept)));
+        for k in 0..e.children.len() {
+            if goes(&e.children[k]) {
+                let (a, b) = e.children.split_at_mut(k + 1);
+                if let Some(Child::E(r)) = a.last() {
+                    hand_over(r, b.iter_mut());
+                }
+            }
+        }
         e.children.retain_mut(|h| {
             let Child::E(x) = h else { return true };
             let keep = !x.is("tr") || take_state(x.child_mut("trPr"), accept).unwrap_or(true);
@@ -255,46 +304,85 @@ fn wrapped(v: &mut Vec<Child>, accept: bool) {
     *v = out;
 }
 
-/// Joins a paragraph whose mark goes away with the next one.
-/// `second`: the format is that of the second one, and not that of the first. An empty one leaves
-/// nothing of its own behind.
-fn join(mut a: Elem, mut b: Elem, second: bool) -> Elem {
-    if second {
-        // Its loose marks (bookmarks) stay at the start of the next one.
-        a.children.retain(|h| !matches!(h, Child::E(x) if x.is("pPr")));
-        let k = b.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPr"))).map_or(0, |k| k + 1);
-        b.children.splice(k..k, a.children);
-        return b;
+/// What there is before the text of a paragraph, from those that have been joined to it: apart until
+/// all are, not to move it again with each one.
+#[derive(Default)]
+struct Ahead {
+    v: Vec<Child>,
+    /// Some of it is text.
+    text: bool,
+}
+impl Ahead {
+    fn is_empty(&self, p: &Elem) -> bool {
+        !self.text && is_empty(p)
     }
-    let (mut pa, pb) = (a.child("pPr").cloned(), b.child("pPr"));
-    // The mark that stays is that of the second one, with its section.
-    let ends: Vec<Child> = pb.into_iter().flat_map(|p| p.children.iter()).filter(|h| matches!(h, Child::E(x) if matches!(x.local(), "rPr" | "sectPr"))).cloned().collect();
-    if pa.is_none() && !ends.is_empty() {
-        pa = pb.map(|p| p.childless());
+    /// Joins a paragraph whose mark goes away with the next one.
+    /// `second`: the format is that of the second one, and not that of the first. An empty one leaves
+    /// nothing of its own behind.
+    fn join(&mut self, mut a: Elem, mut b: Elem, second: bool) -> Elem {
+        self.text |= !is_empty(&a);
+        let mut pa = a.child("pPr").cloned();
+        a.remove("pPr");
+        self.v.append(&mut a.children);
+        if second {
+            // Its loose marks (bookmarks) stay at the start of the next one.
+            return b;
+        }
+        let pb = b.child("pPr").cloned();
+        b.remove("pPr");
+        // The mark that stays is that of the second one, with its section.
+        let ends: Vec<Child> = pb.iter().flat_map(|p| p.children.iter()).filter(|h| matches!(h, Child::E(x) if matches!(x.local(), "rPr" | "sectPr"))).cloned().collect();
+        if pa.is_none() && !ends.is_empty() {
+            pa = pb.map(|p| p.childless());
+        }
+        if let Some(p) = &mut pa {
+            p.remove("rPr");
+            p.remove("sectPr");
+            let k = p.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPrChange"))).unwrap_or(p.children.len());
+            p.children.splice(k..k, ends);
+        }
+        if !b.children.is_empty() {
+            let first = b.children.remove(0);
+            self.text |= matches!(&first, Child::E(x) if is_content(x));
+            self.v.push(first);
+            let k = self.v.len() - 1;
+            mend(&mut self.v, k);
+        }
+        a.children.extend(pa.map(Child::E));
+        a.children.append(&mut b.children);
+        a
     }
-    if let Some(p) = &mut pa {
-        p.remove("rPr");
-        p.remove("sectPr");
-        let k = p.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPrChange"))).unwrap_or(p.children.len());
-        p.children.splice(k..k, ends);
+    /// Puts it in its paragraph.
+    fn put(&mut self, p: &mut Option<Child>) {
+        let v = std::mem::take(self).v;
+        if let (Some(Child::E(p)), false) = (p, v.is_empty()) {
+            let k = p.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPr"))).map_or(0, |k| k + 1);
+            p.children.splice(k..k, v);
+        }
     }
-    a.remove("pPr");
-    b.remove("pPr");
-    if let Some(p) = pa {
-        a.children.insert(0, Child::E(p));
-    }
-    let k = a.children.len();
-    a.children.append(&mut b.children);
-    mend(&mut a.children, k);
-    a
 }
 
+/// The comments whose sign goes when the changes of an element are resolved.
+fn comments_lost(e: &Elem, accept: bool, goes: bool, v: &mut HashSet<String>) {
+    if goes && e.is("commentReference") {
+        v.extend(e.attr("id"));
+    }
+    for x in e.elems() {
+        comments_lost(x, accept, goes || is_wrapper(x) && deletes(x) == accept, v);
+    }
+}
+/// Takes away what marks the text of some comments.
+fn drop_ranges(e: &mut Elem, ids: &HashSet<String>) {
+    e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "commentRangeStart" | "commentRangeEnd") && x.attr("id").is_some_and(|id| ids.contains(&id))));
+    e.elems_mut().for_each(|x| drop_ranges(x, ids));
+}
 /// Resolves some consecutive blocks. `needs`: a paragraph has to remain at the end of the container.
 /// `after`: there is a paragraph right before them. `ends`: nothing else comes after.
 fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Vec<Child> {
     let mut out: Vec<Option<Child>> = Vec::with_capacity(v.len());
     // Paragraph whose mark goes away, waiting for the next one.
     let mut waiting: Option<usize> = None;
+    let mut ahead = Ahead::default();
     // Nothing of what it had is left in it.
     let mut hollow = false;
     let mut last_is_p = after;
@@ -336,13 +424,16 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
                 continue;
             }
             if let Some(i) = waiting.take() {
+                ahead.put(&mut out[i]);
                 close(&mut out, i);
             }
             last_is_p = false;
             out.push(Some(Child::E(e)));
             continue;
         }
-        let left = accept && (waiting.is_some() || mark_change(&e).is_some_and(deletes)) && emptied(&e, true);
+        // An empty one that is new has lost nothing.
+        let new = mark_change(&e).is_some_and(|m| !deletes(m)) && is_empty(&e);
+        let left = accept && !new && (waiting.is_some() || mark_change(&e).is_some_and(deletes)) && emptied(&e, true);
         resolve(&mut e, accept);
         let goes = take_state(e.child_mut("pPr").and_then(|p| p.child_mut("rPr")), accept) == Some(false);
         let i = match waiting.take() {
@@ -350,8 +441,8 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
                 if let Some(Child::E(a)) = out[i].take() {
                     // As when it is deleted without tracking: the format of a paragraph of which
                     // nothing is left goes with it, unless nothing is left of the other either.
-                    let second = if accept { hollow && !left } else { is_empty(&a) };
-                    e = join(a, e, second);
+                    let second = if accept { hollow && !left } else { ahead.is_empty(&a) };
+                    e = ahead.join(a, e, second);
                 }
                 hollow &= left;
                 i
@@ -366,10 +457,12 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
         if goes {
             waiting = Some(i);
         } else {
+            ahead.put(&mut out[i]);
             last_is_p = true;
         }
     }
     if let Some(i) = waiting {
+        ahead.put(&mut out[i]);
         let empty = matches!(&out[i], Some(Child::E(p)) if is_empty(p));
         // The last one of a cell or of the document has to stay.
         if empty && (!ends || last_is_p || !needs) {
@@ -395,6 +488,12 @@ pub fn containers(root: &Elem) -> Vec<&Elem> {
     }
 }
 
+fn each(v: &[Child]) -> impl Iterator<Item = &Elem> {
+    v.iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None })
+}
+fn has_anchors(e: &Elem) -> bool {
+    matches!(e.local(), "commentRangeStart" | "bookmarkStart") || e.elems().any(has_anchors)
+}
 /// Replacements that resolve every change of a container, in order.
 pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
     let (mut v, mut i) = (vec![], 0);
@@ -422,7 +521,25 @@ pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
                 break;
             }
         }
-        let new = list(c.children[i..j].to_vec(), accept, true, after, j == n);
+        let mut lost = HashSet::new();
+        for h in &c.children[i..j] {
+            if let Child::E(e) = h {
+                comments_lost(e, accept, is_wrapper(e) && deletes(e) == accept, &mut lost);
+            }
+        }
+        let mut old = c.children[i..j].to_vec();
+        // Before, for them not to pile up in the paragraph that stays.
+        if !lost.is_empty() {
+            old.iter_mut().for_each(|h| if let Child::E(e) = h { drop_ranges(e, &lost) });
+        }
+        // What a comment or a bookmark was on may go: it goes with it, as when deleting without
+        // tracking. Rejecting, it was there before the text that goes.
+        let before = (accept && each(&old).any(has_anchors)).then(|| anchors::empty_in(each(&old)));
+        let mut new = list(old, accept, true, after, j == n);
+        if let Some(before) = before {
+            let gone = anchors::empty_in(each(&new)).difference(&before).cloned().collect();
+            new.iter_mut().for_each(|h| if let Child::E(e) = h { anchors::drop_anchors(e, &gone) });
+        }
         v.push(Op { parent: c.id, i, n: j - i, new });
         after = true;
         i = j;

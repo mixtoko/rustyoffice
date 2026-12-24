@@ -79,6 +79,9 @@ es-ES
 5Arrows
 5ArrowsGray
 5Quarters
+3Stars
+3Triangles
+5Boxes
 5Rating
 # Styles in files, folders and what is only written in English.
 Templates

@@ -153,6 +153,7 @@ el salto de sección va en el texto, fuera de tablas	a quebra de secção vai no
 esta tabla tiene una estructura que no se puede cambiar aquí	esta tabela tem uma estrutura que não pode ser alterada aqui
 elige celdas de una misma tabla	escolha células da mesma tabela
 elige varias celdas de una misma fila o de una misma columna	escolha várias células da mesma linha ou da mesma coluna
+acepta o rechaza antes la columna insertada o eliminada	aceite ou rejeite primeiro a coluna inserida ou eliminada
 fila no válida	linha inválida
 celda no válida	célula inválida
 las filas no tienen esa celda	as linhas não têm essa célula
@@ -161,6 +162,7 @@ anchos no válidos	larguras inválidas
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	a tabela tem células unidas na vertical: não pode ser ordenada
 solo se convierten párrafos del cuerpo, fuera de las tablas	só se convertem parágrafos do corpo, fora das tabelas
 en lo elegido hay algo que no es un párrafo de texto	na seleção há algo que não é um parágrafo de texto
+en lo elegido no hay ningún texto	na seleção não há nenhum texto
 estilo de tabla desconocido	estilo de tabela desconhecido
 el cursor no está en una fila	o cursor não está numa linha
 el cursor está en la primera fila: no hay nada que dividir	o cursor está na primeira linha: não há nada para dividir
@@ -984,6 +986,7 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	esse título não pode mudar mais de nível
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	as células unidas, as regras de validação e os formatos condicionais não são guardados
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	este ficheiro foi escrito por uma versão anterior e outros programas não o abrem: guarde-o para o reparar
+este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	este ficheiro foi escrito por uma versão anterior e talvez outros programas não o abram: guarde-o para o reparar
 el gráfico copiado no se entiende	não é possível ler o gráfico copiado
 algunas anotaciones del PDF no se entienden y no se muestran	algumas anotações do PDF não são compreendidas e não são mostradas
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alguns campos preenchidos do PDF não indicam como se desenham e não são mostrados
@@ -1052,6 +1055,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	O espaço entre as
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As tabelas com texto à volta são guardadas no seu lugar do texto, sem texto à volta.
 Los cambios de formato registrados se guardan ya aceptados.	As alterações de formatação registadas são guardadas já aceites.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato não tem são guardados como o texto que mostram.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	As fórmulas que o LibreOffice não tem são guardadas em ODT como o seu resultado.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que não estão sozinhas numa célula são guardadas em ODT como o seu resultado.
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espaço entre as células de uma tabela não é guardado em RTF.
 algunas transiciones se cambian por un fundido	algumas transições são trocadas por um esbatimento
@@ -1188,6 +1192,20 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	São demasiadas hiperligações de uma vez: cole só as fórmulas ou os valores
 Elige una opción	Escolha uma opção
 Elige una fecha	Escolha uma data
+los cambios registrados no se guardan	as alterações registadas não são guardadas
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Há demasiadas alterações registadas para que outros programas as vejam: só o RustyOffice as terá.
+Los cambios registrados del archivo no se han podido leer.	Não foi possível ler as alterações registadas do ficheiro.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Não é possível fazer isto enquanto se registam as alterações: deixe primeiro de as registar
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Há demasiadas alterações registadas: aceite ou rejeite algumas, ou deixe de as registar
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	o ficheiro não diz de que folha são algumas alterações registadas: vão com a folha eliminada depois
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	as alterações registadas não foram carregadas: o ficheiro foi modificado depois com outro programa
+los cambios registrados no se han podido leer	não foi possível ler as alterações registadas
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Cortaria uma fórmula matricial: esta operação não pode ser feita aqui
+El registro de cambios está protegido con una contraseña en el archivo	O registo de alterações está protegido com uma palavra-passe no ficheiro
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Um CSV não guarda alterações registadas: guarde-o como Excel para as registar
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	As células movidas ou as da sua origem mudaram depois: anule primeiro essas alterações
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	São demasiadas alterações de uma vez: aceite-as ou rejeite-as por partes
+Ya no hay cambios registrados	Já não há alterações registadas
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ao mudar a ordem, umas formas tapariam outras: faça-o com Organizar
 escribe el título	escreva o título
 el espacio de firma ya no está en el documento	a linha de assinatura já não está no documento
@@ -1204,4 +1222,17 @@ No se ha podido escribir la imagen	Não foi possível escrever a imagem
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Só se mudam as cores das imagens de pontos, como PNG ou JPEG
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	há zonas com ligação numa imagem que não se conservam: são demasiadas ou não se entendem
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Há zonas com ligação numa imagem que não se conservam: são demasiadas ou não se entendem.
+Ese cambio ya no está	Essa alteração já não existe
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	A palavra-passe de uma secção protegida não se entende: fica protegida sem ela.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	o registo de alterações não poderia voltar a ser lido, e nada foi guardado: pode guardar o livro sem ele
+el registro de cambios no se podría volver a leer: el archivo va sin él	o registo de alterações não poderia voltar a ser lido: o ficheiro vai sem ele
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	há fórmulas escritas sobre as células de uma fórmula matricial: não foram lidas
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Alguma alteração registada não pode ser guardada igual neste formato: ao aceitá-las ou rejeitá-las todas, o documento não ficaria como agora.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	As quebras de página, de coluna ou de secção inseridas ou eliminadas com o controlo de alterações são guardadas sem marca.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	As alterações registadas dentro de um campo são guardadas já aceites.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	As colunas inseridas ou eliminadas com o controlo de alterações são guardadas em ODT sem marca.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	As colunas inseridas ou eliminadas com o controlo de alterações são guardadas em RTF sem marca.
+Otros programas pueden no leer un RTF que empieza por un salto de línea insertado o eliminado con el control de cambios.	Outros programas podem não ler um RTF que começa por uma quebra de linha inserida ou eliminada com o controlo de alterações.
+El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	O ficheiro está danificado e falta-lhe conteúdo: só é mostrado o que foi possível ler.
+Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	As colunas da origem de uma tabela dinâmica já não são as mesmas: em ODS é guardada como dados normais.
+Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Esta tabela dinâmica não corresponde aos títulos da sua origem: não é possível refazê-la aqui

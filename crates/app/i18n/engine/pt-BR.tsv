@@ -481,6 +481,7 @@ los enlaces del PDF no se conservan	os links do PDF não são mantidos
 los permisos del PDF no dejan rellenar el formulario	as permissões do PDF não permitem preencher o formulário
 el cifrado del PDF no se puede escribir	a criptografia do PDF não pode ser gravada
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	este arquivo foi escrito por uma versão anterior e outros programas não o abrem: salve-o para repará-lo
+este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	este arquivo foi escrito por uma versão anterior e talvez outros programas não o abram: salve-o para repará-lo
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas do tempo precisam de uma pasta que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha do tempo precisa de um campo que só tenha datas
 no se ha podido leer el diccionario personal	não foi possível ler o dicionário pessoal
@@ -527,6 +528,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	O espaço entre as
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As tabelas com texto ao redor são salvas no seu lugar do texto, sem texto ao redor.
 Los cambios de formato registrados se guardan ya aceptados.	As alterações de formatação registradas são salvas já aceitas.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato não tem são salvos como o texto que mostram.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	As fórmulas que o LibreOffice não tem são salvas em ODT como o seu resultado.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que não estão sozinhas em uma célula são salvas em ODT como o seu resultado.
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espaço entre as células de uma tabela não é salvo em RTF.
 algunas transiciones se cambian por un fundido	algumas transições são trocadas por um esmaecimento
@@ -617,3 +619,9 @@ escribe el título	digite o título
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	há zonas com link em alguma imagem que não são mantidas: são demais ou não são entendidas
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Há zonas com link em alguma imagem que não são mantidas: são demais ou não são entendidas.
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	A senha de alguma seção protegida não é entendida: ela fica protegida sem senha.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	o registro de alterações não poderia ser lido novamente, e nada foi salvo: você pode salvar a pasta de trabalho sem ele
+el registro de cambios no se podría volver a leer: el archivo va sin él	o registro de alterações não poderia ser lido novamente: o arquivo vai sem ele
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	há fórmulas escritas sobre as células de uma fórmula matricial: elas não foram lidas
+El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	O arquivo está danificado e falta conteúdo: só é mostrado o que foi possível ler.
+Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	As colunas da origem de uma tabela dinâmica não são mais as mesmas: em ODS ela é salva como dados normais.
+Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Esta tabela dinâmica não corresponde aos títulos da sua origem: não é possível refazê-la aqui

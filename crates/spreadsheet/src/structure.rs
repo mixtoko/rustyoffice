@@ -9,6 +9,7 @@ use crate::chunks::{attributes, end_of_parent, next, open, with_attrs, text, Chu
 use crate::dump::{around, insert, share_out, threads, Changes};
 use crate::{letters, cell_ref, Workbook, Range, MAX_COLS, MAX_ROWS};
 use ooxml::form_controls::well_formed;
+use ooxml::light_sort::LightSort as _;
 use ooxml::tree::{escape, Tree, Elem, Child};
 use ooxml::{Error, Package};
 use std::collections::{BTreeSet, HashMap};
@@ -1170,6 +1171,7 @@ impl Editor {
     }
     /// Finishes moving some cells: whatever uses them without being a cell. `l` already has the cells in place.
     pub(crate) fn carry(&mut self, l: &mut Workbook, i: usize, op: &Op, dest: Range) -> R<()> {
+        let names = l.names.clone();
         self.dump(l)?;
         self.free_objects(l, i, None, |_| true)?;
         let name = l.sheets[i].name.clone();
@@ -1186,8 +1188,14 @@ impl Editor {
         if let Op::Move { de, .. } | Op::Send { de, .. } = op {
             start.extend((de.f0..=de.f1).flat_map(|f| (de.c0..=de.c1).map(move |c| (i, f, c))).take(100_000));
         }
-        let what = g.affected(l, &start);
-        self.recompute(l, &what.into_iter().collect::<Vec<_>>(), &mut vec![]);
+        // A name that reaches less no longer leads from what it has lost to who uses it.
+        let users = crate::names::users_of_changed(l, &names);
+        start.extend(&users);
+        let mut what = g.affected(l, &start);
+        what.extend(users);
+        what.light_sort();
+        what.dedup();
+        self.recompute(l, &what, &mut vec![]);
         Ok(())
     }
     pub(crate) fn operate_parts(&mut self, i: usize, name: &str, op: &Op) -> R<()> {
@@ -1297,6 +1305,8 @@ impl Editor {
         let mut waiting: HashMap<String, Changes> = self.parts.drain(..).zip(self.k.drain(..)).filter(|x| x.1.moved.is_some()).collect();
         n.warnings = warnings;
         n.active = l.active;
+        n.changes = l.changes.take();
+        crate::changes::rebind(&mut n, &l.texts);
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
         self.k = self.parts.iter().map(|p| waiting.remove(p).unwrap_or_default()).collect();
         // The part of these does not have their cells: they can only be the ones there were.
@@ -1360,6 +1370,7 @@ impl Editor {
         if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
+        self.can_come_back(l, i, &Op::Gone(gone.clone()))?;
         self.whole(l, (i, focus), |s, l| {
             let g = s.take_graph(l);
             let mut start: Vec<Pos> = s.fold_arrays(l, i, &cut);
@@ -1371,6 +1382,7 @@ impl Editor {
                 what.insert(p);
             }
             what.extend(g.affected(l, &start));
+            s.track_op(l, i, &op)?;
             s.perform(l, i, &op)?;
             let what: Vec<Pos> = what
                 .into_iter()
@@ -1438,6 +1450,7 @@ impl Editor {
         if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
+        self.can_come_back(l, i, &op)?;
         let focus = if rows { Range { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: en, f1: MAX_ROWS - 1, c1: en + k - 1 } };
         self.whole(l, (i, focus), |s, l| {
             // What changes its result: whoever used what was removed and whoever looks at positions.
@@ -1453,7 +1466,10 @@ impl Editor {
                 what.insert(p);
             }
             what.extend(g.affected(l, &start));
-            let run = |s: &mut Editor, l: &mut Workbook| s.perform(l, i, &op);
+            let run = |s: &mut Editor, l: &mut Workbook| {
+                s.track_op(l, i, &op)?;
+                s.perform(l, i, &op)
+            };
             if !rows && h.tables.iter().any(|t| crate::tables_edit::cuts(t.range, en, n)) {
                 s.cutting_tables(l, i, en, n, run)?;
                 s.tidy_slicers(l)?;
@@ -1466,6 +1482,10 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            // Without its titles the list of a filter begins in another row.
+            if rows && n < 0 && h.has_filtered(0, MAX_ROWS - 1) {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }
@@ -1503,6 +1523,7 @@ impl Editor {
             let g = self.take_graph(l);
             what.extend(g.affected(l, &start));
         }
+        self.track_op(l, i, &op)?;
         self.perform(l, i, &op)?;
         let what: Vec<Pos> = what
             .into_iter()
@@ -1533,6 +1554,9 @@ impl Editor {
         }
         self.structure_unlocked(l)?;
         self.is_valid_name(l, Some(i), n)?;
+        // Those that already looked for a sheet with that name find it.
+        let small = n.to_lowercase();
+        let waiting: Vec<Pos> = l.sheets.iter().enumerate().flat_map(|(j, h)| h.formulas.iter().filter(|x| h.formula(x.0, x.1 as u32).is_some_and(|t| t.contains('!') && t.to_lowercase().contains(&small))).map(move |x| (j, x.0, x.1 as u32))).collect();
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.operate(l, i, &Op::Rename(n.into()))?;
             s.sheet_xml(|v, _| {
@@ -1540,18 +1564,32 @@ impl Editor {
                     e.set_attr("name", n);
                 }
             })?;
-            s.reread(l)
+            s.reread(l)?;
+            if !waiting.is_empty() {
+                s.forget_graph();
+                let g = s.take_graph(l);
+                let mut what = g.affected(l, &waiting);
+                what.extend(waiting);
+                what.light_sort();
+                what.dedup();
+                s.recompute(l, &what, &mut vec![]);
+            }
+            Ok(())
         })
     }
     /// Changes the workbook's list of sheets.
     pub(crate) fn sheet_xml(&mut self, f: impl FnOnce(&mut Vec<Elem>, &mut Tree)) -> R<()> {
         let p = self.workbook_part.clone();
+        let rels = self.package.relationships(&p);
         edit(&mut self.package, &p, |a| {
             let Some(s) = a.root.child("sheets").cloned() else { return Err(Error::Corrupt("el libro no tiene hojas".into())) };
-            let mut v: Vec<Elem> = s.elems().cloned().collect();
+            // In a broken file, there may be something else among them, and they are counted without it:
+            // a sheet is what was read as one.
+            let read = |e: &Elem| e.attributes().iter().any(|(n, v)| n.ends_with(":id") && rels.contains_key(v));
+            let (mut v, others): (Vec<Elem>, Vec<Elem>) = s.elems().cloned().partition(read);
             f(&mut v, a);
             if let Some(s) = a.root.child_mut("sheets") {
-                s.children = v.into_iter().map(Child::E).collect();
+                s.children = v.into_iter().chain(others).map(Child::E).collect();
             }
             Ok(())
         })
@@ -1636,9 +1674,11 @@ impl Editor {
         if l.sheets.iter().any(|h| !h.pivots.is_empty()) {
             return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
         }
+        let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
+        self.can_come_back(l, i, gone)?;
         self.whole(l, (i.saturating_sub(1), Range::single(0, 0)), |s, l| {
+            s.track_sheet_gone(l, i)?;
             let name = l.sheets[i].name.clone();
-            let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
             // Formulas that used the sheet: they will give #¡REF!.
             let lost = |t: &str| fix(t, false, &name, gone).is_some();
             let names = names_that(l, &lost);
@@ -1654,13 +1694,14 @@ impl Editor {
             for r in s.package.relationships(&part).into_values().filter(|r| matches!(r.kind.as_str(), "slicer" | "timeline") && !r.external) {
                 remove_part(&mut s.package, &part, &r.target).map_err(err)?;
             }
+            // While its relationship is still there.
+            s.sheet_xml(|v, _| {
+                v.remove(i);
+            })?;
             // A broken file may have it for another sheet too.
             if s.parts.iter().filter(|p| p.eq_ignore_ascii_case(&part)).count() == 1 {
                 remove_whole(&mut s.package, &workbook, &part).map_err(err)?;
             }
-            s.sheet_xml(|v, _| {
-                v.remove(i);
-            })?;
             s.renumber(i, -1)?;
             l.active = l.active.saturating_sub((l.active >= i) as usize);
             s.drop_caches(l, &caches)?;

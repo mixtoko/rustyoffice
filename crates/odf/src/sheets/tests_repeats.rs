@@ -168,14 +168,14 @@ fn formulas_never_computed() {
 /// The errors that only the engine has are the same after saving.
 #[test]
 fn the_newer_errors_come_back() {
-    for e in ["#CALC!", "#SPILL!"] {
+    for (e, said) in ["#CALC!", "#SPILL!", "#GETTING_DATA", "#BUSY!", "#CONNECT!", "#PYTHON!", "#OF_TOMORROW!"].map(|e| (e, e)).into_iter().chain([("1+1", "#VALUE!")]) {
         let mut q = Package::from_bytes(to_xlsx(&sheet(&row(1, &number(1)), "")).unwrap().bytes).unwrap();
         let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
         let a = s[..s.find("<v>").unwrap()].rfind("<c").unwrap();
         let b = a + s[a..].find("</c>").unwrap();
         q.set("xl/worksheets/sheet1.xml", format!("{}<c r=\"A1\" t=\"e\"><v>{e}</v>{}", &s[..a], &s[b..]).into_bytes());
         let x = to_xlsx(&from_xlsx(&q.write().unwrap()).unwrap().bytes).unwrap().bytes;
-        assert!(part(&x, "xl/worksheets/sheet1.xml").contains(&format!("<v>{e}</v>")), "{}", part(&x, "xl/worksheets/sheet1.xml"));
+        assert!(part(&x, "xl/worksheets/sheet1.xml").contains(&format!("<v>{said}</v>")), "{}", part(&x, "xl/worksheets/sheet1.xml"));
     }
 }
 
@@ -268,4 +268,51 @@ fn the_same_picture_in_many_drawings() {
     println!("ods: {frames} shown, {kept} files, {} bytes, {:?}, {:?}", o.bytes.len(), o.warnings, t.elapsed());
     assert_eq!((all.len(), different.len()), (180, 1));
     assert_eq!((frames, kept), (180, 1));
+}
+
+/// A format up to the last column is the one of the row, but not of the empty cells before it.
+#[test]
+fn the_cells_before_a_format_up_to_the_end_do_not_have_it() {
+    const RED: u32 = 0xff0000;
+    const GREEN: u32 = 0x00ff00;
+    let cell = |style: &str, n: u32| {
+        let style = if style.is_empty() { String::new() } else { format!(" table:style-name=\"{style}\"") };
+        format!("<table:table-cell{style} table:number-columns-repeated=\"{n}\"/>")
+    };
+    let column = |style: &str, n: u32| format!("<table:table-column table:default-cell-style-name=\"{style}\" table:number-columns-repeated=\"{n}\"/>");
+    let plain = column("Default", 16_384);
+    let green = column("Default", 1) + &column("ce2", 2) + &column("Default", 16_381);
+    let one_by_one = "<table:table-cell/><table:table-cell/><table:table-cell/>".to_string();
+    // Columns, the three cells before, those with the format and where they end, and what A, B and C have.
+    let none = [None; 3];
+    let some = [
+        (&plain, one_by_one.clone(), 16_384, none),
+        (&plain, cell("", 3), 16_384, none),
+        (&plain, cell("Default", 3), 16_384, none),
+        (&plain, cell("ce2", 3), 16_384, [Some(GREEN); 3]),
+        (&plain, cell("ce2", 1) + &cell("", 1) + &cell("Default", 1), 16_384, [Some(GREEN), None, None]),
+        (&green, one_by_one, 16_384, [None, Some(GREEN), Some(GREEN)]),
+        (&green, cell("", 3), 16_384, [None, Some(GREEN), Some(GREEN)]),
+        (&green, cell("", 1) + &cell("Default", 1) + &cell("", 1), 16_384, [None, None, Some(GREEN)]),
+        (&plain, cell("", 3), 900, none),
+        (&green, cell("", 3), 900, [None, Some(GREEN), Some(GREEN)]),
+    ];
+    for (k, (columns, before, end, first)) in some.into_iter().enumerate() {
+        let after = if end < 16_384 { cell("", 16_384 - end) } else { String::new() };
+        let rows = format!("{columns}{}{}{}", row(1, &number(1)), row(1, &format!("{before}{}{}{after}", cell("ce1", 1), cell("ce1", end - 4))), row(1, &number(2)));
+        let x = to_xlsx(&sheet(&rows, "")).unwrap();
+        let again = to_xlsx(&from_xlsx(&x.bytes).unwrap().bytes).unwrap();
+        for b in [x.bytes, again.bytes] {
+            let l = workbook(&b);
+            let fill = |c: u32| l.styles.style(l.sheets[0].style(1, c)).fill.map(|c| c & 0xffffff);
+            assert_eq!([0, 1, 2].map(fill), first, "{k}");
+            assert_eq!([3, 4, end - 1].map(fill), [Some(RED); 3], "{k}");
+            assert_eq!(fill(16_383), (end == 16_384).then_some(RED), "{k}");
+        }
+    }
+    // As many as those of a sheet of LibreOffice of before.
+    let rows = format!("{plain}{}", row(1, &format!("{}{}", cell("", 1000), cell("ce1", 15_384))));
+    let l = workbook(&to_xlsx(&sheet(&rows, "")).unwrap().bytes);
+    let fill = |c: u32| l.styles.style(l.sheets[0].style(0, c)).fill.map(|c| c & 0xffffff);
+    assert_eq!([0, 500, 999, 1000, 16_383].map(fill), [None, None, None, Some(RED), Some(RED)]);
 }

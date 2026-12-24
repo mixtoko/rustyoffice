@@ -283,30 +283,67 @@ impl Editor {
                     self.mark_paragraph(&mut e, "del");
                 }
             } else if e.is("tbl") {
-                let own = |s: &Self, r: &Elem| r.is("tr") && r.child("trPr").and_then(|p| p.child("ins")).is_some_and(|m| s.is_own(m));
-                e.children.retain(|h| !matches!(h, Child::E(r) if own(self, r)));
-                if !e.elems().any(|r| matches!(r.local(), "tr" | "sdt" | "customXml")) {
+                if !self.strike_table(&mut e, true) {
                     v.remove(k);
                     continue;
                 }
-                self.strike_rows(&mut e);
             } else if let Some(c) = if e.is("sdt") { e.child_mut("sdtContent") } else { None } {
                 self.strike_list(&mut c.children, None, lengths, [&mut TextPos { p: 0, i: 0 }, &mut TextPos { p: 0, i: 0 }]);
             }
             v[k] = Child::E(e);
         }
     }
-    fn strike_rows(&mut self, e: &mut Elem) {
+    pub(super) fn is_own_row(&self, r: &Elem) -> bool {
+        r.is("tr") && r.child("trPr").and_then(|p| p.child("ins")).is_some_and(|m| self.is_own(m))
+    }
+    /// Strikes out a table, but for the rows this author has just inserted, which go. Returns
+    /// whether something is left of it. `done`: its text is struck out already.
+    pub(super) fn strike_table(&mut self, e: &mut Elem, done: bool) -> bool {
+        e.children.retain(|h| !matches!(h, Child::E(r) if self.is_own_row(r)));
+        if !e.elems().any(|r| matches!(r.local(), "tr" | "sdt" | "customXml")) {
+            return false;
+        }
+        self.strike_rows(e, done);
+        true
+    }
+    fn strike_rows(&mut self, e: &mut Elem, done: bool) {
         for r in e.elems_mut() {
-            if !r.is("tr") {
-                self.strike_rows(r);
-                continue;
+            if r.is("tr") {
+                self.strike_one(r, done);
+            } else {
+                self.strike_rows(r, done);
             }
-            self.row_properties(r);
-            if let Some(q) = r.child_mut("trPr").filter(|q| q.child("del").is_none()) {
-                let w = self.rev_mark("del");
-                let k = q.children.iter().position(|h| matches!(h, Child::E(x) if x.is("trPrChange"))).unwrap_or(q.children.len());
-                q.children.insert(k, Child::E(w));
+        }
+    }
+    /// Its text is struck out too, as Word does: for LibreOffice the row alone is not enough.
+    pub(super) fn strike_one(&mut self, r: &mut Elem, done: bool) {
+        self.strike_cells(r, done);
+        self.row_properties(r);
+        if let Some(q) = r.child_mut("trPr").filter(|q| q.child("del").is_none()) {
+            let w = self.rev_mark("del");
+            let k = q.children.iter().position(|h| matches!(h, Child::E(x) if x.is("trPrChange"))).unwrap_or(q.children.len());
+            q.children.insert(k, Child::E(w));
+        }
+    }
+    pub(super) fn strike_cell(&mut self, c: &mut Elem) {
+        let (pr, v): (Vec<Child>, Vec<Child>) = std::mem::take(&mut c.children).into_iter().partition(|h| matches!(h, Child::E(x) if x.is("tcPr")));
+        c.children = pr;
+        let v = self.struck_blocks(v);
+        c.children.extend(v);
+        // A cell ends in a paragraph, though it was new.
+        if !matches!(c.elems().last(), Some(x) if x.is("p")) {
+            let p = self.e("p", &[]);
+            c.children.push(Child::E(p));
+        }
+    }
+    fn strike_cells(&mut self, r: &mut Elem, done: bool) {
+        for c in r.elems_mut().filter(|c| !c.local().ends_with("Pr")) {
+            if done && c.is("p") {
+                self.mark_paragraph(c, "del");
+            } else if !done && c.is("tc") {
+                self.strike_cell(c);
+            } else if !matches!(c.local(), "p" | "tblGrid") {
+                self.strike_cells(c, done);
             }
         }
     }

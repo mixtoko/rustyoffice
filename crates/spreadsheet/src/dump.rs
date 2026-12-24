@@ -1,7 +1,7 @@
 //! Carries the changes of a sheet into its XML, leaving everything else as it was.
 use ooxml::light_sort::LightSort as _;
 use crate::chunks::{attributes, with_attrs, children, split, next, Chunk};
-use crate::{letters, cell_ref, Formula, Sheet, Workbook, Kind, ERRORS, MAX_COLS, MAX_ROWS};
+use crate::{letters, cell_ref, Formula, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{escape, Tree, Elem, Child};
 use ooxml::Error;
 use std::collections::{BTreeMap, BTreeSet};
@@ -137,7 +137,7 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), 
         Kind::Bool => ("b", v(if x.datum != 0 { "1" } else { "0" })),
         // Excel gives these two another name in the file and computes them when it opens it.
         Kind::Error if x.datum == crate::eval::SPILL as u64 || x.datum == crate::eval::CALC as u64 && array.is_some() => ("e", v("#VALUE!")),
-        Kind::Error => ("e", v(ERRORS.get(x.datum as usize).map_or("#VALUE!", |e| e.0))),
+        Kind::Error => ("e", v(crate::error_name(x.datum as usize).unwrap_or("#VALUE!"))),
         _ if x.formula => ("str", v(&cell_text(l.raw(h, x)))),
         Kind::SharedStr if l.texts.is_new(x.datum) => {
             let mut s = format!("<{pre}is>");
@@ -149,6 +149,10 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), 
     };
     // A formula that stays the same keeps its marks, like the one of dynamic arrays.
     let rest = before.filter(|_| x.formula && what & CONTENT == 0).map(|t| with_attrs(t.attrs, &[("r", None), ("s", None), ("t", None), ("vm", None)])).unwrap_or_default();
+    // One that says nothing would stay without format when its row or its column get one.
+    if formula.is_empty() && value.is_empty() && style.is_none() && rest.is_empty() && h.style_without(f, c) == 0 {
+        return Ok(());
+    }
     let _ = write!(o, "<{pre}c r=\"{}{}\"", letters(c), f + 1);
     if let Some(s) = style {
         let _ = write!(o, " s=\"{s}\"");
@@ -556,7 +560,7 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
                 }
                 crate::filter::Filter::write_any(h.filter.as_ref(), a, pre);
                 // Without conditions that Excel knows, it says that there are rows to show again.
-                if h.filter.as_ref().is_some_and(|g| !g.any.is_empty()) {
+                if h.advanced.is_some() || h.filter.as_ref().is_some_and(|g| !g.any.is_empty()) {
                     if a.root.child("sheetPr").is_none() {
                         let e = a.new(&format!("{pre}sheetPr"));
                         insert(&mut a.root, e, ORDER);

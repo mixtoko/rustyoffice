@@ -16,12 +16,10 @@ impl Unit {
     pub fn name(self) -> &'static str {
         ["mm", "cm", "m", "km", "in", "ft"][self as usize]
     }
-    /// Its name in ODF.
-    pub fn odf(self) -> &'static str {
-        if self == Unit::Inch { "inch" } else { self.name() }
-    }
+    /// Also with the name that the ODF standard gives to the inch: LibreOffice writes `in`, and only understands that one.
     pub fn read(s: &str) -> Option<Unit> {
-        Unit::ALL.into_iter().find(|u| u.name() == s || u.odf() == s)
+        let s = if s == "inch" { "in" } else { s };
+        Unit::ALL.into_iter().find(|u| u.name() == s)
     }
     /// Points in one.
     fn points(self) -> f64 {

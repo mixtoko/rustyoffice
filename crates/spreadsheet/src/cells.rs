@@ -173,9 +173,14 @@ impl Editor {
     /// Cells that are written because they, or what they name, moved; and what hangs from them.
     pub(crate) fn moved_cells(&mut self, l: &mut Workbook, i: usize, op: &Op, all: Vec<(usize, Vec<Change>)>, focus: Range, touched: Range) -> R<()> {
         let used = self.is_used(l, i, op)?;
+        if matches!(op, Op::Cells { .. }) {
+            self.not_recording(l)?;
+        }
         self.moving = true;
-        let r = if used {
+        // Rejecting changes has its own state to go back to, and says to them what moves.
+        let r = if used || l.changes.is_some() && !self.untracked {
             self.whole(l, (i, focus), |s, l| {
+                s.track_op(l, i, op)?;
                 s.change_unrecorded(l, all)?;
                 s.carry(l, i, op, touched)
             })
@@ -187,7 +192,11 @@ impl Editor {
             })
         };
         self.moving = false;
-        r
+        r?;
+        // Taller letters may have come to them.
+        let rows = touched.f0..touched.f1.saturating_add(1).min(l.sheets[i].used.0).min(touched.f0.saturating_add(5000));
+        self.heights(l, i, rows.collect());
+        Ok(())
     }
     /// Whatever would be cut in two is refused with its reason.
     fn can_shift(&mut self, h: &Sheet, zone: Range, r: Range, op: &Op, rows: bool) -> R<()> {
@@ -405,7 +414,7 @@ impl Editor {
         let Some(focus) = bounds(&v) else { return Ok(()) };
         let h = &l.sheets[i];
         let x = v.iter().flat_map(|r| h.in_range(*r)).filter(|(f, c)| (c.kind != Kind::Blank || c.formula) && !h.filtered(*f)).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), None)).collect();
-        self.change(l, i, x, focus)
+        self.empty(l, i, x, focus, &v)
     }
     /// Copies several ranges that share their columns, or their rows, as a single block.
     pub fn copy_many(l: &Workbook, i: usize, v: &[Range], text: String) -> R<Clipboard> {
@@ -611,6 +620,9 @@ impl Editor {
         drop(h);
         self.whole(l, (i, focus), |s, l| {
             spans.iter().for_each(|x| s.show(l, i, rows, x.0, x.1, show));
+            if rows {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }
@@ -762,6 +774,20 @@ mod tests {
         o.join("\n")
     }
 
+    /// A name, or one that says it, that loses its last cell gives its new result to who uses it.
+    #[test]
+    fn names_that_lose_cells_are_computed_again() {
+        let v = [("A1", "1"), ("A2", "2"), ("A3", "9"), ("A4", "4")];
+        let (mut l, mut e) = workbook(&v, "");
+        e.define_name(&mut l, None, "Todo", None, "Hoja1!$A$1:$A$3").unwrap();
+        e.define_name(&mut l, None, "Doble", None, "SUMA(Todo)*2").unwrap();
+        e.write(&mut l, 0, vec![(0, 3, "=MAX(Todo)".into()), (1, 3, "=Doble+0".into()), (2, 3, "=D1+1".into())]).unwrap();
+        assert_eq!(["D1", "D2", "D3"].map(|a| show(&l, a)), ["9", "24", "10"]);
+        e.remove_cells(&mut l, 0, r("A3"), Axis2::Rows).unwrap();
+        assert_eq!(["D1", "D2", "D3"].map(|a| show(&l, a)), ["2", "6", "3"]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(["D1", "D2", "D3"].map(|a| show(&l, a)), ["9", "24", "10"]);
+    }
     #[test]
     fn cells_make_room_and_come_back() {
         let v = [("A1", "1"), ("A2", "2"), ("A3", "3"), ("B1", "10"), ("B2", "20"), ("B3", "30"), ("D1", "=SUMA(A1:A3)"), ("D2", "=A3+B3"), ("D3", "=SUMA(A1:B3)"), ("A5", "=A2*2")];
@@ -847,6 +873,18 @@ mod tests {
         e.paste(&mut l, 0, r("A2"), &c, false).unwrap();
         assert_eq!((show(&l, "A1"), show(&l, "A2"), formula(&l, "A3"), show(&l, "A4")), (String::new(), "1".into(), "A2+1".into(), "3".into()));
         assert_eq!(l.sheets[0].merged, [r("A2:B2")]);
+    }
+
+    #[test]
+    fn those_merged_there_do_not_hide_what_is_moved_to_another_sheet() {
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("B1", "2")], "");
+        e.add_sheet(&mut l, 0).unwrap();
+        e.whole(&mut l, (1, r("C3:D3")), |e, l| e.unrecorded(|e| e.merge(l, 1, r("C3:D3")))).unwrap();
+        let c = Editor::copy(&l, 0, r("A1:B1"), String::new(), true);
+        e.paste(&mut l, 1, r("C3"), &c, false).unwrap();
+        assert_eq!(l.sheets[1].merged, []);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[1].merged, [r("C3:D3")]);
     }
 
     #[test]

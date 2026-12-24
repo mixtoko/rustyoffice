@@ -4,7 +4,7 @@
 use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::writer::short_date;
-use document::edit::{ChangeKind, ListedChange, MAX_LISTED};
+use document::edit::{ChangeKind, ChangeOf, ListedChange, MAX_LISTED};
 use std::collections::HashSet;
 
 /// Height of a change: who and when, and the text below.
@@ -161,7 +161,7 @@ impl App {
             let all = marked == p.shown.len();
             self.change_box(o, [x, y, 24., 20.], all, order(ChangeOp::MarkAll), t);
             let many = if p.list.len() >= MAX_LISTED { "+" } else { "" };
-            let s = if p.shown.len() == p.list.len() { trf!("{} cambios", format!("{}{many}", p.list.len())) } else { trf!("{} de {} cambios", p.shown.len(), format!("{}{many}", p.list.len())) };
+            let s = if p.shown.len() == p.list.len() { if p.list.len() == 1 { crate::lang::tr("1 cambio").into() } else { trf!("{} cambios", format!("{}{many}", p.list.len())) } } else { trf!("{} de {} cambios", p.shown.len(), format!("{}{many}", p.list.len())) };
             self.raw_label(o, &s, x + 26., y + 10., 12., t.muted, false);
             y += 24.;
         } else {
@@ -194,8 +194,10 @@ impl App {
             };
             self.raw_clipped(o, &s, x + 26., y + 12., c[2] - 42. - buttons, 12., t.muted);
             let what = crate::lang::tr(kind_name(ch.kind));
-            let text = match (&ch.text[..], ch.row) {
-                (s, true) => trf!("{} (fila): {}", what, s),
+            let text = match (&ch.text[..], ch.of) {
+                (s, ChangeOf::Row) => trf!("{} (fila): {}", what, s),
+                (s, ChangeOf::Column) => trf!("{} (columna): {}", what, s),
+                (_, ChangeOf::Table) => trf!("{} (tabla)", what),
                 ("", _) => format!("{what}: ¶"),
                 (s, _) => format!("{what}: {s}"),
             };
@@ -216,7 +218,7 @@ impl App {
         }
         self.writer_layout.changes = Some(Panel { from, ..p });
     }
-    fn change_box(&mut self, o: &mut Vec<Command>, r: Rect, on: bool, a: Action, t: &Theme) {
+    pub(in crate::ui) fn change_box(&mut self, o: &mut Vec<Command>, r: Rect, on: bool, a: Action, t: &Theme) {
         let (x, y) = (r[0] + r[2] / 2. - 6., r[1] + r[3] / 2. - 6.);
         o.push(Command::Rect { x, y, w: 12., h: 12., color: if on { t.accent } else { t.muted } });
         if !on {

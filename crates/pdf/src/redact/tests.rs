@@ -772,3 +772,112 @@ fn dressed_letters_go_with_their_shade() {
     assert!(left.iter().any(|x| x.0 == "ahora" && (x.1 - last).abs() < 1. && x.1.fract().abs() < 0.01), "{left:?} {last}");
     assert!(!f.windows(3).any(|w| w == b"Ana"));
 }
+/// A line under a word that goes, higher or lower than the area is, goes with it; and what goes with
+/// no word, such as the borders of a table, stays.
+#[test]
+fn what_dresses_a_word_goes_with_it_whole() {
+    let mut p = pen();
+    let mut of = |w: &str, up: f32, rotation: f32, table: bool| {
+        let c = p.turned(110., 120., w, rotation);
+        let Command::Text { shape, size, .. } = &c else { unreachable!() };
+        let long = shape.width * size;
+        let q = |u: f32, v: f32| if rotation == 90. { (110. + v, 120. - u) } else { (110. + u, 120. + v) };
+        let mut o = vec![];
+        for h in [0.8 * up, -12. * 0.84, -12. * 0.96, 1.5] {
+            let (a, b) = (q(0., h), q(long, h));
+            o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 0.8, color: 0, dash: Dash::Solid });
+        }
+        let (a, b) = (q(0., -11.), q(long + 2.7, 3.5));
+        o.insert(0, Command::Rect { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color: 0xFFFF00 });
+        o.push(c);
+        if table {
+            o.push(Command::Line { x0: 104., y0: 108., x1: 190., y1: 108., thickness: 0.5, color: 0, dash: Dash::Solid });
+        }
+        o
+    };
+    for (up, rotation, area) in [(-12., 0., [108., 111., 150., 124.]), (30., 0., [108., 111., 150., 124.]), (4., 90., [101., 70., 114., 122.])] {
+        let mut run = |w: &str| {
+            let (p, o, b) = done(of(w, up, rotation, rotation == 0.), &[area], false);
+            assert!(o.doubtful.is_empty());
+            // What is left of the border, at each side of the area or over it.
+            let lines = p.commands.iter().filter(|c| matches!(c, Command::Line { .. })).count();
+            assert_eq!(lines > 0, rotation == 0., "{up} {rotation}");
+            b
+        };
+        let (a, b) = (run("Marina"), run("Mili"));
+        assert!(a == b, "{up} {rotation}:\n{}\n----\n{}", read(&a).1.join("\n"), read(&b).1.join("\n"));
+    }
+}
+/// One line under several words that go, each of them a text of its own.
+#[test]
+fn one_line_under_several_words_goes_with_them() {
+    let mut p = pen();
+    let mut run = |words: [&str; 2]| {
+        let (mut x, mut o) = (110., vec![]);
+        for w in words {
+            let c = p.text(x, 120., w);
+            let Command::Text { shape, size, .. } = &c else { unreachable!() };
+            x += (shape.width + 0.25) * size;
+            o.push(c);
+        }
+        o.push(Command::Line { x0: 110., y0: 108.5, x1: x - 3., y1: 108.5, thickness: 0.8, color: 0, dash: Dash::Solid });
+        let (p, _, b) = done(o, &[[108., 111., 190., 124.]], false);
+        assert!(!p.commands.iter().any(|c| matches!(c, Command::Line { .. })));
+        b
+    };
+    assert!(run(["Marina", "Quintero"]) == run(["Ana", "Gil"]));
+}
+/// The border under a cell goes from side to side of its column: it is of the table, also when the
+/// word in it takes up all of the column but its padding.
+#[test]
+fn the_border_of_a_cell_stays() {
+    let mut p = pen();
+    let c = p.text(111., 120., "Zoraida");
+    let Command::Text { shape, size, .. } = &c else { unreachable!() };
+    let width = shape.width * size;
+    for size_up in [1., 2.] {
+        for wide in [width * size_up + 2., 160.] {
+            let mut c = c.clone();
+            if let Command::Text { size, .. } = &mut c {
+                *size *= size_up;
+            }
+            let border = |x0: f32, y0: f32, x1: f32, y1: f32| Command::Line { x0, y0, x1, y1, thickness: 0.75, color: 0, dash: Dash::Solid };
+            // The one under it as a line and as a box, and that at its left.
+            let v = vec![c, border(110., 123., 110. + wide, 123.), Command::Rect { x: 110., y: 124.5, w: wide, h: 0.75, color: 7 }, border(110., 100., 110., 123.)];
+            let mut commands = v.clone();
+            super::dress::take_off(&mut commands, &[[108., 90., 300., 122.]], [0., 0., 400., 300.], &mut Ink::default());
+            assert_eq!(commands.len(), v.len(), "{size_up} {wide}");
+        }
+    }
+}
+/// With so much on a page that nobody can look at everything, whatever may be of a word goes.
+#[test]
+fn what_dresses_too_many_words_goes_anyway() {
+    let mut p = pen();
+    let word = p.text(110., 120., "Zoraida");
+    let line = |x: f32, y: f32| Command::Line { x0: x, y0: y, x1: x + 9., y1: y, thickness: 0.5, color: 0, dash: Dash::Solid };
+    let wide = |points: Vec<(f32, f32)>| Command::Polygon { points, color: 1 };
+    let page = Command::Rect { x: 0., y: 0., w: 400., h: 300., color: 0xFFFFFF };
+    let table = wide(vec![(20., 20.), (90., 20.), (90., 280.), (20., 280.)]);
+    let n = 5000;
+    let mut v = vec![word; n];
+    v.extend((0..n).map(|_| line(300., 121.)));
+    let first = v.len();
+    v.extend([page.clone(), table.clone(), line(20., 121.), Command::Rect { x: 20., y: 110., w: 40., h: 14., color: 2 }, Command::Overlay { x: 20., y: 110., w: 40., h: 14., color: 2, alpha: 0.5 }, wide(vec![(20., 121.), (60., 121.), (60., 122.), (20., 122.)])]);
+    // Few enough: nothing of that is of the word.
+    let mut few = v[n - 1..n].iter().chain(&v[first..]).cloned().collect::<Vec<_>>();
+    super::dress::take_off(&mut few, &[[100., 100., 200., 130.]], [0., 0., 400., 300.], &mut Ink::default());
+    assert_eq!(few.len(), 7);
+    super::dress::take_off(&mut v, &[[100., 100., 200., 130.]], [0., 0., 400., 300.], &mut Ink::default());
+    let left: Vec<&Command> = v.iter().filter(|c| !matches!(c, Command::Text { .. } | Command::Line { .. })).collect();
+    assert!(matches!(left[..], [Command::Rect { h, .. }, Command::Polygon { points, .. }] if *h == 300. && points[1].0 == 90.), "{}", left.len());
+    assert!(!v.iter().any(|c| matches!(c, Command::Line { x0, .. } if *x0 == 20.)));
+    // Not even behind letters as big as the page is its background of a word.
+    let Command::Text { color, shape, .. } = v.iter().next().cloned().unwrap_or_else(|| p.text(0., 0., "Zoraida")) else { unreachable!() };
+    let big = Command::Text { x: 0., y: 250., size: 250., color, shape, rotation: 0. };
+    let mut v = vec![big; n];
+    v.extend((0..n).map(|_| line(300., 121.)));
+    v.extend([page, table]);
+    super::dress::take_off(&mut v, &[[-FAR, -FAR, FAR, FAR]], [0., 0., 400., 300.], &mut Ink::default());
+    assert!(matches!(v[n..], [.., Command::Rect { h, .. }] if h == 300.) && !v.iter().any(|c| matches!(c, Command::Polygon { .. })));
+}

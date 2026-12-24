@@ -17,6 +17,7 @@ pub mod accessibility;
 #[cfg(test)]
 mod at_once_tests;
 mod animations;
+pub mod mend;
 pub mod empty;
 mod access;
 mod carry_fonts;
@@ -283,6 +284,8 @@ pub struct Editor {
     design_parts: HashSet<String>,
     /// Something brought from another presentation leads to a slide that did not come.
     leads_nowhere: bool,
+    /// Parts of the slides to be mended, once they have been looked for.
+    out_of_order: Arc<std::sync::OnceLock<Vec<String>>>,
     /// Some embedded font did not come with its slides, as its owner does not let it.
     fonts_left: bool,
     /// It is only for the clipboard: nothing is left out until it is pasted.
@@ -551,6 +554,7 @@ impl Editor {
             parsed_masters: false,
             design_parts: Default::default(),
             leads_nowhere: false,
+            out_of_order: Default::default(),
             fonts_left: false,
             in_between: false,
             next_master: 0,
@@ -640,13 +644,14 @@ impl Editor {
             self.reader.forget(&part);
         }
         self.q.refresh();
-        let a = Tree::read(&self.q.part(&part).map_err(err)?).map_err(err)?;
+        let mut a = Tree::read(&self.q.part(&part).map_err(err)?).map_err(err)?;
         let root_ok = if i >= MASTER { a.root.is("sldMaster") || a.root.is("sldLayout") || a.root.is("theme") } else { a.root.is("sld") };
         if !root_ok || (!a.root.is("theme") && tree_of(&a.root).is_none()) {
             return Err("la diapositiva está dañada".into());
         }
         let r = self.q.part(&rels_path(&part)).ok().and_then(|b| Tree::read(&b).ok()).unwrap_or_else(empty_rels);
         let mut n = (**self.d(i).expect("existe")).clone();
+        n.changed |= i < MASTER && mend::put_in_order(&mut a.root);
         n.x = Some(Box::new((a, r)));
         *self.d_mut(i) = Arc::new(n);
         Ok(())
@@ -1685,6 +1690,7 @@ impl Editor {
             parsed_masters: self.parsed_masters,
             design_parts: self.design_parts.clone(),
             leads_nowhere: self.leads_nowhere,
+            out_of_order: self.out_of_order.clone(),
             fonts_left: self.fonts_left,
             in_between: self.in_between,
             next_master: self.next_master,
@@ -1712,6 +1718,7 @@ impl Editor {
         self.clean_up();
         // Edited masters, layouts and themes are already in the package, as they are drawn.
         self.synchronize();
+        self.load_out_of_order()?;
         let mut written: Vec<String> = vec![];
         let mut pres = self.pres.clone();
         self.apply_doc(&mut pres);

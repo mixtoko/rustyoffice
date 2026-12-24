@@ -323,6 +323,22 @@ mod tests {
         Workbook::from_package(&mut q, &mut |_| {}).unwrap()
     }
 
+    /// Emptying a cell takes its link too: another text written there is not that link.
+    #[test]
+    fn an_empty_cell_keeps_no_link() {
+        let b = crate::blank::template("Hoja1").write().unwrap();
+        let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        for f in 0..3 {
+            e.link(&mut l, 0, (f, 0), Some("https://example.org/".into()), Some("web".into())).unwrap();
+        }
+        e.delete(&mut l, 0, Range::single(1, 0)).unwrap();
+        assert_eq!([0, 1, 2].map(|f| l.sheets[0].link(f, 0).is_some()), [true, false, true]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((l.sheets[0].link(1, 0).is_some(), l.visible(&l.sheets[0], 1, 0)), (true, "web".into()));
+        e.delete_many(&mut l, 0, &[Range::single(0, 0), Range::single(2, 0)]).unwrap();
+        assert_eq!([0, 1, 2].map(|f| l.sheets[0].link(f, 0).is_some()), [false, true, false]);
+    }
     #[test]
     fn targets() {
         assert_eq!(is_valid_target("www.ejemplo.es").unwrap(), "https://www.ejemplo.es");

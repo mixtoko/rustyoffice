@@ -1,11 +1,23 @@
 //! Every tracked change with who, when and what, to show them in a list and decide on several at once.
 use super::changes::Blank;
+use super::table_changes::Around;
 use super::*;
+use crate::compare::table_cells;
 use crate::compare::resolve;
 
 /// A document with more changes only lists these.
 pub const MAX_LISTED: usize = 20_000;
 const MAX_TEXT: usize = 160;
+
+/// What a change is of.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ChangeOf {
+    Text,
+    Row,
+    Column,
+    /// The looks and the widths of a table and of what is in it.
+    Table,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChangeKind {
@@ -24,8 +36,7 @@ pub struct ListedChange {
     pub date: String,
     /// A piece of the changed text, in one line. Empty if only a paragraph mark or a drawing changed.
     pub text: String,
-    /// A whole table row.
-    pub row: bool,
+    pub of: ChangeOf,
     blank: Blank,
 }
 impl ListedChange {
@@ -41,38 +52,86 @@ impl ListedChange {
             Blank::Mark => (0, 3),
             Blank::Whole => (0, 4),
             Blank::Paragraph => (0, 5),
+            Blank::Column(id) => (id, 6),
+            Blank::Table(id) => (id, 7),
         };
         (self.sel.0.p, id, k)
     }
 }
 
-/// A paragraph with changes: its element, and the changed row it is in with whether it is its first one.
+/// A paragraph with changes: its element, and what of a table it is in.
 struct Changed<'a> {
     e: &'a Elem,
-    row: Option<(&'a Elem, bool)>,
+    around: Around,
+    /// The row, or the cells, inserted or deleted.
+    held: Vec<&'a Elem>,
+    /// The changed properties of its table.
+    table: Option<&'a Elem>,
+}
+/// What is known going through a table: the changed row or column it is in, until its first
+/// paragraph; the columns of the table, and its changed properties until its first paragraph.
+#[derive(Default)]
+struct Inside<'a> {
+    whole: Option<(Blank, bool, Vec<&'a Elem>)>,
+    who: [u64; 2],
+    columns: HashMap<u32, (u32, Vec<&'a Elem>)>,
+    table: Option<(u32, &'a Elem)>,
 }
 /// Goes once through some elements looking for paragraphs with changes. With `path`, also where each one is.
-fn collect<'a>(e: &'a Elem, row: &mut Option<(&'a Elem, bool)>, path: &mut Vec<usize>, f: &mut dyn FnMut(Changed<'a>, &[usize])) {
-    let own_row = row.is_none() && e.is("tr") && e.child("trPr").is_some_and(|t| t.elems().any(resolve::is_wrapper));
-    if own_row {
-        *row = Some((e, true));
+fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut dyn FnMut(Changed<'a>, &[usize])) {
+    let mut own = false;
+    match e.local() {
+        "tbl" => {
+            let columns = table_cells::columns(e);
+            if !columns.is_empty() {
+                let all: HashMap<u32, &Elem> = table_cells::rows(e).flat_map(table_cells::cells).map(|c| (c.id, c)).collect();
+                for v in columns {
+                    let its: Vec<&Elem> = v.iter().filter_map(|id| all.get(id).copied()).collect();
+                    now.columns.extend(v.iter().map(|id| (*id, (v[0], if *id == v[0] { its.clone() } else { vec![] }))));
+                }
+            } else if let Some(c) = table_changes::changed_table(e).filter(|_| now.table.is_none()) {
+                now.table = Some((e.id, c));
+            }
+        }
+        "tr" if now.whole.is_none() && table_changes::is_changed_row(e) => {
+            now.whole = Some((Blank::Row(e.id), true, vec![e]));
+            now.who = table_changes::authors(e);
+            own = true;
+        }
+        "tc" if now.whole.is_none() => {
+            if let Some((first, its)) = now.columns.get(&e.id) {
+                now.whole = Some((Blank::Column(*first), e.id == *first, its.clone()));
+                now.who = table_changes::authors(e);
+                own = true;
+            }
+        }
+        _ => {}
     }
-    if e.is("p") && (row.is_some() || resolve::has_changes(e)) {
-        f(Changed { e, row: *row }, path);
-        if let Some(r) = row {
-            r.1 = false;
+    if e.is("p") {
+        let table = now.table.take();
+        if now.whole.is_some() || table.is_some() || resolve::has_changes(e) {
+            let around = Around { whole: now.whole.as_ref().map(|w| (w.0, w.1)), who: now.who, table: table.map(|t| t.0) };
+            let held = now.whole.as_ref().filter(|w| w.1).map_or(vec![], |w| w.2.clone());
+            f(Changed { e, around, held, table: table.map(|t| t.1) }, path);
+        }
+        if let Some(w) = &mut now.whole {
+            w.1 = false;
         }
     }
     for (i, h) in e.children.iter().enumerate() {
         if let Child::E(x) = h {
             path.push(i);
-            collect(x, row, path, f);
+            collect(x, now, path, f);
             path.pop();
         }
     }
-    if own_row {
-        *row = None;
+    if own {
+        now.whole = None;
     }
+}
+/// The paragraphs of some elements with changes, and what of a table each is in, in one pass.
+pub(super) fn each_changed<'a>(e: &'a Elem, f: &mut dyn FnMut(&'a Elem, Around)) {
+    collect(e, &mut Inside::default(), &mut vec![], &mut |c, _| f(c.e, c.around));
 }
 fn short(s: &str) -> String {
     let mut o = String::new();
@@ -93,7 +152,7 @@ impl Editor {
         }
         let mut found: HashMap<u32, Changed> = HashMap::new();
         for r in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
-            collect(r, &mut None, &mut vec![], &mut |c, _| {
+            collect(r, &mut Inside::default(), &mut vec![], &mut |c, _| {
                 found.insert(c.e.id, c);
             });
         }
@@ -119,7 +178,7 @@ impl Editor {
             let mut found: HashMap<u32, Changed> = HashMap::new();
             let root = &self.tree.root;
             if let Some(e) = ps.iter().find(|p| p.id != 0).and_then(|p| root.path(p.id)).and_then(|c| root.at_path(&c[..c.len().min(2)])) {
-                collect(e, &mut None, &mut vec![], &mut |c, _| {
+                collect(e, &mut Inside::default(), &mut vec![], &mut |c, _| {
                     found.insert(c.e.id, c);
                 });
             }
@@ -136,33 +195,42 @@ impl Editor {
         let mut places: HashMap<u32, &Elem> = HashMap::new();
         c.e.walk(&mut |x| if x.is("r") || resolve::is_wrapper(x) { places.insert(x.id, x); });
         let at = |id: u32| places.get(&id).copied().or_else(|| c.e.find(id));
-        for (sel, blank) in Self::changes_in(p, c.e, c.row.map(|(r, first)| (r.id, first))) {
+        for (sel, blank) in Self::changes_in(p, c.e, c.around) {
             let format = |e: &Elem, pr: &str| e.child(pr).and_then(|x| x.child(&format!("{pr}Change"))).cloned();
             let mark = match blank {
                 Blank::Wrapper(id) => at(id).map(|e| e.childless()),
                 Blank::Format(id) => at(id).and_then(|r| format(r, "rPr")),
                 Blank::Paragraph => format(c.e, "pPr"),
                 Blank::Mark | Blank::Whole => resolve::mark_change(c.e).cloned(),
-                Blank::Row(_) => c.row.and_then(|(r, _)| r.child("trPr")?.elems().find(|x| resolve::is_wrapper(x)).cloned()),
+                // One that is inserted and deleted: as in the text, what is decided first is that it goes.
+                Blank::Row(_) => c.held.first().and_then(|r| r.child("trPr")?.elems().filter(|x| resolve::is_wrapper(x)).max_by_key(|x| resolve::deletes(x)).cloned()),
+                Blank::Column(_) => c.held.first().and_then(|x| table_cells::mark(x)).cloned(),
+                Blank::Table(_) => c.table.map(|x| x.childless()),
             };
             let Some(mark) = mark else { continue };
             let kind = match mark.local() {
-                "ins" => ChangeKind::Inserted,
-                "del" => ChangeKind::Deleted,
+                "ins" | "cellIns" => ChangeKind::Inserted,
+                "del" | "cellDel" => ChangeKind::Deleted,
                 "moveFrom" | "moveTo" => ChangeKind::Moved,
                 _ => ChangeKind::Format,
             };
-            let row = matches!(blank, Blank::Row(_));
-            let text = match c.row {
-                Some((r, _)) if row => {
+            let of = match blank {
+                Blank::Row(_) => ChangeOf::Row,
+                Blank::Column(_) => ChangeOf::Column,
+                Blank::Table(_) => ChangeOf::Table,
+                _ => ChangeOf::Text,
+            };
+            let text = match blank {
+                Blank::Table(_) => String::new(),
+                Blank::Row(_) | Blank::Column(_) => {
                     let mut s = String::new();
-                    r.walk(&mut |x| {
+                    c.held.iter().for_each(|r| r.walk(&mut |x| {
                         if matches!(x.local(), "t" | "delText") && s.len() < MAX_TEXT * 4 {
                             s.push_str(&x.text());
                         } else if x.is("p") {
                             s.push(' ');
                         }
-                    });
+                    }));
                     short(&s)
                 }
                 _ => match text.get(sel.0.i as usize..sel.1.i as usize).unwrap_or("") {
@@ -171,20 +239,20 @@ impl Editor {
                     t => short(t),
                 },
             };
-            v.push(ListedChange { sel, kind, author: mark.attr("author").unwrap_or_default(), date: mark.attr("date").unwrap_or_default(), text, row, blank });
+            v.push(ListedChange { sel, kind, author: mark.attr("author").unwrap_or_default(), date: mark.attr("date").unwrap_or_default(), text, of, blank });
         }
     }
     /// Accepts or rejects some of the listed changes in one step. Those that are no longer there are skipped.
     pub fn resolve_changes(&mut self, sel: Selection, which: &[ListedChange], accept: bool) -> R<Selection> {
         // Where each paragraph is, in one pass: looking for them one at a time goes through everything each time.
         let want: HashSet<u32> = which.iter().map(|c| c.paragraph()).collect();
-        let mut places: HashMap<u32, (usize, Vec<usize>, Vec<Blank>)> = HashMap::new();
+        let mut places: HashMap<u32, (usize, Vec<usize>, Vec<Blank>, Around)> = HashMap::new();
         let mut order: Vec<u32> = vec![];
         for (k, r) in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)).enumerate() {
-            collect(r, &mut None, &mut vec![], &mut |c, path| {
+            collect(r, &mut Inside::default(), &mut vec![], &mut |c, path| {
                 if want.contains(&c.e.id) {
                     order.push(c.e.id);
-                    places.insert(c.e.id, (k, path.to_vec(), vec![]));
+                    places.insert(c.e.id, (k, path.to_vec(), vec![], c.around));
                 }
             });
         }
@@ -192,8 +260,7 @@ impl Editor {
             let Some(x) = places.get_mut(&p.id) else { return };
             let root = if x.0 == 0 { &self.tree.root } else { &self.others[x.0 - 1].tree.root };
             let Some(e) = root.at_path(&x.1) else { return };
-            let row = self.doc.has_changes.then(|| (0..x.1.len()).filter_map(|n| root.at_path(&x.1[..n])).find(|t| t.is("tr") && t.child("trPr").is_some_and(|t| t.elems().any(resolve::is_wrapper)))).flatten();
-            x.2 = Self::changes_in(p, e, row.map(|r| (r.id, true))).into_iter().map(|c| c.1).collect();
+            x.2 = Self::changes_in(p, e, x.3).into_iter().map(|c| c.1).collect();
         });
         let mut chosen: HashMap<u32, Vec<Blank>> = HashMap::new();
         for c in which {
@@ -206,25 +273,31 @@ impl Editor {
         }
         let near = which.first().map(|c| c.sel.0);
         self.step(sel, false, |e| {
-            // Last to first: the places of the ones before stay as they are.
-            for p in order.iter().rev() {
-                let (Some((k, path, all)), Some(mine)) = (places.get(p), chosen.get(p)) else { continue };
-                for b in all.iter().rev().filter(|b| mine.contains(b)) {
-                    if let Blank::Row(_) = b {
-                        e.resolve(*p, *b, accept)?;
-                        continue;
+            e.keeping_captions(|e| {
+                // Last to first: the places of the ones before stay as they are.
+                for p in order.iter().rev() {
+                    let (Some((k, path, all, _)), Some(mine)) = (places.get(p), chosen.get(p)) else { continue };
+                    for b in all.iter().rev().filter(|b| mine.contains(b)) {
+                        if let Blank::Row(id) | Blank::Column(id) | Blank::Table(id) = b {
+                            // It went away with its last row or its last column.
+                            if e.path(*id).is_some() {
+                                e.resolve(*p, *b, accept)?;
+                            }
+                            continue;
+                        }
+                        let root = if *k == 0 { &e.tree.root } else { &e.others[*k - 1].tree.root };
+                        let (Some((i, rest)), Some(x)) = (path.split_last(), root.at_path(path)) else { continue };
+                        let Some(parent) = root.at_path(rest).map(|x| x.id) else { continue };
+                        // It went away with another change of its own.
+                        if x.id != *p {
+                            continue;
+                        }
+                        let at = (parent, *i, x.clone());
+                        e.resolve_at(at, *b, accept)?;
                     }
-                    let root = if *k == 0 { &e.tree.root } else { &e.others[*k - 1].tree.root };
-                    let (Some((i, rest)), Some(x)) = (path.split_last(), root.at_path(path)) else { continue };
-                    let Some(parent) = root.at_path(rest).map(|x| x.id) else { continue };
-                    // It went away with another change of its own.
-                    if x.id != *p {
-                        continue;
-                    }
-                    let at = (parent, *i, x.clone());
-                    e.resolve_at(at, *b, accept)?;
                 }
-            }
+                Ok(())
+            })?;
             Ok((sel.0, sel.0))
         })?;
         let r = near.map(|s| TextPos { i: s.i.min(self.len(s.p)), ..s }).into_iter().chain([sel.1]).find(|s| self.exists(*s)).unwrap_or_else(|| self.start());
@@ -254,7 +327,7 @@ mod tests {
         assert_eq!(seen(&v), [(Inserted, "Ana", "dos"), (Deleted, "Luis", "tres"), (Format, "Ana", "negrita"), (Deleted, "Ana", "b c"), (Inserted, "Luis", "entero")]);
         assert_eq!(v[0].date, "2026-01-02T03:04:00Z");
         assert_eq!((v[0].sel.0.i, v[0].sel.1.i), (4, 8));
-        assert!(v[3].row);
+        assert_eq!(v[3].of, ChangeOf::Row);
         // Block by block it is the same list.
         let blocks: Vec<ListedChange> = (0..e.doc.sections[0].blocks.len()).flat_map(|b| e.block_changes(0, b).unwrap().1).collect();
         assert_eq!(blocks, v);

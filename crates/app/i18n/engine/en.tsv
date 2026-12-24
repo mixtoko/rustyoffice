@@ -153,6 +153,7 @@ el salto de sección va en el texto, fuera de tablas	section breaks go in the te
 esta tabla tiene una estructura que no se puede cambiar aquí	this table has a structure that cannot be changed here
 elige celdas de una misma tabla	select cells of the same table
 elige varias celdas de una misma fila o de una misma columna	select several cells of the same row or column
+acepta o rechaza antes la columna insertada o eliminada	accept or reject first the column that was inserted or deleted
 fila no válida	invalid row
 celda no válida	invalid cell
 las filas no tienen esa celda	the rows do not have that cell
@@ -161,6 +162,7 @@ anchos no válidos	invalid widths
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	the table has vertically merged cells: it cannot be sorted
 solo se convierten párrafos del cuerpo, fuera de las tablas	only body paragraphs outside tables can be converted
 en lo elegido hay algo que no es un párrafo de texto	the selection has something that is not a text paragraph
+en lo elegido no hay ningún texto	there is no text in the selection
 estilo de tabla desconocido	unknown table style
 el cursor no está en una fila	the cursor is not in a row
 el cursor está en la primera fila: no hay nada que dividir	the cursor is in the first row: there is nothing to split
@@ -985,6 +987,7 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	that heading cannot change level any further
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	this file was written by an earlier version and other programs do not open it: save it to repair it
+este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	this file was written by an earlier version and other programs may not open it: save it to repair it
 el gráfico copiado no se entiende	the copied chart cannot be read
 algunas anotaciones del PDF no se entienden y no se muestran	some annotations of the PDF are not understood and are not shown
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	some filled-in fields of the PDF do not say how they are drawn and are not shown
@@ -1053,6 +1056,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	The space between 
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tables with text around them are saved in their place in the text, without text around.
 Los cambios de formato registrados se guardan ya aceptados.	Tracked formatting changes are saved as already accepted.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Fields that the format does not have are saved as the text they show.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formulas that LibreOffice does not have are saved in ODT as their result.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formulas that are not alone in a cell are saved in ODT as their result.
 El espacio entre las celdas de una tabla no se guarda en RTF.	The space between the cells of a table is not saved in RTF.
 algunas transiciones se cambian por un fundido	some transitions are replaced with a fade
@@ -1189,6 +1193,20 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Too many links at once: paste only the formulas or the values
 Elige una opción	Choose an option
 Elige una fecha	Choose a date
+los cambios registrados no se guardan	the tracked changes are not saved
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	There are too many tracked changes for other programs to see them: only RustyOffice will have them.
+Los cambios registrados del archivo no se han podido leer.	The tracked changes in the file could not be read.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	This cannot be done while changes are being recorded: stop recording them first
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	There are too many tracked changes: accept or reject some, or stop recording them
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	the file does not say which sheet some tracked changes are of: they go with the sheet that was deleted later
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	the tracked changes were not loaded: the file has been changed later with another program
+los cambios registrados no se han podido leer	the tracked changes could not be read
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	It would cut an array formula: this cannot be done here
+El registro de cambios está protegido con una contraseña en el archivo	The change record is protected with a password in the file
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	A CSV file does not keep tracked changes: save it as Excel to record them
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	The moved cells or those they came from have changed since: undo those changes first
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Too many changes at once: accept or reject them in parts
+Ya no hay cambios registrados	There are no tracked changes any more
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	with another order some shapes would cover others: do it with Arrange
 escribe el título	type the title
 el espacio de firma ya no está en el documento	the signature line is no longer in the document
@@ -1205,4 +1223,17 @@ No se ha podido escribir la imagen	The picture could not be written
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Only the colours of pictures made of pixels, like PNG or JPEG, can be changed
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	some areas with a link in a picture are not kept: there are too many or they are not understood
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Some areas with a link in a picture are not kept: there are too many or they are not understood.
+Ese cambio ya no está	That change is no longer there
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	The password of a protected section is not understood: it stays protected without it.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	the change record could not be read again, and nothing has been saved: you can save the workbook without it
+el registro de cambios no se podría volver a leer: el archivo va sin él	the change record could not be read again: the file goes without it
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	there are formulas written over the cells of an array formula: they have not been read
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Some tracked change cannot be saved the same in this format: accepting or rejecting them all would not leave the document as it would now.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Page, column and section breaks inserted or deleted with change tracking are saved without their mark.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Tracked changes inside a field are saved as already accepted.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Columns inserted or deleted with change tracking are saved in ODT without their mark.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Columns inserted or deleted with change tracking are saved in RTF without their mark.
+Otros programas pueden no leer un RTF que empieza por un salto de línea insertado o eliminado con el control de cambios.	Other programs may not read an RTF that begins with a line break inserted or deleted with change tracking.
+El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	The file is damaged and some of its content is missing: only what could be read is shown.
+Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	The columns of the source of a pivot table are no longer what they were: it is saved as plain data in ODS.
+Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	This pivot table does not match the titles of its source: it cannot be rebuilt here

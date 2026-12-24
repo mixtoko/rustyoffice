@@ -223,6 +223,33 @@ fn huge_repeats_are_cheap() {
     assert_eq!(show(&l, 1, "A1000001"), "fin");
 }
 
+/// A book of one sheet, `H`, with that inside and that more in the workbook.
+pub(super) fn xlsx_with(inside: &str, more: &str) -> Vec<u8> {
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    Package::new(&[
+        ("_rels/.rels", &format!("<Relationships><Relationship Id=\"a\" Type=\"{r}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{r}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"h\"/></sheets>{more}</workbook>")),
+        ("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id=\"h\" Type=\"{r}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>")),
+        ("xl/worksheets/sheet1.xml", &format!("<worksheet xmlns=\"{M}\">{inside}</worksheet>")),
+    ])
+    .write()
+    .unwrap()
+}
+
+/// Equal cells, one after another to the side or down, have each their link.
+#[test]
+fn equal_cells_keep_all_their_links() {
+    let cell = "<table:table-cell table:number-columns-repeated=\"2\" office:value-type=\"string\"><text:p><text:a xlink:href=\"https://example.org/\">w</text:a></text:p></table:table-cell>";
+    let body = format!("<table:table table:name=\"H\"><table:table-row table:number-rows-repeated=\"3\">{cell}</table:table-row></table:table>");
+    let l = workbook(&to_xlsx(&ods("", &body, "", "")).unwrap().bytes);
+    let mut v: Vec<_> = l.sheets[0].links.iter().map(|x| x.range.a1()).collect();
+    v.sort();
+    assert_eq!(v, ["A1", "A2", "A3", "B1", "B2", "B3"]);
+    let again = to_xlsx(&from_xlsx(&to_xlsx(&ods("", &body, "", "")).unwrap().bytes).unwrap().bytes).unwrap();
+    assert_eq!(workbook(&again.bytes).sheets[0].links.len(), 6);
+}
+
 /// Found by the fuzzer: a merged range down to the last row was written as a million single
 /// rows of covered cells; a 5 KB XLSX took 450 MB to save as ODS.
 #[test]
@@ -1219,12 +1246,13 @@ fn a_transparent_colour_goes_to_ods() {
 }
 #[test]
 fn what_a_merged_range_covers_is_kept() {
-    let t = r#"<table:table table:name="H"><table:table-row><table:table-cell office:value-type="string" table:number-columns-spanned="3" table:number-rows-spanned="1"><text:p>a</text:p></table:table-cell><table:covered-table-cell office:value-type="string"><text:p>b</text:p></table:covered-table-cell><table:covered-table-cell table:formula="of:=1+1" office:value-type="float" office:value="2"/><table:table-cell office:value-type="string"><text:p>c</text:p></table:table-cell></table:table-row></table:table>"#;
+    let t = r#"<table:table table:name="H"><table:table-row><table:table-cell office:value-type="string" table:number-columns-spanned="3" table:number-rows-spanned="1"><text:p>a</text:p></table:table-cell><table:covered-table-cell office:value-type="string"><text:p>b</text:p></table:covered-table-cell><table:covered-table-cell table:formula="of:=1+1" office:value-type="float" office:value="2"/><table:table-cell office:value-type="string"><text:p>c</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:number-columns-spanned="2" table:number-rows-spanned="1"/><table:covered-table-cell><office:annotation><text:p>note</text:p></office:annotation></table:covered-table-cell></table:table-row></table:table>"#;
     let check = |b: &[u8]| {
         let l = workbook(b);
         let h = &l.sheets[0];
         assert_eq!([0, 1, 2, 3].map(|c| l.visible(h, 0, c)), ["a", "b", "2", "c"]);
-        assert_eq!((h.merged.len(), h.formula(0, 2).as_deref()), (1, Some("1+1")));
+        assert_eq!((h.merged.len(), h.formula(0, 2).as_deref()), (2, Some("1+1")));
+        assert_eq!(h.comments.iter().map(|x| (*x.0, x.1.as_str())).collect::<Vec<_>>(), [((1, 1), "note")]);
     };
     let x = to_xlsx(&ods("", t, "", "")).unwrap().bytes;
     check(&x);
@@ -1429,4 +1457,29 @@ fn big_sheets_to_read_are_not_compressed() {
     assert!(parts(&packed) == parts(&usual));
     assert!(packed.len().abs_diff(usual.len()) < usual.len() / 50 && loose.len() > 2 * usual.len());
     assert!(super::packed_sheets(&usual).is_none());
+}
+
+/// Edited here and taken to ODS: a cell that says it has no format in a column that has one, a list that
+/// goes on below merged cells, and an error among what a formula fills.
+#[test]
+fn what_is_said_of_cells_goes_to_ods() {
+    use spreadsheet::{edit::Editor, validation::{Class, Validation}, Range, Restyle, Workbook};
+    let r = |s: &str| Range::read(s).unwrap();
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let l = &mut l;
+    e.write(l, 0, vec![(0, 0, "1".into()), (1, 0, "=1/0".into()), (2, 0, "3".into()), (0, 6, "x".into())]).unwrap();
+    e.write_array(l, 0, r("C1:C3"), "=A1:A3").unwrap();
+    e.style(l, 0, r("E1:E1048576"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+    let plain = Editor::copy(l, 0, r("G5"), String::new(), false);
+    e.paste(l, 0, r("E2"), &plain, false).unwrap();
+    e.validate(l, 0, r("H1:H4"), Some(Validation { class: Class::Whole, operator: "between".into(), f1: "0".into(), f2: "9".into(), blank: true, ..Default::default() })).unwrap();
+    e.merge(l, 0, r("G3:I3")).unwrap();
+    let back = workbook(&to_xlsx(&from_xlsx(&e.bytes(l).unwrap()).unwrap().bytes).unwrap().bytes);
+    let (h, was) = (&back.sheets[0], &l.sheets[0]);
+    let bold = |l: &Workbook, h: &spreadsheet::Sheet| [0, 1, 2].map(|f| l.styles.font(l.styles.style(h.style(f, 4))).bold);
+    assert_eq!((bold(l, was), bold(&back, h)), ([true, false, true], [true, false, true]));
+    assert_eq!(h.validations.iter().flat_map(|v| v.ranges.clone()).collect::<Vec<_>>(), [r("H1:H4")]);
+    assert_eq!([0, 1, 2].map(|f| (back.visible(h, f, 2), h.formula(f, 2).is_some())), [("1".to_string(), true), ("#¡DIV/0!".to_string(), false), ("3".to_string(), false)]);
 }

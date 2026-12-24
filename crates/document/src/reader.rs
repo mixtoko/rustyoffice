@@ -206,7 +206,7 @@ fn compatible(b: &[u8]) -> bool {
 fn named_section(x: &Node) -> Option<NamedSection> {
     let p = x.child("sdtPr")?;
     let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
-    NamedSection::read(val("tag"), val("alias"), val("lock"), [ooxml::named_section::KEY, ooxml::named_section::ALGORITHM].map(|k| p.attr(k)))
+    NamedSection::read(val("tag"), val("alias"), val("lock"), [ooxml::named_section::KEY, ooxml::named_section::ALGORITHM, ooxml::named_section::LOOK].map(|k| p.attr(k)))
 }
 /// If a content control holds the text of a placeholder, still not filled in.
 fn placeholder(x: &Node) -> bool {
@@ -333,6 +333,7 @@ impl DocReader<'_> {
         let points = (std::mem::take(&mut self.closed), std::mem::take(&mut self.waiting));
         let empty = Node::default();
         let pp = n.child("pPr").unwrap_or(&empty);
+        self.has_changes |= pp.child("pPrChange").is_some();
         let id = pp.child("pStyle").and_then(|s| s.attr("val"));
         let (mut p, base) = self.e.paragraph(id, est);
         let style_num = p.num;
@@ -472,18 +473,23 @@ impl DocReader<'_> {
                     match field_kind(&i) {
                         FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
                         // Struck out whole, as the ones with marks.
-                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => {}
+                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => self.has_changes = true,
                         t => {
                             let mut c = base.clone();
                             if let Some(r) = x.find("rPr") {
                                 self.e.apply_char(&mut c, r);
                             }
+                            // What is inserted may also be only its result.
+                            let new = x.children.iter().find(|m| matches!(&*m.name, "ins" | "moveTo"));
+                            c.change = self.revision.clone().or_else(|| new.map(|m| Arc::new(revision(m, RevisionKind::Inserted))));
+                            self.has_changes |= new.is_some();
+                            let said = new.filter(|_| x.all_items("r").next().is_none()).unwrap_or(x);
                             let k = match t {
                                 FieldKind::Page => RunContent::PageNum,
-                                FieldKind::Live => live_field(&i, x.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
+                                FieldKind::Live => live_field(&i, said.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
                                 _ => RunContent::PageCount,
                             };
-                            let id = x.all_items("r").flat_map(|r| &r.children).find(|t| t.is("t")).map_or(0, |t| t.id);
+                            let id = said.all_items("r").flat_map(|r| &r.children).find(|t| t.is("t")).map_or(0, |t| t.id);
                             self.put(v, &c.into(), k, id, false);
                         }
                     }
@@ -1118,6 +1124,7 @@ impl DocReader<'_> {
     fn table_at(&mut self, n: &Node) -> Option<Table> {
         let empty = Node::default();
         let tp = n.child("tblPr").unwrap_or(&empty);
+        self.has_changes |= tp.child("tblPrChange").is_some() || n.child("tblGrid").is_some_and(|g| g.child("tblGridChange").is_some());
         let id = tp.child("tblStyle").and_then(|s| s.attr("val")).map(String::from).or(self.e.default_table.clone());
         let string: Vec<Node> = id.map(|i| self.e.string(&i).into_iter().cloned().collect()).unwrap_or_default();
         let theme = self.e.theme.clone();
@@ -1184,6 +1191,7 @@ impl DocReader<'_> {
             let trp = tr.child("trPr").unwrap_or(&empty);
             let v = |k: &str| trp.child(k).and_then(|x| x.num::<usize>("val")).unwrap_or(0).min(500);
             // Its text says so too, in case it is not marked on its own.
+            self.has_changes |= trp.child("trPrChange").is_some();
             let row_revision = trp.child("del").or(trp.child("ins")).map(|x| {
                 self.has_changes = true;
                 Arc::new(revision(x, if x.is("ins") { RevisionKind::Inserted } else { RevisionKind::Deleted }))
@@ -1209,6 +1217,7 @@ impl DocReader<'_> {
             let mut col = f.before;
             for (ci, (tc, form)) in tcs.into_iter().enumerate() {
                 let tcp = tc.child("tcPr").unwrap_or(&empty);
+                self.has_changes |= ["cellIns", "cellDel", "tcPrChange"].iter().any(|k| tcp.child(k).is_some());
                 let columns = tcp.child("gridSpan").and_then(|x| x.num::<usize>("val")).unwrap_or(1).clamp(1, 500);
                 let mut cond: Vec<&str> = vec!["wholeTable"];
                 let fb = fi.saturating_sub(pf as usize) / row_bands.max(1);

@@ -78,6 +78,14 @@ impl Maps {
             w.remove(r);
         }
     }
+    /// A formula without a result, with what its array fills.
+    pub(crate) fn put_all(&mut self, i: usize, h: &Sheet, f: u32, c: u32) {
+        match h.arrays.at(f, c).map(|a| a.range).filter(|g| !g.is_single()) {
+            Some(g) if area(&g) > MANY => self.put_wide(i, g),
+            Some(g) => cells(g).for_each(|(f, c)| self.put((i, f, c))),
+            None => self.put((i, f, c)),
+        }
+    }
     pub(crate) fn any_found(&self, h: usize, g: &Range) -> Option<(u32, u32)> {
         // The corner of an array stands for all of it.
         if let Some(x) = self.wide.get(h).and_then(|w| w.find(*g, |_| true)) {
@@ -171,13 +179,13 @@ impl Reader {
         x.last.as_mut()
     }
     /// What a formula reads and its expression, with the cell where that one is written.
-    fn read_all(&mut self, l: &Workbook, p: Pos, t: &str) -> (Vec<Read>, Option<Arc<Expr>>, (u32, u32)) {
+    fn read_all(&mut self, l: &Workbook, p: Pos, t: &str) -> ((Vec<Read>, bool), Option<Arc<Expr>>, (u32, u32)) {
         if let Some(o) = self.original(l, p, t) {
             let at = o.original.at;
             let e = o.e.get_or_insert_with(|| compile_cell(t).map(Arc::new)).clone();
-            return (Reader::moved(&o.deps, p.1 as i64 - at.0 as i64, p.2 as i64 - at.1 as i64).0, e, at);
+            return (Reader::moved(&o.deps, p.1 as i64 - at.0 as i64, p.2 as i64 - at.1 as i64), e, at);
         }
-        (self.read(l, p).0, compile_cell(t).map(Arc::new), (p.1, p.2))
+        (self.read(l, p), compile_cell(t).map(Arc::new), (p.1, p.2))
     }
     pub(crate) fn read(&mut self, l: &Workbook, (h, f, c): Pos) -> (Vec<Read>, bool) {
         let sheet = &l.sheets[h];
@@ -273,6 +281,8 @@ pub(crate) struct Node {
     /// The cell where that is written: its copies in others share it.
     pub(crate) base: (u32, u32),
     pub(crate) refs: Vec<Read>,
+    /// It also reads what only computing it tells, as OFFSET does.
+    pub(crate) anywhere: bool,
     /// Array formula: the cells it fills.
     pub(crate) matrix: Option<Array>,
 }
@@ -297,12 +307,12 @@ pub(crate) fn read_formulas(l: &Workbook, what: &[Pos], max: usize) -> Vec<Optio
                 written.fetch_add(t.as_ref().map_or(0, |t| t.len()), Relaxed);
                 let matrix = h.arrays.at(p.1, p.2).copied();
                 if let (Some(t), None) = (&t, &matrix) {
-                    let (refs, e, base) = reader.read_all(l, *p, t);
-                    return Some(Node { e, base, refs, matrix });
+                    let ((refs, anywhere), e, base) = reader.read_all(l, *p, t);
+                    return Some(Node { e, base, refs, anywhere, matrix });
                 }
-                let refs = reader.read(l, *p).0;
+                let (refs, anywhere) = reader.read(l, *p);
                 let e = t.filter(|_| !matrix.is_some_and(|a| a.fill == Fill::Table || !a.is_dynamic() && large(&a.range))).and_then(|t| compile_cell(&t));
-                Some(Node { e: e.map(Arc::new), base: (p.1, p.2), refs, matrix })
+                Some(Node { e: e.map(Arc::new), base: (p.1, p.2), refs, anywhere, matrix })
             })
             .collect()
     };
@@ -473,7 +483,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
     for (i, h) in l.sheets.iter().enumerate() {
         for (f, c) in &h.no_value {
             if find(&(i, *f, *c)).is_none() {
-                bad.put((i, *f, *c));
+                bad.put_all(i, h, *f, *c);
             }
         }
     }
@@ -511,7 +521,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             let mut size = (g.f1 - g.f0 + 1, g.c1 - g.c0 + 1);
             if let Some(e) = n.e.as_ref().filter(|_| !bad_one) {
                 let mut x = Ctx::new(l, &l.sheets[p.0], (p.1, p.2), n.base);
-                x.pending_items = Some(&pending);
+                (x.pending_items, x.without_result) = (Some(&pending), Some(&bad));
                 x.cache = Some(&cache);
                 x.is_array.set(n.matrix.is_some());
                 res = if dynamic {

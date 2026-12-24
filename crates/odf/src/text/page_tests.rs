@@ -208,7 +208,7 @@ fn names_of_page_styles() {
     let master_pages = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/><style:master-page style:name="Tapa_20_y_20_más" style:display-name="Tapa &amp; &quot;más&quot;" style:page-layout-name="pm1"/><style:master-page style:name="Primera" style:page-layout-name="pm1" style:next-style-name="Resto"><style:header><text:p>A</text:p></style:header></style:master-page><style:master-page style:name="Resto" style:page-layout-name="pm1"><style:header><text:p>B</text:p></style:header></style:master-page><style:master-page style:name="Apaisada" style:page-layout-name="pm2"/>"#;
     let docx = crate::text::to_docx(&odt("", autos, body, master_pages)).unwrap().bytes;
     let names = |b: &[u8]| -> Vec<String> { part(b, "styles.xml").split("<style:master-page ").skip(1).map(|x| x.split(" style:page-layout-name").next().unwrap().to_string()).collect() };
-    let same = ["style:name=\"Tapa_20__26__20__22_m_e1_s_22_\" style:display-name=\"Tapa &amp; &quot;más&quot;\"", "style:name=\"Resto\"", "style:name=\"Apaisada\""];
+    let same = ["style:name=\"Tapa_20__26__20__22_m_e1_s_22_\" style:display-name=\"Tapa &amp; &quot;más&quot;\"", "style:name=\"Resto\"", "style:name=\"Primera\"", "style:name=\"Apaisada\""];
     let b = crate::text::from_docx(&docx).unwrap().bytes;
     assert_eq!(names(&b), same);
     // Again, after going through the editor.
@@ -222,7 +222,7 @@ fn names_of_page_styles() {
     let mut q = ooxml::Package::from_bytes(docx).unwrap();
     let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap().replace("ro:page=\"Apaisada\"", "ro:page=\"Resto\"");
     q.set("word/document.xml", x.into_bytes());
-    assert_eq!(names(&crate::text::from_docx(&q.write().unwrap()).unwrap().bytes)[2], "style:name=\"Resto_20_3\" style:display-name=\"Resto 3\"");
+    assert_eq!(names(&crate::text::from_docx(&q.write().unwrap()).unwrap().bytes)[3], "style:name=\"Resto_20_4\" style:display-name=\"Resto 4\"");
 }
 
 #[test]
@@ -261,4 +261,119 @@ fn gutter_and_mirrored_margins_via_odt() {
     let e = Editor::new(crate::text::to_docx(&b).unwrap().bytes).unwrap();
     let d = PageSetup::from_section(&e.doc.sections[0]);
     assert!(e.doc.mirrored && d.gutter == 30. && d.margin == [70., 60., 50., 40.], "{d:?}");
+}
+
+/// The colour behind a header is drawn for Word, and in the ODT it is of the page again, unless it is not as it was.
+#[test]
+fn colour_behind_headers_goes_back() {
+    let with = |head: &str, foot: &str, more: &str| {
+        let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>head</text:p></style:header>{more}<style:footer><text:p>foot</text:p></style:footer></style:master-page>"#);
+        let b = odt("", "", r#"<text:p text:style-name="Standard">x</text:p>"#, &master);
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+        let old = r#"<style:header-style><style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0.5cm"/></style:header-style>"#;
+        assert!(s.contains(old));
+        let part = |k: &str, side: &str, c: &str| format!(r#"<style:{k}-style><style:header-footer-properties fo:min-height="1cm" fo:margin-{side}="0.5cm"{c}/></style:{k}-style>"#);
+        q.set("styles.xml", s.replacen(old, &(part("header", "bottom", head) + &part("footer", "top", foot)), 1).into_bytes());
+        to_docx(&q.write().unwrap()).unwrap().bytes
+    };
+    let color = |c: &str| format!(r##" fo:background-color="#{c}" draw:fill="solid" draw:fill-color="#{c}""##);
+    let drawn = |b: &[u8]| {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+        q.names().filter(|n| n.contains("header") || n.contains("footer")).map(String::from).collect::<Vec<_>>().iter().map(|n| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap().matches("<wp:anchor").count()).sum::<usize>()
+    };
+    let styles = |b: &[u8]| part(&from_docx(b).unwrap().bytes, "styles.xml");
+    let left = "<style:header-left><text:p>left</text:p></style:header-left>";
+    for more in ["", left] {
+        let b = with(&color("ffeedd"), &color("aabbcc"), more);
+        assert_eq!(drawn(&b), if more.is_empty() { 2 } else { 3 });
+        let x = styles(&b);
+        assert!(x.contains(&color("ffeedd")) && x.contains(&color("aabbcc")) && !x.contains("<draw:"), "{x}");
+        // And again after the editor has been there.
+        let mut e = Editor::new(b).unwrap();
+        let s = (e.start(), e.start());
+        e.write(s, "more", &[]).unwrap();
+        let x = styles(&e.bytes().unwrap());
+        assert!(x.contains(&color("ffeedd")) && !x.contains("<draw:"), "{x}");
+    }
+    // Nothing is behind, or it is no longer the same in the document.
+    assert!(!styles(&with("", "", "")).contains("background-color"));
+    let b = with(&color("ffeedd"), "", "");
+    let changed = |f: &dyn Fn(String) -> String| {
+        let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
+        for n in q.names().filter(|n| n.contains("header")).map(String::from).collect::<Vec<_>>() {
+            let s = f(String::from_utf8(q.part(&n).unwrap().to_vec()).unwrap());
+            q.set(&n, s.into_bytes());
+        }
+        styles(&q.write().unwrap())
+    };
+    let x = changed(&|s| s.replace("FFEEDD", "112233"));
+    assert!(!x.to_lowercase().contains("ffeedd") && x.contains("112233") && x.contains("<draw:"), "{x}");
+    // Taller by hand.
+    let x = changed(&|s| {
+        let old = s.split("cy=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+        s.replace(&format!("cy=\"{old}\""), "cy=\"900000\"")
+    });
+    assert!(!x.contains(&color("ffeedd")) && x.contains("<draw:"), "{x}");
+}
+
+/// A first page of a style that leads to another: each one keeps its name, its margins and its headers.
+#[test]
+fn a_style_for_the_first_page_stays_apart() {
+    let layout = |n: &str, margin: &str, more: &str| format!(r#"<style:page-layout style:name="{n}"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" style:print-orientation="portrait" fo:margin-top="{margin}" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"{more}/><style:header-style><style:header-footer-properties fo:min-height="1cm" fo:margin-bottom="0.5cm"/></style:header-style><style:footer-style/></style:page-layout>"#);
+    let doc = |more: &str, first: &str, rest: &str, [one, two]: [&str; 2]| {
+        let masters = format!(r#"<style:master-page style:name="First_20_Page" style:display-name="First Page" style:page-layout-name="pmA" style:next-style-name="Standard">{first}</style:master-page><style:master-page style:name="Standard" style:page-layout-name="pmB">{rest}</style:master-page>"#);
+        let autos = r#"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="First_20_Page"/><style:style style:name="P2" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="Standard"/>"#;
+        let b = odt("", autos, r#"<text:p text:style-name="P1">cover</text:p><text:p text:style-name="P2">other</text:p>"#, &masters);
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+        q.set("styles.xml", s.replacen("</office:automatic-styles>", &(layout("pmA", one, more) + &layout("pmB", two, "") + "</office:automatic-styles>"), 1).into_bytes());
+        to_docx(&q.write().unwrap()).unwrap().bytes
+    };
+    let header = |t: &str| format!("<style:header><text:p>{t}</text:p></style:header>");
+    let masters = |b: &[u8]| {
+        let x = part(&from_docx(b).unwrap().bytes, "styles.xml");
+        x.split("<style:master-page ").skip(1).map(|m| {
+            let of = |k: &str| m.split(&format!("{k}=\"")).nth(1).map_or("", |s| s.split('"').next().unwrap()).to_string();
+            let l = x.split(&format!("<style:page-layout style:name=\"{}\"", of("style:page-layout-name"))).nth(1).unwrap();
+            let top = l.split("fo:margin-top=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+            let m = m.split("</style:master-page>").next().unwrap();
+            let paragraphs = m.matches("<text:p").count();
+            (of("style:name"), of("style:next-style-name"), top, ["one", "two"].map(|t| m.contains(&format!(">{t}<"))), paragraphs)
+        }).collect::<Vec<_>>()
+    };
+    let page = |n: &str, next: &str, top: &str, texts: [bool; 2]| (n.to_string(), next.to_string(), top.to_string(), texts, texts.iter().filter(|t| **t).count());
+    for (a, b) in [(true, true), (true, false), (false, true), (false, false)] {
+        let of = |on: bool, t: &str| if on { header(t) } else { String::new() };
+        let d = doc("", &of(a, "one"), &of(b, "two"), ["5cm", "2cm"]);
+        let expected = [page("Standard", "", "2cm", [false, b]), page("First_20_Page", "Standard", "5cm", [a, false])];
+        assert_eq!(masters(&d), expected, "{a} {b}");
+        let mut e = Editor::new(d).unwrap();
+        let s = (e.start(), e.start());
+        e.write(s, "more", &[]).unwrap();
+        assert_eq!(masters(&e.bytes().unwrap()), expected, "{a} {b}, edited");
+    }
+    // With other margins it is one page, as Word has it.
+    let mut e = Editor::new(doc("", &header("one"), &header("two"), ["5cm", "2cm"])).unwrap();
+    let s = (e.start(), e.start());
+    let mut p = PageSetup::from_section(&e.doc.sections[0]);
+    p.margin[3] = 100.;
+    e.page_format(s, &p).unwrap();
+    let v = masters(&e.bytes().unwrap());
+    assert!(v.iter().all(|m| m.1.is_empty()) && v.iter().any(|m| m.3 == [true, true]), "{v:?}");
+    // With something in the empty line that makes the room of the others, too.
+    let mut q = ooxml::Package::from_bytes(doc("", &header("one"), &header("two"), ["2cm", "5cm"])).unwrap();
+    let mut done = 0;
+    for n in q.names().filter(|n| n.contains("header")).map(String::from).collect::<Vec<_>>() {
+        let s = String::from_utf8(q.part(&n).unwrap().to_vec()).unwrap();
+        let v: Vec<&str> = s.split_inclusive("</w:p>").collect();
+        let room = |p: &&str| p.contains("w:lineRule=\"exact\"") && !p.contains("<w:t");
+        done += v.iter().filter(|p| room(p)).count();
+        let s: String = v.iter().map(|p| if room(p) { p.replace("</w:p>", "<w:r><w:t>typed</w:t></w:r></w:p>") } else { p.to_string() }).collect();
+        q.set(&n, s.into_bytes());
+    }
+    let v = masters(&q.write().unwrap());
+    assert!(done > 0 && v.iter().all(|m| m.1.is_empty()) && v[0].2 != "5cm" && v[0].3 == [true, true], "{v:?}");
+    // Only one colour is seen here, so they are not told apart if each one has its own.
+    assert!(masters(&doc(r##" fo:background-color="#ffeedd""##, &header("one"), &header("two"), ["5cm", "2cm"])).iter().all(|m| m.1.is_empty()));
 }

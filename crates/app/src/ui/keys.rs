@@ -202,6 +202,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Alt+F", Action::Writer(Extra::Note(false)), "Nota al pie"),
     Entry(Writer, "Ctrl+Alt+D", Action::Writer(Extra::Note(true)), "Nota al final"),
     Entry(Writer, "Ctrl+Mayús+C", Action::Writer(Extra::Track), "Control de cambios"),
+    Entry(Sheet, "Ctrl+Mayús+C", super::calc_changes::order(super::calc_changes::Op::Record), "Control de cambios"),
     Entry(Writer, "Ctrl+Alt+Arriba", Action::WriterLayout(Am::Tool(Tool::Move(true))), "Subir el párrafo"),
     Entry(Writer, "Ctrl+Alt+Abajo", Action::WriterLayout(Am::Tool(Tool::Move(false))), "Bajar el párrafo"),
     Entry(Writer, "Ctrl+G", Action::WriterLayout(Am::Tool(Tool::GoToPage)), "Ir a la página"),

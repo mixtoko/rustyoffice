@@ -238,6 +238,9 @@ Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Un 
 4 semáforos	4 semàfors
 5 barras	5 barres
 5 cuartos	5 quarts
+3 estrellas	3 estrelles
+3 triángulos	3 triangles
+5 cuadros	5 quadres
 5 flechas	5 fletxes
 5 flechas grises	5 fletxes grises
 Al revés	Inverteix
@@ -3669,6 +3672,8 @@ Tipo: {} ▾	Tipus: {} ▾
 Todos los autores	Tots els autors
 Todos los tipos	Tots els tipus
 {} (fila): {}	{} (fila): {}
+{} (columna): {}	{} (columna): {}
+{} (tabla)	{} (taula)
 {} de {} cambios	{} de {} canvis
 # Accessibility check
 1 aviso	1 avís
@@ -4689,7 +4694,7 @@ No se ha guardado «{}»	No s'ha desat «{}»
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Si el deseu tots dos, es perd el que s'hagi fet en un d'ells.
 Guardar lo vuelve a crear donde estaba.	En desar es torna a crear on era.
 Palabras parecidas (Alt+P)	Paraules semblants (Alt+P)
-El orden nuevo no queda en el registro de cambios.	L'ordre nou no queda en el registre de canvis.
+Este cambio no queda registrado: no se podrá rechazar	Aquest canvi no queda registrat: no es podrà rebutjar
 Encabezado y pie	Capçalera i peu
 Encuadernación	Enquadernació
 Márgenes	Marges
@@ -4733,6 +4738,29 @@ Cerrar de todos modos	Tanca igualment
 Elige una opción	Trieu una opció
 Elige una fecha	Trieu una data
 Tabla {}	Taula {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	en un XLSX els canvis registrats només els veu RustyCalc: en altres programes les cel·les estan com ara, sense el seu historial
+1 columna	1 columna
+1 fila	1 fila
+Antes: {}	Abans: {}
+Aquí no hay ningún cambio registrado	Aquí no hi ha cap canvi registrat
+Ese cambio está en algo que ya no está	Aquest canvi és en una cosa que ja no hi és
+Los últimos 30 días	Els últims 30 dies
+Los últimos 7 días	Els últims 7 dies
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	S'enregistren els canvis. En un XLSX només els veurà RustyCalc; en un ODS, també LibreOffice
+Todas las fechas	Totes les dates
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Tornen les cel·les eliminades, amb els seus formats i fórmules; els objectes, comentaris, validacions i formats condicionals que tinguessin no són al registre
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Ja no s'enregistren els canvis. Els registrats continuen al llibre fins que els acceptis o els rebutgis
+columna {}	columna {}
+columnas {}	columnes {}
+en algo que ya no está	en una cosa que ja no hi és
+fila {}	fila {}
+filas {}	files {}
+hoja {}	full {}
+{} antes de {}	{} abans de {}
+{} cambios siguen sin rechazar: {}	{} canvis continuen sense rebutjar: {}
+{} filas	{} files
+{} (ya no se puede rechazar)	{} (ja no es pot rebutjar)
+Cambios registrados, con su autor y lo que había antes: {}	Canvis registrats, amb el seu autor i el que hi havia abans: {}
 Diapositivas sin título	Diapositives sense títol
 Orden de lectura distinto	Ordre de lectura diferent
 ese texto ya no está	aquest text ja no hi és
@@ -4817,6 +4845,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	No es pod
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Només els documents OpenDocument desen versions: desa abans aquest com a .odt, .ods, .odp o .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Només es mostren les {} primeres; les altres continuen al fitxer
 ¿Borrar la versión del {}?	Vols suprimir la versió del {}?
+Comentario del cambio	Comentari del canvi
+Comentario del cambio…	Comentari del canvi…
 Plegar la sección	Plega la secció
 Desplegar la sección	Desplega la secció
 Plegar todas las secciones	Plega totes les seccions
@@ -4831,5 +4861,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	E
 En un DOCX solo la pide este programa.	En un DOCX només la demana aquest programa.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX no té on posar la contrasenya d'una secció protegida: només la demana aquest programa
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	la contrasenya d'un full o de l'estructura del llibre és d'un tipus que l'Excel no entén: allà la protecció es treu sense
+Quitarlos del libro	Treu-los del llibre
+Solo los {} con más cambios	Només els {} amb més canvis
+Ya no queda en el libro nada de los cambios decididos antes	Ja no queda res al llibre dels canvis decidits abans
+{} más, ya decididos en otro programa	{} més, ja decidits en un altre programa
 hay algo en el documento que no se puede guardar	hi ha alguna cosa en el document que no es pot desar
 Guardando…	S'està desant…
+Guardar sin el registro	Desa sense el registre
+Copia de recuperación: {}	Còpia de recuperació: {}

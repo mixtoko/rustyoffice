@@ -215,6 +215,7 @@ impl App {
             let p = e.unmarked(i, fonts)?;
             pictures |= p.commands.iter().any(|c| matches!(c, Command::Image { .. }) || matches!(c, Command::Figure(g) if matches!(g.fill, Some(render::Paint::Image { .. } | render::Paint::Tiled(_)))));
             let mut found = pdf::redact::find(&p.commands, text);
+            found.extend(find_drawn(&p.texts, text));
             // What is marked already stays as it is.
             found.retain(|f| !f.iter().all(|a| there.iter().any(|m| a[0] >= m[0] - 0.1 && a[1] >= m[1] - 0.1 && a[2] <= m[2] + 0.1 && a[3] <= m[3] + 0.1)));
             n += found.len();
@@ -294,6 +295,27 @@ impl App {
     pub(super) fn copied_marks(&mut self) {
         self.notify(HIDE_NOTHING);
     }
+}
+/// Where a text is among those drawn as figures (fontwork, and what is stretched to its frame): all of
+/// its shape, as it is not known where each letter is.
+fn find_drawn(texts: &[layout::PageText], want: &str) -> Vec<Vec<Area>> {
+    let of = |t: &layout::PageText| [t.x, t.y, t.x + t.w, t.y + t.h];
+    let mut o = vec![];
+    for v in texts.chunk_by(|a, b| a.turn == b.turn && of(a) == of(b)).filter(|v| v[0].turn == layout::DRAWN) {
+        let (mut x, mut y) = (0., 0.);
+        let mut line = vec![];
+        for t in v {
+            line.push(Command::Text { x, y, size: t.size, color: 0, shape: t.shape.clone(), rotation: 0. });
+            x += t.shape.width * t.size;
+            if t.following != layout::After::Nothing {
+                (x, y) = (0., y + t.size * 1.2);
+            }
+        }
+        if !pdf::redact::find(&line, want).is_empty() {
+            o.push(vec![of(&v[0])]);
+        }
+    }
+    o
 }
 /// Added to what is said of a file just written, if it has marks.
 pub(in crate::ui) fn warned(p: &mut Tab, s: String) -> String {

@@ -38,13 +38,13 @@ mod formulas;
 mod notes;
 mod own_copies;
 mod stories;
-mod anchors;
+pub(crate) mod anchors;
 mod paragraph;
 mod clipboard;
 mod excerpt;
 pub use excerpt::Excerpt;
 pub use changes::now;
-pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
+pub use change_list::{ChangeKind, ChangeOf, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
 pub(crate) use doc_styles::shown_style;
@@ -84,11 +84,17 @@ mod user_fields;
 mod frames;
 mod find_format;
 mod cell_block;
+mod tracked_blocks;
+mod table_changes;
 mod whole_text;
 #[cfg(test)]
 mod tracked_tests;
 #[cfg(test)]
 mod tracked_wide_tests;
+#[cfg(test)]
+mod tracked_chain_tests;
+#[cfg(test)]
+mod tracked_more_tests;
 #[cfg(test)]
 mod many_tests;
 mod paragraph_tools;
@@ -245,6 +251,8 @@ pub struct Editor {
     pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
     next_rev: u64,
+    /// Something has been done that the tracked changes do not say, though they are on.
+    pub unrecorded: bool,
     /// The last change did not need the whole document read again.
     #[cfg(test)]
     pub(crate) reread_alone: bool,
@@ -925,8 +933,8 @@ fn clear_changes(e: &mut Elem) {
                 e.children.splice(i..i + 1, v);
             }
             Child::E(x) => {
-                if matches!(x.local(), "rPr" | "pPr") {
-                    x.children.retain(|h| !matches!(h, Child::E(y) if matches!(y.local(), "ins" | "del" | "rPrChange" | "pPrChange")));
+                if x.local().ends_with("Pr") {
+                    x.children.retain(|h| !matches!(h, Child::E(y) if matches!(y.local(), "ins" | "del" | "cellIns" | "cellDel") || y.local().ends_with("PrChange")));
                 }
                 clear_changes(x);
                 i += 1;
@@ -1227,6 +1235,7 @@ impl Editor {
             new_format: Default::default(),
             within: None,
             next_rev: 0,
+            unrecorded: false,
             pre,
             images: Default::default(),
             apart: Default::default(),
@@ -1407,8 +1416,10 @@ impl Editor {
         let Block::Paragraph(current) = &mut self.doc.sections[s].blocks[b] else { return None };
         // Only valid if reading it alone gives the same as reading it in place.
         a.mark = current.mark.clone();
-        // Without text, it does not say that it is inside a form field: alone it would be forgotten.
-        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == new.id)) {
+        // Without text, or with all of it in fields of its own, it does not say that it is inside a form
+        // field: alone it would be forgotten.
+        let loose = |p: &Paragraph| p.fonts.iter().any(|f| f.form == 0);
+        if (current.fonts.is_empty() || loose(&n) && !loose(current)) && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == new.id)) {
             return None;
         }
         if format!("{a:?}") != format!("{current:?}") {
@@ -1748,7 +1759,8 @@ impl Editor {
         let (Some(Block::Paragraph(mut v0)), Some(Block::Paragraph(pa)), Some(Block::Paragraph(pb)), None) = (v.next(), v.next(), v.next(), v.next()) else { return None };
         let Block::Paragraph(current) = &self.doc.sections[s].blocks[k] else { return None };
         // As in `reread_paragraph`: empty, it does not say that it is inside a form field.
-        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == old.id)) {
+        let loose = |p: &Paragraph| p.fonts.iter().any(|f| f.form == 0);
+        if (current.fonts.is_empty() || (loose(&pa) || loose(&pb)) && !loose(current)) && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == old.id)) {
             return None;
         }
         // Lists count from what comes before: their marks need the whole document.
@@ -2356,7 +2368,9 @@ impl Editor {
         }
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
+        let revived = self.struck_rows_at(sel);
         let r = f(self);
+        let r = if revived.is_empty() { r } else { r.and_then(|d| self.revive_rows(revived).map(|_| d)) };
         let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
         let r = r.and_then(|d| {
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
@@ -2517,7 +2531,7 @@ impl Editor {
             }
             return i;
         }
-        let rpr = if leaves_link { None } else { how.unwrap_or_else(|| format_at(p, f, i)) };
+        let rpr = how.unwrap_or_else(|| links::format_typed(p, f, i));
         let fresh = self.run(s, rpr.as_ref());
         if let Some((c, m)) = border {
             if let Some((d, k)) = split_apart(&mut self.tree, p, &c, m) {
@@ -2577,6 +2591,19 @@ impl Editor {
         if self.doc.track_changes {
             let rpr = format_at(p, f, a + 1);
             let mut f = f.to_vec();
+            // Over what the author had just written, in its own place: once that is gone, what is before
+            // it could be a field, and what is written in its result is lost when it is worked out again.
+            let own = x.filter(|(_, x)| !separate && !s.is_empty() && changes::rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)));
+            if let Some((i, x)) = own {
+                let end = (i + x.len).min(b);
+                let gone = self.strike_at(p, &mut f, end, b);
+                if let Some(t) = p.find_mut(x.id) {
+                    let mut v = t.text();
+                    v.replace_range((a - i) as usize..(end - i) as usize, s);
+                    set_t(t, &v);
+                }
+                return (gone + end - a, a);
+            }
             // Where its first letter is: in the same link, control or field.
             let until = match x.filter(|_| !separate) {
                 Some((_, x)) => same_holder(p, &f, x.id, a, b),
@@ -2610,7 +2637,7 @@ impl Editor {
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
         open_at(p, f, i);
-        let rpr = format_at(p, f, i);
+        let rpr = links::format_typed(p, f, i);
         let end = i >= len(f);
         let mut d = match border(p, f, i).or_else(|| point(p, f, i)).filter(|_| i > 0 && !end) {
             Some((c, m)) => cut(&mut self.tree, p, &c, m),
@@ -2767,8 +2794,9 @@ impl Editor {
         if let Some(a) = self.delete_across(a, b)? {
             return Ok(a);
         }
-        // Between different cells or boxes only the text is emptied.
-        for p in self.spans((a, b)) {
+        // Between different cells or boxes only the text is emptied. That of a box in the middle goes
+        // with its box, or stays with it.
+        for p in self.not_boxed(self.spans((a, b))) {
             let f = self.fonts(p);
             let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { len(&f) });
             if d < h {
@@ -3055,6 +3083,10 @@ impl Editor {
     fn all_struck_before(&self, f: &[Font], i: u32) -> bool {
         runs(f).all(|(a, x)| x.deleted || x.len == 0 || a >= i)
     }
+    /// The start of the paragraph, if all there is between it and a place is struck out.
+    fn at_the_start(&self, s: TextPos) -> TextPos {
+        if self.doc.track_changes && s.i > 0 && self.all_struck_before(&self.fonts(s.p), s.i) { TextPos { i: 0, ..s } } else { s }
+    }
     /// Nothing in it from a place on that is not struck out.
     fn struck(&self, p: u32, from: u32) -> bool {
         runs(&self.fonts(p)).all(|(a, x)| x.deleted || a + x.len <= from.max(a))
@@ -3149,6 +3181,7 @@ impl Editor {
     /// Copies the selection with its format, if it is all in one place.
     pub fn copy(&self, sel: Selection) -> Option<Clip> {
         let mut r = self.copy_verbatim(sel)?;
+        r.0 = tracked_blocks::joined(r.0);
         for p in [sel.0.p, sel.1.p] {
             if let (Some(e), Ok((_, _, was))) = (r.0.iter_mut().find(|e| e.id == p), self.place(p)) {
                 comments::whole_comments(&was, e);
@@ -3205,6 +3238,7 @@ impl Editor {
         self.step(sel, false, |e| {
             let a = if sel.0.p != sel.1.p && r.0.len() > 1 || r.0.iter().take(2).any(|x| x.is("tbl")) { e.delete_for_blocks(sel)? } else { e.delete_before(sel)? };
             e.reread()?;
+            let a = if r.0.len() > 1 && r.0.iter().take(2).find(|x| !resolve::is_empty(x)).is_some_and(|x| x.is("tbl")) { e.at_the_start(a) } else { a };
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
@@ -3536,7 +3570,8 @@ impl Editor {
                 for (begin, x) in runs(f) {
                     // They go in order.
                     let k = stretches.partition_point(|q| q.1 - at < begin + x.len);
-                    if x.id == 0 || !stretches[k..].iter().take_while(|q| q.0 - at <= begin).any(|(_, h)| begin + x.len <= *h - at) {
+                    // What is struck out keeps the format it had.
+                    if x.id == 0 || x.deleted && s.doc.track_changes || !stretches[k..].iter().take_while(|q| q.0 - at <= begin).any(|(_, h)| begin + x.len <= *h - at) {
                         continue;
                     }
                     for r in homes.runs_of(&x) {
@@ -3957,7 +3992,7 @@ impl Editor {
     }
     /// The same, with its first row repeated on every page if it is a `header`.
     fn insert_grid(&mut self, sel: Selection, rows: usize, cols: usize, header: bool) -> R<Selection> {
-        let cur = sel.1;
+        let cur = self.at_the_start(sel.1);
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;
@@ -3989,11 +4024,14 @@ impl Editor {
             let before = cur.i == 0 && e.len(cur.p) > 0;
             let empty = e.len(cur.p) == 0;
             let continues = e.root(pp).find(pp).is_some_and(|x| x.children[i + 1..].iter().find_map(|h| if let Child::E(y) = h { Some(y.is("p")) } else { None }).unwrap_or(false));
-            let mut v = vec![Child::E(t)];
+            let mut v = vec![t];
             if !empty && !before && !continues {
-                let p = e.e("p", &[]);
-                v.push(Child::E(p));
+                v.push(e.e("p", &[]));
             }
+            if e.doc.track_changes {
+                e.mark_pasted(&mut v, false);
+            }
+            let v = v.into_iter().map(Child::E).collect();
             e.subst(pp, if empty || before { i } else { i + 1 }, 0, v);
             let s = TextPos { p: first, i: 0 };
             Ok((s, s))
@@ -4021,6 +4059,7 @@ impl Editor {
                 let mut p = e.e("p", &[]);
                 p.children.extend(pp.map(Child::E));
                 n.children.push(Child::E(p));
+                clear_changes(&mut n);
                 n
             };
             // Rows may be inside a content control: only the direct ones are touched.
@@ -4030,20 +4069,11 @@ impl Editor {
             if removes {
                 if t.elems().filter(|x| x.is("tr")).count() == 1 {
                     delete = true;
-                } else {
-                    let Child::E(former) = t.children.remove(i) else { return Err(outside.into()) };
-                    // Merges that started here now start in the next one.
-                    let joins = |c: &Elem| c.child("tcPr").and_then(|p| p.child("vMerge")).map(|m| m.attr("val").as_deref() == Some("restart"));
-                    let start: Vec<bool> = former.elems().filter(|x| x.is("tc")).map(|c| joins(c) == Some(true)).collect();
-                    let pre = e.pre.clone();
-                    if let Some(f) = t.children[i..].iter_mut().find_map(|h| if let Child::E(x) = h { x.is("tr").then_some(x) } else { None }) {
-                        for (c, on) in f.elems_mut().filter(|x| x.is("tc")).zip(start) {
-                            if on && joins(c) == Some(false) {
-                                if let Some(m) = c.child_mut("tcPr").and_then(|p| p.child_mut("vMerge")) {
-                                    m.set_attr(&format!("{pre}:val"), "restart");
-                                }
-                            }
-                        }
+                } else if let Some(Child::E(former)) = t.children.get(i).cloned() {
+                    target = Some(e.past(&former, cur.p)?);
+                    if !e.strike_row(&mut t, i) {
+                        // Merges that started here now start in the next one.
+                        resolve::hand_over(&former, t.children[i..].iter_mut());
                     }
                 }
             } else if let Child::E(f) = t.children[i].clone() {
@@ -4063,10 +4093,15 @@ impl Editor {
                     target = target.or(c.child("p").map(|p| p.id));
                     n.children.push(Child::E(c));
                 }
+                clear_changes(&mut n);
+                if e.doc.track_changes {
+                    e.mark_row(&mut n);
+                }
                 t.children.insert(i + 1, Child::E(n));
             }
             if delete {
-                e.subst(parent, it, 1, vec![]);
+                target = e.first_in(&t).map(|p| e.past(&t, p)).transpose()?;
+                e.replace_blocks(parent, it, 1, vec![], cur.p)?;
             } else {
                 table_styles::forget_places(&mut t);
                 e.subst(parent, it, 1, vec![Child::E(t)]);
@@ -4107,8 +4142,10 @@ impl Editor {
             let c = r.path(cur.p).ok_or(outside)?;
             let k = (1..c.len()).rev().find(|k| r.at_path(&c[..*k]).is_some_and(|x| x.is("tbl"))).ok_or(outside)?;
             let parent = r.at_path(&c[..k - 1]).ok_or(outside)?.id;
-            e.subst(parent, c[k - 1], 1, vec![]);
-            e.near(cur, None)
+            let t = r.at_path(&c[..k]).ok_or(outside)?;
+            let target = e.first_in(t).map(|p| e.past(t, p)).transpose()?;
+            e.replace_blocks(parent, c[k - 1], 1, vec![], cur.p)?;
+            e.near(cur, target)
         })
     }
     /// Place for the cursor when its own may have disappeared.
@@ -4224,6 +4261,7 @@ impl Editor {
             new_format: _,
             within: _,
             next_rev: _,
+            unrecorded: _,
             #[cfg(test)]
                 reread_alone: _,
             #[cfg(test)]

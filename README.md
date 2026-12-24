@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: alpha.** v0.7.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: alpha.** v0.8.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## The suite
 | App | For | Opens and saves |
@@ -39,7 +39,7 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 
 ## Why RustyOffice
 - **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about 0.3 seconds. Only what is visible gets drawn, and nothing runs while you are not doing anything.
-- **Light.** One 37 MB program for the whole suite, a 18 MB download, and tens of megabytes of memory with a document open.
+- **Light.** One 38 MB program for the whole suite, a 19 MB download, and tens of megabytes of memory with a document open.
 - **Safe saving.** Edits are applied to the original file: parts RustyOffice does not understand are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 - **Your files, as they are.** Word, Excel and PowerPoint formats are the native ones, not an import.
 
@@ -60,10 +60,10 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 | 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.07 s** | **48 MB** | 0 |
 | | LibreOffice | 1.27 s | 1.47 s | 555 MB | 1 |
 
-| Size | RustyOffice 0.7.0-alpha | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice 0.8.0-alpha | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 17.5 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 35.7 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 18.0 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 36.7 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
@@ -101,6 +101,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Form controls over the cells, and links to other workbooks that are only updated when you ask.
 - Conditional formatting, sparklines, data validation, 11 kinds of chart, filters and multi-column sort.
 - Goal seek, solver, scenarios, subtotals, consolidation and statistics.
+- Track changes with who, when and what there was before, to accept or reject them; in ODS files they go to LibreOffice and come from it.
 - Function names, separators, dates and currency as each of 17 locales writes them; the file stays the same.
 
 [Everything RustyCalc does](docs/features.md#rustycalc)
