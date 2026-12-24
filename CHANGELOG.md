@@ -131,6 +131,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hidden with the buttons on it, and `SUBTOTAL` counted it.
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
 - Charts: labels written by hand or taken from cells showed the value of the point.
+- **RustyCalc: when two charts of a workbook share the same data inside the file, changing one no longer changes the other**, nor leaves it out when saving.
+- The wheel moves the lists of the dialogs that have the keyboard; they went back to what was chosen. In the kinds of chart, the arrows do not stop at
+  one that the data cannot have.
 - Charts: the names of an axis in the middle of the values are no longer covered by the bars that cross it.
 - Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their

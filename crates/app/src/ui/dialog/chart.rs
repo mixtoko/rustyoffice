@@ -1282,6 +1282,9 @@ impl ChartDialog {
                     if kind == preset::STOCK && self.g.series().count() < 3 {
                         return Err("Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)".into());
                     }
+                    if kind == preset::MIXED && self.g.series().count() < 2 {
+                        return Err("Para un gráfico de columnas y líneas hacen falta dos series o más".into());
+                    }
                     preset::set_kind(&mut self.g, kind);
                     if let Some(q) = self.g.groups.first_mut().filter(|q| q.kind == ChartKind::Stock) {
                         q.candles = q.series.len() == 4;
@@ -1691,7 +1694,7 @@ impl ChartDialog {
             }
             _ => {}
         }
-        vec![vec![Control::List { id: KIND, width: 200., rows: CHARTS.len(), options: CHARTS.iter().chain(MODERN.iter().filter(|_| self.sheet())).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
+        vec![vec![Control::List { id: KIND, width: 200., rows: if self.sheet() { 14 } else { CHARTS.len() }, options: CHARTS.iter().chain(MODERN.iter().filter(|_| self.sheet())).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
     }
     fn page_data(&self) -> Vec<Vec<Control>> {
         let button = |id, s: &str| Control::Button { id, text: s.into() };

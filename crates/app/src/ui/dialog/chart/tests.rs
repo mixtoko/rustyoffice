@@ -118,6 +118,44 @@ fn every_page_of_the_modern_ones() {
     assert_eq!((n.modern.clone(), preset::kind_of(&n), &n.title), (None, preset::LINES, &g.title));
     assert_eq!(n.series().next().unwrap().values, g.series().next().unwrap().values);
 }
+/// With the mouse and with the arrows, past the one that these data cannot have.
+#[test]
+fn all_the_kinds_are_within_reach() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\nene\t1\nfeb\t-2\nmar\t4\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().focus = KIND;
+    b.paint();
+    let seen = |b: &Bench, k: usize| b.app.areas.iter().any(|a| a.1 == Action::Dialog(Act::Choose(KIND, k as u16)));
+    assert!(seen(&b, 0));
+    let c = dialog(&b).place_of(KIND).unwrap();
+    b.app.mouse = (c[0] + 9., c[1] + 9.);
+    for _ in 0..2 {
+        b.app.dialog_wheel(1.);
+        b.paint();
+    }
+    assert!(seen(&b, CHARTS.len() + MODERN.len() - 1) && !seen(&b, 0));
+    let mut way = vec![];
+    for _ in 0..CHARTS.len() + MODERN.len() {
+        b.key(Key::Down, false);
+        b.paint();
+        way.push(dialog(&b).choice(KIND));
+    }
+    let end = CHARTS.len() + MODERN.len() - 1;
+    assert!(way.windows(2).all(|w| w[1] > w[0] || w[0] == end) && way.ends_with(&[end]), "{way:?}");
+    assert!(!way.contains(&preset::STOCK) && !way.contains(&preset::MIXED));
+    for _ in 0..end {
+        b.key(Key::Up, false);
+        b.paint();
+    }
+    assert_eq!(dialog(&b).choice(KIND), 0);
+}
 fn every_page(b: &mut Bench, kinds: std::ops::Range<usize>) {
     for k in kinds {
         b.app.dialog = None;
