@@ -347,3 +347,12 @@ fn text_with_a_glow_keeps_it() {
         assert!(content.contains(t), "{t}: {content}");
     }
 }
+
+/// LibreOffice kerns the letters of its drawings, and so do we: it has to be said.
+#[test]
+fn letters_are_kerned() {
+    let (_, back) = round_trip(&odg("", "", RED, ""));
+    let styles = part(&back, "styles.xml");
+    let own = styles.split("<style:default-style style:family=\"graphic\">").nth(1).unwrap().split("</style:default-style>").next().unwrap();
+    assert!(own.contains("style:letter-kerning=\"true\""), "{own}");
+}
