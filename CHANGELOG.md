@@ -74,6 +74,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   What is typed meanwhile is still there, and unsaved, and closing waits for the file.
 - **RustyWriter: typing in a header, a footer or a text box of a document of 1,000 pages** answers as fast as in the text. Each letter took up
   to ten times longer.
+- **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
+- **Saving a big DOCX, ODT, ODP or ODG** needs less memory on top of what the open document takes: about half in presentations and drawings,
+  and a third or less in documents.
 
 ## [0.6.3-alpha] - 2026-12-24
 
@@ -97,9 +100,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   F9 with 4,000 formulas in tables takes well under a second. It took several.
 - **RustyWriter: in a document of 1,000 pages, bold on everything, undoing it and searching** take less than half, and Page Down after a
   change no longer waits for the rest of the pages.
-- **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
-- **RustyCalc**: formatting or copying a whole big sheet takes about half.
-- **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
 - **RustyCalc: changing the format of a sheet with thousands of different ones** took up to minutes: with 4,000, from 104 s to less than 1 s.
   Formatting or copying a whole big sheet takes about half, and books with thousands of defined names open and calculate sooner.
 - **RustyCalc: copying hundreds of thousands of rows takes a fifth of the memory**, opening a big ODS takes about a tenth less, and F9 in a big
