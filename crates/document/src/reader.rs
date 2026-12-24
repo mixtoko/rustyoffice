@@ -144,6 +144,7 @@ struct DocReader<'a> {
     linked_boxes: bool,
     depth: usize,
     diagrams: ooxml::smartart::Budget,
+    known_charts: ooxml::chart::modern::Known,
     signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
@@ -694,7 +695,16 @@ impl DocReader<'_> {
                     }
                 }
                 "AlternateContent" => {
-                    let o = x.child("Choice").filter(|o| o.find("drawing").is_some()).or(x.child("Fallback")).or(x.child("Choice"));
+                    // Of a chart that is not known there is a picture.
+                    let drawn = |o: &&Node| {
+                        let chart = o.find("graphicData").and_then(|g| g.child("chart"));
+                        o.find("drawing").is_some()
+                            && chart.is_none_or(|c| {
+                                let r = c.rel("id").and_then(|i| self.rels.get(i)).filter(|r| !r.external);
+                                r.is_some_and(|r| self.known_charts.shows(&r.target, || self.q.part(&r.target).ok()))
+                            })
+                    };
+                    let o = x.child("Choice").filter(drawn).or(x.child("Fallback")).or(x.child("Choice"));
                     if let Some(o) = o {
                         self.pieces(o, c, v);
                     }
@@ -1816,6 +1826,7 @@ impl Document {
             linked_boxes: false,
             depth: 0,
             diagrams: Default::default(),
+            known_charts: Default::default(),
             signatures: Default::default(),
             in_note: false,
             deleted: false,

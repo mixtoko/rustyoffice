@@ -1221,3 +1221,9 @@ Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Ta tabela przestawna nie zgadza się z tytułami swojego źródła: nie można jej tutaj odtworzyć
 lo copiado no se puede leer	nie można odczytać skopiowanych danych
 falta una parte del documento	brakuje części dokumentu
+las secciones de este documento no se pueden cambiar todas a la vez	sekcji tego dokumentu nie można zmienić wszystkich naraz
+Ese tamaño de papel no es válido	Ten rozmiar papieru jest nieprawidłowy
+Los márgenes no dejan sitio para las celdas	Marginesy nie zostawiają miejsca na komórki
+Este gráfico no está disponible en esta versión de Excel.	Ten wykres nie jest dostępny w tej wersji programu Excel.
+Proyección solar	Pierścieniowy wielopoziomowy
+Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Jeden z wykresów jest zbyt duży dla ODS i zostanie zapisany jako jeden ze zwykłych typów.

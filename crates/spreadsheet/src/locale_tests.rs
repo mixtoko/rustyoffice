@@ -164,7 +164,7 @@ fn document_labels() {
     let make = || {
         let (mut l, mut e) = open(&crate::blank::template("Datos").write().unwrap());
         put(&mut e, &mut l, &[("A1", "Zona"), ("B1", "Ventas"), ("A2", "Norte"), ("B2", "1"), ("A3", "Norte"), ("B3", "2"), ("A4", "Sur"), ("B4", "4")]);
-        let s = Subtotals { range: Range::read("A1:B4").unwrap(), by: 0, function: 9, columns: vec![1], sort: true };
+        let s = Subtotals { range: Range::read("A1:B4").unwrap(), by: 0, function: 9, columns: vec![1], sort: true, breaks: false };
         e.subtotals(&mut l, 0, &s).unwrap();
         let n = e.add_sheet(&mut l, 0).unwrap();
         let labels: Vec<String> = (0..8).map(|f| l.visible(&l.sheets[0], f, 0)).filter(|t| t.contains("Total")).collect();

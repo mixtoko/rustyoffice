@@ -124,6 +124,8 @@ pub(super) enum Open {
     Standard(u32),
     /// Scale, fit to pages and print titles of the sheet.
     SheetPrint,
+    /// The paper of the sheet and its margins.
+    SheetPaper,
     FunctionWizard,
     NewCellStyle,
     /// How the chosen picture is seen, and another one in its place.
@@ -275,6 +277,8 @@ pub(super) trait Content {
     fn close_button(&self) -> &'static str {
         "Cerrar"
     }
+    /// Before its rows are asked for to be seen: what depends on where the keyboard is.
+    fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
@@ -323,6 +327,8 @@ pub(super) struct Dialog {
     /// What is being done came from a key pressed on a control, which has to stay in it.
     pub by_key: bool,
     from: HashMap<u8, usize>,
+    /// What each list had chosen when it was painted, and whether it had the keyboard.
+    followed: HashMap<u8, (usize, bool)>,
     sights: HashMap<u8, lines::Sight>,
     /// How far down the rows are, when they do not all fit in the window, and the control that was in view.
     scroll: f32,
@@ -393,7 +399,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -451,13 +457,17 @@ impl Dialog {
     pub fn text(&self, id: u8) -> &str {
         self.fields.get(&id).map_or("", |c| c.text.as_str())
     }
+    /// Those of the list with the keyboard, and which one is chosen.
+    fn options(&self) -> Option<(Vec<String>, usize)> {
+        self.what.rows(self).into_iter().flatten().find_map(|f| f.inner().into_iter().find_map(|x| match x {
+            Control::Dropdown { id, options, selected, .. } | Control::List { id, options, selected, .. } if *id == self.focus => Some((options.clone(), *selected)),
+            _ => None,
+        }))
+    }
     /// The option of the list with the keyboard that begins with what is typed: letters in a row
     /// spell it, and the same one again goes to the next option that has it.
     fn option_typed(&mut self, c: &str) -> Option<Act> {
-        let (options, now) = self.what.rows(self).into_iter().flatten().find_map(|f| f.inner().into_iter().find_map(|x| match x {
-            Control::Dropdown { id, options, selected, .. } | Control::List { id, options, selected, .. } if *id == self.focus => Some((options.clone(), *selected)),
-            _ => None,
-        }))?;
+        let (options, now) = self.options()?;
         self.typed.find(self.focus as usize, c, &options, now).map(|k| Act::Choose(self.focus, k as u16))
     }
     /// Typing on the tabs of a page that has cells goes to the cells.
@@ -665,7 +675,8 @@ impl App {
                 Open::Names => self.open_names(),
                 Open::Books => self.open_books(),
                 Open::Standard(c) => self.open_standard_filter(c),
-                Open::SheetPrint => self.open_sheet_print(),
+                Open::SheetPrint => self.open_sheet_print(false),
+                Open::SheetPaper => self.open_sheet_print(true),
                 Open::FunctionWizard => self.open_function_wizard(),
                 Open::NewCellStyle => self.open_new_cell_style(),
                 Open::Picture => self.open_picture_form(),
@@ -849,6 +860,16 @@ impl App {
         if let Some(a) = a {
             d.by_key = true;
             self.dialog_action(a);
+            // The arrows do not stop at one that cannot be chosen here.
+            if let (Act::Choose(id, to), Some(Kind::List), Key::Up | Key::Down) = (a, kind, k) {
+                let mut to = to as usize;
+                while let Some((v, now)) = self.dialog.as_ref().filter(|d| d.note.is_some() && d.focus == id).and_then(|d| d.options()) {
+                    let next = if k == Key::Up { to.checked_sub(1) } else { Some(to + 1).filter(|n| *n < v.len()) };
+                    let Some(next) = next.filter(|_| now != to) else { break };
+                    to = next;
+                    self.dialog_action(Act::Choose(id, to as u16));
+                }
+            }
             if let Some(d) = &mut self.dialog {
                 d.by_key = false;
                 // The arrows go on through the pages, whatever field the new one would start at.
@@ -937,6 +958,7 @@ impl App {
     }
     pub(super) fn paint_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.dialog.take() else { return };
+        d.with_content(|q, d| q.before(d));
         let rows = d.what.rows(&d);
         self.dialog_box(o, &mut d, rows, aw, ah, t);
         self.dialog = Some(d);
@@ -1532,7 +1554,9 @@ impl App {
                 let n = options.len();
                 let max = n.saturating_sub(rows);
                 let mut from = d.from.get(&id).copied().unwrap_or(0).min(max);
-                if d.focus == id || !d.from.contains_key(&id) {
+                // Once: after that the wheel goes where it wants.
+                let now = (selected, d.focus == id);
+                if d.followed.insert(id, now) != Some(now) && now.1 || !d.from.contains_key(&id) {
                     if selected < from {
                         from = selected;
                     } else if selected >= from + rows {

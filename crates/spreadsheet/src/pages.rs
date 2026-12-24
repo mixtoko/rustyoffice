@@ -69,10 +69,46 @@ pub struct PageSize {
     pub cols: Option<(u32, u32)>,
 }
 
+/// The paper and its margins, in points, as [`crate::Print`] has them.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct PaperSetup {
+    pub paper: (f32, f32),
+    pub margin: [f32; 6],
+}
+/// The sides that a paper may have, in points: what a file can say and be read again.
+pub const PAPER_SIDES: std::ops::RangeInclusive<f32> = 28. ..=8_640.;
+/// The most that a margin of a sheet measures.
+pub const MAX_MARGIN: f32 = 700.;
+
 impl Editor {
+    /// [`Editor::set_pages`] and, if it is given, another paper or other margins.
+    pub fn set_pages_on(&mut self, l: &mut Workbook, i: usize, size: PageSize, look: PageLook, on: Option<PaperSetup>) -> R<()> {
+        // What is as it was may stay, whatever it is.
+        let was = l.sheets.get(i).map(|h| PaperSetup { paper: h.print.paper, margin: h.print.margin });
+        let on = on.filter(|p| was != Some(*p));
+        if let Some(p) = on {
+            let (w, h) = p.paper;
+            if !PAPER_SIDES.contains(&w) || !PAPER_SIDES.contains(&h) {
+                return Err("Ese tamaño de papel no es válido".into());
+            }
+            let m = p.margin;
+            if m.iter().any(|v| !(0. ..=MAX_MARGIN).contains(v)) || m[0] + m[1] > w - 20. || m[2] + m[3] > h - 20. {
+                return Err("Los márgenes no dejan sitio para las celdas".into());
+            }
+        }
+        self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
+            s.unrecorded(|s| s.set_pages(l, i, size, look))?;
+            if let Some(p) = on {
+                let to = &mut Arc::make_mut(&mut l.sheets[i]).print;
+                (to.paper, to.margin) = (p.paper, p.margin);
+                s.k[i].print = true;
+            }
+            Ok(())
+        })
+    }
     /// All that the sheet printing dialog changes, in one step.
     pub fn set_pages(&mut self, l: &mut Workbook, i: usize, size: PageSize, look: PageLook) -> R<()> {
-        if look.first_page.is_some_and(|n| n == 0 || n > 9_999) {
+        if look.first_page.is_some_and(|n| (n == 0 || n > 9_999) && l.sheets[i].print.first_page != Some(n)) {
             return Err("El número de la primera página va de 1 a 9999".into());
         }
         self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {

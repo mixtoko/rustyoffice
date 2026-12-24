@@ -1,6 +1,6 @@
 //! Drawing charts from their stored data.
 use crate::{Color, Command, Dash, Face, Figure, Fonts, Paint};
-use ooxml::chart::{Axis, AxisLine, Bit, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Look, Marker, Marks, Pos, Series, Step, Symbol, Ticks, TrendKind};
+use ooxml::chart::{Axis, AxisLine, Bit, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Look, Marker, Marks, Modern, Pos, Series, Step, Symbol, Ticks, TrendKind};
 use ooxml::format::Format;
 use ooxml::theme::mix;
 use std::collections::VecDeque;
@@ -11,6 +11,7 @@ mod axes;
 pub mod fit;
 mod net;
 mod round;
+mod tree;
 mod under;
 pub use round::pie_slices;
 
@@ -451,7 +452,8 @@ pub fn draw_at(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> V
 pub fn draw_new(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
     make(g, [x, y, w, h], 1., f)
 }
-fn make(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
+fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
+    let g = &*of.plain();
     // Ten points, as in the other programs, or less if the chart is small.
     let t = (w.min(h) / 14.).clamp(5.5 * unit, 10. * unit);
     let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS };
@@ -479,6 +481,7 @@ fn make(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Comm
     }
     if a.w > t * 3. && a.h > t * 3. {
         match circular {
+            _ if of.modern == Some(Modern::Treemap) => tree::draw(&mut d, of, a),
             Some(q) => round::draw(&mut d, g, q, a),
             None if g.groups.iter().any(|q| matches!(q.kind, Kind::Radar { .. })) => net::draw(&mut d, g, a),
             None => axes::draw(&mut d, g, a),
@@ -509,6 +512,8 @@ const AUTOMATIC: [Symbol; 9] = [Symbol::Diamond, Symbol::Square, Symbol::Triangl
 #[derive(Clone, Copy)]
 enum Sample<'a> {
     Box(Color),
+    /// Nothing is seen of it.
+    Nothing,
     /// The series, its place among all and whether its group has marks.
     Line(Color, Option<(&'a Series, usize, bool)>, bool),
 }
@@ -517,8 +522,12 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
     if let Some(q) = circular {
         if let Some(s) = q.series.first() {
             for i in 0..num_cats(q).min(60) {
+                // Half of a ring that is a dial, for instance.
+                if s.is_hollow(i) && s.categories.get(i).is_none_or(|c| c.is_empty()) {
+                    continue;
+                }
                 let c = s.point_color(i).unwrap_or_else(|| g.palette(i));
-                e.push((s.categories.get(i).cloned().unwrap_or_else(|| (i + 1).to_string()), Sample::Box(c)));
+                e.push((s.categories.get(i).cloned().unwrap_or_else(|| (i + 1).to_string()), if s.is_hollow(i) { Sample::Nothing } else { Sample::Box(c) }));
             }
         }
         return e;
@@ -534,7 +543,9 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
         if s.unlisted {
             continue;
         }
-        let shown = if q.kind.is_line() { Sample::Line(c, Some((s, i, q.markers)), s.dashed) } else { Sample::Box(c) };
+        let shown = if q.kind.is_line() { Sample::Line(c, Some((s, i, q.markers)), s.dashed) } else if s.hollow {
+            Sample::Nothing
+        } else { Sample::Box(c) };
         e.push((label, shown));
     }
     e.extend(trends);
@@ -544,6 +555,7 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
 /// The sample of a series, before a text at that height with letters of size `t`.
 fn key(d: &mut D, x: f32, y: f32, c: Sample, t: f32) {
     match c {
+        Sample::Nothing => {}
         Sample::Box(color) => d.o.push(Command::Rect { x, y: y - t * 0.6, w: t * 0.6, h: t * 0.6, color }),
         Sample::Line(c, s, dashed) => {
             let (y, line) = (y - t * 0.3, s.is_none_or(|s| s.0.line));
@@ -642,6 +654,55 @@ mod tests {
         assert!(v.iter().any(|r| r.1 == 0x222222 && r.0 > 200. && r.0 < 400.), "{v:?}");
         g.area.fill = AxisLine::None;
         assert!(rects(&g).iter().all(|r| r.0 < 400.));
+    }
+    /// Rectangles as big as their values and inside their branch, bars that are not seen and what joins the steps.
+    #[test]
+    fn those_of_office_2016() {
+        let f = &mut Fonts::default();
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let all = |v: &[Command]| v.iter().filter_map(|c| if let Command::Rect { x, y, w, h, color } = c { Some((*x, *y, *w, *h, *color)) } else { None }).collect::<Vec<_>>();
+        let s = Series { categories: names(&["a", "b", "c", "d"]), levels: vec![names(&["A", "", "B", ""])], values: [30., 10., 40., 20.].map(Some).to_vec(), labels: Labels { category: true, ..Default::default() }, ..Default::default() };
+        let one = |m: Modern| Chart { modern: Some(m), no_title: true, groups: vec![Group { gap: 50, series: vec![s.clone()], ..Default::default() }], ..Default::default() };
+        let g = one(Modern::Treemap);
+        let v = all(&draw_new(&g, 0., 0., 400., 300., f));
+        let of = |k: usize| v.iter().filter(|r| r.4 == g.palette(k)).collect::<Vec<_>>();
+        // The greatest branch, first: its name and its two leaves, one twice as big as the other.
+        let (b, a) = (of(0), of(1));
+        assert_eq!((b.len(), a.len()), (3, 3), "{v:?}");
+        let size = |r: &(f32, f32, f32, f32, u32)| (r.2 + 1.) * (r.3 + 1.);
+        assert!((size(b[1]) / size(b[2]) - 2.).abs() < 0.1 && (size(a[1]) / size(a[2]) - 3.).abs() < 0.15);
+        assert!(said(&g).starts_with(&names(&["B", "c", "d", "A", "a", "b"])), "{:?}", said(&g));
+        // In a waterfall, a step begins where the one before ended.
+        let mut joins = |links: bool| draw_new(&one(Modern::Waterfall { totals: vec![3], links }), 0., 0., 400., 300., f).iter().filter(|c| matches!(c, Command::Line { color: 0x7F7F7F, .. })).count();
+        assert_eq!([joins(true), joins(false)], [3, 0]);
+        let v = all(&draw_new(&one(Modern::Waterfall { totals: vec![], links: true }), 0., 0., 400., 300., f));
+        let bars: Vec<_> = v.iter().filter(|r| r.4 == g.palette(0) && r.2 > 20.).collect();
+        assert_eq!(bars.len(), 4, "{v:?}");
+        assert!(bars.windows(2).all(|p| (p[0].1 - (p[1].1 + p[1].3)).abs() < 0.5), "{bars:?}");
+        // Thousands of points do not take long, nor make thousands of texts.
+        let mut g = one(Modern::Treemap);
+        let s = &mut g.groups[0].series[0];
+        (s.levels, s.categories) = (vec![], (0..30_000).map(|i| i.to_string()).collect());
+        s.values = (0..30_000).map(|i| Some((i % 97) as f64)).collect();
+        s.point_labels = (0..30_000).map(|i| (i, None)).collect();
+        let t = testdir::CpuTimer::start();
+        draw_new(&g, 0., 0., 400., 300., f);
+        assert!(t.elapsed().as_millis() < 1_500, "{:?}", t.elapsed());
+    }
+    /// The ends of a box alone are lines, and there is nothing else on it.
+    #[test]
+    fn a_box_alone_has_no_dots() {
+        let of = |mean_line: bool, points: bool| {
+            let m = Modern::Boxes { inclusive: false, mean: false, mean_line, points, outliers: true };
+            let v = [5., 6.5, 7., 3., 8., 9., 4.5, 6., 6.2, 7.7, 5.5, 2., 10., 6.8];
+            let g = Chart { modern: Some(m), no_title: true, groups: vec![Group { series: vec![Series { values: v.map(Some).to_vec(), ..Default::default() }], ..Default::default() }], ..Default::default() };
+            draw_new(&g, 0., 0., 400., 300., &mut Fonts::default()).iter().filter(|c| matches!(c, Command::Polygon { .. })).count()
+        };
+        assert_eq!([of(false, false), of(true, false), of(false, true)], [0, 0, 14]);
+        // One point of a line is seen, if it does not say otherwise.
+        let g = |line: bool| Chart { groups: vec![Group { kind: Kind::Lines, series: vec![Series { line, values: vec![Some(3.)], marker: Some(Marker { symbol: Symbol::None, ..Default::default() }), ..Default::default() }], ..Default::default() }], ..Default::default() };
+        let marks = |g: &Chart| draw_new(g, 0., 0., 400., 300., &mut Fonts::default()).iter().filter(|c| matches!(c, Command::Polygon { .. })).count();
+        assert_eq!([marks(&g(true)), marks(&g(false))], [1, 0]);
     }
     /// The texts of a chart, in the order they are written.
     fn said(g: &Chart) -> Vec<String> {
@@ -902,6 +963,9 @@ mod tests {
         assert_eq!(l.len(), 4);
         assert!((l[0][1] - text(&v, "0")).abs() < 5. && l[1][3] != l[1][1], "{l:?}");
         assert!((text(&v, "aa") - l[0][1]).abs() < 20.);
+        // Over the bars that go through them.
+        let last = |f: &dyn Fn(&Command) -> bool| v.iter().rposition(f).unwrap();
+        assert!(last(&|c| matches!(c, Command::Text { shape, .. } if *shape.text == *"bb")) > last(&|c| matches!(c, Command::Rect { color: 1, .. })));
         // Sent to the bottom, and crossing at -5.
         g.x.ticks = Ticks::Low;
         let low = draw_new(&g, 0., 0., 300., 200., &mut f);

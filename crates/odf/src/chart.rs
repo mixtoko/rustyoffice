@@ -28,6 +28,8 @@ pub(crate) const MAX_CHARTS: usize = 500;
 const MAX_XML: usize = 64 << 20;
 /// Of all the charts of a file, as they were.
 const MAX_KEPT: usize = 16 << 20;
+/// What they become, in all the frames that show one.
+const MAX_MADE: usize = 64 << 20;
 /// A single chart: its XML, its series and the values kept in it.
 const MAX_CHART_XML: usize = 16 << 20;
 const MAX_SERIES: usize = 256;
@@ -65,6 +67,8 @@ pub(crate) struct Object {
     pub ranges: Vec<String>,
     /// Its `styles.xml`, if it has one.
     pub styles: String,
+    /// It is one of Office 2016 that does not fit: only the usual one it looks like goes.
+    pub lessened: bool,
 }
 
 /// What is left to read of the charts of a file.
@@ -74,10 +78,15 @@ pub(crate) struct Budget {
     bytes: usize,
     /// What may still be kept of them as they were.
     kept: usize,
+    /// What may still come out of them.
+    made: usize,
+    /// The last one, as many frames may show the same: where it was, at what size and what came out.
+    last_part: Option<(String, Part)>,
+    last_object: Option<(String, (f64, f64), Object)>,
 }
 impl Default for Budget {
     fn default() -> Self {
-        Budget { charts: MAX_CHARTS, bytes: MAX_XML, kept: MAX_KEPT }
+        Budget { charts: MAX_CHARTS, bytes: MAX_XML, kept: MAX_KEPT, made: MAX_MADE, last_part: None, last_object: None }
     }
 }
 impl Budget {
@@ -88,6 +97,41 @@ impl Budget {
         }
         self.charts -= 1;
         self.bytes -= n;
+        true
+    }
+    /// The part of the chart at `path`, that `make` makes if it is not the last one.
+    pub fn part(&mut self, path: &str, make: impl FnOnce(&mut Budget) -> Option<Part>) -> Option<Part> {
+        let last = self.last_part.take().filter(|l| l.0 == path);
+        // Those that are other ones have the limit of what is read; a copy costs nothing to ask for.
+        if last.as_ref().is_some_and(|(_, p)| !self.again(p.xml.len() + p.book.as_ref().map_or(0, Vec::len))) {
+            self.last_part = last;
+            return None;
+        }
+        let p = match last {
+            Some(l) => l.1,
+            None => make(self)?,
+        };
+        self.last_part = Some((path.into(), p.clone()));
+        Some(p)
+    }
+    /// The same with an object drawn at `size`.
+    pub fn drawn(&mut self, path: &str, size: (f64, f64), make: impl FnOnce(&mut Budget) -> Option<Object>) -> Option<Object> {
+        let last = self.last_object.take().filter(|l| l.0 == path && l.1 == size);
+        if last.as_ref().is_some_and(|(_, _, o)| !self.again(o.xml.len() + o.styles.len())) {
+            self.last_object = last;
+            return None;
+        }
+        let o = match last {
+            Some(l) => l.2,
+            None => make(self)?,
+        };
+        self.last_object = Some((path.into(), size, o.clone()));
+        Some(o)
+    }
+    /// Whether one more of a chart of `n` bytes that was already made fits.
+    fn again(&mut self, n: usize) -> bool {
+        let (Some(charts), Some(left)) = (self.charts.checked_sub(1), self.made.checked_sub(n)) else { return false };
+        (self.charts, self.made) = (charts, left);
         true
     }
     /// The XML of a chart part or object, if it fits.
@@ -155,6 +199,16 @@ fn unquote(s: &str) -> String {
 /// Whether the `content.xml` of an object is a chart (and not, for example, a formula).
 pub(crate) fn is_chart(doc: &Node) -> bool {
     doc.path(&["body", "chart", "chart"]).is_some()
+}
+
+/// What a part is, if it is a chart of those that Office added in 2016.
+pub(crate) fn modern(part: &str) -> Option<ooxml::chart::Modern> {
+    let head = part.get(..part.find("chartSpace")? + 2_000).unwrap_or(part);
+    if !head.contains(ooxml::chart::modern::NAMESPACE) {
+        return None;
+    }
+    let n = Node::read(part.as_bytes()).ok().filter(ooxml::chart::modern::is_modern)?;
+    ooxml::chart::read(&n, &Default::default()).modern
 }
 
 /// Kinds of chart that both formats have.

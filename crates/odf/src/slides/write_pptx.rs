@@ -187,7 +187,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), p.font_lines, p.from_odf), p.margins), &p.guides))
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), [p.font_lines, p.greatest_gap, p.from_odf]), p.margins), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -1074,10 +1074,14 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
 }
 
 fn space(x: &mut Xml, k: &str, e: &Space) {
-    let _ = match e {
-        Space::Pct(p) => write!(x.0, "<{k}><a:spcPct val=\"{}\"/></{k}>", (p * 100_000.).round().clamp(0., 13_200_000.) as i64),
-        Space::Pt(p) | Space::Least(p) | Space::Added(p) => write!(x.0, "<{k}><a:spcPts val=\"{}\"/></{k}>", (p * 100.).round().clamp(0., 158_400.) as i64),
-    };
+    let (kind, v) = space_value(e);
+    let _ = write!(x.0, "<{k}><a:{kind} val=\"{v}\"/></{k}>");
+}
+fn space_value(e: &Space) -> (&'static str, i64) {
+    match e {
+        Space::Pct(p) => ("spcPct", (p * 100_000.).round().clamp(0., 13_200_000.) as i64),
+        Space::Pt(p) | Space::Least(p) | Space::Added(p) => ("spcPts", (p * 100.).round().clamp(0., 158_400.) as i64),
+    }
 }
 
 /// Paragraph properties (`a:pPr` or `a:lvlNpPr`) with their default font. `of` has the letters of its lines.
@@ -1176,7 +1180,9 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
         Some(Space::Added(v)) => Some(("added", v)),
         _ => None,
     } {
-        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" {k}=\"{1}\"/></a:ext></a:extLst>", super::extras::URI, (v * 100.).round().clamp(0., 158_400.) as i64);
+        let (kind, with) = p.line_spacing.map_or(("", 0), |s| space_value(&s.plain(of)));
+        let with = ooxml::odf_lines::stamp(kind, &with.to_string());
+        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" {k}=\"{1}\" with=\"{with}\"/></a:ext></a:extLst>", super::extras::URI, (v * 100.).round().clamp(0., 158_400.) as i64);
     }
     let _ = write!(x.0, "</{tag}>");
 }

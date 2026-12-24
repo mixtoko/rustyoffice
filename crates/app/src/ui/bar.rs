@@ -525,7 +525,7 @@ impl App {
             }
             Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
             Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).collect(),
-            Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
+            Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
             Action::StylesMenu => match self.view() {
                 Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u16))).collect(),
                 Some(View::Sheet(_)) => self.cell_style_menu(),
@@ -586,7 +586,8 @@ impl App {
             for (t, x) in [("Tamaño real", None), ("Ajustar las columnas a una página", Some((1, 0))), ("Ajustar la hoja a una página", Some((1, 1)))] {
                 v.push(o(a == x && (x.is_some() || e == 1.), t, Page::Fit(x)));
             }
-            v.extend([rule(), o(c, "Imprimir las líneas de la cuadrícula", Page::Gridlines(!c))]);
+            v.extend([rule(), o(c, "Imprimir las líneas de la cuadrícula", Page::Gridlines(!c)), rule()]);
+            v.push(op("     Formato de página…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::SheetPaper))));
         }
         v
     }

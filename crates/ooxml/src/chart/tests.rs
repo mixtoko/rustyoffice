@@ -537,3 +537,27 @@ fn units_out_of_reason_are_not_read() {
         assert_eq!(parsed(x.as_bytes()).y.units.is_some(), there, "{by}");
     }
 }
+
+/// What Office added to the labels after the format was made is not lost when they change.
+#[test]
+fn labels_that_change_keep_their_extensions() {
+    let theme = Theme::default();
+    let x = "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><c:chart><c:plotArea><c:lineChart><c:ser><c:dLbls><c:showVal val=\"1\"/><c:extLst><c:ext uri=\"{CE6537A1-D6FC-4f65-9D91-7224C49458BB}\" xmlns:c15=\"http://schemas.microsoft.com/office/drawing/2012/chart\"><c15:showDataLabelsRange val=\"0\"/><c15:showLeaderLines val=\"1\"/></c:ext><c:ext uri=\"{other}\"><mine xmlns=\"m\"/></c:ext></c:extLst></c:dLbls><c:val><c:numLit><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numLit></c:val></c:ser><c:axId val=\"1\"/><c:axId val=\"2\"/></c:lineChart><c:catAx><c:axId val=\"1\"/><c:crossAx val=\"2\"/></c:catAx><c:valAx><c:axId val=\"2\"/><c:crossAx val=\"1\"/></c:valAx></c:plotArea></c:chart></c:chartSpace>";
+    let g = read(&Node::read(x.as_bytes()).unwrap(), &theme);
+    for cells in [false, true] {
+        let mut n = g.clone();
+        let s = &mut n.groups[0].series[0];
+        s.labels.category = true;
+        s.labels.cells = cells;
+        if cells {
+            s.label_ref = Some("A!$A$1".into());
+        }
+        let t = String::from_utf8(edit::update(x.as_bytes(), &n, &theme).unwrap()).unwrap();
+        assert!(t.contains("<c15:showLeaderLines val=\"1\"/>") && t.contains("<mine xmlns=\"m\"/>") && t.contains("<c:showCatName val=\"1\"/>"), "{t}");
+        assert_eq!((t.matches("{CE6537A1").count(), t.contains("showDataLabelsRange val=\"1\"")), (1 + cells as usize, cells), "{t}");
+        n.groups[0].series[0].labels = Default::default();
+        n.groups[0].series[0].label_ref = None;
+        let t = String::from_utf8(edit::update(t.as_bytes(), &n, &theme).unwrap()).unwrap();
+        assert!(!t.contains("showLeaderLines"), "{t}");
+    }
+}

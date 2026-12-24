@@ -744,16 +744,28 @@ fn lines_have_their_least_height_and_what_is_added() {
     near(&rows(&added)[..1], &rows(&plain)[..1]);
     near(&rows(&least)[..1], &rows(&exact)[..1]);
     near(&steps(&of("style:line-height-at-least=\"2pt\"")), &p);
+    let (x_steps, steps_of) = (x.clone(), |b: &[u8]| steps(b));
     // PowerPoint has the closest thing to it.
     let slide = |b: &[u8]| part(b, "ppt/slides/slide1.xml");
     assert!(slide(&least).contains("<a:lnSpc><a:spcPct val=\"100000\"/>") && slide(&of("style:line-height-at-least=\"50pt\"")).contains("<a:lnSpc><a:spcPts val=\"5000\"/>"));
     assert!(slide(&added).contains("<a:lnSpc><a:spcPct val=\"1173"), "{}", slide(&added));
     let mut said = [(&least, "style:line-height-at-least=\"20pt\""), (&added, "style:line-spacing=\"6pt\"")];
     for (b, says) in &mut said {
+        let b_was: &[u8] = b;
         for back in [super::from_pptx_drawing(b), super::from_pptx(b)] {
             let c = part(&back.unwrap().bytes, "content.xml");
             assert!(c.contains(&*says) && !c.contains("fo:line-height"), "{c}");
         }
+        // Changed by another program that keeps the extension, it is what it says.
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+        let x = slide(b);
+        let mut v = x.split("<a:lnSpc>");
+        let start = v.next().unwrap().to_string();
+        let y = v.fold(start, |y, t| y + "<a:lnSpc><a:spcPts val=\"2000\"/></a:lnSpc>" + t.split_once("</a:lnSpc>").unwrap().1);
+        q.set("ppt/slides/slide1.xml", y.into_bytes());
+        let other = q.write().unwrap();
+        near(&steps(&other), &x_steps);
+        assert!(part(&super::from_pptx(&other).unwrap().bytes, "content.xml").contains("fo:line-height=\"20pt\""));
         // Changed here, it is what was chosen.
         let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
         let (id, body) = e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().find_map(|s| Some((s.id, s.text.as_ref()?.body))).unwrap();
@@ -764,6 +776,8 @@ fn lines_have_their_least_height_and_what_is_added() {
         let (w, h) = e.sizes();
         e.set_slide_size(w * 2., h * 2., true).unwrap();
         let b = e.bytes().unwrap();
+        near(&steps(&b), &steps_of(b_was).iter().map(|v| v * 2.).collect::<Vec<_>>());
+        assert!(!slide(&b).contains("with=\"spcPts 2000\""), "{}", slide(&b));
         assert!(slide(&b).contains("least=\"4000\"") || slide(&b).contains("added=\"1200\""), "{}", slide(&b));
     }
 }
@@ -926,4 +940,121 @@ fn the_automatic_colour_of_a_text_along_a_shape_is_that_of_the_page() {
     let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
     assert!(curved("", "rect", place).0.contains("FFFFFF"));
     assert!(!curved(r#" drawooo:fontwork-style="rotate""#, "rect", place).0.contains("FFFFFF"));
+}
+
+/// Between two paragraphs LibreOffice puts the greatest of their spaces, and PowerPoint both.
+#[test]
+fn the_spaces_of_two_paragraphs_are_added_up_only_where_they_are() {
+    let of = |says: &str| {
+        let auto = format!("<style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties {says}/></style:style>");
+        odg("", "", &auto, "<draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\">one</text:p><text:p text:style-name=\"P\">two</text:p></draw:rect>")
+    };
+    let with = |b: &[u8], n: &str, f: &dyn Fn(String) -> String| {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+        let x = f(q.part(n).map_or(String::new(), |b| String::from_utf8(b.to_vec()).unwrap()));
+        q.set(n, x.into_bytes());
+        q.write().unwrap()
+    };
+    let says = |b: &[u8], sum: bool| {
+        with(b, "settings.xml", &|_| format!("<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"ParagraphSummation\" config:type=\"boolean\">{sum}</config:config-item></config:config-item-set></office:settings></office:document-settings>"))
+    };
+    let step = |pptx: &[u8]| {
+        let y: Vec<f32> = drawn(pptx.to_vec()).iter().filter_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).collect();
+        assert_eq!(y.len(), 2);
+        y[1] - y[0]
+    };
+    let mid = |b: &[u8]| super::to_pptx(b).unwrap().bytes;
+    let near = |a: f32, b: f32| assert!((a - b).abs() < 0.05, "{a} {b}");
+    let line = step(&mid(&of("")));
+    let spaced = of("fo:margin-top=\"8pt\" fo:margin-bottom=\"12pt\"");
+    near(step(&mid(&spaced)), line + 12.);
+    near(step(&mid(&of("fo:margin-top=\"12pt\" fo:margin-bottom=\"8pt\""))), line + 12.);
+    near(step(&mid(&says(&spaced, false))), line + 12.);
+    near(step(&mid(&says(&spaced, true))), line + 20.);
+    // What is added between lines is one more of them, and where they are added up it is not there.
+    let added = |v: u8| of(&format!("fo:margin-top=\"8pt\" fo:margin-bottom=\"12pt\" style:line-spacing=\"{v}pt\""));
+    near(step(&mid(&added(5))), line + 12.);
+    near(step(&mid(&added(15))), line + 15.);
+    near(step(&mid(&says(&added(15), true))), line + 20.);
+    // What we wrote before saying it was seen with both.
+    let old = with(&spaced, "content.xml", &|x| x.replacen("<office:drawing>", "<office:drawing xmlns:ro=\"urn:rustyoffice:odf\" ro:lines=\"even\">", 1));
+    let sum = |b: &[u8]| ooxml::Package::from_bytes(b.to_vec()).unwrap().part("settings.xml").is_ok_and(|b| String::from_utf8_lossy(&b).contains("\"ParagraphSummation\" config:type=\"boolean\">true<"));
+    let (old, both) = (mid(&old), mid(&says(&spaced, true)));
+    assert!(step(&old) > step(&mid(&spaced)) + 5.);
+    // It comes back as it was, and a presentation of PowerPoint says it, or LibreOffice would not add them up.
+    for save in [super::from_pptx, super::from_pptx_drawing] {
+        assert!(!sum(&save(&mid(&spaced)).unwrap().bytes));
+        assert!(sum(&save(&both).unwrap().bytes) && sum(&save(&old).unwrap().bytes));
+        assert!(sum(&save(&presentation::edit::Editor::blank().bytes().unwrap()).unwrap().bytes));
+    }
+}
+
+/// Measured with 1600 fills of LibreOffice, with and without transparency: how much light the colour gives over white.
+#[test]
+fn the_automatic_colour_depends_on_the_light_and_on_what_is_seen_through() {
+    let white = |fill: &str, opacity: u8| {
+        let auto = format!("<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"solid\" draw:fill-color=\"#{fill}\" draw:opacity=\"{opacity}%\"/></style:style>");
+        let b = super::to_pptx(&odg("", "", &auto, "<draw:rect draw:style-name=\"g\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p>one</text:p></draw:rect>")).unwrap().bytes;
+        drawn(b).iter().any(|c| matches!(c, render::Command::Text { color: 0xFFFFFF, .. }))
+    };
+    for (fill, opacity, is) in [
+        ("9d9d9d", 100, true), ("a0a0a0", 100, false), ("79c701", 100, false), ("01bb6e", 100, false), ("cc0000", 100, true),
+        ("cc0000", 50, true), ("cc0000", 40, false), ("000000", 40, true), ("000000", 25, false), ("18a303", 90, true), ("18a303", 75, false),
+        // The blue that shapes are born with, and the one next to it.
+        ("729fcf", 100, false), ("729fce", 100, true), ("729fce", 90, false),
+    ] {
+        assert_eq!(white(fill, opacity), is, "{fill} {opacity}");
+    }
+}
+
+/// In PowerPoint an exact height that was enough for the letters is not when they grow.
+#[test]
+fn what_powerpoint_has_for_a_least_height_follows_the_letters() {
+    use presentation::{edit::BodyPos, edit::TextFormat};
+    let of = |says: &str| {
+        let auto = format!("<style:style style:name=\"s\" style:family=\"text\"><style:text-properties fo:font-size=\"10pt\"/></style:style><style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties {says}/></style:style>");
+        let page = "<draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\"><text:span text:style-name=\"s\">one two</text:span></text:p></draw:rect>";
+        super::to_pptx(&odg("", "", &auto, page)).unwrap().bytes
+    };
+    let sized = |b: &[u8], sizes: &[(usize, f32)]| {
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        let (id, body) = e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().find_map(|s| Some((s.id, s.text.as_ref()?.body))).unwrap();
+        for (to, size) in sizes {
+            e.format_value(0, id, body, BodyPos::default(), BodyPos { p: 0, i: *to }, &TextFormat::Size(*size)).unwrap();
+        }
+        part(&e.bytes().unwrap(), "ppt/slides/slide1.xml")
+    };
+    let least = of("style:line-height-at-least=\"20pt\"");
+    let exact = "<a:spcPts val=\"2000\"/>";
+    assert!(part(&least, "ppt/slides/slide1.xml").contains(exact));
+    for (sizes, is) in [(&[(7, 12.)][..], true), (&[(3, 40.)], false), (&[(7, 40.)], false), (&[(7, 40.), (7, 12.)], true)] {
+        let x = sized(&least, sizes);
+        assert!(x.contains(exact) == is && x.contains("<a:spcPct val=\"100000\"/>") != is && x.contains("least=\"2000\""), "{sizes:?} {x}");
+        assert!(x.contains(if is { "with=\"spcPts 2000\"" } else { "with=\"spcPct 100000\"" }), "{x}");
+    }
+    // 6 points are less of a bigger letter.
+    let x = sized(&of("style:line-spacing=\"6pt\""), &[(7, 40.)]);
+    assert!(x.contains("<a:spcPct val=\"113043\"/>") && x.contains("added=\"600\" with=\"spcPct 113043\""), "{x}");
+    // Those of the rest are not known: it stays as it was.
+    let added = of("style:line-spacing=\"6pt\"");
+    let mut q = ooxml::Package::from_bytes(added.clone()).unwrap();
+    q.set("ppt/slides/slide1.xml", part(&added, "ppt/slides/slide1.xml").replace(" sz=\"1000\"", "").into_bytes());
+    let x = sized(&q.write().unwrap(), &[(3, 40.)]);
+    assert!(x.contains("sz=\"4000\"") && x.contains("<a:spcPct val=\"152174\"/>"), "{x}");
+}
+
+/// Taken to RustyWriter: it has a least height too, and of what is added, the closest.
+#[test]
+fn the_lines_of_a_shape_go_to_a_text() {
+    let of = |says: &str| {
+        let auto = format!("<style:style style:name=\"s\" style:family=\"text\"><style:text-properties fo:font-size=\"10pt\"/></style:style><style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties {says}/></style:style>");
+        let page = "<draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\"><text:span text:style-name=\"s\">one</text:span></text:p></draw:rect>";
+        let r = super::to_writer::for_writer(&super::to_pptx(&odg("", "", &auto, page)).unwrap().bytes, 9_000_000, 9_000_000).unwrap();
+        let i = r.graphic.find("w:line=").unwrap();
+        r.graphic[i..i + r.graphic[i..].find("/>").unwrap()].to_string()
+    };
+    assert_eq!(of("style:line-height-at-least=\"20pt\""), "w:line=\"400\" w:lineRule=\"atLeast\"");
+    assert_eq!(of("fo:line-height=\"20pt\""), "w:line=\"400\" w:lineRule=\"exact\"");
+    // 6 points for a line of 11.5.
+    assert_eq!(of("style:line-spacing=\"6pt\""), "w:line=\"365\" w:lineRule=\"auto\"");
 }
