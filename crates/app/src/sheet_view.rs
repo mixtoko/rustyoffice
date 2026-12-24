@@ -22,13 +22,15 @@ mod mirror;
 
 /// Something over the cells: its box on the screen, which one it is, and the part of the sheet that
 /// shows it, frozen or not. Out of that part it is not seen.
-struct Placed(Rect, usize, Rect);
+struct Placed(Rect, usize, Rect, f32);
 impl Placed {
     fn holds(&self, x: f32, y: f32) -> bool {
         // A line may have no height, or no width: it is held from nearby.
         let [a, b, w, h] = self.0;
         let (e, f) = ((4. - w / 2.).max(0.), (4. - h / 2.).max(0.));
-        inside([a - e, b - f, w + 2. * e, h + 2. * f], x, y) && inside(self.2, x, y)
+        // Where that point would be if it was not turned.
+        let p = turned((x, y), (a + w / 2., b + h / 2.), -self.3);
+        inside([a - e, b - f, w + 2. * e, h + 2. * f], p.0, p.1) && inside(self.2, x, y)
     }
 }
 
@@ -875,7 +877,7 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.bboxes.push(Placed([x, y, w, hh], i, pane));
+                self.bboxes.push(Placed([x, y, w, hh], i, pane, if let Content::Shape(s) = &ob.content { s.rotation } else { 0. }));
             }
         }
         for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
@@ -892,7 +894,7 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.control_boxes.push(Placed([x, y, w, hh], k, pane));
+                self.control_boxes.push(Placed([x, y, w, hh], k, pane, 0.));
                 self.paint_held(k, [x, y, w, hh], o, t);
             }
         }
@@ -1760,6 +1762,11 @@ fn text_lines(o: &mut Vec<Command>, f: &spreadsheet::styles::Font, t: &Run, ends
     }
 }
 
+/// A point turned about another, clockwise.
+fn turned((x, y): (f32, f32), (cx, cy): (f32, f32), degrees: f32) -> (f32, f32) {
+    let (s, k) = degrees.to_radians().sin_cos();
+    (cx + (x - cx) * k - (y - cy) * s, cy + (x - cx) * s + (y - cy) * k)
+}
 fn range(s: &State) -> Range {
     Range { f0: s.anchor.0.min(s.cur.0), c0: s.anchor.1.min(s.cur.1), f1: s.anchor.0.max(s.cur.0), c1: s.anchor.1.max(s.cur.1) }
 }

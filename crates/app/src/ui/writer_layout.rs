@@ -10,6 +10,7 @@ pub(super) mod dialog;
 pub(super) mod styles;
 mod navigator;
 mod objects;
+pub(crate) use objects::angle_to;
 mod page;
 pub(super) mod paragraph_extra;
 mod tables;
@@ -37,6 +38,8 @@ pub(super) mod redact_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
+#[cfg(test)]
+mod handling_tests;
 #[cfg(test)]
 mod multi_tests;
 #[cfg(test)]
@@ -108,6 +111,7 @@ pub(super) enum Am {
     ObjectLink,
     ShapeText,
     DeleteObject,
+    Duplicate,
     /// The text of the box goes on in another one, or no longer.
     LinkBox,
     UnlinkBox,
@@ -229,6 +233,8 @@ pub(super) struct WriterLayout {
     /// Whether an object can be turned: its tab, the version of the document, the object and the answer.
     turns: Option<((u64, u64, u32), bool)>,
     drag_obj: Option<objects::ObjectDrag>,
+    /// The one that was pressed.
+    pressed: Option<u32>,
     pen: Option<objects::Pen>,
     linking: Option<linked_ui::Linking>,
     autotext: Option<autotext::Entries>,
@@ -436,6 +442,10 @@ impl App {
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_chosen(k, m) => {}
+            Key::Tab if !m.ctrl && !m.alt && self.object_selected() => self.next_object(m.shift),
+            Key::Enter | Key::F2 if m == Mods::default() && self.object_selected() && self.write_in_chosen() => {}
+            _ if self.object_selected() && self.key_document(k, m) == Some(keys::DOUBLE) => self.object_cmd(Am::Duplicate),
+            Key::Esc if self.writer_layout.drag_obj.take().is_some() => self.dnd = Drag::No,
             Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
             Key::Esc if self.links_box() => self.writer_layout.linking = None,
             Key::Esc | Key::Enter if self.draws_shape() => self.leave_pen(k == Key::Enter),
@@ -517,6 +527,10 @@ impl App {
     }
     /// The keys used while typing, that never wait for the whole document.
     pub(super) fn is_typing(&self, k: Key, m: Mods) -> bool {
+        // The next object may be in a page that is not laid out yet.
+        if k == Key::Tab && self.object_selected() {
+            return false;
+        }
         let plain = matches!(k, Key::Enter | Key::Backspace | Key::Delete | Key::Tab | Key::Left | Key::Right | Key::Up | Key::Down) || matches!(k, Key::Char(_)) && !m.ctrl;
         let near = !m.ctrl && matches!(k, Key::PageDown | Key::PageUp) && matches!(self.view(), Some(View::Word(v)) if v.next_pages_ready());
         // Ctrl+Home and Ctrl+End see to it themselves (`prepare_edge`), unless they do something else here.

@@ -427,8 +427,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             };
             [one("w"), one("len")]
         };
-        let cap = ln.attr("cap").and_then(|c| CAPS.iter().position(|x| x.0 == c)).map(|c| c as u8);
-        let join = JOINS.iter().position(|j| ln.child(j).is_some()).map(|j| j as u8);
+        let (cap, join) = finish(ln);
         let arrowhead = |k: &str| {
             Some(match ln.child(k)?.attr("type")? {
                 "triangle" => ArrowHead::Triangle,
@@ -711,6 +710,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
                     labels(s.path(&["nvGrpSpPr", "cNvPr"]), &mut f);
                     f.look.held = s.child("nvGrpSpPr").map(super::look::locks_of).unwrap_or_default();
+                    f.look.ratio = s.child("nvGrpSpPr").is_some_and(super::look::ratio_of).then_some(true);
                     f.hidden = is_hidden(s.path(&["nvGrpSpPr", "cNvPr"]));
                     f.click = s.path(&["nvGrpSpPr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
                     f.bbox = super::read_odp::box_of(&children);
@@ -895,14 +895,24 @@ impl<'z, 'b> Reader<'z, 'b> {
             let from_style = if i == 0 { None } else { self.from_theme(c, "lnStyleLst", i - 1).and_then(|n| self.line(&n, c, ph)) };
             match (&mut f.line, from_style) {
                 (None, d) => f.line = d,
-                // An `a:ln` without a colour takes the style's.
-                (Some(l), Some(d)) if lns.iter().all(|x| x.child("solidFill").is_none() && x.child("noFill").is_none()) => {
-                    l.color = d.color;
+                // What an `a:ln` does not say is that of the style; without a line there is nothing to say.
+                (Some(l), Some(d)) if lns.iter().all(|x| x.child("noFill").is_none()) => {
+                    if lns.iter().all(|x| x.child("solidFill").is_none()) {
+                        l.color = d.color;
+                    }
                     if lns.iter().all(|x| x.attr("w").is_none()) {
                         l.width = d.width;
                     }
+                    if lns.iter().all(|x| x.child("prstDash").or(x.child("custDash")).is_none()) {
+                        l.dash = d.dash;
+                    }
                 }
                 _ => {}
+            }
+            // One that only says how its corners or its ends go.
+            if let Some(l) = f.line.as_mut().filter(|l| l.color.is_some()) {
+                let (cap, join) = lns.iter().map(|x| finish(x)).fold((None, None), |a, b| (a.0.or(b.0), a.1.or(b.1)));
+                (l.cap, l.join) = (cap.or(l.cap), join.or(l.join));
             }
         }
         if f.line.is_none() && f.placeholder.is_none() {
@@ -961,7 +971,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     f.look.shadow = Some(d);
                 }
             }
-            if !cu.paragraphs.is_empty() || f.placeholder.is_some() {
+            if !cu.paragraphs.is_empty() || f.placeholder.is_some() || matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) && cu.places() {
                 f.text = Some(Box::new(cu));
             }
         } else if f.placeholder.is_some() {
@@ -980,6 +990,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.hidden = is_hidden(s.path(&["nvGraphicFramePr", "cNvPr"]));
         labels(s.path(&["nvGraphicFramePr", "cNvPr"]), &mut f);
         f.look.held = s.child("nvGraphicFramePr").map(super::look::locks_of).unwrap_or_default();
+        f.look.ratio = s.child("nvGraphicFramePr").is_some_and(super::look::ratio_of).then_some(true);
         f.extras = s.child("nvGraphicFramePr").map(super::extras::read_shape).unwrap_or_default();
         let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
@@ -1389,6 +1400,11 @@ fn turned(b: &Node, cu: &mut Body) {
 }
 fn is_hidden(cnv: Option<&Node>) -> bool {
     cnv.is_some_and(|c| matches!(c.attr("hidden"), Some("1" | "true")))
+}
+/// How the ends and the corners of an `a:ln` go, if it says so (`CAPS`, `JOINS`).
+fn finish(ln: &Node) -> (Option<u8>, Option<u8>) {
+    let cap = ln.attr("cap").and_then(|c| CAPS.iter().position(|x| x.0 == c));
+    (cap.map(|c| c as u8), JOINS.iter().position(|j| ln.child(j).is_some()).map(|j| j as u8))
 }
 /// The nearest to a dash of its own (`a:custDash`): lengths are thousandths of a percent of the width.
 fn custom_dash(d: &Node) -> DashStyle {

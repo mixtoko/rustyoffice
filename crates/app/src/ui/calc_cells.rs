@@ -304,13 +304,20 @@ impl App {
         }
     }
     /// The modifiers changed: what is being dragged is copied or moved according to the last ones.
-    pub fn modifiers(&mut self, m: Mods) {
+    /// Whether something is being dragged that may look different.
+    pub fn modifiers(&mut self, m: Mods) -> bool {
         if matches!(self.dnd, Drag::Fill(_) | Drag::Cells { .. }) {
             self.calc.press_ctrl = m.ctrl;
         }
         if self.dnd == Drag::Impress {
             self.slides_modifiers(m);
         }
+        self.mods = m;
+        if let Drag::Object { grip, .. } = self.dnd {
+            let (x, y) = self.mouse;
+            self.objects_drag(grip, self.sheet_x(x, y), y);
+        }
+        matches!(self.dnd, Drag::Impress | Drag::Object { .. } | Drag::WriterLayout)
     }
 
     // ---------- Menu and keys ----------

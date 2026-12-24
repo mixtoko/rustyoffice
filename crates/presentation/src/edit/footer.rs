@@ -96,6 +96,7 @@ impl Editor {
                 let shown = crate::TOKENS.map(|(_, kind)| if p.text.is_some() { e.name_shown(i, kind) } else { String::new() });
                 let footer = if skip_title_slide && e.is_title_slide(i) { Footer::default() } else { p.clone() };
                 let idx = e.footer_idx(i);
+                let own = e.own_places(i, &idx);
                 e.make(None, |e| {
                     let x = e.touch(i)?;
                     let pp = x.0.root.prefix().to_string();
@@ -107,7 +108,9 @@ impl Editor {
                     let mut gone = vec![];
                     for f in t.elems() {
                         let Some(k) = ph_type(f).filter(|k| FOOTER_TYPES.contains(&k.as_str())) else { continue };
-                        if wanted.iter().any(|w| w.0 == k && w.1) && !there.iter().any(|x| x.0 == k) {
+                        // One without a place was never seen.
+                        let lost = own.iter().any(|o| o.0 == k) && f.child("spPr").is_none_or(|s| s.child("xfrm").is_none());
+                        if !lost && wanted.iter().any(|w| w.0 == k && w.1) && !there.iter().any(|x| x.0 == k) {
                             there.push((k, f.id));
                         } else {
                             gone.push(f.id);
@@ -121,7 +124,15 @@ impl Editor {
                     let ph = |kind: &str, name: &str, n: u32, body: String| {
                         let idx = idx.iter().find(|x| x.0 == kind).and_then(|x| x.1.clone()).map_or(String::new(), |k| format!(" idx=\"{k}\""));
                         let size = if kind == "ftr" { "quarter" } else { "half" };
-                        format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{kind}\" sz=\"{size}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/><{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>")
+                        let (place, body_pr, style) = match own.iter().find(|o| o.0 == kind) {
+                            Some((_, [x, y, w, h], align)) => (
+                                format!("<{pp}:spPr><{pa}:xfrm><{pa}:off x=\"{x}\" y=\"{y}\"/><{pa}:ext cx=\"{w}\" cy=\"{h}\"/></{pa}:xfrm><{pa}:prstGeom prst=\"rect\"><{pa}:avLst/></{pa}:prstGeom></{pp}:spPr>"),
+                                format!("<{pa}:bodyPr anchor=\"ctr\"/>"),
+                                format!("<{pa}:lstStyle><{pa}:lvl1pPr algn=\"{align}\"><{pa}:defRPr sz=\"1200\"/></{pa}:lvl1pPr></{pa}:lstStyle>"),
+                            ),
+                            None => (format!("<{pp}:spPr/>"), format!("<{pa}:bodyPr/>"), format!("<{pa}:lstStyle/>")),
+                        };
+                        format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{kind}\" sz=\"{size}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr>{place}<{pp}:txBody>{body_pr}{style}<{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>")
                     };
                     let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
                     if let Some(f) = &footer.date {
@@ -163,8 +174,15 @@ impl Editor {
     /// `idx` of the date, footer and number placeholders of the slide's layout.
     fn footer_idx(&mut self, i: usize) -> Vec<(String, Option<String>)> {
         self.ensure_masters();
-        let Some(part) = self.layout_of(i).and_then(|k| self.layouts.get(k)).map(|d| d.part.clone()) else { return vec![] };
-        let Some(k) = self.state.infos.iter().position(|p| p.part == part) else { return vec![] };
+        self.info_of(i).map_or(vec![], |k| self.foots_in(k))
+    }
+    /// Place in the list of masters of the layout of a slide.
+    fn info_of(&mut self, i: usize) -> Option<usize> {
+        let k = self.layout_of(i)?;
+        let part = &self.layouts.get(k)?.part;
+        self.state.infos.iter().position(|p| p.part == *part)
+    }
+    fn foots_in(&mut self, k: usize) -> Vec<(String, Option<String>)> {
         let Ok(x) = self.xml(MASTER + k) else { return vec![] };
         let mut v = vec![];
         for f in tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()) {
@@ -175,6 +193,19 @@ impl Editor {
             }
         }
         v
+    }
+    /// The place, in EMU, and the alignment of those that neither the layout nor its master has, as in a
+    /// drawing: at the foot of the page, where nobody would see them otherwise.
+    fn own_places(&mut self, i: usize, layout: &[(String, Option<String>)]) -> Vec<(&'static str, [i64; 4], &'static str)> {
+        let master = self.info_of(i).and_then(|k| self.state.infos.get(k)).map(|m| m.master);
+        let master = master.map_or(vec![], |k| self.foots_in(k));
+        let (w, h) = self.size_of(i);
+        let at = |x: f32, wide: f32| {
+            let tall = 28.75_f32.min(h / 8.);
+            [w * x, h - tall * 1.75, w * wide, tall].map(|v| (v * 12_700.) as i64)
+        };
+        let all = [("dt", at(0.07, 0.22), "l"), ("ftr", at(0.33, 0.34), "ctr"), ("sldNum", at(0.71, 0.22), "r")];
+        all.into_iter().filter(|a| !layout.iter().chain(&master).any(|x| x.0 == a.0)).collect()
     }
 }
 
