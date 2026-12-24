@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Some 25 preset shapes of PowerPoint and Word had another outline**: the explosions were a star, the cloud a flower, the tape a wave, the
+  bar of the "no" symbol did not go from corner to corner, the "or" and the summing junction of flow charts had no cross, the striped arrow no
+  stripes, and arrows with callouts, suns and divisions came apart with other values.
 - RustyWriter: with word completion on, the words of each document stayed in memory after closing it, until the program ended.
 - **ODG and ODP: some arrows and other shapes of LibreOffice were painted huge**, out of the page. Crosses, octagons, bevels and scrolls that
   are not square have their corners as they are there, also after saving, and the values changed by hand in its shapes are kept.
