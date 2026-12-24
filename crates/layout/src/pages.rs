@@ -205,6 +205,8 @@ pub(crate) struct Engine<'a> {
     pub in_turned: bool,
     /// The text of a box is being measured, to see how tall it is.
     pub in_grown: bool,
+    /// The colour behind the text that is being laid out: that of its cell, its shape or the page.
+    pub over: Option<Color>,
     /// Only recorded if it is going to be edited.
     pub checkpoints: Option<Vec<Checkpoint>>,
     /// When laying out again: what changes, and the earlier milestones.
@@ -370,6 +372,7 @@ impl<'a> Engine<'a> {
             heights: HashMap::new(),
             rooms: vec![],
             varies: false,
+            over: doc.background,
             cells: None,
             stories: vec![],
             story_boxes: HashMap::new(),
@@ -834,6 +837,18 @@ impl<'a> Engine<'a> {
     pub(crate) fn object(&mut self, d: &Drawing, w: f32, h: f32) -> DrawList {
         let mut r = DrawList::default();
         self.depth += 1;
+        let outside = self.over;
+        self.over = match d {
+            Drawing::Rect { background: None, border: Some(_), ellipse: true, .. } => Some(0xFFFFFF),
+            Drawing::Rect { background: Some(c), .. } | Drawing::Figure { background: Some(c), .. } => Some(*c),
+            // With several colours it is the one of always.
+            Drawing::Art(a) => match a.fill {
+                Some(art::Fill::Solid(c, seen)) if seen >= 0.5 => Some(c),
+                None | Some(art::Fill::Solid(..)) => outside,
+                _ => None,
+            },
+            _ => outside,
+        };
         match d {
             _ if self.depth > 60 => {}
             Drawing::Image { data, clip, look } => {
@@ -937,6 +952,7 @@ impl<'a> Engine<'a> {
                 }
             }
         }
+        self.over = outside;
         self.depth -= 1;
         r
     }

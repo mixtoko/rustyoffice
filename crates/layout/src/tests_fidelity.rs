@@ -854,3 +854,46 @@ fn in_a_cell_the_first_line_goes_with_the_one_under_an_object() {
     }
     assert!(split);
 }
+
+/// Letters of no colour of their own are white over what is dark: a cell, a shape or the page.
+#[test]
+fn automatic_letters_are_seen_over_what_is_behind() {
+    const DARK: Color = 0x203864;
+    let color = |d: &Document, t: &str| build(d)[0].commands.iter().find_map(|c| match c {
+        Command::Text { color, shape, .. } if &*shape.text == t => Some(*color),
+        _ => None,
+    });
+    let p = |t: &str| Block::Paragraph(para(t));
+    let shaded = |c: Option<Color>, blocks: Vec<Block>| Cell { background: c, ..cell(blocks) };
+    let mut light = para("light");
+    light.prop.background = Some(0xFFFF99);
+    let mut own = para("own");
+    Arc::make_mut(&mut own.chunks[0].prop).color = Some(0x112233);
+    let inner = Block::Table(table_of(vec![shaded(None, vec![p("inner")]), shaded(Some(0xFFFFFF), vec![p("paper")])]));
+    let dark = shaded(Some(DARK), vec![p("dark"), Block::Paragraph(light), Block::Paragraph(own), inner]);
+    let turned = Cell { turn: 1, ..shaded(Some(DARK), vec![p("turned")]) };
+    let d = doc(vec![Block::Table(table_of(vec![dark, shaded(None, vec![p("none")]), turned])), p("after")]);
+    let want = [("dark", 0xFFFFFF), ("light", 0), ("own", 0x112233), ("inner", 0xFFFFFF), ("paper", 0), ("none", 0), ("turned", 0xFFFFFF), ("after", 0)];
+    for (t, c) in want {
+        assert_eq!(color(&d, t), Some(c), "{t}");
+    }
+    // Shapes, on a page that is dark and on one that is not.
+    let boxed = |background| Drawing::Rect { blocks: vec![p("boxed")], background, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
+    let figure = |c| Drawing::Figure { geometry: "ellipse".into(), background: c, border: None, inside: Some(Box::new(boxed(None))) };
+    let art = |fill| Drawing::Art(Box::new(document::art::Art { geometry: Arc::new(ooxml::xml::Node::read(b"<a:prstGeom xmlns:a='a' prst='rect'/>").unwrap()), rotation: 0., flip: (false, false), fill, line: None, inside: Some(Box::new(boxed(None))), warp: None }));
+    use document::art::Fill;
+    let cases = [
+        (boxed(None), [0, 0xFFFFFF]), (boxed(Some(DARK)), [0xFFFFFF; 2]), (boxed(Some(0xFFFFFF)), [0; 2]), (figure(Some(DARK)), [0xFFFFFF; 2]), (figure(None), [0, 0xFFFFFF]),
+        (art(Some(Fill::Solid(DARK, 1.))), [0xFFFFFF; 2]), (art(Some(Fill::Solid(DARK, 0.2))), [0, 0xFFFFFF]), (art(None), [0, 0xFFFFFF]),
+        (art(Some(Fill::Gradient { stops: vec![(0., 0xFFFFFF, 1.), (1., DARK, 1.)], angle: 0., radial: false })), [0; 2]),
+    ];
+    for (i, (drawing, want)) in cases.into_iter().enumerate() {
+        let mut a = para("");
+        push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 100., height: 40., anchor: None, drawing })));
+        let mut d = doc(vec![Block::Paragraph(a), p("after")]);
+        for (c, page) in want.into_iter().zip([None, Some(DARK)]) {
+            d.background = page;
+            assert_eq!((color(&d, "boxed"), color(&d, "after")), (Some(c), Some(if page.is_some() { 0xFFFFFF } else { 0 })), "{i}");
+        }
+    }
+}

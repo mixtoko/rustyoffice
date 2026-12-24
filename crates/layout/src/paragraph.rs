@@ -690,7 +690,7 @@ impl Engine<'_> {
                             x,
                             y: base - a.rise,
                             size: a.size,
-                            color: self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background))),
+                            color: self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over))),
                             shape: f.clone(),
                             rotation: 0.,
                         });
@@ -724,7 +724,7 @@ impl Engine<'_> {
                 Kind::Tab => empty(&mut l, w, After::Tab),
                 Kind::Hyphen(f, soft) => {
                     if k + 1 == at.len() {
-                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over)));
                         l.d.cmds.push(Command::Text { x, y: base - a.rise, size: a.size, color, shape: f.clone(), rotation: 0. });
                     }
                     if *soft {
@@ -740,7 +740,7 @@ impl Engine<'_> {
             }
             let rev = self.change_color(a);
             changed |= a.prop.change.is_some() && self.doc.show_changes;
-            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over)));
             let g = (a.prop.size / 16.).max(0.5);
             let line = |o: &mut Vec<Command>, y: f32, thickness, color, dash| {
                 if w > 0. {
@@ -956,7 +956,8 @@ pub(crate) fn kerned(c: &PropC) -> bool {
     c.kern > 0. && c.size >= c.kern
 }
 
-/// Automatic colour: white on dark backgrounds.
+/// Automatic colour: white on dark backgrounds, whether of the letters, their paragraph, or the
+/// cell, the shape or the page they are in.
 fn auto(background: Option<Color>) -> Color {
     match background {
         Some(c) if (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000 => 0xFFFFFF,
