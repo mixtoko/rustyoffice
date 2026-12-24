@@ -9,6 +9,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
   with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
 - ODT files with a very long page layout used by thousands of pages, or with thousands of attributes in a frame, open without delay.
+- RustyWriter: with word completion on, the words of each document stayed in memory after closing it, until the program ended.
+- **ODG and ODP: some arrows and other shapes of LibreOffice were painted huge**, out of the page. Crosses, octagons, bevels and scrolls that
+  are not square have their corners as they are there, also after saving, and the values changed by hand in its shapes are kept.
+- **ODG and ODP: the text of a rectangle or an ellipse made in LibreOffice Draw does not wrap**, as there, and they are saved as they were: an
+  ellipse stays an ellipse and not a custom shape.
+- ODG and ODP: cubes, cylinders, bevels and scrolls of LibreOffice have their lighter and darker faces.
+- ODG and ODP: shapes that LibreOffice only prints were shown on the screen, and those that are only for the screen were printed, and were no
+  longer so when saved.
+- **RustyImpress and RustyDraw: the text of 70 of the shapes of Office (arrows, callouts, braces, stars, hexagons, waves…) went over their
+  whole box**, and not where PowerPoint and LibreOffice put it, which follows the values of each shape. The terminator of a flowchart has
+  its ends as there.
 - **RustyWriter: ODT files keep what LibreOffice has and Word does not**, while nobody changes it: weights, slants, underlines and strikes of
   other kinds, transparency, rotated or combined letters, shadows; the alignment of the last line, how lines are spaced and words broken,
   borders of several lines; whole-word drop caps; the sign of decimal tabs; margins, shadow and name of tables, and the numbers and formats of
@@ -21,6 +32,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: pictures placed inside the right margin of the page in an ODT are seen there, and text goes before a cropped or turned picture
   in the middle of the line, as with the rest.
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
+
+### Faster
+- **RustyCalc**: formatting or copying a whole big sheet takes about half.
+- **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
 
 ## [0.6.2-alpha] - 2026-12-24
 

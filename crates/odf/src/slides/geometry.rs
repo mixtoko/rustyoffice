@@ -35,7 +35,31 @@ pub const NATIVE: &[(&str, &str)] = &[
 
 /// The shapes LibreOffice draws by itself, which need no path.
 pub fn native_shape(prst: &str) -> Option<&'static str> {
+    // LibreOffice would stretch the corners of these even in a path that is already done, and its
+    // heart and its sun are others.
+    if matches!(prst, "plus" | "octagon" | "flowChartAlternateProcess" | "heart" | "sun") {
+        return None;
+    }
     NATIVE.iter().find(|n| n.1 == prst && n.0 != "circle").map(|n| n.0)
+}
+
+/// The adjust values of the preset of one of LibreOffice's shapes; `None` if it has none, or if the
+/// two do not look the same (`own`: with the path of LibreOffice).
+pub fn native_adjust(kind: &str, mods: &[f64], own: bool) -> Option<Vec<(String, i64)>> {
+    NATIVE.iter().find(|n| n.0 == kind)?;
+    if own && matches!(kind, "heart" | "sun") {
+        return None;
+    }
+    let part = |m: f64| m / 21600. * 100_000.;
+    let (usual, v) = match (kind, mods.first()) {
+        ("octagon", Some(m)) => (29289., part(*m)),
+        ("cross", Some(m)) => (25000., part(*m)),
+        ("moon", Some(m)) => (50000., part(*m)),
+        ("smiley", Some(m)) => (4653., (m - 16515.) / 2005. * 4653.),
+        _ => return Some(vec![]),
+    };
+    // Those files of ours say the values of OOXML.
+    Some(if !own || (v - usual).abs() < 30. { vec![] } else { vec![("adj".into(), v.clamp(-100_000., 100_000.) as i64)] })
 }
 
 /// Names of the adjust values of an OOXML preset, in order.
@@ -60,6 +84,8 @@ pub struct Calc<'a> {
     pub vars: HashMap<&'static str, f64>,
     pub equations: HashMap<&'a str, &'a str>,
     pub settings: Vec<f64>,
+    /// The right and the bottom written as numbers in a path that stretches, and where they fall.
+    pub far: [(f64, f64); 2],
     finished: HashMap<&'a str, f64>,
     depth: usize,
 }
@@ -81,9 +107,15 @@ impl<'a> Calc<'a> {
         vars.insert("logwidth", logical.0);
         vars.insert("logheight", logical.1);
         vars.insert("pi", PI);
-        Calc { vars, equations, settings, finished: HashMap::new(), depth: 0 }
+        Calc { vars, equations, settings, far: [(0., 0.); 2], finished: HashMap::new(), depth: 0 }
     }
 
+    /// Value of a coordinate, across (0) or down (1).
+    pub fn place(&mut self, s: &str, axis: usize) -> f64 {
+        let v = self.value(s);
+        let (edge, at) = self.far[axis & 1];
+        if edge != at && v == edge && !s.starts_with(['?', '$']) { at } else { v }
+    }
     /// Value of a path parameter: number, `?f3`, `$0` or name.
     pub fn value(&mut self, s: &str) -> f64 {
         if let Ok(v) = s.parse::<f64>() {
@@ -282,10 +314,13 @@ pub fn odf_path(path: &str, c: &mut Calc, w: f64, h: f64) -> Vec<Path> {
     let mut pos = (0., 0.);
     let mut start = (0., 0.);
     let is_command = |t: &str| t.len() == 1 && t.as_bytes()[0].is_ascii_alphabetic();
+    let first = std::cell::Cell::new(0);
     let num = |c: &mut Calc, i: &mut usize| -> Option<f64> {
         let t = tokens.get(*i).filter(|t| !is_command(t))?;
+        // Every command takes its numbers by pairs.
+        let axis = *i - first.get();
         *i += 1;
-        Some(c.value(t))
+        Some(c.place(t, axis))
     };
     let mut turns = 0usize;
     while i < tokens.len() {
@@ -325,6 +360,7 @@ pub fn odf_path(path: &str, c: &mut Calc, w: f64, h: f64) -> Vec<Path> {
             }
         }
         let before = i;
+        first.set(i);
         match order {
             'M' => {
                 let (Some(x), Some(y)) = (num(c, &mut i), num(c, &mut i)) else { break };
@@ -429,6 +465,32 @@ pub fn odf_path(path: &str, c: &mut Calc, w: f64, h: f64) -> Vec<Path> {
         paths.push(current);
     }
     paths
+}
+
+/// The faces that LibreOffice paints lighter or darker for being of a type: 28 bits with one of
+/// four for each path (the last one goes for the rest), after how many there are.
+pub(super) fn faces(kind: &str, v: &mut [Path]) {
+    let data = match kind {
+        "can" => 0x2040_0000,
+        "cube" => 0x302D_0000,
+        "paper" | "smiley" => 0x20D0_0000,
+        "quad-bevel" => 0x502A_D400,
+        "vertical-scroll" | "horizontal-scroll" => 0x30EE_0000,
+        // Those of its gallery say it in their name.
+        _ => kind.strip_prefix("col-").filter(|k| k.len() == 8).and_then(|k| u32::from_str_radix(k, 16).ok()).unwrap_or(0),
+    };
+    let n = data >> 28;
+    if n == 0 {
+        return;
+    }
+    for (i, p) in v.iter_mut().enumerate() {
+        let four = (data << ((1 + (i as u32).min(n - 1)).min(7) * 4)) as i32 >> 28;
+        // As much as can be said of a path: the nearest one.
+        let shade = [-0.4, -0.2, 0., 0.2, 0.4].into_iter().min_by(|a: &f32, b| (a - four as f32 / 10.).abs().total_cmp(&(b - four as f32 / 10.).abs()));
+        if p.fill && p.shade == 0. {
+            p.shade = shade.unwrap_or(0.);
+        }
+    }
 }
 
 /// What `H`, `I`, `J` and `K` mean in a path for LibreOffice.

@@ -80,7 +80,7 @@ impl Editor {
     pub fn unmarked(&mut self, i: usize, f: &mut Fonts) -> R<Page> {
         self.synchronize();
         self.reader.layers.no_marks = true;
-        let p = match self.printed(i, f) {
+        let p = match self.printed(i, false, f) {
             Some(p) => Ok(p),
             None => self.page(i, f),
         };
