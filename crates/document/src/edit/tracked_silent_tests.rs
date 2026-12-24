@@ -1,5 +1,5 @@
 //! What is done with the changes tracked and cannot be rejected is always said.
-use super::tracked_wide_tests::{at, bytes_of, cell, field, open, p, r, table, text_box};
+use super::tracked_wide_tests::{at, bytes_of, cell, field, open, p, r, table, only_box};
 use super::*;
 use crate::edit::forms::FormValue;
 use crate::typography::LineNumbers;
@@ -53,7 +53,7 @@ fn done(name: &str, body: &str, i: u32, to: u32, make: Make) -> Option<String> {
 fn what_cannot_be_rejected_is_said() {
     let words = p(&r("abc def")) + &p(&r("ghi"));
     let two = table(2, &[[cell("", &p(&r("a"))), cell("", &p(&r("b")))].concat(), [cell("", &p(&r("c"))), cell("", &p(&r("d")))].concat()]) + &p(&r("z"));
-    let shape = p(&(r("a") + &text_box(&p(&r("b"))))) + &p(&r("z"));
+    let shape = p(&(r("a") + &only_box(&p(&r("b"))))) + &p(&r("z"));
     fn obj(e: &Editor, s: Selection) -> u32 {
         (0..4).find_map(|i| e.object_at(TextPos { p: s.0.p, i })).unwrap()
     }

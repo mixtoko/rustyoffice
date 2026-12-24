@@ -89,7 +89,7 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::super::tracked_objects_tests::same;
-    use super::super::tracked_wide_tests::{by, bytes_of, open, p, r, ME};
+    use super::super::tracked_wide_tests::{by, bytes_of, open, p, r, only_box, ME};
     use super::*;
 
     const BOX: &str = r#"<w:r><w:drawing><wp:KIND xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="1800000" cy="900000"/><wp:wrapNone/><wp:docPr id="8" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:spPr/><wps:txbx><w:txbxContent><w:p><w:r><w:t>inside</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:KIND></w:drawing></w:r>"#;
@@ -162,6 +162,26 @@ mod tests {
                 });
             }
         }
+    }
+    /// Its text was changed in its dialog, and what it said was lost.
+    #[test]
+    fn the_text_of_a_shape() {
+        let body = p(&[r("one "), only_box(&(p(&r("ab")) + &p(&r("cd")))), r("two")].concat());
+        for t in ["x", "ab\nx", "x\ny\nz", ""] {
+            same(&body, &|e| {
+                let (s, id) = (at(e, 0, 0), drawing(e));
+                e.set_shape_text((s, s), id, t).unwrap();
+                assert_eq!(e.shape_text(id).as_deref(), Some(t));
+            });
+        }
+        let mut e = open(&bytes_of(&body));
+        e.doc.track_changes = true;
+        for t in ["x", "y\nz"] {
+            let (s, id) = (at(&e, 0, 0), drawing(&e));
+            e.set_shape_text((s, s), id, t).unwrap();
+            assert_eq!(e.shape_text(id).as_deref(), Some(t));
+        }
+        assert_eq!(e.list_changes().len(), 4, "{:?}", e.list_changes());
     }
     /// Only what this author has just inserted is changed as it is: that of others is struck out.
     #[test]

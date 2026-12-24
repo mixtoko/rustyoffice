@@ -34,6 +34,12 @@ fn picture() -> String {
     const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
     format!("<w:r><w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\"><wp:extent cx=\"127000\" cy=\"127000\"/><wp:docPr id=\"5\" name=\"i\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"i\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId90\"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>")
 }
+/// Without what only old programs read, that goes once the box is changed.
+pub(super) fn only_box(t: &str) -> String {
+    let x = text_box(t);
+    let (a, b) = (x.find("<w:drawing>").unwrap(), x.find("</w:drawing>").unwrap());
+    format!("<w:r>{}</w:drawing></w:r>", &x[a..b])
+}
 pub(super) fn text_box(t: &str) -> String {
     const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
     format!("<w:r><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"wps\"><w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\"><wp:extent cx=\"1270000\" cy=\"635000\"/><wp:docPr id=\"6\" name=\"c\" descr=\"alt\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:spPr><a:prstGeom prst=\"rect\"/></wps:spPr><wps:txbx><w:txbxContent>{t}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback><w:pict/></mc:Fallback></mc:AlternateContent></w:r>")
