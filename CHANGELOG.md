@@ -25,6 +25,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   one of them nothing was deleted.
 - RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
 - RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
+- **RustyImpress: saving a PPTX as ODP lost the animations of tables and charts, and the look and the place that a footer, a date or a number had of
+  its own in a slide; and they were not seen at all if its design had no place for them.** It happened up to 0.8.0, without a warning. What was
+  only saved in ODP cannot be recovered: if you still have the PPTX, save it again from there.
+- RustyDraw and RustyImpress: a box of turned text that grows with it is seen whole in LibreOffice in an ODP or an ODG, where its words were broken.
+- RustyDraw and RustyImpress: in ODP and ODG, superscripts have their size, a freehand shape keeps how its text wraps or turns, and the gradient of
+  a turned shape is seen as it was. Charts and tables in a turned group stay straight there, and it says so.
+- RustyDraw and RustyImpress: the texts of a group that is flipped are read as in PowerPoint, and its pictures are flipped with it.
+- **RustyImpress: changing the footers of the slides keeps the look, the place and the animations** of those that they had.
+- RustyDraw and RustyImpress: a connector pasted alone in another slide is not joined to a shape there that had nothing to do with it.
+- RustyImpress: ungrouping, changing the layout or removing footers leaves no animations of what is gone.
+- RustyImpress: the second and further levels of a subtitle are centred and without bullets, as the first.
 
 ### Added
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
