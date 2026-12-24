@@ -186,11 +186,22 @@ impl Walk {
 }
 
 #[test]
-fn every_dialog_by_key() {
+fn every_dialog_of_a_text_by_key() {
+    by_key_from(&orders_text::STARTS[..4], 40);
+}
+#[test]
+fn every_dialog_of_a_sheet_by_key() {
+    by_key_from(&orders_text::STARTS[4..9], 40);
+}
+#[test]
+fn every_dialog_of_slides_by_key() {
+    by_key_from(&orders::STARTS, 40);
+}
+/// All those that the orders open, from each of these places: at least so many.
+fn by_key_from(starts: &[Start], least: usize) {
     let only = std::env::var("BY_KEY").unwrap_or_default();
-    let starts: Vec<Start> = orders_text::STARTS.iter().chain(&orders::STARTS).copied().collect();
     let (mut titles, mut opened, mut wrong) = (HashSet::<String>::new(), HashSet::<String>::new(), vec![]);
-    for (name, make) in starts {
+    for &(name, make) in starts {
         let mut w = Walk::new(make, SIZE, false);
         for (order, a) in w.orders() {
             let s = format!("{a:?}");
@@ -238,7 +249,7 @@ fn every_dialog_by_key() {
         }
     }
     eprintln!("{} dialogs and pages", titles.len());
-    assert!(!only.is_empty() || titles.len() > 100, "{}", titles.len());
+    assert!(!only.is_empty() || titles.len() >= least, "{}", titles.len());
     assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
 }
 const SIZE: (usize, usize) = (1180, 900);
