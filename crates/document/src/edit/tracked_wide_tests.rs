@@ -1078,7 +1078,8 @@ fn a_rejected_comment_leaves_no_marks() {
     let was = marks(&e);
     e.doc.track_changes = true;
     let s = at(&e, 0, 0);
-    e.move_paragraphs((s, s), false).unwrap();
+    let all = (s, at(&e, 0, e.len(e.ids[0])));
+    (edits().into_iter().find(|x| x.name == "duplicate").unwrap().make)(&mut e, all).unwrap();
     assert_eq!(marks(&e), 2 * was);
     e.resolve_all_changes((s, s), false).unwrap();
     assert_eq!(marks(&e), was);
