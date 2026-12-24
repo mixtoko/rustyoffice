@@ -273,12 +273,16 @@ impl Editor {
 
     /// What to strike out for an equation, which is in no run: itself, or the paragraph of equations
     /// it is in if all of them go. In there one alone cannot be struck out: it stays, and it is said.
-    fn whole_equation(&mut self, p: &Elem, f: &[Font], id: u32, (a, b): (u32, u32)) -> Option<u32> {
+    /// `all` keeps what was found of each of those paragraphs, which may have thousands.
+    fn whole_equation(&mut self, p: &Elem, f: &[Font], id: u32, (a, b): (u32, u32), all: &mut HashMap<u32, bool>) -> Option<u32> {
         let c = p.path(id)?;
         p.at_path(&c).filter(|e| e.is("oMath"))?;
         let Some(m) = c.split_last().and_then(|(_, c)| p.at_path(c)).filter(|m| m.is("oMathPara")) else { return Some(id) };
-        let of_it = |x: &Font| m.elems().any(|e| e.id == x.id);
-        if runs(f).all(|(i, x)| x.id == 0 || !of_it(&x) || i >= a && i + x.len <= b) {
+        let whole = *all.entry(m.id).or_insert_with(|| {
+            let its: HashSet<u32> = m.elems().map(|e| e.id).collect();
+            runs(f).all(|(i, x)| i >= a && i + x.len <= b || x.id == 0 || !its.contains(&x.id))
+        });
+        if whole {
             return Some(m.id);
         }
         self.unrecorded = true;
@@ -296,13 +300,14 @@ impl Editor {
         let mut known = HashSet::new();
         // A short stretch is found sooner than all of them.
         let homes = if b - a > 200 { Some(many::Homes::of(p)) } else { None };
+        let mut paragraphs = HashMap::new();
         for (begin, x) in runs(f) {
             if x.id == 0 || x.deleted || x.len == 0 || begin < a || begin + x.len > b {
                 continue;
             }
             let mut v = homes.as_ref().map_or_else(|| runs_of(p, &x), |h| h.runs_of(&x));
             if v.is_empty() && !x.text {
-                v.extend(self.whole_equation(p, f, x.id, (a, b)));
+                v.extend(self.whole_equation(p, f, x.id, (a, b), &mut paragraphs));
             }
             for r in v {
                 if known.insert(r) {

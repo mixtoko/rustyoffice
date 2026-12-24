@@ -10,10 +10,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   selected with the text around it. So are several chosen together, grouping and ungrouping, and equations deleted or changed. What is deleted has a
   cross over it until the change is accepted, and it stays in DOCX, ODT and RTF.
 - RustyWriter: what is typed or inserted right beside an equation goes there, and not to the end of its paragraph.
-- **RustyWriter: with the changes tracked, what is deleted and has no letters is seen on the page**: page numbers, dates, marks of notes and
-  breaks are struck out, as the text.
-- RustyWriter: with the changes tracked, a table put in a row that somebody else had inserted can be accepted or rejected apart, deleting a table
-  just inserted does not join the paragraphs around it, and changing the case of a word takes all of it when it has letters struck out.
 - **RustyWriter: merging and splitting cells, and splitting and joining tables, are tracked changes** that can be accepted and rejected: the rows that
   there were are struck out and the new ones inserted. They were done at once, without a way back but undoing.
 - **RustyWriter: form fields, tables of contents, indexes, bibliographies and tables of figures that are inserted with the changes tracked can be rejected**,
@@ -22,7 +18,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   stayed after rejecting it. And rejecting what was written in a form field gives it back its hint, as ticking a box or choosing from a list
   is taken back.
 - RustyWriter: a document with text of one author in a row of a table that another one had deleted can be saved as ODT. It said that it would lose text.
-- RustyWriter: a caption inserted and deleted again leaves no style in the paragraph above.
 - **ODP and ODG: a text wider than its shape stayed centered here and began at the left edge of the shape in LibreOffice** once saved. It is now in
   its place there too, also with its paragraphs on the right.
 - `--screenshot --script` says which step asks for a key, a button or an order that is not there, with the most similar name, and ends with an error
