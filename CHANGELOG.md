@@ -8,6 +8,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **RustyCalc: `SUBTOTAL` gave wrong results with hidden rows.** Its functions 1 to 11 counted the rows hidden by the filter of a table or by an
+  advanced filter, and did not count those hidden by hand, or in a folded group, where there were filter buttons but nothing filtered. And 101 to 111,
+  as `AGGREGATE`, kept their old result after hiding or showing rows by hand. To correct a workbook, open it, recalculate everything (Ctrl+Shift+F9)
+  and save it; if an advanced filter hid the rows, apply it again before.
+- RustyCalc: the rows that an advanced filter hides are still filtered rows after saving, in XLSX and in ODS, and in LibreOffice for ODS.
 - **RustyWriter: saving a DOCX as ODT keeps the numbers of a list that goes on after another one of its kind began at its own number**, and the
   levels that a list changes of its definition.
 - RustyWriter: an ODT with lists that go on after another one of their style shows the numbers LibreOffice gives them.

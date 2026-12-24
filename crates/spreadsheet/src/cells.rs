@@ -616,6 +616,9 @@ impl Editor {
         drop(h);
         self.whole(l, (i, focus), |s, l| {
             spans.iter().for_each(|x| s.show(l, i, rows, x.0, x.1, show));
+            if rows {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }

@@ -1473,7 +1473,7 @@ impl<'a> Ctx<'a> {
                                 return Err(VALUE);
                             }
                             // Neither the other subtotals nor the rows hidden by a filter.
-                            if (every || h.filter.as_ref().is_some_and(|g| y >= g.range.f0 && y <= g.range.f1)) && h.height.size(y) == 0. || c.formula && h.formula(y, c.col as u32).is_some_and(|t| t.to_ascii_uppercase().contains("SUBTOTAL(")) {
+                            if h.height.size(y) == 0. && (every || h.filtered(y)) || c.formula && h.formula(y, c.col as u32).is_some_and(|t| t.to_ascii_uppercase().contains("SUBTOTAL(")) {
                                 continue;
                             }
                             match value(self.workbook, h, c) {

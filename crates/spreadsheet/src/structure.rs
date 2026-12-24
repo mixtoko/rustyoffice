@@ -1480,6 +1480,10 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            // Without its titles the list of a filter begins in another row.
+            if rows && n < 0 && h.has_filtered(0, MAX_ROWS - 1) {
+                s.count_shown(l);
+            }
             Ok(())
         })
     }

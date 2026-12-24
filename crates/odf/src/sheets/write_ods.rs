@@ -233,6 +233,8 @@ struct Xlsx {
     bases: String,
     /// How much of `MAX_FILTERS` is taken.
     filters_taken: usize,
+    /// The list that an advanced filter hides rows of, in each sheet.
+    lists: HashMap<usize, String>,
     /// Pivot tables (`data-pilot-table`).
     pivots: String,
     views: String,
@@ -640,6 +642,12 @@ impl Xlsx {
                 "_xlnm.Print_Titles" => {
                     if let Some(i) = local {
                         titles.insert(i, plain(f));
+                    }
+                    continue;
+                }
+                "_xlnm._FilterDatabase" => {
+                    if let Some(i) = local {
+                        self.lists.insert(i, plain(f));
                     }
                     continue;
                 }
@@ -1296,7 +1304,13 @@ impl Xlsx {
             v.extend(w.child(n).iter().flat_map(|b| b.all_items("brk")).filter(|b| matches!(b.attr("man"), Some("1" | "true"))).filter_map(|b| b.num::<u32>("id")).filter(|i| *i > 0 && *i < cap).take(2000));
         }
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
-        let mut filters: Vec<(u32, u32)> = filter.iter().map(|f| (f.1 .0, f.1 .2)).collect();
+        // The rows that a filter hides. With its buttons only, they are hidden by hand.
+        let conditions = |a: &Node, x: Option<&Node>| a.child("filterColumn").is_some() || x.is_some_and(|x| x.all_items("ext").any(|x| x.attr("uri") == Some(ooxml::FILTER_ANY)));
+        let mut filters: Vec<(u32, u32)> = match &filter {
+            Some((a, r)) => conditions(a, w.child("extLst")).then_some((r.0, r.2)).into_iter().collect(),
+            None if w.child("sheetPr").is_some_and(|p| matches!(p.attr("filterMode"), Some("1" | "true"))) => self.lists.get(&index).and_then(|r| range(r)).map(|r| (r.0, r.2)).into_iter().collect(),
+            None => vec![],
+        };
         if let Some((a, r)) = &filter {
             let base = format!("__Anonymous_Sheet_DB__{index}");
             self.add_base(|x, left| database(&base, "", "", name, *r, (a, w.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), left));
@@ -1333,7 +1347,7 @@ impl Xlsx {
                 Some(a) => (a, true),
                 None => (&none, false),
             };
-            if a.child("filterColumn").is_some() {
+            if conditions(a, t.child("extLst")) {
                 let r = a.attr("ref").and_then(range).unwrap_or(r);
                 filters.push((r.0, r.2));
             }

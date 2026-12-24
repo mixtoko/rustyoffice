@@ -486,6 +486,8 @@ pub struct Sheet {
     pub filter: Option<filter::Filter>,
     /// Height the hidden rows had.
     pub(crate) previous_heights: std::collections::BTreeMap<u32, f32>,
+    /// The list, with its titles, whose rows an advanced filter hides.
+    pub(crate) advanced: Option<Range>,
     /// Width the hidden columns had.
     pub(crate) previous_widths: std::collections::BTreeMap<u32, f32>,
     /// Rows and columns with something to show.
@@ -556,6 +558,7 @@ impl Default for Sheet {
             tab_color: None,
             filter: None,
             previous_heights: Default::default(),
+            advanced: None,
             previous_widths: Default::default(),
             used: (0, 0),
             protected: false,

@@ -649,6 +649,10 @@ impl ReadState<'_> {
                         let n = l.node()?;
                         match &name[..] {
                             b"sheetPr" => {
+                                // Which rows, its name in the workbook says.
+                                if matches!(n.attr("filterMode"), Some("1" | "true")) {
+                                    h.advanced = Some(Range::single(0, 0));
+                                }
                                 h.tab_color = n.child("tabColor").and_then(|c| self.e.color(c));
                                 if let Some(o) = n.child("outlinePr") {
                                     h.outline.below = !matches!(o.attr("summaryBelow"), Some("0" | "false"));
@@ -1247,6 +1251,9 @@ impl Workbook {
                 Ok(()) => {}
                 Err(Error::Large) => h.warnings.push("hoja demasiado grande: se muestra incompleta".into()),
                 Err(e) => h.warnings.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
+            }
+            if h.advanced.take().is_some() && h.filter.is_none() {
+                h.advanced = l.names.called(crate::filter_more::LIST).find(|n| n.sheet == Some(i)).and_then(|n| Range::read(&n.formula)).filter(|r| r.f0 < r.f1);
             }
             h.loaded = true;
             let rich = rd.rich.take();

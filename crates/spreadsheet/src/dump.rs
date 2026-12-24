@@ -556,7 +556,7 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
                 }
                 crate::filter::Filter::write_any(h.filter.as_ref(), a, pre);
                 // Without conditions that Excel knows, it says that there are rows to show again.
-                if h.filter.as_ref().is_some_and(|g| !g.any.is_empty()) {
+                if h.advanced.is_some() || h.filter.as_ref().is_some_and(|g| !g.any.is_empty()) {
                     if a.root.child("sheetPr").is_none() {
                         let e = a.new(&format!("{pre}sheetPr"));
                         insert(&mut a.root, e, ORDER);

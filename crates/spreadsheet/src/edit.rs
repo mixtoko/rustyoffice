@@ -1533,12 +1533,16 @@ impl Editor {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatRows)?;
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
+            let hides = t == 0. || (f0..=f1).any(|f| h.height.size(f) == 0.);
             h.height.set(f0, f1, t);
             for f in f0..=f1 {
                 s.k[i].rows.entry(f).or_default().0 = Some((t, true));
                 if let Err(k) = h.fixed_heights.binary_search(&f) {
                     h.fixed_heights.insert(k, f);
                 }
+            }
+            if hides {
+                s.count_shown(l);
             }
             Ok(())
         })

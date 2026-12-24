@@ -477,7 +477,10 @@ struct Sheet {
     /// The rows after the last one are hidden.
     default_hidden: bool,
     filter: Option<(u32, u32, u32, u32, String)>,
-    filtered: bool,
+    /// Rows that a filter hides, in runs.
+    filtered: Vec<(u32, u32)>,
+    /// The list that they are of, if no filter that is kept says so.
+    advanced: Option<(u32, u32, u32, u32)>,
     /// Named database ranges, which are Excel tables: their `table` part without its id.
     tables: Vec<String>,
     /// First row of each run of equal rows, its top and the height of each one (in points), to
@@ -1743,7 +1746,12 @@ impl Ods {
         if vis.as_deref().is_some_and(|v| v != b"visible") {
             fmt.hidden = true;
             if vis.as_deref() == Some(b"filter") {
-                h.filtered = true;
+                let h_full = h.filtered.len() >= 1 << 16;
+                let end = st.row.saturating_add(rep).min(MAX_ROWS);
+                match h.filtered.last_mut() {
+                    Some(r) if r.1 == st.row || h_full => r.1 = end,
+                    _ => h.filtered.push((st.row, end)),
+                }
             }
         }
         // Below the last row there is nothing, whatever the column says: LibreOffice gives it the
@@ -2730,6 +2738,7 @@ impl Ods {
         let (mut filters_left, mut cut) = (16 << 20, false);
         let shared = super::tables::by_number(&self.sst.mapping);
         let mut starts = std::collections::HashMap::new();
+        let mut on: Vec<(usize, u32, u32)> = vec![];
         for b in std::mem::take(&mut self.bases) {
             let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
             let buttons = b.attr("display-filter-buttons") == Some("true");
@@ -2744,6 +2753,9 @@ impl Ods {
             let p = r.b.unwrap_or(r.a);
             let (Some((c1, _)), Some((f1, _))) = (p.col, p.row) else { continue };
             let (f0, f1, c0, c1) = (f0.min(f1), f0.max(f1), c0.min(c1), c0.max(c1));
+            if b.child("filter").is_some() && on.len() < 1000 {
+                on.push((h, f0, f1));
+            }
             let fits = (c1 - c0) < columns_left;
             if named && fits && self.sheets[h].tables.len() < 1000 {
                 columns_left -= c1 - c0 + 1;
@@ -2781,6 +2793,14 @@ impl Ods {
             self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
         }
         drop(shared);
+        // Hidden by a filter without buttons, as the advanced one.
+        for (i, h) in self.sheets.iter_mut().enumerate().filter(|(_, h)| h.filter.is_none()) {
+            let mut rows = h.filtered.iter().filter(|r| !on.iter().any(|x| x.0 == i && r.0 > x.1 && r.1 <= x.2 + 1));
+            if let Some(first) = rows.next().filter(|r| r.0 > 0) {
+                let last = rows.last().unwrap_or(first).1 - 1;
+                h.advanced = Some((first.0 - 1, 0, last, h.used.map_or(0, |u| u.1)));
+            }
+        }
         if cut {
             self.warning(super::TOO_MANY_CONDITIONS);
         }
@@ -2876,11 +2896,11 @@ impl Ods {
             if !titles.is_empty() {
                 names_xml.push_str(&format!("<definedName name=\"_xlnm.Print_Titles\" localSheetId=\"{i}\">{}</definedName>", escaped(&titles.join(","))));
             }
-            if let Some((f0, c0, f1, c1, _)) = &h.filter {
+            if let Some((f0, c0, f1, c1)) = h.filter.as_ref().map(|r| (r.0, r.1, r.2, r.3)).or(h.advanced) {
                 let mut r = String::new();
-                cell(&mut r, *f0, *c0);
+                cell(&mut r, f0, c0);
                 r.push(':');
-                cell(&mut r, *f1, *c1);
+                cell(&mut r, f1, c1);
                 let abs = r.split(':').map(|x| {
                     let l = x.bytes().take_while(|b| b.is_ascii_alphabetic()).count();
                     format!("${}${}", &x[..l], &x[l..])
@@ -3131,9 +3151,10 @@ impl Ods {
         o.push('>');
         let page = self.page(h);
         let fit = page.as_ref().is_some_and(|p| p.fit.is_some());
-        if h.color.is_some() || fit || h.filtered || h.totals_before != (false, false) {
+        let filtered = h.advanced.is_some() || !h.filtered.is_empty() && h.filter.as_ref().is_some_and(|f| !f.4.is_empty() || h.sparklines.contains(ooxml::FILTER_ANY));
+        if h.color.is_some() || fit || filtered || h.totals_before != (false, false) {
             o.push_str("<sheetPr");
-            if h.filtered {
+            if filtered {
                 o.push_str(" filterMode=\"1\"");
             }
             o.push('>');
