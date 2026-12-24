@@ -176,8 +176,10 @@ impl WordView {
     pub fn object_at_point(&self, x: f32, y: f32) -> Option<ObjectView> {
         let (page_idx, px, py) = self.in_page(x, y)?;
         let g = self.pages.get(page_idx)?;
+        // A line that goes straight has no height, and is taken from nearby.
+        let tol = 3. / self.k().max(0.01);
         {
-            let there = || g.objects.iter().rev().filter(|o| o.source.p != 0 && o.holds(px, py)).filter_map(|o| self.seen(page_idx, o));
+            let there = || g.objects.iter().rev().filter(|o| o.source.p != 0 && o.near(px, py, tol)).filter_map(|o| self.seen(page_idx, o));
             let struck = |o: &ObjectView| self.with_editor(|e| e.drawing_is_struck(o.position.p, o.id)).unwrap_or(false);
             there().find(|o| !struck(o)).or_else(|| there().next())
         }
