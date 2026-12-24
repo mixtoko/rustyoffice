@@ -384,6 +384,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         }
     }
     // Those of the categories, or of the horizontal numbers.
+    let below = d.o.len();
     let band = along / n as f32;
     let flip = |c: f32| if g.x.reversed && !xy { along - c } else { c };
     let center = |i: usize| flip(if edge { if n > 1 { i as f32 / (n - 1) as f32 * along } else { along / 2. } } else { (i as f32 + 0.5) * band });
@@ -485,6 +486,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         }
     }
 
+    // Along an axis in the middle they go over the bars that cross it, not under them.
+    let over = if 0. < start && start < 1. { d.o.split_off(below) } else { vec![] };
+
     // What leaves the area because of the limits of the axes is cut.
     let limited = |a: &Axis| a.min.is_some() || a.max.is_some();
     let cut = limited(&g.x) && xy || limited(&g.y) || second && limited(&g.y2) || g.series().any(|s| !s.trends.is_empty());
@@ -523,6 +527,15 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         } else if across.is_none() && (q.drops || q.spans || q.candles) {
             joined(d, q, &data[gi], &p, (band, base), &center, &up_to);
         }
+        if !q.links.is_empty() {
+            let half = band / (1. + q.gap as f32 / 100.) / 2.;
+            for i in 0..q.links.len().min(n).saturating_sub(1).min(2_000) {
+                let v = up_to(q.links[i]);
+                let side = if g.x.reversed { -half } else { half };
+                let (a, b) = (p.at(center(i) + side, v), p.at(center(i + 1) - side, v));
+                d.line(a.0, a.1, b.0, b.1, 1f32.max(d.t * 0.08), 0x7F7F7F);
+            }
+        }
         for (on, s) in q.series.iter().enumerate() {
             let c = color_of(g, s, first + on);
             let v = &data[gi][on];
@@ -553,7 +566,14 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                         }
                         last = (c0, lo, hi);
                         let (a, b) = (p.at(c0, lo), p.at(c0 + wide, hi));
-                        d.o.push(Command::Rect { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color: own_color(i) });
+                        let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (b.0 - a.0).abs(), (b.1 - a.1).abs());
+                        if !s.is_hollow(i) {
+                            d.o.push(Command::Rect { x, y, w, h, color: own_color(i) });
+                        }
+                        // Around thousands of them there would be nothing else.
+                        if let Some(c) = s.edge.filter(|_| w > 3. && h > 0.) {
+                            d.o.extend(crate::frame(x, y, w, h, 0.75, c));
+                        }
                         if extras {
                             tops.push((i, c0 + wide / 2., v0, v1));
                         }
@@ -561,7 +581,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 }
                 Kind::Area => {
                     let pts: Vec<(usize, f64, f64)> = v.iter().enumerate().filter_map(|(i, p)| p.map(|p| (i, p.0, p.1))).collect();
-                    if pts.len() > 1 {
+                    if pts.len() > 1 && !s.hollow {
                         let floor = |v: f64| if v == 0. { base } else { up_to(v) };
                         let mut o: Vec<_> = pts.iter().map(|k| p.at(center(k.0), up_to(k.2))).collect();
                         o.extend(pts.iter().rev().map(|k| p.at(center(k.0), floor(k.1))));
@@ -730,6 +750,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             }
         }
     }
+    d.o.extend(over);
     for (s, x, y, _, ink) in labels {
         d.block(&s, x, y, &ink, 0.5);
     }

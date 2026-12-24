@@ -182,7 +182,13 @@ pub(super) fn line(s: &Series) -> String {
     format!("<a:ln w=\"{w}\" cap=\"rnd\">{}{dash}<a:round/></a:ln>", s.color.map(fill).unwrap_or_default())
 }
 pub(super) fn looks(s: &Series, kind: Kind) -> Option<String> {
-    let body = if kind.is_line() { line(s) } else { s.color.map(fill)? };
+    let edge = s.edge.map(|c| format!("<a:ln w=\"9525\">{}</a:ln>", fill(c)));
+    let body = match (kind.is_line(), s.hollow, s.color) {
+        (true, ..) => line(s),
+        (_, true, _) => "<a:noFill/>".to_string() + &edge.unwrap_or_default(),
+        (_, _, Some(c)) => fill(c) + &edge.unwrap_or_default(),
+        _ => edge?,
+    };
     Some(format!("<c:spPr>{body}</c:spPr>"))
 }
 
@@ -363,7 +369,9 @@ pub(super) fn point(i: usize, s: &Series, kind: Kind) -> String {
     if let Some(e) = s.point_explosion.iter().find(|p| p.0 == i) {
         let _ = write!(o, "<c:explosion val=\"{}\"/>", e.1);
     }
-    if let Some(c) = s.point_color(i) {
+    if !kind.is_line() && s.hollow_points.binary_search(&i).is_ok() {
+        o += "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>";
+    } else if let Some(c) = s.point_color(i) {
         let c = fill(c);
         let _ = if kind.is_line() {
             write!(o, "<c:spPr><a:ln w=\"28575\" cap=\"rnd\">{c}<a:round/></a:ln></c:spPr>")
@@ -377,7 +385,7 @@ pub(super) fn point(i: usize, s: &Series, kind: Kind) -> String {
 }
 /// Numbers of those points, in order.
 pub(super) fn own_points(s: &Series) -> Vec<usize> {
-    let mut v: Vec<usize> = s.point_colors.iter().map(|p| p.0).chain(s.point_explosion.iter().map(|p| p.0)).collect();
+    let mut v: Vec<usize> = s.point_colors.iter().map(|p| p.0).chain(s.point_explosion.iter().map(|p| p.0)).chain(s.hollow_points.iter().copied()).collect();
     v.light_sort();
     v.dedup();
     v

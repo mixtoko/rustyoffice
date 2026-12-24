@@ -66,6 +66,9 @@ impl Maker<'_> {
 /// The chart part with what `new` says. Nothing is touched if it already says that.
 pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error> {
     let mut a = Tree::read(part)?;
+    if a.root.child("chartData").is_some() {
+        return super::modern::update(part, new, theme);
+    }
     let old = read(&a.root.to_node(), theme);
     if old == *new {
         return Ok(part.to_vec());
@@ -654,7 +657,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     if kb == Kind::Bubbles && ((&old.sizes, &old.size_ref) != (&new.sizes, &new.size_ref) || old.values.len() != new.values.len() || e.child("bubbleSize").is_none()) {
         m.put(e, "bubbleSize", Some(&w::sizes(new)), SERIES);
     }
-    let look = |s: &Series| (s.color, s.width, s.dashed, s.line);
+    let look = |s: &Series| (s.color, s.width, s.dashed, s.line, s.hollow);
     if look(old) != look(new) || e.child("spPr").is_none() && new.color.is_some() {
         if kb.is_line() {
             let sp = have(m, e, "c:spPr", SERIES);
@@ -673,9 +676,9 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
                 ln.remove("custDash");
                 m.put(ln, "prstDash", new.dashed.then_some("<a:prstDash val=\"dash\"/>"), LINE);
             }
-        } else if let Some(c) = new.color {
+        } else if new.hollow || new.color.is_some() {
             let sp = have(m, e, "c:spPr", SERIES);
-            paint(m, sp, Some(c), SHAPE);
+            paint(m, sp, new.color.filter(|_| !new.hollow), SHAPE);
         }
         // The marks, in the same colour.
         if let (Some(c), Some(sp)) = (new.color.filter(|c| old.color != Some(*c)), e.child_mut("marker").and_then(|k| k.child_mut("spPr"))) {
@@ -809,9 +812,33 @@ fn plain(s: &Series) -> (Labels, Vec<(usize, Option<Labels>)>) {
     (bare(&s.labels), s.point_labels.iter().map(|(i, l)| (*i, l.as_ref().map(bare))).collect())
 }
 fn relabel(m: &mut Maker, e: &mut Elem, s: Option<String>) {
+    let had = e.child("dLbls").and_then(|d| d.child("extLst")).map(|l| l.elems().filter(|x| x.is("ext")).cloned().collect::<Vec<_>>()).unwrap_or_default();
     e.remove("dLbls");
     let Some(s) = s else { return };
-    let x = m.make(&s);
+    let mut x = m.make(&s);
+    // What Office added later, and is not known: that of the leader lines, for example.
+    let had = if x.child("delete").is_some() { vec![] } else { had };
+    for mut old in had {
+        old.children.retain(|h| matches!(h, Child::E(y) if !y.is("showDataLabelsRange") && !y.is("dlblFieldTable")));
+        if old.children.is_empty() {
+            continue;
+        }
+        let l = have(m, &mut x, "c:extLst", LABELS);
+        let uri = old.attr("uri").unwrap_or_default();
+        let place = l.elems().position(|n| n.is("ext") && n.attr("uri").is_some_and(|u| u.eq_ignore_ascii_case(&uri)));
+        let Some(n) = place.and_then(|k| l.elems_mut().nth(k)) else {
+            l.children.push(Child::E(old));
+            continue;
+        };
+        for (k, v) in old.attributes().iter().filter(|(k, _)| k.starts_with("xmlns:")) {
+            if n.attr(k).is_none() {
+                n.set_attr(k, v);
+            }
+        }
+        let (first, last): (Vec<Child>, Vec<Child>) = old.children.into_iter().partition(|h| matches!(h, Child::E(y) if y.is("spPr") || y.is("layout")));
+        n.children.splice(0..0, first);
+        n.children.extend(last);
+    }
     insert(e, x, SERIES);
 }
 const ERRORS: &[&str] = &["errDir", "errBarType", "errValType", "noEndCap", "plus", "minus", "val", "spPr", "extLst"];
