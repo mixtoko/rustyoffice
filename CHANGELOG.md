@@ -66,6 +66,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   keep the curve, the distances to their shapes and the kind (one of lines became a straight one).
 - **RustyWriter: a floating picture or shape stays where it is dropped.** With columns, or with text around it, it could jump up or to another
   column, because the paragraph it hung from had moved.
+- RustyImpress on Windows: a clip that two shows play for the first time at the same moment could fail to open in one of them.
 - RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
 
 ### Faster

@@ -197,7 +197,11 @@ pub(in crate::ui) fn write_clip_in(dir: &Path, part: &str, bytes: &[u8]) -> Resu
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let own = dir.join(format!("{:016x}-{}-{n}.tmp", h.finish(), std::process::id()));
         write_new(&own, bytes)?;
-        if let Err(e) = std::fs::rename(&own, &f) {
+        // If the other one ended first, its file stays: on Windows, whoever opens it while it is being
+        // replaced is told that it cannot. A link never replaces what is there.
+        if std::fs::hard_link(&own, &f).is_ok() || there() {
+            let _ = std::fs::remove_file(&own);
+        } else if let Err(e) = std::fs::rename(&own, &f) {
             let _ = std::fs::remove_file(&own);
             // On Windows, one that is playing cannot be replaced, nor has to be.
             if !there() {
