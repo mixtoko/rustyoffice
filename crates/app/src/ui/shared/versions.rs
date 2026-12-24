@@ -105,7 +105,7 @@ impl Content for Versions {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let v = Version { comment: d.text(COMMENT).trim().to_string(), author: crate::settings::user_name(), date: document::edit::now().trim_end_matches('Z').into(), ..Default::default() };
+        let v = Version { comment: d.text(COMMENT).trim().to_string(), author: if crate::settings::private() { String::new() } else { crate::settings::user_name() }, date: document::edit::now().trim_end_matches('Z').into(), ..Default::default() };
         app.shared.files.version = Some((self.tab, Change::Add(v)));
         app.shared.chosen = Some(CHANGE);
         Ok(())

@@ -575,7 +575,9 @@ impl App {
             let mut done = None;
             // Nothing else has changed: the file stays as it is, and so does what it keeps of itself.
             if let Some(c) = version.as_ref().filter(|_| p.path == path && !p.is_modified()) {
-                let b = odf::versions::change(&crate::formats::opendocument(&path)?, c)?;
+                let b;
+                (b, lost) = super::tools::properties::outgoing(crate::formats::opendocument(&path)?.to_vec());
+                let b = odf::versions::change(&b, c)?;
                 let b = super::modify::write(b, &mut wanted, &mut lost)?;
                 write_over(&path, &crate::encrypted::seal(key.as_ref(), b)?, keep)?;
                 return Ok(true);
@@ -681,7 +683,7 @@ impl App {
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         // What was asked about has been answered.
-        lost.retain(|t| !p.told.has(&path, t));
+        lost.retain(|t| t == crate::formats::STILL_THERE || !p.told.has(&path, t));
         self.shared.files.lost.clone_from(&lost);
         if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
             e.restore_books(&mut v.workbook, old);
@@ -692,6 +694,9 @@ impl App {
                 let mut note = trf!("Copia guardada en {}", name);
                 if left_out {
                     note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::lang::message(::spreadsheet::changes::LEFT_OUT)));
+                }
+                if lost.iter().any(|w| w == crate::formats::STILL_THERE) {
+                    note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::lang::message(crate::formats::STILL_THERE)));
                 }
                 p.note = Some(super::impress::redact::warned(p, note));
                 p.leave_editing();
@@ -1021,7 +1026,7 @@ fn in_rtf(docx: Vec<u8>, props: &Option<Box<(ooxml::properties::Properties, bool
         None => docx,
     };
     let mut warnings = vec![];
-    let (docx, _) = super::tools::properties::without_people(docx, crate::settings::private(), &mut warnings);
+    let docx = super::tools::properties::without_people(docx, crate::settings::private(), &mut None, &mut warnings);
     let mut r = crate::rtf::from_docx(&docx)?;
     r.warnings.extend(warnings);
     Ok(r)

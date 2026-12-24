@@ -43,20 +43,36 @@ impl App {
         let name = safe_name(&if same { p.path.file_name().unwrap_or_default().to_string_lossy().into_owned() } else { crate::ui::file::suggestion(p).0 });
         let f = crate::libreoffice::new_dir().map_err(|e| e.to_string())?.join(name);
         if same {
-            // As it is, with its password if it has one.
+            // As it is, with its password if it has one. What it says of people may be from before it was asked to go.
             std::fs::copy(&p.path, &f).map_err(|e| e.to_string())?;
             crate::platform::make_private(&f);
+            self.shared.files.mail_told = vec![];
+            if p.password.is_none() {
+                let old = std::fs::read(&f).map_err(|e| e.to_string())?;
+                let (b, told) = crate::ui::tools::properties::outgoing(old.clone());
+                self.shared.files.mail_told = told;
+                if b != old && ::signatures::is_signed(&old) {
+                    // Without them its signatures would not be good any more.
+                    self.shared.files.mail_told = vec![crate::formats::STILL_THERE.into()];
+                } else if b != old {
+                    ooxml::save_atomic(&f, &b).map_err(|e| e.to_string())?;
+                }
+            }
             return Ok(f);
         }
         let id = p.id;
+        self.shared.files.lost.clear();
         self.save_copy_to(id, f.clone());
+        self.shared.files.mail_told = self.shared.files.lost.iter().filter(|w| *w == crate::formats::STILL_THERE).cloned().collect();
         let p = &mut self.tabs[self.current];
         let note = p.note.take();
         if f.is_file() { Ok(f) } else { Err(note.unwrap_or_else(|| "No se ha podido preparar la copia".into())) }
     }
     pub(super) fn mail_done(&mut self, id: u64, f: PathBuf, r: Result<(), String>) {
+        let told = std::mem::take(&mut self.shared.files.mail_told);
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         p.note = Some(match r {
+            Ok(()) if !told.is_empty() => format!("{}. {}", crate::lang::tr("Correo preparado: revísalo y envíalo tú"), trf!("Puede faltar algo: {}", crate::formats::joined(&told))),
             Ok(()) => "Correo preparado: revísalo y envíalo tú".into(),
             Err(e) => {
                 if let Some(d) = f.parent() {
@@ -102,6 +118,29 @@ mod tests {
         let id = b.app.tabs[0].id;
         b.app.mail_done(id, f.clone(), Err("no".into()));
         assert!(!f.exists() && b.app.tabs[0].path == p && !b.app.tabs[0].is_modified());
+    }
+    /// Nobody goes in what is sent, though the file on the disk is from before.
+    #[test]
+    fn nobody_goes_with_it() {
+        let t = testdir::TempDir::new("mail-people");
+        let who = ooxml::properties::Properties { author: "Zutana Gil".into(), ..Default::default() };
+        let docx = ooxml::properties::set_in_ooxml(crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default()), &who).unwrap();
+        let p = t.join("a.docx");
+        std::fs::write(&p, &docx).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p);
+        b.wait();
+        let author = |f: &Path| ooxml::properties::read(&mut ooxml::Package::open(f).unwrap()).author;
+        assert_eq!(author(&b.app.mail_copy().unwrap()), "Zutana Gil");
+        crate::settings::PRIVATE_HERE.set(true);
+        assert_eq!(author(&b.app.mail_copy().unwrap()), "");
+        b.app.key(Key::Char('a'), Mods::default(), Some("a"));
+        assert_eq!(author(&b.app.mail_copy().unwrap()), "");
+        let id = b.app.tabs[0].id;
+        b.app.shared.files.mail_told = vec![crate::formats::STILL_THERE.into()];
+        b.app.mail_done(id, PathBuf::new(), Ok(()));
+        crate::settings::PRIVATE_HERE.set(false);
+        assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains(crate::formats::STILL_THERE)));
     }
     #[test]
     fn keeps_the_kind_of_file() {

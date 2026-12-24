@@ -588,6 +588,8 @@ pub fn to_ooxml(name: &str) -> String {
     }
 }
 
+/// What is said each time that it happens: somebody asked for them not to be there.
+pub const STILL_THERE: &str = "parte de los datos personales no se ha podido quitar: el archivo los lleva";
 /// Losses from saving in a format are reported once per file and session.
 pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
     static SEEN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -596,7 +598,8 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
     }
     let mut v = SEEN.lock().ok()?;
     if v.iter().any(|x| x == target) {
-        return None;
+        // This one is of what is in the file now.
+        return warnings.iter().any(|w| w == STILL_THERE).then(|| joined(&[STILL_THERE.to_string()]));
     }
     v.push(target.to_path_buf());
     Some(joined(warnings))

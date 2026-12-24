@@ -229,7 +229,7 @@ impl Content for Chapters {
             return Err("Al guardarlo se quitan las firmas digitales".into());
         }
         let new: Vec<Put> = self.list.iter().map(|x| x.0.clone()).collect();
-        let b = odf::text::arranged(&self.bytes, &new)?;
+        let b = crate::ui::outgoing_or_none(odf::text::arranged(&self.bytes, &new)?)?;
         ooxml::save_atomic(&self.path, &b).map_err(|e| e.to_string())?;
         app.shared.chosen = Some(Action::Shared(Cmd::Master(Op::Reread)));
         Ok(())

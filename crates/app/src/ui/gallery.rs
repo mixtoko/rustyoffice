@@ -295,27 +295,30 @@ impl App {
         let Some(Dialog::TemplateName { tab, field }) = self.common.dialog.take() else { return };
         self.focus = None;
         match self.write_template(tab, &field.text) {
-            Ok(r) => self.notify(trf!("Guardado como plantilla en {}", r.display())),
+            Ok((r, lost)) => {
+                let said = trf!("Guardado como plantilla en {}", r.display());
+                self.notify(if lost.is_empty() { said } else { format!("{said}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&lost))) });
+            }
             Err(e) => self.notify(trf!("No se ha guardado la plantilla: {}", e)),
         }
     }
-    fn write_template(&mut self, tab: u64, name: &str) -> Result<PathBuf, String> {
+    fn write_template(&mut self, tab: u64, name: &str) -> Result<(PathBuf, Vec<String>), String> {
         let name: String = name.chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\')).take(120).collect();
         let name = name.trim().trim_start_matches('.');
         if name.is_empty() {
             return Err("falta el nombre".into());
         }
         let i = self.tabs.iter().position(|p| p.id == tab).ok_or("el documento se ha cerrado")?;
-        let (b, ext) = self.template_of(i)?;
+        let (b, ext, lost) = self.template_of(i)?;
         let d = templates::folder().ok_or("no hay carpeta de plantillas")?;
         std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
         // Never overwrites another template.
         let target = (1..1000).map(|n| if n == 1 { d.join(format!("{name}.{ext}")) } else { d.join(format!("{name} ({n}).{ext}")) }).find(|r| !r.exists()).ok_or("ya hay demasiadas con ese nombre")?;
         crate::settings::write_atomic(&target, &b).map_err(|e| e.to_string())?;
-        Ok(target)
+        Ok((target, lost))
     }
-    /// The template that a tab makes, and its extension.
-    pub(super) fn template_of(&mut self, i: usize) -> Result<(Vec<u8>, &'static str), String> {
+    /// The template that a tab makes, its extension and what is left in it that should not be.
+    pub(super) fn template_of(&mut self, i: usize) -> Result<(Vec<u8>, &'static str, Vec<String>), String> {
         if i != self.current {
             self.choose(i);
         }
@@ -348,7 +351,9 @@ impl App {
             }
             _ => return Err("este documento no se puede guardar como plantilla".into()),
         };
-        templates::to_template(crate::formats::for_others(b), ext)
+        let (b, ext) = templates::to_template(crate::formats::for_others(b), ext)?;
+        let (b, lost) = super::tools::properties::outgoing(b);
+        Ok((b, ext, lost))
     }
 
     // ---------- Drawing ----------

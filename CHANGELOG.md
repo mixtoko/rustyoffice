@@ -13,8 +13,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   not written here (such as .doc) saves in the modern one and says so, and a name that gets its extension asks before replacing another file.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Personal data removed when saving** (Tools > Preferences): the author, who saved it last, and the names and dates of comments and tracked
-  changes, which become Author1, Author2… A Word, Excel or PowerPoint file that asks for it itself is saved so too. What the document says in its
-  text, its pictures and its own properties is not touched.
+  changes, which become Author1, Author2… It also goes for versions, templates, copies for the mail, the drafts of a mail merge and documents inside others; if
+  something cannot be cleaned or looked at, it is said. A Word, Excel or PowerPoint file that asks for it itself is saved so too. What the document
+  says in its text, its pictures and its own properties is not touched.
 - **Your templates have a menu** (right button in New from Template): a new document from it, edit the template itself, or start the new ones with it.
 - **RustyWriter and RustyImpress: the charts of Office 2016 (waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst) are made and
   changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.

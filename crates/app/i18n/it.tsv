@@ -5078,7 +5078,8 @@ las hojas de macros de Excel 4 se guardan como hojas normales	i fogli macro di E
 Ajustar al papel	Adatta alla carta
 Quitar los datos personales al guardar	Rimuovi i dati personali al salvataggio
 Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autore e nomi di commenti e modifiche; non il testo scritto né le foto
-los datos personales no se han podido quitar: el archivo los lleva	non è stato possibile rimuovere i dati personali: il file li contiene
+parte de los datos personales no se ha podido quitar: el archivo los lleva	non è stato possibile rimuovere una parte dei dati personali: il file la contiene
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	contiene oggetti in cui non è stato possibile verificare se ci sono dati personali
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	i nomi degli autori: il file stesso chiede di rimuoverli al salvataggio
 Texto si se cumple (con «Campo» dentro si hace falta)	Testo se vero (con «Campo» dentro, se serve)
 {} de {}: el resto no se puede cambiar	{} di {}: il resto non si può modificare

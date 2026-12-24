@@ -262,7 +262,13 @@ pub fn backup() -> bool {
     current().backup()
 }
 pub const PRIVATE: &str = "quitar_datos_personales";
+#[cfg(test)]
+thread_local!(pub static PRIVATE_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 pub fn private() -> bool {
+    #[cfg(test)]
+    if PRIVATE_HERE.get() {
+        return true;
+    }
     current().private()
 }
 /// New documents are saved in the formats of OpenDocument.

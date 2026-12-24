@@ -322,6 +322,10 @@ impl Package {
         Ok(z.finish().map_err(|e| bad(&e))?.into_inner())
     }
 
+    /// No more than this is read from now on, all the parts together.
+    pub fn limit(&mut self, bytes: u64) {
+        self.remaining = self.remaining.min(bytes);
+    }
     /// Parts bigger than this are not read.
     pub fn limit_parts(&mut self, bytes: u64) {
         self.max_part = self.max_part.min(bytes);

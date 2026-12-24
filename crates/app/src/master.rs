@@ -239,7 +239,7 @@ pub fn make(target: &Path, mut c: document::edit::Chapters) -> Result<usize, Str
     let base = target.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let mut written = vec![];
     let r = write_chapters(folder, &base, &titles, &mut c, &mut written).and_then(|new| {
-        let own = odf::text::from_docx(&c.piece(0)?)?.bytes;
+        let own = own_odt(&c.piece(0)?)?;
         // The text before the first heading, if there is any.
         let keep = odf::text::pieces(&own)?.iter().enumerate().filter(|(_, p)| new.is_empty() || !matches!(p, odf::text::Piece::Text(t) if t.is_empty()) || has_objects(&own)).map(|(i, _)| odf::text::Put::Old(i)).collect::<Vec<_>>();
         let b = odf::text::arranged(&odf::vector::with_png(own), &keep.into_iter().chain(new).collect::<Vec<_>>())?;
@@ -253,6 +253,10 @@ pub fn make(target: &Path, mut c: document::edit::Chapters) -> Result<usize, Str
     }
     r.map(|()| titles.len())
 }
+/// A piece as it is written, without personal data if they are not to be saved.
+fn own_odt(docx: &[u8]) -> Result<Vec<u8>, String> {
+    crate::ui::outgoing_or_none(odf::text::from_docx(docx)?.bytes)
+}
 /// Whether a text has pictures or anything else that is not letters.
 fn has_objects(odt: &[u8]) -> bool {
     ooxml::Package::from_bytes(odt.to_vec()).and_then(|mut q| q.part("content.xml")).is_ok_and(|b| [&b"<draw:"[..], b"<table:table"].iter().any(|m| memchr::memmem::find(&b, m).is_some()))
@@ -261,7 +265,7 @@ fn write_chapters(folder: &Path, base: &str, titles: &[String], c: &mut document
     use std::io::Write;
     let mut v = vec![];
     for (i, t) in titles.iter().enumerate() {
-        let b = odf::vector::with_png(odf::text::from_docx(&c.piece(i + 1)?)?.bytes);
+        let b = odf::vector::with_png(own_odt(&c.piece(i + 1)?)?);
         let short: String = t.chars().take(40).collect();
         let title = format!("{base} {:02} {}", i + 1, short.trim());
         let mut n = 1;

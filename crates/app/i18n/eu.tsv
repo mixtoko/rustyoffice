@@ -5014,7 +5014,8 @@ las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 makro-orri
 Ajustar al papel	Doitu paperera
 Quitar los datos personales al guardar	Kendu datu pertsonalak gordetzean
 Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Egilea eta iruzkin eta aldaketen izenak; ez testuan idatzitakoa, ezta argazkiak ere
-los datos personales no se han podido quitar: el archivo los lleva	ezin izan dira datu pertsonalak kendu: fitxategiak baditu
+parte de los datos personales no se ha podido quitar: el archivo los lleva	ezin izan da datu pertsonalen zati bat kendu: fitxategiak baditu
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	barruan dituen objektu batzuetan ezin izan da begiratu datu pertsonalik dagoen
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	egileen izenak: fitxategiak berak eskatzen du gordetzean kentzeko
 Texto si se cumple (con «Campo» dentro si hace falta)	Testua betetzen bada (barruan «Eremua» behar bada)
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu

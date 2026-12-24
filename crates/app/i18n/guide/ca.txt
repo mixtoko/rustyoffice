@@ -171,3 +171,7 @@ Apunta-la: si s'oblida, el fitxer no es pot obrir.
 * Revisar l'ortografia | corrector, diccionari, idioma
 Si falta l'idioma, baixa'l.
 * Trobar una ordre o canviar-ne la drecera | personalitzar el teclat
+* Treure les dades personals | autor, privadesa, metadades
+Marca {}.
+Es treuen l'autor i els noms i les dates de comentaris i canvis.
+Es queden les propietats personalitzades, els noms escrits dins de les notes d'Excel, els comentaris d'un PDF i la còpia .bak.

@@ -5,8 +5,10 @@ use super::super::dialog::{Act, Content, Control, Dialog};
 use super::super::shared::forms::{date_text, read_date};
 use super::*;
 use ooxml::custom::{self, Change, Kind, Property};
+use ooxml::private::People;
 use ooxml::properties::{self as props, Properties};
 use ooxml::Package;
+use std::sync::Arc;
 
 /// The fields, with their control ids.
 const FIELDS: [(u8, &str); 6] = [(1, "Título"), (2, "Asunto"), (3, "Autor"), (4, "Palabras clave"), (5, "Comentarios"), (6, "Categoría")];
@@ -152,26 +154,53 @@ fn from_file(r: &Path) -> Properties {
     Package::open(r).map(|mut q| props::read(&mut q)).unwrap_or_default()
 }
 
-const STILL_THERE: &str = "los datos personales no se han podido quitar: el archivo los lleva";
-/// Without who wrote it.
-fn nobody(p: Properties) -> Properties {
-    Properties { author: String::new(), last: String::new(), ..p }
+/// The people that go out of what is being saved: always, or because the file itself asks for it.
+pub(in crate::ui) struct Leaving {
+    people: People,
+    by_file: bool,
 }
-/// Takes the personal data out of a DOCX, XLSX or PPTX, if the settings (`always`) or the file itself ask for it. Also
-/// whether it was so, and then whether with the dates of comments and changes.
-pub(in crate::ui) fn without_people(b: Vec<u8>, always: bool, warnings: &mut Vec<String>) -> (Vec<u8>, Option<bool>) {
-    let dates = if always { Some(true) } else { Package::from_bytes(b.clone()).ok().and_then(|mut q| ooxml::private::asked(&mut q)) };
-    let Some(d) = dates else { return (b, None) };
-    if !always {
-        warnings.push("los nombres de sus autores: el propio archivo pide quitarlos al guardar".into());
+/// Takes the personal data out of a package of either kind, if the settings (`always`) or the file itself ask for it.
+/// `who` is what is known from another look of the same saving, and is there afterwards if there was something to do.
+pub(in crate::ui) fn without_people(b: Vec<u8>, always: bool, who: &mut Option<Leaving>, warnings: &mut Vec<String>) -> Vec<u8> {
+    let b = Arc::new(b);
+    if who.is_none() {
+        let dates = if always { Some(true) } else { Package::from_shared(b.clone()).ok().and_then(|mut q| ooxml::private::asked(&mut q)) };
+        *who = dates.map(|d| Leaving { people: People::new(d), by_file: !always });
     }
-    match ooxml::private::remove(b.clone(), d) {
-        Ok(x) => (x, dates),
-        Err(_) => {
-            warnings.push(STILL_THERE.into());
-            (b, dates)
+    let new = who.as_mut().and_then(|w| {
+        let new = w.people.remove(&b);
+        let told = [
+            (w.by_file && new.is_some(), "los nombres de sus autores: el propio archivo pide quitarlos al guardar"),
+            (w.people.failed, crate::formats::STILL_THERE),
+            (w.people.unseen, "lleva dentro objetos en los que no se ha podido mirar si hay datos personales"),
+        ];
+        for (_, t) in told.into_iter().filter(|t| t.0) {
+            if !warnings.iter().any(|w| w == t) {
+                warnings.push(t.into());
+            }
         }
+        new
+    });
+    new.unwrap_or_else(|| Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
+}
+/// For what leaves by other ways than Save: a template, a chapter, an attachment. As the settings say.
+pub(crate) fn outgoing(b: Vec<u8>) -> (Vec<u8>, Vec<String>) {
+    let (mut warnings, always) = (vec![], crate::settings::private());
+    // Of the older formats nothing is taken out; what is not a document has nothing.
+    let old = b.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]);
+    if old && always {
+        warnings.push(crate::formats::STILL_THERE.into());
     }
+    if !b.starts_with(b"PK") {
+        return (b, warnings);
+    }
+    let b = without_people(b, always, &mut None, &mut warnings);
+    (b, warnings)
+}
+/// The same, or nothing if somebody would go in it: it is for others, and there may be nobody looking.
+pub(crate) fn outgoing_or_none(b: Vec<u8>) -> Result<Vec<u8>, String> {
+    let (b, warnings) = outgoing(b);
+    if warnings.iter().any(|w| w == crate::formats::STILL_THERE) { Err(crate::formats::STILL_THERE.into()) } else { Ok(b) }
 }
 
 /// What to write in `target`: like `formats::for_saving`, with the properties. Those of an
@@ -193,8 +222,10 @@ pub(in crate::ui) fn for_saving(target: &Path, own: &Path, pending_items: Option
         },
         None => ooxml,
     };
-    let (ooxml, private) = without_people(ooxml, crate::settings::private(), &mut warnings);
-    let font = if private.is_some() { font.map(nobody) } else { font };
+    let mut who = None;
+    let ooxml = without_people(ooxml, crate::settings::private(), &mut who, &mut warnings);
+    // Without who wrote it.
+    let font = if who.is_some() { font.map(|p| Properties { author: String::new(), last: String::new(), ..p }) } else { font };
     // To OpenDocument: all of them, from the document itself if nothing else says.
     let for_odf = match (&font, to_odf) {
         (Some(p), true) => Some(p.clone()),
@@ -209,12 +240,8 @@ pub(in crate::ui) fn for_saving(target: &Path, own: &Path, pending_items: Option
         }
     }
     // What an OpenDocument file has of its own: who, its versions.
-    if let Some(dates) = private.filter(|_| odf::kind(&b).is_some()) {
-        match ooxml::private::remove(b.clone(), dates) {
-            Ok(x) => b = x,
-            Err(_) if !warnings.iter().any(|w| w == STILL_THERE) => warnings.push(STILL_THERE.into()),
-            Err(_) => {}
-        }
+    if who.is_some() && odf::kind(&b).is_some() {
+        b = without_people(b, false, &mut who, &mut warnings);
     }
     lost.extend(warnings);
     Ok((b, lost))

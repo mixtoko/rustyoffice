@@ -5079,7 +5079,8 @@ las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 macro shee
 Ajustar al papel	Fit to paper
 Quitar los datos personales al guardar	Remove personal data when saving
 Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Author and names in comments and changes; not what the text says nor photos
-los datos personales no se han podido quitar: el archivo los lleva	the personal data could not be removed: the file has it
+parte de los datos personales no se ha podido quitar: el archivo los lleva	part of the personal data could not be removed: the file has it
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	it has objects inside that could not be checked for personal data
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	the names of its authors: the file itself asks to remove them when saving
 Texto si se cumple (con «Campo» dentro si hace falta)	Text if true (with «Field» inside if needed)
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed

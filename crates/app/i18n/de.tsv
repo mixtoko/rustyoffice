@@ -5078,7 +5078,8 @@ las hojas de macros de Excel 4 se guardan como hojas normales	Excel-4-Makroblät
 Ajustar al papel	An Papier anpassen
 Quitar los datos personales al guardar	Persönliche Daten beim Speichern entfernen
 Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor und Namen in Kommentaren und Änderungen; nicht Text und Fotos
-los datos personales no se han podido quitar: el archivo los lleva	die persönlichen Daten konnten nicht entfernt werden: die Datei enthält sie
+parte de los datos personales no se ha podido quitar: el archivo los lleva	ein Teil der persönlichen Daten konnte nicht entfernt werden: die Datei enthält sie
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	sie enthält Objekte, die nicht auf persönliche Daten geprüft werden konnten
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	die Namen der Autoren: die Datei selbst verlangt, sie beim Speichern zu entfernen
 Texto si se cumple (con «Campo» dentro si hace falta)	Text, wenn zutreffend (bei Bedarf mit «Feld» darin)
 {} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden

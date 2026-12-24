@@ -38,6 +38,8 @@ pub(in crate::ui) struct State {
     pub copying: bool,
     /// What the last file written could not take.
     pub lost: Vec<String>,
+    /// What the copy made for the mail could not leave behind.
+    pub mail_told: Vec<String>,
     /// The next file is written with lighter pictures; and whether it was, once written.
     pub lighter: Option<super::lighter::Ready>,
     pub lightened: Option<bool>,

@@ -110,6 +110,7 @@ mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
+pub(crate) use tools::properties::outgoing_or_none;
 pub(crate) use mail_merge::dialog as merge_dialog;
 pub(crate) use mail_merge::chosen as merge_file;
 pub(crate) use compare::dialog as compare_dialog;

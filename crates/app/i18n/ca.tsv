@@ -5078,7 +5078,8 @@ las hojas de macros de Excel 4 se guardan como hojas normales	els fulls de macro
 Ajustar al papel	Ajusta al paper
 Quitar los datos personales al guardar	Treu les dades personals en desar
 Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor i noms de comentaris i canvis; no el que diu el text ni les fotos
-los datos personales no se han podido quitar: el archivo los lleva	no s'han pogut treure les dades personals: el fitxer les porta
+parte de los datos personales no se ha podido quitar: el archivo los lleva	no s'ha pogut treure una part de les dades personals: el fitxer les porta
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	porta objectes a dins en què no s'ha pogut mirar si hi ha dades personals
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	els noms dels seus autors: el mateix fitxer demana treure'ls en desar
 Texto si se cumple (con «Campo» dentro si hace falta)	Text si es compleix (amb «Camp» a dins si cal)
 {} de {}: el resto no se puede cambiar	{} de {}: la resta no es pot canviar

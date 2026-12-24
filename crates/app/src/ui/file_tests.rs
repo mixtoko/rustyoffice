@@ -709,8 +709,55 @@ fn nobody_is_in_what_is_saved() {
         assert_eq!(says(&b, "Zutana"), !nobody);
     }
     let mut told = vec![];
-    let (b, dates) = without_people(docx, true, &mut told);
-    assert!(dates == Some(true) && told.is_empty() && !says(&b, "Zutana"));
+    let b = without_people(docx, true, &mut None, &mut told);
+    assert!(told.is_empty() && !says(&b, "Zutana"));
+    // Asked for by the file, with nobody in it: there is nothing to say.
+    let mut q = Package::from_bytes(b).unwrap();
+    q.set("word/settings.xml", format!("<w:settings {w}><w:removePersonalInformation/></w:settings>").into_bytes());
+    without_people(q.write().unwrap(), false, &mut None, &mut told);
+    assert!(told.is_empty(), "{told:?}");
+    // What stays is told each time, and the rest only once.
+    let to = Path::new("/nowhere/told.docx");
+    let lost = [crate::formats::STILL_THERE.to_string(), "otra cosa".into()];
+    assert!(crate::formats::warn_once(to, &lost).unwrap().contains("otra cosa"));
+    assert_eq!(crate::formats::warn_once(to, &lost).as_deref(), Some(crate::formats::STILL_THERE));
+    assert!(crate::formats::warn_once(to, &lost[1..]).is_none());
+}
+
+/// Nor in a version, whether something else has changed or not, nor in a template.
+#[test]
+fn nobody_is_in_versions_nor_templates() {
+    use odf::versions::{Change, Version};
+    let d = testdir::TempDir::new("no-names-versions");
+    let who = ooxml::properties::Properties { author: "Zutana Gil".into(), ..Default::default() };
+    let docx = ooxml::properties::set_in_ooxml(crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default()), &who).unwrap();
+    let odt = odf::text::from_docx(&docx).unwrap().bytes;
+    let odt = odf::versions::change(&odt, &Change::Add(Version { author: "Zutana Gil".into(), ..Default::default() })).unwrap();
+    fn says(b: &[u8]) -> bool {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        let names: Vec<String> = q.names().map(String::from).collect();
+        names.iter().any(|n| q.part(n).is_ok_and(|p| if p.starts_with(b"PK") { says(&p) } else { memchr::memmem::find(&p, b"Zutana").is_some() }))
+    }
+    assert!(says(&odt));
+    for modified in [false, true] {
+        let p = d.path().join(format!("{modified}.odt"));
+        std::fs::write(&p, &odt).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        crate::settings::PRIVATE_HERE.set(true);
+        if modified {
+            b.key(Key::Char('7'), false);
+        }
+        let id = b.app.tabs[0].id;
+        b.app.shared.files.version = Some((id, Change::Add(Version { comment: "dos".into(), ..Default::default() })));
+        b.app.make(Action::Shared(super::shared::Cmd::File(super::shared::files::Op::ChangeVersions)));
+        let (template, ..) = b.app.template_of(0).unwrap();
+        crate::settings::PRIVATE_HERE.set(false);
+        let b = std::fs::read(&p).unwrap();
+        assert_eq!(odf::versions::list(&b).unwrap().0.len(), 2, "{modified}");
+        assert!(!says(&b) && !says(&template), "{modified}");
+    }
 }
 
 /// The changes registered in a workbook are still its own once the names are out, also in an ODS.
@@ -727,7 +774,7 @@ fn the_changes_of_a_workbook_without_names() {
         let p = d.path().join(format!("a.{ext}"));
         b.app.save_to(b.app.tabs[0].id, p.clone());
         let was = std::fs::read(&p).unwrap();
-        let out = ooxml::private::remove(was.clone(), true).unwrap();
+        let out = ooxml::private::People::new(true).remove(&std::sync::Arc::new(was.clone())).unwrap();
         assert_ne!(was, out);
         std::fs::write(&p, out).unwrap();
         let mut c = Bench::new();

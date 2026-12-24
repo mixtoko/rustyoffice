@@ -5014,7 +5014,8 @@ las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4-macroblade
 Ajustar al papel	Aan papier aanpassen
 Quitar los datos personales al guardar	Persoonsgegevens verwijderen bij opslaan
 Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Auteur en namen in opmerkingen en wijzigingen; niet de tekst of foto's
-los datos personales no se han podido quitar: el archivo los lleva	de persoonsgegevens konden niet worden verwijderd: het bestand bevat ze
+parte de los datos personales no se ha podido quitar: el archivo los lleva	een deel van de persoonsgegevens kon niet worden verwijderd: het bestand bevat ze
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	het bevat objecten waarin niet kon worden nagegaan of er persoonsgegevens zijn
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	de namen van de auteurs: het bestand zelf vraagt ze bij opslaan te verwijderen
 Texto si se cumple (con «Campo» dentro si hace falta)	Tekst indien waar (zo nodig met «Veld» erin)
 {} de {}: el resto no se puede cambiar	{} van {}: de rest kan niet worden gewijzigd
