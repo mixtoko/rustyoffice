@@ -191,7 +191,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   line spacing in the paragraph dialog.
 - RustyCalc: a change of a data validation can go to all the cells that have it.
 - **RustyCalc: the charts of Excel 2016**: waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst. They were an empty frame; now they are drawn,
-  inserted from the same menu, changed in the same dialog (totals, intervals, means and outliers) and kept in XLSX. In an ODS, which has none of them,
+  inserted from the same menu, changed in the same dialog (totals, intervals, means and outliers) and kept in XLSX. The last column of
+  a waterfall is a total if it is what the others add up to. In an ODS, which has none of them,
   LibreOffice sees the chart with the usual kinds, and RustyCalc opens it as it was. In RustyWriter and RustyImpress they are seen, not changed yet.
 - **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
   data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop

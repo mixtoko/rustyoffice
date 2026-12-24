@@ -1307,9 +1307,18 @@ pub fn set(g: &mut Chart, m: Modern) {
 /// Those that are offered, in the order of their names.
 pub const COUNT: usize = 7;
 pub const BOXES: usize = 4;
-pub fn nth(k: usize, points: usize) -> Modern {
+/// The last point, if it is what the ones before it add up to: in a waterfall it is the total, and
+/// not one more step.
+pub fn closing(values: &[Option<f64>]) -> Option<usize> {
+    let (last, before) = values.split_last()?;
+    let (last, steps) = ((*last)?, before.iter().flatten().filter(|v| **v != 0.));
+    let (n, sum, size) = steps.fold((0, 0., 0.), |(n, a, b), v| (n + 1, a + v, b + v.abs()));
+    (n > 1 && (last - sum).abs() <= size * 1e-9).then_some(before.len())
+}
+/// One of them; `total` is the point of a waterfall that is a total.
+pub fn nth(k: usize, total: Option<usize>) -> Modern {
     match k {
-        0 => Modern::Waterfall { totals: points.checked_sub(1).into_iter().collect(), links: true },
+        0 => Modern::Waterfall { totals: total.into_iter().collect(), links: true },
         1 => Modern::Funnel,
         2 => Modern::Histogram(Bins::default()),
         3 => Modern::Pareto(None),

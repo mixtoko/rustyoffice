@@ -59,8 +59,8 @@ fn group(kind: usize) -> Group {
 /// Changes the kind of the whole chart. The data stays, and what the new kind also has.
 pub fn set_kind(g: &mut Chart, kind: usize) {
     if let Some(k) = kind.checked_sub(COUNT) {
-        let points = g.series().next().map_or(0, |s| s.values.len());
-        return modern::set(g, modern::nth(k, points));
+        let total = g.series().next().and_then(|s| modern::closing(&s.values));
+        return modern::set(g, modern::nth(k, total));
     }
     if g.modern.take().is_some() {
         g.y2 = Axis::default();
