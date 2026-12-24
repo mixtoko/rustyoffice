@@ -156,6 +156,7 @@ anchos no válidos	nieprawidłowe szerokości
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	tabela ma komórki scalone w pionie: nie można jej posortować
 solo se convierten párrafos del cuerpo, fuera de las tablas	przekształcać można tylko akapity z treści dokumentu, poza tabelami
 en lo elegido hay algo que no es un párrafo de texto	zaznaczenie zawiera coś, co nie jest akapitem tekstu
+en lo elegido no hay ningún texto	zaznaczenie nie zawiera tekstu
 estilo de tabla desconocido	nieznany styl tabeli
 el cursor no está en una fila	kursor nie znajduje się w wierszu
 el cursor está en la primera fila: no hay nada que dividir	kursor jest w pierwszym wierszu: nie ma czego dzielić

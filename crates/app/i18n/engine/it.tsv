@@ -160,6 +160,7 @@ anchos no válidos	larghezze non valide
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	la tabella ha celle unite in verticale: non può essere ordinata
 solo se convierten párrafos del cuerpo, fuera de las tablas	si convertono solo i paragrafi del corpo, fuori dalle tabelle
 en lo elegido hay algo que no es un párrafo de texto	nella selezione c'è qualcosa che non è un paragrafo di testo
+en lo elegido no hay ningún texto	nella selezione non c'è alcun testo
 estilo de tabla desconocido	stile di tabella sconosciuto
 el cursor no está en una fila	il cursore non è in una riga
 el cursor está en la primera fila: no hay nada que dividir	il cursore è nella prima riga: non c'è nulla da dividere

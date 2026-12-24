@@ -160,6 +160,7 @@ anchos no válidos	ungültige Breiten
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	die Tabelle enthält vertikal verbundene Zellen: Sie lässt sich nicht sortieren
 solo se convierten párrafos del cuerpo, fuera de las tablas	nur Absätze im Hauptteil außerhalb von Tabellen können umgewandelt werden
 en lo elegido hay algo que no es un párrafo de texto	die Auswahl enthält etwas, das kein Textabsatz ist
+en lo elegido no hay ningún texto	die Auswahl enthält keinen Text
 estilo de tabla desconocido	unbekannte Tabellenvorlage
 el cursor no está en una fila	der Cursor steht nicht in einer Zeile
 el cursor está en la primera fila: no hay nada que dividir	der Cursor steht in der ersten Zeile: Es gibt nichts zu teilen

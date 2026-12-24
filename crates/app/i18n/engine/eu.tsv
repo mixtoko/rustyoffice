@@ -156,6 +156,7 @@ anchos no válidos	zabalera baliogabeak
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	taulak bertikalean batutako gelaxkak ditu: ezin da ordenatu
 solo se convierten párrafos del cuerpo, fuera de las tablas	gorputzeko paragrafoak soilik bihurtzen dira, tauletatik kanpokoak
 en lo elegido hay algo que no es un párrafo de texto	hautapenean testu-paragrafoa ez den zerbait dago
+en lo elegido no hay ningún texto	hautapenean ez dago testurik
 estilo de tabla desconocido	taula-estilo ezezaguna
 el cursor no está en una fila	kurtsorea ez dago errenkada batean
 el cursor está en la primera fila: no hay nada que dividir	kurtsorea lehen errenkadan dago: ez dago ezer zatitzeko

@@ -1188,7 +1188,8 @@ impl Slide<'_, '_> {
                 effects.inner(begin, &mut self.m.effects, &mut d.cmds);
                 effects.glow(begin, &mut self.m.effects, &mut d);
             }
-            if warp.is_none() && d.cmds.len() > begin {
+            // Blurred letters can be told: not in what is going to be redacted.
+            if warp.is_none() && !self.m.layers.no_marks && d.cmds.len() > begin {
                 self.letters(tx).glow(begin, &mut self.m.effects, &mut d);
             }
             if editable {
