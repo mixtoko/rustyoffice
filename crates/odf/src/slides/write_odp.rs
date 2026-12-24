@@ -193,7 +193,11 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         let folder = super::charts::folder(i);
         w.start_file(format!("{folder}/content.xml"), op).map_err(bad)?;
         w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
-        manifest += &crate::chart::manifest(&folder);
+        if !c.styles.is_empty() {
+            w.start_file(format!("{folder}/styles.xml"), op).map_err(bad)?;
+            w.write_all(c.styles.as_bytes()).map_err(|e| e.to_string())?;
+        }
+        manifest += &crate::chart::manifest(&folder, !c.styles.is_empty());
     }
     let mut objects = vec![];
     for (i, b) in p.objects.iter().enumerate() {
@@ -640,11 +644,16 @@ fn dash_name(g: DashStyle) -> &'static str {
 }
 
 /// The fill of a shape: in ODF a gradient neither turns nor is mirrored with it.
-fn fill_of(f: &Fill, b: &Rect, ctx: &mut Ctx) -> String {
+fn fill_of(f: &Fill, shape: &Shape, ctx: &mut Ctx) -> String {
     match f {
         Fill::Gradient(g) => {
-            let (w, h) = b.around();
-            fill_in(&Fill::Gradient(g.on_page(b)), w as Emu, h as Emu, ctx)
+            let (w, h) = shape.bbox.around();
+            let (w, h) = (w as Emu, h as Emu);
+            let own = super::extras::get(&shape.extras, super::extras::RUNS).and_then(|v| v.split_once('|')).filter(|v| g.radial && g.stays && v.1 == g.runs());
+            match own {
+                Some((runs, _)) => gradient_attrs(&g.on_page(&shape.bbox).circle_to_odf(w, h), Some(runs), ctx),
+                None => fill_in(&Fill::Gradient(g.on_page(&shape.bbox)), w, h, ctx),
+            }
         }
         f => fill_attrs(f, ctx),
     }
@@ -657,6 +666,46 @@ fn fill_in(f: &Fill, w: Emu, h: Emu, ctx: &mut Ctx) -> String {
     }
 }
 
+fn gradient_attrs(g: &Gradient, runs: Option<&str>, ctx: &mut Ctx) -> String {
+    let mut stops = g.stops.clone();
+    if stops.is_empty() {
+        return " draw:fill=\"none\"".into();
+    }
+    // In ODF the radial gradient starts from the outside.
+    if g.radial {
+        stops = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
+    }
+    let (begin, end) = (stops[0].1, stops[stops.len() - 1].1);
+    // As LibreOffice said it, if it did: style, angle, centre and border.
+    let own = runs.map(|r| r.split(' ').collect::<Vec<_>>()).filter(|r| r.len() == 5 && matches!(r[0], "square" | "rectangular" | "ellipsoid"));
+    let own = own.and_then(|r| Some((r[0], [r[1], r[2], r[3], r[4]].map(|v| v.parse::<f32>().ok().filter(|v| v.is_finite()))))).and_then(|(s, [a, x, y, b])| Some((s, a?, x?, y?, b?)));
+    let mut border = 0.;
+    if let Some((.., b)) = own.filter(|o| o.4 > 0. && o.4 < 100. && stops.len() > 2 && stops[0].1 == stops[1].1 && (stops[1].0 - o.4 / 100.).abs() < 0.001) {
+        border = b;
+        stops.remove(0);
+        stops.iter_mut().for_each(|s| s.0 = ((s.0 - b / 100.) / (1. - b / 100.)).clamp(0., 1.));
+    }
+    let at = |v: f32| (v.clamp(0., 1.) * 1000.).round() / 10.;
+    let style = if let Some((s, _, x, y, _)) = own { format!("{s}\" draw:cx=\"{x}%\" draw:cy=\"{y}%") } else if g.radial { format!("{}\" draw:cx=\"{}%\" draw:cy=\"{}%", if g.square { "rectangular" } else { "radial" }, at(g.center.0), at(g.center.1)) } else { "linear".into() };
+    let angle = if let Some(o) = own { o.1 as f64 } else if g.radial { 0. } else { ((90. - g.angle as f64) % 360. + 360.) % 360. };
+    let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", hex(begin.rgb), hex(end.rgb), (angle * 10.).round() / 10.);
+    for (p, c) in &stops {
+        let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
+    }
+    let i = ctx.com.gradients.place(d);
+    let mut s = format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"", i + 1);
+    if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
+        let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", (begin.alpha * 100.).round(), (end.alpha * 100.).round(), (angle * 10.).round() / 10.);
+        for (p, c) in &stops {
+            let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 1000.).round() / 1000.);
+        }
+        let i = ctx.com.veils.place(d);
+        let _ = write!(s, " draw:opacity=\"100%\" draw:opacity-name=\"Transparencia{}\"", i + 1);
+    } else if begin.alpha < 1. {
+        let _ = write!(s, " draw:opacity=\"{}%\"", (begin.alpha * 100.).round());
+    }
+    s
+}
 fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
     match f {
         Fill::Nothing => " draw:fill=\"none\"".into(),
@@ -667,37 +716,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             }
             s
         }
-        Fill::Gradient(g) => {
-            let mut stops = g.stops.clone();
-            if stops.is_empty() {
-                return " draw:fill=\"none\"".into();
-            }
-            // In ODF the radial gradient starts from the outside.
-            if g.radial {
-                stops = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
-            }
-            let (begin, end) = (stops[0].1, stops[stops.len() - 1].1);
-            let at = |v: f32| (v.clamp(0., 1.) * 1000.).round() / 10.;
-            let style = if g.radial { format!("{}\" draw:cx=\"{}%\" draw:cy=\"{}%", if g.square { "rectangular" } else { "radial" }, at(g.center.0), at(g.center.1)) } else { "linear".into() };
-            let angle = if g.radial { 0. } else { ((90. - g.angle as f64) % 360. + 360.) % 360. };
-            let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"0%\">", hex(begin.rgb), hex(end.rgb), (angle * 10.).round() / 10.);
-            for (p, c) in &stops {
-                let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
-            }
-            let i = ctx.com.gradients.place(d);
-            let mut s = format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"", i + 1);
-            if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
-                let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"0%\">", (begin.alpha * 100.).round(), (end.alpha * 100.).round(), (angle * 10.).round() / 10.);
-                for (p, c) in &stops {
-                    let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 1000.).round() / 1000.);
-                }
-                let i = ctx.com.veils.place(d);
-                let _ = write!(s, " draw:opacity=\"100%\" draw:opacity-name=\"Transparencia{}\"", i + 1);
-            } else if begin.alpha < 1. {
-                let _ = write!(s, " draw:opacity=\"{}%\"", (begin.alpha * 100.).round());
-            }
-            s
-        }
+        Fill::Gradient(g) => gradient_attrs(g, None, ctx),
         Fill::Trama(h) => {
             let d = super::hatch::odf_def("{}", h);
             let i = ctx.com.tramas.place(d);
@@ -1165,7 +1184,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
     if let Some(r) = &f.fill {
-        g += &fill_of(r, &f.bbox, ctx);
+        g += &fill_of(r, f, ctx);
     }
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);

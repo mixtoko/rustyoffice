@@ -96,6 +96,7 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            saving: None,
         });
         self.choose(self.tabs.len() - 1);
     }
@@ -141,6 +142,7 @@ impl App {
         self.make(a)
     }
     pub(super) fn save(&mut self, following: After) -> Option<WindowCommand> {
+        self.finish_saving();
         if !self.confirm_cell(0, 0) {
             return None;
         }
@@ -170,7 +172,7 @@ impl App {
         if self.changed_outside(Action::Overwrite, Action::SaveAs) || self.ask_open_elsewhere(&path) {
             return None;
         }
-        if self.ask_csv() || self.asks_plain(&path) {
+        if self.ask_csv() || self.asks_plain(&path) || self.save_behind(false, self.tabs[self.current].stamp) {
             return None;
         }
         self.write_to(path)
@@ -461,6 +463,7 @@ impl App {
         }
     }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
+        self.finish_saving();
         let ready = self.shared.files.rtf.take();
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         if self.signing_holds(&path) {
@@ -597,44 +600,12 @@ impl App {
                 None
             }
             Ok(true) => {
-                crate::recent::record(&path);
-                p.stamp = stamp(&path);
-                crate::kept::written(&path);
-                crate::encrypted::saved(&p.path, &path, key.as_ref());
-                p.password = key;
-                p.modify.saved(wanted);
-                let note = match crate::formats::warn_once(&path, &lost) {
-                    Some(a) => trf!("Guardado, aunque puede faltar algo: {}", a),
-                    None => match &version {
-                        Some(odf::versions::Change::Add(_)) => "Versión guardada",
-                        Some(odf::versions::Change::Remove(_)) => "Versión borrada",
-                        None => "Guardado",
-                    }
-                    .into(),
+                let said = match &version {
+                    Some(odf::versions::Change::Add(_)) => "Versión guardada",
+                    Some(odf::versions::Change::Remove(_)) => "Versión borrada",
+                    None => "Guardado",
                 };
-                p.note = Some(super::impress::redact::warned(p, note));
-                if p.path == path {
-                    crate::file_lock::saved(&path);
-                } else {
-                    crate::file_lock::let_go(&p.path);
-                }
-                p.told.saved(&path);
-                p.path = path.clone();
-                p.title = name;
-                if let View::Sheet(v) = &mut p.view {
-                    v.saved_as(crate::formats::measures_columns(&path));
-                }
-                super::impress::names::tell(p);
-                App::tell_word(p, &mut self.fonts);
-                p.warnings.retain(|a| a != document::edit::DAMAGED);
-                p.mark_saved();
-                let id = p.id;
-                self.shared.files.own_rtf.retain(|i| *i != id);
-                if ext == "rtf" {
-                    self.shared.files.own_rtf.push(id);
-                }
-                self.forget_copy(id);
-                self.summary = None;
+                self.is_written(self.current, &path, said, &lost, key, wanted, None);
                 if crate::embedded::is_child(&path) {
                     let r = self.object_saved(&path);
                     self.notify(r.map_or_else(|e| trf!("No se ha guardado: {}", e), |()| crate::lang::tr("Guardado en el documento que lo contiene").into()));
@@ -656,21 +627,70 @@ impl App {
                 None
             }
             Err(e) => {
-                p.note = Some(trf!("No se ha guardado: {}", e));
                 p.leave_editing();
-                // Nobody has to find out in the bar that what was written is not in the disk.
-                let mut buttons = vec![("Guardar como…", Action::SaveAs), ("Cancelar", Action::Cancelled)];
-                if copying {
-                    buttons = vec![("Cerrar", Action::Cancelled)];
-                } else if p.path == path {
-                    // Looking at it again: somebody may have saved it meanwhile.
-                    buttons.insert(1, ("Reintentar", Action::Save));
-                }
-                self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail: crate::lang::message(&e).into_owned(), buttons });
-                self.password.write_failed = Some(p.id);
+                self.is_not_written(self.current, &path, &e, copying);
                 None
             }
         }
+    }
+    /// The document of a tab is in that file, as it was `at` if something may have changed since.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn is_written(&mut self, i: usize, path: &Path, said: &str, lost: &[String], key: Option<crate::encrypted::Protection>, wanted: Option<(encryption::modify::Modify, Option<encryption::Password>)>, at: Option<super::save_behind::Moment>) {
+        // What it was when it was written: whatever somebody else has done since is theirs.
+        let now = at.as_ref().map_or_else(|| stamp(path), |m| m.written);
+        let p = &mut self.tabs[i];
+        crate::recent::record(path);
+        p.stamp = now;
+        crate::kept::written(path, now);
+        crate::encrypted::saved(&p.path, path, key.as_ref());
+        p.password = key;
+        p.modify.saved(wanted);
+        let note = match crate::formats::warn_once(path, lost) {
+            Some(a) => trf!("Guardado, aunque puede faltar algo: {}", a),
+            None => said.into(),
+        };
+        p.note = Some(super::impress::redact::warned(p, note));
+        if p.path == path {
+            crate::file_lock::saved(path);
+        } else {
+            crate::file_lock::let_go(&p.path);
+        }
+        p.told.saved(path);
+        p.path = path.to_path_buf();
+        p.title = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if let View::Sheet(v) = &mut p.view {
+            v.saved_as(crate::formats::measures_columns(path));
+        }
+        super::impress::names::tell(p);
+        App::tell_word(p, &mut self.fonts);
+        p.warnings.retain(|a| a != document::edit::DAMAGED);
+        match at {
+            Some(m) => m.mark_saved(p),
+            None => p.mark_saved(),
+        }
+        let id = p.id;
+        self.shared.files.own_rtf.retain(|i| *i != id);
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("rtf")) {
+            self.shared.files.own_rtf.push(id);
+        }
+        self.forget_copy(id);
+        self.summary = None;
+    }
+    /// It could not be written.
+    pub(super) fn is_not_written(&mut self, i: usize, path: &Path, e: &str, copying: bool) {
+        let p = &mut self.tabs[i];
+        p.note = Some(trf!("No se ha guardado: {}", e));
+        // Nobody has to find out in the bar that what was written is not in the disk.
+        let mut buttons = vec![("Guardar como…", Action::SaveAs), ("Cancelar", Action::Cancelled)];
+        if copying {
+            buttons = vec![("Cerrar", Action::Cancelled)];
+        } else if p.path == path {
+            // Looking at it again: somebody may have saved it meanwhile.
+            buttons.insert(1, ("Reintentar", Action::Save));
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail: crate::lang::message(e).into_owned(), buttons });
+        self.password.write_failed = Some(p.id);
     }
     /// Carries on with what was being done before saving.
     pub(super) fn after(&mut self) -> Option<WindowCommand> {
@@ -689,6 +709,7 @@ impl App {
     }
     /// Closes the tab, asking first if it has changes.
     pub(super) fn request_close(&mut self, i: usize) {
+        self.finish_saving();
         self.dropped = None;
         if !self.ask_typed(Some(i), After::Close) {
             self.close_unprinted(i);
@@ -737,8 +758,9 @@ impl App {
         }
     }
     pub(super) fn overwrite(&mut self) -> Option<WindowCommand> {
+        self.finish_saving();
         let r = self.tabs.get(self.current)?.path.clone();
-        if self.ask_csv() || self.asks_plain(&r) {
+        if self.ask_csv() || self.asks_plain(&r) || self.save_behind(false, stamp(&r)) {
             return None;
         }
         self.write_to(r)
@@ -834,7 +856,7 @@ impl Tab {
         let d = libreoffice::new_dir().map_err(|e| e.to_string())?;
         // What we have is OOXML: LibreOffice reads it just as well without translating it.
         let r = d.join(crate::formats::to_ooxml(&suggestion(self).0.replace('/', "-")));
-        std::fs::write(&r, b).map_err(|e| e.to_string())?;
+        std::fs::write(&r, crate::formats::for_others(b)).map_err(|e| e.to_string())?;
         Ok(r)
     }
     pub(super) fn is_modified(&self) -> bool {

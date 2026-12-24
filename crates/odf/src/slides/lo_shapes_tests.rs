@@ -132,3 +132,52 @@ fn what_is_only_for_the_printer_is_printed_in_a_master_too() {
     assert!(e.printed(0, false, &mut f).is_none());
     assert_eq!(places(&e.printed(0, true, &mut f).unwrap()), [1, 8]);
 }
+
+/// The slide of a shape with that gradient, turned or not, and what is written back.
+fn blended(gradient: &str, transform: &str) -> (String, String) {
+    let auto = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G"/></style:style>"##;
+    let common = format!(r##"<draw:gradient draw:name="G" draw:start-color="#cc0000" draw:end-color="#ffff80" {gradient}/>"##);
+    let page = format!(r#"<draw:rect draw:name="F" draw:style-name="g" svg:width="4cm" svg:height="2cm" {transform}/>"#);
+    let (pptx, back) = round_trip(&odg(&common, "", auto, &page));
+    (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "styles.xml") + &part(&back, "content.xml"))
+}
+const STILL: &str = r#"svg:x="1cm" svg:y="1cm""#;
+const TURNED: &str = r#"draw:transform="rotate (0.5235987755982988) translate (3cm 5cm)""#;
+
+#[test]
+fn a_turned_square_gradient_is_the_same_when_it_comes_back() {
+    for (style, at) in [("rectangular", STILL), ("square", TURNED), ("ellipsoid", STILL)] {
+        let (_, back) = blended(&format!(r#"draw:style="{style}" draw:cx="20%" draw:cy="70%" draw:angle="30deg" draw:border="25%""#), at);
+        for said in [format!("draw:style=\"{style}\""), "draw:cx=\"20%\" draw:cy=\"70%\"".into(), "draw:angle=\"30deg\"".into(), "draw:border=\"25%\"".into()] {
+            assert!(back.contains(&said), "{style} {said} {back}");
+        }
+    }
+}
+
+#[test]
+fn a_gradient_does_not_turn_with_the_shapes_of_libreoffice() {
+    let (slide, back) = blended(r#"draw:style="linear" draw:angle="0deg""#, TURNED);
+    assert!(slide.contains("<a:gradFill rotWithShape=\"0\">") && slide.contains("<a:lin ang=\"5400000\""), "{slide}");
+    assert!(back.contains("draw:angle=\"0deg\""), "{back}");
+    assert!(blended(r#"draw:style="linear" draw:angle="0deg""#, STILL).0.contains("<a:gradFill rotWithShape=\"1\">"));
+}
+
+#[test]
+fn a_gradient_with_less_intensity_is_darker() {
+    let (slide, _) = blended(r#"draw:style="linear" draw:start-intensity="50%" draw:end-intensity="0%""#, STILL);
+    assert!(slide.contains("val=\"660000\"") && slide.contains("val=\"000000\"") && !slide.contains("FFFF80"), "{slide}");
+}
+
+#[test]
+fn a_gradient_chosen_here_is_not_that_of_the_file() {
+    use presentation::{edit::Editor, FillLook, Gradient, Spread};
+    let auto = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G"/></style:style>"##;
+    let common = r##"<draw:gradient draw:name="G" draw:style="ellipsoid" draw:cx="50%" draw:cy="50%" draw:start-color="#cc0000" draw:end-color="#ffff80"/>"##;
+    let (pptx, _) = round_trip(&odg(common, "", auto, &format!(r#"<draw:rect draw:name="F" draw:style-name="g" svg:width="4cm" svg:height="2cm" {STILL}/>"#)));
+    let mut e = Editor::new(pptx).unwrap();
+    let id = e.draw(0, &mut render::Fonts::default()).unwrap().1[0].id;
+    e.set_fill(0, &[id], &FillLook::Gradient(Gradient { spread: Spread::Radial, ..Gradient::two(0xFF0000, 0x0000FF) }), 0.).unwrap();
+    let back = super::from_pptx_drawing(&e.bytes().unwrap()).unwrap().bytes;
+    let x = part(&back, "styles.xml") + &part(&back, "content.xml");
+    assert!(x.contains("draw:style=\"radial\"") && !x.contains("ellipsoid"), "{x}");
+}

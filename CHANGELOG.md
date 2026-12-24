@@ -18,6 +18,22 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   gone when accepting.
 - RustyWriter: with the changes tracked, a paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it
   would without tracking.
+- **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
+  curves, subtitles, error bars, gradients, stock charts and where each thing is.
+- The label of a horizontal line that is anchored above it was two millimetres too low.
+- **ODG and ODP: gradients look as in LibreOffice.** Square and rectangular ones keep their angle, their centre and their
+  border, long ones end in a line and not in a point, none turns or is mirrored with its shape, and the intensity of
+  each colour counts. Saved, they keep their type: rectangular and elliptical ones were changed for others.
+- **RustyCalc: ODS files keep the pages of LibreOffice**: the name of each page style, its background, border and shadow, how pages are
+  numbered, scaled to a number of pages or mirrored, and the size and look of headers and footers, which came closer to the text.
+- **RustyCalc: number formats of an ODS keep their language and what Excel has no code for**: quarters and weeks, other calendars and digits,
+  numbers in letters. A number with the format of true or false became 0.
+- **RustyCalc: more of what an ODS says is there when it is saved**: lists of validation that do not show their arrow (it came back), rules of
+  conditional formatting for errors, for years and with smileys, comments that are always seen, what each name is offered for, rows hidden by
+  the filter of a table (they stayed hidden without it), and the settings of the calculation, such as the precision as shown.
+- RustyCalc: an ODS with the grid lines or the zeros hidden for the whole workbook is seen so.
+- **RustyCalc: the names of days and months in the language that their format asks for** (`[$-407]mmmm`) also in French, German, Italian,
+  Portuguese, Dutch, Polish, Catalan, Galician and Basque, and not only in Spanish and English.
 - **RustyCalc: ODS files keep the looks of cells that Excel does not have**, while nobody changes them: borders of any width, double lines
   and diagonals; shadows, padding, turned and stacked texts; hidden formulas and cells that are not printed; outlined, embossed and spaced letters,
   overlines and shadows, also in a piece of the text. Named styles are still based on the ones they were, and a rule of conditional formatting
@@ -94,6 +110,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
 ### Faster
+- **Big files are saved, and copied for recovery, while you go on working.** The window no longer stops until the file is in the disk, which
+  took from a tenth of a second to a whole one in documents of 1,000 pages, workbooks of 100,000 rows and presentations of 500 slides.
+  What is typed meanwhile is still there, and unsaved, and closing waits for the file.
+- **RustyWriter: typing in a header, a footer or a text box of a document of 1,000 pages** answers as fast as in the text. Each letter took up
+  to ten times longer.
 - **RustyCalc: copying hundreds of thousands of rows takes a fifth of the memory**, opening a big ODS takes about a tenth less, and F9 in a big
   workbook no longer goes through its formulas letter by letter.
 - **RustyWriter: in a document of 1,000 pages, bold on everything, undoing it and searching** take less than half, and Page Down after a

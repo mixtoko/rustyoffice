@@ -181,7 +181,7 @@ const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("fields", "pptx odp odg", "text", "the number of the page is shown with its name before"),
     ("hidden", "pptx odp", "open", "with no slide to show there is no PDF"),
     ("notes", "docx odt rtf", "text pages", "notes numbered by page begin at 1, and those at the end have a page of their own"),
-    ("notes-links", "xlsx", "text look", "a note that is always seen is also printed"),
+    ("notes-links", "xlsx ods", "text look", "a note that is always seen is also printed"),
     ("number-formats", "xlsx ods", "text", "the day zero is 30/12/1899 there"),
     ("cells", "xlsx", "text", "a space before the percent sign"),
     ("outline", "xlsx ods", "text", "a text that does not fit is cut at another letter"),
