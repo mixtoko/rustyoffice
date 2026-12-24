@@ -615,10 +615,36 @@ impl WordView {
         while begin > 0 && g.texts[begin - 1].source.p == p {
             begin -= 1;
         }
+        // What is struck out is not there any more: the paragraph begins, and its words are, without it.
+        let mut struck: Vec<(u32, u32)> = vec![];
+        if let Some(q) = self.editing.as_ref().filter(|e| e.ed.doc.has_changes).and_then(|e| e.ed.paragraph(p)) {
+            let mut i = 0;
+            for r in &q.chunks {
+                let end = i + r.content.len() as u32;
+                if r.prop.change.as_ref().is_some_and(|c| c.kind == document::RevisionKind::Deleted) {
+                    struck.push((i, end));
+                }
+                i = end;
+            }
+        }
+        let is_struck = |x: &layout::PageText| {
+            let i = struck.partition_point(|z| z.1 <= x.source.begin);
+            struck.get(i).is_some_and(|z| z.0 <= x.source.begin)
+        };
         let mut s = String::new();
         let mut chunks: Vec<(usize, usize)> = vec![];
+        let mut first = g.texts[begin].source.begin == 0;
         for q in begin..=b.txt {
             let x = &g.texts[q];
+            if is_struck(x) && q < b.txt {
+                continue;
+            }
+            // A field at the beginning: the text after it does not begin the paragraph.
+            first &= !chunks.is_empty() || !x.source.fixed;
+            if is_struck(x) {
+                chunks.push((s.len(), q));
+                continue;
+            }
             if x.source.fixed {
                 s.push('\u{1}');
                 continue;
@@ -632,7 +658,7 @@ impl WordView {
                 _ => {}
             }
         }
-        let start = chunks.first().is_some_and(|x| g.texts[x.1].source.begin == 0);
+        let start = first && !chunks.is_empty();
         let n = t.source.lang;
         let lang = self.misspellings.lang.clone().or_else(|| (n != lang::NO_PROOFING).then(|| lang::name(n)).flatten().map(|x| x.to_string())).unwrap_or_else(|| default_lang().to_string());
         // After «Sehr geehrte Frau Müller,» the letter goes on in lower case in these languages.
@@ -646,11 +672,12 @@ impl WordView {
         if a.text.get(c.from..c.until).is_none_or(|x| x.contains('\u{1}')) {
             return Ok(false);
         }
-        let pos = |x: usize| {
-            let i = a.chunks.partition_point(|t| t.0 <= x).saturating_sub(1);
+        // The end, where the last letter is: what follows may be after something struck out.
+        let pos = |x: usize, end: bool| {
+            let i = a.chunks.partition_point(|t| if end { t.0 < x } else { t.0 <= x }).saturating_sub(1);
             a.chunks.get(i).map(|t| Pos { page_idx: a.page_idx, txt: t.1, byte: x - t.0 })
         };
-        let (Some(sa), Some(sb)) = (pos(c.from).and_then(|x| self.position(x)), pos(c.until).and_then(|x| self.position(x))) else { return Ok(false) };
+        let (Some(sa), Some(sb)) = (pos(c.from, false).and_then(|x| self.position(x)), pos(c.until, c.until > c.from).and_then(|x| self.position(x))) else { return Ok(false) };
         if sa.p != sb.p {
             return Ok(false);
         }
