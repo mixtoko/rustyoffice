@@ -134,6 +134,8 @@ struct OdtWriter<'a> {
     lists: Vec<String>,
     outline: Option<usize>,
     inst_ids: HashMap<u32, String>,
+    /// Those whose list is still to be written.
+    named_lists: std::collections::HashSet<u32>,
     next_list: u32,
     n_footnotes: u32,
     n_endnotes: u32,
@@ -253,6 +255,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         lists: vec![],
         outline: None,
         inst_ids: HashMap::new(),
+        named_lists: Default::default(),
         next_list: 1,
         n_footnotes: 0,
         n_endnotes: 0,
@@ -993,8 +996,12 @@ impl OdtWriter<'_> {
             }
             while items.len() < level + 1 {
                 if items.is_empty() {
-                    let id = format!("lista{}", self.next_list);
-                    self.next_list += 1;
+                    let id = if self.named_lists.remove(&l.instance) {
+                        self.inst_ids.remove(&l.instance).unwrap_or_default()
+                    } else {
+                        self.next_list += 1;
+                        format!("lista{}", self.next_list - 1)
+                    };
                     let continues = self.inst_ids.get(&l.instance).map(|x| format!(" text:continue-list=\"{x}\"")).unwrap_or_default();
                     self.inst_ids.entry(l.instance).or_insert(id.clone());
                     let _ = write!(o, "<text:list xml:id=\"{id}\" text:style-name=\"{}\"{continues}>", xml_escape(&self.lists[l.list]));
@@ -1039,8 +1046,24 @@ impl OdtWriter<'_> {
         let n = chunks.len();
         self.around = (std::mem::take(&mut self.floating), String::new());
         if let Some(b) = &p.before {
-            let name = self.look_name(&b.style, &b.pp, p.list.as_ref(), true);
-            let n = self.format_change(&format!(" ro:paragraph-style=\"{}\"", xml_escape(&name)), &b.author, &b.date);
+            let name = self.look_name(&b.style, &b.pp, b.list.as_ref(), true);
+            let mut was = format!(" ro:paragraph-style=\"{}\"", xml_escape(&name));
+            let same = |a: &ListRef, b: &ListRef| (a.list, a.instance, a.level, a.unnumbered) == (b.list, b.instance, b.level, b.unnumbered);
+            match (&b.list, &p.list) {
+                (Some(a), Some(b)) if same(a, b) => {}
+                (None, None) => {}
+                (Some(l), _) if !l.unnumbered && l.list < self.lists.len() => {
+                    // The list may begin after it: it will have this name then.
+                    let id = self.inst_ids.entry(l.instance).or_insert_with(|| {
+                        self.next_list += 1;
+                        self.named_lists.insert(l.instance);
+                        format!("lista{}", self.next_list - 1)
+                    });
+                    let _ = write!(was, " ro:list-style=\"{}\" ro:list=\"{id}\" ro:list-level=\"{}\"", xml_escape(&self.lists[l.list]), l.level + 1);
+                }
+                _ => was.push_str(" ro:list=\"\""),
+            }
+            let n = self.format_change(&was, &b.author, &b.date);
             let _ = write!(self.around.0, "<text:change-start text:change-id=\"ct{n}\"/>");
             self.around.1 = format!("<text:change-end text:change-id=\"ct{n}\"/>");
         }
