@@ -554,6 +554,17 @@ pub(super) fn edits() -> Vec<Edit> {
     add("text to table", Selection, |e, s| e.text_to_table(s, "\t", false));
     add("sort the table", Caret, |e, s| e.sort_table(s.1, &SortBy { keys: vec![(Some(0), true)], ..Default::default() }));
     add("shade the cell", Any, |e, s| e.cell_props(s, &CellProps { shading: Some(Some(0xFF)), ..Default::default() }));
+    add("borders of the cell", Any, |e, s| e.cell_borders(s, Sides { top: true, bottom: true, left: true, right: true, rows: true, columns: true }, Some(CellLine { kind: LineKind::Double, width: 1., color: 0xFF })));
+    add("margins of the cell", Any, |e, s| e.set_cell_margins(s, [1., 2., 3., 4.], false));
+    add("margins of the table", Any, |e, s| e.set_cell_margins(s, [1., 2., 3., 4.], true));
+    add("turn the cell", Any, |e, s| e.turn_cell_text(s, 1));
+    add("height of the row", Any, |e, s| e.set_rows_height(s, false, Some((40., true))));
+    add("width of the column", Caret, |e, s| e.set_columns_width(s, &[], 33.));
+    add("look of the table", Any, |e, s| e.set_table_look(s, &TableLook { style: String::new(), parts: [true; 6] }, true));
+    add("table in the middle", Any, |e, s| {
+        let p = e.table_props(s.1.p).ok_or("none")?;
+        e.set_table_props(s, &TableProps { align: Align::Center, width: Some(77.), header: 1, rows_split: !p.rows_split, ..p })
+    });
     add("equation", Caret, |e, s| e.insert_equation(s, &Default::default()));
     // What Word does not record either.
     let mut add = |name, on, make: Do| v.push(Edit { name, on, make, recorded: false });
@@ -1134,6 +1145,118 @@ fn cells_pasted_at_the_end_of_a_paragraph_leave_its_end_alone() {
     let v = marked_paragraphs(&e);
     assert_eq!((&v[0][..], &v[v.len() - 2][..], &v[v.len() - 1][..]), ("a", " ins", "b"));
 }
+/// A document with its cells: the widths of the columns, and of each cell what it covers and says.
+fn grid_of(e: &Editor) -> Vec<String> {
+    let mut v = vec![];
+    e.tree.root.walk(&mut |x| {
+        let val = |n: &str, a: &str| x.child("tcPr").and_then(|q| q.child(n)).and_then(|s| s.attr(a)).unwrap_or_default();
+        match x.local() {
+            "gridCol" => v.push(x.attr("w").unwrap_or_default()),
+            "tr" => v.push("row".into()),
+            "tc" => {
+                let mut t = String::new();
+                x.walk(&mut |y| if matches!(y.local(), "t" | "delText") { t += &y.text() });
+                v.push(format!("{t} {} {}", val("gridSpan", "val"), val("tcW", "w")).trim_end().replace("  ", " "));
+            }
+            "tblGridChange" | "tcPrChange" | "cellIns" | "cellDel" => v.push(x.local().into()),
+            _ => {}
+        }
+    });
+    v
+}
+/// What the edits of the columns leave accepting and rejecting, all together and from the list.
+#[test]
+fn columns_are_recorded_with_their_widths() {
+    let doc = || open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+    for name in ["column after", "no column"] {
+        let make = edits().into_iter().find(|x| x.name == name).unwrap().make;
+        for k in [1, 2, 3, 4, 6] {
+            let edited = |tracks: bool| {
+                let mut e = doc();
+                e.doc.track_changes = tracks;
+                let s = at(&e, k, 0);
+                make(&mut e, (s, s)).map(|_| e)
+            };
+            let (plain, was) = (grid_of(&edited(false).unwrap()), grid_of(&doc()));
+            for (accept, right) in [(true, &plain), (false, &was)] {
+                let mut e = edited(true).unwrap();
+                let s = (e.start(), e.start());
+                let v = e.list_changes();
+                assert_eq!(v.iter().map(|c| c.of).collect::<Vec<_>>(), [ChangeOf::Column], "{name} {k}: {v:?}");
+                e.resolve_changes(s, &v, accept).unwrap();
+                assert_eq!(&grid_of(&e), right, "{name} {k} {accept}, from the list");
+                assert!(!e.doc.has_changes);
+                e.undo(false).unwrap();
+                assert_eq!(e.list_changes().len(), v.len());
+                e.resolve_all_changes(s, accept).unwrap();
+                assert_eq!(&grid_of(&e), right, "{name} {k} {accept}");
+            }
+        }
+    }
+}
+/// With the cursor in one of its cells, each column is decided apart.
+#[test]
+fn a_column_of_somebody_else_is_decided_alone() {
+    let mark = |kind: &str, who: &str| format!("<w:{kind} w:id=\"5\" w:author=\"{who}\"/>");
+    let row = |a: &str| [cell("", &p(&r(a))), cell(&mark("cellIns", "Ana"), &p(&by("ins", "Ana", &r("x")))), cell(&mark("cellDel", "Luis"), &p(&by("del", "Luis", &r("y"))))].concat();
+    let body = format!("{}{}", table(3, &[row("a"), row("b")]), p(&r("c")));
+    for (k, accept, right) in [
+        (1, true, "2000 2000 2000 row a|x|y cellDel| row b|x|y cellDel|"),
+        (4, false, "2000 2000 row a|y cellDel| row b|y cellDel|"),
+        (2, true, "2000 2000 row a|x cellIns| row b|x cellIns|"),
+        (5, false, "2000 2000 2000 row a|x cellIns|y row b|x cellIns|y"),
+    ] {
+        let mut e = open(&bytes_of(&body));
+        assert_eq!(e.list_changes().iter().map(|c| (c.of, c.author.clone(), c.text.clone())).collect::<Vec<_>>(), [(ChangeOf::Column, "Ana".into(), "x x".into()), (ChangeOf::Column, "Luis".into(), "y y".to_string())]);
+        let s = at(&e, k, 0);
+        e.decide((s, s), accept).unwrap();
+        let seen = grid_of(&e).join(" ").replace(" 2000 cell", " cell");
+        let flat = |t: &str| t.replace('|', " ").split_whitespace().filter(|w| *w != "2000").collect::<Vec<_>>().join(" ");
+        assert_eq!(flat(&seen), flat(right), "{k} {accept}");
+        assert_eq!(e.tree.root.child("body").unwrap().child("tbl").unwrap().child("tblGrid").unwrap().elems().count(), right.matches("2000").count());
+        assert_eq!(e.list_changes().len(), 1);
+    }
+}
+/// The only change there is can be a format: it is listed, and found going to the next one.
+#[test]
+fn a_change_of_only_the_format_of_a_paragraph_is_found() {
+    let change = "<w:jc w:val=\"center\"/><w:pPrChange w:id=\"1\" w:author=\"Ana\"><w:pPr/></w:pPrChange>";
+    let e = open(&bytes_of(&[p(&r("a")), pp(change, &r("b"))].concat()));
+    assert_eq!(e.list_changes().len(), 1);
+    assert_eq!(e.next_change(e.start(), 1).map(|s| s.0.p), Some(e.ids[1]));
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+    e.doc.track_changes = true;
+    let s = at(&e, 1, 0);
+    (edits().into_iter().find(|x| x.name == "centre").unwrap().make)(&mut e, (s, s)).unwrap();
+    assert_eq!(e.list_changes().len(), 1);
+}
+#[test]
+fn the_looks_of_a_cell_are_recorded() {
+    for (accept, right) in [(true, 1), (false, 0)] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+        e.doc.track_changes = true;
+        let s = at(&e, 3, 0);
+        let look = |c: u32| CellProps { shading: Some(Some(c)), ..Default::default() };
+        e.cell_props((s, s), &look(0xFF)).unwrap();
+        // Another one on top is still the same change.
+        e.cell_props((s, s), &look(0xFF00)).unwrap();
+        e.turn_cell_text((s, s), 1).unwrap();
+        // What says how it was goes last.
+        let mut last = vec![];
+        e.tree.root.walk(&mut |x| if x.child("tcPrChange").is_some() { last.push(x.elems().last().unwrap().local().to_string()) });
+        assert_eq!(last, ["tcPrChange"]);
+        let v = e.list_changes();
+        assert_eq!(v.iter().map(|c| (c.kind, c.of)).collect::<Vec<_>>(), [(ChangeKind::Format, ChangeOf::Table)]);
+        e.resolve_changes((s, s), &v, accept).unwrap();
+        let mut n = (0, 0);
+        e.tree.root.walk(&mut |x| {
+            n.0 += (x.is("shd") && x.attr("fill").as_deref() == Some("00FF00")) as usize;
+            n.1 += (x.local().ends_with("PrChange") || x.is("textDirection") && !accept) as usize;
+        });
+        assert_eq!(n, (right, 0));
+        assert!(!e.doc.has_changes);
+    }
+}
 /// Without going through all the others for each one.
 #[test]
 fn many_comments_are_accepted_and_rejected() {
@@ -1159,6 +1282,28 @@ fn many_comments_are_accepted_and_rejected() {
             assert_eq!(left, if (w == "ins") == accept { n } else { 0 });
             assert!(t.as_secs() < 5, "{w} {accept}: {t:?}");
         }
+    }
+}
+/// What stays of each paragraph goes to the one they are joined into, once.
+#[test]
+fn many_paragraphs_are_joined() {
+    let n = 20_000;
+    let who = "w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"";
+    for (w, text) in [("del", "delText"), ("ins", "t"), ("del", ""), ("ins", "")] {
+        let one = |i: usize| {
+            let t = if text.is_empty() { r("a") } else { format!("<w:{w} w:id=\"{i}\" {who}><w:r><w:{text}>a</w:{text}></w:r></w:{w}>") };
+            format!("<w:p><w:pPr><w:rPr><w:{w} w:id=\"{i}\" {who}/></w:rPr></w:pPr><w:bookmarkStart w:id=\"{i}\" w:name=\"b{i}\"/>{t}<w:bookmarkEnd w:id=\"{i}\"/></w:p>")
+        };
+        let mut e = open(&bytes_of(&(0..n).map(one).chain([p(&r("z"))]).collect::<String>()));
+        let s = (e.start(), e.start());
+        let t = testdir::CpuTimer::start();
+        e.resolve_all_changes(s, w == "del").unwrap();
+        let t = t.elapsed();
+        let mut names = vec![];
+        e.tree.root.walk(&mut |x| if x.is("bookmarkStart") { names.extend(x.attr("name")) });
+        assert_eq!(names, (0..n).map(|i| format!("b{i}")).collect::<Vec<_>>());
+        assert_eq!(e.ids.len(), 1);
+        assert!(t.as_secs() < 5, "{w} {text}: {t:?}");
     }
 }
 /// Moves or sorts some paragraphs of a document of a thousand pages, to count what it takes.

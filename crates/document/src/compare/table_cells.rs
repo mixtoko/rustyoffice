@@ -199,19 +199,39 @@ fn settle(pr: &mut Elem, names: &[&str], accept: bool) {
         c.children = vec![Child::E(old)];
     }
 }
-/// The cells of each column that has been inserted or deleted in one go, by the first one of them.
+/// The cells of each column that has been inserted or deleted in one go, by the first one of them:
+/// with a cell across several, those it covers are one.
 pub(crate) fn columns(t: &Elem) -> Vec<Vec<u32>> {
-    let mut v: Vec<Vec<u32>> = vec![];
-    let mut known: HashMap<(usize, bool, Option<String>), usize> = HashMap::new();
+    type Of = (bool, Option<String>);
+    let mut spans: HashMap<Of, Vec<(usize, usize)>> = HashMap::new();
+    let mut marked: Vec<(u32, usize, Of)> = vec![];
     for r in rows(t) {
         for (c, p) in cells(r).zip(places(r)) {
             let Some(m) = mark(c) else { continue };
-            let k = *known.entry((p.0, deletes(m), m.attr("author"))).or_insert(v.len());
-            if k == v.len() {
-                v.push(vec![]);
-            }
-            v[k].push(c.id);
+            let of = (deletes(m), m.attr("author"));
+            spans.entry(of.clone()).or_default().push(p);
+            marked.push((c.id, p.0, of));
         }
+    }
+    for s in spans.values_mut() {
+        s.sort_unstable();
+        s.dedup_by(|b, a| {
+            let same = b.0 < a.1;
+            if same {
+                a.1 = a.1.max(b.1);
+            }
+            same
+        });
+    }
+    let mut v: Vec<Vec<u32>> = vec![];
+    let mut known: HashMap<(usize, Of), usize> = HashMap::new();
+    for (id, at, of) in marked {
+        let begins = spans[&of].partition_point(|s| s.0 <= at);
+        let k = *known.entry((begins, of)).or_insert(v.len());
+        if k == v.len() {
+            v.push(vec![]);
+        }
+        v[k].push(id);
     }
     v
 }

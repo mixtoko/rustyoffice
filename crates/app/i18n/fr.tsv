@@ -3672,6 +3672,8 @@ Tipo: {} ▾	Type : {} ▾
 Todos los autores	Tous les auteurs
 Todos los tipos	Tous les types
 {} (fila): {}	{} (ligne) : {}
+{} (columna): {}	{} (colonne) : {}
+{} (tabla)	{} (tableau)
 {} de {} cambios	{} modifications sur {}
 # Accessibility check
 1 aviso	1 avertissement
@@ -4692,7 +4694,7 @@ No se ha guardado «{}»	« {} » n'a pas été enregistré
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Si les deux l'enregistrent, le travail fait dans l'un des deux est perdu.
 Guardar lo vuelve a crear donde estaba.	L'enregistrement le recrée là où il était.
 Palabras parecidas (Alt+P)	Mots semblables (Alt+P)
-El orden nuevo no queda en el registro de cambios.	Le nouvel ordre n'est pas enregistré comme modification.
+Este cambio no queda registrado: no se podrá rechazar	Cette modification n'est pas enregistrée : elle ne pourra pas être refusée
 Encabezado y pie	En-tête et pied de page
 Encuadernación	Reliure
 Márgenes	Marges

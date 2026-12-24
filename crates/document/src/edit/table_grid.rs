@@ -330,6 +330,7 @@ impl Editor {
             let t = e.in_table_of(sel.1.p)?;
             e.step(sel, false, |e| {
                 let InTable { parent, i, mut table, .. } = t;
+                let was = table.clone();
                 let mut pr = table.child("tblPr").cloned().unwrap_or_else(|| e.e("tblPr", &[]));
                 // Nor may a width in percentages stretch them.
                 let total = (w.iter().sum::<f32>() * 20.).round() as i64;
@@ -337,6 +338,7 @@ impl Editor {
                 e.set_in(&mut pr, "tblLayout", &[("type", "fixed")], TBLPR_ORDER);
                 table.remove("tblPr");
                 table.children.insert(0, Child::E(pr));
+                e.note_table(&was, &mut table);
                 e.subst(parent, i, 1, vec![Child::E(table)]);
                 Ok(sel)
             })
@@ -351,6 +353,7 @@ impl Editor {
         let c = self.chosen(sel)?;
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
+            let was = table.clone();
             let ks: Vec<usize> = if all { rows(&table).map(|x| x.0).collect() } else { c.rows };
             for k in ks {
                 let Child::E(f) = &mut table.children[k] else { continue };
@@ -362,6 +365,7 @@ impl Editor {
                     }
                 }
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })
@@ -388,6 +392,7 @@ impl Editor {
         });
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
+            let was = table.clone();
             let (first, last) = (c.rows.first().copied().unwrap_or(0), c.rows.last().copied().unwrap_or(0));
             let all: Vec<usize> = rows(&table).map(|x| x.0).collect();
             let above = all.iter().rev().find(|k| **k < first).copied();
@@ -437,6 +442,7 @@ impl Editor {
                     insert(pr, b, TCPR_ORDER);
                 }
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })

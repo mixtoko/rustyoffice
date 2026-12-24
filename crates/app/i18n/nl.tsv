@@ -3607,6 +3607,8 @@ Tipo: {} ▾	Type: {} ▾
 Todos los autores	Alle auteurs
 Todos los tipos	Alle typen
 {} (fila): {}	{} (rij): {}
+{} (columna): {}	{} (kolom): {}
+{} (tabla)	{} (tabel)
 {} de {} cambios	{} van {} wijzigingen
 1 aviso	1 waarschuwing
 Accesibilidad	Toegankelijkheid
@@ -4628,7 +4630,7 @@ No se ha guardado «{}»	‘{}’ is niet opgeslagen
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Als beide het opslaan, gaat het werk uit een van de twee verloren.
 Guardar lo vuelve a crear donde estaba.	Bij opslaan wordt het opnieuw gemaakt waar het stond.
 Palabras parecidas (Alt+P)	Vergelijkbare woorden (Alt+P)
-El orden nuevo no queda en el registro de cambios.	De nieuwe volgorde wordt niet als wijziging bijgehouden.
+Este cambio no queda registrado: no se podrá rechazar	Deze wijziging wordt niet bijgehouden: ze kan niet worden geweigerd
 Encabezado y pie	Koptekst en voettekst
 Encuadernación	Inbinden
 Márgenes	Marges

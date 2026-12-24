@@ -3672,6 +3672,8 @@ Tipo: {} ▾	Tipo: {} ▾
 Todos los autores	Todos os autores
 Todos los tipos	Todos os tipos
 {} (fila): {}	{} (linha): {}
+{} (columna): {}	{} (coluna): {}
+{} (tabla)	{} (tabela)
 {} de {} cambios	{} de {} alterações
 # Accessibility check
 1 aviso	1 aviso
@@ -4692,7 +4694,7 @@ No se ha guardado «{}»	«{}» não foi guardado
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se ambos o guardarem, perde-se o trabalho feito num deles.
 Guardar lo vuelve a crear donde estaba.	Ao guardar, é criado de novo onde estava.
 Palabras parecidas (Alt+P)	Palavras semelhantes (Alt+P)
-El orden nuevo no queda en el registro de cambios.	A nova ordem não fica no registo de alterações.
+Este cambio no queda registrado: no se podrá rechazar	Esta alteração não fica registada: não poderá ser rejeitada
 Encabezado y pie	Cabeçalho e rodapé
 Encuadernación	Encadernação
 Márgenes	Margens

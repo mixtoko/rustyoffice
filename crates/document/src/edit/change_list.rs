@@ -9,6 +9,16 @@ use crate::compare::resolve;
 pub const MAX_LISTED: usize = 20_000;
 const MAX_TEXT: usize = 160;
 
+/// What a change is of.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ChangeOf {
+    Text,
+    Row,
+    Column,
+    /// The looks and the widths of a table and of what is in it.
+    Table,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChangeKind {
     Inserted,
@@ -26,8 +36,7 @@ pub struct ListedChange {
     pub date: String,
     /// A piece of the changed text, in one line. Empty if only a paragraph mark or a drawing changed.
     pub text: String,
-    /// A whole table row.
-    pub row: bool,
+    pub of: ChangeOf,
     blank: Blank,
 }
 impl ListedChange {
@@ -197,7 +206,12 @@ impl Editor {
                 "moveFrom" | "moveTo" => ChangeKind::Moved,
                 _ => ChangeKind::Format,
             };
-            let row = matches!(blank, Blank::Row(_));
+            let of = match blank {
+                Blank::Row(_) => ChangeOf::Row,
+                Blank::Column(_) => ChangeOf::Column,
+                Blank::Table(_) => ChangeOf::Table,
+                _ => ChangeOf::Text,
+            };
             let text = match blank {
                 Blank::Table(_) => String::new(),
                 Blank::Row(_) | Blank::Column(_) => {
@@ -217,7 +231,7 @@ impl Editor {
                     t => short(t),
                 },
             };
-            v.push(ListedChange { sel, kind, author: mark.attr("author").unwrap_or_default(), date: mark.attr("date").unwrap_or_default(), text, row, blank });
+            v.push(ListedChange { sel, kind, author: mark.attr("author").unwrap_or_default(), date: mark.attr("date").unwrap_or_default(), text, of, blank });
         }
     }
     /// Accepts or rejects some of the listed changes in one step. Those that are no longer there are skipped.
@@ -302,7 +316,7 @@ mod tests {
         assert_eq!(seen(&v), [(Inserted, "Ana", "dos"), (Deleted, "Luis", "tres"), (Format, "Ana", "negrita"), (Deleted, "Ana", "b c"), (Inserted, "Luis", "entero")]);
         assert_eq!(v[0].date, "2026-01-02T03:04:00Z");
         assert_eq!((v[0].sel.0.i, v[0].sel.1.i), (4, 8));
-        assert!(v[3].row);
+        assert_eq!(v[3].of, ChangeOf::Row);
         // Block by block it is the same list.
         let blocks: Vec<ListedChange> = (0..e.doc.sections[0].blocks.len()).flat_map(|b| e.block_changes(0, b).unwrap().1).collect();
         assert_eq!(blocks, v);

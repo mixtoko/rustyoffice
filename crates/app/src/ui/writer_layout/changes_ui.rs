@@ -4,7 +4,7 @@
 use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::writer::short_date;
-use document::edit::{ChangeKind, ListedChange, MAX_LISTED};
+use document::edit::{ChangeKind, ChangeOf, ListedChange, MAX_LISTED};
 use std::collections::HashSet;
 
 /// Height of a change: who and when, and the text below.
@@ -194,8 +194,10 @@ impl App {
             };
             self.raw_clipped(o, &s, x + 26., y + 12., c[2] - 42. - buttons, 12., t.muted);
             let what = crate::lang::tr(kind_name(ch.kind));
-            let text = match (&ch.text[..], ch.row) {
-                (s, true) => trf!("{} (fila): {}", what, s),
+            let text = match (&ch.text[..], ch.of) {
+                (s, ChangeOf::Row) => trf!("{} (fila): {}", what, s),
+                (s, ChangeOf::Column) => trf!("{} (columna): {}", what, s),
+                (_, ChangeOf::Table) => trf!("{} (tabla)", what),
                 ("", _) => format!("{what}: ¶"),
                 (s, _) => format!("{what}: {s}"),
             };

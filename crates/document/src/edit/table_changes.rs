@@ -65,7 +65,7 @@ impl Editor {
         if let Blank::Table(_) = b {
             table_cells::resolve_properties(&mut t, accept);
         } else {
-            let ids: HashSet<u32> = table_cells::columns(&t).into_iter().find(|v| v.contains(&id)).ok_or("no se encuentra la columna")?.into_iter().collect();
+            let ids: HashSet<u32> = table_cells::columns(&t).into_iter().find(|v| v.contains(&id)).ok_or("no se encuentra la tabla")?.into_iter().collect();
             table_cells::resolve_cells(&mut t, accept, Some(&ids));
             for r in t.elems_mut().filter(|x| x.is("tr")) {
                 r.elems_mut().filter(|x| ids.contains(&x.id)).for_each(|x| resolve::resolve(x, accept));
@@ -117,7 +117,8 @@ impl Editor {
     }
     /// Says how the properties of a table, its rows and its cells were, if they are others now.
     pub(super) fn note_table(&mut self, was: &Elem, now: &mut Elem) {
-        if !self.doc.track_changes {
+        // Of a new one there is nothing to say.
+        if !self.doc.track_changes || rows(now).all(|r| self.is_own_row(r)) {
             return;
         }
         self.note_part(was, now, "tblPr");
@@ -136,14 +137,30 @@ impl Editor {
         for r in now.elems_mut().filter(|x| x.is("tr")) {
             let Some(old) = before.get(&r.id).filter(|_| !self.is_own_row(r)) else { continue };
             self.note_part(old, r, "trPr");
+            self.note_part(old, r, "tblPrEx");
             for c in r.elems_mut().filter(|x| x.is("tc")) {
                 if let Some(old) = before.get(&c.id).filter(|_| !self.is_own_cell(c)) {
                     self.note_part(old, c, "tcPr");
+                    // Those in it get narrower or wider with it.
+                    for x in c.elems_mut().filter(|x| x.is("tbl")) {
+                        if let Some(old) = old.elems().find(|y| y.id == x.id) {
+                            self.note_table(old, x);
+                        }
+                    }
                 }
             }
         }
     }
     fn note_part(&mut self, was: &Elem, now: &mut Elem, name: &str) {
+        // Most of a table is as it was.
+        let says = |e: &Elem| {
+            let mut s = String::new();
+            e.child(name).into_iter().for_each(|x| x.write(&mut s));
+            s
+        };
+        if says(was) == says(now) {
+            return;
+        }
         let empty = self.e(name, &[]);
         if let Some(q) = now.child_mut(name) {
             self.note_format(q, was.child(name).cloned().unwrap_or(empty));

@@ -391,10 +391,13 @@ impl Editor {
         let tw: Vec<i64> = widths.iter().map(|w| (w * 20.).round() as i64).collect();
         self.step((cur, cur), false, |e| {
             let InTable { parent, i, mut table, .. } = t;
+            let was = table.clone();
             let mut g = e.e("tblGrid", &[]);
             for w in &tw {
                 g.children.push(Child::E(e.e("gridCol", &[("w", &w.to_string())])));
             }
+            // How they were before a tracked change is still that.
+            g.children.extend(table.child("tblGrid").and_then(|g| g.child("tblGridChange")).cloned().map(Child::E));
             match table.children.iter().position(|h| matches!(h, Child::E(x) if x.is("tblGrid"))) {
                 Some(k) => table.children[k] = Child::E(g),
                 None => {
@@ -420,6 +423,7 @@ impl Editor {
                     e.set_in(pr, "tcW", &[("w", &w.to_string()), ("type", "dxa")], TCPR_ORDER);
                 }
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok((cur, cur))
         })

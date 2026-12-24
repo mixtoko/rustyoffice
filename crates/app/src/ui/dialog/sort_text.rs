@@ -21,8 +21,6 @@ struct Sort {
     numeric: bool,
     case: bool,
     between: usize,
-    /// Changes are being recorded, and this one is not.
-    recording: bool,
 }
 impl App {
     /// For the rows of the table with the cursor, or for the chosen paragraphs.
@@ -43,8 +41,7 @@ impl App {
         // What most of them have.
         let half = texts.len().div_ceil(2).max(1);
         let between = if table { 0 } else { [0, 1, 4].into_iter().find(|b| texts.iter().filter(|t| t.contains(BETWEENS[*b].1)).count() >= half).unwrap_or(0) };
-        let recording = matches!(self.view(), Some(View::Word(v)) if v.editor().is_some_and(|e| e.doc.track_changes));
-        self.open_dialog(Box::new(Sort { table, texts, keys, header: table, numeric: table, case: false, between, recording }), vec![], HEADER);
+        self.open_dialog(Box::new(Sort { table, texts, keys, header: table, numeric: table, case: false, between }), vec![], HEADER);
     }
 }
 impl Sort {
@@ -87,9 +84,6 @@ impl Content for Sort {
         v.extend(key_rows(&self.names(), &self.keys));
         v.push(check(NUMERIC, "Por los números del principio", self.numeric));
         v.push(check(CASE, "Distinguir mayúsculas y minúsculas", self.case));
-        if self.recording {
-            v.push(vec![Control::Muted("El orden nuevo no queda en el registro de cambios.".into())]);
-        }
         v
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {

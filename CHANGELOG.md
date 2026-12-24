@@ -30,6 +30,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: more of what is done with the changes tracked is recorded**, and can be rejected: tables and rows inserted, cells pasted over
   others, paragraphs moved or sorted, rows sorted, text made into a table and a table into text, links put, changed or removed, captions, character
   styles and the space between paragraphs.
+- **RustyWriter: with the changes tracked, columns inserted or deleted are recorded, and so are the looks of tables and cells**: shading,
+  borders, margins, turned text, widths, heights and styles. They left no trace. Each can be accepted or rejected, also those in files of Word.
+- RustyWriter: with the changes tracked, merging or splitting cells and tables, which is not recorded, says so the first time.
+- RustyWriter: a tracked change of only the format of a paragraph, with no other change in the document, was not in the list of changes nor found
+  going to the next one.
+- RustyWriter: accepting or rejecting the changes of a document with thousands of paragraphs deleted, or inserted, in a row takes a moment instead
+  of many seconds.
 - RustyWriter: a row inserted beside one that somebody else had inserted or deleted is no longer theirs too, and accepting that a row goes does not
   break the cells merged down from it.
 - RustyWriter: rejecting or accepting a caption numbers the others again.

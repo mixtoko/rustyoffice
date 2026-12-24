@@ -44,7 +44,7 @@ mod clipboard;
 mod excerpt;
 pub use excerpt::Excerpt;
 pub use changes::now;
-pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
+pub use change_list::{ChangeKind, ChangeOf, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
 pub(crate) use doc_styles::shown_style;

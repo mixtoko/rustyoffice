@@ -41,6 +41,7 @@ impl Editor {
         let [top, right, bottom, left] = margin.map(|m| ((m * 20.).round() as i64).to_string());
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
+            let was = table.clone();
             let mut fresh = |n: &str| {
                 let mut x = e.e(n, &[]);
                 for (side, w) in SIDES.iter().zip([&top, &left, &bottom, &right]) {
@@ -76,6 +77,7 @@ impl Editor {
                     insert(pr, m, TCPR_ORDER);
                 });
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })
@@ -89,6 +91,7 @@ impl Editor {
         let heights: Vec<(usize, i64)> = c.rows.iter().filter_map(|k| if let Child::E(f) = &c.t.table.children[*k] { Some((*k, height_when_turned(&shown, f, (c.from, c.to)))) } else { None }).collect();
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
+            let was = table.clone();
             for (k, h) in heights {
                 let Child::E(f) = &mut table.children[k] else { continue };
                 let now = f.child("trPr").and_then(|p| p.child("trHeight")).map(|x| x.attr("val").and_then(|v| v.parse::<i64>().ok()));
@@ -108,6 +111,7 @@ impl Editor {
                 }
                 _ => e.set_in(pr, "textDirection", &[("val", if turn < 0 { "btLr" } else { "tbRl" })], TCPR_ORDER),
             });
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })

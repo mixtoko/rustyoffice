@@ -3672,6 +3672,8 @@ Tipo: {} ▾	Kind: {} ▾
 Todos los autores	All authors
 Todos los tipos	All kinds
 {} (fila): {}	{} (row): {}
+{} (columna): {}	{} (column): {}
+{} (tabla)	{} (table)
 {} de {} cambios	{} of {} changes
 # Accessibility check
 1 aviso	1 warning
@@ -4693,7 +4695,7 @@ No se ha guardado «{}»	“{}” was not saved
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	If both save it, the work done in one of them is lost.
 Guardar lo vuelve a crear donde estaba.	Saving creates it again where it was.
 Palabras parecidas (Alt+P)	Similar words (Alt+P)
-El orden nuevo no queda en el registro de cambios.	The new order is not recorded as a change.
+Este cambio no queda registrado: no se podrá rechazar	This change is not recorded: it cannot be rejected
 Encabezado y pie	Header and footer
 Encuadernación	Binding
 Márgenes	Margins
