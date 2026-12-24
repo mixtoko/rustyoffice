@@ -226,11 +226,16 @@ impl Day {
     fn quiet(&mut self) {
         let since = Instant::now();
         loop {
+            let mut told = false;
             while let Ok(e) = self.d.rx.recv_timeout(Duration::from_millis(20)) {
                 let o = self.d.app.handle_event(e);
                 self.d.answer(o);
+                told = true;
             }
-            self.paint();
+            // As in the program, which does not paint again while nobody tells it anything.
+            if told || self.d.app.partial() || !self.d.app.is_loading() {
+                self.paint();
+            }
             if !self.d.app.is_loading() && !self.d.app.partial() {
                 break;
             }

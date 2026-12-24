@@ -75,6 +75,27 @@ impl Editor {
         self.go_inside(part, path);
         Ok(())
     }
+    /// Enters the groups that hold a shape of slide `i`, and goes out of any other.
+    pub fn reach(&mut self, i: usize, id: u32) -> R<()> {
+        fn path(e: &Elem, id: u32) -> Option<Vec<u32>> {
+            e.elems().find_map(|f| match f.id == id {
+                true => Some(vec![]),
+                false if f.is("grpSp") => path(f, id).map(|mut p| {
+                    p.insert(0, f.id);
+                    p
+                }),
+                false => None,
+            })
+        }
+        let way = tree_of(&self.xml(i)?.0.root).and_then(|t| path(t, id)).unwrap_or_default();
+        if self.inside_of().map_or(way.is_empty(), |d| d == (i, &way[..])) {
+            return Ok(());
+        }
+        let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
+        self.close_group();
+        self.go_inside(part, way);
+        Ok(())
+    }
     /// Goes out of the group being edited, to the one that holds it or to the slide. Returns it.
     pub fn leave_group(&mut self) -> Option<u32> {
         let d = self.inside.as_ref()?;

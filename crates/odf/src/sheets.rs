@@ -72,7 +72,12 @@ pub fn from_xlsx(ooxml: &[u8]) -> ConvResult {
 }
 
 /// Zero-based column to letters: 0 gives `A`.
-pub(crate) fn col_letters(mut c: u32) -> String {
+pub(crate) fn col_letters(c: u32) -> String {
+    let mut o = String::new();
+    push_letters(&mut o, c);
+    o
+}
+fn push_letters(o: &mut String, mut c: u32) {
     let mut v = [0u8; 4];
     let mut n = 0;
     loop {
@@ -83,8 +88,7 @@ pub(crate) fn col_letters(mut c: u32) -> String {
         }
         c = c / 26 - 1;
     }
-    v[..n].reverse();
-    String::from_utf8_lossy(&v[..n]).into_owned()
+    o.extend(v[..n].iter().rev().map(|b| *b as char));
 }
 
 /// Letters to zero-based column; `None` if they are not letters or exceed 16,384.
@@ -104,7 +108,7 @@ pub(crate) fn col_number(s: &str) -> Option<u32> {
 
 /// Writes `A1`.
 pub(crate) fn cell(o: &mut String, f: u32, c: u32) {
-    o.push_str(&col_letters(c));
+    push_letters(o, c);
     push_num(o, f + 1);
 }
 

@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 pub mod accessibility;
 mod animations;
+pub mod empty;
 mod access;
 mod carry_fonts;
 mod stand_in;
@@ -220,6 +221,8 @@ pub struct Clip {
 
 pub struct Editor {
     q: Package,
+    /// Text of the notes that are as they were in the file, by their part: for looking in them.
+    note_texts: std::collections::HashMap<String, Arc<str>>,
     /// What the notes master says, and the one it was read from.
     notes_look: Option<(Option<Arc<Tree>>, NotesPage)>,
     reader: Reader,
@@ -271,6 +274,10 @@ pub struct Editor {
     design_parts: HashSet<String>,
     /// Something brought from another presentation leads to a slide that did not come.
     leads_nowhere: bool,
+    /// Some embedded font did not come with its slides, as its owner does not let it.
+    fonts_left: bool,
+    /// It is only for the clipboard: nothing is left out until it is pasted.
+    in_between: bool,
     next_master: u32,
     /// Version of each master, layout or theme last put in the package for drawing.
     sync_state: std::collections::HashMap<String, u64>,
@@ -437,6 +444,7 @@ impl Editor {
             reader,
             active_layer: None,
             own_sizes: false,
+            note_texts: Default::default(),
             inside: None,
             pres_part,
             pres,
@@ -465,6 +473,8 @@ impl Editor {
             parsed_masters: false,
             design_parts: Default::default(),
             leads_nowhere: false,
+            fonts_left: false,
+            in_between: false,
             next_master: 0,
             sync_state: Default::default(),
             previous: Default::default(),
@@ -1484,6 +1494,7 @@ impl Editor {
     }
     /// The whole presentation, checked before it is accepted.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
+        self.note_texts.clear();
         self.q.refresh();
         self.clean_up();
         // Edited masters, layouts and themes are already in the package, as they are drawn.

@@ -2024,7 +2024,7 @@ pub fn para_props_of(p: &E) -> PropP {
                 r.between = x.child("w:between").map(border_of);
                 r.box_shadow = x.elems().filter(|k| !k.is("w:between")).filter_map(|k| k.attr("w:shadow")).map(|v| matches!(v, "1" | "true" | "on")).reduce(|a, b| a || b);
             }
-            "w:outlineLvl" => r.outline = x.attr("w:val").and_then(|v| v.parse::<u8>().ok()).filter(|v| *v < 9).map(|v| v + 1),
+            "w:outlineLvl" => r.outline = x.attr("w:val").and_then(|v| v.parse::<u8>().ok()).map(|v| if v < 9 { v + 1 } else { 0 }),
             _ => super::typography::docx_paragraph(x, &mut r),
         }
     }

@@ -102,6 +102,12 @@ fn table_formulas_both_ways() {
     let mut f = f;
     let x = part(&f.bytes().unwrap(), "word/document.xml");
     assert!(x.contains("=SUM(B1:B2)"), "{x}");
+    // Thousands are not decimals, and Word's picture has the separators of its language.
+    e.write(at(cells[3]), "1.60", &[]).unwrap();
+    e.insert_table_formula(at(cells[5]), "SUM(ABOVE)", Some("#,##0 €")).unwrap();
+    assert_eq!(e.paragraph(cells[5]).unwrap().text(), "1.610 €");
+    let c = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+    assert!(c.contains("office:value=\"1610\"") && c.contains("number:grouping=\"true\"") && !c.contains("number:decimal-places=\"3\""), "{c}");
     // From LibreOffice: the formula is kept and can be updated.
     let body = r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell office:value-type="float" office:value="2"><text:p>2</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="3"><text:p>3</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:formula="ooow:&lt;A1&gt;*&lt;B1&gt;" office:value-type="float" office:value="6"><text:p>6</text:p></table:table-cell><table:table-cell table:formula="ooow:sum &lt;A1:B1&gt;" office:value-type="float" office:value="5"><text:p>5</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
     let b = odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#);
@@ -288,4 +294,27 @@ fn notes_and_comments_out_of_the_text() {
         }
         assert_eq!(editor(&b).doc.comments[0].text, "arriba");
     }
+}
+
+/// Word bases the style of the title of an index on Heading 1, without its level: it is no
+/// heading, and an update must not put it in the index.
+#[test]
+fn the_title_of_an_index_is_not_a_heading() {
+    let mut q = document::blank::template();
+    let styles = String::from_utf8(q.part("word/styles.xml").unwrap().to_vec()).unwrap();
+    q.set("word/styles.xml", styles.replacen("</w:styles>", r#"<w:style w:type="paragraph" w:styleId="Tit"><w:name w:val="Big"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="TtuloTDC"><w:name w:val="TOC Heading"/><w:basedOn w:val="Tit"/><w:pPr><w:outlineLvl w:val="9"/></w:pPr></w:style></w:styles>"#, 1).into_bytes());
+    q.set("word/document.xml", br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="TtuloTDC"/></w:pPr><w:r><w:t>Contenido</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Tit"/></w:pPr><w:r><w:t>Uno</w:t></w:r></w:p></w:body></w:document>"#.to_vec());
+    let docx = q.write().unwrap();
+    let levels = |b: &[u8]| {
+        let mut v = vec![];
+        document::paragraphs(&Editor::new(b.to_vec()).unwrap().doc.sections[0].blocks, &mut |p| v.push(p.prop.outline));
+        v
+    };
+    assert_eq!(levels(&docx), [None, Some(0)]);
+    let odt = from_docx(&docx).unwrap().bytes;
+    let (c, s) = (part(&odt, "content.xml"), part(&odt, "styles.xml"));
+    assert!(c.matches("<text:h").count() == 1 && s.contains("style:default-outline-level=\"\""), "{c}");
+    let back = to_docx(&odt).unwrap().bytes;
+    assert_eq!(levels(&back), [None, Some(0)]);
+    assert!(part(&back, "word/styles.xml").contains("<w:outlineLvl w:val=\"9\"/>"));
 }

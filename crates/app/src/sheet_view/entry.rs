@@ -27,6 +27,9 @@ impl SheetView {
     }
     /// A cell of the selection starts being typed: the rest of a selected range comes after it.
     pub fn begin_entry(&mut self, at: (u32, u32)) {
+        let (ranges, h) = (self.selections(), self.sheet());
+        let one = |r: &Range| (r.f0, r.c0) == (r.f1, r.c1) || h.as_ref().is_some_and(|h| h.merged_at(r.f0, r.c0) == Some(*r));
+        self.typed_over = if ranges.iter().all(one) || !ranges.iter().any(|r| r.contains(at.0, at.1)) { vec![] } else { ranges };
         self.entry = self.entry_here().map(|path| Entry { sheet: self.idx, at, path });
     }
     /// In a protected sheet, the next cell that can be filled in: by rows, or by columns with

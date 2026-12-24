@@ -205,7 +205,14 @@ fn read_unpainted(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     interpret(p, std::fs::read(p).map_err(|e| e.to_string())?)
 }
 /// What the file `p` has, as OOXML. It may not be there any more: only its name and its folder count.
+/// A presentation without slides comes with a blank one.
 fn interpret(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
+    let (b, warnings) = as_it_is(p, b)?;
+    let b = std::sync::Arc::new(b);
+    let filled = Package::from_shared(b.clone()).ok().and_then(|mut q| presentation::edit::empty::with_a_slide(&mut q));
+    Ok((filled.unwrap_or_else(|| std::sync::Arc::unwrap_or_clone(b)), warnings))
+}
+fn as_it_is(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     if b.is_empty() {
         if let Some(k) = empty_as(p) {
             return Ok((blank(k)?, vec![]));
@@ -274,7 +281,11 @@ pub fn package_to_show(p: &Path, tab: crate::embedded::Shown) -> Result<(Package
 }
 fn package_for(p: &Path, shown: Option<crate::embedded::Shown>) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
-        return Package::open(p).map(|q| (noted(q, p), vec![])).map_err(|e| e.to_string());
+        let mut q = Package::open(p).map_err(|e| e.to_string())?;
+        if let Some(b) = presentation::edit::empty::with_a_slide(&mut q) {
+            q = Package::from_bytes(b).map_err(|e| e.to_string())?;
+        }
+        return Ok((noted(q, p), vec![]));
     }
     let (before, start) = (crate::kept::stamp(p), std::time::Instant::now());
     let (b, warnings) = if shown.is_some() { read_unpainted(p) } else { read(p) }?;

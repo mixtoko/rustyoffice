@@ -161,10 +161,11 @@ unsafe extern "system" fn proc_(w: Handle, msg: u32, wp: usize, lp: isize) -> is
     }
 }
 /// Everything promised, before the window goes: what was copied stays on the clipboard.
-unsafe fn render_all(w: Handle) {
-    let Some((o, formats)) = lock(&OWNED).as_ref().map(|o| (o.offer.clone(), o.formats.clone())) else { return };
+/// `false` if another program has it open.
+unsafe fn render_all(w: Handle) -> bool {
+    let Some((o, formats)) = lock(&OWNED).as_ref().map(|o| (o.offer.clone(), o.formats.clone())) else { return true };
     if OpenClipboard(w) == 0 {
-        return;
+        return false;
     }
     if GetClipboardOwner() == w {
         for f in formats {
@@ -174,6 +175,7 @@ unsafe fn render_all(w: Handle) {
         }
     }
     CloseClipboard();
+    true
 }
 
 /// The Windows clipboard: its own message-only window owns what is copied.
@@ -249,8 +251,16 @@ impl Clipboard {
     /// Before the window closes: what was copied stays on the clipboard.
     pub fn release(&mut self) {
         if self.0 != 0 {
-            // SAFETY: our window.
-            unsafe { render_all(self.0 as Handle) }
+            // Half a second at most: another program may be reading what was just copied, and it
+            // keeps the clipboard open until we answer it.
+            for _ in 0..50 {
+                // SAFETY: our window.
+                if unsafe { render_all(self.0 as Handle) } {
+                    break;
+                }
+                super::typed_win::answer_waiting();
+                std::thread::sleep(Duration::from_millis(10));
+            }
         }
     }
     /// What we copied, while it is still on the clipboard.

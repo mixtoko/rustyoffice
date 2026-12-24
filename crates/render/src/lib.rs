@@ -2,6 +2,8 @@
 // Windows and macOS have no fontconfig. On Linux it is only compiled for its tests.
 #[cfg(any(test, not(all(unix, not(target_os = "macos")))))]
 mod catalog;
+#[cfg(any(test, not(all(unix, not(target_os = "macos")))))]
+mod font_cache;
 #[cfg(any(windows, clip_check))]
 mod font_registry;
 pub mod adjust;
@@ -29,6 +31,9 @@ pub mod sprite;
 
 pub use letter_look::LetterLook;
 pub use figure::{Figure, LineCap, LineJoin, Paint, Stroke};
+/// Windows and macOS: on Linux fontconfig has its own cache.
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+pub use catalog::remember_in as remember_fonts_in;
 pub use fonts::{families, Face, Shape, Fonts};
 pub use canvas::{image_size, Painter};
 pub use pixels::{blur, Canvas, Dash};

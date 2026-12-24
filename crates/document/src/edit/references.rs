@@ -544,7 +544,7 @@ impl Editor {
         }
         r
     }
-    /// Updates everything worked out from the rest: caption numbers, references, citations and
+    /// Updates everything worked out from the rest: caption numbers, references, citations, table formulas and
     /// the indexes there are. A single undo step.
     pub fn update_all(&mut self, sel: Selection, page: &dyn Fn(u32) -> Option<usize>) -> R<(Selection, Updated)> {
         self.as_one(|e| {
@@ -554,6 +554,9 @@ impl Editor {
             s = e.valid(z);
             done.fields += n;
             done.foreign_style = e.foreign_citation_style();
+            let (z, _, n) = e.work_out_formulas(s)?;
+            s = e.valid(z);
+            done.fields += n;
             if e.has_toc() {
                 let o = e.toc_options().unwrap_or_default();
                 s = e.put_toc(s, &o, page)?;
@@ -655,6 +658,48 @@ mod undo_tests {
         let s = e.split((p(1, 3), p(1, 3))).unwrap();
         e.write(s, "nueva", &[]).unwrap();
         while e.undo(false).is_some() {}
+        // Its only text goes, and the comment is shown where it ends, in the next paragraph.
+        let mut e = Editor::blank();
+        let at = e.start();
+        let s = e.write((at, at), "uno dos", &[]).unwrap();
+        let first = s.1.p;
+        let s = e.split((s.1, s.1)).unwrap();
+        let s = e.write(s, "tres", &[]).unwrap();
+        let p = |i: u32| TextPos { p: first, i };
+        e.set_comment((p(4), TextPos { p: s.1.p, i: 0 }), "ojo").unwrap();
+        let has = |e: &Editor| [first, s.1.p].map(|x| commented(e.paragraph(x).unwrap()).len());
+        assert_eq!(has(&e), [1, 0]);
+        e.write((p(4), p(7)), "", &[]).unwrap();
+        assert_eq!(has(&e), [0, 1]);
+        e.undo(false);
+        assert_eq!(has(&e), [1, 0]);
+    }
+
+    /// With more comments open than are kept, the first letter of an empty paragraph was in none.
+    #[test]
+    fn an_empty_paragraph_inside_many_comments() {
+        let mut e = Editor::blank();
+        let at = e.start();
+        let s = e.write((at, at), "uno", &[]).unwrap();
+        let first = s.1.p;
+        let s = e.split((s.1, s.1)).unwrap();
+        let s = e.insert_table(s, 1, 2).unwrap();
+        let cell = s.1;
+        let mut last = cell.p;
+        while let Some(p) = e.neighbor(last, 1) {
+            last = p;
+        }
+        let at = TextPos { p: last, i: 0 };
+        let s = e.write((at, at), "fin", &[]).unwrap();
+        for _ in 0..25 {
+            e.set_comment((TextPos { p: first, i: 0 }, s.1), "ojo").unwrap();
+        }
+        e.write((cell, cell), "r", &[]).unwrap();
+        assert_eq!(commented(e.paragraph(cell.p).unwrap()).len(), 25);
+        // And in one that is not in a table.
+        let s = e.split((TextPos { p: first, i: 3 }, TextPos { p: first, i: 3 })).unwrap();
+        e.write(s, "x", &[]).unwrap();
+        assert_eq!(commented(e.paragraph(s.1.p).unwrap()).len(), 25);
     }
 
     /// With each letter, the styles are not read again until they change, nor the comments of

@@ -52,12 +52,14 @@ pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
     for i in 0..l.sheets.len() {
         for k in 0..l.sheets[i].tables.len() {
             let t = l.sheets[i].tables[k].clone();
-            in_steps(t.range, &mut |r| e.bake(&mut l, i, &t, r, true))?;
+            // A style of this file does not go with it: its look stays in the cells.
+            let known = t.style.as_deref().and_then(crate::table_styles::index).is_some();
+            in_steps(t.range, &mut |r| e.bake(&mut l, i, &t, r, known))?;
         }
         for k in 0..l.sheets[i].pivot_looks.len() {
             let Some(p) = l.sheets[i].pivot_looks[k].clone() else { continue };
             // One that does not stay as such keeps its look as if it were of its cells.
-            let stays = e.read_pivot(&l, i, k).is_ok();
+            let stays = p.built_in && e.read_pivot(&l, i, k).is_ok();
             for r in p.zones() {
                 in_steps(r, &mut |r| e.bake_look(&mut l, i, r, stays, &|f, c| p.at(f, c)))?;
             }

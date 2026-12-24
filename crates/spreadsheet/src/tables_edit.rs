@@ -121,7 +121,7 @@ fn free_part(q: &ooxml::Package, base: &str) -> String {
 }
 
 /// Nothing else is in the way of a table taking `r`: another table, a pivot table, merged cells.
-fn free_for(h: &Sheet, r: Range, own: Option<usize>) -> bool {
+pub(crate) fn free_for(h: &Sheet, r: Range, own: Option<usize>) -> bool {
     let hit = |x: &Range| areas::intersect(*x, r).is_some();
     !h.tables.iter().enumerate().any(|(k, t)| Some(k) != own && hit(&t.range)) && !h.pivots.iter().any(hit) && !h.merged.iter().any(hit)
 }
@@ -190,7 +190,7 @@ impl Editor {
         self.renaming = false;
         r
     }
-    fn formula_at(l: &Workbook, i: usize, f: u32, c: u32, x: &str) -> Content {
+    pub(crate) fn formula_at(l: &Workbook, i: usize, f: u32, c: u32, x: &str) -> Content {
         Self::typed_formula(l, i, f, c, x.to_string())
     }
 
@@ -307,8 +307,23 @@ impl Editor {
         if v.iter().any(|(f, c, _)| h.tables.iter().any(|t| t.header && *f == t.range.f0 && t.range.contains(*f, *c))) {
             return Some(self.write_headers(l, i, v));
         }
-        let (new, extra, names) = grow(l, h, v)?;
-        Some(self.write_grown(l, i, v, new, extra, names))
+        // One formula by itself may be for the whole column.
+        let one = match v {
+            [(f, c, t)] if t.len() > 1 && t.starts_with('=') => Some((*f, *c)),
+            _ => None,
+        };
+        let Some((new, extra, names)) = grow(l, h, v) else {
+            let (f, c) = one.filter(|p| h.tables.iter().any(|t| t.range.contains(p.0, p.1)))?;
+            self.renaming = true;
+            let r = self.write(l, i, v.to_vec());
+            self.renaming = false;
+            return Some(r.and_then(|_| self.fill_column(l, i, (f, c))));
+        };
+        let r = self.joined(l, |s, l| {
+            s.dress_new_rows(l, i, &new)?;
+            s.write_grown(l, i, v, new, extra, names)
+        });
+        Some(r.and_then(|_| one.map_or(Ok(()), |p| self.fill_column(l, i, p))))
     }
     /// The names typed in headers rename their columns, and the formulas that use them.
     fn write_headers(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, String)]) -> R<()> {
@@ -797,11 +812,14 @@ impl Editor {
     /// The look of the table's style as formats of its cells, those of `r`. With `mark`, each new
     /// format says the one the cell had.
     pub(crate) fn bake(&mut self, l: &mut Workbook, i: usize, t: &Table, r: Range, mark: bool) -> R<()> {
-        if t.style.as_deref().and_then(crate::table_styles::index).is_none() {
+        let Some(name) = t.style.as_deref() else { return Ok(()) };
+        let own = l.styles.own_style(name).cloned();
+        if crate::table_styles::index(name).is_none() && own.is_none() {
             return Ok(());
         }
-        let theme = l.styles.theme.clone();
-        self.bake_look(l, i, r, mark, &|f, c| crate::table_styles::look(t, &theme, f, c))
+        let mut styles = crate::styles::Styles::basic(l.styles.theme.clone());
+        styles.own_styles = own.into_iter().collect();
+        self.bake_look(l, i, r, mark, &|f, c| crate::table_styles::look(t, &styles, f, c))
     }
     /// The same with the look of each cell said by a function.
     pub(crate) fn bake_look(&mut self, l: &mut Workbook, i: usize, r: Range, mark: bool, look: &dyn Fn(u32, u32) -> Option<crate::table_styles::Look>) -> R<()> {
@@ -1050,14 +1068,7 @@ fn grow(l: &Workbook, h: &Sheet, v: &[(u32, u32, String)]) -> Option<(Vec<Table>
                 f1 += 1;
             }
             if f1 > t.range.f1 && free_for(h, Range { f0: t.range.f1 + 1, f1, ..t.range }, Some(k)) {
-                for f in t.range.f1 + 1..=f1 {
-                    for (j, x) in t.calculated.iter().enumerate() {
-                        let c = t.range.c0 + j as u32;
-                        if let Some(x) = x.as_ref().filter(|_| !filled.contains(&(f, c)) && h.cell(f, c).is_none_or(|y| y.kind == Kind::Blank && !y.formula)) {
-                            extra.push((f, c, x.clone()));
-                        }
-                    }
-                }
+                extra.extend(crate::tables_rows::formulas(h, &t, (t.range.f1 + 1, f1), &|f, c| filled.contains(&(f, c))));
                 n.range.f1 = f1;
             }
         }

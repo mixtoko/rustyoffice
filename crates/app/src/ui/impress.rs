@@ -1428,11 +1428,10 @@ impl App {
                         v.sel = vec![id];
                     }
                     let group = v.shape(id).is_some_and(|f| f.group);
-                    let cell = v.cell_at(id, sx, sy).map(|c| (c.row, c.col));
-                    v.extra.menu_cell = cell;
+                    let cell = v.menu_on_cell(id, sx, sy);
                     let multiline = v.sel.len() > 1;
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
-                    if cell.is_some() {
+                    if cell {
                         o.extend(self.table_options());
                         o.extend(self.cell_menu());
                         o.push(rule());
@@ -1507,3 +1506,6 @@ mod master_tests;
 #[cfg(test)]
 #[path = "impress/first_gesture_tests.rs"]
 mod first_gesture_tests;
+#[cfg(test)]
+#[path = "impress/find_tests.rs"]
+mod find_tests;

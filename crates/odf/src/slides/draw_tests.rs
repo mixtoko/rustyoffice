@@ -153,7 +153,7 @@ fn how_a_dimension_line_is_written_survives() {
         assert!(slide.contains(m), "{m}: {slide}");
     }
     let c = part(&back, "content.xml");
-    for s in ["draw:line-distance=\"-1cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\""] {
+    for s in ["draw:line-distance=\"-1cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\"", ">6.00</text:measure><text:s/><text:measure text:kind=\"unit\">cm"] {
         assert!(c.contains(s), "{s}: {c}");
     }
     assert!(!c.contains("draw:line-distance=\"0cm\""), "{c}");
@@ -260,4 +260,38 @@ fn a_skewed_line_leans() {
     for bad in ["skewX (1.5707963267949)", "skewX (NaN)", "skewX (1e300) scale (1e300)", "skewX"] {
         round_trip(&odg("", "", "", &line(bad)));
     }
+}
+
+/// A style that says no kind of fill nor line has both, as LibreOffice shows it: one without a
+/// parent, with its colours. One of a shape alone, or none at all, has what `standard` says.
+#[test]
+fn a_style_that_says_no_fill_has_one() {
+    let objects = r##"<style:style style:name="Box" style:family="graphic"><style:graphic-properties draw:fill-color="#ffe08a" svg:stroke-color="#b06000" svg:stroke-width="0.08cm"/></style:style>"##;
+    let auto = r#"<style:style style:name="g1" style:family="graphic" style:parent-style-name="Box"/><style:style style:name="g2" style:family="graphic"/>"#;
+    let one = |n: &str, style: &str| format!(r#"<draw:rect draw:name="{n}" {style} svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm"/>"#);
+    let page = one("A", r#"draw:style-name="g1""#) + &one("B", r#"draw:style-name="g2""#) + &one("C", "");
+    let c = to_pptx(&odg(objects, "", auto, &page)).unwrap();
+    let x = part(&c.bytes, "ppt/slides/slide1.xml");
+    let shape = |n: &str| x.split("<p:sp>").find(|s| s.contains(&format!("name=\"{n}\""))).unwrap().to_ascii_lowercase();
+    assert!(shape("A").contains("ffe08a") && shape("A").contains("b06000"), "{x}");
+    for n in ["B", "C"] {
+        assert!(!shape(n).contains("<a:solidfill"), "{x}");
+    }
+}
+
+/// LibreOffice writes their angles in degrees without saying so: they were read as a tenth.
+#[test]
+fn slices_and_arcs_go_as_far_as_they_say() {
+    let one = |kind: &str| format!(r#"<draw:ellipse draw:name="{kind}" draw:kind="{kind}" draw:start-angle="30" draw:end-angle="120" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/>"#);
+    let wide = one("section").replace("name=\"section\"", "name=\"wide\"").replace("width=\"2cm\"", "width=\"4cm\"");
+    let c = to_pptx(&odg("", "", "", &(["section", "cut", "arc"].map(one).concat() + &wide))).unwrap();
+    let x = part(&c.bytes, "ppt/slides/slide1.xml");
+    let shape = |n: &str| x.split("<p:sp>").find(|s| s.contains(&format!("name=\"{n}\""))).unwrap();
+    for (n, preset) in [("section", "pie"), ("cut", "chord"), ("arc", "arc")] {
+        let s = shape(n);
+        assert!(s.contains(&format!("prst=\"{preset}\"")) && s.contains("val 14400000") && s.contains("val 19800000"), "{s}");
+    }
+    assert!(shape("arc").contains("<a:noFill/>"));
+    // Twice as wide as it is tall: 30 degrees of its circle are seen as 16.
+    assert!(shape("wide").contains(&format!("val {}", ((360. - 0.5f64.atan2(3f64.sqrt()).to_degrees()) * 60_000.).round())), "{}", shape("wide"));
 }

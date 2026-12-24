@@ -473,6 +473,7 @@ impl WordView {
         let c = e.ed.take_change();
         e.background.change(c);
         self.count.change(c, &e.ed.doc);
+        e.checkpoints.keep_cells();
         let mut change = |at, blocks| layout::relayout_upto(&e.ed.doc, f, at, blocks, more, &mut p, &mut e.checkpoints);
         let done = match c {
             Change::Paragraph(i, b) | Change::Block(i, b) => change((i, b), 0),

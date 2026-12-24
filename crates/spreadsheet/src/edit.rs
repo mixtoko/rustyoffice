@@ -607,6 +607,10 @@ impl Editor {
             }
         }
     }
+    /// A step with only the tables of a sheet, as they were.
+    pub(crate) fn record_tables(&mut self, i: usize, old: Vec<crate::Table>, focus: Range) {
+        self.record(What::Tables(vec![], i, old), (i, focus));
+    }
     pub(crate) fn record_cells(&mut self, photos: Vec<Snapshot>, focus: (usize, Range)) {
         if !photos.is_empty() {
             self.record(What::Cells(photos), focus);
@@ -655,6 +659,7 @@ impl Editor {
                 (v, vec![])
             };
             let mut new_items = Vec::with_capacity(v.len());
+            let mut marks = Vec::with_capacity(v.len());
             for (f, c, x, e) in v {
                 let p = (i, f, c);
                 let snapshot = h.snapshot(p);
@@ -698,10 +703,11 @@ impl Editor {
                 // One without a style where its row or its column has one is not like one that is not there.
                 let seen = style != 0 || h.style_without(f, c) != 0;
                 let cell = cell.or(seen.then_some(Cell { datum: 0, col: c as u16, style, kind: Kind::Blank, formula: false })).filter(|k| k.kind != Kind::Blank || seen || k.formula);
-                *self.k[i].cells.entry((f, c)).or_default() |= q;
+                marks.push(((f, c), q));
                 photos.push(snapshot);
                 new_items.push((f, c, cell, formula));
             }
+            self.k[i].mark(marks);
             sets.into_iter().for_each(|(p, a)| h.arrays.set(p, a));
             let cells: Vec<(u32, u32)> = new_items.iter().map(|x| (x.0, x.1)).collect();
             h.set_many(new_items);
@@ -751,12 +757,14 @@ impl Editor {
         for p in new.iter().map(|f| &f.pos).chain(what).chain(&more) {
             moved.entry(p.0).or_default().push((p.1, p.2));
         }
+        let mut marks: BTreeMap<usize, Vec<((u32, u32), u8)>> = BTreeMap::new();
         for f in new {
-            *self.k[f.pos.0].cells.entry((f.pos.1, f.pos.2)).or_default() |= VALUE;
+            marks.entry(f.pos.0).or_default().push(((f.pos.1, f.pos.2), VALUE));
             if !already.contains(&f.pos) {
                 photos.push(f);
             }
         }
+        marks.into_iter().for_each(|(i, v)| self.k[i].mark(v));
         // Those still without a result are also saved without one.
         for p in what.iter().chain(&more).filter(|p| l.sheets[p.0].no_value.contains(&(p.1, p.2))) {
             *self.k[p.0].cells.entry((p.1, p.2)).or_default() |= VALUE;
@@ -1001,13 +1009,11 @@ impl Editor {
         // however many of its columns are used.
         let times = |a: u32, b: u32, n: u32, whole: bool| if !what.cut && !whole && (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
         let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
-        if !what.cut {
-            // It takes the place of all that the row had there.
-            let used = l.sheets[i].used;
-            let more = (if whole.0 { al.max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(used.1.saturating_sub(en.c0)) } else { an });
-            if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
-                (al, an) = more;
-            }
+        // It takes the place of all that the row had there.
+        let used = l.sheets[i].used;
+        let more = (if whole.0 { al.max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(used.1.saturating_sub(en.c0)) } else { an });
+        if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
+            (al, an) = more;
         }
         let total = al as u64 * an as u64 * vf as u64 * vc as u64;
         if total > MAX_CELLS {
@@ -1267,7 +1273,17 @@ impl Editor {
     pub fn style(&mut self, l: &mut Workbook, i: usize, r: Range, what: &dyn Fn(u32, u32) -> Vec<Restyle>) -> R<()> {
         let mut memo = Memo::new();
         self.restyle_runs(l, i, &[r], &|_, f, c| what(f, c));
-        let done = self.style_with(l, i, r, &mut |s, l, base, f, c| s.restyled(l, &mut memo, base, what(f, c)));
+        // Nearly always a cell had the style of the one before and takes the same.
+        let mut last: Option<(u16, Vec<Restyle>, u16)> = None;
+        let done = self.style_with(l, i, r, &mut |s, l, base, f, c| {
+            let what = what(f, c);
+            if let Some(x) = last.as_ref().filter(|x| x.0 == base && x.1 == what) {
+                return Ok(x.2);
+            }
+            let e = s.restyled(l, &mut memo, base, what.clone())?;
+            last = Some((base, what, e));
+            Ok(e)
+        });
         self.restyled.clear();
         done
     }
@@ -1852,8 +1868,18 @@ impl Sheet {
         }
         v.light_sort_by_key(|x| (x.0, x.1));
         let any = |h: &Sheet, f: u32, c: u32| h.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
+        // Both are in order: each one is looked for from where the last one was.
+        let mut k = 0;
+        let mut same = |x: &(u32, u32, Option<Cell>, Option<Formula>)| {
+            let v = &self.formulas[k..];
+            let p = (x.0, x.1 as u16);
+            // Nearly always very near.
+            let near = v.iter().take(8).position(|y| (y.0, y.1) >= p);
+            k += near.unwrap_or_else(|| v.partition_point(|y| (y.0, y.1) < p));
+            self.formulas.get(k).filter(|y| (y.0, y.1) == p).map(|y| &y.2) == x.3.as_ref()
+        };
         // Without new, removed or different formulas there is no need to touch their list.
-        if v.iter().any(|x| x.3.as_ref() != self.formula_at(x.0, x.1)) {
+        if !v.iter().all(&mut same) {
             if v.len() < 16 {
                 for x in &mut v {
                     match (any(self, x.0, x.1), x.3.take()) {

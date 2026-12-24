@@ -292,7 +292,7 @@ pub(crate) struct Folders {
 impl Folders {
     /// The element that shows the object. One used several times has a single folder.
     pub fn set(&mut self, o: &Object) -> String {
-        let k = self.made.iter().position(|x| Arc::ptr_eq(&x.0, &o.data)).unwrap_or_else(|| {
+        let k = self.made.iter().position(|x| Arc::ptr_eq(&x.0, &o.data) || x.0 == o.data).unwrap_or_else(|| {
             self.made.push((o.data.clone(), to_folder(o, self.made.len())));
             self.made.len() - 1
         });

@@ -719,7 +719,7 @@ impl DocxWriter<'_> {
             };
             let _ = write!(o, "<w:jc w:val=\"{v}\"/>");
         }
-        if let Some(n) = p.outline.filter(|n| (1..=9).contains(n)) {
+        if let Some(n) = p.outline.map(|n| if n == 0 { 10 } else { n }).filter(|n| *n <= 10) {
             let _ = write!(o, "<w:outlineLvl w:val=\"{}\"/>", n - 1);
         }
         if let Some(m) = mark {

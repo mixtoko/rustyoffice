@@ -549,6 +549,23 @@ fn zoom_sorter_master_and_other_layout() {
 }
 
 #[test]
+fn tab_in_a_title_is_a_tab() {
+    let mut b = Bench::presentation();
+    b.ids();
+    let id = b.vl().shapes().iter().find(|f| matches!(f.placeholder.as_deref(), Some("title" | "ctrTitle"))).unwrap().id;
+    b.vl().write_to(id, None, Default::default());
+    b.type_text("One");
+    b.press_key(Key::Enter, false, false);
+    b.press_key(Key::Tab, false, false);
+    b.type_text("Two");
+    b.paint();
+    let tv = b.vl().current_text_view().unwrap().clone();
+    assert!(tv.paragraphs.iter().all(|p| p.level == 0), "{:?}", tv.paragraphs);
+    let i = b.vl().current;
+    assert_eq!(b.vl().editor.as_mut().unwrap().logical(i, tv.body, 1), "\tTwo");
+}
+
+#[test]
 fn table_cells_are_typed() {
     let mut b = Bench::presentation();
     b.ids();
@@ -579,8 +596,11 @@ fn table_cells_are_typed() {
     b.app.make(Action::Impress(Op::Table(4)));
     b.paint();
     assert_eq!(b.vl().shape(t).unwrap().cells.len(), 9);
+    assert_eq!(b.vl().current_cell(), Some((2, 0)), "it goes on where it was");
     // The new, empty column goes again.
-    b.vl().extra.menu_cell = Some((0, 1));
+    let p = cell(&mut b, 1);
+    b.app.right_click(p.0, p.1);
+    b.app.menu = None;
     b.app.make(Action::Impress(Op::Table(5)));
     b.paint();
     assert_eq!(b.vl().shape(t).unwrap().cells.len(), 6);
@@ -698,4 +718,38 @@ fn find_and_replace_in_all_slides() {
     assert!(b.vl().extra.matches.is_empty());
     let mut e = b.reread();
     assert_eq!(e.find("Un perro", true).len(), 2);
+}
+
+/// One without slides is opened, exported and converted with a blank one, and it is not changed.
+#[test]
+fn a_presentation_without_slides() {
+    let d = testdir::TempDir::new("no-slides");
+    let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap();
+    for (part, a, b) in [("ppt/presentation.xml", "<p:sldIdLst>", "</p:sldIdLst>"), ("ppt/_rels/presentation.xml.rels", "<Relationship Id=\"rId2\"", "/>")] {
+        let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+        let i = x.find(a).unwrap();
+        let end = i + x[i..].find(b).unwrap() + b.len();
+        q.set(part, format!("{}{}", &x[..i], &x[end..]).into_bytes());
+    }
+    let (p, bytes) = (d.join("none.pptx"), q.write().unwrap());
+    std::fs::write(&p, &bytes).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    assert!(!b.app.tabs[0].is_modified());
+    // It has the places of its layout, and it is shown.
+    assert_eq!((b.ids().len(), b.vl().num()), (2, 1));
+    b.press_key(Key::F5, false, false);
+    assert!(b.app.show.is_some());
+    b.press_key(Key::Esc, false, false);
+    assert!(b.app.show.is_none() && !b.app.tabs[0].is_modified());
+    for to in ["a.pdf", "a.odp", "a.pptx"] {
+        crate::convert(&p, &d.join(to), to.ends_with("pdf")).unwrap();
+    }
+    assert!(crate::formats::read(&d.join("a.odp")).is_ok());
+    assert_eq!(std::fs::read(&p).unwrap(), bytes);
+    // Damaged, it is still an error.
+    q.set("ppt/presentation.xml", b"<p:presentation".to_vec());
+    std::fs::write(&p, q.write().unwrap()).unwrap();
+    assert!(crate::convert(&p, &d.join("b.pdf"), true).is_err());
 }
