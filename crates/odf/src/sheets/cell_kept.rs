@@ -69,6 +69,9 @@ impl Raw {
             }
         }
     }
+    pub fn is_empty(&self) -> bool {
+        self.0.iter().all(Vec::is_empty)
+    }
     /// As attributes of the XLSX, for a format that would come back as `seen`. What the default style
     /// has too and nobody says there is not repeated.
     pub fn xlsx(&self, seen: &[String; 3], default: Option<&Raw>) -> String {

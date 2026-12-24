@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: ODS files keep the looks of cells that Excel does not have**, while nobody changes them: borders of any width, double lines
+  and diagonals; shadows, padding, turned and stacked texts; hidden formulas and cells that are not printed; outlined, embossed and spaced letters,
+  overlines and shadows, also in a piece of the text. Named styles are still based on the ones they were, and a rule of conditional formatting
+  goes on with its style.
+- **RustyCalc: a cell that undoes something of its named style, such as its bold or its background, got it back in an ODS file.**
 - **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
 - **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
   with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.

@@ -58,6 +58,8 @@ mod tests_filters;
 mod tests_books;
 #[cfg(test)]
 mod tests_roundtrip;
+#[cfg(test)]
+mod tests_cells;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

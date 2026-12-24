@@ -1436,7 +1436,7 @@ impl Ods {
         let n = self.style("text", style)?;
         let mut own = Props::default();
         own.apply(n);
-        if own.p.is_empty() {
+        if own.p.is_empty() && own.raw.is_empty() {
             return None;
         }
         let cell = self.xf_names.get(&self.cell_xf).map_or("Default", |x| x.as_str());
