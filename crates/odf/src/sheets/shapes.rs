@@ -104,7 +104,9 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
         let own = inside.and_then(|b| b.num::<f64>(k)).filter(|v| v.is_finite()).map(|v| cm((v / EMU).clamp(0., 1000.)));
         let _ = write!(g, " fo:padding-{side}=\"{}\"", own.as_deref().unwrap_or(usual));
     }
-    if inside.and_then(|b| b.attr("vertOverflow")) == Some("clip") {
+    // LibreOffice cuts the text of a turned one by its box before turning.
+    let level = sp.and_then(|s| s.path(&["xfrm"])).and_then(|f| f.attr("rot")).is_none_or(|r| r == "0");
+    if level && inside.and_then(|b| b.attr("vertOverflow")) == Some("clip") {
         g += " style:overflow-behavior=\"clip\"";
     }
     g += match inside.and_then(|b| b.attr("vert")) {
