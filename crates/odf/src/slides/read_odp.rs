@@ -981,6 +981,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         if e.child("draw:image").is_some() && f.line.as_ref().is_some_and(|l| l.color.is_some()) {
             f.extras.push((super::extras::RIM.into(), "1".into()));
         }
+        if let Some(t) = super::look::letters_from_odf(|k| prop(&look, "style:text-properties", k)) {
+            f.extras.push((super::extras::LETTERS.into(), t));
+        }
         if let Some(t) = super::look::tint(|k| prop(&custom, "style:graphic-properties", k)).filter(|_| e.child("draw:image").is_some()) {
             f.extras.push((super::extras::TINT.into(), t));
         }

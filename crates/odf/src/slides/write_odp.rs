@@ -1203,6 +1203,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     if matches!(f.kind, Kind::Image { .. }) {
         g += &super::look::odf_tint(&f.extras);
     }
+    let glow = super::look::odf_letters(&f.extras);
     if let Some(r) = &f.fill {
         g += &fill_of(r, f, ctx);
     }
@@ -1237,7 +1238,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         let t = f.text.clone().unwrap_or_default();
         g += &body_attrs(&t, true);
         let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
-        let est = if g.is_empty() && pp.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}", super::look::graphic_properties(&g, Some(&t)))) };
+        let est = if g.is_empty() && pp.is_empty() && glow.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
         let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", position(&bbox), odf_class(m.class));
         // Images and tables inside a placeholder.
@@ -1392,7 +1393,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:stroke=\"none\"";
             }
             g += &body_attrs(&t, false);
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}", super::look::graphic_properties(&g, Some(&t))));
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
             paragraphs(o, &t.paragraphs, ctx, false, &[]);
@@ -1418,7 +1419,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             // LibreOffice draws fontwork with the shape's own letter, not that of its text.
             let tp = match (&t.warp, t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { Some(l) } else { None })) {
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),
-                _ => String::new(),
+                _ => glow,
             };
             let plain = if text_box || turned { None } else { plain_shape(f) };
             let across = match (&t.warp, t.centered, plain.is_some() || t.wrap == Some(false)) {

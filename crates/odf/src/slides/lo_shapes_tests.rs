@@ -336,3 +336,14 @@ fn the_line_of_a_picture_is_outside() {
     let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
     assert!(content.contains("svg:stroke-width=\"0.2cm\""), "{content}");
 }
+
+/// The glow of the text of a shape, which in PPTX is that of its letters.
+#[test]
+fn text_with_a_glow_keeps_it() {
+    let glow = r##"draw:fill="none"/><style:text-properties loext:glow-text-radius="0.2cm" loext:glow-text-color="#00cc00" loext:glow-text-transparency="30%""##;
+    let (slide, content) = plain(glow, r#"<draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="6cm" svg:height="2cm"><text:p>One</text:p><text:p>two</text:p></draw:rect>"#);
+    assert_eq!(slide.matches("<a:effectLst><a:glow rad=\"72000\"><a:srgbClr val=\"00CC00\"><a:alpha val=\"70000\"/></a:srgbClr></a:glow></a:effectLst>").count(), 2, "{slide}");
+    for t in ["loext:glow-text-radius=\"0.200cm\"", "loext:glow-text-color=\"#00cc00\"", "loext:glow-text-transparency=\"30%\""] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+}

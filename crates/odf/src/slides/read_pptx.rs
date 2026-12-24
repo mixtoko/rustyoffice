@@ -861,6 +861,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             for b in &bodys {
                 body_props(b, &mut cu, true);
             }
+            f.extras.extend(super::look::letters_from_pptx(tx, &c.theme).map(|v| (super::extras::LETTERS.into(), v)));
             if f.placeholder.is_some() && cu.paragraphs.iter().all(|p| p.text().is_empty()) {
                 f.empty = true;
             }

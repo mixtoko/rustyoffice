@@ -1188,6 +1188,9 @@ impl Slide<'_, '_> {
                 effects.inner(begin, &mut self.m.effects, &mut d.cmds);
                 effects.glow(begin, &mut self.m.effects, &mut d);
             }
+            if warp.is_none() && d.cmds.len() > begin {
+                self.letters(tx).glow(begin, &mut self.m.effects, &mut d);
+            }
             if editable {
                 recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale.0, reduction: self.m.text_scale.1, upright, ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {

@@ -156,6 +156,36 @@ pub fn odf_tint(extras: &[(String, String)]) -> String {
     let Some(v) = super::extras::get(extras, TINT) else { return String::new() };
     TINTS.iter().zip(v.split(' ')).filter_map(|(t, v)| Some((t, v.parse::<i32>().ok()?))).filter(|(t, v)| *v != t.1).map(|(t, v)| format!(" {}=\"{}%\"", t.0, v.clamp(t.2, t.3))).collect()
 }
+/// The glow around the text of a shape, as it goes along with it.
+pub fn letters_from_odf<'a>(prop: impl Fn(&str) -> Option<&'a str>) -> Option<String> {
+    let radius = prop("loext:glow-text-radius").and_then(super::read_odp::length).filter(|r| *r > 0)?.min(MAX_SIZE as i64);
+    let rgb = prop("loext:glow-text-color").and_then(super::read_odp::color).unwrap_or(0);
+    let clear = prop("loext:glow-text-transparency").and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| (0.0..=100.).contains(v)).unwrap_or(0.);
+    Some(format!("{radius} {:06x} {}", rgb & 0xFF_FFFF, 100. - clear))
+}
+/// That of all the letters of a PPTX body: one that only some have is not one of the shape.
+pub fn letters_from_pptx(text: &Node, theme: &Theme) -> Option<String> {
+    let mut runs = text.all_items("p").flat_map(|p| p.all_items("r")).map(|r| r.path(&["rPr", "effectLst", "glow"]));
+    let first = runs.next()??;
+    let radius = |g: &Node| g.num::<f64>("rad").filter(|v| *v >= 1.).map(|v| v.min(MAX_SIZE) as Emu);
+    let (rgb, alpha) = theme.color_alpha(first, None)?;
+    runs.all(|g| g.is_some_and(|g| radius(g) == radius(first) && theme.color_alpha(g, None) == Some((rgb, alpha)))).then_some(())?;
+    Some(format!("{} {:06x} {}", radius(first)?, rgb & 0xFF_FFFF, (alpha * 100.).round()))
+}
+fn letters_parts(v: &str) -> Option<(Emu, u32, f32)> {
+    let mut p = v.split(' ');
+    Some((p.next()?.parse().ok()?, u32::from_str_radix(p.next()?, 16).ok()?, p.next()?.parse().ok()?))
+}
+/// `a:glow` for the runs.
+pub fn letters_glow(v: &str) -> Option<String> {
+    let (r, c, a) = letters_parts(v)?;
+    Some(format!("<a:glow rad=\"{r}\"><a:srgbClr val=\"{c:06X}\"><a:alpha val=\"{}\"/></a:srgbClr></a:glow>", (a * 1000.).round()))
+}
+/// `style:text-properties` for it.
+pub fn odf_letters(extras: &[(String, String)]) -> String {
+    let Some((r, c, a)) = super::extras::get(extras, super::extras::LETTERS).and_then(letters_parts) else { return String::new() };
+    format!("<style:text-properties loext:glow-text-radius=\"{}\" loext:glow-text-color=\"#{c:06x}\" loext:glow-text-transparency=\"{}%\"/>", cm(r), (100. - a).round())
+}
 /// Attributes of the shape itself.
 pub fn odf_own(l: &Look) -> String {
     let mut o = String::new();

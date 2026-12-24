@@ -15,6 +15,8 @@ pub const URI: &str = "urn:rustyoffice:odf";
 pub const KEYS: [&str; 17] = [TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// A `draw:rect` or a `draw:ellipse`, instead of a custom shape.
 pub(super) const PLAIN: &str = "plain";
+/// The glow of the text, `radius rrggbb opacity`. PPTX has it in each run, so it is not an attribute of the extension.
+pub(super) const LETTERS: &str = "letters";
 /// The line of a picture goes around it instead of half over it.
 pub(super) const RIM: &str = "rim";
 /// How big a repeated picture is as a part of its shape, and how far its rows or columns are moved.
