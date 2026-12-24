@@ -549,7 +549,7 @@ impl Slide<'_, '_> {
         let own = all_items.iter().find(|d| d.child("lnSpc").is_some()).and_then(|d| OdfLines::read(d));
         let inter = if own.is_some() { Ok((1. - scale.1).max(0.1)) } else { inter };
         // Where each stops, and which part of the text up to the next one goes before it.
-        let tabs: Vec<(f32, f32)> = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), match t.attr("algn") { Some("r" | "dec") => 1., Some("ctr") => 0.5, _ => 0. })).collect()).unwrap_or_default();
+        let tabs: Vec<(f32, f32)> = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), match t.attr("algn") { Some("dec") => DECIMAL, Some("r") => 1., Some("ctr") => 0.5, _ => 0. })).collect()).unwrap_or_default();
         let tab = Some(length("defTabSz")).filter(|t| *t > 1.).unwrap_or(72.);
         let align = match all_items.iter().find_map(|d| d.attr("algn")) {
             Some("ctr") => 1,
@@ -583,7 +583,19 @@ impl Slide<'_, '_> {
         if bidi {
             q.levels = q.directions();
         }
-        q.distribute((width - q.right).max(1.), &tabs, tab);
+        // How far into each word its decimal separator is, if there is any stop for that.
+        let mut points = vec![];
+        if tabs.iter().any(|t| t.1 == DECIMAL) {
+            let language = p.children.iter().filter_map(|r| r.child("rPr")).chain(lvl.iter().filter_map(|n| n.child("defRPr"))).find_map(|r| r.attr("lang"));
+            let separator = ooxml::word_fields::decimal_of(language.unwrap_or_default());
+            for x in &q.pieces {
+                points.push(match x {
+                    Piece::Word { letter, text, .. } => text.split_once(separator).map(|(whole, _)| measured(&q.letters[*letter], whole, &mut self.m.fonts)),
+                    _ => None,
+                });
+            }
+        }
+        q.distribute((width - q.right).max(1.), (&tabs, tab), &points);
         let as_it_is = self.m.font_lines;
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
@@ -870,8 +882,14 @@ fn percent_sign(s: &str) -> Option<f32> {
     }
 }
 
+/// A stop where numbers have their decimal separator, among those with the part of the text before them.
+const DECIMAL: f32 = 2.;
+
+fn measured(l: &Char, t: &str, f: &mut Fonts) -> f32 {
+    f.width(&l.face, t) * l.size * l.kept.wide + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 }
+}
 fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piece>) {
-    let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size * l.kept.wide + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
+    let measure = |f: &mut Fonts, t: &str| measured(l, t, f);
     let piece = |f: &mut Fonts, t: &str, short: bool| {
         let a = measure(f, t);
         let u = t.trim_end_matches(' ');
@@ -912,7 +930,7 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
 }
 
 impl Paragraph {
-    fn distribute(&mut self, width: f32, tabs: &[(f32, f32)], tab: f32) {
+    fn distribute(&mut self, width: f32, (tabs, tab): (&[(f32, f32)], f32), points: &[Option<f32>]) {
         let v = self.bullet.as_ref().map_or(0., |(l, f)| self.picture.as_ref().map_or(f.width * l.size + l.size * 0.25, |p| p.1));
         // With a bullet the text starts at the margin; if it does not fit, after the bullet.
         let first_line = if self.bullet.is_some() { (self.left + self.indent + v).max(if self.indent < 0. { self.left } else { 0. }) } else { self.left + self.indent };
@@ -932,11 +950,16 @@ impl Paragraph {
                     let mut a = stop;
                     if before > 0. {
                         let (mut all, mut text) = (0., 0.);
-                        for p in &self.pieces[i + 1..] {
+                        for (k, p) in self.pieces.iter().enumerate().skip(i + 1) {
                             let Piece::Word { useful, width, .. } = p else { break };
+                            // What goes after the separator is on the other side of the stop.
+                            if let Some(whole) = points.get(k).copied().flatten().filter(|_| before == DECIMAL) {
+                                text = all + whole;
+                                break;
+                            }
                             (text, all) = (all + useful, all + width);
                         }
-                        a = (stop - text * before).max(x);
+                        a = (stop - text * before.min(1.)).max(x);
                     }
                     l.pieces.push((x, i, a - x));
                     x = a;
