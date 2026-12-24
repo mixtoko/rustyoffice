@@ -31,6 +31,8 @@ pub struct Definition {
     pub colors: Vec<Color>,
     /// Name of the icon set, like `3TrafficLights1`.
     pub icons: String,
+    /// Those chosen one by one instead, each with its set and its number in it.
+    pub own_icons: Vec<(String, u8)>,
     pub reverse: bool,
     /// Only the icon or the bar, without the value.
     pub icon_only: bool,
@@ -72,10 +74,11 @@ impl Limit {
         format!("<{pre}cfvo type=\"{}\"{value}{}/>", escape(kind), if self.past { " gte=\"0\"" } else { "" })
     }
     fn xml_extended(&self) -> String {
+        let past = if self.past { " gte=\"0\"" } else { "" };
         if !has_value(&self.kind) {
-            return format!("<x14:cfvo type=\"{}\"/>", escape(&self.kind));
+            return format!("<x14:cfvo type=\"{}\"{past}/>", escape(&self.kind));
         }
-        format!("<x14:cfvo type=\"{}\"><xm:f>{}</xm:f></x14:cfvo>", escape(&self.kind), escape(self.value.trim_start_matches('=')))
+        format!("<x14:cfvo type=\"{}\"{past}><xm:f>{}</xm:f></x14:cfvo>", escape(&self.kind), escape(self.value.trim_start_matches('=')))
     }
 }
 /// Whether a limit of that kind says a number or a formula.
@@ -133,6 +136,7 @@ impl Bar {
     }
 }
 const X14: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+const XM: &str = "http://schemas.microsoft.com/office/excel/2006/main";
 /// The extension of a sheet with its conditional formats.
 const EXTENSION: &str = "{78C0D931-6437-407d-A8EE-F0AAD7539E65}";
 
@@ -166,8 +170,8 @@ pub enum RuleSource {
 
 const MAX_LIMITS: usize = 8;
 
-/// Icon sets Excel understands without extensions, with their number of icons.
-pub const ICONS: [(&str, u8); 17] = [
+/// Icon sets with their number of icons. The last `NEW_ICONS` go in the extension of the sheet.
+pub const ICONS: [(&str, u8); 20] = [
     ("3Arrows", 3),
     ("3ArrowsGray", 3),
     ("3Flags", 3),
@@ -185,7 +189,18 @@ pub const ICONS: [(&str, u8); 17] = [
     ("5ArrowsGray", 5),
     ("5Rating", 5),
     ("5Quarters", 5),
+    ("3Stars", 3),
+    ("3Triangles", 3),
+    ("5Boxes", 5),
 ];
+const NEW_ICONS: usize = 3;
+/// The icons chosen one by one in a set: from which each one is, and its number there.
+pub(crate) fn own_icons(e: &Node) -> Vec<(String, u8)> {
+    if !e.attr("custom").is_some_and(|x| x == "1" || x == "true") {
+        return vec![];
+    }
+    e.all_items("cfIcon").take(MAX_LIMITS).map(|x| (x.attr("iconSet").unwrap_or("NoIcons").into(), x.num("iconId").unwrap_or(0))).collect()
+}
 pub fn icons_of(name: &str) -> u8 {
     ICONS.iter().find(|x| x.0 == name).map_or(match name.as_bytes().first() {
         Some(b'4') => 4,
@@ -230,6 +245,7 @@ impl Definition {
                     d.limits = e.all_items("cfvo").take(MAX_LIMITS).map(Limit::read).collect();
                     d.reverse = e.attr("reverse").is_some_and(|x| x == "1" || x == "true");
                     d.icon_only = e.attr("showValue").is_some_and(|x| x == "0" || x == "false");
+                    d.own_icons = own_icons(e);
                 }
             }
             _ => {}
@@ -308,6 +324,25 @@ impl Definition {
             b.gradient as u8,
             rgb(b.axis)
         ))
+    }
+    /// Whether it only goes in the extension of the sheet.
+    fn is_outside(&self) -> bool {
+        self.kind == "iconSet" && (!self.own_icons.is_empty() || ICONS[ICONS.len() - NEW_ICONS..].iter().any(|x| x.0 == self.icons))
+    }
+    /// The rule as the extension has it, without its cells.
+    fn xml_outside(&self, id: &str) -> String {
+        let mut e = format!("<x14:cfRule xmlns:x14=\"{X14}\" xmlns:xm=\"{XM}\" type=\"iconSet\" id=\"{id}\"><x14:iconSet iconSet=\"{}\"", escape(&self.icons));
+        for (k, on) in [(" reverse=\"1\"", self.reverse), (" showValue=\"0\"", self.icon_only), (" custom=\"1\"", !self.own_icons.is_empty())] {
+            if on {
+                e += k;
+            }
+        }
+        e += ">";
+        self.limits(icons_of(&self.icons) as usize).iter().for_each(|l| e += &l.xml_extended());
+        for (s, i) in &self.own_icons {
+            e += &format!("<x14:cfIcon iconSet=\"{}\" iconId=\"{i}\"/>", escape(s));
+        }
+        e + "</x14:iconSet></x14:cfRule>"
     }
     /// The rule in XML, with its priority and its format. `twin`: the one with the rest of a bar.
     pub fn xml(&self, pre: &str, dxf: Option<usize>, priority: usize, anchor: (u32, u32), twin: Option<&str>) -> String {
@@ -457,18 +492,26 @@ impl Editor {
                         }
                     }
                     a.root.remove("conditionalFormatting");
+                    // After them, those that are only in the extension: they are put again below.
+                    let inside = old.len();
+                    if let Some(ext) = a.root.child_mut("extLst") {
+                        outside(ext, &mut old);
+                    }
+                    let mut again: Vec<(Elem, Option<Elem>, String)> = vec![];
                     let mut used = vec![false; old.len()];
                     let mut blocks: Vec<(Vec<Range>, Option<Elem>, Vec<Elem>)> = vec![];
                     let mut changing: Vec<(String, String)> = vec![];
                     let mut fresh_twins: Vec<String> = vec![];
-                    let taken: std::collections::HashSet<String> = old.iter().filter_map(|x| twin(&x.0)).collect();
+                    let taken: std::collections::HashSet<String> = old.iter().filter_map(|x| twin(&x.0).or_else(|| x.0.attr("id"))).collect();
                     let mut number = 0u64;
                     for (k, r) in new_items.iter().enumerate() {
                         let anchor = (r.ranges.iter().map(|g| g.f0).min().unwrap_or(0), r.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
+                        let new;
                         let (mut e, attrs) = match &r.source {
                             RuleSource::Equals(o) | RuleSource::Moved(o) => {
                                 let Some(v) = old.get(*o as usize) else { continue };
                                 used[*o as usize] = true;
+                                new = *o as usize >= inside;
                                 if v.2 != r.ranges {
                                     if let Some(g) = twin(&v.0) {
                                         changing.push((g, sqref(&r.ranges)));
@@ -482,7 +525,7 @@ impl Editor {
                                         f.set_text(&t);
                                     }
                                 }
-                                (e, (v.2 == r.ranges).then(|| v.1.clone()))
+                                (e, (new || v.2 == r.ranges).then(|| v.1.clone()))
                             }
                             RuleSource::New(..) | RuleSource::Like(..) => {
                                 let d = match &r.source {
@@ -497,13 +540,19 @@ impl Editor {
                                         break id;
                                     }
                                 };
+                                new = d.is_outside();
                                 let own = d.twin_xml(&id, &sqref(&r.ranges));
-                                let e = a.from_text(&d.xml(pre, dxf[k], k + 1, anchor, own.is_some().then_some(&*id)));
+                                let text = if new { d.xml_outside(&id) } else { d.xml(pre, dxf[k], k + 1, anchor, own.is_some().then_some(&*id)) };
+                                let e = a.from_text(&text);
                                 fresh_twins.extend(own);
                                 (e, None)
                             }
                         };
                         e.set_attr("priority", &(k + 1).to_string());
+                        if new {
+                            again.push((e, attrs, sqref(&r.ranges)));
+                            continue;
+                        }
                         match blocks.last_mut() {
                             Some(b) if b.0 == r.ranges => b.2.push(e),
                             _ => blocks.push((r.ranges.clone(), attrs, vec![e])),
@@ -526,7 +575,17 @@ impl Editor {
                     }
                     // The twins of the rules that go away are not needed; those of the ones that move are moved.
                     let outside: Vec<String> = old.iter().zip(&used).filter(|x| !*x.1).filter_map(|x| twin(&x.0.0)).collect();
-                    if !outside.is_empty() || !changing.is_empty() {
+                    for (e, block, cells) in again {
+                        let mut b = match block {
+                            Some(b) => a.copy(&b),
+                            None => a.from_text(&format!("<x14:conditionalFormatting xmlns:x14=\"{X14}\" xmlns:xm=\"{XM}\"/>")),
+                        };
+                        let mut cf = a.from_text(&format!("<xm:sqref xmlns:xm=\"{XM}\"/>"));
+                        cf.set_text(&cells);
+                        b.children = vec![Child::E(e), Child::E(cf)];
+                        crate::slicers_edit::add_to_extension(a, EXTENSION, ("x14", X14), "conditionalFormattings", b);
+                    }
+                    if !outside.is_empty() || !changing.is_empty() || old.len() > inside {
                         if let Some(ext) = a.root.child_mut("extLst") {
                             twins(ext, &outside, &changing);
                         }
@@ -552,6 +611,7 @@ impl Editor {
             }
             if let Some(e) = &ext_list {
                 conditional::extended(e, &mut v, &|c| est.color(c));
+                v.extend(conditional::outside(e, &|c| est.color(c), &mut vec![], &mut order));
             }
             conditional::sort(&mut v);
             Arc::make_mut(&mut l.sheets[i]).conditional = v;
@@ -574,6 +634,22 @@ impl Editor {
         }
         Ok(n)
     }
+}
+
+/// Takes out of the extension the rules that `conditional::outside` reads, in the same order.
+fn outside(ext: &mut Elem, old: &mut Vec<(Elem, Elem, Vec<Range>)>) {
+    ext.walk_mut(&mut |b| {
+        let Some(q) = b.is("conditionalFormatting").then(|| b.child("sqref")).flatten() else { return };
+        let ranges = Range::list(&q.text());
+        let block = b.childless();
+        b.children.retain(|c| match c {
+            Child::E(r) if r.is("cfRule") && r.attr("type").as_deref() == Some("iconSet") => {
+                old.push((r.clone(), block.clone(), ranges.clone()));
+                false
+            }
+            _ => true,
+        });
+    });
 }
 
 /// Removes the twin rules of the deleted ones and moves those of the ones that change range.
@@ -657,6 +733,54 @@ mod tests {
         assert_eq!(l.sheets[0].conditional.len(), 1);
         let r = reread(&mut e, &l);
         assert_eq!(r.sheets[0].conditional.len(), 1);
+    }
+
+    /// Stars, triangles, boxes and the icons chosen one by one: Excel has them only in the extension of the sheet.
+    #[test]
+    fn icons_of_the_extension_are_seen_and_kept() {
+        let limit = |kind: &str, v: &str| format!("<x14:cfvo type=\"{kind}\"><xm:f>{v}</xm:f></x14:cfvo>");
+        let rule = |i: u32, set: &str, more: &str, cells: &str| {
+            format!("<x14:conditionalFormatting xmlns:xm=\"{XM}\"><x14:cfRule type=\"iconSet\" priority=\"{i}\" id=\"{{A{i}}}\"><x14:iconSet iconSet=\"{set}\"{}>{}{}{}{more}</x14:iconSet></x14:cfRule><xm:sqref>{cells}</xm:sqref></x14:conditionalFormatting>", if more.is_empty() { "" } else { " custom=\"1\"" }, limit("percent", "0"), limit("num", "30"), limit("num", "$A$5"))
+        };
+        let chosen = "<x14:cfIcon iconSet=\"3Flags\" iconId=\"2\"/><x14:cfIcon iconSet=\"NoIcons\" iconId=\"0\"/><x14:cfIcon iconSet=\"5Boxes\" iconId=\"4\"/>";
+        let old = "<conditionalFormatting sqref=\"A1:A2\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"3\" operator=\"greaterThan\"><formula>5</formula></cfRule></conditionalFormatting>";
+        let cf = format!("{old}<extLst><ext uri=\"{EXTENSION}\" xmlns:x14=\"{X14}\"><x14:conditionalFormattings>{}{}</x14:conditionalFormattings></ext></extLst>", rule(1, "3Stars", "", "A1:A6"), rule(2, "3Arrows", chosen, "B1:B6"));
+        let (mut e, mut l) = workbook(&cf);
+        let place = |s: &str| ICONS.iter().position(|x| x.0 == s).unwrap() as u8;
+        let seen = |l: &Workbook| (0..6).map(|f| conditional::effect(l, &l.sheets[0], f, 0).and_then(|e| e.icon)).collect::<Vec<_>>();
+        let stars = |v: [u8; 6]| v.map(|i| Some((place("3Stars"), i))).to_vec();
+        assert_eq!(seen(&l), stars([0, 0, 1, 1, 2, 2]));
+        assert!(l.sheets[0].warnings.is_empty(), "{:?}", l.sheets[0].warnings);
+        let orders = |l: &Workbook| l.sheets[0].conditional.iter().map(|c| (c.def.icons.clone(), c.order)).collect::<Vec<_>>();
+        assert_eq!(orders(&l), [("3Stars".into(), 1), ("3Arrows".into(), 2), (String::new(), 0)]);
+        // The chosen ones go to the cells of the stars, the rule of always is still there and there is a new one of boxes.
+        let (a, b) = (vec![Range::read("A1:A6").unwrap()], vec![Range::read("C1:C6").unwrap()]);
+        let boxes = Definition { kind: "iconSet".into(), range: 10., over: true, icons: "5Boxes".into(), limits: (0..5).map(|i| Limit { past: i == 1, ..Limit::new("num", &(i * 10).to_string()) }).collect(), ..Default::default() };
+        let v = vec![NewRule { ranges: a.clone(), source: RuleSource::Equals(2) }, NewRule { ranges: vec![Range::read("A1:A2").unwrap()], source: RuleSource::Equals(0) }, NewRule { ranges: b, source: RuleSource::New(boxes.clone(), None) }];
+        e.conditional(&mut l, 0, v).unwrap();
+        let own = [Some((place("3Flags"), 2)), None, Some((place("5Boxes"), 4))];
+        let expected: Vec<_> = [0, 0, 1, 1, 2, 2].map(|i: usize| own[i]).to_vec();
+        for l in [&l, &reread(&mut e, &l)] {
+            assert_eq!(seen(l), expected);
+            let c = &l.sheets[0].conditional;
+            assert_eq!(c.iter().map(|c| c.order).collect::<Vec<_>>(), [1, 0, 2]);
+            assert_eq!((c[0].def.own_icons.len(), &c[1].def.kind[..], &c[2].def), (3, "cellIs", &boxes));
+        }
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        assert!(!s.contains("3Stars") && !s.contains("iconSet=\"5Boxes\"><cfvo") && s.matches("x14:conditionalFormattings>").count() == 2, "{s}");
+        // One like that, elsewhere, takes the icons with it; without any, nothing of them is left.
+        let like = Box::new(l.sheets[0].conditional[0].def.clone());
+        e.conditional(&mut l, 0, vec![NewRule { ranges: a, source: RuleSource::Like(like, None) }]).unwrap();
+        assert_eq!(seen(&reread(&mut e, &l)), expected);
+        e.conditional(&mut l, 0, vec![]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        assert!(!s.contains("x14:"), "{s}");
+        for _ in 0..3 {
+            e.undo(&mut l, false).unwrap();
+        }
+        assert_eq!(seen(&l), stars([0, 0, 1, 1, 2, 2]));
     }
 
     #[test]

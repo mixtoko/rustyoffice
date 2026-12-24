@@ -49,11 +49,14 @@ pub enum Of {
 
 /// Adds `inner` to the `list` of the extension `uri` of the part, making what is missing.
 pub(crate) fn add_extension(a: &mut Tree, uri: &str, ns: (&str, &str), list: &str, inner: &str) {
+    let e = a.from_text(inner);
+    add_to_extension(a, uri, ns, list, e);
+}
+pub(crate) fn add_to_extension(a: &mut Tree, uri: &str, ns: (&str, &str), list: &str, e: ooxml::tree::Elem) {
     let pre = match a.root.prefix() {
         "" => String::new(),
         p => format!("{p}:"),
     };
-    let e = a.from_text(inner);
     if a.root.child("extLst").is_none() {
         let x = a.new(&format!("{pre}extLst"));
         a.root.children.push(Child::E(x));
