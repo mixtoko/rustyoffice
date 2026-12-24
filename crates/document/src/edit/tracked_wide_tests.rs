@@ -1453,6 +1453,52 @@ fn nothing_is_typed_into_a_field_just_inserted() {
         }
     }
 }
+/// Nor in a link just inserted, as without tracking.
+#[test]
+fn nothing_is_typed_into_a_link_just_inserted() {
+    for tracks in [false, true] {
+        let mut e = open(&bytes_of(&p(&r("ab"))));
+        e.doc.track_changes = tracks;
+        let s = at(&e, 0, 2);
+        let s = e.set_link((s, s), "http://a.es", "link").unwrap();
+        let mut end = s.1;
+        end.i = e.len(end.p);
+        let s = keys(&mut e, (end, end), "xy").unwrap();
+        keys(&mut e, (TextPos { p: s.1.p, i: s.1.i - 1 }, s.1), "z").unwrap();
+        let x = e.place(end.p).unwrap().2;
+        let (mut all, mut linked) = (String::new(), String::new());
+        x.walk(&mut |t| if t.is("t") { all += &t.text() });
+        x.walk(&mut |h| if h.is("hyperlink") { h.walk(&mut |t| if t.is("t") { linked += &t.text() }) });
+        assert_eq!((all.as_str(), linked.as_str()), ("ablinkxz", "link"), "{tracks}");
+    }
+}
+/// What follows a link has the letters there were before it, in its paragraph and in the next one.
+#[test]
+fn after_a_link_the_format_goes_on() {
+    let big = "<w:rPr><w:b/><w:sz w:val=\"40\"/></w:rPr>";
+    for (rpr, own) in [("", vec![]), (big, vec!["b", "sz"])] {
+        for tracks in [false, true] {
+            for enter in [false, true] {
+                let mut e = open(&bytes_of(&p(&format!("<w:r>{rpr}<w:t>ab</w:t></w:r>"))));
+                e.doc.track_changes = tracks;
+                let s = at(&e, 0, 2);
+                let s = e.set_link((s, s), "http://a.es", "link").unwrap();
+                let end = TextPos { p: s.1.p, i: e.len(s.1.p) };
+                let s = if enter { e.split((end, end)).unwrap() } else { (end, end) };
+                keys(&mut e, s, "xy").unwrap();
+                let mut looks = vec![];
+                e.tree.root.walk(&mut |r| {
+                    let mut t = String::new();
+                    r.elems().filter(|t| t.is("t")).for_each(|x| t += &x.text());
+                    if r.is("r") && t.contains('x') {
+                        looks.push(r.child("rPr").map(|q| q.elems().map(|x| x.local().to_string()).collect::<Vec<_>>()).unwrap_or_default());
+                    }
+                });
+                assert_eq!(looks, [own.clone()], "{rpr} {tracks} {enter}");
+            }
+        }
+    }
+}
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {
     let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));

@@ -2535,7 +2535,7 @@ impl Editor {
             }
             return i;
         }
-        let rpr = if leaves_link { None } else { how.unwrap_or_else(|| format_at(p, f, i)) };
+        let rpr = how.unwrap_or_else(|| links::format_typed(p, f, i));
         let fresh = self.run(s, rpr.as_ref());
         if let Some((c, m)) = border {
             if let Some((d, k)) = split_apart(&mut self.tree, p, &c, m) {
@@ -2641,7 +2641,7 @@ impl Editor {
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
         open_at(p, f, i);
-        let rpr = format_at(p, f, i);
+        let rpr = links::format_typed(p, f, i);
         let end = i >= len(f);
         let mut d = match border(p, f, i).or_else(|| point(p, f, i)).filter(|_| i > 0 && !end) {
             Some((c, m)) => cut(&mut self.tree, p, &c, m),

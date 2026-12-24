@@ -466,6 +466,25 @@ fn where_libreoffice_puts_a_text_is_kept() {
     }
 }
 
+/// The default style of LibreOffice says that nothing wraps, and its text boxes do. With a background, that they
+/// had or that is given here, they are written as shapes, whose text would be in one line.
+#[test]
+fn a_text_box_with_a_background_wraps() {
+    let default = r#"<style:default-style style:family="graphic"><style:graphic-properties fo:wrap-option="no-wrap"/></style:default-style>"#;
+    let page = r#"<draw:frame draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:text-box><text:p>Several words in it</text:p></draw:text-box></draw:frame>"#;
+    for fill in ["draw:fill=\"solid\" draw:fill-color=\"#ddffdd\"", "draw:fill=\"none\""] {
+        let auto = format!(r#"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties {fill} draw:auto-grow-height="true" draw:auto-grow-width="false" fo:min-height="1.5cm"/></style:style>"#);
+        let mid = super::to_pptx(&odg(default, "", &auto, page)).unwrap().bytes;
+        let slide = part(&mid, "ppt/slides/slide1.xml");
+        let mut q = ooxml::Package::from_bytes(mid).unwrap();
+        // The other one, as after choosing a background.
+        q.set("ppt/slides/slide1.xml", slide.replace("<a:noFill/>", "<a:solidFill><a:srgbClr val=\"DDFFDD\"/></a:solidFill>").into_bytes());
+        let content = part(&super::from_pptx_drawing(&q.write().unwrap()).unwrap().bytes, "content.xml");
+        assert!(content.contains("<draw:custom-shape") && content.contains("fo:wrap-option=\"wrap\"") && !content.contains("no-wrap"), "{content}");
+        assert!(content.contains("fo:min-height=\"1.5cm\""), "{content}");
+    }
+}
+
 /// The oldest shapes do nothing of what they say of wrapping their text or growing with it.
 #[test]
 fn what_an_old_shape_cannot_do_is_not_kept() {

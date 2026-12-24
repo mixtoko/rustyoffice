@@ -63,6 +63,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Smaller
 - The program takes 0.5 MB less: some tables are kept compressed and code that was repeated is there once.
 
+### Tracked changes in RustyCalc
+- **A side panel lists them**, filtered by author, kind and date, to accept or reject one, several or all, and each one can have a comment.
+  Rejecting a deletion brings back the cells with their formats, sizes and formulas. What could not come back as it was, such as the last column
+  of a table or one that a formula names, is not deleted while changes are recorded, and it says so.
+
+### Tracked changes in RustyWriter
+- **With the changes tracked, what AutoCorrect changed left the cursor a letter back**, and the next word went before the space: «delta» and
+  then «new words» gave «Deltanewwords ». It also looked at what is struck out, so typing over the first word of a paragraph left a letter of it.
+
+### RustyWriter
+- **After typing a web address and Enter, the next paragraph was blue and underlined, as a link.** And what was typed right after inserting a link
+  lost the size or the bold there was before it.
+
 ## [0.8.0-alpha] - 2026-12-24
 
 ### Fixed first

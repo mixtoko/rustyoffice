@@ -5,6 +5,7 @@
 //! deleted gives each thing its place, in whatever order the changes are decided. The cells that
 //! went with a deletion, or that a move covered, are kept apart, and are what a cell is there. The
 //! same goes for formulas that lost something they read: what they read is kept as lines too.
+mod back;
 mod follow;
 mod part;
 mod record;
