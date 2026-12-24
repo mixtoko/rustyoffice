@@ -93,7 +93,7 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
         }
         for (sec, mapping) in [("office:automatic-styles", style_scope), ("office:styles", 2)] {
             for e in root.all_items(sec).flat_map(|s| s.elems()) {
-                let name = e.attr("style:name").or(e.attr("draw:name"));
+                let name = e.attr("style:name").or(e.attr("draw:name")).or_else(|| e.attr("table:name").filter(|_| e.is("table:table-template")));
                 match (&*e.n, name) {
                     ("style:style", Some(n)) => {
                         let k = (e.attr("style:family").unwrap_or(""), n);
@@ -111,6 +111,9 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
                     }
                     ("text:list-style", Some(n)) => {
                         o.lists.insert((mapping, n), e);
+                    }
+                    ("table:table-template", Some(n)) => {
+                        o.objects.insert(("table:table-template", n), e);
                     }
                     (k @ ("draw:gradient" | "draw:fill-image" | "draw:marker" | "draw:stroke-dash" | "draw:hatch" | "draw:opacity"), Some(n)) => {
                         o.objects.insert((k, n), e);
@@ -286,8 +289,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 }
             }
         }
-        // The transition can also come in the page's animation.
-        if let Some(f) = pg.all_items("anim:par").flat_map(|a| a.elems()).find_map(|a| a.find("anim:transitionFilter")) {
+        // The transition can also come in the page's animation: next to the sequence of the effects,
+        // which have wipes of their own.
+        if let Some(f) = pg.all_items("anim:par").flat_map(|a| a.all_items("anim:par")).find_map(|a| a.child("anim:transitionFilter")) {
             let t = transition_from_smil(f.attr("smil:type"), f.attr("smil:subtype"), f.attr("smil:direction"), f.attr("smil:fadeColor"));
             if let Some(mut t) = t {
                 t.dur_ms = f.attr("smil:dur").and_then(duration_ms).or(l.transition.as_ref().and_then(|x| x.dur_ms));
@@ -306,6 +310,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             shape: &|s| o.id(s),
             para: &|s| o.paras.borrow().get(s).copied(),
             sound: &mut |h| internal_part(&super::media::unhref(h), &o.zip.borrow().names).map(|x| p.sound(&x, &super::media::file_name(h))),
+            ours: o.ours,
         });
         l.animations = animaciones;
         if approx {
@@ -1160,6 +1165,12 @@ impl<'a, 'b> Odp<'a, 'b> {
                 };
                 f.kind = Kind::Connector(prst.into());
                 f.fill = None;
+                // The text of a line goes along it, from its beginning; that of a connector is level.
+                if e.is("draw:line") && f.text.as_ref().is_some_and(|t| t.paragraphs.iter().any(|p| !p.runs.is_empty())) {
+                    let (dx, dy) = ((x2 - x1) as f64, (y2 - y1) as f64);
+                    let long = emu(dx.hypot(dy));
+                    f.bbox = Rect { x: emu((x1 as f64 + x2 as f64 - long as f64) / 2.), y: emu((y1 as f64 + y2 as f64) / 2.), w: long, h: 0, rot: dy.atan2(dx).to_degrees().rem_euclid(360.), fh: false, fv: false };
+                }
                 if let Some(r) = e.attr("ro:route").filter(|_| e.is("draw:connector")) {
                     super::connectors::follow(&mut f, r);
                 }
@@ -1308,17 +1319,24 @@ impl<'a, 'b> Odp<'a, 'b> {
         tb.parts = super::table_style::FLAGS.map(|(_, k)| t.attr(&format!("table:{k}")) == Some("true"));
         tb.style = t.attr("table:template-name").filter(|n| ooxml::table_styles::known(n).is_some()).map(String::from);
         let rows = t.all_items("table:table-row").chain(t.all_items("table:table-rows").flat_map(|x| x.all_items("table:table-row"))).chain(t.all_items("table:table-header-rows").flat_map(|x| x.all_items("table:table-row")));
-        for (i, r) in rows.enumerate() {
-            if i >= 1000 {
-                break;
-            }
+        let rows: Vec<&El> = rows.take(1000).collect();
+        let template = t.attr("table:template-name").and_then(|n| self.objects.get(&("table:table-template", n))).copied();
+        let size = (rows.len(), tb.cols.len());
+        for (i, r) in rows.iter().enumerate() {
             let height = r.attr("table:style-name").and_then(|n| self.style("table-row", n, style_scope)).and_then(|s| s.child("style:table-row-properties")?.attr("style:row-height").or(s.child("style:table-row-properties")?.attr("style:min-row-height"))).and_then(length).unwrap_or(CM as Emu);
             let default = r.attr("table:default-cell-style-name");
             let mut cells = vec![];
             for c in r.elems().filter(|c| c.is("table:table-cell") || c.is("table:covered-table-cell")).take(200) {
                 let rep = c.attr("table:number-columns-repeated").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 200);
-                let style_chain = self.string("table-cell", c.attr("table:style-name").or(default), style_scope, true);
+                let own = self.string("table-cell", c.attr("table:style-name").or(default), style_scope, true);
                 for _ in 0..rep {
+                    // What its place in the table gives to it, after what it says itself.
+                    let part = template.filter(|_| !own.iter().any(|e| self.named("table-cell", e))).and_then(|t| super::table_style::template_part(t, &tb.parts, size, (i, cells.len())));
+                    let mut style_chain = own.clone();
+                    if let Some(n) = part {
+                        let k = style_chain.iter().position(|e| e.is("style:default-style")).unwrap_or(style_chain.len());
+                        style_chain.splice(k.., self.string("table-cell", Some(n), Scope::Styles, true));
+                    }
                     let mut ce = Cell { cols: 1, rows: 1, ..Default::default() };
                     ce.covered = c.is("table:covered-table-cell");
                     ce.cols = c.attr("table:number-columns-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 200);
@@ -1333,9 +1351,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: None };
                     cu.paragraphs = self.paragraphs(c, &base);
                     ce.body = cu;
-                    let border = |k: &str| prop(&style_chain, "style:paragraph-properties", k).or(prop(&style_chain, "style:table-cell-properties", k)).and_then(|s| odf_border(s, self.exact_borders));
-                    let all = border("fo:border");
-                    ce.borders = [border("fo:border-left").or(all.clone()), border("fo:border-right").or(all.clone()), border("fo:border-top").or(all.clone()), border("fo:border-bottom").or(all)];
+                    // The nearest style that says something of that side, by itself or with the others.
+                    ce.borders = ["fo:border-left", "fo:border-right", "fo:border-top", "fo:border-bottom"].map(|k| {
+                        let said = |e: &&'a El| ["style:paragraph-properties", "style:table-cell-properties"].iter().find_map(|p| e.child(p).and_then(|p| p.attr(k).or(p.attr("fo:border"))));
+                        style_chain.iter().find_map(said).and_then(|s| odf_border(s, self.exact_borders))
+                    });
                     cells.push(ce);
                 }
             }
@@ -1344,6 +1364,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         let n = tb.rows.iter().map(|f| f.1.len()).max().unwrap_or(0);
         while tb.cols.len() < n {
             tb.cols.push(2 * CM as Emu);
+        }
+        if !self.ours {
+            super::table_style::share_borders(&mut tb);
         }
         tb
     }

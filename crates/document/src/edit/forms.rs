@@ -627,8 +627,7 @@ impl Editor {
                 return at;
             }
         }
-        self.insert_at(x, f, i, "\t");
-        i
+        self.insert_at(x, f, i, "\t")
     }
     /// Text before a field that begins its paragraph.
     fn write_before(&mut self, f: &FormField, s: &str) -> Option<R<Selection>> {

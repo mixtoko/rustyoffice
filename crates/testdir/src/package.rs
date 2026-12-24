@@ -279,6 +279,10 @@ pub fn parts(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         let n = f.name().map_err(|e| e.to_string())?.to_string();
         let mut d = vec![];
         f.read_to_end(&mut d).map_err(|e| format!("{n}: {e}"))?;
+        // Who believes its size does not read it.
+        if f.size() != d.len() as u64 {
+            return Err(format!("{n}: says it has {} bytes and has {}", f.size(), d.len()));
+        }
         v.push((n, d));
     }
     Ok(v)
@@ -652,6 +656,15 @@ mod tests {
         ] {
             assert!(read(s).is_err_and(|e| e.contains(why)), "{s}: {:?}", read(s));
         }
+    }
+
+    #[test]
+    fn a_part_has_the_size_it_says() {
+        let mut b = zipped(&[("a.xml", "<a/>")]);
+        assert_eq!(parts(&b).unwrap().len(), 1);
+        let i = b.windows(4).position(|w| w == b"PK\x01\x02").unwrap() + 24;
+        b[i..i + 4].copy_from_slice(&0x6900_0000u32.to_le_bytes());
+        assert!(parts(&b).is_err_and(|e| e.contains("a.xml: ")), "{:?}", parts(&b));
     }
 
     #[test]

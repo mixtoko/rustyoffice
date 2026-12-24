@@ -185,6 +185,8 @@ fn value(attr: &str, v: &str) -> String {
     match (attr, v) {
         ("text-underline", "true" | "1") | ("stroke", "true" | "1") => "solid".into(),
         ("text-underline", "false" | "0") | ("stroke", "false" | "0") => "none".into(),
+        // PowerPoint says how many times bigger; a size in points is never that small.
+        ("font-size", v) if number(v).is_some_and(|v| v <= 10.) => format!("{}%", short(number(v).unwrap_or(1.) * 100.)),
         ("font-size", v) if number(v).is_some() => format!("{v}pt"),
         ("font-family" | "font-weight" | "font-style" | "visibility", v) => v.into(),
         (_, v) => names::expression(v),
@@ -194,6 +196,7 @@ fn pptx_value(attr: &str, v: &str) -> String {
     match (attr, v) {
         ("text-underline" | "stroke", "none") => "false".into(),
         ("text-underline" | "stroke", _) => "true".into(),
+        ("font-size", v) if v.ends_with('%') => number(v.trim_end_matches('%')).map_or(v.into(), |n| short(n / 100.)),
         ("font-size", v) => v.strip_suffix("pt").unwrap_or(v).into(),
         ("font-family" | "font-weight" | "font-style" | "visibility", v) => v.into(),
         (_, v) => names::pptx_expression(v),
@@ -747,6 +750,8 @@ pub struct OdpNames<'a> {
     pub shape: &'a dyn Fn(&str) -> u32,
     pub para: &'a dyn Fn(&str) -> Option<(u32, u32)>,
     pub sound: &'a mut dyn FnMut(&str) -> Option<usize>,
+    /// The file is one of ours.
+    pub ours: bool,
 }
 
 fn is_par(e: &&El) -> bool {
@@ -821,9 +826,11 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                         }
                         match odp_act(b) {
                             Some(mut a) => {
-                                // Files of earlier versions said how much bigger, not how big.
+                                // How much bigger, and PowerPoint how big. Ours said it as PowerPoint for a
+                                // while, but for the flash bulb of the first ones.
                                 if let What::Scale { by: Some((x, y)), .. } = &mut a.what {
-                                    if ef.attr("presentation:preset-id") == Some("ooo-emphasis-flash-bulb") && *x < 0.5 && *y < 0.5 {
+                                    let bulb = ef.attr("presentation:preset-id") == Some("ooo-emphasis-flash-bulb") && *x < 0.5 && *y < 0.5;
+                                    if !names.ours || b.attr("ro:by") == Some("more") || bulb {
                                         (*x, *y) = (*x + 1., *y + 1.);
                                     }
                                 }
@@ -977,7 +984,8 @@ fn odp_behaviour(a: &Act, t: &str) -> String {
         What::Scale { from, to, by } => {
             put("smil:from", from.map(two));
             put("smil:to", to.map(two));
-            put("smil:by", by.map(two));
+            put("smil:by", by.map(|(x, y)| two((x - 1., y - 1.))));
+            put("ro:by", by.map(|_| "more".into()));
             put("svg:type", Some("scale".into()));
             "animateTransform"
         }

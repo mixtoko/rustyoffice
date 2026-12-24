@@ -5,8 +5,27 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
-- **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
-  curves, subtitles, error bars, gradients, stock charts and where each thing is.
+- **RustyWriter: with the changes tracked, what was typed right before a field of Word, such as the author or the title, was lost**, and right
+  after it the first letter was.
+- **RustyWriter: with the changes tracked, deleting or typing over a selection with a text box in it left a copy of the text of the box** in the
+  document, as a deleted paragraph that rejecting brought back.
+- **RustyWriter: with the changes tracked, typing over a word written in several runs, or replacing it, could put the new text at the end of the
+  paragraph.** Word divides words like that all the time.
+- RustyWriter: footnotes, dates and page numbers inserted with the changes tracked are marked as inserted, so rejecting takes them away.
+- **RustyWriter: deleting the paragraph break that somebody else had inserted lost the mark of who inserted it**, and rejecting everything left
+  two paragraphs where there was one. With tracking off, the joined paragraph was left as inserted, and rejecting joined it to the next one.
+- **RustyWriter: typing over text that somebody else had deleted, with tracking off, put the first letter among what is deleted**, and it was
+  gone when accepting.
+- RustyWriter: with the changes tracked, a paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it
+  would without tracking.
+- ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level.
+- **ODP: a shape that grows, and letters that do, grow as much in LibreOffice as in PowerPoint.** 150 % was read there as 250 %.
+- **ODP: the effect of a shape is no longer taken as the transition of its slide.** A shape that faded in, or came in with any other
+  wipe, gave its slide that same transition when the file was opened.
+- **ODP: every transition of LibreOffice is the same after saving.** 38 of its 88 became another one, a fade most of them. In PPTX they
+  are written as those of PowerPoint that look the same, and a transition whose direction is the usual one no longer changes it in ODP.
+- **ODP and ODG: tables have the colours, the lines and the margins of their LibreOffice design.** They opened with none, and
+  were saved without them. Where two cells differ, the wider line is the one that is seen.
 - **Charts of LibreOffice are seen more as there**: black texts of its usual font, titles of its size, and stock charts without lines that join
   their values. Lines and areas begin on the axis if the chart says so, also in those of Excel.
 - **RustyCalc: the pages of an ODS are numbered as in LibreOffice**, which begins again at one in each sheet with another page style. And a workbook
@@ -16,6 +35,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3
   instead of 1 and 2.
 - RustyWriter: links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
+- **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
+  curves, subtitles, error bars, gradients, stock charts and where each thing is.
 - The label of a horizontal line that is anchored above it was two millimetres too low.
 - **ODG and ODP: gradients look as in LibreOffice.** Square and rectangular ones keep their angle, their centre and their
   border, long ones end in a line and not in a point, none turns or is mirrored with its shape, and the intensity of

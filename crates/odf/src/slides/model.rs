@@ -705,6 +705,8 @@ pub struct Transition {
     pub name: String,
     /// Attributes of that element (`dir`, `orient`...).
     pub attrs: Vec<(String, String)>,
+    /// What it is in ODF (type, subtype, `reverse` and colour) when `name` is only the nearest one.
+    pub smil: Option<[String; 4]>,
     pub dur_ms: Option<u32>,
     pub auto_ms: Option<u32>,
     /// A click does not go on to the next slide.

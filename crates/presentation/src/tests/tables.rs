@@ -121,3 +121,11 @@ fn a_picture_with_a_transparent_colour() {
     let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
     assert!(String::from_utf8(q.part(part).unwrap()).unwrap().contains(change));
 }
+#[test]
+fn a_cell_has_the_lines_of_its_hatch() {
+    let of = |fill: &str| table(ooxml::table_styles::PLAIN, "", "", fill);
+    let red = |v: &[Command]| v.iter().filter(|c| format!("{c:?}").contains(&0xFF0000.to_string())).count();
+    let hatch = "<a:pattFill prst='cross'><a:fgClr><a:srgbClr val='FF0000'/></a:fgClr><a:bgClr><a:srgbClr val='FFFFFF'><a:alpha val='0'/></a:srgbClr></a:bgClr></a:pattFill>";
+    assert_eq!(red(&of("")), 0);
+    assert!(red(&of(hatch)) >= 12, "{}", red(&of(hatch)));
+}
