@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level.
+- **ODP: a shape that grows, and letters that do, grow as much in LibreOffice as in PowerPoint.** 150 % was read there as 250 %.
+- **ODP: the effect of a shape is no longer taken as the transition of its slide.** A shape that faded in, or came in with any other
+  wipe, gave its slide that same transition when the file was opened.
+- **ODP: every transition of LibreOffice is the same after saving.** 38 of its 88 became another one, a fade most of them. In PPTX they
+  are written as those of PowerPoint that look the same, and a transition whose direction is the usual one no longer changes it in ODP.
+- **ODP and ODG: tables have the colours, the lines and the margins of their LibreOffice design.** They opened with none, and
+  were saved without them. Where two cells differ, the wider line is the one that is seen.
 - **Charts of LibreOffice are seen more as there**: black texts of its usual font, titles of its size, and stock charts without lines that join
   their values. Lines and areas begin on the axis if the chart says so, also in those of Excel.
 - **RustyCalc: the pages of an ODS are numbered as in LibreOffice**, which begins again at one in each sheet with another page style. And a workbook
