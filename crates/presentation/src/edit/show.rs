@@ -200,7 +200,7 @@ impl Editor {
         let part = match self.props_part() {
             Some(p) => p,
             None => {
-                let p = self.free_part("ppt", "presProps", "xml");
+                let p = self.saved_part("", "ppt", "presProps", "xml");
                 add_rel(pres_rels, dir_of(&self.pres_part), "presProps", &p, false);
                 new_ct.push((p.clone(), "application/vnd.openxmlformats-officedocument.presentationml.presProps+xml".into()));
                 p

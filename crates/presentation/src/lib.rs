@@ -616,11 +616,22 @@ struct Step {
     ey: f32,
     x: f32,
     y: f32,
+    /// In a flipped group each shape is as if it were flipped itself, on the other side: what the left and the
+    /// right of a shape add up to, and its top and its bottom.
+    across: Option<f32>,
+    down: Option<f32>,
 }
 impl Step {
-    const IDENTITY: Step = Step { ox: 0., oy: 0., ex: 1., ey: 1., x: 0., y: 0. };
+    const IDENTITY: Step = Step { ox: 0., oy: 0., ex: 1., ey: 1., x: 0., y: 0., across: None, down: None };
     fn carries(&self, s: TextPos) -> TextPos {
-        TextPos { x: (s.x - self.ox) * self.ex + self.x, y: (s.y - self.oy) * self.ey + self.y, w: s.w * self.ex, h: s.h * self.ey, ..s }
+        let mut g = TextPos { x: (s.x - self.ox) * self.ex + self.x, y: (s.y - self.oy) * self.ey + self.y, w: s.w * self.ex, h: s.h * self.ey, ..s };
+        if let Some(c) = self.across {
+            (g.x, g.fh, g.rotation) = (c - g.x - g.w, !g.fh, -g.rotation);
+        }
+        if let Some(c) = self.down {
+            (g.y, g.fv, g.rotation) = (c - g.y - g.h, !g.fv, -g.rotation);
+        }
+        g
     }
 }
 
@@ -910,7 +921,7 @@ impl Slide<'_, '_> {
                     let para = |k: &str, a: &str, b: &str, d: (f32, f32)| x.child(k).map_or(d, |q| (emu(q, a), emu(q, b)));
                     let (ox, oy) = para("chOff", "x", "y", (0., 0.));
                     let (cw, ch) = para("chExt", "cx", "cy", (g.w, g.h));
-                    let p = Step { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y };
+                    let p = Step { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y, across: g.fh.then_some(2. * g.x + g.w), down: g.fv.then_some(2. * g.y + g.h) };
                     // One that takes that of its own group leaves the outer one as it was.
                     let fill = s.child("grpSpPr").and_then(|p| p.children.iter().find(|c| matches!(&*c.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill")));
                     let outer = fill.is_none_or(|f| !f.is("grpFill")).then(|| {
@@ -922,9 +933,6 @@ impl Slide<'_, '_> {
                     self.tree(s, rels, p, bookmarks, depth + 1, &mut d);
                     if let Some(f) = outer {
                         self.group_fill = f;
-                    }
-                    if g.fh || g.fv {
-                        mirror(&mut d, g);
                     }
                     if self.shapes.len() > recorded {
                         turn_recorded(&mut self.shapes[recorded..], g, &d.cmds);
@@ -1387,18 +1395,16 @@ fn text_box(geo: Option<&Node>, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
     [x + l, y + t, r - l, b - t]
 }
 
-/// Mirrors a whole group. Letters are not turned back to front.
-/// The shapes recorded inside a group that is flipped or turned, where they end up. `cmds` are its
+/// The shapes recorded inside a group that is turned, where they end up. `cmds` are its
 /// orders before turning, which leaves out the crops.
 fn turn_recorded(v: &mut [ShapeView], g: TextPos, cmds: &[Command]) {
-    if !g.fh && !g.fv && g.rotation == 0. {
+    if g.rotation == 0. {
         return;
     }
     let (sin, cos) = g.rotation.to_radians().sin_cos();
     let (cx, cy) = (g.x + g.w / 2., g.y + g.h / 2.);
     let place = |b: &mut [f32; 4]| {
-        let (mut x, mut y) = (b[0] + b[2] / 2. - cx, b[1] + b[3] / 2. - cy);
-        (x, y) = (if g.fh { -x } else { x }, if g.fv { -y } else { y });
+        let (x, y) = (b[0] + b[2] / 2. - cx, b[1] + b[3] / 2. - cy);
         (b[0], b[1]) = (cx + x * cos - y * sin - b[2] / 2., cy + x * sin + y * cos - b[3] / 2.);
     };
     let is_crop = |c: &Command| matches!(c, Command::Clip { .. } | Command::EndClip);
@@ -1417,42 +1423,12 @@ fn turn_recorded(v: &mut [ShapeView], g: TextPos, cmds: &[Command]) {
     };
     for f in v {
         place(&mut f.bbox);
-        if g.fh != g.fv {
-            f.rotation = -f.rotation;
-        }
         f.rotation += g.rotation;
         shift(&mut f.commands);
         for p in &mut f.paragraphs {
             place(&mut p.2);
             shift(&mut p.1);
         }
-    }
-}
-fn mirror(d: &mut Batch, g: TextPos) {
-    let f = |p: (f32, f32)| (if g.fh { 2. * g.x + g.w - p.0 } else { p.0 }, if g.fv { 2. * g.y + g.h - p.1 } else { p.1 });
-    for o in &mut d.cmds {
-        match o {
-            Command::Figure(q) => q.transform(&f),
-            Command::Polygon { points, .. } => points.iter_mut().for_each(|p| *p = f(*p)),
-            Command::Line { x0, y0, x1, y1, .. } => {
-                (*x0, *y0) = f((*x0, *y0));
-                (*x1, *y1) = f((*x1, *y1));
-            }
-            Command::Rect { x, y, w, h, .. } | Command::Overlay { x, y, w, h, .. } | Command::Image { x, y, w, h, .. } | Command::Clip { x, y, w, h } => {
-                let p = f((*x + *w / 2., *y + *h / 2.));
-                (*x, *y) = (p.0 - *w / 2., p.1 - *h / 2.);
-            }
-            Command::Text { x, y, shape, size, .. } => {
-                let a = shape.width * *size;
-                let p = f((*x + a / 2., *y));
-                (*x, *y) = (p.0 - a / 2., p.1);
-            }
-            Command::EndClip | Command::ScreenOnly(_) => {}
-        }
-    }
-    for t in &mut d.texts {
-        let p = f((t.x + t.w / 2., t.y + t.h / 2.));
-        (t.x, t.y) = (p.0 - t.w / 2., p.1 - t.h / 2.);
     }
 }
 

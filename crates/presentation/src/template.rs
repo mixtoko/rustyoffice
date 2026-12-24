@@ -89,8 +89,10 @@ fn layout(i: usize, drawing: bool) -> String {
     let center = " anchor=\"ctr\"";
     let shapes = match kind {
         "title" => {
+            // The other levels of a subtitle are centred and without a bullet too.
+            let levels: String = (2..10).map(|n| format!("<a:lvl{n}pPr marL=\"{}\" indent=\"0\" algn=\"ctr\"><a:buNone/><a:defRPr sz=\"{}\"/></a:lvl{n}pPr>", (n - 1) * 457_200, [2000, 1800, 1600][(n - 2).min(2)])).collect();
             ph(2, "Título", "ctrTitle", None, Some((1_524_000, 1_122_363, 9_144_000, 2_387_600)), " anchor=\"b\"", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr algn=\"ctr\"><a:defRPr sz=\"6000\"/></a:lvl1pPr></a:lstStyle>")
-                + &ph(3, "Subtítulo", "subTitle", Some(1), Some((1_524_000, 3_602_038, 9_144_000, 1_655_762)), "", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr marL=\"0\" indent=\"0\" algn=\"ctr\"><a:buNone/><a:defRPr sz=\"2400\"/></a:lvl1pPr></a:lstStyle>")
+                + &ph(3, "Subtítulo", "subTitle", Some(1), Some((1_524_000, 3_602_038, 9_144_000, 1_655_762)), "", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr marL=\"0\" indent=\"0\" algn=\"ctr\"><a:buNone/><a:defRPr sz=\"2400\"/></a:lvl1pPr>LEVELS</a:lstStyle>").replace("LEVELS", &levels)
         }
         "obj" => ph(2, "Título", "title", None, None, "", "") + &ph(3, "Contenido", "obj", Some(1), None, "", ""),
         "secHead" => {

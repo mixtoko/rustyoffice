@@ -117,6 +117,18 @@ impl Gradient {
             let (x, y) = ((self.center.0 - 0.5) * w * side(b.fh), (self.center.1 - 0.5) * h * side(b.fv));
             g.center = (0.5 + (x * c - y * s) / wide, 0.5 + (x * s + y * c) / high);
         }
+        // A straight one goes from side to side of the box that the turned shape takes, which is longer.
+        if !self.radial && b.rot != 0. {
+            let long = |a: f32, w: f32, h: f32| (w * a.to_radians().cos()).abs() + (h * a.to_radians().sin()).abs();
+            let k = long(self.angle, w, h) / long(g.angle, wide, high).max(1.);
+            if k > 0. && k < 0.999 {
+                g.stops.iter_mut().for_each(|s| s.0 = 0.5 + (s.0 - 0.5) * k);
+                if let (Some(a), Some(z)) = (g.stops.first().copied(), g.stops.last().copied()) {
+                    g.stops.insert(0, (0., a.1));
+                    g.stops.push((1., z.1));
+                }
+            }
+        }
         g
     }
     /// The other way round: what a shape has to have for this to be seen on the page.

@@ -242,7 +242,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
             // Footer, date and number that the master shows on this slide.
             let master_def = p.masters.get(master).cloned().unwrap_or_default();
-            for (k, class) in [("presentation:display-footer", Class::Footer), ("presentation:display-page-number", Class::Number), ("presentation:display-date-time", Class::Date)] {
+            for (k, class) in [("presentation:display-date-time", Class::Date), ("presentation:display-footer", Class::Footer), ("presentation:display-page-number", Class::Number)] {
                 if a(k) != Some("true") {
                     continue;
                 }
@@ -322,7 +322,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             super::model::shrink(f, &master_def);
             inherit_fit(f, &master_def);
         }
-        l.shapes.splice(0..0, shapes);
+        // What the master shows is behind what is drawn on the slide.
+        let titles = shapes.iter().take_while(|f| f.placeholder.is_some()).count();
+        shapes.splice(titles..titles, std::mem::take(&mut l.shapes));
+        l.shapes = shapes;
         l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
             if n.elems().any(|e| (e.n.starts_with("draw:") || e.n.starts_with("dr3d:")) && &*e.n != "draw:page-thumbnail" && e.attr("presentation:class").is_none()) {
@@ -434,7 +437,8 @@ pub fn length(s: &str) -> Option<Emu> {
         "" => CM / 100.,
         _ => return None,
     };
-    Some((v * f).clamp(-1e12, 1e12) as Emu)
+    // To the nearest one: cut short, a length would lose a bit each time it is saved.
+    Some((v * f).clamp(-1e12, 1e12).round() as Emu)
 }
 
 fn pct(s: &str) -> Option<f32> {
@@ -908,6 +912,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
                 n if n.starts_with("draw:") && !matches!(n, "draw:page-thumbnail" | "draw:layer-set") => {
                     if let Some(mut f) = self.shape(e, style_scope, p) {
+                        // Written as an ordinary one because of what it has of its own.
+                        let foot = e.attr("ro:place").and_then(class_of).filter(|c| depth == 0 && f.placeholder.is_none() && matches!(c, Class::Footer | Class::Date | Class::Number));
+                        f.placeholder = f.placeholder.or(foot.map(|class| Bookmark { class, idx: None }));
                         if let Some(Fill::Gradient(g)) = &mut f.fill {
                             // In ODF a gradient neither turns nor is mirrored with its shape.
                             let (w, h) = f.bbox.around();
@@ -2020,7 +2027,7 @@ fn body_props(c: &[&El]) -> Body {
     if a("style:shrink-to-fit") == Some("true") || matches!(a("draw:fit-to-size"), Some("shrink-to-fit" | "true")) {
         let part = |k: &str| a(k).and_then(|v| v.parse::<f32>().ok()).map(|v| v / 100.);
         cu.fitting = Some(Wrap::Shrink(part("ro:font-scale").unwrap_or(1.).clamp(0.01, 1.), part("ro:line-reduction").unwrap_or(0.).clamp(0., 0.9)));
-    } else if a("draw:auto-grow-height") == Some("true") {
+    } else if a("draw:auto-grow-height") == Some("true") || a("ro:grows") == Some("true") {
         cu.fitting = Some(Wrap::Shape);
     } else if a("draw:auto-grow-height") == Some("false") {
         cu.fitting = Some(Wrap::Nothing);

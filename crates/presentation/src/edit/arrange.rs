@@ -239,6 +239,10 @@ impl Editor {
                                 }
                                 sp.remove(k);
                             }
+                            // Its picture goes too: a shape has a single fill.
+                            if !line && !pic {
+                                sp.remove("blipFill");
+                            }
                             for p in &l.parts {
                                 if (line || pic) && !matches!(p.local(), "ln" | "effectLst" | "effectDag") {
                                     continue;
