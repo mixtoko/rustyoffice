@@ -121,14 +121,18 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let all: Vec<String> = pres.node.child("sldMasterIdLst").into_iter().flat_map(|x| x.all_items("sldMasterId")).filter_map(|s| pres.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(200).collect();
     // The one a presentation without slides or with damaged ones would get is made below.
     let some = !l.p.masters.is_empty();
+    // With only a title slide, the next one has to be of another layout: it goes too, as LibreOffice
+    // does with all of them. A presentation that was an ODP already has several masters.
+    let content = |l: &mut Reader, d: &str| l.part(d).is_some_and(|p| p.node.attr("type") == Some("obj"));
+    let lacks = all.len() == 1 && !layouts.iter().any(|d| content(&mut l, d));
     for m in all.into_iter().filter(|_| some) {
-        if masters.contains(&m) {
+        if masters.contains(&m) && !lacks {
             continue;
         }
         // Its layout with a title and a text, as a page of LibreOffice has.
         let Some(part) = l.part(&m) else { continue };
         let own: Vec<String> = part.node.child("sldLayoutIdLst").into_iter().flat_map(|x| x.all_items("sldLayoutId")).filter_map(|s| part.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(100).collect();
-        let plain = own.iter().find(|d| l.part(d).is_some_and(|p| p.node.attr("type") == Some("obj"))).or(own.first()).cloned();
+        let plain = own.iter().find(|d| l.part(d).is_some_and(|p| p.node.attr("type") == Some("obj"))).or(own.first().filter(|_| !masters.contains(&m))).cloned();
         let Some(layout) = plain else { continue };
         let c = l.layers(None, &layout);
         let master_def = l.master(&c, l.p.masters.len() + 1);

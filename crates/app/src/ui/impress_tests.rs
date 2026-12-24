@@ -360,6 +360,23 @@ fn odp_is_edited_and_saved_as_odp() {
     std::fs::remove_file(path).unwrap();
 }
 
+/// Closed with only its title slide, the next one was another title.
+#[test]
+fn after_the_title_of_an_odp_goes_one_with_contents() {
+    let dir = testdir::TempDir::new("impress-odp-next");
+    let path = dir.join("deck.odp");
+    std::fs::write(&path, odf::slides::from_pptx(&Editor::blank().bytes().unwrap()).unwrap().bytes).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path);
+    b.wait();
+    b.press_key(Key::Char('m'), true, false);
+    let v = b.vl();
+    assert_eq!((v.num(), v.current), (2, 1));
+    let e = v.editor.as_mut().unwrap();
+    let k = e.layout_of(1).unwrap();
+    assert_eq!(e.layouts()[k], "Título y objetos · Título y objetos");
+}
+
 /// A new presentation with three slides, the second one with notes, shown from the first.
 fn in_show() -> Bench {
     let mut b = Bench::presentation();
