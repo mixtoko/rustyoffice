@@ -2808,7 +2808,9 @@ impl Ods {
         let point = |tag: &str, (f, c, x, y): (u32, u32, f64, f64)| {
             format!("<xdr:{tag}><xdr:col>{c}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{f}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{tag}>", e(x), e(y))
         };
-        if let (Some((f, c)), Some((turn, sized))) = (m.cell, m.turn) {
+        if let Some((turn, sized)) = m.turn {
+            // One that is in the sheet and not in a cell may begin out of it, when it stands up.
+            let (f, c) = m.cell.unwrap_or((0, 0));
             // As Excel says it: on its side, the box is that of the shape turned a quarter.
             let (mut x, mut y, mut w, mut t) = (Self::column_x(h, c) + m.x, Self::row_y(h, f) + m.y, m.w, m.h);
             if ooxml::on_its_side(turn) {
@@ -2818,7 +2820,11 @@ impl Ods {
                 let ((c, x), (f, y)) = (Self::column_at(h, x), Self::row_at(h, y));
                 (f, c, x, y)
             };
-            let hold = if sized { "" } else { " editAs=\"oneCell\"" };
+            let hold = if m.cell.is_none() { " editAs=\"absolute\"" } else if sized { "" } else { " editAs=\"oneCell\"" };
+            // Its own box, that of before turning it, from the corner of the sheet and not of the cell.
+            let (left, top) = (Self::column_x(h, c) + m.x, Self::row_y(h, f) + m.y);
+            let off = body.find("<a:off ").and_then(|k| Some((k, k + body[k..].find("/>")? + 2)));
+            let body = off.map_or(body.into(), |(a, b)| format!("{}<a:off x=\"{}\" y=\"{}\"/>{}", &body[..a], e(left), e(top), &body[b..]));
             return format!("<xdr:twoCellAnchor{hold}>{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>", point("from", at(x, y)), point("to", at(x + w, y + t)));
         }
         let (open, close) = match (from, m.end.filter(|e| from.is_some_and(|f| (e.0, e.1) >= (f.0, 0) && e.1 >= f.1))) {

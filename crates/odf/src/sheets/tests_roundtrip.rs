@@ -609,6 +609,36 @@ fn turned_over_the_edge_of_the_sheet() {
         }
     }
 }
+/// More columns under a wide shape that stands up make it wide there, and it goes on being what it was.
+#[test]
+fn turned_and_stretched_by_its_cells() {
+    use super::tests::workbook;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    for (y, turn) in [(6., 45.), (200., 90.)] {
+        e.insert_shape(&mut l, 0, [6., y, 150., 80.], &spreadsheet::shapes::Shape { rotation: turn, ..spreadsheet::shapes::Shape::new("rightArrow") }).unwrap();
+    }
+    e.insert(&mut l, 0, spreadsheet::edit::Axis2::Columns, 1, 3).unwrap();
+    let mut b = e.bytes(&l).unwrap();
+    let at = |b: &[u8]| {
+        let l = workbook(b);
+        l.sheets[0].objects.iter().map(|o| spreadsheet::objects::bbox(&l.sheets[0], &o.anchor)).collect::<Vec<_>>()
+    };
+    let was = at(&b);
+    assert!(was.iter().all(|b| b[3] > b[2] + 40.), "{was:?}");
+    // With more rows, one that was at the left edge is partly out by its own box.
+    e.insert_shape(&mut l, 0, [6., 400., 150., 80.], &spreadsheet::shapes::Shape { rotation: 45., ..spreadsheet::shapes::Shape::new("rightArrow") }).unwrap();
+    e.insert(&mut l, 0, spreadsheet::edit::Axis2::Rows, 24, 7).unwrap();
+    b = e.bytes(&l).unwrap();
+    let was = at(&b);
+    assert!(was[2][0] < -5. && was[0][1] < -5., "{was:?}");
+    for _ in 0..3 {
+        b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let now = at(&b);
+        assert!(now.iter().flatten().zip(was.iter().flatten()).all(|(a, b)| (a - b).abs() < 1.5), "{now:?} {was:?}");
+    }
+}
 #[test]
 fn a_picture_turned_here() {
     use super::tests::workbook;

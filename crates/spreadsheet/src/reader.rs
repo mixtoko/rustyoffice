@@ -1129,8 +1129,8 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                     seen = ooxml::past_the_edge(seen, [v(off, "x"), v(off, "y"), v(ext, "cx"), v(ext, "cy")], turn);
                 }
                 // Our versions before 0.5.1 said the cells of the shape as if it was not turned: then
-                // they are wide when it is wide, and tall when it is tall.
-                let as_it_is = frame.and_then(|f| f.child("ext")).and_then(|e| Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)).is_some_and(|d| d * (seen[2] - seen[3]) > 0.);
+                // they are of its size.
+                let as_it_is = frame.and_then(|f| f.child("ext")).and_then(|e| Some((e.num::<f64>("cx")? / EMU, e.num::<f64>("cy")? / EMU))).is_some_and(|own| ooxml::as_not_turned((seen[2], seen[3]), own));
                 let lies = ooxml::on_its_side(turn) && !as_it_is;
                 if lies || seen != cut {
                     if lies {
@@ -1160,7 +1160,12 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
             Some(x) => Anchor::OneCell(x, length("ext", "cx"), length("ext", "cy")),
             None => return,
         },
-        "absoluteAnchor" => Anchor::Absolute(length("pos", "x"), length("pos", "y"), length("ext", "cx"), length("ext", "cy")),
+        "absoluteAnchor" => {
+            // The box is that of before turning it, and that of what stands up may begin out of the sheet.
+            let turned = a.children.iter().find_map(|x| x.child("spPr")?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
+            let pos = |k: &str| a.child("pos").and_then(|e| e.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(if turned { -1e9 } else { 0. }, 1e9) / EMU;
+            Anchor::Absolute(pos("x"), pos("y"), length("ext", "cx"), length("ext", "cy"))
+        }
         _ => return,
     };
     // A slicer; its parts say the rest.
