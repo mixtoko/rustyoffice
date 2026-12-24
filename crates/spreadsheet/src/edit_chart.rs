@@ -198,7 +198,8 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         g.groups[0].candles = kind == preset::STOCK && g.groups[0].series.len() == 4;
     }
     if let Some(k) = modern {
-        ooxml::chart::modern::set(&mut g, ooxml::chart::modern::nth(k, (np - p0) as usize));
+        let total = g.series().next().and_then(|s| ooxml::chart::modern::closing(&s.values));
+        ooxml::chart::modern::set(&mut g, ooxml::chart::modern::nth(k, total));
     }
     let count = g.series().count();
     if g.modern.is_none() {

@@ -200,7 +200,7 @@ impl App {
         let keep = !still && if corner { self.keeps(keep) } else { keep };
         if let Some(View::Sheet(v)) = self.view() { v.drag_from(grip, d, keep, self.mods.alt) } else { vec![] }
     }
-    /// How much the chosen shape is turned with the mouse there.
+    /// How much what is chosen is turned with the mouse there.
     fn turned_to(&self, x: f32, y: f32) -> Option<(usize, f32)> {
         let Some(View::Sheet(v)) = self.view() else { return None };
         let moved = (x - self.pressed.0).abs().max((y - self.pressed.1).abs()) >= 4.;
@@ -213,7 +213,6 @@ impl App {
             self.dnd = Drag::No;
             if let Some(v) = self.sheet_view() {
                 v.picked.ghosts.clear();
-                v.picked.ghost_turn = None;
             }
         }
         dragging
@@ -222,23 +221,24 @@ impl App {
         if grip == TURNS {
             let to = self.turned_to(x, y);
             if let Some(v) = self.sheet_view() {
-                v.picked.ghost_turn = to.map(|t| t.1);
-                v.picked.ghosts = to.and_then(|_| v.box_of(&v.picks())).into_iter().collect();
+                let side = if v.rtl() { -1. } else { 1. };
+                v.picked.ghosts = to.and_then(|t| Some((v.box_of(&v.picks())?, t.1 * side))).into_iter().collect();
             }
             return (true, Cursor::Hand);
         }
         let to = self.dragged(grip, x, y);
+        let mut lean = 0.;
         if let Some(v) = self.sheet_view() {
-            v.picked.ghosts = to.into_iter().map(|t| t.1).collect();
+            v.picked.ghosts = to.into_iter().map(|t| (t.1, v.leans(t.0))).collect();
+            lean = v.lean();
         }
-        (true, if grip == (0, 0) { Cursor::Hand } else { grip_cursor(grip) })
+        (true, if grip == (0, 0) { Cursor::Hand } else { grip_cursor(grip, lean) })
     }
     pub(super) fn objects_release(&mut self, grip: Grip, (item, then): (Item, Then), copies: bool, x: f32, y: f32) {
         if grip == TURNS {
             let (to, picks) = (self.turned_to(x, y), self.picks());
             if let Some(v) = self.sheet_view() {
                 v.picked.ghosts.clear();
-                v.picked.ghost_turn = None;
             }
             if let Some((k, turn)) = to {
                 self.edit(|e, v| e.turn_shape(&mut v.workbook, v.idx, k, turn));
@@ -289,7 +289,7 @@ impl App {
     }
     /// The cursor over an object or a handle.
     pub(super) fn objects_cursor(v: &crate::sheet_view::SheetView, x: f32, y: f32) -> Option<Cursor> {
-        v.grip_at(x, y).map(grip_cursor).or_else(|| v.object_at(x, y).map(|_| Cursor::Arrow))
+        v.grip_at(x, y).map(|g| grip_cursor(g, v.lean())).or_else(|| v.object_at(x, y).map(|_| Cursor::Arrow))
     }
 
     // ---------- Changes ----------
@@ -672,9 +672,15 @@ impl App {
         true
     }
 }
-fn grip_cursor(g: Grip) -> Cursor {
-    match g {
-        TURNS => Cursor::Hand,
+/// `lean`: how much what is held is turned.
+fn grip_cursor(g: Grip, lean: f32) -> Cursor {
+    if g == TURNS {
+        return Cursor::Hand;
+    }
+    // The way it goes on the screen, to the nearest eighth of a turn.
+    let way = f32::from(g.1).atan2(f32::from(g.0)) + lean.to_radians();
+    let near = |v: f32| (v * 1.3).round() as i8;
+    match (near(way.cos()), near(way.sin())) {
         (_, 0) => Cursor::ColResize,
         (0, _) => Cursor::RowResize,
         _ => Cursor::Crosshair,

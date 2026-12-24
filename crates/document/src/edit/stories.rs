@@ -3,7 +3,7 @@ use super::*;
 
 impl Editor {
     /// The box a paragraph is in, the closest one, or zero.
-    fn box_of(&self, p: u32) -> u32 {
+    pub fn box_of(&self, p: u32) -> u32 {
         let Some(c) = self.path(p) else { return 0 };
         let r = self.root(p);
         (0..c.len()).rev().find_map(|k| r.at_path(&c[..k]).filter(|x| x.is("txbxContent"))).map_or(0, |x| x.id)

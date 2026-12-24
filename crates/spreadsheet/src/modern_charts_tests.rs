@@ -54,8 +54,14 @@ fn each_kind_is_made_saved_and_undone() {
 #[test]
 fn the_file_follows_its_cells() {
     let (mut l, mut e) = book();
+    // The last month is one more step, until it is what the others add up to.
+    let k = e.insert_chart(&mut l, 0, range("A1:B5"), CHARTS.len()).unwrap();
+    assert_eq!(of(&l, k).modern, Some(Modern::Waterfall { totals: vec![], links: true }));
+    e.undo(&mut l, false).unwrap();
+    e.write(&mut l, 0, vec![(4, 1, "30".into())]).unwrap();
     let k = e.insert_chart(&mut l, 0, range("A1:B5"), CHARTS.len()).unwrap();
     assert_eq!(of(&l, k).modern, Some(Modern::Waterfall { totals: vec![3], links: true }));
+    e.write(&mut l, 0, vec![(4, 1, "50".into())]).unwrap();
     e.write(&mut l, 0, vec![(0, 1, "Compras".into()), (1, 1, "77".into()), (2, 1, "".into()), (3, 0, "marzo".into())]).unwrap();
     let g = of(&saved(&l, &mut e), k);
     let s = g.series().next().unwrap();

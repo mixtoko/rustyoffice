@@ -1,5 +1,5 @@
 //! The charts of Office 2016: what is read, what is worked out from it and what is written.
-use super::modern::{five_numbers, index_of, nth, set, steps, tree, write, Bins, BOXES, COUNT, NAMESPACE};
+use super::modern::{closing, five_numbers, index_of, nth, set, steps, tree, write, Bins, BOXES, COUNT, NAMESPACE};
 use super::*;
 use crate::xml::Node;
 
@@ -30,7 +30,7 @@ fn seen(g: &Chart) -> Vec<(String, Vec<Option<f64>>)> {
 #[test]
 fn all_go_and_come() {
     for k in 0..COUNT {
-        let mut g = sample(nth(k, 4));
+        let mut g = sample(nth(k, Some(3)));
         g.legend = Some(Pos::Top);
         let x = write(&g);
         let r = parsed(x.as_bytes());
@@ -115,7 +115,7 @@ fn a_tree_of_categories() {
 }
 #[test]
 fn changes_leave_the_rest() {
-    let mut g = sample(nth(0, 4));
+    let mut g = sample(nth(0, Some(3)));
     g.groups[0].series[0].labels.value = true;
     let extra = "<cx:extLst><cx:ext uri=\"{X}\"><y xmlns=\"urn:y\"/></cx:ext></cx:extLst>";
     let x = write(&g)
@@ -155,7 +155,7 @@ fn changes_leave_the_rest() {
     assert_eq!(parsed(&r), n, "{}", String::from_utf8_lossy(&r));
     // To another of these kinds.
     let mut n = old.clone();
-    set(&mut n, nth(5, 4));
+    set(&mut n, nth(5, Some(3)));
     assert_eq!(parsed(&edit::update(x.as_bytes(), &n, &Theme::default()).unwrap()).modern, Some(Modern::Treemap));
 }
 /// A file of a few KB does not ask for more: many series with the same data, caches that say to be
@@ -182,7 +182,7 @@ fn greedy_ones_have_limits() {
 /// The ends of the whiskers are among the values, for whoever does not count the error bars.
 #[test]
 fn room_for_the_whiskers() {
-    let mut g = sample(nth(BOXES, 4));
+    let mut g = sample(nth(BOXES, Some(3)));
     g.groups[0].series = vec![Series { values: values(&[5., 6.5, 7., 3., 8., 9., 4.5, 6., 6.2, 7.7, 5.5, 2., 10., 6.8]), ..Default::default() }];
     let lines = &g.plain().groups[1];
     for end in [2., 10.] {
@@ -194,7 +194,7 @@ fn room_for_the_whiskers() {
 fn the_first_one_has_the_first_colour() {
     for k in 0..COUNT {
         for two in [false, true] {
-            let mut g = sample(nth(k, 4));
+            let mut g = sample(nth(k, Some(3)));
             if !two {
                 g.groups[0].series.truncate(1);
             }
@@ -212,7 +212,7 @@ fn the_first_one_has_the_first_colour() {
 fn without_series() {
     for k in 0..COUNT {
         for groups in [vec![], vec![Group::default()]] {
-            let g = Chart { modern: Some(nth(k, 0)), groups, ..Default::default() };
+            let g = Chart { modern: Some(nth(k, None)), groups, ..Default::default() };
             assert!(g.plain().modern.is_none());
             write(&g);
         }
@@ -220,7 +220,7 @@ fn without_series() {
 }
 #[test]
 fn labels_keep_what_is_not_touched() {
-    let mut g = sample(nth(0, 4));
+    let mut g = sample(nth(0, Some(3)));
     let red = Font { color: Some(0xFF_0000), bold: Some(true), ..Default::default() };
     let s = &mut g.groups[0].series[0];
     s.labels = Labels { value: true, pos: Some(LabelPos::Top), format: Some("0.0".into()), separator: Some("; ".into()), font: red.clone(), ..Default::default() };
@@ -247,10 +247,18 @@ fn labels_keep_what_is_not_touched() {
 }
 #[test]
 fn a_new_part_has_the_looks() {
-    let mut g = sample(nth(0, 4));
+    let mut g = sample(nth(0, Some(3)));
     g.area.fill = AxisLine::Color(0x11_2233);
     g.wall.fill = AxisLine::Color(0x44_5566);
     g.legend_font.color = Some(0x77_8899);
     let r = parsed(write(&g).as_bytes());
     assert_eq!((&r.area.fill, &r.wall.fill, r.legend_font.color), (&g.area.fill, &g.wall.fill, g.legend_font.color));
+}
+/// Only what the others add up to is a total: the last month of a year is one more step.
+#[test]
+fn a_waterfall_ends_in_a_total_if_it_adds_up() {
+    let of = |v: &[f64]| closing(&v.iter().copied().map(Some).collect::<Vec<_>>());
+    assert_eq!([of(&[100., -30., 45., 115.]), of(&[0.1, 0.2, 0.3]), of(&[100., -30., 45., 15.])], [Some(3), Some(2), None]);
+    // Two equal ones are two steps, and nothing is not a total.
+    assert_eq!([of(&[5., 5.]), of(&[5., 0., 5.]), of(&[]), closing(&[Some(1.), Some(2.), None])], [None; 4]);
 }

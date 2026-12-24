@@ -1048,11 +1048,15 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
         Some(r) if !r.external => {
             let Some(data) = cache.files.get(p, &r.target) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
+            let frame = x.path(&["spPr", "xfrm"]);
+            let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
             Content::Image(crate::Picture {
                 data,
                 crop: fill.map(ooxml::picture::crop_of).unwrap_or_default(),
                 look: fill.and_then(|f| f.child("blip")).map(ooxml::picture::Look::of).unwrap_or_default(),
                 description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
+                flip: (over("flipH"), over("flipV")),
+                turn: frame.and_then(|f| f.num::<f32>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.)),
             })
         }
         _ => Content::Other(ooxml::word("Imagen externa").into()),
