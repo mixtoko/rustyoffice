@@ -328,6 +328,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         // What the master shows is behind what is drawn on the slide.
         let titles = shapes.iter().take_while(|f| f.placeholder.is_some()).count();
         shapes.splice(titles..titles, std::mem::take(&mut l.shapes));
+        // There may be thousands of slides, each with its spare room.
+        shapes.shrink_to_fit();
         l.shapes = shapes;
         l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
