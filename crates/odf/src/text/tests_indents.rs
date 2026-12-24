@@ -222,9 +222,9 @@ fn a_style_that_is_twice_is_written_once() {
 fn lists_that_skip_levels_keep_their_numbers() {
     let level = |i: usize| format!("<w:lvl w:ilvl=\"{i}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%{}.\"/><w:lvlJc w:val=\"left\"/></w:lvl>", i + 1);
     let num = |id: u32, levels: &[u32]| format!("<w:num w:numId=\"{id}\"><w:abstractNumId w:val=\"0\"/>{}</w:num>", levels.iter().map(|l| format!("<w:lvlOverride w:ilvl=\"{l}\"><w:startOverride w:val=\"1\"/></w:lvlOverride>")).collect::<String>());
-    let nums = format!("<w:numbering {W}><w:abstractNum w:abstractNumId=\"0\">{}</w:abstractNum>{}</w:numbering>", (0..4).map(level).collect::<String>(), [num(1, &[]), num(2, &[0]), num(3, &[0, 1, 2]), num(4, &[0]), num(5, &[1])].concat());
+    let nums = format!("<w:numbering {W}><w:abstractNum w:abstractNumId=\"0\">{}</w:abstractNum>{}</w:numbering>", (0..4).map(level).collect::<String>(), [num(1, &[]), num(2, &[0]), num(3, &[0, 1, 2]), num(4, &[0]), num(5, &[1])].concat() + &format!("<w:num w:numId=\"6\"><w:abstractNumId w:val=\"0\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"7\"/>{}</w:lvlOverride></w:num>", level(0)));
     // The number of the list and the level of each paragraph, what is seen and how many times it has to be said.
-    let cases: [(&[(u32, u32)], &[&str], usize); 7] = [
+    let cases: [(&[(u32, u32)], &[&str], usize); 9] = [
         (&[(2, 1), (2, 0), (2, 0)], &["1.", "1.", "2."], 1),
         (&[(3, 0), (3, 2), (3, 1), (3, 1), (3, 0), (3, 1)], &["1.", "1.", "1.", "2.", "2.", "1."], 1),
         (&[(2, 1), (2, 0), (2, 0), (4, 1), (4, 0), (4, 0)], &["1.", "1.", "2.", "1.", "1.", "2."], 2),
@@ -233,6 +233,9 @@ fn lists_that_skip_levels_keep_their_numbers() {
         // Beginning again only in a deeper level is not another list, nor has it to be said where it does anyway.
         (&[(2, 0), (2, 1), (2, 0), (5, 1), (5, 0)], &["1.", "1.", "2.", "1.", "3."], 0),
         (&[(1, 0), (3, 0), (3, 2), (3, 1), (3, 0)], &["1.", "1.", "1.", "1.", "2."], 1),
+        // What comes after one that began at its number goes on with it.
+        (&[(1, 0), (1, 0), (6, 0), (1, 0), (1, 1), (1, 0)], &["1.", "2.", "7.", "8.", "1.", "9."], 0),
+        (&[(1, 0), (2, 0), (2, 0), (1, 0), (2, 0)], &["1.", "1.", "2.", "3.", "4."], 0),
     ];
     for (items, seen, said) in cases {
         let pp = items.iter().map(|(n, l)| format!("<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>")).collect::<Vec<_>>().join("</w:pPr><w:r><w:t>x</w:t></w:r></w:p><w:p><w:pPr>");
@@ -253,4 +256,19 @@ fn lists_that_skip_levels_keep_their_numbers() {
             b = to_docx(&o).unwrap().bytes;
         }
     }
+}
+
+/// A list that changes a level of its definition keeps it, and the others stay as they were.
+#[test]
+fn a_list_with_a_level_of_its_own() {
+    let level = |format: &str, text: &str| format!("<w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{format}\"/><w:lvlText w:val=\"{text}\"/><w:lvlJc w:val=\"left\"/></w:lvl>");
+    let nums = format!("<w:numbering {W}><w:abstractNum w:abstractNumId=\"0\">{}</w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"0\"/><w:lvlOverride w:ilvl=\"0\">{}</w:lvlOverride></w:num></w:numbering>", level("decimal", "%1."), level("upperRoman", "(%1)"));
+    let pp = [1, 2].map(|n| format!("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{n}\"/></w:numPr>")).join("</w:pPr><w:r><w:t>x</w:t></w:r></w:p><w:p><w:pPr>");
+    let mut q = Package::from_bytes(docx("", &style("Normal", "", ""), &pp)).unwrap();
+    q.set("word/numbering.xml", nums.into_bytes());
+    let o = from_docx(&q.write().unwrap()).unwrap().bytes;
+    let e = document::edit::Editor::new(to_docx(&o).unwrap().bytes).unwrap();
+    let mut labels = vec![];
+    document::paragraphs(&e.doc.sections[0].blocks, &mut |p| labels.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+    assert_eq!(labels, ["1.", "(I)"]);
 }

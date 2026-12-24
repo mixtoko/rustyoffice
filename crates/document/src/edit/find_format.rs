@@ -371,12 +371,16 @@ mod tests {
             let s = e.start();
             e.paste_text((s, s), &"una línea de texto\n".repeat(n)).unwrap();
             let all = (e.start(), e.final_());
+            // The best of three: on a busy machine one of them may take twice as long.
             let keys = |e: &mut Editor| {
-                let t = testdir::CpuTimer::start();
-                for _ in 0..5 {
-                    e.write((e.start(), e.start()), "a", &[]).unwrap();
-                }
-                t.elapsed().as_secs_f64()
+                let once = |e: &mut Editor| {
+                    let t = testdir::CpuTimer::start();
+                    for _ in 0..5 {
+                        e.write((e.start(), e.start()), "a", &[]).unwrap();
+                    }
+                    t.elapsed().as_secs_f64()
+                };
+                (0..3).map(|_| once(e)).fold(f64::MAX, f64::min)
             };
             let plain = keys(&mut e);
             assert!(e.look_within(&[all]));

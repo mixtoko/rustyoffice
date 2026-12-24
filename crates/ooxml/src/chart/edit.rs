@@ -625,6 +625,10 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     if look(old) != look(new) || e.child("spPr").is_none() && new.color.is_some() {
         if kb.is_line() {
             let sp = have(m, e, "c:spPr", SERIES);
+            // What is seen of a ribbon in 3D.
+            if let Some(c) = new.color.filter(|c| old.color != Some(*c) && sp.child("solidFill").is_some() && sp.child("ln").is_some_and(|l| l.attr("w").as_deref() == Some("0"))) {
+                paint(m, sp, Some(c), SHAPE);
+            }
             let ln = have(m, sp, "a:ln", SHAPE);
             if old.color != new.color || old.line != new.line || ln.children.is_empty() {
                 paint(m, ln, if new.line { Some(new.color.unwrap_or(0x4472C4)) } else { None }, LINE);

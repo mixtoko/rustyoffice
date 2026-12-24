@@ -347,6 +347,7 @@ pub enum Field {
     /// With a format of its own, by Word's name.
     PageAs(&'static str),
     Pages,
+    PagesAs(&'static str),
     /// With Word's picture (`\@ "dd/MM/yyyy"`), if it has one.
     Date(Option<String>),
     Hour(Option<String>),
@@ -615,7 +616,13 @@ pub enum Ins {
     FormEnd,
     BookmarkStart(String),
     BookmarkEnd(String),
-    Note { final_: bool, body: Vec<Block>, pc: PropC },
+    Note {
+        final_: bool,
+        body: Vec<Block>,
+        pc: PropC,
+        /// What is seen instead of its number: then it does not count.
+        mark: Option<String>,
+    },
     Image(Image),
     /// What an embedded object has inside; its picture comes next.
     Object(Box<crate::objects::Object>),
@@ -626,7 +633,7 @@ pub enum Ins {
     /// Index into `Doc::comments`.
     CommentStart(usize),
     CommentEnd(usize),
-    ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
+    ChangeStart { id: usize, kind: ChangeKind, author: String, date: String, inserted: Option<Box<(String, String)>> },
     ChangeEnd(usize),
     /// A paragraph break deleted with tracking: ODF has as one paragraph those it was between.
     DeletedBreak(Box<DeletedBreak>),
@@ -667,6 +674,13 @@ pub struct Mark {
     pub kind: ChangeKind,
     pub author: String,
     pub date: String,
+    /// Of something deleted, who had inserted it and when, if that was not accepted.
+    pub inserted: Option<Box<(String, String)>>,
+}
+impl Mark {
+    pub fn start(&self, id: usize) -> Ins {
+        Ins::ChangeStart { id, kind: self.kind, author: self.author.clone(), date: self.date.clone(), inserted: self.inserted.clone() }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -709,11 +723,13 @@ impl Paragraph {
         let mut begin = 0;
         for (k, i) in self.ins.iter().enumerate() {
             if let Ins::Break(s @ (Break::Page | Break::Column)) = i {
-                if k > begin {
-                    v.push((before.take(), &self.ins[begin..k], None));
+                // The break is of the paragraph that comes: its change cannot be said.
+                let own = k > begin && matches!((&self.ins[k - 1], self.ins.get(k + 1)), (Ins::ChangeStart { .. }, Some(Ins::ChangeEnd(_))));
+                if k - own as usize > begin {
+                    v.push((before.take(), &self.ins[begin..k - own as usize], None));
                 }
                 before = Some(*s);
-                begin = k + 1;
+                begin = k + 1 + own as usize;
             }
         }
         if begin < self.ins.len() {
@@ -1030,7 +1046,7 @@ impl Doc {
     }
     /// What ODF does not have, made with what it has.
     pub fn fit_odf(&mut self) {
-        let mut lost = false;
+        let (mut lost, mut unknown) = (false, false);
         // The formula is of a cell: anywhere else, only its result stays.
         let mut settle = |p: &mut Paragraph| {
             for i in &mut p.ins {
@@ -1044,7 +1060,7 @@ impl Doc {
             let seen = |i: &&Ins| !matches!(i, Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd) && !matches!(i, Ins::Text { t, .. } if t.is_empty());
             matches!(&c.blocks[..], [Block::P(p)] if p.ins.iter().filter(seen).count() == 1)
         }
-        let all = |b: &mut [Block], settle: &mut dyn FnMut(&mut Paragraph)| {
+        let mut all = |b: &mut [Block], settle: &mut dyn FnMut(&mut Paragraph)| {
             each_block(b, true, &mut |b, free| match b {
                 Block::P(p) if free => settle(p),
                 Block::T(t) => {
@@ -1055,6 +1071,25 @@ impl Doc {
                         let left = n - wide(r);
                         if left > 0 {
                             r.cells.push(Cell { span: left, blocks: vec![Block::P(Paragraph::default())], ..Default::default() });
+                        }
+                    }
+                    // Nor has it all the formulas of Word.
+                    let rows = t.rows.len();
+                    for (i, r) in t.rows.iter_mut().enumerate() {
+                        let mut col = 0;
+                        for c in &mut r.cells {
+                            for b in &mut c.blocks {
+                                let Block::P(p) = b else { continue };
+                                for x in &mut p.ins {
+                                    if let Ins::Field { field: Field::Formula(f), text, pc } = x {
+                                        if ooxml::word_fields::word_to_lo(f, i, col, rows, n as usize).and_then(|f| ooxml::word_fields::lo_to_word(&f)).is_none() {
+                                            *x = Ins::Text { t: std::mem::take(text), style: None, pc: pc.clone() };
+                                            unknown = true;
+                                        }
+                                    }
+                                }
+                            }
+                            col += c.span.max(1) as usize;
                         }
                     }
                 }
@@ -1080,6 +1115,9 @@ impl Doc {
                     all(b, &mut settle);
                 }
             }
+        }
+        if unknown {
+            self.warn("Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.");
         }
         if lost {
             self.warn("Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.");

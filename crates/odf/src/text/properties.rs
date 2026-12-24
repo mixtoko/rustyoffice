@@ -227,7 +227,8 @@ pub fn number_switch(instr: &str) -> Option<&'static str> {
         _ => None,
     })
 }
-pub fn page_instruction(format: &str) -> String {
+/// `PAGE` or `NUMPAGES` with a format of its own.
+pub fn page_instruction(name: &str, format: &str) -> String {
     let s = match format {
         "upperRoman" => "ROMAN",
         "lowerRoman" => "roman",
@@ -238,7 +239,7 @@ pub fn page_instruction(format: &str) -> String {
         "ordinalText" => "OrdText",
         _ => "Arabic",
     };
-    format!(" PAGE \\* {s} ")
+    format!(" {name} \\* {s} ")
 }
 /// `CREATEDATE` or `SAVEDATE`, with its picture.
 pub fn made_instruction(saved: bool, picture: Option<&str>) -> String {

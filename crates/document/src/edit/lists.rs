@@ -89,7 +89,7 @@ pub fn chapter_library(chapter: &str) -> Vec<ListLevels> {
     vec![flush(legal("", "")), flush(legal(".", "")), named, flush(repeated(&[("upperRoman", "%."), ("upperLetter", "%."), ("decimal", "%."), ("lowerLetter", "%)")]))]
 }
 
-const LVL_ORDER: &[&str] = &["start", "numFmt", "lvlRestart", "pStyle", "isLgl", "suff", "lvlText", "lvlPicBulletId", "legacy", "lvlJc", "pPr", "rPr"];
+const LVL_ORDER: &[&str] = &["start", "numFmt", "AlternateContent", "lvlRestart", "pStyle", "isLgl", "suff", "lvlText", "lvlPicBulletId", "legacy", "lvlJc", "pPr", "rPr"];
 const NUMBERING_ORDER: &[&str] = &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"];
 
 fn val(e: &Elem, n: &str) -> Option<String> {
@@ -109,7 +109,9 @@ fn level_of(abs: &Elem, num: Option<&Elem>, i: usize) -> Option<Elem> {
 }
 fn read_level(l: &Elem, i: usize) -> ListLevel {
     let twips = |n: &[&str]| l.child("pPr").and_then(|p| p.child("ind")).and_then(|d| n.iter().find_map(|n| d.attr(n))).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.) / 20.;
-    let format = val(l, "numFmt").unwrap_or_else(|| "decimal".into());
+    let other = l.child("AlternateContent");
+    let zeros = other.and_then(|x| x.child("Choice")?.child("numFmt")).or(l.child("numFmt")).and_then(|x| x.attr("format")).filter(|f| ooxml::word_fields::zeros(f).is_some());
+    let format = zeros.or_else(|| val(l, "numFmt")).or_else(|| val(other?.child("Fallback")?, "numFmt")).unwrap_or_else(|| "decimal".into());
     let text = val(l, "lvlText").unwrap_or_default();
     let symbols = format == "bullet" && text.chars().any(|c| (0xF000..=0xF0FF).contains(&(c as u32)));
     let text = if format == "bullet" { text.chars().map(symbol).collect() } else { text };
@@ -179,6 +181,9 @@ impl Editor {
                         None => a.new(&format!("{pre}:lvl")),
                     };
                     let changed = |f: &dyn Fn(&ListLevel) -> bool| before.is_none_or(|b| f(&read_level(b, i)));
+                    let custom = ooxml::word_fields::zeros(&l.format).map(|_| {
+                        a.from_text(&format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:{pre}=\"{W}\"><mc:Choice Requires=\"w14\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><{pre}:numFmt {pre}:val=\"custom\" {pre}:format=\"{}\"/></mc:Choice><mc:Fallback><{pre}:numFmt {pre}:val=\"decimal\"/></mc:Fallback></mc:AlternateContent>", l.format))
+                    });
                     let mut set = |e: &mut Elem, n: &str, v: &str| {
                         e.remove(n);
                         let mut k = a.new(&format!("{pre}:{n}"));
@@ -188,7 +193,14 @@ impl Editor {
                     e.set_attr(&format!("{pre}:ilvl"), &i.to_string());
                     set(&mut e, "start", &l.start.to_string());
                     if changed(&|b| b.format != l.format || b.text != l.text) {
-                        set(&mut e, "numFmt", &l.format);
+                        e.remove("AlternateContent");
+                        match custom {
+                            Some(f) => {
+                                e.remove("numFmt");
+                                insert(&mut e, f, LVL_ORDER);
+                            }
+                            None => set(&mut e, "numFmt", &l.format),
+                        }
                         set(&mut e, "lvlText", &l.text);
                         // The font of the old bullet would draw something else.
                         if let Some(r) = e.child_mut("rPr").filter(|_| before.is_none_or(|b| read_level(b, i).look.font.is_none())) {

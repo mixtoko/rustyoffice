@@ -437,3 +437,20 @@ fn lines_from_the_axis_stay_there() {
         assert_eq!(parsed(&edit::update(x.as_bytes(), &new, &Theme::default()).unwrap()).from_the_axis(), there);
     }
 }
+/// What LibreOffice leaves in an XLSX: ribbons with a black hairline, and stock charts that say
+/// nothing of the lines that it does not draw.
+#[test]
+fn ribbons_and_stock_charts_of_libreoffice() {
+    let ser = |sp: &str| format!("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>{sp}<c:val><c:numRef><c:numCache><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>4</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>");
+    let chart = |kind: &str, sp: &str| format!("<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><c:chart><c:plotArea><c:{kind}>{}</c:{kind}></c:plotArea></c:chart></c:chartSpace>", ser(sp));
+    let line = |w: &str| format!("<c:spPr><a:solidFill><a:srgbClr val=\"004586\"/></a:solidFill><a:ln{w}><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:ln></c:spPr>");
+    let ribbon = chart("line3DChart", &line(" w=\"0\""));
+    let of = |x: &str| parsed(x.as_bytes()).groups[0].series[0].clone();
+    assert_eq!([of(&ribbon).color, of(&chart("line3DChart", &line(""))).color, of(&chart("lineChart", &line(" w=\"0\""))).color], [Some(0x4586), Some(0), Some(0)]);
+    // Another colour is seen when read again.
+    let mut g = parsed(ribbon.as_bytes());
+    g.groups[0].series[0].color = Some(0xFF0000);
+    let r = String::from_utf8(edit::update(ribbon.as_bytes(), &g, &Theme::default()).unwrap()).unwrap();
+    assert_eq!(of(&r).color, Some(0xFF0000), "{r}");
+    assert_eq!([of(&chart("stockChart", "")).line, of(&chart("stockChart", &line(""))).line, of(&chart("lineChart", "")).line], [false, true, true]);
+}

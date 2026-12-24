@@ -70,7 +70,7 @@ pub fn side(n: Option<&Node>, t: &Theme) -> Option<Option<Side>> {
     let n = n?;
     let style = match n.attr("val")? {
         "nil" | "none" => return Some(None),
-        "double" | "triple" | "thinThickSmallGap" | "thickThinSmallGap" => BorderStyle::Double,
+        v if ooxml::word_fields::compound_border(v, 1.).is_some() => BorderStyle::Double,
         "dotted" => BorderStyle::Points,
         v if v.to_ascii_lowercase().contains("dash") => BorderStyle::Dashed,
         _ => BorderStyle::Simple,
@@ -81,8 +81,9 @@ pub fn side(n: Option<&Node>, t: &Theme) -> Option<Option<Side>> {
         .map(|c| vary(c, n.attr("themeTint"), n.attr("themeShade")))
         .or_else(|| n.attr("color").and_then(hex))
         .unwrap_or(0);
+    let width = n.num::<f32>("sz").filter(|v| v.is_finite()).unwrap_or(4.) / 8.;
     Some(Some(Side {
-        thickness: (n.num::<f32>("sz").filter(|v| v.is_finite()).unwrap_or(4.) / 8.).clamp(0.25, 12.),
+        thickness: n.attr("val").and_then(|v| ooxml::word_fields::compound_border(v, width)).unwrap_or(width).clamp(0.25, 12.),
         color: c,
         style,
         space: n.num::<f32>("space").filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 31.),

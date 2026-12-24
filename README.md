@@ -101,6 +101,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Form controls over the cells, and links to other workbooks that are only updated when you ask.
 - Conditional formatting, sparklines, data validation, 11 kinds of chart, filters and multi-column sort.
 - Goal seek, solver, scenarios, subtotals, consolidation and statistics.
+- Track changes with who, when and what there was before, to accept or reject them; in ODS files they go to LibreOffice and come from it.
 - Function names, separators, dates and currency as each of 17 locales writes them; the file stays the same.
 
 [Everything RustyCalc does](docs/features.md#rustycalc)

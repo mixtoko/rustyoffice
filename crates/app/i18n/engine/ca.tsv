@@ -152,6 +152,7 @@ el salto de sección va en el texto, fuera de tablas	el salt de secció va al te
 esta tabla tiene una estructura que no se puede cambiar aquí	aquesta taula té una estructura que no es pot canviar ací
 elige celdas de una misma tabla	trieu cel·les d'una mateixa taula
 elige varias celdas de una misma fila o de una misma columna	trieu diverses cel·les d'una mateixa fila o d'una mateixa columna
+acepta o rechaza antes la columna insertada o eliminada	accepteu o rebutgeu abans la columna inserida o eliminada
 fila no válida	fila no vàlida
 celda no válida	cel·la no vàlida
 las filas no tienen esa celda	les files no tenen aquesta cel·la
@@ -1053,6 +1054,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	L'espai entre les 
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les taules amb text al voltant es desen al seu lloc del text, sense text al voltant.
 Los cambios de formato registrados se guardan ya aceptados.	Els canvis de format registrats es desen ja acceptats.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Els camps que el format no té es desen com el text que mostren.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Les fórmules que LibreOffice no té es desen en ODT com el seu resultat.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Les fórmules que no estan soles en una cel·la es desen en ODT com el seu resultat.
 El espacio entre las celdas de una tabla no se guarda en RTF.	L'espai entre les cel·les d'una taula no es desa en RTF.
 algunas transiciones se cambian por un fundido	algunes transicions es canvien per un esvaïment
@@ -1224,3 +1226,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	el registre de canvis no es podria tornar a llegir, i no s'ha desat res: pots desar el llibre sense ell
 el registro de cambios no se podría volver a leer: el archivo va sin él	el registre de canvis no es podria tornar a llegir: el fitxer va sense ell
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	hi ha fórmules escrites sobre les cel·les d'una matricial: no s'han llegit
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Algun canvi registrat no es pot guardar igual en este format: en acceptar-los o rebutjar-los tots, el document no quedaria com ara.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Els salts de pàgina, de columna o de secció inserits o eliminats amb el control de canvis es guarden sense marcar.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Els canvis registrats dins d'un camp es guarden ja acceptats.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Les columnes inserides o eliminades amb el control de canvis es guarden en ODT sense marcar.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Les columnes inserides o eliminades amb el control de canvis es guarden en RTF sense marcar.

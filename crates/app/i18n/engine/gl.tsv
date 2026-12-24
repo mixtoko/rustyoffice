@@ -148,6 +148,7 @@ el salto de sección va en el texto, fuera de tablas	a quebra de sección vai no
 esta tabla tiene una estructura que no se puede cambiar aquí	esta táboa ten unha estrutura que non se pode cambiar aquí
 elige celdas de una misma tabla	seleccione celas dunha mesma táboa
 elige varias celdas de una misma fila o de una misma columna	seleccione varias celas dunha mesma fila ou dunha mesma columna
+acepta o rechaza antes la columna insertada o eliminada	acepte ou rexeite antes a columna inserida ou eliminada
 fila no válida	fila non válida
 celda no válida	cela non válida
 las filas no tienen esa celda	as filas non teñen esa cela
@@ -1033,6 +1034,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	O espazo entre as 
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As táboas con texto arredor gárdanse no seu sitio do texto, sen texto arredor.
 Los cambios de formato registrados se guardan ya aceptados.	Os cambios de formato rexistrados gárdanse xa aceptados.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato non ten gárdanse como o texto que amosan.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	As fórmulas que LibreOffice non ten gárdanse en ODT como o seu resultado.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que non están soas nunha cela gárdanse en ODT como o seu resultado.
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espazo entre as celas dunha táboa non se garda en RTF.
 algunas transiciones se cambian por un fundido	algunhas transicións cámbianse por un esvaecemento
@@ -1204,3 +1206,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	o rexistro de cambios non se podería volver ler, e non se gardou nada: podes gardar o libro sen el
 el registro de cambios no se podría volver a leer: el archivo va sin él	o rexistro de cambios non se podería volver ler: o ficheiro vai sen el
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	hai fórmulas escritas sobre as celas dunha matricial: non se leron
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Algún cambio rexistrado non se pode gardar igual neste formato: ao aceptalos ou rexeitalos todos, o documento non quedaría como agora.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Os saltos de páxina, de columna ou de sección inseridos ou eliminados co control de cambios gárdanse sen marcar.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Os cambios rexistrados dentro dun campo gárdanse xa aceptados.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	As columnas inseridas ou eliminadas co control de cambios gárdanse en ODT sen marcar.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	As columnas inseridas ou eliminadas co control de cambios gárdanse en RTF sen marcar.

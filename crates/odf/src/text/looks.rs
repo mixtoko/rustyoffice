@@ -133,13 +133,16 @@ pub fn to_odf(c: &PropC, o: &mut String) {
 
 /// Word's name of a number format, ODF's `style:num-format` and RTF's number. ODF has names only
 /// for the first ones; the others are LibreOffice's.
-const FORMATS: [(&str, &str, u8); 48] = [
+const FORMATS: [(&str, &str, u8); 51] = [
     ("decimal", "1", 0),
     ("upperRoman", "I", 1),
     ("lowerRoman", "i", 2),
     ("upperLetter", "A", 3),
     ("lowerLetter", "a", 4),
     ("decimalZero", "01, 02, 03, ...", 22),
+    ("001, 002, 003, ...", "001, 002, 003, ...", 62),
+    ("0001, 0002, 0003, ...", "0001, 0002, 0003, ...", 63),
+    ("00001, 00002, 00003, ...", "00001, 00002, 00003, ...", 64),
     ("ordinal", "1st", 5),
     ("cardinalText", "One", 6),
     ("ordinalText", "First", 7),

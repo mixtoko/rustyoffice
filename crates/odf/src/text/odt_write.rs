@@ -137,6 +137,8 @@ struct OdtWriter<'a> {
     next_list: u32,
     n_footnotes: u32,
     n_endnotes: u32,
+    /// How many of them have a mark of their own, which do not count.
+    marked_notes: [u32; 2],
     changes: String,
     next_change: u32,
     media: HashMap<usize, String>,
@@ -252,6 +254,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_list: 1,
         n_footnotes: 0,
         n_endnotes: 0,
+        marked_notes: [0; 2],
         changes: String::new(),
         next_change: 1,
         media: HashMap::new(),
@@ -1394,6 +1397,10 @@ impl OdtWriter<'_> {
                         }
                         Field::Info(n) => (super::properties::odf_element(n), ""),
                         Field::Pages => ("text:page-count", ""),
+                        Field::PagesAs(f) => {
+                            seq = super::looks::odf_number_attr(f);
+                            ("text:page-count", seq.as_str())
+                        }
                         Field::Date(Some(p)) | Field::Hour(Some(p)) => {
                             let time = matches!(field, Field::Hour(_));
                             seq = format!(" style:data-style-name=\"{}\"", self.pool().data(p, time));
@@ -1478,21 +1485,24 @@ impl OdtWriter<'_> {
                 Ins::BookmarkEnd(n) => {
                     let _ = write!(o, "<text:bookmark-end text:name=\"{}\"/>", xml_escape(n));
                 }
-                Ins::Note { final_, body, pc } => {
+                Ins::Note { final_, body, pc, mark } => {
+                    let marked = &mut self.marked_notes[usize::from(*final_)];
+                    *marked += u32::from(mark.is_some());
                     let (n, class, quoted) = if *final_ {
                         self.n_endnotes += 1;
-                        (self.n_endnotes, "endnote", roman(self.n_endnotes))
+                        (self.n_endnotes, "endnote", roman(self.n_endnotes - *marked))
                     } else {
                         self.n_footnotes += 1;
-                        (self.n_footnotes, "footnote", self.n_footnotes.to_string())
+                        (self.n_footnotes, "footnote", (self.n_footnotes - *marked).to_string())
                     };
+                    let (label, quoted) = mark.as_deref().map(xml_escape).map_or((String::new(), quoted), |m| (format!(" text:label=\"{m}\""), m.to_string()));
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
                     let id = if *final_ { format!("edn{n}") } else { format!("ftn{n}") };
                     let id = super::references::note_id(&ins[..i.saturating_sub(1)], &self.pointed_notes).unwrap_or(id);
-                    let _ = write!(o, "<text:note text:id=\"{id}\" text:note-class=\"{class}\"><text:note-citation>{quoted}</text:note-citation><text:note-body>");
+                    let _ = write!(o, "<text:note text:id=\"{id}\" text:note-class=\"{class}\"><text:note-citation{label}>{quoted}</text:note-citation><text:note-body>");
                     let saved = (self.master_page.take(), self.brk.take());
                     let mut b = String::new();
                     self.blocks(body, &mut b);
@@ -1587,7 +1597,7 @@ impl OdtWriter<'_> {
                         let _ = write!(o, "<office:annotation-end office:name=\"{n}\"/>");
                     }
                 }
-                Ins::ChangeStart { id: _, kind, author, date } => {
+                Ins::ChangeStart { id: _, kind, author, date, inserted } => {
                     o.push_str(&std::mem::take(&mut self.format_end));
                     let n = self.next_change;
                     self.next_change += 1;
@@ -1603,8 +1613,10 @@ impl OdtWriter<'_> {
                             let end = ins[i..].iter().position(|x| matches!(x, Ins::ChangeEnd(_))).map_or(ins.len(), |k| i + k);
                             // The deleted text stays in the change region.
                             let b = self.region(&ins[i..end], &mut now);
+                            // As LibreOffice says that it had been inserted.
+                            let was = inserted.as_ref().map(|x| format!("<text:insertion>{}</text:insertion>", change_info(&x.0, &x.1))).unwrap_or_default();
                             i = (end + 1).min(ins.len());
-                            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}{b}</text:deletion></text:changed-region>");
+                            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}{b}</text:deletion>{was}</text:changed-region>");
                         }
                     }
                 }
@@ -1868,6 +1880,8 @@ impl OdtWriter<'_> {
             o.push_str("<table:table-header-rows>");
         }
         for (i, f) in t.rows.iter().enumerate() {
+            let told = super::changes::told(f);
+            let f = told.as_ref().unwrap_or(f);
             let mut rp = String::new();
             if let Some((a, exact)) = f.height {
                 let _ = write!(rp, " {}=\"{}\"", if exact { "style:row-height" } else { "style:min-row-height" }, pt(a));

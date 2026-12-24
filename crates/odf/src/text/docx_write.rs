@@ -103,6 +103,9 @@ struct DocxWriter<'a> {
     nums: String,
     others: bool,
     instances: HashMap<(usize, u32), u32>,
+    /// The count of each of them, and the last one of each list.
+    counts: HashMap<(usize, u32), [Option<u32>; 9]>,
+    last_list: HashMap<usize, u32>,
     used: std::collections::HashSet<usize>,
     next_num: u32,
     notes: String,
@@ -116,7 +119,7 @@ struct DocxWriter<'a> {
     kept: String,
     marks: HashMap<String, u32>,
     next_bookmark: u32,
-    change: Option<(ChangeKind, usize, String, String)>,
+    change: Option<(usize, Mark)>,
     /// The tracked change of format of the text being written, and how many there have been.
     format: Option<(String, Option<String>)>,
     formats: u32,
@@ -157,6 +160,8 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         ids: HashMap::new(),
         nums: String::new(),
         instances: HashMap::new(),
+        counts: HashMap::new(),
+        last_list: HashMap::new(),
         used: Default::default(),
         next_num: 1,
         notes: String::new(),
@@ -201,6 +206,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
             match s.blocks.split_last() {
                 // A named section cannot hold it.
                 Some((Block::P(p), rest)) if open.is_empty() => {
+                    e.then = true;
                     e.blocks(rest, &mut body, &mut rels);
                     e.paragraph(p, &mut body, &mut rels, Some(&sect));
                 }
@@ -519,7 +525,11 @@ impl DocxWriter<'_> {
             let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{i}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() > 1 { "multilevel" } else { "singleLevel" });
             for (k, n) in l.levels.iter().take(9).enumerate() {
                 let fmt = n.format.word();
-                let _ = write!(o, "<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"{}\"/><w:numFmt w:val=\"{fmt}\"/>", n.start);
+                let fmt = match ooxml::word_fields::zeros(fmt) {
+                    Some(_) => format!("<mc:AlternateContent><mc:Choice Requires=\"w14\"><w:numFmt w:val=\"custom\" w:format=\"{fmt}\"/></mc:Choice><mc:Fallback><w:numFmt w:val=\"decimal\"/></mc:Fallback></mc:AlternateContent>"),
+                    None => format!("<w:numFmt w:val=\"{fmt}\"/>"),
+                };
+                let _ = write!(o, "<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"{}\"/>{fmt}", n.start);
                 match n.continues {
                     Continue::Tab => {}
                     Continue::Space => o.push_str("<w:suff w:val=\"space\"/>"),
@@ -581,12 +591,25 @@ impl DocxWriter<'_> {
     fn mark_list_used(&mut self, _l: usize) {}
     fn num(&mut self, en: &ListRef) -> u32 {
         let k = (en.list, en.instance);
-        if let (Some(n), None) = (self.instances.get(&k), en.restart) {
+        // Word counts all those of a style as one: a list that goes on after another has to say its number.
+        let l = (en.level as usize).min(8);
+        let levels = &self.d.lists[en.list].levels;
+        let start = |k: usize| levels.get(k).map_or(1, |n| n.start);
+        let c = self.counts.entry(k).or_default();
+        let next = c[l].map_or(start(l), |n| n.saturating_add(1));
+        let last = self.last_list.insert(en.list, en.instance);
+        let back = last.is_some_and(|i| i != en.instance) && self.instances.contains_key(&k);
+        let counted = levels.get(l).is_some_and(|n| !matches!(n.format, NumFormat::Bullet | NumFormat::Nothing));
+        let restart = en.restart.or((back && counted).then_some(next));
+        c[l] = Some(restart.unwrap_or(next));
+        c[l + 1..].fill(None);
+        c[..l].iter_mut().enumerate().for_each(|(k, x)| *x = x.or(Some(start(k))));
+        if let (Some(n), None) = (self.instances.get(&k), restart) {
             return *n;
         }
         // Another numbering of the same style starts over; the first one does not need to.
-        let used = self.instances.keys().any(|x| x.0 == en.list);
-        let n = self.new_num(en.list, en.restart.map(|r| (en.level, r)), used && en.restart.is_none());
+        let used = last.is_some() || self.instances.contains_key(&(en.list, u32::MAX));
+        let n = self.new_num(en.list, restart.map(|r| (en.level, r)), used && restart.is_none());
         self.instances.insert(k, n);
         n
     }
@@ -869,8 +892,7 @@ impl DocxWriter<'_> {
         }
         // The end that is before a table or closes a cell cannot go.
         self.end = p.mark.as_ref().filter(|_| followed).map_or_else(String::new, |m| {
-            let who = self.who(&m.author, &m.date);
-            format!("<w:{} {who}/>", if m.kind == ChangeKind::Insertion { "ins" } else { "del" })
+            self.mark(m)
         });
         let mut ppr = self.ppr(&pp, p.style.as_deref(), num, ind, Some(&p.pc), sect);
         if let Some(b) = &p.before {
@@ -894,7 +916,7 @@ impl DocxWriter<'_> {
             match i {
                 Ins::Text { t, style, pc } => {
                     let r = rpr(pc, style.as_deref().map(|s| self.id(s)).as_deref());
-                    let tag = if matches!(self.change, Some((ChangeKind::Deleted, ..))) { "w:delText" } else { "w:t" };
+                    let tag = if matches!(&self.change, Some((_, m)) if m.kind == ChangeKind::Deleted) { "w:delText" } else { "w:t" };
                     self.run(o, &r, &format!("<{tag} xml:space=\"preserve\">{}</{tag}>", xml_escape(t)));
                 }
                 Ins::Tab { pc } => {
@@ -954,8 +976,8 @@ impl DocxWriter<'_> {
                         }
                         Field::Next => " NEXT ",
                         Field::Page => " PAGE ",
-                        Field::PageAs(f) => {
-                            seq = super::properties::page_instruction(f);
+                        Field::PageAs(f) | Field::PagesAs(f) => {
+                            seq = super::properties::page_instruction(if matches!(field, Field::PageAs(_)) { "PAGE" } else { "NUMPAGES" }, f);
                             seq.as_str()
                         }
                         Field::Made(saved, p) => {
@@ -999,9 +1021,18 @@ impl DocxWriter<'_> {
                         Field::Property(_, Some(f)) | Field::Variable(_, Some(f)) => format!(" ro:format=\"{}\"", xml_escape(f)),
                         _ => String::new(),
                     };
-                    let _ = write!(o, "<w:fldSimple w:instr=\"{instr}\"{format}>");
-                    self.run(o, &r, &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text)));
-                    o.push_str("</w:fldSimple>");
+                    let text = format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text));
+                    // A simple one would stay when what is in it goes.
+                    if self.change.is_some() && format.is_empty() {
+                        let mark = |k: &str| format!("<w:fldChar w:fldCharType=\"{k}\"/>");
+                        for x in [mark("begin"), format!("<w:instrText xml:space=\"preserve\">{instr}</w:instrText>"), mark("separate"), text, mark("end")] {
+                            self.run(o, &r, &x);
+                        }
+                    } else {
+                        let _ = write!(o, "<w:fldSimple w:instr=\"{instr}\"{format}>");
+                        self.run(o, &r, &text);
+                        o.push_str("</w:fldSimple>");
+                    }
                 }
                 Ins::LinkStart(d) => {
                     open.close(o, "</w:hyperlink>");
@@ -1039,7 +1070,7 @@ impl DocxWriter<'_> {
                         let _ = write!(o, "<w:bookmarkEnd w:id=\"{id}\"/>");
                     }
                 }
-                Ins::Note { final_, body, pc } => {
+                Ins::Note { final_, body, pc, mark } => {
                     self.anywhere |= self.inside != Inside::Text;
                     let (n, tag) = if *final_ {
                         self.n_endnotes += 1;
@@ -1052,9 +1083,10 @@ impl DocxWriter<'_> {
                     r.vertical = Some(Vert::Super);
                     let rr = rpr(&r, None);
                     let ref_ = if *final_ { "endnoteReference" } else { "footnoteReference" };
-                    self.run(o, &rr, &format!("<w:{ref_} w:id=\"{n}\"/>"));
+                    let (follows, own) = mark.as_ref().map(|m| (" w:customMarkFollows=\"1\"", format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(m)))).unwrap_or_default();
+                    self.run(o, &rr, &format!("<w:{ref_}{follows} w:id=\"{n}\"/>{own}"));
                     let saved = self.change.take();
-                    self.prefix = Some(super::references::docx_note_mark(self.d, *final_));
+                    self.prefix = Some(super::references::docx_note_mark(self.d, *final_, mark.as_deref()));
                     let mut b = String::new();
                     let mut nrels = std::mem::take(if *final_ { &mut self.endnotes_rels } else { &mut self.notes_rels });
                     let was = std::mem::replace(&mut self.inside, Inside::Apart);
@@ -1113,7 +1145,7 @@ impl DocxWriter<'_> {
                 Ins::CommentEnd(i) => {
                     let _ = write!(o, "<w:commentRangeEnd w:id=\"{i}\"/><w:r><w:commentReference w:id=\"{i}\"/></w:r>");
                 }
-                Ins::ChangeStart { id, kind, author, date: f } => self.change = Some((*kind, *id, author.clone(), f.clone())),
+                Ins::ChangeStart { id, .. } => self.change = super::deletions::change(i).map(|m| (*id, m)),
                 Ins::FormatStart(f) => {
                     let who = self.who(&f.author, &f.date);
                     let was = f.before.as_ref().map(|(s, pc)| rpr(pc, s.as_deref().map(|s| self.id(s)).as_deref()));
@@ -1123,7 +1155,7 @@ impl DocxWriter<'_> {
                 // The paragraph has been cut at them.
                 Ins::DeletedBreak(_) => {}
                 Ins::ChangeEnd(id) => {
-                    if self.change.as_ref().is_some_and(|c| c.1 == *id) {
+                    if self.change.as_ref().is_some_and(|c| c.0 == *id) {
                         self.change = None;
                     }
                 }
@@ -1139,12 +1171,27 @@ impl DocxWriter<'_> {
         self.formats += 1;
         format!("w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"", 5_000_000 + self.formats, xml_escape(author), xml_escape(&date(f)))
     }
+    /// The mark of an end of paragraph or of a row.
+    fn mark(&mut self, m: &Mark) -> String {
+        let inserted = if m.kind == ChangeKind::Insertion { Some((&m.author, &m.date)) } else { m.inserted.as_deref().map(|x| (&x.0, &x.1)) };
+        let mut o = inserted.map(|(a, d)| format!("<w:ins {}/>", self.who(a, d))).unwrap_or_default();
+        if m.kind == ChangeKind::Deleted {
+            let _ = write!(o, "<w:del {}/>", self.who(&m.author, &m.date));
+        }
+        o
+    }
     /// A run of text, inside its tracked change if there is one.
     fn run(&self, o: &mut String, rpr: &str, x: &str) {
         let (begin, end) = match &self.change {
-            Some((t, id, author, f)) => {
-                let e = if *t == ChangeKind::Insertion { "w:ins" } else { "w:del" };
-                (format!("<{e} w:id=\"{}\" w:author=\"{}\" w:date=\"{}\">", 9000 + id, xml_escape(author), xml_escape(&date(f))), format!("</{e}>"))
+            Some((id, m)) => {
+                let e = if m.kind == ChangeKind::Insertion { "w:ins" } else { "w:del" };
+                let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\">", xml_escape(author), xml_escape(&date(f)));
+                let (mut a, mut z) = (open(e, 9000 + id, &m.author, &m.date), format!("</{e}>"));
+                if let Some(x) = &m.inserted {
+                    a.insert_str(0, &open("w:ins", 3_000_000 + id, &x.0, &x.1));
+                    z += "</w:ins>";
+                }
+                (a, z)
             }
             None => (String::new(), String::new()),
         };
@@ -1156,7 +1203,14 @@ impl DocxWriter<'_> {
         } else if !rpr.is_empty() {
             let _ = write!(o, "<w:rPr>{rpr}</w:rPr>");
         }
-        o.push_str(x);
+        // Of a field, whose words are others when it is deleted.
+        let gone = matches!(&self.change, Some((_, m)) if m.kind == ChangeKind::Deleted);
+        match ["instrText", "t"].into_iter().zip(["delInstrText", "delText"]).filter(|_| gone).find_map(|(a, b)| Some((x.strip_prefix("<w:")?.strip_prefix(a).filter(|x| x.starts_with([' ', '>']))?.strip_suffix(">")?.strip_suffix(a)?, b))) {
+            Some((x, tag)) => {
+                let _ = write!(o, "<w:{tag}{x}{tag}>");
+            }
+            None => o.push_str(x),
+        }
         o.push_str("</w:r>");
         o.push_str(&end);
     }
@@ -1398,8 +1452,8 @@ impl DocxWriter<'_> {
                     o.push_str("<w:tblHeader/>");
                 }
                 if let Some(m) = &f.mark {
-                    let who = self.who(&m.author, &m.date);
-                    let _ = write!(o, "<w:{} {who}/>", if m.kind == ChangeKind::Insertion { "ins" } else { "del" });
+                    let m = self.mark(m);
+                    o.push_str(&m);
                 }
                 o.push_str("</w:trPr>");
             }

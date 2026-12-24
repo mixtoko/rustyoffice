@@ -152,6 +152,7 @@ el salto de sección va en el texto, fuera de tablas	der Abschnittswechsel gehö
 esta tabla tiene una estructura que no se puede cambiar aquí	diese Tabelle hat eine Struktur, die hier nicht geändert werden kann
 elige celdas de una misma tabla	wählen Sie Zellen derselben Tabelle aus
 elige varias celdas de una misma fila o de una misma columna	wählen Sie mehrere Zellen derselben Zeile oder derselben Spalte aus
+acepta o rechaza antes la columna insertada o eliminada	nehmen Sie zuerst die eingefügte oder gelöschte Spalte an oder lehnen Sie sie ab
 fila no válida	ungültige Zeile
 celda no válida	ungültige Zelle
 las filas no tienen esa celda	die Zeilen haben diese Zelle nicht
@@ -1053,6 +1054,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	Der Abstand zwisch
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen mit Textumlauf werden an ihrer Stelle im Text gespeichert, ohne Umlauf.
 Los cambios de formato registrados se guardan ya aceptados.	Aufgezeichnete Formatänderungen werden als bereits angenommen gespeichert.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Felder, die das Format nicht kennt, werden als der angezeigte Text gespeichert.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formeln, die LibreOffice nicht hat, werden in ODT als ihr Ergebnis gespeichert.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formeln, die nicht allein in einer Zelle stehen, werden in ODT als ihr Ergebnis gespeichert.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Der Abstand zwischen den Zellen einer Tabelle wird in RTF nicht gespeichert.
 algunas transiciones se cambian por un fundido	einige Übergänge werden durch eine Überblendung ersetzt
@@ -1224,3 +1226,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	die Änderungsaufzeichnung könnte nicht wieder gelesen werden, und es wurde nichts gespeichert: Sie können die Arbeitsmappe ohne sie speichern
 el registro de cambios no se podría volver a leer: el archivo va sin él	die Änderungsaufzeichnung könnte nicht wieder gelesen werden: Die Datei enthält sie nicht
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	in Zellen einer Matrixformel stehen eigene Formeln: Sie wurden nicht gelesen
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Eine aufgezeichnete Änderung lässt sich in diesem Format nicht genauso speichern: Würden alle angenommen oder abgelehnt, sähe das Dokument nicht aus wie jetzt.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Mit der Änderungsverfolgung eingefügte oder gelöschte Seiten-, Spalten- und Abschnittsumbrüche werden ohne Markierung gespeichert.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Aufgezeichnete Änderungen innerhalb eines Feldes werden als angenommen gespeichert.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Mit der Änderungsverfolgung eingefügte oder gelöschte Spalten werden in ODT ohne Markierung gespeichert.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Mit der Änderungsverfolgung eingefügte oder gelöschte Spalten werden in RTF ohne Markierung gespeichert.

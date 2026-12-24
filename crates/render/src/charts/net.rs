@@ -53,6 +53,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
         let filled = q.kind == Kind::Radar { filled: true };
         for x in &q.series {
             let c = color_of(g, x, i);
+            let nth = i;
             i += 1;
             let value = |i: usize| x.values.get(i).copied().flatten();
             let points: Vec<Option<(f32, f32)>> = (0..n).map(|i| value(i).or((g.blanks == Blanks::Zero || filled).then_some(0.)).map(|v| at(i, s.at(v)))).collect();
@@ -84,7 +85,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, a: Area) {
             for (i, p) in points.iter().enumerate() {
                 let Some(p) = p else { continue };
                 if !filled {
-                    d.mark(x, q.markers, i, *p, c);
+                    d.mark((x, nth), q.markers, i, *p, c);
                 }
                 if let Some(w) = &writer {
                     let ink = inks.of(i);

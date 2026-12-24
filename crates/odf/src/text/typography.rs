@@ -69,27 +69,36 @@ pub fn join_drop_caps(v: &mut Vec<Block>) {
         }
         let Block::P(f) = v.remove(i) else { continue };
         let Block::P(p) = &mut v[i] else { continue };
-        let mut letters = 0usize;
+        // What was deleted takes no room in it.
+        let (mut letters, mut deleted) = (0usize, false);
         let mut ins: Vec<Ins> = f
             .ins
             .into_iter()
-            .filter_map(|x| match x {
+            .map(|x| match x {
                 Ins::Text { t, style, mut pc } => {
-                    letters += t.chars().count();
+                    if !deleted {
+                        letters += t.chars().count();
+                    }
                     // The size is the drop cap's, not the text's.
                     (pc.size, pc.size_complex) = (None, None);
-                    Some(Ins::Text { t, style, pc })
+                    Ins::Text { t, style, pc }
                 }
-                _ => None,
+                x => {
+                    match &x {
+                        Ins::ChangeStart { kind, .. } => deleted = *kind == ChangeKind::Deleted,
+                        Ins::ChangeEnd(_) => deleted = false,
+                        _ => {}
+                    }
+                    x
+                }
             })
             .collect();
         let d = f.pp.drop_cap.unwrap();
-        if letters == 0 {
-            continue;
-        }
         ins.append(&mut p.ins);
         p.ins = ins;
-        p.pp.drop_cap = Some(DropCap { letters: letters.min(255) as u8, ..d });
+        if letters > 0 {
+            p.pp.drop_cap = Some(DropCap { letters: letters.min(255) as u8, ..d });
+        }
     }
     if let Some(Block::P(p)) = v.last_mut() {
         p.pp.drop_cap = p.pp.drop_cap.filter(|d| d.letters > 0);

@@ -759,7 +759,11 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             }
             let sp = s.child("spPr");
             let is_line = kind.is_line();
-            let color = if is_line {
+            // Those in 3D are ribbons, with a hairline around.
+            let ribbon = is_line && h.name.contains("3D") && sp.and_then(|p| p.child("ln")).is_some_and(|l| l.attr("w") == Some("0"));
+            let color = if ribbon {
+                color_of(sp, theme)
+            } else if is_line {
                 sp.and_then(|p| p.path(&["ln", "solidFill"]))
                     .and_then(|f| theme.color_dml(f))
                     .or_else(|| color_of(s.path(&["marker", "spPr"]), theme))
@@ -793,7 +797,8 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                 sizes: s.child("bubbleSize").map(numbers).unwrap_or_default().into_iter().map(|v| v.unwrap_or(0.)).collect(),
                 labels: s.child("dLbls").map_or_else(|| group_labels.clone(), |d| labels(d, theme)).unwrap_or_default(),
                 point_labels: s.child("dLbls").into_iter().flat_map(|d| d.all_items("dLbl")).filter_map(|d| Some((index(d)?, labels(d, theme)))).collect(),
-                line: ln.is_none_or(|l| l.child("noFill").is_none()),
+                // In a stock chart Excel always says when they are not seen; LibreOffice, nothing.
+                line: ln.map_or(kind != Kind::Stock, |l| l.child("noFill").is_none()),
                 width: ln.and_then(|l| l.num::<f32>("w")).filter(|w| *w > 0. && *w < 2e7).map(|w| w / 12_700.),
                 dashed: ln.and_then(|l| crate::chart::val(l, "prstDash")).is_some_and(|d| d != "solid"),
                 smooth: s.child("smooth").map_or(curved, Node::active) && matches!(kind, Kind::Lines | Kind::Dispersion),

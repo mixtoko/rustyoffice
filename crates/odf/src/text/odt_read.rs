@@ -1507,7 +1507,9 @@ impl<'a> Reader<'a> {
         // A change may go over several paragraphs.
         ins.extend(self.formatted.as_ref().map(|f| Ins::FormatStart(f.1.clone())));
         let around = self.here.replace((e.attr("text:style-name"), list.clone()));
+        let open: Vec<(usize, Mark)> = self.insertion().zip(self.open.last()).map(|(m, o)| (o.1, *m)).into_iter().collect();
         self.inline(e, &ctx, &mut ins, &mut spacing);
+        ins = super::changes::flat(ins, &open);
         self.here = around;
         ins.extend(self.formatted.as_ref().map(|_| Ins::FormatEnd));
         let mut before = std::mem::replace(&mut self.before, was);
@@ -1553,7 +1555,7 @@ impl<'a> Reader<'a> {
     /// The insertion that is open, if there is one.
     fn insertion(&self) -> Option<Box<Mark>> {
         let (author, date) = who(self.changes.get(&self.open.last()?.0)?.child("text:insertion")?);
-        Some(Box::new(Mark { kind: ChangeKind::Insertion, author, date }))
+        Some(Box::new(Mark { kind: ChangeKind::Insertion, author, date, inserted: None }))
     }
 
     /// The level and the indents of a paragraph.
@@ -1736,10 +1738,11 @@ impl<'a> Reader<'a> {
             "text:note" => {
                 let final_ = x.attr("text:note-class") == Some("endnote");
                 let body = x.child("text:note-body").map(|b| self.blocks(b)).unwrap_or_default();
-                let mark = self.pointed.note_mark(x);
-                o.extend(mark.clone().map(Ins::BookmarkStart));
-                o.push(Ins::Note { final_, body, pc: ctx.pc.clone() });
-                o.extend(mark.map(Ins::BookmarkEnd));
+                let bookmark = self.pointed.note_mark(x);
+                let mark = x.child("text:note-citation").and_then(|c| c.attr("text:label")).filter(|l| !l.is_empty()).map(Into::into);
+                o.extend(bookmark.clone().map(Ins::BookmarkStart));
+                o.push(Ins::Note { final_, body, pc: ctx.pc.clone(), mark });
+                o.extend(bookmark.map(Ins::BookmarkEnd));
                 *spacing = false;
             }
             "draw:frame" => {
@@ -1812,10 +1815,11 @@ impl<'a> Reader<'a> {
                     }
                     return;
                 }
-                let (kind, d) = if let Some(d) = r.child("text:insertion") {
-                    (ChangeKind::Insertion, d)
-                } else if let Some(d) = r.child("text:deletion") {
+                // LibreOffice puts both in what was inserted and deleted later.
+                let (kind, d) = if let Some(d) = r.child("text:deletion") {
                     (ChangeKind::Deleted, d)
+                } else if let Some(d) = r.child("text:insertion") {
+                    (ChangeKind::Insertion, d)
                 } else {
                     return;
                 };
@@ -1833,8 +1837,9 @@ impl<'a> Reader<'a> {
                     if *times > 16 {
                         return;
                     }
-                    let end = Mark { kind, author: author.clone(), date: date.clone() };
-                    o.push(Ins::ChangeStart { id, kind, author, date });
+                    let was = r.child("text:insertion").map(who).or_else(|| self.insertion().map(|m| (m.author, m.date)));
+                    let end = Mark { kind, author, date, inserted: was.map(Box::new) };
+                    o.push(end.start(id));
                     if d.elems().all(|p| p.is("text:p") || p.is("text:h") || p.is("office:change-info")) {
                         let mut first = true;
                         for p in d.elems().filter(|p| !p.is("office:change-info")) {
@@ -1856,7 +1861,7 @@ impl<'a> Reader<'a> {
                     o.push(Ins::ChangeEnd(id));
                 } else if kind == ChangeKind::Insertion && self.open.len() < 256 {
                     self.open.push((x.attr("text:change-id").unwrap_or("").to_string(), id));
-                    o.push(Ins::ChangeStart { id, kind, author, date });
+                    o.push(Ins::ChangeStart { id, kind, author, date, inserted: None });
                 }
             }
             "text:change-end" => {
@@ -2612,6 +2617,7 @@ impl<'a> Reader<'a> {
         let whole = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties"));
         if row.mark.is_none() && whole.is_some_and(|p| p.attr("loext:text-changes-only") == Some("false")) {
             row.mark = super::deletions::of_row(&row);
+            super::changes::untold(&mut row);
         }
         // The color of the row is seen through the cells without one.
         if let Some(color) = whole.and_then(|p| p.attr("fo:background-color")).and_then(hex) {

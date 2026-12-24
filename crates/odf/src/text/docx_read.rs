@@ -51,9 +51,9 @@ struct L<'b, 'p> {
     abstract_nums: HashMap<String, usize>,
     /// numId → list, changed start values and whether it has its own numbering.
     nums: HashMap<String, (usize, Vec<(u8, u32)>)>,
-    num_inst: HashMap<String, u32>,
-    abstract_inst: HashMap<usize, u32>,
+    /// The count that each list follows now, and the numberings that have opened theirs.
     last_inst: HashMap<usize, u32>,
+    begun: std::collections::HashSet<String>,
     /// The levels of each numbering that have already been there, and its count.
     started: std::collections::HashSet<(String, u8)>,
     counts: HashMap<u32, [Option<u32>; 9]>,
@@ -121,9 +121,8 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         tables: 0,
         abstract_nums: HashMap::new(),
         nums: HashMap::new(),
-        num_inst: HashMap::new(),
-        abstract_inst: HashMap::new(),
         last_inst: HashMap::new(),
+        begun: Default::default(),
         started: Default::default(),
         counts: Default::default(),
         next_inst: 1,
@@ -544,54 +543,69 @@ impl L<'_, '_> {
 
     // ---------- Numbering ----------
 
+    fn level(&self, lv: Option<&E>, k: u8) -> Level {
+        let mut v = Level { text: format!("%{}.", k + 1), left: 36. * (k + 1) as f32, ..Default::default() };
+        if let Some(lv) = lv {
+            v.start = val(lv, "w:start").and_then(|s| s.parse().ok()).unwrap_or(1);
+            let zeros = lv.path(&["mc:AlternateContent", "mc:Choice", "w:numFmt"]).or(lv.child("w:numFmt")).and_then(|f| f.attr("w:format")).filter(|f| ooxml::word_fields::zeros(f).is_some());
+            v.format = NumFormat::from_word(zeros.or_else(|| lv.child("w:numFmt").or_else(|| lv.path(&["mc:AlternateContent", "mc:Fallback", "w:numFmt"])).and_then(|f| f.attr("w:val"))).unwrap_or("decimal"));
+            v.text = val(lv, "w:lvlText").unwrap_or("").to_string();
+            if v.format == NumFormat::Bullet {
+                // The circle of Word is an o of Courier New: RTF keeps it as it is.
+                if self.paint.is_none() || v.text != "o" {
+                    v.text = bullet(&v.text);
+                }
+            }
+            v.continues = match val(lv, "w:suff") {
+                Some("space") => Continue::Space,
+                Some("nothing") => Continue::Nothing,
+                _ => Continue::Tab,
+            };
+            v.align = match val(lv, "w:lvlJc") {
+                Some("center") => Align::Center,
+                Some("right" | "end") => Align::Right,
+                _ => Align::Left,
+            };
+            if let Some(p) = lv.child("w:pPr") {
+                let pp = para_props_of(p);
+                v.left = pp.left.unwrap_or(0.);
+                v.indent = -pp.first_line.unwrap_or(0.);
+                v.tab = p.path(&["w:tabs"]).and_then(|t| t.children("w:tab").find(|x| x.attr("w:val") == Some("num"))).and_then(|t| t.attr("w:pos")).and_then(tw);
+            }
+            if let Some(r) = lv.child("w:rPr") {
+                v.pc = self.rp_of(r).1;
+                if v.format == NumFormat::Bullet && v.text != "o" {
+                    v.pc.font = None;
+                }
+            }
+        }
+        v
+    }
     fn numbering(&mut self, n: &E) {
         for a in n.children("w:abstractNum") {
             let Some(id) = a.attr("w:abstractNumId") else { continue };
             let mut levels = vec![];
             for k in 0..9u8 {
                 let lv = a.children("w:lvl").find(|x| x.attr("w:ilvl").and_then(|v| v.parse::<u8>().ok()) == Some(k));
-                let mut v = Level { text: format!("%{}.", k + 1), left: 36. * (k + 1) as f32, ..Default::default() };
-                if let Some(lv) = lv {
-                    v.start = val(lv, "w:start").and_then(|s| s.parse().ok()).unwrap_or(1);
-                    v.format = NumFormat::from_word(lv.child("w:numFmt").or_else(|| lv.path(&["mc:AlternateContent", "mc:Fallback", "w:numFmt"])).and_then(|f| f.attr("w:val")).unwrap_or("decimal"));
-                    v.text = val(lv, "w:lvlText").unwrap_or("").to_string();
-                    if v.format == NumFormat::Bullet {
-                        // The circle of Word is an o of Courier New: RTF keeps it as it is.
-                        if self.paint.is_none() || v.text != "o" {
-                            v.text = bullet(&v.text);
-                        }
-                    }
-                    v.continues = match val(lv, "w:suff") {
-                        Some("space") => Continue::Space,
-                        Some("nothing") => Continue::Nothing,
-                        _ => Continue::Tab,
-                    };
-                    v.align = match val(lv, "w:lvlJc") {
-                        Some("center") => Align::Center,
-                        Some("right" | "end") => Align::Right,
-                        _ => Align::Left,
-                    };
-                    if let Some(p) = lv.child("w:pPr") {
-                        let pp = para_props_of(p);
-                        v.left = pp.left.unwrap_or(0.);
-                        v.indent = -pp.first_line.unwrap_or(0.);
-                        v.tab = p.path(&["w:tabs"]).and_then(|t| t.children("w:tab").find(|x| x.attr("w:val") == Some("num"))).and_then(|t| t.attr("w:pos")).and_then(tw);
-                    }
-                    if let Some(r) = lv.child("w:rPr") {
-                        v.pc = self.rp_of(r).1;
-                        if v.format == NumFormat::Bullet && v.text != "o" {
-                            v.pc.font = None;
-                        }
-                    }
-                }
-                levels.push(v);
+                levels.push(self.level(lv, k));
             }
             self.doc.lists.push(List { name: None, levels });
             self.abstract_nums.insert(id.to_string(), self.doc.lists.len() - 1);
         }
+        let mut copies = 0;
         for x in n.children("w:num") {
             let (Some(id), Some(a)) = (x.attr("w:numId"), val(x, "w:abstractNumId")) else { continue };
-            let Some(l) = self.abstract_nums.get(a).copied() else { continue };
+            let Some(mut l) = self.abstract_nums.get(a).copied() else { continue };
+            // One that changes some level is another list, up to a number of them: each is a copy.
+            let own: Vec<(u8, Level)> = x.children("w:lvlOverride").filter_map(|o| Some((o.attr("w:ilvl")?.parse().ok().filter(|k| *k < 9)?, o.child("w:lvl")?))).map(|(k, lv)| (k, self.level(Some(lv), k))).collect();
+            let changed = own.iter().any(|(k, v)| self.doc.lists[l].levels.get(*k as usize) != Some(v));
+            if changed && copies < MAX_OWN_LISTS {
+                copies += 1;
+                let mut levels = self.doc.lists[l].levels.clone();
+                own.into_iter().for_each(|(k, v)| levels[k as usize] = v);
+                self.doc.lists.push(List { name: None, levels });
+                l = self.doc.lists.len() - 1;
+            }
             let changes = x
                 .children("w:lvlOverride")
                 .filter_map(|o| Some((o.attr("w:ilvl")?.parse::<u8>().ok()?, val(o, "w:startOverride")?.parse::<u32>().ok()?)))
@@ -602,27 +616,20 @@ impl L<'_, '_> {
 
     fn in_list(&mut self, num: &str, level: u8) -> Option<ListRef> {
         let (list, changes) = self.nums.get(num)?.clone();
-        // Numbers with the same abstract format continue the count, unless they start over. One that
-        // only does so in deeper levels goes on in the list that there was.
-        let whole = changes.iter().any(|c| c.0 == 0);
-        let before = self.last_inst.get(&list).filter(|_| !whole && !changes.is_empty()).copied();
-        let inst = if let Some(i) = before {
-            *self.num_inst.entry(num.to_string()).or_insert(i)
-        } else if !whole {
-            *self.abstract_inst.entry(list).or_insert_with(|| {
+        let level = level.min(8);
+        // Numbers with the same abstract format are one count, that all go on with. One that starts
+        // over opens another, and those that come next follow that one.
+        let fresh = changes.iter().any(|c| c.0 == 0) && self.begun.insert(num.to_string());
+        let inst = match self.last_inst.get(&list) {
+            Some(i) if !fresh => *i,
+            _ => {
                 self.next_inst += 1;
+                self.last_inst.insert(list, self.next_inst);
                 self.next_inst
-            })
-        } else {
-            *self.num_inst.entry(num.to_string()).or_insert_with(|| {
-                self.next_inst += 1;
-                self.next_inst
-            })
+            }
         };
-        self.last_inst.insert(list, inst);
         // Each level begins at its number the first time that it is there. It is only said where ODF
         // would count another: one before, deeper, takes also the first number of those it skips.
-        let level = level.min(8);
         let l = level as usize;
         let start = |k: usize| self.doc.lists[list].levels.get(k).map_or(1, |n| n.start);
         let c = self.counts.entry(inst).or_default();
@@ -922,11 +929,7 @@ impl L<'_, '_> {
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;
-                let of = |names: [&str; 2], kind| {
-                    let x = names.iter().find_map(|n| m.child(n))?;
-                    Some(Box::new(Mark { kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
-                };
-                r.mark = of(["w:del", "w:moveFrom"], ChangeKind::Deleted).or_else(|| of(["w:ins", "w:moveTo"], ChangeKind::Insertion));
+                r.mark = mark_in(m, ["w:del", "w:moveFrom"], ["w:ins", "w:moveTo"]);
                 if m.child("w:rPrChange").is_some() {
                     self.doc.warn(FORMAT_CHANGES);
                 }
@@ -948,7 +951,7 @@ impl L<'_, '_> {
         }
         let mut ins = vec![];
         self.inline(p, &mut ins);
-        r.ins = ins;
+        r.ins = super::changes::flat(ins, &[]);
         // A field that goes on in the next paragraph stays as its text.
         self.fields.iter_mut().for_each(|f| f.kind = None);
         r
@@ -979,6 +982,7 @@ impl L<'_, '_> {
                     let instr = x.attr("w:instr").unwrap_or("");
                     let mut v = vec![];
                     self.inline(x, &mut v);
+                    v = super::changes::flat(v, &[]);
                     if self.in_instr() {
                         self.nested(instr, &v);
                         continue;
@@ -993,7 +997,7 @@ impl L<'_, '_> {
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                             // Its change goes around it: inside there is only its last result.
                             let change = v.iter().position(|i| matches!(i, Ins::ChangeStart { .. })).filter(|_| matches!(v.last(), Some(Ins::ChangeEnd(_))) && v.iter().filter(|i| matches!(i, Ins::ChangeStart { .. })).count() == 1);
-                            let text = texts(&v);
+                            let text = if change.is_some() { texts(&v) } else { self.result(&v, None) };
                             let end = v.pop().filter(|_| change.is_some());
                             o.extend(change.map(|k| v.swap_remove(k)));
                             o.push(Ins::Field { field: c, text, pc });
@@ -1032,7 +1036,7 @@ impl L<'_, '_> {
                     let kind = if x.is("w:ins") || x.is("w:moveTo") { ChangeKind::Insertion } else { ChangeKind::Deleted };
                     let id = self.next_change;
                     self.next_change += 1;
-                    o.push(Ins::ChangeStart { id, kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into() });
+                    o.push(Ins::ChangeStart { id, kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into(), inserted: None });
                     self.inline(x, o);
                     o.push(Ins::ChangeEnd(id));
                 }
@@ -1109,7 +1113,64 @@ impl L<'_, '_> {
         o.push(Ins::FormatEnd);
         self.last_format = Some(f);
     }
+    /// The text of a field that begins in the change `open`. What was deleted in it is not its
+    /// result, unless all of it was.
+    fn result(&mut self, v: &[Ins], mut open: Option<ChangeKind>) -> String {
+        let (mut kinds, mut o) = (vec![], String::new());
+        for i in v {
+            match i {
+                Ins::ChangeStart { kind, .. } => open = Some(*kind),
+                Ins::ChangeEnd(_) => open = None,
+                Ins::Text { t, .. } if t.is_empty() => {}
+                Ins::Text { .. } | Ins::Tab { .. } => {
+                    if !kinds.contains(&open) {
+                        kinds.push(open);
+                    }
+                    if open != Some(ChangeKind::Deleted) {
+                        o += &texts(std::slice::from_ref(i));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if kinds.len() < 2 {
+            return texts(v);
+        }
+        self.doc.warn("Los cambios registrados dentro de un campo se guardan ya aceptados.");
+        o
+    }
     fn run_inside(&mut self, r: &E, o: &mut Vec<Ins>) {
+        let from = o.len();
+        self.run_pieces(r, o);
+        // The mark of a note without a number is the text that follows it, and starts the note.
+        let mut taken = false;
+        for k in from..o.len() {
+            if !matches!(&o[k], Ins::Note { mark: Some(m), .. } if m.is_empty()) {
+                continue;
+            }
+            let own = match o.get_mut(k + 1) {
+                Some(Ins::Text { t, .. }) if !t.is_empty() => Some(std::mem::take(t)),
+                _ => None,
+            };
+            taken |= own.is_some();
+            let Ins::Note { mark, body, .. } = &mut o[k] else { continue };
+            if let (Some(m), Some(Block::P(p))) = (&own, body.first_mut()) {
+                if let Some(Ins::Text { t, .. }) = p.ins.first_mut().filter(|i| matches!(i, Ins::Text { t, .. } if t.starts_with(m.as_str()))) {
+                    t.drain(..m.len());
+                    if t.is_empty() {
+                        p.ins.remove(0);
+                    }
+                    after_mark(body);
+                }
+            }
+            *mark = own;
+        }
+        if taken {
+            let rest = o.split_off(from);
+            o.extend(rest.into_iter().filter(|i| !matches!(i, Ins::Text { t, .. } if t.is_empty())));
+        }
+    }
+    fn run_pieces(&mut self, r: &E, o: &mut Vec<Ins>) {
         let (style, pc) = r.child("w:rPr").map(|x| self.rp_of(x)).unwrap_or_default();
         for x in r.elems() {
             match x.n.as_str() {
@@ -1190,7 +1251,14 @@ impl L<'_, '_> {
                                 // Whatever is not result text stays.
                                 let whole = matches!(t, Field::If(_));
                                 let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. }) && !(whole && matches!(i, Ins::Field { .. }))).cloned().collect();
-                                let text = if whole { super::user_fields::shown(&v) } else { texts(&v) };
+                                let text = if whole { super::user_fields::shown(&v) } else {
+                                    let open = o.iter().rev().find_map(|i| match i {
+                                        Ins::ChangeStart { kind, .. } => Some(Some(*kind)),
+                                        Ins::ChangeEnd(_) => Some(None),
+                                        _ => None,
+                                    });
+                                    self.result(&v, open.flatten())
+                                };
                                 o.push(Ins::Field { field: t, text, pc });
                                 o.extend(rest);
                             } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
@@ -1200,7 +1268,7 @@ impl L<'_, '_> {
                     }
                     _ => {}
                 },
-                "w:instrText" => {
+                "w:instrText" | "w:delInstrText" => {
                     if let Some(c) = self.fields.last_mut().filter(|c| !c.result) {
                         if c.instr.len() < ooxml::condition::MAX_INSTRUCTION {
                             c.instr.push_str(&ooxml::condition::unmarked(&x.text()));
@@ -1219,23 +1287,13 @@ impl L<'_, '_> {
                     let mut body = self.blocks(&n);
                     self.fields = fields;
                     self.rels = saved_ones;
-                    // The note mark goes separately in ODF: drop the space that follows it.
-                    if let Some(Block::P(p)) = body.first_mut() {
-                        if matches!(p.ins.first(), Some(Ins::Tab { .. })) {
-                            p.ins.remove(0);
-                        }
-                        if let Some(Ins::Text { t, .. }) = p.ins.first_mut() {
-                            if t.starts_with(' ') {
-                                t.remove(0);
-                            }
-                        }
-                        if matches!(p.ins.first(), Some(Ins::Text { t, .. }) if t.is_empty()) {
-                            p.ins.remove(0);
-                        }
+                    let own = matches!(x.attr("w:customMarkFollows"), Some("1" | "true" | "on"));
+                    if !own {
+                        after_mark(&mut body);
                     }
                     let mut pn = pc.clone();
                     pn.vertical = None;
-                    o.push(Ins::Note { final_, body, pc: pn });
+                    o.push(Ins::Note { final_, body, pc: pn, mark: own.then(String::new) });
                 }
                 "w:commentReference" => {
                     // Comment without a range: it goes at this point.
@@ -1622,6 +1680,9 @@ impl L<'_, '_> {
         if changed(t, "tbl") || t.children("w:tr").any(|r| changed(r, "tr") || r.children("w:tc").any(|c| changed(c, "tc"))) {
             self.doc.warn(FORMAT_CHANGES);
         }
+        if t.children("w:tr").flat_map(|r| r.children("w:tc")).filter_map(|c| c.child("w:tcPr")).any(|p| ["w:cellIns", "w:cellDel", "w:cellMerge"].iter().any(|n| p.child(n).is_some())) {
+            self.doc.warn("Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.");
+        }
         let look = table_styles::Look::read(pr.and_then(|p| p.child("w:tblLook")));
         let mut margins = [None; 4];
         for s in &chain {
@@ -1698,10 +1759,7 @@ impl L<'_, '_> {
                 }
                 row.header = p.child("w:tblHeader").is_some_and(active);
                 row.cant_split = p.child("w:cantSplit").is_some_and(active);
-                row.mark = [("w:del", ChangeKind::Deleted), ("w:ins", ChangeKind::Insertion)].into_iter().find_map(|(n, kind)| {
-                    let m = p.child(n)?;
-                    Some(Box::new(Mark { kind, author: m.attr("w:author").unwrap_or("").into(), date: m.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
-                });
+                row.mark = mark_in(p, ["w:del"; 2], ["w:ins"; 2]);
                 before = val(p, "w:gridBefore").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(63);
             }
             if before > 0 {
@@ -1883,6 +1941,23 @@ fn collect_cells<'a>(t: &'a E, v: &mut Vec<&'a E>) {
     }
 }
 
+/// Lists that change some level of their definition, each read as one more.
+const MAX_OWN_LISTS: usize = 1000;
+/// The mark of a note goes separately in ODF: drops the space that follows it.
+fn after_mark(body: &mut [Block]) {
+    let Some(Block::P(p)) = body.first_mut() else { return };
+    if matches!(p.ins.first(), Some(Ins::Tab { .. })) {
+        p.ins.remove(0);
+    }
+    if let Some(Ins::Text { t, .. }) = p.ins.first_mut() {
+        if t.starts_with(' ') {
+            t.remove(0);
+        }
+    }
+    if matches!(p.ins.first(), Some(Ins::Text { t, .. }) if t.is_empty()) {
+        p.ins.remove(0);
+    }
+}
 /// The branch of `mc:AlternateContent` that we understand.
 fn choose(x: &E) -> Option<&E> {
     let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14"))));
@@ -1922,6 +1997,18 @@ fn texts(v: &[Ins]) -> String {
 fn who(x: &E) -> (String, String) {
     (x.attr("w:author").unwrap_or("").into(), x.attr("w:date").unwrap_or("").trim_end_matches('Z').into())
 }
+/// The mark of an end of paragraph or of a row, which may have been inserted and deleted.
+fn mark_in(x: &E, deleted: [&str; 2], inserted: [&str; 2]) -> Option<Box<Mark>> {
+    let of = |names: [&str; 2]| names.iter().find_map(|n| x.child(n)).map(who);
+    let ins = of(inserted);
+    Some(Box::new(match of(deleted) {
+        Some((author, date)) => Mark { kind: ChangeKind::Deleted, author, date, inserted: ins.map(Box::new) },
+        None => {
+            let (author, date) = ins?;
+            Mark { kind: ChangeKind::Insertion, author, date, inserted: None }
+        }
+    }))
+}
 /// Said once, however many there are.
 pub(super) const FORMAT_CHANGES: &str = "Los cambios de formato registrados se guardan ya aceptados.";
 /// The format of a date.
@@ -1937,7 +2024,7 @@ fn field_kind(instr: &str) -> Option<Field> {
     Some(match p.as_str() {
         "PAGE" => super::properties::number_switch(instr).map_or(Field::Page, Field::PageAs),
         "CREATEDATE" | "SAVEDATE" => Field::Made(p == "SAVEDATE", picture(instr)),
-        "NUMPAGES" | "SECTIONPAGES" => Field::Pages,
+        "NUMPAGES" | "SECTIONPAGES" => super::properties::number_switch(instr).filter(|f| *f != "decimal").map_or(Field::Pages, Field::PagesAs),
         "DATE" | "TIME" => {
             let picture = picture(instr);
             if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
@@ -2123,9 +2210,9 @@ fn border_of(x: &E) -> Option<Border> {
         return None;
     }
     Some(Border {
-        width: x.attr("w:sz").and_then(|s| s.parse::<f32>().ok()).map_or(0.5, |s| (s / 8.).max(0.25)),
+        width: x.attr("w:sz").and_then(|s| s.parse::<f32>().ok()).map_or(0.5, |s| ooxml::word_fields::compound_border(v, s / 8.).unwrap_or(s / 8.).max(0.25)),
         style: match v {
-            "double" | "triple" | "thinThickSmallGap" | "thickThinSmallGap" => BorderStyle::Double,
+            v if ooxml::word_fields::compound_border(v, 1.).is_some() => BorderStyle::Double,
             "dotted" => BorderStyle::Points,
             "dashed" | "dotDash" | "dashSmallGap" => BorderStyle::Dashed,
             _ => BorderStyle::Simple,

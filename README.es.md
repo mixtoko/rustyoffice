@@ -103,6 +103,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Controles de formulario sobre las celdas, y vínculos a otros libros que solo se actualizan cuando lo pides.
 - Formato condicional, minigráficos, validación de datos, 11 tipos de gráfico, filtros y orden por varias columnas.
 - Buscar objetivo, solver, escenarios, subtotales, consolidar y estadística.
+- Control de cambios con quién, cuándo y qué había antes, para aceptarlos o rechazarlos; en ODS van a LibreOffice y vuelven.
 - Nombres de función, separadores, fechas y moneda como se escriben en cada una de 17 configuraciones regionales; el archivo no cambia.
 
 [Todo lo que hace RustyCalc](docs/features.es.md#rustycalc)

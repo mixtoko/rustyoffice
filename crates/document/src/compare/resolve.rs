@@ -1,6 +1,7 @@
 //! Accepts or rejects every tracked change of a tree in one pass.
 use super::Op;
 use ooxml::tree::{Child, Elem};
+use crate::edit::anchors;
 use std::collections::HashSet;
 
 /// Wrapper of inserted, deleted or moved text.
@@ -487,6 +488,12 @@ pub fn containers(root: &Elem) -> Vec<&Elem> {
     }
 }
 
+fn each(v: &[Child]) -> impl Iterator<Item = &Elem> {
+    v.iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None })
+}
+fn has_anchors(e: &Elem) -> bool {
+    matches!(e.local(), "commentRangeStart" | "bookmarkStart") || e.elems().any(has_anchors)
+}
 /// Replacements that resolve every change of a container, in order.
 pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
     let (mut v, mut i) = (vec![], 0);
@@ -525,7 +532,14 @@ pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
         if !lost.is_empty() {
             old.iter_mut().for_each(|h| if let Child::E(e) = h { drop_ranges(e, &lost) });
         }
-        let new = list(old, accept, true, after, j == n);
+        // What a comment or a bookmark was on may go: it goes with it, as when deleting without
+        // tracking. Rejecting, it was there before the text that goes.
+        let before = (accept && each(&old).any(has_anchors)).then(|| anchors::empty_in(each(&old)));
+        let mut new = list(old, accept, true, after, j == n);
+        if let Some(before) = before {
+            let gone = anchors::empty_in(each(&new)).difference(&before).cloned().collect();
+            new.iter_mut().for_each(|h| if let Child::E(e) = h { anchors::drop_anchors(e, &gone) });
+        }
         v.push(Op { parent: c.id, i, n: j - i, new });
         after = true;
         i = j;
