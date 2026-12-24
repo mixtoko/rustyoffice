@@ -71,7 +71,7 @@ impl RunFont {
     fn extras(&self) -> impl Iterator<Item = &(Box<str>, Box<str>)> {
         self.items.iter().filter(|x| !KNOWN.contains(&&*x.0) || &*x.0 == "u" && self.font.underline && !x.1.is_empty() && !x.1.contains("\"single\""))
     }
-    fn looks_like(&self, o: &RunFont) -> bool {
+    pub(crate) fn looks_like(&self, o: &RunFont) -> bool {
         self.font == o.font && self.extras().eq(o.extras())
     }
     /// The same with a change; those that are not of the letters do nothing.
@@ -177,6 +177,10 @@ impl SharedStrings {
         self.end.push(end);
         self.rich_runs.insert(i, runs);
         Some(i as u64)
+    }
+    /// None has several formats.
+    pub(crate) fn is_plain(&self) -> bool {
+        self.rich_runs.is_empty()
     }
     /// The letters of one, if it is still that text and it has several formats. `plain`: with no
     /// colours of the theme.

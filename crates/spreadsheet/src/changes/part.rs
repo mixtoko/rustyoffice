@@ -363,8 +363,12 @@ impl Track {
     /// Every place is one that can be, and nothing goes round in circles.
     /// What does not pass is not read, and what is recorded always has to.
     pub(super) fn is_sound(&self, l: &Workbook) -> bool {
+        self.flaw(l).is_none()
+    }
+    /// What there is in it that cannot be.
+    pub(super) fn flaw(&self, l: &Workbook) -> Option<&'static str> {
         if self.items() > MAX_CHANGES || self.texts > MAX_TEXTS || self.filled > MAX_FILLED || self.pieces > MAX_PIECES || self.next > NEVER / 2 || self.authors.len() > MAX_AUTHORS || !self.list.is_sorted_by(|a, b| a.id < b.id) || self.list.first().is_some_and(|c| c.id == 0) || self.list.last().is_some_and(|c| c.id >= self.next) {
-            return false;
+            return Some("counts");
         }
         let (mut gone, mut moves) = (HashMap::new(), HashSet::new());
         for c in &self.list {
@@ -380,15 +384,17 @@ impl Track {
             let max = if x.gone == 0 { limit(axis) } else { gone.get(&x.gone).filter(|g| g.0 == axis).map_or(0, |g| g.1) };
             x.n <= max && n <= max - x.n
         };
+        // The lines that a deletion took are of its sheet.
+        let own = |sheet: Line, x: Line| x.gone == 0 || gone.get(&x.gone).is_some_and(|g| g.3 == sheet);
         // What was deleted can only be inside what was deleted later.
         let mut later: HashSet<u32> = HashSet::new();
         for c in self.list.iter().rev() {
             let What::Delete(d) = &c.what else { continue };
             let inside = |x: Line| x.gone == 0 || later.contains(&x.gone);
             // One sheet at a time, and nothing is inside it but its own rows and columns.
-            let ends = if d.axis == Axis::Sheets { d.at.gone == 0 } else { good(Axis::Sheets, d.sheet, 1) };
+            let ends = if d.axis == Axis::Sheets { d.at.gone == 0 } else { good(Axis::Sheets, d.sheet, 1) && own(d.sheet, d.at) };
             if !inside(d.at) || !inside(d.sheet) || d.n == 0 || d.n > if d.axis == Axis::Sheets { 1 } else { limit(d.axis) } || !good(d.axis, d.at, 0) || !ends || d.tie as usize > MAX_CHANGES {
-                return false;
+                return Some("deletions");
             }
             later.insert(c.id);
         }
@@ -397,7 +403,7 @@ impl Track {
                 // From the first row and the first column of a move.
                 return moves.contains(&s.under) && good(Axis::Sheets, s.sheet, 1) && s.row.gone == 0 && s.col.gone == 0 && s.row.n < MAX_ROWS && s.col.n < MAX_COLS;
             }
-            good(Axis::Sheets, s.sheet, 1) && good(Axis::Rows, s.row, 1) && good(Axis::Columns, s.col, 1)
+            good(Axis::Sheets, s.sheet, 1) && good(Axis::Rows, s.row, 1) && good(Axis::Columns, s.col, 1) && own(s.sheet, s.row) && own(s.sheet, s.col)
         };
         // Each line once.
         let apart = |v: &[Span]| {
@@ -406,7 +412,7 @@ impl Track {
             v.windows(2).all(|w| w[0].0.gone != w[1].0.gone || w[1].0.n - w[0].0.n >= w[0].1)
         };
         let some = |axis: Axis, v: &[Span]| !v.is_empty() && v.iter().all(|s| s.n > 0 && good(axis, s.line, s.n)) && (v.len() == 1 || apart(v));
-        let rect = |r: &Rect| good(Axis::Sheets, r.sheet, 1) && some(Axis::Rows, &r.rows) && some(Axis::Columns, &r.cols);
+        let rect = |r: &Rect| good(Axis::Sheets, r.sheet, 1) && some(Axis::Rows, &r.rows) && some(Axis::Columns, &r.cols) && r.rows.iter().chain(&r.cols).all(|s| own(r.sheet, s.line));
         let fits = |w: &Was| match w.array {
             Fills::Fixed(r, c) => w.formula.is_some() && r > 0 && c > 0 && w.filled() <= MAX_ARRAY,
             Fills::Dynamic => w.formula.is_some(),
@@ -418,7 +424,7 @@ impl Track {
             (c.author as usize) < authors
                 && match &c.what {
                     What::Cell { at, was, .. } => spot(at) && fits(was) && was.array != Fills::Same,
-                    What::Insert { axis, sheet, spans } => some(*axis, spans) && (*axis == Axis::Sheets || good(Axis::Sheets, *sheet, 1)),
+                    What::Insert { axis, sheet, spans } => some(*axis, spans) && (*axis == Axis::Sheets || good(Axis::Sheets, *sheet, 1) && spans.iter().all(|s| own(*sheet, s.line))),
                     What::Move(m) => rect(&m.from) && rect(&m.to),
                     What::Delete(_) | What::Rejection => true,
                 }
@@ -427,7 +433,7 @@ impl Track {
         // Kept only for what is not in the sheets: with one of a cell that is, there would be two.
         let away = |s: &Spot| s.under != 0 || [s.sheet, s.row, s.col].iter().any(|x| x.gone != 0);
         let ghosts = self.ghosts.iter().all(|g| away(&g.at) && spot(&g.at) && fits(&g.was) && there.insert(g.at));
-        let looks = self.looks.iter().all(|x| (x.line.gone != 0 || x.sheet.gone != 0) && x.axis != Axis::Sheets && good(Axis::Sheets, x.sheet, 1) && good(x.axis, x.line, 1));
+        let looks = self.looks.iter().all(|x| (x.line.gone != 0 || x.sheet.gone != 0) && x.axis != Axis::Sheets && own(x.sheet, x.line) && good(Axis::Sheets, x.sheet, 1) && good(x.axis, x.line, 1));
         let merged = self.merged.iter().all(|u| rect(&u.rect) && (u.under == 0 || moves.contains(&u.under)));
         let side = |axis: Axis, p: Option<(Line, Line)>| p.is_none_or(|(a, b)| good(axis, a, 1) && good(axis, b, 1) && (a.gone != b.gone || a.n <= b.n));
         let kept = self.kept.iter().all(|k| {
@@ -443,7 +449,7 @@ impl Track {
             })
         });
         let sizes = self.looks.iter().flat_map(|x| x.size.into_iter().chain(x.shown)).all(|z| (0. ..=MAX_SIZE).contains(&z));
-        list && ghosts && looks && merged && kept && sizes
+        [(list, "changes"), (ghosts, "cells"), (looks, "lines"), (merged, "merged"), (kept, "formulas"), (sizes, "sizes")].iter().find(|x| !x.0).map(|x| x.1)
     }
     /// A format that is not there is none.
     fn right_formats(&mut self, l: &Workbook) {

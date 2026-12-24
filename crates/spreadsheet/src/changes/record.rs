@@ -178,10 +178,16 @@ impl Editor {
             let x = Arc::make_mut(&mut t);
             let (texts, filled) = weight(&grown.tail);
             (x.texts, x.filled) = (x.texts + texts, x.filled + filled);
+            // It may be a new one: with none left and no recording, there was no record.
+            if x.authors.len() < grown.authors.len() {
+                x.authors = std::mem::take(&mut grown.authors);
+            }
+            x.next = x.next.max(grown.next);
             x.list.append(&mut grown.tail);
             l.changes = Some(t);
         } else if let Some(t) = &mut l.changes {
             let x = Arc::make_mut(t);
+            (grown.authors, grown.next) = (x.authors.clone(), x.next);
             grown.tail = x.list.split_off(grown.from.min(x.list.len()));
             let (texts, filled) = weight(&grown.tail);
             (x.texts, x.filled) = (x.texts.saturating_sub(texts), x.filled.saturating_sub(filled));
@@ -346,7 +352,7 @@ impl Editor {
         let ghosts = Arc::make_mut(&mut t.ghosts);
         // The first one that ends at that line or after.
         let from = |x: u32| areas.partition_point(|r| if axis == Axis::Columns { r.c1 } else { r.f1 } < x);
-        for (f, c) in areas.iter().flat_map(|r| h.in_range(*r)) {
+        for (f, c) in areas.iter().rev().flat_map(|r| h.in_range(*r)) {
             let c = c.col as u32;
             ghosts.push(Ghost { at: Spot::new(i, f, c), was: Was::taken(l, h, f, c) });
         }
@@ -522,6 +528,9 @@ pub(crate) struct Grown {
     pub from: usize,
     /// Once undone.
     pub tail: Vec<Arc<Change>>,
+    /// Those of the record then, and the number of its next change.
+    pub authors: Arc<Vec<Arc<str>>>,
+    pub next: u32,
 }
 
 /// Of their texts, and the cells of their arrays.

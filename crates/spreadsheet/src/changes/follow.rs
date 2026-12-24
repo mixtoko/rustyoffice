@@ -231,6 +231,7 @@ impl Cut {
         if !(x && y) && a.gone == b.gone && a.n > b.n {
             r.sheet = DEAD;
         }
+        r.settle();
     }
     /// The line that follows a deletion, and where it goes among those that end up at the same one.
     fn seat(&self, d: &mut Deletion) -> Option<(u32, u32, u32, u32, u32)> {
@@ -478,6 +479,7 @@ impl Track {
                 if dead {
                     r.sheet = DEAD;
                 }
+                r.settle();
             }
             match &x.home {
                 Home::Cell(s) => spot(s),

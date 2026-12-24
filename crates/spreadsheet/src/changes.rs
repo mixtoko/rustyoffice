@@ -314,6 +314,38 @@ pub fn in_file(b: &[u8]) -> bool {
     may && ooxml::Package::from_bytes(b.to_vec()).is_ok_and(|mut q| part::any(&mut q))
 }
 
+/// The texts with letters of several formats that the changes keep, among those of the workbook read again.
+pub(crate) fn rebind(l: &mut Workbook, from: &Arc<crate::SharedStrings>) {
+    let Some(t) = &mut l.changes else { return };
+    let rich = |w: &Was| w.shared.is_some();
+    let some = t.ghosts.iter().any(|g| rich(&g.was)) || t.list.iter().any(|c| matches!(&c.what, What::Cell { was, .. } if rich(was)));
+    if !some || from.is_plain() || Arc::ptr_eq(from, &l.texts) {
+        return;
+    }
+    let mut known: HashMap<u64, Option<u64>> = HashMap::new();
+    let mut now = |w: &Was| {
+        let (Value::Txt(x), Some(d)) = (&w.value, w.shared) else { return None };
+        *known.entry(d).or_insert_with(|| {
+            let v = from.runs(d, x, false)?;
+            // Most of the times they are where they were.
+            if l.texts.runs(d, x, false).is_some_and(|w| w.len() == v.len() && w.iter().zip(&*v).all(|(a, b)| a.begin == b.begin && (Arc::ptr_eq(&a.font, &b.font) || a.font.looks_like(&b.font)))) {
+                return Some(d);
+            }
+            Arc::make_mut(&mut l.texts).add(x, v.into_owned())
+        })
+    };
+    let t = Arc::make_mut(t);
+    for c in &mut t.list {
+        if matches!(&c.what, What::Cell { was, .. } if rich(was)) {
+            if let What::Cell { was, .. } = &mut Arc::make_mut(c).what {
+                was.shared = now(was);
+            }
+        }
+    }
+    if t.ghosts.iter().any(|g| rich(&g.was)) {
+        Arc::make_mut(&mut t.ghosts).iter_mut().filter(|g| rich(&g.was)).for_each(|g| g.was.shared = now(&g.was));
+    }
+}
 /// Whether the workbook read again has fewer than the one that was saved.
 pub(crate) fn is_lost(l: &Workbook, again: &Workbook) -> bool {
     let of = |l: &Workbook| l.changes.as_ref().filter(|t| !t.is_idle()).map(|t| (t.list.len(), t.items()));

@@ -1031,7 +1031,9 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
             // The ends that went with a sheet are nowhere now.
             if let Some(s) = of_sheet.get(&k) {
                 let gone = raw.get(s.gone as usize - 1).and_then(|d| d.n.num::<u32>("position")).map(|p| Line::at(p.min((l.sheets.len() as u32).saturating_sub(1))));
-                [&mut from, &mut to].into_iter().filter(|r| Some(r.sheet) == gone).for_each(|r| r.sheet = *s);
+                // One in lines that were deleted is of the sheet of that deletion.
+                let of = |r: &Rect| r.rows.iter().chain(&r.cols).filter(|x| x.line.gone != 0).all(|x| of_sheet.get(&(x.line.gone as usize - 1)) == Some(s));
+                [&mut from, &mut to].into_iter().filter(|r| Some(r.sheet) == gone && of(r)).for_each(|r| r.sheet = *s);
             }
             What::Move(Box::new(Moved { from, to }))
         } else if x.n.is("rejection") {

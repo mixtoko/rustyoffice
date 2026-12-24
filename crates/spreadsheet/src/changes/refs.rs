@@ -33,6 +33,12 @@ pub(crate) struct Ref {
     pub turned: (bool, bool),
 }
 impl Ref {
+    /// Nobody reads the lines of one that is of nothing, but they have to be some: its ends may have crossed.
+    pub(super) fn settle(&mut self) {
+        if self.sheet == DEAD {
+            [&mut self.rows, &mut self.cols].into_iter().flatten().for_each(|x| x.1 = x.0);
+        }
+    }
     /// The cells it reads, if they are all there.
     pub(super) fn now(&self) -> Option<(usize, Range)> {
         let side = |x: Option<(Line, Line)>, max: u32| match x {

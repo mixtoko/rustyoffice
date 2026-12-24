@@ -1298,6 +1298,7 @@ impl Editor {
         n.warnings = warnings;
         n.active = l.active;
         n.changes = l.changes.take();
+        crate::changes::rebind(&mut n, &l.texts);
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
         self.k = self.parts.iter().map(|p| waiting.remove(p).unwrap_or_default()).collect();
         // The part of these does not have their cells: they can only be the ones there were.

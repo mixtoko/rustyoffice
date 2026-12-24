@@ -109,7 +109,7 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor, order: bool) -> String
         _ => e.write(l, i, vec![(f, c, text.clone())]),
     };
     // What is recorded can always be read again.
-    assert!(l.changes.as_ref().is_none_or(|t| t.is_sound(l)), "{k} in {i}: {f} {c} {n} {r:?} to {to} {tf} {tc}: {:?}", l.changes);
+    assert_eq!(l.changes.as_ref().and_then(|t| t.flaw(l)), None, "{k} in {i}: {f} {c} {n} {r:?} to {to} {tf} {tc}: {:?}", l.changes);
     format!("{k} in {i}: {f} {c} {n} {r:?} to {to} {tf} {tc} {text} {done:?}")
 }
 fn begin(seed: u64) -> (Dice, Vec<u8>) {
@@ -261,7 +261,7 @@ fn decide_one(d: &mut Dice, l: &mut Workbook, e: &mut Editor, ways: usize, said:
     let what = l.changes.as_ref().unwrap().get(id).unwrap().what.clone();
     let r = e.decide(l, &[id], accept);
     let _ = writeln!(said, "accept {accept} {id} {what:?}: {r:?}");
-    assert!(l.changes.as_ref().is_none_or(|t| t.is_sound(l)), "{said}{:?}", l.changes);
+    assert_eq!(l.changes.as_ref().and_then(|t| t.flaw(l)), None, "{said}{:?}", l.changes);
     if accept || r.is_err() {
         same(&before, &seen(l), &format!("{said}\nnothing changes"));
     }
@@ -468,10 +468,11 @@ fn rejected_after_opening() {
     for seed in of("FROM", 0)..of("UNTIL", 150) {
         let (mut d, b) = begin(seed);
         let (mut l, mut e) = open(&b);
-        for _ in 0..d.roll(6) {
+        // Each with its own words: with the same ones and other letters, nothing is recorded.
+        for k in 0..d.roll(6) {
             let (i, f, c) = (d.roll(l.sheets.len()), d.roll(12) as u32, d.roll(7) as u32);
             let Ok(base) = e.cell_letters(&l, i, f, c) else { continue };
-            let mut text = Rich::new("letras distintas", base);
+            let mut text = Rich::new(&format!("{k} letras distintas"), base);
             text.format(1 + d.roll(4), 6 + d.roll(5), &[Restyle::Bold(true), Restyle::Color(Some(0x3355AA))]);
             let _ = e.write_rich(&mut l, i, vec![(f, c, Typed::Rich(text))]);
         }
@@ -639,6 +640,7 @@ fn those_of_others_rejected() {
         }
         let (mut l, mut e) = open(&through_ods(&e.bytes(&l).unwrap_or_else(|x| panic!("{said}{x}")), false));
         let ids = all(&l);
+        assert!(!l.warnings.iter().any(|w| w == "los cambios registrados no se han podido leer"), "{said}");
         if ids.is_empty() {
             continue;
         }

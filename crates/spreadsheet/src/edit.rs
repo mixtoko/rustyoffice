@@ -379,7 +379,7 @@ impl Editor {
                 e.weight_without(None)
             }
         };
-        let grown = self.grown.take().filter(|_| !matches!(what, What::All(_))).map(|from| Grown { from, tail: vec![] });
+        let grown = self.grown.take().filter(|_| !matches!(what, What::All(_))).map(|from| Grown { from, ..Default::default() });
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown });
         self.undone.clear();
         self.id = self.next;

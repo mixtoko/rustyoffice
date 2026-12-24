@@ -192,21 +192,21 @@ fn at_the_end_of_the_sheet() {
 /// The part is found however many others there are, and taken away.
 #[test]
 fn among_many_parts_of_others() {
-    let (mut l, mut e) = book();
-    e.record_changes(&mut l, true).unwrap();
-    e.write(&mut l, 0, vec![(0, 0, "x".into())]).unwrap();
-    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
-    for k in 0..150 {
+    let mut q = crate::blank::template("Uno");
+    for k in 0..250 {
         ooxml::parts::add_part(&mut q, "xl/workbook.xml", &format!("customXml/before{k}.xml"), b"<a/>".to_vec(), "customXml", "application/xml").unwrap();
     }
     let (mut l, mut e) = open(&q.write().unwrap());
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "x".into())]).unwrap();
+    let (mut l, mut e) = open(&e.bytes(&l).unwrap());
     assert_eq!(all(&l).len(), 1);
     e.record_changes(&mut l, false).unwrap();
     e.decide_all(&mut l, true).unwrap();
     let b = e.bytes(&l).unwrap();
     assert!(!in_file(&b));
     let left = Package::from_bytes(b).unwrap().names().filter(|n| n.to_ascii_lowercase().starts_with("customxml/before")).count();
-    assert_eq!(left, 150);
+    assert_eq!(left, 250);
 }
 /// The dates of a workbook that now counts them from another day are not the ones that were noted.
 #[test]
@@ -264,4 +264,33 @@ fn thousands_of_rows() {
     assert_eq!(seen_with(&l, false), first);
     assert!((0..2 * n).all(|f| l.visible(&l.sheets[0], f, 0) == f.to_string()));
     assert!(time.elapsed().as_secs() < 10, "{:?}", time.elapsed());
+}
+/// A log that could not be read again is not saved as if nothing had happened.
+#[test]
+fn never_saved_if_it_cannot_be_read() {
+    let (mut l, mut e) = book();
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "x".into())]).unwrap();
+    let good = l.changes.clone();
+    let t = Arc::make_mut(l.changes.as_mut().unwrap());
+    let What::Cell { at, .. } = &mut Arc::make_mut(&mut t.list[0]).what else { panic!() };
+    at.sheet = Line::at(9);
+    
+    assert_eq!(e.bytes(&l).unwrap_err(), part::UNREADABLE);
+    l.changes = good;
+    e.bytes(&l).unwrap();
+}
+/// What is typed again after undoing it, once nothing is recorded any more, still says who did it.
+#[test]
+fn redone_without_recording() {
+    let (mut l, mut e) = book();
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "x".into())]).unwrap();
+    e.record_changes(&mut l, false).unwrap();
+    e.undo(&mut l, false).unwrap();
+    assert!(l.changes.is_none());
+    e.undo(&mut l, true).unwrap();
+    let (l, _) = open(&e.bytes(&l).unwrap());
+    let t = l.changes.as_ref().unwrap();
+    assert_eq!((t.list.len(), t.author(&t.list[0])), (1, "Eva Autora"));
 }
