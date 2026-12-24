@@ -1,5 +1,6 @@
 //! Everything with a horizontal and a vertical axis.
 use ooxml::light_sort::LightSort;
+use super::dates::Dates;
 use super::fit::{moving, Fit};
 use super::*;
 
@@ -114,7 +115,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     let t = d.t;
     if g.groups.is_empty() {
         let ink = d.ink(&g.font, &g.font, 1., false);
-        d.text("Gráfico no compatible", a.x + a.w / 2., a.y + a.h / 2., &ink, 0.5);
+        d.text(ooxml::word("Gráfico no compatible"), a.x + a.w / 2., a.y + a.h / 2., &ink, 0.5);
         return;
     }
     let horizontal = g.groups.iter().any(|q| q.kind == Kind::Bars { horizontal: true });
@@ -122,6 +123,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     let n = g.groups.iter().map(num_cats).max().unwrap_or(0).max(1);
     let formats = [&g.y, &g.y2].map(|a| a.format.as_deref());
     let table = if horizontal || xy { None } else { under::Table::new(d, g, n, formats, &a) };
+    // The columns of a table follow each other whatever their dates are.
+    let dates = if table.is_some() || xy { None } else { Dates::new(g) };
     // From edge to edge. The columns of a table have each point in their middle.
     let edge = g.from_the_axis() && table.is_none();
     let levels = if xy { vec![] } else { under::levels(g, n) };
@@ -207,6 +210,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     let x_line = |s: &Scale| between(s.at(s.base()));
     let y_line = match (&across, g.y.cross) {
         (Some(x), c) if x.log.is_none() || c.is_some() => between(x.at(c.unwrap_or(if g.y.at_end { x.v1 } else { 0. }).clamp(x.v0, x.v1))),
+        (None, Some(c)) if dates.is_some() => dates.as_ref().and_then(|d| between((d.place(c) / if edge { (d.count - 1.).max(1.) } else { d.count }) as f32)).map(|k| if g.x.reversed { 1. - k } else { k }),
         (None, Some(c)) => between(((c - 1.) / if edge { (n - 1).max(1) } else { n } as f64) as f32).map(|k| if g.x.reversed { 1. - k } else { k }),
         _ => None,
     };
@@ -250,6 +254,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         }
     }
 
+    let some = dates.as_ref().map(Dates::some);
     // Room for the texts at each side: before and after, along each direction.
     let texts_of = |k: usize, s: &Scale| if (k == 0 || second) && shown(axis(k)) { s.texts(axis(k).format.as_deref(), pct[k], by(axis(k))) } else { vec![] };
     let mut texts = [0, 1].map(|k| texts_of(k, &scales[k]));
@@ -264,7 +269,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     let tallest = a.h * 0.5;
     if horizontal {
         if shown(&g.x) {
-            names_deep = wide(d, &cats, &ix).min(a.w * 0.35 + ix.t * 0.6);
+            names_deep = wide(d, some.as_ref().unwrap_or(&cats), &ix).min(a.w * 0.35 + ix.t * 0.6);
             let cat_room = (names_deep + deeper).min(a.w * 0.6);
             let k = inside(&g.x, x_line(&scales[0])).map_or(0., |k| if g.y.reversed { 1. - k } else { k });
             room[xe as usize] = (cat_room - k * (a.w - cat_room)).max(room[xe as usize]);
@@ -290,11 +295,11 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             room[3] = room[3].max(level + deeper + t.height() + ix.t * 0.3);
         } else if shown(&g.x) {
             let names = across.as_ref().map(|x| x.texts(g.x.format.as_deref(), false, by(&g.x)));
-            let names = names.as_ref().unwrap_or(&cats);
+            let names = names.as_ref().or(some.as_ref()).unwrap_or(&cats);
             let long = names.iter().take(500).map(|s| d.width(s, &ix)).fold(0., f32::max);
             let band = (a.w - room[0] - room[1]) / names.len().max(1) as f32;
             // Names that do not fit lean, if there is room for them that way.
-            let lean = !xy && long + ix.t * 0.3 > band && band >= ix.t * 1.6;
+            let lean = !xy && dates.is_none() && long + ix.t * 0.3 > band && band >= ix.t * 1.6;
             x_turn = g.x.turn.unwrap_or(if lean { 45. } else { 0. });
             let (sn, cs) = x_turn.to_radians().sin_cos();
             x_long = if x_turn == 0. { long } else { long.min(((tallest - ix.t) / sn.abs().max(0.01)).max(0.)) };
@@ -385,9 +390,14 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     }
     // Those of the categories, or of the horizontal numbers.
     let below = d.o.len();
-    let band = along / n as f32;
+    let count = dates.as_ref().map_or(n as f64, |d| d.count);
+    let band = (along as f64 / count) as f32;
+    let slot = |i: usize| dates.as_ref().map_or(i as f64, |d| d.at.get(i).copied().unwrap_or(0.));
+    // Where a category starts, and its middle.
+    let begins = |at: f64| (at / count * along as f64) as f32;
     let flip = |c: f32| if g.x.reversed && !xy { along - c } else { c };
-    let center = |i: usize| flip(if edge { if n > 1 { i as f32 / (n - 1) as f32 * along } else { along / 2. } } else { (i as f32 + 0.5) * band });
+    let middle = |at: f64| flip(if edge { if count > 1. { (at / (count - 1.) * along as f64) as f32 } else { along / 2. } } else { begins(at + 0.5) });
+    let center = |i: usize| middle(slot(i));
     let xpos = |s: &Series, i: usize| match &across {
         Some(x) => x.at(x_of(s, i)) * along,
         None => center(i),
@@ -399,6 +409,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     };
     let edge_y = r.y + r.h * (1. - start);
     let edge_x = r.x + r.w * start;
+    let mut last_date: Option<f32> = None;
     if let Some(x) = &across {
         if g.x.minor_grid {
             x.minor().iter().for_each(|v| rule(d, x.at(*v), false, mix(0xFFFFFF, GRID_COLOR, 0.45)));
@@ -410,6 +421,25 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             }
             if shown(&g.x) {
                 d.beside(&s, r.x + x.at(*v) * along, edge_y, &ix, x_turn, xe);
+            }
+        }
+    } else if let Some(own) = &dates {
+        let need = if horizontal { ix.t * 1.3 } else if x_turn == 0. { x_long + ix.t * 0.7 } else { ix.t * 1.15 / x_turn.to_radians().sin().abs().max(0.01) };
+        for (at, s) in own.marks(own.step((need / band) as f64)) {
+            if g.x.grid {
+                rule(d, if edge { middle(at) } else { flip(begins(at)) } / along, false, g.x.grid_color.unwrap_or(GRID_COLOR));
+            }
+            // With the step of the file they may not fit.
+            let c = middle(at);
+            if !shown(&g.x) || last_date.is_some_and(|l: f32| (l - c).abs() < need * 0.9) {
+                continue;
+            }
+            last_date = Some(c);
+            if horizontal {
+                let (t, q) = (ix.t, p.at(c, 0.));
+                d.text(&s, edge_x + if xe { t * 0.4 } else { -t * 0.4 }, q.1 + t * 0.35, &ix, !xe as u8 as f32);
+            } else {
+                d.beside(&s, r.x + c, edge_y, &ix, x_turn, xe);
             }
         }
     } else {
@@ -491,7 +521,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
 
     // What leaves the area because of the limits of the axes is cut.
     let limited = |a: &Axis| a.min.is_some() || a.max.is_some();
-    let cut = limited(&g.x) && xy || limited(&g.y) || second && limited(&g.y2) || g.series().any(|s| !s.trends.is_empty());
+    let cut = limited(&g.x) && (xy || dates.is_some()) || limited(&g.y) || second && limited(&g.y2) || g.series().any(|s| !s.trends.is_empty());
     if cut {
         d.o.push(Command::Clip { x: r.x - 1., y: r.y - 1., w: r.w + 2., h: r.h + 2. });
     }
@@ -557,7 +587,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                     let mut last = (f32::MIN, 0., 0.);
                     for (i, u) in v.iter().enumerate() {
                         let Some((u, w)) = u else { continue };
-                        let c0 = if g.x.reversed { along - (i as f32 * band + begin) - wide } else { i as f32 * band + begin };
+                        let c0 = if g.x.reversed { along - (begins(slot(i)) + begin) - wide } else { begins(slot(i)) + begin };
                         let (v0, v1) = (if *u == 0. { base } else { up_to(*u) }, up_to(*w));
                         let (lo, hi) = (v0.min(v1), v0.max(v1));
                         // Many bars on the same dots: those hidden by the last one are not drawn.
@@ -661,6 +691,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                     if d.labels == 0 {
                         break;
                     }
+                    if dates.is_some() && !(-0.5..=along + 0.5).contains(&at) {
+                        continue;
+                    }
                     if v[i].is_some_and(|w| !s_axis.holds(w.1)) {
                         continue;
                     }
@@ -711,7 +744,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 }
             }
             if !s.trends.is_empty() {
-                trends(d, s, c, &across, (&p, s_axis), &center, n, &mut labels, &plain);
+                trends(d, s, c, &across, (&p, s_axis), &center, (n, dates.as_ref()), &mut labels, &plain);
             }
         }
         if matches!(q.kind, Kind::Bars { .. }) {
@@ -735,6 +768,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         let places = |minor: bool| -> Vec<f32> {
             match &across {
                 Some(x) => if minor { x.minor() } else { x.marks() }.iter().map(|v| x.at(*v) * along).collect(),
+                None if dates.is_some() => {
+                    let place = |at: f64| if edge { middle(at) } else { flip(begins(at)) };
+                    dates.iter().flat_map(|d| if minor { d.minor() } else { d.marks(d.step((x_long.max(t) / band) as f64)).into_iter().map(|m| m.0).collect() }).map(place).collect()
+                }
                 None if minor => vec![],
                 None => {
                     let k = if edge { (n - 1).max(1) } else { n };
@@ -935,14 +972,19 @@ fn stock(d: &mut D, q: &Group, p: &Plot, band: f32, center: &dyn Fn(usize) -> f3
 }
 
 #[allow(clippy::too_many_arguments)]
-fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plot, &Scale), center: &dyn Fn(usize) -> f32, n: usize, labels: &mut Vec<Written>, ink: &Ink) {
-    let points: Vec<(f64, f64)> = s.values.iter().enumerate().filter_map(|(i, v)| Some((if across.is_some() { x_of(s, i) } else { i as f64 + 1. }, (*v)?))).collect();
+fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plot, &Scale), center: &dyn Fn(usize) -> f32, (n, dates): (usize, Option<&Dates>), labels: &mut Vec<Written>, ink: &Ink) {
+    let day = |i: usize| dates.and_then(|d| d.days.get(i).copied()).unwrap_or(i as f64 + 1.);
+    let points: Vec<(f64, f64)> = s.values.iter().enumerate().filter_map(|(i, v)| Some((if across.is_some() { x_of(s, i) } else { day(i) }, (*v)?))).collect();
     let (along, up) = (p.along(), p.up());
     // Categories are at 1, 2, 3…
-    let (c0, c1) = (center(0), if n > 1 { center(1) } else { center(0) + along });
+    let next = if dates.is_some() { n - 1 } else { 1 };
+    let (c0, c1) = (center(0), if n > 1 { center(next) } else { center(0) + along });
+    let (x0, long) = (day(0), if n > 1 && day(next) > day(0) { day(next) - day(0) } else { 1. });
+    // Half a category more at each side.
+    let ends = (day(0) - 0.5, day(n - 1) + 0.5);
     let place = |x: f64| match across {
         Some(a) => a.at(x) * along,
-        None => c0 + (x - 1.) as f32 * (c1 - c0),
+        None => c0 + ((x - x0) / long) as f32 * (c1 - c0),
     };
     for (nth, t) in s.trends.iter().enumerate() {
         let color = t.color.unwrap_or(c);
@@ -954,7 +996,7 @@ fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plo
             moving(&v, k as usize)
         } else if t.kind == TrendKind::Mean {
             let mean = points.iter().map(|p| p.1).sum::<f64>() / points.len().max(1) as f64;
-            let (a, b) = across.map_or((0.5, n as f64 + 0.5), |a| (a.v0, a.v1));
+            let (a, b) = across.map_or(ends, |a| (a.v0, a.v1));
             if points.is_empty() { vec![] } else { vec![(a, mean), (b, mean)] }
         } else {
             let Some(f) = Fit::new(t, &points) else { continue };
@@ -966,7 +1008,7 @@ fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plo
             }
             let (a, b) = points.iter().fold((f64::MAX, f64::MIN), |m, q| (m.0.min(q.0), m.1.max(q.0)));
             // Only what can be seen.
-            let (from, to) = across.map_or((0.5, n as f64 + 0.5), |a| (a.v0, a.v1));
+            let (from, to) = across.map_or(ends, |a| (a.v0, a.v1));
             let (a, b) = ((a - t.backward).max(from), (b + t.forward).min(to));
             let steps = if t.kind == TrendKind::Linear && y.log.is_none() && across.is_none_or(|a| a.log.is_none()) { 1 } else { 80 };
             (0..=steps).map(|i| a + (b - a) * i as f64 / steps as f64).filter_map(|x| Some((x, f.at(x)?))).collect()

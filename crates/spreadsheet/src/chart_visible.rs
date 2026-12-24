@@ -93,6 +93,7 @@ fn leave_out(s: &mut Series, gone: &[bool]) {
     }
     keep(&mut s.values, &out);
     keep(&mut s.categories, &out);
+    keep(&mut s.dates, &out);
     keep(&mut s.label_cells, &out);
     for l in &mut s.levels {
         // The name of a group goes on to the first of it that is seen.

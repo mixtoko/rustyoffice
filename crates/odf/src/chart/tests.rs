@@ -613,3 +613,43 @@ fn many_frames_with_one_chart_in_a_document() {
         assert!((100..=300).contains(&count(&x, "charts/chart")) && count(&o, "chart ") > 50, "{kind}: {} {}", count(&x, "charts/chart"), count(&o, "chart "));
     }
 }
+#[test]
+fn axes_of_dates() {
+    let days = numbers("cat", "'Datos 1'!$A$2:$A$4", &[45_658., 45_660., 45_700.]).replace("<c:numCache>", "<c:numCache><c:formatCode>dd/mm/yyyy</c:formatCode>");
+    let s = format!("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>{days}{}</c:ser>", numbers("val", "'Datos 1'!$B$2:$B$4", &[1., 2., 3.]));
+    let of = |how: &str| {
+        let x = axes("").replace("catAx", "dateAx").replace("<c:crossAx val=\"2\"/>", &format!("<c:crossAx val=\"2\"/>{how}"));
+        let x = if how.contains("auto val=\"0\"") && !how.contains("Unit") { x.replace("dateAx", "catAx") } else { x };
+        part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{s}{AX}</c:barChart>{x}</c:plotArea>"))
+    };
+    let p = of("<c:auto val=\"1\"/><c:baseTimeUnit val=\"days\"/><c:majorUnit val=\"2\"/><c:majorTimeUnit val=\"months\"/>");
+    for data in [SHEET, Data::Own] {
+        let (_, g) = round(&p, data);
+        let was = engine(&p, &Theme::default());
+        assert_eq!(g.series().next().unwrap().dates, was.series().next().unwrap().dates);
+        assert_eq!((&g.x.time, g.x.step), (&was.x.time, was.x.step));
+    }
+    let x = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    assert!(x.contains("axis-type=\"date\"") && x.contains("chart:base-time-unit=\"days\" chart:major-interval-value=\"2\" chart:major-interval-unit=\"months\""), "{x}");
+    // Dates that are only texts stay so.
+    let (_, g) = round(&of("<c:auto val=\"0\"/>"), SHEET);
+    assert!(g.dates().is_none());
+}
+#[test]
+fn pies_with_another_one_and_in_3d() {
+    let of = |tag: &str, a: &str, b: &str, view: &str| part(&format!("{view}<c:plotArea><c:{tag}>{a}<c:varyColors val=\"1\"/>{}{b}</c:{tag}></c:plotArea>", ser(0, "")));
+    let usual = "<c:gapWidth val=\"100\"/><c:splitType val=\"pos\"/><c:splitPos val=\"2\"/><c:secondPieSize val=\"75\"/><c:serLines/>";
+    let p = of("ofPieChart", "<c:ofPieType val=\"bar\"/>", usual, "");
+    let x = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    assert!(x.contains(" loext:sub-bar=\"true\" loext:split-position=\"2\"") && !x.contains("ro:split"), "{x}");
+    for b in [usual, "<c:gapWidth val=\"60\"/><c:splitType val=\"percent\"/><c:splitPos val=\"20\"/><c:secondPieSize val=\"40\"/>"] {
+        for kind in ["pie", "bar"] {
+            let p = of("ofPieChart", &format!("<c:ofPieType val=\"{kind}\"/>"), b, "");
+            let (was, g) = (engine(&p, &Theme::default()), round(&p, SHEET).1);
+            assert_eq!((&g.groups[0].split, g.groups[0].gap), (&was.groups[0].split, was.groups[0].gap));
+        }
+    }
+    let p = of("pie3DChart", "", "", "<c:view3D><c:rotX val=\"40\"/><c:rotY val=\"90\"/></c:view3D>");
+    let (_, g) = round(&p, SHEET);
+    assert_eq!((g.groups[0].tilt, g.groups[0].angle), (Some(40.), 90.));
+}

@@ -229,6 +229,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
   lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down
   bars are only understood by RustyOffice in ODF files, and steps and means only by RustyOffice in Office ones.
+- **Charts: axes of dates**: categories that are dates go on their day, month or year, in order, with the days that have no data left empty,
+  and the dialog chooses the unit, the limits and the interval, or takes them as texts.
+- **Charts: pie of pie, bar of pie and pie in 3D**, drawn, chosen in the dialog and saved in both formats. The first two were drawn as a simple pie.
 - **Charts: categories in two or more columns** (a year and its months) are drawn in levels, each group under its own.
 - **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
   typed first replaced what was there.
