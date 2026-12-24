@@ -241,3 +241,33 @@ fn everything_chosen_with_the_rest_on_its_way() {
     v.finish_layout();
     assert!(v.next_pages_ready());
 }
+
+/// Typing where what was chosen ended, before the rest arrives.
+#[test]
+fn typing_after_undoing_everything() {
+    let b = long();
+    let mut f = Fonts::default();
+    let bold = [document::edit::CharFormat::Bold(true)];
+    for steps in ["fzyz>x", "f>x", "fz>x", "fz<xe", "fzy>exb"] {
+        let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+        v.wake_with(|| || ());
+        for v in [&mut v, &mut w] {
+            v.all();
+        }
+        for (i, c) in steps.chars().enumerate() {
+            for v in [&mut v, &mut w] {
+                match c {
+                    'f' => v.format_values(&mut f, &bold).unwrap(),
+                    'z' | 'y' => _ = v.undo(&mut f, c == 'y'),
+                    '>' | '<' => _ = v.move_cursor(if c == '>' { Key::Right } else { Key::Left }, false, false),
+                    'e' => v.edit(&mut f, |e, s| e.split(s)).unwrap(),
+                    'b' => v.edit(&mut f, |e, s| e.delete_forward(s.1, -1, false)).unwrap(),
+                    _ => v.write(&mut f, "x").unwrap(),
+                }
+            }
+            assert_eq!(v.selection().ok(), w.selection().ok(), "{steps} {i}");
+        }
+        v.finish_layout();
+        assert!(shown(&v.pages) == shown(&w.pages), "{steps}");
+    }
+}
