@@ -9,6 +9,18 @@ const PIECE: usize = 1 << 20;
 /// From this size it is worth starting threads.
 pub(crate) const LARGE: usize = 2 * PIECE;
 
+/// Whether it would take the same after compressing it, as the photos: they took most of the time
+/// of a save. It is seen in a few pieces of it.
+pub(crate) fn is_compressed(b: &[u8]) -> bool {
+    const SAMPLE: usize = 8 << 10;
+    if b.len() < 8 * SAMPLE {
+        return false;
+    }
+    let far = b.len() - SAMPLE;
+    // The first one that gets smaller is enough: the text of a document does it at once.
+    [far / 2, far / 5, far].iter().all(|i| deflate(&b[*i..][..SAMPLE], true).is_some_and(|d| d.len() > SAMPLE / 100 * 95))
+}
+
 /// One piece as raw deflate, ended at a byte boundary so that the next can follow it.
 fn deflate(b: &[u8], last: bool) -> Option<Vec<u8>> {
     let mut c = Compress::new(Compression::default(), false);
@@ -104,8 +116,11 @@ mod tests {
                 })
                 .collect()
         };
+        assert!(!is_compressed(b"") && is_compressed(&noise(100_000)) && !is_compressed(&noise(100)));
+        // A picture without compressing inside something else, and one that is only noise at the end.
+        assert!(!is_compressed(&[noise(50_000), vec![0; 50_000]].concat()) && !is_compressed(&[vec![0; 50_000], noise(50_000)].concat()));
         let text = b"<c r=\"A1\"><v>12</v></c>".repeat(200_000);
-        assert!(single("a", b"").is_none());
+        assert!(single("a", b"").is_none() && !is_compressed(&text));
         for b in [b"a".to_vec(), text[..PIECE].to_vec(), text[..PIECE + 1].to_vec(), text, noise(2 * PIECE), noise(3 * PIECE + 77)] {
             for name in ["xl/worksheets/sheet1.xml", "año/ñ.xml"] {
                 let z = single(name, &b).unwrap();

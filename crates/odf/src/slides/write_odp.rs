@@ -1027,7 +1027,11 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         let _ = write!(s, " fo:background-color=\"{}\"", hex(c));
     }
     if let Some(c) = &l.color {
-        let _ = write!(s, " fo:color=\"{}\"", hex(c.rgb));
+        if c.auto {
+            s += " style:use-window-font-color=\"true\"";
+        } else {
+            let _ = write!(s, " fo:color=\"{}\"", hex(c.rgb));
+        }
         if c.alpha < 0.996 {
             let _ = write!(s, " loext:opacity=\"{}%\"", (c.alpha * 100.).round().max(1.));
         }

@@ -1,9 +1,9 @@
 //! The automatic colour of the text of ODF: black, or white over something dark. OOXML has nothing
-//! like it, so what lies over a dark fill or a dark page takes white here.
+//! like it, so what lies over a dark fill or a dark page takes white here. It goes to PPTX as the colours of the
+//! system for a window and its text, which nobody else writes there, to be automatic again in ODF.
 use super::model::*;
 use std::collections::HashMap;
 
-const WHITE: Color = Color { rgb: 0xFFFFFF, alpha: 1. };
 /// Pictures bigger than this are not looked at, and their text stays black.
 const MAX_PIXELS: u64 = 24_000_000;
 /// And of all the pictures of a presentation, this many pixels.
@@ -78,7 +78,7 @@ fn paint(b: &mut Body, dark: bool, own: &dyn Fn(u8) -> Option<(bool, Option<u32>
             // What is right behind the letters counts before anything else. A link has its own colour.
             let white = c.fill.or(behind).map_or(dark, is_dark);
             if c.link.is_none() && white != is_white {
-                c.color.get_or_insert(if white { WHITE } else { Color::from_rgb(0) });
+                c.color.get_or_insert(Color::automatic(white));
             }
         };
         for r in &mut p.runs {
@@ -159,7 +159,7 @@ pub fn settle(p: &mut Pres, picture: &mut dyn FnMut(&str) -> Option<Vec<u8>>) {
             let own = slots.iter().find(|s| c.contains(&s.0)).and_then(|s| g.of(s.1.as_ref()));
             let dark = l.end.fill.map(is_dark).or(own).or_else(|| g.of(back[0].as_ref())).unwrap_or(false);
             if dark || usual {
-                l.end.color = Some(if dark { WHITE } else { Color::from_rgb(0) });
+                l.end.color = Some(Color::automatic(dark));
             }
             Some((dark, l.end.fill))
         };

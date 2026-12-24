@@ -167,13 +167,14 @@ struct DocReader<'a> {
 }
 
 /// The comments that begin before a paragraph and go on in it: all of them, and those that already
-/// have some text.
+/// have some text. Also whether it is inside what a field says.
 #[derive(Debug, Default, PartialEq)]
 pub struct Span {
     open: Vec<String>,
     covering: std::collections::HashSet<String>,
     /// There are more than are kept: the paragraph is not read alone.
     pub(crate) many: bool,
+    computed: bool,
 }
 impl Span {
     pub fn is_empty(&self) -> bool {
@@ -322,12 +323,13 @@ impl DocReader<'_> {
         let before = std::mem::take(&mut self.fonts);
         if self.alone {
             if let Some(s) = self.spans.get(&n.id) {
-                (self.open, self.covering) = (s.open.clone(), s.covering.clone());
+                (self.open, self.covering, self.hint) = (s.open.clone(), s.covering.clone(), s.computed);
             }
-        } else if n.id != 0 && !self.open.is_empty() {
+        } else if n.id != 0 && (!self.open.is_empty() || self.in_result()) {
+            let computed = self.in_result();
             // Many in a row are inside the same ones.
             let many = self.open.len() > MAX_OPEN;
-            let s = if many { Span { many, ..Default::default() } } else { Span { open: self.open.clone(), covering: self.covering.clone(), many } };
+            let s = if many { Span { many, computed, ..Default::default() } } else { Span { open: self.open.clone(), covering: self.covering.clone(), many, computed } };
             let s = self.last_span.take().filter(|x| **x == s).unwrap_or_else(|| Arc::new(s));
             self.last_span = Some(s.clone());
             self.spans.insert(n.id, s);
@@ -522,10 +524,14 @@ impl DocReader<'_> {
         self.depth -= 1;
     }
 
+    /// In what a field that somebody did not write says.
+    fn in_result(&self) -> bool {
+        self.fields.iter().any(|k| k.result && !written(&k.instr))
+    }
     fn run(&mut self, n: &Node, base: &PropC, link: Option<&Arc<str>>, v: &mut Vec<Run>) {
         let mut c = base.clone();
         c.screen_only = self.placeholder;
-        c.computed = self.hint || self.fields.iter().any(|k| k.result && !written(&k.instr));
+        c.computed = self.hint || self.in_result();
         if let Some(r) = n.child("rPr") {
             if let Some(s) = r.child("rStyle").and_then(|s| s.attr("val")) {
                 self.e.character(&mut c, s);

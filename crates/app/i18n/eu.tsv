@@ -4830,3 +4830,7 @@ Puede llevar {}	{} eraman ditzake
 Un rango de celdas, una para cada punto.	Gelaxka-barruti bat, puntu bakoitzeko bat.
 categoría	kategoria
 dato::Etiqueta	Etiketa
+Algunos objetos no se han podido traer	Objektu batzuk ezin izan dira ekarri
+No se ha copiado: {}	Ez da kopiatu: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Handiegia da osorik beste leiho batera eramateko
+Ocupa demasiado: solo se puede pegar entero en este documento	Handiegia: dokumentu honetan bakarrik itsats daiteke osorik

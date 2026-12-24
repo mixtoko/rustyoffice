@@ -31,9 +31,24 @@ struct Job {
     /// The app has not looked the languages up again since.
     unseen: bool,
 }
-static JOB: Mutex<Job> = Mutex::new(Job { busy: false, what: String::new(), done: 0, total: 0, outcome: None, generation: 0, unseen: false });
+const NO_JOB: Job = Job { busy: false, what: String::new(), done: 0, total: 0, outcome: None, generation: 0, unseen: false };
+/// The same for the whole program.
+#[cfg(not(test))]
+fn shared() -> &'static Mutex<Job> {
+    static JOB: Mutex<Job> = Mutex::new(NO_JOB);
+    &JOB
+}
+/// Each test is a program: what one downloads is not seen by the others.
+#[cfg(test)]
+fn shared() -> &'static Mutex<Job> {
+    thread_local!(static JOB: &'static Mutex<Job> = Box::leak(Box::new(Mutex::new(NO_JOB))));
+    JOB.with(|j| *j)
+}
+fn lock(j: &'static Mutex<Job>) -> std::sync::MutexGuard<'static, Job> {
+    j.lock().unwrap_or_else(|e| e.into_inner())
+}
 fn job() -> std::sync::MutexGuard<'static, Job> {
-    JOB.lock().unwrap_or_else(|e| e.into_inner())
+    lock(shared())
 }
 
 /// Something was installed or removed since the last call.
@@ -205,7 +220,7 @@ impl Content for Dictionaries {
                 match install::remove(&root, &folder) {
                     Ok(()) => {
                         d.note = None;
-                        finished(Ok(trf!("Quitado: {}", name(&folder))));
+                        finished(shared(), Ok(trf!("Quitado: {}", name(&folder))));
                         app.dictionaries_changed();
                     }
                     Err(e) => d.note = Some(e),
@@ -241,8 +256,8 @@ impl Content for Dictionaries {
 }
 
 /// Records the end of a job and wakes the window.
-fn finished(r: Result<String, String>) {
-    let mut j = job();
+fn finished(all: &'static Mutex<Job>, r: Result<String, String>) {
+    let mut j = lock(all);
     j.busy = false;
     if r.is_ok() {
         j.generation += 1;
@@ -267,8 +282,9 @@ fn start(app: &App, what: String, work: impl FnOnce(&dyn Fn(u64, u64)) -> Result
     }
     let em = app.sender.clone();
     let em2 = em.clone();
+    let all = shared();
     let progress = move |done: u64, total: u64| {
-        let mut j = job();
+        let mut j = lock(all);
         // One wake per few per cent, not per file.
         let step = total / 50 + 1;
         let wake = done / step != j.done / step || done == total;
@@ -280,11 +296,14 @@ fn start(app: &App, what: String, work: impl FnOnce(&dyn Fn(u64, u64)) -> Result
     };
     let r = std::thread::Builder::new().name("dictionaries".into()).spawn(move || {
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&progress))).unwrap_or_else(|_| Err("error interno".into()));
-        finished(r);
+        finished(all, r);
         em(Event::Spelling);
     });
-    if r.is_err() {
-        finished(Err("no se pudo empezar".into()));
+    match r {
+        // What comes next in a test sees how it ended.
+        Ok(t) if cfg!(test) => drop(t.join()),
+        Ok(_) => {}
+        Err(_) => finished(all, Err("no se pudo empezar".into())),
     }
     Ok(())
 }
@@ -312,8 +331,6 @@ mod tests {
     use super::super::super::tests::Bench;
     use super::*;
 
-    /// The job is the same for the whole program.
-    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
     #[test]
     fn sizes_and_names() {
         assert_eq!(size(3_984_588), "3,8 MB");
@@ -325,7 +342,6 @@ mod tests {
 
     #[test]
     fn dialog_lists_catalog_with_size_and_licences_without_network() {
-        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
         b.app.spell_cmd(Oo::Dictionaries);
@@ -356,7 +372,6 @@ mod tests {
     /// Neither installing from a file nor downloading reaches the desktop or the network.
     #[test]
     fn nothing_opens_without_a_window() {
-        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
         b.app.spell_cmd(Oo::Dictionaries);
@@ -364,15 +379,10 @@ mod tests {
             let before = crate::outside::ASKED.load(std::sync::atomic::Ordering::Relaxed);
             b.app.dialog_action(Act::Button(id));
             assert_eq!(b.app.dialog.as_ref().unwrap().note, None);
-            let t = std::time::Instant::now();
-            while job().busy {
-                assert!(t.elapsed().as_secs() < 60, "still waiting");
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
+            assert!(!job().busy);
             assert!(crate::outside::ASKED.load(std::sync::atomic::Ordering::Relaxed) > before);
             // As if the user had cancelled.
             assert_eq!(job().outcome, says);
         }
-        job().outcome = None;
     }
 }

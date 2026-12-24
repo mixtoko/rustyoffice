@@ -94,7 +94,7 @@ pub(super) fn dressed(e: &E, style: &str, im: Image) -> Ins {
     let rot = rot.filter(|r| r.is_finite()).map_or(0., |r| r.rem_euclid(360.));
     let flip = |k: &str| get("flip").is_some_and(|f| f.split_whitespace().any(|f| f == k));
     let line = matches!(e.attr("stroked"), Some("t" | "true")).then(|| Line {
-        color: Some(Color { rgb: e.attr("strokecolor").and_then(super::docx_read::vml_color).and_then(|c| u32::from_str_radix(&c, 16).ok()).unwrap_or(0), alpha: 1. }),
+        color: Some(Color { rgb: e.attr("strokecolor").and_then(super::docx_read::vml_color).and_then(|c| u32::from_str_radix(&c, 16).ok()).unwrap_or(0), alpha: 1., auto: false }),
         width: (e.attr("strokeweight").and_then(super::model::length).unwrap_or(0.75).clamp(0., 100.) as f64 * 12_700.) as i64,
         ..Default::default()
     });

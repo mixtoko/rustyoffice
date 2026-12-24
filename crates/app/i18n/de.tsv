@@ -4894,3 +4894,7 @@ Puede llevar {}	Möglich sind {}
 Un rango de celdas, una para cada punto.	Ein Zellbereich, eine Zelle pro Punkt.
 categoría	Kategorie
 dato::Etiqueta	Beschriftung
+Algunos objetos no se han podido traer	Einige Objekte konnten nicht übernommen werden
+No se ha copiado: {}	Nicht kopiert: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Zu groß, um es vollständig in ein anderes Fenster zu übernehmen
+Ocupa demasiado: solo se puede pegar entero en este documento	Zu groß: vollständig lässt es sich nur in diesem Dokument einfügen

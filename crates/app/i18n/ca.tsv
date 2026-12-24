@@ -4894,3 +4894,7 @@ Puede llevar {}	Pot portar {}
 Un rango de celdas, una para cada punto.	Un interval de cel·les, una per a cada punt.
 categoría	categoria
 dato::Etiqueta	Etiqueta
+Algunos objetos no se han podido traer	Alguns objectes no s'han pogut portar
+No se ha copiado: {}	No s'ha copiat: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Ocupa massa per a portar-ho sencer a una altra finestra
+Ocupa demasiado: solo se puede pegar entero en este documento	Ocupa massa: només es pot enganxar sencer en aquest document

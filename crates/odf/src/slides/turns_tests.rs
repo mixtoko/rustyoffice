@@ -86,3 +86,34 @@ fn the_margins_of_a_page_are_kept() {
         assert!(x.split("style:name=\"PM1\"").nth(1).unwrap().split("/>").next().unwrap().contains(margins), "{x}");
     }
 }
+
+#[test]
+fn a_link_in_a_title_looks_as_the_title() {
+    let styles = r##"<style:style style:name="Home-title" style:family="presentation"><style:text-properties fo:color="#1c4587"/></style:style>"##;
+    let link = r#"<text:p><text:a xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://example.org/">site</text:a></text:p>"#;
+    let page = format!(r#"<draw:page draw:master-page-name="Home">{}</draw:page>"#, frame("title", "Home-title", TITLE, link));
+    let b = deck(styles, "", "", &page);
+    let slide = part(&super::to_pptx(&b).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(slide.contains("1C4587") && slide.contains("u=\"none\""), "{slide}");
+    for x in turns(&b) {
+        let run = x.split("https://example.org/").next().unwrap().rsplit("<text:p").next().unwrap();
+        for name in run.split("<text:span text:style-name=\"").skip(1).map(|n| n.split('"').next().unwrap()) {
+            let own = x.split(&format!("style:name=\"{name}\"")).nth(1).unwrap().split("</style:style>").next().unwrap();
+            assert!(!own.contains("text-underline-style=\"solid\"") && (!own.contains("fo:color") || own.contains("#1c4587")), "{own}");
+        }
+    }
+}
+
+#[test]
+fn an_automatic_colour_is_still_so() {
+    let own = r##"<style:style style:name="dark" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#101010"/></style:style><style:style style:name="light" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#fefefe"/></style:style><style:style style:name="Home-title" style:family="presentation"><style:text-properties style:use-window-font-color="true"/></style:style>"##;
+    let shape = |s: &str| format!(r#"<draw:custom-shape draw:style-name="{s}" {BELOW}><text:p>On {s}</text:p></draw:custom-shape>"#);
+    let page = format!(r#"<draw:page draw:master-page-name="Home">{}{}{}</draw:page>"#, frame("title", "Home-title", TITLE, "<text:p>Hello</text:p>"), shape("dark"), shape("light"));
+    let b = deck(own, "", "", &page);
+    // It is seen in white over something dark.
+    let slide = part(&super::to_pptx(&b).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(slide.split("On dark").next().unwrap().contains(r#"<a:sysClr val="window" lastClr="FFFFFF"/>"#), "{slide}");
+    for x in turns(&b) {
+        assert!(!x.contains("fo:color=\"#ffffff\"") && !x.contains("fo:color=\"#000000\"") && x.matches("style:use-window-font-color=\"true\"").count() > 2, "{x}");
+    }
+}

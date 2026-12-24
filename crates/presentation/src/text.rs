@@ -313,7 +313,11 @@ impl Slide<'_, '_> {
             base: rise,
             size: if rise != 0. { size * kept.raised } else { size },
             kept,
-            underline: attr("u").and_then(Underline::from_drawing).or(link.is_some().then_some(Underline::Simple)),
+            underline: match attr("u") {
+                // PowerPoint underlines every link, and LibreOffice only those that say so.
+                Some("none") if self.m.font_lines => None,
+                u => u.and_then(Underline::from_drawing).or(link.is_some().then_some(Underline::Simple)),
+            },
             underline_color: defs.iter().find_map(|d| d.path(&["uFill", "solidFill"]).or_else(|| d.path(&["uLn", "solidFill"]))).and_then(|f| self.theme.color_dml(f)),
             strike: match attr("strike") {
                 None | Some("noStrike") => 0,

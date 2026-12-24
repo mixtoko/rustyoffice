@@ -4830,3 +4830,7 @@ Puede llevar {}	Może zawierać {}
 Un rango de celdas, una para cada punto.	Zakres komórek, po jednej na każdy punkt.
 categoría	kategoria
 dato::Etiqueta	Etykieta
+Algunos objetos no se han podido traer	Nie udało się przenieść niektórych obiektów
+No se ha copiado: {}	Nie skopiowano: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Zbyt duże, aby przenieść w całości do innego okna
+Ocupa demasiado: solo se puede pegar entero en este documento	Zbyt duże: w całości można to wkleić tylko w tym dokumencie

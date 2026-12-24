@@ -11,7 +11,7 @@ fn is_group(f: &Elem) -> bool {
     f.is("wgp") || f.is("grpSp")
 }
 /// The namespaces declared from an element down to the one with an identifier.
-fn namespaces(from: &Elem, id: u32) -> Vec<(String, String)> {
+pub(super) fn namespaces(from: &Elem, id: u32) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = vec![];
     let mut at = Some(from);
     for k in std::iter::once(None).chain(from.path(id).unwrap_or_default().into_iter().map(Some)) {

@@ -290,6 +290,7 @@ impl Editor {
         let settings = self.setup_settings_part()?;
         let text = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(1.);
         self.step(sel, false, |e| {
+            e.not_recorded();
             let root = &e.others[k].tree.root;
             let at = root.children.iter().position(|c| matches!(c, Child::E(x) if x.attr("type").as_deref() == Some("separator")));
             let old = at.and_then(|i| if let Child::E(x) = &root.children[i] { Some(x.clone()) } else { None });

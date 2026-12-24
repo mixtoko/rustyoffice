@@ -4895,3 +4895,7 @@ Puede llevar {}	It can have {}
 Un rango de celdas, una para cada punto.	A range of cells, one for each point.
 categoría	category
 dato::Etiqueta	Label
+Algunos objetos no se han podido traer	Some objects could not be brought
+No se ha copiado: {}	Not copied: {}
+Ocupa demasiado para llevarlo entero a otra ventana	It is too large to take whole to another window
+Ocupa demasiado: solo se puede pegar entero en este documento	Too large: it can only be pasted whole in this document

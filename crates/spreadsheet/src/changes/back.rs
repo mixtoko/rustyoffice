@@ -20,32 +20,38 @@ impl Editor {
         if gone.is_empty() {
             return Ok(());
         }
-        let lost = l.sheets[i].tables.iter().any(|t| gone.iter().any(|g| table_loses(l, i, t, *g))) || own_names(l, i, op) || rules_lose(l, i, op, &gone);
+        // A filter with no rows or no columns left is gone, with what it asked for.
+        let unfiltered = l.sheets[i].filter.as_ref().is_some_and(|g| gone.iter().any(|(axis, p, n)| match axis {
+            Axis::Rows => *p <= g.range.f0 && g.range.f1 - p < *n,
+            Axis::Columns => *p <= g.range.c0 && g.range.c1 - p < *n,
+            Axis::Sheets => false,
+        }));
+        let lost = unfiltered || l.sheets[i].tables.iter().any(|t| gone.iter().any(|g| table_loses(l, i, t, *g))) || own_names(l, i, op) || rules_lose(l, i, op, &gone);
         if lost { Err(NOT_NOW.into()) } else { Ok(()) }
     }
 }
-/// The table would come back smaller, or somebody would no longer find what they name of it.
+/// Somebody would no longer find what they name of the table, or it would not come back at all.
 fn table_loses(l: &Workbook, i: usize, t: &Table, (axis, p, n): (Axis, u32, u32)) -> bool {
     let has = |x: u32| x >= p && x - p < n;
     let r: Range = t.range;
     match axis {
-        // Rows that come back at one of its ends are out of it.
-        Axis::Rows => has(r.f1) || !t.header && has(r.f0),
+        Axis::Rows => t.id == 0 && has(r.f1) || p <= r.f0 && has(r.f1),
         Axis::Columns if p > r.c1 || p + n <= r.c0 => false,
         Axis::Columns => {
             let out = |j: usize| has(r.c0 + j as u32);
             let more = (0..t.columns.len()).filter(|j| out(*j)).any(|j| t.calculated.get(j).is_some_and(|x| x.is_some()) || t.totals_row.get(j).is_some_and(|x| *x != Total::None));
             let filtered = t.filter.as_ref().is_some_and(|g| g.criteria.keys().any(|c| has(*c)));
-            has(r.c0) || has(r.c1) || more || filtered || named(l, i, t, &out)
+            // Without a row of titles its names are nowhere else.
+            !t.header || t.id == 0 || (0..t.columns.len()).all(out) || more || filtered || named(l, i, t, &out, &|_, _, _| false)
         }
         // It is not in the record, not even for the formulas of its own sheet.
-        Axis::Sheets => named(l, i, t, &|_| true),
+        Axis::Sheets => named(l, i, t, &|_| true, &|_, _, _| false),
     }
 }
-/// Whether a formula, or a name, says some of those columns.
-fn named(l: &Workbook, i: usize, t: &Table, out: &dyn Fn(usize) -> bool) -> bool {
+/// Whether a formula, or a name, says some of those columns; but for those of the cells of `but`.
+pub(super) fn named(l: &Workbook, i: usize, t: &Table, out: &dyn Fn(usize) -> bool, but: &dyn Fn(usize, u32, u32) -> bool) -> bool {
     let says = |f: &str, here: bool| without_columns(f, t, here, out).is_some();
-    let cells = l.sheets.iter().enumerate().any(|(j, h)| h.formulas.iter().any(|(f, c, _)| h.formula(*f, *c as u32).is_some_and(|x| says(&x, j == i && t.range.contains(*f, *c as u32)))));
+    let cells = l.sheets.iter().enumerate().any(|(j, h)| h.formulas.iter().any(|(f, c, _)| h.formula(*f, *c as u32).is_some_and(|x| says(&x, j == i && t.range.contains(*f, *c as u32))) && !but(j, *f, *c as u32)));
     cells || l.names.iter().any(|n| says(&n.formula, false)) || l.sheets.iter().any(|h| rules(h).any(|(_, f)| says(f, false)))
 }
 /// A sheet would come back without the names that are only its own.

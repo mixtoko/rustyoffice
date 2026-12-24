@@ -426,7 +426,8 @@ fn whose_lines_they_are() {
     let plain = z.write().unwrap();
     let from_odf = to_pptx(&plain).unwrap().bytes;
     assert!(marked(&from_odf));
-    // What is not known of the font is as tall as what is shown in its place, also when typing.
+    // What is not known of the font is as tall as what is shown in its place, also when typing, without the
+    // gap that some fonts ask for.
     let mut e = Editor::new(from_odf).unwrap();
     let id = e.insert_text_box(0, [50., 50., 300., 40.]).unwrap();
     let mut f = render::Fonts::default();
@@ -434,7 +435,7 @@ fn whose_lines_they_are() {
     e.write(0, id, body, BodyPos::default(), BodyPos::default(), "x", &[TextFormat::Font("Nothing Like It".into()), TextFormat::Size(20.)]).unwrap();
     let c = f.find("Nothing Like It", false, false);
     let t = e.draw(0, &mut f).unwrap().1.into_iter().find(|s| s.id == id).unwrap().text.unwrap();
-    assert!((t.checkpoints[0].h - (c.ascent + c.line_gap + c.descent) * 20.).abs() < 0.1, "{}", t.checkpoints[0].h);
+    assert!((t.checkpoints[0].h - (c.ascent + c.descent) * 20.).abs() < 0.1, "{}", t.checkpoints[0].h);
     e.set_guides(vec![]).unwrap();
     assert!(marked(&to_pptx(&from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes));
 }

@@ -129,6 +129,8 @@ fn what_people_do_comes_back() {
         ("an end of both", p(&(her_ins.clone() + &my_del), &t("a")) + &p("", &t("b"))),
         ("empty rows", table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&my_ins, &empty) + &row(&my_del, &empty))) + &p("", &t("c"))),
         ("a row of hers with my text deleted", table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&her_ins, &[p("", &ins(ANA, &del(YO, &t("c")))), p("", &ins(YO, &t("d")))]))) + &p("", &t("e"))),
+        ("a table I delete with a row of hers", p("", &t("x")) + &table(&(row(&my_del, &[p("", &del(YO, &t("a"))), p("", &del(YO, &t("b")))]) + &row(&(her_ins.clone() + &my_del), &[p("", &ins(ANA, &del(YO, &t("c")))), p("", &ins(ANA, &del(YO, &t("d"))))]))) + &p("", &t("y"))),
+        ("a control of mine in a row of hers", p("", &t("x")) + &table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&her_ins, &[p("", &(ins(ANA, &t("c")) + &format!("<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", ins(YO, &t("d"))))), p("", &ins(ANA, &t("e")))]))) + &p("", &t("y"))),
         ("a table at the end", p("", &t("a")) + &table(&row(&my_ins, &[p("", &ins(YO, &t("b"))), p("", "")])) + &p(&my_ins, "")),
         ("a field inserted", p("", &(t("a") + &ins(YO, field) + &t("b")))),
         ("a field deleted", p("", &(t("a") + &del(YO, field) + &t("b")))),
@@ -199,12 +201,48 @@ fn what_does_not_come_back_is_said() {
     let later = p("", &(t("a") + &ins(YO, "<w:r><w:br/></w:r>") + &t("b")));
     // My text in a row she deleted: it was not saved.
     let hers = table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&format!("<w:del {ANA}/>"), &[p("", &(del(ANA, &t("c")) + &ins(YO, &t("d")))), p("", &del(ANA, &t("e")))]))) + &p("", &t("f"));
+    // Rejecting is right, and accepting leaves two paragraphs that were one.
+    let around = p(&format!("<w:del {YO}/>"), &(t("w") + &del(YO, &t("x")))) + &table(&(row(&format!("<w:del {YO}/>"), &[p("", &del(YO, &t("a"))), p("", &del(YO, &t("b")))]) + &row(&format!("<w:ins {ANA}/><w:del {YO}/>"), &[p("", &ins(ANA, &del(YO, &t("c")))), p("", &ins(ANA, &del(YO, &t("d"))))]))) + &p("", &(del(YO, &t("y")) + &t("z")));
     // The first is what is not kept in ODT, and the second, in RTF.
-    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false]), (hers, [true, false])] {
+    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false]), (hers, [true, false]), (around, [true, false])] {
         for ((name, again), not) in FORMATS.iter().zip(not) {
             let said = again(&docx(&body)).unwrap().1;
             assert_eq!(!said.is_empty(), not, "{name}: {said:?} {body}");
         }
+    }
+}
+/// What is only a mark goes with the text it was inserted with.
+#[test]
+fn links_and_entries_go_whole() {
+    let field = |i: &str, t: &str| {
+        let c = |k: &str| format!("<w:r><w:fldChar w:fldCharType=\"{k}\"/></w:r>");
+        format!("{}<w:r><w:instrText xml:space=\"preserve\"> {i} </w:instrText></w:r>{}{t}{}", c("begin"), if t.is_empty() { String::new() } else { c("separate") }, c("end"))
+    };
+    let form = format!("<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", ins(YO, &t("x")));
+    let (link, entry) = (field("HYPERLINK \"https://example.org\"", &t("link")), field("XE \"word\"", ""));
+    for x in [ins(YO, &link), format!("<w:hyperlink w:anchor=\"a\">{}</w:hyperlink>", ins(YO, &t("link"))), ins(YO, &entry), form] {
+        let b = docx(&p("", &(t("a") + &x + &t("b"))));
+        for (name, again) in FORMATS {
+            let c = resolved(&again(&b).unwrap().0, false);
+            assert_eq!(text_of(&c), ["ab"], "{name}");
+            let x = String::from_utf8_lossy(&ooxml::Package::from_bytes(c).unwrap().part("word/document.xml").unwrap()).into_owned();
+            assert!(!x.contains("fldChar") && !x.contains("hyperlink"), "{name} {x}");
+        }
+    }
+}
+/// Rejecting one just inserted left an empty paragraph and a field that shows nothing.
+#[test]
+fn an_index_goes_whole() {
+    let field = |k: &str| format!("<w:r><w:fldChar w:fldCharType=\"{k}\"/></w:r>");
+    let mark = format!("<w:ins {YO}/>");
+    let toc = p(&mark, &ins(YO, &(field("begin") + "<w:r><w:instrText> TOC \\o \"1-3\" </w:instrText></w:r>" + &field("separate") + &t("b") + &field("end"))));
+    let toc = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>{}{toc}</w:sdtContent></w:sdt>", p(&mark, &ins(YO, &t("Contents"))));
+    let b = docx(&(p("", &t("a")) + &toc + &p("", &t("c"))));
+    for (name, again) in FORMATS {
+        let c = resolved(&again(&b).unwrap().0, false);
+        assert_eq!(text_of(&c), ["a", "c"], "{name}");
+        let x = String::from_utf8_lossy(&ooxml::Package::from_bytes(c).unwrap().part("word/document.xml").unwrap()).into_owned();
+        assert!(!x.contains("fldChar"), "{x}");
     }
 }
 /// All those of a folder: `DIR`, `EXAMPLES` of each kind.

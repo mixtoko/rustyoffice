@@ -9,6 +9,8 @@ const TWIP: i64 = 635;
 const MAX_LEVEL: usize = 16;
 const MAX_SHAPES: usize = 20_000;
 const MAX_PROPS: usize = 256;
+/// The furthest a place inside a group may be, for its EMU to be written in 32 bits.
+const MAX_UNIT: i64 = 1_500_000;
 const MAX_VALUE: usize = 1 << 20;
 /// The longest name of a font: it is written in every line.
 const MAX_FONT: usize = 64;
@@ -35,7 +37,7 @@ const GROUP: u16 = 0x4010;
 const INSIDE: u16 = 0x4020;
 const FLIP: u16 = 0x4030;
 /// Yes or no: the property of flags and the bit.
-const FLAGS: [(&str, u16, u32); 7] = [("fFilled", 0x1BF, 0x10), ("fLine", 0x1FF, 8), ("fHidden", 0x3BF, 2), ("fBehindDocument", 0x3BF, 0x20), ("fFitShapeToText", 0xBF, 2), ("fFlipH", FLIP, 0x40), ("fFlipV", FLIP, 0x80)];
+const FLAGS: [(&str, u16, u32); 9] = [("fFilled", 0x1BF, 0x10), ("fLine", 0x1FF, 8), ("fHidden", 0x3BF, 2), ("fBehindDocument", 0x3BF, 0x20), ("fFitShapeToText", 0xBF, 2), ("fFlipH", FLIP, 0x40), ("fFlipV", FLIP, 0x80), ("fRelFlipH", FLIP, 0x40), ("fRelFlipV", FLIP, 0x80)];
 const TEXTS: [(&str, u16); 4] = [("gtextUNICODE", 0xC0), ("gtextFont", 0xC5), ("wzName", 0x380), ("wzDescription", 0x381)];
 
 /// A shape being read.
@@ -50,8 +52,58 @@ pub(super) struct Shp {
     pub picture: Option<(String, String, i64, i64)>,
     pub text: Option<String>,
     group: bool,
+    /// Its number in the document.
+    number: usize,
+    /// What a group has inside, already written, and as far as it goes, in its units.
+    inside: String,
+    reach: Option<[i64; 4]>,
 }
 impl Shp {
+    /// As one of a .doc.
+    fn shape<'a>(&self, props: Props<'a>) -> art::Shape<'a> {
+        let kind = match self.number(KIND) {
+            _ if self.picture.is_some() => 75,
+            Some(75) | None => 202,
+            Some(k) => k.clamp(0, 4095) as u16,
+        };
+        let flags = [0x40, 0x80].into_iter().filter(|b| props.flag(FLIP, *b) == Some(true)).sum();
+        art::Shape { kind, flags, props, ..Default::default() }
+    }
+    /// A group takes one of its shapes, in its place among the others.
+    fn take(&mut self, s: &Shp, props: Props) {
+        // The units may be any: these are as large as they can be written.
+        let place = s.four(INSIDE).unwrap_or(s.rect).map(|v| v.clamp(-MAX_UNIT, MAX_UNIT));
+        let place = [place[0].min(place[2]), place[1].min(place[3]), place[0].max(place[2]), place[1].max(place[3])];
+        let r = self.reach.unwrap_or(place);
+        self.reach = Some([r[0].min(place[0]), r[1].min(place[1]), r[2].max(place[2]), r[3].max(place[3])]);
+        let shape = s.shape(props);
+        let (degrees, at) = upright(&shape, place.map(|v| v * TWIP));
+        s.drawn(&mut self.inside, &shape, at, degrees, false);
+    }
+    /// The units of a group: those it says or, if it does not, its own place or what is inside.
+    fn units(&self) -> [i64; 4] {
+        let ok = |u: &[i64; 4]| u[2] > u[0] && u[3] > u[1];
+        self.four(GROUP).map(|u| u.map(|v| v.clamp(-MAX_UNIT, MAX_UNIT))).filter(ok).or(Some(self.rect).filter(ok)).or(self.reach).unwrap_or_default()
+    }
+    /// Writes it, and says which kind of graphic it is. `top`: it is not inside a group.
+    fn drawn(&self, o: &mut String, shape: &art::Shape, at: [i64; 4], degrees: f64, top: bool) -> &'static str {
+        let xfrm = drawing::frame(shape, at, degrees);
+        if self.group {
+            let u = self.units().map(|v| v * TWIP);
+            let (tag, names) = if top { ("wpg:wgp", drawing::GROUP_NAMES) } else { ("wpg:grpSp", "") };
+            // The one outside has its name in the anchor.
+            let name = if top { String::new() } else { format!("<wpg:cNvPr {}/>", drawing::identity(&shape.props, self.number, ooxml::word("Grupo"))) };
+            let _ = write!(o, "<{tag}{names}>{name}<wpg:cNvGrpSpPr/><wpg:grpSpPr>{xfrm}<a:chOff x=\"{}\" y=\"{}\"/><a:chExt cx=\"{}\" cy=\"{}\"/></a:xfrm></wpg:grpSpPr>{}</{tag}>", u[0], u[1], (u[2] - u[0]).max(1), (u[3] - u[1]).max(1), self.inside);
+            return "microsoft.com/office/word/2010/wordprocessingGroup";
+        }
+        let xfrm = xfrm + "</a:xfrm>";
+        if let Some((id, name, ..)) = &self.picture {
+            drawing::picture_of(o, self.number, name, id, shape, &xfrm);
+            return "openxmlformats.org/drawingml/2006/picture";
+        }
+        drawing::graphic(o, self.number, shape, &xfrm, (at[2], at[3]), top, &mut || self.text.clone());
+        "microsoft.com/office/word/2010/wordprocessingShape"
+    }
     fn number(&self, id: u16) -> Option<i64> {
         self.props.iter().rev().find(|p| p.0 == id).map(|p| p.1 as i32 as i64)
     }
@@ -133,7 +185,11 @@ impl Shp {
         if let Some((_, id)) = NUMBERS.iter().find(|n| n.0 == name) {
             self.props.extend(number().map(|v| (*id, v, vec![])));
         } else if let Some((_, id, bit)) = FLAGS.iter().find(|n| n.0 == name) {
-            self.props.push((*id, bit << 16 | if number() == Some(0) { 0 } else { *bit }, vec![]));
+            let no = number() == Some(0);
+            // Said of the group, it does not undo what the shape says of itself.
+            if !no || !name.starts_with("fRel") {
+                self.props.push((*id, bit << 16 | if no { 0 } else { *bit }, vec![]));
+            }
         } else if let Some((_, id)) = TEXTS.iter().find(|n| n.0 == name) {
             self.props.push((*id, 0, value.encode_utf16().flat_map(u16::to_le_bytes).collect()));
         } else if name == "pVertices" || name == "pSegmentInfo" {
@@ -173,7 +229,7 @@ impl Reader<'_> {
         self.shape_count += 1;
         self.state.opened = Opened::Shape;
         // Without saying anything, square and from the column and the paragraph.
-        self.shapes.push(Shp { flags: 2 << 1 | 2 << 3 | 2 << 5, group, ..Shp::default() });
+        self.shapes.push(Shp { flags: 2 << 1 | 2 << 3 | 2 << 5, group, number: 100_000 + self.shape_count, ..Shp::default() });
     }
     /// A word inside a shape.
     pub(super) fn shape_word(&mut self, w: &str, v: i32) {
@@ -222,16 +278,7 @@ impl Reader<'_> {
         if s.text.is_none() && s.picture.is_none() && !s.group && !matches!(s.number(KIND), Some(75 | 136)) {
             s.text = s.plain_words(&mut self.shape_words);
         }
-        // Inside a group, in the units of the group.
-        if let Some(g) = self.shapes.last().filter(|g| g.group) {
-            let place = s.four(INSIDE).unwrap_or(s.rect);
-            s.rect = into(place, g);
-            s.flags = g.flags;
-            let place = g.props.iter().filter(|p| matches!(p.0, 0x38F..=0x392) || p.0 == 0x3BF).cloned();
-            // One that aligns the group does not align what it has inside.
-            s.props.extend(place.filter(|p| !matches!(p.0, 0x38F | 0x391)));
-        }
-        if s.group && s.picture.is_none() && s.text.is_none() {
+        if s.group && self.story().kind == StoryKind::TextBox {
             return;
         }
         // Word does not have shapes inside a text box: they go as part of the text.
@@ -249,50 +296,42 @@ impl Reader<'_> {
         for (id, v, d) in &s.props {
             props.set(*id, *v, d);
         }
-        if props.flag(0x3BF, 2) == Some(true) {
+        // A picture that is not here, and a group with nothing in it.
+        let empty = if s.group { s.inside.is_empty() } else { s.picture.is_none() && s.text.is_none() && matches!(s.number(KIND), None | Some(75 | 202)) };
+        if empty || props.flag(0x3BF, 2) == Some(true) {
             return;
         }
-        let kind = match s.number(KIND) {
-            _ if s.picture.is_some() => 75,
-            Some(75) | None => 202,
-            Some(k) => k.clamp(0, 4095) as u16,
-        };
-        if kind == 202 && s.text.is_none() {
-            // A picture that is not here.
-            return;
+        if let Some(g) = self.shapes.last_mut().filter(|g| g.group) {
+            return g.take(&s, props);
         }
-        if kind == 136 && s.text.is_none() && !s.words(0xC0).is_empty() && self.stories.len() < 3 {
+        if s.number(KIND) == Some(136) && s.picture.is_none() && s.text.is_none() && !s.words(0xC0).is_empty() && self.stories.len() < 3 {
             let x = label(&s, self.shape_count, &props, &s.words(0xC0), &s.words(0xC5), s.words(0x380).contains("WaterMark"));
             return self.element(&x);
         }
-        let flags = props.get(FLIP).map_or(0, |_| [0x40, 0x80].into_iter().filter(|b| props.flag(FLIP, *b) == Some(true)).sum());
-        let shape = art::Shape { kind, flags, props, ..Default::default() };
         let mut rect = s.rect.map(|v| v * TWIP);
         if let Some((_, _, w, h)) = s.picture.as_ref().filter(|_| rect[2] <= rect[0] || rect[3] <= rect[1]) {
             (rect[2], rect[3]) = (rect[0] + w, rect[1] + h);
         }
-        let (w, h) = ((rect[2] - rect[0]).max(0), (rect[3] - rect[1]).max(0));
-        let (degrees, swapped) = art::turned(shape.props.get(4));
-        let (w, h) = if swapped { (h, w) } else { (w, h) };
-        // Apart from the numbers of the pictures in the text.
-        let n = 100_000 + self.shape_count;
+        let shape = s.shape(props);
+        let (degrees, [_, _, w, h]) = upright(&shape, rect);
+        let swapped = art::turned(shape.props.get(4)).1;
         let mut o = String::new();
-        drawing::anchor(&mut o, "", &drawing::Place { shape: 0, rect, flags: s.flags }, &shape, (w, h), swapped, n);
-        let xfrm = drawing::frame(&shape, [0, 0, w, h], degrees) + "</a:xfrm>";
+        drawing::anchor(&mut o, "", &drawing::Place { shape: 0, rect, flags: s.flags }, &shape, (w, h), swapped, s.number);
         let mut body = String::new();
-        let uri = match &s.picture {
-            Some((id, name, ..)) => {
-                drawing::picture_of(&mut body, n, name, id, &shape, &xfrm);
-                "openxmlformats.org/drawingml/2006/picture"
-            }
-            None => {
-                drawing::graphic(&mut body, n, &shape, &xfrm, (w, h), true, &mut || s.text.clone());
-                "microsoft.com/office/word/2010/wordprocessingShape"
-            }
-        };
+        let uri = s.drawn(&mut body, &shape, [0, 0, w, h], degrees, true);
         let _ = write!(o, "<a:graphic><a:graphicData uri=\"http://schemas.{uri}\">{body}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>");
         self.flush_text();
         self.push_run(self.state.chars, |x| x.push_str(&o));
+    }
+}
+
+/// How much it is turned, and its place without turning it: a rectangle is of the shape already
+/// turned, around the same centre. Left, top, width and height.
+fn upright(s: &art::Shape, r: [i64; 4]) -> (f64, [i64; 4]) {
+    let (w, h) = ((r[2] - r[0]).max(0), (r[3] - r[1]).max(0));
+    match art::turned(s.props.get(4)) {
+        (d, true) => (d, [r[0] + (w - h) / 2, r[1] + (h - w) / 2, h, w]),
+        (d, false) => (d, [r[0], r[1], w, h]),
     }
 }
 
@@ -328,14 +367,4 @@ fn label(s: &Shp, n: usize, props: &Props, text: &str, font: &str, watermark: bo
     o.push_str("&quot;;font-size:1pt\" string=\"");
     xml_escape(&mut o, text);
     o + "\"/></v:shape></w:pict>"
-}
-
-/// A place in the units of a group, in twips.
-fn into(p: [i64; 4], g: &Shp) -> [i64; 4] {
-    let Some(u) = g.four(GROUP).filter(|u| u[2] > u[0] && u[3] > u[1]) else { return p };
-    [0, 1, 2, 3].map(|k| {
-        let a = k % 2;
-        let v = g.rect[a] + (p[k] - u[a]) * (g.rect[a + 2] - g.rect[a]) / (u[a + 2] - u[a]);
-        v.clamp(-31_680, 31_680)
-    })
 }

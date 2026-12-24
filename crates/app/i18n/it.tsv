@@ -4894,3 +4894,7 @@ Puede llevar {}	Può contenere {}
 Un rango de celdas, una para cada punto.	Un intervallo di celle, una per ogni punto.
 categoría	categoria
 dato::Etiqueta	Etichetta
+Algunos objetos no se han podido traer	Non è stato possibile portare alcuni oggetti
+No se ha copiado: {}	Non copiato: {}
+Ocupa demasiado para llevarlo entero a otra ventana	È troppo grande per portarlo intero in un'altra finestra
+Ocupa demasiado: solo se puede pegar entero en este documento	Troppo grande: si può incollare intero solo in questo documento

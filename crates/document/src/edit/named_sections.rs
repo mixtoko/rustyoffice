@@ -116,6 +116,7 @@ impl Editor {
     /// A step that changes the sections themselves.
     fn section_step(&mut self, sel: Selection, f: impl FnOnce(&mut Self) -> R<Selection>) -> R<Selection> {
         self.on_sections = true;
+        self.not_recorded();
         let r = self.step(sel, false, f);
         self.on_sections = false;
         r

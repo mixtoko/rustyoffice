@@ -11,8 +11,34 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   always small letters in the colour of the line, also in what was saved.
 - **ODG and ODP: a paragraph or a shape with a font of its own had that of its style** when LibreOffice had written the file: a paragraph or a whole
   shape changed to another font was seen, and saved, in the usual one. Words chosen inside a text did keep theirs.
+- RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
+- **RTF: a group is opened as a group**, with the names of what it has inside, and not as loose shapes. One inside another
+  is in its place in LibreOffice.
+- RTF: a text box in the same paragraph as a floating picture is in its place in LibreOffice. It went down one line.
 - **ODG and ODP: a connector that goes round two shapes went further from them each time** that LibreOffice and this program saved the file in turns, once
   something of it had been moved. A curved one also keeps the curve that LibreOffice gives it.
+- RustyDraw and RustyImpress: in ODP and ODG, the text of an automatic colour is still so when saving, and LibreOffice changes it with the background.
+- RustyWriter: in ODT, the marks that LibreOffice sets for the references are still that, and not bookmarks. RustyImpress: in ODP, a link keeps
+  the colour of the text around it, and is not underlined if the file does not say so, as there.
+- **RustyWriter: more of the tracked changes stay in ODT and RTF.** In ODT, a row that somebody else inserted in a table that is then deleted, and the list
+  that a paragraph was in. In both, tables of contents and indexes that are inserted. In RTF, links, index entries and form fields, which stayed
+  empty in the text after rejecting them.
+- RustyWriter: with the changes tracked, the text of a shape changed in its dialog can be rejected, as an equation that somebody else had inserted and
+  is changed. What is not recorded of pages, columns, sections, headers, watermarks and the numbers of the notes is said when it is done.
+- RustyWriter: accepting or rejecting thousands of changes at once, or one that has thousands of pieces, takes a moment, as splitting very long tables with the changes
+  tracked: it could take many seconds.
+- **RustyWriter: several pictures chosen and cut came back as only one when pasted.** What is cut or copied, one thing or many, comes back as it was:
+  pictures, text boxes, shapes, groups, charts and embedded objects keep their size, place, wrapping, name, description, link, crop, turn and effects,
+  in the same document, in another one and in another window.
+- **RustyWriter: text boxes, shapes and groups can be cut and copied.** Cutting them did nothing.
+- RustyCalc: a picture that is cut or copied alone keeps its size, name, description and crop.
+- What cannot be taken to the clipboard is not cut, and it is said.
+- **RustyCalc: a row inserted just above the totals of a table is filtered with the others.** It was in the table but not in its filter, and the file
+  was saved with both saying different things.
+- **RustyCalc: rejecting tracked changes gives a table and a filtered list the size that they had.** A table that grew with what was typed next to it, or a
+  filter that went on with it, stays larger no more; and the last rows and columns of a table can be deleted with the changes tracked, and are its own
+  again when that is rejected. It said that this could not be done while tracking. The row that took the place of the titles of a filter is hidden
+  again.
 - **RustyImpress: a presentation that goes from LibreOffice to RustyOffice and back looks the same.** The subtitles went up in their places, the
   tables without a design lost the colour of their cells, and the footer changed its font, and its size the second time. LibreOffice also knows
   again which layout each slide has.
@@ -125,6 +151,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
 
 ### Faster
+- **Saving photos in DOCX, XLSX and PPTX**: they are not compressed again, which made them only 1 % smaller. A presentation of 16 MB of photos goes from
+  ODP to PPTX with 85 % less work.
 - **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
   immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.

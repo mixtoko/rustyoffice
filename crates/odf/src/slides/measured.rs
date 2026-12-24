@@ -51,7 +51,7 @@ pub(super) fn letters(f: &Shape) -> Char {
         caps: l.capitals.then_some(1),
         outline: l.outline.then_some(true),
         shadow: l.shadow.then_some(true),
-        color: l.color.map(|rgb| Color { rgb, alpha: 1. }),
+        color: l.color.map(Color::from_rgb),
         fill: l.background,
         font: Some(l.font).filter(|f| !f.is_empty()),
         ..Default::default()

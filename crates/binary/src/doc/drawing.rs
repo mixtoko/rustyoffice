@@ -14,6 +14,9 @@ const MAX_COMMENTS: usize = 20_000;
 /// EMU in a twip, which is what the places of the shapes are in.
 const TWIP: i64 = 635;
 
+/// What a group and what it has inside are written with.
+pub(crate) const GROUP_NAMES: &str = " xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"";
+
 /// Where a floating shape goes in the page.
 pub(crate) struct Place {
     pub shape: u32,
@@ -278,7 +281,7 @@ impl Writer<'_, '_> {
         let mut xfrm = frame(s, [x, y, w, h], degrees);
         if !s.children.is_empty() {
             let r = s.inside;
-            let (tag, ns) = if top { ("wpg:wgp", " xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"") } else { ("wpg:grpSp", "") };
+            let (tag, ns) = if top { ("wpg:wgp", GROUP_NAMES) } else { ("wpg:grpSp", "") };
             let _ = write!(o, "<{tag}{ns}><wpg:cNvGrpSpPr/><wpg:grpSpPr>{xfrm}<a:chOff x=\"{}\" y=\"{}\"/><a:chExt cx=\"{}\" cy=\"{}\"/></a:xfrm></wpg:grpSpPr>", r[0], r[1], (r[2] - r[0]).max(1), (r[3] - r[1]).max(1));
             for c in &s.children {
                 let (l, t, r, b) = (c.place[0].min(c.place[2]), c.place[1].min(c.place[3]), c.place[0].max(c.place[2]), c.place[1].max(c.place[3]));
@@ -385,7 +388,8 @@ pub(crate) fn picture_of(o: &mut String, n: usize, name: &str, id: &str, s: &Sha
     let (p, line) = (&s.props, outline(s));
     let _ = write!(
         o,
-        "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{name}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{}\">{}</a:blip>{}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{}</pic:spPr></pic:pic>",
+        "<pic:pic><pic:nvPicPr><pic:cNvPr {}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{}\">{}</a:blip>{}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{}</pic:spPr></pic:pic>",
+        identity(p, n, name),
         id,
         art::light(p.get(0x108).map(|v| v as i32 as i64), p.get(0x109).map(|v| v as i32 as i64)),
         art::crop(p),
@@ -396,8 +400,7 @@ pub(crate) fn picture_of(o: &mut String, n: usize, name: &str, id: &str, s: &Sha
 pub(crate) fn graphic(o: &mut String, n: usize, s: &Shape, xfrm: &str, (w, h): (i64, i64), top: bool, text: &mut dyn FnMut() -> Option<String>) {
     let p = &s.props;
     let ns = if top { " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"" } else { "" };
-    let called = ooxml::word("Forma");
-    let _ = write!(o, "<wps:wsp{ns}><wps:cNvPr id=\"{n}\" name=\"{called} {n}\"/><wps:cNvSpPr{}/><wps:spPr>{xfrm}", if s.kind == 202 { " txBox=\"1\"" } else { "" });
+    let _ = write!(o, "<wps:wsp{ns}><wps:cNvPr {}/><wps:cNvSpPr{}/><wps:spPr>{xfrm}", identity(p, n, &format!("{} {n}", ooxml::word("Forma"))), if s.kind == 202 { " txBox=\"1\"" } else { "" });
     // The letters of a WordArt are the shape: here, its text without fill or outline.
     let letters = utf16(p.data(0xC0));
     let letters = letters.trim_end_matches('\0');
@@ -497,17 +500,22 @@ pub(crate) fn in_line(text: &[u16], at: usize) -> bool {
 }
 /// The name and the description of a shape.
 fn named(x: &mut String, p: &Props, id: usize) {
-    let _ = write!(x, "<wp:docPr id=\"{id}\" name=\"");
+    let _ = write!(x, "<wp:docPr {}/><wp:cNvGraphicFramePr/>", identity(p, id, ooxml::word("Forma")));
+}
+/// The attributes that say which one it is. `usual`: its name if it has none.
+pub(crate) fn identity(p: &Props, id: usize, usual: &str) -> String {
+    let x = &mut format!("id=\"{id}\" name=\"");
     let name = utf16(p.data(0x380));
     let name = name.trim_end_matches('\0');
-    xml_escape(x, if name.is_empty() { ooxml::word("Forma") } else { name });
+    xml_escape(x, if name.is_empty() { usual } else { name });
     let alt = utf16(p.data(0x381));
     let alt = alt.trim_end_matches('\0');
     if !alt.is_empty() {
         x.push_str("\" descr=\"");
         xml_escape(x, alt);
     }
-    x.push_str("\"/><wp:cNvGraphicFramePr/>");
+    x.push('"');
+    std::mem::take(x)
 }
 
 /// Margins and vertical place of the text of a shape.

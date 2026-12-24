@@ -56,6 +56,7 @@ mod sheet;
 mod rich_text;
 mod csv_band;
 mod object_clip;
+mod writer_clip;
 mod shape_clip;
 mod sheet_group;
 mod sheet_tabs;
@@ -704,6 +705,9 @@ pub struct App {
     /// The picture of a sheet that waits for another one.
     old_picture: Option<dialog::image::Old>,
     copy: Option<word::CopiedDoc>,
+    writer_copy: Option<writer_clip::Copied>,
+    /// What is being pasted is not whole: it did not fit in the clipboard.
+    paste_lacks: bool,
     /// Formats of the last copy besides text, made when another program asks (`clip_io`).
     outgoing: Option<Arc<dyn crate::clip::Render>>,
     /// Where the last menu was opened.
@@ -969,6 +973,8 @@ impl App {
             chart_copy: None,
             old_picture: None,
             copy: None,
+            writer_copy: None,
+            paste_lacks: false,
             outgoing: None,
             menu_pos: (0., 0.),
             menu_levels: vec![],
@@ -3290,6 +3296,8 @@ mod cells_tests;
 mod calc_more_tests;
 #[cfg(test)]
 mod closing_tests;
+#[cfg(test)]
+mod cut_paste_tests;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]

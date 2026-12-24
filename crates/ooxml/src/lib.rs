@@ -260,6 +260,10 @@ impl Package {
     pub fn set(&mut self, n: &str, b: Vec<u8>) {
         self.changes.insert(normal(n), (n.trim_start_matches('/').into(), Some(Arc::new(b))));
     }
+    /// The same without a copy.
+    pub fn set_shared(&mut self, n: &str, b: Arc<Vec<u8>>) {
+        self.changes.insert(normal(n), (n.trim_start_matches('/').into(), Some(b)));
+    }
     pub fn delete(&mut self, n: &str) {
         self.changes.insert(normal(n), (n.into(), None));
     }
@@ -272,7 +276,11 @@ impl Package {
         let bad = |e: &dyn fmt::Display| Error::Io(e.to_string());
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(false);
-        let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op| -> Result<(), zip::result::ZipError> {
+        let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op: zip::write::SimpleFileOptions| -> Result<(), zip::result::ZipError> {
+            if pack::is_compressed(b) {
+                z.start_file(n, op.compression_method(zip::CompressionMethod::Stored))?;
+                return Ok(z.write_all(b)?);
+            }
             // Big parts are compressed by several threads and copied in.
             if let Some(a) = Some(b).filter(|b| b.len() >= pack::LARGE).and_then(|b| pack::single(n, b)) {
                 return z.raw_copy_file(archive(&a)?.by_index_raw(0)?);
