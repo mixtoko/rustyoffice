@@ -932,3 +932,33 @@ fn what_replaces_a_struck_out_text_is_not_struck_out() {
     });
     assert!(accepted[0].contains("xy"), "{marked:?} {accepted:?}");
 }
+/// Word divides words like that: what replaces them goes where they were, and not at the end.
+#[test]
+fn what_replaces_a_word_in_several_runs_goes_in_its_place() {
+    let mut n = 7u32;
+    let mut dice = |k: usize| {
+        n = n.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        (n >> 16) as usize % k
+    };
+    for k in 0..200 {
+        let v: Vec<&str> = (0..8).map(|_| ["a", "b", "ab", " a", "ba ", "aa"][dice(6)]).collect();
+        let len = v.concat().len();
+        let from = dice(len);
+        let to = from + 1 + dice(len - from);
+        let bytes = bytes_of(&p(&v.iter().map(|s| r(s)).collect::<String>()));
+        let [tracked, plain] = [true, false].map(|tracks| {
+            let mut e = open(&bytes);
+            e.doc.track_changes = tracks;
+            let s = (at(&e, 0, from as u32), at(&e, 0, to as u32));
+            if k % 2 == 0 {
+                keys(&mut e, s, "xyz").unwrap();
+            } else {
+                let _ = e.replace(["aa", "ab", "a b", "baa"][k / 2 % 4], "xy", None, s);
+            }
+            let s = (e.start(), e.start());
+            e.resolve_all_changes(s, true).unwrap();
+            e.logical(e.ids[0])
+        });
+        assert_eq!(tracked, plain, "{v:?} {from}..{to}");
+    }
+}

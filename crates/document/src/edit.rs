@@ -2748,12 +2748,29 @@ impl Editor {
         s
     }
     /// With the changes tracked, what replaces a selection goes after what is struck out, as in the
-    /// other programs. But not if it would be in another paragraph, link, control or field than
-    /// without tracking them: then, before it.
+    /// other programs. But not if it would be in another link, control or field than without tracking
+    /// them, or in a paragraph with another format: then, before it.
     fn new_goes_after(&self, s: Selection) -> bool {
         let (a, b) = self.but_floats(self.reach(s));
         if a.p != b.p {
-            return false;
+            // Alike, it is as good whichever of them gives its format to the one they are left in.
+            let (Ok((pa, ia, p)), Ok((pb, ib, q))) = (self.place(a.p), self.place(b.p)) else { return false };
+            let look = |x: &Elem| {
+                let mut o = String::new();
+                x.child("pPr").into_iter().flat_map(|q| q.elems()).filter(|y| !y.is("rPr")).for_each(|y| y.write(&mut o));
+                o
+            };
+            let own = look(&p);
+            let between = self.root(pa).find(pa).and_then(|x| x.children.get(ia..=ib)).unwrap_or_default();
+            if pa != pb || a.i >= self.len(a.p) || own.contains("sectPr") || !between.iter().all(|h| matches!(h, Child::E(x) if x.is("p") && look(x) == own)) {
+                return false;
+            }
+            let free = |p: &Elem, i: u32| {
+                let (f, v) = (self.fonts(p.id), fields(p));
+                let mut beside = runs(&f).filter(|(k, x)| x.id != 0 && *k <= i && i <= k + x.len);
+                beside.all(|x| holders(p, &v, x.1.id).is_empty())
+            };
+            return free(&p, a.i) && free(&q, b.i);
         }
         let Ok((_, _, p)) = self.place(a.p) else { return true };
         let f = self.fonts(a.p);
@@ -2768,8 +2785,9 @@ impl Editor {
         let same = runs(&f).filter(|(i, x)| x.len > 0 && i + x.len > a.i && *i < b.i).all(|x| of(Some(x)) == own);
         same && of(next) == own
     }
-    /// The same for a table: from the start of a paragraph, it goes before it.
-    fn delete_for_table(&mut self, s: Selection) -> R<TextPos> {
+    /// The same for a table, or for several paragraphs with their own format: from the start of a
+    /// paragraph, it goes before it.
+    fn delete_for_blocks(&mut self, s: Selection) -> R<TextPos> {
         if self.doc.track_changes && self.but_floats(self.reach(s)).0.i == 0 { self.delete_tracked(s).map(|s| s.0) } else { self.delete_before(s) }
     }
     /// The format of what replaces a selection: that of its first letter.
@@ -3123,7 +3141,7 @@ impl Editor {
             }
         }
         self.step(sel, false, |e| {
-            let a = if r.0.iter().take(2).any(|x| x.is("tbl")) { e.delete_for_table(sel)? } else { e.delete_before(sel)? };
+            let a = if sel.0.p != sel.1.p && r.0.len() > 1 || r.0.iter().take(2).any(|x| x.is("tbl")) { e.delete_for_blocks(sel)? } else { e.delete_before(sel)? };
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;

@@ -9,6 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   after it the first letter was.
 - **RustyWriter: with the changes tracked, deleting or typing over a selection with a text box in it left a copy of the text of the box** in the
   document, as a deleted paragraph that rejecting brought back.
+- **RustyWriter: with the changes tracked, typing over a word written in several runs, or replacing it, could put the new text at the end of the
+  paragraph.** Word divides words like that all the time.
 - RustyWriter: footnotes, dates and page numbers inserted with the changes tracked are marked as inserted, so rejecting takes them away.
 - **RustyWriter: deleting the paragraph break that somebody else had inserted lost the mark of who inserted it**, and rejecting everything left
   two paragraphs where there was one. With tracking off, the joined paragraph was left as inserted, and rejecting joined it to the next one.

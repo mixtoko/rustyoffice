@@ -192,7 +192,7 @@ impl Editor {
         let at = self.reach(sel).0;
         let Ok(t) = self.in_table_of(at.p) else {
             return self.step(sel, false, |e| {
-                let a = e.delete_for_table(sel)?;
+                let a = e.delete_for_blocks(sel)?;
                 e.reread()?;
                 let mut n = e.tree.copy(clip);
                 e.make_own(std::slice::from_mut(&mut n), a.p)?;
