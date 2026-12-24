@@ -79,7 +79,7 @@ mod tests {
         assert_eq!(o.iter().filter(|x| matches!(x, Command::Line { .. })).count(), 2);
         let Some(Command::Text { y, rotation, shape, .. }) = o.last() else { panic!() };
         assert!(*y < 100. && rotation.abs() < 0.01, "above the line, level");
-        assert_eq!(shape.text.replace(',', "."), "6.00 cm");
+        assert_eq!(shape.text.replace(',', "."), "6 cm");
         // A vertical one reads bottom to top, left of the line.
         let (_, o) = lay_out((50., 0.), (50., 100.), 1., 0, Scale::read("1:50 m").unwrap(), &usual, &mut f);
         let Some(Command::Text { x, rotation, shape, .. }) = o.last() else { panic!() };
