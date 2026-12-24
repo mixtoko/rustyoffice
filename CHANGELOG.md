@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- `--screenshot --script` says which step asks for a key, a button or an order that is not there, with the most similar name, and ends with an error
+  once the image is written.
 - **Every dialog can be used with the keyboard alone.** Tab reaches the buttons too, Accept and Cancel among them, and goes through pivot tables,
   subtotals, filters, printing, preferences, templates, equations, special characters and the lists of colours, where it is seen what has the keyboard.
 - After closing Find a Command with Esc, the arrows work in the lists of the next dialog.
