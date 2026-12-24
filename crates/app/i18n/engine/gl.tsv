@@ -254,7 +254,6 @@ Algún gráfico no se pudo guardar en ODS.	Algunha gráfica non se puido gardar 
 un dibujo no tiene páginas ocultas: se ven todas	un debuxo non ten páxinas agochadas: vense todas
 las transiciones no se guardan en un dibujo	as transicións non se gardan nun debuxo
 las notas del orador no se guardan en un dibujo	as notas do orador non se gardan nun debuxo
-los pies, fechas y números de página no se guardan en un dibujo	os rodapés, datas e números de páxina non se gardan nun debuxo
 El archivo es demasiado grande.	O ficheiro é grande de máis.
 No es un dibujo ni una presentación de ODF.	Non é un debuxo nin unha presentación de ODF.
 El archivo tiene demasiadas imágenes incrustadas.	O ficheiro ten demasiadas imaxes incorporadas.
@@ -1222,3 +1221,6 @@ Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Esta táboa dinámica non coincide cos títulos da súa orixe: non se pode refacer aquí
 lo copiado no se puede leer	o copiado non se pode ler
 falta una parte del documento	falta unha parte do documento
+las secciones de este documento no se pueden cambiar todas a la vez	as seccións deste documento non se poden cambiar todas á vez
+Ese tamaño de papel no es válido	Ese tamaño de papel non é válido
+Los márgenes no dejan sitio para las celdas	As marxes non deixan sitio para as celas

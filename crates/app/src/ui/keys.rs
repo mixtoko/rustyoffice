@@ -57,7 +57,7 @@ const JUSTIFY: Action = Action::HAlign(3);
 const REPLACE: Action = Action::Keys(Do::Replace);
 const SUPER: Action = Action::Letters(letters::Op::Position(1));
 const SUB: Action = Action::Letters(letters::Op::Position(-1));
-const DOUBLE: Action = Action::Letters(letters::Op::DoubleUnderline);
+pub(super) const DOUBLE: Action = Action::Letters(letters::Op::DoubleUnderline);
 const SMALL_CAPS: Action = Action::Letters(letters::Op::SmallCaps);
 const fn heading(n: u8) -> Action {
     Action::Keys(Do::Heading(n))

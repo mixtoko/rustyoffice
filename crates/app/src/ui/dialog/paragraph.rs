@@ -213,9 +213,9 @@ impl Form {
             1 => LineRule::Multiple(1.15),
             2 => LineRule::Multiple(1.5),
             3 => LineRule::Multiple(2.),
-            4 => LineRule::Multiple(typed()?.clamp(0.5, 10.)),
-            5 => LineRule::Exact(typed()?.clamp(1., 1500.)),
-            _ => LineRule::AtLeast(typed()?.clamp(1., 1500.)),
+            4 => LineRule::Multiple(typed()?),
+            5 => LineRule::Exact(typed()?),
+            _ => LineRule::AtLeast(typed()?),
         };
         // Written with two decimals: closer than that is the same.
         let near = |a: LineRule, b: LineRule| match (a, b) {
@@ -224,6 +224,12 @@ impl Form {
         };
         if near(p.line_spacing, self.before.line_spacing) {
             p.line_spacing = self.before.line_spacing;
+        } else {
+            p.line_spacing = match p.line_spacing {
+                LineRule::Multiple(v) => LineRule::Multiple(v.clamp(0.5, 10.)),
+                LineRule::Exact(v) => LineRule::Exact(v.clamp(1., 1500.)),
+                LineRule::AtLeast(v) => LineRule::AtLeast(v.clamp(1., 1500.)),
+            };
         }
         for (i, id) in GAPS.iter().enumerate() {
             let Some(b) = &mut p.borders[i] else { continue };

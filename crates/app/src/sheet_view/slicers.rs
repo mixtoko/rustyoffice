@@ -234,7 +234,7 @@ impl SheetView {
         let body = self.body();
         self.bboxes
             .iter()
-            .filter_map(|Placed(b, i, pane)| match &h.objects.get(*i)?.content {
+            .filter_map(|Placed(b, i, pane, _)| match &h.objects.get(*i)?.content {
                 Content::Slicer(s) if s.time.is_some() == time => Some((*i, s.clone(), *b, cut(cut(*b, *pane)?, body)?)),
                 _ => None,
             })

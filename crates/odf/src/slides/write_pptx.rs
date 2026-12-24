@@ -70,6 +70,11 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let mut exts = std::collections::BTreeSet::new();
     for (i, m) in p.media.iter().enumerate() {
         let target = format!("ppt/media/imagen{}.{}", i + 1, m.ext);
+        // A pattern is said by its name, which is what is kept of it.
+        if Medium::pattern(&m.origin).is_some() {
+            media.push(m.origin.clone());
+            continue;
+        }
         if z.copy(&m.origin, &target, &mut s.w) {
             exts.insert(m.ext.clone());
         }
@@ -666,6 +671,15 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0., auto: false }));
             x.raw("</a:bgClr></a:pattFill>");
         }
+        Fill::Image { middle, alpha, .. } if ctx.media.get(*middle).is_some_and(|m| m.starts_with('\0')) => {
+            let Some((prst, front, behind)) = Medium::pattern(&ctx.media[*middle]) else { return };
+            let c = |rgb, alpha| Color { rgb, alpha, auto: false };
+            let _ = write!(x.0, "<a:pattFill prst=\"{prst}\"><a:fgClr>");
+            srgb(x, &c(front, *alpha));
+            x.raw("</a:fgClr><a:bgClr>");
+            srgb(x, &behind.map_or(c(0xFF_FFFF, 0.), |b| c(b, *alpha)));
+            x.raw("</a:bgClr></a:pattFill>");
+        }
         Fill::Image { middle, tile, alpha } => {
             let r = ctx.image(*middle);
             x.raw(&blip_fill(&r, tile.as_ref(), *alpha, ctx.area.take()));
@@ -785,7 +799,7 @@ fn cxn(f: &Shape, ctx: &Ctx) -> String {
             }
         }
     }
-    let held = super::look::pptx_locks(&f.look);
+    let held = super::look::pptx_ratio(&f.look).to_string() + &super::look::pptx_locks(&f.look);
     if !held.is_empty() {
         o.insert_str(0, &format!("<a:cxnSpLocks{held}/>"));
     }
@@ -877,7 +891,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw("</p:spPr></p:pic>");
         }
         Kind::Table(t) => {
-            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
+            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{}{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>", super::look::pptx_ratio(&f.look));
             xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
             x.raw("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">");
             let shadow = super::look::Look { shadow: f.look.shadow.clone(), ..Default::default() };
@@ -892,7 +906,8 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw("</p:graphicFrame>");
         }
         Kind::Group(v) => {
-            let locks = if held.is_empty() { "<p:cNvGrpSpPr/>".into() } else { format!("<p:cNvGrpSpPr><a:grpSpLocks{held}/></p:cNvGrpSpPr>") };
+            let ratio = super::look::pptx_ratio(&f.look);
+            let locks = if held.is_empty() && ratio.is_empty() { "<p:cNvGrpSpPr/>".into() } else { format!("<p:cNvGrpSpPr><a:grpSpLocks{ratio}{held}/></p:cNvGrpSpPr>") };
             let _ = write!(x.0, "<p:grpSp><p:nvGrpSpPr>{cnv}{locks}{nvpr}</p:nvGrpSpPr><p:grpSpPr>");
             let c = &f.bbox;
             let _ = write!(x.0, "<a:xfrm><a:off x=\"{0}\" y=\"{1}\"/><a:ext cx=\"{2}\" cy=\"{3}\"/><a:chOff x=\"{0}\" y=\"{1}\"/><a:chExt cx=\"{2}\" cy=\"{3}\"/></a:xfrm></p:grpSpPr>", c.x, c.y, c.w.max(0), c.h.max(0));

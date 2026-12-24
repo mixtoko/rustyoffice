@@ -65,3 +65,17 @@ fn layouts_have_letters_for_the_date_and_the_footer() {
         assert!(s.contains("<a:t> </a:t></a:r>"), "{s}");
     }
 }
+
+/// Its master has no places for them: they were there and nobody saw them.
+#[test]
+fn a_drawing_shows_its_footer() {
+    let mut e = Editor::blank_drawing();
+    let f = Footer { date: Some(FooterDate::Auto(3)), number: true, text: Some("Curso".into()) };
+    e.set_footer(&[0], &f, false).unwrap();
+    assert_eq!(e.footer(0), f);
+    let t = texts(&mut e, 0);
+    assert_eq!(t, format!("{}|Curso|1", date_shown(3)));
+    let (w, h) = e.size_of(0);
+    let p = e.page(0, &mut Fonts::default()).unwrap();
+    assert!(p.texts.iter().all(|t| t.x > 0. && t.x < w && t.y > h * 0.8 && t.y < h), "at the foot of the page");
+}

@@ -254,7 +254,6 @@ Algún gráfico no se pudo guardar en ODS.	Een diagram kon niet in ODS worden op
 un dibujo no tiene páginas ocultas: se ven todas	een tekening heeft geen verborgen pagina's: ze worden allemaal weergegeven
 las transiciones no se guardan en un dibujo	overgangen worden niet in een tekening opgeslagen
 las notas del orador no se guardan en un dibujo	sprekernotities worden niet in een tekening opgeslagen
-los pies, fechas y números de página no se guardan en un dibujo	voetteksten, datums en paginanummers worden niet in een tekening opgeslagen
 El archivo es demasiado grande.	Het bestand is te groot.
 No es un dibujo ni una presentación de ODF.	Het is geen ODF-tekening of ODF-presentatie.
 El archivo tiene demasiadas imágenes incrustadas.	Het bestand heeft te veel ingesloten afbeeldingen.
@@ -1222,3 +1221,6 @@ Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Deze draaitabel komt niet overeen met de titels van de bron: ze kan hier niet opnieuw worden opgebouwd
 lo copiado no se puede leer	wat is gekopieerd kan niet worden gelezen
 falta una parte del documento	een deel van het document ontbreekt
+las secciones de este documento no se pueden cambiar todas a la vez	de secties van dit document kunnen niet allemaal tegelijk worden gewijzigd
+Ese tamaño de papel no es válido	Dat papierformaat is ongeldig
+Los márgenes no dejan sitio para las celdas	De marges laten geen ruimte over voor de cellen

@@ -260,7 +260,6 @@ Algún gráfico no se pudo guardar en ODS.	Non è stato possibile salvare un gra
 un dibujo no tiene páginas ocultas: se ven todas	un disegno non ha pagine nascoste: vengono mostrate tutte
 las transiciones no se guardan en un dibujo	le transizioni non vengono salvate in un disegno
 las notas del orador no se guardan en un dibujo	le note del relatore non vengono salvate in un disegno
-los pies, fechas y números de página no se guardan en un dibujo	i piè di pagina, le date e i numeri di pagina non vengono salvati in un disegno
 El archivo es demasiado grande.	Il file è troppo grande.
 No es un dibujo ni una presentación de ODF.	Non è un disegno né una presentazione ODF.
 El archivo tiene demasiadas imágenes incrustadas.	Il file ha troppe immagini incorporate.
@@ -1242,3 +1241,6 @@ Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Questa tabella pivot non corrisponde ai titoli della sua origine: non può essere ricreata qui
 lo copiado no se puede leer	ciò che è stato copiato non si può leggere
 falta una parte del documento	manca una parte del documento
+las secciones de este documento no se pueden cambiar todas a la vez	le sezioni di questo documento non si possono cambiare tutte insieme
+Ese tamaño de papel no es válido	Questo formato di carta non è valido
+Los márgenes no dejan sitio para las celdas	I margini non lasciano spazio per le celle

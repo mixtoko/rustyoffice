@@ -125,6 +125,10 @@ impl ShapeView {
         if self.text.as_ref().is_some_and(|t| t.upright) { 0. } else { self.rotation }
     }
 }
+/// Whether an object says that it keeps its proportions.
+fn keeps_ratio(s: &Node) -> bool {
+    s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect"))))
+}
 /// A table cell as drawn, for writing in it.
 #[derive(Clone, Debug, Default)]
 pub struct CellView {
@@ -135,6 +139,8 @@ pub struct CellView {
     pub cols: usize,
     pub bbox: [f32; 4],
     pub text: TextView,
+    /// The colour it is filled with, if it is only one, also when it is that of the style.
+    pub fill: Option<u32>,
 }
 /// Text of a shape: where each run ended up, for the cursor.
 #[derive(Clone, Debug, Default)]
@@ -932,7 +938,7 @@ impl Slide<'_, '_> {
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
         // A table is as tall as its rows, whatever its frame says.
         let h = cells.iter().map(|c| c.bbox[1] + c.bbox[3] - g.y).reduce(f32::max).unwrap_or(g.h);
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s) || along::is_curved(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if matches!(&*s.name, "grpSp" | "graphicFrame") { Look { keep_ratio: keeps_ratio(s), ..if s.is("grpSp") { Look::default() } else { self.look } } } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s) || along::is_curved(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -1131,7 +1137,7 @@ impl Slide<'_, '_> {
                 crop: picture.map(shadow::crop),
                 line: look::line(stroke),
                 fill: look::fill(fill.as_ref(), sp.first().copied(), pattern.as_ref(), |n| self.theme.color_dml(n)),
-                keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
+                keep_ratio: keeps_ratio(s),
             };
         }
         let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Oval { .. } | Paint::Rectangular { .. }));

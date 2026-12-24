@@ -105,7 +105,7 @@ fn a_picture_is_needed() {
         if k == Kind::Writer {
             let Some(View::Word(v)) = b.app.view() else { panic!() };
             let c = v.to_screen(0, v.pages[0].objects[0].bbox);
-            assert!(b.app.press_layout(c[0] + c[2] / 2., c[1] + c[3] / 2., 1, false));
+            assert!(b.app.press_layout(c[0] + c[2] / 2., c[1] + c[3] / 2., 1, Mods::default()));
         }
         assert!(b.app.menu_with(order).is_some(), "{k:?}: a picture is chosen");
     }

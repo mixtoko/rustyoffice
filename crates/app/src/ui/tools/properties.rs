@@ -11,8 +11,6 @@ const FIELDS: [(u8, &str); 6] = [(1, "Título"), (2, "Asunto"), (3, "Autor"), (4
 
 struct PropertiesDialog {
     before: Properties,
-    /// OpenDocument keeps no category.
-    odf: bool,
     data: Vec<String>,
 }
 
@@ -93,7 +91,6 @@ impl App {
             return;
         }
         let before = from_tab(p);
-        let odf = crate::formats::odf(&p.path).is_some();
         let mut data = vec![];
         if !before.created.is_empty() {
             data.push(trf!("Creado: {}", date(&before.created)));
@@ -137,7 +134,7 @@ impl App {
         };
         data.push(trf!("Estadísticas: {}", stats));
         let fields = FIELDS.iter().map(|(id, _)| (*id, value(&before, *id).to_string())).collect();
-        self.open_dialog(Box::new(PropertiesDialog { before, odf, data }), fields, 1);
+        self.open_dialog(Box::new(PropertiesDialog { before, data }), fields, 1);
     }
 }
 
@@ -151,7 +148,6 @@ impl Content for PropertiesDialog {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut f: Vec<Vec<Control>> = FIELDS
             .iter()
-            .filter(|(id, _)| !(self.odf && *id == 6))
             .map(|(id, s)| vec![Control::Column(130., vec![vec![Control::Label(s.to_string())]]), Control::TextField { id: *id, width: 390. }])
             .collect();
         f.extend(self.data.iter().map(|s| vec![Control::Muted(s.clone())]));
@@ -160,7 +156,7 @@ impl Content for PropertiesDialog {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let t = |id: u8| d.text(id).trim().to_string();
-        let new = Properties { title: t(1), subject: t(2), author: t(3), words: t(4), comments: t(5), category: if self.odf { self.before.category.clone() } else { t(6) }, ..self.before.clone() };
+        let new = Properties { title: t(1), subject: t(2), author: t(3), words: t(4), comments: t(5), category: t(6), ..self.before.clone() };
         if new == self.before {
             return Ok(());
         }
@@ -236,7 +232,9 @@ mod tests {
         let s = e.start();
         e.write((s, s), "Hola", &[]).unwrap();
         let odt = odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes;
-        let p = Properties { title: "T".into(), subject: "S".into(), words: "k1, k2".into(), comments: "C".into(), ..Default::default() };
+        let p = Properties { title: "T".into(), subject: "S".into(), words: "k1, k2".into(), comments: "C".into(), category: "Acta & más".into(), ..Default::default() };
+        // Twice, and it is there only once.
+        let odt = props::set_in_odf(odt, &p).unwrap();
         let r = d.join("x.odt");
         std::fs::write(&r, props::set_in_odf(odt, &p).unwrap()).unwrap();
         let mut b = Bench::new();
@@ -245,7 +243,9 @@ mod tests {
         b.app.key(Key::Char('a'), Mods::default(), Some("a"));
         b.app.save_to(b.app.tabs[b.app.current].id, r.clone());
         let x = props::read(&mut Package::open(&r).unwrap());
-        assert_eq!((x.title, x.subject, x.words, x.comments), ("T".into(), "S".into(), "k1, k2".into(), "C".into()));
+        assert_eq!((x.title, x.subject, x.words, x.comments, x.category), ("T".into(), "S".into(), "k1, k2".into(), "C".into(), "Acta & más".into()));
+        let meta = String::from_utf8(Package::open(&r).unwrap().part("meta.xml").unwrap()).unwrap();
+        assert_eq!(meta.matches("meta:name=\"Category\"").count(), 1);
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

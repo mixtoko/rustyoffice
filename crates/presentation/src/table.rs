@@ -151,6 +151,7 @@ impl Slide<'_, '_> {
         let empty = Node::default();
         // First measure, and the rows grow with what they hold; then paint.
         let mut needs = Needs { least: vec![0.; nf], merged: vec![] };
+        let mut fills = vec![None; if self.m.edit { cells.len() } else { 0 }];
         for paints in [false, true] {
             if paints && self.m.font_lines {
                 needs.fit(&mut heights, height);
@@ -160,11 +161,14 @@ impl Slide<'_, '_> {
                 let backed = self.table_back(pr, style, [xs[0], ys[0], xs[nc] - xs[0], ys[nf] - ys[0]], rels, o);
                 let under = o.cmds.len();
                 let mut shaded = vec![];
-                for k in &cells {
+                for (i, k) in cells.iter().enumerate() {
                     let bbox = [xs[k.c], ys[k.f], xs[k.cf] - xs[k.c], ys[k.ff] - ys[k.f]];
                     let own = k.n.child("tcPr").and_then(|p| self.fill(p, None, bbox, rels));
                     // The strongest that says something, even that there is none.
                     let fill = own.or_else(|| k.parts.iter().find_map(|(_, p)| self.fill_or_theme(p.child("tcStyle")?, bbox, rels))).flatten();
+                    if let (Some(f), Some(Paint::Solid(c, _))) = (fills.get_mut(i), &fill) {
+                        *f = Some(*c);
+                    }
                     if let Some(r) = fill {
                         shaded.push((corners(bbox), true));
                         o.cmds.push(filled(bbox, r));
@@ -204,7 +208,7 @@ impl Slide<'_, '_> {
                     o.cmds.splice(under..under, v);
                 }
             }
-            for k in &cells {
+            for (i, k) in cells.iter().enumerate() {
                 let Some(tx) = k.n.child("txBody") else { continue };
                 let pr = k.n.child("tcPr").unwrap_or(&empty);
                 // The margins of a cell have different names.
@@ -237,7 +241,7 @@ impl Slide<'_, '_> {
                 self.rels = before;
                 if paints && self.m.edit {
                     let text = crate::TextView { body: tx.id, bbox, checkpoints: o.checkpoints.drain(h0..).collect(), paragraphs: o.pars.drain(p0..).collect(), frame: crate::text::frame(&h.bodies), ..Default::default() };
-                    self.cells.push(crate::CellView { row: k.f, col: k.c, rows: k.ff - k.f, cols: k.cf - k.c, bbox, text });
+                    self.cells.push(crate::CellView { row: k.f, col: k.c, rows: k.ff - k.f, cols: k.cf - k.c, bbox, text, fill: fills[i] });
                 }
                 if !paints && self.m.font_lines {
                     needs.add(k.f, k.ff, uses);

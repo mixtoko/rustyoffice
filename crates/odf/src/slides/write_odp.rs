@@ -257,7 +257,7 @@ fn picture(path: &str) -> String {
     }
     format!("<draw:image xlink:href=\"{path}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>")
 }
-fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
+pub(super) fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
     fn collect<'a>(v: &'a [Shape], o: &mut Vec<&'a Shape>) {
         for f in v {
             o.push(f);
@@ -394,7 +394,9 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}{}{}{}>", xml_escape(&name), ctx.master_name, auto_layout(l).filter(|_| !drawing).map_or(String::new(), |k| format!(" presentation:presentation-page-layout-name=\"{}\"", AUTO_LAYOUTS[k].0)), l.section.as_ref().map_or(String::new(), |s| format!(" ro:section=\"{}\"", xml_escape(s))), if l.titled { format!(" ro:title=\"{}\"", xml_escape(&name)) } else { String::new() });
         let master_def = p.masters.get(ctx.master);
         for f in &l.shapes {
-            let own = stands_alone(f, master_def, &ctx.alive);
+            let foot = f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date));
+            // A drawing has no way of saying that its master shows them.
+            let own = stands_alone(f, master_def, &ctx.alive) || drawing && foot && !words(f).is_empty();
             if !own && f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::SlideImage | Class::Header)) {
                 continue;
             }
@@ -412,7 +414,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
                     }
                 }
                 g.placeholder = None;
-                if let (Some(m), false) = (f.placeholder, drawing) {
+                if let (Some(m), true) = (f.placeholder, foot || !drawing) {
                     g.extras.push((PLACE.into(), odf_class(m.class).into()));
                 }
                 shape(&mut body, &g, &mut ctx);
@@ -1511,7 +1513,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             if f.line.is_none() {
                 g += " draw:stroke=\"none\"";
             }
-            let blank = f.text.is_none() && c.fill;
+            let blank = f.text.as_ref().is_none_or(|t| t.paragraphs.is_empty()) && c.fill;
             let mut place = path_place(f);
             super::frame::to_odf(&mut place, f);
             super::curved::to_odf(&mut place, f);
@@ -1534,7 +1536,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:stroke=\"none\"";
             }
             // What is typed later in a shape without text goes in its middle.
-            let blank = f.text.is_none() && !text_box;
+            let blank = f.text.as_ref().is_none_or(|t| t.paragraphs.is_empty()) && !text_box;
             let mut place = place(f);
             super::frame::to_odf(&mut place, f);
             super::curved::to_odf(&mut place, f);
@@ -1588,7 +1590,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
 
 /// Whether it is written as a frame, and not as a shape.
 fn is_text_box(f: &Shape) -> bool {
-    f.fill.as_ref().is_none_or(|r| *r == Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") && f.bbox.rot == 0. && f.text.as_ref().is_some_and(|t| t.warp.is_none())
+    f.fill.as_ref().is_none_or(|r| *r == Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") && f.bbox.rot == 0. && f.text.as_ref().is_some_and(|t| t.warp.is_none() && (f.placeholder.is_some() || !t.paragraphs.is_empty()))
 }
 /// The attributes that say where the text of a shape goes. In one without text, what is typed later
 /// goes in its middle.

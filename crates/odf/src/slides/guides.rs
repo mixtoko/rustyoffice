@@ -40,13 +40,15 @@ pub fn from_pptx(pres: &Node) -> Vec<Guide> {
 /// `settings.xml`, if there is something to say.
 pub fn settings(header: &str, v: &[Guide], scale: Scale, gaps_add_up: bool) -> Option<String> {
     let scaled = scale.paper != scale.real;
-    if v.is_empty() && !scaled && !gaps_add_up {
+    let measured = measure_unit(scale.unit).filter(|_| scale.unit != Unit::default());
+    if v.is_empty() && !scaled && measured.is_none() && !gaps_add_up {
         return None;
     }
     let s: String = v.iter().take(MAX).map(|g| format!("{}{}", if g.vertical { 'V' } else { 'H' }, (g.at as f64 / HUNDREDTH).round() as i64)).collect();
     let view = if v.is_empty() { String::new() } else { format!("<config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item config:name=\"SnapLinesDrawing\" config:type=\"string\">{s}</config:config-item><config:config-item config:name=\"SnapLineIsVisible\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>") };
     let item = |name: &str, kind: &str, v: String| format!("<config:config-item config:name=\"{name}\" config:type=\"{kind}\">{v}</config:config-item>");
     let mut own = if scaled { item("ScaleNumerator", "int", scale.paper.to_string()) + &item("ScaleDenominator", "int", scale.real.to_string()) } else { String::new() };
+    own += &measured.map_or(String::new(), |k| item("MeasureUnit", "short", k.to_string()));
     if gaps_add_up {
         own += &item("ParagraphSummation", "boolean", "true".into());
     }
@@ -65,6 +67,16 @@ fn setting(root: &El, name: &str) -> Option<String> {
         e.elems().filter(|_| depth < 12).find_map(|h| find(h, name, depth + 1))
     }
     root.child("office:settings").and_then(|s| find(s, name, 0))
+}
+/// The numbers LibreOffice gives to the units (`com.sun.star.util.MeasureUnit`).
+const MEASURE_UNITS: [(Unit, u8); 6] = [(Unit::Mm, 2), (Unit::Cm, 3), (Unit::M, 10), (Unit::Km, 11), (Unit::Inch, 7), (Unit::Foot, 13)];
+fn measure_unit(u: Unit) -> Option<u8> {
+    MEASURE_UNITS.iter().find(|m| m.0 == u).map(|m| m.1)
+}
+/// The unit of a drawing whose dimension lines do not say one, from the settings of an ODF.
+pub fn unit_of(root: &El) -> Option<Unit> {
+    let k = setting(root, "MeasureUnit")?.trim().parse().ok()?;
+    MEASURE_UNITS.iter().find(|m| m.1 == k).map(|m| m.0)
 }
 /// Whether the spaces of two paragraphs are added up, if the settings say so.
 pub fn gaps_add_up(root: &El) -> Option<bool> {
@@ -107,6 +119,11 @@ mod tests {
         let s = settings("", &g, Scale::default(), false).unwrap();
         assert!(s.contains(">V10000H5000<"));
         assert_eq!(from_odf(&super::super::dom::read(s.as_bytes()).unwrap()), g);
+        // The unit of the dimension lines, for when there is none that says it.
+        for unit in Unit::ALL.into_iter().filter(|u| *u != Unit::default()) {
+            let s = settings("", &[], Scale { unit, ..Default::default() }, false).unwrap();
+            assert_eq!(unit_of(&super::super::dom::read(s.as_bytes()).unwrap()), Some(unit));
+        }
         assert!(settings("", &[], Scale::default(), false).is_none() && with_ext(String::new(), &[]).is_empty());
         assert_eq!(parse("P100,200V-50H7xH99999999999V"), [Guide { vertical: true, at: -18_000 }, Guide { vertical: false, at: 2_520 }]);
     }

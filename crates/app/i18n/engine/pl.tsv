@@ -254,7 +254,6 @@ Algún gráfico no se pudo guardar en ODS.	Nie udało się zapisać w ODS jedneg
 un dibujo no tiene páginas ocultas: se ven todas	rysunek nie ma ukrytych stron: widoczne są wszystkie
 las transiciones no se guardan en un dibujo	przejścia nie są zapisywane w rysunku
 las notas del orador no se guardan en un dibujo	notatki prelegenta nie są zapisywane w rysunku
-los pies, fechas y números de página no se guardan en un dibujo	stopki, daty i numery stron nie są zapisywane w rysunku
 El archivo es demasiado grande.	Plik jest za duży.
 No es un dibujo ni una presentación de ODF.	To nie jest rysunek ani prezentacja ODF.
 El archivo tiene demasiadas imágenes incrustadas.	Plik zawiera za dużo osadzonych obrazów.
@@ -1222,3 +1221,6 @@ Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Ta tabela przestawna nie zgadza się z tytułami swojego źródła: nie można jej tutaj odtworzyć
 lo copiado no se puede leer	nie można odczytać skopiowanych danych
 falta una parte del documento	brakuje części dokumentu
+las secciones de este documento no se pueden cambiar todas a la vez	sekcji tego dokumentu nie można zmienić wszystkich naraz
+Ese tamaño de papel no es válido	Ten rozmiar papieru jest nieprawidłowy
+Los márgenes no dejan sitio para las celdas	Marginesy nie zostawiają miejsca na komórki

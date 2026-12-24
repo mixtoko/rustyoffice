@@ -281,7 +281,7 @@ impl Editor {
     pub fn object_size(&mut self, sel: Selection, id: u32, width: f32, height: f32) -> R<Selection> {
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
-            // A line that goes straight stays so.
+            // A line may have no height, or no width.
             let least = |k: &str| m.child("extent").map_or(2., |x| from_emu(x, k).clamp(0., 2.));
             let (w, h) = (width.clamp(least("cx"), 4000.), height.clamp(least("cy"), 4000.));
             // What a group holds is measured with the size it had, even if it did not say it.
@@ -543,7 +543,9 @@ impl Editor {
     }
     /// Crops an image on its sides (fractions). What is shown keeps its scale.
     pub fn crop_object(&mut self, sel: Selection, id: u32, r: [f32; 4]) -> R<Selection> {
-        let r = r.map(|v| if v.is_finite() { v.clamp(0., 0.9) } else { 0. });
+        let was = self.object_info(id).map_or([0.; 4], |i| i.clip);
+        // A side may have more, or some room added: it stays if it is not changed.
+        let r: [f32; 4] = std::array::from_fn(|k| if r[k] == was[k] { r[k] } else if r[k].is_finite() { r[k].clamp(0., 0.9) } else { 0. });
         if r[0] + r[2] > 0.95 || r[1] + r[3] > 0.95 {
             return Err("no puede quedar sin nada que ver".into());
         }
@@ -569,7 +571,7 @@ impl Editor {
             let b = f.child_mut("blipFill").ok_or("imagen no válida")?;
             let pre = b.elems().find(|x| x.is("blip")).map_or("a".to_string(), |x| x.prefix().to_string());
             b.remove("srcRect");
-            if r.iter().any(|v| *v > 0.) {
+            if r.iter().any(|v| *v != 0.) {
                 let v: Vec<String> = r.iter().map(|x| ((x * 100_000.).round() as i64).to_string()).collect();
                 let x = e.tree.from_text(&format!("<{pre}:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]));
                 let k = b.children.iter().position(|h| matches!(h, Child::E(y) if y.is("blip"))).map_or(0, |k| k + 1);

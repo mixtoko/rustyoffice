@@ -127,16 +127,14 @@ pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
 
 /// What a drawing lacks and is lost when going from slides to pages.
 fn drawing_warnings(p: &mut model::Pres) {
-    use model::Class;
     let mut warns = |s: &str| {
         p.warnings.insert(s.into());
     };
-    let (mut hidden_items, mut trans, mut notes, mut footers) = (false, false, false, false);
+    let (mut hidden_items, mut trans, mut notes) = (false, false, false);
     for l in &p.slides {
         hidden_items |= l.hidden;
         trans |= l.transition.is_some();
         notes |= l.notes.iter().any(|n| !n.runs.is_empty());
-        footers |= l.shapes.iter().any(|f| f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::Header)));
     }
     if hidden_items {
         warns("un dibujo no tiene páginas ocultas: se ven todas");
@@ -146,9 +144,6 @@ fn drawing_warnings(p: &mut model::Pres) {
     }
     if notes {
         warns("las notas del orador no se guardan en un dibujo");
-    }
-    if footers {
-        warns("los pies, fechas y números de página no se guardan en un dibujo");
     }
 }
 
@@ -283,6 +278,13 @@ impl<'b> Zip<'b> {
             self.made.insert(name.clone(), Made::Whole(b.to_vec()));
         }
         Some(name)
+    }
+    /// The name of the pattern that a picture of the file is, made here or by another program.
+    pub fn as_pattern(&mut self, part: &str, own: Option<(i64, i64)>) -> Option<String> {
+        let side = (render::pattern::SIDE * 2. * 12_700.) as i64;
+        own.filter(|o| (o.0 - side).abs() < 12_700 && (o.1 - side).abs() < 12_700)?;
+        let (prst, front, behind) = render::pattern::of_picture(&self.read(part)?)?;
+        self.pattern(prst, front, behind)
     }
     /// A picture without its transparent colour, and the name it goes by from here on.
     pub fn cleared(&mut self, part: &str, colour: [u8; 3]) -> Option<String> {

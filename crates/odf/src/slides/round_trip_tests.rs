@@ -466,3 +466,60 @@ fn fontwork_with_a_highlight_comes_back_without_a_box() {
         assert!(back.iter().all(|b| *b == own), "{}", style.preset);
     }
 }
+
+/// The outline says only its colour or its corners: the rest is that of the style of the shape.
+#[test]
+fn an_outline_takes_from_its_style_what_it_does_not_say() {
+    let style = r#"</p:spPr><p:style><a:lnRef idx="2"><a:srgbClr val="AB12CD"/></a:lnRef><a:fillRef idx="0"><a:srgbClr val="AB12CD"/></a:fillRef><a:effectRef idx="0"><a:srgbClr val="AB12CD"/></a:effectRef><a:fontRef idx="minor"/></p:style>"#;
+    let of = |ln: &str| shape("", &format!("{RECT}{ln}"), "", "").replacen("</p:spPr>", style, 1);
+    let attribute = |x: &str, k: &str| x.split(&format!("{k}=\"")).nth(1).map(|v| v.split('"').next().unwrap().to_string());
+    let line = |ln: &str| {
+        let content = part(&super::from_pptx(&deck(&of(ln))).unwrap().bytes, "content.xml");
+        ["svg:stroke-width", "svg:stroke-color", "draw:stroke-linejoin"].map(|k| attribute(&content, k))
+    };
+    let [width, color, _] = line("");
+    assert!(width.is_some() && color.as_deref() == Some("#ab12cd"));
+    assert_eq!(line(r#"<a:ln><a:solidFill><a:srgbClr val="12AB34"/></a:solidFill></a:ln>"#)[..2], [width.clone(), Some("#12ab34".into())]);
+    for join in ["round", "bevel"] {
+        assert_eq!(line(&format!("<a:ln><a:{join}/></a:ln>")), [width.clone(), color.clone(), Some(join.into())]);
+    }
+    assert_ne!(line(r#"<a:ln w="50800"/>"#)[0], width);
+}
+/// How the text will go is there before there is any.
+#[test]
+fn a_shape_without_text_keeps_how_it_goes() {
+    let of = |body: &str| both(&shape("", &format!("{RECT}<a:solidFill><a:srgbClr val=\"12AB34\"/></a:solidFill>"), body, ""));
+    for body in [r#" anchor="b""#, r#" anchor="t""#, r#" wrap="none""#, r#" vert="vert""#, r#" numCol="2" spcCol="360000""#, r#" lIns="360000" tIns="180000" rIns="36000" bIns="72000""#] {
+        let (odp, back) = of(body);
+        for a in body.trim().split(' ') {
+            assert!(back.contains(a), "{a}: {odp} {back}");
+        }
+    }
+}
+#[test]
+fn a_pattern_is_still_a_pattern() {
+    for prst in ["pct50", "lgCheck", "horzBrick"] {
+        let fill = |bg: &str| format!(r#"{RECT}<a:pattFill prst="{prst}"><a:fgClr><a:srgbClr val="12AB34"/></a:fgClr><a:bgClr>{bg}</a:bgClr></a:pattFill>"#);
+        let of = |bg: &str| {
+            let odp = super::from_pptx(&deck(&shape("", &fill(bg), "", ""))).unwrap().bytes;
+            // Another program writes the picture again, with another name.
+            assert!(part(&odp, "content.xml").contains("draw:fill=\"bitmap\""));
+            super::to_pptx(&odp).unwrap().bytes
+        };
+        let back = of(r#"<a:srgbClr val="FFEE00"/>"#);
+        let slide = part(&back, "ppt/slides/slide1.xml");
+        assert!(slide.contains(&format!("<a:pattFill prst=\"{prst}\"><a:fgClr><a:srgbClr val=\"12AB34\"/></a:fgClr><a:bgClr><a:srgbClr val=\"FFEE00\"/>")), "{slide}");
+        assert!(ooxml::Package::from_bytes(back).unwrap().names().all(|n| !n.contains("/media/")));
+        assert!(part(&of(r#"<a:srgbClr val="FFEE00"><a:alpha val="0"/></a:srgbClr>"#), "ppt/slides/slide1.xml").contains("<a:alpha val=\"0\"/>"));
+    }
+}
+#[test]
+fn proportions_and_reflections_that_odf_lacks() {
+    let effects = r#"<a:effectLst><a:reflection blurRad="6350" stA="52000" endPos="35000" dir="5400000" sy="-100000" algn="bl" rotWithShape="0"/></a:effectLst>"#;
+    kept(&shape("", &format!("{RECT}{effects}"), "", ""), &["ro:reflection="], &[effects]);
+    let line = format!(r#"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="7" name="L"/><p:cNvCxnSpPr><a:cxnSpLocks noChangeAspect="1"/></p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr>{PLACE}<a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="12700"><a:solidFill><a:srgbClr val="12AB34"/></a:solidFill></a:ln></p:spPr></p:cxnSp>"#);
+    kept(&line, &[], &["<a:cxnSpLocks noChangeAspect=\"1\""]);
+    let inside = shape("", RECT, "", "");
+    let group = format!(r#"<p:grpSp><p:nvGrpSpPr><p:cNvPr id="9" name="G"/><p:cNvGrpSpPr><a:grpSpLocks noChangeAspect="1"/></p:cNvGrpSpPr><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="4000000"/><a:chOff x="0" y="0"/><a:chExt cx="4000000" cy="4000000"/></a:xfrm></p:grpSpPr>{inside}</p:grpSp>"#);
+    kept(&group, &[], &["<a:grpSpLocks noChangeAspect=\"1\""]);
+}
