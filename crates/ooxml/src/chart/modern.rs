@@ -398,7 +398,8 @@ fn funnel(g: &mut Chart, s: &Series, gap: u32) {
     let side = s.values.iter().map(|v| Some((most - v.unwrap_or(0.).abs()) / 2.)).collect();
     let categories = s.categories.clone();
     let blank = Series { categories, values: side, hollow: true, unlisted: true, ..Default::default() };
-    let mut seen = Series { values: s.values.iter().map(|v| v.map(f64::abs)).collect(), levels: vec![], ..s.clone() };
+    // It is the first one, whatever goes before it to hold it.
+    let mut seen = Series { values: s.values.iter().map(|v| v.map(f64::abs)).collect(), levels: vec![], color: Some(s.color.unwrap_or_else(|| g.palette(0))), ..s.clone() };
     if seen.labels.any() && seen.labels.pos.is_none() {
         seen.labels.pos = Some(LabelPos::Center);
     }
@@ -609,11 +610,15 @@ fn boxes(g: &mut Chart, all: &[Series], gap: u32, m: &Modern) {
         ..Default::default()
     };
     let mut lines = vec![whisker(column(&|b| b.three), true, column(&|b| b.high - b.three)), whisker(column(&|b| b.quarter), false, column(&|b| b.quarter - b.low))];
+    // LibreOffice does not make room for the ends of the whiskers unless there is something there.
+    for v in [column(&|b| b.high), column(&|b| b.low)] {
+        lines.push(Series { hollow: true, errors: vec![], ..whisker(v, true, vec![]) });
+    }
     let dots = |v: Vec<Option<f64>>, symbol: Symbol| Series { values: v, unlisted: true, color: Some(0x404040), marker: Some(Marker { symbol, size: Some(5.), color: None }), ..Default::default() };
     if mean {
         lines.push(dots(column(&|b| b.mean), Symbol::X));
     }
-    if mean_line && !several {
+    if mean_line && !several && n > 1 {
         lines.push(Series { line: true, marker: Some(Marker { symbol: Symbol::None, ..Default::default() }), ..dots(column(&|b| b.mean), Symbol::None) });
     }
     let mut loose: Vec<Vec<f64>> = found.iter().map(|(_, b, v)| {

@@ -760,9 +760,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
 #[allow(clippy::too_many_arguments)]
 fn line(d: &mut D, g: &Chart, q: &Group, (s, nth): (&Series, usize), v: &[Option<(f64, f64)>], c: Color, own: &impl Fn(usize) -> Color, at: &impl Fn(usize, f64) -> (f32, f32)) {
     let wide = d.stroke_of(s);
-    // A single point would not be seen.
-    let marks = q.markers || q.kind == Kind::Dispersion && !s.line && s.marker.is_none() || v.len() <= 1;
-    let lone = v.len() <= 1 && s.marker.is_none_or(|m| m.symbol == Symbol::None);
+    // A single point would not be seen, unless there was no line to see either.
+    let alone = v.len() <= 1 && (s.line || s.marker.is_none());
+    let marks = q.markers || q.kind == Kind::Dispersion && !s.line && s.marker.is_none() || alone;
+    let lone = alone && s.marker.is_none_or(|m| m.symbol == Symbol::None);
     let marked = marks || s.marker.is_some();
     let mut dots: Vec<(usize, (f32, f32))> = Vec::with_capacity(if marked { v.len() } else { 0 });
     let show = |i: usize, p: Option<(f64, f64)>| match p {

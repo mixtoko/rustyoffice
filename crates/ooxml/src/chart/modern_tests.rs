@@ -179,6 +179,35 @@ fn greedy_ones_have_limits() {
 }
 
 /// Any of them without a single series is drawn and written, if only as nothing.
+/// The ends of the whiskers are among the values, for whoever does not count the error bars.
+#[test]
+fn room_for_the_whiskers() {
+    let mut g = sample(nth(BOXES, 4));
+    g.groups[0].series = vec![Series { values: values(&[5., 6.5, 7., 3., 8., 9., 4.5, 6., 6.2, 7.7, 5.5, 2., 10., 6.8]), ..Default::default() }];
+    let lines = &g.plain().groups[1];
+    for end in [2., 10.] {
+        assert!(lines.series.iter().any(|s| s.hollow && !s.line && s.unlisted && s.values == [Some(end)]), "{end}");
+    }
+}
+/// What is not seen, and only holds the rest, does not take the first colour.
+#[test]
+fn the_first_one_has_the_first_colour() {
+    for k in 0..COUNT {
+        for two in [false, true] {
+            let mut g = sample(nth(k, 4));
+            if !two {
+                g.groups[0].series.truncate(1);
+            }
+            let p = g.plain();
+            let (i, s) = p.series().enumerate().find(|x| !x.1.hollow).unwrap();
+            assert_eq!(s.point_color(0).or(s.color).unwrap_or_else(|| p.palette(i)), g.palette(0), "{k} {two}");
+        }
+    }
+    // One that was chosen stays.
+    let mut g = sample(Modern::Funnel);
+    g.groups[0].series[0].color = Some(0x123456);
+    assert!(g.plain().series().any(|s| !s.hollow && s.color == Some(0x123456)));
+}
 #[test]
 fn without_series() {
     for k in 0..COUNT {

@@ -689,6 +689,21 @@ mod tests {
         draw_new(&g, 0., 0., 400., 300., f);
         assert!(t.elapsed().as_millis() < 1_500, "{:?}", t.elapsed());
     }
+    /// The ends of a box alone are lines, and there is nothing else on it.
+    #[test]
+    fn a_box_alone_has_no_dots() {
+        let of = |mean_line: bool, points: bool| {
+            let m = Modern::Boxes { inclusive: false, mean: false, mean_line, points, outliers: true };
+            let v = [5., 6.5, 7., 3., 8., 9., 4.5, 6., 6.2, 7.7, 5.5, 2., 10., 6.8];
+            let g = Chart { modern: Some(m), no_title: true, groups: vec![Group { series: vec![Series { values: v.map(Some).to_vec(), ..Default::default() }], ..Default::default() }], ..Default::default() };
+            draw_new(&g, 0., 0., 400., 300., &mut Fonts::default()).iter().filter(|c| matches!(c, Command::Polygon { .. })).count()
+        };
+        assert_eq!([of(false, false), of(true, false), of(false, true)], [0, 0, 14]);
+        // One point of a line is seen, if it does not say otherwise.
+        let g = |line: bool| Chart { groups: vec![Group { kind: Kind::Lines, series: vec![Series { line, values: vec![Some(3.)], marker: Some(Marker { symbol: Symbol::None, ..Default::default() }), ..Default::default() }], ..Default::default() }], ..Default::default() };
+        let marks = |g: &Chart| draw_new(g, 0., 0., 400., 300., &mut Fonts::default()).iter().filter(|c| matches!(c, Command::Polygon { .. })).count();
+        assert_eq!([marks(&g(true)), marks(&g(false))], [1, 0]);
+    }
     /// The texts of a chart, in the order they are written.
     fn said(g: &Chart) -> Vec<String> {
         draw_new(g, 0., 0., 500., 350., &mut Fonts::default()).iter().filter_map(|c| if let Command::Text { shape, .. } = c { Some(shape.text.to_string()) } else { None }).collect()
