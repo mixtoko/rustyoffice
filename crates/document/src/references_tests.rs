@@ -92,7 +92,7 @@ fn references_to_captions_notes_and_numbered_paragraphs() {
 fn table_of_contents_options() {
     let mut e = editor_with(&format!("{}{}{}{}", heading(0, "Uno"), heading(1, "Dos"), heading(2, "Tres"), p("Texto")));
     let q = nth(&e, 3);
-    let o = TocOptions { title: "Contenido".into(), levels: 2, leader: Some('-'), links: false, pages: true, styles: vec![] };
+    let o = TocOptions { title: "Contenido".into(), levels: 2, leader: Some('-'), links: false, pages: true, styles: vec![], marks: None };
     e.put_toc(at(q, 0), &o, &|_| Some(4)).unwrap();
     assert_eq!(texts(&e)[3..6], ["Contenido", "Uno\t4", "Dos\t4"]);
     assert_eq!(e.toc_options().unwrap(), o);
@@ -102,7 +102,7 @@ fn table_of_contents_options() {
     e.update_all(at(q, 0), &|_| Some(5)).unwrap();
     assert_eq!(texts(&e)[3..6], ["Contenido", "Uno\t5", "Dos\t5"]);
     assert_eq!(e.toc_options().unwrap(), o);
-    let o = TocOptions { title: String::new(), levels: 9, leader: None, links: true, pages: false, styles: vec![] };
+    let o = TocOptions { title: String::new(), levels: 9, leader: None, links: true, pages: false, styles: vec![], marks: None };
     e.put_toc(at(q, 0), &o, &|_| Some(5)).unwrap();
     assert_eq!(texts(&e), ["Uno", "Dos", "Tres", "Uno", "Dos", "Tres", "Texto"]);
     let back = e.toc_options().unwrap();
@@ -246,4 +246,29 @@ fn a_picture_stays_with_the_caption_below_it() {
     let b = nth(&e, 2);
     e.insert_caption(at(b, 0), "Figura", "Sin nada").unwrap();
     assert!(!e.paragraph(nth(&e, 2)).unwrap().prop.keep_next);
+}
+
+#[test]
+fn a_table_of_contents_lists_what_is_marked_for_it() {
+    let field = |i: &str, r: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {i} </w:instrText></w:r>{r}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    let old = "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>old</w:t></w:r>";
+    let heading = |t: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>{t}</w:t></w:r>{}</w:p>", field(&format!("TC \"in {t}\" \\l 2"), ""));
+    let cell = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>c</w:t></w:r>{}</w:p></w:tc></w:tr></w:tbl>", field("TC cell \\f c \\l 9", ""));
+    let other = format!("<w:p><w:r><w:t>x</w:t></w:r>{}</w:p>", field("TC \"of a\" \\f A", ""));
+    for (instr, expected) in [
+        ("TOC \\o \"1-3\"", vec!["One", "Two"]),
+        ("TOC \\o \"1-3\" \\f", vec!["One", "in One", "cell", "Two", "in Two"]),
+        ("TOC \\o \"1-3\" \\f C \\h", vec!["One", "in One", "cell", "Two", "in Two"]),
+        ("TOC \\f \\l \"1-3\" \\h", vec!["in One", "in Two"]),
+        ("TOC \\h \\f a", vec!["of a"]),
+        ("TOC \\h", vec!["One", "Two"]),
+    ] {
+        let mut e = editor_with(&format!("<w:p>{}</w:p>{}{cell}{other}{}<w:p/>", field(instr, old), heading("One"), heading("Two")));
+        for _ in 0..2 {
+            let s = (e.start(), e.start());
+            e.insert_toc(s, &|_| Some(7)).unwrap();
+            let v: Vec<String> = e.doc.sections[0].blocks.iter().filter_map(|b| if let crate::Block::Paragraph(p) = b { p.text().strip_suffix("\t7").map(String::from) } else { None }).collect();
+            assert_eq!(v, expected, "{instr}");
+        }
+    }
 }

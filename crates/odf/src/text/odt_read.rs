@@ -461,6 +461,7 @@ impl<'a> Reader<'a> {
             self.sections.pop();
         }
         self.doc.sections = std::mem::take(&mut self.sections);
+        super::index_source::unmarked(&mut self.doc.sections);
         super::typography::settle_hyphenation(&mut self.doc);
         if !super::named_sections::any_visible(self.doc.sections.iter().flat_map(|s| &s.blocks)) {
             self.doc.sections.last_mut().unwrap().blocks.push(Block::P(Paragraph::default()));
@@ -1216,8 +1217,22 @@ impl<'a> Reader<'a> {
                 if let Some(p) = first.and_then(|x| if x.is("text:index-title") { x.elems().next() } else { Some(x) }) {
                     self.new_page(p);
                 }
-                let b = self.block(c);
+                let (props, cols) = self.section_columns(c);
+                let outside = self.columns;
+                self.columns = cols.or(outside);
+                let mut b = self.block(c);
+                if cols.is_some() {
+                    if let [Block::Index(x)] = &mut b[..] {
+                        self.set(super::index_source::take_title(x));
+                    }
+                    self.cut_columns();
+                }
                 self.set(b);
+                if cols.is_some() {
+                    self.one_by_one = props.is_some_and(|p| p.attr("text:dont-balance-text-columns") == Some("true"));
+                    self.columns = outside;
+                    self.cut_columns();
+                }
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
                 self.doc.warn("Los índices se ven como texto: no se actualizan.");

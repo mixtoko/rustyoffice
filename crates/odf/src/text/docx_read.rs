@@ -186,6 +186,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         l.doc.sections.push(s);
     }
     let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
+    super::index_source::titles_back(&mut l.doc.sections);
     super::references::warn_uncited(&mut l.doc);
     for s in &mut l.doc.sections {
         let own = s.page.background.take();
@@ -784,6 +785,8 @@ impl L<'_, '_> {
                     // One with text around it hangs from the next paragraph.
                     Some(Block::T(t)) => t.float.is_none(),
                     Some(Block::Close(_)) => super::named_sections::any_visible(&*blocks),
+                    // Word leaves an empty line after an index: only that written here is not one.
+                    Some(Block::Index(_)) => c.attr("ro:end").is_some(),
                     _ => false,
                 };
                 if !only_closer {
@@ -834,7 +837,8 @@ impl L<'_, '_> {
                     // LibreOffice puts several of them in the same control.
                     let mut from = blocks.len();
                     let mut sections = self.doc.sections.len();
-                    let mut source = c.child("w:sdtPr").and_then(|p| p.child("w:docPartObj")).and_then(super::index_source::Source::from_word);
+                    let part = c.child("w:sdtPr").and_then(|p| p.child("w:docPartObj"));
+                    let mut source = part.and_then(super::index_source::Source::from_word);
                     for y in x.elems() {
                         self.in_body(y, blocks, headers);
                         if self.doc.sections.len() != sections {
@@ -844,7 +848,10 @@ impl L<'_, '_> {
                             let title: Vec<Block> = blocks.drain(from..blocks.len() - 1).collect();
                             if let Some(Block::Index(i)) = blocks.last_mut() {
                                 i.title = title;
-                                i.source = source.take();
+                                if let Some(s) = source.take() {
+                                    i.source = Some(s);
+                                    i.before = part.and_then(super::index_source::before);
+                                }
                             }
                             from = blocks.len();
                         }

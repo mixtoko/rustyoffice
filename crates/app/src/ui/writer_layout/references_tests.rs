@@ -79,6 +79,26 @@ fn another_kind_changes_the_list() {
     accept(&mut b);
     assert!(texts(&mut b).iter().any(|t| t.contains("Figura 1")));
 }
+/// One that lists what is marked in the text and no heading has none either after its dialog.
+#[test]
+fn contents_without_headings_go_on_without_them() {
+    for (styles, marks) in [(vec![], Some(ooxml::word_fields::TocMarks { name: None, levels: [1, 9] })), (vec![("Nadie".to_string(), 1)], None)] {
+        let mut b = headings();
+        let o = document::edit::TocOptions { levels: 0, styles, marks, ..Default::default() };
+        b.app.edit_with_pages(|e, s, page| Ok((e.put_toc(s, &o, page)?, ())));
+        for levels in [0, 1] {
+            b.app.writer_layout_cmd(Am::Contents);
+            b.paint();
+            assert_eq!(b.app.writer_layout.dialog.as_ref().unwrap().selected(1), 0);
+            for _ in 0..levels {
+                b.app.writer_layout_cmd(Am::Change(1, 1));
+            }
+            accept(&mut b);
+            assert_eq!(vw(&mut b).editor().unwrap().toc_options().unwrap().levels, levels);
+            assert_eq!(texts(&mut b).iter().any(|t| t == "Dos\t1"), levels > 0);
+        }
+    }
+}
 #[test]
 fn contents_with_options_and_f9() {
     let mut b = headings();

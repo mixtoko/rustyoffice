@@ -164,6 +164,8 @@ struct OdtWriter<'a> {
     next_table: u32,
     next_section: u32,
     section_names: HashSet<String>,
+    /// Something is marked for the table of contents.
+    marked: bool,
     section_counts: HashMap<String, u32>,
     /// Whether each of the sections open is hidden, and the page that waits for what can be seen.
     hidden: Vec<bool>,
@@ -269,6 +271,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_table: 1,
         next_section: 1,
         section_names: HashSet::new(),
+        marked: super::index_source::marked(&d.sections),
         section_counts: HashMap::new(),
         hidden: vec![],
         page_after: None,
@@ -344,6 +347,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             after.iter().for_each(|_| e.close_section(&mut b));
         }
         open = after;
+        // The title of an index was all that there was in it: the page is of what goes on.
+        if s.blocks.is_empty() && d.sections.get(i + 1).is_some_and(|n| n.continuous) {
+            body.push_str(&b);
+            continue;
+        }
         if e.master_page.is_some() {
             // Empty section: a paragraph to carry the page.
             let mut p = String::new();
@@ -353,7 +361,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         if columns {
             // As in Word: only when something goes on below, on the same page.
             let balanced = d.sections.get(i + 1).is_some_and(|n| n.continuous);
+            // An index has columns of its own.
+            let index = matches!(s.blocks[..], [Block::Index(_)]) && b.starts_with("<text:") && !b.starts_with("<text:p ");
             let mut name = match whole {
+                _ if index => String::new(),
                 Some((s, _)) => super::named_sections::odt_attributes(s, &mut e.section_names, &mut e.section_counts),
                 None => {
                     let n = e.next_section;
@@ -366,7 +377,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
                 let _ = write!(look, " {}=\"{}\"", super::named_sections::UNBALANCED, !balanced);
             }
             let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties{look}><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns>{inside}</style:section-properties>", s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
-            let _ = write!(body, "<text:section text:style-name=\"{st}\"{name}>{b}</text:section>");
+            if index {
+                body.push_str(&b.replacen(" text:name=", &format!(" text:style-name=\"{st}\" text:name="), 1));
+            } else {
+                let _ = write!(body, "<text:section text:style-name=\"{st}\"{name}>{b}</text:section>");
+            }
             if crossed {
                 open.iter().for_each(|s| e.open_section(s, &mut body));
             }
@@ -1794,7 +1809,7 @@ impl OdtWriter<'_> {
         }
         let renamed = |n: &str, letters: bool| self.named_now(n, if letters { StyleKind::Character } else { StyleKind::Paragraph }).cloned();
         let style = |name: &str| self.d.styles.iter().find(|s| s.name.eq_ignore_ascii_case(name)).and_then(|s| self.names.get(&s.id)).cloned();
-        let (before, after) = super::references::odf_index_around(x, &name, &style, &renamed);
+        let (before, after) = super::references::odf_index_around(x, &name, self.marked, &style, &renamed);
         o.push_str(&before);
         let mut t = String::new();
         self.blocks(&x.title, &mut t);

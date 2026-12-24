@@ -89,6 +89,10 @@ pub fn index_lines(entries: &[(String, String, Option<usize>)], letters: bool) -
 
 /// The `XE` entries of a paragraph, in order.
 fn entries_of(x: &Elem) -> Vec<(String, String)> {
+    fields_of(x, &parse_xe)
+}
+/// What is read of the instructions of its fields, in order.
+pub(super) fn fields_of<T>(x: &Elem, read: &dyn Fn(&str) -> Option<T>) -> Vec<T> {
     let mut open: Vec<String> = vec![];
     let mut found = vec![];
     x.walk(&mut |y| match y.local() {
@@ -96,7 +100,7 @@ fn entries_of(x: &Elem) -> Vec<(String, String)> {
             Some("begin") => open.push(String::new()),
             Some("end") => {
                 if let Some(i) = open.pop() {
-                    found.extend(parse_xe(&i));
+                    found.extend(read(&i));
                 }
             }
             _ => {}
@@ -106,7 +110,7 @@ fn entries_of(x: &Elem) -> Vec<(String, String)> {
                 i.push_str(&y.text());
             }
         }
-        "fldSimple" => found.extend(y.attr("instr").and_then(|i| parse_xe(&i))),
+        "fldSimple" => found.extend(y.attr("instr").and_then(|i| read(&i))),
         _ => {}
     });
     found

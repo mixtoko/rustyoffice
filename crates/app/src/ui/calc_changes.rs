@@ -591,7 +591,7 @@ impl App {
             self.button(o, &no, x + w + 4., y, 26., order(Op::Decide(false)), t);
             y += 28.;
             self.change_box(o, [x, y, 24., 20.], marked == p.shown.len(), order(Op::MarkAll), t);
-            let s = if p.shown.len() == p.pending { trf!("{} cambios", p.pending) } else { trf!("{} de {} cambios", p.shown.len(), p.pending) };
+            let s = if p.shown.len() == p.pending { if p.pending == 1 { crate::lang::tr("1 cambio").into() } else { trf!("{} cambios", p.pending) } } else { trf!("{} de {} cambios", p.shown.len(), p.pending) };
             self.raw_label(o, &s, x + 26., y + 10., 12., t.muted, false);
             y += 24.;
         } else {

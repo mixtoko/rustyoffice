@@ -72,13 +72,13 @@ pub fn word_index(instr: &str) -> Option<Index> {
         x.kind = IndexKind::Figures(n);
         return Some(x);
     }
-    let levels = after("\\o").and_then(|r| r.rsplit('-').next()?.trim().parse::<u8>().ok());
     let list: Vec<&str> = after("\\t").map(|s| s.split([',', ';']).map(str::trim).collect()).unwrap_or_default();
     x.kind = IndexKind::Contents {
-        levels: levels.unwrap_or(if pos("\\o").is_some() || pos("\\u").is_some() { 9 } else { 3 }).clamp(1, 9),
+        levels: ooxml::word_fields::toc_levels(instr),
         links: pos("\\h").is_some(),
         pages: pos("\\n").is_none() || after("\\n").is_some(),
         styles: list.chunks(2).filter_map(|c| Some((c.first()?.to_string(), c.get(1)?.parse::<u8>().ok()?.clamp(1, 9)))).take(50).collect(),
+        marks: ooxml::word_fields::TocMarks::read(instr),
     };
     Some(x)
 }
@@ -92,18 +92,21 @@ pub fn index_instruction(x: &Index) -> (String, Option<&'static str>) {
         IndexKind::Bibliography => (" BIBLIOGRAPHY ".into(), Some("Bibliographies")),
         IndexKind::Other(_) => (String::new(), None),
         IndexKind::Figures(n) => (format!(" TOC \\h \\z \\c \"{n}\" "), Some("Table of Figures")),
-        IndexKind::Contents { levels, links, pages, styles } => {
-            let mut s = format!(" TOC \\o \"1-{levels}\"");
+        IndexKind::Contents { levels, links, pages, styles, marks } => {
+            let mut s = if *levels == 0 { " TOC".to_string() } else { format!(" TOC \\o \"1-{levels}\"") };
             if !pages {
                 s += " \\n";
             }
             if *links {
                 s += " \\h";
             }
-            s += " \\z \\u ";
+            s += if *levels == 0 { " \\z " } else { " \\z \\u " };
             if !styles.is_empty() {
                 let v: Vec<String> = styles.iter().map(|(n, l)| format!("{},{l}", n.replace(['"', ','], ""))).collect();
                 let _ = write!(s, "\\t \"{}\" ", v.join(","));
+            }
+            if let Some(m) = marks {
+                let _ = write!(s, "{} ", m.switches().trim_start());
             }
             (s, Some("Table of Contents"))
         }
@@ -350,7 +353,11 @@ pub fn odf_index(c: &E) -> Option<Index> {
                     styles.extend(l.children("text:index-source-style").filter_map(|y| y.attr("text:style-name")).take(50).map(|y| (super::odt_read::decode(y), n)));
                 }
             }
-            IndexKind::Contents { levels: s.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(9).clamp(1, 9), links: any("text:index-entry-link-start"), pages: any("text:index-entry-page-number"), styles }
+            let deep = s.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(9).clamp(1, 9);
+            let levels = if s.attr("text:use-outline-level") == Some("false") { 0 } else { deep };
+            // While there is something marked (`index_source::unmarked`).
+            let marks = (s.attr("text:use-index-marks") != Some("false")).then_some(ooxml::word_fields::TocMarks { name: None, levels: [1, deep] });
+            IndexKind::Contents { levels, marks, links: any("text:index-entry-link-start"), pages: any("text:index-entry-page-number"), styles }
         }
         _ => return None,
     };
@@ -478,7 +485,7 @@ pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>, ar
 }
 /// What goes before and after the paragraphs of an index. `n` tells it from the others;
 /// `style` gives the ODF name of a paragraph style of the document.
-pub fn odf_index_around(x: &Index, name: &str, style: &dyn Fn(&str) -> Option<String>, renamed: &dyn Fn(&str, bool) -> Option<String>) -> (String, String) {
+pub fn odf_index_around(x: &Index, name: &str, marked: bool, style: &dyn Fn(&str) -> Option<String>, renamed: &dyn Fn(&str, bool) -> Option<String>) -> (String, String) {
     let protected = x.source.as_ref().map_or("", |s| s.protected());
     let title: String = x.title.iter().filter_map(|b| if let Block::P(p) = b { Some(p.text()) } else { None }).collect::<Vec<_>>().join(" ");
     if let Some((tag, source)) = x.source.as_ref().and_then(|s| s.written(x, &xml_escape(&title), renamed)) {
@@ -510,16 +517,20 @@ pub fn odf_index_around(x: &Index, name: &str, style: &dyn Fn(&str) -> Option<St
             }
             ("alphabetical-index", format!(" text:alphabetical-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"", x.letters), o)
         }
-        IndexKind::Contents { levels, links, pages, styles } => {
+        IndexKind::Contents { levels, links, pages, styles, marks } => {
             let mut o = title("Contents_20_Heading");
-            for l in 1..=*levels {
+            // With no headings, down to what is marked.
+            let deep = if *levels > 0 { *levels } else { marks.as_ref().map_or(9, |m| m.levels[1]) };
+            for l in 1..=deep {
                 let s = style(&format!("toc {l}")).unwrap_or_else(|| format!("Contents_20_{l}"));
                 let _ = write!(o, "<text:table-of-content-entry-template text:outline-level=\"{l}\" text:style-name=\"{}\">{}</text:table-of-content-entry-template>", xml_escape(&s), entry(*links, *pages));
             }
             for (s, l) in styles {
                 let _ = write!(o, "<text:index-source-styles text:outline-level=\"{l}\"><text:index-source-style text:style-name=\"{}\"/></text:index-source-styles>", xml_escape(&style(s).unwrap_or_else(|| s.clone())));
             }
-            ("table-of-content", format!(" text:outline-level=\"{levels}\"{}", if styles.is_empty() { "" } else { " text:use-index-source-styles=\"true\"" }), o)
+            let headings = if *levels == 0 { " text:use-outline-level=\"false\"" } else { "" };
+            let marked = if marked && marks.as_ref().is_none_or(|m| m.name.is_some()) { " text:use-index-marks=\"false\"" } else { "" };
+            ("table-of-content", format!(" text:outline-level=\"{deep}\"{headings}{marked}{}", if styles.is_empty() { "" } else { " text:use-index-source-styles=\"true\"" }), o)
         }
         IndexKind::Figures(s) => {
             let o = format!("{}<text:illustration-index-entry-template text:style-name=\"Figure_20_Index_20_1\">{}</text:illustration-index-entry-template>", title("Figure_20_Index_20_Heading"), entry(true, true).replace("<text:index-entry-chapter/>", ""));

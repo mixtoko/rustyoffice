@@ -8,6 +8,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyWriter: an index in columns made with LibreOffice is seen in them.
+- RustyWriter: a table of contents lists the `TC` entries it asks for, and only the headings it asks for.
+- **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its box may get. While the text and the shape are as they were, it is saved as it came.
 - **RustyCalc: `OFFSET`, `INDIRECT` and names made with them read a circular cell without a result as a text with its formula.** They have no
   result either, as with any other reference; and, after renaming a sheet, such a workbook could not be saved.
 - **RustyCalc: the errors of newer versions of Excel (`#PYTHON!`, `#BUSY!`, `#CONNECT!`...) keep their name** when they are typed over, saved
@@ -26,7 +29,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   that go to a DOCX as `TC` fields.
 - **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow letters are drawn hollow, in PPTX too.
 - **ODG and ODP: what is typed in LibreOffice in a shape saved here without text goes in its middle**, and not in a corner.
-- **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its box may get. While the text and the shape are as they were, it is saved as it came.
 - **ODP: polygons, polylines and curves stay as such**, so LibreOffice still lets their points be moved. They became custom shapes.
 - **PDF without what is redacted: the lines under, over and through a word that goes, and its highlight, go with it.** With a tall font, a long word or raised letters, a piece of them could be left out of the mark, and say how wide the word was.
 - RustyWriter: an ODT whose first page is of a style that leads to another keeps both when saving, each with its margins.

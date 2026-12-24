@@ -38,7 +38,67 @@ pub fn other(sdt: &E) -> Option<(Index, usize)> {
     let titles = c.attr("ro:titles")?.parse().ok()?;
     let source = Source::from_word(c)?;
     let kind = IndexKind::Other(OTHERS.iter().find(|t| **t == source.tag && !source.xml.is_empty())?);
-    Some((Index { kind, source: Some(source), ..Default::default() }, titles))
+    Some((Index { kind, before: before(c), source: Some(source), ..Default::default() }, titles))
+}
+/// The instruction of an index, without what is marked for it, which depends on the document.
+fn made(x: &Index) -> String {
+    match &x.kind {
+        IndexKind::Contents { levels, links, pages, styles, .. } => index_instruction(&Index { kind: IndexKind::Contents { levels: *levels, links: *links, pages: *pages, styles: styles.clone(), marks: None }, ..Default::default() }).0,
+        _ => index_instruction(x).0,
+    }
+}
+/// Whether there is something marked for the table of contents.
+pub fn marked(sections: &[Section]) -> bool {
+    let mut on = false;
+    for s in sections {
+        super::references::each_paragraph(&s.blocks, &mut |p| on |= p.ins.iter().any(|i| matches!(i, Ins::Field { field: Field::TocEntry { index: None, .. }, .. })));
+    }
+    on
+}
+/// The tables of contents of an ODT list what is marked, but in Word that is only said if there is something.
+pub fn unmarked(sections: &mut [Section]) {
+    fn each(b: &mut [Block]) {
+        for b in b {
+            match b {
+                Block::Index(Index { kind: IndexKind::Contents { marks, .. }, .. }) => *marks = None,
+                Block::T(t) => t.rows.iter_mut().flat_map(|r| &mut r.cells).for_each(|c| each(&mut c.blocks)),
+                _ => {}
+            }
+        }
+    }
+    if !marked(sections) {
+        sections.iter_mut().for_each(|s| each(&mut s.blocks));
+    }
+}
+/// Its title goes before its section, if it is only of paragraphs.
+pub fn take_title(x: &mut Index) -> Vec<Block> {
+    if x.source.is_none() || x.title.is_empty() || !x.title.iter().all(|b| matches!(b, Block::P(_))) {
+        return vec![];
+    }
+    x.before = Some((x.title.len(), sum(&x.title)));
+    std::mem::take(&mut x.title)
+}
+/// The titles that are before the section of their index, still as they were, are its own.
+pub fn titles_back(sections: &mut [Section]) {
+    for i in 1..sections.len() {
+        let (past, now) = sections.split_at_mut(i);
+        let (Some(past), Some(Section { continuous: true, blocks, .. })) = (past.last_mut(), now.first_mut()) else { continue };
+        let [Block::Index(x)] = &mut blocks[..] else { continue };
+        let Some((n, sum_of)) = x.before.take() else { continue };
+        let Some(k) = past.blocks.len().checked_sub(n) else { continue };
+        if x.title.is_empty() && past.blocks[k..].iter().all(|b| matches!(b, Block::P(_))) && sum(&past.blocks[k..]) == sum_of {
+            x.title = past.blocks.split_off(k);
+        }
+    }
+}
+/// A number for the text of some paragraphs.
+fn sum(b: &[Block]) -> u64 {
+    let texts = b.iter().filter_map(|b| if let Block::P(p) = b { Some(p.text() + "\n") } else { None });
+    texts.flat_map(String::into_bytes).fold(0xcbf2_9ce4_8422_2325, |h, c| (h ^ u64::from(c)).wrapping_mul(0x100_0000_01b3))
+}
+pub fn before(c: &E) -> Option<(usize, u64)> {
+    let (n, sum) = c.attr("ro:before")?.split_once(' ')?;
+    Some((n.parse().ok()?, u64::from_str_radix(sum, 16).ok()?))
 }
 /// What fills the space before the page numbers, if the entries have one.
 pub fn fill(x: &Index) -> Option<Option<char>> {
@@ -86,14 +146,15 @@ impl Source {
         let source = c.child(&format!("text:{tag}-source"))?;
         copy(source, 0, &mut xml)?;
         let name = c.attr("text:name").unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect();
-        Some(Source { tag, name, protected: c.attr("text:protected") == Some("true"), xml, made: index_instruction(&odf_index(c)?).0, fill: fill.or(leader(source)) })
+        Some(Source { tag, name, protected: c.attr("text:protected") == Some("true"), xml, made: made(&odf_index(c)?), fill: fill.or(leader(source)) })
     }
     /// The attributes of its `w:docPartObj`.
     pub fn word(&self, x: &Index) -> String {
         let fill = fill(x).map_or(String::new(), |c| format!(" ro:fill=\"{}\"", xml_escape(&c.unwrap_or(' ').to_string())));
         // One that is another by now only has its name.
         let xml = if self.holds(x) { format!(" ro:source=\"{}\"", xml_escape(&self.xml)) } else { String::new() };
-        format!(" ro:index=\"{} {} {}\"{fill}{xml}", self.tag, if self.protected { "protected" } else { "free" }, xml_escape(&self.name))
+        let before = x.before.map_or(String::new(), |(n, sum)| format!(" ro:before=\"{n} {sum:x}\""));
+        format!(" ro:index=\"{} {} {}\"{fill}{before}{xml}", self.tag, if self.protected { "protected" } else { "free" }, xml_escape(&self.name))
     }
     pub fn from_word(c: &E) -> Option<Arc<Source>> {
         let mut w = c.attr("ro:index")?.splitn(3, ' ');
@@ -110,7 +171,7 @@ impl Source {
         Some(Arc::new(Source { name, protected, ..s.unwrap_or_else(none) }))
     }
     fn holds(&self, x: &Index) -> bool {
-        !self.xml.is_empty() && self.made == index_instruction(x).0 && (matches!(x.kind, IndexKind::Other(_)) || fill(x).is_none_or(|f| self.fill.is_none_or(|g| f == g)))
+        !self.xml.is_empty() && self.made == made(x) && (matches!(x.kind, IndexKind::Other(_)) || fill(x).is_none_or(|f| self.fill.is_none_or(|g| f == g)))
     }
     pub fn name(&self) -> &str {
         &self.name
