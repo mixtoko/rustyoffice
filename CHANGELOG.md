@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
+- RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
+- ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.
 - **RustyImpress: the charts of Office 2016 in a slide can be selected**, moved and deleted. They were seen and could not be reached.
 - **ODT and ODP: the charts of Office 2016 are kept when a DOCX or a PPTX is saved as OpenDocument**, and so are surface charts in the three kinds of file. The
   charts of those kinds that LibreOffice saves are read as such.
@@ -233,6 +236,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 - Pasting something made with hundreds of elements one inside another no longer leaves a presentation that cannot be saved: it is refused, and said.
 ### Added
+- **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
 - **RustyWriter and RustyImpress: the charts of Office 2016 (waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst) are made and
   changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.
 - **Surface charts are drawn, made and changed**, in the three programs: as a sheet seen from the side, only its lines, or as a map seen from above, with the

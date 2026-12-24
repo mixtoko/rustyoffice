@@ -115,6 +115,15 @@ impl SheetView {
         let [Item::Object(k)] = self.picks()[..] else { return None };
         Some((k, self.workbook.sheets.get(self.idx)?.objects.get(k)?.content.turn()?))
     }
+    /// Several that can be turned all together.
+    pub fn turnable_together(&self) -> Option<Vec<usize>> {
+        let (v, h) = (self.picks(), self.workbook.sheets.get(self.idx)?);
+        let v: Vec<usize> = v.iter().map(|i| i.object()).collect::<Option<_>>()?;
+        (v.len() > 1 && v.iter().all(|k| h.objects.get(*k).is_some_and(|o| o.content.turns_with_others()))).then_some(v)
+    }
+    fn turns(&self) -> bool {
+        self.turnable().is_some() || self.turnable_together().is_some()
+    }
     /// The angle that leaves the handle that turns towards a point: whole degrees, or every 15.
     pub fn angle_to(&self, x: f32, y: f32, coarse: bool) -> Option<f32> {
         let b = self.picked.frames.iter().find(|f| inside(f.1, x, y)).or(self.picked.frames.first())?.0;
@@ -128,7 +137,7 @@ impl SheetView {
         }
         let near = HANDLE_SIZE / 2. + 2.;
         let turn = self.lean();
-        if self.turnable().is_some() {
+        if self.turns() {
             let far = |b: &Rect| (turning(*b, turn).0 - x).hypot(turning(*b, turn).1 - y);
             if self.picked.frames.iter().any(|f| inside(f.1, x, y) && far(&f.0) <= near + 1.) {
                 return Some(TURNS);
@@ -276,7 +285,7 @@ impl SheetView {
             o.push(Command::Rect { x: x - 1., y: y - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
             o.push(Command::Rect { x, y, w: HANDLE_SIZE, h: HANDLE_SIZE, color: t.accent });
         }
-        if self.turnable().is_some() {
+        if self.turns() {
             let (x, y) = turning(b, turn);
             let edge = turned((b[0] + b[2] / 2., b[1]), (b[0] + b[2] / 2., b[1] + b[3] / 2.), turn);
             o.push(Command::Line { x0: edge.0, y0: edge.1, x1: x, y1: y, thickness: 1., color: t.accent, dash: render::Dash::Solid });

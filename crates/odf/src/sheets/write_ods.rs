@@ -2675,7 +2675,7 @@ impl Xlsx {
             };
             let mut own = None;
             let several = if let Some(g) = a.child("grpSp") {
-                Some(ooxml::smartart::members(g))
+                Some(ooxml::smartart::members(g, (w as f32, h as f32), true))
             } else if let Some(r) = a.child("graphicFrame").and_then(|g| g.find("relIds")) {
                 let Some((v, part)) = ooxml::smartart::shapes(r, &mut self.diagrams, q, &rels, (w as f32, h as f32)) else {
                     self.warning("Algún diagrama SmartArt no se pudo guardar.");
@@ -3141,15 +3141,18 @@ fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f
 }
 /// The box, in points, that a shape or a picture keeps from before turning it.
 fn own_box(a: &Node) -> Option<[f64; 4]> {
-    let f = a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?.child("spPr")?.child("xfrm")?;
+    let f = frame_in(a)?;
     let v = |e: &Node, k: &str| e.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.) / 12700.;
     let (off, ext) = f.child("off").zip(f.child("ext"))?;
     Some([v(off, "x"), v(off, "y"), v(ext, "cx"), v(ext, "cy")])
 }
-/// How much a shape or a picture of a drawing is turned, in degrees, if it is.
+/// The box of its own that has what there is in an anchor.
+fn frame_in(a: &Node) -> Option<&Node> {
+    a.child("grpSp").and_then(|g| g.child("grpSpPr")).or_else(|| a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?.child("spPr"))?.child("xfrm")
+}
+/// How much a shape, a picture or a group of a drawing is turned, in degrees, if it is.
 fn turn_of(a: &Node) -> Option<f64> {
-    let x = a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?;
-    Some(x.child("spPr")?.child("xfrm")?.num::<f64>("rot")? / 60_000.).filter(|r| r.is_finite() && *r != 0.)
+    Some(frame_in(a)?.num::<f64>("rot")? / 60_000.).filter(|r| r.is_finite() && *r != 0.)
 }
 /// Rows with a height of their own, to know where what floats falls.
 struct RowHeights {

@@ -151,9 +151,17 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
         // One without text is as tall as its end says. What its letters do not say would come from here.
         let empty = !para.children.iter().any(|r| r.child("t").is_some());
         let end = para.child("endParaRPr").or(first).filter(|_| empty).map_or(String::new(), |f| format!("<style:text-properties{}/>", shape_letters::letters(Some(f), usual, major, theme)));
+        // What is written after its last letters is as its end says. ODF has no place for it.
+        let after = para.child("endParaRPr").filter(|_| !empty).map(|f| shape_letters::letters(Some(f), usual, major, theme));
+        let after = after.filter(|a| para.children.iter().rfind(|r| r.child("t").is_some()).is_none_or(|r| *a != shape_letters::letters(r.child("rPr"), usual, major, theme)));
+        let after = after.map_or(String::new(), |a| {
+            n += 1;
+            let _ = write!(styles, "<style:style style:name=\"sh{id}p{n}\" style:family=\"text\"><style:text-properties{a}/></style:style>");
+            format!(" ro:end=\"sh{id}p{n}\"")
+        });
         n += 1;
         let _ = write!(styles, "<style:style style:name=\"sh{id}p{n}\" style:family=\"paragraph\"><style:paragraph-properties{look}/>{end}</style:style>");
-        let _ = write!(text, "<text:p text:style-name=\"sh{id}p{n}\">");
+        let _ = write!(text, "<text:p text:style-name=\"sh{id}p{n}\"{after}>");
         for r in para.children.iter().take(2000) {
             let t = r.child("t").map(|t| &t.text);
             if t.is_none() && !r.is("br") {
@@ -400,6 +408,8 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         // How tall one without text is.
         if !some && !ps.is_empty() {
             let _ = write!(body, "{}</a:endParaRPr>", look("endParaRPr", None));
+        } else if let Some(end) = p.attr("ro:end") {
+            let _ = write!(body, "{}</a:endParaRPr>", look("endParaRPr", Some(end)));
         }
         body += "</a:p>";
     }

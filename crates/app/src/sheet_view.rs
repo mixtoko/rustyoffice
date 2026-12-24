@@ -1371,7 +1371,7 @@ impl SheetView {
                 }
             }
             Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
-            Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
+            Content::Group(v) => v.placed(b).for_each(|(b, c)| self.object(i, &c, b, z, f, o)),
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, &crate::lang::message(n)),
         }
@@ -1778,6 +1778,17 @@ fn text_lines(o: &mut Vec<Command>, f: &spreadsheet::styles::Font, t: &Run, ends
     }
 }
 
+/// Where what an object shows begins and ends across and down, as it is turned.
+fn seen_ends(o: &spreadsheet::Object, h: &Sheet, wider: f64) -> ((f64, f64), (f64, f64)) {
+    let ((a, b), (c, d)) = (ends(o.anchor, h, false, wider), ends(o.anchor, h, true, 1.));
+    let turn = f64::from(o.content.turn().unwrap_or(0.));
+    if turn == 0. {
+        return ((a, b), (c, d));
+    }
+    let (sin, cos) = turn.to_radians().sin_cos();
+    let (w, t) = ((b - a) * cos.abs() + (d - c) * sin.abs(), (b - a) * sin.abs() + (d - c) * cos.abs());
+    (((a + b - w) / 2., (a + b + w) / 2.), ((c + d - t) / 2., (c + d + t) / 2.))
+}
 /// The box around one that is turned about its centre.
 fn around_turned([x, y, w, h]: Rect, degrees: f32) -> Rect {
     if degrees == 0. {

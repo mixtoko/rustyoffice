@@ -200,11 +200,13 @@ impl App {
         let keep = !still && if corner { self.keeps(keep) } else { keep };
         if let Some(View::Sheet(v)) = self.view() { v.drag_from(grip, d, keep, self.mods.alt) } else { vec![] }
     }
-    /// How much what is chosen is turned with the mouse there.
-    fn turned_to(&self, x: f32, y: f32) -> Option<(usize, f32)> {
+    /// How much what is chosen is turned with the mouse there: one is left at that angle, and several
+    /// are turned that much.
+    fn turned_to(&self, x: f32, y: f32) -> Option<(Vec<usize>, f32)> {
         let Some(View::Sheet(v)) = self.view() else { return None };
         let moved = (x - self.pressed.0).abs().max((y - self.pressed.1).abs()) >= 4.;
-        Some((v.turnable()?.0, v.angle_to(x, y, self.mods.shift)?)).filter(|_| moved)
+        let which = v.turnable().map(|t| vec![t.0]).or_else(|| v.turnable_together())?;
+        Some((which, v.angle_to(x, y, self.mods.shift)?)).filter(|_| moved)
     }
     /// Esc with the mouse still down: everything stays where it was, and chosen.
     fn drop_drag(&mut self) -> bool {
@@ -222,7 +224,10 @@ impl App {
             let to = self.turned_to(x, y);
             if let Some(v) = self.sheet_view() {
                 let side = if v.rtl() { -1. } else { 1. };
-                v.picked.ghosts = to.and_then(|t| Some((v.box_of(&v.picks())?, t.1 * side))).into_iter().collect();
+                v.picked.ghosts = match to {
+                    Some((k, turn)) if k.len() > 1 => v.sheet().and_then(|h| h.turned_together(&k, turn)).unwrap_or_default().iter().map(|s| (s.to, s.turn * side)).collect(),
+                    to => to.and_then(|t| Some((v.box_of(&v.picks())?, t.1 * side))).into_iter().collect(),
+                };
             }
             return (true, Cursor::Hand);
         }
@@ -241,7 +246,10 @@ impl App {
                 v.picked.ghosts.clear();
             }
             if let Some((k, turn)) = to {
-                self.edit(|e, v| e.turn_shape(&mut v.workbook, v.idx, k, turn));
+                self.edit(|e, v| match k[..] {
+                    [k] => e.turn_shape(&mut v.workbook, v.idx, k, turn),
+                    _ => e.turn_together(&mut v.workbook, v.idx, &k, turn),
+                });
                 self.choose_items(picks);
             }
             return;
@@ -480,11 +488,14 @@ impl App {
             items.push(Field::Choice(6, "Al cambiar las celdas", names, was.unwrap_or(3)));
         }
         let mut texts: Vec<(u8, String)> = (1..).zip(shown.clone()).collect();
-        let turn = self.sheet_view().and_then(|v| v.turnable());
+        // Of several, the one that they share; a number is for each one of them, as in Excel.
+        let turns: Option<Vec<f32>> = picks.iter().map(|i| h.objects.get(i.object()?)?.content.turn()).collect();
+        let turn = turns.filter(|v| !v.is_empty()).map(|v| v.iter().all(|t| *t == v[0]).then_some(v[0]));
         let angle = |v: f32| crate::regional::decimal(((v * 10.).round() / 10.).to_string());
-        if let Some((_, t)) = turn {
+        let said = turn.map(|t| t.map_or(String::new(), angle));
+        if let Some(t) = &said {
             items.insert(5, Field::Text(7, "Giro (°)", 90., ""));
-            texts.push((7, angle(t)));
+            texts.push((7, t.clone()));
         }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut to = b;
@@ -504,8 +515,8 @@ impl App {
             }
             let hold = HOLDS.get(v.choice(6)).map(|x| x.1).filter(|_| !k.is_empty() && was != Some(v.choice(6)));
             let place = if to == b { vec![] } else { app.sheet_view().map(|s| s.fit_items(&picks, to)).unwrap_or_default() };
-            let turn = match turn.filter(|t| v.text(7) != angle(t.1)) {
-                Some((k, _)) => Some((k, v.number(7)? as f32)),
+            let turn = match said.as_ref().filter(|t| v.text(7) != t.as_str()) {
+                Some(_) => Some((&k[..], v.number(7)? as f32)),
                 None => None,
             };
             if place.is_empty() && hold.is_none() && turn.is_none() {

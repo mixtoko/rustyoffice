@@ -399,3 +399,101 @@ fn turned_afterwards() {
     e.insert_shape(&mut l, 0, [200., 100., 160., 0.], &Shape::new("line")).unwrap();
     assert!(e.turn_shape(&mut l, 0, 0, 30.).is_err());
 }
+/// What is seen of each shape: its text, the centre of its box, its size, its turn and its sides.
+fn seen(l: &Workbook) -> Vec<(String, [i64; 4], i64, (bool, bool))> {
+    let h = &l.sheets[0];
+    let one = |c: &Content, b: [f32; 4]| if let Content::Shape(s) = c { Some((s.text.clone(), b.map(|v| v.round() as i64), s.rotation.round() as i64, s.flip)) } else { None };
+    let mut v = vec![];
+    for o in &h.objects {
+        let b = bbox(h, &o.anchor).map(|v| v as f32);
+        match &o.content {
+            Content::Group(g) => v.extend(g.placed(b).filter_map(|(b, c)| one(&c, b))),
+            c => v.extend(one(c, b)),
+        }
+    }
+    v
+}
+/// A group is turned as one, and what it has goes with it, also when it is made bigger, saved and taken apart.
+#[test]
+fn a_group_is_turned() {
+    let (mut l, mut e) = three();
+    let k = e.group_items(&mut l, 0, &[0, 1]).unwrap();
+    // The box is 10,20 to 190,110: its centre is 100,65.
+    e.turn_shape(&mut l, 0, k, 90.).unwrap();
+    let now = seen(&l);
+    let of = |t: &str| now.iter().find(|x| x.0 == t).unwrap().clone();
+    assert_eq!((of("A").1, of("A").2), ([85, -5, 80, 40], 90));
+    assert_eq!((of("B").1, of("B").2), ([35, 95, 80, 40], 90));
+    assert_eq!(l.sheets[0].objects[k].content.turn(), Some(90.));
+    assert_eq!(seen(&reread(&mut e, &l)), now);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(l.sheets[0].objects[k].content.turn(), Some(0.));
+    e.undo(&mut l, true).unwrap();
+    // Made bigger, they go on being where they were in it.
+    e.place_items(&mut l, 0, &[(Item::Object(k), [200., 200., 360., 90.])]).unwrap();
+    let big = seen(&l);
+    assert_eq!(seen(&reread(&mut e, &l)), big);
+    e.ungroup_item(&mut l, 0, k).unwrap();
+    let mut apart = seen(&l);
+    let mut big = big;
+    apart.sort();
+    big.sort();
+    assert_eq!(apart, big);
+}
+/// Several are turned around the centre of all of them in one step; a straight line by its ends.
+#[test]
+fn several_are_turned_together() {
+    let (mut l, mut e) = workbook(&["1;2"]);
+    e.insert_shape(&mut l, 0, [100., 100., 80., 40.], &named("A")).unwrap();
+    e.insert_shape(&mut l, 0, [220., 100., 80., 40.], &named("B")).unwrap();
+    let line = e.insert_shape(&mut l, 0, [180., 100., 40., 40.], &Shape::new("line")).unwrap();
+    let g = e.insert_picture(&mut l, 0, (0, 0), PNG.to_vec(), None, "png", (20, 20)).unwrap();
+    e.place_items(&mut l, 0, &[(Item::Object(g), [190., 110., 20., 20.])]).unwrap();
+    let was = (boxes(&l), seen(&l));
+    e.turn_together(&mut l, 0, &[0, 1, line, g], 90.).unwrap();
+    // The centre is 200,120.
+    assert_eq!(boxes(&l), [[160, 40, 80, 40], [160, 160, 80, 40], [180, 100, 40, 40], [190, 110, 20, 20]]);
+    let v = seen(&l);
+    assert_eq!([(v[0].2, v[0].3), (v[2].2, v[2].3)], [(90, (false, false)), (0, (true, false))]);
+    assert_eq!(l.sheets[0].objects[g].content.turn(), Some(90.));
+    let r = reread(&mut e, &l);
+    assert_eq!((boxes(&r), seen(&r)), (boxes(&l), v));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((boxes(&l), seen(&l)), was);
+    // At the edge, all of them move so that none goes out.
+    e.place_items(&mut l, 0, &[(Item::Object(0), [0., 0., 80., 40.]), (Item::Object(1), [120., 0., 80., 40.])]).unwrap();
+    e.turn_together(&mut l, 0, &[0, 1], 90.).unwrap();
+    assert_eq!(boxes(&l)[..2], [[60, 0, 80, 40], [60, 120, 80, 40]]);
+    // A chart does not turn, nor what is not there.
+    let c = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 0, c1: 1 }, 0).unwrap();
+    assert!(e.turn_together(&mut l, 0, &[0, c], 10.).is_err() && e.turn_together(&mut l, 0, &[0, 99], 10.).is_err());
+    assert!(e.turn_together(&mut l, 0, &[0, 1], f32::NAN).is_err());
+}
+/// Many at once, and groups inside of groups, do not take long.
+#[test]
+fn turning_many_is_quick() {
+    let (mut l, mut e) = workbook(&["1"]);
+    let one = |k: usize| format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"{}\" name=\"s\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"190500\" cy=\"95250\"/></a:xfrm><a:prstGeom prst=\"rect\"/></xdr:spPr></xdr:sp>", k + 2, k % 60 * 200_000, k / 60 * 100_000);
+    let anchor = |x: String| format!("<xdr:absoluteAnchor><xdr:pos x=\"9525000\" y=\"9525000\"/><xdr:ext cx=\"190500\" cy=\"95250\"/>{x}<xdr:clientData/></xdr:absoluteAnchor>");
+    let deep = (0..18).fold((0..1900).map(one).collect::<String>(), |x, _| format!("<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id=\"9\" name=\"g\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm rot=\"600000\" flipH=\"1\"><a:off x=\"0\" y=\"0\"/><a:ext cx=\"190500\" cy=\"95250\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"190500\" cy=\"95250\"/></a:xfrm></xdr:grpSpPr>{x}</xdr:grpSp>"));
+    let all: String = (0..4000).map(|k| anchor(one(k))).chain([anchor(deep)]).collect();
+    e.insert_shape(&mut l, 0, [10., 10., 20., 20.], &named("x")).unwrap();
+    let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let d = String::from_utf8(p.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+    p.set("xl/drawings/drawing1.xml", d.replace("</xdr:wsDr>", &(all + "</xdr:wsDr>")).into_bytes());
+    let mut l = Workbook::from_package(&mut p, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(p).unwrap();
+    let n = l.sheets[0].objects.len();
+    assert_eq!(n, 4002);
+    let items: Vec<usize> = (0..n).collect();
+    let t = testdir::CpuTimer::start();
+    e.turn_together(&mut l, 0, &items, 33.).unwrap();
+    e.settle_items(&mut l, 0, &[], &[], None, Some((&items[1..], 50.))).unwrap();
+    println!("turned {:?}", t.elapsed());
+    let Content::Group(g) = &l.sheets[0].objects[n - 1].content else { panic!() };
+    for _ in 0..20 {
+        assert!(g.placed([0., 0., 20., 10.]).all(|m| m.0.iter().all(|v| v.is_finite())));
+    }
+    println!("all {:?}", t.elapsed());
+    assert!(t.elapsed().as_millis() < 6_000, "{:?}", t.elapsed());
+}

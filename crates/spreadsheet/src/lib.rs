@@ -353,9 +353,47 @@ pub enum Content {
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
     /// Shapes and pictures of a group or of a SmartArt, each with its box as parts of the whole.
-    Group(Arc<Vec<([f32; 4], Content)>>),
+    Group(Arc<Group>),
     Slicer(Arc<slicers::Slicer>),
     Other(String),
+}
+/// What a group has, before turning all of it over and then around its centre.
+#[derive(Clone, Debug, Default)]
+pub struct Group {
+    pub members: Vec<([f32; 4], Content)>,
+    pub flip: (bool, bool),
+    /// In degrees, clockwise. A SmartArt has none: it cannot be turned.
+    pub turn: Option<f32>,
+}
+impl std::ops::Deref for Group {
+    type Target = Vec<([f32; 4], Content)>;
+    fn deref(&self) -> &Self::Target {
+        &self.members
+    }
+}
+impl Group {
+    /// Each one with its box, for a group in that one, and turned with it.
+    pub fn placed(&self, [x, y, w, h]: [f32; 4]) -> impl Iterator<Item = ([f32; 4], std::borrow::Cow<'_, Content>)> {
+        let how = (self.turn.unwrap_or(0.), self.flip);
+        self.members.iter().map(move |(p, c)| {
+            let b = [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h];
+            if how == (0., (false, false)) {
+                return (b, std::borrow::Cow::Borrowed(c));
+            }
+            let stood = |own| ooxml::smartart::stood(b, own, [x, y, w, h], how);
+            match c {
+                Content::Shape(s) => {
+                    let (b, rotation, flip) = stood((s.rotation, s.flip));
+                    (b, std::borrow::Cow::Owned(Content::Shape(shapes::Shape { rotation, flip, ..shapes::Shape::clone(s) }.into())))
+                }
+                Content::Image(p) => {
+                    let (b, turn, flip) = stood((p.turn, p.flip));
+                    (b, std::borrow::Cow::Owned(Content::Image(Picture { turn, flip, ..p.clone() })))
+                }
+                c => (stood((0., (false, false))).0, std::borrow::Cow::Borrowed(c)),
+            }
+        })
+    }
 }
 /// A picture: its bytes, and how it is shown.
 #[derive(Clone, Debug, Default)]
