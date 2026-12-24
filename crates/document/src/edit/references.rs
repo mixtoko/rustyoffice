@@ -718,14 +718,19 @@ mod undo_tests {
         let s = e.write(s, "c", &[]).unwrap();
         assert!(kept(&e) == before);
         let (with, without) = (e.tree.root.clone(), e.place(s.1.p).unwrap().2);
-        let comments = |e: &mut Editor, x: &Elem| {
+        // What was read before is kept, or what is read later could take its same place in memory.
+        let mut alive = vec![];
+        let mut comments = |e: &mut Editor, x: &Elem| {
             let p = e.parts_apart(x, false).unwrap();
-            p.iter().find(|x| x.0.ends_with("comments.xml")).map(|x| x.1.children.len())
+            let n = p.iter().find(|x| x.0.ends_with("comments.xml")).map(|x| x.1.children.len());
+            alive.push(p);
+            n
         };
         assert_eq!((comments(&mut e, &without), comments(&mut e, &with)), (Some(0), None));
         let b = e.q.part(&styles).unwrap();
         e.q.set(&styles, b);
         e.write(s, "d", &[]).unwrap();
         assert!(kept(&e)[&styles] != before[&styles]);
+        drop(alive);
     }
 }

@@ -306,6 +306,17 @@ impl WordView {
         }
         e.checkpoints.distrust();
     }
+    /// The same at the end of the document, with the pages that are too many for those there were.
+    pub(super) fn look_beyond(&mut self, f: &mut Fonts, from: usize, n: usize) {
+        let mut p = std::mem::take(&mut self.pages);
+        if let Some((d, v)) = self.editing.as_ref().and_then(|e| layout::preview(&e.ed.doc, f, from, n, &e.checkpoints)).filter(|x| x.0 <= p.len()) {
+            if d + v.len() > p.len() {
+                p.truncate(d);
+                p.extend(v);
+            }
+        }
+        self.set_pages(p);
+    }
     /// Lays out in another thread the pages that are not right, if there are any.
     pub(super) fn rest_in_background(&mut self) {
         let Some(e) = &mut self.editing else { return };
@@ -360,9 +371,15 @@ impl WordView {
             _ => self.rest_in_background(),
         }
     }
+    /// How far down the line where the cursor or the selection ends is.
+    pub(super) fn end_height(&self) -> Option<f64> {
+        let p = self.sel?.1;
+        let t = self.pages.get(p.page_idx)?.texts.get(p.txt)?;
+        Some(self.top(p.page_idx) + (t.y * self.k()) as f64)
+    }
     fn put_rest(&mut self, r: Option<layout::Rest>) {
         let s = self.selection().ok();
-        let more = self.more_texts();
+        let (more, seen) = (self.more_texts(), self.end_height());
         let mut p = std::mem::take(&mut self.pages);
         let Some(e) = &mut self.editing else { return };
         e.background.job = None;
@@ -370,10 +387,15 @@ impl WordView {
             Some(r) => e.checkpoints.complete(&mut p, r),
             None => (p, e.checkpoints) = layout::layout_editable(&e.ed.doc, &mut Fonts::default()),
         }
-        let y = self.y;
+        let mut y = self.y;
+        let seen = seen.filter(|c| *c >= y && *c <= y + self.area[3] as f64);
         self.set_pages(p);
         if let Some(s) = s {
             self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
+        }
+        // The cursor, if it was seen, stays where it was: there may be more pages before it now.
+        if let Some((a, b)) = seen.zip(self.end_height()) {
+            y += b - a;
         }
         self.keep_ranges(more);
         self.scroll_to(true, y);
@@ -382,6 +404,13 @@ impl WordView {
     /// The right one of that page is still being made.
     pub fn is_stale(&self, page: usize) -> bool {
         self.in_background() && self.editing.as_ref().is_some_and(|e| e.checkpoints.stale().is_some_and(|n| page >= n))
+    }
+    /// What PgDn and PgUp may reach, from the cursor or from what is seen, is already right.
+    pub fn next_pages_ready(&self) -> bool {
+        let Some(valid) = self.editing.as_ref().and_then(|e| e.checkpoints.stale()) else { return true };
+        let height = self.area[3] as f64;
+        let cursor = self.sel.map_or(0., |s| self.top((s.1.page_idx + 1).min(self.pages.len().saturating_sub(1))));
+        self.page_at(cursor.max(self.y + height) + height) + self.columns() < valid
     }
     /// A layout is being made in another thread.
     pub fn in_background(&self) -> bool {

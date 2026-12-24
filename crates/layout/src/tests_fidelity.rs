@@ -801,3 +801,53 @@ fn what_is_higher_in_its_line_makes_it_as_tall_as_it_needs() {
     // It hangs from where the letters stand, and the next line starts under it.
     assert!(down.1 > none.1 + 5. && (down.0 - down.1 - 20.).abs() < 0.1, "{none:?} {down:?}");
 }
+
+/// The two parts of a line that goes on past an object are one line, not two.
+#[test]
+fn a_line_cut_by_an_object_is_not_left_alone() {
+    let anchor = |h| Anchor { h, v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let post = |h, height| Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height, anchor: Some(anchor(h)) };
+    let page = |fill: usize, words: usize, loose: bool| {
+        let mut b: Vec<Block> = (0..fill).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+        let mut t = para(&"xxxxxxx ".repeat(words));
+        t.prop.widow_control = !loose;
+        b.push(Block::Paragraph(t));
+        let Block::Paragraph(a) = &mut b[0] else { unreachable!() };
+        push_run(a, RunContent::Object(Arc::new(post((RelativeTo::Page, Place::Offset(150.)), 400.))));
+        // The lines of the first page, and the words of a whole one and of the second page.
+        let p = build(&doc(b));
+        let words = |p: &Page| p.texts.iter().filter(|t| &*t.shape.text == "xxxxxxx").map(|t| (t.y * 10.) as i32).collect::<Vec<_>>();
+        let all = words(&p[0]);
+        let whole = all.first().map_or(0, |y| all.iter().filter(|z| *z == y).count());
+        (lines(&p, 'x')[0], whole, p.get(1).map_or(0, |p| words(p).len()))
+    };
+    let (mut first, mut last) = (false, false);
+    for fill in 5..30 {
+        for words in 9..30 {
+            let (n, whole, rest) = page(fill, words, false);
+            assert!(n != 1 && (n == 0 || rest == 0 || rest > whole), "{fill} {words} {n} {whole} {rest}");
+            let (n, whole, rest) = page(fill, words, true);
+            first |= n == 1;
+            last |= n > 1 && rest > 0 && rest <= whole;
+        }
+    }
+    assert!(first && last);
+}
+
+/// In a cell too, when what is between two lines is the room of an object.
+#[test]
+fn in_a_cell_the_first_line_goes_with_the_one_under_an_object() {
+    let anchor = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(18.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let mut split = false;
+    for before in 5..26 {
+        let mut b: Vec<Block> = (0..before).map(|_| Block::Paragraph(para("a"))).collect();
+        let mut t = para(&"xxxxxxxx ".repeat(30));
+        t.prop.widow_control = true;
+        push_run(&mut t, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 160., height: 40., anchor: Some(anchor.clone()) })));
+        b.push(Block::Table(table_of(vec![cell(vec![Block::Paragraph(para("b")), Block::Paragraph(t)]), cell(vec![])])));
+        let n = lines(&build(&doc(b)), 'x');
+        assert!(n[0] != 1, "{before} {n:?}");
+        split |= n.len() > 1 && n[0] > 1;
+    }
+    assert!(split);
+}

@@ -187,3 +187,46 @@ fn drop_caps_in_books_and_text() {
     let mut q = ooxml::Package::from_bytes(book).unwrap();
     assert!(String::from_utf8_lossy(&q.part("EPUB/chapter0001.xhtml").unwrap()).contains(">Había una vez</p>"));
 }
+
+/// The letters of a drop cap and the text beside them are read as one text when replacing.
+#[test]
+fn a_word_with_a_drop_cap_is_replaced() {
+    let with = |text: &str, letters: u8| {
+        let mut e = Editor::blank();
+        let s = (e.start(), e.start());
+        let s = e.write(s, text, &[]).unwrap();
+        let s = e.set_drop_cap(s, Some(DropCapSettings { lines: 3, letters, distance: 6. })).unwrap();
+        (e, s)
+    };
+    let read = |e: &Editor| [0, 1].map(|k| e.paragraph(nth(e, k).p).unwrap().text());
+    for (text, letters, what, by, n, cap, rest) in [
+        ("Había una vez, había", 1, "había", "Tenía", 2, "T", "enía una vez, Tenía"),
+        ("Había una vez", 1, "una", "otra", 1, "H", "abía otra vez"),
+        ("Había una vez", 1, "H", "S", 1, "S", "abía una vez"),
+        ("Había una vez", 2, "Había", "O", 1, "O", " una vez"),
+        ("Había una vez", 1, "Había", "", 1, "u", "na vez"),
+        ("Había una vez", 1, "H", "", 1, "a", "bía una vez"),
+        ("Había una vez", 1, "casa", "x", 0, "H", "abía una vez"),
+    ] {
+        let (mut e, s) = with(text, letters);
+        assert_eq!(e.replace(what, by, None, s).unwrap().0, n, "{what}");
+        assert_eq!(read(&e), [cap, rest], "{what} -> {by}");
+        if n > 0 {
+            e.undo(false).unwrap();
+        }
+        assert_eq!(read(&e).concat(), text);
+    }
+    // One at a time: the cursor is after what was put.
+    let (mut e, s) = with("Había una vez, había", 1);
+    let (n, s) = e.replace("había", "Tenía", Some(nth(&e, 0)), s).unwrap();
+    assert_eq!((n, read(&e)), (1, ["T".into(), "enía una vez, había".into()]));
+    assert_eq!(s.1, document_pos(&e, 1, "enía".len()));
+    // The match at the letter is not one of the text after it.
+    assert_eq!(e.replace("tenía", "x", Some(nth(&e, 1)), s).unwrap().0, 0);
+    // Only in what is selected, all of the match or nothing.
+    assert!(e.look_within(&[(document_pos(&e, 1, 0), document_pos(&e, 1, 40.min(read(&e)[1].len())))]));
+    assert_eq!(e.replace("tenía", "x", None, s).unwrap().0, 0);
+}
+fn document_pos(e: &Editor, k: usize, i: usize) -> crate::edit::TextPos {
+    crate::edit::TextPos { i: i as u32, ..nth(e, k) }
+}

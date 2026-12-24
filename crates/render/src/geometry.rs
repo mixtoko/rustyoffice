@@ -212,7 +212,16 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
         "rect" | "flowChartProcess" | "actionButtonBlank" => p.poly(&[(0., 0.), (w, 0.), (w, h), (0., h)]),
         "roundRect" => p.rounded(0., 0., w, h, [s * a1(16667.).clamp(0., 0.5); 4]),
         "flowChartAlternateProcess" => p.rounded(0., 0., w, h, [s / 6.; 4]),
-        "flowChartTerminator" => p.rounded(0., 0., w, h, [s / 2.; 4]),
+        "flowChartTerminator" => {
+            // Its ends are not half a circle: they are always as wide.
+            let r = w * 3475. / 21600.;
+            p.move_to(r, 0.);
+            p.line(w - r, 0.);
+            p.arc(r, cy, -PI / 2., PI);
+            p.line(r, h);
+            p.arc(r, cy, PI / 2., PI);
+            p.close();
+        }
         "plaque" => {
             let r = s * a1(16667.).clamp(0., 0.5);
             for (i, (x, y)) in [(0., r), (w - r, 0.), (w, h - r), (r, h)].into_iter().enumerate() {
@@ -1000,6 +1009,15 @@ mod tests {
             for n in ["mathDivide", "doubleWave", "leftUpArrow", "flowChartMultidocument", "wedgeRectCallout", "noSmoking", "mathMultiply", "cloud", "arc", "bentArrow"] {
                 preset(n, &|_| Some(-9e9), w, h);
             }
+        }
+    }
+    #[test]
+    fn the_ends_of_a_terminator_are_a_part_of_its_width() {
+        for h in [50., 200.] {
+            let v = preset("flowChartTerminator", &|_| None, 216., h).unwrap();
+            let top: Vec<f32> = v[0].contours[0].0.iter().filter(|p| p.1.abs() < 0.01).map(|p| p.0).collect();
+            let (a, b) = (top.iter().copied().fold(f32::MAX, f32::min), top.iter().copied().fold(0., f32::max));
+            assert!((a - 34.75).abs() < 0.1 && (b - 181.25).abs() < 0.1, "{h}: {a} {b}");
         }
     }
     /// The lid of a cylinder is lighter, and a brace is filled without joining its ends.

@@ -44,17 +44,23 @@ impl Editor {
         })
     }
     /// The page as it is printed, when it is not as it is seen: some layers are only for the
-    /// screen, or only for the paper. `None` when both are the same.
-    pub fn printed(&mut self, i: usize, f: &mut Fonts) -> Option<Page> {
+    /// screen, or only for the paper. `None` when both are the same. On `paper`, and not in a PDF, as
+    /// LibreOffice does, it is so with the shapes that say it too.
+    pub fn printed(&mut self, i: usize, paper: bool, f: &mut Fonts) -> Option<Page> {
         let l = self.layers();
-        if l.iter().all(|l| l.visible == l.printable) {
+        let mut any = false;
+        if paper {
+            self.xml(i).ok()?.0.root.walk(&mut |e| any |= e.is("odf") && e.attr("display").is_some());
+        }
+        if !any && l.iter().all(|l| l.visible == l.printable) {
             return None;
         }
         self.synchronize();
         let hidden = l.into_iter().filter(|l| !l.printable).map(|l| l.name).collect();
         let seen = std::mem::replace(&mut self.reader.layers.hidden, hidden);
+        self.reader.layers.paper = paper;
         let p = self.page(i, f).ok();
-        self.reader.layers.hidden = seen;
+        (self.reader.layers.hidden, self.reader.layers.paper) = (seen, false);
         p
     }
     /// The shapes in the opposite stacking order, in the places they have among the others.
@@ -130,14 +136,42 @@ mod tests {
         // Seen, not printed.
         assert_eq!(e.draw(0, &mut f).unwrap().1.len(), 3);
         let seen = e.page(0, &mut f).unwrap().commands.len();
-        assert!(e.printed(0, &mut f).is_some());
+        assert!(e.printed(0, false, &mut f).is_some());
         e.change_layers(vec![layer("Z", false, true)], &[("A".into(), Some("Z".into()))]).unwrap();
         assert_eq!(e.draw(0, &mut f).unwrap().1.len(), 2);
-        assert_eq!(e.printed(0, &mut f).unwrap().commands.len(), seen);
+        assert_eq!(e.printed(0, false, &mut f).unwrap().commands.len(), seen);
         assert_eq!(e.draw(0, &mut f).unwrap().1.len(), 2);
         assert!(e.undo(false) && e.undo(false));
         assert_eq!(of(&mut e), [Some("B".into()), Some("A".into()), None]);
-        assert!(e.printed(0, &mut f).is_none());
+        assert!(e.printed(0, false, &mut f).is_none());
+    }
+
+    /// LibreOffice does not show a shape that is only for the printer, nor puts it in a PDF.
+    #[test]
+    fn what_is_only_for_the_printer_is_printed() {
+        let mut e = Editor::blank_drawing();
+        let mut f = Fonts::default();
+        let v = [10., 100., 200.].map(|x| e.insert_geometry(0, "a", "rect", [x, 10., 50., 50.]).unwrap());
+        e.make(None, |e| {
+            let x = e.touch(0)?;
+            for (id, k) in [(v[0], "printer"), (v[1], "screen")] {
+                let mut s = Editor::shape_mut(&mut x.0, id)?.clone();
+                page::odf_ext_mut(&mut x.0, &mut s, "p").ok_or("no extension")?.set_attr("display", k);
+                if k == "printer" {
+                    s.elems_mut().find(|e| e.local().starts_with("nv")).and_then(|n| n.child_mut("cNvPr")).ok_or("no name")?.set_attr("hidden", "1");
+                }
+                *Editor::shape_mut(&mut x.0, id)? = s;
+            }
+            Ok(())
+        })
+        .unwrap();
+        // The screen one and the other; a PDF is as what is seen; on paper, the printer one and the other.
+        let places = |p: &Page| p.commands.iter().filter_map(|c| if let render::Command::Figure(g) = c { Some(g.contours[0].0.iter().map(|q| q.0).fold(f32::MAX, f32::min).round() as i32) } else { None }).collect::<Vec<_>>();
+        let seen = places(&e.page(0, &mut f).unwrap());
+        assert_eq!(seen, [100, 200]);
+        assert!(e.printed(0, false, &mut f).is_none());
+        assert_eq!(places(&e.printed(0, true, &mut f).unwrap()), [10, 200]);
+        assert_eq!(places(&e.page(0, &mut f).unwrap()), seen);
     }
 
     #[test]

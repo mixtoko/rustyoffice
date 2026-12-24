@@ -117,6 +117,32 @@ fn live_fields_show_the_document_data() {
     assert_eq!(words(&lay(&d)), "De Informe anual");
 }
 
+/// Those of LibreOffice: the next page, two more, the one before; with none there, nothing.
+#[test]
+fn the_number_of_a_page_near_this_one() {
+    let field = |i: &str| {
+        let kind = fields::parse(&format!(" ADDIN RustyOffice.OdfField \"text:page-number\" {i} ")).unwrap();
+        RunContent::Field(Arc::new(fields::Field { kind, cached: "99".into(), case: None }))
+    };
+    let page = |id: u32| {
+        let mut p = par_in("p", 0);
+        p.id = id;
+        p.prop.page_break_before = id > 1;
+        let all = [r#""text:select-page=next""#, r#""text:select-page=current" "text:page-adjust=2" "style:num-format=I""#, r#""text:select-page=previous" "text:page-adjust=-1""#];
+        for i in all {
+            for c in [RunContent::Text("/".into()), field(i)] {
+                p.chunks.push(Run { prop: p.end.clone(), content: c });
+            }
+        }
+        Block::Paragraph(p)
+    };
+    let shown = |d: &Document| lay(d).iter().map(|p| words(std::slice::from_ref(p))).collect::<Vec<_>>();
+    let mut d = doc((1..4).map(page).collect());
+    assert_eq!(shown(&d), ["p/2/III/", "p/3//0", "p///1"]);
+    d.sections[0].page_num_start = Some(5);
+    assert_eq!(shown(&d), ["p/6/VII/3", "p/7//4", "p///5"]);
+}
+
 /// A frame of Word: its paragraphs go together where it says, and the text goes round them.
 #[test]
 fn frames_have_a_place_of_their_own() {

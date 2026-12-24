@@ -471,11 +471,23 @@ impl App {
         }
         let v = self.sheet_view()?;
         // Text now; the HTML table when another program asks for it.
-        let t = ::spreadsheet::clip_table::Table::copy(&v.workbook, &*v.sheet()?, r);
-        let s = t.tsv();
-        let c = Editor::copy(&v.workbook, sheet, r, s.clone(), cut);
+        use ::spreadsheet::clip_table::Table;
+        let (l, h) = (&v.workbook, v.sheet()?);
+        // Of many rows only the text is made now: the cells of the clipboard and the table are taken from the
+        // workbook as it is, which is kept.
+        let many = r.f1.min(h.used.0).saturating_sub(r.f0) > 5_000;
+        let s;
+        let (c, t): (_, Arc<dyn crate::clip::Render>) = if many {
+            let l = Arc::new(l.clone());
+            s = Table::text_of(&l, &h, r);
+            (Editor::copy_later(&l, sheet, r, s.clone(), cut), Arc::new(super::clip_io::CellsLater(l, sheet, r)))
+        } else {
+            let t = Table::copy(l, &h, r);
+            s = t.tsv();
+            (Editor::copy(l, sheet, r, s.clone(), cut), Arc::new(super::clip_io::Cells(t)))
+        };
         self.internal = Some((self.tabs[self.current].id, c, sheet));
-        self.offer(super::clip_io::Cells(t));
+        self.outgoing = Some(t);
         self.mark();
         // An empty cell can be copied too, to paste its format.
         Some(WindowCommand::Copy(if s.is_empty() { " ".into() } else { s }))

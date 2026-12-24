@@ -21,6 +21,35 @@ pub enum LiveField {
     /// `DOCVARIABLE`: a variable of the document, OpenDocument's user field. `formatted` with a
     /// picture (`\#`, `\@`).
     Variable { name: String, formatted: bool },
+    /// The number of a page near this one, as OpenDocument has it: how many pages after it and, if it
+    /// does not go as those of the pages, its format.
+    PageAt { after: i64, format: Option<&'static str> },
+}
+impl LiveField {
+    /// The one of an OpenDocument field (`odf`, `odf_fields`).
+    fn of_odf(instr: &str) -> Option<LiveField> {
+        let v = ooxml::word_fields::words_up_to(instr, ooxml::word_fields::ODF_WORDS);
+        if v.get(1)? != ooxml::word_fields::ODF_FIELD || v.get(2)? != "text:page-number" {
+            return None;
+        }
+        let of = |k: &str| v.iter().skip(3).find_map(|x| x.strip_prefix(k)?.strip_prefix('='));
+        // LibreOffice counts both.
+        let near = match of("text:select-page") {
+            Some("next") => 1,
+            Some("previous") => -1,
+            _ => 0,
+        };
+        let more: i64 = of("text:page-adjust").and_then(|a| a.parse::<i32>().ok()).unwrap_or(0).into();
+        let format = of("style:num-format").and_then(|f| Some(match f {
+            "1" => "decimal",
+            "I" => "upperRoman",
+            "i" => "lowerRoman",
+            "A" => "upperLetter",
+            "a" => "lowerLetter",
+            _ => return None,
+        }));
+        Some(LiveField::PageAt { after: near + more, format })
+    }
 }
 
 /// The paragraphs a `STYLEREF` looks for.
@@ -164,6 +193,7 @@ pub fn parse(instr: &str) -> Option<LiveField> {
             if name == "DOCPROPERTY" { LiveField::Property(n) } else { LiveField::Variable { name: n, formatted: t.contains("\\#") || t.contains("\\@") } }
         }
         "STYLEREF" => LiveField::StyleRef(StyleRef::parse(t)?),
+        "ADDIN" => LiveField::of_odf(t)?,
         "FILENAME" => LiveField::FileName { path: t.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\p")) },
         _ => return None,
     })
@@ -206,7 +236,7 @@ impl Field {
                 Some(p) => p.rsplit(['/', '\\']).next().unwrap_or(p).to_string(),
                 None => self.cached.clone(),
             },
-            LiveField::StyleRef(_) => return self.cached.clone(),
+            LiveField::StyleRef(_) | LiveField::PageAt { .. } => return self.cached.clone(),
             LiveField::Property(n) => d.property(n, &self.cached, language).unwrap_or_else(|| self.cached.clone()),
             LiveField::Variable { name, formatted } => match custom::find(&d.custom.variables, name) {
                 // Written in its format, which changing the value takes away.
