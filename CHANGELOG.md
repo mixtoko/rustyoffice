@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- ODS: a shape over hidden rows or columns has its size again when they are shown, after saving and opening the file. It was left as a sliver beside them.
+- **RustyCalc: deleting the column or the row where a picture, a chart or a shape that sizes with the cells begins no longer makes it disappear.** It
+  begins now at the next one, as in Excel.
 - RustyWriter: a turned shape is seen straight while the cursor is in its text, and goes back to its turn when it leaves.
 - **ODT: the space between the edge of a shape and its text was lost when a DOCX was saved as ODT**, and there the text touched the edge.
 - **ODT: the tables that LibreOffice writes inside shapes were not read**, and were lost when the file was saved.
@@ -20,7 +23,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   that are turned or mirrored, which were shown level. That of a shape that is upside down is turned over. It stays level if the shape says so.
 - Charts: a smooth line with points at uneven distances made loops.
 - **RustyCalc: a picture or a shape turned at the top or the left edge of a sheet keeps its size when the file is saved and opened**, as XLSX and as ODS.
-  It came back narrower. Lines in an ODS go on moving and sizing with the cells after saving it twice.
+  It came back narrower. One that stands up over rows or columns put in later stays where it was, too. Lines in an ODS go on moving and sizing with the cells after saving it twice.
 - RustyCalc: cutting or copying whole columns or rows takes the look of the empty cells after the last one with something, as their borders. It was lost.
 - **RustyWriter: letters of automatic colour are white over a dark cell, a dark shape or a dark page**, as in Word and LibreOffice. They were black, and
   could hardly be read. Only the shading of their own paragraph was looked at.

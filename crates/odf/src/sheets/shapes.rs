@@ -353,8 +353,8 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         "<xdr:spPr xmlns:a=\"{DML}\"><a:xfrm{rot}{}{}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>{geometry}{}{ln}</xdr:spPr>",
         flag(flip.0, "flipH"),
         flag(flip.1, "flipV"),
-        e(at.0.max(0.)),
-        e(at.1.max(0.)),
+        e(at.0),
+        e(at.1),
         e(size.0),
         e(size.1),
         if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }

@@ -651,6 +651,13 @@ pub fn is_file_link(u: &str) -> bool {
 pub fn on_its_side(degrees: f64) -> bool {
     (45. ..135.).contains(&degrees.rem_euclid(180.))
 }
+/// Whether the cells of something turned that lies on its side are those of before turning it, as our
+/// versions before 0.5.1 said them: then they are as wide and as tall as `own`, the size it keeps. It
+/// is not enough that both are wide: with more columns under it, what stands up gets wide.
+pub fn as_not_turned(seen: (f64, f64), own: (f64, f64)) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() <= 2. + b.abs() * 0.05;
+    near(seen.0, own.0) && near(seen.1, own.1) && (own.0 - own.1) * (seen.0 - seen.1) > 0.
+}
 /// The whole box of something turned whose cells begin at the edge of the sheet because it goes over
 /// it: they say only what is inside. `seen` is the box of those cells and `own` the one that it keeps
 /// from before turning, both as left, top, width and height. If they have nothing to do with each

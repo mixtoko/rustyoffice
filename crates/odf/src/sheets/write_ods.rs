@@ -2663,7 +2663,7 @@ impl Xlsx {
             let ((x, y), (w, h), end) = match turned {
                 // Excel says the cells of what lies on its side as if it had been turned a quarter. And
                 // where it ends is not said: LibreOffice fits the rows again, and would deform it.
-                Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !as_it_is(a, w - h) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
+                Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !own.is_some_and(|(_, b)| ooxml::as_not_turned((w, h), (b[2], b[3]))) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
                 Some(_) => ((x, y), (w, h), None),
                 None => ((x, y), (w, h), end),
             };
@@ -3138,15 +3138,6 @@ fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f
         done = end;
     }
     x + (c.saturating_sub(done)) as f64 * default
-}
-/// Whether the cells of a shape are those of before turning it, as our versions before 0.5.1 said
-/// them: then they are wide when it is wide. `wider` is how much wider than tall they are.
-fn as_it_is(a: &Node, wider: f64) -> bool {
-    let size = || {
-        let e = a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?.child("spPr")?.child("xfrm")?.child("ext")?;
-        Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)
-    };
-    size().is_some_and(|d| d * wider > 0.)
 }
 /// The box, in points, that a shape or a picture keeps from before turning it.
 fn own_box(a: &Node) -> Option<[f64; 4]> {
