@@ -361,7 +361,8 @@ Incremento  	Przyrost
 Juntar los separadores seguidos	Łącz kolejne separatory
 La primera fila es el encabezado	Pierwszy wiersz jest nagłówkiem
 Lineal	Liniowy
-Lo de la derecha de la columna se sobrescribe.	Zawartość po prawej stronie kolumny zostanie zastąpiona.
+¿Sobrescribir lo que hay a la derecha?	Zastąpić to, co jest po prawej?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Po rozdzieleniu tekstu przepadnie to, co jest już wpisane w tych kolumnach.
 Luego por      	Następnie wg 
 Límite          	Wart. końcowa 
 Mes	Miesiąc

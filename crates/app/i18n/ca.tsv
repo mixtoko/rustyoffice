@@ -370,7 +370,8 @@ Incremento  	Increment
 Juntar los separadores seguidos	Fusiona els delimitadors
 La primera fila es el encabezado	L'interval conté etiquetes de columna
 Lineal	Lineal
-Lo de la derecha de la columna se sobrescribe.	El que hi hagi a la dreta de la columna se sobreescriu.
+¿Sobrescribir lo que hay a la derecha?	Voleu sobreescriure el que hi ha a la dreta?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	En separar el text es perd el que ja hi ha escrit en aquestes columnes.
 Luego por      	Després per   
 Límite          	Valor final 
 Mes	Mes

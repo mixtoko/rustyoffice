@@ -372,7 +372,8 @@ Incremento  	Increment
 Juntar los separadores seguidos	Merge delimiters
 La primera fila es el encabezado	Range contains column labels
 Lineal	Linear
-Lo de la derecha de la columna se sobrescribe.	Whatever is to the right of the column is overwritten.
+¿Sobrescribir lo que hay a la derecha?	Overwrite what is on the right?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Splitting the text loses what is already written in those columns.
 Luego por      	Then by       
 Límite          	End value   
 Mes	Month

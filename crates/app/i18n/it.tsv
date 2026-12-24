@@ -370,7 +370,8 @@ Incremento  	Incremento
 Juntar los separadores seguidos	Raggruppa i separatori
 La primera fila es el encabezado	L'area contiene intestazioni di colonna
 Lineal	Lineare
-Lo de la derecha de la columna se sobrescribe.	Quello che si trova a destra della colonna viene sovrascritto.
+¿Sobrescribir lo que hay a la derecha?	Sovrascrivere quello che si trova a destra?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Separando il testo si perde quello che è già scritto in quelle colonne.
 Luego por      	Poi per       
 Límite          	Valore finale 
 Mes	Mese

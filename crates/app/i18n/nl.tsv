@@ -361,7 +361,8 @@ Incremento  	Toename
 Juntar los separadores seguidos	Scheidingstekens samenvoegen
 La primera fila es el encabezado	Bereik bevat kolomkoppen
 Lineal	Lineair
-Lo de la derecha de la columna se sobrescribe.	Wat rechts van de kolom staat, wordt overschreven.
+¿Sobrescribir lo que hay a la derecha?	Overschrijven wat rechts staat?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Bij het splitsen van de tekst gaat verloren wat al in die kolommen staat.
 Luego por      	Vervolgens op 
 Límite          	Eindwaarde   
 Mes	Maand

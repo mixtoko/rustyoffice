@@ -370,7 +370,8 @@ Incremento  	Incrément
 Juntar los separadores seguidos	Fusionner les séparateurs
 La primera fila es el encabezado	La plage contient des étiquettes de colonne
 Lineal	Linéaire
-Lo de la derecha de la columna se sobrescribe.	Ce qui se trouve à droite de la colonne est écrasé.
+¿Sobrescribir lo que hay a la derecha?	Écraser ce qui se trouve à droite ?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	En séparant le texte, on perd ce qui est déjà écrit dans ces colonnes.
 Luego por      	Puis par       
 Límite          	Valeur finale   
 Mes	Mois
