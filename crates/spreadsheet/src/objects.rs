@@ -292,11 +292,8 @@ impl Editor {
         self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
             s.unrecorded(|s| {
                 let last = l.sheets.len() - 1;
-                let n = s.add_sheet(l, last)?;
-                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, Some(n), x).is_ok());
-                if let Some(x) = free {
-                    s.rename(l, n, &x)?;
-                }
+                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, None, x).is_ok());
+                let n = s.add_named_sheet(l, last, free)?;
                 let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
                 s.change(l, n, cells, whole)?;
                 let name = l.sheets[n].name.clone();

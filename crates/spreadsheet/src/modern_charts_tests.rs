@@ -2,7 +2,7 @@
 use crate::edit::{Axis2, Editor};
 use crate::objects::{CHARTS, MODERN};
 use crate::{Content, Range, Workbook};
-use ooxml::chart::{modern, Chart, Modern};
+use ooxml::chart::{modern, Chart, Group, Kind, Modern, Series};
 
 fn book() -> (Workbook, Editor) {
     let mut q = crate::blank::template("Datos");
@@ -130,4 +130,21 @@ fn copies() {
     let s = g.series().nth(1).unwrap();
     assert!(g.modern.is_none() && s.refs[2].as_deref().unwrap().contains(&name), "{:?}", s.refs);
     assert_eq!(s.values, [20., 30., 40., 50.].map(Some));
+}
+
+/// Each pasted chart brings a sheet with its data: naming it does not read all the others again.
+#[test]
+fn many_big_charts_are_pasted_at_once() {
+    let mut q = crate::blank::template("Hoja1");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let one = |k: usize| Series { name: format!("s{k}"), values: (0..3_000).map(|i| Some((i * k) as f64)).collect(), ..Default::default() };
+    let g = Chart { groups: vec![Group { kind: Kind::Lines, series: (1..5).map(one).collect(), ..Default::default() }], ..Default::default() };
+    let part = ooxml::chart::write::write(&g, None);
+    let t = testdir::CpuTimer::start();
+    for k in 0..12 {
+        let (_, name) = e.paste_chart(&mut l, 0, (k, 0), (300., 200.), part.as_bytes(), "Datos", None).unwrap();
+        assert_eq!(name, if k == 0 { "Datos".into() } else { format!("Datos {}", k + 1) });
+    }
+    assert!(t.elapsed().as_millis() < 2_500, "{:?}", t.elapsed());
 }
