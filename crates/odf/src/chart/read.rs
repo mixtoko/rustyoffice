@@ -795,9 +795,14 @@ impl<'a> R<'a> {
         let code = if code == "General" { String::new() } else { format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", escaped(&code)) };
         let sep = self.props(n, "chart-properties").and_then(|p| p.child("label-separator")).map(|s| s.children.iter().map(text).collect::<Vec<_>>().join("\n")).filter(|s| !s.is_empty() && s.len() < 20);
         let sep = sep.map(|s| format!("<c:separator>{}</c:separator>", escaped(&s))).unwrap_or_default();
+        let mut font = self.font(n, "txPr", None);
+        if n.attr("ro:unsaid") == Some("color") {
+            if let (Some(a), Some(z)) = (font.find("<a:solidFill>"), font.find("</a:solidFill>")) {
+                font.replace_range(a..z + "</a:solidFill>".len(), "");
+            }
+        }
         format!(
-            "{code}{}{pos}<c:showLegendKey val=\"{}\"/><c:showVal val=\"{}\"/><c:showCatName val=\"{}\"/><c:showSerName val=\"{}\"/><c:showPercent val=\"{}\"/><c:showBubbleSize val=\"0\"/>{sep}",
-            self.font(n, "txPr", None),
+            "{code}{font}{pos}<c:showLegendKey val=\"{}\"/><c:showVal val=\"{}\"/><c:showCatName val=\"{}\"/><c:showSerName val=\"{}\"/><c:showPercent val=\"{}\"/><c:showBubbleSize val=\"0\"/>{sep}",
             legend_key as u8,
             value as u8,
             category as u8,

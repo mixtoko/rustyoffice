@@ -131,6 +131,42 @@ fn kinds_and_stacking() {
     }
 }
 
+/// The marks that nobody chose are saved as they are seen: they were others, and smaller, when opened again.
+#[test]
+fn automatic_marks_are_those_that_are_seen() {
+    let p = part(&format!("<c:plotArea><c:lineChart><c:grouping val=\"standard\"/>{}{}{}<c:marker val=\"1\"/>{AX}</c:lineChart>{}</c:plotArea>", ser(0, ""), ser(1, ""), ser(2, ""), axes("")));
+    let (_, g) = round(&p, SHEET);
+    // Where each corner is from the first one.
+    let draw = |c: &Chart| -> Vec<Vec<(i32, i32)>> {
+        let o = render::charts::draw(c, 0., 0., 400., 300., &mut render::Fonts::default());
+        o.iter().filter_map(|c| if let render::Command::Polygon { points, .. } = c { Some(points.iter().map(|p| (((p.0 - points[0].0) * 4.).round() as i32, ((p.1 - points[0].1) * 4.).round() as i32)).collect()) } else { None }).collect()
+    };
+    let (was, is) = (draw(&engine(&p, &Theme::default())), draw(&g));
+    assert!(was.len() > 5 && was == is, "{was:?}\n{is:?}");
+}
+
+/// Labels over a slice are seen in the colour that is read there unless they say theirs. That of the
+/// whole chart was saved as if it were theirs, and grey over blue was what came back.
+#[test]
+fn labels_without_a_colour_still_have_none() {
+    let grey = "<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz=\"900\"><a:solidFill><a:srgbClr val=\"595959\"/></a:solidFill></a:defRPr></a:pPr></a:p></c:txPr>";
+    let on = "<c:showVal val=\"1\"/>";
+    let of = |own: &str| {
+        let s = ser(0, &format!("<c:dLbls><c:dLbl><c:idx val=\"1\"/>{own}<c:showVal val=\"1\"/><c:showCatName val=\"1\"/></c:dLbl>{own}{on}</c:dLbls>"));
+        let mut p = part(&format!("<c:plotArea><c:doughnutChart>{s}</c:doughnutChart></c:plotArea>"));
+        p.children.extend(Node::read(format!("<c:x xmlns:c=\"{C}\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">{grey}</c:x>").as_bytes()).unwrap().children);
+        let odf = there(&p, SHEET);
+        let (_, g) = round(&p, SHEET);
+        let s = &g.groups[0].series[0];
+        let mut written = 0;
+        odf.walk(&mut |n| written += n.attr("ro:unsaid").is_some_and(|u| u == "color") as usize);
+        (s.labels.font.color, s.point_labels.first().and_then(|l| l.1.as_ref()).map(|l| l.font.color), g.font.color, written)
+    };
+    assert_eq!(of(""), (None, Some(None), Some(0x59_5959), 2));
+    // Chosen, it stays even if it is the same.
+    assert_eq!(of(grey), (Some(0x59_5959), Some(Some(0x59_5959)), Some(0x59_5959), 0));
+}
+
 #[test]
 fn secondary_axis() {
     let second = "<c:valAx><c:axId val=\"4\"/><c:scaling><c:max val=\"99\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"r\"/><c:crossAx val=\"3\"/><c:crosses val=\"max\"/></c:valAx><c:catAx><c:axId val=\"3\"/><c:scaling/><c:delete val=\"1\"/><c:axPos val=\"b\"/><c:crossAx val=\"4\"/></c:catAx>";
