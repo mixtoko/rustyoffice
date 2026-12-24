@@ -844,3 +844,91 @@ fn what_went_wrong_once() {
     wrong.retain(grave);
     assert!(wrong.is_empty(), "{}", told(&wrong, 3));
 }
+
+/// Edits one of the documents, and gives the text with its marks, accepted and rejected.
+fn after(name: &str, tracks: bool, make: impl Fn(&mut Editor) -> R<Selection>) -> [Vec<String>; 3] {
+    let body = bodies().into_iter().find(|b| b.0 == name).unwrap().1;
+    let done = || {
+        let mut e = open(&bytes_of(&body));
+        e.doc.track_changes = tracks;
+        make(&mut e).unwrap();
+        e
+    };
+    [None, Some(true), Some(false)].map(|accept| {
+        let mut e = done();
+        if let Some(accept) = accept {
+            let s = (e.start(), e.start());
+            e.resolve_all_changes(s, accept).unwrap();
+        }
+        seen(&e, Level::Text)
+    })
+}
+fn untouched(name: &str) -> Vec<String> {
+    after(name, true, |e| Ok((e.start(), e.start())))[2].clone()
+}
+fn at(e: &Editor, k: usize, i: u32) -> TextPos {
+    TextPos { p: e.ids[k], i }
+}
+#[test]
+fn text_typed_beside_a_simple_field_is_not_lost() {
+    let all = p(&format!("<w:fldSimple w:instr=\" AUTHOR \">{}</w:fldSimple>{}", r("Ana"), r(" b")));
+    for i in [0, 1] {
+        let mut e = open(&bytes_of(&all));
+        e.doc.track_changes = true;
+        let s = at(&e, 0, i);
+        keys(&mut e, (s, s), "xy").unwrap();
+        e.resolve_all_changes((s, s), true).unwrap();
+        let t = seen(&e, Level::Text).concat();
+        assert!(if i == 0 { t.starts_with("P xy<") } else { t.contains(">xy b") }, "{i}: {t}");
+    }
+}
+#[test]
+fn deleting_past_a_text_box_does_not_copy_its_text() {
+    for typed in ["", "z"] {
+        let [marked, accepted, rejected] = after("text box", true, |e| {
+            let s = (e.start(), e.final_());
+            if typed.is_empty() { e.delete(s) } else { e.write(s, typed, &[]) }
+        });
+        assert_eq!(marked.concat().matches("xy").count(), 1, "{marked:?}");
+        assert_eq!(accepted.concat(), format!("P {typed}"));
+        assert_eq!(rejected, untouched("text box"));
+    }
+}
+#[test]
+fn notes_dates_and_page_numbers_are_recorded() {
+    for name in ["footnote", "date", "page number"] {
+        let make = edits().into_iter().find(|x| x.name == name).unwrap().make;
+        let [marked, _, rejected] = after("words", true, |e| {
+            let s = at(e, 0, 1);
+            make(e, (s, s))
+        });
+        assert!(marked.concat().contains("<ins>"), "{name}: {marked:?}");
+        assert_eq!(rejected, untouched("words"), "{name}");
+    }
+}
+#[test]
+fn the_paragraph_mark_somebody_else_inserted_is_still_theirs() {
+    // The mark of the first one is of Ana: rejecting, there is one paragraph less, joined or not.
+    let [_, accepted, rejected] = after("marks of others", true, |e| {
+        let s = at(e, 0, 1);
+        e.delete_forward(s, 1, false)
+    });
+    assert_eq!(rejected, untouched("marks of others"));
+    assert!(accepted[0].starts_with("P ab"), "{accepted:?}");
+    // Not tracked, her mark goes, and the one that stays is not hers.
+    let [_, accepted, rejected] = after("marks of others", false, |e| {
+        let s = at(e, 0, 1);
+        e.delete_forward(s, 1, false)
+    });
+    assert_eq!((&accepted[0][..], &accepted[1][..]), ("P abc", "P d"));
+    assert_eq!(rejected[0], "P ab");
+}
+#[test]
+fn what_replaces_a_struck_out_text_is_not_struck_out() {
+    // «de» is deleted by Ana; without tracking.
+    let [marked, accepted, _] = after("text of others", false, |e| {
+        let s = (at(e, 0, 3), at(e, 0, 5));
+        keys(e, s, "xy")
+    });
+    assert!(accepted[0].contains("xy"), "{marked:?} {accepted:?}");
+}

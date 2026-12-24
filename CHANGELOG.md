@@ -5,6 +5,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: with the changes tracked, what was typed right before a field of Word, such as the author or the title, was lost**, and right
+  after it the first letter was.
+- **RustyWriter: with the changes tracked, deleting or typing over a selection with a text box in it left a copy of the text of the box** in the
+  document, as a deleted paragraph that rejecting brought back.
+- RustyWriter: footnotes, dates and page numbers inserted with the changes tracked are marked as inserted, so rejecting takes them away.
+- **RustyWriter: deleting the paragraph break that somebody else had inserted lost the mark of who inserted it**, and rejecting everything left
+  two paragraphs where there was one. With tracking off, the joined paragraph was left as inserted, and rejecting joined it to the next one.
+- **RustyWriter: typing over text that somebody else had deleted, with tracking off, put the first letter among what is deleted**, and it was
+  gone when accepting.
+- RustyWriter: with the changes tracked, a paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it
+  would without tracking.
 - **RustyCalc: ODS files keep the looks of cells that Excel does not have**, while nobody changes them: borders of any width, double lines
   and diagonals; shadows, padding, turned and stacked texts; hidden formulas and cells that are not printed; outlined, embossed and spaced letters,
   overlines and shadows, also in a piece of the text. Named styles are still based on the ones they were, and a rule of conditional formatting
