@@ -61,7 +61,11 @@ impl Content for TransitionOptions {
             v.push(vec![Control::Label("Duración (s)".into()), Control::TextField { id: LENGTH, width: 70. }]);
         }
         v.push(self.sound.row());
-        v.push(vec![Control::Checkbox { id: ALONE, text: "Pasar sola a los segundos:".into(), on: self.alone }, Control::TextField { id: AFTER, width: 70. }]);
+        let mut alone = vec![Control::Checkbox { id: ALONE, text: "Pasar sola a los segundos:".into(), on: self.alone }];
+        if self.alone {
+            alone.push(Control::TextField { id: AFTER, width: 70. });
+        }
+        v.push(alone);
         v.push(vec![Control::Checkbox { id: ALL, text: "Aplicar a todas".into(), on: self.all }]);
         v
     }
