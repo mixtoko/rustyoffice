@@ -308,3 +308,28 @@ fn a_word_in_several_runs_is_replaced_in_its_place() {
         assert_eq!(accepted(&body, de, a), e.logical(e.ids[0]), "{de:?} {a:?} {body}");
     }
 }
+/// The same when typing over what is chosen, letter by letter.
+#[test]
+fn what_is_typed_over_several_runs_goes_in_their_place() {
+    let run = |s: &str| format!("<w:r><w:t xml:space=\"preserve\">{s}</w:t></w:r>");
+    let mut d = Dice(5);
+    for _ in 0..400 {
+        let v: Vec<&str> = (0..8).map(|_| ["a", "b", "ab", " a", "ba ", "aa"][d.n(6) as usize]).collect();
+        let whole_text = v.concat();
+        let len = whole_text.len() as u64;
+        let a = d.n(len);
+        let b = (a + 1 + d.n(len - a)).min(len) as u32;
+        let a = a as u32;
+        let mut e = of(&format!("<w:p>{}</w:p>", v.iter().map(|s| run(s)).collect::<String>()));
+        e.doc.track_changes = true;
+        let p = e.ids[0];
+        let mut s = (TextPos { p, i: a }, TextPos { p, i: b });
+        for c in ["x", "y", "z"] {
+            s = e.write(s, c, &[]).unwrap();
+        }
+        let s = whole(&e);
+        e.resolve_all_changes(s, true).unwrap();
+        let wanted = format!("{}xyz{}", &whole_text[..a as usize], &whole_text[b as usize..]);
+        assert_eq!(e.logical(e.ids[0]), wanted, "{v:?} {a}..{b}");
+    }
+}

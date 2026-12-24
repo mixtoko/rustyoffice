@@ -35,13 +35,13 @@ impl Panel {
 }
 
 impl App {
-    /// Sets or removes the filter on the data around the cursor.
     /// Whether the filter key takes one away: that of the table where the cursor is, or that of the sheet.
     pub(super) fn filtered_here(&mut self) -> bool {
         let Some((_, _, (f, c))) = self.active() else { return false };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return false };
         h.tables.iter().find(|t| t.range.contains(f, c)).map_or(h.filter.is_some(), |t| t.filter.is_some())
     }
+    /// Sets or removes the filter on the data around the cursor.
     pub(super) fn toggle_filter(&mut self) {
         let Some((sheet, r, (f, c))) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
