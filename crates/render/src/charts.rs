@@ -12,6 +12,7 @@ mod dates;
 pub mod fit;
 mod net;
 mod round;
+mod surface;
 mod tree;
 mod under;
 pub use round::pie_slices;
@@ -487,6 +488,7 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Com
             _ if of.modern == Some(Modern::Treemap) => tree::draw(&mut d, of, a),
             Some(q) => round::draw(&mut d, g, q, a),
             None if g.groups.iter().any(|q| matches!(q.kind, Kind::Radar { .. })) => net::draw(&mut d, g, a),
+            None if surface::of(g).is_some() => surface::draw(&mut d, g, surface::of(g).expect("it is one"), a),
             None => axes::draw(&mut d, g, a),
         }
     }
@@ -521,6 +523,9 @@ enum Sample<'a> {
     Line(Color, Option<(&'a Series, usize, bool)>, bool),
 }
 fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample<'a>)> {
+    if let Some(q) = surface::of(g) {
+        return surface::entries(g, q);
+    }
     let mut e = vec![];
     if let Some(q) = circular {
         if let Some(s) = q.series.first() {
@@ -895,7 +900,7 @@ mod tests {
         let r = Scale::new(&Axis { reversed: true, ..Default::default() }, 0., 9., 5.);
         assert_eq!((r.at(0.), r.at(10.)), (1., 0.));
     }
-    const KINDS: [Kind; 11] = [
+    const KINDS: [Kind; 13] = [
         Kind::Bars { horizontal: true },
         Kind::Bars { horizontal: false },
         Kind::Lines,
@@ -907,6 +912,8 @@ mod tests {
         Kind::Radar { filled: false },
         Kind::Radar { filled: true },
         Kind::Stock,
+        Kind::Surface { wire: false },
+        Kind::Surface { wire: true },
     ];
     fn every_option(kind: Kind, v: Vec<Option<f64>>) -> Chart {
         use ooxml::chart::{Marker, Trend};
@@ -929,6 +936,39 @@ mod tests {
         let axis = |log| Axis { title: Some("x".into()), reversed: true, log, grid: true, minor_grid: true, turn: log.map(|_| -90.).or(Some(33.)), font: Font { size: Some(4000.), ..Default::default() }, ..Default::default() };
         let q = Group { kind, series: vec![s.clone(), s], angle: 77., counterclockwise: true, markers: true, vary: true, candles: true, ..Default::default() };
         Chart { groups: vec![q.clone(), Group { secondary: true, ..q }], legend: Some(Pos::Bottom), x: axis(None), y: axis(None), y2: axis(Some(10.)), ..Default::default() }
+    }
+    /// The bands are seen from any side, are said in the legend, and too many points do not take long.
+    #[test]
+    fn surfaces() {
+        let f = &mut Fonts::default();
+        let make = |series: usize, points: usize, tilt: f32, angle: f32, wire: bool| {
+            let series = (0..series).map(|k| Series { name: format!("s{k}"), values: (0..points).map(|i| Some((i * k) as f64)).collect(), ..Default::default() }).collect();
+            Chart { groups: vec![Group { kind: Kind::Surface { wire }, tilt: Some(tilt), angle, bands: vec![(1, 0x123456)], series, ..Default::default() }], y: Axis { grid: true, ..Default::default() }, legend: Some(Pos::Right), ..Default::default() }
+        };
+        for (tilt, angle) in [(15., 20.), (90., 0.), (30., 200.), (0., 340.)] {
+            for wire in [false, true] {
+                let g = make(4, 5, tilt, angle, wire);
+                let v = draw_new(&g, 0., 0., 400., 300., f);
+                let seen = |of: Color| v.iter().any(|c| match c {
+                    Command::Figure(x) => !wire && matches!(x.fill, Some(Paint::Solid(c, _)) if c == of),
+                    Command::Line { color, .. } => wire && *color == of,
+                    _ => false,
+                });
+                assert!(seen(g.palette(0)) && seen(0x123456) && seen(g.palette(2)), "{tilt} {angle} {wire}");
+                // Everything inside.
+                for c in &v {
+                    if let Command::Figure(x) = c {
+                        assert!(x.contours.iter().flat_map(|c| &c.0).all(|p| (0. ..=400.).contains(&p.0) && (0. ..=300.).contains(&p.1)), "{tilt} {angle}");
+                    }
+                }
+            }
+        }
+        let texts = said(&make(4, 5, 15., 20., false));
+        assert!(["10-15", "5-10", "0-5", "s0", "s3", "1", "5"].iter().all(|t| texts.iter().any(|x| x == t)), "{texts:?}");
+        let g = make(200, 3000, 15., 20., false);
+        let t = testdir::CpuTimer::start();
+        draw_new(&g, 0., 0., 400., 300., f);
+        assert!(t.elapsed().as_millis() < 1_500, "{:?}", t.elapsed());
     }
     #[test]
     fn all_kinds() {

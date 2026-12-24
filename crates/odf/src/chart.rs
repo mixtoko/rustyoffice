@@ -254,6 +254,28 @@ pub(crate) fn modern(part: &str) -> Option<ooxml::chart::Modern> {
     ooxml::chart::read(&n, &Default::default()).modern
 }
 
+/// What a surface is, in an attribute: whether it is only its lines, from where it is seen and the
+/// colours of its bands.
+fn surface_said(q: &ooxml::chart::Group) -> String {
+    let wire = q.kind == ooxml::chart::Kind::Surface { wire: true };
+    let bands: String = q.bands.iter().map(|(i, c)| format!(";{i};{c:06x}")).collect();
+    format!("{};{};{}{bands}", wire as u8, q.tilt.unwrap_or(15.), q.angle)
+}
+/// Leaves the lines of a chart as that surface.
+fn surface_heard(g: &mut ooxml::chart::Chart, said: &str) -> Option<()> {
+    let v: Vec<&str> = said.split(';').take(403).collect();
+    let [wire, tilt, angle, bands @ ..] = &v[..] else { return None };
+    let degrees = |s: &str, most: f32| s.parse::<f32>().ok().filter(|v| (0. ..=most).contains(v));
+    let (tilt, angle) = (degrees(tilt, 90.)?, degrees(angle, 360.)?);
+    let [q] = &mut g.groups[..] else { return None };
+    if q.kind != ooxml::chart::Kind::Lines {
+        return None;
+    }
+    (q.kind, q.tilt, q.angle) = (ooxml::chart::Kind::Surface { wire: *wire == "1" }, Some(tilt), angle);
+    q.bands = bands.chunks(2).filter_map(|b| Some((b[0].parse().ok().filter(|i| *i < 1000)?, u32::from_str_radix(b.get(1)?, 16).ok()? & 0xFF_FFFF))).collect();
+    Some(())
+}
+
 /// Kinds of chart that both formats have.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {

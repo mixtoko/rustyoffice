@@ -233,6 +233,18 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     }
     let ch = part.child("chart")?;
     let area = ch.child("plotArea")?;
+    if area.children.iter().any(|g| g.is("surfaceChart") || g.is("surface3DChart")) {
+        // ODF has no surfaces: each of its series goes as a line, and next to them what they are.
+        let mut g = ooxml::chart::read(part, theme);
+        let q = g.groups.iter_mut().find(|q| matches!(q.kind, ooxml::chart::Kind::Surface { .. }))?;
+        let said = super::surface_said(q);
+        (q.kind, q.tilt, q.angle) = (ooxml::chart::Kind::Lines, None, 0.);
+        g.groups.retain(|q| q.kind == ooxml::chart::Kind::Lines);
+        let like = Node::read(ooxml::chart::write::write(&g, None).as_bytes()).ok()?;
+        let mut o = from_ooxml(&like, theme, data, size)?;
+        o.xml = o.xml.replacen("<chart:chart ", &format!("<chart:chart ro:surface=\"{said}\" "), 1);
+        return Some(o);
+    }
     let groups: Vec<(Kind, &Node)> = area.children.iter().filter_map(|g| Some((kind(g)?, g))).take(64).collect();
     let &(base, first) = groups.first()?;
     // Lines come first in some files, but in ODF the columns rule.

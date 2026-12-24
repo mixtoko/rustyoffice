@@ -129,13 +129,13 @@ fn copies() {
     let m = saved(&l, &mut e);
     let g = m.sheets.iter().filter(|h| h.name != "Datos").flat_map(|h| &h.objects).find_map(|o| if let Content::Chart(g) = &o.content { Some(g.clone()) } else { None }).unwrap();
     assert!(g.modern.is_some() && !g.series().next().unwrap().refs[2].as_deref().unwrap().contains("'Datos'"), "{:?}", g.series().next().unwrap().refs);
-    // With its data, in another workbook: as it looks, with the usual kinds.
+    // With its data, in another workbook: the same kind.
     let (mut l2, mut e2) = book();
     let (n, name) = e2.paste_chart(&mut l2, 0, (8, 0), (300., 200.), &part, "Datos del gráfico", None).unwrap();
     let g = of(&saved(&l2, &mut e2), n);
-    let s = g.series().nth(1).unwrap();
-    assert!(g.modern.is_none() && s.refs[2].as_deref().unwrap().contains(&name), "{:?}", s.refs);
-    assert_eq!(s.values, [20., 30., 40., 50.].map(Some));
+    let s = g.series().next().unwrap();
+    assert!(g.modern == Some(Modern::Funnel) && s.refs[2].as_deref().unwrap().contains(&name), "{:?}", s.refs);
+    assert_eq!(s.values, [20., -30., 40., 50.].map(Some));
 }
 
 /// Each pasted chart brings a sheet with its data: naming it does not read all the others again.

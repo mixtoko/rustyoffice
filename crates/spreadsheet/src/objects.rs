@@ -13,7 +13,7 @@ const EMU: f64 = 9525.;
 const SIZE: (f64, f64) = (480., 290.);
 
 /// As `ooxml::chart::preset` numbers them.
-pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas"];
+pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas", "Superficie"];
 /// The ones Office added in 2016, that go after those: `CHARTS.len()` and on.
 pub const MODERN: [&str; ooxml::chart::modern::COUNT] = ["En cascada", "Embudo", "Histograma", "Pareto", "Cajas y bigotes", "Rectángulos", "Proyección solar"];
 fn new_part(g: &ooxml::chart::Chart) -> String {

@@ -90,6 +90,8 @@ fn samples() -> Vec<(String, Chart)> {
         let t = renumbered(g);
         data::apply(g, &t, data::SHEET);
     });
+    add("surface", preset::SURFACE, &|_| {});
+    add("map of lines", preset::SURFACE, &|g| (g.groups[0].kind, g.groups[0].tilt, g.groups[0].angle, g.groups[0].bands) = (Kind::Surface { wire: true }, Some(90.), 0., vec![(1, 0x102030)]));
     add("a hole in the data", preset::LINES, &|g| g.series_mut().next().unwrap().values[1] = None);
     v
 }
@@ -119,6 +121,9 @@ fn view(g: &Chart) -> Vec<String> {
         }
     }
     for q in &g.groups {
+        if matches!(q.kind, Kind::Surface { .. }) {
+            v.push(format!("seen from {:?} {} {:?}", q.tilt, q.angle, q.bands));
+        }
         v.push(format!("group {:?} {:?} overlap {} secondary {} angle {}", q.kind, q.grouping, if matches!(q.kind, Kind::Bars { .. }) { q.overlap } else { 0 }, q.secondary, if q.kind.is_round() { q.angle.round() } else { 0. }));
         for s in &q.series {
             let xs = if q.kind.is_xy() { format!("{:?}", s.xs) } else { format!("{:?}", s.categories) };

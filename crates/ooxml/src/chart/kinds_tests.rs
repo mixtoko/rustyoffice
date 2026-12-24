@@ -135,3 +135,45 @@ fn what_is_said_of_a_split() {
         assert_eq!(Split::heard(s, false), None, "{s}");
     }
 }
+
+/// A surface is kept with everything it has, also when it is changed, and goes to another kind and back.
+#[test]
+fn surfaces_are_changed() {
+    let theme = Theme::default();
+    let g = preset::sample(preset::SURFACE, &["A", "B", "C"], &["a", "b", "c", "d"], &theme);
+    let x = write::write(&g, None);
+    let r = read(&Node::read(x.as_bytes()).unwrap(), &theme);
+    assert_eq!((preset::kind_of(&r), r.groups[0].tilt, r.groups[0].angle, r.warnings.len()), (preset::SURFACE, Some(15.), 20., 0));
+    assert!(x.contains("<c:surface3DChart><c:wireframe val=\"0\"/>") && x.contains("<c:serAx>") && x.matches("<c:axId").count() == 6, "{x}");
+    // As Excel writes it, with things that are not known here.
+    let theirs = x.replace("<c:bandFmts></c:bandFmts>", "<c:bandFmts><c:bandFmt><c:idx val=\"1\"/><c:spPr><a:solidFill><a:srgbClr val=\"102030\"/></a:solidFill><a:sp3d/></c:spPr></c:bandFmt></c:bandFmts>").replace("<c:serAx>", "<c:serAx><!--mine-->");
+    let r = read(&Node::read(theirs.as_bytes()).unwrap(), &theme);
+    assert_eq!(r.groups[0].bands, [(1, 0x102030)]);
+    let to = |from: &str, g: &Chart| String::from_utf8(edit::update(from.as_bytes(), g, &theme).unwrap()).unwrap();
+    assert_eq!(to(&theirs, &r), theirs);
+    let mut n = r.clone();
+    n.title = Some("T".into());
+    n.groups[0].series[1].values[2] = Some(9.);
+    n.groups[0].series[1].labels.value = true;
+    let s = to(&theirs, &n);
+    let m = read(&Node::read(s.as_bytes()).unwrap(), &theme);
+    assert!(s.contains("<a:sp3d/>") && s.contains("serAx") && !s.contains("dLbls"), "{s}");
+    assert_eq!((m.title.as_deref(), m.groups[0].series[1].values[2]), (Some("T"), Some(9.)));
+    // From above, only its lines, another kind and back.
+    n.groups[0].kind = Kind::Surface { wire: true };
+    (n.groups[0].tilt, n.groups[0].angle) = (Some(90.), 0.);
+    let s = to(&theirs, &n);
+    let m = read(&Node::read(s.as_bytes()).unwrap(), &theme);
+    assert!(s.contains("<c:surfaceChart><c:wireframe val=\"1\"/>") && s.contains("<c:rotX val=\"90\"/>") && s.contains("102030"), "{s}");
+    assert_eq!(m.groups[0].kind, Kind::Surface { wire: true });
+    let mut c = m.clone();
+    preset::set_kind(&mut c, preset::COLUMNS);
+    let s = to(&s, &c);
+    assert!(!s.contains("serAx") && !s.contains("view3D") && s.contains("barChart") && s.matches("<c:axId").count() == 4, "{s}");
+    let mut b = read(&Node::read(s.as_bytes()).unwrap(), &theme);
+    preset::set_kind(&mut b, preset::SURFACE);
+    let s = to(&s, &b);
+    let b = read(&Node::read(s.as_bytes()).unwrap(), &theme);
+    assert!(s.matches("<c:axId").count() == 6 && s.contains("serAx"), "{s}");
+    assert_eq!((preset::kind_of(&b), b.series().count()), (preset::SURFACE, 3));
+}

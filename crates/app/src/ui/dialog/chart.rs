@@ -183,6 +183,8 @@ const A_STEP_UNIT: u8 = 147;
 const PIE_AS: u8 = 148;
 const SPLIT_N: u8 = 149;
 const SPLIT_SIZE: u8 = 150;
+const WIRE: u8 = 151;
+const ABOVE: u8 = 152;
 const TEXT: u8 = 88;
 const FONT: u8 = 89;
 const SIZE: u8 = 90;
@@ -1378,6 +1380,18 @@ impl ChartDialog {
                     q.counterclockwise &= i == 0;
                 }
             }
+            Act::Toggle(id @ (WIRE | ABOVE)) => {
+                for q in &mut self.g.groups {
+                    let ChartKind::Surface { wire } = &mut q.kind else { continue };
+                    if id == WIRE {
+                        *wire = !*wire;
+                    } else if q.tilt.is_some_and(|t| t >= 90.) {
+                        (q.tilt, q.angle) = (Some(15.), 20.);
+                    } else {
+                        (q.tilt, q.angle) = (Some(90.), 0.);
+                    }
+                }
+            }
             Act::Toggle(LEFTWARD) => self.g.groups.iter_mut().for_each(|q| q.counterclockwise = !q.counterclockwise),
             Act::Toggle(CANDLES) => self.g.groups.iter_mut().for_each(|q| q.candles = !q.candles && q.series.len() == 4),
             Act::Toggle(id @ (DROPS | SPANS | BODIES)) => {
@@ -1749,6 +1763,10 @@ impl ChartDialog {
                     v.push(vec![Control::Muted("Súmalos antes con una tabla dinámica.".into())]);
                 }
             }
+            ChartKind::Surface { wire } => {
+                v.push(vec![check(WIRE, "Solo líneas", wire)]);
+                v.push(vec![check(ABOVE, "Vista desde arriba", q.tilt.is_some_and(|t| t >= 90.))]);
+            }
             ChartKind::Radar { filled } => v.push(vec![check(FILLED, "Relleno", filled)]),
             ChartKind::Stock => {
                 v.push(vec![check(CANDLES, "Velas de apertura a cierre", q.candles)]);
@@ -1802,14 +1820,14 @@ impl ChartDialog {
             if !round && !matches!(self.group().kind, ChartKind::Radar { .. }) {
                 v.push(vec![label("Fondo de los datos"), color(WALL_FILL, w.fill, None), Control::Label("Borde".into()), color(WALL_LINE, w.line, None)]);
             }
-            if !round && !self.group().kind.is_xy() && !matches!(self.group().kind, ChartKind::Radar { .. } | ChartKind::Bars { horizontal: true }) {
+            if !round && !self.group().kind.is_xy() && !matches!(self.group().kind, ChartKind::Radar { .. } | ChartKind::Surface { .. } | ChartKind::Bars { horizontal: true }) {
                 let mut r = vec![label("Tabla"), check(TABLE, "Mostrar los datos debajo", self.g.table.is_some())];
                 if let Some(t) = &self.g.table {
                     r.push(check(TABLE_KEYS, "Con sus colores", t.keys));
                 }
                 v.push(r);
             }
-            if self.sheet() {
+            if self.sheet() && !matches!(self.group().kind, ChartKind::Surface { .. }) {
                 v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
                 if self.cells_of().is_some() {
                     v.push(vec![label("Con el texto de"), field(L_CELLS)]);
@@ -1826,6 +1844,11 @@ impl ChartDialog {
         }
         if self.sheet() && !modern {
             v.push(vec![label(""), check(HIDDEN, "Incluir las filas y columnas ocultas", self.g.hidden_cells)]);
+        }
+        if matches!(self.group().kind, ChartKind::Surface { .. }) {
+            // It has no place for them.
+            v.push(vec![label(""), Control::Button { id: G_MORE, text: "Más opciones…".into() }]);
+            return v;
         }
         v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
         let mut what = vec![label(""), check(L_VALUE, "Valor", l.value)];
@@ -1990,6 +2013,10 @@ impl ChartDialog {
             if let (Some(p), Modern::Waterfall { totals, .. }) = (self.point.checked_sub(1), m) {
                 v.push(vec![label(""), check(TOTAL, "Es un total", totals.contains(&p))]);
             }
+            return v;
+        }
+        if matches!(q.kind, ChartKind::Surface { .. }) {
+            v.push(vec![Control::Muted("Los colores van por la altura, con los del tema.".into())]);
             return v;
         }
         if self.more && has_trends(q) {

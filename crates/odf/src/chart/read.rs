@@ -215,7 +215,13 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             _ => {}
         }
     }
-    let p = usual(doc, ch, data)?;
+    let mut p = usual(doc, ch, data)?;
+    if let Some(x) = ch.attr("ro:surface") {
+        let mut g = ooxml::chart::read(&Node::read(p.xml.as_bytes()).ok()?, &Default::default());
+        if super::surface_heard(&mut g, x).is_some() {
+            p.xml = ooxml::chart::write::write(&g, p.book.as_ref().map(|_| "rId1"));
+        }
+    }
     Some(match of_libreoffice(ch) {
         Some(k) => as_modern(&p, k, data).unwrap_or(p),
         None => p,
