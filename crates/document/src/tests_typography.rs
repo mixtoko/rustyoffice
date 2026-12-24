@@ -230,3 +230,43 @@ fn a_word_with_a_drop_cap_is_replaced() {
 fn document_pos(e: &Editor, k: usize, i: usize) -> crate::edit::TextPos {
     crate::edit::TextPos { i: i as u32, ..nth(e, k) }
 }
+
+/// Replaced with the changes tracked, they can be accepted and rejected: in the letter, from the
+/// letter to the text, and taking the next letter.
+#[test]
+fn replacing_past_a_drop_cap_is_tracked() {
+    for (what, by, now) in [("H", "S", "Sabía una vez"), ("Había", "Tenía", "Tenía una vez"), ("había", "O", "O una vez"), ("Había", "", "una vez"), ("Había una vez", "", ""), ("una", "otra", "Había otra vez")] {
+        for one in [false, true] {
+            for (accept, end) in [(true, now), (false, "Había una vez")] {
+                let mut e = Editor::blank();
+                let s = (e.start(), e.start());
+                let s = e.write(s, "Había una vez", &[]).unwrap();
+                let s = e.set_drop_cap(s, Some(DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+                e.doc.track_changes = true;
+                let only = if what == "una" { document_pos(&e, 1, 6) } else { nth(&e, 0) };
+                assert_eq!(e.replace(what, by, one.then_some(only), s).unwrap().0, 1, "{what}");
+                let s = (e.start(), e.start());
+                e.resolve_all_changes(s, accept).unwrap();
+                assert_eq!(texts(&e).concat(), end, "{what} -> {by}, accept {accept}");
+                if !end.is_empty() {
+                    assert!(e.drop_cap_at(nth(&e, 1).p).is_some_and(|c| c.letters == 1), "{what}");
+                }
+            }
+        }
+    }
+}
+
+/// With nothing left of the paragraph, there is no letter either.
+#[test]
+fn a_drop_cap_goes_with_all_its_text() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "Había", &[]).unwrap();
+    let s = e.set_drop_cap(s, Some(DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
+    let (_, s) = e.replace("Había", "", Some(nth(&e, 0)), s).unwrap();
+    assert_eq!(texts(&e), [""]);
+    assert!(e.drop_cap_at(s.1.p).is_none() && e.write(s, "x", &[]).is_ok());
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(texts(&e).concat(), "Había");
+}

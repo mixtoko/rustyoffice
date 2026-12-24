@@ -46,7 +46,7 @@ Choose {} and drag the picture into place.
 Click the picture.
 Choose the label and type the text: the number is added by itself.
 To list them all, choose {}.
-* Paste without colours or fonts | clear direct formatting, unformatted text
+* Paste without colors or fonts | clear direct formatting, unformatted text
 If it is already pasted, select it.
 * Black out data before sending | redact, anonymise
 Select it and choose {}.
@@ -67,9 +67,9 @@ Press the arrow of a column and leave ticked what you want to see.
 * Sort a list | alphabetically, by date
 Go to the list.
 Tick {} and choose the column.
-* Colour cells by their value | conditional formatting, traffic lights
+* Color cells by their value | conditional formatting, traffic lights
 Select the cells.
-Choose the condition and the colour.
+Choose the condition and the color.
 * Choose from a list in a cell | drop-down, validity, data validation
 Select the cells.
 In {} choose {}.
@@ -105,7 +105,7 @@ Press C: you see the notes, the clock and the next slide.
 * Number the slides | date, footer
 Tick {} and press {}.
 * Change how all the slides look | theme, template, background
-To change only the colours or the fonts:
+To change only the colors or the fonts:
 * Put the logo on every slide | slide master
 To go back to the slides:
 * Make something appear on a click | animation, entrance effect

@@ -25,6 +25,11 @@ impl SheetView {
         }
         self.entry.filter(|e| e.sheet == self.idx && e.at == s.cur).map(|e| e.path)
     }
+    /// The cursor goes to that cell. Elsewhere, the row or the range being typed is over, also if
+    /// that cell is come back to.
+    pub(super) fn leave_entry(&mut self, to: (u32, u32)) {
+        self.entry = self.entry.filter(|e| e.sheet == self.idx && e.at == to);
+    }
     /// A cell of the selection starts being typed: the rest of a selected range comes after it.
     pub fn begin_entry(&mut self, at: (u32, u32)) {
         let (ranges, h) = (self.selections(), self.sheet());

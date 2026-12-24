@@ -1753,6 +1753,23 @@ mod tile_tests {
         assert!(left(&body("none")) < -10., "{}", left(&body("none")));
         assert!(left(&body("square")) >= 0.);
     }
+    #[test]
+    fn text_in_a_box_narrower_than_its_margins_keeps_them() {
+        let place = |align: &str, centred: u8| {
+            let x = figure(91, 0, "<a:prstGeom prst=\"rect\"/>", &format!("<a:p><a:pPr algn=\"{align}\"/><a:r><a:t>No</a:t></a:r></a:p>")).replace("<a:bodyPr", &format!("<a:bodyPr wrap=\"none\" lIns=\"3810000\" rIns=\"3810000\" anchorCtr=\"{centred}\""));
+            let (c, s) = drawn(&x);
+            let at = c.iter().filter_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).fold(f32::MAX, f32::min);
+            (at - s.last().unwrap().bbox[0], s.last().unwrap().bbox[2])
+        };
+        // Three hundred points from its side; centred, in the middle of the box.
+        assert!((place("l", 0).0 - 300.).abs() < 1., "{:?}", place("l", 0));
+        let (right, w) = place("r", 0);
+        assert!((w - 340. ..w - 300.).contains(&right), "{right} {w}");
+        for (align, centred) in [("l", 1), ("ctr", 0), ("ctr", 1)] {
+            let (at, w) = place(align, centred);
+            assert!((w / 2. - 40. ..w / 2.).contains(&at), "{align} {centred}: {at} {w}");
+        }
+    }
     /// How far to the right a margin and an indent (hundredths of a millimetre) move the first line of a
     /// centred block, measured in LibreOffice 26.8.
     #[test]

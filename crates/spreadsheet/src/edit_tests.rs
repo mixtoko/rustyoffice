@@ -976,3 +976,60 @@ fn new_sheets_get_a_number_that_is_free() {
         assert_eq!(ids, [last, next[0], next[1]]);
     }
 }
+/// Bold in a sheet with a format in each cell makes as many new ones, written once.
+#[test]
+fn many_formats_are_written_together() {
+    let (mut l, mut e) = empty();
+    let r = |n: u32| Range { f0: 0, c0: 0, f1: n, c1: 1 };
+    let size = |f: u32, c: u32| 5. + (f * 2 + c) as f32 * 0.5;
+    e.style(&mut l, 0, r(59), &|f, c| vec![Restyle::Size(size(f, c))]).unwrap();
+    let n = crate::edit::STYLES_READ.get();
+    e.style(&mut l, 0, r(59), &|_, _| vec![Restyle::Bold(true), Restyle::Italic(true)]).unwrap();
+    let read = crate::edit::STYLES_READ.get() - n;
+    // Of each cell, two fonts and two formats, with those there were of each: 120, twice.
+    assert!(read <= 120 * 4 + 250, "{read}");
+    let n = crate::edit::STYLES_READ.get();
+    // A whole column too.
+    e.style(&mut l, 0, Range { f0: 0, c0: 0, f1: crate::MAX_ROWS - 1, c1: 0 }, &|_, _| vec![Restyle::Underline(true)]).unwrap();
+    let read = crate::edit::STYLES_READ.get() - n;
+    assert!(read <= 60 * 2 + 750, "{read}");
+    let (l2, _) = open(&e.bytes(&l).unwrap());
+    for l in [&l, &l2] {
+        // Each different one is only once.
+        let (mut seen, xfs) = (std::collections::HashSet::new(), &l.styles);
+        for f in 0..60 {
+            seen.extend([l.sheets[0].style(f, 0), l.sheets[0].style(f, 1)]);
+        }
+        assert!(seen.len() == 120 && xfs.font(xfs.style(0)).size > 5.);
+        for (f, c) in [(0, 0), (30, 1), (59, 1), (59, 0)] {
+            let s = l.styles.font(l.styles.style(l.sheets[0].style(f, c)));
+            assert!(s.bold && s.italic && (s.size - size(f, c)).abs() < 0.01, "{f} {c} {s:?}");
+        }
+    }
+}
+/// The formats and their codes are the same ones, and in the same places, asked together or one by one.
+#[test]
+fn formats_together_or_one_by_one() {
+    let what = |f: u32, c: u32| match (f + c) % 5 {
+        0 => vec![Restyle::Size(8. + (f % 7) as f32), Restyle::Bold(f % 2 == 0)],
+        1 => vec![Restyle::Format(format!("0.{}", "0".repeat(1 + (f % 9) as usize)))],
+        2 => vec![Restyle::Fill(Some(f % 6 * 1000)), Restyle::Format("#,##0.00".into())],
+        3 => vec![Restyle::Decimals(1), Restyle::Color(Some(f % 3))],
+        _ => vec![Restyle::Clear, Restyle::Borders([Some(true), None, Some(f % 2 == 0), None])],
+    };
+    let all = |l: &Workbook, e: &mut Editor| {
+        let mut q = Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        [q.part("xl/styles.xml").unwrap(), q.part("xl/worksheets/sheet1.xml").unwrap()].map(|b| String::from_utf8(b).unwrap())
+    };
+    let whole = Range { f0: 0, c0: 0, f1: 24, c1: 3 };
+    let ((mut l, mut e), (mut l2, mut e2)) = (empty(), empty());
+    for _ in 0..2 {
+        e.style(&mut l, 0, whole, &what).unwrap();
+        for f in 0..=24 {
+            for c in 0..=3 {
+                e2.style(&mut l2, 0, Range::single(f, c), &what).unwrap();
+            }
+        }
+    }
+    assert_eq!(all(&l, &mut e), all(&l2, &mut e2));
+}
