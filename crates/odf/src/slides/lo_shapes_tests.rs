@@ -561,3 +561,88 @@ fn a_caption_has_the_line_that_libreoffice_traces() {
     let o = back(slide.replace(&format!("adj3\" fmla=\"val {bend}\""), "adj3\" fmla=\"val 90000\""));
     assert!(o.contains("<draw:custom-shape ") && !o.contains("draw:caption") && o.contains("draw:marker-start=\"Arrow\""), "{o}");
 }
+
+/// A dimension line below its points, and what it says that is not drawn here.
+#[test]
+fn what_a_dimension_line_says_is_kept() {
+    let odg = |more: &str| {
+        let auto = format!(r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000" draw:show-unit="true"{more}/></style:style>"##);
+        odg("", "", &auto, r#"<draw:measure draw:style-name="g" svg:x1="1cm" svg:y1="3cm" svg:x2="5cm" svg:y2="3cm"/>"#)
+    };
+    let of = |more: &str| super::to_pptx(&odg(more)).unwrap().bytes;
+    let slide = |b: &[u8]| part(b, "ppt/slides/slide1.xml");
+    let distance = |b: &[u8]| slide(b).split(" measure=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').nth(4).unwrap().to_string();
+    let said = " draw:placing=\"below\" draw:line-distance=\"1cm\" draw:guide-overhang=\"0.6cm\" draw:start-guide=\"0.8cm\" draw:measure-align=\"inside\" draw:unit=\"pc\"";
+    let mid = of(said);
+    assert_eq!((distance(&mid), distance(&of(" draw:line-distance=\"1cm\""))), ("-28.346".to_string(), "28.346".to_string()));
+    let back = |b: &[u8]| part(&super::from_pptx(b).unwrap().bytes, "content.xml");
+    let o = back(&mid);
+    for t in said.trim().split(" draw:").map(|t| format!(" draw:{}", t.trim_start_matches("draw:"))).chain([" draw:measure-vertical-align=\"automatic\"".into()]) {
+        assert_eq!(o.matches(&t).count(), 1, "{t}: {o}");
+    }
+    // The inch, however it is called.
+    for inch in ["in", "inch"] {
+        assert!(back(&of(&format!(" draw:unit=\"{inch}\""))).contains(" draw:unit=\"in\""));
+    }
+    // Another look is that of here.
+    let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+    q.set("ppt/slides/slide1.xml", slide(&mid).replace(" measure=\"2 ", " measure=\"3 ").into_bytes());
+    let o = back(&q.write().unwrap());
+    assert!(o.contains("draw:line-distance=\"-1cm\"") && o.contains("draw:decimal-places=\"3\"") && !o.contains("draw:placing") && !o.contains("guide"), "{o}");
+}
+
+/// A slanted picture is drawn slanted, and written back as it was, turned or not.
+#[test]
+fn a_slanted_picture_stays_slanted() {
+    for turn in ["", "rotate (0.5) "] {
+        let page = format!(r#"<draw:frame svg:width="4cm" svg:height="2cm" draw:transform="skewX (0.4636476) {turn}translate (3cm 4cm)"><draw:image xlink:href="Pictures/a.png"/></draw:frame>"#);
+        let mid = super::to_pptx(&super::fidelity_tests::with_picture("", &page)).unwrap().bytes;
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        let shown = presentation::read(&mut q, &mut render::Fonts::default(), &mut |_| {}).unwrap();
+        let v = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { f.fill.as_ref().map(|_| f.contours[0].0.clone()) } else { None }).unwrap();
+        let cm = 72. / 2.54;
+        // Its bottom is half its height to the left of its top, whose corner is where it was.
+        let (s, c) = if turn.is_empty() { (0f32, 1f32) } else { 0.5f32.sin_cos() };
+        for (p, (x, y)) in v.iter().zip([(0., 0.), (4., 0.), (3., 2.), (-1., 2.)]) {
+            let want = ((3. + x * c + y * s) * cm, (4. - x * s + y * c) * cm);
+            assert!((p.0 - want.0).abs() < 0.2 && (p.1 - want.1).abs() < 0.2, "{turn}{v:?} {want:?}");
+        }
+        let o = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+        let t = o.split("draw:transform=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(t.starts_with("skewX (0.4636") && t.contains("rotate") != turn.is_empty() && t.ends_with("translate (3cm 4cm)"), "{t}");
+        assert!(o.contains("svg:width=\"4cm\"") && o.contains("svg:height=\"2cm\""), "{o}");
+    }
+}
+
+fn drawn(mid: Vec<u8>) -> Vec<render::Command> {
+    let mut q = ooxml::Package::from_bytes(mid).unwrap();
+    presentation::read(&mut q, &mut render::Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands
+}
+/// Two rows or columns go in each copy of a picture whose rows or columns are out of step.
+#[test]
+fn rows_out_of_step_are_drawn() {
+    let size = |step: &str| {
+        let auto = format!(r#"<style:style style:name="b" style:family="graphic"><style:graphic-properties draw:fill="bitmap" draw:fill-image-name="Pic" style:repeat="repeat" draw:fill-image-width="1cm" draw:fill-image-height="1cm" {step}/></style:style>"#);
+        let page = r#"<draw:rect draw:style-name="b" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#;
+        // That picture is only as far as its size: one that can be drawn instead.
+        let mut q = ooxml::Package::from_bytes(super::to_pptx(&super::fidelity_tests::with_picture(&auto, page)).unwrap().bytes).unwrap();
+        let name = q.names().find(|n| n.contains("/media/")).unwrap().to_string();
+        q.set(&name, render::pattern::picture("pct50", 0, None).unwrap().to_vec());
+        let v = drawn(q.write().unwrap());
+        let m = v.iter().find_map(|c| if let render::Command::Figure(f) = c { if let Some(render::Paint::Tiled(t)) = &f.fill { Some(t.m) } else { None } } else { None }).unwrap();
+        [m[0], m[3]]
+    };
+    let one = size("");
+    assert_eq!(size("draw:tile-repeat-offset=\"50% horizontal\""), [one[0], one[1] * 2.]);
+    assert_eq!(size("draw:tile-repeat-offset=\"50% vertical\""), [one[0] * 2., one[1]]);
+}
+#[test]
+fn a_connector_of_lines_is_drawn_with_its_bits() {
+    let points = |kind: &str| {
+        let auto = r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000"/></style:style>"##;
+        let page = format!(r#"<draw:connector draw:style-name="g" draw:type="{kind}" svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="4cm" svg:d="M1000 1000v500l4000 2000v500"/>"#);
+        drawn(super::to_pptx(&odg("", "", auto, &page)).unwrap().bytes).iter().find_map(|c| if let render::Command::Figure(f) = c { Some(f.contours[0].0.iter().map(|p| [p.0, p.1].map(|v| (v * 25.4 / 72.).round() as i32)).collect::<Vec<_>>()) } else { None }).unwrap()
+    };
+    assert_eq!(points("lines"), [[10, 10], [10, 15], [50, 35], [50, 40]]);
+    assert_eq!(points("line"), [[10, 10], [50, 40]]);
+}
