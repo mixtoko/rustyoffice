@@ -1545,6 +1545,16 @@ fn sheets(b: &[u8]) -> bool {
             }
         }
     }
+    // The lists of the cells that have one, as when they are dropped down.
+    for h in l.sheets.iter().take(MAX_EACH) {
+        for v in h.validations.iter().take(MAX_EACH) {
+            for r in v.ranges.iter().take(2) {
+                for at in [(r.f0, r.c0), (r.f1, r.c1)] {
+                    let _ = v.options(&l, h, at);
+                }
+            }
+        }
+    }
     // A million rows with a formula take a second for each of the things done below: it is not
     // what is looked for here.
     if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {

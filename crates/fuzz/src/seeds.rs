@@ -347,6 +347,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(grouped());
     v.extend(timeline());
     v.extend(links());
+    v.extend(lists());
     v.extend(controls());
     v.extend(pivot_groups());
     v.extend(pivot_values());
@@ -761,6 +762,23 @@ pub fn controls() -> Vec<Vec<u8>> {
     let shapes: String = ["Checkbox", "Radio", "Radio", "GBox", "Drop", "List", "Spin", "Scroll", "Button", "Label"].iter().enumerate().map(|(i, k)| format!("<v:shape id=\"_x0000_s{i}\"><v:textbox><div>{k}<br></div></v:textbox><x:ClientData ObjectType=\"{k}\"><x:Anchor>1, 2, {i}, 3, 3, 4, {}, 5</x:Anchor><x:FmlaLink>Hoja1!$D${}</x:FmlaLink><x:FmlaRange>$A$1:$A$3</x:FmlaRange><x:Sel>2</x:Sel><x:Checked>1</x:Checked><x:Val>3</x:Val><x:Max>9</x:Max></x:ClientData></v:shape>", i + 1, i + 1)).collect();
     q.set("xl/drawings/v.vml", format!("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\">{shapes}</xml>").into_bytes());
     let Ok(xlsx) = q.write() else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
+    ods.into_iter().chain([xlsx]).collect()
+}
+/// Drop-down lists that a formula gives: XLSX and ODS.
+pub fn lists() -> Vec<Vec<u8>> {
+    use spreadsheet::validation::{Class, Validation};
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut q = spreadsheet::blank::template("Hoja1");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let _ = e.write(&mut l, 0, ["C1:C3", "2", "x", "3"].iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect());
+    let formulas = ["INDIRECT(A1)", "OFFSET($A$1,0,0,COUNTA($A:$A),1)", "IF(A1=\"x\",$A$1:$A$3,D1:E1)", "SORT(UNIQUE($A$1:$A$9))", "SEQUENCE(A2,A4)", "A1:A3*2"];
+    for (k, f) in formulas.iter().enumerate() {
+        let k = k as u32;
+        let _ = e.validate(&mut l, 0, Range { f0: k * 2, f1: k * 2 + 1, c0: 3, c1: 3 }, Some(Validation { class: Class::List, f1: f.to_string(), dropdown: true, ..Default::default() }));
+    }
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
     ods.into_iter().chain([xlsx]).collect()
 }
