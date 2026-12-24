@@ -387,6 +387,8 @@ pub enum Field {
     If(Box<ooxml::condition::Condition>),
     /// One of OpenDocument that `IF` does not have, with its two texts.
     OdfCondition(Box<[String; 3]>),
+    /// One of OpenDocument that has nothing like it in Word.
+    Odf(Box<super::odf_fields::OdfField>),
     /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
     /// the cell's `table:formula`.
     Formula(String),

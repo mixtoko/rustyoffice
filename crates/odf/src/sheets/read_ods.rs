@@ -763,7 +763,12 @@ pub(super) fn date_serial(s: &str, f1904: bool) -> Option<f64> {
         let se: f64 = p.next().unwrap_or("0").parse().ok()?;
         v += (h * 3600. + mi * 60. + se) / 86400.;
     }
-    Some(v)
+    Some(as_typed(v))
+}
+/// The number somebody typed, and not the nearest one that comes out of its seconds.
+fn as_typed(v: f64) -> f64 {
+    let r = (v * 1e9).round() / 1e9;
+    if (r - v).abs() < 1.5e-10 && v.fract() != 0. && (r * 1e6).round() / 1e6 == r { r } else { v }
 }
 
 /// ISO 8601 duration (`PT10H30M00S`, `-P1DT2H`) in days.
@@ -795,7 +800,7 @@ pub(super) fn time_serial(s: &str) -> Option<f64> {
             }
         }
     }
-    v.is_finite().then_some(if neg { -v } else { v })
+    v.is_finite().then(|| as_typed(if neg { -v } else { v }))
 }
 
 fn num_text(v: f64) -> String {
@@ -4103,6 +4108,9 @@ mod tests {
         for d in ["999999-12-31", "-999999-01-01"] {
             assert!(date_serial(d, false).is_some_and(f64::is_finite), "{d}");
         }
+        assert_eq!(date_serial("2023-12-23T18:08:47.04", false), Some(45283.7561));
+        // As LibreOffice writes it.
+        assert_eq!(time_serial("PT241874H18M40.320000000S"), Some(10078.0963));
         assert_eq!(time_serial("PT12H00M00S"), Some(0.5));
         assert_eq!(time_serial("PT36H"), Some(1.5));
         assert_eq!(time_serial("-PT6H"), Some(-0.25));

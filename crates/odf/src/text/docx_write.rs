@@ -955,7 +955,7 @@ impl DocxWriter<'_> {
                         Field::Author => " AUTHOR ",
                         Field::File => " FILENAME ",
                         Field::Words => " NUMWORDS ",
-                        Field::Property(..) | Field::Variable(..) | Field::OdfCondition(_) => {
+                        Field::Property(..) | Field::Variable(..) | Field::OdfCondition(_) | Field::Odf(_) => {
                             seq = xml_escape(&super::user_fields::instruction(field).unwrap_or_default());
                             seq.as_str()
                         }

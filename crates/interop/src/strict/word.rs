@@ -69,6 +69,9 @@ pub fn check(o: &Book, main: &str, doc: &Element, bad: &mut Bad) {
     for kind in ["header", "footer", "footnotes", "endnotes", "comments"] {
         texts.extend(o.of(main, kind));
     }
+    // A header that is in two places is a single one.
+    let mut seen = HashSet::new();
+    texts.retain(|t| seen.insert(t.0));
     let (mut marks, mut names, mut drawings, mut fields, mut ends_of) = (vec![], vec![], vec![], vec![], vec![]);
     for (n, e) in &texts {
         for x in e.found("bookmarkStart") {

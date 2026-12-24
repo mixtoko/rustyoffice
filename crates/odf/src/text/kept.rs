@@ -258,6 +258,8 @@ pub struct Kept(Option<Arc<Vec<Group>>>);
 
 /// Longest value that is kept, and how many attributes.
 const MAX_VALUE: usize = 400;
+/// What is known of a longer one. Its group is not kept: no change in it could be seen.
+const TOO_LONG: &str = "\u{1}";
 const MAX_ATTRS: usize = 200;
 
 const SHORT: [&str; 6] = ["fo:margin", "fo:border", "fo:padding", "style:border-line-width", "loext:border", "loext:padding"];
@@ -265,6 +267,10 @@ const SIDES: [&str; 4] = ["-top", "-bottom", "-left", "-right"];
 
 fn row(table: &'static [Row], n: &str) -> Option<&'static Row> {
     table.iter().find(|r| r.0 == n)
+}
+/// Whether the table has it, or some of its sides.
+pub fn knows(table: &'static [Row], n: &str) -> bool {
+    row(table, n).is_some() || SHORT.contains(&n)
 }
 /// The attributes the table knows, with the four sides of the short names.
 fn known<'a>(table: &'static [Row], attrs: impl Iterator<Item = (&'a str, &'a str)>) -> Vec<(&'static Row, String)> {
@@ -278,9 +284,7 @@ fn known<'a>(table: &'static [Row], attrs: impl Iterator<Item = (&'a str, &'a st
         }
     };
     for (n, x) in attrs {
-        if x.len() > MAX_VALUE {
-            continue;
-        }
+        let x = if x.len() > MAX_VALUE { TOO_LONG } else { x };
         let short = SHORT.contains(&n) || n == "loext:border-line-width";
         if !short {
             add(n, x, true);
@@ -396,7 +400,10 @@ impl Kept {
                 continue;
             }
             let of = |v: &[(&'static Row, String)]| v.iter().filter(|(m, _)| m.1 == r.1).map(|(m, x)| (m.0, x.clone())).collect();
-            groups.push(Group { n: r.1, was: of(&all), seen: of(&now) });
+            let g = Group { n: r.1, was: of(&all), seen: of(&now) };
+            if !g.was.iter().chain(&g.seen).any(|a| a.1 == TOO_LONG) {
+                groups.push(g);
+            }
         }
         Kept((!groups.is_empty()).then(|| Arc::new(groups)))
     }

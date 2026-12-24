@@ -1616,6 +1616,8 @@ fn read_comments(c: Option<Node>, ext: Option<Node>) -> (HashMap<String, usize>,
 fn field_kind(i: &str) -> FieldKind {
     match i.split_whitespace().next().unwrap_or("").to_ascii_uppercase().as_str() {
         "PAGE" => FieldKind::Page,
+        // One of LibreOffice, of this page or of one near it (`odf`, `odf_fields`).
+        "ADDIN" if i.contains(" \"text:page-number\"") => FieldKind::Page,
         "NUMPAGES" | "SECTIONPAGES" => FieldKind::Pages,
         _ if crate::fields::parse(i).is_some() => FieldKind::Live,
         _ => FieldKind::Other,
