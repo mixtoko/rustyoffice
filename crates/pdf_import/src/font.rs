@@ -1,6 +1,7 @@
 //! Fonts (ISO 32000-2, 9.5 to 9.10), only as far as text needs them: which characters a string
 //! stands for, how wide each one is and what family, weight and slant it asks for. Embedded
 //! font programs are read apart (`embed`).
+use ooxml::light_sort::LightSort as _;
 use crate::cmap::CMap;
 use crate::embed::{self, Codes, Own, Source};
 use crate::file::File;
@@ -21,8 +22,12 @@ pub fn glyph_unicode(n: &[u8]) -> Option<char> {
     // `a.sc`, `f_i`: the part before the suffix (ligatures by their first letter are worse
     // than nothing, so only the suffix goes).
     let base = s.split('.').next().unwrap_or(s);
-    if let Ok(i) = tables::GLYPHS.binary_search_by(|x| x.0.cmp(base)) {
-        return char::from_u32(tables::GLYPHS[i].1 as u32);
+    let mut name = [0; 20];
+    if let Some(n) = name.get_mut(..base.len()) {
+        n.copy_from_slice(base.as_bytes());
+        if let Ok(i) = tables::GLYPHS.binary_search_by(|x| x.0.cmp(&name)) {
+            return char::from_u32(tables::GLYPHS[i].1 as u32);
+        }
     }
     let hex = |h: &str| u32::from_str_radix(h, 16).ok().and_then(char::from_u32);
     if let Some(h) = base.strip_prefix("uni").filter(|h| h.len() >= 4) {
@@ -572,7 +577,7 @@ impl Font {
     /// Codes, identifiers and characters, in their order: the first ones.
     pub fn letters(&self, most: usize) -> Vec<(u32, u32, char)> {
         let mut v: Vec<_> = self.codes().iter().map(|(c, code)| (*code, self.cid(*code), *c)).collect();
-        v.sort_unstable();
+        v.light_sort();
         v.truncate(most);
         v
     }

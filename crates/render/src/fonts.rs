@@ -57,7 +57,7 @@ pub struct Face {
     /// For a font carried by a document: what draws the characters it lacks.
     stand_in: Option<StandIn>,
     /// It takes the place of one that is not here and whose measures nobody knows.
-    unknown: bool,
+    pub unknown: bool,
 }
 /// The height PowerPoint gives to a line of most fonts, for a size of 1.
 const USUAL_LINE: f32 = 1.212;
@@ -105,10 +105,13 @@ impl Face {
     }
     /// How much a line of a slide takes over and under its base. Unless it goes as it is, one that takes
     /// the place of another does not bring lines taller than those of nearly all fonts, that the text
-    /// was not made for.
+    /// was not made for. As it is, as in LibreOffice, that leaves out the gap the font asks for.
     pub fn line(&self, as_it_is: bool) -> (f32, f32) {
+        if as_it_is && self.ascent + self.descent > 0. {
+            return (self.ascent, self.descent);
+        }
         let (up, down) = (self.ascent + self.line_gap, self.descent);
-        let k = if self.unknown && !as_it_is { (USUAL_LINE / (up + down)).min(1.) } else { 1. };
+        let k = if self.unknown { (USUAL_LINE / (up + down)).min(1.) } else { 1. };
         (up * k, down * k)
     }
     pub fn font(&self) -> FontRef<'_> {
@@ -315,7 +318,7 @@ macro_rules! rare {
         &FACE.get_or_init(|| inflate(include_bytes!(concat!(env!("OUT_DIR"), "/", $f, ".z"))))[..]
     }};
 }
-fn inflate(z: &[u8]) -> Vec<u8> {
+pub(crate) fn inflate(z: &[u8]) -> Vec<u8> {
     let mut o = Vec::with_capacity(3 * z.len());
     // It is in the program itself: it cannot be wrong.
     let _ = std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(z), &mut o);
@@ -1134,7 +1137,10 @@ mod tests {
         // In the place of another, less, and with its base in the same proportion.
         let c = Face { unknown: true, ..Face::fresh(Data::Fixed(Fonts::bundled("carlito", false, false).unwrap().0), 0, "Carlito".into(), false, false).unwrap() };
         assert!((total(&c) - USUAL_LINE).abs() < 0.001 && (c.line(false).0 / c.line(false).1 - own(&c).0 / own(&c).1).abs() < 0.001);
-        assert_eq!(c.line(true), own(&c));
+        assert_eq!(c.line(true), (c.ascent, c.descent));
+        // The gap a font asks for is only for PowerPoint.
+        let gap = Face { ascent: 0.9, descent: 0.2, line_gap: 0.1, unknown: false, ..Face::fresh(Data::Fixed(Fonts::bundled("carlito", false, false).unwrap().0), 0, "Carlito".into(), false, false).unwrap() };
+        assert_eq!((gap.line(false), gap.line(true)), ((1., 0.2), (0.9, 0.2)));
         // Nor are lower ones made taller.
         let low = Face { ascent: 0.7, descent: 0.2, line_gap: 0., ..c };
         assert_eq!(low.line(false), (0.7, 0.2));

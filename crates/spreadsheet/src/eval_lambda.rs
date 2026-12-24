@@ -200,7 +200,7 @@ impl<'a> Ctx<'a> {
         }
         // Written for another cell (a defined name): its references are not relative to this one.
         let mut c = Ctx::new(self.workbook, self.sheet, self.cell, f.base);
-        (c.pending_items, c.without_result, c.cache) = (self.pending_items, self.without_result, self.cache);
+        (c.pending_items, c.without_result, c.cache, c.lacking) = (self.pending_items, self.without_result, self.cache, self.lacking);
         c.functions.replace(self.functions.take());
         c.count.cells.set(self.count.cells.get());
         let r = run(&c);

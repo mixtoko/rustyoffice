@@ -1,4 +1,5 @@
 //! What happens to the places that are kept when lines or cells come, go and move.
+use ooxml::light_sort::LightSort as _;
 use super::refs::{Piece, Ref, DEAD};
 use super::*;
 use crate::areas::{inside, intersect};
@@ -55,7 +56,7 @@ pub(super) fn limit(axis: Axis) -> u32 {
 impl Cut {
     pub(super) fn new(at: Space, act: Act, runs: impl IntoIterator<Item = (u32, u32, u32)>) -> Cut {
         let mut runs: Vec<Run> = runs.into_iter().map(|(p, n, id)| Run { p, n, id, tie: 0 }).collect();
-        runs.sort_by_key(|r| r.p);
+        runs.light_sort_by_key(|r| r.p);
         let mut c = Cut { at, act, runs, before: vec![], ids: vec![] };
         c.count();
         c
@@ -70,7 +71,7 @@ impl Cut {
             sum
         })).collect();
         self.ids = self.runs.iter().enumerate().map(|(k, r)| (r.id, k)).collect();
-        self.ids.sort_unstable();
+        self.ids.light_sort();
     }
     /// The lines that there can be where this one is: those that no longer fit fall off the end of
     /// the sheet. What a deletion took has been counted before.
@@ -276,7 +277,7 @@ impl Track {
             for r in &mut cut.runs {
                 r.tie = self.get(r.id).map_or(0, |c| if let What::Delete(d) = &c.what { d.tie } else { 0 });
             }
-            cut.runs.sort_by_key(|r| (r.p, r.tie));
+            cut.runs.light_sort_by_key(|r| (r.p, r.tie));
             cut.count();
             self.list.retain(|c| cut.ids.binary_search_by_key(&c.id, |r| r.0).is_err());
         }
@@ -337,7 +338,7 @@ impl Track {
                 gone.insert(c.id);
             }
         }
-        seats.sort_unstable();
+        seats.light_sort();
         let mut ties: HashMap<(Line, Line), u32> = HashMap::new();
         for (_, k) in seats {
             if let What::Delete(d) = &mut Arc::make_mut(&mut self.list[k]).what {

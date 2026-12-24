@@ -361,7 +361,8 @@ Incremento  	Gehikuntza
 Juntar los separadores seguidos	Batu ondoz ondoko bereizleak
 La primera fila es el encabezado	Lehen errenkada goiburua da
 Lineal	Lineala
-Lo de la derecha de la columna se sobrescribe.	Zutabearen eskuinean dagoena gainidatzi egingo da.
+¿Sobrescribir lo que hay a la derecha?	Eskuinean dagoena gainidatzi?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Testua bereiztean, zutabe horietan idatzita dagoena galduko da.
 Luego por      	Gero honen arabera 
 Límite          	Muga            
 Mes	Hilabetea
@@ -4805,3 +4806,27 @@ hay algo en el documento que no se puede guardar	dokumentuan bada gorde ezin den
 Guardando…	Gordetzen…
 Guardar sin el registro	Gorde erregistrorik gabe
 Copia de recuperación: {}	Berreskuratze-kopia: {}
+El formato va con el contenido	Formatua edukiarekin doa
+Barras de la primera a la última serie	Lehen seriotik azkenera doazen barrak
+Billones	Bilioiak
+Cientos	Ehunekoak
+Cientos de miles	Ehunka milakoak
+Cientos de millones	Ehunka milioikoak
+Con el texto de	Hemengo testuarekin
+Con sus colores	Beren koloreekin
+Decenas de miles	Hamarka milakoak
+Decenas de millones	Hamarka milioikoak
+En escalones	Mailaka
+Escribirlas	Idatzi
+Línea nueva	Lerro berria
+Líneas de máximo a mínimo	Maximotik minimora doazen marrak
+Líneas hasta el eje	Ardatzerainoko marrak
+Microsoft Office las dibuja rectas.	Microsoft Officek zuzen marrazten ditu.
+Miles	Milakoak
+Miles de millones	Milaka milioikoak
+Millones	Milioikoak
+Mostrar los datos debajo	Erakutsi datuak azpian
+Puede llevar {}	{} eraman ditzake
+Un rango de celdas, una para cada punto.	Gelaxka-barruti bat, puntu bakoitzeko bat.
+categoría	kategoria
+dato::Etiqueta	Etiketa

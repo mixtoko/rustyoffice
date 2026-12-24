@@ -195,7 +195,7 @@ impl Editor {
             return Err("No existe esa hoja".into());
         }
         self.name_books(l, std::iter::once(cell_ref.trim()))?;
-        let near = l.books.typed(cell_ref, &mut |_| Err("Escribe el enlace en una celda".into()))?;
+        let near = l.typed(cell_ref, &mut |_| Err("Escribe el enlace en una celda".into()))?;
         let r = near.as_deref().unwrap_or(cell_ref).trim().trim_start_matches('=').trim();
         if r.is_empty() {
             return Err("Escribe a qué se refiere el nombre".into());

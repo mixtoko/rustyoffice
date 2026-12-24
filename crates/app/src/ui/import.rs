@@ -1,5 +1,6 @@
 //! CSV import choosing separator, quotes, encoding and the type of each column,
 //! and the options used when a sheet is saved as CSV.
+use ooxml::light_sort::LightSort as _;
 use super::data::{DataAction, Panel, ROW_H};
 use super::csv_band::Band;
 use super::*;
@@ -66,7 +67,7 @@ impl PanelCsv {
         self.o.from = self.row.text.trim().parse::<u32>().map_or(0, |n| n.saturating_sub(1));
         if self.o.cuts.is_some() && self.focus == Some(2) {
             let mut v: Vec<u32> = self.cuts.text.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).filter(|n| (1..=u16::MAX as u32).contains(n)).collect();
-            v.sort_unstable();
+            v.light_sort();
             v.dedup();
             self.o.cuts = Some(v);
         }

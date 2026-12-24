@@ -1,5 +1,6 @@
 //! PowerPoint presentations: each slide is drawn as a page.
 pub(crate) use ooxml::{in_text_language, text_language};
+mod along;
 pub mod anim;
 pub mod animation;
 mod arrowheads;
@@ -62,6 +63,8 @@ pub struct Presentation {
     pub hidden_items: Vec<bool>,
     /// Where each section begins, and its name.
     pub sections: Vec<(usize, String)>,
+    /// The scale of a drawing.
+    pub scale: ooxml::drawing_scale::Scale,
     pub notes: Vec<Notes>,
     /// How the pages with notes are printed.
     pub notes_page: NotesPage,
@@ -151,6 +154,21 @@ pub struct TextView {
     pub upright: bool,
 }
 impl TextView {
+    /// The box of its shape once it is as big as the text, if it is not already: as tall, or as wide if
+    /// the text is turned. The side where the text begins stays.
+    pub fn grown(&self, mut b: [f32; 4]) -> Option<[f32; 4]> {
+        let (k, turned) = if matches!(self.frame.way, Way::Down | Way::Up) { (0, true) } else { (1, false) };
+        // In shapes that are not a rectangle the text has only a part of them.
+        let v = self.height + (b[k + 2] - self.bbox[k + 2]).max(0.);
+        if (v - b[k + 2]).abs() < 0.5 {
+            return None;
+        }
+        let from = [0., 0.5, 1.][self.frame.anchor as usize % 3];
+        // Turned to the right, the first line is the one on the right.
+        b[k] += (b[k + 2] - v) * if turned && self.frame.way == Way::Down { 1. - from } else { from };
+        b[k + 2] = v;
+        Some(b)
+    }
     /// The line the cursor is seen in at a place of the text: where one ends and the next begins,
     /// that is the next.
     fn line_at(&self, para: usize, i: usize) -> Option<usize> {
@@ -314,6 +332,19 @@ pub(crate) struct Batch {
     /// Paragraphs drawn: (position in their text, orders, box).
     pub para_marks: Vec<(u32, (usize, usize), [f32; 4])>,
 }
+/// The box of what is drawn as figures or pictures, with their lines.
+fn figures_box(v: &[Command]) -> Option<[f32; 4]> {
+    let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    let mut add = |p: (f32, f32), t: f32| b = [b[0].min(p.0 - t), b[1].min(p.1 - t), b[2].max(p.0 + t), b[3].max(p.1 + t)];
+    for c in v {
+        match c {
+            Command::Figure(f) => f.contours.iter().flat_map(|c| &c.0).for_each(|p| add(*p, f.stroke.map_or(0., |s| s.thickness / 2.))),
+            Command::Image { x, y, w, h, .. } => [(*x, *y), (x + w, y + h)].into_iter().for_each(|p| add(p, 0.)),
+            _ => {}
+        }
+    }
+    (b[0] <= b[2]).then(|| [b[0], b[1], b[2] - b[0], b[3] - b[1]])
+}
 impl Batch {
     pub fn put(&mut self, mut o: Batch) {
         let base = self.cmds.len();
@@ -338,18 +369,9 @@ impl Batch {
     }
     /// Its texts are drawn as the figures from `begin` on: each is somewhere in the box of them all.
     fn boxed(&mut self, begin: usize) {
-        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-        let mut add = |p: (f32, f32), t: f32| b = [b[0].min(p.0 - t), b[1].min(p.1 - t), b[2].max(p.0 + t), b[3].max(p.1 + t)];
-        for c in &self.cmds[begin..] {
-            match c {
-                Command::Figure(f) => f.contours.iter().flat_map(|c| &c.0).for_each(|p| add(*p, f.stroke.map_or(0., |s| s.thickness / 2.))),
-                Command::Image { x, y, w, h, .. } => [(*x, *y), (x + w, y + h)].into_iter().for_each(|p| add(p, 0.)),
-                _ => {}
-            }
-        }
-        if b[0] <= b[2] {
+        if let Some([x, y, w, h]) = figures_box(&self.cmds[begin..]) {
             for t in &mut self.texts {
-                (t.x, t.y, t.w, t.h, t.turn) = (b[0], b[1], b[2] - b[0], b[3] - b[1], layout::DRAWN);
+                (t.x, t.y, t.w, t.h, t.turn) = (x, y, w, h, layout::DRAWN);
             }
         }
     }
@@ -616,11 +638,22 @@ struct Step {
     ey: f32,
     x: f32,
     y: f32,
+    /// In a flipped group each shape is as if it were flipped itself, on the other side: what the left and the
+    /// right of a shape add up to, and its top and its bottom.
+    across: Option<f32>,
+    down: Option<f32>,
 }
 impl Step {
-    const IDENTITY: Step = Step { ox: 0., oy: 0., ex: 1., ey: 1., x: 0., y: 0. };
+    const IDENTITY: Step = Step { ox: 0., oy: 0., ex: 1., ey: 1., x: 0., y: 0., across: None, down: None };
     fn carries(&self, s: TextPos) -> TextPos {
-        TextPos { x: (s.x - self.ox) * self.ex + self.x, y: (s.y - self.oy) * self.ey + self.y, w: s.w * self.ex, h: s.h * self.ey, ..s }
+        let mut g = TextPos { x: (s.x - self.ox) * self.ex + self.x, y: (s.y - self.oy) * self.ey + self.y, w: s.w * self.ex, h: s.h * self.ey, ..s };
+        if let Some(c) = self.across {
+            (g.x, g.fh, g.rotation) = (c - g.x - g.w, !g.fh, -g.rotation);
+        }
+        if let Some(c) = self.down {
+            (g.y, g.fv, g.rotation) = (c - g.y - g.h, !g.fv, -g.rotation);
+        }
+        g
     }
 }
 
@@ -894,7 +927,7 @@ impl Slide<'_, '_> {
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
         // A table is as tall as its rows, whatever its frame says.
         let h = cells.iter().map(|c| c.bbox[1] + c.bbox[3] - g.y).reduce(f32::max).unwrap_or(g.h);
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s) || along::is_curved(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -910,7 +943,7 @@ impl Slide<'_, '_> {
                     let para = |k: &str, a: &str, b: &str, d: (f32, f32)| x.child(k).map_or(d, |q| (emu(q, a), emu(q, b)));
                     let (ox, oy) = para("chOff", "x", "y", (0., 0.));
                     let (cw, ch) = para("chExt", "cx", "cy", (g.w, g.h));
-                    let p = Step { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y };
+                    let p = Step { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y, across: g.fh.then_some(2. * g.x + g.w), down: g.fv.then_some(2. * g.y + g.h) };
                     // One that takes that of its own group leaves the outer one as it was.
                     let fill = s.child("grpSpPr").and_then(|p| p.children.iter().find(|c| matches!(&*c.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill")));
                     let outer = fill.is_none_or(|f| !f.is("grpFill")).then(|| {
@@ -922,9 +955,6 @@ impl Slide<'_, '_> {
                     self.tree(s, rels, p, bookmarks, depth + 1, &mut d);
                     if let Some(f) = outer {
                         self.group_fill = f;
-                    }
-                    if g.fh || g.fv {
-                        mirror(&mut d, g);
                     }
                     if self.shapes.len() > recorded {
                         turn_recorded(&mut self.shapes[recorded..], g, &d.cmds);
@@ -974,7 +1004,14 @@ impl Slide<'_, '_> {
             Some(p) => {
                 let aj = |k: &str| adjust_value(p, k);
                 let n = p.attr("prst").unwrap_or("rect");
-                geometry::preset(n, &aj, g.w, g.h).unwrap_or_else(|| {
+                // What comes from ODF has the curves of LibreOffice.
+                let own = n.strip_prefix("curvedConnector").filter(|_| self.m.font_lines).and_then(|k| {
+                    let mut v = geometry::preset(&format!("bentConnector{k}"), &aj, g.w, g.h)?;
+                    let c = &mut v.first_mut()?.contours.first_mut()?.0;
+                    *c = geometry::rounded_corners(c)?;
+                    Some(v)
+                });
+                own.or_else(|| geometry::preset(n, &aj, g.w, g.h)).unwrap_or_else(|| {
                     self.m.warnings.insert(format!("la forma {n} se ve como un rectángulo"));
                     geometry::preset("rect", &|_| None, g.w, g.h).unwrap_or_default()
                 })
@@ -1034,6 +1071,11 @@ impl Slide<'_, '_> {
             (*m, *focus) = r.over(around(&g), stops);
             still = true;
         }
+        if let (Some(Paint::Radial { stops, .. }), Some(r)) = (&mut fill, &runs) {
+            let m = r.oval(around(&g), stops);
+            fill = Some(Paint::Oval { m, stops: std::mem::take(stops) });
+            still = true;
+        }
         let level_picture = still && matches!(fill, Some(Paint::Image { .. }));
         if let (Some(Paint::Image { m, .. }), true) = (&mut fill, (g.fh || g.fv) && !with_page && !level_picture) {
             if g.fh {
@@ -1044,21 +1086,27 @@ impl Slide<'_, '_> {
             }
         }
         let lns: Vec<&Node> = sp.iter().filter_map(|p| p.child("ln")).collect();
-        let stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
+        let mut stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let measured = stroke.zip(measure::of(s)).map(|(t, look)| {
             let ends = [(g.fh, g.fv), (!g.fh, !g.fv)].map(|(x, y)| (g.x + if x { g.w } else { 0. }, g.y + if y { g.h } else { 0. }));
-            let (line, around) = measure::lay_out(ends[0], ends[1], t.thickness, t.color, self.m.layers.scale, &look, self.m.fonts);
+            let (line, around) = measure::lay_out(ends[0], ends[1], g.rotation, t.thickness, t.color, self.m.layers.scale, &look, self.m.fonts);
             if let Some(p) = v.first_mut() {
                 (p.contours, p.curves) = (line, vec![]);
             }
             around
         });
+        let curved = along::read(s, &v).filter(|_| self.m.flat != Some(s.id));
+        let line = stroke;
+        if curved.as_ref().is_some_and(|c| c.hides) {
+            (fill, stroke) = (None, None);
+        }
         let mut d = Batch::default();
         // Blurred, letters and shapes still show where they were when they are taken out of the page.
         let effects = if self.m.layers.no_marks { Default::default() } else { self.effects(&sp, s) };
         let shadow = self.shadow(&sp, s, g.rotation);
         if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
-            q.draw(&v, fill.is_some(), stroke, g.rotation, &mut self.m.effects, &mut d.cmds);
+            // An open line has no inside, whatever colour its style gives it.
+            q.draw(&v, fill.is_some() && v.iter().any(|t| t.fill), stroke, g.rotation, &mut self.m.effects, &mut d.cmds);
             effects.soften(0, &mut self.m.effects, &mut d.cmds);
         }
         let body = d.cmds.len();
@@ -1073,7 +1121,7 @@ impl Slide<'_, '_> {
                 transparency: fill.as_ref().map(|f| 1. - match f {
                     Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
                     Paint::Tiled(t) => t.alpha,
-                    Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.first().map_or(1., |s| s.2),
+                    Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Oval { stops, .. } | Paint::Rectangular { stops, .. } => stops.first().map_or(1., |s| s.2),
                 }),
                 crop: picture.map(shadow::crop),
                 line: look::line(stroke),
@@ -1081,7 +1129,7 @@ impl Slide<'_, '_> {
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
         }
-        let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Rectangular { .. }));
+        let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Oval { .. } | Paint::Rectangular { .. }));
         if let Some(p) = fill.take_if(|_| gradient && !with_page && !in_group) {
             // It is mirrored with its shape, turned or not, unless LibreOffice made it.
             let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
@@ -1217,6 +1265,7 @@ impl Slide<'_, '_> {
             // Inside its margins, and not over the whole shape.
             let stretched = (warp.is_none() && shape && fontwork::is_stretched(s)).then(|| text::inside(&h.bodies, bbox));
             let (warp, area) = match stretched {
+                _ if curved.is_some() => (Some(Default::default()), [g.x, g.y, g.w, g.h]),
                 Some(area) => (Some((render::fontwork::STRETCH.to_string(), vec![])), area),
                 None => (warp, [g.x, g.y, g.w, g.h]),
             };
@@ -1227,7 +1276,7 @@ impl Slide<'_, '_> {
                     let height = self.text(tx, &h, bbox, &mut flat, true);
                     (d.checkpoints, d.pars) = (std::mem::take(&mut flat.checkpoints), std::mem::take(&mut flat.pars));
                     let own = shadow.filter(|_| fill.is_none() && stroke.is_none());
-                    self.fontwork(tx, &h, w, area, own, &mut d);
+                    self.fontwork(tx, &h, w, area, own, curved.as_ref().map(|c| (c, line.filter(|_| c.outline))), layers::odf_ext(s).and_then(|e| e.attr("warped")).unwrap_or(""), &mut d);
                     if self.m.layers.no_marks {
                         d.boxed(begin);
                     }
@@ -1387,18 +1436,16 @@ fn text_box(geo: Option<&Node>, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
     [x + l, y + t, r - l, b - t]
 }
 
-/// Mirrors a whole group. Letters are not turned back to front.
-/// The shapes recorded inside a group that is flipped or turned, where they end up. `cmds` are its
+/// The shapes recorded inside a group that is turned, where they end up. `cmds` are its
 /// orders before turning, which leaves out the crops.
 fn turn_recorded(v: &mut [ShapeView], g: TextPos, cmds: &[Command]) {
-    if !g.fh && !g.fv && g.rotation == 0. {
+    if g.rotation == 0. {
         return;
     }
     let (sin, cos) = g.rotation.to_radians().sin_cos();
     let (cx, cy) = (g.x + g.w / 2., g.y + g.h / 2.);
     let place = |b: &mut [f32; 4]| {
-        let (mut x, mut y) = (b[0] + b[2] / 2. - cx, b[1] + b[3] / 2. - cy);
-        (x, y) = (if g.fh { -x } else { x }, if g.fv { -y } else { y });
+        let (x, y) = (b[0] + b[2] / 2. - cx, b[1] + b[3] / 2. - cy);
         (b[0], b[1]) = (cx + x * cos - y * sin - b[2] / 2., cy + x * sin + y * cos - b[3] / 2.);
     };
     let is_crop = |c: &Command| matches!(c, Command::Clip { .. } | Command::EndClip);
@@ -1417,42 +1464,12 @@ fn turn_recorded(v: &mut [ShapeView], g: TextPos, cmds: &[Command]) {
     };
     for f in v {
         place(&mut f.bbox);
-        if g.fh != g.fv {
-            f.rotation = -f.rotation;
-        }
         f.rotation += g.rotation;
         shift(&mut f.commands);
         for p in &mut f.paragraphs {
             place(&mut p.2);
             shift(&mut p.1);
         }
-    }
-}
-fn mirror(d: &mut Batch, g: TextPos) {
-    let f = |p: (f32, f32)| (if g.fh { 2. * g.x + g.w - p.0 } else { p.0 }, if g.fv { 2. * g.y + g.h - p.1 } else { p.1 });
-    for o in &mut d.cmds {
-        match o {
-            Command::Figure(q) => q.transform(&f),
-            Command::Polygon { points, .. } => points.iter_mut().for_each(|p| *p = f(*p)),
-            Command::Line { x0, y0, x1, y1, .. } => {
-                (*x0, *y0) = f((*x0, *y0));
-                (*x1, *y1) = f((*x1, *y1));
-            }
-            Command::Rect { x, y, w, h, .. } | Command::Overlay { x, y, w, h, .. } | Command::Image { x, y, w, h, .. } | Command::Clip { x, y, w, h } => {
-                let p = f((*x + *w / 2., *y + *h / 2.));
-                (*x, *y) = (p.0 - *w / 2., p.1 - *h / 2.);
-            }
-            Command::Text { x, y, shape, size, .. } => {
-                let a = shape.width * *size;
-                let p = f((*x + a / 2., *y));
-                (*x, *y) = (p.0 - a / 2., p.1);
-            }
-            Command::EndClip | Command::ScreenOnly(_) => {}
-        }
-    }
-    for t in &mut d.texts {
-        let p = f((t.x + t.w / 2., t.y + t.h / 2.));
-        (t.x, t.y) = (p.0 - t.w / 2., p.1 - t.h / 2.);
     }
 }
 
@@ -1573,7 +1590,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     if macros {
         m.warnings.insert("las macros no se ejecutan; se conservan al guardar en este formato".into());
     }
-    let mut r = Presentation { pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
+    let mut r = Presentation { scale: l.layers.scale, pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
     r.sections = edit::sections::starts(&x, &sids);
@@ -1610,6 +1627,9 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     r.warnings = m.save(&mut l.cache).into_iter().collect();
     if damaged {
         r.warnings.insert(0, edit::mend::DAMAGED.into());
+    }
+    if q.cut {
+        r.warnings.insert(0, ooxml::CUT.into());
     }
     if r.notes.iter().any(|n| !n.text.is_empty()) {
         r.notes_page = notes_page::of_package(q);

@@ -522,10 +522,16 @@ impl App {
                     if tabs || ext == "csv" {
                         // A copy: the open workbook stays the one it was.
                         let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
-                        let mut b = super::import::export(&v.workbook, v.idx, &output);
+                        let mut b = vec![];
+                        // Read from a file with other options, it goes on as that one was.
+                        if !(becomes && e.goes_on_as_csv(tabs) && output == Default::default()) {
+                            b = super::import::export(&v.workbook, v.idx, &output);
+                            if becomes {
+                                e.set_csv(std::mem::take(&mut b), tabs);
+                            }
+                        }
                         if becomes {
                             // A copy has what is seen. This is all there will be: a number goes with all its decimals.
-                            e.set_csv(b, tabs);
                             b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
                             lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.has(&path, x)).map(|t| crate::lang::tr(t).to_string()).collect();
                         }
@@ -539,7 +545,7 @@ impl App {
                         e.place_books(&mut v.workbook, d);
                     }
                     was_in = Some(books);
-                    v.workbook.active = v.idx;
+                    v.tell_place();
                     let make = |b: &[u8]| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec()));
                     let (b, r);
                     (b, r, left_out) = if without { e.bytes_or_without(&v.workbook, make)? } else { e.bytes_and(&v.workbook, make).map(|x| (x.0, x.1, false))? };
@@ -888,7 +894,7 @@ impl Tab {
     /// A workbook; `true` if its tracked changes could not be read again and it goes `without` them.
     pub(super) fn bytes_or_without(&mut self, without: bool) -> Result<(Vec<u8>, bool), String> {
         let (View::Sheet(v), Some(e)) = (&mut self.view, &mut self.editor) else { return Err("no hay cambios".into()) };
-        v.workbook.active = v.idx;
+        v.tell_place();
         if without { e.bytes_or_without(&v.workbook, |_| ()).map(|x| (x.0, x.2)) } else { e.bytes(&v.workbook).map(|b| (b, false)) }
     }
     /// What is on screen, with the unsaved changes, for another program.

@@ -547,7 +547,14 @@ impl App {
     pub(super) fn writer_dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let Some(d) = &mut self.writer.dialog else { return None };
         let multiline = matches!(d.what, What::Comment | What::Reply(_) | What::EditComment(_));
+        if let Some(a) = d.shown.as_ref().and_then(|s| s.button_key(d.focus, k)) {
+            self.writer_act(a);
+            return None;
+        }
         match k {
+            Key::Up | Key::Down if d.focus == MARKS as usize => {
+                d.selected = if k == Key::Up { d.selected.saturating_sub(1) } else { (d.selected + 1).min(d.bookmarks.len().saturating_sub(1)) };
+            }
             Key::Esc => {
                 self.writer.dialog = None;
                 self.focus = None;
@@ -560,8 +567,9 @@ impl App {
             Key::Enter => self.accept_writer_dialog(),
             Key::Tab if !d.fields.is_empty() => {
                 let n = d.fields.len();
-                d.focus = (d.focus + if m.shift { n - 1 } else { 1 }) % n;
-                self.focus = Some(FieldId::Writer(d.focus as u8));
+                let next = d.shown.as_ref().and_then(|s| s.next_control(d.focus, m.shift, dialog::CANCEL));
+                d.focus = next.map_or((d.focus + if m.shift { n - 1 } else { 1 }) % n, |i| i as usize);
+                self.focus = (d.focus < n).then_some(FieldId::Writer(d.focus as u8));
             }
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             Key::Char('c' | 'x') if m.ctrl => {

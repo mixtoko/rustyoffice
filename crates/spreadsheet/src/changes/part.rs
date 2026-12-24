@@ -4,6 +4,7 @@
 //! Places go in short: `3` is the line there is now and `3@12` one that change 12 deleted; a cell is
 //! `sheet.row.column`, and `sheet.row.column^7` one that move 7 covered. The numbers of formats are
 //! always in the attributes `s` and `d`, for whoever has to give them others.
+use ooxml::light_sort::LightSort as _;
 use super::refs::{Piece, Ref, DEAD};
 use super::*;
 use crate::{MAX_COLS, MAX_ROWS};
@@ -417,7 +418,7 @@ impl Track {
         // Each line once.
         let apart = |v: &[Span]| {
             let mut v: Vec<(Line, u32)> = v.iter().map(|s| (s.line, s.n)).collect();
-            v.sort_unstable();
+            v.light_sort();
             v.windows(2).all(|w| w[0].0.gone != w[1].0.gone || w[1].0.n - w[0].0.n >= w[0].1)
         };
         let some = |axis: Axis, v: &[Span]| !v.is_empty() && v.iter().all(|s| s.n > 0 && good(axis, s.line, s.n)) && (v.len() == 1 || apart(v));

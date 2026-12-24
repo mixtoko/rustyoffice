@@ -19,7 +19,8 @@ fn turn(p: Pt, degrees: f32) -> Pt {
 
 /// The curve of a shape, if it is one that has an outline.
 pub(super) fn curve_of(s: &Elem) -> Option<Curve> {
-    if !matches!(s.local(), "sp" | "cxnSp") {
+    // A dimension line is not only its line: it would lose its length and what goes around it.
+    if !matches!(s.local(), "sp" | "cxnSp") || s.is("cxnSp") && glue::attr(s, "measure").is_some() {
         return None;
     }
     let g = xf_of(s)?;
@@ -200,6 +201,21 @@ mod tests {
     }
     fn near(a: &Curve, b: &Curve) -> bool {
         a.len() == b.len() && a.contours.iter().flat_map(|c| &c.nodes).zip(b.contours.iter().flat_map(|c| &c.nodes)).all(|(a, b)| [(a.p, b.p), (a.before, b.before), (a.after, b.after)].iter().all(|(p, q)| (p.0 - q.0).abs() < 0.02 && (p.1 - q.1).abs() < 0.02))
+    }
+
+    /// It would be seen with its length, and saved without it.
+    #[test]
+    fn a_dimension_line_is_not_a_curve() {
+        let mut e = Editor::blank_drawing();
+        let id = e.insertar_cota(0, (50., 50.), (250., 50.)).unwrap();
+        let was = xml(&mut e);
+        assert!(e.curve(0, id).is_none() && e.to_curves(0, &[id]).is_err());
+        assert_eq!(xml(&mut e), was);
+        // With others, it stays as it is.
+        let r = e.insert_geometry(0, "x", "rect", [100., 80., 200., 90.]).unwrap();
+        assert_eq!(e.to_curves(0, &[id, r]).unwrap(), 1);
+        let v = e.draw(0, &mut render::Fonts::default()).unwrap().1;
+        assert!(v.iter().any(|f| f.id == id && f.measure.is_some()));
     }
 
     #[test]

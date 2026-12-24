@@ -687,24 +687,38 @@ struct LocalNames {
     names: Vec<&'static str>,
     by_name: HashMap<String, usize>,
 }
+/// A table of `names`, that `build.rs` deflates. For what is made of it once and kept.
+macro_rules! packed {
+    ($f:literal) => {
+        include_bytes!(concat!(env!("OUT_DIR"), "/names-", $f, ".z")).as_slice()
+    };
+}
+pub(crate) use packed;
+pub(crate) fn unpacked(z: &[u8]) -> &'static str {
+    let mut s = String::with_capacity(4 * z.len());
+    // It is in the program itself: it cannot be wrong.
+    let _ = std::io::Read::read_to_string(&mut flate2::read::DeflateDecoder::new(z), &mut s);
+    s.leak()
+}
+
 fn local_names(l: Language) -> &'static LocalNames {
     static T: [OnceLock<LocalNames>; 10] = [const { OnceLock::new() }; 10];
     let (k, source) = match l {
-        Language::Fr => (0, include_str!("names/fr.txt")),
-        Language::De => (1, include_str!("names/de.txt")),
-        Language::It => (2, include_str!("names/it.txt")),
-        Language::Pt => (3, include_str!("names/pt.txt")),
-        Language::PtBr => (4, include_str!("names/pt-BR.txt")),
-        Language::Gl => (6, include_str!("names/gl.txt")),
-        Language::Eu => (7, include_str!("names/eu.txt")),
-        Language::Nl => (8, include_str!("names/nl.txt")),
-        Language::Pl => (9, include_str!("names/pl.txt")),
-        Language::Ca | Language::Es | Language::En => (5, include_str!("names/ca.txt")),
+        Language::Fr => (0, packed!("fr")),
+        Language::De => (1, packed!("de")),
+        Language::It => (2, packed!("it")),
+        Language::Pt => (3, packed!("pt")),
+        Language::PtBr => (4, packed!("pt-BR")),
+        Language::Gl => (6, packed!("gl")),
+        Language::Eu => (7, packed!("eu")),
+        Language::Nl => (8, packed!("nl")),
+        Language::Pl => (9, packed!("pl")),
+        Language::Ca | Language::Es | Language::En => (5, packed!("ca")),
     };
     T[k].get_or_init(|| {
         let i = index();
         let mut names: Vec<&'static str> = i.every.iter().map(|f| f.english).collect();
-        for l in source.lines().filter(|l| !l.starts_with('#')) {
+        for l in unpacked(source).lines().filter(|l| !l.starts_with('#')) {
             if let Some((en, local)) = l.split_once('|') {
                 if let Some(k) = i.english.get(en) {
                     names[*k] = local;

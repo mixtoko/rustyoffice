@@ -24,6 +24,7 @@ mod hatch;
 mod native;
 pub(crate) mod language;
 mod links;
+mod curved;
 mod frame;
 mod letters;
 mod caption;
@@ -95,6 +96,12 @@ pub fn is_shaped_picture(w: &str) -> bool {
     w.trim_end_matches('.').eq_ignore_ascii_case(SHAPED_PICTURE)
 }
 
+/// In ODF the letters of a fontwork are painted with the fill of its shape.
+const ONE_PAINT: &str = "los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro";
+
+/// In ODF neither turns.
+const UPRIGHT: &str = "los gráficos y las tablas de un grupo girado se quedan derechos";
+
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
@@ -159,7 +166,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     if odf.len() > MAX_FLAT {
         return Err("El archivo es demasiado grande.".into());
     }
-    let mut root = dom::read(odf)?;
+    let (mut root, cut) = dom::read_whole(odf)?;
     if !root.is("office:document") {
         return Err("No es un dibujo ni una presentación de ODF.".into());
     }
@@ -175,6 +182,9 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(&package)?;
     let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
     p.about = crate::text::properties::Data::of_flat(odf);
+    if cut {
+        p.warnings.insert(crate::CUT.trim_end_matches('.').into());
+    }
     let bytes = write_pptx::write(&p, &mut z)?;
     Ok(Converted { bytes, warnings: told(p) })
 }

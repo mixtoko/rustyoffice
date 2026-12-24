@@ -2,15 +2,14 @@
 use std::cell::OnceCell;
 use std::collections::HashMap;
 
-/// What Excel takes as the name of a table, and does not look like a cell.
+/// What Excel takes as the name of a table.
 pub(super) fn valid_name(n: &str) -> bool {
+    well_written(n) && !super::formulas::is_a_cell(n)
+}
+/// The same, even if it is also a cell: only files made by other programs have one like that.
+pub(super) fn well_written(n: &str) -> bool {
     let mut c = n.chars();
-    let first = c.next().is_some_and(|x| x.is_alphabetic() || x == '_' || x == '\\');
-    let cell = {
-        let letters = n.chars().take_while(|x| x.is_ascii_alphabetic()).count();
-        letters > 0 && letters <= 3 && n.len() > letters && n[letters..].chars().all(|x| x.is_ascii_digit())
-    };
-    first && !cell && n.len() <= 255 && c.all(|x| x.is_alphanumeric() || x == '_' || x == '.')
+    c.next().is_some_and(|x| x.is_alphabetic() || x == '_' || x == '\\') && n.len() <= 255 && c.all(|x| x.is_alphanumeric() || x == '_' || x == '.')
 }
 
 fn cell(f: u32, c: u32) -> String {

@@ -1137,7 +1137,10 @@ impl DocxWriter<'_> {
                     let x = self.label(r);
                     self.run(o, "", &x);
                 }
-                Ins::Formula(e) => o.push_str(&super::formulas::to_omml(e)),
+                Ins::Formula(e) => {
+                    let (begin, end) = self.around();
+                    o.extend([begin, super::formulas::to_omml(e), end]);
+                }
                 Ins::CommentStart(i) => {
                     self.anywhere |= self.inside == Inside::Apart;
                     let _ = write!(o, "<w:commentRangeStart w:id=\"{i}\"/>");
@@ -1180,9 +1183,9 @@ impl DocxWriter<'_> {
         }
         o
     }
-    /// A run of text, inside its tracked change if there is one.
-    fn run(&self, o: &mut String, rpr: &str, x: &str) {
-        let (begin, end) = match &self.change {
+    /// What opens and closes the tracked change there is, if there is one.
+    fn around(&self) -> (String, String) {
+        match &self.change {
             Some((id, m)) => {
                 let e = if m.kind == ChangeKind::Insertion { "w:ins" } else { "w:del" };
                 let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\">", xml_escape(author), xml_escape(&date(f)));
@@ -1194,7 +1197,11 @@ impl DocxWriter<'_> {
                 (a, z)
             }
             None => (String::new(), String::new()),
-        };
+        }
+    }
+    /// A run of text, inside its tracked change if there is one.
+    fn run(&self, o: &mut String, rpr: &str, x: &str) {
+        let (begin, end) = self.around();
         o.push_str(&begin);
         o.push_str("<w:r>");
         if let Some((who, was)) = &self.format {

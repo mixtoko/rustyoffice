@@ -1,5 +1,6 @@
 //! Data tools: fill series, sort by several columns, remove duplicates
 //! and split a text into columns.
+use ooxml::light_sort::LightSort as _;
 use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::{cell_value, Value};
@@ -212,7 +213,7 @@ impl Editor {
             // Only the columns that one of the two rows has: a sheet may be wide only in some row.
             let cells = |f: u32| h.in_range(Range { f0: f, f1: f, ..r }).map(|x| x.1.col as u32);
             let mut columns: Vec<u32> = cells(f).chain(d.filter(|d| *d != f).into_iter().flat_map(cells)).collect();
-            columns.sort_unstable();
+            columns.light_sort();
             columns.dedup();
             if v.len() as u64 > MAX_CELLS {
                 break;
@@ -262,6 +263,18 @@ impl Editor {
 
     /// Splits the text of a column into the columns on its right. Empty `separators`: by spaces.
     pub fn text_to_columns(&mut self, l: &mut Workbook, i: usize, r: Range, separators: &[char], join: bool) -> R<Range> {
+        let (v, r) = Self::in_columns(l, i, r, separators, join)?;
+        // Written as if typed: numbers and dates become so.
+        self.write(l, i, v)?;
+        Ok(r)
+    }
+    /// Whether that would write over something that is not in the column itself.
+    pub fn columns_taken(l: &Workbook, i: usize, r: Range, separators: &[char], join: bool) -> bool {
+        let h = &l.sheets[i];
+        Self::in_columns(l, i, r, separators, join).is_ok_and(|(v, _)| v.iter().any(|&(f, c, _)| c != r.c0 && h.cell(f, c).is_some_and(|x| x.formula || !l.raw(h, x).is_empty())))
+    }
+    /// What goes in each cell, and the range they take.
+    fn in_columns(l: &Workbook, i: usize, r: Range, separators: &[char], join: bool) -> R<(Vec<(u32, u32, String)>, Range)> {
         if r.c0 != r.c1 {
             return Err("Elige una sola columna".into());
         }
@@ -296,9 +309,7 @@ impl Editor {
         if r.c0 as u64 + width as u64 > crate::MAX_COLS as u64 {
             return Err("No cabe en la hoja".into());
         }
-        // Written as if typed: numbers and dates become so.
-        self.write(l, i, v)?;
-        Ok(Range { c1: r.c0 + width - 1, ..r })
+        Ok((v, Range { c1: r.c0 + width - 1, ..r }))
     }
 }
 
@@ -361,6 +372,7 @@ mod tests {
         assert_eq!(e.remove_duplicates(&mut l, 0, Range::read("A1:B5").unwrap(), &[0, 1], true).unwrap(), 1);
         assert_eq!(col(&l, "A2:B5"), ["Ana", "1", "Eva", "2", "Ana", "3", "", ""]);
         let (mut l, mut e) = workbook(&[("A1", "García;Ana;30"), ("A2", "Pérez;;7")]);
+        assert!(!Editor::columns_taken(&l, 0, Range::read("A1:A2").unwrap(), &[';'], false));
         let r = e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &[';'], false).unwrap();
         assert_eq!(r, Range::read("A1:C2").unwrap());
         assert_eq!(col(&l, "A1:C2"), ["García", "Ana", "30", "Pérez", "", "7"]);

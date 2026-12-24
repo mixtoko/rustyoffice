@@ -875,9 +875,11 @@ impl WordView {
                 let v = &self.pages[b.page_idx].texts;
                 let l = self.line(b);
                 // Without the space or the break the line ends with.
-                let useful = l.iter().rev().find(|i| !(v[**i].shape.text.chars().all(char::is_whitespace) && v[**i].following != After::Tab));
+                // A picture or an equation has no text, but it takes room.
+                let inline = |i: usize| v[i].source.fixed && !v[i].source.brk && v[i].shape.text.is_empty() && v[i].w > 0.;
+                let useful = l.iter().rev().find(|i| inline(**i) || !(v[**i].shape.text.chars().all(char::is_whitespace) && v[**i].following != After::Tab));
                 let last = l.last().copied();
-                let para_end = last.is_some_and(|i| v[i].following == After::Paragraph && !(v[i].source.fixed && v[i].shape.text.is_empty()));
+                let para_end = last.is_some_and(|i| v[i].following == After::Paragraph && (inline(i) || !(v[i].source.fixed && v[i].shape.text.is_empty())));
                 (if para_end { last } else { useful.copied().or(last.filter(|i| !v[*i].source.fixed)).or(Some(b.txt)) }).map(|i| Pos { txt: i, byte: v[i].byte_of(v[i].until()), ..b })
             }
             _ => return false,

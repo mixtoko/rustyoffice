@@ -63,8 +63,12 @@ fn letters_choose_in_a_list() {
         b.app.key(Key::Char(c.to_lowercase().chars().next().unwrap()), Mods::default(), Some(c));
         b.paint();
     }
+    // In the next list what was typed in this one does not count.
+    b.key(Key::Tab, false);
+    b.app.key(Key::Char('v'), Mods::default(), Some("v"));
     b.key(Key::Enter, false);
-    assert_eq!(widths(&mut b), [1191, 842, 842]);
+    assert_eq!(widths(&mut b), [842, 842, 842]);
+    assert_eq!(b.app.slides().unwrap().size_of(0).1.round() as i32, 1191);
 }
 
 #[test]

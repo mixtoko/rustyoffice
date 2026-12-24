@@ -289,6 +289,7 @@ pub struct SlidesView {
     read_cells: Vec<Arc<Page>>,
     hidden_items: Vec<bool>,
     read_sections: Vec<(usize, String)>,
+    read_scale: ooxml::drawing_scale::Scale,
     notes: Vec<presentation::Notes>,
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
@@ -329,6 +330,7 @@ impl SlidesView {
             read_cells: p.pages.into_iter().map(Arc::new).collect(),
             hidden_items: p.hidden_items,
             read_sections: p.sections,
+            read_scale: p.scale,
             notes: p.notes,
             read_notes_page: p.notes_page,
             read_comments: p.comments,
@@ -358,7 +360,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
@@ -548,14 +550,14 @@ impl SlidesView {
         }
         self.sheet = None;
         self.ensure(f);
-        let set = |t: &presentation::TextView, h: f32| match t.frame.fit {
+        let set = |t: &presentation::TextView, b: [f32; 4]| match t.frame.fit {
             presentation::Fit::None => true,
-            presentation::Fit::Grow => (t.height + (h - t.bbox[3]).max(0.) - h).abs() < 0.5,
+            presentation::Fit::Grow => t.grown(b).is_none(),
             presentation::Fit::Shrink => false,
         };
         let i = self.current;
         for id in ids {
-            if self.shape(*id).and_then(|s| Some(set(s.text.as_ref()?, s.bbox[3]))).unwrap_or(true) {
+            if self.shape(*id).and_then(|s| Some(set(s.text.as_ref()?, s.bbox))).unwrap_or(true) {
                 continue;
             }
             if let Some(e) = &mut self.editor {
@@ -769,6 +771,9 @@ impl App {
         }
         if let Some(e) = &v.read_only {
             return Err(e.clone());
+        }
+        if p.warnings.iter().any(|a| a == odf::CUT) {
+            return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
         }
         // ODP is edited through its in-memory PPTX translation, as when it was read.
         let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {

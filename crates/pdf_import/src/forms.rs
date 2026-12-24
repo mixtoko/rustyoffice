@@ -406,7 +406,7 @@ fn found(f: &File, n: Rc<Node>, widgets: Vec<Rc<Node>>, page: usize, left: &mut 
                     Value::Text(t.clone())
                 }
                 _ => {
-                    chosen.sort_unstable();
+                    chosen.light_sort();
                     chosen.dedup();
                     Value::Chosen(chosen)
                 }

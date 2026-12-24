@@ -702,6 +702,10 @@ fn odp_act(e: &El) -> Option<Act> {
         "anim:animateMotion" => What::Motion(a("svg:path")?.chars().take(100_000).collect()),
         "anim:transitionFilter" => {
             let (kind, sub, reverse) = (a("smil:type")?, a("smil:subtype").unwrap_or(""), a("smil:direction") == Some("reverse"));
+            let (kind, sub, reverse) = match names::nearest(kind, sub, reverse) {
+                Some((w, ..)) => w,
+                None => (kind, sub, reverse),
+            };
             names::filter(kind, sub, reverse)?;
             What::Mask(kind.into(), sub.into(), reverse, a("smil:mode") == Some("out"))
         }
@@ -806,6 +810,7 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                     let mut sound = None;
                     let mut after: Option<(After, &El)> = None;
                     let mut sure = true;
+                    let mut near = None;
                     let class_said = ef.attr("presentation:preset-class");
                     for b in ef.elems().take(MAX_ACTS) {
                         if b.is("anim:audio") {
@@ -823,6 +828,11 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                                 sure = x.dim.is_some() || class_said.is_some() || begin.is_some();
                                 continue;
                             }
+                        }
+                        let wipe = b.attr("smil:type").map(|k| (k, b.attr("smil:subtype").unwrap_or(""), b.attr("smil:direction") == Some("reverse")));
+                        if let Some((w, (_, preset, sub))) = wipe.and_then(|w| Some((w, names::nearest(w.0, w.1, w.2)?))) {
+                            lost |= w.0 != "clockWipe" || w.2;
+                            near = Some((preset, sub));
                         }
                         match odp_act(b) {
                             Some(mut a) => {
@@ -869,6 +879,7 @@ pub fn from_odp(page: &El, names: &mut OdpNames) -> (Vec<Anim>, bool) {
                         preset = names::pptx_call(k).map_or(preset, |c| c.1);
                     }
                     let sub = ef.attr("presentation:preset-sub-type").map_or(0, |s| names::option_id(class, preset, s));
+                    let (preset, sub) = near.filter(|_| preset == 0).unwrap_or((preset, sub));
                     let text = ef.is("anim:iterate").then(|| ef.attr("anim:iterate-type")).flatten().and_then(|t| {
                         let letters = match t {
                             "by-letter" => true,

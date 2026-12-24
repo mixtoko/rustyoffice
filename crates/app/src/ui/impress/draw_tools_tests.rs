@@ -604,6 +604,19 @@ fn the_right_button_ungroups_only_a_group() {
 }
 
 #[test]
+fn shapes_are_grouped_with_the_keyboard() {
+    let mut b = drawing();
+    draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    draw_stroke(&mut b, 5, (320., 100.), (400., 200.));
+    let mut press = |alt, n| {
+        b.key(Key::Char('a'), true);
+        b.app.key(Key::Char('G'), Mods { ctrl: true, shift: true, alt }, None);
+        assert_eq!(vd(&mut b).sel.len(), n);
+    };
+    press(false, 1);
+    press(true, 2);
+}
+#[test]
 fn a_tooltip_says_its_shortcut_once() {
     let mut b = drawing();
     for kind in [crate::ui::menus::Kind::Impress, crate::ui::menus::Kind::Draw] {

@@ -38,7 +38,8 @@ pub(crate) fn decoded(b: Vec<u8>) -> (String, Encoding, bool) {
     }
     match String::from_utf8(b) {
         Ok(s) => {
-            let s = if s.starts_with('\u{feff}') { crate::csv::decode(s.into_bytes()) } else { s };
+            // It is known to be UTF-8: a big file is not looked at twice.
+            let s = if s.starts_with('\u{feff}') { crate::csv::decode(s.into_bytes()) } else { crate::csv::with_breaks(s).0 };
             (s, Encoding::Utf8, false)
         }
         Err(e) => {

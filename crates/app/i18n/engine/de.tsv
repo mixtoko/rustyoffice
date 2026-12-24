@@ -987,6 +987,8 @@ ese título no puede cambiar más de nivel	diese Überschrift kann ihre Ebene ni
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	verbundene Zellen, Gültigkeitsregeln und bedingte Formate werden nicht gespeichert
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	diese Datei wurde von einer früheren Version geschrieben und andere Programme öffnen sie nicht: Speichere sie, um sie zu reparieren
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	diese Datei wurde von einer früheren Version geschrieben und andere Programme öffnen sie möglicherweise nicht: Speichere sie, um sie zu reparieren
+los gráficos y las tablas de un grupo girado se quedan derechos	Diagramme und Tabellen einer gedrehten Gruppe bleiben ungedreht
+los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork-Texte behalten nur eine Farbe und verlieren den Hintergrund und den Rand ihres Rahmens
 el gráfico copiado no se entiende	das kopierte Diagramm ist nicht lesbar
 algunas anotaciones del PDF no se entienden y no se muestran	einige Anmerkungen des PDF werden nicht verstanden und nicht angezeigt
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	einige ausgefüllte Felder des PDF geben nicht an, wie sie gezeichnet werden, und werden nicht angezeigt

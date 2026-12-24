@@ -31,6 +31,29 @@ impl GeomPath {
 }
 const MAX_POINTS: usize = 60_000;
 
+/// The curve that LibreOffice draws for a curved connector, from the corners that it would have with straight
+/// legs, both ends included. `None` for those of five legs, that it draws as PowerPoint does.
+pub fn rounded_corners(t: &[Point]) -> Option<Vec<Point>> {
+    let at = |a: Point, b: Point, f: f32| (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+    let (from, to) = (*t.first()?, *t.last()?);
+    let (one, last) = (*t.get(1)?, t[t.len() - 2]);
+    // Its handles are half as long again as the first leg and the last one.
+    let (h, k) = (at(from, one, 1.5), at(to, last, 1.5));
+    let mut p = Pen::new(false);
+    p.move_to(from.0, from.1);
+    match t.len() {
+        3 => p.cubic(at(from, one, 2. / 3.), at(to, one, 2. / 3.), to),
+        4 => p.cubic(h, k, to),
+        5 => {
+            let (a, b) = (at(h, t[2], 0.5), at(t[2], k, 0.5));
+            p.cubic(h, a, at(a, b, 0.5));
+            p.cubic(b, k, to);
+        }
+        _ => return None,
+    }
+    p.v.pop().map(|c| c.0)
+}
+
 /// Records contours as it goes, with curves already flattened into straight lines.
 #[derive(Default)]
 pub(crate) struct Pen {
@@ -710,9 +733,13 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             } else {
                 let y = h * a("adj2", 50000.);
                 p.line(x, y);
-                let end = if name == "bentConnector5" { w * a("adj3", 50000.) } else { w };
-                p.line(end, y);
-                p.line(end, h);
+                if name == "bentConnector5" {
+                    let end = w * a("adj3", 50000.);
+                    p.line(end, y);
+                    p.line(end, h);
+                } else {
+                    p.line(w, y);
+                }
             }
             p.line(w, h);
             return Some(vec![p.end(false, true)]);
@@ -875,6 +902,37 @@ pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>, w: f32, h: f32, exact: b
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The curves that LibreOffice writes for some of its connectors, and the corners of the straight ones there.
+    #[test]
+    fn curves_of_a_connector_of_libreoffice() {
+        let at = |p: &[Point; 4], t: f32| {
+            let k = [(1. - t).powi(3), 3. * (1. - t).powi(2) * t, 3. * (1. - t) * t * t, t.powi(3)];
+            (0..4).fold((0., 0.), |a: Point, i| (a.0 + k[i] * p[i].0, a.1 + k[i] * p[i].1))
+        };
+        for (corners, curves) in [
+            (vec![(0., 0.), (2500., 0.), (2500., 1500.)], vec![[(0., 0.), (1667., 0.), (2500., 500.), (2500., 1500.)]]),
+            (vec![(0., 0.), (3753., 0.), (3753., 2000.), (3200., 2000.)], vec![[(0., 0.), (5629., 0.), (4029., 2000.), (3200., 2000.)]]),
+            (vec![(0., 0.), (0., -553.), (1600., -553.), (1600., 2500.), (2500., 2500.)], vec![[(0., 0.), (0., -829.), (800., -691.), (1088., 141.)], [(1088., 141.), (1376., 973.), (1150., 2500.), (2500., 2500.)]]),
+        ] {
+            let v = rounded_corners(&corners).unwrap();
+            assert_eq!((v[0], v[v.len() - 1]), (corners[0], corners[corners.len() - 1]));
+            for c in &curves {
+                for t in [0., 0.2, 0.5, 0.8, 1.] {
+                    let p = at(c, t);
+                    // Between two points of it, that are close to each other.
+                    let near = v.windows(2).map(|w| {
+                        let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+                        let f = (((p.0 - w[0].0) * dx + (p.1 - w[0].1) * dy) / (dx * dx + dy * dy).max(1e-6)).clamp(0., 1.);
+                        (w[0].0 + dx * f - p.0).hypot(w[0].1 + dy * f - p.1)
+                    }).fold(f32::MAX, f32::min);
+                    assert!(near < 3., "{p:?} {near}");
+                }
+            }
+        }
+        assert!(rounded_corners(&[(0., 0.); 6]).is_none() && rounded_corners(&[(0., 0.); 2]).is_none() && rounded_corners(&[]).is_none());
+        // One of four legs has only its corners.
+        assert_eq!(preset("bentConnector4", &|_| None, 10., 10.).unwrap()[0].contours[0].0.len(), 5);
+    }
     #[test]
     fn presets_fit_their_box() {
         for n in ["rect", "roundRect", "ellipse", "triangle", "hexagon", "star5", "rightArrow", "donut", "pie", "blockArc", "can", "leftBrace", "bracePair", "chevron", "noSmoking", "octagon", "flowChartOnlineStorage", "flowChartOfflineStorage", "flowChartMagneticDrum", "flowChartMagneticTape", "flowChartDisplay", "flowChartSort", "pieWedge", "mathDivide", "leftUpArrow", "leftRightUpArrow"] {

@@ -151,7 +151,7 @@ pub fn evaluate(l: &Workbook, sheet: usize, cell: (u32, u32), formula: &str) -> 
         return Err(String::new());
     }
     let h = l.sheets.get(sheet).ok_or_else(String::new)?;
-    let near = l.books.typed(t, &mut |_| Err(String::new()))?;
+    let near = l.typed(t, &mut |_| Err(String::new()))?;
     let file = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
     // A range on its own shows its first values, as LibreOffice does in the wizard.
     if let Some(r) = Range::read(&file).filter(|r| (r.f0, r.c0) != (r.f1, r.c1) && !file.contains(['(', '+', '&'])) {

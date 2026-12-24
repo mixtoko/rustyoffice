@@ -202,7 +202,7 @@ impl Editor {
                     (p, t)
                 }
                 None => {
-                    let p = if self.used.insert(key("ppt/commentAuthors.xml")) { "ppt/commentAuthors.xml".to_string() } else { self.free_part("ppt", "commentAuthors", "xml") };
+                    let p = self.saved_part("", "ppt", "commentAuthors", "xml");
                     add_rel(pres_rels, &pdir, "commentAuthors", &p, false);
                     new_ct.push((p.clone(), CT_AUTHORS.into()));
                     (p, new_part("cmAuthorLst")?)
@@ -261,7 +261,7 @@ impl Editor {
         }
         a.root.children.splice(0..0, out.into_iter().map(Child::E));
         let p = was.unwrap_or_else(|| {
-            let p = self.free_part("ppt/comments", "comment", "xml");
+            let p = self.saved_part(part, "ppt/comments", "comment", "xml");
             new_ct.push((p.clone(), CT_COMMENTS.into()));
             add_rel(rels, &dir, "comments", &p, false);
             p

@@ -458,6 +458,12 @@ impl App {
             let mine = match a {
                 Action::TextField(FieldId::Dialog(c)) | Action::Dialog(dialog::Act::Toggle(c) | dialog::Act::DropDown(c) | dialog::Act::Palette(c) | dialog::Act::Button(c)) => Some(c),
                 Action::Dialog(dialog::Act::Choose(c, _)) => Some(c),
+                Action::Dialog(dialog::Act::Accept) => Some(dialog::ACCEPT),
+                Action::Dialog(dialog::Act::Cancel) => Some(dialog::CANCEL),
+                _ if self.ring_has(a) => {
+                    focus = Some(id);
+                    None
+                }
                 _ => None,
             };
             if let Some(c) = mine.and_then(info) {

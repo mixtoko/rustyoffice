@@ -29,7 +29,8 @@ impl Bench {
         r
     }
     fn text(&mut self) -> String {
-        self.app.make(Action::All);
+        // In a table, first its cell and then the table.
+        (0..3).for_each(|_| drop(self.app.make(Action::All)));
         self.vw().copy()
     }
     fn saved(&mut self) -> document::Document {

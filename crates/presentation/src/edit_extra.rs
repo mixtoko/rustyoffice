@@ -217,7 +217,10 @@ impl Editor {
                 });
             }
             let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let gone = crate::animation::ids_of(t, &outside);
             t.children.retain(|h| !matches!(h, Child::E(f) if outside.contains(&f.id)));
+            crate::animation::prune(&mut x.0.root, &gone);
+            stroke::reconnect(&mut x.0);
             let mut n = next_cnv(&x.0.root);
             for (tp, idx) in new_ones {
                 let name = match tp.as_str() {

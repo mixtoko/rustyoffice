@@ -130,6 +130,11 @@ pub(super) fn drawn(f: &mut Shape, d: &str, said: &str) {
         return;
     }
     skewed(&mut t, flat, said);
+    through(f, &family, &t, flat);
+}
+/// Gives a connector the preset that goes through these corners, both ends included, which are along each axis by turns.
+fn through(f: &mut Shape, family: &str, t: &[(f64, f64)], flat: bool) {
+    let (a, b, legs) = (t[0], t[t.len() - 1], t.len() - 1);
     let rot = if flat { 0. } else { 90. };
     let mut r = placed(a, b, rot);
     // Along the first leg, and across it, as the box sees them.
@@ -155,6 +160,89 @@ pub(super) fn drawn(f: &mut Shape, d: &str, said: &str) {
         f.extras.push((if legs == 3 { "bend" } else { "bends" }.into(), bends.join(",")));
     }
     f.extras.push(("routed".into(), String::new()));
+}
+/// Takes out of a connector whether it has distances of its own and goes by itself: asked only once.
+pub(super) fn spaced(f: &mut Shape) -> bool {
+    let k = f.extras.iter().position(|e| e.0 == "spaced");
+    k.map(|k| f.extras.remove(k)).is_some()
+}
+/// The way of a connector that keeps its own distances (`extras::SPACING`) from its two shapes, which LibreOffice looks
+/// for when it opens it: its `svg:d` is always for half a centimetre. The shortest one of those with fewer legs
+/// that does not come nearer to them.
+pub(super) fn keep_away(f: &mut Shape, one: &Rect, two: &Rect) {
+    type P = (f64, f64);
+    let (Kind::Connector(prst), Some(super::model::Link { begin: Some((_, i)), end: Some((_, j)) })) = (&f.kind, f.link) else { return };
+    let family = prst.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
+    let far: Vec<f64> = super::extras::get(&f.extras, super::extras::SPACING).unwrap_or("").split(' ').filter_map(|v| v.parse().ok()).collect();
+    let upright = |r: &Rect| r.rot.rem_euclid(180.) == 0.;
+    if !matches!(&*family, "bentConnector" | "curvedConnector") || far.len() != 4 || i.max(j) > 3 || !upright(one) || !upright(two) {
+        return;
+    }
+    // Their lines count: this is what the thinnest one takes.
+    const LINE: f64 = 53. * 360.;
+    let grown = |r: &Rect, x: f64, y: f64| [r.x as f64 - x, r.y as f64 - y, r.x as f64 + r.w as f64 + x, r.y as f64 + r.h as f64 + y];
+    let shapes = [grown(one, 0., 0.), grown(two, 0., 0.)];
+    let room = [grown(one, far[0] + LINE, far[1] + LINE), grown(two, far[2] + LINE, far[3] + LINE)];
+    let (p, q) = f.bbox.ends();
+    // Where a leg can be: at each side of the room of both, halfway between them if there is a gap (and only there if it is wide enough), and at the ends.
+    let places = |k: usize| {
+        let (a, b, c, d) = (shapes[0], shapes[1], room[0], room[1]);
+        let end = |e: P| if k == 0 { e.0 } else { e.1 };
+        let mut v = vec![c[k], c[k + 2], d[k], d[k + 2]];
+        for (one, two, x, y) in [(a, b, c, d), (b, a, d, c)] {
+            if one[k + 2] < two[k] {
+                if x[k + 2] <= y[k] {
+                    v.retain(|p| *p != x[k + 2] && *p != y[k]);
+                }
+                v.push((one[k + 2] + two[k]) / 2.);
+            }
+        }
+        v.extend([end(p), end(q)]);
+        v
+    };
+    let places = [places(0), places(1)];
+    let through_it = |p: P, q: P, b: &[f64; 4]| p.0.min(q.0) < b[2] && p.0.max(q.0) > b[0] && p.1.min(q.1) < b[3] && p.1.max(q.1) > b[1];
+    let out = |s: u32| [(0., -1.), (-1., 0.), (0., 1.), (1., 0.)][s as usize];
+    let (u, v) = (out(i), out(j));
+    let flat = u.0 != 0.;
+    // Of two as good, up and to the left; from two equal sides, the other way.
+    let side = if i == j { -1. } else { 1. };
+    let mut best: Option<((usize, usize, i64, f64), Vec<P>)> = None;
+    for legs in if flat == (v.0 != 0.) { vec![3, 5] } else { vec![2, 4] } {
+        // All the places for the legs between the first and the last one, by turns.
+        let sets: Vec<&Vec<f64>> = (0..legs - 2).map(|k| &places[(flat != (k % 2 == 0)) as usize]).collect();
+        for n in 0..sets.iter().map(|s| s.len()).product() {
+            let (mut t, mut n) = (vec![p], n);
+            for (k, s) in sets.iter().enumerate() {
+                let (at, last) = (s[n % s.len()], t[k]);
+                n /= s.len();
+                t.push(if flat == (k % 2 == 0) { (at, last.1) } else { (last.0, at) });
+            }
+            let last = t[t.len() - 1];
+            t.extend([if v.0 != 0. { (last.0, q.1) } else { (q.0, last.1) }, q]);
+            let leaves = |a: P, b: P, u: P| (b.0 - a.0) * u.0 + (b.1 - a.1) * u.1 > 0.;
+            if !leaves(p, t[1], u) || !leaves(q, t[legs - 1], v) {
+                continue;
+            }
+            let legs_of = || t.windows(2).enumerate();
+            let crossed = legs_of().map(|(_, w)| shapes.iter().filter(|b| through_it(w[0], w[1], b)).count()).sum();
+            let near = legs_of().map(|(k, w)| (k > 0 && through_it(w[0], w[1], &room[0])) as usize + (k + 1 < legs && through_it(w[0], w[1], &room[1])) as usize).sum();
+            let long: f64 = legs_of().map(|(_, w)| (w[1].0 - w[0].0).abs() + (w[1].1 - w[0].1).abs() + 540_000.).sum();
+            let cost = (crossed, near, (long / 360.).round() as i64, side * t.iter().map(|p| p.0 + p.1).sum::<f64>());
+            if best.as_ref().is_none_or(|b| cost < b.0) {
+                best = Some((cost, t));
+            }
+        }
+    }
+    let Some((_, t)) = best else { return };
+    f.extras.retain(|e| !matches!(&*e.0, "bend" | "bends" | "routed" | "skew"));
+    through(f, &family, &t, flat);
+    // What was read is still of this connector.
+    let now = way_it_goes(f);
+    if let Some(k) = f.extras.iter_mut().find(|e| e.0 == super::extras::SKEWS) {
+        let said = k.1.rsplit_once('|').map_or("|", |v| v.0);
+        k.1 = format!("{said}|{now}");
+    }
 }
 /// The legs moved by hand, where LibreOffice shows them: what it writes in `svg:d` has only some of them moved.
 /// It has none if the first one is still where it goes by itself: half a centimetre out of its shape, or
@@ -305,5 +393,41 @@ mod tests {
         g.bbox = Rect { w: 10, h: 10, ..Default::default() };
         orient(&mut g);
         assert_eq!(g.bbox.rot, 0.);
+    }
+
+    /// Ways that LibreOffice found, in hundredths of a millimetre, with their sides counted as it does.
+    #[test]
+    fn a_connector_keeps_the_distance_it_asks() {
+        type Way = (i64, [i64; 4], [i64; 4], [u32; 2], &'static [(i64, i64)]);
+        let ways: [Way; 9] = [
+            (1500, [5000, 5000, 1400, 2500], [5900, 11000, 1000, 1000], [1, 0], &[(6400, 6250), (7953, 6250), (7953, 9250), (6400, 9250), (6400, 11000)]),
+            (200, [5000, 5000, 1400, 800], [5800, -1000, 2600, 1000], [2, 3], &[(5700, 5800), (5700, 6053), (4747, 6053), (4747, -500), (5800, -500)]),
+            (1000, [5000, 5000, 1400, 2500], [5900, 5000, 1400, 700], [2, 2], &[(5700, 7500), (5700, 8553), (6600, 8553), (6600, 5700)]),
+            (1000, [5000, 5000, 1000, 800], [-1000, 1500, 1400, 700], [3, 1], &[(5000, 5400), (2700, 5400), (2700, 1850), (400, 1850)]),
+            (200, [5000, 5000, 1000, 800], [6800, 5000, 1000, 1000], [3, 3], &[(5000, 5400), (4747, 5400), (4747, 6053), (6400, 6053), (6400, 5500), (6800, 5500)]),
+            // No room between them: round both, and of two ways as good, up and to the left.
+            (1000, [2600, 1100, 1400, 1000], [5800, 3100, 1400, 1000], [1, 3], &[(4000, 1600), (5053, 1600), (5053, 47), (1547, 47), (1547, 3600), (5800, 3600)]),
+            (1000, [2600, 1100, 1400, 1000], [5800, 3100, 1400, 1000], [0, 2], &[(3300, 1100), (3300, 47), (1547, 47), (1547, 5153), (6500, 5153), (6500, 4100)]),
+            (200, [2600, 1100, 1400, 1000], [5800, 3100, 1400, 1000], [3, 1], &[(2600, 1600), (2347, 1600), (2347, 2600), (7453, 2600), (7453, 3600), (7200, 3600)]),
+            (500, [5000, 5000, 1000, 1000], [8200, 7000, 2600, 700], [1, 0], &[(6000, 5500), (9500, 5500), (9500, 7000)]),
+        ];
+        for (far, a, b, sides, way) in ways {
+            let rect = |v: [i64; 4]| Rect { x: v[0] * 360, y: v[1] * 360, w: v[2] * 360, h: v[3] * 360, ..Default::default() };
+            let t: Vec<(f64, f64)> = way.iter().map(|p| (p.0 as f64 * 360., p.1 as f64 * 360.)).collect();
+            for family in ["bentConnector", "curvedConnector"] {
+                let mut f = Shape::fresh(Kind::Connector(format!("{family}3")));
+                f.bbox = placed(t[0], t[t.len() - 1], 0.);
+                let [i, j] = sides.map(|s| [0, 3, 2, 1][s as usize]);
+                f.link = Some(Link { begin: Some((1, i)), end: Some((2, j)) });
+                let mut wanted = f.clone();
+                through(&mut wanted, family, &t, i % 2 == 1);
+                f.extras.push((super::super::extras::SPACING.into(), [(far * 360).to_string(), (far * 360).to_string(), (far * 360).to_string(), (far * 360).to_string()].join(" ")));
+                f.extras.push(("bend".into(), "7".into()));
+                keep_away(&mut f, &rect(a), &rect(b));
+                assert_eq!((&f.kind, f.bbox.rot, f.bbox.w, f.bbox.h), (&wanted.kind, wanted.bbox.rot, wanted.bbox.w, wanted.bbox.h), "{way:?}");
+                let bends = |f: &Shape| f.extras.iter().filter(|e| e.0.starts_with("bend")).flat_map(|e| e.1.split(',')).map(|v| v.parse::<f64>().unwrap() / 100.).map(f64::round).collect::<Vec<_>>();
+                assert_eq!(bends(&f), bends(&wanted), "{way:?}");
+            }
+        }
     }
 }

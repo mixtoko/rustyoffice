@@ -182,7 +182,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_lines(super::extras::layers_ext(&p.layers, p.scale), p.font_lines), &p.guides))
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), p.font_lines, p.from_odf), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -428,8 +428,11 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
             x.raw("</p:txBody></p:sp>");
         }
         "obj" => {
-            shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout);
             let c = from_master(Class::Body).unwrap_or_else(|| default_pos(Class::Body, p));
+            // The master of a title slide has its title in the middle of the page, where the text goes.
+            let middle = title.y + title.h / 2;
+            let title = if middle > c.y && middle < c.y + c.h { Rect { y: (c.y - default_pos(Class::Title, p).h).max(0), h: default_pos(Class::Title, p).h.min(c.y), ..title } } else { title };
+            shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout);
             shape(&mut x, &new_placeholder(Class::Body, c), &mut ctx, Role::Layout);
         }
         "titleOnly" => shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout),
@@ -659,7 +662,8 @@ fn line(x: &mut Xml, l: &Line, tag: &str) {
         return;
     };
     let cap = l.cap.map_or(String::new(), |c| format!(" cap=\"{}\"", CAPS[c as usize % 3].0));
-    let _ = write!(x.0, "<{tag} w=\"{}\"{cap}><a:solidFill>", l.width.max(0));
+    let double = if l.double { " cmpd=\"dbl\"" } else { "" };
+    let _ = write!(x.0, "<{tag} w=\"{}\"{cap}{double}><a:solidFill>", l.width.max(0));
     srgb(x, c);
     x.raw("</a:solidFill>");
     if let Some(d) = DASHES.iter().find(|d| d.0 == l.dash) {
@@ -859,7 +863,8 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
             xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
             x.raw("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">");
-            table(x, t, ctx);
+            let shadow = super::look::Look { shadow: f.look.shadow.clone(), ..Default::default() };
+            table(x, t, &super::look::pptx_effects(&shadow), ctx);
             x.raw("</a:graphicData></a:graphic></p:graphicFrame>");
         }
         Kind::Chart(i) => {
@@ -1287,8 +1292,8 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
     x.raw("</a:p>");
 }
 
-fn table(x: &mut Xml, t: &Table, ctx: &mut Ctx) {
-    let _ = write!(x.0, "<a:tbl><a:tblPr{}>{}</a:tblPr><a:tblGrid>", super::table_style::FLAGS.iter().zip(t.parts).filter(|f| f.1).map(|f| format!(" {}=\"1\"", f.0 .0)).collect::<String>(), format_args!("<a:tableStyleId>{}</a:tableStyleId>", super::dom::xml_escape(t.style.as_deref().unwrap_or(ooxml::table_styles::PLAIN))));
+fn table(x: &mut Xml, t: &Table, shadow: &str, ctx: &mut Ctx) {
+    let _ = write!(x.0, "<a:tbl><a:tblPr{}>{}</a:tblPr><a:tblGrid>", super::table_style::FLAGS.iter().zip(t.parts).filter(|f| f.1).map(|f| format!(" {}=\"1\"", f.0 .0)).collect::<String>(), format_args!("{shadow}<a:tableStyleId>{}</a:tableStyleId>", super::dom::xml_escape(t.style.as_deref().unwrap_or(ooxml::table_styles::PLAIN))));
     // The cells say only what the style does not give.
     let style = t.style.as_ref().and_then(|s| super::table_style::definition(s, None));
     let ncols = t.cols.len();
@@ -1362,6 +1367,7 @@ fn table(x: &mut Xml, t: &Table, ctx: &mut Ctx) {
             if let Some(r) = &ce.fill {
                 fill(x, r, ctx);
             }
+            x.raw(&ce.hatch().map(|h| super::extras::cell_ext(&h)).unwrap_or_default());
             x.raw("</a:tcPr></a:tc>");
         }
         x.raw("</a:tr>");

@@ -241,7 +241,7 @@ impl App {
         y += 8.;
         let c = [x + 8., y, WIDTH - 16., 26.];
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., self.field_edge(t)));
         if field.text.is_empty() {
             self.label(o, "Buscar", c[0] + 8., c[1] + 13., SIZE, t.muted, false);
         }

@@ -91,7 +91,7 @@ impl Editor {
             }
             let k = &mut e.k[i].cells;
             if k.is_empty() {
-                *k = marks.into_iter().map(|p| (p, CONTENT | STYLE)).collect();
+                *k = marks.into_iter().map(|p| (p, CONTENT | STYLE)).collect::<Vec<_>>().into_iter().collect();
             } else {
                 marks.into_iter().for_each(|p| *k.entry(p).or_default() |= CONTENT | STYLE);
             }

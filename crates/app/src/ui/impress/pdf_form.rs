@@ -1,6 +1,7 @@
 //! Filling in the form of a PDF, which is open as a drawing: a dialog with its fields, some at a
 //! time, and the values written in a copy of the PDF or in the PDF itself, as an update added
 //! after it.
+use ooxml::light_sort::LightSort as _;
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::super::{stamp, EventSender};
 use super::*;
@@ -419,7 +420,7 @@ impl Content for Fill {
                             None if k < options.len() => c.push(k),
                             None => {}
                         }
-                        c.sort_unstable();
+                        c.light_sort();
                     }
                 }
             }

@@ -488,6 +488,20 @@ fn a_text_box_with_a_background_wraps() {
     }
 }
 
+/// A text box that gets wider with its text does not stretch it in LibreOffice.
+#[test]
+fn a_stretched_text_stays_so_without_a_background() {
+    let default = r#"<style:default-style style:family="graphic"><style:graphic-properties fo:wrap-option="no-wrap"/></style:default-style>"#;
+    let auto = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="solid" draw:fill-color="#ddffdd" draw:fit-to-size="true" draw:auto-grow-height="false"/></style:style>"##;
+    let page = r#"<draw:custom-shape draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><text:p>Ab</text:p><draw:enhanced-geometry draw:type="rectangle"/></draw:custom-shape>"#;
+    let mid = super::to_pptx(&odg(default, "", auto, page)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    let mut q = ooxml::Package::from_bytes(mid).unwrap();
+    q.set("ppt/slides/slide1.xml", slide.replace("<a:solidFill><a:srgbClr val=\"DDFFDD\"/></a:solidFill>", "<a:noFill/>").into_bytes());
+    let content = part(&super::from_pptx_drawing(&q.write().unwrap()).unwrap().bytes, "content.xml");
+    assert!(content.contains("<draw:text-box>") && content.contains("draw:fit-to-size=\"true\"") && !content.contains("draw:auto-grow-width=\"true\""), "{content}");
+}
+
 /// Those raised here are written as big as they are drawn (`presentation::text`), and the others as they were.
 #[test]
 fn raised_letters_are_as_big_as_they_were_seen() {
@@ -683,4 +697,73 @@ fn a_connector_of_lines_is_drawn_with_its_bits() {
     };
     assert_eq!(points("lines"), [[10, 10], [10, 15], [50, 35], [50, 40]]);
     assert_eq!(points("line"), [[10, 10], [50, 40]]);
+}
+
+/// What a table of LibreOffice has besides its cells goes and comes back.
+#[test]
+fn a_table_keeps_template_shadow_hatch_and_borders() {
+    let common = r##"<draw:hatch draw:name="H" draw:style="double" draw:color="#0000aa" draw:distance="0.3cm" draw:rotation="0"/>"##;
+    let cell = |n: &str, body: &str| format!(r#"<style:style style:name="{n}" style:family="table-cell">{body}</style:style>"#);
+    let border = |n: &str, b: &str| cell(n, &format!(r##"<style:paragraph-properties fo:border="3pt {b} #cc0000"/>"##));
+    let auto = [
+        r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:shadow="visible" draw:shadow-offset-x="0.2cm" draw:shadow-offset-y="0.2cm" draw:shadow-color="#808080"/></style:style>"##.to_string(),
+        cell("c0", r#"<loext:graphic-properties draw:fill="hatch" draw:fill-hatch-name="H"/>"#),
+        border("c1", "double"),
+        border("c2", "dash-dot"),
+        border("c3", "dash-dot-dot"),
+        border("c4", "fine-dashed"),
+        cell("c5", ""),
+    ].concat();
+    let cells: String = (0..6).map(|k| format!(r#"<table:table-cell table:style-name="c{k}"><text:p>a</text:p></table:table-cell>"#)).collect();
+    let page = |template: &str| format!(r#"<draw:frame draw:name="F" draw:style-name="g" draw:layer="Mine" svg:x="1cm" svg:y="1cm" svg:width="12cm" svg:height="1cm"><table:table table:template-name="{template}">{}<table:table-row>{cells}</table:table-row></table:table></draw:frame>"#, "<table:table-column/>".repeat(6));
+    let (pptx, back) = round_trip(&odg(common, "", &auto, &page("blue-dark")));
+    let (content, styles) = (part(&back, "content.xml"), part(&back, "styles.xml"));
+    for t in ["table:template-name=\"blue-dark\"", "draw:shadow=\"visible\"", "draw:shadow-offset-x=\"0.200cm\"", "draw:layer=\"Mine\"", "3pt double #cc0000", "3pt dash-dot #cc0000", "3pt dash-dot-dot #cc0000", "3pt fine-dashed #cc0000", "style:border-line-width-left=\"0.0353cm 0.0353cm 0.0353cm\""] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+    assert!(styles.contains("draw:distance=\"0.300cm\""), "{styles}");
+    // What the last cell does not say, it must not take from the template.
+    let last = content.split("<table:table-cell").nth(6).unwrap().split('"').nth(1).unwrap().to_string();
+    let last = content.split(&format!("style:name=\"{last}\"")).nth(1).unwrap().split("</style:style>").next().unwrap();
+    assert!(last.contains("draw:fill=\"none\"") && last.contains("fo:border-right=\"none\""), "{last}");
+    // With a style chosen here, it has no template.
+    let slide = part(&pptx, "ppt/slides/slide1.xml").replace(ooxml::table_styles::PLAIN, "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}");
+    let other = super::tests::relayout(&pptx, &|n, t| if n == "ppt/slides/slide1.xml" { slide.clone() } else { t });
+    let content = part(&super::from_pptx(&other).unwrap().bytes, "content.xml");
+    assert!(!content.contains("blue-dark") && content.contains("{5C22544A"), "{content}");
+    // A name nobody knows is of no use.
+    let (_, back) = round_trip(&odg(common, "", &auto, &page("Mine")));
+    assert!(!part(&back, "content.xml").contains("template-name=\"Mine\""));
+}
+
+const FONTWORK: [&str; 12] = ["style=\"slant-x\"", "adjust=\"right\"", "distance=\"0.4cm\"", "start=\"1cm\"", "mirror=\"true\"", "outline=\"true\"", "hide-form=\"true\"", "shadow=\"slant\"", "shadow-color=\"#c0c0c0\"", "shadow-transparence=\"30%\"", "shadow-offset-x=\"-0.1cm\"", "shadow-offset-y=\"0.3cm\""];
+
+/// The slide and what is written back of a shape whose text goes along it.
+fn curved(says: &str, tag: &str, at: &str) -> (String, String) {
+    let text = "<text:p>Along</text:p>";
+    plain(says, &format!("<draw:{tag} xmlns:drawooo=\"http://openoffice.org/2010/draw\" draw:name=\"F\" draw:style-name=\"g\" {at}>{text}</draw:{tag}>"))
+}
+#[test]
+fn a_text_along_a_shape_is_the_same_when_it_comes_back() {
+    let all = FONTWORK.map(|v| format!(" drawooo:fontwork-{v}")).concat();
+    let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    for (tag, at) in [("ellipse", place.to_string()), ("rect", place.to_string()), ("path", format!(r#"{place} svg:viewBox="0 0 4000 2000" svg:d="M0 0c1000 0 2000 2000 4000 2000""#)), ("line", r#"svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="3cm""#.into())] {
+        let (_, back) = curved(&all, tag, &at);
+        for v in FONTWORK {
+            assert!(back.contains(&format!(" drawooo:fontwork-{v}")), "{tag} {v}: {back}");
+        }
+    }
+    // What none of them can say is not written, nor is any without the first.
+    for says in [r#" drawooo:fontwork-style="none" drawooo:fontwork-start="1cm""#, r#" drawooo:fontwork-start="1cm""#] {
+        assert!(!curved(says, "rect", place).1.contains("fontwork-"), "{says}");
+    }
+    let (_, back) = curved(r#" drawooo:fontwork-style="rotate" drawooo:fontwork-adjust="odd" drawooo:fontwork-shadow-color="a;b=c""#, "rect", place);
+    assert!(back.contains("fontwork-style=\"rotate\"") && !back.contains("fontwork-adjust") && !back.contains("fontwork-shadow"), "{back}");
+}
+/// It is over the page, not over the fill of its shape: so is its automatic colour.
+#[test]
+fn the_automatic_colour_of_a_text_along_a_shape_is_that_of_the_page() {
+    let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    assert!(curved("", "rect", place).0.contains("FFFFFF"));
+    assert!(!curved(r#" drawooo:fontwork-style="rotate""#, "rect", place).0.contains("FFFFFF"));
 }

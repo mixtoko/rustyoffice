@@ -478,3 +478,23 @@ fn thousands_of_marked_notes_and_inserted_tables() {
     assert!(to_rtf(&tables, &mut |_, _| None).is_ok());
     assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
 }
+
+/// In an ODT opened again, the text of a new note was larger than that of the others.
+#[test]
+fn a_new_note_is_like_the_others() {
+    for final_ in [false, true] {
+        let mut b = Editor::blank().bytes().unwrap();
+        for text in ["uno", "dos"] {
+            let mut e = Editor::new(b).unwrap();
+            let at = e.start();
+            let s = e.insert_note((at, at), final_).unwrap();
+            e.write(s, text, &[]).unwrap();
+            b = super::to_docx(&super::from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+        }
+        let x = part(&b, if final_ { "word/endnotes.xml" } else { "word/footnotes.xml" });
+        for text in ["uno", "dos"] {
+            let r = &x[x[..x.find(text).unwrap()].rfind("<w:r>").unwrap()..x.find(text).unwrap()];
+            assert!(r.contains("<w:sz w:val=\"20\"/>"), "{text}: {x}");
+        }
+    }
+}

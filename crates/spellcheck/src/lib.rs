@@ -13,6 +13,7 @@ mod personal;
 
 pub use words::{words, revisable};
 pub use personal::Personal;
+use ooxml::light_sort::LightSort as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -64,7 +65,7 @@ fn from_libreoffice() -> Vec<PathBuf> {
     for b in bases {
         let Ok(l) = std::fs::read_dir(&b) else { continue };
         let mut d: Vec<PathBuf> = l.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("dict-"))).collect();
-        d.sort_unstable();
+        d.light_sort();
         v.extend(d);
     }
     v
@@ -85,7 +86,7 @@ pub fn normalize(lang: &str) -> String {
 pub fn available() -> Vec<String> {
     let mut v = hunspell_available();
     v.extend(system::languages().iter().map(|t| normalize(t)));
-    v.sort_unstable();
+    v.light_sort();
     v.dedup();
     v
 }
@@ -103,7 +104,7 @@ pub fn hunspell_available() -> Vec<String> {
             (p.with_extension("aff").is_file() && !n.starts_with("hyph") && !n.starts_with("th_")).then_some(n)
         })
         .collect();
-    v.sort_unstable();
+    v.light_sort();
     v.dedup();
     v
 }
@@ -196,7 +197,7 @@ fn find_in(folders: &[PathBuf], lang: &str) -> Option<(PathBuf, PathBuf)> {
         .filter_map(|e| e.path().file_name()?.to_str()?.strip_suffix(".dic").map(str::to_string))
         .filter(|x| x.split('_').next() == Some(&language))
         .collect();
-    names.sort_unstable();
+    names.light_sort();
     names.iter().find_map(|name| folders.iter().find_map(|c| pair(c, name)))
 }
 

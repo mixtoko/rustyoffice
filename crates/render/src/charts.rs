@@ -1,6 +1,6 @@
 //! Drawing charts from their stored data.
 use crate::{Color, Command, Dash, Face, Figure, Fonts, Paint};
-use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Look, Marker, Marks, Pos, Series, Symbol, Ticks, TrendKind};
+use ooxml::chart::{Axis, AxisLine, Bit, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Look, Marker, Marks, Pos, Series, Step, Symbol, Ticks, TrendKind};
 use ooxml::format::Format;
 use ooxml::theme::mix;
 use std::collections::VecDeque;
@@ -11,6 +11,7 @@ mod axes;
 pub mod fit;
 mod net;
 mod round;
+mod under;
 pub use round::pie_slices;
 
 const GRAY: Color = 0x595959;
@@ -82,6 +83,17 @@ impl D<'_> {
         let shape = self.f.shape_text(&ink.face, s);
         let x = x - shape.width * ink.t * anchor;
         self.o.push(Command::Text { x, y, size: ink.t, color: ink.color, shape, rotation: 0. });
+    }
+    /// Width and height of a text that may have several lines.
+    fn size(&mut self, s: &str, ink: &Ink) -> (f32, f32) {
+        (s.split('\n').map(|l| self.width(l, ink)).fold(0., f32::max), ink.t * (1. + 1.2 * s.matches('\n').count() as f32))
+    }
+    /// A text of one or more lines, with its middle at `y`.
+    fn block(&mut self, s: &str, x: f32, y: f32, ink: &Ink, anchor: f32) {
+        let top = y + ink.t * (0.35 - 0.6 * s.matches('\n').count() as f32);
+        for (i, l) in s.split('\n').enumerate() {
+            self.text(l, x, top + ink.t * 1.2 * i as f32, ink, anchor);
+        }
     }
     fn vertical(&mut self, s: &str, x: f32, y: f32, ink: &Ink) {
         let shape = self.f.shape_text(&ink.face, s);
@@ -182,6 +194,8 @@ fn color_of(g: &Chart, s: &Series, i: usize) -> Color {
 
 /// Writes the labels of the points of a series.
 struct Writer {
+    /// What the axis divides its numbers by.
+    by: f64,
     format: Format,
     percent: Format,
     separator: String,
@@ -193,6 +207,7 @@ impl Writer {
         let general = || Format::parse("General");
         let is_percent = own.is_some_and(|f| f.contains('%'));
         Writer {
+            by: 1.,
             format: own.filter(|_| !(s.labels.percent && is_percent)).or(axis).map_or_else(general, Format::parse),
             percent: Format::parse(own.filter(|_| is_percent).unwrap_or("0 %")),
             separator: s.labels.separator.clone().unwrap_or_else(|| "; ".into()),
@@ -204,23 +219,52 @@ impl Writer {
         self.of(l, s, i, v, part)
     }
     fn of(&self, l: &Labels, s: &Series, i: usize, v: Option<f64>, part: Option<f64>) -> String {
+        // No more is drawn, and the same name may be in many labels.
+        let short = |t: &str| t.chars().take(200).collect::<String>();
+        let category = || {
+            let x = s.xs.get(i).map(|x| ooxml::format::general(*x, 8));
+            s.categories.get(i).filter(|c| !c.is_empty()).map(|t| short(t)).or(x).unwrap_or_else(|| (i + 1).to_string())
+        };
+        let value = || v.map(|v| self.format.number(v / self.by, false).text.trim().to_string());
+        let percent = || part.map(|p| self.percent.number(p, false).text.trim().to_string());
+        let cell = || s.label_cells.get(i).filter(|c| !c.is_empty()).map(|t| short(t));
+        if !l.text.is_empty() {
+            let of = |b: &Bit| match b {
+                Bit::Text(t) => Some(t.clone()),
+                Bit::Value => value(),
+                Bit::Category => Some(category()),
+                Bit::Series => Some(short(&s.name)),
+                Bit::Percent => percent(),
+                Bit::Cell => cell(),
+            };
+            return tidy(&l.text.iter().filter_map(of).collect::<String>());
+        }
         let mut o: Vec<String> = vec![];
+        if l.cells {
+            o.extend(cell());
+        }
         if l.series {
-            o.push(s.name.clone());
+            o.push(short(&s.name));
         }
         if l.category {
-            let x = s.xs.get(i).map(|x| ooxml::format::general(*x, 8));
-            o.push(s.categories.get(i).filter(|c| !c.is_empty()).cloned().or(x).unwrap_or_else(|| (i + 1).to_string()));
+            o.push(category());
         }
         if l.value {
-            o.extend(v.map(|v| self.format.number(v, false).text.trim().to_string()));
+            o.extend(value());
         }
         if l.percent {
-            o.extend(part.map(|p| self.percent.number(p, false).text.trim().to_string()));
+            o.extend(percent());
         }
-        // On one line: a title is the place for long texts.
-        o.join(&self.separator).replace(['\n', '\r'], " ").chars().take(200).collect()
+        // Each piece on one line: a title is the place for long texts.
+        o.iter_mut().for_each(|t| *t = t.replace(['\n', '\r'], " "));
+        tidy(&o.join(&self.separator))
     }
+}
+
+/// A few lines, and not too long.
+fn tidy(s: &str) -> String {
+    let s: String = s.chars().filter(|c| *c != '\r').take(200).collect();
+    s.trim_end_matches('\n').split('\n').take(6).collect::<Vec<_>>().join("\n")
 }
 
 /// The letters of the labels of a series, and of the points that have others.
@@ -360,13 +404,13 @@ impl Scale {
         let n = if let Some(b) = self.log { if self.step > 1. { 1 } else { (b as usize).clamp(2, 10) } } else { 5 };
         m.iter().flat_map(|v| (1..n).map(move |k| if self.log.is_some() { v * (k + 1) as f64 } else { v + self.step * k as f64 / 5. })).filter(|v| *v < self.v1).take(MAX_MARKS * 5).collect()
     }
-    fn texts(&self, format: Option<&str>, pct: bool) -> Vec<String> {
+    fn texts(&self, format: Option<&str>, pct: bool, by: f64) -> Vec<String> {
         let f = match format {
             Some(c) if !c.eq_ignore_ascii_case("general") => Format::parse(c),
             _ if pct => Format::parse("0%"),
             _ => Format::parse("General"),
         };
-        self.marks().into_iter().map(|v| f.number(v, false).text.trim().to_string()).collect()
+        self.marks().into_iter().map(|v| f.number(v / by, false).text.trim().to_string()).collect()
     }
 }
 
@@ -485,7 +529,7 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
         let label = if s.name.is_empty() { format!("Serie {}", i + 1) } else { s.name.clone() };
         let c = color_of(g, s, i);
         for t in &s.trends {
-            trends.push((t.name.clone().unwrap_or_else(|| format!("f({label})")), Sample::Line(t.color.unwrap_or(c), None, true)));
+            trends.push((t.name.clone().unwrap_or_else(|| if t.kind == TrendKind::Mean { format!("{} ({label})", ooxml::word("Media")) } else { format!("f({label})") }), Sample::Line(t.color.unwrap_or(c), None, true)));
         }
         if s.unlisted {
             continue;
@@ -497,6 +541,22 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
     e
 }
 
+/// The sample of a series, before a text at that height with letters of size `t`.
+fn key(d: &mut D, x: f32, y: f32, c: Sample, t: f32) {
+    match c {
+        Sample::Box(color) => d.o.push(Command::Rect { x, y: y - t * 0.6, w: t * 0.6, h: t * 0.6, color }),
+        Sample::Line(c, s, dashed) => {
+            let (y, line) = (y - t * 0.3, s.is_none_or(|s| s.0.line));
+            if line {
+                let dash = if dashed { Dash::Dashed } else { Dash::Solid };
+                d.o.push(Command::Line { x0: x - t * 0.2, y0: y, x1: x + t * 0.8, y1: y, thickness: (t * 0.18).max(1.2), color: c, dash });
+            }
+            if let Some((s, nth, marks)) = s {
+                d.mark((s, nth), marks, usize::MAX, (x + t * 0.3, y), c);
+            }
+        }
+    }
+}
 fn legend(d: &mut D, a: &mut Area, p: Pos, e: &[(String, Sample)], ink: &Ink) {
     let t = ink.t;
     let side = matches!(p, Pos::Right | Pos::Left);
@@ -510,19 +570,7 @@ fn legend(d: &mut D, a: &mut Area, p: Pos, e: &[(String, Sample)], ink: &Ink) {
         })
         .collect();
     let sample = |d: &mut D, x: f32, y: f32, s: &str, c: Sample| {
-        match c {
-            Sample::Box(color) => d.o.push(Command::Rect { x, y: y - t * 0.6, w: t * 0.6, h: t * 0.6, color }),
-            Sample::Line(c, s, dashed) => {
-                let (y, line) = (y - t * 0.3, s.is_none_or(|s| s.0.line));
-                if line {
-                    let dash = if dashed { Dash::Dashed } else { Dash::Solid };
-                    d.o.push(Command::Line { x0: x - t * 0.2, y0: y, x1: x + t * 0.8, y1: y, thickness: (t * 0.18).max(1.2), color: c, dash });
-                }
-                if let Some((s, nth, marks)) = s {
-                    d.mark((s, nth), marks, usize::MAX, (x + t * 0.3, y), c);
-                }
-            }
-        }
+        key(d, x, y, c, t);
         d.text(s, x + t, y, ink, 0.);
     };
     if side {
@@ -594,6 +642,82 @@ mod tests {
         assert!(v.iter().any(|r| r.1 == 0x222222 && r.0 > 200. && r.0 < 400.), "{v:?}");
         g.area.fill = AxisLine::None;
         assert!(rects(&g).iter().all(|r| r.0 < 400.));
+    }
+    /// The texts of a chart, in the order they are written.
+    fn said(g: &Chart) -> Vec<String> {
+        draw_new(g, 0., 0., 500., 350., &mut Fonts::default()).iter().filter_map(|c| if let Command::Text { shape, .. } = c { Some(shape.text.to_string()) } else { None }).collect()
+    }
+    #[test]
+    fn labels_by_hand_units_table_and_levels() {
+        let t = |v: [&str; 3]| v.map(String::from).to_vec();
+        let s = Series { name: "Ventas".into(), categories: t(["ene", "feb", "mar"]), levels: vec![t(["T1", "", "T2"])], values: vec![Some(12_000.), Some(5_000.), None], label_cells: t(["bien", "", "mal"]), ..Default::default() };
+        let mut g = Chart { groups: vec![Group { series: vec![s], ..Default::default() }], ..Default::default() };
+        let has = |g: &Chart, x: &str| said(g).iter().filter(|t| *t == x).count();
+        assert_eq!((has(&g, "ene"), has(&g, "T1"), has(&g, "T2"), has(&g, "12000")), (1, 1, 1, 1), "{:?}", said(&g));
+        g.table = Some(Default::default());
+        assert_eq!((has(&g, "ene"), has(&g, "T1"), has(&g, "Ventas"), has(&g, "5000")), (1, 1, 2, 1), "{:?}", said(&g));
+        g.y.units = Some(ooxml::chart::Units { by: 1000., shown: true, text: None });
+        let l = &mut g.groups[0].series[0].labels;
+        (l.value, l.cells, l.separator) = (true, true, Some("\n".into()));
+        g.groups[0].series[0].point_labels = vec![(1, Some(Labels { text: vec![Bit::Text("Solo ".into()), Bit::Value], value: true, ..Default::default() }))];
+        // The table goes on saying the whole numbers.
+        let all = said(&g);
+        for x in ["Miles", "bien", "12", "Solo 5", "12000"] {
+            assert!(all.iter().any(|t| t == x), "{x}: {all:?}");
+        }
+    }
+    /// The groups of the categories are all there also from right to left and from top to bottom,
+    /// and the lines of the table do not cross their names.
+    #[test]
+    fn groups_of_categories_backwards_and_over_a_table() {
+        let t = |v: [&str; 6]| v.map(String::from).to_vec();
+        let s = Series { categories: t(["a", "b", "c", "d", "e", "f"]), levels: vec![t(["T1", "", "T2", "", "T3", ""])], values: vec![Some(1.); 6], ..Default::default() };
+        for horizontal in [false, true] {
+            for reversed in [false, true] {
+                let mut g = Chart { groups: vec![Group { kind: Kind::Bars { horizontal }, series: vec![s.clone()], ..Default::default() }], ..Default::default() };
+                g.x.reversed = reversed;
+                let all = said(&g);
+                assert!(["T1", "T2", "T3"].iter().all(|x| all.iter().any(|t| t == x)), "{horizontal} {reversed}: {all:?}");
+            }
+        }
+        let mut g = Chart { groups: vec![Group { series: vec![s], ..Default::default() }], ..Default::default() };
+        g.table = Some(Default::default());
+        let v = draw_new(&g, 0., 0., 500., 350., &mut Fonts::default());
+        let (tx, ty) = v.iter().find_map(|c| if let Command::Text { shape, x, y, .. } = c { (*shape.text == *"T2").then_some((*x, *y)) } else { None }).unwrap();
+        let crossed = v.iter().filter(|c| matches!(c, Command::Line { x0, x1, y0, y1, .. } if x0 == x1 && y0.min(*y1) < ty - 3. && y0.max(*y1) > ty && (x0 - tx).abs() < 12.)).count();
+        assert_eq!(crossed, 0);
+    }
+    #[test]
+    fn a_long_name_is_short_in_the_labels() {
+        let labels = Labels { text: vec![Bit::Series; 50], ..Default::default() };
+        let s = Series { name: "n".repeat(1_000_000), labels, ..Default::default() };
+        let w = Writer::new(&s, None);
+        let t = testdir::CpuTimer::start();
+        for i in 0..200 {
+            assert_eq!(w.text(&s, i, Some(1.), None).len(), 200);
+        }
+        assert!(t.elapsed().as_millis() < 200, "{:?}", t.elapsed());
+    }
+    #[test]
+    fn what_joins_the_points() {
+        let s = |v: [f64; 2]| Series { line: true, values: v.map(Some).to_vec(), color: Some(0x123456), ..Default::default() };
+        let mut g = Chart { groups: vec![Group { kind: Kind::Lines, markers: false, series: vec![s([1., 4.]), s([3., 2.])], ..Default::default() }], ..Default::default() };
+        let count = |g: &Chart| {
+            let v = draw_new(g, 0., 0., 400., 300., &mut Fonts::default());
+            let upright = v.iter().filter(|c| matches!(c, Command::Line { x0, x1, color: 0x7F7F7F, .. } if x0 == x1)).count();
+            (upright, v.iter().filter(|c| matches!(c, Command::Rect { color: 0xFFFFFF | 0x404040, .. })).count())
+        };
+        let (none, white) = count(&g);
+        assert_eq!(none, 0);
+        g.groups[0].drops = true;
+        assert_eq!(count(&g), (2, white));
+        (g.groups[0].drops, g.groups[0].spans, g.groups[0].candles) = (false, true, true);
+        assert_eq!(count(&g), (2, white + 2));
+        // By steps, across and then up.
+        g.groups[0].step = Step::Start;
+        let v = draw_new(&g, 0., 0., 400., 300., &mut Fonts::default());
+        let paths: Vec<_> = v.iter().filter_map(|c| if let Command::Figure(f) = c { Some(f.contours[0].0.clone()) } else { None }).collect();
+        assert!(paths.len() == 2 && paths.iter().all(|p| p.len() == 3 && p[0].1 == p[1].1 && p[1].0 == p[2].0), "{paths:?}");
     }
     #[test]
     fn scales() {

@@ -117,6 +117,18 @@ impl Gradient {
             let (x, y) = ((self.center.0 - 0.5) * w * side(b.fh), (self.center.1 - 0.5) * h * side(b.fv));
             g.center = (0.5 + (x * c - y * s) / wide, 0.5 + (x * s + y * c) / high);
         }
+        // A straight one goes from side to side of the box that the turned shape takes, which is longer.
+        if !self.radial && b.rot != 0. {
+            let long = |a: f32, w: f32, h: f32| (w * a.to_radians().cos()).abs() + (h * a.to_radians().sin()).abs();
+            let k = long(self.angle, w, h) / long(g.angle, wide, high).max(1.);
+            if k > 0. && k < 0.999 {
+                g.stops.iter_mut().for_each(|s| s.0 = 0.5 + (s.0 - 0.5) * k);
+                if let (Some(a), Some(z)) = (g.stops.first().copied(), g.stops.last().copied()) {
+                    g.stops.insert(0, (0., a.1));
+                    g.stops.push((1., z.1));
+                }
+            }
+        }
         g
     }
     /// The other way round: what a shape has to have for this to be seen on the page.
@@ -232,6 +244,8 @@ pub struct Line {
     /// The ends of the line and the way its corners go, if said (`CAPS`, `JOINS`).
     pub cap: Option<u8>,
     pub join: Option<u8>,
+    /// Two lines with a gap between them, all three as wide. In ODF, only around a cell.
+    pub double: bool,
 }
 /// LibreOffice counts a thinner line as this one to size its arrowheads.
 pub const MIN_HEADED: Emu = 25_200;
@@ -660,6 +674,12 @@ pub struct Cell {
     /// Covered by another merged cell.
     pub covered: bool,
 }
+impl Cell {
+    /// Its hatch as it is, if it has one (`hatch::spec`).
+    pub fn hatch(&self) -> Option<String> {
+        if let Some(Fill::Trama(h)) = &self.fill { Some(super::hatch::spec(h)) } else { None }
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Table {
@@ -782,6 +802,8 @@ pub struct Pres {
     /// Lines are as tall as the font shown, as in ODF, and not as PowerPoint makes those of a font that
     /// is not installed.
     pub font_lines: bool,
+    /// It was an ODP or an ODG: its master pages are the ones it had.
+    pub from_odf: bool,
     /// That of nearly all the text.
     pub lang: Option<Lang>,
 }
