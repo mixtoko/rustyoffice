@@ -210,6 +210,24 @@ fn what_does_not_come_back_is_said() {
         }
     }
 }
+/// What is only a mark goes with the text it was inserted with.
+#[test]
+fn links_and_entries_go_whole() {
+    let field = |i: &str, t: &str| {
+        let c = |k: &str| format!("<w:r><w:fldChar w:fldCharType=\"{k}\"/></w:r>");
+        format!("{}<w:r><w:instrText xml:space=\"preserve\"> {i} </w:instrText></w:r>{}{t}{}", c("begin"), if t.is_empty() { String::new() } else { c("separate") }, c("end"))
+    };
+    let (link, entry) = (field("HYPERLINK \"https://example.org\"", &t("link")), field("XE \"word\"", ""));
+    for x in [ins(YO, &link), format!("<w:hyperlink w:anchor=\"a\">{}</w:hyperlink>", ins(YO, &t("link"))), ins(YO, &entry)] {
+        let b = docx(&p("", &(t("a") + &x + &t("b"))));
+        for (name, again) in FORMATS {
+            let c = resolved(&again(&b).unwrap().0, false);
+            assert_eq!(text_of(&c), ["ab"], "{name}");
+            let x = String::from_utf8_lossy(&ooxml::Package::from_bytes(c).unwrap().part("word/document.xml").unwrap()).into_owned();
+            assert!(!x.contains("fldChar") && !x.contains("hyperlink"), "{name} {x}");
+        }
+    }
+}
 /// Rejecting one just inserted left an empty paragraph and a field that shows nothing.
 #[test]
 fn an_index_goes_whole() {

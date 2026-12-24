@@ -175,6 +175,13 @@ pub fn of_index(x: &Index) -> Option<Mark> {
     let of_it = |p: &Paragraph| p.ins.iter().filter_map(change).all(|m| m == first) && p.ins.iter().any(|i| change(i).is_some()) && !outside(&p.ins, ChangeKind::Insertion);
     all().all(|b| matches!(b, Block::P(p) if of_it(p))).then_some(first)
 }
+/// Who inserted or deleted all that is in a link that begins outside of any change.
+pub fn of_link(ins: &[Ins]) -> Option<Mark> {
+    let end = ins.iter().position(|i| matches!(i, Ins::LinkEnd | Ins::LinkStart(_))).unwrap_or(ins.len());
+    let first = ins[..end].iter().find_map(change)?;
+    let one = ins[..end].iter().filter_map(change).all(|m| m == first) && !outside(&ins[..end], first.kind);
+    one.then_some(first)
+}
 /// If something of it is not in a change of that kind.
 pub fn outside(ins: &[Ins], of: ChangeKind) -> bool {
     let mut open = vec![];

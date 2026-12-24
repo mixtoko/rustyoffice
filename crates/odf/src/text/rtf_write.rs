@@ -901,7 +901,8 @@ impl<'a> RtfWriter<'a> {
                 Ins::Field { field: Field::IndexEntry { main, sub, .. }, .. } => {
                     let mut t = String::new();
                     escape(&if sub.is_empty() { main.replace(':', "\\:") } else { format!("{}:{}", main.replace(':', "\\:"), sub.replace(':', "\\:")) }, &mut t);
-                    let _ = write!(self.o, "{{\\xe{{\\v {t}}}}}");
+                    let c = self.changed();
+                    let _ = write!(self.o, "{{{c}{{\\xe{{\\v {t}}}}}}}");
                 }
                 Ins::Field { field, text, pc } => {
                     let instr = instruction(field);
@@ -925,7 +926,11 @@ impl<'a> RtfWriter<'a> {
                         Some(m) => format!(" HYPERLINK \\l \"{m}\" "),
                         None => format!(" HYPERLINK \"{}\" ", clean.replace('\\', "\\\\")),
                     }, &mut i);
-                    let _ = write!(self.o, "{{\\field{{\\*\\fldinst{{{i}}}}}{{\\fldrslt ");
+                    let c = match &self.change {
+                        Some(c) => c.clone() + " ",
+                        None => super::deletions::of_link(&ins[at + 1..]).map_or(String::new(), |m| self.told(&m) + " "),
+                    };
+                    let _ = write!(self.o, "{{\\field{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt ");
                 }
                 Ins::LinkEnd => {
                     if open.last() == Some(&true) {
