@@ -85,6 +85,8 @@ mod frames;
 mod find_format;
 mod cell_block;
 mod tracked_blocks;
+mod tracked_drawings;
+mod tracked_tables;
 mod table_changes;
 mod whole_text;
 #[cfg(test)]
@@ -95,6 +97,8 @@ mod tracked_wide_tests;
 mod tracked_chain_tests;
 #[cfg(test)]
 mod tracked_more_tests;
+#[cfg(test)]
+mod tracked_objects_tests;
 #[cfg(test)]
 mod many_tests;
 mod paragraph_tools;
@@ -661,6 +665,12 @@ fn set_t(e: &mut Elem, s: &str) {
 }
 /// With nothing inside but its properties.
 fn stub(e: &Elem) -> bool {
+    if e.is("sdt") {
+        return e.child("sdtContent").is_some_and(|c| c.elems().next().is_none());
+    }
+    if e.is("oMathPara") {
+        return e.elems().all(|h| h.is("oMathParaPr"));
+    }
     matches!(e.local(), "r" | "hyperlink" | "smartTag" | "ins" | "moveTo" | "del" | "moveFrom" | "Choice" | "AlternateContent" | "fldSimple")
         && e.elems().all(|h| matches!(h.local(), "rPr" | "smartTagPr" | "Fallback" | "bookmarkStart" | "bookmarkEnd" | "proofErr"))
         && e.elems().all(|h| !h.local().starts_with("bookmark"))
@@ -964,6 +974,20 @@ fn path(p: &Elem, id: u32) -> Option<Vec<usize>> {
     c.truncate(short + 1);
     Some(c)
 }
+/// An equation, which is in no run, or the paragraph of equations it is in.
+fn equation_path(p: &Elem, id: u32) -> Option<Vec<usize>> {
+    let mut c = p.path(id)?;
+    let n = (1..=c.len()).find(|n| p.at_path(&c[..*n]).is_some_and(|e| matches!(e.local(), "oMath" | "oMathPara")))?;
+    c.truncate(n);
+    Some(c)
+}
+/// The run an element is in, or the equation it is.
+fn unit(p: &Elem, id: u32) -> Option<Vec<usize>> {
+    path(p, id).map(|mut c| {
+        c.pop();
+        c
+    }).or_else(|| equation_path(p, id))
+}
 fn in_link(p: &Elem, id: u32) -> bool {
     p.path(id).is_some_and(|c| (0..c.len()).any(|n| p.at_path(&c[..n]).is_some_and(|e| e.is("hyperlink"))))
 }
@@ -1108,16 +1132,23 @@ fn point(p: &Elem, f: &[Font], i: u32) -> Option<(Vec<usize>, Cut)> {
     }
     let left = runs(f).filter(|(a, x)| x.id != 0 && a + x.len == i).last();
     if let Some((_, x)) = left {
-        return Some((path(p, x.id)?, Cut::After));
+        return Some((path(p, x.id).or_else(|| equation_path(p, x.id))?, Cut::After));
     }
     let right = runs(f).find(|(a, x)| x.id != 0 && *a >= i);
     // What stands for a field in the text is its end: before it is before where it begins.
-    right.and_then(|(_, x)| Some((path(p, shown_field(p, x.id).first().copied().filter(|_| !x.text).unwrap_or(x.id))?, Cut::Before)))
+    right.and_then(|(_, x)| {
+        let first = shown_field(p, x.id).first().copied().filter(|_| !x.text).unwrap_or(x.id);
+        Some((path(p, first).or_else(|| equation_path(p, first))?, Cut::Before))
+    })
 }
 /// Separates the runs so that a position falls exactly between two.
 fn isolate(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32) {
     open_at(p, f, i);
     let Some((c, m)) = point(p, f, i) else { return };
+    // An equation is in no run: it begins and ends by itself.
+    if p.at_path(&c).is_some_and(|e| matches!(e.local(), "oMath" | "oMathPara")) {
+        return;
+    }
     if let Cut::Inside(b) = m {
         let k = runs(f).position(|(x, y)| i > x && i < x + y.len).unwrap_or(0);
         let t = f[k];
@@ -2327,8 +2358,10 @@ impl Editor {
         if together(&c.new_ones) == together(now) {
             return vec![];
         }
+        let mut released = vec![];
         for h in now {
             let Child::E(e) = h else { continue };
+            let mut any = false;
             e.walk_mut(&mut |x| {
                 if x.is("sdt") && x.child("sdtPr").is_some_and(loose) {
                     let t = |x: &Elem| {
@@ -2336,13 +2369,30 @@ impl Editor {
                         texts(x, &mut o);
                         o
                     };
-                    if old(x.id).is_none_or(|v| t(v) != t(x)) {
+                    let was = old(x.id);
+                    // Its hint has just been put back.
+                    let hint = |x: &Elem| x.child("sdtPr").is_some_and(|q| q.child("showingPlcHdr").is_some());
+                    if was.is_some_and(|v| !hint(v)) && hint(x) {
+                        return;
+                    }
+                    if was.is_none_or(|v| t(v) != t(x)) {
                         if let Some(pr) = x.child_mut("sdtPr") {
                             release(pr);
+                            any = true;
                         }
                     }
                 }
             });
+            if any {
+                released.push(e.clone());
+            }
+        }
+        // What is going to be read is how they are now.
+        for e in released {
+            match self.pending.paragraphs.last_mut().filter(|x| x.1.id == e.id) {
+                Some(x) => x.1 = e,
+                None => self.pending.all = true,
+            }
         }
         let root = self.root(c.parent);
         let Some(path) = root.path(c.parent) else { return vec![] };
@@ -2554,13 +2604,13 @@ impl Editor {
         let mut f = f.to_vec();
         isolate(&mut self.tree, p, &mut f, i);
         // After the run on the left, or before the one on the right.
-        let left = runs(&f).filter(|(a, x)| x.id != 0 && a + x.len == i).last().and_then(|(_, x)| path(p, x.id));
-        let right = runs(&f).find(|(a, x)| x.id != 0 && *a == i).and_then(|(_, x)| path(p, x.id));
+        let left = runs(&f).filter(|(a, x)| x.id != 0 && a + x.len == i).last().and_then(|(_, x)| unit(p, x.id));
+        let right = runs(&f).find(|(a, x)| x.id != 0 && *a == i).and_then(|(_, x)| unit(p, x.id));
         match (left, right) {
-            (Some(c), _) => insert_after(p, &c[..c.len() - 1], fresh),
+            (Some(c), _) => insert_after(p, &c, fresh),
             (_, Some(c)) => {
-                let k = if i == 0 { c[0] } else { c[c.len() - 2] };
-                let d = if i == 0 { &c[..0] } else { &c[..c.len() - 2] };
+                let k = if i == 0 { c[0] } else { c[c.len() - 1] };
+                let d = if i == 0 { &c[..0] } else { &c[..c.len() - 1] };
                 if let Some(x) = p.at_path_mut(d) {
                     x.children.insert(k, Child::E(fresh));
                 }

@@ -157,6 +157,18 @@ pub(super) fn find(k: Kind, path: &str) -> Option<(Go, Action, String)> {
     }
     None
 }
+/// The orders under a menu, as `find` takes them.
+fn paths(at: &str, v: &[Row]) -> Vec<String> {
+    let bare = |s: &str| s.split_once("::").map_or(s, |p| p.1).to_string();
+    let at = bare(at);
+    v.iter()
+        .flat_map(|r| match *r {
+            Do(s, _) | Own(s, _) | Always(s, ..) => vec![format!("{at} > {}", bare(s))],
+            Sub(s, inside, _) => paths(s, inside).into_iter().map(|p| format!("{at} > {p}")).collect(),
+            Line | Rest => vec![],
+        })
+        .collect()
+}
 /// Whether choosing it opens another menu.
 pub(super) fn opens_menu(a: Action) -> bool {
     match a {
@@ -177,7 +189,7 @@ impl App {
         match find(self.menus_kind(), s) {
             Some((_, a, _)) => self.make(a),
             None => {
-                eprintln!("no order is at {s}");
+                self.no_such_order = Some(table::bar(self.menus_kind()).iter().flat_map(|t| paths(t.0.0, t.1)).collect());
                 None
             }
         }

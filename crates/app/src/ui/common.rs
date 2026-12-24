@@ -176,22 +176,23 @@ impl App {
         }
     }
     /// A command from `--script` (`o:templates`, `o:preferences`, `o:save-template`).
-    pub fn common_cmd(&mut self, s: &str) -> Option<WindowCommand> {
+    /// `None` if the name is not one of them.
+    pub fn common_cmd(&mut self, s: &str) -> Option<Option<WindowCommand>> {
         let o = match s.trim() {
             "templates" | "plantillas" => Op::Templates,
             "preferences" | "preferencias" => Op::Preferences,
             "save-template" | "guardar-plantilla" => Op::SaveTemplate,
             "envelope" | "labels" | "cards" => {
                 self.open_mailing(s.trim());
-                return None;
+                return Some(None);
             }
             "dictionaries" => {
                 self.open_dictionaries();
-                return None;
+                return Some(None);
             }
             _ => return None,
         };
-        self.common_op(o)
+        Some(self.common_op(o))
     }
 
     // ---------- Dialog parts ----------

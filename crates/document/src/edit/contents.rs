@@ -3,6 +3,7 @@
 use super::references::instruction;
 use ooxml::word_fields::{TocMarks, toc_levels};
 use super::*;
+use crate::compare::resolve;
 
 /// Most entries of a table.
 const MAX_ENTRIES: usize = 10_000;
@@ -224,6 +225,13 @@ impl Editor {
                 }
             }
         }
+        // Bringing one up to date is not a change, but what was new still is.
+        let own = !old.is_empty() && old.iter().all(|x| self.is_all_new(x));
+        let (mut title, mut v) = (title, v);
+        if own {
+            self.mark_pasted(&mut title, false);
+            self.mark_pasted(&mut v, false);
+        }
         self.subst(z.parent, z.i - z.title, z.n + z.title, title.into_iter().chain(v).map(Child::E).collect());
     }
     /// The title of an index: the one there was if it says the same, or a new one.
@@ -356,10 +364,40 @@ impl Editor {
     /// Puts a new index at its place. An empty paragraph at the cursor was there for it: the index
     /// takes its place, unless there is no other paragraph after it to go on writing.
     pub(super) fn put_index(&mut self, sel: Selection, body: u32, i: usize, v: Vec<Child>) -> Selection {
-        let following = |k: usize| self.tree.root.find(body).and_then(|b| b.children.get(k)).and_then(|h| if let Child::E(x) = h { Some(x) } else { None });
-        let empty = |x: &Elem| x.id == sel.1.p && x.children.iter().all(|h| matches!(h, Child::E(p) if p.is("pPr") && p.child("sectPr").is_none()));
-        let next = following(i).filter(|x| empty(x)).and_then(|_| following(i + 1)).filter(|x| x.is("p")).map(|x| x.id);
-        self.subst(body, i, usize::from(next.is_some()), v);
+        let Some(all) = self.tree.root.find(body).map(|b| &b.children) else { return sel };
+        let block = |k: usize| all.get(k).and_then(|h| if let Child::E(x) = h { x.is("p").then_some(x) } else { None });
+        // Paragraphs whose end is struck out are one with the next one.
+        let goes_on = |k: &usize| self.doc.track_changes && block(*k).is_some_and(|x| resolve::mark_change(x).is_some_and(resolve::deletes));
+        let (mut a, mut b) = (i, i);
+        while a.checked_sub(1).filter(goes_on).is_some() {
+            a -= 1;
+        }
+        while goes_on(&b) && block(b + 1).is_some() {
+            b += 1;
+        }
+        // Without anything to be seen. A comment or a bookmark all in them goes with its text.
+        let tracks = self.doc.track_changes;
+        let count = |n: &str| (a..=b).filter_map(block).flat_map(|x| x.elems()).filter(|y| y.is(n)).count();
+        let whole = tracks && count("bookmarkStart") == count("bookmarkEnd") && count("commentRangeStart") == count("commentRangeEnd");
+        let empty = |x: &Elem| x.children.iter().all(|h| {
+            let Child::E(y) = h else { return true };
+            match y.local() {
+                "pPr" => y.child("sectPr").is_none(),
+                "proofErr" => true,
+                "moveFromRangeStart" | "moveFromRangeEnd" => tracks,
+                "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" => whole,
+                _ if resolve::is_wrapper(y) => tracks && (resolve::deletes(y) || y.elems().all(resolve::deletes)),
+                _ => whole && resolve::is_sign(y),
+            }
+        });
+        let next = block(b + 1).filter(|_| (a..=b).all(|k| block(k).is_some_and(empty))).map(|x| x.id);
+        let (i, n) = (a, if next.is_some() { b + 1 - a } else { 0 });
+        if self.doc.track_changes {
+            let v = v.into_iter().filter_map(|h| if let Child::E(x) = h { Some(x) } else { None }).collect();
+            self.put_struck(body, i, n, v);
+        } else {
+            self.subst(body, i, n, v);
+        }
         next.map_or(sel, |p| (TextPos { p, i: 0 }, TextPos { p, i: 0 }))
     }
 
@@ -374,7 +412,7 @@ impl Editor {
         for p in self.doc.sections.iter().flat_map(|s| &s.blocks) {
             let Block::Paragraph(p) = p else { continue };
             let Some(n) = styles.get(&p.prop.style).map(|l| l.saturating_sub(1)).or(p.prop.outline.filter(|n| *n < levels)) else { continue };
-            let t: String = p.text().split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
+            let t: String = seen(p).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
             if t.is_empty() || p.id == 0 {
                 continue;
             }
@@ -517,7 +555,7 @@ impl Editor {
             .body_elems()
             .into_iter()
             .filter(|x| fields(x).iter().any(|c| super::legends::is_sequence(&instruction(x, c), &name)))
-            .filter_map(|x| Some((0, x.id, shown.get(&x.id)?.text())))
+            .filter_map(|x| Some((0, x.id, seen(shown.get(&x.id)?))))
             .collect();
         let current = self.current_table_of_figures(&name);
         let place = if current.is_none() { Some(self.index_place(sel)?) } else { None };
@@ -545,6 +583,14 @@ impl Editor {
         });
         r.map(|s| self.valid(s))
     }
+}
+/// The text of a paragraph without what is struck out, which an index does not list.
+fn seen(p: &Paragraph) -> String {
+    let gone = |c: &&Run| c.prop.change.as_ref().is_some_and(|r| r.kind == RevisionKind::Deleted);
+    if !p.chunks.iter().any(|c| gone(&c)) {
+        return p.text();
+    }
+    Paragraph { chunks: p.chunks.iter().filter(|c| !gone(c)).cloned().collect(), ..p.clone() }.text()
 }
 /// The sequence a `TOC \c "name"` lists.
 fn figures_of(instr: &str) -> Option<String> {

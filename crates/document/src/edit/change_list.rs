@@ -77,9 +77,17 @@ struct Inside<'a> {
     columns: HashMap<u32, (u32, Vec<&'a Elem>)>,
     table: Option<(u32, &'a Elem)>,
 }
+impl Inside<'_> {
+    /// Whether a changed row or cell is a change apart from that of the row or column it is in.
+    fn is_new(&self, x: &Elem) -> bool {
+        self.whole.is_none() || table_changes::authors(x).iter().any(|a| !self.who.contains(a))
+    }
+}
 /// Goes once through some elements looking for paragraphs with changes. With `path`, also where each one is.
 fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut dyn FnMut(Changed<'a>, &[usize])) {
-    let mut own = false;
+    // What it was in before: an own table in a row that somebody else inserted is another change.
+    let mut outer = None;
+    let mut enter = |now: &mut Inside<'a>, whole, who| outer = Some((now.whole.replace(whole), std::mem::replace(&mut now.who, who)));
     match e.local() {
         "tbl" => {
             let columns = table_cells::columns(e);
@@ -93,16 +101,10 @@ fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut
                 now.table = Some((e.id, c));
             }
         }
-        "tr" if now.whole.is_none() && table_changes::is_changed_row(e) => {
-            now.whole = Some((Blank::Row(e.id), true, vec![e]));
-            now.who = table_changes::authors(e);
-            own = true;
-        }
-        "tc" if now.whole.is_none() => {
-            if let Some((first, its)) = now.columns.get(&e.id) {
-                now.whole = Some((Blank::Column(*first), e.id == *first, its.clone()));
-                now.who = table_changes::authors(e);
-                own = true;
+        "tr" if table_changes::is_changed_row(e) && now.is_new(e) => enter(now, (Blank::Row(e.id), true, vec![e]), table_changes::authors(e)),
+        "tc" if now.columns.contains_key(&e.id) && now.is_new(e) => {
+            if let Some((first, its)) = now.columns.get(&e.id).cloned() {
+                enter(now, (Blank::Column(first), e.id == first, its), table_changes::authors(e));
             }
         }
         _ => {}
@@ -125,8 +127,8 @@ fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut
             path.pop();
         }
     }
-    if own {
-        now.whole = None;
+    if let Some((whole, who)) = outer {
+        (now.whole, now.who) = (whole, who);
     }
 }
 /// The paragraphs of some elements with changes, and what of a table each is in, in one pass.

@@ -105,6 +105,8 @@ Un estilo no puede basarse en sí mismo	A style cannot be based on itself
 Solo se borran los estilos creados a mano	Only custom styles can be deleted
 no se puede poner la ecuación aquí	the equation cannot go here
 no se encuentra la ecuación	the equation was not found
+esa ecuación está eliminada	that equation is deleted
+ese objeto está eliminado	that object is deleted
 dibujo no válido	invalid drawing
 el objeto está en línea con el texto: elige antes otro ajuste	the object is in line with the text: choose another wrapping first
 el cursor no está en el documento	the cursor is not in the document

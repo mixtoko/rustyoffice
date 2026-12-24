@@ -280,7 +280,9 @@ fn help() -> &'static str {
 /// several with `;`), `P:FILE`
 /// saves the window as it is now, `h:FILE` leaves in the clipboard a web page as a browser would
 /// (its plain text, in the same name with `.txt`), and `V:FILE` the slide show's own window, as with a second screen.
-fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>) -> Option<ui::WindowCommand>) {
+///
+/// Returns how many steps asked for something that is not there; each is told as it is found.
+fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>) -> Option<ui::WindowCommand>) -> usize {
     use ui::{Mods, Key, WindowCommand};
     let n = Mods::default();
     // `n:` needs what a screen reader sees.
@@ -292,8 +294,19 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
     // Latency of each step until it is drawn, for the bench (tools/bench.sh).
     let mut lat: Vec<std::time::Duration> = vec![];
     let mut t = None::<std::time::Instant>;
-    for p in g.split('|') {
-        let Some((k, v)) = p.split_once(':') else { continue };
+    let mut missed = 0;
+    for (i, p) in g.split('|').enumerate() {
+        let mut miss = |what: String| {
+            missed += 1;
+            eprintln!("step {}, {p:?}: {what}", i + 1);
+        };
+        let Some((k, v)) = p.split_once(':') else {
+            // A bar at the end leaves an empty one.
+            if !p.trim().is_empty() {
+                miss("a step is a letter, a colon and what goes with it".into());
+            }
+            continue;
+        };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
         if let Some(o) = paint(app, None) {
             // Asked for by work that ended in the background.
@@ -312,7 +325,13 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                 app.right_click(x, y);
                 None
             }
-            ("o", _) => app.order(v),
+            ("o", _) => {
+                let o = app.order(v);
+                if let Some(names) = app.unknown_order() {
+                    miss(format!("there is no such order here{}", nearest(v, names.into_iter())));
+                }
+                o
+            }
             ("n" | "N", _) => {
                 // By the name a screen reader says; `N` is the last one with it.
                 let t = app.access_tree();
@@ -326,7 +345,8 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                         o.or(app.release(x, y))
                     }
                     None => {
-                        say!("nothing is called {v:?}: {:?}", t.nodes.iter().filter_map(|n| n.1.label()).collect::<Vec<_>>());
+                        let names = t.nodes.iter().filter_map(|n| n.1.label().or(n.1.value())).map(|l| l.trim_start_matches(['✓', ' ']).to_string());
+                        miss(format!("nothing is called {v:?}{}", nearest(v, names)));
                         None
                     }
                 }
@@ -380,6 +400,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     }
                     app.release(x1, y1)
                 } else {
+                    miss("it takes four numbers: from x,y to x,y".into());
                     None
                 }
             }
@@ -405,38 +426,23 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                 let (ctrl, shift) = (v.contains('^'), v.contains('+'));
                 // `!` before the key: with Alt.
                 let alt = v.starts_with('!') || v.starts_with("^!") || v.starts_with("+!");
-                let t = match v.trim_start_matches(['^', '+', '!']) {
-                    "Enter" | "Intro" => Key::Enter,
-                    "Tab" => Key::Tab,
-                    "Esc" => Key::Esc,
-                    "F1" => Key::F1,
-                    "F2" => Key::F2,
-                    "Left" | "Izq" => Key::Left,
-                    "Right" | "Der" => Key::Right,
-                    "Up" | "Arr" => Key::Up,
-                    "Down" | "Aba" => Key::Down,
-                    "Home" | "Inicio" => Key::Home,
-                    "End" | "Fin" => Key::End,
-                    "Backspace" | "Borrar" => Key::Backspace,
-                    "Delete" | "Supr" => Key::Delete,
-                    "F5" => Key::F5,
-                    "F7" => Key::F7,
-                    "F8" => Key::F8,
-                    "F9" => Key::F9,
-                    "F10" => Key::F10,
-                    "F11" => Key::F11,
-                    "F6" => Key::F6,
-                    "F3" => Key::F3,
-                    "F4" => Key::F4,
-                    "F12" => Key::F12,
-                    "Menu" => Key::ContextMenu,
-                    "PageDown" | "AvPag" => Key::PageDown,
-                    "PageUp" | "RePag" => Key::PageUp,
-                    o => Key::Char(o.chars().next().unwrap_or(' ')),
-                };
-                app.key(t, Mods { ctrl, shift, alt }, None)
+                let name = v.trim_start_matches(['^', '+', '!']);
+                match key_named(name) {
+                    Some(t) => app.key(t, Mods { ctrl, shift, alt }, None),
+                    None => {
+                        miss(format!("there is no such key{}", nearest(name, KEYS.iter().map(|k| k.0.to_string()))));
+                        None
+                    }
+                }
             }
-            _ => None,
+            ("c" | "d" | "r" | "s" | "+" | "l" | "m", None) => {
+                miss("it takes two numbers: x,y".into());
+                None
+            }
+            _ => {
+                miss("there is no such step: they are c d r s + l m a A C L M z w t k o n N f h P V".into());
+                None
+            }
         };
         match o {
             Some(WindowCommand::Copy(s)) => {
@@ -467,6 +473,44 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             say!("each step (ms): {}", lat.iter().map(|d| format!("{:.2}", ms(*d))).collect::<Vec<_>>().join(" "));
         }
     }
+    missed
+}
+/// What a script that asked for something that is not there ends with, once the image is written.
+fn script_ended(missed: usize) -> Result<(), String> {
+    if missed == 0 { Ok(()) } else { Err(format!("steps of the script that did nothing: {missed}")) }
+}
+/// The keys that have a name in a script; the others are their letter.
+const KEYS: &[(&str, ui::Key)] = {
+    use ui::Key::*;
+    &[
+        ("Enter", Enter), ("Intro", Enter), ("Tab", Tab), ("Esc", Esc), ("Left", Left), ("Izq", Left), ("Right", Right), ("Der", Right), ("Up", Up), ("Arr", Up), ("Down", Down), ("Aba", Down),
+        ("Home", Home), ("Inicio", Home), ("End", End), ("Fin", End), ("Backspace", Backspace), ("Borrar", Backspace), ("Delete", Delete), ("Supr", Delete), ("PageDown", PageDown), ("AvPag", PageDown),
+        ("PageUp", PageUp), ("RePag", PageUp), ("Menu", ContextMenu), ("F1", F1), ("F2", F2), ("F3", F3), ("F4", F4), ("F5", F5), ("F6", F6), ("F7", F7), ("F8", F8), ("F9", F9), ("F10", F10), ("F11", F11), ("F12", F12),
+    ]
+};
+fn key_named(s: &str) -> Option<ui::Key> {
+    let mut c = s.chars();
+    match (c.next(), c.next()) {
+        (Some(c), None) => Some(ui::Key::Char(c)),
+        _ => KEYS.iter().find(|k| k.0 == s).map(|k| k.1),
+    }
+}
+/// The name that looks most like one that is not there, to say it.
+fn nearest(s: &str, names: impl Iterator<Item = String>) -> String {
+    let s: Vec<char> = s.trim().to_lowercase().chars().take(200).collect();
+    let far = |t: &str| {
+        let mut row: Vec<usize> = (0..=s.len()).collect();
+        for (i, c) in t.to_lowercase().chars().take(200).enumerate() {
+            let mut before = std::mem::replace(&mut row[0], i + 1);
+            for (j, d) in s.iter().enumerate() {
+                let here = row[j + 1];
+                row[j + 1] = (before + (c != *d) as usize).min(here + 1).min(row[j] + 1);
+                before = here;
+            }
+        }
+        row[s.len()]
+    };
+    names.filter(|n| !n.trim().is_empty()).min_by_key(|n| far(n)).map_or(String::new(), |n| format!("; the nearest is {n:?}"))
 }
 
 /// `--pdf` and `--convert`.
@@ -610,14 +654,16 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         let mut px = vec![0u32; w * h];
         l.paint(&mut px, w, h, e);
         say!("launcher ready in {:.1?}", t.elapsed());
+        let mut missed = 0;
         if let Some(g) = op("--script") {
-            script(&mut l, g, &mut |l, _| {
+            missed = script(&mut l, g, &mut |l, _| {
                 l.paint(&mut px, w, h, e);
                 None
             });
         }
         l.paint(&mut px, w, h, e);
-        return save_png(&px, w, h, output);
+        save_png(&px, w, h, output)?;
+        return script_ended(missed);
     }
     let mut app = App::fresh(em, dark);
     app.suite.component = c;
@@ -656,9 +702,10 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         Ok(())
     };
     wait(&mut app, &mut px)?;
+    let mut missed = 0;
     if let Some(g) = op("--script") {
         // Background results (previews, printers) arrive between steps.
-        script(&mut app, g, &mut |a, shot| {
+        missed = script(&mut app, g, &mut |a, shot| {
             let mut asked = None;
             while let Ok(ev) = rx.try_recv() {
                 asked = a.handle_event(ev).or(asked);
@@ -705,7 +752,8 @@ fn screenshot(a: &[String]) -> Result<(), String> {
             _ => p.warnings.iter().for_each(|a| say!("aviso: {}", lang::message(a))),
         }
     }
-    save_png(&px, w, h, output)
+    save_png(&px, w, h, output)?;
+    script_ended(missed)
 }
 
 /// Windows and macOS: what the fonts of the system are called is kept for the next time.
@@ -878,5 +926,32 @@ mod tests {
         for ok in [png, path("old.png", b"\x89PNG\r\n"), path("old.jpg", b"\xff\xd8\xff\xe0"), path("empty", b"")] {
             assert_eq!(keeps_documents(&ok, &[b"\x89PNG", b"\xff\xd8\xff"]), Ok(()));
         }
+    }
+
+    /// A step of a script that asks for something that is not there is an error, and the image is made all the same.
+    #[test]
+    fn a_script_says_what_is_not_there() {
+        let d = testdir::TempDir::new("cli-script");
+        let png = d.join("o.png").to_string_lossy().into_owned();
+        let run = |c: &str, file: &str, s: &str| {
+            let _ = std::fs::remove_file(&png);
+            let r = screenshot(&[file, &png, "--component", c, "--size", "500x400", "--script", s].map(String::from));
+            assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"), "{s}");
+            r
+        };
+        let good = ["t:a|k:Enter|k:^z|k:x|k:Menu|k:Esc|", "o:Insertar > Hoja de trabajo que no está|k:Entre|n:Zzz|c:12|a:1,2|x:1|word", "o:sort|k:Esc", "o:Hoja > Filas > Insertar filas encima|w:1", "o:preferences|k:Esc|o:cells|k:Esc"];
+        for (i, s) in good.iter().enumerate() {
+            let r = run("rustycalc", "+xlsx", s);
+            match i {
+                1 => assert!(r.is_err_and(|e| e.ends_with(": 7"))),
+                _ => assert_eq!(r, Ok(()), "{s}"),
+            }
+        }
+        // One of slides is not there in a workbook, and is in slides.
+        assert!(run("rustycalc", "+xlsx", "o:tema:2").is_err());
+        assert_eq!(run("rustyimpress", "+pptx", "o:tema:2|o:esquema|o:normal|o:campo:0"), Ok(()));
+        assert!(run("rustyoffice", "-", "k:Esc|o:sort").is_err());
+        assert_eq!(nearest("Entre", KEYS.iter().map(|k| k.0.to_string())), "; the nearest is \"Enter\"");
+        assert_eq!(nearest("a", std::iter::empty()), "");
     }
 }

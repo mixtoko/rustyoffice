@@ -66,6 +66,11 @@ impl App {
                 self.slides_media(id, PathBuf::from(a));
                 return Some(None);
             }
+            "importar" => {
+                self.slides()?;
+                self.open_import(Path::new(a));
+                return Some(None);
+            }
             // The dialogs of a shape, and the picture that fills it.
             "linea" | "area" | "nombres" => {
                 self.slides()?;

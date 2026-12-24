@@ -570,6 +570,13 @@ pub(super) fn edits() -> Vec<Edit> {
         e.set_table_props(s, &TableProps { align: Align::Center, width: Some(77.), header: 1, rows_split: !p.rows_split, ..p })
     });
     add("equation", Caret, |e, s| e.insert_equation(s, &Default::default()));
+    add("form text", Caret, |e, s| e.insert_form(s, "f", &super::forms::FormKind::Text));
+    add("form box", Caret, |e, s| e.insert_form(s, "f", &super::forms::FormKind::Check(true)));
+    add("contents", Any, |e, s| e.insert_toc(s, &|_| Some(1)));
+    add("bibliography", Any, |e, s| e.insert_bibliography(s, "Sources"));
+    add("figures", Any, |e, s| e.insert_table_of_figures(s, "Figura", "Figures", &|_| Some(1)));
+    add("index", Any, |e, s| e.insert_alphabetical_index(s, "Index", true, &|_| Some(1)));
+    add("index entry", Any, |e, s| e.insert_index_entry(s, "word", ""));
     // What Word does not record either.
     let mut add = |name, on, make: Do| v.push(Edit { name, on, make, recorded: false });
     add("comment", Any, |e, s| e.set_comment(s, "nota"));
@@ -663,7 +670,9 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
                         o.push(("accept, at the edge".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
                     }
-                    if is != should && accept && level == Level::Text && matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to"].iter().any(|n| edit.name.starts_with(n)) {
+                    if is != should && accept && level == Level::Text && (matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to"].iter().any(|n| edit.name.starts_with(n))
+                        // Of one left with only what others deleted, an index takes the place.
+                        || matches!(name, "text of others" | "move") && matches!(edit.name, "contents" | "bibliography" | "figures" | "index")) {
                         // What is moved is a copy, without what somebody else had deleted in it: the
                         // break after it or a row. Without tracking they go on deleted elsewhere.
                         o.push(("accept, what others deleted".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
@@ -1497,6 +1506,22 @@ fn after_a_link_the_format_goes_on() {
                 assert_eq!(looks, [own.clone()], "{rpr} {tracks} {enter}");
             }
         }
+    }
+}
+/// Deleting it whole again, from its end or from its start, leaves the paragraphs beside it as they were.
+#[test]
+fn a_caption_that_is_deleted_again_leaves_no_style() {
+    for back in [true, false] {
+        let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+        e.doc.track_changes = true;
+        let before = e.tree.write();
+        let s = at(&e, 0, 1);
+        let s = e.insert_caption((s, s), "Figura", "pie").unwrap();
+        let s = e.write((TextPos { i: 0, ..s.1 }, s.1), "", &[]).unwrap();
+        let s = e.delete_forward(s.1, if back { -1 } else { 1 }, false).unwrap();
+        assert_eq!(String::from_utf8_lossy(&e.tree.write()), String::from_utf8_lossy(&before), "{back}");
+        assert_eq!(e.logical(s.1.p), if back { "a" } else { "b" });
+        assert_eq!(s.1.i, back as u32);
     }
 }
 #[test]

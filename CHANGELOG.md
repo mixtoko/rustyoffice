@@ -11,6 +11,23 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in ODT, the styles of the lists keep their names, as `Numbering 123`. RustyDraw: an ODG keeps the margins of its pages.
 - RustyCalc: the text of the shapes that LibreOffice puts in a sheet keeps its font, its size and the space around it: it became bigger and was
   broken into several lines.
+- **RustyWriter: with the changes tracked, a picture, a text box, a shape, a group, a chart or an embedded object that is clicked and deleted, cut or
+  dragged elsewhere is a tracked change.** It went at once, and rejecting all the changes did not bring it back; it was only recorded when it was
+  selected with the text around it. So are several chosen together, grouping and ungrouping, and equations deleted or changed. What is deleted has a
+  cross over it until the change is accepted, and it stays in DOCX, ODT and RTF.
+- RustyWriter: what is typed or inserted right beside an equation goes there, and not to the end of its paragraph.
+- **RustyWriter: merging and splitting cells, and splitting and joining tables, are tracked changes** that can be accepted and rejected: the rows that
+  there were are struck out and the new ones inserted. They were done at once, without a way back but undoing.
+- **RustyWriter: form fields, tables of contents, indexes, bibliographies and tables of figures that are inserted with the changes tracked can be rejected**,
+  and what a table of contents lists does not have what is struck out.
+- **RustyWriter: with the changes tracked, what is written, pasted or inserted right beside a check box, a list or a date of a form is recorded.** It
+  stayed after rejecting it. And rejecting what was written in a form field gives it back its hint, as ticking a box or choosing from a list
+  is taken back.
+- RustyWriter: a document with text of one author in a row of a table that another one had deleted can be saved as ODT. It said that it would lose text.
+- **ODP and ODG: a text wider than its shape stayed centered here and began at the left edge of the shape in LibreOffice** once saved. It is now in
+  its place there too, also with its paragraphs on the right.
+- `--screenshot --script` says which step asks for a key, a button or an order that is not there, with the most similar name, and ends with an error
+  once the image is written.
 - RustyDraw: the pages added from the menus to an ODG that was opened are blank, instead of having the places of a title and a text.
 - RustyDraw and RustyImpress: the length of a dimension line that is turned is written at once in the direction it has when the file is opened again.
 - **Charts in ODF: the marks of the series and the letters over bars and slices are saved as they are seen.** The automatic marks came back smaller and
