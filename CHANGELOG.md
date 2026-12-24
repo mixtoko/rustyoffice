@@ -136,7 +136,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
   data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
   lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down
-  bars are only understood by RustyOffice in ODF files, and steps and means only by RustyOffice and LibreOffice in Office ones.
+  bars are only understood by RustyOffice in ODF files, and steps and means only by RustyOffice in Office ones.
 - **Charts: categories in two or more columns** (a year and its months) are drawn in levels, each group under its own.
 
 ## [0.7.0-alpha] - 2026-12-24
