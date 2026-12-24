@@ -181,3 +181,26 @@ fn a_short_word_in_a_narrow_cell() {
     let wide = rows(300);
     assert_eq!(wide.len(), 1, "{wide:?}");
 }
+/// But not for a rounding, nor when what does not fit is the font that takes the place of another.
+#[test]
+fn a_word_that_fills_its_box() {
+    let mut f = Fonts::default();
+    // The narrowest box, in tenths of a point, that keeps the word in a line.
+    let mut least = |face: &str| {
+        let mut lines = |w: u32| {
+            let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='a'/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='{}' cy='1270000'/></a:xfrm></p:spPr><p:txBody><a:bodyPr lIns='0' rIns='0'/><a:p><a:r><a:rPr sz='2000'><a:latin typeface='{face}'/></a:rPr><a:t>Resultado</a:t></a:r></a:p></p:txBody></p:sp>", w * 1_270);
+            let v = read(&mut package(&s, ""), &mut f, &mut |_| {}).unwrap().pages.remove(0).commands;
+            v.iter().filter_map(|c| if let Command::Text { y, .. } = c { Some(y.to_bits()) } else { None }).collect::<std::collections::HashSet<_>>().len()
+        };
+        let v: Vec<u32> = (400..1400).collect();
+        let k = v.partition_point(|w| lines(*w) > 1);
+        v[k] as f32 / 10.
+    };
+    let l = Fonts::default().find("Carlito", false, false);
+    let real = Fonts::default().width(&l, "Resultado") * 20.;
+    assert!((least("Carlito") - real).abs() < 0.25, "{real}");
+    let l = Fonts::default().find("Una Fuente Que No Hay", false, false);
+    let real = Fonts::default().width(&l, "Resultado") * 20.;
+    let got = least("Una Fuente Que No Hay");
+    assert!(got < real * 0.9 && got > real * 0.8, "{got} {real}");
+}

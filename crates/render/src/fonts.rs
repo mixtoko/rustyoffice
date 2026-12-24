@@ -57,7 +57,7 @@ pub struct Face {
     /// For a font carried by a document: what draws the characters it lacks.
     stand_in: Option<StandIn>,
     /// It takes the place of one that is not here and whose measures nobody knows.
-    unknown: bool,
+    pub unknown: bool,
 }
 /// The height PowerPoint gives to a line of most fonts, for a size of 1.
 const USUAL_LINE: f32 = 1.212;

@@ -761,6 +761,9 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
         let useful = if u.len() < t.len() { measure(f, u) } else { a };
         Piece::Word { letter: k, text: t.into(), useful, width: a, short, begin: 0, end: 0 }
     };
+    // One that fills its box is not broken for a rounding, as in a line, nor because it is written with
+    // a font in the place of another a little narrower.
+    let fits = width + 0.1 + if l.face.unknown { width.max(0.) * 0.15 } else { 0. };
     let oriental = |c: char| matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
     for word in s.split_inclusive([' ', '-', '\u{200b}']) {
         let short = word.ends_with([' ', '-', '\u{200b}']);
@@ -768,13 +771,13 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
         if !endless {
             // Nearly all fit.
             let p = piece(f, word, short);
-            if matches!(p, Piece::Word { useful, .. } if useful <= width) && (word.is_ascii() || !word.chars().any(oriental)) {
+            if matches!(p, Piece::Word { useful, .. } if useful <= fits) && (word.is_ascii() || !word.chars().any(oriental)) {
                 o.push(p);
                 continue;
             }
         }
         // Longer than a line, or written without spaces: broken by letters.
-        let long = endless || measure(f, word.trim_end()) > width;
+        let long = endless || measure(f, word.trim_end()) > fits;
         let mut begin = 0;
         // What it takes up to here.
         let mut acc = 0.;
