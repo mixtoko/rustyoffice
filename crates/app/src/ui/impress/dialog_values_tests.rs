@@ -213,7 +213,7 @@ fn by_design(c: &Case, w: &Value, got: &str, ext: &str) -> bool {
         // Nothing written shows nothing; and which slides have it is what is asked for each time.
         ("header and footer", 14 | 16) => ext == "again",
         // It has the seconds of now.
-        ("header and footer", 18) => w.now.matches(':').count() == 2 && got.matches(':').count() == 2,
+        ("header and footer", 18 | 32) => w.now.matches(':').count() == 2 && got.matches(':').count() == 2,
         ("letters", 62) => same(&w.now, got, 0.06),
         // The colour of an underline that is not there.
         ("letters", 73) => got == "None",

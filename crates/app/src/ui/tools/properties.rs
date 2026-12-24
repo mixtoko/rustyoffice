@@ -50,7 +50,7 @@ fn changes(from: &[Property], to: &[Property]) -> Vec<Change> {
 fn own_of_tab(p: &mut Tab) -> Option<Vec<Property>> {
     if let View::Word(v) = &mut p.view {
         if let Some(e) = v.editor_mut() {
-            return (!crate::formats::own_rtf(&p.path)).then(|| e.custom_data().properties);
+            return (!crate::formats::own_rtf(&p.path) && crate::formats::plain(&p.path).is_none()).then(|| e.custom_data().properties);
         }
     }
     if p.path.as_os_str().is_empty() {
