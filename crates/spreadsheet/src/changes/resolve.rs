@@ -1,4 +1,5 @@
 //! Accepting changes, which only forgets them, and rejecting them, which puts back what there was.
+use ooxml::light_sort::LightSort as _;
 use super::record::MOST_WORK;
 use super::follow::{Act, Cut, Space};
 use super::*;
@@ -115,7 +116,7 @@ fn whole_arrays(h: &Sheet, v: &mut Vec<Item>) -> R<()> {
         }
     }
     v.extend(more.into_values());
-    v.sort_unstable_by_key(|x| (x.0, x.1));
+    v.light_sort_by_key(|x| (x.0, x.1));
     Ok(())
 }
 
@@ -410,7 +411,7 @@ impl Editor {
                 _ => {}
             }
         }
-        rows.sort_unstable();
+        rows.light_sort();
         if inserted && rows.windows(2).any(|w| w[0] == w[1]) {
             return Err(TOUCHED.into());
         }
@@ -523,7 +524,7 @@ impl Editor {
     fn reject_insertion(&mut self, l: &mut Workbook, axis: Axis, sheet: Line, spans: &[Span]) -> R<()> {
         // From the last one, so that the others stay where they are; those that a deletion took, on their own.
         let mut spans = spans.to_vec();
-        spans.sort_unstable_by_key(|s| s.line);
+        spans.light_sort_by_key(|s| s.line);
         for s in spans.iter().rev() {
             let at = Space { axis, sheet, gone: s.line.gone };
             let cut = Cut::one(at, Act::Drop, s.line.n, s.n, 0);
@@ -670,7 +671,7 @@ impl Editor {
             self.give_look(l, x);
         }
         let cells: Vec<_> = cells.into_iter().map(|(i, mut v)| {
-            v.sort_unstable_by_key(|x| (x.0, x.1));
+            v.light_sort_by_key(|x| (x.0, x.1));
             (i, v)
         }).collect();
         for x in cells.iter().flat_map(|x| &x.1) {
@@ -705,7 +706,7 @@ impl Editor {
             if h.column_style(n) != x.style {
                 let mut v: Vec<(u32, u32, u16)> = h.col_styles.iter().flat_map(|e| [(e.0, e.1.min(n.wrapping_sub(1)), e.2), (e.0.max(n + 1), e.1, e.2)]).filter(|e| e.0 <= e.1 && !(n == 0 && e.0 == 0)).collect();
                 v.extend(x.style.map(|s| (n, n, s)));
-                v.sort_unstable();
+                v.light_sort();
                 h.col_styles = v;
                 self.k[i].cols.push((n, n, None, Some(x.style.unwrap_or(0))));
             }
@@ -798,7 +799,7 @@ impl Editor {
             t.tidy();
             t.touched();
             (live.into_iter().map(|(i, mut v)| {
-                v.sort_unstable_by_key(|x| (x.0, x.1));
+                v.light_sort_by_key(|x| (x.0, x.1));
                 (i, v)
             }).collect::<Vec<_>>(), names)
         })?;

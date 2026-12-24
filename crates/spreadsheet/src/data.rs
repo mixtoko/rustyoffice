@@ -1,5 +1,6 @@
 //! Data tools: fill series, sort by several columns, remove duplicates
 //! and split a text into columns.
+use ooxml::light_sort::LightSort as _;
 use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::{cell_value, Value};
@@ -212,7 +213,7 @@ impl Editor {
             // Only the columns that one of the two rows has: a sheet may be wide only in some row.
             let cells = |f: u32| h.in_range(Range { f0: f, f1: f, ..r }).map(|x| x.1.col as u32);
             let mut columns: Vec<u32> = cells(f).chain(d.filter(|d| *d != f).into_iter().flat_map(cells)).collect();
-            columns.sort_unstable();
+            columns.light_sort();
             columns.dedup();
             if v.len() as u64 > MAX_CELLS {
                 break;

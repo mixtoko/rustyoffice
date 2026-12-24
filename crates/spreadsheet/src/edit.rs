@@ -1735,7 +1735,7 @@ impl Editor {
             let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
             let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
             // All at once: one by one, each would be looked for.
-            let new = l.sheets[i].in_range(all).map(|(f, c)| ((f, c.col as u32), CONTENT | STYLE)).collect();
+            let new = l.sheets[i].in_range(all).map(|(f, c)| ((f, c.col as u32), CONTENT | STYLE)).collect::<Vec<_>>().into_iter().collect();
             for (p, q) in std::mem::replace(&mut self.k[i].cells, new) {
                 *self.k[i].cells.entry(p).or_default() |= q;
             }

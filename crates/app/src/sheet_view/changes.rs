@@ -1,5 +1,6 @@
 //! Tracked changes over the cells: a frame around those that changed, lines at the rows and columns
 //! that came or went, in the colour of whoever did it, and what is said of them under the mouse.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use ::spreadsheet::changes::{Axis, Marks, What};
 
@@ -81,7 +82,7 @@ impl SheetView {
         };
         if marks.cells.len() < p.rows.len() * p.cols.len() {
             let mut v: Vec<_> = marks.cells.iter().filter(|(k, _)| k.0 == i && vis.contains(k.1, k.2)).collect();
-            v.sort_unstable();
+            v.light_sort();
             v.into_iter().for_each(|(p, k)| one(p.1, p.2, *k));
         } else {
             for (f, ..) in p.rows {
@@ -98,7 +99,7 @@ impl SheetView {
         let (Some(_), false) = (&self.workbook.changes, self.changes.hidden) else { return vec![] };
         let (i, m) = (self.idx as u32, &self.changes.marks);
         let mut v: Vec<u32> = m.others.iter().filter(|m| m.0 == i && m.1.contains(f, c)).map(|m| m.2).chain(m.cells.get(&(i, f, c)).copied()).collect();
-        v.sort_unstable_by(|a, b| b.cmp(a));
+        v.light_sort_by(|a, b| b.cmp(a));
         v
     }
     /// The comment of a cell and what is said of its changes.

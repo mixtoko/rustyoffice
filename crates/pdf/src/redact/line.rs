@@ -81,7 +81,7 @@ fn natural(s: &Shape, size: f32) -> Option<Fitted> {
     let whole = |i: usize| ((s.glyphs[i].advance - own[i]) * 10_000.).round() as i32;
     let n = s.glyphs.len();
     let mut more: Vec<i32> = (0..if n > 1 { n - 1 } else { n }).map(whole).collect();
-    more.sort_unstable();
+    more.light_sort();
     let set = more.chunk_by(|a, b| a == b).max_by_key(|c| (c.len(), -c[0].abs())).map_or(0, |c| c[0]) as f32 / 10_000.;
     // A little is only to fit, and tells how much there was to fit.
     let apart = if (set * size).abs() < 1. { 0. } else { (set * size / STEP).round() * STEP / size };
@@ -216,7 +216,7 @@ impl Near {
             return vec![];
         }
         let mut v: Vec<usize> = self.0[from..to].iter().map(|x| x.1).collect();
-        v.sort_unstable();
+        v.light_sort();
         v
     }
 }
@@ -579,7 +579,7 @@ impl With<'_> {
 /// Where each thing goes: whole points where a stretch starts, and from there its own widths.
 fn place(v: &mut [Item], hidden: &Hidden) {
     let mut gaps: Vec<f32> = v.windows(2).map(|w| w[1].was.0 - w[0].was.1).collect();
-    gaps.sort_unstable_by(f32::total_cmp);
+    gaps.sort_by(f32::total_cmp);
     // A justified line of few words has wide spaces, but all the same; those of a table are not.
     let same = |gap: f32| gaps.partition_point(|g| *g < gap + NEAR) - gaps.partition_point(|g| *g <= gap - NEAR);
     let wide = |gap: f32, i: &Item| gap > (4. * i.space).max(1.2 * i.size) && (gap > 3. * i.size || same(gap) < 2);

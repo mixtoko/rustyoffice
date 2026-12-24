@@ -1,5 +1,6 @@
 //! Accepting and rejecting the cells of a table that have been inserted or deleted: when a whole
 //! column of its grid goes, the cells across it get narrower.
+use ooxml::light_sort::LightSort as _;
 use super::resolve::{self, deletes};
 use ooxml::tree::{Child, Elem};
 use std::collections::{HashMap, HashSet};
@@ -190,7 +191,7 @@ fn settle(pr: &mut Elem, names: &[&str], accept: bool) {
                 s
             })
             .collect();
-        v.sort();
+        v.light_sort();
         v
     };
     if said(pr) == said(&old) {
@@ -214,7 +215,7 @@ pub(crate) fn columns(t: &Elem) -> Vec<Vec<u32>> {
         }
     }
     for s in spans.values_mut() {
-        s.sort_unstable();
+        s.light_sort();
         s.dedup_by(|b, a| {
             let same = b.0 < a.1;
             if same {

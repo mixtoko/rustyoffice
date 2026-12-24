@@ -252,7 +252,7 @@ impl Editor {
         let mut objects: Vec<usize> = items.iter().filter_map(|x| x.object()).collect();
         let mut controls: Vec<usize> = items.iter().filter_map(|x| if let Item::Control(k) = x { Some(*k) } else { None }).collect();
         for v in [&mut objects, &mut controls] {
-            v.sort_unstable();
+            v.light_sort();
             v.dedup();
         }
         self.whole(l, (i, Range::single(0, 0)), |s, l| {

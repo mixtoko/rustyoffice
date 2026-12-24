@@ -1,5 +1,6 @@
 //! What is chosen of the objects and controls over the cells: one or several, where they can be
 //! held, and where they would go.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use spreadsheet::objects_many::{around, Item};
 
@@ -126,7 +127,7 @@ impl SheetView {
         let on = |b: &Rect| b[0] >= x - 0.5 && b[1] >= y - 0.5 && b[0] + b[2] <= x + w + 0.5 && b[1] + b[3] <= y + h + 0.5;
         let mut v: Vec<Item> = self.bboxes.iter().filter(|b| on(&b.0)).map(|b| Item::Object(b.1)).chain(self.control_boxes.iter().filter(|b| on(&b.0)).map(|b| Item::Control(b.1))).collect();
         // In a frozen part and beside it there are two of each.
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         v
     }
@@ -148,7 +149,7 @@ impl SheetView {
         let mut o = vec![];
         let (Some(h), Some([x, y, w, t])) = (self.sheet(), self.box_of(items)) else { return (o, 0., 0.) };
         let mut v = items.to_vec();
-        v.sort_unstable();
+        v.light_sort();
         for i in v {
             let Some(b) = h.item_box(i) else { continue };
             let b = [(b[0] - x) as f32, (b[1] - y) as f32, b[2] as f32, b[3] as f32];

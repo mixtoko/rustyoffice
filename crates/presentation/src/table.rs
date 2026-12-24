@@ -1,4 +1,5 @@
 //! Tables on a slide, with their styles.
+use ooxml::light_sort::LightSort as _;
 use crate::text::Inheritance;
 use crate::{emu, hatch, is_true, Slide, Batch};
 use render::{Command, Figure, Paint, Stroke};
@@ -131,7 +132,7 @@ impl Slide<'_, '_> {
                     }
                 }
                 // The two cells beside a line may each say one: that of the stronger part is seen.
-                edges.sort_by_key(|e| e.strong);
+                edges.light_sort_by_key(|e| e.strong);
                 edges.iter().for_each(|e| e.draw(&mut o.cmds));
             }
             for k in &cells {
