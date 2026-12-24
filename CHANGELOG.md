@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: in ODT, a paragraph end deleted with the changes tracked is no longer lost when the look of the paragraph is changed too**, also
+  putting it in a list: the paragraphs were apart again. When both had a change of their own, the first one is kept, and it is said.
 - **RustyWriter: the text of a turned shape turns with it, as in Word**, on the screen and in the PDF, with its pictures, tables and links, also in groups
   that are turned or mirrored, which were shown level. That of a shape that is upside down is turned over. It stays level if the shape says so.
 - Charts: a smooth line with points at uneven distances made loops.
