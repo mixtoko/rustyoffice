@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: a floating picture or shape stays where it is dropped.** With columns, or with text around it, it could jump up or to another
+  column, because the paragraph it hung from had moved.
+- RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
 - **RustyWriter: with the changes tracked, replacing a word written in several runs, or typing over it, could put the new text at the end
   of the paragraph.** Word divides words like that all the time. It happened in every version until now.
 - **ODT: a table of more than 8,192 rows was cut when opened**, and the rest was lost when saving.
