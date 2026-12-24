@@ -178,7 +178,6 @@ impl Editor {
                 let a = e.outside_deletion(a);
                 b = a;
                 let t: String = if text.trim().is_empty() { d.trim_start_matches("mailto:").to_string() } else { text.chars().filter(|c| !c.is_control()).take(1000).collect() };
-                let mut f2 = f.clone();
                 let r = e.run(&t, format_at(&x, &f, a.i).as_ref());
                 h.children.push(Child::E(r));
                 e.paint_link(&mut h);
@@ -189,9 +188,10 @@ impl Editor {
                     e.set_paragraph(pp, k, x);
                     return Ok((b, b));
                 }
-                put_at(&mut e.tree, &mut x, &mut f2, a.i, vec![h]);
+                // Not in what somebody has inserted, where there can be no links.
+                open_at(&mut x, &f, a.i);
+                b.i = e.put_outside(&mut x, &f, a.i, h, false) + t.len() as u32;
                 e.set_paragraph(pp, k, x);
-                b.i += t.len() as u32;
                 return Ok((b, b));
             }
             if e.doc.track_changes {

@@ -340,7 +340,7 @@ impl Editor {
             let there = if self.doc.track_changes { self.not_own(&e) } else { HashSet::new() };
             let mut finished = HashSet::new();
             for (begin, x) in runs(&fu) {
-                if x.id == 0 || !parts.iter().any(|(d, h, _)| begin >= *d && begin + x.len <= *h) {
+                if x.id == 0 || x.deleted && self.doc.track_changes || !parts.iter().any(|(d, h, _)| begin >= *d && begin + x.len <= *h) {
                     continue;
                 }
                 let Some(c) = path(&e, x.id) else { continue };

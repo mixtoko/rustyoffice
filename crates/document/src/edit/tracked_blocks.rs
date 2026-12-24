@@ -120,7 +120,105 @@ impl Editor {
         let mut v = self.struck_blocks(old);
         self.mark_pasted(&mut new, false);
         v.extend(new.into_iter().map(Child::E));
+        let to = i + v.len();
         self.subst(parent, i, n, v);
+        let ends = self.root(parent).find(parent).and_then(|x| self.loose_end(&x.children, to));
+        for (k, x) in ends.map(|v| self.moved_marks(v)).unwrap_or_default() {
+            self.subst(parent, k, 1, vec![Child::E(x)]);
+        }
+    }
+    /// The end of the last paragraph of a cell, or of one before a table, cannot come or go: when
+    /// that paragraph does, what changes is the end of the one before. Only among paragraphs alike,
+    /// as the one that stays has the format of the last.
+    fn settle_end(&mut self, v: &mut [Child]) {
+        let ends = self.loose_end(v, v.len());
+        for (k, x) in ends.map(|v| self.moved_marks(v)).unwrap_or_default() {
+            v[k] = Child::E(x);
+        }
+    }
+    /// The paragraphs that end like that beside a place, each with the mark it has to have. Only
+    /// those that have come or gone are gone through, and the one before them.
+    fn loose_end(&self, v: &[Child], at: usize) -> Option<Vec<(usize, Elem, Option<Elem>)>> {
+        const MOST: usize = 1000;
+        let sign = |x: &Elem| matches!(x.local(), "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "proofErr");
+        // Its own mark, if all of it came or went with it.
+        let whole = |x: &Elem| -> Option<Elem> {
+            let mut marks = x.child("pPr")?.child("rPr")?.elems().filter(|m| changes::is_rev(m));
+            let m = marks.next().filter(|m| self.is_own(m))?;
+            let same = |y: &Elem| y.local() == m.local() && self.is_own(y) || y.is("pPr") || sign(y);
+            (marks.next().is_none() && x.elems().all(same)).then(|| m.clone())
+        };
+        let mut end = at;
+        while let Some(h) = v.get(end) {
+            match h {
+                Child::E(x) if x.is("p") => drop(whole(x)?),
+                Child::E(x) if !sign(x) => break,
+                _ => {}
+            }
+            end += 1;
+            if end - at > MOST {
+                return None;
+            }
+        }
+        let (mut row, mut marks) = (vec![], vec![]);
+        for k in (end.saturating_sub(MOST)..end).rev() {
+            match &v[k] {
+                Child::E(x) if x.is("p") => {
+                    row.push((k, x));
+                    match whole(x) {
+                        Some(m) => marks.push(m),
+                        None => break,
+                    }
+                }
+                Child::E(x) if !sign(x) => return None,
+                _ => {}
+            }
+        }
+        if marks.is_empty() || row.len() == marks.len() {
+            return None;
+        }
+        let look = |x: &Elem| {
+            let q = x.child("pPr").map(|q| {
+                let mut q = q.clone();
+                changes::drop_marks(&mut q);
+                if q.child("rPr").is_some_and(|r| r.children.is_empty()) {
+                    q.remove("rPr");
+                }
+                q
+            });
+            q.iter().flat_map(|q| q.elems()).map(|y| format!("{:?}", y.to_node())).collect::<Vec<_>>()
+        };
+        let before = row[marks.len()].1;
+        let first = look(before);
+        let q = before.child("pPr");
+        let plain = !q.and_then(|q| q.child("rPr")).is_some_and(|r| r.elems().any(changes::is_rev));
+        if !plain || q.is_some_and(|q| q.child("sectPr").is_some() || q.child("pPrChange").is_some()) || row.iter().any(|x| look(x.1) != first) {
+            return None;
+        }
+        Some(row.into_iter().zip(std::iter::once(None).chain(marks.into_iter().map(Some))).map(|((k, x), m)| (k, x.clone(), m)).collect())
+    }
+    fn moved_marks(&mut self, v: Vec<(usize, Elem, Option<Elem>)>) -> Vec<(usize, Elem)> {
+        let mut o = vec![];
+        for (k, mut x, m) in v {
+            if x.child("pPr").is_none() {
+                let q = self.e("pPr", &[]);
+                x.children.insert(0, Child::E(q));
+            }
+            if let Some(q) = x.child_mut("pPr") {
+                changes::drop_marks(q);
+                if let Some(m) = m {
+                    if q.child("rPr").is_none() {
+                        let r = self.e("rPr", &[]);
+                        insert(q, r, PPR_ORDER);
+                    }
+                    if let Some(r) = q.child_mut("rPr") {
+                        r.children.insert(0, Child::E(m));
+                    }
+                }
+            }
+            o.push((k, x));
+        }
+        o
     }
     /// A row that is new, with all it holds.
     pub(super) fn mark_row(&mut self, r: &mut Elem) {
@@ -170,6 +268,7 @@ impl Editor {
         let mut new = elems(new);
         self.mark_pasted(&mut new, false);
         c.children.extend(new.into_iter().map(Child::E));
+        self.settle_end(&mut c.children);
     }
     /// Where the cursor goes when something that begins `from` a paragraph, or with it, goes: to what
     /// comes after, though it stays there struck out.
