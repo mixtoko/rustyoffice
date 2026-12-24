@@ -129,6 +129,8 @@ impl Editor {
         // What is typed next goes into what is already inserted.
         if tracks && how.is_none() && !s.contains(['\t', '\n', '\u{c}']) {
             let left = runs(f).find(|(a, x)| i > *a && i <= a + x.len && x.id != 0 && x.text && !x.deleted);
+            // But not into the result of a field that ends there: it is lost when it is worked out again.
+            let left = left.filter(|_| !matches!(border(p, f, i), Some((_, Cut::After))));
             if let Some((a, x)) = left {
                 if rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)) && alternate(p, x.id).is_none() {
                     if let Some(t) = p.find_mut(x.id) {
