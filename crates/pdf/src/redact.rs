@@ -112,7 +112,7 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
         });
         let mut commands = std::mem::take(&mut p.commands);
         if !areas.is_empty() {
-            dress::take_off(&mut commands, &areas, &mut ink);
+            dress::take_off(&mut commands, &areas, [0., 0., p.width, p.height], &mut ink);
         }
         // Only what is drawn: no texts apart, comments, notes, names or tables.
         *p = Page { width: p.width, height: p.height, links, ..Default::default() };
