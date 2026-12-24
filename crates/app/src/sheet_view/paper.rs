@@ -366,6 +366,25 @@ mod tests {
         assert_eq!(print(true, true), ["first", "even", "odd", "even"]);
     }
 
+    /// As in Excel and in LibreOffice, unless the sheet says otherwise.
+    #[test]
+    fn headers_take_the_scale_of_the_page() {
+        let size = |scale: f32, unscaled: bool| {
+            let mut q = spreadsheet::blank::template("H");
+            let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+            let s = s.replace("<sheetData/>", &format!("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><headerFooter{}><oddHeader>&amp;C&amp;20head</oddHeader></headerFooter>", if unscaled { " scaleWithDoc=\"0\"" } else { "" }));
+            q.set("xl/worksheets/sheet1.xml", s.into_bytes());
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            Arc::make_mut(&mut l.sheets[0]).print.scale = scale;
+            let (p, _, _) = SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+            p[0].commands.iter().find_map(|o| match o {
+                Command::Text { shape, size, .. } if &*shape.text == "head" => Some(*size),
+                _ => None,
+            }).unwrap()
+        };
+        assert_eq!([size(1., false), size(0.5, false), size(0.5, true)], [20., 10., 20.]);
+    }
+
     #[test]
     fn pages_are_numbered_through_the_sheets() {
         let mut q = spreadsheet::blank::template("H");
