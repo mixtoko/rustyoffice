@@ -50,6 +50,8 @@ struct Print {
     /// Actual size, a scale, or fit to pages.
     mode: usize,
     look: PageLook,
+    /// How everything was when it was opened.
+    was: (usize, PageLook, Vec<(u8, String)>),
 }
 impl Content for Print {
     fn title(&self) -> String {
@@ -111,6 +113,9 @@ impl Content for Print {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        if (self.mode, self.look) == (self.was.0, self.was.1) && self.was.2.iter().all(|f| f.1 == d.text(f.0)) {
+            return Ok(());
+        }
         let num = |id: u8| -> Result<Option<f32>, String> {
             let t = d.text(id).trim().trim_end_matches('%').trim().to_string();
             if t.is_empty() {
@@ -150,8 +155,9 @@ impl App {
         let scale = format!("{}", (im.scale * 100.).round());
         let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page, comments: im.comments };
         let first = im.first_page.map_or(String::new(), |n| n.to_string());
-        let d = Print { sheet: i, name: h.name.clone(), mode, look };
-        self.open_dialog(Box::new(d), vec![(SCALE, scale), (WIDTH, an), (HEIGHT, al), (ROWS, rows), (COLUMNS, cols), (FIRST, first)], ROWS);
+        let fields = vec![(SCALE, scale), (WIDTH, an), (HEIGHT, al), (ROWS, rows), (COLUMNS, cols), (FIRST, first)];
+        let d = Print { sheet: i, name: h.name.clone(), mode, look, was: (mode, look, fields.clone()) };
+        self.open_dialog(Box::new(d), fields, ROWS);
     }
     /// Data menu entries for the page breaks at the cursor.
     pub(in super::super) fn break_options(&mut self) -> Vec<bar::Choice> {

@@ -3606,7 +3606,7 @@ impl Ods {
                 cell(&mut o, *f, *c);
                 o.push('"');
                 if let Some(t) = tip.as_ref().filter(|t| !t.is_empty()) {
-                    o.push_str(&format!(" tooltip=\"{}\"", escaped(t)));
+                    o.push_str(&format!(" tooltip=\"{}\"", escaped(&in_attribute(t))));
                 }
                 if let Some(d) = e.strip_prefix('#') {
                     // `#Sheet2.A1` or `#Sheet2!A1`.
@@ -4429,11 +4429,11 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
             o.push_str(" showInputMessage=\"1\"");
         }
         if let Some(t) = a.attr("title") {
-            o.push_str(&format!(" promptTitle=\"{}\"", escaped(t)));
+            o.push_str(&format!(" promptTitle=\"{}\"", escaped(&in_attribute(t))));
         }
         let t = paragraphs(a);
         if !t.is_empty() {
-            o.push_str(&format!(" prompt=\"{}\"", escaped(&t)));
+            o.push_str(&format!(" prompt=\"{}\"", escaped(&in_attribute(&t))));
         }
     }
     if let Some(e) = v.child("error-message") {
@@ -4446,11 +4446,11 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
             _ => {}
         }
         if let Some(t) = e.attr("title") {
-            o.push_str(&format!(" errorTitle=\"{}\"", escaped(t)));
+            o.push_str(&format!(" errorTitle=\"{}\"", escaped(&in_attribute(t))));
         }
         let t = paragraphs(e);
         if !t.is_empty() {
-            o.push_str(&format!(" error=\"{}\"", escaped(&t)));
+            o.push_str(&format!(" error=\"{}\"", escaped(&in_attribute(&t))));
         }
     }
     o.push_str(&format!(" sqref=\"{sqref}\">"));
@@ -4526,4 +4526,8 @@ mod tests {
         assert_eq!(border("2.5pt dashed #ff0000").map(|b| b.0), Some("mediumDashed"));
         assert_eq!(border("none"), None);
     }
+}
+/// A text in an attribute, with its line breaks as Excel writes them: plain ones are read as spaces.
+fn in_attribute(t: &str) -> String {
+    ooxml::escape_x(t).replace('\n', "_x000a_")
 }

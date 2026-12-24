@@ -59,6 +59,8 @@ mod tests_typography;
 #[cfg(test)]
 mod tools_tests;
 #[cfg(test)]
+mod untouched_tests;
+#[cfg(test)]
 mod references_tests;
 #[cfg(test)]
 mod style_names_tests;

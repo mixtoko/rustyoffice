@@ -339,6 +339,8 @@ pub(crate) enum Formula {
 pub struct Link {
     pub range: Range,
     pub target: String,
+    /// What is read with the pointer over it; empty if nothing was written for it.
+    pub tip: String,
 }
 
 #[derive(Clone, Debug)]
@@ -684,7 +686,11 @@ impl Sheet {
         self.merged.iter().find(|r| r.contains(f, c)).copied()
     }
     pub fn link(&self, f: u32, c: u32) -> Option<&str> {
-        self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
+        self.link_at(f, c).map(|e| e.target.as_str())
+    }
+    /// The link of a cell with all it has.
+    pub fn link_at(&self, f: u32, c: u32) -> Option<&Link> {
+        self.links.iter().find(|e| e.range.contains(f, c))
     }
     /// The bytes it takes, more or less.
     pub(crate) fn weight(&self) -> usize {

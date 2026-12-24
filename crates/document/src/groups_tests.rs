@@ -1,7 +1,7 @@
 //! Shapes and pictures in groups.
 use crate::edit::*;
 use crate::index_tests::{editor_with, p, part, texts};
-use crate::{Drawing, RunContent};
+use crate::{Drawing, Place, RunContent};
 
 fn objects(e: &Editor) -> Vec<(u32, crate::Object)> {
     let mut v = vec![];
@@ -55,7 +55,7 @@ fn together_scaled_and_apart() {
     let boxes: Vec<[f32; 4]> = group(&v[0].1).iter().map(|x| x.0).collect();
     assert_eq!(boxes, [[0., 0., 50., 30.], [100., 50., 50., 30.]]);
     let f = e.frame_position(g).unwrap();
-    assert_eq!((f.h.1, f.v.1), (100., 20.));
+    assert_eq!((f.h.1, f.v.1), (Place::Offset(100.), Place::Offset(20.)));
     let x = part(&mut e, "word/document.xml");
     assert!(x.contains("<wps:cNvPr id=") && x.contains("descr=\"la segunda\"") && x.matches("<w:drawing").count() == 1, "{x}");
     // Its text is still there to be written.
@@ -68,7 +68,7 @@ fn together_scaled_and_apart() {
     assert_eq!(v.iter().map(|o| o.0).collect::<Vec<_>>(), ids);
     assert!(v.iter().all(|o| (o.1.width, o.1.height) == (100., 60.)));
     let f = e.frame_position(ids[1]).unwrap();
-    assert_eq!((f.h.1, f.v.1), (300., 120.));
+    assert_eq!((f.h.1, f.v.1), (Place::Offset(300.), Place::Offset(120.)));
     assert_eq!(e.object_info(ids[1]).unwrap().alt_text, "la segunda");
     assert!(!part(&mut e, "word/document.xml").contains("cNvPr"));
     for _ in 0..3 {
@@ -122,7 +122,7 @@ fn groups_of_other_programs() {
     let i = e.object_info(ids[0]).unwrap();
     assert_eq!((i.width, i.height, i.fill, i.wrapper), (10., 10., Some(0x00FF00), Wrapper::InFront));
     let f = e.frame_position(ids[0]).unwrap();
-    assert_eq!((f.h.1, f.v.1), (10., 50.));
+    assert_eq!((f.h.1, f.v.1), (Place::Offset(10.), Place::Offset(50.)));
     // The prefixes are declared where they are now.
     let x = part(&mut e, "word/document.xml");
     assert!(x.contains("xmlns:x=") && !x.contains("AlternateContent"), "{x}");

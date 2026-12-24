@@ -294,7 +294,7 @@ impl Bench {
         self.app.key(Key::Enter, Mods::default(), None);
         self.paint();
     }
-    fn cell_at(&mut self, r: &str) {
+    pub(super) fn cell_at(&mut self, r: &str) {
         if let Some(View::Sheet(v)) = self.app.tabs.get_mut(0).map(|t| &mut t.view) {
             v.go_to_reference(r);
         }

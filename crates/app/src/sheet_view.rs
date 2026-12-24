@@ -25,7 +25,10 @@ mod mirror;
 struct Placed(Rect, usize, Rect);
 impl Placed {
     fn holds(&self, x: f32, y: f32) -> bool {
-        inside(self.0, x, y) && inside(self.2, x, y)
+        // A line may have no height, or no width: it is held from nearby.
+        let [a, b, w, h] = self.0;
+        let (e, f) = ((4. - w / 2.).max(0.), (4. - h / 2.).max(0.));
+        inside([a - e, b - f, w + 2. * e, h + 2. * f], x, y) && inside(self.2, x, y)
     }
 }
 
@@ -863,7 +866,7 @@ impl SheetView {
             let ((a, b), (c, d)) = (ends(ob.anchor, h, false, self.wider), ends(ob.anchor, h, true, 1.));
             let (x, y) = (xd(a), yd(c));
             let (w, hh) = (xd(b) - x, yd(d) - y);
-            if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 1. || hh < 1. {
+            if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || (w < 1. || hh < 1.) && !is_flat_line(ob, h) {
                 continue;
             }
             let k0 = o.len();
@@ -1450,6 +1453,13 @@ impl SheetView {
         self.with_changes(h.comments.get(&p).cloned(), p.0, p.1)
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
+        self.whole_link_at(x, y).map(|k| k.target)
+    }
+    /// What was written to be read with the pointer over the link there.
+    pub fn link_tip_at(&self, x: f32, y: f32) -> Option<String> {
+        self.whole_link_at(x, y).map(|k| k.tip).filter(|t| !t.trim().is_empty())
+    }
+    fn whole_link_at(&self, x: f32, y: f32) -> Option<spreadsheet::Link> {
         if !inside(self.area, x, y) {
             return None;
         }
@@ -1459,7 +1469,7 @@ impl SheetView {
         if let Some(r) = h.merged_at(f, c) {
             (f, c) = (r.f0, r.c0);
         }
-        h.link(f, c).map(str::to_string)
+        h.link_at(f, c).cloned()
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
         self.leave_entry((f, c));
@@ -1754,6 +1764,16 @@ fn range(s: &State) -> Range {
     Range { f0: s.anchor.0.min(s.cur.0), c0: s.anchor.1.min(s.cur.1), f1: s.anchor.0.max(s.cur.0), c1: s.anchor.1.max(s.cur.1) }
 }
 
+/// Whether an object is a line that goes straight across or down, and not something whose cells are hidden.
+fn is_flat_line(o: &spreadsheet::Object, h: &Sheet) -> bool {
+    matches!(&o.content, Content::Shape(s) if s.line) && match &o.anchor {
+        Anchor::TwoCell(p, q) => {
+            let seen = |x: &spreadsheet::Axis, a: u32, b: u32| if a == b { x.size(a) > 0. } else { x.pos(b) - x.pos(a) >= 1. };
+            seen(&h.width, p.col, q.col) && seen(&h.height, p.row, q.row)
+        }
+        _ => true,
+    }
+}
 /// Start and end of an object on an axis, in sheet pixels. The columns are `wider` times what they
 /// are there: one that has its own size, and not that of its cells, does not grow with them.
 fn ends(a: Anchor, h: &Sheet, vertical: bool, wider: f64) -> (f64, f64) {

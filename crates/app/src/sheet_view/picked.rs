@@ -197,7 +197,8 @@ impl SheetView {
 /// corner always is.
 fn handles([x, y, w, h]: Rect) -> impl DoubleEndedIterator<Item = (Grip, (f32, f32))> {
     let room = 3. * HANDLE_SIZE;
-    let fits = move |(gx, gy): Grip| (gx, gy) == (1, 1) || (gx == 1 || w >= if gx == 0 { 2. * room } else { room }) && (gy == 1 || h >= if gy == 0 { 2. * room } else { room });
+    // Those of a line that goes straight are at its ends: between them it is moved.
+    let fits = move |(gx, gy): Grip| (gx, gy) == (1, 1) || !(h < 1. && gx == 0 || w < 1. && gy == 0) && (gx == 1 || w >= if gx == 0 { 2. * room } else { room }) && (gy == 1 || h >= if gy == 0 { 2. * room } else { room });
     let at = |g: i8, a: f32, len: f32| a + len * f32::from(g + 1) / 2.;
     GRIPS.into_iter().filter(move |g| fits(*g)).map(move |g| (g, (at(g.0, x, w), at(g.1, y, h))))
 }

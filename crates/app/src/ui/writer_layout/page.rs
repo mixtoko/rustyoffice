@@ -62,6 +62,15 @@ fn choose(i: usize, v: &[&str]) -> Value {
     Value::Choose(i, v.iter().map(|s| s.to_string()).collect())
 }
 
+/// The formats offered for page numbers and, if it is none of them, the one there is.
+fn number_formats(now: &str) -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = NUMBER_FORMATS.iter().map(|f| (f.0.to_string(), f.1.to_string())).collect();
+    if !now.is_empty() && v.iter().all(|f| f.1 != now) {
+        v.push(([1, 2, 3].map(|n| document::number(n, now)).join(", "), now.to_string()));
+    }
+    v
+}
+
 impl App {
     /// Options added to the page menu of a document.
     pub(in crate::ui) fn layout_page_options(&self) -> Vec<bar::Choice> {
@@ -163,8 +172,8 @@ impl App {
         let mut papers: Vec<&str> = PAPERS.iter().map(|p| p.0).collect();
         papers.push(CUSTOM);
         let p = paper(d.width, d.height).map_or(papers.len() - 1, |i| i as usize);
-        let fmt = NUMBER_FORMATS.iter().position(|f| f.1 == d.page_num_format).unwrap_or(0);
-        let fmts: Vec<&str> = NUMBER_FORMATS.iter().map(|f| f.0).collect();
+        let fmts = number_formats(&d.page_num_format);
+        let fmt = fmts.iter().position(|f| f.1 == d.page_num_format).unwrap_or(0);
         let vertical = match d.vertical {
             Vertical::Top => 0,
             Vertical::Center => 1,
@@ -181,7 +190,7 @@ impl App {
             (sides[1], length(d.margin[1])),
             ("Encabezado desde el borde (cm)", length(d.header_dist)),
             ("Pie desde el borde (cm)", length(d.footer_dist)),
-            ("Números de página", choose(fmt, &fmts)),
+            ("Números de página", Value::Choose(fmt, fmts.into_iter().map(|f| f.0).collect())),
             ("Empezar en (vacío: seguir)", text(d.page_num_start.map(|n| n.to_string()).unwrap_or_default())),
             ("Alineación vertical", choose(vertical, &VERTICAL)),
             ("Margen de encuadernación (cm)", length(d.gutter)),
@@ -232,15 +241,24 @@ impl App {
         let l = s.borders.iter().flatten().next().copied();
         let styles: Vec<&str> = BORDER_STYLES.iter().map(|e| e.0).collect();
         let style = l.and_then(|l| BORDER_STYLES.iter().position(|e| e.1 == l.style)).unwrap_or(0);
+        let on = |i: usize| Value::Check(l.is_none() || s.borders[i].is_some());
         let fields = vec![
-            ("Con borde", Value::Check(l.is_some() || s.borders.iter().all(Option::is_none))),
+            ("Con borde", Value::Check(true)),
             ("Estilo", choose(style, &styles)),
             ("Color", pick_color(Some(l.map_or(0, |l| l.color)))),
             ("Grosor (pt)", text(crate::regional::decimal(format!("{}", l.map_or(0.75, |l| l.thickness))))),
-            ("Distancia al texto (pt)", text(format!("{}", l.map_or(12., |l| l.space).round()))),
+            ("Distancia (pt)", text(format!("{}", l.map_or(12., |l| l.space).round()))),
+            ("Medida desde", choose(usize::from(l.is_some() && !s.text_borders), &["El texto", "El borde de la hoja"])),
+            ("Arriba", on(0)),
+            ("Derecha", on(1)),
+            ("Abajo", on(2)),
+            ("Izquierda", on(3)),
         ];
         let tab = self.layout_tab();
-        self.open_layout_dialog(Dialog::new("Bordes de página", Target::PageBorders, fields, tab));
+        let mut d = Dialog::new("Bordes de página", Target::PageBorders(Box::new(s.borders)), fields, tab);
+        d.lines = vec![Line::Of(&[0]), Line::Of(&[6, 8, 9, 7]), Line::Of(&[1]), Line::Of(&[2]), Line::Of(&[3]), Line::Of(&[4]), Line::Of(&[5])];
+        d.new = l.is_none();
+        self.open_layout_dialog(d);
     }
 
     fn watermark_dialog(&mut self) {
@@ -288,7 +306,9 @@ impl App {
                 }
                 p.header_dist = size(8)?;
                 p.footer_dist = size(9)?;
-                p.page_num_format = NUMBER_FORMATS[d.selected(10).min(NUMBER_FORMATS.len() - 1)].1.to_string();
+                if let Some(f) = number_formats(&before.page_num_format).into_iter().nth(d.selected(10)) {
+                    p.page_num_format = f.1;
+                }
                 p.page_num_start = match d.text(11).trim() {
                     "" => None,
                     t => Some(t.parse::<i64>().ok().filter(|n| (0..=99_999).contains(n)).ok_or("El número de la primera página va de 0 a 99999")?),
@@ -318,22 +338,30 @@ impl App {
                     Err(self.current_note().unwrap_or_else(|| "No se pudo cambiar la página".into()))
                 }
             }
-            Target::PageBorders => {
-                let l = if d.is_checked(0) {
-                    let g = num(3, "Grosor")?;
-                    if !(0.25..=12.).contains(&g) {
-                        return Err("El grosor va de 0,25 a 12 puntos".into());
-                    }
-                    let e = num(4, "Distancia")?;
-                    if !(0. ..=31.).contains(&e) {
-                        return Err("La distancia va de 0 a 31 puntos".into());
-                    }
-                    let style = BORDER_STYLES[d.selected(1).min(BORDER_STYLES.len() - 1)].1;
-                    Some(Side { thickness: g, color: chosen_color(&d.fields[2].1, Some(0)).unwrap_or(0), style, space: e })
-                } else {
-                    None
-                };
-                self.edit_in_background(|e, s| e.page_borders(s, l));
+            Target::PageBorders(was) => {
+                let g = num(3, "Grosor")?;
+                if !(0.25..=12.).contains(&g) {
+                    return Err("El grosor va de 0,25 a 12 puntos".into());
+                }
+                let e = num(4, "Distancia")?;
+                if !(0. ..=31.).contains(&e) {
+                    return Err("La distancia va de 0 a 31 puntos".into());
+                }
+                let style = BORDER_STYLES[d.selected(1).min(BORDER_STYLES.len() - 1)].1;
+                let l = Side { thickness: g, color: chosen_color(&d.fields[2].1, Some(0)).unwrap_or(0), style, space: e };
+                // A side that goes on keeps what was not changed of it: they may not be all the same.
+                let sides: [Option<Side>; 4] = std::array::from_fn(|i| {
+                    let now = was[i].unwrap_or(l);
+                    let side = Side {
+                        thickness: if d.is_same(3) { now.thickness } else { l.thickness },
+                        color: if d.is_same(2) { now.color } else { l.color },
+                        style: if d.is_same(1) { now.style } else { l.style },
+                        space: if d.is_same(4) { now.space } else { l.space },
+                    };
+                    (d.is_checked(0) && d.is_checked(6 + i)).then_some(side)
+                });
+                let from_text = d.selected(5) == 0;
+                self.edit_in_background(|e, s| e.page_borders_of(s, &sides, from_text));
                 Ok(())
             }
             Target::Watermark => {

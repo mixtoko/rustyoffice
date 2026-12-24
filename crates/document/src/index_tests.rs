@@ -226,7 +226,7 @@ fn table_properties_styles_split_and_join() {
 #[test]
 fn frame_position_and_wrap_side() {
     use crate::edit::{FramePosition, NewShape, ShapeKind};
-    use crate::{RelativeTo, WrapSide};
+    use crate::{Place, RelativeTo, WrapSide};
     let mut e = editor_with(&p("texto"));
     let a = e.start();
     let s = (TextPos { i: 5, ..a }, TextPos { i: 5, ..a });
@@ -235,18 +235,26 @@ fn frame_position_and_wrap_side() {
     let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
     let f = e.frame_position(id).unwrap();
     assert_eq!(f.side, WrapSide::Both);
-    let new = FramePosition { h: (RelativeTo::Margin, 72.), v: (RelativeTo::Page, 144.), side: WrapSide::Left, distance: [9., 18., 0., 27.] };
+    let new = FramePosition { h: (RelativeTo::Margin, Place::Offset(72.)), v: (RelativeTo::Page, Place::Offset(144.)), side: WrapSide::Left, distance: [9., 18., 0., 27.] };
     e.set_frame_position(s, id, &new).unwrap();
     let f = e.frame_position(id).unwrap();
     assert_eq!(f.h.0, RelativeTo::Margin);
     assert_eq!(f.v.0, RelativeTo::Page);
-    assert!((f.h.1 - 72.).abs() < 0.01 && (f.v.1 - 144.).abs() < 0.01 && f.side == WrapSide::Left);
+    assert_eq!((f.h.1, f.v.1, f.side), (Place::Offset(72.), Place::Offset(144.), WrapSide::Left));
     // The model sees it as the layout will.
     let crate::Block::Paragraph(q) = &e.doc.sections[0].blocks[0] else { panic!() };
     let an = q.chunks.iter().find_map(|r| if let crate::RunContent::Object(o) = &r.content { o.anchor.clone() } else { None }).unwrap();
     assert_eq!((an.h.0, an.v.0, an.side), (RelativeTo::Margin, RelativeTo::Page, WrapSide::Left));
     let x = part(&mut e, "word/document.xml");
     assert!(x.contains("wrapText=\"left\"") && x.contains("relativeFrom=\"margin\""), "{x}");
+    // To one side instead of at a distance, and back.
+    let aligned = FramePosition { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Page, Place::Aligned(1.)), ..new };
+    e.set_frame_position(s, id, &aligned).unwrap();
+    assert_eq!(e.frame_position(id), Some(aligned));
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("align>center<") && x.contains("align>bottom<") && !x.contains("posOffset"), "{x}");
+    e.set_frame_position(s, id, &new).unwrap();
+    assert_eq!(e.frame_position(id), Some(new));
 }
 
 /// The page numbers end where the text of the section of the index does.
