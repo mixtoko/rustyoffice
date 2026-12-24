@@ -73,6 +73,10 @@ pub fn xe_instruction(main: &str, sub: &str) -> String {
 
 /// Words of some field instructions: quotes group and `\"` is a quote.
 pub fn words(s: &str) -> Vec<String> {
+    words_up_to(s, 40)
+}
+/// The same, with as many as `most` and one.
+pub fn words_up_to(s: &str, most: usize) -> Vec<String> {
     let mut v = vec![];
     let mut c = s.chars().peekable();
     while let Some(x) = c.next() {
@@ -96,11 +100,40 @@ pub fn words(s: &str) -> Vec<String> {
             }
         }
         v.push(p);
-        if v.len() > 40 {
+        if v.len() > most {
             break;
         }
     }
     v
+}
+/// The Word field that stands for one that only OpenDocument has (`odf`, `odf_fields`): its element and,
+/// quoted, its attributes.
+pub const ODF_FIELD: &str = "RustyOffice.OdfField";
+/// Words of the longest of them.
+pub const ODF_WORDS: usize = 300;
+/// The one that says what the field has and nobody sees.
+pub const ODF_UNSEEN: &str = "ro:text";
+/// The instruction of an OpenDocument field.
+pub fn odf_field(element: &str, attrs: impl Iterator<Item = (String, String)>) -> String {
+    let mut o = format!(" ADDIN {ODF_FIELD} \"{element}\"");
+    for (k, v) in attrs {
+        // The marks of a field inside another are not to be found here.
+        let v: String = v.chars().filter(|c| !c.is_control()).collect();
+        o += &format!(" \"{k}={}\"", v.replace('\\', "\\\\").replace('"', "\\\""));
+    }
+    o + " "
+}
+/// Those of the sender have their data (a telephone, an address) without showing it: the instruction
+/// without them, if it has some, for a file that goes to others.
+pub fn without_unseen(instr: &str) -> Option<String> {
+    if !instr.contains(ODF_FIELD) || !instr.contains(ODF_UNSEEN) {
+        return None;
+    }
+    let v = words_up_to(instr, ODF_WORDS);
+    let element = v.get(2).filter(|e| e.starts_with("text:sender-"))?;
+    let of = |x: &String| x.split_once('=').map(|(a, b)| (a.to_string(), b.to_string()));
+    let all: Vec<_> = v.iter().skip(3).filter_map(of).collect();
+    all.iter().any(|a| a.0 == ODF_UNSEEN).then(|| odf_field(element, all.into_iter().filter(|a| a.0 != ODF_UNSEEN)))
 }
 /// Instructions for a new merge field, as Word writes them.
 pub fn merge_instruction(name: &str) -> String {

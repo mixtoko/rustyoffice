@@ -577,9 +577,7 @@ impl Editor {
                 let mut seen = std::collections::HashSet::new();
                 v.retain(|f| seen.insert(f.pos));
             }
-            for f in &v {
-                *self.k[i].cells.entry((f.pos.1, f.pos.2)).or_default() |= CONTENT | STYLE;
-            }
+            self.k[i].mark(v.iter().map(|f| ((f.pos.1, f.pos.2), CONTENT | STYLE)).collect());
             let h = Arc::make_mut(&mut l.sheets[i]);
             // Most only had another result: who reads what is still the same.
             let were: Vec<Pos> = v.iter().filter(|f| f.formula.as_ref() != h.formula_at(f.pos.1, f.pos.2)).map(|f| f.pos).collect();
@@ -1282,15 +1280,17 @@ impl Editor {
     pub fn style(&mut self, l: &mut Workbook, i: usize, r: Range, what: &dyn Fn(u32, u32) -> Vec<Restyle>) -> R<()> {
         let mut memo = Memo::new();
         self.restyle_runs(l, i, &[r], &|_, f, c| what(f, c));
-        // Nearly always a cell had the style of the one before and takes the same.
-        let mut last: Option<(u16, Vec<Restyle>, u16)> = None;
+        // Nearly always there are a few styles, one for each column, and all of them change the same.
+        let mut seen: Vec<(u16, Vec<Restyle>, u16)> = vec![];
         let done = self.style_with(l, i, r, &mut |s, _, base, f, c| {
             let what = what(f, c);
-            if let Some(x) = last.as_ref().filter(|x| x.0 == base && x.1 == what) {
+            if let Some(x) = seen.iter().find(|x| x.0 == base && x.1 == what) {
                 return Ok(x.2);
             }
             let e = s.restyled_unwritten(&mut memo, base, what.clone())?;
-            last = Some((base, what, e));
+            if seen.len() < 32 {
+                seen.push((base, what, e));
+            }
             Ok(e)
         });
         self.styles_written(l);

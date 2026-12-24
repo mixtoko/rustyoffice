@@ -178,7 +178,10 @@ impl Table {
             let mut row = vec![];
             for x in h.row(f).iter().filter(|x| x.col as u32 >= r.c0 && x.col as u32 <= c1) {
                 let s = l.text(h, x);
-                let text = s.formatted.text.replace('\u{2007}', " ");
+                let mut text = s.formatted.text;
+                if !text.is_ascii() {
+                    text = text.replace('\u{2007}', " ");
+                }
                 size += text.len() + 1;
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
                 let c = x.col as u32;

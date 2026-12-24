@@ -83,6 +83,17 @@ impl Bad {
     }
 }
 
+/// What is of others has to be in an extension, or the document has to say that it can be ignored.
+fn foreign(part: &str, e: &Element, bad: &mut Bad) {
+    if e.name == "ext" {
+        return;
+    }
+    if let Some(n) = &e.foreign {
+        bad.say(part, format!("nothing says that {n} of <{}> can be ignored", e.name));
+    }
+    e.children.iter().for_each(|c| foreign(part, c, bad));
+}
+
 /// Everything Office may complain about in a DOCX, XLSX or PPTX; empty if there is nothing.
 /// Of an ODF or an EPUB, only what is wrong in the package.
 pub fn problems(b: &[u8]) -> Vec<String> {
@@ -95,6 +106,9 @@ pub fn problems(b: &[u8]) -> Vec<String> {
         Ok(o) => {
             for (n, e) in o.parts.iter().filter(|p| !p.0.starts_with("customXml/")) {
                 order::check(n, e, &mut bad);
+                if ["word/", "xl/", "ppt/"].iter().any(|d| n.starts_with(d)) {
+                    foreign(n, e, &mut bad);
+                }
             }
             chart::check(&o, &mut bad);
             match o.of("", "officeDocument").next().map(|m| (m.0, m.1, m.1.name.as_str())) {
@@ -143,10 +157,14 @@ mod tests {
             (doc, "<w:sectPr>", "<w:p><w:r><w:commentReference w:id=\"7\"/></w:r></w:p><w:sectPr>", "<commentReference> 7 is not there"),
             (doc, "<w:sectPr>", "<w:p><w:pPr><w:pStyle w:val=\"Nadie\"/></w:pPr></w:p><w:sectPr>", "the paragraph style Nadie is not there"),
             (doc, "<w:sectPr>", "<w:tbl><w:tblGrid/><w:tr><w:tc/></w:tr></w:tbl><w:p/><w:sectPr>", "a cell does not end in a paragraph"),
+            (doc, "<w:sectPr>", "<w:p><w:pPr><x:own xmlns:x=\"urn:x\"/></w:pPr></w:p><w:sectPr>", "<own> cannot be in <pPr>"),
             (notes, "</w:p></w:footnote></w:footnotes>", "<w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p></w:footnote></w:footnotes>", "<footnoteReference> can only be in the text"),
         ] {
             let said = broken(part, from, to);
             assert!(said.contains(what), "{what}: {said}");
         }
+        // What the document says that others can go past, wherever it is.
+        let ignorable = format!("<w:p xmlns:x=\"urn:x\" xmlns:mc=\"{}\" mc:Ignorable=\"x\"><w:pPr><x:own/></w:pPr></w:p><w:sectPr>", super::tree::MC);
+        assert_eq!(broken(doc, "<w:sectPr>", &ignorable), "");
     }
 }

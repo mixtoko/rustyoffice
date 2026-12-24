@@ -31,6 +31,8 @@ pub struct HtmlList {
     pub level: u8,
     /// Which list of the page, counting only the outermost ones: each has its own numbers.
     pub index: u16,
+    /// The number where that outermost one begins.
+    pub start: u16,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum HtmlBlock {
@@ -210,8 +212,8 @@ struct Reader {
     current: Vec<HtmlRun>,
     stack: Vec<Style>,
     title: Option<u8>,
-    /// Open lists: numbered or not.
-    lists: Vec<bool>,
+    /// Open lists: numbered or not, and where they begin.
+    lists: Vec<(bool, u16)>,
     table: Option<Vec<Vec<HtmlCell>>>,
     cell: Option<Vec<HtmlRun>>,
     /// What comes next in the cell is another paragraph.
@@ -294,7 +296,7 @@ impl Reader {
             return;
         }
         let chunks = std::mem::take(&mut self.current);
-        let list = self.lists.last().filter(|_| self.title.is_none()).map(|n| HtmlList { numbered: *n, level: (self.lists.len() - 1).min(8) as u8, index: self.count });
+        let list = self.lists.last().filter(|_| self.title.is_none()).map(|n| HtmlList { numbered: n.0, level: (self.lists.len() - 1).min(8) as u8, index: self.count, start: self.lists[0].1 });
         self.v.push(HtmlBlock::Paragraph { title: self.title, list, chunks });
     }
     /// Whether the table may have a row of that width, or one row more.
@@ -368,7 +370,9 @@ impl Reader {
                 if closes {
                     self.lists.pop();
                 } else if self.lists.len() < 10 {
-                    self.lists.push(n == "ol");
+                    // Up to the highest that Word takes.
+                    let start = attribute(tag, "start").filter(|_| n == "ol").and_then(|v| v.trim().parse().ok()).filter(|n| *n <= 32_767);
+                    self.lists.push((n == "ol", start.unwrap_or(1)));
                 }
                 return;
             }

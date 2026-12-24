@@ -15,6 +15,46 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Books with thousands of defined names open and calculate sooner.
 - RustyImpress: the comments panel, duplicating many slides and pasting many pictures or links no longer slow down with how many there are.
 - RustyImpress: ungrouping with a shape that is not a group also selected ungroups the others, and leaves that one as it is.
+- **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
+  with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
+  The number of the next page, or of one some pages away, is the one LibreOffice shows.
+  What those of the sender have and is not seen is not written in a DOCX.
+- **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
+- **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
+  with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
+- ODT files with a very long page layout used by thousands of pages, or with thousands of attributes in a frame, open without delay.
+- **RustyWriter: searching finds a word whose first letter is a drop cap**, and replaces and copies it whole.
+- **RustyWriter, mail merge: when the last line of the letter was a field without data, two copies were joined in one.** The preview no
+  longer shows an empty line for a field without data, which the merged document does not have.
+- RustyWriter: a line that goes on at the other side of a picture counted as two for widow and orphan control, so it could be left alone or
+  cut between two pages.
+- RustyWriter: with word completion on, the words of each document stayed in memory after closing it, until the program ended.
+- **ODG and ODP: some arrows and other shapes of LibreOffice were painted huge**, out of the page. Crosses, octagons, bevels and scrolls that
+  are not square have their corners as they are there, also after saving, and the values changed by hand in its shapes are kept.
+- **ODG and ODP: the text of a rectangle or an ellipse made in LibreOffice Draw does not wrap**, as there, and they are saved as they were: an
+  ellipse stays an ellipse and not a custom shape.
+- ODG and ODP: cubes, cylinders, bevels and scrolls of LibreOffice have their lighter and darker faces.
+- ODG and ODP: shapes that LibreOffice only prints were shown on the screen, and those that are only for the screen were printed, and were no
+  longer so when saved.
+- **RustyImpress and RustyDraw: the text of 70 of the shapes of Office (arrows, callouts, braces, stars, hexagons, waves…) went over their
+  whole box**, and not where PowerPoint and LibreOffice put it, which follows the values of each shape. The terminator of a flowchart has
+  its ends as there.
+- **RustyWriter: ODT files keep what LibreOffice has and Word does not**, while nobody changes it: weights, slants, underlines and strikes of
+  other kinds, transparency, rotated or combined letters, shadows; the alignment of the last line, how lines are spaced and words broken,
+  borders of several lines; whole-word drop caps; the sign of decimal tabs; margins, shadow and name of tables, and the numbers and formats of
+  their cells; the place, wrap, border, transparency, protection, title and name of frames and pictures; and the layout of pages.
+- **RustyWriter: the background color of one page style of an ODT went to all the others when saving**, and if one had a header or a footer
+  all got one.
+- **RustyWriter: pictures of an ODT that are cropped, turned, flipped or with a border are saved as pictures.** LibreOffice took them for
+  drawings: they lost their name and caption, and the ones flipped upside down stood up again.
+- RustyWriter: an ODT with a single paragraph that breaks its words broke those of all the others when saved.
+- RustyWriter: pictures placed inside the right margin of the page in an ODT are seen there, and text goes before a cropped or turned picture
+  in the middle of the line, as with the rest.
+- RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
+
+### Faster
+- **RustyCalc**: formatting or copying a whole big sheet takes about half.
+- **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
 
 ## [0.6.2-alpha] - 2026-12-24
 

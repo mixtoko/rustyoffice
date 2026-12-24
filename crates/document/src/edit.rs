@@ -562,6 +562,18 @@ fn line_name(k: Underline) -> &'static str {
         Underline::Wave => "wave",
     }
 }
+/// Whether an element, or something it says, is only of this program.
+fn is_ours(x: &Elem) -> bool {
+    x.prefix() == "ro" || x.has_attrs_of("ro")
+}
+/// If there is something only of this program in a part, the part says that others can go past it.
+fn say_ours(root: &mut Elem) {
+    let mut ours = false;
+    root.walk(&mut |x| ours = ours || is_ours(x));
+    if ours {
+        ignorable(root, "ro", ooxml::chart::ODF_URI);
+    }
+}
 /// Other programs can go without what is of a namespace, if it is there.
 fn ignorable(root: &mut Elem, prefix: &str, uri: &str) {
     if root.attr(&format!("xmlns:{prefix}")).is_none() {
@@ -1846,11 +1858,7 @@ impl Editor {
         let mut m = crate::reader::Parts::new();
         for p in &mut self.others {
             if std::mem::take(&mut p.dirty) {
-                let mut overline = false;
-                p.tree.root.walk(&mut |x| overline |= x.is("overline"));
-                if overline {
-                    ignorable(&mut p.tree.root, "ro", ooxml::chart::ODF_URI);
-                }
+                say_ours(&mut p.tree.root);
                 self.q.set(&p.name, p.tree.write());
             }
             m.insert(p.name.clone(), p.tree.root.to_node());
@@ -2942,73 +2950,88 @@ impl Editor {
         let s = self.step(sel, false, |e| {
             let mut end = sel;
             let locked = if only.is_none() { e.protected_paragraphs() } else { HashSet::new() };
+            let mut places: Vec<(u32, Vec<(usize, usize, String)>)> = vec![];
             for p in only.map_or_else(|| e.ids.clone(), |s| vec![s.p]) {
+                if places.last().is_some_and(|x| x.0 == p) {
+                    continue;
+                }
+                places.clear();
+                let mut again = 0;
                 if locked.contains(&p) {
                     continue;
                 }
-                let t = e.logical(p);
-                // Each place with its own replacement: `$1` and `&` differ from one to the next.
-                let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
-                e.keep_within(p, &t, &mut v, pattern.no_text());
-                if let Some(s) = only {
-                    v.retain(|x| x.0 == s.i as usize);
-                }
-                e.keep_format(p, &mut v);
-                if v.is_empty() {
-                    continue;
-                }
-                let mut f = e.fonts(p);
-                let (pp, i, mut x) = e.place(p)?;
-                let only_look = a.is_empty() && !look.is_empty();
-                e.put_look(&mut x, &mut f, &v, &look);
-                if only_look {
-                    n += v.len();
+                let cap = if pattern.no_text() { None } else { e.cap_and_rest(p, only.is_some()).filter(|(c, r)| !locked.contains(c) && !locked.contains(r)) };
+                if let Some(parts) = cap {
+                    (places, again) = e.replacements_past_cap(parts, &pattern, a, only, a.is_empty() && !look.is_empty());
+                } else {
+                    let t = e.logical(p);
+                    // Each place with its own replacement: `$1` and `&` differ from one to the next.
+                    let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
+                    e.keep_within(p, &t, &mut v, pattern.no_text());
                     if let Some(s) = only {
-                        let q = TextPos { i: v[0].1 as u32, ..s };
+                        v.retain(|x| x.0 == s.i as usize);
+                    }
+                    e.keep_format(p, &mut v);
+                    places.push((p, v));
+                }
+                for (p, v) in &places {
+                    let (p, v) = (*p, v);
+                    if v.is_empty() {
+                        continue;
+                    }
+                    let mut f = e.fonts(p);
+                    let (pp, i, mut x) = e.place(p)?;
+                    let only_look = a.is_empty() && !look.is_empty();
+                    e.put_look(&mut x, &mut f, v, &look);
+                    if only_look {
+                        n += v.len();
+                        if only.is_some() {
+                            let q = TextPos { p, i: v[0].1 as u32 };
+                            end = (q, q);
+                        }
+                        e.set_paragraph(pp, i, x);
+                        continue;
+                    }
+                    // Back to front: the earlier positions remain valid. Those that only change some text go
+                    // together, after the others.
+                    let (inside, others) = if e.doc.track_changes { (vec![], (0..v.len()).collect()) } else { many::sort_out(&x, &f, &v) };
+                    let mut grown: Vec<(u32, i64)> = inside.iter().flat_map(|y| &y.changes).map(|y| (v[y.2].1 as u32, v[y.2].2.len() as i64 - (y.1 - y.0) as i64)).collect();
+                    n += grown.len();
+                    let tracked: Vec<(u32, u32)> = if e.doc.track_changes { v.iter().map(|x| (x.0 as u32, x.1 as u32)).collect() } else { vec![] };
+                    if tracked.len() > 1 {
+                        e.by_windows(&mut x, &mut f.clone(), &tracked, true, &mut |e, x, f, at, which| {
+                            for (d, h, a) in v[which].iter().rev() {
+                                let (d, h) = (*d as u32 - at, *h as u32 - at);
+                                let removed = if a.is_empty() { e.strike_at(x, &mut f.clone(), d, h) } else { e.replace_in(x, f, d, h, a) };
+                                grown.push((h + at, a.len() as i64 - removed as i64));
+                                n += 1;
+                            }
+                        });
+                    }
+                    for (d, h, a) in others.into_iter().filter(|_| tracked.len() < 2).rev().map(|k| &v[k]) {
+                        let removed = if a.is_empty() && e.doc.track_changes {
+                            e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32)
+                        } else if a.is_empty() {
+                            delete_in(&mut x, &f, *d as u32, *h as u32);
+                            (h - d) as u32
+                        } else {
+                            e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
+                        };
+                        // What is struck out is still there.
+                        grown.push((*h as u32, a.len() as i64 - removed as i64));
+                        n += 1;
+                    }
+                    if !inside.is_empty() {
+                        many::replace_inside(&mut x, inside, &v);
+                    }
+                    e.move_within(p, &grown);
+                    if only.is_some() {
+                        let q = TextPos { p, i: v.first().map_or(0, |x| x.0 + x.2.len()) as u32 };
                         end = (q, q);
                     }
                     e.set_paragraph(pp, i, x);
-                    continue;
                 }
-                // Back to front: the earlier positions remain valid. Those that only change some text go
-                // together, after the others.
-                let (inside, others) = if e.doc.track_changes { (vec![], (0..v.len()).collect()) } else { many::sort_out(&x, &f, &v) };
-                let mut grown: Vec<(u32, i64)> = inside.iter().flat_map(|y| &y.changes).map(|y| (v[y.2].1 as u32, v[y.2].2.len() as i64 - (y.1 - y.0) as i64)).collect();
-                n += grown.len();
-                let tracked: Vec<(u32, u32)> = if e.doc.track_changes { v.iter().map(|x| (x.0 as u32, x.1 as u32)).collect() } else { vec![] };
-                if tracked.len() > 1 {
-                    e.by_windows(&mut x, &mut f.clone(), &tracked, true, &mut |e, x, f, at, which| {
-                        for (d, h, a) in v[which].iter().rev() {
-                            let (d, h) = (*d as u32 - at, *h as u32 - at);
-                            let removed = if a.is_empty() { e.strike_at(x, &mut f.clone(), d, h) } else { e.replace_in(x, f, d, h, a) };
-                            grown.push((h + at, a.len() as i64 - removed as i64));
-                            n += 1;
-                        }
-                    });
-                }
-                for (d, h, a) in others.into_iter().filter(|_| tracked.len() < 2).rev().map(|k| &v[k]) {
-                    let removed = if a.is_empty() && e.doc.track_changes {
-                        e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32)
-                    } else if a.is_empty() {
-                        delete_in(&mut x, &f, *d as u32, *h as u32);
-                        (h - d) as u32
-                    } else {
-                        e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
-                    };
-                    // What is struck out is still there.
-                    grown.push((*h as u32, a.len() as i64 - removed as i64));
-                    n += 1;
-                }
-                if !inside.is_empty() {
-                    many::replace_inside(&mut x, inside, &v);
-                }
-                e.move_within(p, &grown);
-                if let Some(s) = only {
-                    let len = v.first().map_or(0, |x| x.2.len());
-                    let q = TextPos { i: s.i + len as u32, ..s };
-                    end = (q, q);
-                }
-                e.set_paragraph(pp, i, x);
+                n -= again;
             }
             if only.is_none() {
                 // The cursor stays where it was; in a paragraph that is shorter now, at its end.
@@ -3493,6 +3516,10 @@ impl Editor {
     }
     /// List number for some paragraphs: continues the one above or starts one.
     fn list(&mut self, numbered: bool, p: Option<u32>) -> R<i64> {
+        self.list_from(numbered, p, 1)
+    }
+    /// The same; a new one begins at `start`.
+    fn list_from(&mut self, numbered: bool, p: Option<u32>, start: u16) -> R<i64> {
         let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"{W}\"/>");
         let (part, mut a) = self.read_part("numbering", "numbering", &is_blank)?;
         let val = |e: &Elem, n: &str| e.child(n).and_then(|x| x.attr("val"));
@@ -3538,7 +3565,7 @@ impl Editor {
             }
         };
         let n = ooxml::parts::free_number(nums.keys().filter_map(|x| x.parse().ok()), 1, i32::MAX as i64);
-        let starts = if numbered { "<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride>" } else { "" };
+        let starts = if numbered { format!("<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"{start}\"/></w:lvlOverride>") } else { String::new() };
         let x = a.from_text(&format!("<w:num xmlns:w=\"{W}\" w:numId=\"{n}\"><w:abstractNumId w:val=\"{selected}\"/>{starts}</w:num>"));
         insert(&mut a.root, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);
         self.pending.all = true;
@@ -3803,15 +3830,20 @@ impl Editor {
         self.mend();
         // The alternative version for old programs of a changed box is no longer valid.
         let touched = &self.touched;
-        let mut overline = false;
+        let mut ours = false;
         self.tree.root.walk_mut(&mut |x| {
-            overline |= x.is("overline");
+            ours = ours || is_ours(x);
             if x.is("AlternateContent") && touched.iter().any(|t| x.find(*t).is_some()) {
                 x.remove("Fallback");
             }
         });
-        if overline {
+        if ours {
             ignorable(&mut self.tree.root, "ro", ooxml::chart::ODF_URI);
+        }
+        // In a document that is not only for this program, whatever is pasted from one that is.
+        if !self.is_held() {
+            own_copies::leave_out_unseen(&mut self.tree.root);
+            self.others.iter_mut().for_each(|p| p.dirty |= own_copies::leave_out_unseen(&mut p.tree.root));
         }
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
