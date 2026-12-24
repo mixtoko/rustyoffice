@@ -82,6 +82,9 @@ fn each(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) 
     if ["strRef", "numRef", "multiLvlStrRef", "datalabelsRange"].iter().any(|k| e.is(k)) {
         return refresh(e, parent, l, t, left).unwrap_or(false);
     }
+    if ["strDim", "numDim", "txData"].iter().any(|k| e.is(k)) {
+        return modern(e, l, t, left).unwrap_or(false);
+    }
     let name = e.local().to_string();
     let mut changed = false;
     for c in e.elems_mut() {
@@ -90,9 +93,8 @@ fn each(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) 
     changed
 }
 
-/// The points of a reference that is read and whose cells are all seen: the hidden ones do not go
-/// in the chart, and which it had is not known.
-fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) -> Option<bool> {
+/// The cells of a reference, if they are all seen and there is room for them.
+fn place<'a>(e: &Elem, l: &'a Workbook, left: &mut u64) -> Option<(&'a crate::Sheet, Range, u64)> {
     let f = e.child("f")?.text();
     let (sheet, cells) = f.trim().rsplit_once('!')?;
     let h = &l.sheets[l.sheet_index(&parse::sheet_name(&format!("{sheet}!")))?];
@@ -106,9 +108,72 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
         return None;
     }
     *left -= count;
-    if (r.f0..=r.f1).any(|f| h.height.size(f) <= 0.) || (r.c0..=r.c1).any(|c| h.width.size(c) <= 0.) {
+    let hidden = (r.f0..=r.f1).any(|f| h.height.size(f) <= 0.) || (r.c0..=r.c1).any(|c| h.width.size(c) <= 0.);
+    (!hidden).then_some((h, r, count))
+}
+/// The data, or the text, of a chart of Office 2016: the points have their text inside.
+fn modern(e: &mut Elem, l: &Workbook, t: &mut Tree, left: &mut u64) -> Option<bool> {
+    let (h, r, _) = place(e, l, left)?;
+    let text = |f: u32, c: u32| l.visible(h, f, c);
+    let all = || (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (f, c)));
+    if e.is("txData") {
+        let now = all().map(|(f, c)| text(f, c)).collect::<Vec<_>>().join(" ");
+        let v = e.child_mut("v")?;
+        let changed = v.text() != now;
+        if changed {
+            v.set_text(&now);
+        }
+        return Some(changed);
+    }
+    let numbers = e.is("numDim");
+    let levels = e.elems().filter(|x| x.is("lvl")).count() as u32;
+    let (rows, cols) = (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1);
+    let down = cols == levels;
+    if levels == 0 || levels > 1 && !down && rows != levels {
         return None;
     }
+    let mut changed = false;
+    for (i, x) in e.elems_mut().filter(|x| x.is("lvl")).enumerate() {
+        let i = i as u32;
+        let cells: Vec<(u32, u32)> = if levels == 1 { all().collect() } else if down { (r.f0..=r.f1).map(|f| (f, r.c1 - i)).collect() } else { (r.c0..=r.c1).map(|c| (r.f1 - i, c)).collect() };
+        let now: Vec<Option<String>> = cells.into_iter().map(|(f, c)| if numbers { h.cell(f, c).and_then(|x| l.number(x)).map(|n| n.to_string()) } else { Some(text(f, c)).filter(|s| !s.is_empty()) }).collect();
+        *left = left.saturating_sub(now.iter().flatten().map(|x| x.len() as u64 / 32).sum());
+        if *left == 0 {
+            return None;
+        }
+        let mut was: Vec<Option<String>> = vec![None; now.len()];
+        for p in x.elems().filter(|p| p.is("pt")) {
+            if let Some(w) = p.attr("idx").and_then(|i| i.parse::<usize>().ok()).and_then(|i| was.get_mut(i)) {
+                *w = Some(p.text());
+            }
+        }
+        let same = |a: &Option<String>, b: &Option<String>| match (a, b) {
+            (Some(a), Some(b)) if numbers => a.parse::<f64>().ok() == b.trim().parse::<f64>().ok(),
+            (a, b) => a == b,
+        };
+        if x.attr("ptCount").is_some_and(|n| n == now.len().to_string()) && now.iter().zip(&was).all(|(a, b)| same(a, b)) {
+            continue;
+        }
+        changed = true;
+        let pre = x.prefix().to_string();
+        let name = if pre.is_empty() { "pt".to_string() } else { format!("{pre}:pt") };
+        x.children.retain(|c| !matches!(c, Child::E(e) if e.is("pt")));
+        x.set_attr("ptCount", &now.len().to_string());
+        for (i, a) in now.into_iter().enumerate() {
+            let Some(a) = a else { continue };
+            let mut p = t.new(&name);
+            p.set_attr("idx", &i.to_string());
+            p.set_text(&a);
+            x.children.push(Child::E(p));
+        }
+    }
+    Some(changed)
+}
+
+/// The points of a reference that is read and whose cells are all seen: the hidden ones do not go
+/// in the chart, and which it had is not known.
+fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) -> Option<bool> {
+    let (h, r, count) = place(e, l, left)?;
     let numbers = e.is("numRef");
     if e.is("multiLvlStrRef") {
         return levels(e, l, h, r, t, left);

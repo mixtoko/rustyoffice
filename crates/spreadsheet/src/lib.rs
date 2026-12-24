@@ -40,6 +40,8 @@ pub mod records;
 pub mod calculation;
 pub mod books;
 #[cfg(test)]
+mod modern_charts_tests;
+#[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;
 pub mod notes;

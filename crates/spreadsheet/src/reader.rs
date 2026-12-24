@@ -1011,6 +1011,12 @@ fn reorder(h: &mut Sheet) {
     h.formulas.light_sort_by_key(|x| (x.0, x.1));
 }
 
+/// A chart of Office 2016: older programs have a text in its place.
+fn modern_chart(a: &Node) -> Option<&Node> {
+    let f = a.child("AlternateContent")?.child("Choice")?.child("graphicFrame")?;
+    f.path(&["graphic", "graphicData", "chart"]).map(|_| f)
+}
+
 /// The parts that several objects may show: they are read once.
 pub(crate) struct Pictures {
     files: ooxml::shared_parts::SharedParts,
@@ -1115,7 +1121,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     }
     let content = if let Some(x) = a.child("pic") {
         picture(x, p, rels, cache)
-    } else if let Some(x) = a.child("graphicFrame") {
+    } else if let Some(x) = a.child("graphicFrame").or_else(|| modern_chart(a)) {
         let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
         match g.and_then(|r| cache.chart(p, &r.target, theme)) {
             Some(g) => {
