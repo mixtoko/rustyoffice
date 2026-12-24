@@ -10,13 +10,15 @@ pub mod curve;
 pub mod designs;
 pub mod edit;
 mod embedded;
-mod text_edit;
+use ooxml::text_edit;
+pub use ooxml::text_edit::Spacing;
 mod hatch;
 pub mod fontwork;
 mod layers;
 pub mod redact;
 mod measure;
 mod link;
+pub mod loose;
 use ooxml::light_sort::LightSort as _;
 pub use link::{ClickAction, JUMPS};
 mod look;
@@ -233,12 +235,6 @@ pub struct GlyphInfo {
     /// Points added after each letter.
     pub spacing: f32,
     pub fill: Option<Color>,
-}
-/// A paragraph measurement: a part of the letter size (1 is a single line) or points.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Spacing {
-    Lines(f32),
-    Points(f32),
 }
 /// How the text sits in its shape, with what it inherits already worked out.
 #[derive(Clone, Copy, Debug, PartialEq)]

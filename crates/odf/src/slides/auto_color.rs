@@ -10,7 +10,7 @@ const MAX_PIXELS: u64 = 24_000_000;
 const ALL_PIXELS: u64 = 48_000_000;
 
 /// The same measure as LibreOffice: how much light it gives, except for the blue its shapes are born with.
-fn is_dark(rgb: u32) -> bool {
+pub(crate) fn is_dark(rgb: u32) -> bool {
     is_dark_through(rgb, 1.)
 }
 /// What is seen through is as if it were over white, whatever there is behind.

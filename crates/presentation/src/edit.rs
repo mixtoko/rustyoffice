@@ -1,7 +1,8 @@
 //! Editing of a presentation on top of its original XML: each slide is a tree changed in
 //! place; saving rewrites only the parts touched and copies the rest.
 use crate::text_edit::{self, with_body};
-pub use crate::text_edit::{number_kind, number_sample, whole, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
+pub use crate::text::number_sample;
+pub use crate::text_edit::{number_kind, whole, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
 use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
@@ -1652,7 +1653,7 @@ impl Editor {
     }
     /// Changes the case of some letters. Returns the body and where they end now.
     pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
-        self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, case))
+        self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, &|t, a, b| case.apply(t, a, b)))
     }
     /// `current`: level and bullet shown now in each paragraph of the range.
     pub fn paragraphs(&mut self, i: usize, shape: u32, body: u32, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)]) -> R<u32> {

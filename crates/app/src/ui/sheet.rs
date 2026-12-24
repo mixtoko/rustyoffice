@@ -577,7 +577,7 @@ impl App {
     }
     /// Commands from the format bar and the context menu.
     pub(super) fn sheet_cmd(&mut self, a: Action) -> Option<WindowCommand> {
-        if self.letters_cmd(a) || !self.confirm_cell(0, 0) {
+        if self.letters_cmd(a) || self.shape_letters_cmd(a) || !self.confirm_cell(0, 0) {
             return None;
         }
         if a == Action::Image {
@@ -900,6 +900,7 @@ impl App {
             rtl: None,
         };
         self.show_letters(&mut a);
+        self.show_shape_letters(&mut a);
         Some(a)
     }
     pub(super) fn content_menu(&mut self, x: f32, y: f32) {

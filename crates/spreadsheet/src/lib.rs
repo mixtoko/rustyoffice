@@ -114,6 +114,7 @@ mod structure;
 pub mod filter;
 pub mod filter_more;
 pub mod standard_filter;
+mod shape_text;
 pub mod shapes;
 pub mod sparklines_edit;
 mod tail;

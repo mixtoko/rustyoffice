@@ -57,43 +57,11 @@ mod mailings_tests;
 
 pub use equations;
 pub use ooxml::chart::Chart;
+pub use ooxml::text_edit::Underline;
 pub use ooxml::theme::Color;
 pub use ooxml::Error;
 use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Underline {
-    Simple,
-    Double,
-    Points,
-    Dashed,
-    Thick,
-    Wave,
-}
-impl Underline {
-    /// From the names DrawingML uses in slides; the ones without a match look like the closest.
-    pub fn from_drawing(s: &str) -> Option<Underline> {
-        Some(match s {
-            "none" => return None,
-            "dbl" | "wavyDbl" => Underline::Double,
-            "heavy" => Underline::Thick,
-            "dotted" | "dottedHeavy" => Underline::Points,
-            s if s.starts_with("dash") || s.starts_with("dot") => Underline::Dashed,
-            s if s.starts_with("wavy") => Underline::Wave,
-            _ => Underline::Simple,
-        })
-    }
-    pub fn drawing_name(self) -> &'static str {
-        match self {
-            Underline::Simple => "sng",
-            Underline::Double => "dbl",
-            Underline::Points => "dotted",
-            Underline::Dashed => "dash",
-            Underline::Thick => "heavy",
-            Underline::Wave => "wavy",
-        }
-    }
-}
 /// What the letters have that their font does not.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LetterFx {
