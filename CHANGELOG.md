@@ -8,6 +8,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyWriter: an index in columns made with LibreOffice is seen in them.
+- RustyWriter: a table of contents lists the `TC` entries it asks for, and only the headings it asks for.
 - **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its box may get. While the text and the shape are as they were, it is saved as it came.
 - **RustyCalc: `OFFSET`, `INDIRECT` and names made with them read a circular cell without a result as a text with its formula.** They have no
   result either, as with any other reference; and, after renaming a sheet, such a workbook could not be saved.
@@ -70,36 +72,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   accepted or rejected, and each one can have a comment. Rejecting a deletion brings back the cells with their formats, sizes and formulas.
 - **ODS: the tracked changes of LibreOffice are read and written**, so they go from one program to the other. In XLSX only RustyCalc sees
   them, and saving says so: other programs open the cells as they are now.
-
-### Fixed first
-- RustyWriter: with the changes tracked, a paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it
-  would without tracking.
-- ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level.
-- **RustyCalc: the pages of an ODS are numbered as in LibreOffice**, which begins again at one in each sheet with another page style. And a workbook
-  of several sheets saved as ODS goes on counting there.
-- RustyCalc: dates before 1900 are seen as dates, as in LibreOffice, and not as `########`.
-- RustyCalc: a cell aligned to fill repeats what it has, and a distributed one wraps its text and spreads it from side to side.
-- RustyWriter: an index in columns made with LibreOffice is seen in them.
-- RustyWriter: a table of contents lists the `TC` entries it asks for, and only the headings it asks for.
-- RustyWriter: links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
-- The label of a horizontal line that is anchored above it was two millimetres too low.
-- **RustyCalc: ODS files keep the pages of LibreOffice**: the name of each page style, its background, border and shadow, how pages are
-  numbered, scaled to a number of pages or mirrored, and the size and look of headers and footers, which came closer to the text.
-- **RustyCalc: number formats of an ODS keep their language and what Excel has no code for**: quarters and weeks, other calendars and digits,
-  numbers in letters. A number with the format of true or false became 0.
-- **RustyCalc: more of what an ODS says is there when it is saved**: lists of validation that do not show their arrow (it came back), rules of
-  conditional formatting for errors, for years and with smileys, comments that are always seen, what each name is offered for, rows hidden by
-  the filter of a table (they stayed hidden without it), and the settings of the calculation, such as the precision as shown.
-- RustyCalc: an ODS with the grid lines or the zeros hidden for the whole workbook is seen so.
-- **RustyCalc: the names of days and months in the language that their format asks for** (`[$-407]mmmm`) also in French, German, Italian,
-  Portuguese, Dutch, Polish, Catalan, Galician and Basque, and not only in Spanish and English.
-- **RustyCalc: ODS files keep the looks of cells that Excel does not have**, while nobody changes them: borders of any width, double lines
-  and diagonals; shadows, padding, turned and stacked texts; hidden formulas and cells that are not printed; outlined, embossed and spaced letters,
-  overlines and shadows, also in a piece of the text. Named styles are still based on the ones they were, and a rule of conditional formatting
-  goes on with its style.
-- **RustyCalc: a cell that undoes something of its named style, such as its bold or its background, got it back in an ODS file.**
-- **RustyWriter: a floating picture or shape stays where it is dropped.** With columns, or with text around it, it could jump up or to another
-  column, because the paragraph it hung from had moved.
 
 ## [0.7.0-alpha] - 2026-12-24
 
