@@ -324,6 +324,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         resolve_links(&mut shapes);
         for f in &mut shapes {
             super::model::shrink(f, &master_def);
+            super::model::links_as_text(f, &master_def);
             inherit_fit(f, &master_def);
         }
         // What the master shows is behind what is drawn on the slide.

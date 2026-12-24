@@ -898,6 +898,26 @@ pub fn shrink(f: &mut Shape, master_def: &Master) {
     }
 }
 
+/// In ODF a link looks as the text around it, and in PPTX as the theme says: it has to say how it is.
+pub fn links_as_text(f: &mut Shape, master_def: &Master) {
+    let class = f.placeholder.map(|m| m.class);
+    for p in f.text.iter_mut().flat_map(|t| &mut t.paragraphs) {
+        let n = match class {
+            Some(Class::Title | Class::CenteredTitle) => &master_def.title,
+            Some(Class::Subtitle) => &master_def.subtitle,
+            Some(Class::Body | Class::Object) => master_def.body.get(p.level as usize).unwrap_or(&master_def.other),
+            _ => &master_def.other,
+        };
+        for r in &mut p.runs {
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = r;
+            if l.link.is_some() {
+                l.color = l.color.or(n.end.color);
+                l.underline = l.underline.or(n.end.underline).or(Some(Under::default()));
+            }
+        }
+    }
+}
+
 /// The opposite of `shrink`: puts into a placeholder what it inherited from its master, to write it
 /// as an ordinary shape (a drawing has no placeholders).
 pub fn expand(f: &mut Shape, master_def: &Master) {
