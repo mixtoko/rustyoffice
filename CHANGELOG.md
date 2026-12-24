@@ -131,6 +131,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hidden with the buttons on it, and `SUBTOTAL` counted it.
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
 - Charts: labels written by hand or taken from cells showed the value of the point.
+- Charts: the names of an axis in the middle of the values are no longer covered by the bars that cross it.
 - Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
   shapes as far as they say.
@@ -186,6 +187,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   at the bottom of the page, the margins or the text; dashes for the outline of shapes and pictures; raised dots before a tab stop, and 1.15
   line spacing in the paragraph dialog.
 - RustyCalc: a change of a data validation can go to all the cells that have it.
+- **RustyCalc: the charts of Excel 2016**: waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst. They were an empty frame; now they are drawn,
+  inserted from the same menu, changed in the same dialog (totals, intervals, means and outliers) and kept in XLSX. In an ODS, which has none of them,
+  LibreOffice sees the chart with the usual kinds, and RustyCalc opens it as it was. In RustyWriter and RustyImpress they are seen, not changed yet.
 - **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
   data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
   lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down
@@ -209,6 +213,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Faster
 - **Saving photos in DOCX, XLSX and PPTX**: they are not compressed again, which made them only 1 % smaller. A presentation of 16 MB of photos goes from
   ODP to PPTX with 85 % less work.
+- A file that shows the same chart in hundreds of frames is opened, drawn and converted at once: a small one could take a minute and gigabytes of memory.
 - **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
   immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
