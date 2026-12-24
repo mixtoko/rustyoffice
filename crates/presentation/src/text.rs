@@ -23,10 +23,14 @@ struct Kept {
     over: u8,
     /// The size of raised and lowered letters, as a part of the others.
     raised: f32,
+    /// How much they were raised when that was said, as a percentage: another height has the usual size.
+    at: i32,
 }
+/// The size of raised and lowered letters when nobody says.
+const USUAL_RAISED: f32 = 0.66;
 impl Default for Kept {
     fn default() -> Kept {
-        Kept { wide: 1., relief: 0, hollow: false, over: 0, raised: 0.66 }
+        Kept { wide: 1., relief: 0, hollow: false, over: 0, raised: USUAL_RAISED, at: 0 }
     }
 }
 impl Kept {
@@ -40,7 +44,15 @@ impl Kept {
                 "style:font-relief" => o.relief = if v == "embossed" { 1 } else { -1 },
                 "style:text-overline-style" => o.over = 1,
                 "style:text-overline-type" if v == "double" => o.over = 2,
-                "style:text-position" => o.raised = v.split(' ').nth(1).and_then(part).unwrap_or(0.58),
+                "style:text-position" => {
+                    let mut v = v.split_whitespace();
+                    o.at = match v.next() {
+                        Some("super") => 33,
+                        Some("sub") => -33,
+                        x => x.and_then(|x| x.strip_suffix('%')?.parse::<f32>().ok()).unwrap_or(0.) as i32,
+                    };
+                    o.raised = v.next().and_then(part).unwrap_or(0.58);
+                }
                 _ => {}
             }
         }
@@ -271,6 +283,9 @@ impl Slide<'_, '_> {
         let mut kept = defs.iter().find_map(|d| Kept::of(d)).unwrap_or_default();
         kept.hollow = defs.iter().find(|d| d.children.iter().any(|c| c.name.ends_with("Fill"))).is_some_and(|d| d.child("noFill").and(d.path(&["ln", "solidFill"])).is_some());
         let rise = attr("baseline").and_then(percent_sign).unwrap_or(0.);
+        if (rise * 100. - kept.at as f32).abs() > 0.5 {
+            kept.raised = USUAL_RAISED;
+        }
         Char {
             family: family.as_str().into(),
             bold,
