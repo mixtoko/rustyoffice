@@ -125,6 +125,7 @@ impl RtfWriter<'_> {
         let x = a.h_align.map_or(x, |k| part(match k { HAlign::Left => 0, HAlign::Center => 1, HAlign::Right => 2 }, across, w));
         let y = a.v_align.map_or(y, |k| if down > 0. { part(match k { VAlign::Top => 0, VAlign::Center => 1, VAlign::Bottom => 2 }, down, h) } else { 0. });
         let (l, t) = (tw(x), tw(y));
+        self.corner = (l, t);
         let z = a.depth.and_then(|d| self.depths.get(&d)).copied().unwrap_or(self.shapes);
         let mut o = format!("\\shpleft{l}\\shptop{t}\\shpright{}\\shpbottom{}\\shpfhdr0", l + tw(w), t + tw(h));
         let (bh, ph) = match a.rel_h {
@@ -222,7 +223,8 @@ impl RtfWriter<'_> {
         let changed = self.changed();
         let _ = match &s.kind {
             Kind::Group(v) => {
-                let inside: String = v.iter().map(|c| self.child(c, &f.texts, 1)).collect();
+                let from = (self.corner.0 - twips(s.bbox.x), self.corner.1 - twips(s.bbox.y));
+                let inside: String = v.iter().map(|c| self.child(c, &f.texts, 1, from)).collect();
                 write!(self.o, "{{{changed}{{\\shpgrp{{\\*\\shpinst{x}{inside}}}}}}}")
             }
             _ => {
@@ -231,8 +233,8 @@ impl RtfWriter<'_> {
             }
         };
     }
-    /// A shape of a group, in twips from the corner of what holds the group.
-    fn child(&mut self, s: &Shape, texts: &[(u32, Vec<Block>)], level: usize) -> String {
+    /// A shape of a group, in twips from the corner of what holds the group, which is at `from`.
+    fn child(&mut self, s: &Shape, texts: &[(u32, Vec<Block>)], level: usize, from: (i64, i64)) -> String {
         if level > 15 {
             return String::new();
         }
@@ -249,8 +251,11 @@ impl RtfWriter<'_> {
         }
         o += &self.what(s, texts);
         if let Kind::Group(v) = &s.kind {
-            v.iter().for_each(|c| o += &self.child(c, texts, level + 1));
-            return format!("{{\\shpgrp{{\\*\\shpinst{o}}}}}");
+            v.iter().for_each(|c| o += &self.child(c, texts, level + 1, from));
+            // LibreOffice takes that of the group outside if a group does not say its place in the text.
+            let [l, t, w, h] = [x, y, w, h].map(twips);
+            let (l, t) = (l + from.0, t + from.1);
+            return format!("{{\\shpgrp{{\\*\\shpinst\\shpleft{l}\\shptop{t}\\shpright{}\\shpbottom{}{o}}}}}", l + w, t + h);
         }
         let t = self.text_of(s, texts);
         format!("{{\\shp{{\\*\\shpinst{o}{t}}}}}")

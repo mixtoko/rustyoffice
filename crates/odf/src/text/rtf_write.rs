@@ -178,6 +178,8 @@ struct RtfWriter<'a> {
     pictures: HashMap<usize, Option<pictures::Picture>>,
     depths: HashMap<u32, usize>,
     shapes: usize,
+    /// Where the last one was put, in twips.
+    corner: (i64, i64),
     in_note: bool,
     /// The next properties are of a character style.
     alone: bool,
@@ -208,7 +210,7 @@ pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
         prefix: String::new(),
         pictures: HashMap::new(),
         depths: d.depths.iter().enumerate().map(|(i, k)| (*k, i)).collect(),
-        shapes: 0,
+        shapes: 0, corner: (0, 0),
         in_note: false,
         alone: false,
         page: Page::default(),

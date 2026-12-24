@@ -6,7 +6,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
-- **RTF: a group is opened as a group**, with the names of what it has inside, and not as loose shapes.
+- **RTF: a group is opened as a group**, with the names of what it has inside, and not as loose shapes. One inside another
+  is in its place in LibreOffice.
 - RTF: a text box in the same paragraph as a floating picture is in its place in LibreOffice. It went down one line.
 - **ODG and ODP: a connector that goes round two shapes went further from them each time** that LibreOffice and this program saved the file in turns, once
   something of it had been moved. A curved one also keeps the curve that LibreOffice gives it.
