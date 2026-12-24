@@ -21,6 +21,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Pictures in greys or in black and white are as light as in LibreOffice.**
 - **ODG, ODP and PPTX: text with a glow is seen with it and keeps it.** It was lost on saving. If only some of its letters have it, it is not drawn.
 - **ODG and ODP: LibreOffice kerns the letters of what is saved here**, as it does in its own files: the text took a slightly different width.
+- **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow letters are drawn hollow, in PPTX too.
 - **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
   outline.
 - **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight.

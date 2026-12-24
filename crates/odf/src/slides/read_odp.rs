@@ -817,10 +817,10 @@ impl<'a, 'b> Odp<'a, 'b> {
         let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());
         let col = c.iter().find(says).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
         let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } });
-        Char {
+        let mut c = Char {
             font,
             size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
-            bold: a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)),
+            bold: a("fo:font-weight").map(is_bold),
             italic: a("fo:font-style").map(|s| s != "normal"),
             underline: a("style:text-underline-style").map(|s| Under {
                 kind: (s != "none").then(|| {
@@ -848,21 +848,17 @@ impl<'a, 'b> Odp<'a, 'b> {
             spacing: a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s).map(|v| v as f32 / 12700.) }),
             fill: a("fo:background-color").and_then(color),
             color: col,
-            base: a("style:text-position").map(|s| {
-                let p = s.split_whitespace().next().unwrap_or("0");
-                match p {
-                    "super" => 33,
-                    "sub" => -33,
-                    x => pct(x).unwrap_or(0.) as i32,
-                }
-            }),
+            base: a("style:text-position").map(rise),
             link: None,
             lang: Lang::from_odf(a("fo:language"), a("fo:country")),
             outline: a("style:text-outline").map(|v| v == "true").filter(|v| *v),
             shadow: a("fo:text-shadow").map(|v| v != "none").filter(|v| *v),
             asian: None,
             complex: None,
-        }
+            more: None,
+        };
+        c.more = super::letters::from_odf(a, &c);
+        c
     }
 
     fn shapes(&self, content: &El, style_scope: Scope, p: &mut Pres, o: &mut Vec<Shape>, depth: usize) {
@@ -1675,6 +1671,17 @@ fn move_to(c: &mut Path, dx: f64, dy: f64) {
 }
 
 /// The alternative text and the title of a shape or group.
+pub(super) fn is_bold(w: &str) -> bool {
+    w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)
+}
+/// How far letters are raised (`style:text-position`), in per cent.
+pub(super) fn rise(s: &str) -> i32 {
+    match s.split_whitespace().next().unwrap_or("0") {
+        "super" => 33,
+        "sub" => -33,
+        x => pct(x).unwrap_or(0.) as i32,
+    }
+}
 fn labels(e: &El, f: &mut Shape) {
     let label = |k: &str| e.child(k).map(|d| d.text()).filter(|d| !d.is_empty());
     f.description = label("svg:desc");

@@ -987,6 +987,7 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
     if let Some(l) = l.lang {
         s += &l.odf();
     }
+    super::letters::to_odf(&mut s, l);
     s
 }
 
