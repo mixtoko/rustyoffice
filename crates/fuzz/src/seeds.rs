@@ -858,7 +858,8 @@ pub fn charts() -> Vec<Vec<u8>> {
     v
 }
 /// Charts of a few KB that ask for much more: long names in many labels, caches that say to be long,
-/// and rows with several levels repeated. `book`: an XLSX with charts, of which the first is changed.
+/// and rows with several levels repeated. Not so much that each round takes seconds: the limits have
+/// tests of their own. `book`: an XLSX with charts, of which the first is changed.
 fn greedy_charts(book: &[u8]) -> Vec<Vec<u8>> {
     let c = "http://schemas.openxmlformats.org/drawingml/2006/chart";
     let c15 = "http://schemas.microsoft.com/office/drawing/2012/chart";
@@ -867,8 +868,8 @@ fn greedy_charts(book: &[u8]) -> Vec<Vec<u8>> {
     let labels: String = (0..200).map(|i| format!("<c:dLbl><c:idx val=\"{i}\"/><c:tx><c:rich><a:p>{fields}</a:p></c:rich></c:tx><c:showVal val=\"1\"/></c:dLbl>")).collect();
     let points: String = (0..200).map(|i| format!("<c:pt idx=\"{i}\"><c:v>1</c:v></c:pt>")).collect();
     let names = part(format!("<c:ser><c:tx><c:v>{}</c:v></c:tx><c:dLbls>{labels}</c:dLbls><c:val><c:numLit><c:ptCount val=\"200\"/>{points}</c:numLit></c:val></c:ser>", "N".repeat(20_000)));
-    let level = "<c:lvl><c:pt idx=\"99999\"><c:v>a</c:v></c:pt></c:lvl>".repeat(6);
-    let long = part(format!("<c:ser><c:cat><c:multiLvlStrRef><c:f>Datos!$A$1:$F$2</c:f><c:multiLvlStrCache><c:ptCount val=\"100000\"/>{level}</c:multiLvlStrCache></c:multiLvlStrRef></c:cat><c:val><c:numLit><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numLit></c:val><c:extLst><c:ext uri=\"{{02D57815-91ED-43cb-92C2-25804820EDAC}}\"><c15:datalabelsRange><c15:f>Datos!$A$1</c15:f><c15:dlblRangeCache><c:ptCount val=\"100000\"/></c15:dlblRangeCache></c15:datalabelsRange></c:ext></c:extLst></c:ser>").repeat(50));
+    let level = "<c:lvl><c:pt idx=\"9999\"><c:v>a</c:v></c:pt></c:lvl>".repeat(6);
+    let long = part(format!("<c:ser><c:cat><c:multiLvlStrRef><c:f>Datos!$A$1:$F$2</c:f><c:multiLvlStrCache><c:ptCount val=\"10000\"/>{level}</c:multiLvlStrCache></c:multiLvlStrRef></c:cat><c:val><c:numLit><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numLit></c:val><c:extLst><c:ext uri=\"{{02D57815-91ED-43cb-92C2-25804820EDAC}}\"><c15:datalabelsRange><c15:f>Datos!$A$1</c15:f><c15:dlblRangeCache><c:ptCount val=\"10000\"/></c15:dlblRangeCache></c15:datalabelsRange></c:ext></c:extLst></c:ser>").repeat(10));
     let mut v = vec![];
     for x in [names, long] {
         let mut z = crate::mutate::unzip(book).unwrap_or_default();
@@ -879,11 +880,11 @@ fn greedy_charts(book: &[u8]) -> Vec<Vec<u8>> {
     }
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
     let levels = "<text:list-item><text:p>g</text:p></text:list-item>".repeat(6);
-    let series = "<chart:series chart:values-cell-range-address=\"local-table.$B$1:.$B$32000\"/>".repeat(20);
+    let series = "<chart:series chart:values-cell-range-address=\"local-table.$B$1:.$B$600\"/>".repeat(10);
     v.push(z(&[
         ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()),
         ("content.xml", format!("{X}<office:document-content {ns}><office:body><office:spreadsheet><table:table table:name=\"H\"><table:table-row><table:table-cell><draw:frame svg:width=\"8cm\" svg:height=\"5cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>")),
-        ("Object 1/content.xml", format!("{X}<office:document-content {ns}><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"local-table.$A$1:.$A$32000\"/></chart:axis><chart:axis chart:dimension=\"y\"/>{series}</chart:plot-area><table:table table:name=\"local-table\"><table:table-rows><table:table-row table:number-rows-repeated=\"32000\"><table:table-cell office:value-type=\"string\"><text:p>g</text:p><text:list>{levels}</text:list></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>")),
+        ("Object 1/content.xml", format!("{X}<office:document-content {ns}><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"local-table.$A$1:.$A$600\"/></chart:axis><chart:axis chart:dimension=\"y\"/>{series}</chart:plot-area><table:table table:name=\"local-table\"><table:table-rows><table:table-row table:number-rows-repeated=\"600\"><table:table-cell office:value-type=\"string\"><text:p>g</text:p><text:list>{levels}</text:list></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>")),
     ]));
     v
 }
