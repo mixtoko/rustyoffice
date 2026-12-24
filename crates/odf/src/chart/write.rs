@@ -89,6 +89,9 @@ struct W<'a> {
     ranges: Vec<String>,
     /// The levels over the categories, from the nearest.
     levels: Vec<Vec<String>>,
+    /// Texts of cells and of levels that may still be read, and bytes of fields to write.
+    texts: usize,
+    fields: std::rc::Rc<std::cell::Cell<usize>>,
     /// Text of the whole chart: what each element does not say.
     text: Option<&'a Node>,
 }
@@ -220,7 +223,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         Data::Sheets(h) if series.iter().all(|s| s.n.child("val").or(s.n.child("yVal")).and_then(formula).is_some_and(|f| address(f, h).is_some())) && !series.is_empty() => data,
         _ => Data::Own,
     };
-    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], levels: vec![], text: part.child("txPr") };
+    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], levels: vec![], texts: ooxml::chart::extras::MAX_TEXTS, fields: std::rc::Rc::new(extras::FIELDS_TEXT.into()), text: part.child("txPr") };
     w.table.push(Column { title: String::new(), title_range: None, range: None, cells: Cells::Texts(vec![]) });
     let mut x = String::new();
 
@@ -329,7 +332,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
             Data::Own if v.is_empty() => None,
             Data::Own => Some(format!("local-table.$A$2:.$A${}", v.len() + 1)),
         };
-        w.levels = ooxml::chart::extras::levels(c);
+        w.levels = ooxml::chart::extras::levels(c, &mut w.texts);
         w.table[0].cells = Cells::Texts(v);
         w.table[0].range = categories.clone();
         w.ranges.extend(categories.iter().cloned());
@@ -740,8 +743,8 @@ impl W<'_> {
         }
         own.light_sort();
         own.dedup();
-        let (range, cells) = ooxml::chart::extras::label_cells(n);
-        let said = extras::Said::new(n, cells);
+        let (range, cells) = ooxml::chart::extras::label_cells(n, &mut self.texts);
+        let said = extras::Said::new(n, cells, self.fields.clone());
         let mut next = 0;
         let skip = |x: &mut String, k: usize| {
             if k > 0 {
@@ -862,12 +865,13 @@ impl W<'_> {
             *x += "</table:table-cell>";
         }
         *x += "</table:table-row></table:table-header-rows><table:table-rows>";
+        let mut groups = vec![];
         for f in 0..rows {
             *x += "<table:table-row>";
             for (k, c) in cols.iter().enumerate() {
                 match &c.cells {
                     Cells::Texts(v) if k == 0 && !self.levels.is_empty() => {
-                        let _ = write!(x, "<table:table-cell office:value-type=\"string\">{}", extras::category(v.get(f).and_then(|t| t.as_deref()).unwrap_or(""), &self.levels, f));
+                        let _ = write!(x, "<table:table-cell office:value-type=\"string\">{}", extras::category(v.get(f).and_then(|t| t.as_deref()).unwrap_or(""), &self.levels, &mut groups, f));
                     }
                     Cells::Texts(v) => {
                         let t = v.get(f).and_then(|t| t.as_deref()).map(escaped);

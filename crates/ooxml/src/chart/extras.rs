@@ -17,6 +17,10 @@ const MAX_BITS: usize = 50;
 const MAX_WRITTEN: usize = 5_000;
 /// Levels of categories over the first one.
 const MAX_LEVELS: usize = 5;
+/// Texts of the cells of labels and of the levels of categories, in all the series of a chart.
+pub const MAX_TEXTS: usize = 100_000;
+/// What the numbers of an axis may be divided by.
+const UNITS: std::ops::RangeInclusive<f64> = 1e-15..=1e15;
 
 /// A piece of a label written by hand.
 #[derive(Debug, Clone, PartialEq)]
@@ -108,7 +112,7 @@ impl Units {
 
 pub fn units(a: &Node) -> Option<Units> {
     let d = a.child("dispUnits")?;
-    let by = val(d, "builtInUnit").map_or_else(|| num(d, "custUnit"), Units::named).filter(|v| v.is_finite() && *v > 0.)?;
+    let by = val(d, "builtInUnit").map_or_else(|| num(d, "custUnit"), Units::named).filter(|v| UNITS.contains(v))?;
     let l = d.child("dispUnitsLbl");
     Some(Units { by, shown: l.is_some(), text: title(l) })
 }
@@ -123,23 +127,33 @@ fn extension<'a>(e: &'a Node, uri: &str) -> Option<&'a Node> {
 pub fn shows_cells(d: &Node) -> bool {
     extension(d, LABEL_URI).is_some_and(|e| on(e, "showDataLabelsRange"))
 }
-/// The cells the labels of a series take their texts from, and those texts.
-pub fn label_cells(s: &Node) -> (Option<String>, Vec<String>) {
-    let Some(r) = extension(s, CELLS_URI).and_then(|e| e.child("datalabelsRange")) else { return (None, vec![]) };
-    let f = r.child("f").map(|f| f.text.trim().to_string()).filter(|f| !f.is_empty());
-    let Some(c) = r.child("dlblRangeCache") else { return (f, vec![]) };
-    let mut v = vec![String::new(); val_of(c, "ptCount").min(MAX_POINTS)];
+/// The texts of a cache by position, up to the last one there is, whatever it says that there are.
+/// `left`: how many places may still be made.
+fn texts(c: &Node, left: &mut usize) -> Vec<String> {
+    let mut v: Vec<String> = vec![];
     for p in c.all_items("pt") {
-        let Some(i) = p.num::<usize>("idx").filter(|i| *i < MAX_POINTS) else { continue };
+        let Some(i) = p.num::<usize>("idx").filter(|i| *i < MAX_POINTS && *i < v.len() + *left) else { continue };
         if i >= v.len() {
+            *left -= i + 1 - v.len();
             v.resize(i + 1, String::new());
         }
         v[i] = p.child("v").map(|t| t.text.clone()).unwrap_or_default();
     }
-    (f, v)
+    v
 }
-fn val_of(n: &Node, k: &str) -> usize {
-    n.child(k).and_then(|p| p.num::<usize>("val")).unwrap_or(0)
+/// As many as there are of something else, if there is room.
+pub fn pad(v: &mut Vec<String>, n: usize, left: &mut usize) {
+    if let Some(more) = n.checked_sub(v.len()).filter(|m| !v.is_empty() && m <= left) {
+        *left -= more;
+        v.resize(n, String::new());
+    }
+}
+/// The cells the labels of a series take their texts from, and those texts.
+pub fn label_cells(s: &Node, left: &mut usize) -> (Option<String>, Vec<String>) {
+    let Some(r) = extension(s, CELLS_URI).and_then(|e| e.child("datalabelsRange")) else { return (None, vec![]) };
+    let f = r.child("f").map(|f| f.text.trim().to_string()).filter(|f| !f.is_empty());
+    let Some(c) = r.child("dlblRangeCache") else { return (f, vec![]) };
+    (f, texts(c, left))
 }
 /// What somebody wrote in a label.
 pub fn written(d: &Node) -> Vec<Bit> {
@@ -216,19 +230,9 @@ pub fn tidy(s: &mut Series) {
     }
 }
 /// The levels of the categories over the first one, from the nearest.
-pub fn levels(c: &Node) -> Vec<Vec<String>> {
+pub fn levels(c: &Node, left: &mut usize) -> Vec<Vec<String>> {
     let Some(cache) = c.find("multiLvlStrCache") else { return vec![] };
-    let n = val_of(cache, "ptCount").min(MAX_POINTS);
-    let of = |l: &Node| {
-        let mut v = vec![String::new(); n];
-        for p in l.all_items("pt") {
-            if let Some(x) = p.num::<usize>("idx").and_then(|i| v.get_mut(i)) {
-                *x = p.child("v").map(|t| t.text.clone()).unwrap_or_default();
-            }
-        }
-        v
-    };
-    cache.all_items("lvl").skip(1).take(MAX_LEVELS).map(of).collect()
+    cache.all_items("lvl").skip(1).take(MAX_LEVELS).map(|l| texts(l, left)).collect()
 }
 /// What only ODF has, in a series or in a group.
 pub fn own<'a>(e: &'a Node, tag: &str) -> Option<&'a Node> {

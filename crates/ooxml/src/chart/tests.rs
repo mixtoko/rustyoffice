@@ -465,6 +465,24 @@ fn ribbons_and_stock_charts_of_libreoffice() {
     assert_eq!(of(&r).color, Some(0xFF0000), "{r}");
     assert_eq!([of(&chart("stockChart", "")).line, of(&chart("stockChart", &line(""))).line, of(&chart("lineChart", "")).line], [false, true, true]);
 }
+/// A cache is as long as its last point, not as it says, and all of a chart have a limit.
+#[test]
+fn caches_do_not_make_room_for_what_is_not_there() {
+    let far = |i: usize| format!("<c:lvl><c:pt idx=\"{i}\"><c:v>a</c:v></c:pt></c:lvl>").repeat(6);
+    let cells = |i: usize| format!("<c:extLst><c:ext uri=\"{}\"><c15:datalabelsRange><c15:dlblRangeCache><c:ptCount val=\"100000\"/><c:pt idx=\"{i}\"><c:v>b</c:v></c:pt></c15:dlblRangeCache></c15:datalabelsRange></c:ext></c:extLst>", extras::CELLS_URI);
+    let chart = |i: usize| {
+        let ser = format!("<c:ser><c:cat><c:multiLvlStrRef><c:multiLvlStrCache><c:ptCount val=\"100000\"/>{}</c:multiLvlStrCache></c:multiLvlStrRef></c:cat><c:val><c:numLit><c:ptCount val=\"1\"/></c:numLit></c:val>{}</c:ser>", far(i), cells(i));
+        parsed(format!("<c:chartSpace xmlns:c=\"c\" xmlns:c15=\"e\"><c:chart><c:plotArea><c:barChart>{}</c:barChart></c:plotArea></c:chart></c:chartSpace>", ser.repeat(200)).as_bytes())
+    };
+    let places = |g: &Chart| g.series().map(|s| s.label_cells.len() + s.levels.iter().map(Vec::len).sum::<usize>()).sum::<usize>();
+    let g = chart(99_999);
+    assert_eq!(g.series().count(), 200);
+    assert!(places(&g) <= extras::MAX_TEXTS, "{}", places(&g));
+    assert!(g.series().map(|s| s.categories.len()).sum::<usize>() <= 400_000);
+    // What is really there is read.
+    let g = chart(1);
+    assert!(g.series().take(1).all(|s| s.label_cells == ["", "b"] && s.levels.len() == 5));
+}
 /// The extension of the texts of the labels may have other things in it, and they stay.
 #[test]
 fn what_else_is_in_an_extension_stays() {
@@ -511,4 +529,11 @@ fn what_else_is_in_an_extension_stays() {
     let with = update(&both, &mean);
     let without = update(&with, &|g| g.groups[0].series[0].trends.clear());
     assert!(with.contains("ro:mean") && !without.contains("ro:mean") && without.contains(other) && without.contains("uno"), "{without}");
+}
+#[test]
+fn units_out_of_reason_are_not_read() {
+    for (by, there) in [("1000", true), ("1e-300", false), ("1e300", false), ("-5", false), ("NaN", false)] {
+        let x = format!("<c:chartSpace xmlns:c=\"c\"><c:chart><c:plotArea><c:barChart/><c:valAx><c:axId val=\"2\"/><c:dispUnits><c:custUnit val=\"{by}\"/></c:dispUnits></c:valAx></c:plotArea></c:chart></c:chartSpace>");
+        assert_eq!(parsed(x.as_bytes()).y.units.is_some(), there, "{by}");
+    }
 }

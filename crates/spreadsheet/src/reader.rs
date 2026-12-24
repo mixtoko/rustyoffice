@@ -1107,7 +1107,9 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
             Some(g) => {
                 let g = ooxml::chart::read(&g, theme);
                 h.warnings.extend(g.warnings.iter().cloned());
-                Content::Chart(g.into())
+                // Many frames may show the same one.
+                let last = h.objects.iter().rev().take(20).find_map(|o| if let Content::Chart(l) = &o.content { Some(l) } else { None });
+                Content::Chart(last.filter(|l| ***l == g).cloned().unwrap_or_else(|| g.into()))
             }
             None => {
                 let [_, _, w, al] = crate::objects::bbox(h, &anchor);

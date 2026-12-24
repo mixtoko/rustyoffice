@@ -713,7 +713,9 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
     g.wall = look(area.child("spPr"), theme);
     g.table = extras::data_table(area, theme);
     let mut main: Option<Option<&Node>> = None;
-    let (mut left, mut count) = (MAX_ALL, 0);
+    let (mut left, mut count, mut texts) = (MAX_ALL, 0, extras::MAX_TEXTS);
+    // The categories, the X and the sizes: as many of each as of values.
+    let mut others = [MAX_ALL; 3];
     for h in &area.children {
         let val = |k: &str| val(h, k);
         let kind = match &*h.name {
@@ -804,7 +806,16 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             values.truncate(left);
             left -= values.len();
             let ln = sp.and_then(|p| p.child("ln"));
-            let (label_ref, label_cells) = extras::label_cells(s);
+            fn within<T>(mut v: Vec<T>, left: &mut usize) -> Vec<T> {
+                v.truncate(*left);
+                *left -= v.len();
+                v
+            }
+            let (label_ref, mut label_cells) = extras::label_cells(s, &mut texts);
+            extras::pad(&mut label_cells, values.len(), &mut texts);
+            let categories: Vec<String> = within(s.child("cat").map(points).unwrap_or_default(), &mut others[0]).into_iter().map(Option::unwrap_or_default).collect();
+            let mut levels = s.child("cat").map(|c| extras::levels(c, &mut texts)).unwrap_or_default();
+            levels.iter_mut().for_each(|l| extras::pad(l, categories.len(), &mut texts));
             let mut one = Series {
                 name: s.child("tx").map(name).unwrap_or_default(),
                 color,
@@ -813,20 +824,17 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                     v.light_sort_by_key(|p| p.0);
                     v
                 },
-                categories: s.child("cat").map(points).unwrap_or_default().into_iter().map(Option::unwrap_or_default).collect(),
-                xs: s
-                    .child("xVal")
-                    .map(numbers)
-                    .unwrap_or_default()
+                categories,
+                xs: within(s.child("xVal").map(numbers).unwrap_or_default(), &mut others[1])
                     .into_iter()
                     .enumerate()
                     .map(|(i, x)| x.unwrap_or(i as f64 + 1.))
                     .collect(),
-                levels: s.child("cat").map(extras::levels).unwrap_or_default(),
+                levels,
                 values,
                 label_cells,
                 label_ref,
-                sizes: s.child("bubbleSize").map(numbers).unwrap_or_default().into_iter().map(|v| v.unwrap_or(0.)).collect(),
+                sizes: within(s.child("bubbleSize").map(numbers).unwrap_or_default(), &mut others[2]).into_iter().map(|v| v.unwrap_or(0.)).collect(),
                 labels: s.child("dLbls").map_or_else(|| group_labels.clone(), |d| labels(d, theme)).unwrap_or_default(),
                 point_labels: s.child("dLbls").into_iter().flat_map(|d| d.all_items("dLbl")).filter_map(|d| Some((index(d)?, labels(d, theme)))).collect(),
                 // In a stock chart Excel always says when they are not seen; LibreOffice, nothing.

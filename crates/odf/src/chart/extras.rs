@@ -8,6 +8,9 @@ use std::fmt::Write;
 
 /// What a field of a label is, in the files written here.
 const FIELDS: [(Bit, &str); 5] = [(Bit::Value, "value"), (Bit::Category, "category"), (Bit::Series, "series"), (Bit::Percent, "percentage"), (Bit::Cell, "cell")];
+/// Longest text of a field in a label, as they are drawn, and all those of a chart together.
+const FIELD: usize = 200;
+pub(super) const FIELDS_TEXT: usize = 4 << 20;
 /// What joins the points of a category, and how each thing is called at each side.
 const BETWEEN: [(&str, &str); 3] = [("drop-lines", "dropLines"), ("high-low-lines", "hiLowLines"), ("up-down-bars", "upDownBars")];
 
@@ -16,11 +19,20 @@ const BETWEEN: [(&str, &str); 3] = [("drop-lines", "dropLines"), ("high-low-line
 /// The levels of a category, from the outermost one.
 pub(super) fn cell_levels(c: &Node) -> Vec<String> {
     let Some(l) = c.child("list") else { return vec![] };
-    l.all_items("list-item").take(6).map(|i| i.children.iter().filter(|p| p.is("p")).map(read::text).collect::<Vec<_>>().join(" ")).collect()
+    l.all_items("list-item").take(6).map(|i| i.children.iter().filter(|p| p.is("p")).take(20).map(read::text).collect::<Vec<_>>().join(" ")).collect()
 }
-/// The levels of some categories, as a cache with that reference.
-pub(super) fn levels_part(cells: &[&[String]], f: &str) -> Option<String> {
+/// The levels of some categories, as a cache with that reference. `left`: how many points, and bytes
+/// of them, may still be written; without room for all, nothing.
+pub(super) fn levels_part(cells: &[&[String]], f: &str, (points, bytes): (&mut usize, &mut usize)) -> Option<String> {
     let deep = cells.iter().map(|c| c.len()).max().filter(|n| *n > 1)?;
+    let (mut n, mut size) = (0, 0usize);
+    for t in cells.iter().flat_map(|c| c.iter()).filter(|t| !t.is_empty()) {
+        (n, size) = (n + 1, size.saturating_add(t.len()));
+        if n > *points || size > *bytes {
+            return None;
+        }
+    }
+    (*points, *bytes) = (*points - n, *bytes - size);
     // The nearest to the axis is the last one of each cell.
     let level = |k: usize| cells.iter().map(|c| c.len().checked_sub(k + 1).and_then(|i| c.get(i)).cloned().unwrap_or_default()).collect::<Vec<_>>();
     let s = Series { categories: level(0), levels: (1..deep).map(level).collect(), ..Default::default() };
@@ -91,7 +103,7 @@ pub(super) fn series_part(cells: Option<(String, Vec<String>)>, mean: Option<(Op
 /// `c:dispUnits` from the properties of an axis.
 pub(super) fn units_part(p: Option<&Node>) -> String {
     let a = |k: &str| p.and_then(|p| p.attr(k));
-    let by = a("ro:display-units-by").and_then(|v| v.parse::<f64>().ok()).or_else(|| Units::named(a("display-units-built-in-unit")?)).filter(|v| v.is_finite() && *v > 0.);
+    let by = a("ro:display-units-by").and_then(|v| v.parse::<f64>().ok()).or_else(|| Units::named(a("display-units-built-in-unit")?)).filter(|v| (1e-15..=1e15).contains(v));
     let Some(by) = by.filter(|_| a("display-units") != Some("false")) else { return String::new() };
     extras::units_part(&Units { by, shown: a("ro:display-units-label") != Some("false"), text: a("ro:display-units-text").map(String::from) })
 }
@@ -163,14 +175,26 @@ pub(super) fn data_label(l: &Node, i: usize, range: Option<&str>, of: &dyn Fn(&B
 pub(super) struct Said<'a> {
     pub n: &'a Node,
     pub cells: Vec<String>,
+    /// How much may still be written in the chart.
+    left: std::rc::Rc<std::cell::Cell<usize>>,
+    name: std::cell::OnceCell<String>,
     values: std::cell::OnceCell<(Vec<Option<f64>>, f64)>,
     across: std::cell::OnceCell<Vec<Option<String>>>,
 }
 impl Said<'_> {
-    pub fn new(n: &Node, cells: Vec<String>) -> Said<'_> {
-        Said { n, cells, values: Default::default(), across: Default::default() }
+    pub fn new(n: &Node, cells: Vec<String>, left: std::rc::Rc<std::cell::Cell<usize>>) -> Said<'_> {
+        Said { n, cells, left, name: Default::default(), values: Default::default(), across: Default::default() }
     }
+    /// Short: the same name may go in every label. Without room, nothing: whoever knows the field
+    /// writes it again.
     pub fn of(&self, b: &Bit, i: usize) -> String {
+        let t = self.whole(b, i);
+        let left = self.left.get().checked_sub(t.len());
+        self.left.set(left.unwrap_or(0));
+        if left.is_some() { t } else { String::new() }
+    }
+    fn whole(&self, b: &Bit, i: usize) -> String {
+        let short = |t: &str| t.chars().take(FIELD).collect::<String>();
         let number = |v: f64| ooxml::format::general(v, 11);
         let values = || {
             self.values.get_or_init(|| {
@@ -185,20 +209,31 @@ impl Said<'_> {
             Bit::Value => value().map(number).unwrap_or_default(),
             Bit::Category => {
                 let v = self.across.get_or_init(|| self.n.child("cat").or(self.n.child("xVal")).map(ooxml::chart::points).unwrap_or_default());
-                v.get(i).cloned().flatten().unwrap_or_else(|| (i + 1).to_string())
+                v.get(i).and_then(|t| t.as_deref()).map(short).unwrap_or_else(|| (i + 1).to_string())
             }
-            Bit::Series => self.n.child("tx").map(write::name_of).unwrap_or_default(),
+            Bit::Series => self.name.get_or_init(|| self.n.child("tx").map(write::name_of).map(|t| short(&t)).unwrap_or_default()).clone(),
             Bit::Percent => value().filter(|_| values().1 > 0.).map(|v| format!("{} %", (v.abs() / values().1 * 100.).round())).unwrap_or_default(),
-            Bit::Cell => self.cells.get(i).cloned().unwrap_or_default(),
+            Bit::Cell => self.cells.get(i).map(|t| short(t)).unwrap_or_default(),
         }
     }
 }
-/// The cell of a category with several levels.
-pub(super) fn category(nearest: &str, over: &[Vec<String>], i: usize) -> String {
-    let mut all: Vec<&str> = over.iter().rev().map(|l| l.get(i).map_or("", |t| t)).collect();
-    all.push(nearest);
+/// The cell of a category with several levels. `now`: the group it is in at each level, from the
+/// one before.
+pub(super) fn category(nearest: &str, over: &[Vec<String>], now: &mut Vec<String>, i: usize) -> String {
+    now.resize(over.len(), String::new());
+    let mut items = String::new();
     // As a single text it has the name of its group, though only the first one says it.
-    let whole: Vec<&str> = over.iter().rev().map(|l| l.iter().take(i + 1).rev().find(|t| !t.is_empty()).map_or("", |t| t)).chain([nearest]).filter(|t| !t.is_empty()).collect();
-    let items: String = all.iter().map(|t| format!("<text:list-item><text:p>{}</text:p></text:list-item>", escaped(t))).collect();
-    format!("<text:p>{}</text:p><text:list>{items}</text:list>", escaped(&whole.join(" ")))
+    let mut whole = String::new();
+    for (l, now) in over.iter().zip(now).rev() {
+        let t = l.get(i).map_or("", |t| t);
+        if !t.is_empty() {
+            *now = t.chars().take(FIELD).collect();
+        }
+        let _ = write!(items, "<text:list-item><text:p>{}</text:p></text:list-item>", escaped(t));
+        if !now.is_empty() {
+            whole += now;
+            whole.push(' ');
+        }
+    }
+    format!("<text:p>{}</text:p><text:list>{items}<text:list-item><text:p>{1}</text:p></text:list-item></text:list>", escaped(format!("{whole}{nearest}").trim_end()), escaped(nearest))
 }

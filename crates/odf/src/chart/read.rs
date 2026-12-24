@@ -5,16 +5,16 @@ use crate::sheets::formulas::{addresses, read_ref_odf, Ref};
 use crate::sheets::{color_hex, escaped, numbers, points};
 use ooxml::chart::data;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::fmt::Write;
 
 /// Colours of the series that do not say theirs, those of LibreOffice.
 const PALETTE: [&str; 12] = ["004586", "FF420E", "FFD320", "579D1C", "7E0021", "83CAFF", "314004", "AECF00", "4B1F6F", "FF950E", "C5000B", "0084D1"];
 
-#[derive(Default)]
-#[allow(clippy::box_collection)]
+#[derive(Default, Clone)]
 struct Cell {
     /// Of a category with several, from the outermost one. Hardly any has them.
-    levels: Option<Box<Vec<String>>>,
+    levels: Option<Rc<Vec<String>>>,
     text: String,
     value: Option<f64>,
 }
@@ -38,19 +38,21 @@ impl Table {
                 "table-header-rows" | "table-rows" | "table-row-group" => self.collect(n, left),
                 "table-row" => {
                     let times = n.num::<usize>("number-rows-repeated").unwrap_or(1).max(1);
-                    for _ in 0..times {
-                        if self.rows.len() >= MAX_ROWS || *left == 0 {
-                            return;
-                        }
-                        let row = self.row(n, left);
-                        // An empty row repeated to the end of the table adds nothing.
-                        let blank = row.iter().all(|c| c.text.is_empty() && c.value.is_none());
-                        self.rows.push(row);
-                        *left = left.saturating_sub(1);
-                        if blank && times > 1_000 {
+                    if self.rows.len() >= MAX_ROWS || *left == 0 {
+                        return;
+                    }
+                    let row = self.row(n, left);
+                    *left = left.saturating_sub(1);
+                    // An empty row repeated to the end of the table adds nothing.
+                    let blank = row.iter().all(|c| c.text.is_empty() && c.value.is_none());
+                    for _ in 1..if blank && times > 1_000 { 1 } else { times } {
+                        if self.rows.len() + 1 >= MAX_ROWS || *left == 0 {
                             break;
                         }
+                        *left = left.saturating_sub(row.len() + 1);
+                        self.rows.push(row.clone());
                     }
+                    self.rows.push(row);
                 }
                 _ => {}
             }
@@ -64,7 +66,7 @@ impl Table {
             }
             let value = c.attr("value").and_then(|x| finite(Some(x)));
             let t = c.children.iter().filter(|p| p.is("p")).map(text).collect::<Vec<_>>().join("\n");
-            let levels = Some(extras::cell_levels(c)).filter(|l| l.len() > 1).map(Box::new);
+            let levels = Some(extras::cell_levels(c)).filter(|l| l.len() > 1).map(Rc::new);
             let times = c.num::<usize>("number-columns-repeated").unwrap_or(1).max(1);
             // Cells repeated to the end of the row, empty: they are not data.
             if times > 1_000 && value.is_none() && t.is_empty() {
@@ -175,6 +177,9 @@ struct R<'a> {
     /// Properties of the plot area: what the series do not say.
     plot: Option<&'a Node>,
     points_left: usize,
+    /// Bytes of texts, and places for the texts of the cells of labels.
+    bytes_left: usize,
+    cells_left: usize,
     vertical: bool,
     /// How many series are written, and those of them that the legend leaves out.
     written: usize,
@@ -185,7 +190,7 @@ struct R<'a> {
 pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     let ch = doc.path(&["body", "chart", "chart"])?;
     let area = ch.child("plot-area")?;
-    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, vertical: false, written: 0, unlisted: vec![] };
+    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![] };
     for group in ["styles", "automatic-styles"] {
         for s in doc.child(group).iter().flat_map(|x| &x.children) {
             let Some(n) = s.attr("style:name") else { continue };
@@ -486,6 +491,12 @@ impl<'a> R<'a> {
     fn strings(&mut self, tag: &str, range: &str) -> String {
         let cells = self.table.cells(range);
         let f = self.address(range, &cells);
+        if tag == "cat" && cells.iter().any(|p| self.table.at(*p).is_some_and(|c| c.levels.is_some())) {
+            let v: Vec<&[String]> = cells.iter().map(|p| self.table.at(*p).and_then(|c| c.levels.as_deref()).map_or(&[][..], |v| v)).collect();
+            if let Some(l) = extras::levels_part(&v, f.as_deref().unwrap_or(""), (&mut self.points_left, &mut self.bytes_left)) {
+                return format!("<c:cat>{l}</c:cat>");
+            }
+        }
         let mut o = format!("<c:ptCount val=\"{}\"/>", cells.len());
         for (i, p) in cells.iter().enumerate() {
             let Some(c) = self.table.at(*p) else { continue };
@@ -493,17 +504,12 @@ impl<'a> R<'a> {
                 Some(v) if c.text.is_empty() => number(v),
                 _ => c.text.clone(),
             };
-            if t.is_empty() || self.points_left == 0 {
+            if t.is_empty() || self.points_left == 0 || t.len() > self.bytes_left {
                 continue;
             }
             self.points_left -= 1;
+            self.bytes_left -= t.len();
             let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", escaped(&t));
-        }
-        if tag == "cat" && cells.iter().any(|p| self.table.at(*p).is_some_and(|c| c.levels.is_some())) {
-            let v: Vec<&[String]> = cells.iter().map(|p| self.table.at(*p).and_then(|c| c.levels.as_deref()).map_or(&[][..], |v| v)).collect();
-            if let Some(l) = extras::levels_part(&v, f.as_deref().unwrap_or("")) {
-                return format!("<c:cat>{l}</c:cat>");
-            }
         }
         match f {
             Some(f) => format!("<c:{tag}><c:strRef><c:f>{}</c:f><c:strCache>{o}</c:strCache></c:strRef></c:{tag}>", escaped(&f)),
@@ -693,7 +699,9 @@ impl<'a> R<'a> {
         for p in n.all_items("data-point") {
             let times = p.num::<usize>("repeated").unwrap_or(1).max(1);
             let own = self.style(p);
-            if let Some(l) = extras::label(p).filter(|_| i < MAX_POINTS && count < 5_000) {
+            let by_hand = extras::label(p).filter(|_| i < MAX_POINTS && count < 5_000);
+            let written = by_hand.is_some();
+            if let Some(l) = by_hand {
                 count += 1;
                 let whole = l.bits == [ooxml::chart::Bit::Cell];
                 all_cells &= whole;
@@ -708,8 +716,11 @@ impl<'a> R<'a> {
                 if let Some(r) = l.cells {
                     let f = if r.contains('!') { Some(r) } else { excel(&r) };
                     let v = &mut cells.get_or_insert((f.unwrap_or_default(), vec![])).1;
-                    v.resize(i + 1, String::new());
-                    v[i] = l.text;
+                    if let Some(left) = self.cells_left.checked_sub((i + 1).saturating_sub(v.len())) {
+                        self.cells_left = left;
+                        v.resize((i + 1).max(v.len()), String::new());
+                        v[i] = l.text;
+                    }
                 }
             }
             for k in 0..times {
@@ -738,7 +749,8 @@ impl<'a> R<'a> {
                         _ => write!(points, "<c:dPt><c:idx val=\"{at}\"/><c:invertIfNegative val=\"0\"/><c:bubble3D val=\"0\"/>{looks}</c:dPt>"),
                     };
                 }
-                if p.child("data-label").is_none() && c.is_some_and(|c| c.attr("data-label-number").is_some()) {
+                // What was written by hand is of the first one only.
+                if !(written && k == 0) && c.is_some_and(|c| c.attr("data-label-number").is_some()) {
                     let _ = write!(labels, "<c:dLbl><c:idx val=\"{at}\"/>{}</c:dLbl>", self.label(p, kind, grouping));
                 }
             }
