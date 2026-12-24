@@ -287,8 +287,9 @@ fn the_page_dialog_by_hand() {
     assert!((s.width - 10. * CM).abs() < 0.1 && (s.height - 419.55).abs() < 0.1, "{} x {}", s.width, s.height);
     // Every field has its place, once.
     b.app.writer_layout_cmd(Am::PageFormat);
-    let mut seen: Vec<usize> = (0..15).map(|_| { let f = state(&b).4; b.key(Key::Tab, false); f }).collect();
+    let mut seen: Vec<usize> = (0..17).map(|_| { let f = state(&b).4; b.key(Key::Tab, false); f }).collect();
     assert_eq!(state(&b).4, 0);
     seen.sort();
-    assert_eq!(seen, (0..15).collect::<Vec<_>>());
+    // And Cancel and Accept.
+    assert_eq!(seen, (0..15).chain([254, 255]).collect::<Vec<_>>());
 }

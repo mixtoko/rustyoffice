@@ -342,6 +342,17 @@ pub(super) struct Dialog {
     written: Vec<u8>,
 }
 
+/// The buttons at the bottom, among the controls that take the keyboard.
+pub(super) const ACCEPT: u8 = u8::MAX;
+pub(super) const CANCEL: u8 = u8::MAX - 1;
+/// What pressing a button does.
+pub(super) fn button_act(id: u8) -> Act {
+    match id {
+        ACCEPT => Act::Accept,
+        CANCEL => Act::Cancel,
+        id => Act::Button(id),
+    }
+}
 const HEIGHT: f32 = 28.;
 /// Between the lines of a long note.
 const MUTED_LINE: f32 = 17.;
@@ -363,6 +374,10 @@ impl Dialog {
         let two = [v.next()?, v.next()?];
         let list = two.iter().find(|x| x.1 == Kind::List)?;
         (v.next().is_none() && two.iter().any(|x| x.1 == Kind::TextField)).then_some(**list)
+    }
+    #[cfg(test)]
+    pub fn in_grid(&self) -> bool {
+        self.order.iter().any(|x| x.0 == self.focus && x.1 == Kind::Grid)
     }
     #[cfg(test)]
     pub fn content(&self) -> &dyn Content {
@@ -391,10 +406,31 @@ impl Dialog {
     }
     /// The keyboard goes to the next control, or the previous one, of those numbered from `from`.
     pub fn step(&mut self, d: i64, from: u8) {
-        let v: Vec<u8> = self.order.iter().map(|x| x.0).filter(|i| *i >= from).collect();
+        let v: Vec<u8> = self.order.iter().map(|x| x.0).filter(|i| (from..CANCEL).contains(i)).collect();
         let at = v.iter().position(|i| *i == self.focus).map_or(0, |i| i as i64);
         if let Some(i) = v.get((at + d).max(0) as usize) {
             self.focus = *i;
+        }
+    }
+    /// The control that Tab goes to from `at`, in the order they are painted. Not those that share the
+    /// keyboard with their field: from `shared` on.
+    pub(super) fn next_control(&self, at: usize, back: bool, shared: u8) -> Option<u8> {
+        let v: Vec<u8> = self.order.iter().map(|x| x.0).filter(|i| !(shared..CANCEL).contains(i)).collect();
+        let n = v.len();
+        match (v.iter().position(|i| *i as usize == at), back) {
+            (Some(i), _) => v.get((i + if back { n - 1 } else { 1 }) % n),
+            (None, false) => v.first(),
+            (None, true) => v.last(),
+        }
+        .copied()
+    }
+    /// What a key does in `at`, if it is a button: all of them are its own but Tab and Esc.
+    pub(super) fn button_key(&self, at: usize, k: Key) -> Option<Act> {
+        let id = self.order.iter().find(|x| x.0 as usize == at && x.1 == Kind::Button)?.0;
+        match k {
+            Key::Enter | Key::Char(' ') => Some(button_act(id)),
+            Key::Tab | Key::Esc => None,
+            _ => Some(Act::Nothing),
         }
     }
     /// Lends the dialog to its content.
@@ -589,7 +625,8 @@ impl App {
                 self.put_qr();
             }
             Err(e) => {
-                d.note = Some(e);
+                // Without a reason, it is asking something.
+                d.note = Some(e).filter(|e| !e.is_empty());
                 self.dialog = Some(d);
             }
         }
@@ -746,22 +783,22 @@ impl App {
             Action::Dialog(a @ Act::Combo(i, _)) if i == d.focus => Some(a),
             _ => None,
         });
-        let choose = |d: i64| focus.map(|(id, _, e, n)| Act::Choose(id, (e as i64 + d).clamp(0, n.max(1) as i64 - 1) as u16));
+        // At an end there is nothing to choose.
+        let choose = |d: i64| focus.map(|(id, _, e, n)| (id, e, (e as i64 + d).clamp(0, n.max(1) as i64 - 1) as usize)).filter(|x| x.1 != x.2).map(|x| Act::Choose(x.0, x.2 as u16));
         let in_grid = (kind == Some(Kind::Grid)).then(|| grid::key(d, k, m)).flatten();
         let a = match k {
             _ if in_grid.is_some() => in_grid.map(|x| Act::Grid(d.focus, x)),
             Key::Esc => Some(Act::Cancel),
             Key::Tab if !d.order.is_empty() => {
-                let n = d.order.len() as i64;
-                let i = d.order.iter().position(|x| x.0 == d.focus).map_or(-1, |i| i as i64);
-                let j = (i + if m.shift { -1 } else { 1 }).rem_euclid(n) as usize;
-                d.focus = d.order[j].0;
-                if let Some(c) = d.fields.get_mut(&d.focus).filter(|_| d.order[j].1.is_text()) {
-                    c.all();
+                d.focus = d.next_control(d.focus as usize, m.shift, CANCEL).unwrap_or(d.focus);
+                if let Some(id) = d.dialog_text_focus() {
+                    if let Some(c) = d.fields.get_mut(&id) {
+                        c.all();
+                    }
                 }
                 None
             }
-            Key::Enter if kind == Some(Kind::Button) => focus.map(|f| Act::Button(f.0)),
+            Key::Enter if kind == Some(Kind::Button) => focus.map(|f| button_act(f.0)),
             Key::Enter if kind == Some(Kind::Lines) && !m.ctrl => {
                 d.fields.entry(d.focus).or_default().insert("\n");
                 None
@@ -769,7 +806,7 @@ impl App {
             Key::Enter => Some(Act::Accept),
             Key::Char(' ') if !m.ctrl => match focus {
                 Some((id, Kind::Checkbox, ..)) => Some(Act::Toggle(id)),
-                Some((id, Kind::Button, ..)) => Some(Act::Button(id)),
+                Some((id, Kind::Button, ..)) => Some(button_act(id)),
                 Some((id, Kind::Color, ..)) => Some(Act::Palette(id)),
                 Some((id, Kind::Options, ..)) => Some(Act::DropDown(id)),
                 Some((id, Kind::TextField | Kind::Lines | Kind::Grid, ..)) => {
@@ -790,7 +827,8 @@ impl App {
                 return None;
             }
             Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
-            Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
+            // The options may be one beside another, as the colours of a row.
+            Key::Left | Key::Right if matches!(kind, Some(Kind::Tabs | Kind::Options)) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             Key::Char(_) if matches!(kind, Some(Kind::Options | Kind::List)) && !m.ctrl && !m.alt => text.and_then(|t| d.option_typed(t)),
             Key::Char(_) if kind == Some(Kind::Tabs) && d.to_grid() => {
@@ -809,6 +847,12 @@ impl App {
             self.dialog_action(a);
             if let Some(d) = &mut self.dialog {
                 d.by_key = false;
+                // The arrows go on through the pages, whatever field the new one would start at.
+                if let (Some((id, Kind::Tabs, ..)), Act::Choose(i, _)) = (focus, a) {
+                    if id == i {
+                        d.focus = id;
+                    }
+                }
             }
         }
         None
@@ -927,24 +971,29 @@ impl App {
             }
             None => vec![(d.what.close_button(), Act::Cancel)],
         };
+        let from = d.order.len();
         for (i, (s, a)) in buttons.iter().enumerate().rev() {
             let bw = self.width(s, SIZE, false) + 32.;
             bx -= bw;
             let c = [bx, yb, bw, 30.];
             let over = inside(c, self.mouse.0, self.mouse.1);
-            let mut edge = if over { t.text } else { t.line };
-            // The keyboard gets to the one that Enter does not press.
-            if let Act::Button(id) = a {
-                d.order.push((*id, Kind::Button, 0, 0));
-                d.bboxes.insert(*id, c);
-                if d.focus == *id {
-                    edge = t.accent;
-                }
-            }
+            let edge = if over { t.text } else { t.line };
+            let id = match a {
+                Act::Button(id) => *id,
+                Act::Accept => ACCEPT,
+                _ => CANCEL,
+            };
+            // From left to right, though they are painted from the right.
+            d.order.insert(from, (id, Kind::Button, 0, 0));
+            d.bboxes.insert(id, c);
             let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., edge));
             self.label(o, s, bx + bw / 2., yb + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);
+            if d.focus == id {
+                // Outside it: the main one is of the same colour.
+                o.extend(render::frame(c[0] - 3., c[1] - 3., c[2] + 6., c[3] + 6., 1.5, t.accent));
+            }
             self.areas.push((c, Action::Dialog(*a)));
             bx -= 8.;
         }

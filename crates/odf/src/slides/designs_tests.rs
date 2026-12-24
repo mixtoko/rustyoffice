@@ -25,6 +25,34 @@ pub fn sample() -> (Vec<u8>, u32) {
     let c = e.insertar_conector(1, (120., 170.), (400., 350.), ["none", "triangle"], ends, ConnectorKind::Straight).unwrap();
     (e.bytes().unwrap(), c)
 }
+/// Only the title slide: its master page stays alone and with its name, and the next slide has contents.
+#[test]
+fn an_odp_keeps_its_only_master_page() {
+    let names = |b: &[u8]| -> Vec<String> {
+        let x = String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part("styles.xml").unwrap()).unwrap();
+        x.split("<style:master-page ").skip(1).map(|m| m.split("style:display-name=\"").nth(1).unwrap().split('"').next().unwrap().to_string()).collect()
+    };
+    // As others write it: a title and an outline in the master, and a slide with title and subtitle.
+    let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0""#;
+    let frame = |c: &str, y: u8, h: u8, t: &str| format!(r#"<draw:frame presentation:class="{c}" svg:x="1cm" svg:y="{y}cm" svg:width="26cm" svg:height="{h}cm"><draw:text-box>{t}</draw:text-box></draw:frame>"#);
+    let doc = |y: u8| format!(r#"<office:document {ns} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:master-styles><style:master-page style:name="Blue_20_Sky" style:display-name="Blue Sky">{}{}</style:master-page></office:master-styles><office:body><office:presentation><draw:page draw:master-page-name="Blue_20_Sky">{}{}</draw:page></office:presentation></office:body></office:document>"#, frame("title", y, 3, ""), frame("outline", 5, 9, ""), frame("title", 1, 3, "<text:p>One</text:p>"), frame("subtitle", 5, 9, "<text:p>Two</text:p>"));
+    let mut e = Editor::new(super::to_pptx(doc(1).as_bytes()).unwrap().bytes).unwrap();
+    let title = e.draw(0, &mut render::Fonts::default()).unwrap().1[0].id;
+    e.write(0, title, 0, BodyPos::default(), BodyPos::default(), "x", &[]).unwrap();
+    assert_eq!(names(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes), ["Blue Sky"]);
+    e.new_slide(Some(0), 1).unwrap();
+    let two = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let n = names(&two);
+    assert!(n.len() == 2 && n[0] == "Blue Sky" && n[1].starts_with("Blue Sky - "), "{n:?}");
+    // And so they stay.
+    let mut e = Editor::new(super::to_pptx(&two).unwrap().bytes).unwrap();
+    assert_eq!(names(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes), n);
+    // A master with its title in the middle, as that of a title slide: that of the next one goes over its text.
+    let mut e = Editor::new(super::to_pptx(doc(7).as_bytes()).unwrap().bytes).unwrap();
+    e.new_slide(Some(0), 1).unwrap();
+    let v: Vec<[f32; 4]> = e.draw(1, &mut render::Fonts::default()).unwrap().1.iter().map(|f| f.bbox).collect();
+    assert!(v.len() == 2 && v[0][1] >= 0. && v[0][1] + v[0][3] <= v[1][1] + 0.1, "{v:?}");
+}
 /// A slide without its text has another layout when it is opened again, and the same design.
 #[test]
 fn a_design_is_written_once_whatever_its_slides_have() {

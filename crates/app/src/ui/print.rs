@@ -1453,6 +1453,16 @@ impl App {
         Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None, show_it: pdf_ && d.show_it })
     }
 
+    /// Whether the first row has the keyboard, or the last one.
+    pub(super) fn print_ends(&self, back: bool) -> bool {
+        self.imp.dialog.as_ref().is_some_and(|d| d.focus == if back { 0 } else { d.rows.len().saturating_sub(1) })
+    }
+    /// From the buttons to the first row, or back to the last one.
+    pub(super) fn print_from_the(&mut self, back: bool) {
+        if let Some(d) = &mut self.imp.dialog {
+            d.focus = if back { d.rows.len().saturating_sub(1) } else { 0 };
+        }
+    }
     pub(super) fn print_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let d = self.imp.dialog.as_mut()?;
         let row = d.row();
@@ -1596,7 +1606,7 @@ impl App {
             if fy + ROW_H > y + height - 56. {
                 break;
             }
-            let focus = d.focus == i;
+            let focus = d.focus == i && !self.ring_shown;
             if focus {
                 o.push(Command::Rect { x: x + 6., y: fy, w: left - 12., h: ROW_H - 2., color: t.over });
                 o.push(Command::Rect { x: x + 6., y: fy, w: 3., h: ROW_H - 2., color: t.accent });

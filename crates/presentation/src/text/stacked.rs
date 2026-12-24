@@ -139,7 +139,7 @@ impl Slide<'_, '_> {
                     o.checkpoints.push(place(line, l.begin, l.end, px, top, l.high, e, shape.clone()));
                     line += 1;
                 }
-                o.texts.push(PageText { turn: 0, x: px, y: top, w: wide, h: l.high, size: e.size, shape, following: After::Nothing, source: Default::default() });
+                o.texts.push(PageText { turn: 0, x: px, y: top, w: wide, h: l.high, size: e.size, shape, following: After::Nothing, source: e.source() });
                 top += l.high;
             }
             if let Some(t) = o.texts.last_mut() {

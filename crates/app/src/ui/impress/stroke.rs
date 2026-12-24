@@ -509,7 +509,10 @@ impl App {
             OpD::NewPage => {
                 self.with_slides(|v, _| {
                     v.leave_text();
-                    let i = v.editor.as_mut().ok_or("no se puede editar")?.new_slide(Some(v.current), 0)?;
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    // Like the one there is: the first layout of an ODG that was opened has a title.
+                    let like = e.layout_of(v.current).unwrap_or(0);
+                    let i = e.new_slide(Some(v.current), like)?;
                     v.go_to(i)
                 });
             }

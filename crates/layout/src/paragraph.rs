@@ -258,8 +258,8 @@ impl Engine<'_> {
                 break;
             }
             let deleted = t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
-            // What is deleted is not spell checked.
-            let lang = if deleted { lang::NO_PROOFING } else { t.prop.lang };
+            // What is deleted is not spell checked, nor what nobody wrote.
+            let lang = if deleted || t.prop.computed { lang::NO_PROOFING } else { t.prop.lang };
             let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), lang };
             pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.

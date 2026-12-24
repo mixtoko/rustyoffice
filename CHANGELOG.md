@@ -23,17 +23,32 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   is taken back.
 - RustyWriter: a document with text of one author in a row of a table that another one had deleted can be saved as ODT. It said that it would lose text.
 - RustyWriter: a caption inserted and deleted again leaves no style in the paragraph above.
+- RustyDraw: the pages added from the menus to an ODG that was opened are blank, instead of having the places of a title and a text.
+- RustyDraw and RustyImpress: the length of a dimension line that is turned is written at once in the direction it has when the file is opened again.
+- **Charts in ODF: the marks of the series and the letters over bars and slices are saved as they are seen.** The automatic marks came back smaller and
+  with other shapes, and white letters over a dark slice came back grey.
+- RustyDraw and RustyImpress: a box of turned text that grows with it does it in width when it is edited. Its height was changed, and its words broken.
+- **Every dialog can be used with the keyboard alone.** Tab reaches the buttons too, Accept and Cancel among them, and goes through pivot tables,
+  subtotals, filters, printing, preferences, templates, equations, special characters and the lists of colours, where it is seen what has the keyboard.
+- After closing Find a Command with Esc, the arrows work in the lists of the next dialog.
+- RustyCalc: Text to Columns asks before it writes over something, and only then.
+- What a field says is not marked as misspelt, as the names of a mail merge, captions, references and tables of contents, nor the hints of the fields to
+  fill in; nor the fields of a slide.
+- **RustyDraw and RustyImpress: text that LibreOffice puts along the outline of a shape is drawn there** and kept when saving; it was drawn as
+  the usual text of the shape, and saving forgot where it went. Its arches and circles of Fontwork are also as big as there, and letters of the
+  same height are drawn so.
 - **RustyCalc: a CSV or a TSV is saved as it came.** One read with the import dialog, as one of a single column with decimals, came back with a
   separator at the end of each line and other line ends; a file with the line ends of old Macs was read as one cell; and a changed text keeps its
   quotes, and a last line without a break stays without it.
 - RustyCalc: after emptying the last row or the last column there is room to insert others, without saving and opening the file.
-- RustyCalc: in ODS, `SUM(Jan:Feb!A1)` is no longer turned into `SUM('Jan:Feb'!A1:A1)`, the widest columns do not shrink, what a merged cell
+- RustyCalc: in ODS, the `A1` of `SUM('Jan:Feb'!A1)` no longer comes back as `A1:A1`, the widest columns do not shrink, what a merged cell
   covers does not take its alignment, and a table whose name is also that of a cell is kept.
 - **RustyImpress: cutting all the slides and pasting them back** pasted a picture of them in the slide that was left, if they had more than one layout.
 - RustyDraw and RustyImpress: in ODP and ODG, a stretched text stays so when its shape loses its background.
 - RustyDraw and RustyImpress: a dimension line is not converted to a curve, which was saved without its length; and the shadow just given to a line that
   has a color for its inside is seen at once, and not only when the file is opened again.
-- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text.
+- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text; and one with only its title
+  slide keeps its master page alone and with its name, unless a slide with contents is added.
 - RustyCalc: after deleting the titles of a filtered list, the first row that is left takes their place and is seen, also if the filter hid it: it stayed
   hidden with the buttons on it, and `SUBTOTAL` counted it.
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.

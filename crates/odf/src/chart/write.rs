@@ -646,14 +646,14 @@ impl W<'_> {
                     has_marker = true;
                 }
                 _ if shown || m.is_some() && symbol.is_some() => {
-                    // Automatic: each series its own.
-                    let _ = write!(p, " chart:symbol-type=\"named-symbol\" chart:symbol-name=\"{}\"", SYMBOLS[i % 8].0);
+                    // Automatic: each series the one it is seen with.
+                    let _ = write!(p, " chart:symbol-type=\"named-symbol\" chart:symbol-name=\"{}\"", AUTOMATIC[i % AUTOMATIC.len()]);
                     has_marker = true;
                 }
                 _ => p += " chart:symbol-type=\"none\"",
             }
             if has_marker {
-                let size = m.and_then(|m| m.child("size")).and_then(|z| z.num::<f64>("val")).filter(|z| (1. ..=100.).contains(z)).unwrap_or(5.);
+                let size = m.and_then(|m| m.child("size")).and_then(|z| z.num::<f64>("val")).filter(|z| (1. ..=100.).contains(z)).unwrap_or(7.);
                 let _ = write!(p, " chart:symbol-width=\"{0}\" chart:symbol-height=\"{0}\"", cm(size));
             }
         } else {
@@ -670,7 +670,9 @@ impl W<'_> {
         if !s.kind.is_round() && ooxml::chart::extras::mean(n, self.theme).is_some() {
             p += " chart:mean-value=\"true\"";
         }
-        let text = self.font(labels.and_then(|l| l.child("txPr")), 10.);
+        let own = labels.and_then(|l| l.child("txPr"));
+        let text = self.font(own, 10.);
+        let unsaid = unsaid_color(own, &text);
         let style = self.st.name(&p, &g, &text, code.as_deref());
 
         // Values, and the numbers of the other axes.
@@ -695,7 +697,7 @@ impl W<'_> {
             self.column(n.child("val").unwrap_or(&blank), title)
         };
         let Some((values, name)) = values else { return };
-        let _ = write!(x, "<chart:series chart:style-name=\"{style}\" chart:values-cell-range-address=\"{}\"", escaped(&values));
+        let _ = write!(x, "<chart:series chart:style-name=\"{style}\"{unsaid} chart:values-cell-range-address=\"{}\"", escaped(&values));
         if let Some(l) = name {
             let _ = write!(x, " chart:label-cell-address=\"{}\"", escaped(&l));
         } else if let Some(t) = title.map(name_of).filter(|t| !t.is_empty()) {
@@ -774,12 +776,14 @@ impl W<'_> {
                 let _ = write!(c, " chart:pie-offset=\"{}\"", e.min(400));
             }
             let mut text = String::new();
-            let mut code = None;
+            let (mut code, mut unsaid) = (None, "");
             if let Some(l) = texts.get(&at) {
                 let (a, f) = label(l, s.kind);
                 c += &a;
                 code = f;
-                text = self.font(l.child("txPr").or(labels.and_then(|l| l.child("txPr"))), 10.);
+                let own = l.child("txPr").or(labels.and_then(|l| l.child("txPr")));
+                text = self.font(own, 10.);
+                unsaid = unsaid_color(own, &text);
             }
             let own = texts.get(&at).and_then(|l| extras::data_label(l, at, range.as_deref(), &|b| said.of(b, at)));
             if g.is_empty() && c.is_empty() && own.is_none() {
@@ -788,8 +792,8 @@ impl W<'_> {
             }
             let style = self.st.name(&c, &g, &text, code.as_deref());
             let _ = match own {
-                Some(l) => write!(x, "<chart:data-point chart:style-name=\"{style}\">{l}</chart:data-point>"),
-                None => write!(x, "<chart:data-point chart:style-name=\"{style}\"/>"),
+                Some(l) => write!(x, "<chart:data-point chart:style-name=\"{style}\"{unsaid}>{l}</chart:data-point>"),
+                None => write!(x, "<chart:data-point chart:style-name=\"{style}\"{unsaid}/>"),
             };
         }
         skip(x, count - next.min(count));
@@ -895,6 +899,12 @@ impl W<'_> {
         }
         *x += "</table:table-rows></table:table>";
     }
+}
+
+/// Labels with the colour of the whole chart, which over a bar or a slice are seen in the one that is
+/// read there: for LibreOffice it has to be written, and on the way back it is nobody's choice.
+fn unsaid_color(own: Option<&Node>, text: &str) -> &'static str {
+    if text.contains(" fo:color=") && own.is_none_or(|t| t.find("solidFill").is_none()) { " ro:unsaid=\"color\"" } else { "" }
 }
 
 /// Properties of the data labels, and their number format.

@@ -326,6 +326,9 @@ impl Dialog {
     }
     /// The field that Tab goes to: in the order they are painted.
     fn next(&self, back: bool) -> usize {
+        if let Some(i) = self.shown.as_ref().and_then(|s| s.next_control(self.focus, back, LIST_ID)) {
+            return i as usize;
+        }
         let n = self.fields.len().max(1);
         let order: Vec<usize> = self.lines.iter().flat_map(|l| if let Line::Of(v) = l { *v } else { &[] }).copied().collect();
         let to = |at: usize, n: usize| (at + if back { n - 1 } else { 1 }) % n;
@@ -392,6 +395,10 @@ impl App {
     }
     pub(in crate::ui) fn layout_dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let d = self.writer_layout.dialog.as_mut()?;
+        if let Some(a) = d.shown.as_ref().and_then(|s| s.button_key(d.focus, k)) {
+            self.form_act(a);
+            return None;
+        }
         match k {
             Key::Esc => self.writer_layout.dialog = None,
             Key::Enter if m.shift && matches!(d.fields.get(d.focus), Some((_, Value::Lines(_)))) => {

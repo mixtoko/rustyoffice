@@ -182,7 +182,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_lines(super::extras::layers_ext(&p.layers, p.scale), p.font_lines), &p.guides))
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), p.font_lines, p.from_odf), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -428,8 +428,11 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
             x.raw("</p:txBody></p:sp>");
         }
         "obj" => {
-            shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout);
             let c = from_master(Class::Body).unwrap_or_else(|| default_pos(Class::Body, p));
+            // The master of a title slide has its title in the middle of the page, where the text goes.
+            let middle = title.y + title.h / 2;
+            let title = if middle > c.y && middle < c.y + c.h { Rect { y: (c.y - default_pos(Class::Title, p).h).max(0), h: default_pos(Class::Title, p).h.min(c.y), ..title } } else { title };
+            shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout);
             shape(&mut x, &new_placeholder(Class::Body, c), &mut ctx, Role::Layout);
         }
         "titleOnly" => shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout),

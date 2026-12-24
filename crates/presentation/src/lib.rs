@@ -1,5 +1,6 @@
 //! PowerPoint presentations: each slide is drawn as a page.
 pub(crate) use ooxml::{in_text_language, text_language};
+mod along;
 pub mod anim;
 pub mod animation;
 mod arrowheads;
@@ -153,6 +154,21 @@ pub struct TextView {
     pub upright: bool,
 }
 impl TextView {
+    /// The box of its shape once it is as big as the text, if it is not already: as tall, or as wide if
+    /// the text is turned. The side where the text begins stays.
+    pub fn grown(&self, mut b: [f32; 4]) -> Option<[f32; 4]> {
+        let (k, turned) = if matches!(self.frame.way, Way::Down | Way::Up) { (0, true) } else { (1, false) };
+        // In shapes that are not a rectangle the text has only a part of them.
+        let v = self.height + (b[k + 2] - self.bbox[k + 2]).max(0.);
+        if (v - b[k + 2]).abs() < 0.5 {
+            return None;
+        }
+        let from = [0., 0.5, 1.][self.frame.anchor as usize % 3];
+        // Turned to the right, the first line is the one on the right.
+        b[k] += (b[k + 2] - v) * if turned && self.frame.way == Way::Down { 1. - from } else { from };
+        b[k + 2] = v;
+        Some(b)
+    }
     /// The line the cursor is seen in at a place of the text: where one ends and the next begins,
     /// that is the next.
     fn line_at(&self, para: usize, i: usize) -> Option<usize> {
@@ -316,6 +332,19 @@ pub(crate) struct Batch {
     /// Paragraphs drawn: (position in their text, orders, box).
     pub para_marks: Vec<(u32, (usize, usize), [f32; 4])>,
 }
+/// The box of what is drawn as figures or pictures, with their lines.
+fn figures_box(v: &[Command]) -> Option<[f32; 4]> {
+    let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    let mut add = |p: (f32, f32), t: f32| b = [b[0].min(p.0 - t), b[1].min(p.1 - t), b[2].max(p.0 + t), b[3].max(p.1 + t)];
+    for c in v {
+        match c {
+            Command::Figure(f) => f.contours.iter().flat_map(|c| &c.0).for_each(|p| add(*p, f.stroke.map_or(0., |s| s.thickness / 2.))),
+            Command::Image { x, y, w, h, .. } => [(*x, *y), (x + w, y + h)].into_iter().for_each(|p| add(p, 0.)),
+            _ => {}
+        }
+    }
+    (b[0] <= b[2]).then(|| [b[0], b[1], b[2] - b[0], b[3] - b[1]])
+}
 impl Batch {
     pub fn put(&mut self, mut o: Batch) {
         let base = self.cmds.len();
@@ -340,18 +369,9 @@ impl Batch {
     }
     /// Its texts are drawn as the figures from `begin` on: each is somewhere in the box of them all.
     fn boxed(&mut self, begin: usize) {
-        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-        let mut add = |p: (f32, f32), t: f32| b = [b[0].min(p.0 - t), b[1].min(p.1 - t), b[2].max(p.0 + t), b[3].max(p.1 + t)];
-        for c in &self.cmds[begin..] {
-            match c {
-                Command::Figure(f) => f.contours.iter().flat_map(|c| &c.0).for_each(|p| add(*p, f.stroke.map_or(0., |s| s.thickness / 2.))),
-                Command::Image { x, y, w, h, .. } => [(*x, *y), (x + w, y + h)].into_iter().for_each(|p| add(p, 0.)),
-                _ => {}
-            }
-        }
-        if b[0] <= b[2] {
+        if let Some([x, y, w, h]) = figures_box(&self.cmds[begin..]) {
             for t in &mut self.texts {
-                (t.x, t.y, t.w, t.h, t.turn) = (b[0], b[1], b[2] - b[0], b[3] - b[1], layout::DRAWN);
+                (t.x, t.y, t.w, t.h, t.turn) = (x, y, w, h, layout::DRAWN);
             }
         }
     }
@@ -907,7 +927,7 @@ impl Slide<'_, '_> {
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
         // A table is as tall as its rows, whatever its frame says.
         let h = cells.iter().map(|c| c.bbox[1] + c.bbox[3] - g.y).reduce(f32::max).unwrap_or(g.h);
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s) || along::is_curved(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -1066,15 +1086,20 @@ impl Slide<'_, '_> {
             }
         }
         let lns: Vec<&Node> = sp.iter().filter_map(|p| p.child("ln")).collect();
-        let stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
+        let mut stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let measured = stroke.zip(measure::of(s)).map(|(t, look)| {
             let ends = [(g.fh, g.fv), (!g.fh, !g.fv)].map(|(x, y)| (g.x + if x { g.w } else { 0. }, g.y + if y { g.h } else { 0. }));
-            let (line, around) = measure::lay_out(ends[0], ends[1], t.thickness, t.color, self.m.layers.scale, &look, self.m.fonts);
+            let (line, around) = measure::lay_out(ends[0], ends[1], g.rotation, t.thickness, t.color, self.m.layers.scale, &look, self.m.fonts);
             if let Some(p) = v.first_mut() {
                 (p.contours, p.curves) = (line, vec![]);
             }
             around
         });
+        let curved = along::read(s, &v).filter(|_| self.m.flat != Some(s.id));
+        let line = stroke;
+        if curved.as_ref().is_some_and(|c| c.hides) {
+            (fill, stroke) = (None, None);
+        }
         let mut d = Batch::default();
         // Blurred, letters and shapes still show where they were when they are taken out of the page.
         let effects = if self.m.layers.no_marks { Default::default() } else { self.effects(&sp, s) };
@@ -1240,6 +1265,7 @@ impl Slide<'_, '_> {
             // Inside its margins, and not over the whole shape.
             let stretched = (warp.is_none() && shape && fontwork::is_stretched(s)).then(|| text::inside(&h.bodies, bbox));
             let (warp, area) = match stretched {
+                _ if curved.is_some() => (Some(Default::default()), [g.x, g.y, g.w, g.h]),
                 Some(area) => (Some((render::fontwork::STRETCH.to_string(), vec![])), area),
                 None => (warp, [g.x, g.y, g.w, g.h]),
             };
@@ -1250,7 +1276,7 @@ impl Slide<'_, '_> {
                     let height = self.text(tx, &h, bbox, &mut flat, true);
                     (d.checkpoints, d.pars) = (std::mem::take(&mut flat.checkpoints), std::mem::take(&mut flat.pars));
                     let own = shadow.filter(|_| fill.is_none() && stroke.is_none());
-                    self.fontwork(tx, &h, w, area, own, &mut d);
+                    self.fontwork(tx, &h, w, area, own, curved.as_ref().map(|c| (c, line.filter(|_| c.outline))), layers::odf_ext(s).and_then(|e| e.attr("warped")).unwrap_or(""), &mut d);
                     if self.m.layers.no_marks {
                         d.boxed(begin);
                     }

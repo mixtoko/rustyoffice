@@ -35,7 +35,7 @@ fn wide_columns_keep_their_width() {
 
 #[test]
 fn references_to_several_sheets_come_back_the_same() {
-    let formulas = ["SUM(Jan:Feb!A1)", "SUM(Feb:Feb!A1)", "SUM(Jan:Feb!$A$1:B2)", "SUM(Feb!A1:A1)", "SUM('My x:My y'!A1)", "Feb!A1+SUM(Jan:Feb!A:A)", "SUM('My x:My x'!$A1)", "SUM('Jan:My x'!A1)"];
+    let formulas = ["SUM(Hoja1:Hoja2!A1)", "SUM('Jan:Feb'!A1)", "SUM('Feb:Feb'!A1)", "SUM('Jan:Feb'!$A$1:B2)", "SUM(Feb!A1:A1)", "SUM('My x:My y'!A1)", "Feb!A1+SUM('Jan:Feb'!A:A)", "SUM('My x:My x'!$A1)", "SUM('Jan:My x'!A1)"];
     for f in formulas {
         let odf = super::formulas::to_odf(f, 0, 0).unwrap();
         assert_eq!(super::formulas::to_excel(&odf).unwrap(), f, "{odf}");
@@ -81,4 +81,19 @@ fn a_table_called_as_a_cell_is_still_one() {
         let (l, _) = again(&again(&b).1);
         assert_eq!(l.sheets[0].tables.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), [name]);
     }
+}
+
+/// Covered cells that repeat to the end of the sheet, in a great many rows, cost what they take in the file.
+#[test]
+fn covered_cells_to_the_end_of_many_rows() {
+    let auto = "<style:style style:name=\"ce1\" style:family=\"table-cell\" style:parent-style-name=\"Default\"><style:table-cell-properties fo:background-color=\"#ffff00\"/></style:style>";
+    let row = "<table:table-row><table:covered-table-cell table:style-name=\"ce1\" table:number-columns-repeated=\"16384\"/></table:table-row>";
+    let body = format!("<table:table table:name=\"S\"><table:table-column table:number-columns-repeated=\"16384\"/>{}</table:table>", row.repeat(20_000));
+    let b = ods(auto, &body, "", "");
+    let t = testdir::CpuTimer::start();
+    let o = to_xlsx(&b).unwrap();
+    let spent = t.elapsed();
+    println!("{} bytes, {spent:?}", b.len());
+    assert!(!o.bytes.is_empty());
+    assert!(spent.as_millis() < 700, "{spent:?}");
 }

@@ -158,7 +158,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         }
     }
     o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
-    let mut p = Pres { font_lines: pres_el.attr("ro:lines") != Some("even"), layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    let mut p = Pres { from_odf: true, font_lines: pres_el.attr("ro:lines") != Some("even"), layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
@@ -1138,6 +1138,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 // Fontwork: the text is the drawing, along the paths of its type.
                 if let Some(w) = g.and_then(super::fontwork::read) {
                     f.kind = Kind::Geom { prst: "rect".into(), aj: vec![] };
+                    let side = prop(&custom, "style:graphic-properties", "draw:textarea-horizontal-align");
+                    f.extras.extend(super::fontwork::told(&w, side).map(|v| (super::extras::WARPED.into(), v)));
                     f.text.get_or_insert_with(Default::default).warp = Some(w);
                 }
                 if let (Some(a), Some(t)) = (g.and_then(|g| g.attr("draw:text-rotate-angle")).and_then(|a| a.trim().trim_end_matches("deg").trim().parse::<f64>().ok()).filter(|a| a.is_finite() && *a != 0.), &mut f.text) {
@@ -1205,6 +1207,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 };
                 f.kind = Kind::Connector(prst.into());
                 f.fill = None;
+                if e.is("draw:line") && f.text.is_some() {
+                    f.extras.extend(super::curved::from_odf(&custom).map(|v| (super::extras::CURVED.into(), v)));
+                }
                 // The text of a line goes along it, from its beginning; that of a connector is level.
                 if e.is("draw:line") && f.text.as_ref().is_some_and(|t| t.paragraphs.iter().any(|p| !p.runs.is_empty())) {
                     let (dx, dy) = ((x2 - x1) as f64, (y2 - y1) as f64);
@@ -1329,6 +1334,10 @@ impl<'a, 'b> Odp<'a, 'b> {
             let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
             let kept = super::frame::from_odf(&look, &f, e.is("draw:frame"), || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
             f.extras.extend(kept.map(|v| (super::extras::FRAME.into(), v)));
+            // Not that of a custom shape, whatever its style says.
+            if f.text.is_some() && !e.is("draw:custom-shape") {
+                f.extras.extend(super::curved::from_odf(&look).map(|v| (super::extras::CURVED.into(), v)));
+            }
         }
         Some(f)
     }

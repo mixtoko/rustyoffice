@@ -276,6 +276,21 @@ fn zoom_wheel_and_pages() {
     assert!(vd(&mut b).shapes().is_empty(), "las páginas nuevas van en blanco");
 }
 
+/// Those of an ODG that was opened had the places of a title and a text.
+#[test]
+fn a_new_page_of_an_odg_is_blank() {
+    let d = testdir::TempDir::new("drawing-new-page");
+    let path = d.join("plan.odg");
+    std::fs::write(&path, odf::slides::from_pptx_drawing(&presentation::edit::Editor::blank_drawing().bytes().unwrap()).unwrap().bytes).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path);
+    b.wait();
+    b.app.drawing_op(OpD::NewPage);
+    b.paint();
+    assert_eq!((vd(&mut b).num(), vd(&mut b).current), (2, 1));
+    assert!(vd(&mut b).shapes().is_empty());
+}
+
 #[test]
 fn export_page_to_png_and_svg() {
     let mut b = drawing();

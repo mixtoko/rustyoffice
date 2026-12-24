@@ -218,12 +218,14 @@ struct Walk {
     rx: Receiver<Event>,
     px: Vec<u32>,
     size: (usize, usize),
+    /// The list of colours was gone through with the keyboard.
+    colors_seen: bool,
 }
 impl Walk {
     fn new(make: fn(&mut Walk), size: (usize, usize), dark: bool) -> Walk {
         let (tx, rx) = channel();
         let tx = std::sync::Mutex::new(tx);
-        let mut w = Walk { app: App::fresh(Arc::new(move |e| drop(tx.lock().map(|t| t.send(e)))), dark), rx, px: vec![0; size.0 * size.1], size };
+        let mut w = Walk { app: App::fresh(Arc::new(move |e| drop(tx.lock().map(|t| t.send(e)))), dark), rx, px: vec![0; size.0 * size.1], size, colors_seen: false };
         make(&mut w);
         w.settle();
         w
@@ -638,3 +640,5 @@ fn nothing_left_behind() {
 }
 #[path = "orders_text_tests.rs"]
 mod orders_text;
+#[path = "by_key_tests.rs"]
+mod by_key;

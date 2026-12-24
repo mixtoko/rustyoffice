@@ -44,6 +44,7 @@ mod group;
 mod import;
 mod goal;
 mod filter;
+mod ring;
 mod writer;
 mod formulas;
 mod area;
@@ -676,6 +677,9 @@ pub struct App {
     prompt: Option<file::Prompt>,
     /// The button the keyboard went to in the question with this text.
     prompt_at: Option<(String, usize)>,
+    /// What has the keyboard in a panel without controls of its own, and whether it had it when painting began.
+    ring: Option<ring::Ring>,
+    ring_shown: bool,
     /// It has been said that some change is not recorded: once is enough.
     told_unrecorded: bool,
     following: After,
@@ -946,6 +950,8 @@ impl App {
             calc: Default::default(),
             prompt: None,
             prompt_at: None,
+            ring: None,
+            ring_shown: false,
             told_unrecorded: false,
             following: After::Nothing,
             help: None,
@@ -1457,6 +1463,7 @@ impl App {
         self.paint_note_over(&mut o, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
+        self.ring_shown = self.ring_is_on();
         self.paint_filter(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);
         self.paint_writer_dialog(&mut o, aw, ah, t);
@@ -1473,6 +1480,7 @@ impl App {
         self.paint_help(&mut o, aw, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_picker(&mut o, aw, ah, t);
+        self.paint_ring(&mut o, t);
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
         self.paint_composition(&mut o, aw, t);
@@ -2511,6 +2519,7 @@ impl App {
     }
     pub fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
         self.calc.press_ctrl = m.ctrl;
+        self.ring = None;
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
@@ -2955,6 +2964,9 @@ impl App {
             };
             self.prompt_at = Some((p.text.clone(), to));
             return None;
+        }
+        if let Some(r) = self.ring_key(k, m) {
+            return r;
         }
         if let Some(r) = self.picker_key(k, m, text) {
             return r;
