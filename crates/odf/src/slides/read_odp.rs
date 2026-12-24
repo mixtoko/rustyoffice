@@ -93,7 +93,7 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
         }
         for (sec, mapping) in [("office:automatic-styles", style_scope), ("office:styles", 2)] {
             for e in root.all_items(sec).flat_map(|s| s.elems()) {
-                let name = e.attr("style:name").or(e.attr("draw:name"));
+                let name = e.attr("style:name").or(e.attr("draw:name")).or_else(|| e.attr("table:name").filter(|_| e.is("table:table-template")));
                 match (&*e.n, name) {
                     ("style:style", Some(n)) => {
                         let k = (e.attr("style:family").unwrap_or(""), n);
@@ -111,6 +111,9 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
                     }
                     ("text:list-style", Some(n)) => {
                         o.lists.insert((mapping, n), e);
+                    }
+                    ("table:table-template", Some(n)) => {
+                        o.objects.insert(("table:table-template", n), e);
                     }
                     (k @ ("draw:gradient" | "draw:fill-image" | "draw:marker" | "draw:stroke-dash" | "draw:hatch" | "draw:opacity"), Some(n)) => {
                         o.objects.insert((k, n), e);
@@ -1314,17 +1317,24 @@ impl<'a, 'b> Odp<'a, 'b> {
         tb.parts = super::table_style::FLAGS.map(|(_, k)| t.attr(&format!("table:{k}")) == Some("true"));
         tb.style = t.attr("table:template-name").filter(|n| ooxml::table_styles::known(n).is_some()).map(String::from);
         let rows = t.all_items("table:table-row").chain(t.all_items("table:table-rows").flat_map(|x| x.all_items("table:table-row"))).chain(t.all_items("table:table-header-rows").flat_map(|x| x.all_items("table:table-row")));
-        for (i, r) in rows.enumerate() {
-            if i >= 1000 {
-                break;
-            }
+        let rows: Vec<&El> = rows.take(1000).collect();
+        let template = t.attr("table:template-name").and_then(|n| self.objects.get(&("table:table-template", n))).copied();
+        let size = (rows.len(), tb.cols.len());
+        for (i, r) in rows.iter().enumerate() {
             let height = r.attr("table:style-name").and_then(|n| self.style("table-row", n, style_scope)).and_then(|s| s.child("style:table-row-properties")?.attr("style:row-height").or(s.child("style:table-row-properties")?.attr("style:min-row-height"))).and_then(length).unwrap_or(CM as Emu);
             let default = r.attr("table:default-cell-style-name");
             let mut cells = vec![];
             for c in r.elems().filter(|c| c.is("table:table-cell") || c.is("table:covered-table-cell")).take(200) {
                 let rep = c.attr("table:number-columns-repeated").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 200);
-                let style_chain = self.string("table-cell", c.attr("table:style-name").or(default), style_scope, true);
+                let own = self.string("table-cell", c.attr("table:style-name").or(default), style_scope, true);
                 for _ in 0..rep {
+                    // What its place in the table gives to it, after what it says itself.
+                    let part = template.filter(|_| !own.iter().any(|e| self.named("table-cell", e))).and_then(|t| super::table_style::template_part(t, &tb.parts, size, (i, cells.len())));
+                    let mut style_chain = own.clone();
+                    if let Some(n) = part {
+                        let k = style_chain.iter().position(|e| e.is("style:default-style")).unwrap_or(style_chain.len());
+                        style_chain.splice(k.., self.string("table-cell", Some(n), Scope::Styles, true));
+                    }
                     let mut ce = Cell { cols: 1, rows: 1, ..Default::default() };
                     ce.covered = c.is("table:covered-table-cell");
                     ce.cols = c.attr("table:number-columns-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 200);
@@ -1339,9 +1349,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: None };
                     cu.paragraphs = self.paragraphs(c, &base);
                     ce.body = cu;
-                    let border = |k: &str| prop(&style_chain, "style:paragraph-properties", k).or(prop(&style_chain, "style:table-cell-properties", k)).and_then(|s| odf_border(s, self.exact_borders));
-                    let all = border("fo:border");
-                    ce.borders = [border("fo:border-left").or(all.clone()), border("fo:border-right").or(all.clone()), border("fo:border-top").or(all.clone()), border("fo:border-bottom").or(all)];
+                    // The nearest style that says something of that side, by itself or with the others.
+                    ce.borders = ["fo:border-left", "fo:border-right", "fo:border-top", "fo:border-bottom"].map(|k| {
+                        let said = |e: &&'a El| ["style:paragraph-properties", "style:table-cell-properties"].iter().find_map(|p| e.child(p).and_then(|p| p.attr(k).or(p.attr("fo:border"))));
+                        style_chain.iter().find_map(said).and_then(|s| odf_border(s, self.exact_borders))
+                    });
                     cells.push(ce);
                 }
             }
@@ -1350,6 +1362,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         let n = tb.rows.iter().map(|f| f.1.len()).max().unwrap_or(0);
         while tb.cols.len() < n {
             tb.cols.push(2 * CM as Emu);
+        }
+        if !self.ours {
+            super::table_style::share_borders(&mut tb);
         }
         tb
     }

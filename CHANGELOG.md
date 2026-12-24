@@ -73,6 +73,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   ellipse stays an ellipse and not a custom shape.
 - The label of a horizontal line that is anchored above it was two millimetres too low.
 - ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level.
+- **ODP and ODG: tables have the colours, the lines and the margins of their LibreOffice design.** They opened with none, and
+  were saved without them. Where two cells differ, the wider line is the one that is seen.
 - **ODG and ODP: gradients look as in LibreOffice.** Square and rectangular ones keep their angle, their centre and their
   border, long ones end in a line and not in a point, none turns or is mirrored with its shape, and the intensity of
   each colour counts. Saved, they keep their type: rectangular and elliptical ones were changed for others.
