@@ -86,7 +86,7 @@ impl Fit {
             .collect();
         let degree = match t.kind {
             TrendKind::Poly(n) => n.clamp(2, 6) as usize,
-            TrendKind::Moving(_) => return None,
+            TrendKind::Moving(_) | TrendKind::Mean => return None,
             _ => 1,
         };
         let fixed = match t.kind {

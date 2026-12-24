@@ -110,15 +110,26 @@ fn full(kind: Kind) -> Chart {
         (q.series[0].explosion, q.series[0].point_explosion) = (5, vec![(2, 30)]);
     } else {
         g.x = Axis { title: Some("X".into()), title_font: font(3), font: font(4), turn: Some(45.), reversed: true, format: Some("0.0".into()), grid: true, ticks: Ticks::Low, cross: Some(-1.), marks: Marks::Out, line: AxisLine::Color(0x778899), ..Default::default() };
-        g.y = Axis { title: Some("Y".into()), title_font: Font { bold: Some(false), ..Default::default() }, font: font(5), turn: Some(0.), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, minor_step: Some(5.), marks: Marks::In, minor_marks: Marks::Cross, line: AxisLine::None, ..Default::default() };
+        g.y = Axis { title: Some("Y".into()), title_font: Font { bold: Some(false), ..Default::default() }, font: font(5), turn: Some(0.), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, minor_step: Some(5.), marks: Marks::In, minor_marks: Marks::Cross, line: AxisLine::None, units: Some(Units { by: 1e6, shown: true, text: Some("M€".into()) }), ..Default::default() };
     }
     if kind == (Kind::Circular { stub: true }) {
         (q.hole, q.inwards) = (70, true);
     }
-    q.candles = kind == Kind::Stock;
+    q.candles = matches!(kind, Kind::Stock | Kind::Lines);
+    (q.drops, q.spans) = (matches!(kind, Kind::Lines | Kind::Area), kind == Kind::Lines);
+    q.step = if kind == Kind::Lines { Step::CenterX } else { Step::No };
+    if matches!(kind, Kind::Bars { .. } | Kind::Lines | Kind::Area) {
+        g.table = Some(DataTable { vertical: false, font: font(8), ..Default::default() });
+        for s in &mut q.series {
+            s.levels = vec![vec!["T1".into(), String::new(), "T2".into()]];
+        }
+    }
     let s = &mut q.series[1];
-    s.labels = Labels { value: true, percent: kind.is_round(), category: true, series: true, key: true, pos: matches!(kind, Kind::Bars { .. } | Kind::Lines).then_some(LabelPos::Center), format: Some("0.00".into()), separator: Some("; ".into()), font: font(6) };
-    s.point_labels = vec![(0, None), (2, Some(Labels { value: true, font: font(7), ..Default::default() }))];
+    s.labels = Labels { value: true, percent: kind.is_round(), category: true, series: true, key: true, cells: !kind.is_round(), text: vec![], pos: matches!(kind, Kind::Bars { .. } | Kind::Lines).then_some(LabelPos::Center), format: Some("0.00".into()), separator: Some("; ".into()), font: font(6) };
+    s.point_labels = vec![(0, None), (2, Some(Labels { value: true, font: font(7), text: vec![Bit::Text("Por <mí>\nsolo ".into()), Bit::Value, Bit::Text(" y ".into()), Bit::Cell], ..Default::default() }))];
+    if !kind.is_round() {
+        (s.label_cells, s.label_ref) = (vec!["a & b".into(), String::new(), "c".into()], Some("Sheet1!$H$2:$H$4".into()));
+    }
     if kind.is_line() {
         (s.dashed, s.width) = (true, Some(1.));
     }
@@ -132,7 +143,7 @@ fn full(kind: Kind) -> Chart {
         s.point_colors = vec![(1, 0xABCDEF)];
     }
     if write::has_trends(kind) {
-        s.trends = vec![Trend { name: Some("T".into()), forward: 2., backward: 0.5, intercept: Some(1.), equation: true, r2: true, color: Some(0xFF), ..Trend::new(TrendKind::Poly(3)) }, Trend::new(TrendKind::Moving(3))];
+        s.trends = vec![Trend { name: Some("T".into()), forward: 2., backward: 0.5, intercept: Some(1.), equation: true, r2: true, color: Some(0xFF), ..Trend::new(TrendKind::Poly(3)) }, Trend::new(TrendKind::Moving(3)), Trend { name: Some("M & m".into()), color: Some(0xAA), ..Trend::new(TrendKind::Mean) }];
         s.errors = vec![ErrorBars { horizontal: false, plus: true, minus: false, cap: false, size: ErrorSize::Percent(5.), color: Some(0x595959) }];
         if kind.is_xy() {
             s.errors.push(ErrorBars { horizontal: true, plus: true, minus: true, cap: true, size: ErrorSize::Custom(vec![Some(1.), None], vec![Some(2.)]), color: Some(1) });

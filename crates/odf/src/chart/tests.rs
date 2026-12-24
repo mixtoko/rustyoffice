@@ -438,3 +438,47 @@ fn stock_charts_have_no_lines() {
     let lines = |s: &str| to_ooxml(&Node::read(doc(s).as_bytes()).unwrap(), SHEET).unwrap().xml.matches("<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>").count();
     assert_eq!((lines(""), lines(" chart:style-name=\"l\"")), (3, 0));
 }
+
+/// Levels, labels by hand and from cells, units, the table, and what joins the points.
+#[test]
+fn the_less_common_things_go_and_come() {
+    use ooxml::chart::{write::write, Bit, DataTable, Group, Labels, Series, Step, Trend, TrendKind, Units};
+    let label = |text: Vec<Bit>| Labels { text, value: true, ..Default::default() };
+    let own = |i: usize| Series {
+        name: format!("S{i}"),
+        categories: ["ene", "feb", "mar"].map(String::from).to_vec(),
+        levels: vec![vec!["T1 & co".into(), String::new(), "T2".into()]],
+        values: vec![Some(1.), Some(2.), Some(3.)],
+        line: true,
+        refs: [Some("'Datos 1'!$C$1".into()), Some("'Datos 1'!$A$2:$B$4".into()), Some("'Datos 1'!$C$2:$C$4".into())],
+        ..Default::default()
+    };
+    let mut a = own(0);
+    a.point_labels = vec![(1, Some(label(vec![Bit::Text("Pico <de>\nventas: ".into()), Bit::Value])))];
+    a.trends = vec![Trend { name: Some("Media".into()), color: Some(0x112233), ..Trend::new(TrendKind::Mean) }];
+    let mut b = own(1);
+    b.labels = Labels { cells: true, ..Default::default() };
+    (b.label_ref, b.label_cells) = (Some("'Datos 1'!$D$2:$D$4".into()), vec!["n1".into(), "n2".into(), "n3".into()]);
+    let mut g = Chart { groups: vec![Group { kind: T::Lines, series: vec![a, b], drops: true, spans: true, candles: true, step: Step::CenterX, ..Default::default() }], ..Default::default() };
+    g.table = Some(DataTable { vertical: false, ..Default::default() });
+    g.y.units = Some(Units { by: 1e3, shown: true, text: None });
+    let p = Node::read(write(&g, None).as_bytes()).unwrap();
+    for data in [SHEET, Data::Own] {
+        let (_, r) = round(&p, data);
+        let (q, was) = (&r.groups[0], &g.groups[0]);
+        assert_eq!((q.drops, q.spans, q.candles, q.step), (true, true, true, Step::CenterX));
+        assert_eq!(r.table.as_ref().map(|t| (t.horizontal, t.vertical, t.outline, t.keys)), Some((true, false, true, true)));
+        assert_eq!(r.y.units, g.y.units);
+        for (x, y) in q.series.iter().zip(&was.series) {
+            assert_eq!((&x.categories, &x.levels, &x.trends), (&y.categories, &y.levels, &y.trends));
+        }
+        let l = q.series[0].point_labels.iter().find(|p| p.0 == 1).and_then(|p| p.1.clone()).unwrap();
+        assert_eq!((l.text, l.value), (vec![Bit::Text("Pico <de>\nventas: ".into()), Bit::Value], true));
+        assert_eq!((q.series[1].labels.cells, &q.series[1].label_cells, &q.series[1].label_ref), (true, &was.series[1].label_cells, &was.series[1].label_ref));
+        assert!(q.series[1].point_labels.is_empty(), "{:?} {:?}", q.series[1].labels, q.series[1].point_labels);
+    }
+    // Units that ODF has no name for.
+    g.y.units = Some(Units { by: 250., shown: false, text: None });
+    let p = Node::read(write(&g, None).as_bytes()).unwrap();
+    assert_eq!(round(&p, SHEET).1.y.units, g.y.units);
+}

@@ -11,7 +11,10 @@ use std::fmt::Write;
 const PALETTE: [&str; 12] = ["004586", "FF420E", "FFD320", "579D1C", "7E0021", "83CAFF", "314004", "AECF00", "4B1F6F", "FF950E", "C5000B", "0084D1"];
 
 #[derive(Default)]
+#[allow(clippy::box_collection)]
 struct Cell {
+    /// Of a category with several, from the outermost one. Hardly any has them.
+    levels: Option<Box<Vec<String>>>,
     text: String,
     value: Option<f64>,
 }
@@ -61,6 +64,7 @@ impl Table {
             }
             let value = c.attr("value").and_then(|x| finite(Some(x)));
             let t = c.children.iter().filter(|p| p.is("p")).map(text).collect::<Vec<_>>().join("\n");
+            let levels = Some(extras::cell_levels(c)).filter(|l| l.len() > 1).map(Box::new);
             let times = c.num::<usize>("number-columns-repeated").unwrap_or(1).max(1);
             // Cells repeated to the end of the row, empty: they are not data.
             if times > 1_000 && value.is_none() && t.is_empty() {
@@ -71,7 +75,7 @@ impl Table {
                     return v;
                 }
                 *left -= 1;
-                v.push(Cell { text: t.clone(), value });
+                v.push(Cell { levels: levels.clone(), text: t.clone(), value });
             }
         }
         v
@@ -141,7 +145,7 @@ fn excel(a: &str) -> Option<String> {
 }
 
 /// Text of a paragraph, with that of its spans.
-fn text(p: &Node) -> String {
+pub(super) fn text(p: &Node) -> String {
     let mut o = p.text.clone();
     for h in &p.children {
         match &*h.name {
@@ -252,8 +256,16 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             }
         }
     }
+    let before_look = x.len();
     if let Some(w) = area.child("wall").and_then(|w| r.props(w, "graphic-properties")).or_else(|| r.props(area, "graphic-properties")).filter(|_| !base.is_round()) {
         x += &shape(Some(w), None);
+    }
+    if let Some(t) = ch.child("data-table").filter(|_| !base.is_round()) {
+        let p = r.props(t, "chart-properties");
+        let on = |k: &str| (p.and_then(|p| p.attr(k)) != Some("false")) as u8;
+        // It goes after the axes and before the look of the area.
+        let own = format!("<c:dTable><c:showHorzBorder val=\"{}\"/><c:showVertBorder val=\"{}\"/><c:showOutline val=\"{}\"/><c:showKeys val=\"{}\"/>{}</c:dTable>", on("show-horizontal-border"), on("show-vertical-border"), on("show-outline"), on("show-keys"), r.font(t, "txPr", None));
+        x.insert_str(before_look, &own);
     }
     x += "</c:plotArea>";
     if let Some(l) = ch.child("legend") {
@@ -487,6 +499,12 @@ impl<'a> R<'a> {
             self.points_left -= 1;
             let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", escaped(&t));
         }
+        if tag == "cat" && cells.iter().any(|p| self.table.at(*p).is_some_and(|c| c.levels.is_some())) {
+            let v: Vec<&[String]> = cells.iter().map(|p| self.table.at(*p).and_then(|c| c.levels.as_deref()).map_or(&[][..], |v| v)).collect();
+            if let Some(l) = extras::levels_part(&v, f.as_deref().unwrap_or("")) {
+                return format!("<c:cat>{l}</c:cat>");
+            }
+        }
         match f {
             Some(f) => format!("<c:{tag}><c:strRef><c:f>{}</c:f><c:strCache>{o}</c:strCache></c:strRef></c:{tag}>", escaped(&f)),
             None if tag == "tx" => {
@@ -579,7 +597,13 @@ impl<'a> R<'a> {
                     *x += "<c:shape val=\"box\"/>";
                 }
             }
-            "lineChart" => *x += "<c:marker val=\"1\"/>",
+            "lineChart" => {
+                if kind == Kind::Line {
+                    *x += &extras::between_part(self.plot, true);
+                }
+                *x += "<c:marker val=\"1\"/>";
+            }
+            "areaChart" => *x += &extras::between_part(self.plot, false),
             "stockChart" => {
                 *x += "<c:hiLowLines/>";
                 if self.on("japanese-candle-stick") {
@@ -609,10 +633,14 @@ impl<'a> R<'a> {
             k => k.is_round() && !reversed("y"),
         };
         let inwards = kind == Kind::Ring && reversed("x");
-        if turn || inwards {
+        let step = extras::step(self.plot).filter(|_| matches!(kind, Kind::Line | Kind::Scatter));
+        if turn || inwards || step.is_some() {
             let _ = write!(x, "<c:extLst><c:ext uri=\"{URI}\"><ro:chart xmlns:ro=\"{URI}\"");
             for (k, _) in [("counterclockwise", turn), ("inwards", inwards)].iter().filter(|m| m.1) {
                 let _ = write!(x, " {k}=\"1\"");
+            }
+            if let Some(s) = step {
+                let _ = write!(x, " step=\"{s}\"");
             }
             *x += "/></c:ext></c:extLst>";
         }
@@ -660,9 +688,30 @@ impl<'a> R<'a> {
         // Points with something of their own.
         let mut i = 0usize;
         let (mut points, mut labels, mut count) = (String::new(), String::new(), 0);
+        let mut cells: Option<(String, Vec<String>)> = None;
+        let mut all_cells = true;
         for p in n.all_items("data-point") {
             let times = p.num::<usize>("repeated").unwrap_or(1).max(1);
             let own = self.style(p);
+            if let Some(l) = extras::label(p).filter(|_| i < MAX_POINTS && count < 5_000) {
+                count += 1;
+                let whole = l.bits == [ooxml::chart::Bit::Cell];
+                all_cells &= whole;
+                let has = self.props(p, "chart-properties").is_some_and(|c| c.attr("data-label-number").is_some());
+                let mut body = self.label(if has { p } else { n }, kind, grouping);
+                // A text of its own is only shown if something is.
+                if !["showVal", "showCatName", "showSerName", "showPercent"].iter().any(|k| body.contains(&format!("<c:{k} val=\"1\"/>"))) && !whole {
+                    body = body.replace("<c:showVal val=\"0\"/>", "<c:showVal val=\"1\"/>");
+                }
+                let ext = if l.bits.contains(&ooxml::chart::Bit::Cell) { ooxml::chart::extras::cells_ext(true) } else { String::new() };
+                let _ = write!(labels, "<c:dLbl><c:idx val=\"{i}\"/>{}{body}{ext}</c:dLbl>", extras::label_part(&l, i));
+                if let Some(r) = l.cells {
+                    let f = if r.contains('!') { Some(r) } else { excel(&r) };
+                    let v = &mut cells.get_or_insert((f.unwrap_or_default(), vec![])).1;
+                    v.resize(i + 1, String::new());
+                    v[i] = l.text;
+                }
+            }
             for k in 0..times {
                 let (Some(st), true) = (own, count < 5_000) else { break };
                 let at = i.saturating_add(k);
@@ -689,7 +738,7 @@ impl<'a> R<'a> {
                         _ => write!(points, "<c:dPt><c:idx val=\"{at}\"/><c:invertIfNegative val=\"0\"/><c:bubble3D val=\"0\"/>{looks}</c:dPt>"),
                     };
                 }
-                if c.is_some_and(|c| c.attr("data-label-number").is_some()) {
+                if p.child("data-label").is_none() && c.is_some_and(|c| c.attr("data-label-number").is_some()) {
                     let _ = write!(labels, "<c:dLbl><c:idx val=\"{at}\"/>{}</c:dLbl>", self.label(p, kind, grouping));
                 }
             }
@@ -698,7 +747,8 @@ impl<'a> R<'a> {
         *x += &points;
         let shown = self.label_flags(n);
         if !labels.is_empty() || shown.contains(&true) {
-            let _ = write!(x, "<c:dLbls>{labels}{}</c:dLbls>", self.label(n, kind, grouping));
+            let ext = if cells.is_some() && all_cells && !shown.contains(&true) { ooxml::chart::extras::cells_ext(false) } else { String::new() };
+            let _ = write!(x, "<c:dLbls>{labels}{}{ext}</c:dLbls>", self.label(n, kind, grouping));
         }
         if !kind.is_round() && !matches!(kind, Kind::Radar | Kind::FilledRadar) {
             for c in n.all_items("regression-curve").take(8) {
@@ -738,6 +788,15 @@ impl<'a> R<'a> {
         if matches!(kind, Kind::Line | Kind::Scatter | Kind::Stock) {
             let _ = write!(x, "<c:smooth val=\"{}\"/>", self.smooth() as u8);
         }
+        // LibreOffice says it in the style of the series, and its look, if it has one, apart.
+        let no_mean = Node::default();
+        let said = self.props(n, "chart-properties").and_then(|p| p.attr("mean-value"));
+        let mean = n.child("mean-value").filter(|_| said != Some("false")).or((said == Some("true")).then_some(&no_mean));
+        let mean = mean.filter(|_| !kind.is_round() && !matches!(kind, Kind::Radar | Kind::FilledRadar)).map(|m| {
+            let color = self.props(m, "graphic-properties").and_then(|g| g.attr("stroke-color")).and_then(color_hex).and_then(|c| u32::from_str_radix(&c, 16).ok());
+            (m.attr("ro:name").map(String::from), color)
+        });
+        *x += &extras::series_part(cells, mean);
         *x += "</c:ser>";
     }
 
@@ -990,6 +1049,7 @@ impl<'a> R<'a> {
                     let _ = write!(x, "<c:minorUnit val=\"{}\"/>", number(step / d));
                 }
             }
+            *x += &extras::units_part(p);
         } else if tag == "catAx" {
             *x += "<c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/><c:noMultiLvlLbl val=\"0\"/>";
         } else {

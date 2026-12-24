@@ -801,6 +801,25 @@ pub fn charts() -> Vec<Vec<u8>> {
     for kind in 0..ooxml::chart::preset::COUNT {
         let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind);
     }
+    if let Some(spreadsheet::Content::Chart(g)) = l.sheets[0].objects.first().map(|o| o.content.clone()) {
+        // The first one with everything that is less common.
+        use ooxml::chart::{Bit, Labels, Step, Trend, TrendKind, Units};
+        let mut g = *g;
+        ooxml::chart::preset::set_kind(&mut g, ooxml::chart::preset::LINES);
+        g.table = Some(Default::default());
+        g.y.units = Some(Units { by: 1000., shown: true, text: Some("k".into()) });
+        for q in &mut g.groups {
+            (q.drops, q.spans, q.candles, q.step) = (true, true, true, Step::CenterX);
+            for s in &mut q.series {
+                s.levels = vec![vec!["T1".into(), String::new(), "T2".into()]];
+                s.refs[1] = Some("Datos!$A$2:$B$4".into());
+                s.trends.push(Trend::new(TrendKind::Mean));
+                (s.labels.cells, s.label_ref) = (true, Some("Datos!$C$2:$C$4".into()));
+                s.point_labels = vec![(1, Some(Labels { text: vec![Bit::Text("a\nb ".into()), Bit::Value, Bit::Percent, Bit::Cell], value: true, ..Default::default() }))];
+            }
+        }
+        let _ = e.set_chart(&mut l, 0, 0, &g);
+    }
     let Ok(xlsx) = e.bytes(&l) else { return v };
     let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };
     let object = ooxml::Package::from_bytes(ods.bytes.clone()).ok().and_then(|mut q| q.part("Chart 1/content.xml").ok()).and_then(|b| String::from_utf8(b.to_vec()).ok()).unwrap_or_default();
