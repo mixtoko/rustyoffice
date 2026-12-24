@@ -299,7 +299,8 @@ pub fn told(r: &Row) -> Option<Row> {
     let mut r = r.clone();
     let p = r.cells.iter_mut().filter(|c| c.vmerge != VMerge::Continue).flat_map(|c| &mut c.blocks).find_map(|b| if let Block::P(p) = b { Some(p) } else { None })?;
     p.ins.splice(0..0, [m.start(0), Ins::Text { t: NOTHING.into(), style: None, pc: Default::default() }, Ins::ChangeEnd(0)]);
-    Some(r)
+    // With something in it that is not in that change, nothing says it.
+    super::deletions::of_row(&r).is_some().then_some(r)
 }
 /// And without it, once it has been read.
 pub fn untold(r: &mut Row) {

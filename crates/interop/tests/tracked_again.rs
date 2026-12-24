@@ -171,8 +171,10 @@ fn what_does_not_come_back_is_said() {
     // In RTF, LibreOffice reads nothing after it.
     let first = p("", &(ins(YO, "<w:r><w:br/></w:r>") + &t("a")));
     let later = p("", &(t("a") + &ins(YO, "<w:r><w:br/></w:r>") + &t("b")));
+    // My text in a row she deleted: it was not saved.
+    let hers = table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&format!("<w:del {ANA}/>"), &[p("", &(del(ANA, &t("c")) + &ins(YO, &t("d")))), p("", &del(ANA, &t("e")))]))) + &p("", &t("f"));
     // The first is what is not kept in ODT, and the second, in RTF.
-    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false])] {
+    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false]), (hers, [true, false])] {
         for ((name, again), not) in FORMATS.iter().zip(not) {
             let said = again(&docx(&body)).unwrap().1;
             assert_eq!(!said.is_empty(), not, "{name}: {said:?} {body}");
