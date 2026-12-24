@@ -181,7 +181,7 @@ pub fn parse_field(instr: &str) -> Option<Field> {
 }
 /// The seconds from 1970 of a date as a sheet shows it: `2027-01-15`, or with the day and the
 /// month in the order of the interface.
-fn date_in(v: &str) -> Option<i64> {
+pub(crate) fn date_in(v: &str) -> Option<i64> {
     let mut p = v.trim().split(['/', '-', '.']).map(|x| if x.bytes().all(|c| c.is_ascii_digit()) { x.parse::<i64>().ok().map(|n| (n, x.len())) } else { None });
     let (a, b, c) = (p.next()??, p.next()??, p.next()??);
     if p.next().is_some() {
@@ -196,23 +196,10 @@ fn date_in(v: &str) -> Option<i64> {
     let known = (1..=12).contains(&m) && (1..=31).contains(&d);
     known.then(|| days(y, m, d)).flatten().map(|x| x * 86_400)
 }
-/// What a field without data shows.
-pub fn label(name: &str) -> String {
-    format!("«{name}»")
-}
-impl Field {
-    /// Text shown with the value of the cell.
-    pub fn value(&self, v: &str) -> String {
-        if v.is_empty() {
-            return String::new();
-        }
-        // The data come as the sheet shows them, in the language of the interface.
-        let decimal = ooxml::regional::current().decimal;
-        let number = self.picture.as_deref().and_then(|p| Some(format_number(parse_number_in(v, decimal)?, Some(p), decimal == ',')));
-        let date = self.date.as_deref().and_then(|p| Some(format_date(date_in(v)?, p, ooxml::regional::current().code)));
-        let v = number.or(date).unwrap_or_else(|| v.to_string());
-        let v = v.as_str();
-        let v = match self.shift {
+impl Case {
+    /// A text with these letters.
+    pub(crate) fn of(self, v: &str) -> String {
+        match self {
             Case::Equals => v.to_string(),
             Case::Upper => v.to_uppercase(),
             Case::Lowercase => v.to_lowercase(),
@@ -233,8 +220,25 @@ impl Field {
                 }
                 o
             }
-        };
-        format!("{}{v}{}", self.before, self.after)
+        }
+    }
+}
+/// What a field without data shows.
+pub fn label(name: &str) -> String {
+    format!("«{name}»")
+}
+impl Field {
+    /// Text shown with the value of the cell.
+    pub fn value(&self, v: &str) -> String {
+        if v.is_empty() {
+            return String::new();
+        }
+        // The data come as the sheet shows them, in the language of the interface.
+        let decimal = ooxml::regional::current().decimal;
+        let number = self.picture.as_deref().and_then(|p| Some(format_number(parse_number_in(v, decimal)?, Some(p), decimal == ',')));
+        let date = self.date.as_deref().and_then(|p| Some(format_date(date_in(v)?, p, ooxml::regional::current().code)));
+        let v = number.or(date).unwrap_or_else(|| v.to_string());
+        format!("{}{}{}", self.before, self.shift.of(&v), self.after)
     }
     /// Value of record `row`; empty if the data does not have that field.
     pub fn value_in(&self, d: &Data, row: usize) -> String {

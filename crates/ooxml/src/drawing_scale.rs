@@ -63,10 +63,18 @@ impl Scale {
     pub fn on_paper(self, value: f64) -> f32 {
         (value * self.unit.points() * self.paper as f64 / self.real as f64) as f32
     }
+    /// The figures of a length, without zeros at the end of its decimals, as LibreOffice.
+    pub fn figures(self, points: f32, look: &MeasureLook) -> String {
+        let d = look.decimals.min(MeasureLook::MOST_DECIMALS);
+        let p = 10f64.powi(i32::from(d));
+        // The half goes up, also one that is a little less for having been in other units.
+        let v = format!("{:.*}", d as usize, (self.of(look).value(points) * p * (1. + 1e-6) + 0.5).floor() / p);
+        if v.contains('.') { v.trim_end_matches('0').trim_end_matches('.').to_string() } else { v }
+    }
     /// The same as it is read, with a comma but in English.
     pub fn label(self, points: f32, look: &MeasureLook) -> String {
         let s = self.of(look);
-        let mut v = format!("{:.*}", look.decimals.min(MeasureLook::MOST_DECIMALS) as usize, s.value(points));
+        let mut v = self.figures(points, look);
         if look.show_unit {
             v = format!("{v} {}", s.unit.name());
         }
@@ -154,5 +162,10 @@ mod tests {
         assert_eq!(MeasureLook::read("99 yd x 9 NaN"), MeasureLook { decimals: 6, ..Default::default() });
         assert_eq!(MeasureLook::read("2 - 1 0 1e30").distance, MeasureLook::FARTHEST);
         assert_eq!(Scale::default().label(72., &l), "25");
+        // Ten and a half centimetres.
+        let cm = |d: u8, points: f32| Scale::default().figures(points, &MeasureLook { decimals: d, ..MeasureLook::default() });
+        let v = [2, 0, 1, 3].map(|d| cm(d, 297.638));
+        assert_eq!(v, ["10.5", "11", "10.5", "10.5"]);
+        assert_eq!([cm(2, 283.465), cm(0, 283.465), cm(2, 0.)], ["10", "10", "0"]);
     }
 }

@@ -271,11 +271,16 @@ impl App {
                     let (i, groups) = (v.current, v.sel.clone());
                     let mut loose = vec![];
                     // Every selected group, as one step to undo.
-                    v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                    v.editor.as_mut().ok_or("no se puede editar")?.at_once(|e| {
                         for id in &groups {
+                            // What is not a group stays as it is, beside those that are.
+                            if groups.len() > 1 && !e.is_group(i, *id) {
+                                loose.push(*id);
+                                continue;
+                            }
                             loose.extend(e.ungroup(i, *id)?);
                         }
-                        Ok(())
+                        if groups.len() > 1 && loose == groups { Err("no es un grupo".into()) } else { Ok(()) }
                     })?;
                     v.sel = loose;
                     Ok(())

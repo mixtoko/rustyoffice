@@ -133,11 +133,14 @@ impl Editor {
     }
     fn listed_changes_of(p: &Paragraph, c: &Changed, v: &mut Vec<ListedChange>) {
         let text = p.logical();
+        let mut places: HashMap<u32, &Elem> = HashMap::new();
+        c.e.walk(&mut |x| if x.is("r") || resolve::is_wrapper(x) { places.insert(x.id, x); });
+        let at = |id: u32| places.get(&id).copied().or_else(|| c.e.find(id));
         for (sel, blank) in Self::changes_in(p, c.e, c.row.map(|(r, first)| (r.id, first))) {
             let format = |e: &Elem, pr: &str| e.child(pr).and_then(|x| x.child(&format!("{pr}Change"))).cloned();
             let mark = match blank {
-                Blank::Wrapper(id) => c.e.find(id).map(|e| e.childless()),
-                Blank::Format(id) => c.e.find(id).and_then(|r| format(r, "rPr")),
+                Blank::Wrapper(id) => at(id).map(|e| e.childless()),
+                Blank::Format(id) => at(id).and_then(|r| format(r, "rPr")),
                 Blank::Paragraph => format(c.e, "pPr"),
                 Blank::Mark | Blank::Whole => resolve::mark_change(c.e).cloned(),
                 Blank::Row(_) => c.row.and_then(|(r, _)| r.child("trPr")?.elems().find(|x| resolve::is_wrapper(x)).cloned()),

@@ -237,7 +237,7 @@ fn cell_ref<'a>(l: &'a Workbook, h: &'a Sheet, f: &str, depth: u8) -> Option<(&'
         return Some((h, g));
     }
     // A defined name, at most twice in a row.
-    let n = l.names.iter().find(|n| n.name.eq_ignore_ascii_case(f))?;
+    let n = l.names.called(f).next()?;
     (depth < 2).then(|| cell_ref(l, h, &n.formula, depth + 1)).flatten()
 }
 

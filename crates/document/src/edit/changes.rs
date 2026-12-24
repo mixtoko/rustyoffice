@@ -5,6 +5,8 @@ pub(super) use crate::compare::resolve::is_wrapper as is_rev;
 
 /// The innermost change an element of the paragraph is in.
 pub(super) fn rev_of(p: &Elem, id: u32) -> Option<&Elem> {
+    #[cfg(test)]
+    many::WALKS.set(many::WALKS.get() + p.children.len());
     let c = p.path(id)?;
     (1..c.len()).rev().filter_map(|k| p.at_path(&c[..k])).find(|e| is_rev(e))
 }
@@ -167,35 +169,50 @@ impl Editor {
         isolate(&mut self.tree, p, f, a);
         isolate(&mut self.tree, p, f, b);
         let mut run_ids: Vec<u32> = vec![];
+        let mut known = HashSet::new();
+        // A short stretch is found sooner than all of them.
+        let homes = if b - a > 200 { Some(many::Homes::of(p)) } else { None };
         for (begin, x) in runs(f) {
             if x.id == 0 || x.deleted || x.len == 0 || begin < a || begin + x.len > b {
                 continue;
             }
-            for r in runs_of(p, &x) {
-                if !run_ids.contains(&r) {
+            for r in homes.as_ref().map_or_else(|| runs_of(p, &x), |h| h.runs_of(&x)) {
+                if known.insert(r) {
                     run_ids.push(r);
                 }
             }
         }
         let mut removed = 0;
+        let mut near = 0;
+        let mut pieces: HashMap<u32, Vec<usize>> = HashMap::new();
+        for (k, x) in f.iter().enumerate() {
+            pieces.entry(x.id).or_default().push(k);
+        }
+        let mut gone = HashSet::new();
         for r in run_ids {
-            let Some(c) = p.path(r) else { continue };
+            let Some(c) = many::path_near(p, r, &mut near) else { continue };
             let Some(t) = p.at_path(&c) else { continue };
-            let mut inside = HashSet::new();
-            t.walk(&mut |y| {
-                inside.insert(y.id);
-            });
-            if rev_of(p, r).is_some_and(|v| matches!(v.local(), "ins" | "moveTo") && self.is_own(v)) {
-                remove(p, r);
-                removed += f.iter().filter(|x| inside.contains(&x.id)).map(|x| x.len).sum::<u32>();
-                f.retain(|x| !inside.contains(&x.id));
+            let mut inside = vec![];
+            t.walk(&mut |y| inside.extend(pieces.get(&y.id).into_iter().flatten().copied().filter(|k| !gone.contains(k))));
+            let change = (1..c.len()).rev().filter_map(|k| p.at_path(&c[..k])).find(|e| is_rev(e));
+            if change.is_some_and(|v| matches!(v.local(), "ins" | "moveTo") && self.is_own(v)) {
+                // Only in the child where it is.
+                let top = c[0];
+                if let Some(Child::E(y)) = p.children.get_mut(top) {
+                    if y.id == r || remove(y, r) && stub(y) {
+                        p.children.remove(top);
+                    }
+                }
+                removed += inside.iter().map(|k| f[*k].len).sum::<u32>();
+                gone.extend(inside);
                 continue;
             }
             // Of what is struck out, only the text, the tabs and the pictures are seen.
             let seen: HashSet<u32> = t.elems().filter(|y| matches!(y.local(), "t" | "tab" | "drawing")).map(|y| y.id).collect();
-            for x in f.iter_mut().filter(|x| inside.contains(&x.id)) {
+            for k in inside.iter().copied() {
+                let x = &mut f[k];
                 x.deleted = true;
-                if !seen.contains(&x.id) || !x.text && p.find(x.id).is_some_and(|y| y.is("t")) {
+                if !seen.contains(&x.id) || !x.text && t.find(x.id).is_some_and(|y| y.is("t")) {
                     removed += std::mem::take(&mut x.len);
                 }
             }
@@ -207,10 +224,13 @@ impl Editor {
             let Some(x) = p.at_path_mut(rest) else { continue };
             let Child::E(mut t) = x.children.remove(k) else { continue };
             mark_deleted(&mut t);
+            // The text it is joined to, if it is.
+            let mut joined = None;
             match (before, after, w) {
                 (true, _, _) => {
                     if let Some(Child::E(d)) = x.children.get_mut(k - 1) {
-                        if !d.children.last_mut().is_some_and(|u| if let Child::E(u) = u { merge_runs(u, &t, false) } else { false }) {
+                        joined = d.children.last_mut().and_then(|u| if let Child::E(u) = u { merge_runs(u, &t, false) } else { None });
+                        if joined.is_none() {
                             d.children.push(Child::E(t));
                         }
                     }
@@ -218,7 +238,8 @@ impl Editor {
                 (_, true, _) => {
                     if let Some(Child::E(d)) = x.children.get_mut(k) {
                         let j = d.children.iter().position(|h| matches!(h, Child::E(e) if e.is("r"))).unwrap_or(d.children.len());
-                        if !d.children.get_mut(j).is_some_and(|u| if let Child::E(u) = u { merge_runs(u, &t, true) } else { false }) {
+                        joined = d.children.get_mut(j).and_then(|u| if let Child::E(u) = u { merge_runs(u, &t, true) } else { None });
+                        if joined.is_none() {
                             d.children.insert(j, Child::E(t));
                         }
                     }
@@ -229,6 +250,28 @@ impl Editor {
                 }
                 _ => {}
             }
+            // Its piece is part of that one's: what is written beside it is looked for there.
+            let Some(id) = joined else { continue };
+            let beside = |f: &[Font], j: usize, k: usize| f[j.min(k) + 1..j.max(k)].iter().all(|x| x.len == 0);
+            for k in inside {
+                match pieces.get(&id).and_then(|v| v.iter().find(|j| **j != k && !gone.contains(*j) && beside(f, **j, k))) {
+                    Some(j) => {
+                        f[*j].len += f[k].len;
+                        gone.insert(k);
+                    }
+                    None => {
+                        f[k].id = id;
+                        pieces.entry(id).or_default().push(k);
+                    }
+                }
+            }
+        }
+        if !gone.is_empty() {
+            let mut k = 0;
+            f.retain(|_| {
+                k += 1;
+                !gone.contains(&(k - 1))
+            });
         }
         removed
     }
@@ -587,26 +630,22 @@ impl Editor {
         }
         let mut v = vec![];
         if e.child("pPr").and_then(|x| x.child("pPrChange")).is_some() {
-            v.push(Blank::Paragraph);
+            v.push((Self::scope_in(e, &para.fonts, Blank::Paragraph), Blank::Paragraph));
         }
         if para.chunks.iter().any(|t| t.prop.change.is_some()) {
+            let homes = many::Marked::of(e, &para.fonts);
+            let mut seen = HashSet::new();
             for (_, x) in runs(&para.fonts).filter(|x| x.1.id != 0) {
-                let b = match rev_of(e, x.id) {
-                    Some(r) => Blank::Wrapper(r.id),
-                    None => match path(e, x.id).and_then(|c| e.at_path(&c[..c.len() - 1])) {
-                        Some(r) if r.child("rPr").and_then(|y| y.child("rPrChange")).is_some() => Blank::Format(r.id),
-                        _ => continue,
-                    },
-                };
-                if !v.contains(&b) {
-                    v.push(b);
-                }
+                let Some((id, wrapper)) = homes.change(x.id).filter(|x| seen.insert(x.0)) else { continue };
+                let b = if wrapper { Blank::Wrapper(id) } else { Blank::Format(id) };
+                let (from, to) = homes.extent(id);
+                v.push(((TextPos { p: e.id, i: from }, TextPos { p: e.id, i: to }), b));
             }
         }
         if resolve::mark_change(e).is_some() {
-            v.push(Blank::Mark);
+            v.push((Self::scope_in(e, &para.fonts, Blank::Mark), Blank::Mark));
         }
-        v.into_iter().map(|b| (Self::scope_in(e, &para.fonts, b), b)).collect()
+        v
     }
     /// Next change from a position (or previous, with negative `d`), wrapping around at the end.
     pub fn next_change(&self, from: TextPos, d: i32) -> Option<Selection> {
@@ -753,8 +792,8 @@ impl Editor {
     }
 }
 
-/// Joins the deleted text of two runs with the same format.
-fn merge_runs(u: &mut Elem, t: &Elem, in_front: bool) -> bool {
+/// Joins the deleted text of two runs with the same format. Returns the element that has it.
+fn merge_runs(u: &mut Elem, t: &Elem, in_front: bool) -> Option<u32> {
     let only = |r: &Elem| r.is("r") && r.elems().all(|x| matches!(x.local(), "rPr" | "delText")) && r.elems().filter(|x| x.is("delText")).count() == 1;
     let pr = |r: &Elem| {
         let mut o = String::new();
@@ -764,13 +803,13 @@ fn merge_runs(u: &mut Elem, t: &Elem, in_front: bool) -> bool {
         o
     };
     if !only(u) || !only(t) || pr(u) != pr(t) {
-        return false;
+        return None;
     }
     let new = t.child("delText").map(|x| x.text()).unwrap_or_default();
-    let Some(d) = u.child_mut("delText") else { return false };
+    let d = u.child_mut("delText")?;
     let v = if in_front { new + &d.text() } else { d.text() + &new };
     set_t(d, &v);
-    true
+    Some(d.id)
 }
 /// When removing the mark of a paragraph, it takes that of the next one.
 fn take_mark(a: &mut Elem, b: &Elem) {
