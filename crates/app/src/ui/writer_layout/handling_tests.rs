@@ -365,3 +365,32 @@ fn let_go_with_esc() {
     b.paint();
     assert_eq!((boxes(&mut b), b.app.selected_object_id()), (was, Some(o.id)));
 }
+/// The text of a shape is only for a click inside of it: under the text of the page, and beside the
+/// shape, the cursor went into it and what was typed too.
+#[test]
+fn a_click_out_of_a_shape_is_for_the_text() {
+    let mut b = bench("body");
+    for x in [150., 320.] {
+        put(&mut b, ShapeKind::Rectangle, [x, 60., 110., 60.], "in it");
+    }
+    b.app.leave_chosen(vec![]);
+    let body = vw(&mut b).editor().unwrap().start().p;
+    let v = all(&mut b);
+    // On the left and under them, between them, on the right, over them, and far below.
+    for (o, x, y) in [(0, -0.4, 1.3), (0, -0.4, 0.5), (0, 1.2, 0.5), (1, 1.3, 0.5), (0, 0.5, 1.4), (0, 0.5, -0.4), (0, 0.5, 4.)] {
+        let p = at(&mut b, v[o], x, y);
+        click(&mut b, p, NO);
+        assert_eq!(vw(&mut b).cursor_pos().unwrap().p, body, "{o} {x} {y}");
+        assert!(!b.app.object_selected());
+    }
+    b.app.key(Key::Char('z'), NO, Some("z"));
+    assert!(vw(&mut b).editor().unwrap().logical(body).contains('z'));
+    // A selection that begins in the text goes on in it.
+    let c = vw(&mut b).to_screen(0, [86., 78., 0., 0.]);
+    b.app.press(c[0], c[1], NO, 1);
+    let to = at(&mut b, v[0], 0.5, 1.2);
+    b.app.move_to(to.0, to.1);
+    b.app.release(to.0, to.1);
+    let s = vw(&mut b).current_selection().unwrap();
+    assert_eq!((s.0.p, s.1.p), (body, body));
+}

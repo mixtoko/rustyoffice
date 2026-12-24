@@ -337,26 +337,29 @@ impl WordView {
         if d >= t.length() { t.shape.text.len() } else { t.shape.byte_at(d / t.size.max(0.1)) }
     }
     fn page_pos_at(&self, x: f32, y: f32) -> Option<Pos> {
-        self.pos_with(x, y, false)
+        self.pos_with(x, y, false, None)
     }
     fn editable_pos(&self, x: f32, y: f32) -> Option<Pos> {
-        self.pos_with(x, y, true)
+        self.pos_with(x, y, true, None)
     }
-    fn pos_with(&self, x: f32, y: f32, editable: bool) -> Option<Pos> {
+    /// The text of a shape is only for a point inside of it, or for what began there (`from`).
+    fn pos_with(&self, x: f32, y: f32, editable: bool, from: Option<u32>) -> Option<Pos> {
         let (page_idx, x, y) = self.in_page(x, y)?;
         let far = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
         let g = &self.pages[page_idx];
         let within = |b: &[f32; 4], x: f32, y: f32| x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3];
-        let nearest = |cell: Option<&[f32; 4]>| {
+        // With the text of the shapes that the point is out of, only if there is no other.
+        let boxed = self.boxed_texts(page_idx, (x, y), from);
+        let nearest = |cell: Option<&[f32; 4]>, any: bool| {
             let texts = g.texts.iter().enumerate().filter(|t| (!editable || t.1.source.p != 0) && self.accepts(t.1.source.p));
-            texts.filter(|(_, t)| cell.is_none_or(|b| within(b, t.x + 0.5, t.y + t.h / 2.))).min_by(|(_, a), (_, b)| {
+            texts.filter(|(i, _)| any || boxed.get(*i) != Some(&true)).filter(|(_, t)| cell.is_none_or(|b| within(b, t.x + 0.5, t.y + t.h / 2.))).min_by(|(_, a), (_, b)| {
                 let d = |t: &PageText| far(y, t.y, t.h) * 100. + far(x, t.x, t.w);
                 d(a).total_cmp(&d(b))
             })
         };
         // In the empty part of a cell, its text, even if that of the one beside is nearer.
         let cell = g.tables.iter().filter(|t| within(&t.bbox, x, y)).flat_map(|t| &t.cells).map(|c| &c.bbox).find(|b| within(b, x, y));
-        let (txt, t) = cell.and_then(|b| nearest(Some(b))).or_else(|| nearest(None))?;
+        let (txt, t) = cell.and_then(|b| nearest(Some(b), false)).or_else(|| nearest(None, false)).or_else(|| nearest(None, true))?;
         Some(Pos { page_idx, txt, byte: self.byte_at(t, x, y) })
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool, times: u32) {
@@ -402,9 +405,11 @@ impl WordView {
             self.shift(0., (y - a[1] - a[3]) as f64 * 0.6);
         }
         let several = self.multi.is_of(self.sel);
-        let mut to = self.page_pos_at(x, y);
+        // What began in a shape stays in it, and out of them it does not go into one.
+        let from = self.sel.and_then(|s| self.position(s.0)).map(|s| s.p);
+        let mut to = self.pos_with(x, y, false, from);
         if to.is_some_and(|p| self.is_stale(p.page_idx)) && self.finish_layout() {
-            to = self.page_pos_at(x, y);
+            to = self.pos_with(x, y, false, from);
         }
         if let (Some(p), Some(s)) = (to, &mut self.sel) {
             s.1 = p;
