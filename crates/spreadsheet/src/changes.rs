@@ -8,6 +8,7 @@
 mod back;
 mod follow;
 mod part;
+mod ranges;
 mod record;
 mod refs;
 mod resolve;
@@ -17,6 +18,8 @@ mod cost_tests;
 #[cfg(test)]
 mod limits_tests;
 #[cfg(test)]
+mod ranges_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::edit::{Content, Fills};
@@ -24,6 +27,7 @@ use crate::eval::Value;
 use crate::{Range, Sheet, Workbook};
 pub(crate) use part::{any, before_ods, for_ods, is_notice, load, remove, save};
 pub use part::{LEFT_OUT, UNREADABLE};
+pub(crate) use ranges::Area;
 pub(crate) use record::Grown;
 pub use resolve::Decided;
 use std::collections::HashMap;
@@ -295,6 +299,7 @@ pub struct Track {
     pub(crate) looks: Arc<Vec<Look>>,
     pub(crate) merged: Arc<Vec<Union>>,
     pub(crate) kept: Arc<Vec<Kept>>,
+    pub(crate) areas: Arc<Vec<ranges::Area>>,
     pub(crate) next: u32,
     /// The names of the sheets the places are of.
     pub(crate) names: Arc<Vec<String>>,
@@ -364,7 +369,7 @@ impl Track {
         }
     }
     pub(crate) fn new(l: &Workbook) -> Track {
-        let mut t = Track { recording: false, authors: Default::default(), list: vec![], ghosts: Default::default(), looks: Default::default(), merged: Default::default(), kept: Default::default(), next: 1, names: Arc::new(l.sheets.iter().map(|h| h.name.clone()).collect()), key: None, texts: 0, filled: 0, pieces: 0, generation: 0 };
+        let mut t = Track { recording: false, authors: Default::default(), list: vec![], ghosts: Default::default(), looks: Default::default(), merged: Default::default(), kept: Default::default(), areas: Default::default(), next: 1, names: Arc::new(l.sheets.iter().map(|h| h.name.clone()).collect()), key: None, texts: 0, filled: 0, pieces: 0, generation: 0 };
         t.touched();
         t
     }

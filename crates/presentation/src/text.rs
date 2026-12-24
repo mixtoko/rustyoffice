@@ -612,6 +612,7 @@ impl Slide<'_, '_> {
 
     /// Places the text in its box. Returns the height it takes.
     pub(crate) fn text(&mut self, tx: &Node, h: &Inheritance, bbox: [f32; 4], o: &mut Batch, paints: bool) -> f32 {
+        let block = self.m.block.take();
         let body = |k: &str| h.bodies.iter().find_map(|c| c.attr(k));
         let margin = |k: &str, d: f32| h.bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 500.);
         if let Some(rtl) = body("vert").and_then(|v| ["wordArtVert", "wordArtVertRtl"].iter().position(|k| *k == v)) {
@@ -721,6 +722,8 @@ impl Slide<'_, '_> {
         let side = if is_true(body("anchorCtr")) && (more < w || free) { (w - more) / 2. } else { 0. };
         // One that is not centred keeps its margin, also in the box of a vertical line, that has no width.
         let kept = if is_true(body("anchorCtr")) { 0. } else { narrow };
+        // Or all together on the side that LibreOffice says, while the text is as it was.
+        let block = block.filter(|b| free && rotation == 0. && cols == 1 && ps.first().is_some_and(|p| b.is_for(p.align, is_true(body("anchorCtr"))))).and_then(|b| b.place(w, more));
         let mut d = Batch::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         // What does not fit goes out by the other side of where it is anchored.
@@ -736,9 +739,12 @@ impl Slide<'_, '_> {
             }
             let (p, l) = (&ps[i], &line_para(&ps, i, j));
             // Each line is placed below in the whole width: already centred, or at the other end.
-            let dx = match p.align {
-                1 => 0.,
-                2 => kept - side,
+            let dx = match (p.align, block) {
+                (1, Some(b)) => b + (more - w) / 2.,
+                (2, Some(b)) => b + more - w,
+                (_, Some(b)) => b,
+                (1, _) => 0.,
+                (2, _) => kept - side,
                 _ => side - kept,
             };
             let xc = x + dx + (wc + stub) * col as f32;
@@ -761,6 +767,47 @@ impl Slide<'_, '_> {
         }
         o.put(d);
         total + mt + mb
+    }
+}
+/// Where LibreOffice puts the whole of a text that does not wrap, which goes along with its shape as it was in ODF
+/// (`odf::slides::frame`): the alignment of its paragraphs is then inside the width of the longest line.
+#[derive(Clone, Copy)]
+pub(crate) struct Block {
+    /// The alignment of its first paragraph, and whether it was centered whole.
+    was: (u8, bool),
+    side: Side,
+}
+#[derive(Clone, Copy)]
+enum Side {
+    Left,
+    Right,
+    /// None of them, but when it is wider than the shape: how much of what goes out does it by the left.
+    Wider(f32),
+}
+impl Block {
+    pub(crate) fn of(s: &Node) -> Option<Block> {
+        let mut parts = crate::layers::odf_ext(s)?.attr("frame")?.split(';');
+        let state = parts.next()?.as_bytes();
+        let side = parts.find_map(|p| match p {
+            "draw:textarea-horizontal-align=left" => Some(Side::Left),
+            "draw:textarea-horizontal-align=right" => Some(Side::Right),
+            "fo:text-align=start" => Some(Side::Wider(0.)),
+            "fo:text-align=center" => Some(Side::Wider(0.5)),
+            "fo:text-align=right" => Some(Side::Wider(1.)),
+            _ => None,
+        })?;
+        Some(Block { was: (b"lcrj".iter().position(|k| Some(k) == state.get(2))? as u8, state.get(3) == Some(&b'1')), side })
+    }
+    fn is_for(self, align: u8, centered: bool) -> bool {
+        self.was == (align, centered)
+    }
+    /// How far from the left of a box of width `w` begins a text of width `text`.
+    fn place(self, w: f32, text: f32) -> Option<f32> {
+        match self.side {
+            Side::Left => Some(0.),
+            Side::Right => Some(w - text),
+            Side::Wider(k) => (text > w).then_some((w - text) * k),
+        }
     }
 }
 fn start_x(l: &Line) -> f32 {

@@ -105,7 +105,7 @@ mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
 mod object_clip;
-pub use object_clip::{Carried, MAX_COPY};
+pub use object_clip::{Carried, Parts};
 mod mend;
 mod near;
 mod many;

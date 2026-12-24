@@ -291,6 +291,25 @@ impl Editor {
         Ok(())
     }
 
+    /// The same with those that say the table `name`, which has another size: also in a name.
+    pub(crate) fn recompute_naming(&mut self, l: &mut Workbook, name: &str) {
+        let says = |t: &str| crate::tables::mentions(t, name);
+        let through: Vec<String> = l.names.iter().filter(|n| says(&n.formula)).map(|n| n.name.clone()).collect();
+        if !through.is_empty() {
+            self.recompute_names(l, &through.iter().map(|n| Some(&**n)).collect::<Vec<_>>());
+        }
+        let users: Vec<Pos> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.formulas.iter().filter(|(f, c, _)| h.formula(*f, *c as u32).is_some_and(|t| says(&t))).map(move |(f, c, _)| (i, *f, *c as u32))).collect();
+        if users.is_empty() {
+            return;
+        }
+        let g = self.take_graph(l);
+        let mut what = g.affected(l, &users);
+        what.extend(users);
+        what.light_sort();
+        what.dedup();
+        self.graph = Some(g);
+        self.recompute(l, &what, &mut vec![]);
+    }
     /// Formulas that use these names get their result again, and so does whatever uses them.
     pub(crate) fn recompute_names(&mut self, l: &mut Workbook, names: &[Option<&str>]) {
         let searched: HashSet<String> = names.iter().flatten().map(|n| n.to_lowercase()).collect();

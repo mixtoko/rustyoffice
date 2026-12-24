@@ -706,6 +706,8 @@ pub struct App {
     old_picture: Option<dialog::image::Old>,
     copy: Option<word::CopiedDoc>,
     writer_copy: Option<writer_clip::Copied>,
+    /// What is being pasted is not whole: it did not fit in the clipboard.
+    paste_lacks: bool,
     /// Formats of the last copy besides text, made when another program asks (`clip_io`).
     outgoing: Option<Arc<dyn crate::clip::Render>>,
     /// Where the last menu was opened.
@@ -972,6 +974,7 @@ impl App {
             old_picture: None,
             copy: None,
             writer_copy: None,
+            paste_lacks: false,
             outgoing: None,
             menu_pos: (0., 0.),
             menu_levels: vec![],

@@ -11,6 +11,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: text boxes, shapes and groups can be cut and copied.** Cutting them did nothing.
 - RustyCalc: a picture that is cut or copied alone keeps its size, name, description and crop.
 - What cannot be taken to the clipboard is not cut, and it is said.
+- **RustyCalc: a row inserted just above the totals of a table is filtered with the others.** It was in the table but not in its filter, and the file
+  was saved with both saying different things.
+- **RustyCalc: rejecting tracked changes gives a table and a filtered list the size that they had.** A table that grew with what was typed next to it, or a
+  filter that went on with it, stays larger no more; and the last rows and columns of a table can be deleted with the changes tracked, and are its own
+  again when that is rejected. It said that this could not be done while tracking. The row that took the place of the titles of a filter is hidden
+  again.
+- **RustyImpress: a presentation that goes from LibreOffice to RustyOffice and back looks the same.** The subtitles went up in their places, the
+  tables without a design lost the colour of their cells, and the footer changed its font, and its size the second time. LibreOffice also knows
+  again which layout each slide has.
+- RustyWriter: in ODT, the styles of the lists keep their names, as `Numbering 123`. RustyDraw: an ODG keeps the margins of its pages.
+- RustyCalc: the text of the shapes that LibreOffice puts in a sheet keeps its font, its size and the space around it: it became bigger and was
+  broken into several lines.
 - **RustyWriter: with the changes tracked, a picture, a text box, a shape, a group, a chart or an embedded object that is clicked and deleted, cut or
   dragged elsewhere is a tracked change.** It went at once, and rejecting all the changes did not bring it back; it was only recorded when it was
   selected with the text around it. So are several chosen together, grouping and ungrouping, and equations deleted or changed. What is deleted has a
@@ -25,7 +37,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   is taken back.
 - RustyWriter: a document with text of one author in a row of a table that another one had deleted can be saved as ODT. It said that it would lose text.
 - **ODP and ODG: a text wider than its shape stayed centered here and began at the left edge of the shape in LibreOffice** once saved. It is now in
-  its place there too, also with its paragraphs on the right.
+  its place there too. And one that LibreOffice puts on another side than that of its paragraphs is seen here as there, and stays so when it is saved.
 - `--screenshot --script` says which step asks for a key, a button or an order that is not there, with the most similar name, and ends with an error
   once the image is written.
 - RustyDraw: the pages added from the menus to an ODG that was opened are blank, instead of having the places of a title and a text.
@@ -52,8 +64,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: in ODP and ODG, a stretched text stays so when its shape loses its background.
 - RustyDraw and RustyImpress: a dimension line is not converted to a curve, which was saved without its length; and the shadow just given to a line that
   has a color for its inside is seen at once, and not only when the file is opened again.
-- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text; and one with only its title
-  slide keeps its master page alone and with its name, unless a slide with contents is added.
+- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text; and its
+  master pages stay alone and with their names, whatever the slides have.
 - RustyCalc: after deleting the titles of a filtered list, the first row that is left takes their place and is seen, also if the filter hid it: it stayed
   hidden with the buttons on it, and `SUBTOTAL` counted it.
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
