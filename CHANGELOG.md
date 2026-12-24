@@ -9,6 +9,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   breaks are struck out, as the text.
 - RustyWriter: with the changes tracked, a table put in a row that somebody else had inserted can be accepted or rejected apart, deleting a table
   just inserted does not join the paragraphs around it, and changing the case of a word takes all of it when it has letters struck out.
+- **RustyWriter: merging and splitting cells, and splitting and joining tables, are tracked changes** that can be accepted and rejected: the rows that
+  there were are struck out and the new ones inserted. They were done at once, without a way back but undoing.
+- **RustyWriter: form fields, tables of contents, indexes, bibliographies and tables of figures that are inserted with the changes tracked can be rejected**,
+  and what a table of contents lists does not have what is struck out.
+- **RustyWriter: with the changes tracked, what is written, pasted or inserted right beside a check box, a list or a date of a form is recorded.** It
+  stayed after rejecting it. And rejecting what was written in a form field gives it back its hint, as ticking a box or choosing from a list
+  is taken back.
+- RustyWriter: a document with text of one author in a row of a table that another one had deleted can be saved as ODT. It said that it would lose text.
 - RustyWriter: a caption inserted and deleted again leaves no style in the paragraph above.
 - **RustyCalc: a CSV or a TSV is saved as it came.** One read with the import dialog, as one of a single column with decimals, came back with a
   separator at the end of each line and other line ends; a file with the line ends of old Macs was read as one cell; and a changed text keeps its
