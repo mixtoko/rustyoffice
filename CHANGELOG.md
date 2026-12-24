@@ -15,6 +15,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: rejecting or accepting a caption numbers the others again.
 - **RustyWriter: a list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3
   instead of 1 and 2.
+- **ODG and ODP: pictures with more or less red, green or blue, or another gamma, are seen so and keep it.** It was lost on saving.
+- **ODG and ODP: the pictures that fill a turned shape stay upright, as in LibreOffice**, and those whose size is a part of the shape have it. Rows and columns out of step are kept on saving, but not drawn yet.
+- **ODG and ODP: the line of a picture goes around it** instead of covering its edges.
+- **Pictures in greys or in black and white are as light as in LibreOffice.**
+- **ODG, ODP and PPTX: text with a glow is seen with it and keeps it.** It was lost on saving. If only some of its letters have it, it is not drawn.
+- **ODG and ODP: LibreOffice kerns the letters of what is saved here**, as it does in its own files: the text took a slightly different width.
 - **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
   outline.
 - **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight.
@@ -76,92 +82,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   column, because the paragraph it hung from had moved.
 - RustyImpress on Windows: a clip that two shows play for the first time at the same moment could fail to open in one of them.
 - RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
-- **RustyWriter: with the changes tracked, replacing a word written in several runs, or typing over it, could put the new text at the end
-  of the paragraph.** Word divides words like that all the time. It happened in every version until now.
-- **ODT: a table of more than 8,192 rows was cut when opened**, and the rest was lost when saving.
-- **RustyImpress: bold, size, color or a replacement in a slide with thousands of shapes, or a table with thousands of cells, could take
-  all the memory.** The slide was kept once for each shape. Now once, and it takes less than a second.
-- **RustyWriter: what is done to thousands of things at once takes time in proportion to how many there are**, and not to its square: bold
-  in a table of 4,000 rows (from minutes to 0.6 s), selecting everything found in it, replacing in a paragraph in thousands of pieces such
-  as those of a converted PDF, pasting 4,000 footnotes (31 s to 0.2 s), the list of bookmarks and the tracked changes of a long paragraph.
-- **RustyCalc: changing the format of a sheet with thousands of different ones** took up to minutes: with 4,000, from 104 s to less than 1 s.
-  Books with thousands of defined names open and calculate sooner.
-- RustyImpress: the comments panel, duplicating many slides and pasting many pictures or links no longer slow down with how many there are.
-- RustyImpress: ungrouping with a shape that is not a group also selected ungroups the others, and leaves that one as it is.
-- RustyWriter: in a protected form, the number and date fields of the old kind give their format to what is written when leaving them, as Word
-  does, and keep it in DOCX, ODT and RTF.
-- RustyWriter: with the changes hidden, a deleted drop cap was still painted, and replacing or deleting all the text of its paragraph left an
-  empty box.
-- **RustyWriter: a sheet inside a DOCX is seen whole in LibreOffice.** It hid its last row and column.
-- **RustyCalc: Ctrl+Shift+L inside a table puts and takes away the filter buttons of the table.** It said that it could not be done.
-- RustyCalc: "Remove duplicates" and the other data tools know the header of a list that has a column without a title, and the columns are
-  lined up in its dialog.
-- RustyCalc: after typing in a range or along a row and going to another cell, coming back to the cell where it stopped went on with the old
-  range on Tab or Enter.
-- RustyCalc: charts and pictures of an XLSX of LibreOffice were narrower there after inserting or deleting rows above them.
-- RustyDraw, RustyImpress: dimension lines say their length without zeros at the end ("10 cm", not "10.00 cm"), as LibreOffice, and their half
-  goes up.
-- The English menus had two ways of using capitals ("Slide Sorter" and "Notes page"); now all are as the first one. RustyDraw says "Master",
-  and not "Slide Master".
-- **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
-  with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
-  The number of the next page, or of one some pages away, is the one LibreOffice shows.
-  What those of the sender have and is not seen, or a hidden text, is not written in a DOCX.
-- **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
-- ODT files with a very long page layout used by thousands of pages, or with thousands of attributes in a frame, open without delay.
-- **RustyWriter: searching finds a word whose first letter is a drop cap**, and replaces and copies it whole.
-- **RustyWriter, mail merge: when the last line of the letter was a field without data, two copies were joined in one.** The preview no
-  longer shows an empty line for a field without data, which the merged document does not have.
-- RustyWriter: a line that goes on at the other side of a picture counted as two for widow and orphan control, so it could be left alone or
-  cut between two pages.
-- RustyWriter: with word completion on, the words of each document stayed in memory after closing it, until the program ended.
-- **ODG and ODP: some arrows and other shapes of LibreOffice were painted huge**, out of the page. Crosses, octagons, bevels and scrolls that
-  are not square have their corners as they are there, also after saving, and the values changed by hand in its shapes are kept.
-- **ODG and ODP: the text of a rectangle or an ellipse made in LibreOffice Draw does not wrap**, as there, and they are saved as they were: an
-  ellipse stays an ellipse and not a custom shape.
-- The label of a horizontal line that is anchored above it was two millimetres too low.
-- ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level.
-- **ODG and ODP: pictures with more or less red, green or blue, or another gamma, are seen so and keep it.** It was lost on saving.
-- **ODG and ODP: the pictures that fill a turned shape stay upright, as in LibreOffice**, and those whose size is a part of the shape have it. Rows and columns out of step are kept on saving, but not drawn yet.
-- **ODG and ODP: the line of a picture goes around it** instead of covering its edges.
-- **Pictures in greys or in black and white are as light as in LibreOffice.**
-- **ODG, ODP and PPTX: text with a glow is seen with it and keeps it.** It was lost on saving. If only some of its letters have it, it is not drawn.
-- **ODG and ODP: LibreOffice kerns the letters of what is saved here**, as it does in its own files: the text took a slightly different width.
-- **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
-  outline.
-- **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight.
-- **ODP: a shape that grows, and letters that do, grow as much in LibreOffice as in PowerPoint.** 150 % was read there as 250 %.
-- **ODP: the effect of a shape is no longer taken as the transition of its slide.** A shape that faded in, or came in with any other
-  wipe, gave its slide that same transition when the file was opened.
-- **ODP: every transition of LibreOffice is the same after saving.** 38 of its 88 became another one, a fade most of them. In PPTX they
-  are written as those of PowerPoint that look the same, and a transition whose direction is the usual one no longer changes it in ODP.
-- **ODP and ODG: tables have the colours, the lines and the margins of their LibreOffice design.** They opened with none, and
-  were saved without them. Where two cells differ, the wider line is the one that is seen.
-- **ODG and ODP: gradients look as in LibreOffice.** Square and rectangular ones keep their angle, their centre and their
-  border, long ones end in a line and not in a point, none turns or is mirrored with its shape, and the intensity of
-  each colour counts. Saved, they keep their type: rectangular and elliptical ones were changed for others.
-- **ODG and ODP: connectors go round the shapes where LibreOffice has them**, with the legs that were moved by hand in their place. Saved, they
-  keep the curve, the distances to their shapes and the kind (one of lines became a straight one).
-- ODG and ODP: cubes, cylinders, bevels and scrolls of LibreOffice have their lighter and darker faces.
-- ODG and ODP: shapes that LibreOffice only prints were shown on the screen, and those that are only for the screen were printed, and were no
-  longer so when saved.
-- **RustyImpress and RustyDraw: the text of 70 of the shapes of Office (arrows, callouts, braces, stars, hexagons, waves…) went over their
-  whole box**, and not where PowerPoint and LibreOffice put it, which follows the values of each shape. The terminator of a flowchart has
-  its ends as there.
-- **RustyWriter: ODT files keep what LibreOffice has and Word does not**, while nobody changes it: weights, slants, underlines and strikes of
-  other kinds, transparency, rotated or combined letters, shadows; the alignment of the last line, how lines are spaced and words broken,
-  borders of several lines; whole-word drop caps; the sign of decimal tabs; margins, shadow and name of tables, and the numbers and formats of
-  their cells; the place, wrap, border, transparency, protection, title and name of frames and pictures; and the layout of pages.
-- **RustyWriter: the background color of one page style of an ODT went to all the others when saving**, and if one had a header or a footer
-  all got one.
-- **RustyWriter: pictures of an ODT that are cropped, turned, flipped or with a border are saved as pictures.** LibreOffice took them for
-  drawings: they lost their name and caption, and the ones flipped upside down stood up again.
-- RustyWriter: an ODT with a single paragraph that breaks its words broke those of all the others when saved.
-- RustyWriter: pictures placed inside the right margin of the page in an ODT are seen there, and text goes before a cropped or turned picture
-  in the middle of the line, as with the rest.
-- RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
 ### Faster
+- **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
+- **Saving a big DOCX, ODT, ODP or ODG** needs less memory on top of what the open document takes: about half in presentations and drawings,
+  and a third or less in documents.
 - **Big files are saved, and copied for recovery, while you go on working.** The window no longer stops until the file is in the disk, which
   took from a tenth of a second to a whole one in documents of 1,000 pages, workbooks of 100,000 rows and presentations of 500 slides.
   What is typed meanwhile is still there, and unsaved, and closing waits for the file.
