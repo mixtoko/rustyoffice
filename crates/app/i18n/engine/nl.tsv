@@ -156,6 +156,7 @@ anchos no válidos	ongeldige breedten
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	de tabel heeft verticaal samengevoegde cellen: sorteren is niet mogelijk
 solo se convierten párrafos del cuerpo, fuera de las tablas	alleen alinea's in de hoofdtekst, buiten tabellen, kunnen worden geconverteerd
 en lo elegido hay algo que no es un párrafo de texto	de selectie bevat iets wat geen tekstalinea is
+en lo elegido no hay ningún texto	de selectie bevat geen tekst
 estilo de tabla desconocido	onbekende tabelstijl
 el cursor no está en una fila	de cursor staat niet in een rij
 el cursor está en la primera fila: no hay nada que dividir	de cursor staat in de eerste rij: er is niets om te splitsen

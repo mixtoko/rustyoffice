@@ -621,7 +621,7 @@ fn sum(q: &mut Package, workbook: &str, sheets: &[String], l: &Workbook) -> u64 
     sheets.iter().chain(&others).fold(0xCBF2_9CE4_8422_2325 ^ l.f1904 as u64, |h: u64, p| (h ^ q.fingerprint(p).unwrap_or(1)).wrapping_mul(0x0100_0000_01B3).rotate_left(23))
 }
 /// Takes them out of the file.
-fn remove(q: &mut Package, workbook: &str) {
+pub(crate) fn remove(q: &mut Package, workbook: &str) {
     let Some(item) = find(q, workbook) else { return };
     let props: Vec<String> = q.relationships(&item).into_values().filter(|r| !r.external).map(|r| r.target).collect();
     let same = |a: &str, b: &str| a.trim_start_matches('/').eq_ignore_ascii_case(b.trim_start_matches('/'));

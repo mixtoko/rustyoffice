@@ -209,7 +209,7 @@ fn named_sections_from_their_dialog() {
     set(&mut b, 0, "Resumen");
     tick(&mut b, 1);
     accept(&mut b);
-    assert_eq!(names(&mut b), [document::NamedSection { name: "Resumen".into(), hidden: false, protected: true, key: None }]);
+    assert_eq!(names(&mut b), [document::NamedSection { name: "Resumen".into(), hidden: false, protected: true, key: None, look: None }]);
     let before = vw(&mut b).with_editor(|e| e.start().p).unwrap();
     b.app.edit_word(|e, s| e.write((e.start(), e.start()), "x", &[]).or(Ok(s)));
     assert_eq!(vw(&mut b).with_editor(|e| e.paragraph(before).unwrap().text()).unwrap(), "Uno");

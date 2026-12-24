@@ -179,6 +179,10 @@ impl Editor {
             ));
             // A picture stays with the caption below it.
             let mut x = x;
+            let tracks = e.doc.track_changes;
+            if tracks {
+                e.mark_block(&mut x, true);
+            }
             if !above && !e.in_table(p) {
                 let (pp, k, mut y) = e.place(p)?;
                 // The section ends after the caption, and not between the two.
@@ -187,6 +191,11 @@ impl Editor {
                     if let Some(q) = x.child_mut("pPr") {
                         insert(q, s, PPR_ORDER);
                     }
+                    // Its end of paragraph is then that of the text, and the new one that of the text.
+                    if tracks {
+                        x.child_mut("pPr").map(|q| changes::drop_marks(q));
+                        e.mark_paragraph(&mut y, "ins");
+                    }
                     e.set_paragraph(pp, k, y.clone());
                     e.pending.all = true;
                 }
@@ -194,9 +203,13 @@ impl Editor {
                 y.walk(&mut |z| drawn |= matches!(z.local(), "drawing" | "pict" | "object"));
                 if drawn {
                     let mut pr = y.child("pPr").cloned().unwrap_or_else(|| e.e("pPr", &[]));
+                    let was = pr.clone();
                     pr.remove("keepNext");
                     let keep = e.e("keepNext", &[]);
                     insert(&mut pr, keep, PPR_ORDER);
+                    if tracks && !e.is_new(&y) {
+                        e.note_format(&mut pr, was);
+                    }
                     y.remove("pPr");
                     y.children.insert(0, Child::E(pr));
                     e.set_paragraph(pp, k, y);
@@ -204,12 +217,7 @@ impl Editor {
             }
             let new = x.id;
             e.subst(parent, i + !above as usize, 0, vec![Child::E(x)]);
-            let mut all = vec![];
-            e.tree.root.walk(&mut |x| {
-                if x.is("p") && (x.id == new || e.groups.get(&x.id) == Some(&0)) && fields(x).iter().any(|c| parse_sequence(&super::references::instruction(x, c)).is_some()) {
-                    all.push(x.id);
-                }
-            });
+            let all = e.captions(Some(new));
             e.renumber_captions(&all, &mut 0)?;
             let s = TextPos { p: new, i: 0 };
             Ok((s, s))
@@ -217,6 +225,27 @@ impl Editor {
         // What is typed next goes after it, not before its label.
         let end = TextPos { i: self.len(at.p), ..at };
         Ok((end, end))
+    }
+    /// The paragraphs of the body with a sequence, in order, and one that has just been put.
+    fn captions(&self, new: Option<u32>) -> Vec<u32> {
+        let mut all = vec![];
+        self.tree.root.walk(&mut |x| {
+            if x.is("p") && (Some(x.id) == new || self.groups.get(&x.id) == Some(&0)) && fields(x).iter().any(|c| parse_sequence(&super::references::instruction(x, c)).is_some()) {
+                all.push(x.id);
+            }
+        });
+        all
+    }
+    /// Accepts or rejects changes. If a caption comes or goes with them, the others are numbered
+    /// again, as when it was put.
+    pub(super) fn keeping_captions(&mut self, change: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
+        let before = self.captions(None);
+        change(self)?;
+        if before.is_empty() {
+            return Ok(());
+        }
+        let after = self.captions(None);
+        if after.is_empty() || after == before { Ok(()) } else { self.renumber_captions(&after, &mut 0) }
     }
     /// Puts the numbers of these paragraphs with sequences, in order, up to date.
     pub(super) fn renumber_captions(&mut self, sequences: &[u32], changed: &mut usize) -> R<()> {

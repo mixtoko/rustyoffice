@@ -584,6 +584,20 @@ pub struct Form {
     pub help: String,
 }
 
+/// Where a link goes, what is read when pointing at it and the window that it asks for.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Link {
+    pub to: String,
+    pub tip: Option<String>,
+    pub window: Option<String>,
+}
+impl Link {
+    pub fn new(to: impl Into<String>, tip: Option<&str>, window: Option<&str>) -> Link {
+        let own = |v: Option<&str>| v.filter(|v| !v.is_empty() && v.len() <= 2000).map(String::from);
+        Link { to: to.into(), tip: own(tip), window: own(window) }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ins {
     Text { t: String, style: Option<String>, pc: PropC },
@@ -591,7 +605,7 @@ pub enum Ins {
     Break(Break),
     Field { field: Field, text: String, pc: PropC },
     /// Target: address or `#bookmark`.
-    LinkStart(String),
+    LinkStart(Link),
     LinkEnd,
     /// A form field, whose content goes until `FormEnd`.
     FormStart(Box<Form>),
@@ -856,6 +870,8 @@ pub struct Page {
     pub col_widths: Vec<(f32, f32)>,
     /// Its layout, as the ODT said it.
     pub layout: Option<std::sync::Arc<super::page_layout::Layout>>,
+    /// Its first page was of another style: `layout` is that of the ones that follow.
+    pub first: Option<std::sync::Arc<super::page_layout::First>>,
 }
 impl Page {
     /// The width of the text, without its margins.
@@ -888,6 +904,7 @@ impl Default for Page {
             borders: Default::default(),
             col_widths: vec![],
             layout: None,
+            first: None,
         }
     }
 }

@@ -21,7 +21,7 @@ mod tests;
 use crate::edit::{Content, Fills};
 use crate::eval::Value;
 use crate::{Range, Sheet, Workbook};
-pub(crate) use part::{any, before_ods, for_ods, is_notice, load, save};
+pub(crate) use part::{any, before_ods, for_ods, is_notice, load, remove, save};
 pub use part::{LEFT_OUT, UNREADABLE};
 pub(crate) use record::Grown;
 pub use resolve::Decided;

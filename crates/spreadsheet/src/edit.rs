@@ -1802,7 +1802,7 @@ impl Editor {
     pub fn bytes(&mut self, l: &Workbook) -> R<Vec<u8>> {
         // In the tests, whatever is saved has to be the same from another thread.
         #[cfg(test)]
-        let other = self.fork().map(|mut e| e.bytes_and(l, |_| ()).map(|x| x.0));
+        let other = self.fork().map(|e| e.into_bytes(l));
         let b = self.bytes_and(l, |_| ()).map(|x| x.0);
         #[cfg(test)]
         assert!(other.is_none_or(|o| o == b), "another file from a fork");
@@ -1816,6 +1816,11 @@ impl Editor {
             let t = then(&b);
             return Ok((b, t));
         }
+        let b = self.file(l)?;
+        Self::check(b, l, then)
+    }
+    /// The file as it is written, still to be checked.
+    fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
         self.dump(l)?;
         self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
@@ -1830,7 +1835,54 @@ impl Editor {
         let changes = crate::changes::save(&mut self.package, &self.workbook_part, &self.parts, l);
         let b = changes.and_then(|_| self.package.write_linked());
         self.package.changes = kept;
-        let b = Arc::new(b.map_err(err)?);
+        Ok(Arc::new(b.map_err(err)?))
+    }
+    /// The same from one that is not needed after: what it has written goes away before the file is
+    /// read again, and the biggest sheet is not twice in memory.
+    pub fn into_bytes(mut self, l: &Workbook) -> R<Vec<u8>> {
+        if self.csv.is_some() {
+            return self.bytes_and(l, |_| ()).map(|x| x.0);
+        }
+        let b = self.file(l)?;
+        drop(self);
+        Self::check(b, l, |_| ()).map(|x| x.0)
+    }
+    /// The same, as [`Editor::bytes_or_without`]: if the tracked changes could not be read again they go
+    /// first, then it is written, and what was written is read whole.
+    pub fn into_bytes_or_without(mut self, l: &mut Workbook) -> R<(Vec<u8>, bool)> {
+        if self.csv.is_some() {
+            return self.bytes_or_without(l, |_| ()).map(|x| (x.0, x.2));
+        }
+        let unreadable = |e: &String| e == crate::changes::UNREADABLE;
+        let (b, without) = match self.file(l) {
+            Err(e) if unreadable(&e) => {
+                l.changes = None;
+                (self.file(l)?, true)
+            }
+            r => (r?, false),
+        };
+        drop(self);
+        match Self::verify(&b, l, |_| ()) {
+            Err(e) if unreadable(&e) => {
+                l.changes = None;
+                Self::check(Self::without_log(b)?, l, |_| ()).map(|x| (x.0, true))
+            }
+            r => r.map(|()| (Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), without)),
+        }
+    }
+    /// A file already written, without its tracked changes.
+    pub(crate) fn without_log(b: Arc<Vec<u8>>) -> R<Arc<Vec<u8>>> {
+        let mut q = Package::from_shared(b).map_err(err)?;
+        let w = q.primary().map_err(err)?;
+        crate::changes::remove(&mut q, &w);
+        q.write_linked().map(Arc::new).map_err(err)
+    }
+    /// The file, and what comes of it, if reading it gives this workbook.
+    fn check<T>(b: Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
+        let t = Self::verify(&b, l, then)?;
+        Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
+    }
+    fn verify<T>(b: &Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<T> {
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {
             let mut q = Package::from_shared(b.clone()).map_err(err)?;
@@ -1845,17 +1897,16 @@ impl Editor {
             }
         };
         // Below this a thread is not worth it.
-        let t = if b.len() < 256 << 10 {
+        if b.len() < 256 << 10 {
             check()?;
-            then(&b)
+            Ok(then(b))
         } else {
             std::thread::scope(|s| {
                 let h = std::thread::Builder::new().name("check".into()).stack_size(16 << 20).spawn_scoped(s, &check).map_err(|e| e.to_string())?;
-                let t = then(&b);
+                let t = then(b);
                 h.join().unwrap_or_else(|p| std::panic::resume_unwind(p)).map(|_| t)
-            })?
-        };
-        Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
+            })
+        }
     }
     /// The CSV it came from with the first sheet as it is now, if it came from one.
     pub fn csv_bytes(&self, l: &Workbook) -> Option<Vec<u8>> {

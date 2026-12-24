@@ -26,7 +26,7 @@ impl Editor {
         }
         let (text, instr) = (label(&name), instruction(&name));
         self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
+            let a = e.delete_before(sel)?;
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;

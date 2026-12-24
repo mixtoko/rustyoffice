@@ -115,9 +115,6 @@ pub(super) fn page_looks(w: &Node, fit: bool) -> [String; 3] {
     if p.and_then(|p| p.attr("pageOrder")) == Some("overThenDown") {
         props.push_str(" style:print-page-order=\"ltr\"");
     }
-    if let Some(n) = p.filter(|p| p.attr("useFirstPageNumber").is_some_and(|x| x == "1" || x == "true")).and_then(|p| p.num::<u32>("firstPageNumber")) {
-        props.push_str(&format!(" style:first-page-number=\"{n}\""));
-    }
     let po = w.child("printOptions");
     let si = |k: &str| po.and_then(|p| p.attr(k)).is_some_and(|x| x == "1" || x == "true");
     let mut print = vec!["charts", "drawings", "objects", "zero-values"];
@@ -222,6 +219,8 @@ struct Xlsx {
     row_default: Option<f64>,
     table_styles: HashMap<String, String>,
     written_data: HashMap<u32, String>,
+    /// The page style of the sheet before, and what makes it so, without its first number.
+    page_before: Option<(String, String)>,
     pages: Vec<PageStyle>,
     tables: String,
     /// Other workbooks that the formulas read.
@@ -2772,15 +2771,35 @@ impl Xlsx {
             one.zip(name).map_or_else(String::new, |(x, name)| super::logos::style(&name, x.0 as usize % 3, footer))
         });
         let zone = |props: &str, k: usize| format!("<style:header-footer-properties{props}>{}</style:header-footer-properties>", logos[k]);
+        let first = w.child("pageSetup").filter(|p| p.attr("useFirstPageNumber").is_some_and(|x| x == "1" || x == "true")).and_then(|p| p.num::<u32>("firstPageNumber"));
         let layout = format!(
-            "<style:page-layout-properties{props}/><style:header-style>{}</style:header-style><style:footer-style>{}</style:footer-style>",
+            "/><style:header-style>{}</style:header-style><style:footer-style>{}</style:footer-style>",
             zone(&header, 0),
             zone(&footer, 1)
         );
         let master_page = hf.odf(&mut |t| super::header_footer::regions(t, &mut self.header_looks));
         let (own, usage) = super::page_kept::name(w.child("pageSetup"));
-        let key = format!("{layout}{master_page}\u{0}{}\u{0}{}", own.unwrap_or(""), usage.unwrap_or(""));
-        if let Some(p) = self.pages.iter().find(|p| p.key == key) {
+        let bare = format!("{props}{layout}{master_page}\u{0}{}\u{0}{}", own.unwrap_or(""), usage.unwrap_or(""));
+        // LibreOffice goes on counting while the page style is the same, and begins again with another:
+        // at 1, if it does not say otherwise.
+        let before = self.page_before.take();
+        let same = before.as_ref().is_some_and(|b| b.1 == bare);
+        if let (Some(b), true, None) = (&before, same, first) {
+            let name = b.0.clone();
+            self.page_before = before;
+            return name;
+        }
+        let number = match first {
+            Some(1) => String::new(),
+            Some(n) => format!(" style:first-page-number=\"{n}\""),
+            None if before.is_none() => String::new(),
+            None => " style:first-page-number=\"continue\"".into(),
+        };
+        let layout = format!("<style:page-layout-properties{props}{number}{layout}");
+        let key = format!("{number}{bare}");
+        // One that begins again right after another needs its own.
+        if let Some(p) = self.pages.iter().find(|p| p.key == key && before.as_ref().is_none_or(|b| b.0 != p.name)) {
+            self.page_before = Some((p.name.clone(), bare));
             return p.name.clone();
         }
         // Two sheets may have now other margins with the same name.
@@ -2788,6 +2807,7 @@ impl Xlsx {
         let free = |x: &String| !self.pages.iter().any(|p| p.name.eq_ignore_ascii_case(x));
         let named = own.map(|o| (cell_styles::encode(o), o.to_string())).filter(|x| free(&x.0));
         let (name, display) = named.unwrap_or_else(|| (["Default".into(), format!("Pagina{n}")].into_iter().find(free).unwrap_or_else(|| format!("Pagina_{n}_")), String::new()));
+        self.page_before = Some((name.clone(), bare));
         self.pages.push(PageStyle { key, name: name.clone(), display, usage, layout, master: master_page });
         name
     }

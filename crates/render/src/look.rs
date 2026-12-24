@@ -13,22 +13,43 @@ const LARGEST: u32 = 2400;
 
 /// A look to the thousandth, that can be compared and looked for.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
-pub struct Filter([u8; 11]);
+pub struct Filter([u8; 16]);
 impl Filter {
     /// That of a picture; the colours of a drawing (a metafile) stay as they are.
     pub fn of(data: &[u8], l: &Look) -> Filter {
         if l.is_plain() || crate::metafile::is_metafile(data) { Filter::default() } else { (*l).into() }
     }
     pub fn is_plain(&self) -> bool {
-        self.0 == [0; 11]
+        self.0 == [0; 16]
     }
     /// What is done to the pixels of the file, before they are scaled: only a transparent colour,
     /// that has to be exactly that one. And the rest, that is done to those that are seen.
     pub fn split(&self) -> (Filter, Filter) {
         let (mut first, mut then) = (Filter::default(), *self);
-        first.0[7..].copy_from_slice(&self.0[7..]);
-        then.0[7..].fill(0);
+        first.0[7..11].copy_from_slice(&self.0[7..11]);
+        then.0[7..11].fill(0);
         (first, then)
+    }
+    /// With more or less red, green and blue (per cent of the whole) and that gamma (per cent too),
+    /// which only LibreOffice has.
+    pub fn toned(mut self, rgb: [i8; 3], gamma: u16) -> Filter {
+        self.0[11..14].copy_from_slice(&rgb.map(|v| v.clamp(-100, 100) as u8));
+        self.0[14..].copy_from_slice(&(gamma.clamp(1, 1000) as i16 - 100).to_le_bytes());
+        self
+    }
+    /// What each level becomes, for red, green and blue.
+    fn levels(&self) -> [[u8; 256]; 3] {
+        let l = self.look();
+        let slope = ooxml::picture::slope(l.contrast);
+        let off = (l.bright * 255.).round();
+        let gamma = 100. / (i16::from_le_bytes([self.0[14], self.0[15]]) as f32 + 100.);
+        std::array::from_fn(|k| {
+            let more = self.0[11 + k] as i8 as f32 * 2.55;
+            std::array::from_fn(|i| {
+                let v = (i as f32 + off / 2. - 128.) * slope + 128. + off / 2. + more;
+                (if gamma == 1. { v } else { (v.clamp(0., 255.) / 255.).powf(gamma) * 255. + 0.5 }) as u8
+            })
+        })
     }
     fn clear(&self) -> Option<[u8; 3]> {
         (self.0[7] == 1).then(|| [self.0[8], self.0[9], self.0[10]])
@@ -78,18 +99,18 @@ impl Filter {
             return;
         }
         let l = self.look();
-        let t = levels(&l);
+        let [tr, tg, tb] = self.levels();
         let alpha = (l.alpha * 256.).round() as u32;
         for p in px {
             let [a, r, g, b] = p.to_be_bytes();
             let c = match l.tone {
                 Tone::Color => [r, g, b],
                 _ => {
-                    let y = ((r as u32 * 54 + g as u32 * 183 + b as u32 * 19) >> 8) as u8;
+                    let y = ((r as u32 * 76 + g as u32 * 151 + b as u32 * 29) >> 8) as u8;
                     [if l.tone == Tone::Grey { y } else if y >= 128 { 255 } else { 0 }; 3]
                 }
             };
-            *p = u32::from_be_bytes([((a as u32 * alpha + 128) >> 8) as u8, t[c[0] as usize], t[c[1] as usize], t[c[2] as usize]]);
+            *p = u32::from_be_bytes([((a as u32 * alpha + 128) >> 8) as u8, tr[c[0] as usize], tg[c[1] as usize], tb[c[2] as usize]]);
         }
     }
     /// The same with the bytes of each pixel: red, green, blue and alpha.
@@ -108,7 +129,7 @@ impl From<Look> for Filter {
         let v = |v: f32| ((v * 1000.).round() as i16).to_le_bytes();
         let (b, c, a) = (v(l.bright), v(l.contrast), v(1. - l.alpha));
         let [r, g, blue] = l.clear.unwrap_or_default();
-        Filter([b[0], b[1], c[0], c[1], a[0], a[1], l.tone as u8, l.clear.is_some() as u8, r, g, blue])
+        Filter([b[0], b[1], c[0], c[1], a[0], a[1], l.tone as u8, l.clear.is_some() as u8, r, g, blue, 0, 0, 0, 0, 0])
     }
 }
 
@@ -174,13 +195,6 @@ impl Clearing {
     }
 }
 
-/// What each level becomes with that brightness and contrast, as Office and LibreOffice do.
-fn levels(l: &Look) -> [u8; 256] {
-    let slope = ooxml::picture::slope(l.contrast);
-    let off = (l.bright * 255.).round();
-    std::array::from_fn(|i| ((i as f32 + off / 2. - 128.) * slope + 128. + off / 2.) as u8)
-}
-
 fn change(b: &[u8], f: Filter) -> Option<Vec<u8>> {
     let (w, h) = crate::image_read::dimensions(b)?;
     if w as u64 * h as u64 > MAX_PIXELS {
@@ -218,12 +232,22 @@ mod tests {
         assert_eq!(pixel(&d, Look { bright: -0.4, ..l }), [98, 0, 0, 255]);
         assert_eq!(pixel(&d, Look { contrast: -1., ..l }), [128, 127, 127, 255]);
         assert_eq!(pixel(&d, Look { contrast: 0.5, ..l }), [255, 72, 0, 255]);
-        let y = (200 * 54 + 100 * 183 + 50 * 19) / 256;
+        let y = (200 * 76 + 100 * 151 + 50 * 29) / 256;
         assert_eq!(pixel(&d, Look { tone: Tone::Grey, ..l }), [y as u8, y as u8, y as u8, 255]);
         assert_eq!(pixel(&d, Look { tone: Tone::BlackWhite, ..l }), [0, 0, 0, 255]);
         assert_eq!(pixel(&d, Look { alpha: 0.5, ..l }), [200, 100, 50, 128]);
         let bad = Arc::new(b"not a picture".to_vec());
         assert!(Arc::ptr_eq(&adjusted(&bad, Look { bright: 0.1, ..l }.into()), &bad));
+    }
+    #[test]
+    fn the_colours_only_libreoffice_changes() {
+        let d = png([200, 100, 50, 255]);
+        let seen = |rgb, gamma| crate::image_read::decode(&adjusted(&d, Filter::default().toned(rgb, gamma))).unwrap().into_rgba8().get_pixel(1, 1).0;
+        assert_eq!(seen([20, -20, 0], 100), [251, 49, 50, 255]);
+        assert_eq!(seen([0; 3], 200), [226, 160, 113, 255]);
+        assert!(Filter::default().toned([0; 3], 100).is_plain());
+        // What is done before scaling does not change them twice.
+        assert!(Filter::default().toned([5, 0, 0], 100).split().0.is_plain());
     }
     /// Two columns of the colour and two that nearly are, and what they are when seen.
     #[test]

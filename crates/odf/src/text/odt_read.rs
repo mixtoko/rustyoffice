@@ -1048,7 +1048,8 @@ impl<'a> Reader<'a> {
         };
         // Of the header and the footer of this page and of the next one, from where to where they go.
         let mut bands = [[None; 2]; 2];
-        let mut same = next.is_none();
+        let mut same = true;
+        let mut padded = 0;
         for (i, kind, k) in [(0, "style:header-style", "fo:margin-top"), (2, "style:footer-style", "fo:margin-bottom")] {
             let band = |e: (f32, f32, Option<f32>), pl: Option<&E>| e.2.map(|_| (e.0, e.1 - area(pl, kind).1));
             let set = if i == 0 { &p.header } else { &p.footer };
@@ -1077,9 +1078,12 @@ impl<'a> Reader<'a> {
             };
             same &= even_gap <= 1.;
             let set = if i == 0 { &mut p.header } else { &mut p.footer };
-            for (b, [outer, inner]) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])] {
+            for (k, (b, [outer, inner])) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])].into_iter().enumerate() {
                 for (h, at_start) in [(outer, i == 0), (inner, i == 2)] {
                     if h > 1. {
+                        if k < 2 {
+                            padded |= super::page_layout::pad(i == 2, k == 0, at_start);
+                        }
                         let pp = PropP { line_spacing: Some(LineRule::Exact(h.min(1500.))), before: Some(0.), after: Some(0.), ..Default::default() };
                         let b = b.get_or_insert_default();
                         b.insert(if at_start { 0 } else { b.len() }, Block::P(Paragraph { pp, ..Default::default() }));
@@ -1090,7 +1094,12 @@ impl<'a> Reader<'a> {
             p.margin[i] = margin;
             *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
         }
-        p.layout = pl.filter(|_| same).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone());
+        if let (Some(_), Some(a), Some(b), true) = (next, pl, next_layout, same) {
+            if let Some((f, l)) = super::page_layout::First::read(style_name(m), a, b, padded) {
+                (p.first, p.layout) = (Some(std::sync::Arc::new(f)), Some(l));
+            }
+        }
+        p.layout = p.layout.or_else(|| pl.filter(|_| same && next.is_none()).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone()));
         self.page_fills(&mut p, [(Some(m), pl), (next, next_layout)], bands);
         p
     }
@@ -1176,7 +1185,7 @@ impl<'a> Reader<'a> {
                     self.columns = cols;
                     self.cut_columns();
                 }
-                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let named = super::named_sections::from_odt(c, props, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
                 self.set(named.into_iter().map(|s| Block::Open(Box::new(s))).collect());
                 for x in c.elems() {
@@ -1272,10 +1281,11 @@ impl<'a> Reader<'a> {
             }
             "table:table" => vec![Block::T(self.table(c))],
             "text:section" => {
-                if self.section_columns(c).1.is_some() {
+                let (props, cols) = self.section_columns(c);
+                if cols.is_some() {
                     self.doc.warn("Una sección con columnas se queda en una sola columna.");
                 }
-                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let named = super::named_sections::from_odt(c, props, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
                 let inside = self.blocks(c);
                 named.map(|s| Block::Open(Box::new(s))).into_iter().chain(inside).chain(name.map(Block::Close)).collect()
@@ -1658,8 +1668,7 @@ impl<'a> Reader<'a> {
                 if c.style.is_none() {
                     c.style = x.attr("text:style-name").filter(|s| self.common.contains_key(&("text", *s))).map(String::from);
                 }
-                let target = x.attr("xlink:href").unwrap_or("").to_string();
-                o.push(Ins::LinkStart(target));
+                o.push(Ins::LinkStart(link_of(x)));
                 self.inline(x, &c, o, spacing);
                 o.push(Ins::LinkEnd);
             }
@@ -1729,12 +1738,13 @@ impl<'a> Reader<'a> {
                 }
             }
             "draw:a" => {
-                let to = x.attr("xlink:href").filter(|h| !h.is_empty());
-                o.extend(to.map(|h| Ins::LinkStart(h.into())));
+                let to = Some(link_of(x)).filter(|l| !l.to.is_empty());
+                let linked = to.is_some();
+                o.extend(to.map(Ins::LinkStart));
                 for y in x.elems() {
                     self.element(y, ctx, o, spacing);
                 }
-                o.extend(to.map(|_| Ins::LinkEnd));
+                o.extend(linked.then_some(Ins::LinkEnd));
             }
             "draw:custom-shape" if is_watermark(x) => o.push(Ins::Label(Box::new(self.label(x)))),
             n if is_shape(n) => {
@@ -2841,4 +2851,8 @@ pub(crate) fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
 /// width, as it writes for the documents of Word.
 fn has_separator(c: &E) -> bool {
     c.child("style:column-sep").is_some_and(|l| l.attr("style:width").and_then(length).map_or(l.attr("style:style") != Some("none"), |w| w > 0.))
+}
+
+fn link_of(x: &E) -> Link {
+    Link::new(x.attr("xlink:href").unwrap_or(""), x.attr("office:title"), x.attr("office:target-frame-name"))
 }

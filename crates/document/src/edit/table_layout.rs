@@ -94,8 +94,10 @@ impl Editor {
         if let Some(p) = n.child_mut("tcPr") {
             p.remove("vMerge");
         }
+        clear_changes(&mut n);
         let mut p = self.e("p", &[]);
         p.children.extend(pp.map(Child::E));
+        clear_changes(&mut p);
         n.children.push(Child::E(p));
         n
     }
@@ -162,6 +164,10 @@ impl Editor {
                             insert(p, m, TCPR_ORDER);
                         }
                     }
+                }
+                clear_changes(&mut n);
+                if e.doc.track_changes {
+                    e.mark_row(&mut n);
                 }
                 table.children.insert(row, Child::E(n));
             }
@@ -440,6 +446,20 @@ impl Editor {
                 h => (vec![], h.clone()),
             }).collect();
             v.light_sort_by(|a, b| how.compare(&a.0, &b.0));
+            if e.doc.track_changes {
+                let old = &ks[n.min(ks.len())..];
+                let sorted: Vec<Elem> = v.into_iter().filter_map(|(_, h)| if let Child::E(f) = h { Some(f) } else { None }).collect();
+                if sorted.iter().zip(old).all(|(f, k)| matches!(&table.children[*k], Child::E(g) if g.id == f.id)) {
+                    return Ok((cur, cur));
+                }
+                let sorted: Vec<Elem> = sorted.into_iter().filter(|f| !e.is_gone(f)).collect();
+                let (new, ids) = e.copies(&sorted, cur.p)?;
+                let to = e.in_copy(cur, &ids);
+                e.put_rows(&mut table, old, new);
+                table_styles::forget_places(&mut table);
+                e.subst(parent, i, 1, vec![Child::E(table)]);
+                return Ok((to, to));
+            }
             for (k, (_, h)) in ks[n.min(ks.len())..].iter().zip(v) {
                 table.children[*k] = h;
             }
@@ -457,8 +477,9 @@ impl Editor {
             let InTable { parent, i, table, .. } = t;
             let mut v = vec![];
             let mut target = None;
+            let there: Vec<&Elem> = held(&table, "tr").into_iter().filter(|r| !e.doc.track_changes || !e.is_gone(r)).collect();
             if between == "\n" {
-                for q in held(&table, "tr").into_iter().flat_map(|f| held(f, "tc")).flat_map(|c| c.elems()).filter(|x| !x.is("tcPr")) {
+                for q in there.iter().flat_map(|f| held(f, "tc")).flat_map(|c| c.elems()).filter(|x| !x.is("tcPr")) {
                     // Two tables in a row would be a single one.
                     if q.is("tbl") && matches!(v.last(), Some(Child::E(x)) if x.is("tbl")) {
                         v.push(Child::E(e.e("p", &[])));
@@ -472,10 +493,10 @@ impl Editor {
                 if !matches!(v.last(), Some(Child::E(x)) if x.is("p")) {
                     v.push(Child::E(e.e("p", &[])));
                 }
-                e.subst(parent, i, 1, v);
+                e.replace_blocks(parent, i, 1, v, cur.p)?;
                 return e.near(cur, target);
             }
-            for f in held(&table, "tr") {
+            for f in there {
                 let mut p = e.e("p", &[]);
                 let mut ppr = None;
                 // A table in a cell goes whole after the text of its row.
@@ -526,10 +547,10 @@ impl Editor {
                 v.extend(whole);
             }
             // Word needs a paragraph after the last table, and does not join two if there is one.
-            if matches!(v.last(), Some(Child::E(x)) if !x.is("p")) {
+            if !matches!(v.last(), Some(Child::E(x)) if x.is("p")) {
                 v.push(Child::E(e.e("p", &[])));
             }
-            e.subst(parent, i, 1, v);
+            e.replace_blocks(parent, i, 1, v, cur.p)?;
             e.near(cur, target)
         })
     }
@@ -546,6 +567,10 @@ impl Editor {
         let ps: Vec<Elem> = body.children[i0..=i1].iter().filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect();
         if ps.iter().any(|x| !x.is("p") || x.child("pPr").is_some_and(|q| q.child("sectPr").is_some())) {
             return Err("en lo elegido hay algo que no es un párrafo de texto".into());
+        }
+        let ps: Vec<Elem> = ps.into_iter().filter(|p| !self.doc.track_changes || !self.is_gone(p)).collect();
+        if ps.is_empty() {
+            return Err("en lo elegido no hay ningún texto".into());
         }
         // Each paragraph, cut at its tabs.
         let parts = ps.iter().map(|p| split_at(p, between)).collect::<Option<Vec<Vec<Vec<Child>>>>>();
@@ -611,7 +636,19 @@ impl Editor {
             if last {
                 v.push(Child::E(e.e("p", &[])));
             }
-            e.subst(id, i0, i1 - i0 + 1, v);
+            // The table before what is struck out: a paragraph just before a table cannot go. But not
+            // next to another table, which it would join, nor before an empty one, which would take
+            // the format of what is struck out.
+            let joins = i0.checked_sub(1).and_then(|k| e.tree.root.child("body")?.children.get(k)).is_some_and(|h| matches!(h, Child::E(x) if x.is("tbl")))
+                || e.tree.root.child("body").and_then(|c| c.children[i1 + 1..].iter().find_map(|h| if let Child::E(x) = h { Some(x) } else { None })).is_some_and(|x| x.is("p") && resolve::is_empty(x));
+            if e.doc.track_changes && !joins {
+                let rest = v.split_off(1);
+                e.replace_blocks(id, i1 + 1, 0, rest, a.p)?;
+                e.replace_blocks(id, i0, i1 - i0 + 1, vec![], a.p)?;
+                e.replace_blocks(id, i0, 0, v, a.p)?;
+            } else {
+                e.replace_blocks(id, i0, i1 - i0 + 1, v, a.p)?;
+            }
             e.near(a, target)
         })
     }

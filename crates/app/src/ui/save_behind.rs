@@ -105,6 +105,7 @@ impl App {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(write)).unwrap_or_else(|_| Err("hay algo en el documento que no se puede guardar".into()));
             let _ = tx.send(r);
             em(Event::Saved);
+            crate::platform::release_memory();
         });
         if h.is_err() {
             return false;

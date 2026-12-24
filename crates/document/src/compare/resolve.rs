@@ -1,6 +1,7 @@
 //! Accepts or rejects every tracked change of a tree in one pass.
 use super::Op;
 use ooxml::tree::{Child, Elem};
+use std::collections::HashSet;
 
 /// Wrapper of inserted, deleted or moved text.
 pub(crate) fn is_wrapper(e: &Elem) -> bool {
@@ -43,9 +44,13 @@ pub(crate) fn mark_deleted(e: &mut Elem) {
     e.elems_mut().for_each(mark_deleted);
 }
 
+/// The sign of a comment, which nobody sees in the text.
+pub(crate) fn is_sign(r: &Elem) -> bool {
+    r.is("r") && r.child("commentReference").is_some() && r.elems().all(|x| matches!(x.local(), "rPr" | "commentReference"))
+}
 /// Something that shows in a paragraph, and not only its properties or loose marks.
 fn is_content(e: &Elem) -> bool {
-    !matches!(
+    !is_sign(e) && !matches!(
         e.local(),
         "pPr" | "bookmarkStart" | "bookmarkEnd" | "proofErr" | "commentRangeStart" | "commentRangeEnd" | "permStart" | "permEnd" | "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
     )
@@ -53,9 +58,37 @@ fn is_content(e: &Elem) -> bool {
 pub(crate) fn is_empty(p: &Elem) -> bool {
     !p.elems().any(is_content)
 }
-/// Change of the mark of a paragraph: `Some(true)` if deleted.
+/// Nothing of what a paragraph had stays when its changes are accepted, or rejected: it is empty, or
+/// all that is left in it is new.
+pub(crate) fn emptied(p: &Elem, accept: bool) -> bool {
+    /// If something goes, and if something stays.
+    fn look(e: &Elem, accept: bool, r: &mut (bool, bool)) {
+        for x in e.elems().filter(|x| is_content(x) && !x.local().ends_with("Pr")) {
+            match x.local() {
+                _ if is_wrapper(x) => {
+                    let any = x.elems().any(is_content);
+                    if deletes(x) == accept {
+                        r.0 |= any;
+                    } else if !accept {
+                        r.1 |= any;
+                    }
+                }
+                "hyperlink" | "fldSimple" | "smartTag" | "customXml" | "dir" | "bdo" | "sdt" | "sdtContent" => look(x, accept, r),
+                _ => r.1 = true,
+            }
+        }
+    }
+    let mut r = (false, false);
+    look(p, accept, &mut r);
+    !r.1 && (r.0 || is_empty(p))
+}
+/// Change of the mark of a paragraph. Of one that somebody inserted and another deleted, the
+/// deletion, which is the last one.
 pub(crate) fn mark_change(p: &Elem) -> Option<&Elem> {
-    p.child("pPr")?.child("rPr")?.elems().find(|x| is_wrapper(x))
+    let r = p.child("pPr")?.child("rPr")?;
+    let mut marks = r.elems().filter(|x| is_wrapper(x));
+    let first = marks.next()?;
+    if deletes(first) { Some(first) } else { Some(marks.find(|x| deletes(x)).unwrap_or(first)) }
 }
 pub(crate) fn is_block(e: &Elem) -> bool {
     matches!(e.local(), "p" | "tbl")
@@ -103,6 +136,39 @@ fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
     Some(k)
 }
 
+/// A row where some vertical merge begins.
+pub(crate) fn begins_merge(r: &Elem) -> bool {
+    r.elems().filter_map(|c| c.child("tcPr")?.child("vMerge")).any(|m| m.attr("val").as_deref() == Some("restart"))
+}
+/// The vertical merges that began in a row that goes begin in the next one.
+pub(crate) fn hand_over<'a>(gone: &Elem, after: impl Iterator<Item = &'a mut Child>) {
+    let begins = |c: &Elem| c.child("tcPr").and_then(|p| p.child("vMerge")).map(|m| m.attr("val").as_deref() == Some("restart"));
+    let span = |c: &Elem| c.child("tcPr").and_then(|p| p.child("gridSpan")).and_then(|g| g.attr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 1000);
+    let skipped = |r: &Elem| r.child("trPr").and_then(|p| p.child("gridBefore")).and_then(|g| g.attr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0).min(1000);
+    let mut places = HashSet::new();
+    let mut k = skipped(gone);
+    for c in gone.elems().filter(|x| x.is("tc")) {
+        if begins(c) == Some(true) {
+            places.insert(k);
+        }
+        k += span(c);
+    }
+    if places.is_empty() {
+        return;
+    }
+    let Some(r) = after.filter_map(|h| if let Child::E(x) = h { x.is("tr").then_some(x) } else { None }).next() else { return };
+    let mut k = skipped(r);
+    for c in r.elems_mut().filter(|x| x.is("tc")) {
+        let n = span(c);
+        if places.contains(&k) && begins(c) == Some(false) {
+            if let Some(m) = c.child_mut("tcPr").and_then(|p| p.child_mut("vMerge")) {
+                let pre = m.prefix().to_string();
+                m.set_attr(&if pre.is_empty() { "val".into() } else { format!("{pre}:val") }, "restart");
+            }
+        }
+        k += n;
+    }
+}
 /// Resolves what an element has inside, without its own mark.
 pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     if !has_changes(e) {
@@ -113,6 +179,15 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     }
     if e.is("tbl") {
         wrapped(&mut e.children, accept);
+        let goes = |h: &Child| matches!(h, Child::E(x) if x.is("tr") && x.child("trPr").is_some_and(|q| q.elems().any(|m| is_wrapper(m) && deletes(m) == accept)));
+        for k in 0..e.children.len() {
+            if goes(&e.children[k]) {
+                let (a, b) = e.children.split_at_mut(k + 1);
+                if let Some(Child::E(r)) = a.last() {
+                    hand_over(r, b.iter_mut());
+                }
+            }
+        }
         e.children.retain_mut(|h| {
             let Child::E(x) = h else { return true };
             let keep = !x.is("tr") || take_state(x.child_mut("trPr"), accept).unwrap_or(true);
@@ -141,6 +216,7 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
         return;
     }
     // Text.
+    let mut changed = e.elems().any(is_wrapper);
     wrapped(&mut e.children, accept);
     e.children.retain_mut(|h| {
         let Child::E(x) = h else { return true };
@@ -155,8 +231,52 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
         let before = holds(x);
         resolve(x, accept);
         // A link or a control whose text goes away goes with it.
-        !before || holds(x)
+        let stays = !before || holds(x);
+        changed |= !stays;
+        stays
     });
+    if changed {
+        let mut k = 1;
+        while k < e.children.len() {
+            if !mend(&mut e.children, k) {
+                k += 1;
+            }
+        }
+    }
+}
+/// Joins a child with the one before it if they are the two halves of a link or a control that was
+/// cut to insert something in the middle.
+fn mend(v: &mut Vec<Child>, k: usize) -> bool {
+    let (Some(Child::E(a)), Some(Child::E(b))) = (k.checked_sub(1).and_then(|k| v.get(k)), v.get(k)) else { return false };
+    let own = |e: &Elem| {
+        let mut q = e.child("sdtPr").cloned();
+        q.as_mut().map(|q| q.remove("id"));
+        q.map(|q| {
+            let mut s = String::new();
+            q.write(&mut s);
+            s
+        })
+    };
+    let halves = match (a.local(), b.local()) {
+        ("hyperlink", "hyperlink") => a.list() == b.list(),
+        // The second one has no number of its own.
+        ("sdt", "sdt") => b.child("sdtPr").is_none_or(|q| q.child("id").is_none()) && b.child("sdtContent").is_some() && own(a) == own(b),
+        _ => false,
+    };
+    if !halves {
+        return false;
+    }
+    let Child::E(mut b) = v.remove(k) else { return false };
+    if let Some(Child::E(a)) = v.get_mut(k - 1) {
+        if a.is("sdt") {
+            if let (Some(x), Some(y)) = (a.child_mut("sdtContent"), b.child_mut("sdtContent")) {
+                x.children.append(&mut y.children);
+            }
+        } else {
+            a.children.append(&mut b.children);
+        }
+    }
+    true
 }
 /// Unwraps or removes the changed text among some children.
 fn wrapped(v: &mut Vec<Child>, accept: bool) {
@@ -183,9 +303,10 @@ fn wrapped(v: &mut Vec<Child>, accept: bool) {
 }
 
 /// Joins a paragraph whose mark goes away with the next one.
-/// The format is that of the one with text, so an empty one leaves nothing behind.
-fn join(mut a: Elem, mut b: Elem) -> Elem {
-    if is_empty(&a) {
+/// `second`: the format is that of the second one, and not that of the first. An empty one leaves
+/// nothing of its own behind.
+fn join(mut a: Elem, mut b: Elem, second: bool) -> Elem {
+    if second {
         // Its loose marks (bookmarks) stay at the start of the next one.
         a.children.retain(|h| !matches!(h, Child::E(x) if x.is("pPr")));
         let k = b.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPr"))).map_or(0, |k| k + 1);
@@ -209,16 +330,34 @@ fn join(mut a: Elem, mut b: Elem) -> Elem {
     if let Some(p) = pa {
         a.children.insert(0, Child::E(p));
     }
+    let k = a.children.len();
     a.children.append(&mut b.children);
+    mend(&mut a.children, k);
     a
 }
 
+/// The comments whose sign goes when the changes of an element are resolved.
+fn comments_lost(e: &Elem, accept: bool, goes: bool, v: &mut HashSet<String>) {
+    if goes && e.is("commentReference") {
+        v.extend(e.attr("id"));
+    }
+    for x in e.elems() {
+        comments_lost(x, accept, goes || is_wrapper(x) && deletes(x) == accept, v);
+    }
+}
+/// Takes away what marks the text of some comments.
+fn drop_ranges(e: &mut Elem, ids: &HashSet<String>) {
+    e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "commentRangeStart" | "commentRangeEnd") && x.attr("id").is_some_and(|id| ids.contains(&id))));
+    e.elems_mut().for_each(|x| drop_ranges(x, ids));
+}
 /// Resolves some consecutive blocks. `needs`: a paragraph has to remain at the end of the container.
 /// `after`: there is a paragraph right before them. `ends`: nothing else comes after.
 fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Vec<Child> {
     let mut out: Vec<Option<Child>> = Vec::with_capacity(v.len());
     // Paragraph whose mark goes away, waiting for the next one.
     let mut waiting: Option<usize> = None;
+    // Nothing of what it had is left in it.
+    let mut hollow = false;
     let mut last_is_p = after;
     let mut stack: Vec<Child> = v.into_iter().rev().collect();
     while let Some(h) = stack.pop() {
@@ -264,16 +403,24 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
             out.push(Some(Child::E(e)));
             continue;
         }
+        // An empty one that is new has lost nothing.
+        let new = mark_change(&e).is_some_and(|m| !deletes(m)) && is_empty(&e);
+        let left = accept && !new && (waiting.is_some() || mark_change(&e).is_some_and(deletes)) && emptied(&e, true);
         resolve(&mut e, accept);
         let goes = take_state(e.child_mut("pPr").and_then(|p| p.child_mut("rPr")), accept) == Some(false);
         let i = match waiting.take() {
             Some(i) => {
                 if let Some(Child::E(a)) = out[i].take() {
-                    e = join(a, e);
+                    // As when it is deleted without tracking: the format of a paragraph of which
+                    // nothing is left goes with it, unless nothing is left of the other either.
+                    let second = if accept { hollow && !left } else { is_empty(&a) };
+                    e = join(a, e, second);
                 }
+                hollow &= left;
                 i
             }
             None => {
+                hollow = left;
                 out.push(None);
                 out.len() - 1
             }
@@ -338,7 +485,18 @@ pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
                 break;
             }
         }
-        let new = list(c.children[i..j].to_vec(), accept, true, after, j == n);
+        let mut lost = HashSet::new();
+        for h in &c.children[i..j] {
+            if let Child::E(e) = h {
+                comments_lost(e, accept, is_wrapper(e) && deletes(e) == accept, &mut lost);
+            }
+        }
+        let mut old = c.children[i..j].to_vec();
+        // Before, for them not to pile up in the paragraph that stays.
+        if !lost.is_empty() {
+            old.iter_mut().for_each(|h| if let Child::E(e) = h { drop_ranges(e, &lost) });
+        }
+        let new = list(old, accept, true, after, j == n);
         v.push(Op { parent: c.id, i, n: j - i, new });
         after = true;
         i = j;

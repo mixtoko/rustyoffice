@@ -887,13 +887,17 @@ impl Tab {
         v.workbook.active = v.idx;
         if without { e.bytes_or_without(&v.workbook, |_| ()).map(|x| (x.0, x.2)) } else { e.bytes(&v.workbook).map(|b| (b, false)) }
     }
-    /// Copy of what is on screen, with the unsaved changes.
+    /// What is on screen, with the unsaved changes, for another program.
+    pub(super) fn bytes_for_others(&mut self) -> Result<Vec<u8>, String> {
+        self.bytes().map(crate::formats::for_others)
+    }
+    /// A copy of it.
     pub(super) fn temp_copy(&mut self) -> Result<PathBuf, String> {
-        let b = self.bytes()?;
+        let b = self.bytes_for_others()?;
         let d = libreoffice::new_dir().map_err(|e| e.to_string())?;
         // What we have is OOXML: LibreOffice reads it just as well without translating it.
         let r = d.join(crate::formats::to_ooxml(&suggestion(self).0.replace('/', "-")));
-        std::fs::write(&r, crate::formats::for_others(b)).map_err(|e| e.to_string())?;
+        std::fs::write(&r, b).map_err(|e| e.to_string())?;
         Ok(r)
     }
     pub(super) fn is_modified(&self) -> bool {

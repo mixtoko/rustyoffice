@@ -1058,6 +1058,15 @@ impl SheetView {
                 return;
             }
         }
+        if align == HAlign::Fill && est.rotation == 0 && !text.contains('\n') {
+            // As many times as it fits whole.
+            let w = shape.as_ref().map_or_else(|| f.width(&base.face, &text), |s| s.width) * base.size;
+            let times = if w > 0. { (width / w).min((2000 / text.len()) as f32) as usize } else { 0 };
+            if times > 1 {
+                (text, shape) = (text.repeat(times), None);
+            }
+            lim = (b[0], b[0] + b[2]);
+        }
         let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
         let marks = (est.rotation == 0 && !self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline)).then(|| self.spell.marks(l.raw(h, c))).flatten();
         // Nearly every cell of a sheet: one line of one run with nothing else, drawn as the general way
@@ -1166,7 +1175,10 @@ impl SheetView {
             ls = compose(&runs, Some(width), b[3], f);
         }
         if wraps && align == HAlign::Justify {
-            ls.iter_mut().for_each(|l| l.justify(width));
+            for l in &mut ls {
+                l.goes_on |= est.spread;
+                l.justify(width);
+            }
         }
         let more = |ls: &[crate::text::Line]| ls.iter().map(|l| l.width).fold(0f32, f32::max);
         if est.shrink && !wraps && more(&ls) > width {
@@ -1213,6 +1225,8 @@ impl SheetView {
             let x = match align {
                 HAlign::Right => bx + bw - pad - indent - n.width,
                 HAlign::Center | HAlign::CenterContinuous => bx + (bw - n.width) / 2.,
+                // A single word has nothing to spread.
+                HAlign::Justify if est.spread && wraps => bx + pad + indent + (width - n.width) / 2.,
                 _ => bx + pad + indent,
             };
             let k = o.len();

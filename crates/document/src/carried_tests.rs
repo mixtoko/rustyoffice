@@ -134,7 +134,7 @@ fn hidden_sections_are_said() {
     let mut e = editor_with(&[p("a"), p("b")].concat());
     let s = start(&e);
     assert!(export::page(&e.doc, "t").1.is_empty() && export::text(&e.doc).1.is_empty());
-    e.insert_named_section((s, s), &crate::NamedSection { name: "s".into(), hidden: true, protected: false, key: None }).unwrap();
+    e.insert_named_section((s, s), &crate::NamedSection { name: "s".into(), hidden: true, protected: false, key: None, look: None }).unwrap();
     assert_eq!((export::page(&e.doc, "t").1.len(), export::text(&e.doc).1.len()), (1, 1));
 }
 #[test]

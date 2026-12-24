@@ -168,7 +168,7 @@ pub fn preset_id(c: Class, name: &str) -> u32 {
 const SIDES: &[(u32, &str)] = &[(1, "from-top"), (2, "from-right"), (4, "from-bottom"), (8, "from-left"), (12, "from-bottom-left"), (6, "from-bottom-right"), (9, "from-top-left"), (3, "from-top-right")];
 const ACROSS: &[(u32, &str)] = &[(10, "vertical"), (5, "horizontal")];
 const CHECKERS: &[(u32, &str)] = &[(10, "across"), (5, "downward")];
-const STRETCH: &[(u32, &str)] = &[(10, "across"), (5, "downward"), (1, "from-top"), (2, "from-right"), (4, "from-bottom"), (8, "from-left")];
+const STRETCH: &[(u32, &str)] = &[(10, "across"), (5, "downward"), (1, "from-top"), (2, "from-right"), (4, "from-bottom"), (8, "from-left"), (12, "from-bottom-left"), (6, "from-bottom-right"), (9, "from-top-left"), (3, "from-top-right")];
 const IN_OUT: &[(u32, &str)] = &[(16, "in"), (32, "out")];
 const SPLITS: &[(u32, &str)] = &[(26, "horizontal-in"), (42, "horizontal-out"), (21, "vertical-in"), (37, "vertical-out")];
 const DIAGONALS: &[(u32, &str)] = &[(12, "left-to-bottom"), (9, "left-to-top"), (6, "right-to-bottom"), (3, "right-to-top")];
@@ -192,7 +192,11 @@ fn options(c: Class, id: u32) -> &'static [(u32, &'static str)] {
 }
 /// LibreOffice's name of a preset's option. The ones without a name keep their number.
 pub fn option(c: Class, id: u32, sub: u32) -> Option<String> {
-    let known = options(c, id).iter().find(|o| o.0 == sub).map(|o| o.1.to_string());
+    let known = options(c, id).iter().find(|o| o.0 == sub).map(|o| match o.1.strip_prefix("from-") {
+        // Flying and crawling out are to a side.
+        Some(side) if c == Class::Exit && matches!(id, 2 | 7) => format!("to-{side}"),
+        _ => o.1.to_string(),
+    });
     known.or_else(|| (sub != 0).then(|| sub.to_string()))
 }
 pub fn option_id(c: Class, id: u32, name: &str) -> u32 {
@@ -339,6 +343,9 @@ mod tests {
             }
         }
         assert_eq!(option_id(Class::Exit, 2, "to-left"), 8);
+        assert_eq!(option(Class::Exit, 2, 8).as_deref(), Some("to-left"));
+        assert_eq!(option(Class::Exit, 12, 8).as_deref(), Some("from-left"));
+        assert_eq!(option(Class::Entrance, 17, 12).as_deref(), Some("from-bottom-left"));
         for w in WIPES {
             let (k, s, r) = wipe(w.0).unwrap();
             assert_eq!(filter(k, s, r), Some(w.0));

@@ -44,6 +44,45 @@ pub fn look(style: &Node, t: &Theme, on: &[bool; 6], size: (usize, usize), (f, c
     o.bold = letters.iter().find_map(|s| s.attr("b")).map(|b| b == "on");
     o
 }
+/// The style that a table template of LibreOffice gives to a cell: that of its place, by rows before by columns.
+pub fn template_part<'a>(t: &'a super::dom::El, on: &[bool; 6], size: (usize, usize), (row, col): (usize, usize)) -> Option<&'a str> {
+    let [first_row, last_row, rows, first_col, last_col, cols] = *on;
+    let bands = |n: usize, even: &'static str, odd: &'static str| if n % 2 == 0 { even } else { odd };
+    let places = [
+        (first_row && row == 0, "table:first-row"),
+        (last_row && row + 1 == size.0, "table:last-row"),
+        (first_col && col == 0, "table:first-column"),
+        (last_col && col + 1 == size.1, "table:last-column"),
+        (rows, bands(row, "table:even-rows", "table:odd-rows")),
+        (cols, bands(col, "table:even-columns", "table:odd-columns")),
+        (true, "table:body"),
+    ];
+    places.iter().filter(|p| p.0).find_map(|p| t.child(p.1)?.attr("table:style-name"))
+}
+/// Two cells side by side have one line between them: the wider one, or that of the second if they are the same.
+pub fn share_borders(t: &mut Table) {
+    let alone = |c: &Cell| !c.covered && c.cols <= 1 && c.rows <= 1;
+    let share = |a: &mut Option<Line>, b: &mut Option<Line>| {
+        let width = |l: &Option<Line>| l.as_ref().map_or(-1, |l| if l.color.is_some() { l.width } else { 0 });
+        if a != b {
+            if width(a) > width(b) { b.clone_from(a) } else { a.clone_from(b) }
+        }
+    };
+    for (_, row) in &mut t.rows {
+        for k in 1..row.len() {
+            let (l, r) = row.split_at_mut(k);
+            if let (Some(l), Some(r)) = (l.last_mut().filter(|c| alone(c)), r.first_mut().filter(|c| alone(c))) {
+                share(&mut l.borders[1], &mut r.borders[0]);
+            }
+        }
+    }
+    for k in 1..t.rows.len() {
+        let (a, b) = t.rows.split_at_mut(k);
+        for (a, b) in a[k - 1].1.iter_mut().zip(&mut b[0].1).filter(|(a, b)| alone(a) && alone(b)) {
+            share(&mut a.borders[3], &mut b.borders[2]);
+        }
+    }
+}
 /// What is seen of a cell over the background of its table, which ODF does not have: the part of
 /// it that falls behind the cell, tinged by a fill that lets it through.
 pub fn over(cell: Option<Fill>, back: &Fill, table: &Rect, own: &Rect) -> Option<Fill> {

@@ -16,6 +16,7 @@ mod table_gaps;
 mod indents;
 pub(crate) mod kept;
 mod odf_fields;
+mod header_back;
 mod page_layout;
 mod linked;
 mod looks;
@@ -92,23 +93,29 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let mut doc = docx_read::read(ooxml)?;
     doc.fit_odf();
     let bytes = odt_write::write(&doc)?;
+    // What is compared, so that the text is not twice in memory.
+    let (before, texts, breaks) = (doc.shapes(), doc.texts(), doc.deleted_breaks());
+    let stranded = doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks));
+    let formats = doc.sections.iter().any(|s| deletions::formats_in_deleted(&s.blocks));
+    let ends_empty = doc.sections.last().is_some_and(|s| s.blocks.is_empty());
+    doc.sections = vec![];
     let roundtrip = odt_read::read(&bytes).map_err(|e| format!("El ODT escrito no se puede releer: {e}"))?;
-    let (before, after) = (doc.shapes(), roundtrip.shapes());
+    let after = roundtrip.shapes();
     if after.0 < before.0 {
         doc.warn("Alguna forma de dibujo no se guarda en ODT.");
     }
-    if doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks)) {
+    if stranded {
         doc.warn(floating_tables::IN_PLACE);
     }
-    if doc.sections.iter().any(|s| deletions::formats_in_deleted(&s.blocks)) {
+    if formats {
         doc.warn("Los cambios de formato apuntados dentro de texto eliminado no se guardan en ODT.");
     }
-    if roundtrip.deleted_breaks() < doc.deleted_breaks() {
+    if roundtrip.deleted_breaks() < breaks {
         doc.warn("Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.");
     }
     // A last section with nothing in it has to have a paragraph in ODT.
-    let (mut read, texts) = (roundtrip.texts(), doc.texts());
-    if doc.sections.last().is_some_and(|s| s.blocks.is_empty()) && read.len() == texts.len() + 1 && read.last().is_some_and(|t| t.is_empty()) {
+    let mut read = roundtrip.texts();
+    if ends_empty && read.len() == texts.len() + 1 && read.last().is_some_and(|t| t.is_empty()) {
         read.pop();
     }
     if read != texts || before.1 != after.1 {

@@ -293,6 +293,10 @@ impl App {
         *self.own_keys.list.borrow_mut() = Some(Rc::new(l));
         self.program.ask(windows::Ask::Settings(self.window));
     }
+    /// The user made that key do something else.
+    pub(in crate::ui) fn is_own_key(&self, k: Key, m: Mods) -> bool {
+        self.own_keys().list.iter().any(|x| x.key == (k, m))
+    }
     /// The first to see a key. What is typed is let through after looking at its modifiers.
     #[inline]
     pub(in crate::ui) fn own_key(&mut self, k: Key, m: Mods) -> Own {

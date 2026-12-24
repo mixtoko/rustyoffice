@@ -424,3 +424,16 @@ fn error_bars_from_cells_and_lines_with_a_style_keep_the_rest() {
         assert_eq!(back.y.line, line);
     }
 }
+
+/// A line chart that starts on the axis goes on so after changing something else, and another does not begin to.
+#[test]
+fn lines_from_the_axis_stay_there() {
+    for (said, there) in [("midCat", true), ("between", false)] {
+        let x = write::write(&sample(Kind::Lines), None).replace("<c:crossBetween val=\"between\"/>", &format!("<c:crossBetween val=\"{said}\"/>"));
+        let old = parsed(x.as_bytes());
+        assert_eq!(old.from_the_axis(), there);
+        assert!(write::write(&old, None).contains(&format!("<c:crossBetween val=\"{said}\"/>")));
+        let new = Chart { title: Some("Otro".into()), ..old };
+        assert_eq!(parsed(&edit::update(x.as_bytes(), &new, &Theme::default()).unwrap()).from_the_axis(), there);
+    }
+}

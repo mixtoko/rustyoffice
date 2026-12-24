@@ -1,7 +1,7 @@
 //! Pictures that fill a shape again and again, and those used as bullets.
 use ooxml::light_sort::LightSort as _;
 use super::dom::{xml_escape, El};
-use super::model::{Bullet, BulletSize, Emu, Kind, Paragraph, Pres, Run, Shape, Tile};
+use super::model::{Bullet, BulletSize, Emu, Kind, Paragraph, Pres, Rect, Run, Shape, Tile};
 use ooxml::xml::Node;
 use std::fmt::Write as _;
 
@@ -41,6 +41,37 @@ pub(super) fn from_odf(prop: &dyn Fn(&str) -> Option<String>, own: Option<(Emu, 
     Some(Tile { size, own: own.map(|o| [o.0, o.1]), corner: corner as u8, offset, flip: ["x", "y"].map(|k| prop("ro:flip").is_some_and(|f| f.contains(k))), once })
 }
 
+/// The upright box around a shape: pictures that fill it do not turn with it in ODF.
+pub(super) fn around(b: &Rect) -> [Emu; 2] {
+    let (w, h) = b.around();
+    [w, h].map(|v| v.round() as Emu)
+}
+fn percent(v: &str) -> Option<f64> {
+    v.trim().strip_suffix('%')?.trim().parse::<f64>().ok().filter(|v| (0.0..=1000.).contains(v))
+}
+/// Sizes that are a part of the shape, and rows or columns out of step (`draw:tile-repeat-offset`),
+/// which PPTX lacks: the size in `t`, and what has to go along with the shape.
+pub(super) fn parts<'a>(t: &mut Tile, b: &Rect, prop: impl Fn(&str) -> Option<&'a str>) -> Option<String> {
+    let area = around(b);
+    let part = ["draw:fill-image-width", "draw:fill-image-height"].map(|k| prop(k).and_then(percent).filter(|v| *v > 0.));
+    for k in 0..2 {
+        if let (Some(p), Some(s)) = (part[k], &mut t.size) {
+            let before = std::mem::replace(&mut s[k], (area[k] as f64 * p / 100.).max(1.) as Emu);
+            t.offset[k] = (t.offset[k] as f64 / before.max(1) as f64 * s[k] as f64) as Emu;
+        }
+    }
+    let step = prop("draw:tile-repeat-offset").and_then(|v| {
+        let (n, way) = v.trim().split_once(' ')?;
+        Some((percent(n).filter(|n| *n > 0.)?, ["horizontal", "vertical"].into_iter().find(|w| *w == way.trim())?))
+    });
+    if part == [None; 2] && step.is_none() {
+        return None;
+    }
+    let [w, h] = part.map(|p| p.unwrap_or(0.));
+    let (n, way) = step.unwrap_or((0., "horizontal"));
+    Some(format!("{w} {h} {n} {way}"))
+}
+
 fn flip_name(t: &Tile) -> Option<&'static str> {
     match t.flip {
         [true, true] => Some("xy"),
@@ -49,16 +80,27 @@ fn flip_name(t: &Tile) -> Option<&'static str> {
         _ => None,
     }
 }
-pub(super) fn to_odf(t: Option<&Tile>) -> String {
+/// `kept`: what `parts` said of a shape that was in `b`.
+pub(super) fn to_odf(t: Option<&Tile>, kept: Option<&str>, b: &Rect) -> String {
     let Some(t) = t else { return " style:repeat=\"stretch\"".into() };
     let mut o = format!(" style:repeat=\"{}\" draw:fill-image-ref-point=\"{}\"", if t.once { "no-repeat" } else { "repeat" }, CORNERS[t.corner as usize % 9].1);
     // Other programs repeat it as it is.
     if let Some(f) = flip_name(t).filter(|_| !t.once) {
         let _ = write!(o, " ro:flip=\"{f}\"");
     }
+    let kept: Vec<&str> = kept.unwrap_or("").split(' ').collect();
+    let number = |i: usize| kept.get(i).and_then(|v| v.parse::<f64>().ok()).filter(|v| *v > 0. && *v <= 1000.);
+    if let (Some(n), Some(way), false) = (number(2), kept.get(3).filter(|w| matches!(**w, "horizontal" | "vertical")), t.once) {
+        let _ = write!(o, " draw:tile-repeat-offset=\"{n}% {way}\"");
+    }
     if let Some(s) = t.size {
-        let cm = |v: Emu| format!("{:.3}cm", v as f64 / 360_000.);
-        let _ = write!(o, " draw:fill-image-width=\"{}\" draw:fill-image-height=\"{}\"", cm(s[0]), cm(s[1]));
+        let area = around(b);
+        // Only while it still is that part: the size of the shape or of the picture may have changed.
+        let side = |k: usize| match number(k) {
+            Some(p) if (s[k] as f64 - area[k] as f64 * p / 100.).abs() <= area[k] as f64 * 0.005 + 400. => format!("{p}%"),
+            _ => format!("{:.3}cm", s[k] as f64 / 360_000.),
+        };
+        let _ = write!(o, " draw:fill-image-width=\"{}\" draw:fill-image-height=\"{}\"", side(0), side(1));
         for (k, axis) in ["x", "y"].iter().enumerate() {
             if t.offset[k] != 0 && s[k] > 0 {
                 let _ = write!(o, " draw:fill-image-ref-point-{axis}=\"{}%\"", (t.offset[k] as f64 / s[k] as f64 * 100.).round().clamp(-100., 100.));

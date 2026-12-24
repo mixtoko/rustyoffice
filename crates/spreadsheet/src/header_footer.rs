@@ -252,6 +252,7 @@ pub(crate) fn read(n: &ooxml::xml::Node, p: &mut Print) {
     let t = |k: &str| n.child(k).map(|x| x.text.to_string()).unwrap_or_default();
     let on = |k: &str| matches!(n.attr(k), Some("1" | "true"));
     (p.header, p.footer) = (t("oddHeader"), t("oddFooter"));
+    p.header_unscaled = matches!(n.attr("scaleWithDoc"), Some("0" | "false"));
     p.even = on("differentOddEven").then(|| (t("evenHeader"), t("evenFooter")));
     p.first = on("differentFirst").then(|| (t("firstHeader"), t("firstFooter")));
 }

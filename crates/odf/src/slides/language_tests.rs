@@ -54,7 +54,7 @@ fn language_of_an_odp_and_of_one_word() {
     let m = pptx_model(&p);
     assert_eq!(m.lang, Lang::new("de-DE"));
     let o = from_pptx(&p).unwrap().bytes;
-    assert!(unzip(&o, "styles.xml").contains("<style:text-properties fo:font-size=\"18pt\" fo:language=\"de\" fo:country=\"DE\"/>"));
+    assert!(unzip(&o, "styles.xml").contains("<style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\" fo:language=\"de\" fo:country=\"DE\"/>"));
     let c = unzip(&o, "content.xml");
     assert!(c.matches("fo:language=\"fr\"").count() == 1 && !c.contains("fo:language=\"de\""), "{c}");
     assert_eq!(read_odp::read(&mut Zip::from_bytes(&o).unwrap()).unwrap().lang, Lang::new("de-DE"));

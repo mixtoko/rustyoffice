@@ -129,6 +129,20 @@ fn each_page_keeps_its_color_and_its_layout() {
         assert_eq!(s.matches(a).count(), 1, "{a} {s}");
     }
 }
+/// A broken file can have names that no attribute has: they are not written.
+#[test]
+fn pages_do_not_keep_broken_attributes() {
+    let mut q = ooxml::Package::from_bytes(two_pages()).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    let bad = s.replacen("style:rel-width=\"60%\"", "style:-idth=\"1\" style:a:b=\"2\" style:rel-width=\"60%\"", 1).replacen("style:layout-grid-mode=", "draw:fill=\"solid\" draw:fill-:olor=\"3\" style:layout-grid-mode=", 1);
+    assert!(s.len() + 60 < bad.len());
+    q.set("styles.xml", bad.into_bytes());
+    let docx = to_docx(&q.write().unwrap()).unwrap().bytes;
+    let b = from_docx(&docx).unwrap().bytes;
+    well_formed(&b);
+    let s = part(&b, "styles.xml");
+    assert!(s.contains("style:rel-width=\"60%\"") && !s.contains("style:-idth") && !s.contains("style:a:b") && !s.contains("fill-:olor"), "{s}");
+}
 #[test]
 fn a_page_that_is_changed_is_as_it_is_now() {
     let mut e = Editor::new(to_docx(&two_pages()).unwrap().bytes).unwrap();
@@ -409,4 +423,22 @@ fn a_list_with_many_options_keeps_them() {
     let options: String = (0..150).map(|i| format!("<text:label text:value=\"opción {i}\"/>")).collect();
     let x = odt_with("", &format!("<text:p><text:drop-down text:name=\"L\">{options}opción 3</text:drop-down></text:p>"));
     assert_eq!(x.matches("<text:label ").count(), 150);
+}
+
+/// What is read when pointing at a link and its window are also of Word.
+#[test]
+fn links_keep_their_tip_and_their_window() {
+    let to = |m: &str| format!("xlink:type=\"simple\" xlink:href=\"https://example.org/\"{m}");
+    let own = to(" office:target-frame-name=\"_blank\" xlink:show=\"new\" office:title=\"One &amp; &quot;two&quot;\"");
+    let body = format!("<text:p><text:a {own}>a</text:a><text:a xlink:type=\"simple\" xlink:href=\"#Mark\" office:title=\"There\">b</text:a><text:a {}>c</text:a></text:p>", to(""));
+    let docx = to_docx(&odt("", "", &body, "")).unwrap().bytes;
+    let d = part(&docx, "word/document.xml");
+    for t in [" w:tgtFrame=\"_blank\" w:tooltip=\"One &amp; &quot;two&quot;\">", "<w:hyperlink w:anchor=\"Mark\" w:tooltip=\"There\">"] {
+        assert_eq!(d.matches(t).count(), 1, "{t} {d}");
+    }
+    let o = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    for t in [format!("<text:a {own}"), "xlink:href=\"#Mark\" office:title=\"There\"".into()] {
+        assert!(o.contains(&t), "{t} {o}");
+    }
+    assert_eq!((o.matches("office:title").count(), o.matches("target-frame").count()), (2, 1));
 }

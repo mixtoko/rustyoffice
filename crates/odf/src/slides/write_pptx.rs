@@ -172,7 +172,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     p.slides.iter().map(|s| &s.shapes).chain(p.masters.iter().map(|m| &m.shapes)).for_each(|s| table_styles(s, &mut known));
     let known: String = known.iter().filter_map(|id| ooxml::table_styles::definition(id)).collect();
     s.part("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\">{known}</a:tblStyleLst>"))?;
-    let mut default = Xml(String::new(), p.lang);
+    let mut default = Xml(String::new(), p.lang, None);
     if let Some(master_def) = p.masters.first() {
         level_style(&mut default, "a:lvl1pPr", &master_def.other, &mut Ctx::new(Rels::default(), &[]));
     }
@@ -318,7 +318,7 @@ fn background(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
 }
 
 fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld name=\"{}\">", super::dom::xml_escape(&master_def.name)), p.lang);
+    let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld name=\"{}\">", super::dom::xml_escape(&master_def.name)), p.lang, None);
     background(&mut x, master_def.background.as_ref().filter(|f| **f != Fill::Nothing).unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), ctx);
     tree_start(&mut x);
     // PowerPoint needs a title and a body in the master.
@@ -400,7 +400,7 @@ fn new_placeholder(c: Class, bbox: Rect) -> Shape {
 }
 
 fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{}\">", ooxml::word(name)), p.lang);
+    let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{}\">", ooxml::word(name)), p.lang, None);
     tree_start(&mut x);
     let mut ctx = Ctx::new(Rels::default(), &[]);
     let from_master = |c: Class| master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == c)).map(|f| f.bbox);
@@ -440,7 +440,7 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
 }
 
 fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sld {NS}{}{}><p:cSld{}>", if l.hidden { " show=\"0\"" } else { "" }, if l.show_master_shapes { "" } else { " showMasterSp=\"0\"" }, l.name.as_ref().map(|n| format!(" name=\"{}\"", super::dom::xml_escape(n))).unwrap_or_default()), p.lang);
+    let mut x = Xml(format!("{HEADER}<p:sld {NS}{}{}><p:cSld{}>", if l.hidden { " show=\"0\"" } else { "" }, if l.show_master_shapes { "" } else { " showMasterSp=\"0\"" }, l.name.as_ref().map(|n| format!(" name=\"{}\"", super::dom::xml_escape(n))).unwrap_or_default()), p.lang, None);
     if let Some(f) = &l.background {
         background(&mut x, f, ctx);
     }
@@ -483,9 +483,18 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
         let attrs: String = t.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect();
         let effect = if t.name.is_empty() { String::new() } else { format!("<p:{}{attrs}/>", t.name) };
         let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
-        let body = format!("{adv}>{effect}{sound}</p:transition>");
+        let later = t.smil.as_ref().and_then(|s| super::LATER.iter().find(|l| (l.2, l.3, l.4) == (&*s[0], &*s[1], &*s[3])));
+        let kept = t.smil.as_ref().map(|s| super::extras::ext(&format!(" smil=\"{}\"", super::dom::xml_escape(&s.join("|"))))).unwrap_or_default();
+        let body = format!("{adv}>{effect}{sound}{kept}</p:transition>");
         // PowerPoint 2007 only knows three lengths; the exact one goes in an alternative.
         match t.dur_ms.filter(|d| !t.name.is_empty() && !matches!(d, 500 | 750 | 1000)) {
+            d if later.is_some() => {
+                let (name, attrs, ..) = later.unwrap();
+                let (pre, year) = if name.starts_with("p15") { ("p15", 2012) } else { ("p14", 2010) };
+                let p15 = if pre == "p15" { format!(" xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/{year}/main\"") } else { String::new() };
+                let dur = d.map(|d| format!(" p14:dur=\"{d}\"")).unwrap_or_default();
+                let _ = write!(x.0, "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"{p15} Requires=\"{pre}\"><p:transition{speed}{dur}{adv}><{name}{attrs}/>{sound}{kept}</p:transition></mc:Choice><mc:Fallback><p:transition{speed}{body}</mc:Fallback></mc:AlternateContent>");
+            }
             Some(d) => _ = write!(x.0, "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition{speed} p14:dur=\"{d}\"{body}</mc:Choice><mc:Fallback><p:transition{speed}{body}</mc:Fallback></mc:AlternateContent>"),
             None => _ = write!(x.0, "<p:transition{speed}{body}"),
         }
@@ -500,7 +509,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
 }
 
 fn notes_master(p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:notesMaster {NS}><p:cSld>"), p.lang);
+    let mut x = Xml(format!("{HEADER}<p:notesMaster {NS}><p:cSld>"), p.lang, None);
     tree_start(&mut x);
     let mut ctx = Ctx::new(Rels::default(), &[]);
     let nm = p.notes_master.as_ref();
@@ -524,7 +533,7 @@ fn notes_master(p: &Pres) -> String {
 }
 
 fn notes(l: &Slide, p: &Pres, rels: &mut Rels) -> String {
-    let mut x = Xml(format!("{HEADER}<p:notes {NS}><p:cSld>"), p.lang);
+    let mut x = Xml(format!("{HEADER}<p:notes {NS}><p:cSld>"), p.lang, None);
     tree_start(&mut x);
     let mut ctx = Ctx::new(std::mem::take(rels), &[]);
     ctx.slides = p.slides.len();
@@ -603,7 +612,7 @@ fn srgb(x: &mut Xml, c: &Color) {
 /// A picture as a fill; `area` is the size of what it fills.
 fn blip_fill(rid: &str, tile: Option<&Tile>, alpha: f32, area: Option<[Emu; 2]>) -> String {
     let see = if alpha < 0.999 { format!("<a:alphaModFix amt=\"{}\"/>", (alpha.max(0.) * 100_000.).round()) } else { String::new() };
-    format!("<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"{rid}\">{see}</a:blip>{}</a:blipFill>", super::pictures::to_pptx(tile, area))
+    format!("<a:blipFill rotWithShape=\"0\"><a:blip r:embed=\"{rid}\">{see}</a:blip>{}</a:blipFill>", super::pictures::to_pptx(tile, area))
 }
 
 fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
@@ -819,7 +828,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             xfrm(x, &f.bbox, "a:xfrm");
             x.raw("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
             if let Some(r) = &f.fill {
-                ctx.area = Some([f.bbox.w, f.bbox.h]);
+                ctx.area = Some(super::pictures::around(&f.bbox));
                 fill(x, r, ctx);
             }
             if let Some(l) = &f.line {
@@ -837,7 +846,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             position(x);
             x.raw(&super::look::pptx_outline(&f.look));
             if let Some(r) = &f.fill {
-                ctx.area = Some([f.bbox.w, f.bbox.h]);
+                ctx.area = Some(super::pictures::around(&f.bbox));
                 fill(x, r, ctx);
             }
             if let Some(l) = &f.line {
@@ -895,7 +904,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             }
             // A fontwork's fill, line and shadow are those of its letters.
             let warp = f.text.as_ref().is_some_and(|t| t.warp.is_some());
-            let mut letters = Xml(String::new(), x.1);
+            let mut letters = Xml(String::new(), x.1, None);
             if warp {
                 // In a run the outline goes before the fill.
                 if let Some(l) = &f.line {
@@ -906,7 +915,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                 }
             } else {
                 if let Some(r) = &f.fill {
-                    ctx.area = Some([f.bbox.w, f.bbox.h]);
+                    ctx.area = Some(super::pictures::around(&f.bbox));
                     fill(x, r, ctx);
                 }
                 if let Some(l) = &f.line {
@@ -930,9 +939,11 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                 }
                 Some(t) if !(f.empty && role == Role::Normal) => {
                     let begin = x.0.len();
+                    x.2 = super::extras::get(&f.extras, super::extras::LETTERS).and_then(super::look::letters_glow);
                     body(x, t, ctx, f.placeholder.is_some() && role == Role::Normal);
+                    x.2 = None;
                     // The box of a connector turns to leave its shapes; its label does not.
-                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| !t.upright && f.bbox.rot != 0. && matches!(f.kind, Kind::Connector(_))) {
+                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| !t.upright && f.bbox.rot != 0. && matches!(&f.kind, Kind::Connector(p) if p != "line")) {
                         x.0.insert_str(begin + i + 9, " upright=\"1\"");
                     }
                 }
@@ -1171,7 +1182,8 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
     }
     let link = l.link.as_ref().zip(ctx).and_then(|(l, ctx)| super::links::to_pptx(l, ctx.slides, |k, t, e| ctx.rels.set(k, t, e)));
     let under = l.underline.and_then(|u| u.kind.and(u.color));
-    if l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow != Some(true) && l.asian.is_none() && l.complex.is_none() {
+    let glow = x.2.as_ref().filter(|_| tag == "a:rPr").cloned();
+    if glow.is_none() && l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow != Some(true) && l.asian.is_none() && l.complex.is_none() {
         let _ = write!(x.0, "<{tag}{a}/>");
         return;
     }
@@ -1185,8 +1197,13 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         }
         x.raw(if hollow { "</a:solidFill></a:ln><a:noFill/>" } else { "</a:solidFill>" });
     }
-    if l.shadow == Some(true) {
-        x.raw("<a:effectLst><a:outerShdw blurRad=\"38100\" dist=\"38100\" dir=\"2700000\" algn=\"tl\"><a:srgbClr val=\"000000\"><a:alpha val=\"43000\"/></a:srgbClr></a:outerShdw></a:effectLst>");
+    if glow.is_some() || l.shadow == Some(true) {
+        x.raw("<a:effectLst>");
+        x.raw(glow.as_deref().unwrap_or(""));
+        if l.shadow == Some(true) {
+            x.raw("<a:outerShdw blurRad=\"38100\" dist=\"38100\" dir=\"2700000\" algn=\"tl\"><a:srgbClr val=\"000000\"><a:alpha val=\"43000\"/></a:srgbClr></a:outerShdw>");
+        }
+        x.raw("</a:effectLst>");
     }
     if let Some(c) = l.fill {
         x.raw("<a:highlight>");

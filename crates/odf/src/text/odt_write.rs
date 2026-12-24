@@ -353,8 +353,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         if columns {
             // As in Word: only when something goes on below, on the same page.
             let balanced = d.sections.get(i + 1).is_some_and(|n| n.continuous);
-            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"{}\"><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns></style:section-properties>", !balanced, s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
-            let name = match whole {
+            let mut name = match whole {
                 Some((s, _)) => super::named_sections::odt_attributes(s, &mut e.section_names, &mut e.section_counts),
                 None => {
                     let n = e.next_section;
@@ -362,6 +361,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
                     format!(" text:name=\"{}{n}\"", super::named_sections::ONLY_COLUMNS)
                 }
             };
+            let (mut look, inside) = whole.map(|(s, _)| super::named_sections::odt_look(s, &mut name)).unwrap_or_default();
+            if !look.contains(super::named_sections::UNBALANCED) {
+                let _ = write!(look, " {}=\"{}\"", super::named_sections::UNBALANCED, !balanced);
+            }
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties{look}><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns>{inside}</style:section-properties>", s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
             let _ = write!(body, "<text:section text:style-name=\"{st}\"{name}>{b}</text:section>");
             if crossed {
                 open.iter().for_each(|s| e.open_section(s, &mut body));
@@ -807,13 +811,20 @@ impl OdtWriter<'_> {
         }
     }
     fn master_page_of(&mut self, p: &Page, pages: &mut String, master_pages: &mut String) -> String {
-        let mut key = p.clone();
-        key.page_num_start = None;
+        let key = super::page_layout::key(self.d, p);
         if let Some((_, n)) = self.master_pages.iter().find(|(x, _)| *x == key) {
             return n.clone();
         }
         // The page that starts in an odd or an even one, and the one that goes on after it.
         let follows = p.side.map(|_| self.master_page_of(&Page { side: None, ..p.clone() }, pages, master_pages));
+        // Those that were a style for the first page and another for the others.
+        if let Some((a, b)) = p.first.as_ref().and_then(|f| f.split(self.d, p)) {
+            let next = self.master_page_of(&b, pages, master_pages);
+            return self.new_master_page(key, &a, Some(next), pages, master_pages);
+        }
+        self.new_master_page(key, p, follows, pages, master_pages)
+    }
+    fn new_master_page(&mut self, key: Page, p: &Page, follows: Option<String>, pages: &mut String, master_pages: &mut String) -> String {
         let i = self.master_pages.len() + 1;
         // The name it had. Two that are no longer alike cannot share it.
         let wanted = p.style_name.clone().unwrap_or_else(|| if i == 1 { "Standard".into() } else { format!("Pagina{i}") });
@@ -833,13 +844,16 @@ impl OdtWriter<'_> {
             None if self.d.mirrored => " style:page-usage=\"mirrored\"",
             None => "",
         };
-        let kept = p.layout.as_ref().filter(|l| l.holds(self.d, p));
+        let kept = p.layout.as_ref().filter(|l| p.first.is_none() && l.holds(self.d, p));
+        let mut own = p.clone();
         if let Some(l) = kept {
+            let xml = super::header_back::give_back(l.written(p.background.as_deref()), l.backs, &mut own);
             let usage = l.usage.map_or(usage.to_string(), |u| format!(" style:page-usage=\"{u}\""));
-            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(l.written(p.background.as_deref()), " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
+            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(xml, " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
         } else {
             self.page_layout(p, i, usage, (header, footer), pages);
         }
+        let p = &own;
         pages.push_str("</style:page-layout>");
         let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
         let before = self.in_styles;
@@ -879,7 +893,12 @@ impl OdtWriter<'_> {
             self.page_after = self.master_page.take();
         }
         self.hidden.push(s.hidden);
-        let a = super::named_sections::odt_attributes(s, &mut self.section_names, &mut self.section_counts);
+        let mut a = super::named_sections::odt_attributes(s, &mut self.section_names, &mut self.section_counts);
+        let (look, inside) = super::named_sections::odt_look(s, &mut a);
+        if !look.is_empty() || !inside.is_empty() {
+            let st = self.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties{look}><style:columns fo:column-count=\"1\" fo:column-gap=\"0cm\"/>{inside}</style:section-properties>"));
+            a = format!(" text:style-name=\"{st}\"{a}");
+        }
         let _ = write!(o, "<text:section{a}>");
     }
     fn close_section(&mut self, o: &mut String) {
@@ -1382,15 +1401,15 @@ impl OdtWriter<'_> {
                 Ins::LinkStart(d) if matches!(ins.get(i..i + 2), Some([Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_), Ins::LinkEnd])) => {
                     open.close(o, "</text:a>");
                     open.add("</draw:a>");
-                    let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                    let _ = write!(o, "<draw:a xlink:type=\"simple\" {}>", link_attrs(d));
                 }
                 Ins::LinkEnd if i >= 3 && matches!(ins[i - 2], Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_)) && matches!(ins[i - 3], Ins::LinkStart(_)) => open.close(o, "</draw:a>"),
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");
                     // The entries of an index, which LibreOffice would paint blue.
-                    let entry = if d.starts_with("#_Toc") || d.starts_with("#__RefHeading") { INDEX_LINK } else { "" };
-                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\"{entry}>", xml_escape(d));
+                    let entry = if d.to.starts_with("#_Toc") || d.to.starts_with("#__RefHeading") { INDEX_LINK } else { "" };
+                    let _ = write!(o, "<text:a xlink:type=\"simple\" {}{entry}>", link_attrs(d));
                 }
                 Ins::LinkEnd => {
                     open.close(o, "</text:a>");
@@ -2424,4 +2443,15 @@ pub(super) fn border(x: &Border) -> String {
     };
     let width = if x.style == BorderStyle::Double { 3. * x.width } else { x.width };
     format!("{} {e} #{}", pt(width), x.color)
+}
+
+fn link_attrs(l: &Link) -> String {
+    let mut o = format!("xlink:href=\"{}\"", xml_escape(&l.to));
+    if let Some(w) = &l.window {
+        let _ = write!(o, " office:target-frame-name=\"{}\" xlink:show=\"{}\"", xml_escape(w), if w == "_blank" { "new" } else { "replace" });
+    }
+    if let Some(t) = &l.tip {
+        let _ = write!(o, " office:title=\"{}\"", xml_escape(t));
+    }
+    o
 }

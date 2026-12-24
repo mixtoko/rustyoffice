@@ -153,7 +153,9 @@ impl Editor {
     pub fn move_paragraphs(&mut self, sel: Selection, up: bool) -> R<Selection> {
         let (parent, a, b) = self.siblings(sel)?;
         let p = self.root(parent).find(parent).ok_or("no se encuentra el párrafo")?;
-        let block = |h: &Child| matches!(h, Child::E(x) if matches!(x.local(), "p" | "tbl" | "sdt" | "sectPr"));
+        let tracks = self.doc.track_changes;
+        // It is not moved past what is only there struck out: nothing would be seen.
+        let block = |h: &Child| matches!(h, Child::E(x) if matches!(x.local(), "p" | "tbl" | "sdt" | "sectPr") && !(tracks && self.is_gone(x)));
         let other = if up { (0..a).rev().find(|k| block(&p.children[*k])) } else { (b + 1..p.children.len()).find(|k| block(&p.children[*k])) };
         // Already the first or the last one.
         let Some(k) = other.filter(|k| !matches!(&p.children[*k], Child::E(x) if x.is("sectPr"))) else { return Ok(sel) };
@@ -168,8 +170,25 @@ impl Editor {
         if last && !matches!(v.iter().rev().find(|h| block(h)), Some(Child::E(x)) if x.is("p")) {
             return Err("tras una tabla tiene que quedar un párrafo".into());
         }
+        let moved: Vec<Elem> = p.children[a..=b].iter().filter(|h| block(h)).filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect();
+        if tracks && moved.is_empty() {
+            return Ok(sel);
+        }
         self.step(sel, false, |e| {
             e.pending.all = true;
+            if tracks {
+                let (new, ids) = e.copies(&moved, sel.0.p)?;
+                let to = (e.in_copy(sel.0, &ids), e.in_copy(sel.1, &ids));
+                // What comes later first, for the places of the other to be the same.
+                if up {
+                    e.put_struck(parent, a, b + 1 - a, vec![]);
+                    e.put_struck(parent, k, 0, new);
+                } else {
+                    e.put_struck(parent, k + 1, 0, new);
+                    e.put_struck(parent, a, b + 1 - a, vec![]);
+                }
+                return Ok(to);
+            }
             e.subst(parent, from, to - from, v);
             Ok(sel)
         })
@@ -185,7 +204,8 @@ impl Editor {
         if range.iter().any(ends_section) {
             return Err("ahí cambia la sección: no se puede mover al otro lado".into());
         }
-        let mut places: Vec<usize> = (a..=b).filter(|k| matches!(&p.children[*k], Child::E(x) if x.is("p"))).collect();
+        let tracks = self.doc.track_changes;
+        let mut places: Vec<usize> = (a..=b).filter(|k| matches!(&p.children[*k], Child::E(x) if x.is("p") && !(tracks && self.is_gone(x)))).collect();
         if how.header && !places.is_empty() {
             places.remove(0);
         }
@@ -199,6 +219,23 @@ impl Editor {
             .map(|(t, h)| (how.keys_of(|n| n.map_or(t.as_str(), |n| t.split(how.between).nth(n).unwrap_or("")).to_string()), h))
             .collect();
         v.light_sort_by(|a, b| how.compare(&a.0, &b.0));
+        if tracks {
+            let sorted: Vec<Elem> = v.into_iter().filter_map(|(_, h)| if let Child::E(x) = h { Some(x) } else { None }).collect();
+            let same = sorted.iter().zip(&places).all(|(x, k)| matches!(&p.children[*k], Child::E(y) if x.id == y.id));
+            let (first, i) = (p.children[a..=b].iter().find_map(|h| if let Child::E(x) = h { x.is("p").then_some(x.id) } else { None }), places[0]);
+            return self.step(sel, false, |e| {
+                e.pending.all = true;
+                let mut ids = [sorted[0].id, sorted[sorted.len() - 1].id];
+                if !same {
+                    let (new, of) = e.copies(&sorted, sel.0.p)?;
+                    ids = ids.map(|p| of.get(&p).copied().unwrap_or(p));
+                    e.put_struck(parent, i, b + 1 - i, new);
+                    e.reread()?;
+                }
+                let first = first.filter(|p| how.header && e.order.contains_key(p)).unwrap_or(ids[0]);
+                Ok((TextPos { p: first, i: 0 }, TextPos { p: ids[1], i: e.len(ids[1]) }))
+            });
+        }
         let mut new = range.to_vec();
         for (k, (_, h)) in places.iter().zip(v) {
             new[k - a] = h;
@@ -232,12 +269,17 @@ impl Editor {
                 let Some(now) = e.paragraph(p).map(|x| x.prop.clone()) else { continue };
                 let change = ParaChange { before: Some((now.before + d).max(0.)), after: Some((now.after + d).max(0.)), ..Default::default() };
                 let (pp, i, mut x) = e.place(p)?;
+                let tracks = e.doc.track_changes && !e.is_new(&x);
                 if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);
                     x.children.insert(0, Child::E(q));
                 }
                 if let Some(q) = x.child_mut("pPr") {
+                    let old = q.clone();
                     e.change_ppr(q, &change, &now);
+                    if tracks {
+                        e.note_format(q, old);
+                    }
                 }
                 e.set_paragraph(pp, i, x);
             }
@@ -249,10 +291,13 @@ impl Editor {
         let at = self.normalized(sel).1;
         self.step(sel, false, |e| {
             let (pp, i, x) = e.place(at.p)?;
-            let line = e.xml(&format!(
+            let mut line = e.xml(&format!(
                 "<w:p xmlns:w=\"{W}\"><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"808080\"/></w:pBdr><w:spacing w:before=\"0\" w:after=\"140\"/></w:pPr></w:p>"
             ));
-            if e.len(at.p) == 0 && !x.child("pPr").is_some_and(|q| q.child("sectPr").is_some()) {
+            if e.doc.track_changes {
+                e.mark_paragraph(&mut line, "ins");
+            }
+            if e.fonts(at.p).iter().all(|x| x.deleted || x.len == 0) && !x.child("pPr").is_some_and(|q| q.child("sectPr").is_some()) {
                 e.subst(pp, i, 0, vec![Child::E(line)]);
                 return Ok((at, at));
             }
@@ -261,7 +306,10 @@ impl Editor {
             let target = match next {
                 Some((true, id)) => id,
                 _ => {
-                    let p = e.e("p", &[]);
+                    let mut p = e.e("p", &[]);
+                    if e.doc.track_changes {
+                        e.mark_paragraph(&mut p, "ins");
+                    }
                     let id = p.id;
                     v.push(Child::E(p));
                     id

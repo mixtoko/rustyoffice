@@ -516,7 +516,9 @@ impl App {
     pub(super) fn is_typing(&self, k: Key, m: Mods) -> bool {
         let plain = matches!(k, Key::Enter | Key::Backspace | Key::Delete | Key::Tab | Key::Left | Key::Right | Key::Up | Key::Down) || matches!(k, Key::Char(_)) && !m.ctrl;
         let near = !m.ctrl && matches!(k, Key::PageDown | Key::PageUp) && matches!(self.view(), Some(View::Word(v)) if v.next_pages_ready());
-        self.focus.is_none() && !m.alt && (plain || near || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
+        // Ctrl+Home and Ctrl+End see to it themselves (`prepare_edge`), unless they do something else here.
+        let edge = m.ctrl && matches!(k, Key::Home | Key::End) && !self.is_own_key(k, m);
+        self.focus.is_none() && !m.alt && (plain || near || edge || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
     }
     /// A change that may touch the whole document: the visible pages at once, the rest after.
     fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {

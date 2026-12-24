@@ -1,6 +1,6 @@
 //! Tables on a slide, with their styles.
 use crate::text::Inheritance;
-use crate::{emu, is_true, Slide, Batch};
+use crate::{emu, hatch, is_true, Slide, Batch};
 use render::{Command, Figure, Paint, Stroke};
 use ooxml::xml::Node;
 use ooxml::Relationships;
@@ -105,6 +105,10 @@ impl Slide<'_, '_> {
                     let fill = own.or_else(|| k.parts.iter().find_map(|(_, p)| self.fill_or_theme(p.child("tcStyle")?, bbox, rels))).flatten();
                     if let Some(r) = fill {
                         o.cmds.push(filled(bbox, r));
+                    }
+                    let pattern = k.n.child("tcPr").and_then(|p| p.child("pattFill"));
+                    if let Some(h) = pattern.and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, k.n)) {
+                        hatch::lines(&[(corners(bbox), true)], &h, &mut o.cmds);
                     }
                 }
                 let mut edges = vec![];

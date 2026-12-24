@@ -203,7 +203,7 @@ fn sections_and_how_a_slide_goes_on() {
             let s = format!("<p:ext uri=\"{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}\"><p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"><p14:section name=\"One &amp; two\" id=\"{{A}}\"><p14:sldIdLst>{}{}</p14:sldIdLst></p14:section><p14:section name=\"Last\" id=\"{{B}}\"><p14:sldIdLst>{}</p14:sldIdLst></p14:section></p14:sectionLst></p:ext>", l(0), l(1), l(2));
             if x.contains("</p:extLst>") { x.replacen("</p:extLst>", &(s + "</p:extLst>"), 1) } else { x.replacen("</p:presentation>", &format!("<p:extLst>{s}</p:extLst></p:presentation>"), 1) }
         }
-        "ppt/slides/slide1.xml" => x.replacen("</p:sld>", "<p:transition advClick=\"0\" advTm=\"2000\"><p:vortex/></p:transition></p:sld>", 1),
+        "ppt/slides/slide1.xml" => x.replacen("</p:sld>", "<p:transition advClick=\"0\" advTm=\"2000\"><p:gallery/></p:transition></p:sld>", 1),
         _ => x,
     });
     let o = super::from_pptx(&b).unwrap();

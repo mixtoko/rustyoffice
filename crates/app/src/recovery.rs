@@ -179,11 +179,11 @@ impl Store {
     /// Copy of a document. It replaces the previous one of the same document.
     #[cfg(test)]
     pub fn save(&mut self, id: u64, info: Info, b: Vec<u8>) {
-        self.save_with(id, info, || Ok(Some((b, false))));
+        self.save_with(id, info, Box::new(|| Ok(Some((b, false)))));
     }
     /// The same, made in the thread that writes: with `true`, without the tracked changes of its
     /// workbook, and that is told. Without a result nothing is written.
-    pub fn save_with(&mut self, id: u64, info: Info, make: impl FnOnce() -> Result<Option<(Vec<u8>, bool)>, String> + Send + 'static) {
+    pub fn save_with(&mut self, id: u64, info: Info, make: Box<dyn FnOnce() -> Result<Option<(Vec<u8>, bool)>, String> + Send>) {
         let session = (!self.session).then(|| (self.session_file(), format!("pid={}\ninicio={}\n", self.pid, self.start)));
         self.session = true;
         self.alive.insert(id);
@@ -213,6 +213,11 @@ impl Store {
             }
             if without {
                 fail(::spreadsheet::changes::LEFT_OUT.into(), false);
+            }
+            // Making it took several times its size, which would stay with this thread.
+            if b.len() > 256 << 10 {
+                drop(b);
+                crate::platform::release_memory();
             }
         }));
     }

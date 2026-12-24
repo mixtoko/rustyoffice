@@ -295,6 +295,10 @@ fn never_saved_if_it_cannot_be_read() {
         let read = open(&b).0;
         assert!(without && l.changes.is_some() && read.changes.is_none() && read.warnings.is_empty(), "{:?}", read.warnings);
         assert_eq!(seen_with(&read, true), seen_with(&l, true));
+        // The same from an editor that is not needed after.
+        assert_eq!(e.fork().unwrap().into_bytes(&l).unwrap_err(), part::UNREADABLE);
+        let mut l3 = l.clone();
+        assert!(e.fork().unwrap().into_bytes_or_without(&mut l3).unwrap() == (b, true) && l3.changes.is_none());
         let was = l.changes.clone();
         e.drop_changes(&mut l).unwrap();
         assert!(l.changes.is_none());
@@ -304,7 +308,13 @@ fn never_saved_if_it_cannot_be_read() {
         assert_eq!(format!("{:?}", l.changes.as_ref().unwrap().list), format!("{:?}", was.unwrap().list));
     }
     l.changes = good;
-    assert!(!e.bytes_or_without(&l, |_| ()).unwrap().2);
+    let (b, (), without) = e.bytes_or_without(&l, |_| ()).unwrap();
+    assert!(!without && e.fork().unwrap().into_bytes_or_without(&mut l.clone()).unwrap() == (b.clone(), false));
+    // What was written with them, without them.
+    let b = Editor::without_log(Arc::new(b)).unwrap();
+    let read = open(&b).0;
+    assert!(read.changes.is_none() && read.warnings.is_empty() && !crate::changes::any(&mut Package::from_bytes(b.to_vec()).unwrap()));
+    assert_eq!(seen_with(&read, true), seen_with(&l, true));
 }
 /// Each kind of cell there may be in a file is deleted, written over, moved and taken with its row; it can
 /// always be saved, in the two formats, and it comes back as it was.

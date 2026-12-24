@@ -205,6 +205,8 @@ impl Inner {
         // The first one is that of each sheet; even or odd, by its number.
         let (header, footer) = im.header_footer(p.first, p.number);
         let kind = if p.first && im.first.is_some() { 2 } else { usize::from(im.even.is_some() && p.number.is_multiple_of(2)) };
+        // Smaller or larger with the page.
+        let scale = if im.header_unscaled { 1. } else { p.z / 0.75 };
         let usual = self.workbook.styles.font(self.workbook.styles.style(0)).name.to_string();
         for (s, foot) in [(header, false), (footer, true)] {
             for (k, runs) in spreadsheet::header_footer::printed_runs(s, &fields).into_iter().enumerate() {
@@ -222,13 +224,14 @@ impl Inner {
                             lines.push((0., 0., vec![]));
                         }
                         let n = lines.len() - 1;
-                        picture = Some((n, lines[n].1, g));
-                        lines[n].1 += g.size.0;
+                        let size = (g.size.0 * scale, g.size.1 * scale);
+                        picture = Some((n, lines[n].1, g, size));
+                        lines[n].1 += size.0;
                     }
                     if r.text.is_empty() {
                         continue;
                     }
-                    let size = r.size.unwrap_or(10.);
+                    let size = r.size.unwrap_or(10.) * scale;
                     let face = f.find(r.font.as_deref().unwrap_or(&usual), r.bold, r.italic);
                     for (j, l) in r.text.split('\n').enumerate() {
                         if j > 0 || lines.is_empty() {
@@ -245,7 +248,7 @@ impl Inner {
                 lines.truncate(6);
                 // The header hangs from its margin and the footer stands on its own.
                 // A picture stands on the line of the text, and makes room for itself above it.
-                let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.2.size.1 - height * 0.8).max(0.));
+                let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.3.1 - height * 0.8).max(0.));
                 let mut y = if foot { im.paper.1 - im.margin[5] - lines.iter().enumerate().map(|(n, l)| l.0 * 1.2 + above(n, l.0)).sum::<f32>() } else { im.margin[4] - lines[0].0 * 0.4 };
                 for (n, (height, wide, pieces)) in lines.into_iter().enumerate() {
                     y += height * 1.2 + above(n, height);
@@ -254,8 +257,8 @@ impl Inner {
                         1 => (im.paper.0 - wide) / 2.,
                         _ => im.paper.0 - im.margin[1] - wide,
                     };
-                    if let Some((_, x, g)) = picture.filter(|g| g.0 == n) {
-                        page.commands.push(Command::Image { x: x0 + x, y: y - g.size.1, w: g.size.0, h: g.size.1, data: g.data.clone(), clip: [0.; 4] });
+                    if let Some((_, x, g, (w, h))) = picture.filter(|g| g.0 == n) {
+                        page.commands.push(Command::Image { x: x0 + x, y: y - h, w, h, data: g.data.clone(), clip: [0.; 4] });
                     }
                     for (x, size, r, shape) in pieces {
                         let (color, x, w) = (r.color.unwrap_or(0), x0 + x, shape.width * size);
@@ -643,6 +646,42 @@ mod tests {
                 }
             }
         }
+    }
+    /// A filled cell repeats what it has as many times as it fits, and a distributed one reaches both sides in all its lines.
+    #[test]
+    fn filled_and_distributed_cells() {
+        use spreadsheet::{styles::HAlign, Restyle};
+        let words = "una casa con jardin grande y tres perros";
+        let (mut l, mut e) = workbook(vec![(0, 0, "ab".into()), (1, 0, "12".into()), (2, 0, words.into()), (3, 0, "sola".into())]);
+        e.width(&mut l, 0, 0, 0, 100.).unwrap();
+        e.style(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 0 }, &|_, _| vec![Restyle::HAlign(HAlign::Fill)]).unwrap();
+        e.style(&mut l, 0, Range { f0: 2, c0: 0, f1: 3, c1: 0 }, &|_, _| vec![Restyle::HAlign(HAlign::Justify)]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let x = String::from_utf8(q.part("xl/styles.xml").unwrap()).unwrap();
+        q.set("xl/styles.xml", x.replace("horizontal=\"justify\"", "horizontal=\"distributed\"").into_bytes());
+        let mut v = SheetView::fresh(Workbook::from_package(&mut q, &mut |_| {}).unwrap());
+        v.paper = true;
+        let h = v.sheet().unwrap();
+        let mut texts = |f0: u32| -> Vec<(String, f32, f32, f32)> {
+            let o = v.on_paper(&h, Range::single(f0, 0), (None, None), 1., &mut Fonts::default()).commands;
+            o.iter().filter_map(|c| if let Command::Text { x, y, size, shape, .. } = c { Some((shape.text.to_string(), *x, *y, x + shape.x_of(shape.text.trim_end().len()) * size)) } else { None }).collect()
+        };
+        let left = texts(0)[0].1 - 2.5;
+        for (f, t) in [(0, "ab"), (1, "12")] {
+            let v = texts(f);
+            assert!(v.len() == 1 && v[0].0.len() >= 6 && v[0].0.replace(t, "").is_empty() && v[0].3 <= left + 100., "{v:?}");
+        }
+        let v = texts(2);
+        let mut lines: Vec<f32> = v.iter().map(|t| t.2).collect();
+        lines.dedup();
+        assert!(lines.len() > 1, "{v:?}");
+        for y in lines {
+            let ends = v.iter().filter(|t| t.2 == y).fold((f32::MAX, 0f32), |a, t| (a.0.min(t.1), a.1.max(t.3)));
+            assert!(ends.0 < left + 4. && ends.1 > left + 93., "{ends:?} {v:?}");
+        }
+        // One alone goes in the middle.
+        let v = texts(3);
+        assert!((v[0].1 + v[0].3 - 2. * left - 100.).abs() < 3., "{v:?}");
     }
     /// A page is only taken as good without drawing it when drawing it would say the same.
     #[test]

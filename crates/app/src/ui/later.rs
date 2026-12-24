@@ -47,7 +47,7 @@ impl Tab {
                         if let Some(d) = folder {
                             e.place_books(&mut l, &d);
                         }
-                        if without { e.bytes_or_without(&l, |_| ()).map(|x| (x.0, x.2)) } else { e.bytes(&l).map(|b| (b, false)) }
+                        if without { e.into_bytes_or_without(&mut l) } else { e.into_bytes(&l).map(|b| (b, false)) }
                     }));
                 }
             }

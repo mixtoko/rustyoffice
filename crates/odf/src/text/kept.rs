@@ -295,7 +295,7 @@ fn known<'a>(table: &'static [Row], attrs: impl Iterator<Item = (&'a str, &'a st
     v
 }
 /// The attributes of ` a="1" b="2"`, as this program writes them.
-fn written(s: &str) -> impl Iterator<Item = (&str, String)> {
+pub(super) fn written(s: &str) -> impl Iterator<Item = (&str, String)> {
     s.split("\" ").filter_map(|x| {
         let (n, v) = x.trim().split_once("=\"")?;
         Some((n, ooxml::xml::unescape(v.trim_end_matches('"').as_bytes()).into_owned()))

@@ -165,7 +165,7 @@ pub fn sample(look: &FillLook, transparency: f32, [x, y, w, h]: [f32; 4]) -> Vec
         FillLook::Hatch { color, back, angle, distance, lines } => {
             let mut v: Vec<Command> = back.map(|c| filled(Paint::Solid(c, 1.))).into_iter().collect();
             let angles = (0..(*lines).clamp(1, 3)).map(|k| angle + k as f32 * if *lines == 2 { 90. } else { 45. }).collect();
-            hatch::lines(&contours, &hatch::Hatch { angles, distance: distance.max((w + h) / SAMPLE_LINES), width: 0.75, color: *color }, &mut v);
+            hatch::lines(&contours, &hatch::Hatch { angles, distance: distance.max((w + h) / SAMPLE_LINES), width: 0.75, color: *color, exact: false }, &mut v);
             v
         }
         FillLook::Pattern { prst, front, back } => {
