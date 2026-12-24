@@ -372,17 +372,24 @@ mod tests {
         let size = |scale: f32, unscaled: bool| {
             let mut q = spreadsheet::blank::template("H");
             let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
-            let s = s.replace("<sheetData/>", &format!("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><headerFooter{}><oddHeader>&amp;C&amp;20head</oddHeader></headerFooter>", if unscaled { " scaleWithDoc=\"0\"" } else { "" }));
+            let s = s.replace("<sheetData/>", &format!("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><headerFooter{}><oddHeader>&amp;C&amp;20head&amp;R&amp;G</oddHeader></headerFooter>", if unscaled { " scaleWithDoc=\"0\"" } else { "" }));
             q.set("xl/worksheets/sheet1.xml", s.into_bytes());
             let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
-            Arc::make_mut(&mut l.sheets[0]).print.scale = scale;
+            let print = &mut Arc::make_mut(&mut l.sheets[0]).print;
+            print.scale = scale;
+            Arc::make_mut(&mut print.logos).list.push((spreadsheet::logos::place(0, false, 2), spreadsheet::logos::Logo { data: Arc::new(vec![]), size: (40., 30.) }));
             let (p, _, _) = SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
-            p[0].commands.iter().find_map(|o| match o {
+            let text = p[0].commands.iter().find_map(|o| match o {
                 Command::Text { shape, size, .. } if &*shape.text == "head" => Some(*size),
                 _ => None,
-            }).unwrap()
+            });
+            let picture = p[0].commands.iter().find_map(|o| match o {
+                Command::Image { w, h, .. } => Some((*w, *h)),
+                _ => None,
+            });
+            (text.unwrap(), picture.unwrap())
         };
-        assert_eq!([size(1., false), size(0.5, false), size(0.5, true)], [20., 10., 20.]);
+        assert_eq!([size(1., false), size(0.5, false), size(0.5, true)], [(20., (40., 30.)), (10., (20., 15.)), (20., (40., 30.))]);
     }
 
     #[test]
