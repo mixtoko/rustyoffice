@@ -196,7 +196,8 @@ pub fn read(b: &[u8]) -> Result<E, String> {
                 _ => n.to_string(),
             }
         };
-        let e = E { n: normal(&t[..k], true), a: raw_attrs.into_iter().filter(|(a, _)| !a.starts_with("xmlns")).map(|(a, v)| (normal(&a, false), v)).collect(), h: vec![] };
+        let mut e = E { n: normal(&t[..k], true), a: raw_attrs.into_iter().filter(|(a, _)| !a.starts_with("xmlns")).map(|(a, v)| (normal(&a, false), v)).collect(), h: vec![] };
+        crate::slides::dom::drop_endless(&e.n, &mut e.a);
         nodes += 1 + e.a.len();
         if stack.len() >= MAX_DEPTH {
             return Err("El documento está anidado demasiado hondo.".into());

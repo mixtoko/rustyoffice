@@ -14,6 +14,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: the borders of a thick and a thin line of a DOCX take what they do in Word.
 - **Charts: stacked lines with a value below zero pile up as in Excel and LibreOffice**, where that line fell to the axis. Marks that nobody chose
   are different in each series, and the 3D lines and stock charts of an XLSX made with LibreOffice have their colours and no lines too many.
+- **A broken ODT, ODP or ODG with an endless number in a style** took minutes to open: it was read again for each paragraph or shape.
+- **RustyCalc: formulas that use a name gave a wrong result after deleting some cells with those below moving up**, when they were the last ones
+  of what is named: they counted the cells that had taken their place. The result was right again when something else in the name changed, or
+  when recalculating everything.
 - RustyWriter: an index in columns made with LibreOffice is seen in them.
 - RustyWriter: a table of contents lists the `TC` entries it asks for, and only the headings it asks for.
 - **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its box may get. While the text and the shape are as they were, it is saved as it came.

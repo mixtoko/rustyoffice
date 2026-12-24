@@ -9,6 +9,7 @@ use crate::chunks::{attributes, end_of_parent, next, open, with_attrs, text, Chu
 use crate::dump::{around, insert, share_out, threads, Changes};
 use crate::{letters, cell_ref, Workbook, Range, MAX_COLS, MAX_ROWS};
 use ooxml::form_controls::well_formed;
+use ooxml::light_sort::LightSort as _;
 use ooxml::tree::{escape, Tree, Elem, Child};
 use ooxml::{Error, Package};
 use std::collections::{BTreeSet, HashMap};
@@ -1170,6 +1171,7 @@ impl Editor {
     }
     /// Finishes moving some cells: whatever uses them without being a cell. `l` already has the cells in place.
     pub(crate) fn carry(&mut self, l: &mut Workbook, i: usize, op: &Op, dest: Range) -> R<()> {
+        let names = l.names.clone();
         self.dump(l)?;
         self.free_objects(l, i, None, |_| true)?;
         let name = l.sheets[i].name.clone();
@@ -1186,8 +1188,14 @@ impl Editor {
         if let Op::Move { de, .. } | Op::Send { de, .. } = op {
             start.extend((de.f0..=de.f1).flat_map(|f| (de.c0..=de.c1).map(move |c| (i, f, c))).take(100_000));
         }
-        let what = g.affected(l, &start);
-        self.recompute(l, &what.into_iter().collect::<Vec<_>>(), &mut vec![]);
+        // A name that reaches less no longer leads from what it has lost to who uses it.
+        let users = crate::names::users_of_changed(l, &names);
+        start.extend(&users);
+        let mut what = g.affected(l, &start);
+        what.extend(users);
+        what.light_sort();
+        what.dedup();
+        self.recompute(l, &what, &mut vec![]);
         Ok(())
     }
     pub(crate) fn operate_parts(&mut self, i: usize, name: &str, op: &Op) -> R<()> {
