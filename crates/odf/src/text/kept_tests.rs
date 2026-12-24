@@ -78,6 +78,28 @@ fn paragraphs_keep_what_word_does_not_have() {
     }
 }
 
+/// Word has nothing that adds to each line: it is as much of the letters of the style as it comes to, and not of
+/// letters of a size of its own.
+#[test]
+fn what_is_added_between_lines_depends_on_the_letters() {
+    let line = |styles: &str, own: &str| {
+        let auto = format!(r#"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Big"><style:paragraph-properties style:line-spacing="10pt"/>{own}</style:style>"#);
+        let x = part(&to_docx(&odt(styles, &auto, r#"<text:p text:style-name="P1">uno</text:p>"#, "")).unwrap().bytes, "word/document.xml");
+        let i = x.find("w:line=\"").unwrap() + 8;
+        x[i..i + x[i..].find('"').unwrap()].parse::<f32>().unwrap() / 240.
+    };
+    let big = r#"<style:style style:name="Big" style:family="paragraph"><style:text-properties fo:font-size="20pt"/></style:style>"#;
+    let near = |a: f32, size: f32| assert!((a - (1. + 10. / (size * 1.15))).abs() < 0.01, "{a} {size}");
+    near(line(big, ""), 20.);
+    near(line(big, r#"<style:text-properties fo:font-size="10pt"/>"#), 10.);
+    near(line(big, r#"<style:text-properties fo:font-size="50%"/>"#), 10.);
+    // In the style itself.
+    let of = r#"<style:style style:name="Big" style:family="paragraph"><style:paragraph-properties style:line-spacing="10pt"/><style:text-properties fo:font-size="30pt"/></style:style>"#;
+    let x = part(&to_docx(&odt(of, "", r#"<text:p text:style-name="Big">uno</text:p>"#, "")).unwrap().bytes, "word/styles.xml");
+    let i = x.find("w:lineRule=\"auto\"").and_then(|i| x[..i].rfind("w:line=\"")).unwrap() + 8;
+    near(x[i..i + x[i..].find('"').unwrap()].parse::<f32>().unwrap() / 240., 30.);
+}
+
 #[test]
 fn tabs_keep_their_sign_and_their_fill() {
     let auto = r#"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties><style:tab-stops><style:tab-stop style:position="4cm" style:type="char" style:char="."/><style:tab-stop style:position="8cm" style:leader-style="dotted" style:leader-text="*"/></style:tab-stops></style:paragraph-properties></style:style>"#;
@@ -483,4 +505,22 @@ fn the_marks_of_the_references_are_not_bookmarks() {
             assert!(x.contains(t), "{t}: {x}");
         }
     }
+}
+
+/// A line break is as tall as its letters: with none, the lines of small letters were as far apart as those of the
+/// document.
+#[test]
+fn a_line_break_has_its_letters() {
+    let auto = r#"<style:style style:name="P1" style:family="paragraph"><style:text-properties fo:font-size="8pt"/></style:style><style:style style:name="T1" style:family="text"><style:text-properties fo:font-size="6pt"/></style:style>"#;
+    let docx = to_docx(&odt("", auto, r#"<text:p text:style-name="P1">uno<text:line-break/><text:span text:style-name="T1">dos<text:line-break/>tres</text:span></text:p>"#, "")).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    let sizes = |x: &str| x.split("<w:br/>").map(|t| t.rsplit("<w:sz w:val=\"").next().unwrap().split('"').next().unwrap().to_string()).take(2).collect::<Vec<_>>();
+    assert_eq!(sizes(&x), ["16", "12"], "{x}");
+    // And in the ODT saved, where the paragraph has another size: in a span like that of the text before it.
+    let c = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    let style = |t: &str| c.split(&format!(">{t}<")).next().unwrap().rsplit("text:style-name=\"").next().unwrap().split('"').next().unwrap().to_string();
+    for t in ["uno", "dos"] {
+        assert!(c.contains(&format!(">{t}</text:span><text:span text:style-name=\"{}\"><text:line-break/>", style(t))), "{c}");
+    }
+    assert_eq!(sizes(&part(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes, "word/document.xml")), ["16", "12"]);
 }

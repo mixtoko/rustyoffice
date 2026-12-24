@@ -606,7 +606,8 @@ impl Link {
 pub enum Ins {
     Text { t: String, style: Option<String>, pc: PropC },
     Tab { pc: PropC },
-    Break(Break),
+    /// With the letters it has, if they are known: a line without anything else is as tall as they are.
+    Break(Break, Option<Box<(Option<String>, PropC)>>),
     Field { field: Field, text: String, pc: PropC },
     /// Target: address or `#bookmark`.
     LinkStart(Link),
@@ -704,7 +705,7 @@ impl Paragraph {
             match i {
                 Ins::Text { t, .. } => o.push_str(t),
                 Ins::Tab { .. } => o.push('\t'),
-                Ins::Break(Break::Line) => o.push('\n'),
+                Ins::Break(Break::Line, _) => o.push('\n'),
                 _ => {}
             }
         }
@@ -716,7 +717,7 @@ impl Paragraph {
     /// The paragraph split at its page and column breaks, which in ODF go between paragraphs:
     /// break before, content and break after. Empty pieces are removed.
     pub fn chunks(&self) -> Vec<(Option<Break>, &[Ins], Option<Break>)> {
-        let es = |i: &Ins| matches!(i, Ins::Break(Break::Page | Break::Column));
+        let es = |i: &Ins| matches!(i, Ins::Break(Break::Page | Break::Column, _));
         if !self.ins.iter().any(es) {
             return vec![(None, &self.ins[..], None)];
         }
@@ -724,7 +725,7 @@ impl Paragraph {
         let mut before = None;
         let mut begin = 0;
         for (k, i) in self.ins.iter().enumerate() {
-            if let Ins::Break(s @ (Break::Page | Break::Column)) = i {
+            if let Ins::Break(s @ (Break::Page | Break::Column), _) = i {
                 // The break is of the paragraph that comes: its change cannot be said.
                 let own = k > begin && matches!((&self.ins[k - 1], self.ins.get(k + 1)), (Ins::ChangeStart { .. }, Some(Ins::ChangeEnd(_))));
                 if k - own as usize > begin {

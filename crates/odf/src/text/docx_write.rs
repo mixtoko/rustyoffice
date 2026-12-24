@@ -950,13 +950,14 @@ impl DocxWriter<'_> {
                     let r = rpr(pc, None);
                     self.run(o, &r, "<w:tab/>");
                 }
-                Ins::Break(s) => {
+                Ins::Break(s, letters) => {
                     let x = match s {
                         Break::Line => "<w:br/>",
                         Break::Page => "<w:br w:type=\"page\"/>",
                         Break::Column => "<w:br w:type=\"column\"/>",
                     };
-                    self.run(o, "", x);
+                    let r = letters.as_ref().filter(|_| *s == Break::Line).map_or_else(String::new, |l| rpr(&l.1, l.0.as_deref().map(|s| self.id(s)).as_deref()));
+                    self.run(o, &r, x);
                 }
                 Ins::Field { field: f @ (Field::IndexEntry { .. } | Field::TocEntry { .. }), pc, .. } => {
                     let r = rpr(pc, None);

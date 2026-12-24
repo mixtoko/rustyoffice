@@ -214,8 +214,8 @@ fn spaces_as_odf_reads_them() {
 fn page_breaks_between_paras() {
     let mut d = model::Doc::default();
     let t = |s: &str| model::Ins::Text { t: s.into(), style: None, pc: Default::default() };
-    let p = model::Paragraph { ins: vec![t("a"), model::Ins::Break(model::Break::Page), t("b")], ..Default::default() };
-    let q = model::Paragraph { ins: vec![model::Ins::Break(model::Break::Page)], ..Default::default() };
+    let p = model::Paragraph { ins: vec![t("a"), model::Ins::Break(model::Break::Page, None), t("b")], ..Default::default() };
+    let q = model::Paragraph { ins: vec![model::Ins::Break(model::Break::Page, None)], ..Default::default() };
     let r = model::Paragraph { ins: vec![t("c")], ..Default::default() };
     d.sections.push(model::Section { blocks: vec![model::Block::P(p), model::Block::P(q), model::Block::P(r)], ..Default::default() });
     let b = odt_write::write(&d).unwrap();

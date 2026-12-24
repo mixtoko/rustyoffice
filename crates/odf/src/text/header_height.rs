@@ -50,7 +50,7 @@ fn paragraph(d: &Doc, p: &Paragraph, width: f32, first: bool, last: bool) -> f32
             Ins::Image(m) if m.anchor.is_none() => add(m.width, m.height),
             Ins::Chart(m) if m.anchor.is_none() => add(m.width, m.height),
             Ins::TextBox(m) if m.anchor.is_none() => add(m.width, m.height),
-            Ins::Break(Break::Line) => {
+            Ins::Break(Break::Line, _) => {
                 lines += tall.max(if empty { own } else { 0. }) * (across / width).ceil().max(1.);
                 (tall, across, empty) = (0., 0., true);
             }

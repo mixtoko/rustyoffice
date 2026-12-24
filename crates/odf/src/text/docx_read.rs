@@ -1206,7 +1206,7 @@ impl L<'_, '_> {
                     Some("page") => Break::Page,
                     Some("column") => Break::Column,
                     _ => Break::Line,
-                })),
+                }, Some(Box::new((style.clone(), pc.clone()))))),
                 "w:noBreakHyphen" => set_text(o, "\u{2011}".into(), style.clone(), pc.clone()),
                 "w:softHyphen" => set_text(o, "\u{AD}".into(), style.clone(), pc.clone()),
                 "w:sym" => {

@@ -1325,11 +1325,16 @@ impl OdtWriter<'_> {
                     o.push_str("<text:tab/>");
                     spacing = false;
                 }
-                Ins::Break(Break::Line) => {
-                    o.push_str("<text:line-break/>");
+                Ins::Break(Break::Line, letters) => {
+                    match letters.as_ref().and_then(|l| self.text_style_name(l.0.as_deref(), &l.1)) {
+                        Some(n) => {
+                            let _ = write!(o, "<text:span text:style-name=\"{}\"><text:line-break/></text:span>", xml_escape(&n));
+                        }
+                        None => o.push_str("<text:line-break/>"),
+                    }
                     spacing = false;
                 }
-                Ins::Break(_) => {}
+                Ins::Break(..) => {}
                 Ins::Field { field: Field::IndexEntry { main, sub, strong }, .. } => {
                     let strong = if *strong { " text:main-entry=\"true\"" } else { "" };
                     if sub.is_empty() {
@@ -2423,7 +2428,7 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
             Block::P(p) => {
                 let mut p = p.clone();
                 p.list = None;
-                p.ins.retain(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(Break::Line) | Ins::LinkStart(_) | Ins::LinkEnd));
+                p.ins.retain(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(Break::Line, _) | Ins::LinkStart(_) | Ins::LinkEnd));
                 o.push(Block::P(p));
             }
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| flatten(&c.blocks, o)),
