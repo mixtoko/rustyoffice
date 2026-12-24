@@ -193,7 +193,11 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         let folder = super::charts::folder(i);
         w.start_file(format!("{folder}/content.xml"), op).map_err(bad)?;
         w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
-        manifest += &crate::chart::manifest(&folder);
+        if !c.styles.is_empty() {
+            w.start_file(format!("{folder}/styles.xml"), op).map_err(bad)?;
+            w.write_all(c.styles.as_bytes()).map_err(|e| e.to_string())?;
+        }
+        manifest += &crate::chart::manifest(&folder, !c.styles.is_empty());
     }
     let mut objects = vec![];
     for (i, b) in p.objects.iter().enumerate() {

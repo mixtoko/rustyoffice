@@ -27,6 +27,7 @@ fn xml(e: &El, o: &mut String) {
 /// flat file.
 pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<ChartPart> {
     let o = e.child("draw:object")?;
+    let mut was = None;
     let doc = match o.child("office:document") {
         Some(d) => {
             let mut s = String::new();
@@ -35,10 +36,18 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
         }
         None => {
             let path = chart::content_path(o.attr("xlink:href")?, |p| z.exists(p))?;
-            budget.read(&z.read(&path)?)?
+            let doc = budget.read(&z.read(&path)?)?;
+            if chart::is_chart(&doc) {
+                was = chart::Original::at(&path, &mut |n| z.read(n));
+            }
+            doc
         }
     };
-    chart::to_ooxml(&doc, Data::Own).map(|p| ChartPart { xml: p.xml, book: p.book })
+    let mut p = chart::to_ooxml(&doc, Data::Own)?;
+    if let Some(w) = was {
+        chart::keep(&mut p.xml, &w, Data::Own);
+    }
+    Some(ChartPart { xml: p.xml, styles: String::new(), book: p.book })
 }
 
 const NO_FILL: &str = r#"<c:spPr xmlns:c="c" xmlns:a="a"><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>"#;
@@ -50,8 +59,8 @@ pub(super) fn from_part(z: &mut Zip, path: &str, theme: &Theme, budget: &mut Bud
         // On a slide, one that says nothing lets see what is behind; in a sheet it is white.
         n.children.extend(Node::read(NO_FILL.as_bytes()).ok());
     }
-    let o = chart::from_ooxml(&n, theme, Data::Own, (size.0 as f64 / 12_700., size.1 as f64 / 12_700.))?;
-    Some(ChartPart { xml: o.xml, book: None })
+    let o = chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, (size.0 as f64 / 12_700., size.1 as f64 / 12_700.))?);
+    Some(ChartPart { xml: o.xml, styles: o.styles, book: None })
 }
 
 /// `a:graphic` of a chart of a PPTX.

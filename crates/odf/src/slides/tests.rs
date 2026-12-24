@@ -362,12 +362,12 @@ pub(super) fn regex_simple(s: &str, d: &str) -> String {
 /// A chart goes from ODP to PowerPoint as a chart, with its workbook, and comes back.
 #[test]
 fn charts_round_trip() {
-    let object = crate::chart::sample_object();
+    let object = crate::chart::sample_object().replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
     let page = r#"<draw:page draw:name="A" draw:master-page-name="Default"><draw:frame draw:name="Ventas" svg:x="2cm" svg:y="3cm" svg:width="10cm" svg:height="6cm"><draw:object xlink:href="./Object 1"/><draw:image xlink:href="./ObjectReplacements/Object 1"/><svg:desc>Resumen</svg:desc></draw:frame></draw:page>"#;
     let content = format!(
         r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:body><office:presentation>{page}</office:presentation></office:body></office:document-content>"#
     );
-    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", &content), ("Object 1/content.xml", &object)]);
+    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", &content), ("Object 1/content.xml", &object), ("Object 1/styles.xml", crate::chart::SAMPLE_STYLES)]);
     let check = |b: &[u8]| {
         let r = super::to_pptx(b).unwrap();
         assert!(r.warnings.is_empty(), "{:?}", r.warnings);
@@ -390,6 +390,11 @@ fn charts_round_trip() {
     let odp = super::from_pptx(&pptx).unwrap();
     assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
     check(&odp.bytes);
+    // As it was, with what Office does not have.
+    let mut q = ooxml::Package::from_bytes(odp.bytes.clone()).unwrap();
+    let mut part = |n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    assert_eq!((part("Chart 1/content.xml"), part("Chart 1/styles.xml")), (object, crate::chart::SAMPLE_STYLES.to_string()));
+    assert!(part("META-INF/manifest.xml").contains("Chart 1/styles.xml"));
 }
 
 #[test]
