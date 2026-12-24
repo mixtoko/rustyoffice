@@ -805,9 +805,6 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
             TextAnchor::Bottom => " draw:textarea-vertical-align=\"bottom\"",
         };
     }
-    if let Some([l, tt, r, b]) = t.margins {
-        s += &paddings([l, tt, r, b]);
-    }
     match t.fitting {
         Some(Wrap::Shrink(font, line)) => {
             s += " draw:auto-grow-height=\"false\" draw:fit-to-size=\"false\" style:shrink-to-fit=\"true\"";
@@ -834,6 +831,10 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
 
 /// Those of PowerPoint when nobody says.
 const USUAL_PADDING: [Emu; 4] = [91_440, 45_720, 91_440, 45_720];
+/// Apart from `body_attrs`: writing them takes long, and that is also asked when reading.
+fn margins(t: &Body) -> String {
+    t.margins.map_or(String::new(), paddings)
+}
 fn paddings([l, t, r, b]: [Emu; 4]) -> String {
     format!(" fo:padding-left=\"{}\" fo:padding-top=\"{}\" fo:padding-right=\"{}\" fo:padding-bottom=\"{}\"", cm(l), cm(t), cm(r), cm(b))
 }
@@ -1239,7 +1240,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         }
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
-        g += &body_attrs(&t, true);
+        g += &(body_attrs(&t, true) + &margins(&t));
         let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
         let est = if g.is_empty() && pp.is_empty() && glow.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
@@ -1322,7 +1323,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:fill=\"none\"";
             }
             if let Some(t) = f.text.as_ref().filter(|t| t.margins.is_some() || t.wrap.is_some()) {
-                g += &body_attrs(t, false);
+                g += &(body_attrs(t, false) + &margins(t));
             }
             let length = super::extras::get(&f.extras, "measure").map(MeasureLook::read);
             let letters = if let Some(m) = &length {
@@ -1400,6 +1401,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let mut place = path_place(f);
             super::frame::to_odf(&mut place, f);
             g += &place;
+            g += &margins(&t);
             let pp = if blank { CENTERED } else { "" };
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
@@ -1421,6 +1423,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let mut place = place(f);
             super::frame::to_odf(&mut place, f);
             g += &place;
+            g += &margins(&t);
             // LibreOffice only turns the letters of a shape, and when it is said among what is drawn.
             let turned = t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"));
             let text_box = text_box && !turned;
