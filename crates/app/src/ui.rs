@@ -58,6 +58,7 @@ mod csv_band;
 mod object_clip;
 mod writer_clip;
 mod shape_clip;
+mod shape_letters;
 mod sheet_group;
 mod sheet_tabs;
 mod filling;

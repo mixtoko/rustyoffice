@@ -281,6 +281,9 @@ impl App {
     }
     /// For the Character dialog and the menu of the bar.
     pub(super) fn cell_letters(&self) -> Option<letters::Letters> {
+        if let Some(l) = self.chosen_shape_letters() {
+            return Some(l);
+        }
         let f = self.cell_font()?;
         Some(letters::Letters {
             font: f.name,
@@ -303,6 +306,9 @@ impl App {
         })
     }
     pub(super) fn change_cell_letters(&mut self, v: &[letters::Change]) {
+        if self.change_shape_letters(v) {
+            return;
+        }
         let v: Vec<Restyle> = v.iter().filter_map(restyle).collect();
         if !v.is_empty() && !self.format_part(&v) && self.confirm_cell(0, 0) {
             self.stylize(&|_, _, _| v.clone());
@@ -317,7 +323,7 @@ impl App {
         match a {
             Op::Position(_) if self.letters_cmd(Action::Letters(a)) => {}
             Op::Position(_) => return false,
-            Op::Dialog if self.editing_letters() => return false,
+            Op::Dialog if self.editing_letters() || self.chosen_shape_letters().is_some() => return false,
             Op::Dialog => self.dialog_action(dialog::Act::Open(dialog::Open::Format)),
             Op::Menu => {
                 let (Some(now), Some(c)) = (self.cell_letters(), self.areas.iter().find(|z| z.1 == Action::Letters(Op::Menu)).map(|z| z.0)) else { return true };

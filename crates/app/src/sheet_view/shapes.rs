@@ -2,7 +2,9 @@
 use super::*;
 use render::geometry::{self, GeomPath};
 use render::{Figure, Paint};
-use spreadsheet::shapes::{Outline, Place, Shape, Warp};
+use ooxml::theme::Theme as OfficeTheme;
+use presentation::loose::LooseText;
+use spreadsheet::shapes::{Outline, Shape, Warp, Written};
 
 const PT: f32 = 96. / 72.;
 
@@ -56,7 +58,7 @@ fn bent(s: &Shape, k: &Warp, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut 
     }
 }
 
-pub fn draw(s: &Shape, whole: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+pub fn draw(s: &Shape, whole: Rect, z: f32, letters: &mut Letters, theme: &OfficeTheme, f: &mut Fonts, o: &mut Vec<Command>) {
     let [x, y, w, h] = whole;
     let (cx, cy) = (w / 2., h / 2.);
     let (sin, cos) = s.rotation.to_radians().sin_cos();
@@ -98,45 +100,89 @@ pub fn draw(s: &Shape, whole: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>)
     if let Some(w) = s.warp.as_ref().filter(|w| render::fontwork::is_warp(&w.preset)) {
         return bent(s, w, whole, z, f, o);
     }
-    let face = f.find("Carlito", s.bold, s.italic);
-    let t = [Run { text: s.text.clone(), face, size: s.size * PT * z, color: s.color, underline: false, strike: false, rise: 0. }];
-    // Lying down, the letters have the height of the shape for their lines.
-    let (turn, lying) = s.letters();
-    let (x, y, w, h) = if lying { (x + (w - h) / 2., y + (h - w) / 2., h, w) } else { (x, y, w, h) };
-    let margin = (9.6 * z).min(w / 8.);
-    let lines = compose(&t, Some((w - 2. * margin).max(1.)), h.max(1.) * 2., f);
-    let height: f32 = lines.iter().map(|l| l.height()).sum();
-    let mut yy = match s.down {
-        Place::Start => y + 4.8 * z,
-        Place::Middle => y + (h - height) / 2.,
-        Place::End => y + h - height - 4.8 * z,
+    letters.draw(s, whole, z, theme, f, o);
+}
+
+/// Most texts of shapes that are kept drawn.
+const MAX_KEPT: usize = 2000;
+/// What the text of a shape depends on: the text as it is in the file, its size and how it lies.
+#[derive(PartialEq)]
+struct Key {
+    size: (f32, f32),
+    rotation: f32,
+    over: bool,
+    fill: Option<u32>,
+}
+/// The texts of the shapes already laid out, in points from the corner of their shape.
+#[derive(Default)]
+pub struct Letters {
+    kept: HashMap<usize, (Arc<Written>, Key, Vec<Command>)>,
+}
+impl Letters {
+    pub fn clear(&mut self) {
+        self.kept.clear();
     }
-    .max(y);
-    let (sin, cos) = turn.to_radians().sin_cos();
-    // The clip cannot be turned: it is the box around.
-    let (bw, bh) = (w * cos.abs() + h * sin.abs(), w * sin.abs() + h * cos.abs());
-    o.push(Command::Clip { x: x + (w - bw) / 2., y: y + (h - bh) / 2., w: bw, h: bh });
-    let begin = o.len();
-    for l in lines {
-        let free = w - 2. * margin - l.width;
-        let dx = match s.across {
-            Place::Start => 0.,
-            Place::Middle => free / 2.,
-            Place::End => free,
-        };
-        l.paint(&t, x + margin + dx.max(0.), yy + l.asc, o);
-        yy += l.height();
-    }
-    if turn != 0. {
-        for q in &mut o[begin..] {
-            if let Command::Text { x: tx, y: ty, rotation, .. } = q {
-                let (dx, dy) = (*tx - x - w / 2., *ty - y - h / 2.);
-                (*tx, *ty) = (x + w / 2. + dx * cos - dy * sin, y + h / 2. + dx * sin + dy * cos);
-                *rotation = (*rotation - turn).rem_euclid(360.);
+    fn draw(&mut self, s: &Shape, [x, y, w, h]: Rect, z: f32, theme: &OfficeTheme, f: &mut Fonts, o: &mut Vec<Command>) {
+        let Some(written) = s.text_written() else { return };
+        let k = z * PT;
+        // The same at any zoom, and wherever it is scrolled to.
+        let round = |v: f32| (v / k * 64.).round() / 64.;
+        let key = Key { size: (round(w), round(h)), rotation: s.rotation, over: s.flip.1, fill: s.fill };
+        let at = Arc::as_ptr(&written) as usize;
+        if self.kept.get(&at).is_none_or(|x| x.1 != key) {
+            let outline = s.outline_node();
+            let text = LooseText {
+                body: &written.body,
+                geometry: outline.as_deref(),
+                color: written.color,
+                major: written.major,
+                size: 11.,
+                theme,
+                background: s.fill.unwrap_or(0xFFFFFF),
+                rotation: s.rotation,
+                upright: s.upright,
+                over: s.flip.1,
+            };
+            let v = text.draw(key.size, f);
+            if self.kept.len() >= MAX_KEPT {
+                self.kept.clear();
             }
+            self.kept.insert(at, (written.clone(), key, v));
+        }
+        let Some((_, _, v)) = self.kept.get(&at) else { return };
+        let cut = written.body.child("bodyPr").and_then(|b| b.attr("vertOverflow")).is_some_and(|v| v == "clip" || v == "ellipsis");
+        if cut {
+            // The clip cannot be turned: it is the box around.
+            let (sin, cos) = s.rotation.to_radians().sin_cos();
+            let (bw, bh) = (w * cos.abs() + h * sin.abs(), w * sin.abs() + h * cos.abs());
+            o.push(Command::Clip { x: x + (w - bw) / 2., y: y + (h - bh) / 2., w: bw, h: bh });
+        }
+        o.extend(v.iter().map(|c| {
+            let mut c = c.clone();
+            grow(&mut c, k);
+            render::translate(&mut c, x, y);
+            c
+        }));
+        if cut {
+            o.push(Command::EndClip);
         }
     }
-    o.push(Command::EndClip);
+}
+/// Makes a command that many times as big, from the origin.
+fn grow(c: &mut Command, k: f32) {
+    match c {
+        Command::Rect { x, y, w, h, .. } | Command::Overlay { x, y, w, h, .. } | Command::Image { x, y, w, h, .. } | Command::Clip { x, y, w, h } => [x, y, w, h].into_iter().for_each(|v| *v *= k),
+        Command::Text { x, y, size, .. } => [x, y, size].into_iter().for_each(|v| *v *= k),
+        Command::Line { x0, y0, x1, y1, thickness, .. } => [x0, y0, x1, y1, thickness].into_iter().for_each(|v| *v *= k),
+        Command::Polygon { points, .. } => points.iter_mut().for_each(|p| *p = (p.0 * k, p.1 * k)),
+        Command::Figure(g) => {
+            g.transform(&|p| (p.0 * k, p.1 * k));
+            if let Some(s) = &mut g.stroke {
+                s.thickness *= k;
+            }
+        }
+        Command::EndClip | Command::ScreenOnly(_) => {}
+    }
 }
 
 #[cfg(test)]
@@ -149,7 +195,7 @@ mod tests {
         let mut b = |rotation: f32| {
             let s = Shape { text: "Fontwork".into(), fill: None, border: None, rotation, warp: Some(Warp::new("textPlain")), ..Shape::new("rect") };
             let mut o = vec![];
-            draw(&s, [100., 100., 200., 40.], 1., &mut f, &mut o);
+            draw(&s, [100., 100., 200., 40.], 1., &mut Letters::default(), &OfficeTheme::default(), &mut f, &mut o);
             assert!(!o.iter().any(|q| matches!(q, Command::Text { .. })));
             let (mut a, mut z) = ((f32::MAX, f32::MAX), (0f32, 0f32));
             for q in &o {
@@ -171,7 +217,7 @@ mod tests {
         let mut f = Fonts::default();
         let mut text = |s: &Shape| {
             let mut o = vec![];
-            draw(s, [100., 100., 200., 40.], 1., &mut f, &mut o);
+            draw(s, [100., 100., 200., 40.], 1., &mut Letters::default(), &OfficeTheme::default(), &mut f, &mut o);
             o.iter().find_map(|q| if let Command::Text { x, y, rotation, .. } = q { Some((*x, *y, *rotation)) } else { None }).unwrap()
         };
         let mut s = Shape { text: "Turned".into(), ..Shape::new("rect") };

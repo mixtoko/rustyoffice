@@ -199,6 +199,10 @@ fn shown_sign(c: &str, font: Option<&str>) -> String {
     let symbols = font.is_some_and(|f| f.contains("ngdings") || f == "Symbol");
     c.chars().map(|c| if symbols && (c as u32) < 0x100 { document::symbol(char::from_u32(0xF000 + c as u32).unwrap_or(c)) } else { document::symbol(c) }).collect()
 }
+/// The first three of a kind of number.
+pub fn number_sample(kind: &str) -> String {
+    [1, 2, 3].map(|n| numeral(n, kind)).join(" ")
+}
 pub(crate) fn numeral(n: i64, kind: &str) -> String {
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"

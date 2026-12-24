@@ -23,7 +23,7 @@ fn apply(l: &mut Letters, f: &TextFormat) {
         TextFormat::Link(_) | TextFormat::Clear => {}
     }
 }
-fn for_slides(c: &Change) -> Option<TextFormat> {
+pub(in crate::ui) fn for_slides(c: &Change) -> Option<TextFormat> {
     Some(match c.clone() {
         Change::Font(f) => TextFormat::Font(f),
         Change::Size(s) => TextFormat::Size(s),

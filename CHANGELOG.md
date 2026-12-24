@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: the text of shapes and text boxes is seen with all its look**: each run with its font, size, colour, underline, strike and height, and
+  each paragraph with its alignment, spacing, margins and bullets. All of it was drawn as its first letters, on screen and in PDF.
+- **RustyCalc: changing the text, the colour or the size of a shape lost the look of the rest of its text**: fonts, colours of other runs, underline,
+  strike, spacing, bullets and the margins of the box. Only what is changed changes now.
+- **ODS: the text of a list inside a shape was lost**, and so were the strike, the kinds of underline, superscript, small capitals, spacing between
+  letters, highlight, paragraph spacing and margins of the text of shapes, and the direction of vertical text. They are kept both ways with XLSX too.
 - **RustyWriter: letters of automatic colour are white over a dark cell, a dark shape or a dark page**, as in Word and LibreOffice. They were black, and
   could hardly be read. Only the shading of their own paragraph was looked at.
 - **RustyWriter: a floating picture, shape or text box in a table cell, or in the header or footer being edited, can be chosen with the mouse**, dragged,
@@ -203,6 +209,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **RustyCalc: bold, the font, the size, the colour, the alignment and the rest of the format of the letters go to the text of the shapes that are
+  chosen**, one or several, also in groups, from the bar, the keys and the Character dialog. The bar shows how their text is.
 - **RustyWriter: copied shapes, text boxes and groups are shapes in a slide, a drawing and a sheet**, with their text as it is in the document. They came as a
   picture. One that has a table, a field or a WordArt still does.
 - RustyImpress: "Go on with a click" in the options of the transition, for one slide or for all.
