@@ -1404,6 +1404,7 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
 }
 
 /// What is read once to be able to draw single slides.
+#[derive(Default)]
 pub struct Reader {
     pub cache: Cache,
     pub width: f32,

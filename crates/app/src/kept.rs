@@ -89,9 +89,9 @@ pub fn said(path: &Path, before: Option<Stamp>, warnings: &[String]) {
         put(path, s, warnings.to_vec());
     }
 }
-/// The file has been written from here: nothing in it is unknown.
-pub fn written(path: &Path) {
-    match stamp(path) {
+/// The file has been written from here, and was then as `now` says: nothing in it is unknown.
+pub fn written(path: &Path, now: Option<Stamp>) {
+    match now {
         Some(s) => put(path, s, vec![]),
         None => forget(path),
     }
@@ -278,7 +278,7 @@ mod tests {
         // Changed by somebody else, written from here, closed.
         std::fs::write(&p, b"another").unwrap();
         assert!(warnings(&p).is_none());
-        written(&p);
+        written(&p, stamp(&p));
         assert_eq!(warnings(&p), Some(vec![]));
         forget(&p);
         assert!(warnings(&p).is_none());

@@ -13,7 +13,7 @@ const MOST_IN_ALL: u64 = 2_000_000;
 
 /// What has changed since the workbook was read: a chart as it came whose cells are not here has
 /// nothing to look at, and reading them all is a good part of a quick saving.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Stale {
     /// Cells have moved from one place to another: any chart may be.
     pub all: bool,

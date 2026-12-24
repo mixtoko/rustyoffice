@@ -285,6 +285,7 @@ pub(crate) enum Code {
     Bytes(Encoding),
 }
 /// The original file, to change only the lines that need it.
+#[derive(Clone)]
 pub struct Origin {
     pub(crate) s: String,
     pub(crate) code: Code,

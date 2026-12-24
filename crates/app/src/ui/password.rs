@@ -548,6 +548,9 @@ impl App {
             t.password = Some(k);
         }
     }
+    pub(super) fn has_pending_password(&self, id: u64) -> bool {
+        self.password.pending.iter().any(|p| p.0 == id)
+    }
     /// What was chosen for this save of the current tab, if anything.
     pub(super) fn take_pending_password(&mut self) -> (Option<Password>, Option<super::modify::Chosen>) {
         let id = self.tabs.get(self.current).map(|p| p.id);
@@ -625,6 +628,7 @@ impl App {
     }
     /// Saves without the password: in place, or in the file chosen for it.
     fn save_unprotected(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        self.finish_saving();
         if crate::encrypted::is_plain_format(&path) {
             // A copy, asked about like any other: the tab stays protected.
             return self.save_not_export(id, path);
