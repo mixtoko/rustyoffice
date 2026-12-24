@@ -8,6 +8,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyDraw and RustyImpress: a picture that fills a shape with its rows or columns out of step, as LibreOffice can, is drawn so.
 - RustyDraw and RustyImpress: text that LibreOffice stretches to its frame is drawn stretched, instead of small.
 - RustyDraw and RustyImpress: marking a text everywhere to redact it also finds it in fontwork, where it used to be left unmarked without saying so.
 - RustyDraw and RustyImpress: arrowheads made with LibreOffice are as big as there, and keep their size when saving; a line stops inside its arrowhead.
