@@ -8,9 +8,9 @@ use crate::geometry::{formula, turn, GeomPath, Pen, Point, DARKER, LESS_DARK, LE
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const TABLE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/presets.txt.z"));
+const TABLE: &str = include_str!("presets.txt");
 /// Where the text of the other shapes goes, in lines like those of `presets.txt` without the paths.
-const AREAS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/areas.txt.z"));
+const AREAS: &str = include_str!("areas.txt");
 
 struct Preset {
     area: &'static str,
@@ -19,9 +19,7 @@ struct Preset {
     guides: Vec<f64>,
     size: (f64, f64),
 }
-/// The lines of a table by their names. It is made once and kept.
-fn lines(table: &[u8]) -> HashMap<&'static str, &'static str> {
-    let table: &'static str = String::from_utf8(crate::fonts::inflate(table)).unwrap_or_default().leak();
+fn lines(table: &'static str) -> HashMap<&'static str, &'static str> {
     table.lines().filter_map(|l| l.split_once('|')).collect()
 }
 impl Preset {
@@ -151,7 +149,7 @@ pub fn text_box(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) ->
 mod tests {
     use super::*;
     fn names() -> Vec<&'static str> {
-        lines(TABLE).into_keys().collect()
+        TABLE.lines().filter_map(|l| l.split('|').next()).collect()
     }
     #[test]
     fn every_shape_of_the_table_is_drawn() {
@@ -204,7 +202,7 @@ mod tests {
     }
     #[test]
     fn odd_sizes_and_values_do_no_harm() {
-        for n in lines(AREAS).into_keys().chain(["arc", "blockArc"]) {
+        for n in AREAS.lines().filter_map(|l| l.split('|').next()).chain(["arc", "blockArc"]) {
             for (w, h) in [(0., 0.), (0., 50.), (1e6, 1.), (1., 1e6)] {
                 for a in [-9e9, 0., 9e9, f32::NAN] {
                     assert!(text_box(n, &|_| Some(a), w, h).iter().all(|v| v.is_finite()), "{n}");

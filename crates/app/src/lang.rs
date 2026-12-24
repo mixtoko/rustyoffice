@@ -226,6 +226,7 @@ pub(crate) fn from_system() -> Option<String> {
 include!("lang_key.rs");
 // Made by build.rs: how many entries there are, and `PACKED: &[(code, deflated texts)]`.
 include!(concat!(env!("OUT_DIR"), "/i18n_tables.rs"));
+const EN: &str = include_str!(concat!(env!("OUT_DIR"), "/i18n-en.txt"));
 /// Where each group of keys starts (one more at the end), the tag of each key, and its entry.
 const KEYS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/i18n_keys.bin"));
 const TAGS: usize = 2 * ((1 << GROUP_BITS) + 1);
@@ -248,11 +249,11 @@ pub(crate) fn is_known(key: &str) -> bool {
 
 /// The texts of a language, one per entry, with where each one ends.
 struct Texts {
-    all: String,
+    all: Cow<'static, str>,
     ends: Vec<u32>,
 }
 impl Texts {
-    fn new(all: String) -> Texts {
+    fn new(all: Cow<'static, str>) -> Texts {
         let mut ends = Vec::with_capacity(ENTRIES);
         ends.extend(memchr::memchr_iter(0, all.as_bytes()).map(|i| i as u32));
         Texts { all, ends }
@@ -262,7 +263,7 @@ impl Texts {
         self.all.get(start..*self.ends.get(i)? as usize).filter(|s| !s.is_empty())
     }
     fn unpack(code: &str) -> Option<Texts> {
-        Some(Texts::new(inflate(PACKED.iter().find(|p| p.0 == code)?.1)?))
+        Some(Texts::new(Cow::Owned(inflate(PACKED.iter().find(|p| p.0 == code)?.1)?)))
     }
 }
 pub(crate) fn inflate(z: &[u8]) -> Option<String> {
@@ -285,8 +286,7 @@ fn table(l: Lang) -> &'static Table {
     static T: [OnceLock<Table>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
     T[l as usize].get_or_init(|| {
         let base = if l == Lang::PtBr { Texts::unpack("pt") } else { None };
-        // It is in the program itself: it cannot be missing.
-        Table(Texts::unpack(l.code()).unwrap_or_else(|| Texts::new(String::new())), base)
+        Table(Texts::unpack(l.code()).unwrap_or_else(|| Texts::new(Cow::Borrowed(EN))), base)
     })
 }
 

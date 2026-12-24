@@ -2,7 +2,7 @@
 //! binary. The Spanish keys are not in it, only a number for each one: `i18n_keys.bin` has
 //! where each group of keys starts, the tag of each key and the entry it is (see
 //! `src/lang_key.rs`). Each language is the list of its texts, in the order of the entries, a
-//! zero after each one, deflated.
+//! zero after each one: English as it is, the others deflated.
 //! The guide and the texts of the templates go on their own (see `whole`).
 //! Writes `$OUT_DIR/i18n_tables.rs` with the constants that include them.
 //!
@@ -88,6 +88,7 @@ fn main() {
     order.iter().for_each(|o| b.extend(group_and_tag(o.0).1.to_le_bytes()));
     order.iter().for_each(|o| b.extend((o.1 as u16).to_le_bytes()));
     write("i18n_keys.bin", &b);
+    write("i18n-en.txt", &list(english.iter().map(|s| s.as_str())));
 
     let engine = entries(&Path::new(FOLDERS[0]).join("en.tsv"));
     write("i18n_templates.z", &deflate(&list(engine.iter().map(|e| e.0.as_str()).filter(|k| k.contains("{}")))));
@@ -97,7 +98,7 @@ fn main() {
     let mut index = format!("const ENTRIES: usize = {};\nconst PACKED: &[(&str, &[u8])] = &[\n", keys.len());
     for f in files {
         let code = match (f.file_stem().and_then(|s| s.to_str()), f.extension().and_then(|s| s.to_str())) {
-            (Some(c), Some("tsv")) => c.to_string(),
+            (Some(c), Some("tsv")) if c != "en" => c.to_string(),
             _ => continue,
         };
         // What it lacks is in English; pt-BR only has what differs from pt and leaves it empty.

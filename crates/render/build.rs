@@ -1,11 +1,11 @@
 //! Deflates the bundled faces that few documents use (see `rare!` in `src/fonts.rs`): the ones
-//! that most text needs stay as they are, read straight from the program's file. And the tables of
-//! shapes, a fifth of what they take, unpacked in a tenth of a millisecond the first time.
+//! that most text needs stay as they are, read straight from the program's file. And the
+//! shapes of artistic text, a tenth of what they take; those of the other shapes are in too many files.
 use std::io::Write;
 
 const RARE: [&str; 3] = ["Carlito-BoldItalic", "Caladea-Italic", "Caladea-BoldItalic"];
 
-const TABLES: [&str; 3] = ["presets.txt", "areas.txt", "text_warps.xml"];
+const TABLES: [&str; 1] = ["text_warps.xml"];
 
 fn main() {
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
