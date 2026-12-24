@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyImpress: a slide that a click does not leave forgot it.** Its box in PowerPoint, "On mouse click", was lost when the time of the slide was
+  removed or changed, or just by accepting the transition dialog. The show respects it now: the keys go on and a click does not.
+- **ODP and ODG: what is marked as decorative is still so when the file is saved.** The mark was lost.
+- RustyImpress and RustyDraw: at a decimal tab stop, numbers have their separator there. They ended there, as at a right one.
+- ODP and ODG: a picture that is repeated and moved by more than its own size starts where it should.
+- Pictures from a file are put at the size that their resolution says, as in LibreOffice and as when they are pasted, and that is their original size.
 - **RustyWriter: a turned picture in a line of text is seen whole in LibreOffice when saved as ODT.** It was cut by the box it had before turning, also in
   cells and headers.
 - **RustyWriter: in ODT, a line break is as tall as its letters.** With letters smaller than those of the document, the lines of a paragraph broken by hand
@@ -188,6 +194,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- RustyImpress: "Go on with a click" in the options of the transition, for one slide or for all.
+- RustyImpress and RustyDraw: a shape or picture can be marked as decorative in Name and description, so that screen readers skip it; and a picture that
+  fills a shape in tiles has its own width and height, and is moved to the right and down.
 - File > Properties > Custom: properties of your own (text, number, date, yes or no) in the documents, sheets, presentations and drawings of Office and
   OpenDocument.
 - RustyImpress and RustyDraw: the paragraph dialog has the alignment, the right indent, the tab stops, and the colour and size of bullets and numbers.

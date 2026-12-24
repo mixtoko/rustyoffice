@@ -187,6 +187,20 @@ fn title_and_description_are_two_things() {
 }
 
 #[test]
+fn only_decoration_both_ways() {
+    let styles = r#"<style:style style:name="d" style:family="graphic"><style:graphic-properties loext:decorative="true" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"/></style:style>"#;
+    let page = r#"<draw:rect draw:name="A" draw:style-name="d" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/><draw:g draw:name="G" draw:style-name="d"><draw:rect svg:x="1cm" svg:y="5cm" svg:width="2cm" svg:height="2cm"/><draw:rect svg:x="4cm" svg:y="5cm" svg:width="2cm" svg:height="2cm"/></draw:g><draw:line draw:name="L" draw:style-name="d" svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="2cm"/>"#;
+    let (pptx, back) = round_trip(&odg("", "", styles, page));
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    assert_eq!(slide.matches("decorative\" val=\"1\"").count(), 3, "{slide}");
+    let mut editor = presentation::edit::Editor::new(pptx).unwrap();
+    let ids: Vec<u32> = editor.draw(0, &mut render::Fonts::default()).unwrap().1.iter().map(|f| f.id).collect();
+    assert!(ids.len() == 3 && ids.iter().all(|k| editor.decorative(0, *k)));
+    let c = part(&back, "content.xml");
+    let styled = c.split("<style:style ").filter(|s| s.contains("loext:decorative=\"true\"")).filter_map(|s| s.split("style:name=\"").nth(1)?.split('"').next()).map(|n| c.matches(&format!("draw:style-name=\"{n}\"")).count()).sum::<usize>();
+    assert_eq!(styled, 3, "{c}");
+}
+#[test]
 fn a_connector_with_a_label_stays_glued() {
     let page = r#"<draw:rect draw:id="a" draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/><draw:rect draw:id="b" draw:name="B" svg:x="8cm" svg:y="6cm" svg:width="2cm" svg:height="2cm"/><draw:connector draw:name="C" draw:type="standard" draw:start-shape="a" draw:start-glue-point="1" draw:end-shape="b" draw:end-glue-point="3" svg:x1="3cm" svg:y1="2cm" svg:x2="8cm" svg:y2="7cm" draw:line-skew="1cm" xmlns:ro="urn:rustyoffice:odf" ro:sides=",1"><text:p>Yes</text:p></draw:connector>"#;
     let (pptx, back) = round_trip(&odg("", "", "", page));

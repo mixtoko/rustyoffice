@@ -914,6 +914,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     labels(e, &mut f);
                     let style = self.string("graphic", e.attr("draw:style-name"), style_scope, true);
                     f.look.held = super::look::held_from_odf(prop(&style, "style:graphic-properties", "style:protect"));
+                    f.look.decorative = prop(&style, "style:graphic-properties", "loext:decorative") == Some("true");
                     f.look.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");
                     // LibreOffice only looks at that of each shape.
                     f.hidden = is_hidden(e) || children.iter().all(|c| c.hidden);

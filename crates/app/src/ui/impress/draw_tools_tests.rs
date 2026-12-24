@@ -251,11 +251,13 @@ fn line_and_area_dialogs() {
     b.app.slides_image(tab, file.clone());
     b.app.dialog_action(Act::Choose(31, 2));
     b.app.dialog.as_mut().unwrap().set(32, "150");
+    b.app.dialog.as_mut().unwrap().set(90, "80");
+    b.app.dialog.as_mut().unwrap().set(91, "1");
     b.paint();
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none());
     let place = |b: &mut Bench| vd(b).editor.as_mut().unwrap().picture_place(0, r);
-    assert_eq!(place(&mut b), Some(presentation::edit::PicturePlace::Tiled { size: 150., corner: 0 }));
+    assert_eq!(place(&mut b), Some(presentation::edit::PicturePlace::Tiled { size: [150., 80.], corner: 0, moved: [360_000. / 12_700., 0.] }));
     run(&mut b, T::AreaDialog);
     b.app.dialog_action(Act::Choose(31, 1));
     b.app.dialog_action(Act::Accept);

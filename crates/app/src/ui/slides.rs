@@ -568,6 +568,14 @@ impl App {
         if self.show.as_ref().is_some_and(|p| p.extra.kiosk.is_some() || p.extra.no_click) {
             return None;
         }
+        // One that a click does not leave still has the effects that wait for one, and so does the screen in black.
+        let here = self.show.as_ref().filter(|p| p.screen.is_none()).and_then(|p| Some((*p.order.get(p.i)?, p.click)));
+        if let Some((k, click)) = here {
+            let stays = self.show_view().and_then(|v| v.editor.as_mut()).is_some_and(|e| !e.by_click(k));
+            if stays && click >= self.show_steps(k) {
+                return None;
+            }
+        }
         self.move_show(1)
     }
     pub(super) fn show_right_click(&mut self, x: f32, y: f32) {
