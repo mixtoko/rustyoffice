@@ -808,3 +808,22 @@ fn what_dresses_a_word_goes_with_it_whole() {
         assert!(a == b, "{up} {rotation}:\n{}\n----\n{}", read(&a).1.join("\n"), read(&b).1.join("\n"));
     }
 }
+/// One line under several words that go, each of them a text of its own.
+#[test]
+fn one_line_under_several_words_goes_with_them() {
+    let mut p = pen();
+    let mut run = |words: [&str; 2]| {
+        let (mut x, mut o) = (110., vec![]);
+        for w in words {
+            let c = p.text(x, 120., w);
+            let Command::Text { shape, size, .. } = &c else { unreachable!() };
+            x += (shape.width + 0.25) * size;
+            o.push(c);
+        }
+        o.push(Command::Line { x0: 110., y0: 108.5, x1: x - 3., y1: 108.5, thickness: 0.8, color: 0, dash: Dash::Solid });
+        let (p, _, b) = done(o, &[[108., 111., 190., 124.]], false);
+        assert!(!p.commands.iter().any(|c| matches!(c, Command::Line { .. })));
+        b
+    };
+    assert!(run(["Marina", "Quintero"]) == run(["Ana", "Gil"]));
+}

@@ -43,14 +43,23 @@ fn valid(k: usize, v: &str) -> bool {
 pub(super) fn from_odf<'a>(prop: impl Fn(&str) -> Option<&'a str>, c: &Char) -> Option<Box<str>> {
     let mut o = String::new();
     for (k, (name, usual)) in KEPT.iter().enumerate() {
-        let Some(v) = prop(name).map(str::trim).filter(|v| v != usual && valid(k, v)) else { continue };
-        let says = match k {
+        // Before looking for it in all the styles: it is done for every run.
+        let may = match k {
             6..=9 => o.contains("overline-style"),
             10..=12 => c.strike.is_some_and(|s| s > 0),
             13 => c.underline.is_some_and(|u| u.kind.is_some_and(|k| k != "words")),
             14 => c.base.is_some_and(|b| b != 0),
+            15 => c.bold.is_some(),
+            16 => c.caps == Some(0),
+            _ => true,
+        };
+        if !may {
+            continue;
+        }
+        let Some(v) = prop(name).map(str::trim).filter(|v| v != usual && valid(k, v)) else { continue };
+        let says = match k {
             15 => !matches!(v, "bold" | "400" | "700"),
-            16 => matches!(v, "lowercase" | "capitalize") && c.caps == Some(0),
+            16 => matches!(v, "lowercase" | "capitalize"),
             _ => true,
         };
         if says {
