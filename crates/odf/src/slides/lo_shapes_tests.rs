@@ -488,6 +488,22 @@ fn a_text_box_with_a_background_wraps() {
     }
 }
 
+/// Those raised here are written as big as they are drawn (`presentation::text`), and the others as they were.
+#[test]
+fn raised_letters_are_as_big_as_they_were_seen() {
+    let auto = r#"<style:style style:name="T" style:family="text"><style:text-properties style:text-position="33% 58%"/></style:style>"#;
+    let page = r#"<draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><text:p><text:span text:style-name="T">Ab</text:span></text:p><draw:enhanced-geometry draw:type="rectangle"/></draw:custom-shape>"#;
+    let mid = super::to_pptx(&odg("", "", auto, page)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("baseline=\"33000\""), "{slide}");
+    for (now, is) in [("33000", "33% 58%"), ("-25000", "-25% 66%")] {
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        q.set("ppt/slides/slide1.xml", slide.replace("baseline=\"33000\"", &format!("baseline=\"{now}\"")).into_bytes());
+        let content = part(&super::from_pptx_drawing(&q.write().unwrap()).unwrap().bytes, "content.xml");
+        assert!(content.contains(&format!("style:text-position=\"{is}\"")), "{is}: {content}");
+    }
+}
+
 /// The oldest shapes do nothing of what they say of wrapping their text or growing with it.
 #[test]
 fn what_an_old_shape_cannot_do_is_not_kept() {
