@@ -352,6 +352,14 @@ impl Editor {
             let Some(x) = p.at_path_mut(rest) else { continue };
             let Child::E(mut t) = x.children.remove(k) else { continue };
             mark_deleted(&mut t);
+            // The format of what goes does not matter any more, and LibreOffice does not delete what
+            // has its format changed too.
+            if t.child("rPr").and_then(|q| q.child("rPrChange")).is_some_and(|m| self.is_own(m)) {
+                resolve_format(&mut t, "rPr", false);
+                if t.child("rPr").is_some_and(|q| q.children.is_empty()) {
+                    t.remove("rPr");
+                }
+            }
             // The text it is joined to, if it is.
             let mut joined = None;
             match (before, after, w) {

@@ -208,11 +208,19 @@ impl Editor {
                 } else {
                     let line = e.line_of(a.p);
                     let start = e.all_struck_before(&f, a.i);
-                    let end = e.split_at_pos(&mut x, &f, a.i);
+                    let mut end = e.split_at_pos(&mut x, &f, a.i);
                     e.as_what_follows(&mut x);
                     let format = x.child("pPr").cloned();
                     if e.doc.track_changes {
-                        e.mark_paragraph(&mut x, "ins");
+                        // The end of the paragraph before a table cannot go: if it was already at
+                        // its end, what is new is the empty one after the table.
+                        let next = e.root(pp).find(pp).and_then(|q| q.children[i + 1..].iter().find_map(|h| if let Child::E(y) = h { Some(y.is("p")) } else { None }));
+                        let plain = resolve::mark_change(&end).is_none() && end.child("pPr").is_none_or(|q| q.child("sectPr").is_none());
+                        if next == Some(true) && plain && resolve::is_empty(&end) {
+                            e.mark_paragraph(&mut end, "ins");
+                        } else {
+                            e.mark_paragraph(&mut x, "ins");
+                        }
                     }
                     e.touched.insert(x.id);
                     e.subst(pp, i, 1, vec![Child::E(x), Child::E(n), Child::E(end)]);

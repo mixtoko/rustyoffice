@@ -1083,6 +1083,56 @@ fn a_rejected_comment_leaves_no_marks() {
     e.resolve_all_changes((s, s), false).unwrap();
     assert_eq!(marks(&e), was);
 }
+/// LibreOffice does not delete a text with its format changed too.
+#[test]
+fn a_struck_out_text_has_no_change_of_format() {
+    for first in [true, false] {
+        let [marked, accepted, rejected] = after("words", true, |e| {
+            let s = (at(e, 0, 4), at(e, 0, 6));
+            let bold = |e: &mut Editor| e.format_value(s, &[CharFormat::Bold(true)]).map(drop);
+            if first {
+                bold(e)?;
+            }
+            e.delete(s)?;
+            if !first {
+                bold(e)?;
+            }
+            let mut n = 0;
+            e.tree.root.walk(&mut |x| if x.is("del") { x.walk(&mut |y| n += y.is("rPrChange") as usize) });
+            assert_eq!(n, 0, "{first}");
+            Ok(s)
+        });
+        assert_eq!(accepted[0].replace("  ", " "), "P the ab", "{marked:?}");
+        assert_eq!(rejected, untouched("words"));
+    }
+}
+/// The format has no links inside what is inserted, and LibreOffice loses their text when it accepts.
+#[test]
+fn a_link_goes_out_of_what_somebody_inserted() {
+    for i in [2, 3] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "text of others").unwrap().1));
+        let s = at(&e, 0, i);
+        e.set_link((s, s), "https://example.com", "link").unwrap();
+        let mut n = (0, 0);
+        e.tree.root.walk(&mut |x| {
+            n.0 += x.is("hyperlink") as usize;
+            n.1 += (matches!(x.local(), "ins" | "del") && { let mut h = false; x.walk(&mut |y| h |= y.is("hyperlink")); h }) as usize;
+        });
+        assert_eq!(n, (1, 0), "{i}");
+        e.resolve_all_changes((s, s), true).unwrap();
+        assert!(seen(&e, Level::Text)[0].contains("link"));
+    }
+}
+#[test]
+fn cells_pasted_at_the_end_of_a_paragraph_leave_its_end_alone() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+    e.doc.track_changes = true;
+    let make = edits().into_iter().find(|x| x.name == "paste cells").unwrap().make;
+    let s = at(&e, 0, 1);
+    make(&mut e, (s, s)).unwrap();
+    let v = marked_paragraphs(&e);
+    assert_eq!((&v[0][..], &v[v.len() - 2][..], &v[v.len() - 1][..]), ("a", " ins", "b"));
+}
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {
     let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
