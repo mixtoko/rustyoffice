@@ -4986,3 +4986,19 @@ Viñetas y numeración…	Buletak eta zenbakiak…
 Superficie	Gainazala
 Vista desde arriba	Goitik ikusita
 Los colores van por la altura, con los del tema.	Koloreak altueraren araberakoak dira, gaiarenekin.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	makroak ez doaz formatu honetan: gordetzeko, erabili berea (.docm, .xlsm edo .pptm)
+Plantilla de Excel	Excel txantiloia
+Plantilla de PowerPoint	PowerPoint txantiloia
+Plantilla de Word	Word txantiloia
+Plantilla de dibujo ODF	ODF marrazki-txantiloia
+Plantilla de hoja de cálculo ODF	ODF kalkulu-orriaren txantiloia
+Plantilla de presentación ODF	ODF aurkezpen-txantiloia
+Plantilla de texto ODF	ODF testu-txantiloia
+Presentación que se abre en pantalla completa	Pantaila osoan irekitzen den aurkezpena
+Guardado como {}: aquí no se escriben archivos .{}	{} gisa gordeta: hemen ez da .{} fitxategirik idazten
+Si lo reemplazas, se pierde lo que tiene.	Ordezten baduzu, duena galduko da.
+Ya hay un archivo «{}»	Badago «{}» fitxategia
+Modificar la plantilla	Aldatu txantiloia
+Nuevo documento con ella	Dokumentu berria harekin
+Que los nuevos empiecen con ella	Berriak harekin hastea
+✓ Los nuevos empiezan con ella	✓ Berriak harekin hasten dira

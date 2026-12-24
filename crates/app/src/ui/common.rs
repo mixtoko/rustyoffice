@@ -44,6 +44,9 @@ pub(crate) enum Op {
     Group(u8),
     Builtin(u8),
     Own(u16),
+    /// One of the user's: opens the file itself, or makes the new documents start with it.
+    EditOwn(u16),
+    StartOwn(u16),
     TemplatesFolder,
     /// What new documents start with, and one of that list: 0 is the blank one.
     MenuStart,
@@ -91,6 +94,8 @@ impl App {
             Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits | Op::MenuFormat => self.drop_down_preference(o),
             Op::Templates => self.open_templates(None),
             Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
+            Op::EditOwn(i) => self.edit_own_template(i),
+            Op::StartOwn(i) => self.start_with_own(i),
             Op::MenuStart => self.menu_start(),
             Op::Start(i) => self.choose_start(i),
             Op::TemplatesFolder => return self.templates_folder(),

@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
+  with the content that its extension says. A file with macros can be saved in a format without them, with a warning. Asking for a format that is
+  not written here (such as .doc) saves in the modern one and says so, and a name that gets its extension asks before replacing another file.
+- **Your templates have a menu** (right button in New from Template): a new document from it, edit the template itself, or start the new ones with it.
 - **RustyWriter and RustyImpress: the charts of Office 2016 (waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst) are made and
   changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.
 - **Surface charts are drawn, made and changed**, in the three programs: as a sheet seen from the side, only its lines, or as a map seen from above, with the

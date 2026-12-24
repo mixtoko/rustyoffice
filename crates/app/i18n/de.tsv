@@ -5050,3 +5050,19 @@ Viñetas y numeración…	Aufzählung und Nummerierung…
 Superficie	Oberfläche
 Vista desde arriba	Von oben gesehen
 Los colores van por la altura, con los del tema.	Die Farben richten sich nach der Höhe und kommen aus dem Design.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	Makros passen nicht in dieses Format: um sie zu behalten, im eigenen speichern (.docm, .xlsm oder .pptm)
+Plantilla de Excel	Excel-Vorlage
+Plantilla de PowerPoint	PowerPoint-Vorlage
+Plantilla de Word	Word-Vorlage
+Plantilla de dibujo ODF	ODF-Zeichnungsvorlage
+Plantilla de hoja de cálculo ODF	ODF-Tabellenvorlage
+Plantilla de presentación ODF	ODF-Präsentationsvorlage
+Plantilla de texto ODF	ODF-Textvorlage
+Presentación que se abre en pantalla completa	Präsentation, die im Vollbild öffnet
+Guardado como {}: aquí no se escriben archivos .{}	Gespeichert als {}: .{}-Dateien werden hier nicht geschrieben
+Si lo reemplazas, se pierde lo que tiene.	Beim Ersetzen geht sein Inhalt verloren.
+Ya hay un archivo «{}»	Es gibt schon eine Datei „{}“
+Modificar la plantilla	Vorlage bearbeiten
+Nuevo documento con ella	Neues Dokument daraus
+Que los nuevos empiecen con ella	Neue damit beginnen
+✓ Los nuevos empiezan con ella	✓ Neue beginnen damit

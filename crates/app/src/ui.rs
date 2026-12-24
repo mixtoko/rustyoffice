@@ -1054,6 +1054,10 @@ impl App {
         if crate::templates::is_template(&path) {
             return self.from_template(&path);
         }
+        self.open_itself(path);
+    }
+    /// Opens a file of this window: also a template, to change it.
+    fn open_itself(&mut self, path: PathBuf) {
         let path = std::path::absolute(&path).unwrap_or(path);
         let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
         if let Some(i) = self.tabs.iter().position(|p| real(&p.path) == real(&path)) {
@@ -2899,6 +2903,7 @@ impl App {
         self.menu = None;
         self.sheet_name = None;
         match self.area(x, y) {
+            Some(Action::Common(common::Op::Own(i))) => self.own_template_menu(i, x, y),
             Some(Action::Tab(i) | Action::Close(i)) => {
                 self.choose(i);
                 self.open_menu(x, y, vec![op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Cerrar", "Ctrl+W", Action::Close(i)), rule(), self.move_choice("Mover a otra ventana")]);
