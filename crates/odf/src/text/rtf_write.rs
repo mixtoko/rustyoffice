@@ -1273,7 +1273,8 @@ fn instruction(f: &Field) -> String {
     }
     match f {
         Field::Page => " PAGE ".into(),
-        Field::PageAs(f) => super::properties::page_instruction(f),
+        Field::PageAs(f) => super::properties::page_instruction("PAGE", f),
+        Field::PagesAs(f) => super::properties::page_instruction("NUMPAGES", f),
         Field::Made(saved, p) => super::properties::made_instruction(*saved, p.as_deref()),
         Field::Info(n) => format!(" {n} "),
         Field::Pages => " NUMPAGES ".into(),

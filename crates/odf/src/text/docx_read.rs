@@ -51,9 +51,9 @@ struct L<'b, 'p> {
     abstract_nums: HashMap<String, usize>,
     /// numId → list, changed start values and whether it has its own numbering.
     nums: HashMap<String, (usize, Vec<(u8, u32)>)>,
-    num_inst: HashMap<String, u32>,
-    abstract_inst: HashMap<usize, u32>,
+    /// The count that each list follows now, and the numberings that have opened theirs.
     last_inst: HashMap<usize, u32>,
+    begun: std::collections::HashSet<String>,
     /// The levels of each numbering that have already been there, and its count.
     started: std::collections::HashSet<(String, u8)>,
     counts: HashMap<u32, [Option<u32>; 9]>,
@@ -121,9 +121,8 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         tables: 0,
         abstract_nums: HashMap::new(),
         nums: HashMap::new(),
-        num_inst: HashMap::new(),
-        abstract_inst: HashMap::new(),
         last_inst: HashMap::new(),
+        begun: Default::default(),
         started: Default::default(),
         counts: Default::default(),
         next_inst: 1,
@@ -544,55 +543,69 @@ impl L<'_, '_> {
 
     // ---------- Numbering ----------
 
+    fn level(&self, lv: Option<&E>, k: u8) -> Level {
+        let mut v = Level { text: format!("%{}.", k + 1), left: 36. * (k + 1) as f32, ..Default::default() };
+        if let Some(lv) = lv {
+            v.start = val(lv, "w:start").and_then(|s| s.parse().ok()).unwrap_or(1);
+            let zeros = lv.path(&["mc:AlternateContent", "mc:Choice", "w:numFmt"]).or(lv.child("w:numFmt")).and_then(|f| f.attr("w:format")).filter(|f| ooxml::word_fields::zeros(f).is_some());
+            v.format = NumFormat::from_word(zeros.or_else(|| lv.child("w:numFmt").or_else(|| lv.path(&["mc:AlternateContent", "mc:Fallback", "w:numFmt"])).and_then(|f| f.attr("w:val"))).unwrap_or("decimal"));
+            v.text = val(lv, "w:lvlText").unwrap_or("").to_string();
+            if v.format == NumFormat::Bullet {
+                // The circle of Word is an o of Courier New: RTF keeps it as it is.
+                if self.paint.is_none() || v.text != "o" {
+                    v.text = bullet(&v.text);
+                }
+            }
+            v.continues = match val(lv, "w:suff") {
+                Some("space") => Continue::Space,
+                Some("nothing") => Continue::Nothing,
+                _ => Continue::Tab,
+            };
+            v.align = match val(lv, "w:lvlJc") {
+                Some("center") => Align::Center,
+                Some("right" | "end") => Align::Right,
+                _ => Align::Left,
+            };
+            if let Some(p) = lv.child("w:pPr") {
+                let pp = para_props_of(p);
+                v.left = pp.left.unwrap_or(0.);
+                v.indent = -pp.first_line.unwrap_or(0.);
+                v.tab = p.path(&["w:tabs"]).and_then(|t| t.children("w:tab").find(|x| x.attr("w:val") == Some("num"))).and_then(|t| t.attr("w:pos")).and_then(tw);
+            }
+            if let Some(r) = lv.child("w:rPr") {
+                v.pc = self.rp_of(r).1;
+                if v.format == NumFormat::Bullet && v.text != "o" {
+                    v.pc.font = None;
+                }
+            }
+        }
+        v
+    }
     fn numbering(&mut self, n: &E) {
         for a in n.children("w:abstractNum") {
             let Some(id) = a.attr("w:abstractNumId") else { continue };
             let mut levels = vec![];
             for k in 0..9u8 {
                 let lv = a.children("w:lvl").find(|x| x.attr("w:ilvl").and_then(|v| v.parse::<u8>().ok()) == Some(k));
-                let mut v = Level { text: format!("%{}.", k + 1), left: 36. * (k + 1) as f32, ..Default::default() };
-                if let Some(lv) = lv {
-                    v.start = val(lv, "w:start").and_then(|s| s.parse().ok()).unwrap_or(1);
-                    let zeros = lv.path(&["mc:AlternateContent", "mc:Choice", "w:numFmt"]).or(lv.child("w:numFmt")).and_then(|f| f.attr("w:format")).filter(|f| ooxml::word_fields::zeros(f).is_some());
-                    v.format = NumFormat::from_word(zeros.or_else(|| lv.child("w:numFmt").or_else(|| lv.path(&["mc:AlternateContent", "mc:Fallback", "w:numFmt"])).and_then(|f| f.attr("w:val"))).unwrap_or("decimal"));
-                    v.text = val(lv, "w:lvlText").unwrap_or("").to_string();
-                    if v.format == NumFormat::Bullet {
-                        // The circle of Word is an o of Courier New: RTF keeps it as it is.
-                        if self.paint.is_none() || v.text != "o" {
-                            v.text = bullet(&v.text);
-                        }
-                    }
-                    v.continues = match val(lv, "w:suff") {
-                        Some("space") => Continue::Space,
-                        Some("nothing") => Continue::Nothing,
-                        _ => Continue::Tab,
-                    };
-                    v.align = match val(lv, "w:lvlJc") {
-                        Some("center") => Align::Center,
-                        Some("right" | "end") => Align::Right,
-                        _ => Align::Left,
-                    };
-                    if let Some(p) = lv.child("w:pPr") {
-                        let pp = para_props_of(p);
-                        v.left = pp.left.unwrap_or(0.);
-                        v.indent = -pp.first_line.unwrap_or(0.);
-                        v.tab = p.path(&["w:tabs"]).and_then(|t| t.children("w:tab").find(|x| x.attr("w:val") == Some("num"))).and_then(|t| t.attr("w:pos")).and_then(tw);
-                    }
-                    if let Some(r) = lv.child("w:rPr") {
-                        v.pc = self.rp_of(r).1;
-                        if v.format == NumFormat::Bullet && v.text != "o" {
-                            v.pc.font = None;
-                        }
-                    }
-                }
-                levels.push(v);
+                levels.push(self.level(lv, k));
             }
             self.doc.lists.push(List { name: None, levels });
             self.abstract_nums.insert(id.to_string(), self.doc.lists.len() - 1);
         }
+        let mut copies = 0;
         for x in n.children("w:num") {
             let (Some(id), Some(a)) = (x.attr("w:numId"), val(x, "w:abstractNumId")) else { continue };
-            let Some(l) = self.abstract_nums.get(a).copied() else { continue };
+            let Some(mut l) = self.abstract_nums.get(a).copied() else { continue };
+            // One that changes some level is another list, up to a number of them: each is a copy.
+            let own: Vec<(u8, Level)> = x.children("w:lvlOverride").filter_map(|o| Some((o.attr("w:ilvl")?.parse().ok().filter(|k| *k < 9)?, o.child("w:lvl")?))).map(|(k, lv)| (k, self.level(Some(lv), k))).collect();
+            let changed = own.iter().any(|(k, v)| self.doc.lists[l].levels.get(*k as usize) != Some(v));
+            if changed && copies < MAX_OWN_LISTS {
+                copies += 1;
+                let mut levels = self.doc.lists[l].levels.clone();
+                own.into_iter().for_each(|(k, v)| levels[k as usize] = v);
+                self.doc.lists.push(List { name: None, levels });
+                l = self.doc.lists.len() - 1;
+            }
             let changes = x
                 .children("w:lvlOverride")
                 .filter_map(|o| Some((o.attr("w:ilvl")?.parse::<u8>().ok()?, val(o, "w:startOverride")?.parse::<u32>().ok()?)))
@@ -603,27 +616,20 @@ impl L<'_, '_> {
 
     fn in_list(&mut self, num: &str, level: u8) -> Option<ListRef> {
         let (list, changes) = self.nums.get(num)?.clone();
-        // Numbers with the same abstract format continue the count, unless they start over. One that
-        // only does so in deeper levels goes on in the list that there was.
-        let whole = changes.iter().any(|c| c.0 == 0);
-        let before = self.last_inst.get(&list).filter(|_| !whole && !changes.is_empty()).copied();
-        let inst = if let Some(i) = before {
-            *self.num_inst.entry(num.to_string()).or_insert(i)
-        } else if !whole {
-            *self.abstract_inst.entry(list).or_insert_with(|| {
+        let level = level.min(8);
+        // Numbers with the same abstract format are one count, that all go on with. One that starts
+        // over opens another, and those that come next follow that one.
+        let fresh = changes.iter().any(|c| c.0 == 0) && self.begun.insert(num.to_string());
+        let inst = match self.last_inst.get(&list) {
+            Some(i) if !fresh => *i,
+            _ => {
                 self.next_inst += 1;
+                self.last_inst.insert(list, self.next_inst);
                 self.next_inst
-            })
-        } else {
-            *self.num_inst.entry(num.to_string()).or_insert_with(|| {
-                self.next_inst += 1;
-                self.next_inst
-            })
+            }
         };
-        self.last_inst.insert(list, inst);
         // Each level begins at its number the first time that it is there. It is only said where ODF
         // would count another: one before, deeper, takes also the first number of those it skips.
-        let level = level.min(8);
         let l = level as usize;
         let start = |k: usize| self.doc.lists[list].levels.get(k).map_or(1, |n| n.start);
         let c = self.counts.entry(inst).or_default();
@@ -1935,6 +1941,8 @@ fn collect_cells<'a>(t: &'a E, v: &mut Vec<&'a E>) {
     }
 }
 
+/// Lists that change some level of their definition, each read as one more.
+const MAX_OWN_LISTS: usize = 1000;
 /// The mark of a note goes separately in ODF: drops the space that follows it.
 fn after_mark(body: &mut [Block]) {
     let Some(Block::P(p)) = body.first_mut() else { return };
@@ -2016,7 +2024,7 @@ fn field_kind(instr: &str) -> Option<Field> {
     Some(match p.as_str() {
         "PAGE" => super::properties::number_switch(instr).map_or(Field::Page, Field::PageAs),
         "CREATEDATE" | "SAVEDATE" => Field::Made(p == "SAVEDATE", picture(instr)),
-        "NUMPAGES" | "SECTIONPAGES" => Field::Pages,
+        "NUMPAGES" | "SECTIONPAGES" => super::properties::number_switch(instr).filter(|f| *f != "decimal").map_or(Field::Pages, Field::PagesAs),
         "DATE" | "TIME" => {
             let picture = picture(instr);
             if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }

@@ -103,6 +103,9 @@ struct DocxWriter<'a> {
     nums: String,
     others: bool,
     instances: HashMap<(usize, u32), u32>,
+    /// The count of each of them, and the last one of each list.
+    counts: HashMap<(usize, u32), [Option<u32>; 9]>,
+    last_list: HashMap<usize, u32>,
     used: std::collections::HashSet<usize>,
     next_num: u32,
     notes: String,
@@ -157,6 +160,8 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         ids: HashMap::new(),
         nums: String::new(),
         instances: HashMap::new(),
+        counts: HashMap::new(),
+        last_list: HashMap::new(),
         used: Default::default(),
         next_num: 1,
         notes: String::new(),
@@ -586,12 +591,25 @@ impl DocxWriter<'_> {
     fn mark_list_used(&mut self, _l: usize) {}
     fn num(&mut self, en: &ListRef) -> u32 {
         let k = (en.list, en.instance);
-        if let (Some(n), None) = (self.instances.get(&k), en.restart) {
+        // Word counts all those of a style as one: a list that goes on after another has to say its number.
+        let l = (en.level as usize).min(8);
+        let levels = &self.d.lists[en.list].levels;
+        let start = |k: usize| levels.get(k).map_or(1, |n| n.start);
+        let c = self.counts.entry(k).or_default();
+        let next = c[l].map_or(start(l), |n| n.saturating_add(1));
+        let last = self.last_list.insert(en.list, en.instance);
+        let back = last.is_some_and(|i| i != en.instance) && self.instances.contains_key(&k);
+        let counted = levels.get(l).is_some_and(|n| !matches!(n.format, NumFormat::Bullet | NumFormat::Nothing));
+        let restart = en.restart.or((back && counted).then_some(next));
+        c[l] = Some(restart.unwrap_or(next));
+        c[l + 1..].fill(None);
+        c[..l].iter_mut().enumerate().for_each(|(k, x)| *x = x.or(Some(start(k))));
+        if let (Some(n), None) = (self.instances.get(&k), restart) {
             return *n;
         }
         // Another numbering of the same style starts over; the first one does not need to.
-        let used = self.instances.keys().any(|x| x.0 == en.list);
-        let n = self.new_num(en.list, en.restart.map(|r| (en.level, r)), used && en.restart.is_none());
+        let used = last.is_some() || self.instances.contains_key(&(en.list, u32::MAX));
+        let n = self.new_num(en.list, restart.map(|r| (en.level, r)), used && restart.is_none());
         self.instances.insert(k, n);
         n
     }
@@ -958,8 +976,8 @@ impl DocxWriter<'_> {
                         }
                         Field::Next => " NEXT ",
                         Field::Page => " PAGE ",
-                        Field::PageAs(f) => {
-                            seq = super::properties::page_instruction(f);
+                        Field::PageAs(f) | Field::PagesAs(f) => {
+                            seq = super::properties::page_instruction(if matches!(field, Field::PageAs(_)) { "PAGE" } else { "NUMPAGES" }, f);
                             seq.as_str()
                         }
                         Field::Made(saved, p) => {

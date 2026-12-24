@@ -347,6 +347,7 @@ pub enum Field {
     /// With a format of its own, by Word's name.
     PageAs(&'static str),
     Pages,
+    PagesAs(&'static str),
     /// With Word's picture (`\@ "dd/MM/yyyy"`), if it has one.
     Date(Option<String>),
     Hour(Option<String>),
