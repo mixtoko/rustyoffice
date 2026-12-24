@@ -524,3 +524,36 @@ fn broken_names_in_the_source_of_an_index() {
         assert!(c.contains("<text:index-entry-text/>") || bad.contains('"'), "{bad}: {c}");
     }
 }
+
+/// What is marked for a table of contents is in it, also when it is brought up to date here.
+#[test]
+fn marked_entries_are_in_the_table_of_contents() {
+    let toc = |more: &str| format!(r#"<text:table-of-content text:name="S"><text:table-of-content-source text:outline-level="2"{more}><text:index-title-template/></text:table-of-content-source><text:index-body><text:p>Viejo</text:p></text:index-body></text:table-of-content>"#);
+    let body = |marks: &str| format!(r#"<text:h text:outline-level="1">Uno</text:h><text:p>a{marks}</text:p><text:h text:outline-level="1">Dos</text:h>"#);
+    let marks = r#"<text:toc-mark text:string-value="suelto" text:outline-level="2"/><text:toc-mark text:string-value="hondo" text:outline-level="3"/><text:user-index-mark text:string-value="ajeno" text:index-name="X" text:outline-level="1"/>"#;
+    let instr = |docx: &[u8]| part(docx, "word/document.xml").split("<w:instrText").nth(1).unwrap().split_once('>').unwrap().1.split('<').next().unwrap().to_string();
+    let source = |docx: &[u8]| part(&from_docx(docx).unwrap().bytes, "content.xml").split("<text:table-of-content-source").nth(1).unwrap().split('>').next().unwrap().to_string();
+    let no = r#" text:use-index-marks="false""#;
+    for (more, marks, listed) in [("", marks, true), (no, marks, false), ("", "", false), (r#" text:use-outline-level="false""#, marks, true)] {
+        let headings = !more.contains("use-outline");
+        let docx = to_docx(&odt("", "", &(toc(more) + &body(marks)), MASTER)).unwrap().bytes;
+        assert_eq!(instr(&docx).contains(r#"\f \l &quot;1-2&quot;"#), listed, "{}", instr(&docx));
+        assert_eq!(source(&docx), format!(r#" text:outline-level="2"{more}"#));
+        let mut e = Editor::new(docx).unwrap();
+        for _ in 0..2 {
+            let s = (e.start(), e.start());
+            e.insert_toc(s, &|_| Some(4)).unwrap();
+            let t = texts(&e);
+            let expected: Vec<&str> = [("Uno\t4", headings), ("suelto\t4", listed), ("Dos\t4", headings)].into_iter().filter(|x| x.1).map(|x| x.0).collect();
+            assert_eq!(t.iter().filter(|t| t.ends_with("\t4")).collect::<Vec<_>>(), expected, "{more} {t:?}");
+            assert_eq!(source(&e.bytes().unwrap()), format!(r#" text:outline-level="2"{more}"#));
+        }
+        // With other options it says the same of them.
+        let mut o = e.toc_options().unwrap();
+        o.pages = false;
+        let s = (e.start(), e.start());
+        e.put_toc(s, &o, &|_| None).unwrap();
+        let now = source(&e.bytes().unwrap());
+        assert!(now.starts_with(r#" text:outline-level="2""#) && now.contains(no) == (more == no) && now.contains("use-outline-level") != headings, "{more}: {now}");
+    }
+}

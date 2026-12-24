@@ -40,6 +40,36 @@ pub fn other(sdt: &E) -> Option<(Index, usize)> {
     let kind = IndexKind::Other(OTHERS.iter().find(|t| **t == source.tag && !source.xml.is_empty())?);
     Some((Index { kind, before: before(c), source: Some(source), ..Default::default() }, titles))
 }
+/// The instruction of an index, without what is marked for it, which depends on the document.
+fn made(x: &Index) -> String {
+    match &x.kind {
+        IndexKind::Contents { levels, links, pages, styles, .. } => index_instruction(&Index { kind: IndexKind::Contents { levels: *levels, links: *links, pages: *pages, styles: styles.clone(), marks: None }, ..Default::default() }).0,
+        _ => index_instruction(x).0,
+    }
+}
+/// Whether there is something marked for the table of contents.
+pub fn marked(sections: &[Section]) -> bool {
+    let mut on = false;
+    for s in sections {
+        super::references::each_paragraph(&s.blocks, &mut |p| on |= p.ins.iter().any(|i| matches!(i, Ins::Field { field: Field::TocEntry { index: None, .. }, .. })));
+    }
+    on
+}
+/// The tables of contents of an ODT list what is marked, but in Word that is only said if there is something.
+pub fn unmarked(sections: &mut [Section]) {
+    fn each(b: &mut [Block]) {
+        for b in b {
+            match b {
+                Block::Index(Index { kind: IndexKind::Contents { marks, .. }, .. }) => *marks = None,
+                Block::T(t) => t.rows.iter_mut().flat_map(|r| &mut r.cells).for_each(|c| each(&mut c.blocks)),
+                _ => {}
+            }
+        }
+    }
+    if !marked(sections) {
+        sections.iter_mut().for_each(|s| each(&mut s.blocks));
+    }
+}
 /// Its title goes before its section, if it is only of paragraphs.
 pub fn take_title(x: &mut Index) -> Vec<Block> {
     if x.source.is_none() || x.title.is_empty() || !x.title.iter().all(|b| matches!(b, Block::P(_))) {
@@ -116,7 +146,7 @@ impl Source {
         let source = c.child(&format!("text:{tag}-source"))?;
         copy(source, 0, &mut xml)?;
         let name = c.attr("text:name").unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect();
-        Some(Source { tag, name, protected: c.attr("text:protected") == Some("true"), xml, made: index_instruction(&odf_index(c)?).0, fill: fill.or(leader(source)) })
+        Some(Source { tag, name, protected: c.attr("text:protected") == Some("true"), xml, made: made(&odf_index(c)?), fill: fill.or(leader(source)) })
     }
     /// The attributes of its `w:docPartObj`.
     pub fn word(&self, x: &Index) -> String {
@@ -141,7 +171,7 @@ impl Source {
         Some(Arc::new(Source { name, protected, ..s.unwrap_or_else(none) }))
     }
     fn holds(&self, x: &Index) -> bool {
-        !self.xml.is_empty() && self.made == index_instruction(x).0 && (matches!(x.kind, IndexKind::Other(_)) || fill(x).is_none_or(|f| self.fill.is_none_or(|g| f == g)))
+        !self.xml.is_empty() && self.made == made(x) && (matches!(x.kind, IndexKind::Other(_)) || fill(x).is_none_or(|f| self.fill.is_none_or(|g| f == g)))
     }
     pub fn name(&self) -> &str {
         &self.name

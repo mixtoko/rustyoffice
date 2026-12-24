@@ -84,6 +84,45 @@ pub fn parse_tc(instr: &str) -> Option<(String, u8, Option<String>)> {
     let name = after("\\f").map(|n| clean(n)).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case("C"));
     (!text.is_empty()).then_some((text, level, name))
 }
+/// The `TC` entries that a `TOC` lists besides its headings (`\\f` and `\\l`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TocMarks {
+    /// The letter they are marked with. Without one it is `C`, the one of the table of contents.
+    pub name: Option<String>,
+    pub levels: [u8; 2],
+}
+impl TocMarks {
+    pub fn read(toc: &str) -> Option<TocMarks> {
+        let w = words(toc);
+        let after = |k: &str| w.iter().position(|x| x.eq_ignore_ascii_case(k)).map(|i| w.get(i + 1).filter(|x| !x.starts_with('\\')));
+        let name = after("\\f")?.map(|n| clean(n)).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case("C"));
+        let level = |n: &str| n.trim().parse::<u8>().ok().map(|n| n.clamp(1, 9));
+        let levels = after("\\l").flatten().and_then(|r| r.split_once('-')).and_then(|(a, b)| Some([level(a)?, level(b)?]));
+        Some(TocMarks { name, levels: levels.unwrap_or([1, 9]) })
+    }
+    /// What goes in the instruction of the `TOC`, after a space.
+    pub fn switches(&self) -> String {
+        let name = self.name.as_ref().map_or(String::new(), |n| format!(" \"{}\"", n.replace('\\', "\\\\").replace('"', "\\\"")));
+        let levels = if self.levels == [1, 9] { String::new() } else { format!(" \\l \"{}-{}\"", self.levels[0], self.levels[1]) };
+        format!(" \\f{name}{levels}")
+    }
+    pub fn lists(&self, level: u8, name: Option<&str>) -> bool {
+        (self.levels[0]..=self.levels[1]).contains(&level) && self.name.as_deref().unwrap_or("C").eq_ignore_ascii_case(name.unwrap_or("C"))
+    }
+}
+/// The levels of headings that a `TOC` lists: none if it only says other things to list.
+pub fn toc_levels(toc: &str) -> u8 {
+    let w = words(toc);
+    let has = |k: &str| w.iter().any(|x| x.eq_ignore_ascii_case(k));
+    let said = w.iter().position(|x| x.eq_ignore_ascii_case("\\o")).and_then(|i| w.get(i + 1)).and_then(|r| r.rsplit('-').next()?.trim().parse::<u8>().ok());
+    match said {
+        Some(n) => n.clamp(1, 9),
+        None if has("\\o") || has("\\u") => 9,
+        None if has("\\f") || has("\\t") => 0,
+        None => 3,
+    }
+}
+
 pub fn tc_instruction(text: &str, level: u8, name: Option<&str>) -> String {
     let quoted = |s: &str| format!("\"{}\"", clean(s).replace('\\', "\\\\").replace('"', "\\\""));
     format!("TC {}{} \\l {level}", quoted(text), name.map_or(String::new(), |n| format!(" \\f {}", quoted(n))))

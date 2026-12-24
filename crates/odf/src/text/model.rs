@@ -811,8 +811,8 @@ pub enum Block {
 pub enum IndexKind {
     #[default]
     Alphabetical,
-    /// Headings down to `levels`, and these other styles with their level.
-    Contents { levels: u8, links: bool, pages: bool, styles: Vec<(String, u8)> },
+    /// Headings down to `levels` (0: none), these other styles with their level and what is marked for it.
+    Contents { levels: u8, links: bool, pages: bool, styles: Vec<(String, u8)>, marks: Option<ooxml::word_fields::TocMarks> },
     /// The captions of a sequence.
     Figures(String),
     Bibliography,

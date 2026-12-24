@@ -164,6 +164,8 @@ struct OdtWriter<'a> {
     next_table: u32,
     next_section: u32,
     section_names: HashSet<String>,
+    /// Something is marked for the table of contents.
+    marked: bool,
     section_counts: HashMap<String, u32>,
     /// Whether each of the sections open is hidden, and the page that waits for what can be seen.
     hidden: Vec<bool>,
@@ -269,6 +271,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_table: 1,
         next_section: 1,
         section_names: HashSet::new(),
+        marked: super::index_source::marked(&d.sections),
         section_counts: HashMap::new(),
         hidden: vec![],
         page_after: None,
@@ -1806,7 +1809,7 @@ impl OdtWriter<'_> {
         }
         let renamed = |n: &str, letters: bool| self.named_now(n, if letters { StyleKind::Character } else { StyleKind::Paragraph }).cloned();
         let style = |name: &str| self.d.styles.iter().find(|s| s.name.eq_ignore_ascii_case(name)).and_then(|s| self.names.get(&s.id)).cloned();
-        let (before, after) = super::references::odf_index_around(x, &name, &style, &renamed);
+        let (before, after) = super::references::odf_index_around(x, &name, self.marked, &style, &renamed);
         o.push_str(&before);
         let mut t = String::new();
         self.blocks(&x.title, &mut t);

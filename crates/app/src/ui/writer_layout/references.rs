@@ -208,7 +208,7 @@ impl App {
     }
     pub(super) fn accept_contents(&mut self, d: &Dialog) -> Result<(), String> {
         let Target::Contents(before) = &d.para else { return Ok(()) };
-        let o = TocOptions { title: d.text(0).trim().into(), levels: d.selected(1) as u8 + 1, pages: d.is_checked(2), leader: LEADERS[d.selected(3).min(3)].1, links: d.is_checked(4), styles: before.styles.clone() };
+        let o = TocOptions { title: d.text(0).trim().into(), levels: d.selected(1) as u8 + 1, pages: d.is_checked(2), leader: LEADERS[d.selected(3).min(3)].1, links: d.is_checked(4), styles: before.styles.clone(), marks: before.marks.clone() };
         self.edit_with_pages(|e, s, page| Ok((e.put_toc(s, &o, page)?, ())));
         Ok(())
     }
