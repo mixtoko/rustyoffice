@@ -371,7 +371,8 @@ fn paragraph(l: &mut Reader, room: &Room) -> Result<String, Error> {
                 match l.name() {
                     b"s" => {
                         let n = attr(l, "c").and_then(|n| n.parse().ok()).unwrap_or(1).min(MAX_SPACES.saturating_sub(t.len()));
-                        t.extend(std::iter::repeat_n(' ', if some && room.take(n) { n } else { 0 }));
+                        // Those that are not written, only counted, take more of it.
+                        t.extend(std::iter::repeat_n(' ', if some && room.take(4 * n) { n } else { 0 }));
                     }
                     b"tab" => t.push('\t'),
                     b"line-break" => t.push('\n'),
