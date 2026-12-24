@@ -12,6 +12,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a note with a mark of its own (`*`) keeps it between DOCX, ODT and RTF, where it was seen twice or as one more number.
 - RustyWriter: lists numbered `001`, `0001` or `00001` are seen so and can be made.
 - RustyWriter: the borders of a thick and a thin line of a DOCX take what they do in Word.
+- **Charts: stacked lines with a value below zero pile up as in Excel and LibreOffice**, where that line fell to the axis. Marks that nobody chose
+  are different in each series, and the 3D lines and stock charts of an XLSX made with LibreOffice have their colours and no lines too many.
 - RustyWriter: an index in columns made with LibreOffice is seen in them.
 - RustyWriter: a table of contents lists the `TC` entries it asks for, and only the headings it asks for.
 - **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its box may get. While the text and the shape are as they were, it is saved as it came.
