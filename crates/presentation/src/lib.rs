@@ -625,6 +625,26 @@ fn unturned(p: Paint, g: &TextPos) -> Paint {
     f.fill.unwrap_or(p)
 }
 
+/// The corners of a box, that much further from its centre.
+fn grown(mut v: Vec<(Vec<(f32, f32)>, bool)>, g: &TextPos, by: f32) -> Vec<(Vec<(f32, f32)>, bool)> {
+    if by > 0. {
+        let (x, y) = (g.x + g.w / 2., g.y + g.h / 2.);
+        v.iter_mut().flat_map(|c| &mut c.0).for_each(|p| *p = (p.0 + by * (p.0 - x).signum(), p.1 + by * (p.1 - y).signum()));
+    }
+    v
+}
+/// The picture of a shape with the colours that only LibreOffice changes.
+fn tinted(mut p: Option<Paint>, s: &Node) -> Option<Paint> {
+    let Some(t) = layers::odf_ext(s).and_then(|o| o.attr("tint")) else { return p };
+    let v: Vec<i32> = t.split(' ').take(4).filter_map(|v| v.parse().ok()).collect();
+    if let (Some(Paint::Image { data, look, .. }), &[r, g, b, gamma]) = (&mut p, &v[..]) {
+        if !render::metafile::is_metafile(data) {
+            *look = look.toned([r, g, b].map(|v| v.clamp(-100, 100) as i8), gamma.clamp(1, 1000) as u16);
+        }
+    }
+    p
+}
+
 impl Slide<'_, '_> {
     fn format(&self, list: &str, i: usize) -> Option<&Node> {
         self.styles.as_ref()?.node.find("fmtScheme")?.child(list)?.children.get(i)
@@ -943,12 +963,12 @@ impl Slide<'_, '_> {
                     o.cmds.append(&mut d);
                     return;
                 }
-                r => r.flatten(),
+                r => tinted(r.flatten(), s),
             },
             None => {
                 let mut r = None;
-                // A gradient turns with its shape unless it says otherwise.
-                let level = |n: &Node| n.is("gradFill") && n.attr("rotWithShape").is_some_and(|v| !is_true(Some(v)));
+                // A gradient or a picture turns with its shape unless it says otherwise.
+                let level = |n: &Node| matches!(&*n.name, "gradFill" | "blipFill") && n.attr("rotWithShape").is_some_and(|v| !is_true(Some(v)));
                 let bbox_of = |n: Option<&Node>| if n.is_some_and(level) { around(&g) } else { bbox };
                 for (i, p) in sp.iter().enumerate() {
                     let own = if i == 0 { rels.clone() } else if i == 1 && h1.is_some() { layout.as_ref().map_or(rels.clone(), |d| d.rels.clone()) } else { master.as_ref().map_or(rels.clone(), |d| d.rels.clone()) };
@@ -979,7 +999,8 @@ impl Slide<'_, '_> {
             (*m, *focus) = r.over(around(&g), stops);
             still = true;
         }
-        if let (Some(Paint::Image { m, .. }), true) = (&mut fill, (g.fh || g.fv) && !with_page) {
+        let level_picture = still && matches!(fill, Some(Paint::Image { .. }));
+        if let (Some(Paint::Image { m, .. }), true) = (&mut fill, (g.fh || g.fv) && !with_page && !level_picture) {
             if g.fh {
                 (m[4], m[0]) = (2. * g.x + g.w - m[4], -m[0]);
             }
@@ -1034,7 +1055,12 @@ impl Slide<'_, '_> {
             }
             fill = f.fill.map(|p| if still { unturned(p, &g) } else { p });
         }
-        let tiled = self.tiled(&sp, fill.as_ref(), [g.x, g.y, g.w, g.h]);
+        let tiled = self.tiled(&sp, fill.as_ref(), if level_picture { around(&g) } else { [g.x, g.y, g.w, g.h] }).map(|p| if level_picture { unturned(p, &g) } else { p });
+        if level_picture {
+            fill = fill.map(|p| unturned(p, &g));
+        }
+        // LibreOffice draws the line of a picture around it.
+        let rim = stroke.filter(|_| s.is("pic") && layers::odf_ext(s).is_some_and(|o| o.attr("rim").is_some())).map_or(0., |t| t.thickness / 2.);
         // Over a pattern or a picture there are no shades to paint.
         let plain = tiled.is_none() && !matches!(fill, Some(Paint::Image { .. }));
         for t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
@@ -1053,7 +1079,7 @@ impl Slide<'_, '_> {
                 (Some(Paint::Image { data, clip, m, alpha, look }), true) if alpha >= 1. && look.is_plain() && m == [g.w, 0., 0., g.h, g.x, g.y] => {
                     d.cmds.push(Command::Image { x: g.x, y: g.y, w: g.w, h: g.h, data, clip });
                     if tr.is_some() {
-                        d.cmds.push(Command::Figure(Box::new(Figure { contours: t.contours, fill: None, stroke: tr })));
+                        d.cmds.push(Command::Figure(Box::new(Figure { contours: grown(t.contours, &g, rim), fill: None, stroke: tr })));
                     }
                 }
                 (None, _) if tr.is_none() => {}
@@ -1062,8 +1088,8 @@ impl Slide<'_, '_> {
                         arrowheads(&lns, &t.contours, tr, &mut d);
                     }
                     // The outline goes over the lines of a hatch.
-                    let over = tr.filter(|_| lines.is_some());
-                    outline = over.map(|s| Command::Figure(Box::new(Figure { contours: t.contours.clone(), fill: None, stroke: Some(s) })));
+                    let over = tr.filter(|_| lines.is_some() || rim > 0.);
+                    outline = over.map(|s| Command::Figure(Box::new(Figure { contours: grown(t.contours.clone(), &g, rim), fill: None, stroke: Some(s) })));
                     if over.is_none() || re.is_some() {
                         d.cmds.push(Command::Figure(Box::new(Figure { contours: t.contours, fill: re, stroke: tr.filter(|_| over.is_none()) })));
                     }
@@ -1071,8 +1097,8 @@ impl Slide<'_, '_> {
             }
             if let Some((h, c)) = lines {
                 hatch::lines_turned(&c, h, g.rotation, (g.x + g.w / 2., g.y + g.h / 2.), &mut d.cmds);
-                d.cmds.extend(outline);
             }
+            d.cmds.extend(outline);
         }
         d.cmds.extend(measured.into_iter().flatten());
         if effects != effects::Effects::default() && d.cmds.len() > body {
@@ -1161,6 +1187,9 @@ impl Slide<'_, '_> {
             if fill.is_none() && stroke.is_none() && d.cmds.len() > begin {
                 effects.inner(begin, &mut self.m.effects, &mut d.cmds);
                 effects.glow(begin, &mut self.m.effects, &mut d);
+            }
+            if warp.is_none() && d.cmds.len() > begin {
+                self.letters(tx).glow(begin, &mut self.m.effects, &mut d);
             }
             if editable {
                 recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale.0, reduction: self.m.text_scale.1, upright, ..Default::default() });

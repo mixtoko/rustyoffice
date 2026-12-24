@@ -974,7 +974,19 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         f.line = self.line(&look, unsaid);
         f.bbox = odf_box(e);
+        if let Some(Fill::Image { tile: Some(t), .. }) = &mut f.fill {
+            f.extras.extend(super::pictures::parts(t, &f.bbox, |k| prop(&look, "style:graphic-properties", k)).map(|v| (super::extras::TILE.into(), v)));
+        }
         f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
+        if e.child("draw:image").is_some() && f.line.as_ref().is_some_and(|l| l.color.is_some()) {
+            f.extras.push((super::extras::RIM.into(), "1".into()));
+        }
+        if let Some(t) = super::look::letters_from_odf(|k| prop(&look, "style:text-properties", k)) {
+            f.extras.push((super::extras::LETTERS.into(), t));
+        }
+        if let Some(t) = super::look::tint(|k| prop(&custom, "style:graphic-properties", k)).filter(|_| e.child("draw:image").is_some()) {
+            f.extras.push((super::extras::TINT.into(), t));
+        }
         f.click = super::links::from_listeners(e, &self.pages);
         let shape_list = e
             .attr("draw:style-name")

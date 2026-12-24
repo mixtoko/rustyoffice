@@ -128,6 +128,18 @@ impl Slide<'_, '_> {
         }
     }
 }
+impl Slide<'_, '_> {
+    /// The glow of all the letters of a text. One that only some of them have is not drawn.
+    pub(crate) fn letters(&self, text: &Node) -> Effects {
+        let mut runs = text.all_items("p").flat_map(|p| p.all_items("r")).map(|r| r.path(&["rPr", "effectLst", "glow"]));
+        let of = |g: &Node| {
+            let (c, a) = self.theme.color_alpha(g, None)?;
+            Some((c, a as f32, g.num::<f32>("rad").map(|v| v / crate::EMU).filter(|v| *v >= 0.5)?.min(500.))).filter(|g| g.1 > 0.)
+        };
+        let glow = runs.next().flatten().and_then(of);
+        Effects { glow: glow.filter(|_| runs.all(|g| g.and_then(of) == glow)), ..Effects::default() }
+    }
+}
 impl Effects {
     /// Puts the glow of what is drawn from `begin` on under it.
     pub(crate) fn glow(&self, begin: usize, made: &mut Made, o: &mut Batch) {

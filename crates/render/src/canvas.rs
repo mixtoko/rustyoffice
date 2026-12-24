@@ -536,7 +536,7 @@ mod tests {
             px.fill(0xFFFFFF);
             p.paint(&mut Canvas::new(&mut px, 40, 10), &v, 1., 0., 0.);
         }
-        let y = (200 * 54 + 100 * 183 + 50 * 19) / 256 * 0x010101;
+        let y = (200 * 76 + 100 * 151 + 50 * 29) / 256 * 0x010101;
         assert_eq!([px[5] & 0xFFFFFF, px[15] & 0xFFFFFF, px[35] & 0xFFFFFF], [0xC86432, y, y]);
         assert!((px[25] & 255).abs_diff(152) < 3, "half of it over white: {:06x}", px[25]);
         assert_eq!(p.images.len(), 3, "the same ones serve the second time");

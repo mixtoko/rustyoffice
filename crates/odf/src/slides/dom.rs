@@ -273,7 +273,7 @@ pub fn xml_escape(s: &str) -> String {
 
 /// XML text being written, and the language of what is written in it (none, that of the program).
 #[derive(Default)]
-pub struct Xml(pub String, pub Option<super::language::Lang>);
+pub struct Xml(pub String, pub Option<super::language::Lang>, pub Option<String>);
 impl Xml {
     /// The attribute of a run in that language, or in its own.
     pub fn lang(&self, own: Option<super::language::Lang>) -> String {

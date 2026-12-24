@@ -581,7 +581,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let pm0 = if drawing { String::new() } else { format!("<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"portrait\"/></style:page-layout>", cm(nw), cm(nh)) };
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
-<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"{lang}/></style:default-style>\
+<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\"{lang}/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\"/>{standard}</style:style>\
 {common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
         ctx.auto.xml(),
@@ -663,6 +663,7 @@ fn fill_of(f: &Fill, shape: &Shape, ctx: &mut Ctx) -> String {
                 None => fill_in(&Fill::Gradient(g.on_page(&shape.bbox)), w, h, ctx),
             }
         }
+        Fill::Image { middle, tile, alpha } => image_attrs(*middle, *alpha, &super::pictures::to_odf(tile.as_ref(), super::extras::get(&shape.extras, super::extras::TILE), &shape.bbox), ctx),
         f => fill_attrs(f, ctx),
     }
 }
@@ -746,16 +747,18 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             }
             s
         }
-        Fill::Image { middle, tile, alpha } => {
-            let Some(h) = ctx.media.get(*middle) else { return " draw:fill=\"none\"".into() };
-            let n = format!("Imagen{}", middle + 1);
-            if !ctx.com.images.iter().any(|x| x.0 == n) {
-                ctx.com.images.push((n.clone(), h.clone()));
-            }
-            let see = if *alpha < 0.999 { format!(" draw:opacity=\"{}%\"", (alpha.max(0.) * 100.).round()) } else { String::new() };
-            format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{n}\"{see}{}", super::pictures::to_odf(tile.as_ref()))
-        }
+        Fill::Image { middle, tile, alpha } => image_attrs(*middle, *alpha, &super::pictures::to_odf(tile.as_ref(), None, &Rect::default()), ctx),
     }
+}
+/// A picture as a fill; `tile` says how it is repeated.
+fn image_attrs(middle: usize, alpha: f32, tile: &str, ctx: &mut Ctx) -> String {
+    let Some(h) = ctx.media.get(middle) else { return " draw:fill=\"none\"".into() };
+    let n = format!("Imagen{}", middle + 1);
+    if !ctx.com.images.iter().any(|x| x.0 == n) {
+        ctx.com.images.push((n.clone(), h.clone()));
+    }
+    let see = if alpha < 0.999 { format!(" draw:opacity=\"{}%\"", (alpha.max(0.) * 100.).round()) } else { String::new() };
+    format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{n}\"{see}{tile}")
 }
 
 fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {
@@ -1197,6 +1200,10 @@ fn map_of(f: &Shape, ctx: &Ctx) -> String {
 fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listener, description): (&str, &str, &str, &str)) {
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
+    if matches!(f.kind, Kind::Image { .. }) {
+        g += &super::look::odf_tint(&f.extras);
+    }
+    let glow = super::look::odf_letters(&f.extras);
     if let Some(r) = &f.fill {
         g += &fill_of(r, f, ctx);
     }
@@ -1231,7 +1238,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         let t = f.text.clone().unwrap_or_default();
         g += &body_attrs(&t, true);
         let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
-        let est = if g.is_empty() && pp.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}", super::look::graphic_properties(&g, Some(&t)))) };
+        let est = if g.is_empty() && pp.is_empty() && glow.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
         let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", position(&bbox), odf_class(m.class));
         // Images and tables inside a placeholder.
@@ -1386,7 +1393,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:stroke=\"none\"";
             }
             g += &body_attrs(&t, false);
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}", super::look::graphic_properties(&g, Some(&t))));
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
             paragraphs(o, &t.paragraphs, ctx, false, &[]);
@@ -1412,7 +1419,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             // LibreOffice draws fontwork with the shape's own letter, not that of its text.
             let tp = match (&t.warp, t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { Some(l) } else { None })) {
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),
-                _ => String::new(),
+                _ => glow,
             };
             let plain = if text_box || turned { None } else { plain_shape(f) };
             let across = match (&t.warp, t.centered, plain.is_some() || t.wrap == Some(false)) {

@@ -50,7 +50,7 @@ struct Reader<'z, 'b> {
     slide_parts: Vec<String>,
     /// Table styles of the file.
     /// Size of the shape whose fill is being read.
-    area: Option<[Emu; 2]>,
+    area: Option<Rect>,
     table_styles: Option<Rc<Part>>,
 }
 
@@ -338,7 +338,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let own = self.z.natural_size(&self.p.media[m].origin.clone());
                     super::pictures::from_pptx(t, own)
                 });
-                let tile = tile.or_else(|| super::pictures::once(f.path(&["stretch", "fillRect"])?, self.area?));
+                let tile = tile.or_else(|| super::pictures::once(f.path(&["stretch", "fillRect"])?, self.area.map(|b| if matches!(f.attr("rotWithShape"), Some("0" | "false")) { super::pictures::around(&b) } else { [b.w, b.h] })?));
                 let alpha = f.path(&["blip", "alphaModFix"]).and_then(|a| a.num::<f32>("amt")).map_or(1., |a| (a / 100_000.).clamp(0., 1.));
                 Fill::Image { middle: m, tile, alpha }
             }
@@ -786,7 +786,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         let of_group = sppr.iter().find_map(|p| p.0.children.iter().find(|h| h.name.ends_with("Fill"))).is_some_and(|h| h.is("grpFill"));
         // Fill: its own, the inherited one or the one from the shape style.
-        self.area = Some([f.bbox.w, f.bbox.h]);
+        self.area = Some(f.bbox);
         let blip = if s.is("pic") { None } else { s.child("blipFill").map(|b| wrap(b.clone())) };
         // An ODF shape cannot say that it has the background of the slide: it takes what there is behind it.
         let with_page = matches!(s.attr("useBgFill"), Some("1" | "true")) && !s.child("spPr").is_some_and(|p| p.children.iter().any(|f| f.name.ends_with("Fill")));
@@ -861,6 +861,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             for b in &bodys {
                 body_props(b, &mut cu, true);
             }
+            f.extras.extend(super::look::letters_from_pptx(tx, &c.theme).map(|v| (super::extras::LETTERS.into(), v)));
             if f.placeholder.is_some() && cu.paragraphs.iter().all(|p| p.text().is_empty()) {
                 f.empty = true;
             }
