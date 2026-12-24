@@ -10,6 +10,9 @@ const HIDDEN: &str = ".hidden";
 /// The attributes of its password in the `w:sdtPr`, with our prefix.
 pub const KEY: &str = "sectionKey";
 pub const ALGORITHM: &str = "sectionKeyAlgorithm";
+/// What its ODT said of it and nobody here changes (`NamedSection::look`), in the same place.
+pub const LOOK: &str = "sectionLook";
+const MAX_LOOK: usize = 4000;
 /// Word takes no longer titles.
 pub const MAX_NAME: usize = 64;
 
@@ -61,28 +64,34 @@ pub struct NamedSection {
     pub hidden: bool,
     pub protected: bool,
     pub key: Option<SectionKey>,
+    /// Its background, its margins, its notes… as the reader of ODT writes them.
+    pub look: Option<String>,
 }
 impl NamedSection {
-    /// From the `w:val` of the tag, the title and the lock of a content control, and the attributes of its key.
-    pub fn read(tag: Option<&str>, alias: Option<&str>, lock: Option<&str>, key: [Option<&str>; 2]) -> Option<NamedSection> {
+    /// From the `w:val` of the tag, the title and the lock of a content control, and the attributes with its key and its looks.
+    pub fn read(tag: Option<&str>, alias: Option<&str>, lock: Option<&str>, [key, algorithm, look]: [Option<&str>; 3]) -> Option<NamedSection> {
         let rest = tag?.strip_prefix(TAG)?;
         if !rest.is_empty() && rest != HIDDEN {
             return None;
         }
-        Some(NamedSection { name: clean_name(alias.unwrap_or("")), hidden: rest == HIDDEN, protected: matches!(lock, Some("sdtContentLocked" | "contentLocked")), key: key[0].and_then(|k| SectionKey::read(k, key[1])) })
+        Some(NamedSection { name: clean_name(alias.unwrap_or("")), hidden: rest == HIDDEN, protected: matches!(lock, Some("sdtContentLocked" | "contentLocked")), key: key.and_then(|k| SectionKey::read(k, algorithm)), look: look.filter(|l| !l.is_empty() && l.len() <= MAX_LOOK).map(String::from) })
     }
     /// The one a content control is, if any.
     pub fn of(sdt: &Elem) -> Option<NamedSection> {
         let p = sdt.child("sdtPr").filter(|_| sdt.is("sdt"))?;
         let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
-        NamedSection::read(val("tag").as_deref(), val("alias").as_deref(), val("lock").as_deref(), [p.attr(KEY).as_deref(), p.attr(ALGORITHM).as_deref()])
+        NamedSection::read(val("tag").as_deref(), val("alias").as_deref(), val("lock").as_deref(), [p.attr(KEY).as_deref(), p.attr(ALGORITHM).as_deref(), p.attr(LOOK).as_deref()])
     }
     /// Its `w:sdtPr`.
     pub fn properties(&self, id: u32) -> String {
-        let key = self.key.as_ref().map_or(String::new(), |k| {
+        let mut key = self.key.as_ref().map_or(String::new(), |k| format!(" ro:{KEY}=\"{}\" ro:{ALGORITHM}=\"{}\"", escape(&k.hash), escape(&k.algorithm)));
+        if let Some(l) = &self.look {
+            key += &format!(" ro:{LOOK}=\"{}\"", escape(l));
+        }
+        if !key.is_empty() {
             let mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
-            format!(" xmlns:mc=\"{mc}\" xmlns:ro=\"{}\" mc:Ignorable=\"ro\" ro:{KEY}=\"{}\" ro:{ALGORITHM}=\"{}\"", crate::chart::ODF_URI, escape(&k.hash), escape(&k.algorithm))
-        });
+            key = format!(" xmlns:mc=\"{mc}\" xmlns:ro=\"{}\" mc:Ignorable=\"ro\"{key}", crate::chart::ODF_URI);
+        }
         format!(
             "<w:sdtPr{key}><w:alias w:val=\"{}\"/><w:tag w:val=\"{TAG}{}\"/><w:id w:val=\"{id}\"/>{}</w:sdtPr>",
             escape(&self.name),
@@ -234,14 +243,14 @@ mod tests {
     }
     #[test]
     fn names_and_tags() {
-        let s = NamedSection { name: "A \"b\" & c".into(), hidden: true, protected: true, key: None };
+        let s = NamedSection { name: "A \"b\" & c".into(), hidden: true, protected: true, key: None, look: Some("a=1;b=\"2\"|&".into()) };
         for key in [None, Some(SectionKey::new("clavé")), SectionKey::read("MwhHSZzPegPmH8myri1lIL1syaE=", None)] {
             let s = NamedSection { key, ..s.clone() };
             let x = format!("<w:sdt xmlns:w=\"w\">{}<w:sdtContent/></w:sdt>", s.properties(7));
             assert_eq!(NamedSection::of(&Tree::read(x.as_bytes()).unwrap().root), Some(s));
         }
-        assert_eq!(NamedSection::read(Some("other"), Some("x"), None, [None; 2]), None);
-        assert_eq!(NamedSection::read(Some("rustyoffice.sections"), Some("x"), None, [None; 2]), None);
+        assert_eq!(NamedSection::read(Some("other"), Some("x"), None, [None; 3]), None);
+        assert_eq!(NamedSection::read(Some("rustyoffice.sections"), Some("x"), None, [None; 3]), None);
         assert_eq!(clean_name("  a\n b\t"), "a b");
         assert_eq!(clean_name(&"ñ".repeat(200)).chars().count(), MAX_NAME);
     }

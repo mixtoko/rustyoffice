@@ -714,6 +714,8 @@ pub struct Print {
     /// Header and footer text, with Excel's codes.
     pub header: String,
     pub footer: String,
+    /// They have their own size whatever the scale of the page.
+    pub header_unscaled: bool,
     /// The ones of even pages and of the first page, if they have their own.
     pub even: Option<header_footer::Pair>,
     pub first: Option<header_footer::Pair>,
@@ -753,7 +755,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, centered: (false, false), header: String::new(), footer: String::new(), header_unscaled: false, even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {

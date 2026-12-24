@@ -1015,11 +1015,169 @@ fn moved_paragraphs_leave_theirs_struck_out() {
     assert_eq!(marked_paragraphs(&e), ["a del", "b", "a ins", "c"]);
     // It goes on from there, and it is not struck out twice.
     let s = e.move_paragraphs(s, false).unwrap();
-    assert_eq!(marked_paragraphs(&e), ["a del", "b", "c", "a ins"]);
+    assert_eq!(marked_paragraphs(&e), ["a del", "b", "c ins", "a"]);
     assert_eq!((e.logical(s.0.p), s.0.i), ("a".to_string(), 1));
     e.undo(false);
     e.undo(false);
     assert_eq!(marked_paragraphs(&e), ["a", "b", "c"]);
+}
+/// Other programs would leave the field there, with nothing around it to say that it goes.
+#[test]
+fn a_simple_field_struck_out_goes_with_its_instruction() {
+    for typed in ["", "x"] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "simple field").unwrap().1));
+        e.doc.track_changes = true;
+        let s = (at(&e, 0, 0), at(&e, 0, e.len(e.ids[0])));
+        if typed.is_empty() { e.delete(s).unwrap() } else { keys(&mut e, s, typed).unwrap() };
+        let (mut left, mut struck, mut new) = (0, 0, 0);
+        e.tree.root.walk(&mut |x| match x.local() {
+            "fldSimple" | "instrText" => left += 1,
+            "del" => x.walk(&mut |y| struck += matches!(y.local(), "fldChar" | "delInstrText") as usize),
+            // Not inside the field.
+            "ins" => x.walk(&mut |y| new += y.is("t") as usize),
+            _ => {}
+        });
+        assert_eq!((left, struck, new), (0, 4, typed.len()), "{typed}");
+    }
+}
+/// What ends a cell, or goes before a table, has to stay: with its mark deleted or inserted, other
+/// programs leave there an empty paragraph.
+#[test]
+fn the_last_paragraph_of_a_cell_keeps_its_mark() {
+    let cell = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{}{}</w:tc></w:tr></w:tbl>{}", p(&r("a")), p(&r("b")), p(&r("c")));
+    let mut e = open(&bytes_of(&cell));
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 0);
+    e.move_paragraphs((s, s), false).unwrap();
+    assert_eq!(marked_paragraphs(&e), ["a del", "b ins", "a", "c"]);
+    for (accept, now) in [(true, ["b", "a", "c"]), (false, ["a", "b", "c"])] {
+        e.resolve_all_changes((s, s), accept).unwrap();
+        assert_eq!(marked_paragraphs(&e), now);
+        e.undo(false);
+    }
+}
+#[test]
+fn a_table_made_of_text_goes_before_what_was_there() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b")), p(&r("c"))].concat()));
+    e.doc.track_changes = true;
+    let s = (at(&e, 0, 0), at(&e, 1, 1));
+    e.text_to_table(s, "\t", false).unwrap();
+    let body: Vec<String> = e.tree.root.child("body").unwrap().elems().map(|x| x.local().to_string()).collect();
+    assert_eq!(body, ["tbl", "p", "p", "p", "sectPr"]);
+    assert_eq!(marked_paragraphs(&e)[2..], ["a del", "b del", "c"]);
+}
+#[test]
+fn a_rejected_comment_leaves_no_marks() {
+    let name = "comment and bookmark in a word";
+    let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == name).unwrap().1));
+    let marks = |e: &Editor| {
+        let mut n = 0;
+        e.tree.root.walk(&mut |x| n += matches!(x.local(), "commentRangeStart" | "commentRangeEnd" | "commentReference") as usize);
+        n
+    };
+    let was = marks(&e);
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 0);
+    let all = (s, at(&e, 0, e.len(e.ids[0])));
+    (edits().into_iter().find(|x| x.name == "duplicate").unwrap().make)(&mut e, all).unwrap();
+    assert_eq!(marks(&e), 2 * was);
+    e.resolve_all_changes((s, s), false).unwrap();
+    assert_eq!(marks(&e), was);
+}
+/// LibreOffice does not delete a text with its format changed too.
+#[test]
+fn a_struck_out_text_has_no_change_of_format() {
+    for first in [true, false] {
+        let [marked, accepted, rejected] = after("words", true, |e| {
+            let s = (at(e, 0, 4), at(e, 0, 6));
+            let bold = |e: &mut Editor| e.format_value(s, &[CharFormat::Bold(true)]).map(drop);
+            if first {
+                bold(e)?;
+            }
+            e.delete(s)?;
+            if !first {
+                bold(e)?;
+            }
+            let mut n = 0;
+            e.tree.root.walk(&mut |x| if x.is("del") { x.walk(&mut |y| n += y.is("rPrChange") as usize) });
+            assert_eq!(n, 0, "{first}");
+            Ok(s)
+        });
+        assert_eq!(accepted[0].replace("  ", " "), "P the ab", "{marked:?}");
+        assert_eq!(rejected, untouched("words"));
+    }
+}
+/// The format has no links inside what is inserted, and LibreOffice loses their text when it accepts.
+#[test]
+fn a_link_goes_out_of_what_somebody_inserted() {
+    for i in [2, 3] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "text of others").unwrap().1));
+        let s = at(&e, 0, i);
+        e.set_link((s, s), "https://example.com", "link").unwrap();
+        let mut n = (0, 0);
+        e.tree.root.walk(&mut |x| {
+            n.0 += x.is("hyperlink") as usize;
+            n.1 += (matches!(x.local(), "ins" | "del") && { let mut h = false; x.walk(&mut |y| h |= y.is("hyperlink")); h }) as usize;
+        });
+        assert_eq!(n, (1, 0), "{i}");
+        e.resolve_all_changes((s, s), true).unwrap();
+        assert!(seen(&e, Level::Text)[0].contains("link"));
+    }
+}
+#[test]
+fn cells_pasted_at_the_end_of_a_paragraph_leave_its_end_alone() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+    e.doc.track_changes = true;
+    let make = edits().into_iter().find(|x| x.name == "paste cells").unwrap().make;
+    let s = at(&e, 0, 1);
+    make(&mut e, (s, s)).unwrap();
+    let v = marked_paragraphs(&e);
+    assert_eq!((&v[0][..], &v[v.len() - 2][..], &v[v.len() - 1][..]), ("a", " ins", "b"));
+}
+/// Without going through all the others for each one.
+#[test]
+fn many_comments_are_accepted_and_rejected() {
+    let n = 20_000;
+    let one = |i: usize, w: &str| {
+        let who = "w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"";
+        let t = if w == "del" { "delText" } else { "t" };
+        format!(
+            "<w:p><w:pPr><w:rPr><w:{w} w:id=\"{i}\" {who}/></w:rPr></w:pPr><w:commentRangeStart w:id=\"{i}\"/><w:{w} w:id=\"{i}\" {who}><w:r><w:{t}>a</w:{t}></w:r></w:{w}><w:commentRangeEnd w:id=\"{i}\"/><w:{w} w:id=\"{i}\" {who}><w:r><w:commentReference w:id=\"{i}\"/></w:r></w:{w}></w:p>"
+        )
+    };
+    for w in ["del", "ins"] {
+        let body: String = (0..n).map(|i| one(i, w)).chain([p(&r("z"))]).collect();
+        let bytes = bytes_of(&body);
+        for accept in [true, false] {
+            let mut e = open(&bytes);
+            let s = (e.start(), e.start());
+            let t = testdir::CpuTimer::start();
+            e.resolve_all_changes(s, accept).unwrap();
+            let t = t.elapsed();
+            let mut left = 0;
+            e.tree.root.walk(&mut |x| left += x.is("commentRangeStart") as usize);
+            assert_eq!(left, if (w == "ins") == accept { n } else { 0 });
+            assert!(t.as_secs() < 5, "{w} {accept}: {t:?}");
+        }
+    }
+}
+/// Moves or sorts some paragraphs of a document of a thousand pages, to count what it takes.
+#[test]
+#[ignore]
+fn work_in_a_long_document() {
+    let body: String = (0..12_000).map(|i| p(&r(&format!("{i} {}", "some words of a line of text ".repeat(9))))).collect();
+    let mut e = open(&bytes_of(&body));
+    e.doc.track_changes = true;
+    let what = std::env::var("DO").unwrap_or_default();
+    for k in 0..10 {
+        let s = at(&e, 5000 + 20 * k, 0);
+        let to = at(&e, 5002 + 20 * k, 1);
+        match &what[..] {
+            "move" => drop(e.move_paragraphs((s, s), true).unwrap()),
+            "sort" => drop(e.sort_paragraphs((s, to), &SortBy { keys: vec![(None, true)], ..Default::default() }).unwrap()),
+            _ => {}
+        }
+    }
 }
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {

@@ -3537,7 +3537,8 @@ impl Editor {
                 for (begin, x) in runs(f) {
                     // They go in order.
                     let k = stretches.partition_point(|q| q.1 - at < begin + x.len);
-                    if x.id == 0 || !stretches[k..].iter().take_while(|q| q.0 - at <= begin).any(|(_, h)| begin + x.len <= *h - at) {
+                    // What is struck out keeps the format it had.
+                    if x.id == 0 || x.deleted && s.doc.track_changes || !stretches[k..].iter().take_while(|q| q.0 - at <= begin).any(|(_, h)| begin + x.len <= *h - at) {
                         continue;
                     }
                     for r in homes.runs_of(&x) {

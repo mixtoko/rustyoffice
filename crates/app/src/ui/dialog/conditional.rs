@@ -45,7 +45,7 @@ const ENDS: [&str; 2] = ["superiores", "inferiores"];
 const AVERAGES: [&str; 4] = ["por encima de la media", "por debajo de la media", "igual o por encima", "igual o por debajo"];
 const EMPTY: [(&str, &str); 4] = [("vacías", "containsBlanks"), ("no vacías", "notContainsBlanks"), ("con errores", "containsErrors"), ("sin errores", "notContainsErrors")];
 const SCALES: [&str; 2] = ["2 colores", "3 colores"];
-const ICON_NAMES: [&str; 17] = [
+const ICON_NAMES: [&str; ICONS.len()] = [
     "3 flechas",
     "3 flechas grises",
     "3 banderas",
@@ -63,6 +63,9 @@ const ICON_NAMES: [&str; 17] = [
     "5 flechas grises",
     "5 barras",
     "5 cuartos",
+    "3 estrellas",
+    "3 triángulos",
+    "5 cuadros",
 ];
 const STYLES: [(&str, Option<u32>, Option<u32>, bool); 7] = [
     ("Relleno rojo claro y texto rojo oscuro", Some(0xFFC7CE), Some(0x9C0006), false),
@@ -381,6 +384,8 @@ struct CfRule {
     limits: Vec<Limit>,
     /// None in a bar of Excel 2007 nobody has touched.
     bar: Option<Bar>,
+    /// Those of the rule chosen one by one, until another set is chosen.
+    own_icons: Vec<(String, u8)>,
     deviations: usize,
     style: usize,
     format: RuleFormat,
@@ -403,6 +408,7 @@ impl CfRule {
             stop: false,
             limits: vec![],
             bar: Some(Bar::default()),
+            own_icons: vec![],
             deviations: 0,
             style: 0,
             format: RuleFormat { fill: STYLES[0].1, color: STYLES[0].2, ..Default::default() },
@@ -445,6 +451,7 @@ impl CfRule {
         if r.kind == 9 {
             r.bar = d.bar.clone();
         }
+        r.own_icons = d.own_icons.clone();
         r.deviations = d.deviations as usize;
         r.limits = d.limits(r.count());
         r.format = x.format.clone().unwrap_or_default();
@@ -565,6 +572,7 @@ impl CfRule {
                 d.kind = "iconSet".into();
                 d.icons = ICONS[self.icons % ICONS.len()].0.into();
                 (d.reverse, d.icon_only) = (self.reverse, self.only);
+                d.own_icons = self.own_icons.clone();
             }
         }
         for (i, l) in self.limits.iter().enumerate().take(self.count()) {
@@ -740,6 +748,7 @@ impl Content for CfRule {
             Act::Choose(16, i) => {
                 let n = self.count();
                 self.icons = i as usize % ICONS.len();
+                self.own_icons.clear();
                 if self.count() != n {
                     self.usual_limits(d);
                 }

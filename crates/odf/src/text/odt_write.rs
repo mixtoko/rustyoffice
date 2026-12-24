@@ -353,8 +353,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         if columns {
             // As in Word: only when something goes on below, on the same page.
             let balanced = d.sections.get(i + 1).is_some_and(|n| n.continuous);
-            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"{}\"><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns></style:section-properties>", !balanced, s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
-            let name = match whole {
+            let mut name = match whole {
                 Some((s, _)) => super::named_sections::odt_attributes(s, &mut e.section_names, &mut e.section_counts),
                 None => {
                     let n = e.next_section;
@@ -362,6 +361,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
                     format!(" text:name=\"{}{n}\"", super::named_sections::ONLY_COLUMNS)
                 }
             };
+            let (mut look, inside) = whole.map(|(s, _)| super::named_sections::odt_look(s, &mut name)).unwrap_or_default();
+            if !look.contains(super::named_sections::UNBALANCED) {
+                let _ = write!(look, " {}=\"{}\"", super::named_sections::UNBALANCED, !balanced);
+            }
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties{look}><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns>{inside}</style:section-properties>", s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
             let _ = write!(body, "<text:section text:style-name=\"{st}\"{name}>{b}</text:section>");
             if crossed {
                 open.iter().for_each(|s| e.open_section(s, &mut body));
@@ -834,12 +838,15 @@ impl OdtWriter<'_> {
             None => "",
         };
         let kept = p.layout.as_ref().filter(|l| l.holds(self.d, p));
+        let mut own = p.clone();
         if let Some(l) = kept {
+            let xml = super::header_back::give_back(l.written(p.background.as_deref()), &mut own);
             let usage = l.usage.map_or(usage.to_string(), |u| format!(" style:page-usage=\"{u}\""));
-            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(l.written(p.background.as_deref()), " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
+            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(xml, " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
         } else {
             self.page_layout(p, i, usage, (header, footer), pages);
         }
+        let p = &own;
         pages.push_str("</style:page-layout>");
         let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
         let before = self.in_styles;
@@ -879,7 +886,12 @@ impl OdtWriter<'_> {
             self.page_after = self.master_page.take();
         }
         self.hidden.push(s.hidden);
-        let a = super::named_sections::odt_attributes(s, &mut self.section_names, &mut self.section_counts);
+        let mut a = super::named_sections::odt_attributes(s, &mut self.section_names, &mut self.section_counts);
+        let (look, inside) = super::named_sections::odt_look(s, &mut a);
+        if !look.is_empty() || !inside.is_empty() {
+            let st = self.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties{look}><style:columns fo:column-count=\"1\" fo:column-gap=\"0cm\"/>{inside}</style:section-properties>"));
+            a = format!(" text:style-name=\"{st}\"{a}");
+        }
         let _ = write!(o, "<text:section{a}>");
     }
     fn close_section(&mut self, o: &mut String) {

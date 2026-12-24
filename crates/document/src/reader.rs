@@ -206,7 +206,7 @@ fn compatible(b: &[u8]) -> bool {
 fn named_section(x: &Node) -> Option<NamedSection> {
     let p = x.child("sdtPr")?;
     let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
-    NamedSection::read(val("tag"), val("alias"), val("lock"), [ooxml::named_section::KEY, ooxml::named_section::ALGORITHM].map(|k| p.attr(k)))
+    NamedSection::read(val("tag"), val("alias"), val("lock"), [ooxml::named_section::KEY, ooxml::named_section::ALGORITHM, ooxml::named_section::LOOK].map(|k| p.attr(k)))
 }
 /// If a content control holds the text of a placeholder, still not filled in.
 fn placeholder(x: &Node) -> bool {

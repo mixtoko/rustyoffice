@@ -205,6 +205,8 @@ impl Inner {
         // The first one is that of each sheet; even or odd, by its number.
         let (header, footer) = im.header_footer(p.first, p.number);
         let kind = if p.first && im.first.is_some() { 2 } else { usize::from(im.even.is_some() && p.number.is_multiple_of(2)) };
+        // Smaller or larger with the page.
+        let scale = if im.header_unscaled { 1. } else { p.z / 0.75 };
         let usual = self.workbook.styles.font(self.workbook.styles.style(0)).name.to_string();
         for (s, foot) in [(header, false), (footer, true)] {
             for (k, runs) in spreadsheet::header_footer::printed_runs(s, &fields).into_iter().enumerate() {
@@ -222,13 +224,14 @@ impl Inner {
                             lines.push((0., 0., vec![]));
                         }
                         let n = lines.len() - 1;
-                        picture = Some((n, lines[n].1, g));
-                        lines[n].1 += g.size.0;
+                        let size = (g.size.0 * scale, g.size.1 * scale);
+                        picture = Some((n, lines[n].1, g, size));
+                        lines[n].1 += size.0;
                     }
                     if r.text.is_empty() {
                         continue;
                     }
-                    let size = r.size.unwrap_or(10.);
+                    let size = r.size.unwrap_or(10.) * scale;
                     let face = f.find(r.font.as_deref().unwrap_or(&usual), r.bold, r.italic);
                     for (j, l) in r.text.split('\n').enumerate() {
                         if j > 0 || lines.is_empty() {
@@ -245,7 +248,7 @@ impl Inner {
                 lines.truncate(6);
                 // The header hangs from its margin and the footer stands on its own.
                 // A picture stands on the line of the text, and makes room for itself above it.
-                let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.2.size.1 - height * 0.8).max(0.));
+                let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.3.1 - height * 0.8).max(0.));
                 let mut y = if foot { im.paper.1 - im.margin[5] - lines.iter().enumerate().map(|(n, l)| l.0 * 1.2 + above(n, l.0)).sum::<f32>() } else { im.margin[4] - lines[0].0 * 0.4 };
                 for (n, (height, wide, pieces)) in lines.into_iter().enumerate() {
                     y += height * 1.2 + above(n, height);
@@ -254,8 +257,8 @@ impl Inner {
                         1 => (im.paper.0 - wide) / 2.,
                         _ => im.paper.0 - im.margin[1] - wide,
                     };
-                    if let Some((_, x, g)) = picture.filter(|g| g.0 == n) {
-                        page.commands.push(Command::Image { x: x0 + x, y: y - g.size.1, w: g.size.0, h: g.size.1, data: g.data.clone(), clip: [0.; 4] });
+                    if let Some((_, x, g, (w, h))) = picture.filter(|g| g.0 == n) {
+                        page.commands.push(Command::Image { x: x0 + x, y: y - h, w, h, data: g.data.clone(), clip: [0.; 4] });
                     }
                     for (x, size, r, shape) in pieces {
                         let (color, x, w) = (r.color.unwrap_or(0), x0 + x, shape.width * size);
