@@ -332,10 +332,9 @@ pub(crate) const SAMPLE_STYLES: &str = "<office:document-styles xmlns:office=\"u
 
 fn kept(object: &str, styles: &str, data: Data) -> String {
     let mut p = to_ooxml(&Node::read(object.as_bytes()).unwrap(), data).unwrap().xml;
-    let was = whole::Original::at("O/content.xml", &mut |n| match n {
-        "O/content.xml" => Some(object.into()),
-        "O/styles.xml" => (!styles.is_empty()).then(|| styles.into()),
-        _ => panic!("{n}"),
+    let was = whole::Original::at(object.as_bytes(), "O/content.xml", &mut |n, most| {
+        assert_eq!(n, "O/styles.xml");
+        Some(styles.bytes().take(most).collect())
     });
     if let Some(w) = was {
         whole::keep(&mut p, &w, data);
@@ -382,15 +381,28 @@ fn the_values_of_the_cells_are_those_of_now() {
 fn nothing_else_is_kept_of_a_chart() {
     let object = sample_object();
     let with = |x: &str| object.replacen("<chart:plot-area ", &format!("{x}<chart:plot-area "), 1);
-    for x in ["<office:event-listeners/>", "<draw:image/>", "<draw:a xlink:href=\"http://a.b\"/>", "<draw:a xlink:href='x'/>", "<office:scripts/>"] {
+    for x in ["<office:event-listeners/>", "<scripts xmlns=\"o\"/>", "<draw:image/>", "<draw:a xlink:href=\"http://a.b\"/>", "<draw:a xlink:href='x'/>", "<office:scripts/>"] {
         assert!(!kept(&with(x), "", Data::Own).contains("ro:original"), "{x}");
         assert!(!kept(&object, x, Data::Own).contains("ro:original"), "{x}");
     }
     assert!(!kept(&with(&" ".repeat(300 << 10)), "", Data::Own).contains("ro:original"));
+    assert!(!kept(&object, &" ".repeat(300 << 10), Data::Own).contains("ro:original"));
     let p = kept(&object, SAMPLE_STYLES, Data::Own);
     for (a, b) in [("&lt;office:document-styles", "&lt;office:x"), ("&lt;chart:plot-area", "&lt;draw:image/&gt;&lt;chart:plot-area"), ("stamp=\"", "stamp=\"0")] {
         assert!(p.contains(a), "{a}");
         assert!(given(&p.replacen(a, b, 1), Data::Own).styles.is_empty(), "{a}");
+    }
+}
+/// Many frames with the same object, whose styles are huge, neither take long nor lose their charts.
+#[test]
+fn huge_styles_do_not_use_up_what_is_read() {
+    let object = sample_object();
+    let mut q = Package::new(&[("O/content.xml", &object), ("O/styles.xml", &" ".repeat(8 << 20))]);
+    let mut budget = Budget::default();
+    let mut q = Package::from_bytes(q.write().unwrap()).unwrap();
+    for i in 0..MAX_CHARTS {
+        let (n, was) = budget.object(&mut q, "./O").unwrap_or_else(|| panic!("{i}"));
+        assert!(is_chart(&n) && was.is_none());
     }
 }
 

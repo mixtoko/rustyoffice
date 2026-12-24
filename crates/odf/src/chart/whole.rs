@@ -21,18 +21,18 @@ pub(crate) struct Original {
 /// Nothing that runs, that is outside or that needs another file goes from one file to another.
 fn is_plain(x: &str) -> bool {
     let own = |l: &str| l.starts_with("=\"..\"") || l.starts_with("=\".\"") || l.starts_with("=\"\"");
-    !["<!", "event-listener", ":scripts", ":script ", "script-data", "fill-image", "<draw:image", ":object"].iter().any(|k| x.contains(k)) && x.split(":href").skip(1).all(own)
+    !["<!", "event-listener", ":scripts", ":script ", "<script", "script-data", "fill-image", "<draw:image", "<image", ":object", "<object"].iter().any(|k| x.contains(k)) && x.split(":href").skip(1).all(own)
 }
 
 impl Original {
-    /// That of the object whose `content.xml` is at `path`.
-    pub fn at(path: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Option<Original> {
-        let content = read(path)?;
-        let styles = read(&format!("{}styles.xml", path.strip_suffix("content.xml")?));
-        Original::new(&content, styles)
+    /// That of the object whose `content.xml` is at `path`. `start` gives the first bytes of a part.
+    pub fn at(content: &[u8], path: &str, start: &mut dyn FnMut(&str, usize) -> Option<Vec<u8>>) -> Option<Original> {
+        if content.len() > MAX {
+            return None;
+        }
+        Original::new(content, start(&format!("{}styles.xml", path.strip_suffix("content.xml")?), MAX + 1)?)
     }
-    fn new(content: &[u8], styles: Option<Vec<u8>>) -> Option<Original> {
-        let styles = styles.unwrap_or_default();
+    fn new(content: &[u8], styles: Vec<u8>) -> Option<Original> {
         if content.len() + styles.len() > MAX {
             return None;
         }
@@ -92,7 +92,7 @@ pub(crate) fn give_back(part: &Node, data: Data, o: Object) -> Object {
             return None;
         }
         let of = |k: &str| x.child(k).map_or("", |n| &n.text);
-        let mut was = Original::new(of("content").as_bytes(), Some(of("styles").as_bytes().to_vec()))?;
+        let mut was = Original::new(of("content").as_bytes(), of("styles").as_bytes().to_vec())?;
         if from_cells {
             let at = was.content.find(NO_TABLE)?;
             was.content.replace_range(at..at + NO_TABLE.len(), &o.xml[table(&o.xml)?]);
@@ -106,30 +106,56 @@ pub(crate) fn give_back(part: &Node, data: Data, o: Object) -> Object {
     }
 }
 
-/// The file of Office without them, if it has any. They are only for this program, while the file is
-/// open: nobody else sees them there, so nobody else has to get them without knowing.
+/// Documents inside others that are looked into, and all that is read of them.
+const MAX_DEPTH: usize = 4;
+const MAX_INSIDE: usize = 256 << 20;
+
+/// The file of Office without them, if it has any, also in the files inside it. They are only for
+/// this program, while the file is open: nobody else sees them there, so nobody else has to get them
+/// without knowing.
 pub(crate) fn without_originals(b: &[u8]) -> Option<Vec<u8>> {
-    // Without opening anything, nearly all of them have no charts.
-    let charts: Vec<String> = ooxml::archive(b).ok()?.file_names().filter_map(|n| n.ok()).map(|n| n.to_ascii_lowercase()).filter(|n| n.contains("chart") && n.ends_with(".xml")).collect();
-    if charts.is_empty() {
+    without(b, MAX_DEPTH, &mut { MAX_INSIDE })
+}
+fn without(b: &[u8], depth: usize, left: &mut usize) -> Option<Vec<u8>> {
+    // Without opening anything, nearly all of them have neither charts nor files.
+    let chart = |n: &str| n.contains("chart") && n.ends_with(".xml");
+    let file = |n: &str| n.contains("embeddings/") && n.rsplit('.').next().is_some_and(|e| matches!(e, "docx" | "docm" | "dotx" | "xlsx" | "xlsm" | "xltx" | "pptx" | "pptm" | "potx"));
+    let parts: Vec<String> = ooxml::archive(b).ok()?.file_names().filter_map(|n| n.ok()).map(|n| n.to_ascii_lowercase()).filter(|n| chart(n) || depth > 0 && file(n)).collect();
+    if parts.is_empty() {
         return None;
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).ok()?;
     let mut any = false;
-    for n in charts {
-        let Some(x) = q.part(&n).ok().filter(|x| x.windows(URI.len()).any(|w| w == URI.as_bytes())) else { continue };
-        let Ok(mut t) = Tree::read(&x) else { continue };
-        let Some(l) = t.root.child_mut("extLst") else { continue };
-        let before = l.children.len();
-        l.children.retain(|h| !matches!(h, Child::E(x) if x.child("original").is_some()));
-        if l.children.len() == before {
-            continue;
+    for n in parts {
+        let Ok(x) = q.part(&n) else { continue };
+        let new = if file(&n) {
+            // What is beyond the limit goes as it is.
+            let Some(l) = left.checked_sub(x.len()) else { continue };
+            *left = l;
+            without(&x, depth - 1, left)
+        } else {
+            chart_without(&x)
+        };
+        if let Some(x) = new {
+            q.set(&n, x);
+            any = true;
         }
-        if l.elems().next().is_none() {
-            t.root.remove("extLst");
-        }
-        q.set(&n, t.write());
-        any = true;
     }
     any.then(|| q.write().ok())?
+}
+fn chart_without(x: &[u8]) -> Option<Vec<u8>> {
+    if !x.windows(URI.len()).any(|w| w == URI.as_bytes()) {
+        return None;
+    }
+    let mut t = Tree::read(x).ok()?;
+    let l = t.root.child_mut("extLst")?;
+    let before = l.children.len();
+    l.children.retain(|h| !matches!(h, Child::E(x) if x.child("original").is_some()));
+    if l.children.len() == before {
+        return None;
+    }
+    if l.elems().next().is_none() {
+        t.root.remove("extLst");
+    }
+    Some(t.write())
 }
