@@ -58,7 +58,7 @@ pub fn check(part: &str, root: &Element, bad: &mut Bad) {
         let places: Vec<&str> = list.split(' ').collect();
         // An alternative has the same place as what is in it.
         for c in e.children.iter().flat_map(|c| if c.ns == MC { c.children.first().map_or(&[][..], |x| &x.children) } else { std::slice::from_ref(c) }) {
-            if c.ns.starts_with("http://schemas.microsoft.com/") {
+            if c.ignored || c.ns.starts_with("http://schemas.microsoft.com/") {
                 continue;
             }
             match places.iter().position(|p| p.trim_end_matches('*').split('|').any(|n| n == c.name)) {

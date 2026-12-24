@@ -557,6 +557,10 @@ fn line_name(k: Underline) -> &'static str {
         Underline::Wave => "wave",
     }
 }
+/// Whether an element, or something it says, is only of this program.
+fn is_ours(x: &Elem) -> bool {
+    x.prefix() == "ro" || x.has_attrs_of("ro")
+}
 /// Other programs can go without what is of a namespace, if it is there.
 fn ignorable(root: &mut Elem, prefix: &str, uri: &str) {
     if root.attr(&format!("xmlns:{prefix}")).is_none() {
@@ -1826,9 +1830,9 @@ impl Editor {
         let mut m = crate::reader::Parts::new();
         for p in &mut self.others {
             if std::mem::take(&mut p.dirty) {
-                let mut overline = false;
-                p.tree.root.walk(&mut |x| overline |= x.is("overline"));
-                if overline {
+                let mut ours = false;
+                p.tree.root.walk(&mut |x| ours = ours || is_ours(x));
+                if ours {
                     ignorable(&mut p.tree.root, "ro", ooxml::chart::ODF_URI);
                 }
                 self.q.set(&p.name, p.tree.write());
@@ -3793,14 +3797,14 @@ impl Editor {
         self.mend();
         // The alternative version for old programs of a changed box is no longer valid.
         let touched = &self.touched;
-        let mut overline = false;
+        let mut ours = false;
         self.tree.root.walk_mut(&mut |x| {
-            overline |= x.is("overline");
+            ours = ours || is_ours(x);
             if x.is("AlternateContent") && touched.iter().any(|t| x.find(*t).is_some()) {
                 x.remove("Fallback");
             }
         });
-        if overline {
+        if ours {
             ignorable(&mut self.tree.root, "ro", ooxml::chart::ODF_URI);
         }
         self.q.refresh();

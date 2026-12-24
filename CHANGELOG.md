@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: searching finds a word whose first letter is a drop cap**, and replaces and copies it whole.
+- **RustyWriter, mail merge: when the last line of the letter was a field without data, two copies were joined in one.** The preview no
+  longer shows an empty line for a field without data, which the merged document does not have.
+- RustyWriter: a line that goes on at the other side of a picture counted as two for widow and orphan control, so it could be left alone or
+  cut between two pages.
 - RustyWriter: with word completion on, the words of each document stayed in memory after closing it, until the program ended.
 - **ODG and ODP: some arrows and other shapes of LibreOffice were painted huge**, out of the page. Crosses, octagons, bevels and scrolls that
   are not square have their corners as they are there, also after saving, and the values changed by hand in its shapes are kept.
@@ -27,11 +32,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: an ODT with a single paragraph that breaks its words broke those of all the others when saved.
 - RustyWriter: pictures placed inside the right margin of the page in an ODT are seen there, and text goes before a cropped or turned picture
   in the middle of the line, as with the rest.
-- **RustyWriter: searching finds a word whose first letter is a drop cap**, and replaces and copies it whole.
-- **RustyWriter, mail merge: when the last line of the letter was a field without data, two copies were joined in one.** The preview no
-  longer shows an empty line for a field without data, which the merged document does not have.
-- RustyWriter: a line that goes on at the other side of a picture counted as two for widow and orphan control, so it could be left alone or
-  cut between two pages.
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
 ### Faster
