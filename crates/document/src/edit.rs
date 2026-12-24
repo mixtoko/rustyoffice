@@ -1956,6 +1956,9 @@ impl Editor {
         if root.at_path(path).is_some_and(|e| e.id == id) {
             return Some(path.clone());
         }
+        if let Some(path) = root.halves(id) {
+            return Some(path);
+        }
         // From the inside out. The body itself is not gone over, only its children.
         for n in (0..path.len()).rev() {
             let Some(up) = root.at_path(&path[..n]) else { continue };
@@ -2006,7 +2009,7 @@ impl Editor {
     }
     fn search_part(&self, id: u32) -> Option<usize> {
         // The body itself, the usual container, without searching the other parts.
-        if self.tree.root.elems().any(|x| x.id == id) {
+        if self.tree.root.elems().any(|x| x.id == id) || self.tree.root.halves(id).is_some() {
             return None;
         }
         self.others.iter().position(|p| p.tree.root.find(id).is_some())
