@@ -325,7 +325,7 @@ pub fn odf_index(c: &E) -> Option<Index> {
     let mut x = Index::default();
     x.kind = match c.n.as_str() {
         "text:alphabetical-index" => {
-            x.letters = c.child("text:alphabetical-index-source").and_then(|x| x.attr("text:alphabetic-separators")) == Some("true");
+            x.letters = c.child("text:alphabetical-index-source").and_then(|x| x.attr("text:alphabetical-separators").or(x.attr("text:alphabetic-separators"))) == Some("true");
             IndexKind::Alphabetical
         }
         "text:illustration-index" => IndexKind::Figures(sequence_name(c.child("text:illustration-index-source")?.attr("text:caption-sequence-name")?)?),
@@ -470,11 +470,15 @@ pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>, ar
 }
 /// What goes before and after the paragraphs of an index. `n` tells it from the others;
 /// `style` gives the ODF name of a paragraph style of the document.
-pub fn odf_index_around(x: &Index, n: u32, style: &dyn Fn(&str) -> Option<String>) -> (String, String) {
+pub fn odf_index_around(x: &Index, name: &str, style: &dyn Fn(&str) -> Option<String>, renamed: &dyn Fn(&str, bool) -> Option<String>) -> (String, String) {
+    let protected = x.source.as_ref().map_or("", |s| s.protected());
     let title: String = x.title.iter().filter_map(|b| if let Block::P(p) = b { Some(p.text()) } else { None }).collect::<Vec<_>>().join(" ");
+    if let Some((tag, source)) = x.source.as_ref().and_then(|s| s.written(x, &xml_escape(&title), renamed)) {
+        return (format!("<text:{tag} text:name=\"{}\"{protected}>{source}<text:index-body>", xml_escape(name)), format!("</text:index-body></text:{tag}>"));
+    }
     let title = |s: &str| format!("<text:index-title-template text:style-name=\"{s}\">{}</text:index-title-template>", xml_escape(&title));
     // The space before the page number is filled as in the entries there are.
-    let fill = x.blocks.iter().find_map(|b| if let Block::P(p) = b { p.pp.tabs.as_ref()?.last().map(|t| t.fill) } else { None }).unwrap_or(Some('.'));
+    let fill = super::index_source::fill(x).unwrap_or(Some('.'));
     let entry = |links: bool, pages: bool| {
         let mut o = String::new();
         if links {
@@ -496,7 +500,7 @@ pub fn odf_index_around(x: &Index, n: u32, style: &dyn Fn(&str) -> Option<String
             for level in 1..=3 {
                 let _ = write!(o, "<text:alphabetical-index-entry-template text:outline-level=\"{level}\" text:style-name=\"Standard\"><text:index-entry-text/><text:index-entry-span>, </text:index-entry-span><text:index-entry-page-number/></text:alphabetical-index-entry-template>");
             }
-            ("alphabetical-index", format!(" text:alphabetic-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"", x.letters), o)
+            ("alphabetical-index", format!(" text:alphabetical-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"", x.letters), o)
         }
         IndexKind::Contents { levels, links, pages, styles } => {
             let mut o = title("Contents_20_Heading");
@@ -515,15 +519,18 @@ pub fn odf_index_around(x: &Index, n: u32, style: &dyn Fn(&str) -> Option<String
         }
         IndexKind::Bibliography => ("bibliography", String::new(), title("Bibliography_20_Heading")),
     };
-    let name = match x.kind {
+    (format!("<text:{tag} text:name=\"{}\"{protected}><text:{tag}-source{attrs}>{source}</text:{tag}-source><text:index-body>", xml_escape(name)), format!("</text:index-body></text:{tag}>"))
+}
+/// What an index is called if it has no name.
+pub fn index_name(k: &IndexKind) -> &'static str {
+    match k {
         IndexKind::Alphabetical => "Índice alfabético",
         IndexKind::Bibliography => "Bibliografía",
         _ => "Índice",
-    };
-    (format!("<text:{tag} text:name=\"{name}{n}\"><text:{tag}-source{attrs}>{source}</text:{tag}-source><text:index-body>"), format!("</text:index-body></text:{tag}>"))
+    }
 }
-pub fn index_title(n: u32, body: &str) -> String {
-    if body.is_empty() { String::new() } else { format!("<text:index-title text:name=\"Título de índice{n}\">{body}</text:index-title>") }
+pub fn index_title(name: &str, body: &str) -> String {
+    if body.is_empty() { String::new() } else { format!("<text:index-title text:name=\"{}_Head\">{body}</text:index-title>", xml_escape(name)) }
 }
 /// Sources nobody cites have no place in ODF.
 pub fn warn_uncited(d: &mut Doc) {

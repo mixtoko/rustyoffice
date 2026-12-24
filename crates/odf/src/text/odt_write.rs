@@ -581,18 +581,22 @@ impl OdtWriter<'_> {
     /// `x` with the style that comes after `mark` called as it is here: it has the name of the ODT.
     fn with_names(&self, mut x: String, mark: &str, kind: StyleKind) -> String {
         if let Some((from, to)) = x.find(mark).map(|i| i + mark.len()).and_then(|i| Some((i, i + x[i..].find('"')?))) {
-            let ids = self.encoded.get_or_init(|| {
-                let mut m = HashMap::new();
-                for s in &self.d.styles {
-                    m.entry((format!("{:?}", s.kind), encode(&s.name))).or_insert_with(|| s.id.clone());
-                }
-                m
-            });
-            if let Some(n) = ids.get(&(format!("{kind:?}"), x[from..to].to_string())).and_then(|id| self.names.get(id)) {
+            if let Some(n) = self.named_now(&x[from..to], kind) {
                 x.replace_range(from..to, &xml_escape(n));
             }
         }
         x
+    }
+    /// How the style that an ODT called `name` is called here.
+    fn named_now(&self, name: &str, kind: StyleKind) -> Option<&String> {
+        let ids = self.encoded.get_or_init(|| {
+            let mut m = HashMap::new();
+            for s in &self.d.styles {
+                m.entry((format!("{:?}", s.kind), s.name.clone())).or_insert_with(|| s.id.clone());
+            }
+            m
+        });
+        ids.get(&(format!("{kind:?}"), super::odt_read::decode(name))).and_then(|id| self.names.get(id))
     }
     fn para_props(&self, p: &PropP, page_num: Option<u32>) -> (String, String) {
         let mut a = paragraph_attrs(p, page_num, self.d.no_shrink);
@@ -1770,13 +1774,21 @@ impl OdtWriter<'_> {
     /// An index with its last result; LibreOffice rebuilds it from the source.
     fn index(&mut self, x: &Index, o: &mut String) {
         self.next_section += 1;
-        let n = self.next_section;
+        let own = x.source.as_ref().map(|s| s.name()).filter(|n| !n.is_empty());
+        let base = own.map_or_else(|| format!("{}{}", super::references::index_name(&x.kind), self.next_section), String::from);
+        let mut name = base.clone();
+        while !self.section_names.insert(name.clone()) {
+            let n = self.section_counts.entry(base.clone()).or_insert(1);
+            *n += 1;
+            name = format!("{base} ({n})");
+        }
+        let renamed = |n: &str, letters: bool| self.named_now(n, if letters { StyleKind::Character } else { StyleKind::Paragraph }).cloned();
         let style = |name: &str| self.d.styles.iter().find(|s| s.name.eq_ignore_ascii_case(name)).and_then(|s| self.names.get(&s.id)).cloned();
-        let (before, after) = super::references::odf_index_around(x, n, &style);
+        let (before, after) = super::references::odf_index_around(x, &name, &style, &renamed);
         o.push_str(&before);
         let mut t = String::new();
         self.blocks(&x.title, &mut t);
-        o.push_str(&super::references::index_title(n, &t));
+        o.push_str(&super::references::index_title(&name, &t));
         self.blocks(&x.blocks, o);
         o.push_str(&after);
     }

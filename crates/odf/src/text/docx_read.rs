@@ -821,6 +821,7 @@ impl L<'_, '_> {
                     // LibreOffice puts several of them in the same control.
                     let mut from = blocks.len();
                     let mut sections = self.doc.sections.len();
+                    let mut source = c.child("w:sdtPr").and_then(|p| p.child("w:docPartObj")).and_then(super::index_source::Source::from_word);
                     for y in x.elems() {
                         self.in_body(y, blocks, headers);
                         if self.doc.sections.len() != sections {
@@ -830,6 +831,7 @@ impl L<'_, '_> {
                             let title: Vec<Block> = blocks.drain(from..blocks.len() - 1).collect();
                             if let Some(Block::Index(i)) = blocks.last_mut() {
                                 i.title = title;
+                                i.source = source.take();
                             }
                             from = blocks.len();
                         }

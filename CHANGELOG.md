@@ -67,6 +67,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a cell aligned to fill repeats what it has, and a distributed one wraps its text and spreads it from side to side.
 - RustyWriter: the colour behind the header or the footer of an ODT is still that when saving, and not a rectangle.
 - RustyWriter: an ODT whose first page is of a style that leads to another keeps both when saving, each with its margins.
+- RustyWriter: the indexes of an ODT keep their name, their protection and what their entries are made of when saving, and an index of tables is still one.
+- RustyWriter: the letters that head each part of an alphabetical index go to LibreOffice and come from it.
 - RustyWriter: links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
 - **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
   curves, subtitles, error bars, gradients, stock charts and where each thing is.

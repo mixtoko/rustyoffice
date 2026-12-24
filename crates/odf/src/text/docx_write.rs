@@ -789,8 +789,10 @@ impl DocxWriter<'_> {
     /// the last one.
     fn index(&mut self, x: &Index, followed: bool, o: &mut String, rels: &mut Rels) {
         let (instr, gallery) = super::references::index_instruction(x);
+        let gallery = gallery.or(x.source.as_ref().map(|_| "Index"));
         if let Some(g) = gallery {
-            let _ = write!(o, "<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"{g}\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>");
+            let source = x.source.as_ref().map_or(String::new(), |s| s.word(x));
+            let _ = write!(o, "<w:sdt><w:sdtPr><w:docPartObj{source}><w:docPartGallery w:val=\"{g}\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>");
         }
         self.then = true;
         self.blocks(&x.title, o, rels);

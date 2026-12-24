@@ -821,6 +821,8 @@ pub struct Index {
     /// Groups the entries under their initial letter.
     pub letters: bool,
     pub blocks: Vec<Block>,
+    /// What the ODT it comes from says of it.
+    pub source: Option<std::sync::Arc<super::index_source::Source>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -26,7 +26,7 @@ fn index_from_word_to_odt_and_back() {
     let c = part(&o.bytes, "content.xml");
     assert!(c.contains("<text:alphabetical-index-mark text:string-value=\"manzana\" text:key1=\"Fruta\"/>"), "{c}");
     assert!(c.contains("<text:alphabetical-index-mark text:string-value=\"Árbol\"/>"), "{c}");
-    assert!(c.contains("<text:alphabetical-index ") && c.contains("text:alphabetic-separators=\"true\""), "{c}");
+    assert!(c.contains("<text:alphabetical-index ") && c.contains("text:alphabetical-separators=\"true\""), "{c}");
     assert!(c.contains(">manzana, 2<"), "{c}");
     // Back to Word: the entries and the index are still there.
     let back = to_docx(&o.bytes).unwrap().bytes;
@@ -54,6 +54,9 @@ fn index_from_libreoffice() {
     assert_eq!(e.alphabetical_index_title().as_deref(), Some("Índice"));
     let c = part(&from_docx(&x).unwrap().bytes, "content.xml");
     assert!(c.contains("<text:index-title") && c.matches(">Índice<").count() >= 1, "{c}");
+    // The name that RustyOffice gave to its letters is read, and written as LibreOffice has it.
+    assert!(part(&x, "word/document.xml").contains("INDEX \\h"));
+    assert!(c.contains("text:alphabetical-separators=\"true\"") && !c.contains("alphabetic-"), "{c}");
 }
 
 #[test]

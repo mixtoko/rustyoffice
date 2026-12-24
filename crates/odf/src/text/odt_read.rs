@@ -1300,6 +1300,7 @@ impl<'a> Reader<'a> {
                         x.blocks.extend(self.block(y));
                     }
                 }
+                x.source = super::index_source::Source::read(c, &x);
                 vec![Block::Index(x)]
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
