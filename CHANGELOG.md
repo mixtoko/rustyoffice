@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Every dialog can be used with the keyboard alone.** Tab reaches the buttons too, Accept and Cancel among them, and goes through pivot tables,
+  subtotals, filters, printing, preferences, templates, equations, special characters and the lists of colours, where it is seen what has the keyboard.
+- RustyCalc: Text to Columns asks before it writes over something, and only then.
+- What a field says is not marked as misspelt, as the names of a mail merge, captions, references and tables of contents, nor the hints of the fields to
+  fill in; nor the fields of a slide.
 - **RustyCalc: a CSV or a TSV is saved as it came.** One read with the import dialog, as one of a single column with decimals, came back with a
   separator at the end of each line and other line ends; a file with the line ends of old Macs was read as one cell; and a changed text keeps its
   quotes, and a last line without a break stays without it.
