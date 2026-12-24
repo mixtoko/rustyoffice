@@ -182,3 +182,19 @@ fn hollow_letters_are_drawn_hollow() {
     assert_eq!(of("<a:noFill/>"), (0xFF0000, true));
     assert_eq!(of("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill>"), (0x00FF00, false));
 }
+
+/// Letters can be told from their glow, or from the shadow of their shape: a page on its way to being
+/// redacted has neither, only the letters that are taken out.
+#[test]
+fn what_is_redacted_has_no_glow() {
+    let glow = "<a:effectLst><a:glow rad='72000'><a:srgbClr val='00CC00'/></a:glow></a:effectLst>";
+    let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/><a:solidFill><a:srgbClr val='FFFFFF'/></a:solidFill>{glow}</p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2800'>{glow}</a:rPr><a:t>Secret</a:t></a:r></a:p></p:txBody></p:sp>");
+    let mut q = Package::from_bytes(crate::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let slide = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    q.changes.insert("ppt/slides/slide1.xml".to_string(), ("ppt/slides/slide1.xml".to_string(), Some(std::sync::Arc::new(slide.replacen("</p:spTree>", &format!("{s}</p:spTree>"), 1).into_bytes()))));
+    let mut e = crate::edit::Editor::new(q.write().unwrap()).unwrap();
+    let images = |c: &[Command]| c.iter().filter(|c| matches!(c, Command::Figure(f) if matches!(f.fill, Some(render::Paint::Image { .. })))).count();
+    let mut f = Fonts::default();
+    assert_eq!(images(&e.draw(0, &mut f).unwrap().0.commands), 2);
+    assert_eq!(images(&e.unmarked(0, &mut f).unwrap().commands), 0);
+}

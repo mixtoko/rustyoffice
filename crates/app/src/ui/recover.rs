@@ -436,7 +436,7 @@ impl App {
         self.common.recovery.copied.insert(id, v.unwrap_or(0));
         match (b, &self.common.recovery.storage) {
             // Encrypted where it is written, like its document: never in the clear on disk.
-            (Ok(b), Some(a)) => a.borrow_mut().save_with(id, info, move || {
+            (Ok(b), Some(a)) => a.borrow_mut().save_with(id, info, Box::new(move || {
                 let b = b()?;
                 let (b, left) = match cell {
                     Some((sheet, pos, text)) => with_cell(b, csv, sheet, pos, text),
@@ -447,7 +447,7 @@ impl App {
                     None => b,
                 };
                 Ok(crate::encrypted::seal(password.as_ref(), restrict(b)).ok())
-            }),
+            })),
             (Err(e), _) => self.tabs[i].note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}
         }

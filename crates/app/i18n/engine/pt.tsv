@@ -161,6 +161,7 @@ anchos no válidos	larguras inválidas
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	a tabela tem células unidas na vertical: não pode ser ordenada
 solo se convierten párrafos del cuerpo, fuera de las tablas	só se convertem parágrafos do corpo, fora das tabelas
 en lo elegido hay algo que no es un párrafo de texto	na seleção há algo que não é um parágrafo de texto
+en lo elegido no hay ningún texto	na seleção não há nenhum texto
 estilo de tabla desconocido	estilo de tabela desconhecido
 el cursor no está en una fila	o cursor não está numa linha
 el cursor está en la primera fila: no hay nada que dividir	o cursor está na primeira linha: não há nada para dividir

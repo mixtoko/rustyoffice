@@ -161,6 +161,7 @@ anchos no válidos	invalid widths
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	the table has vertically merged cells: it cannot be sorted
 solo se convierten párrafos del cuerpo, fuera de las tablas	only body paragraphs outside tables can be converted
 en lo elegido hay algo que no es un párrafo de texto	the selection has something that is not a text paragraph
+en lo elegido no hay ningún texto	there is no text in the selection
 estilo de tabla desconocido	unknown table style
 el cursor no está en una fila	the cursor is not in a row
 el cursor está en la primera fila: no hay nada que dividir	the cursor is in the first row: there is nothing to split

@@ -87,6 +87,61 @@ fn typing_with_the_rest_on_its_way() {
     assert!(v.bytes().unwrap() == w.bytes().unwrap());
 }
 
+/// Ctrl+End and Ctrl+Home right after a change: they do not wait for the other thread, the text of
+/// that end is there, and what is typed then goes where it has to.
+#[test]
+fn the_ends_do_not_wait_for_the_rest() {
+    let b = long();
+    let mut f = Fonts::default();
+    let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+    let (tx, rx) = mpsc::channel();
+    v.wake_with(|| move || tx.send(()).unwrap_or_default());
+    let n = v.pages.len();
+    let mut waited = 0;
+    for (k, page) in [3, n / 2, 3, n / 2, n / 3, 3].into_iter().enumerate() {
+        let s = place(&w, page);
+        let (extend, type_at_once, first) = (k % 2 == 1, k >= 2, k == 4);
+        for v in [&mut v, &mut w] {
+            v.finish_layout();
+            v.set_sel((s, s));
+            // Enough to move the pages after it.
+            for _ in 0..4 {
+                v.edit(&mut f, |e, s| e.split(s)).unwrap();
+            }
+            v.prepare_edge(&mut f, first, extend);
+            v.move_cursor(if first { Key::Home } else { Key::End }, extend, true);
+        }
+        waited += v.in_background() as usize;
+        assert_eq!(v.selection().ok(), w.selection().ok(), "{k}");
+        // What is seen there is the end of the text, whole.
+        let last = |v: &WordView| {
+            let g = &v.pages[v.sel.unwrap().1.page_idx];
+            g.texts.iter().map(|t| t.shape.text.to_string()).collect::<String>()
+        };
+        let (a, c) = (last(&v), last(&w));
+        assert!(!a.trim().is_empty() && (a.contains("Paragraph 1799") == c.contains("Paragraph 1799")), "{k}: {a}");
+        if type_at_once {
+            for v in [&mut v, &mut w] {
+                v.write(&mut f, "end").unwrap();
+            }
+            assert_eq!(v.selection().ok(), w.selection().ok(), "{k}");
+        }
+        if v.in_background() && !type_at_once {
+            let height = v.end_height().unwrap() - v.y;
+            rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
+            assert!(v.receive_background(&mut f));
+            let now = v.end_height().unwrap() - v.y;
+            assert!(now >= 0. && now <= v.area[3] as f64 && (now - height).abs() < v.area[3] as f64, "{k}: {height} {now}");
+        }
+        v.finish_layout();
+        while rx.try_recv().is_ok() {}
+        assert!(shown(&v.pages) == shown(&w.pages), "{k}");
+        assert_eq!(v.selection().ok(), w.selection().ok(), "{k}");
+    }
+    assert!(waited >= 4, "{waited}");
+    assert!(v.bytes().unwrap() == w.bytes().unwrap());
+}
+
 /// Several selections get their format at once and are still there, on their letters, when the
 /// pages from the other thread arrive.
 #[test]

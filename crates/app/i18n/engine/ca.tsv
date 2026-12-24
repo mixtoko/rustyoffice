@@ -160,6 +160,7 @@ anchos no válidos	amplades no vàlides
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	la taula té cel·les combinades en vertical: no es pot ordenar
 solo se convierten párrafos del cuerpo, fuera de las tablas	només es converteixen paràgrafs del cos, fora de les taules
 en lo elegido hay algo que no es un párrafo de texto	en el que heu triat hi ha alguna cosa que no és un paràgraf de text
+en lo elegido no hay ningún texto	en el que heu triat no hi ha cap text
 estilo de tabla desconocido	estil de taula desconegut
 el cursor no está en una fila	el cursor no és en una fila
 el cursor está en la primera fila: no hay nada que dividir	el cursor és a la primera fila: no hi ha res per a dividir
