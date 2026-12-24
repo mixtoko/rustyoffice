@@ -8,6 +8,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **RustyWriter: with the changes tracked, columns inserted or deleted are recorded, and so are the looks of tables and cells**: shading,
+  borders, margins, turned text, widths, heights and styles. They left no trace. Each can be accepted or rejected, also those in files of Word.
+  Of a column with a merged cell across, only its text is.
+- RustyWriter: with the changes tracked, merging or splitting cells and tables, which is not recorded, says so the first time.
+- RustyWriter: a tracked change of only the format of a paragraph, with no other change in the document, was not in the list of changes nor found
+  going to the next one.
+- RustyWriter: accepting or rejecting the changes of a document with thousands of paragraphs deleted, or inserted, in a row takes a moment instead
+  of many seconds.
 - RustyWriter: the indexes of an ODT keep their name, their protection and what their entries are made of when saving, and an index of tables is still one.
 - RustyWriter: the letters that head each part of an alphabetical index go to LibreOffice and come from it.
 - RustyWriter: an ODT keeps its indexes of the user, of objects and of tables without a caption, and the entries marked for them or for the table of contents,

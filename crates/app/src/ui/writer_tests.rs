@@ -36,6 +36,30 @@ fn write(b: &mut Bench, s: &str) {
 }
 
 #[test]
+fn what_is_not_recorded_is_said_once() {
+    let mut b = doc("a");
+    let start = ed(&b).start();
+    let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) else { panic!() };
+    v.go_to_pos((start, start));
+    b.app.edit_word(|e, s| e.insert_table(s, 3, 1));
+    let say = |b: &mut Bench| b.app.tabs[0].note.take();
+    let split = Action::WriterLayout(super::writer_layout::Am::SplitTable);
+    let down = |b: &mut Bench| b.app.edit_word(|e, s| e.adjacent_cell(s.1, 1));
+    down(&mut b);
+    say(&mut b);
+    b.app.make(split.clone());
+    assert_eq!(say(&mut b), None);
+    b.app.make(Action::Undo);
+    b.app.make(Action::Writer(Extra::Track));
+    say(&mut b);
+    b.app.make(split.clone());
+    assert!(say(&mut b).is_some());
+    b.app.make(Action::Undo);
+    say(&mut b);
+    b.app.make(split);
+    assert_eq!(say(&mut b), None);
+}
+#[test]
 fn track_changes_with_shortcut_and_accept_all() {
     let mut b = doc("Hola mundo");
     key(&mut b, Key::Char('c'), true, true);

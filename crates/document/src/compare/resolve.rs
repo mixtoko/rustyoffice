@@ -126,7 +126,7 @@ fn properties(e: &mut Elem, accept: bool) {
     e.elems_mut().filter(|x| x.local().ends_with("Pr") || x.is("tblGrid") || x.is("tblPrEx")).for_each(|x| properties(x, accept));
 }
 /// Removes a mark of change among the properties; `Some(false)` if its element has to go.
-fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
+pub(super) fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
     let pr = pr?;
     let is_mark = |x: &Elem| is_wrapper(x) || matches!(x.local(), "cellIns" | "cellDel");
     pr.elems().find(|x| is_mark(x))?;
@@ -179,6 +179,7 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     }
     if e.is("tbl") {
         wrapped(&mut e.children, accept);
+        super::table_cells::resolve_cells(e, accept, None);
         let goes = |h: &Child| matches!(h, Child::E(x) if x.is("tr") && x.child("trPr").is_some_and(|q| q.elems().any(|m| is_wrapper(m) && deletes(m) == accept)));
         for k in 0..e.children.len() {
             if goes(&e.children[k]) {
@@ -302,38 +303,62 @@ fn wrapped(v: &mut Vec<Child>, accept: bool) {
     *v = out;
 }
 
-/// Joins a paragraph whose mark goes away with the next one.
-/// `second`: the format is that of the second one, and not that of the first. An empty one leaves
-/// nothing of its own behind.
-fn join(mut a: Elem, mut b: Elem, second: bool) -> Elem {
-    if second {
-        // Its loose marks (bookmarks) stay at the start of the next one.
-        a.children.retain(|h| !matches!(h, Child::E(x) if x.is("pPr")));
-        let k = b.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPr"))).map_or(0, |k| k + 1);
-        b.children.splice(k..k, a.children);
-        return b;
+/// What there is before the text of a paragraph, from those that have been joined to it: apart until
+/// all are, not to move it again with each one.
+#[derive(Default)]
+struct Ahead {
+    v: Vec<Child>,
+    /// Some of it is text.
+    text: bool,
+}
+impl Ahead {
+    fn is_empty(&self, p: &Elem) -> bool {
+        !self.text && is_empty(p)
     }
-    let (mut pa, pb) = (a.child("pPr").cloned(), b.child("pPr"));
-    // The mark that stays is that of the second one, with its section.
-    let ends: Vec<Child> = pb.into_iter().flat_map(|p| p.children.iter()).filter(|h| matches!(h, Child::E(x) if matches!(x.local(), "rPr" | "sectPr"))).cloned().collect();
-    if pa.is_none() && !ends.is_empty() {
-        pa = pb.map(|p| p.childless());
+    /// Joins a paragraph whose mark goes away with the next one.
+    /// `second`: the format is that of the second one, and not that of the first. An empty one leaves
+    /// nothing of its own behind.
+    fn join(&mut self, mut a: Elem, mut b: Elem, second: bool) -> Elem {
+        self.text |= !is_empty(&a);
+        let mut pa = a.child("pPr").cloned();
+        a.remove("pPr");
+        self.v.append(&mut a.children);
+        if second {
+            // Its loose marks (bookmarks) stay at the start of the next one.
+            return b;
+        }
+        let pb = b.child("pPr").cloned();
+        b.remove("pPr");
+        // The mark that stays is that of the second one, with its section.
+        let ends: Vec<Child> = pb.iter().flat_map(|p| p.children.iter()).filter(|h| matches!(h, Child::E(x) if matches!(x.local(), "rPr" | "sectPr"))).cloned().collect();
+        if pa.is_none() && !ends.is_empty() {
+            pa = pb.map(|p| p.childless());
+        }
+        if let Some(p) = &mut pa {
+            p.remove("rPr");
+            p.remove("sectPr");
+            let k = p.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPrChange"))).unwrap_or(p.children.len());
+            p.children.splice(k..k, ends);
+        }
+        if !b.children.is_empty() {
+            let first = b.children.remove(0);
+            self.text |= matches!(&first, Child::E(x) if is_content(x));
+            self.v.push(first);
+            let k = self.v.len() - 1;
+            mend(&mut self.v, k);
+        }
+        a.children.extend(pa.map(Child::E));
+        a.children.append(&mut b.children);
+        a
     }
-    if let Some(p) = &mut pa {
-        p.remove("rPr");
-        p.remove("sectPr");
-        let k = p.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPrChange"))).unwrap_or(p.children.len());
-        p.children.splice(k..k, ends);
+    /// Puts it in its paragraph.
+    fn put(&mut self, p: &mut Option<Child>) {
+        let v = std::mem::take(self).v;
+        if let (Some(Child::E(p)), false) = (p, v.is_empty()) {
+            let k = p.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPr"))).map_or(0, |k| k + 1);
+            p.children.splice(k..k, v);
+        }
     }
-    a.remove("pPr");
-    b.remove("pPr");
-    if let Some(p) = pa {
-        a.children.insert(0, Child::E(p));
-    }
-    let k = a.children.len();
-    a.children.append(&mut b.children);
-    mend(&mut a.children, k);
-    a
 }
 
 /// The comments whose sign goes when the changes of an element are resolved.
@@ -356,6 +381,7 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
     let mut out: Vec<Option<Child>> = Vec::with_capacity(v.len());
     // Paragraph whose mark goes away, waiting for the next one.
     let mut waiting: Option<usize> = None;
+    let mut ahead = Ahead::default();
     // Nothing of what it had is left in it.
     let mut hollow = false;
     let mut last_is_p = after;
@@ -397,6 +423,7 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
                 continue;
             }
             if let Some(i) = waiting.take() {
+                ahead.put(&mut out[i]);
                 close(&mut out, i);
             }
             last_is_p = false;
@@ -413,8 +440,8 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
                 if let Some(Child::E(a)) = out[i].take() {
                     // As when it is deleted without tracking: the format of a paragraph of which
                     // nothing is left goes with it, unless nothing is left of the other either.
-                    let second = if accept { hollow && !left } else { is_empty(&a) };
-                    e = join(a, e, second);
+                    let second = if accept { hollow && !left } else { ahead.is_empty(&a) };
+                    e = ahead.join(a, e, second);
                 }
                 hollow &= left;
                 i
@@ -429,10 +456,12 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
         if goes {
             waiting = Some(i);
         } else {
+            ahead.put(&mut out[i]);
             last_is_p = true;
         }
     }
     if let Some(i) = waiting {
+        ahead.put(&mut out[i]);
         let empty = matches!(&out[i], Some(Child::E(p)) if is_empty(p));
         // The last one of a cell or of the document has to stay.
         if empty && (!ends || last_is_p || !needs) {

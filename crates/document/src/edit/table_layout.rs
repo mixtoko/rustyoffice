@@ -198,6 +198,7 @@ impl Editor {
         let p = p.clone();
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = t;
+            let was = table.clone();
             let (first_line, last) = (fs.first().copied().unwrap_or(0), fs.last().copied().unwrap_or(0));
             for &k in &fs {
                 let Child::E(f) = &mut table.children[k] else { continue };
@@ -255,6 +256,7 @@ impl Editor {
                     }
                 }
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })
@@ -270,6 +272,7 @@ impl Editor {
             return Err("elige varias celdas de una misma fila o de una misma columna".into());
         }
         self.step(sel, false, |e| {
+            e.unrecorded |= e.doc.track_changes;
             let InTable { parent, i, mut table, .. } = t;
             let mut target = None;
             if fs.len() == 1 {
@@ -332,6 +335,7 @@ impl Editor {
     pub fn split_cell(&mut self, cur: TextPos) -> R<Selection> {
         let t = self.in_table_of(cur.p)?;
         self.step((cur, cur), false, |e| {
+            e.unrecorded |= e.doc.track_changes;
             let InTable { parent, i, mut table, row, cell } = t;
             let Child::E(f) = &table.children[row] else { return Err("fila no válida".into()) };
             let c = cells(f).nth(cell).ok_or("celda no válida")?.clone();
@@ -389,10 +393,13 @@ impl Editor {
         let tw: Vec<i64> = widths.iter().map(|w| (w * 20.).round() as i64).collect();
         self.step((cur, cur), false, |e| {
             let InTable { parent, i, mut table, .. } = t;
+            let was = table.clone();
             let mut g = e.e("tblGrid", &[]);
             for w in &tw {
                 g.children.push(Child::E(e.e("gridCol", &[("w", &w.to_string())])));
             }
+            // How they were before a tracked change is still that.
+            g.children.extend(table.child("tblGrid").and_then(|g| g.child("tblGridChange")).cloned().map(Child::E));
             match table.children.iter().position(|h| matches!(h, Child::E(x) if x.is("tblGrid"))) {
                 Some(k) => table.children[k] = Child::E(g),
                 None => {
@@ -418,6 +425,7 @@ impl Editor {
                     e.set_in(pr, "tcW", &[("w", &w.to_string()), ("type", "dxa")], TCPR_ORDER);
                 }
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok((cur, cur))
         })

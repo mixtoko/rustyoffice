@@ -3607,6 +3607,8 @@ Tipo: {} ▾	Mota: {} ▾
 Todos los autores	Egile guztiak
 Todos los tipos	Mota guztiak
 {} (fila): {}	{} (errenkada): {}
+{} (columna): {}	{} (zutabea): {}
+{} (tabla)	{} (taula)
 {} de {} cambios	{} / {} aldaketa
 1 aviso	abisu 1
 Accesibilidad	Irisgarritasuna
@@ -4628,7 +4630,7 @@ No se ha guardado «{}»	«{}» ez da gorde
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Biek gordetzen badute, bietako batean egindako lana galduko da.
 Guardar lo vuelve a crear donde estaba.	Gordetzean berriro sortzen da zegoen lekuan.
 Palabras parecidas (Alt+P)	Antzeko hitzak (Alt+P)
-El orden nuevo no queda en el registro de cambios.	Ordena berria ez da aldaketen erregistroan gordetzen.
+Este cambio no queda registrado: no se podrá rechazar	Aldaketa hau ez da grabatzen: ezin izango da baztertu
 Encabezado y pie	Goiburua eta oina
 Encuadernación	Koadernaketa
 Márgenes	Marjinak

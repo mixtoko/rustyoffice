@@ -672,6 +672,8 @@ pub struct App {
     prompt: Option<file::Prompt>,
     /// The button the keyboard went to in the question with this text.
     prompt_at: Option<(String, usize)>,
+    /// It has been said that some change is not recorded: once is enough.
+    told_unrecorded: bool,
     following: After,
     help: Option<(&'static str, f32, f32)>,
     tab_bar: tabs::Tabs,
@@ -940,6 +942,7 @@ impl App {
             calc: Default::default(),
             prompt: None,
             prompt_at: None,
+            told_unrecorded: false,
             following: After::Nothing,
             help: None,
             tab_bar: Default::default(),

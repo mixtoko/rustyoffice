@@ -333,6 +333,7 @@ impl DocReader<'_> {
         let points = (std::mem::take(&mut self.closed), std::mem::take(&mut self.waiting));
         let empty = Node::default();
         let pp = n.child("pPr").unwrap_or(&empty);
+        self.has_changes |= pp.child("pPrChange").is_some();
         let id = pp.child("pStyle").and_then(|s| s.attr("val"));
         let (mut p, base) = self.e.paragraph(id, est);
         let style_num = p.num;
@@ -1118,6 +1119,7 @@ impl DocReader<'_> {
     fn table_at(&mut self, n: &Node) -> Option<Table> {
         let empty = Node::default();
         let tp = n.child("tblPr").unwrap_or(&empty);
+        self.has_changes |= tp.child("tblPrChange").is_some() || n.child("tblGrid").is_some_and(|g| g.child("tblGridChange").is_some());
         let id = tp.child("tblStyle").and_then(|s| s.attr("val")).map(String::from).or(self.e.default_table.clone());
         let string: Vec<Node> = id.map(|i| self.e.string(&i).into_iter().cloned().collect()).unwrap_or_default();
         let theme = self.e.theme.clone();
@@ -1184,6 +1186,7 @@ impl DocReader<'_> {
             let trp = tr.child("trPr").unwrap_or(&empty);
             let v = |k: &str| trp.child(k).and_then(|x| x.num::<usize>("val")).unwrap_or(0).min(500);
             // Its text says so too, in case it is not marked on its own.
+            self.has_changes |= trp.child("trPrChange").is_some();
             let row_revision = trp.child("del").or(trp.child("ins")).map(|x| {
                 self.has_changes = true;
                 Arc::new(revision(x, if x.is("ins") { RevisionKind::Inserted } else { RevisionKind::Deleted }))
@@ -1209,6 +1212,7 @@ impl DocReader<'_> {
             let mut col = f.before;
             for (ci, (tc, form)) in tcs.into_iter().enumerate() {
                 let tcp = tc.child("tcPr").unwrap_or(&empty);
+                self.has_changes |= ["cellIns", "cellDel", "tcPrChange"].iter().any(|k| tcp.child(k).is_some());
                 let columns = tcp.child("gridSpan").and_then(|x| x.num::<usize>("val")).unwrap_or(1).clamp(1, 500);
                 let mut cond: Vec<&str> = vec!["wholeTable"];
                 let fb = fi.saturating_sub(pf as usize) / row_bands.max(1);

@@ -142,7 +142,15 @@ impl App {
         self.edit_word_boxed(Box::new(op));
     }
     fn edit_word_boxed(&mut self, op: crate::word_view::Operation) {
-        self.in_word(|v, f| v.edit_boxed(f, op));
+        let mut unrecorded = false;
+        self.in_word(|v, f| {
+            let r = v.edit_boxed(f, op);
+            unrecorded = v.editor_mut().is_some_and(|e| std::mem::take(&mut e.unrecorded)) && r.is_ok();
+            r
+        });
+        if unrecorded && !std::mem::replace(&mut self.told_unrecorded, true) {
+            self.notify("Este cambio no queda registrado: no se podrá rechazar");
+        }
     }
     pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
         if matches!(a, Action::Copy | Action::Cut) {

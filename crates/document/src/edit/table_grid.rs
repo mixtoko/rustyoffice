@@ -113,6 +113,11 @@ impl Editor {
                 return Err("la tabla ya tiene todas las columnas que caben".into());
             }
             let mut target = None;
+            let was = table.clone();
+            // With a cell across the new column, LibreOffice would take that one too on rejecting,
+            // with its text: the column is not recorded then.
+            let recorded = e.doc.track_changes && !rows(&table).any(|(_, f)| places(f).iter().any(|p| p.0 < g && g < p.1));
+            e.unrecorded |= e.doc.track_changes && !recorded;
             let width: f32 = grid(&table).iter().sum();
             let of_cursor = c.t.row;
             for (k, f) in table.children.iter_mut().enumerate() {
@@ -148,6 +153,9 @@ impl Editor {
                     let Child::E(x) = f.children[at[like]].clone() else { continue };
                     let mut x = e.empty_cell(&x);
                     e.set_span(&mut x, 1);
+                    if recorded {
+                        e.mark_cell(&mut x);
+                    }
                     if k == of_cursor {
                         target = x.child("p").map(|p| p.id);
                     }
@@ -160,6 +168,9 @@ impl Editor {
             }
             e.fit_cells(&mut table);
             table_styles::forget_places(&mut table);
+            if recorded {
+                e.note_table(&was, &mut table);
+            }
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(cur, target)
         })
@@ -190,6 +201,22 @@ impl Editor {
             if table.elems().any(|x| x.is("sdt")) {
                 return Err("esta tabla tiene una estructura que no se puede cambiar aquí".into());
             }
+            let was = table.clone();
+            if e.doc.track_changes && e.strike_columns(&mut table, (a, b)) {
+                let left = |f: &Elem| cells(f).filter(|x| crate::compare::table_cells::mark(x).is_none_or(|m| !resolve::deletes(m))).map(|x| x.child("p").map(|p| p.id)).collect::<Vec<_>>();
+                let here = match table.children.get(c.t.row) {
+                    Some(Child::E(f)) if !e.is_gone(f) => left(f),
+                    _ => vec![],
+                };
+                let target = match here.get(c.t.cell.min(here.len().saturating_sub(1))) {
+                    Some(p) => *p,
+                    None => e.first_in(&was).map(|p| e.past(&was, p)).transpose()?,
+                };
+                e.subst(parent, i, 1, vec![Child::E(table)]);
+                return e.near(cur, target);
+            }
+            let recorded = !rows(&table).any(|(_, f)| places(f).iter().any(|p| (p.0 < a || b < p.1) && p.0 < b && a < p.1));
+            e.unrecorded |= e.doc.track_changes && !recorded;
             let common = |x: (usize, usize)| x.1.min(b).saturating_sub(x.0.max(a));
             let mut empty = vec![];
             for (k, f) in table.children.iter_mut().enumerate() {
@@ -242,6 +269,9 @@ impl Editor {
             };
             e.fit_cells(&mut table);
             table_styles::forget_places(&mut table);
+            if recorded {
+                e.note_table(&was, &mut table);
+            }
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(cur, target)
         })
@@ -273,28 +303,8 @@ impl Editor {
         }
     }
     /// The widths of the cells and of the table, from the grid.
-    fn fit_cells(&mut self, table: &mut Elem) {
-        let g = grid(table);
-        if g.is_empty() || g.iter().any(|w| *w <= 0.) {
-            return;
-        }
-        let pre = self.pre.clone();
-        if let Some(w) = table.child_mut("tblPr").and_then(|p| p.child_mut("tblW")) {
-            if w.attr("type").as_deref() == Some("dxa") {
-                w.set_attr(&format!("{pre}:w"), &((g.iter().sum::<f32>() * 20.).round() as i64).to_string());
-            }
-        }
-        for f in table.elems_mut().filter(|x| x.is("tr")) {
-            let p = places(f);
-            for (x, (a, b)) in f.elems_mut().filter(|x| x.is("tc")).zip(p) {
-                let w: f32 = g.iter().skip(a).take(b - a).sum();
-                let pr = self.tcpr_mut(x);
-                // Those in percentages or automatic stay as they are.
-                if pr.child("tcW").is_some_and(|x| matches!(x.attr("type").as_deref(), None | Some("dxa"))) {
-                    self.set_in(pr, "tcW", &[("w", &((w * 20.).round() as i64).to_string()), ("type", "dxa")], TCPR_ORDER);
-                }
-            }
-        }
+    fn fit_cells(&self, table: &mut Elem) {
+        crate::compare::table_cells::fit(table);
     }
 
     /// The same width for the chosen columns, or for all of them with a single cell. `widths`
@@ -330,6 +340,7 @@ impl Editor {
             let t = e.in_table_of(sel.1.p)?;
             e.step(sel, false, |e| {
                 let InTable { parent, i, mut table, .. } = t;
+                let was = table.clone();
                 let mut pr = table.child("tblPr").cloned().unwrap_or_else(|| e.e("tblPr", &[]));
                 // Nor may a width in percentages stretch them.
                 let total = (w.iter().sum::<f32>() * 20.).round() as i64;
@@ -337,6 +348,7 @@ impl Editor {
                 e.set_in(&mut pr, "tblLayout", &[("type", "fixed")], TBLPR_ORDER);
                 table.remove("tblPr");
                 table.children.insert(0, Child::E(pr));
+                e.note_table(&was, &mut table);
                 e.subst(parent, i, 1, vec![Child::E(table)]);
                 Ok(sel)
             })
@@ -351,6 +363,7 @@ impl Editor {
         let c = self.chosen(sel)?;
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
+            let was = table.clone();
             let ks: Vec<usize> = if all { rows(&table).map(|x| x.0).collect() } else { c.rows };
             for k in ks {
                 let Child::E(f) = &mut table.children[k] else { continue };
@@ -362,6 +375,7 @@ impl Editor {
                     }
                 }
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })
@@ -388,6 +402,7 @@ impl Editor {
         });
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
+            let was = table.clone();
             let (first, last) = (c.rows.first().copied().unwrap_or(0), c.rows.last().copied().unwrap_or(0));
             let all: Vec<usize> = rows(&table).map(|x| x.0).collect();
             let above = all.iter().rev().find(|k| **k < first).copied();
@@ -437,6 +452,7 @@ impl Editor {
                     insert(pr, b, TCPR_ORDER);
                 }
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })

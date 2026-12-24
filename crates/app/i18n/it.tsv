@@ -3672,6 +3672,8 @@ Tipo: {} ▾	Tipo: {} ▾
 Todos los autores	Tutti gli autori
 Todos los tipos	Tutti i tipi
 {} (fila): {}	{} (riga): {}
+{} (columna): {}	{} (colonna): {}
+{} (tabla)	{} (tabella)
 {} de {} cambios	{} modifiche su {}
 # Accessibility check
 1 aviso	1 avviso
@@ -4692,7 +4694,7 @@ No se ha guardado «{}»	«{}» non è stato salvato
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se lo salvano entrambi, il lavoro fatto in uno dei due va perso.
 Guardar lo vuelve a crear donde estaba.	Salvando viene ricreato dov'era.
 Palabras parecidas (Alt+P)	Parole simili (Alt+P)
-El orden nuevo no queda en el registro de cambios.	Il nuovo ordine non viene registrato come modifica.
+Este cambio no queda registrado: no se podrá rechazar	Questa modifica non viene registrata: non si potrà rifiutare
 Encabezado y pie	Intestazione e piè di pagina
 Encuadernación	Rilegatura
 Márgenes	Margini

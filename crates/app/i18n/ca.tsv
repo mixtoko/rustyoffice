@@ -3672,6 +3672,8 @@ Tipo: {} ▾	Tipus: {} ▾
 Todos los autores	Tots els autors
 Todos los tipos	Tots els tipus
 {} (fila): {}	{} (fila): {}
+{} (columna): {}	{} (columna): {}
+{} (tabla)	{} (taula)
 {} de {} cambios	{} de {} canvis
 # Accessibility check
 1 aviso	1 avís
@@ -4692,7 +4694,7 @@ No se ha guardado «{}»	No s'ha desat «{}»
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Si el deseu tots dos, es perd el que s'hagi fet en un d'ells.
 Guardar lo vuelve a crear donde estaba.	En desar es torna a crear on era.
 Palabras parecidas (Alt+P)	Paraules semblants (Alt+P)
-El orden nuevo no queda en el registro de cambios.	L'ordre nou no queda en el registre de canvis.
+Este cambio no queda registrado: no se podrá rechazar	Aquest canvi no queda registrat: no es podrà rebutjar
 Encabezado y pie	Capçalera i peu
 Encuadernación	Enquadernació
 Márgenes	Marges

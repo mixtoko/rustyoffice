@@ -3672,6 +3672,8 @@ Tipo: {} ▾	Art: {} ▾
 Todos los autores	Alle Autoren
 Todos los tipos	Alle Arten
 {} (fila): {}	{} (Zeile): {}
+{} (columna): {}	{} (Spalte): {}
+{} (tabla)	{} (Tabelle)
 {} de {} cambios	{} von {} Änderungen
 # Accessibility check
 1 aviso	1 Hinweis
@@ -4692,7 +4694,7 @@ No se ha guardado «{}»	„{}“ wurde nicht gespeichert
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Wenn beide speichern, geht die Arbeit aus einem davon verloren.
 Guardar lo vuelve a crear donde estaba.	Beim Speichern wird sie am alten Ort neu angelegt.
 Palabras parecidas (Alt+P)	Ähnliche Wörter (Alt+P)
-El orden nuevo no queda en el registro de cambios.	Die neue Reihenfolge wird nicht als Änderung aufgezeichnet.
+Este cambio no queda registrado: no se podrá rechazar	Diese Änderung wird nicht aufgezeichnet: Sie kann nicht abgelehnt werden
 Encabezado y pie	Kopf- und Fußzeile
 Encuadernación	Bindung
 Márgenes	Seitenränder

@@ -3607,6 +3607,8 @@ Tipo: {} ▾	Tipo: {} ▾
 Todos los autores	Todos os autores
 Todos los tipos	Todos os tipos
 {} (fila): {}	{} (fila): {}
+{} (columna): {}	{} (columna): {}
+{} (tabla)	{} (táboa)
 {} de {} cambios	{} de {} cambios
 1 aviso	1 aviso
 Accesibilidad	Accesibilidade
@@ -4628,7 +4630,7 @@ No se ha guardado «{}»	Non se gardou «{}»
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	Se o gardades os dous, pérdese o que se fixese nun deles.
 Guardar lo vuelve a crear donde estaba.	Ao gardar créase de novo onde estaba.
 Palabras parecidas (Alt+P)	Palabras semellantes (Alt+P)
-El orden nuevo no queda en el registro de cambios.	A nova orde non queda no rexistro de cambios.
+Este cambio no queda registrado: no se podrá rechazar	Este cambio non queda rexistrado: non se poderá rexeitar
 Encabezado y pie	Cabeceira e pé
 Encuadernación	Encadernación
 Márgenes	Marxes
