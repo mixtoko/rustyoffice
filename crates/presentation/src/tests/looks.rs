@@ -195,6 +195,10 @@ fn letters_are_as_wide_and_as_raised_as_odf_says() {
     let (wide, _, look, _) = of("style:text-scale=150%;style:font-relief=embossed");
     assert!((wide / usual - 1.5).abs() < 0.01 && look.stretch == 1.5 && look.relief == 1, "{wide} {usual}");
     assert_eq!(of("style:text-position=30% 100%").1, 20.);
+    // They were raised in another way: it is not said of these, nor is it saved.
+    for old in ["style:text-position=33% 100%", "style:text-position=-30% 100%", "style:text-position=super 100%"] {
+        assert!((of(old).1 - 13.2).abs() < 0.01, "{old}");
+    }
     assert_eq!(of("style:text-overline-style=solid;style:text-overline-type=double").3, 2);
 }
 

@@ -462,6 +462,9 @@ fn where_libreoffice_puts_a_text_is_kept() {
         if !text.is_empty() {
             let center = change("<a:bodyPr", "<a:bodyPr anchorCtr=\"1\"");
             assert!(!kept.iter().any(|k| center.contains(k)), "{center}");
+            // On another side, but as stretched as it is seen here.
+            let right = change("<a:p>", "<a:p><a:pPr algn=\"r\"/>");
+            assert!(right.contains(kept[0]) && right.contains(kept[3]) && right.contains("fo:text-align=\"end\""), "{right}");
         }
     }
 }
@@ -482,6 +485,22 @@ fn a_text_box_with_a_background_wraps() {
         let content = part(&super::from_pptx_drawing(&q.write().unwrap()).unwrap().bytes, "content.xml");
         assert!(content.contains("<draw:custom-shape") && content.contains("fo:wrap-option=\"wrap\"") && !content.contains("no-wrap"), "{content}");
         assert!(content.contains("fo:min-height=\"1.5cm\""), "{content}");
+    }
+}
+
+/// Those raised here are written as big as they are drawn (`presentation::text`), and the others as they were.
+#[test]
+fn raised_letters_are_as_big_as_they_were_seen() {
+    let auto = r#"<style:style style:name="T" style:family="text"><style:text-properties style:text-position="33% 58%"/></style:style>"#;
+    let page = r#"<draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><text:p><text:span text:style-name="T">Ab</text:span></text:p><draw:enhanced-geometry draw:type="rectangle"/></draw:custom-shape>"#;
+    let mid = super::to_pptx(&odg("", "", auto, page)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("baseline=\"33000\""), "{slide}");
+    for (now, is) in [("33000", "33% 58%"), ("-25000", "-25% 66%")] {
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        q.set("ppt/slides/slide1.xml", slide.replace("baseline=\"33000\"", &format!("baseline=\"{now}\"")).into_bytes());
+        let content = part(&super::from_pptx_drawing(&q.write().unwrap()).unwrap().bytes, "content.xml");
+        assert!(content.contains(&format!("style:text-position=\"{is}\"")), "{is}: {content}");
     }
 }
 
