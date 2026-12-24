@@ -144,6 +144,8 @@ pub static BREAKS: &[Row] = &[
 /// Of `style:drop-cap`.
 pub static CAP: &[Row] = &[("style:length", 1, ""), ("style:style-name", 2, "")];
 
+/// How a picture is flipped, among what `GRAPHIC` keeps.
+pub const MIRROR: u8 = 20;
 /// Of a frame or a picture, with what it takes from its styles.
 pub static GRAPHIC: &[Row] = &[
     ("style:horizontal-pos", 1, ""),
@@ -194,7 +196,7 @@ pub static GRAPHIC: &[Row] = &[
     ("fo:margin-bottom", 19, "0cm"),
     ("fo:margin-left", 19, "0cm"),
     ("fo:margin-right", 19, "0cm"),
-    ("style:mirror", 20, "none"),
+    ("style:mirror", MIRROR, "none"),
 ];
 /// Of `draw:frame`, and what is said of it with words.
 pub static FRAME: &[Row] = &[

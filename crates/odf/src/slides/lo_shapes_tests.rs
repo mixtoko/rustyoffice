@@ -1058,3 +1058,32 @@ fn the_lines_of_a_shape_go_to_a_text() {
     // 6 points for a line of 11.5.
     assert_eq!(of("style:line-spacing=\"6pt\""), "w:line=\"365\" w:lineRule=\"auto\"");
 }
+
+/// A word longer than what the margins of its paragraph leave is broken, as one longer than its box.
+#[test]
+fn a_long_word_is_broken_where_the_margins_say() {
+    let of = |margins: &str, word: &str| {
+        let auto = format!("<style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties {margins}/><style:text-properties fo:font-size=\"20pt\"/></style:style><style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties fo:wrap-option=\"wrap\" fo:padding=\"0cm\"/></style:style>");
+        let page = format!("<draw:custom-shape draw:style-name=\"g\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"4cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\">{word}</text:p><draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:type=\"rectangle\" draw:enhanced-path=\"M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N\"/></draw:custom-shape>");
+        let mut rows: Vec<f32> = drawn(super::to_pptx(&odg("", "", &auto, &page)).unwrap().bytes).iter().filter_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).collect();
+        rows.dedup();
+        rows.len()
+    };
+    // 100 points wide, in a box of 113.
+    let word = "mmmmmm";
+    assert_eq!(of("", word), 1);
+    assert_eq!(of("fo:margin-left=\"1cm\"", word), 2);
+    assert_eq!(of("fo:margin-right=\"1cm\"", word), 2);
+    assert_eq!(of("fo:margin-left=\"3.9cm\" fo:margin-right=\"3.9cm\"", "mmm"), 3);
+}
+
+/// Without wrapping, the margin on the right is part of the block that LibreOffice puts in the middle.
+#[test]
+fn the_margin_on_the_right_counts_in_a_text_that_is_not_broken() {
+    let x = |margin: &str| {
+        let auto = format!("<style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties fo:text-align=\"left\" {margin}/></style:style><style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties fo:wrap-option=\"no-wrap\" draw:textarea-horizontal-align=\"center\"/></style:style>");
+        let page = "<draw:rect draw:style-name=\"g\" svg:x=\"5cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\">one two</text:p></draw:rect>";
+        drawn(super::to_pptx(&odg("", "", &auto, page)).unwrap().bytes).iter().find_map(|c| if let render::Command::Text { x, .. } = c { Some(*x) } else { None }).unwrap()
+    };
+    assert!((x("") - x("fo:margin-right=\"20pt\"") - 10.).abs() < 0.1, "{} {}", x(""), x("fo:margin-right=\"20pt\""));
+}

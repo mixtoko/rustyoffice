@@ -227,6 +227,40 @@ fn a_turned_picture_with_its_line_and_an_old_box() {
     has(&body(old).0, &["#FFCC00", "#003366", "Old"]);
 }
 
+/// As a picture of the text LibreOffice cuts it by the box it had before turning.
+#[test]
+fn a_picture_turned_in_a_line_goes_as_a_drawing() {
+    let saved = |anchor: &str, look: &str, turn: &str| {
+        let auto = format!(r##"<style:style style:name="f" style:family="graphic" style:parent-style-name="Graphics"><style:graphic-properties {look}/></style:style>"##);
+        let b = format!(r#"<text:p>a<draw:frame text:anchor-type="{anchor}" draw:style-name="f" svg:width="4cm" svg:height="2cm" draw:transform="{turn}"><draw:image xlink:href="Pictures/a.png"/></draw:frame></text:p>"#);
+        let d = to_docx(&super::tests::odt("", &auto, &b, "")).unwrap().bytes;
+        let o = from_docx(&d).unwrap().bytes;
+        // And read again it is as it was.
+        let xfrm = |d: &[u8]| {
+            let x = part(d, "word/document.xml").split("<a:xfrm").nth(1).unwrap().split("</a:xfrm>").next().unwrap().to_string();
+            let size = ["cx", "cy"].map(|k| (x.split(&format!("{k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap() / 1270.).round());
+            (x.split('>').next().unwrap().replace("1800001", "1800000"), size)
+        };
+        (part(&o, "content.xml"), xfrm(&d), xfrm(&to_docx(&o).unwrap().bytes))
+    };
+    let (look, turn) = (r##"fo:border="2pt solid #c00000""##, "rotate (-0.5235987755982988) translate (1cm -3.7320508cm)");
+    let (c, before, after) = saved("as-char", look, turn);
+    assert_eq!(before, after);
+    // 2 cm of height by the sine of 30 degrees, and the turned box on the line: 4 x sin 30 + 2 x cos 30.
+    has(&c, &["draw:transform=\"rotate (-0.52359", ") translate (28.35pt -105.79pt)\"", "draw:stroke=\"solid\" svg:stroke-width=\"2pt\" svg:stroke-color=\"#c00000\""]);
+    assert!(!c.contains("Graphics") && !c.contains("fo:border=\"2pt"), "{c}");
+    // A drawing is not flipped upside down: flipped to the side and turned by half more it is the same.
+    let (c, before, after) = saved("as-char", r#"style:mirror="vertical""#, turn);
+    has(&c, &["style:mirror=\"horizontal\"", "rotate (-3.66519"]);
+    assert!(before.0.contains("rot=\"1800000\" flipV=\"1\"") && after.0.contains("rot=\"12600000\" flipH=\"1\"") && before.1 == after.1, "{before:?} {after:?}");
+    // Turned upside down and flipped so it is not turned: it can be a picture.
+    let (c, ..) = saved("as-char", r#"style:mirror="vertical""#, "rotate (3.14159265358979) translate (4cm 0cm)");
+    assert!(c.contains("Graphics") && !c.contains("draw:transform"), "{c}");
+    // One with its place is not cut, and as a drawing LibreOffice would move it.
+    let (c, before, after) = saved("paragraph", look, turn);
+    assert!(c.contains("Graphics") && c.contains("fo:border=\"2pt solid #c00000\"") && before == after, "{c}");
+}
+
 /// With a style that hangs from nothing LibreOffice reads it as a drawing.
 #[test]
 fn a_picture_is_a_picture_for_libreoffice() {
