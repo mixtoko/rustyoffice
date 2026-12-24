@@ -70,11 +70,11 @@ impl App {
         let (x, y) = (corner(0), corner(1));
         // It hangs from the paragraph next to it, like when it is moved.
         let at = v.to_screen(page, [x.clamp(0., g.width - 1.), y.clamp(0., g.height - 1.), 0., 0.]);
-        let own = || g.texts.iter().filter(|t| t.source.p == ov.position.p).map(|t| t.y).reduce(f32::min).map(|top| (ov.position.p, top));
-        let Some((target, top)) = v.paragraph_at(at[0], at[1]).map(|(s, top)| (s.p, top)).or_else(own) else {
+        let own = || g.texts.iter().filter(|t| t.source.p == ov.position.p).map(|t| t.y).reduce(f32::min).map(|top| (ov.position.p, [0., top]));
+        let Some((target, [left, top])) = v.paragraph_at(at[0], at[1]).map(|(s, from)| (s.p, from)).or_else(own) else {
             return self.notify(crate::lang::tr("No hay ningún párrafo en esa página del que colgarlos").to_string());
         };
-        let items: Vec<(u32, [f32; 4])> = all.iter().map(|o| (o.id, o.bbox)).collect();
+        let items: Vec<(u32, [f32; 4])> = all.iter().map(|o| (o.id, [o.bbox[0] - left, o.bbox[1], o.bbox[2], o.bbox[3]])).collect();
         let mut ids = vec![];
         self.edit_word(|e, s| {
             if group {
@@ -82,7 +82,7 @@ impl App {
                 ids.push(id);
                 return Ok(s);
             }
-            let (s, v) = e.ungroup_object(s, ov.id, (x, y), target, top)?;
+            let (s, v) = e.ungroup_object(s, ov.id, (x - left, y), target, top)?;
             ids = v;
             Ok(s)
         });

@@ -415,7 +415,7 @@ impl App {
                     e.as_one(|e| {
                         let s = e.object_size(s, id, w, hh)?;
                         match (target, page_idx) {
-                            (Some((d, top)), Some((_, px, py))) => e.move_object(s, id, px, d.p, py - top),
+                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object(s, id, px - left, d.p, py - top),
                             _ => Ok(s),
                         }
                     })
@@ -457,13 +457,13 @@ impl App {
             if copy {
                 return self.copy_chosen(all, None, by);
             }
-            let boxes: Vec<_> = all.iter().map(|o| (o.id, o.bbox)).collect();
+            let boxes: Vec<_> = all.iter().map(|o| (o.id, v.hung_box(o))).collect();
             self.edit_word(|e, s| e.nudge_objects(s, &boxes, by));
             return self.leave_chosen(all.to_vec());
         }
-        let Some((d, top)) = v.paragraph_at(mouse.0, mouse.1) else { return };
+        let Some((d, [left, top])) = v.paragraph_at(mouse.0, mouse.1) else { return };
         let o = v.to_screen(page, [0.; 4]);
-        let to: Vec<_> = all.iter().map(|x| (x.id, v.to_screen(x.page_idx, x.bbox))).map(|(id, c)| (id, (c[0] + by.0 - o[0]) / k, (c[1] + by.1 - o[1]) / k - top)).collect();
+        let to: Vec<_> = all.iter().map(|x| (x.id, v.to_screen(x.page_idx, x.bbox))).map(|(id, c)| (id, (c[0] + by.0 - o[0]) / k - left, (c[1] + by.1 - o[1]) / k - top)).collect();
         let mut ids = vec![];
         self.edit_word(|e, s| {
             e.as_one(|e| {
@@ -486,6 +486,7 @@ impl App {
     /// text if they are in line.
     fn copy_chosen(&mut self, all: &[ObjectView], at: Option<TextPos>, by: [f32; 2]) {
         let mut ids = vec![];
+        let Some(hung) = self.vw_layout().map(|v| all.iter().map(|o| v.hung_box(o)).collect::<Vec<_>>()) else { return };
         self.edit_word(|e, s| {
             e.as_one(|e| {
                 let old: Vec<u32> = all.iter().map(|o| o.id).collect();
@@ -500,7 +501,7 @@ impl App {
                 if by == [0.; 2] {
                     return Ok(s);
                 }
-                let boxes: Vec<_> = new.into_iter().zip(all.iter().map(|o| o.bbox)).collect();
+                let boxes: Vec<_> = new.into_iter().zip(hung).collect();
                 e.nudge_objects(s, &boxes, by)
             })
         });
@@ -531,12 +532,12 @@ impl App {
     pub(super) fn drop_object(&mut self, id: u32, copy: bool, mouse: (usize, f32, f32), to: (usize, f32, f32)) -> Option<u32> {
         const TRIES: usize = 4;
         // How far it was left, and what it was hung from.
-        let mut best: Option<(f32, u32, f32)> = None;
+        let mut best: Option<(f32, u32, [f32; 2])> = None;
         for k in 0..=TRIES {
             let Some(v) = self.vw_layout() else { return None };
             let at = v.to_screen(mouse.0, [mouse.1, mouse.2, 0., 0.]);
-            let Some((d, top)) = v.paragraph_at(at[0], at[1]) else { return None };
-            let (mut p, mut y) = (d.p, to.2 - top);
+            let Some((d, [left, top])) = v.paragraph_at(at[0], at[1]) else { return None };
+            let (mut p, mut y) = (d.p, [to.1 - left, to.2 - top]);
             if let Some(b) = best {
                 // The last one is the best there was.
                 if k == TRIES || (b.1, b.2) == (p, y) {
@@ -555,7 +556,7 @@ impl App {
                         let (after, new) = e.duplicate_objects(s, &[id])?;
                         (s, left) = (after, *new.first().ok_or("no se encuentra el objeto")?);
                     }
-                    e.move_object(s, left, to.1, p, y)
+                    e.move_object(s, left, y[0], p, y[1])
                 })
             });
             let Some(v) = self.vw_layout().filter(|v| v.version() != before) else { return None };
@@ -604,9 +605,9 @@ impl App {
         let (x0, y0) = if click { a } else { (a.0.min(x), a.1.min(y)) };
         // A line that goes up.
         let rises = line && !click && (x - a.0) * (y - a.1) < 0.;
-        let (Some((at, top)), Some((_, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
+        let (Some((at, [left, top])), Some((_, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
         let f = NewShape {
-            x: Some(px),
+            x: Some(px - left),
             y: py - top,
             kind,
             text: String::new(),

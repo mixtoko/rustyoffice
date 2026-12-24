@@ -213,6 +213,11 @@ impl Editor {
         let tbl = r.at_path(&path[..k - 2]).filter(|x| x.is("tbl"))?;
         Some((tbl, tr, tc))
     }
+    /// Whether a paragraph is in a cell: what hangs from it is placed from there, and not from the
+    /// page, whatever the file says.
+    pub fn in_cell(&self, p: u32) -> bool {
+        self.around(p).is_some()
+    }
     /// Table, row and grid column of the cell of a paragraph.
     fn cell_of(&self, p: u32) -> Option<(u32, usize, usize)> {
         let (tbl, tr, tc) = self.around(p)?;

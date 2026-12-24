@@ -10,6 +10,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the frame and the handles of what is turned are turned with it, and it grows along its own sides. One that leans out of its box is still
   drawn when only that part is in view. In sheets from right to left, the handle that turns is over the shape.
 - RustyWriter: a click on an empty part of the page puts the cursor in the text. It went into a text box or a shape nearby, and what was typed too.
+- **RustyWriter: a floating picture, shape or text box in a table cell, or in the header or footer being edited, can be chosen with the mouse**, dragged,
+  sized and moved with the arrows. It was seen and could not be reached. What floats in a header, as a watermark, is not chosen from the page.
+- RustyWriter: what is drawn, sized or grouped in a cell stays where it is seen, and what is struck out waiting to be deleted is not moved nor resized.
 - **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
   added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.
 - **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost

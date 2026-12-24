@@ -255,7 +255,7 @@ impl App {
             Key::Up => [0., -step],
             _ => [0., step],
         };
-        let boxes: Vec<(u32, [f32; 4])> = all.iter().map(|o| (o.id, o.bbox)).collect();
+        let boxes: Vec<(u32, [f32; 4])> = all.iter().map(|o| (o.id, v.hung_box(o))).collect();
         self.edit_word(|e, s| e.nudge_objects(s, &boxes, by));
         // The page may have been laid out again with them elsewhere.
         self.leave_chosen(all);

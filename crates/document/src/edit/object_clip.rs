@@ -162,17 +162,20 @@ impl Editor {
         })
     }
     /// Moves floating drawings by that much, in points. Each hangs from where it did. One that is
-    /// aligned with something stops being so: its box on the page says where it was.
+    /// aligned with something stops being so: its box on the page, or in its cell from the paragraph,
+    /// says where it was.
     pub fn nudge_objects(&mut self, sel: Selection, v: &[(u32, [f32; 4])], by: [f32; 2]) -> R<Selection> {
         self.as_one(|e| {
             let mut sel = sel;
             for (id, bbox) in v {
+                let cell = e.paragraph_of(*id).is_some_and(|p| e.in_cell(p));
                 sel = e.with_drawing(sel, *id, |e, d| {
                     let m = frame_mut(d).filter(|m| m.is("anchor")).ok_or("los objetos en línea se mueven con el texto")?;
                     for (k, axis) in ["positionH", "positionV"].into_iter().enumerate().filter(|a| by[a.0] != 0.) {
                         let p = m.child(axis).ok_or("dibujo no válido")?;
                         let now = p.child("posOffset").and_then(|o| o.text().trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 12_700.);
-                        let (from, at) = now.map_or((Some("page"), bbox[k]), |v| (None, v));
+                        let from = if cell { ["column", "paragraph"][k] } else { "page" };
+                        let (from, at) = now.map_or((Some(from), bbox[k]), |v| (None, v));
                         put_offset(&mut e.tree, m, axis, from, (at + by[k]).clamp(-4000., 4000.));
                     }
                     Ok(())
