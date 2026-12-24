@@ -795,6 +795,12 @@ impl WordView {
         Some((Pos { page_idx: p.page_idx, txt, byte: self.byte_at(t, x, t.y + t.h / 2.) }, x))
     }
     /// Moves the cursor. Returns whether the key was a movement key.
+    /// Where Ctrl+Home and Ctrl+End go: from the edge of a note or a box, to that of the text it is in.
+    pub(super) fn edge(&self, first: bool, extend: bool) -> Option<TextPos> {
+        let (sel, e) = (self.ends().ok()?, self.editing.as_ref()?);
+        let edge = |p: u32| e.ed.whole_text(p).map(|t| if first { t.0 } else { t.1 });
+        edge(sel.1.p).and_then(|s| if s == sel.1 && sel.0 == s && !extend { edge(e.ed.start().p) } else { Some(s) })
+    }
     pub fn move_cursor(&mut self, k: Key, extend: bool, ctrl: bool) -> bool {
         let Ok(sel) = self.ends() else { return false };
         let Some((a, b)) = self.sel else { return false };
@@ -862,9 +868,7 @@ impl WordView {
                 .or(Some(b))
             }
             Key::Home | Key::End if ctrl => {
-                // From the edge of a note or a box, to that of the text it is in.
-                let edge = |p: u32| e.ed.whole_text(p).map(|t| if k == Key::Home { t.0 } else { t.1 });
-                edge(sel.1.p).and_then(|s| if s == sel.1 && sel.0 == s && !extend { edge(e.ed.start().p) } else { Some(s) }).and_then(|s| self.pos_of(s))
+                self.edge(k == Key::Home, extend).and_then(|s| self.pos_of(s))
             }
             Key::Home => self.line(b).first().map(|i| Pos { txt: *i, byte: 0, ..b }),
             Key::End => {
