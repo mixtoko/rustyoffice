@@ -18,6 +18,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in the paragraph dialog, the colour, line or width of the borders is changed without making the sides that differ all the same, and
   tab stops with raised dots, or with any other sign in ODT, keep them. A dashed line of a shape is seen with its own dashes.
 - RustyWriter: the borders dialog of a table starts from the line that the cell has.
+- **ODG and ODP: a paragraph or a shape with a font of its own had that of its style** when LibreOffice had written the file: a paragraph or a whole
+  shape changed to another font was seen, and saved, in the usual one. Words chosen inside a text did keep theirs.
 - RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
 - **RTF: a group is opened as a group**, with the names of what it has inside, and not as loose shapes. One inside another
   is in its place in LibreOffice.
