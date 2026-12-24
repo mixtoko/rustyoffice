@@ -125,6 +125,15 @@ fn a_change_of_a_validation_leaves_the_rest() {
     });
     assert!(!new.contains("showErrorMessage") && !new.contains("\"0.5\""), "{new}");
     assert!(b.app.sheet_view().unwrap().sheet().unwrap().validation(0, 2).unwrap().error.is_none());
+    // What was written of a message that is not to be shown is there the next time.
+    let (_, new) = changed(&mut b, |b| {
+        b.app.open_validation();
+        set(b, 4, "Help");
+        set(b, 6, "Oh");
+    });
+    assert!(new.contains("promptTitle=\"Help") && new.contains("errorTitle=\"Oh") && !new.contains("showInputMessage"), "{new}");
+    b.app.open_validation();
+    assert_eq!((text(&b, 4), text(&b, 6)), ("Help".into(), "Oh".into()));
 }
 
 /// A formula is written for the first cell of its rule: from another one it is seen for that one.
