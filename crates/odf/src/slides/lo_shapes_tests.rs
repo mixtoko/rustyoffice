@@ -185,7 +185,7 @@ fn a_gradient_chosen_here_is_not_that_of_the_file() {
 /// The slide of a table of three by three made with a template of LibreOffice, and what is written back.
 fn templated(uses: &str, cell: &str) -> (String, String) {
     let part_of = |k: &str, s: &str| format!(r#"<table:{k} table:style-name="{s}"/>"#);
-    let parts = [("first-row", "title"), ("last-row", "title"), ("first-column", "title"), ("last-column", "title"), ("body", "normal"), ("odd-rows", "banded"), ("odd-columns", "banded")].map(|p| part_of(p.0, p.1)).concat();
+    let parts = [("first-row", "title"), ("last-row", "title"), ("first-column", "title"), ("last-column", "title"), ("body", "normal"), ("odd-rows", "banded"), ("odd-columns", "upright")].map(|p| part_of(p.0, p.1)).concat();
     let style = |n: &str, parent: &str, body: &str| format!(r#"<style:style style:name="{n}" style:family="table-cell"{parent}>{body}</style:style>"#);
     let filled = |c: &str| format!(r##"<loext:graphic-properties draw:fill="solid" draw:fill-color="#{c}"/>"##);
     let of = r#" style:parent-style-name="default""#;
@@ -193,6 +193,7 @@ fn templated(uses: &str, cell: &str) -> (String, String) {
         style("default", "", r##"<loext:graphic-properties fo:padding-left="0.1cm" fo:padding-right="0.1cm" fo:padding-top="0.1cm" fo:padding-bottom="0.1cm"/><style:paragraph-properties fo:border="0.5pt solid #00aa00"/>"##),
         style("title", of, &(filled("111111") + r##"<style:text-properties fo:color="#fefefe"/>"##)),
         style("banded", of, &filled("222222")),
+        style("upright", of, &filled("444444")),
         style("normal", of, &filled("333333")),
         format!(r#"<table:table-template table:name="T">{parts}</table:table-template>"#),
     ].concat();
@@ -230,7 +231,7 @@ fn the_parts_of_a_template_go_in_order() {
     assert_eq!(on(&["last-row"]), "333333111");
     assert_eq!(on(&["first-column", "last-column"]), "131131131");
     // Where no band of rows says anything, that of columns does.
-    assert_eq!(on(&["banding-rows", "banding-columns"]), "323222323");
+    assert_eq!(on(&["banding-rows", "banding-columns"]), "343222343");
 }
 
 #[test]

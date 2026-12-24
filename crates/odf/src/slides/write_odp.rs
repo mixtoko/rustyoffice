@@ -320,18 +320,26 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             if let Some((m, _)) = &t.sound {
                 sound = format!("<presentation:sound xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"new\" xlink:actuate=\"onRequest\"/>", address(*m));
             }
-            // A cut is no transition at all.
-            if !matches!(t.name.as_str(), "" | "cut") {
-                let (kind, sub, reverse) = smil_from_transition(t);
+            // A cut is no transition at all, unless it is through black.
+            if !t.name.is_empty() && (t.name != "cut" || !t.attrs.is_empty()) {
+                let (mut kind, mut sub, mut reverse) = smil_from_transition(t);
+                let mut color = String::new();
+                if let Some([k, s, r, c]) = &t.smil {
+                    (kind, sub, reverse) = (k, s, !r.is_empty());
+                    if !c.is_empty() {
+                        color = format!(" smil:fadeColor=\"{}\"", xml_escape(c));
+                    }
+                }
+                let (kind, sub) = (xml_escape(kind), xml_escape(sub));
                 let speed = match t.dur_ms {
                     Some(d) if d >= 1000 => "slow",
                     Some(d) if d < 700 => "fast",
                     _ => "medium",
                 };
                 let sub = if sub.is_empty() { String::new() } else { format!(" smil:subtype=\"{sub}\"") };
-                let _ = write!(dp, " presentation:transition-speed=\"{speed}\" smil:type=\"{kind}\"{sub}{}", if reverse { " smil:direction=\"reverse\"" } else { "" });
+                let _ = write!(dp, " presentation:transition-speed=\"{speed}\" smil:type=\"{kind}\"{sub}{}{color}", if reverse { " smil:direction=\"reverse\"" } else { "" });
                 let dur = t.dur_ms.unwrap_or(750) as f64 / 1000.;
-                let _ = write!(anim, "<anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{kind}\"{sub}{}/></anim:par>", if reverse { " smil:direction=\"reverse\"" } else { "" });
+                let _ = write!(anim, "<anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{kind}\"{sub}{}{color}/></anim:par>", if reverse { " smil:direction=\"reverse\"" } else { "" });
             }
         }
         if !drawing {
