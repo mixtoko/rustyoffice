@@ -125,6 +125,9 @@ pub(crate) fn chart_of_many(l: &Workbook, h: &Sheet, v: &[Range], kind: usize) -
 }
 fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: Option<bool>, named: bool) -> R<Chart> {
     let sideways = rows.unwrap_or_else(|| by_rows(r, kind));
+    // Those of Office 2016 start as columns; only the one with boxes has several series.
+    let modern = kind.checked_sub(preset::COUNT);
+    let kind = if modern.is_some() { preset::COLUMNS } else { kind };
     let v = Cells { l, h, r, sideways, only };
     let xy = matches!(kind, preset::SCATTER | preset::BUBBLES);
     // Everything in terms of series (s) and points (p).
@@ -152,6 +155,7 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         return Err("No hay números que dibujar en lo seleccionado".into());
     }
     let until = match kind {
+        _ if modern.is_some_and(|k| k != ooxml::chart::modern::BOXES) => (s0 + 1).min(ns),
         preset::PIE => (s0 + 1).min(ns),
         preset::STOCK if ns - s0 < 3 => return Err("Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)".into()),
         preset::STOCK => (s0 + 4).min(ns),
@@ -193,8 +197,14 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         g.groups = vec![Group { series, ..shape }];
         g.groups[0].candles = kind == preset::STOCK && g.groups[0].series.len() == 4;
     }
+    if let Some(k) = modern {
+        let total = g.series().next().and_then(|s| ooxml::chart::modern::closing(&s.values));
+        ooxml::chart::modern::set(&mut g, ooxml::chart::modern::nth(k, total));
+    }
     let count = g.series().count();
-    g.legend = (shape_is_round(kind) || count > 1).then_some(Pos::Bottom);
+    if g.modern.is_none() {
+        g.legend = (shape_is_round(kind) || count > 1).then_some(Pos::Bottom);
+    }
     // With a single named series, the name is the title.
     if header && count == 1 {
         g.title = Some(v.text(s0, 0));
@@ -304,11 +314,14 @@ impl Editor {
             return Err("La hoja está protegida".into());
         }
         let part = self.chart_part(l, i, k)?;
-        let theme = l.styles.theme.clone();
+        if matches!(&l.sheets[i].objects[k].content, Content::Chart(o) if o.modern.is_some() != g.modern.is_some()) {
+            return self.swap_chart(l, i, k, &part, g);
+        }
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
-            let b = update(&s.package.part(&part).map_err(err)?, g, &theme).map_err(err)?;
-            let new = ooxml::chart::read(&Node::read(&b).map_err(err)?, &theme);
+            // Other frames may show the same part: they stay as they are.
+            let part = s.own_chart(l, i, k)?;
+            let (b, new) = l.update_chart(&s.package.part(&part).map_err(err)?, g)?;
             s.package.set(&part, b);
             Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
             Ok(())

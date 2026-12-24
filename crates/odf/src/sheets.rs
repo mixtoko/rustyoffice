@@ -68,6 +68,8 @@ mod tests_cells;
 #[cfg(test)]
 mod tests_pages;
 #[cfg(test)]
+mod tests_modern_charts;
+#[cfg(test)]
 mod tests_steady;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.

@@ -384,7 +384,10 @@ enum Chart {
     Pending(String, Option<String>),
     /// Inline, in a flat ODS.
     Inline(Node),
-    Done(String),
+    /// Its part, and whether it is one of those of Office 2016.
+    Done(String, Option<ooxml::chart::Modern>),
+    /// Another frame shows the same object: its place.
+    Same(usize),
     /// It was not a chart, but a document.
     Object(Box<super::objects::Inside>),
     /// It could not be read: its picture, if there is one that can be shown.
@@ -2738,6 +2741,20 @@ impl Ods {
         target
     }
 
+    /// The kind of a chart, if it is one of those of Office 2016.
+    fn modern_at(&self, m: &Floating) -> Option<&ooxml::chart::Modern> {
+        match m.content {
+            Placed::Chart(i) => match self.charts.get(i)? {
+                Chart::Done(_, k) => k.as_ref(),
+                Chart::Same(k) => match self.charts.get(*k)? {
+                    Chart::Done(_, k) => k.as_ref(),
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        }
+    }
     /// What an anchor has inside: a picture, a chart, a shape or a group. `rel` is how its part is
     /// called in the drawing; the pictures are noted with theirs. `next`: the numbers given.
     fn inside(&self, m: &Floating, rel: &str, next: &mut usize, pictures: &mut Vec<(String, String)>) -> String {
@@ -2754,6 +2771,10 @@ impl Ods {
         }
         if let Placed::Shape(x) = &m.content {
             x.replacen("{who}", &who, 1)
+        } else if let Some(k) = self.modern_at(m) {
+            let space = ooxml::chart::modern::NAMESPACE;
+            let f = format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{space}\"><cx:chart xmlns:cx=\"{space}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>");
+            ooxml::chart::modern::alternate(k, "xdr", &f, (e(m.w), e(m.h)))
         } else if chart {
             format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
         } else {
@@ -2895,7 +2916,15 @@ impl Ods {
         let mut budget = crate::chart::Budget::default();
         let mut objects = crate::objects::Objects::default();
         let mut seen: HashMap<String, Option<(usize, Arc<Vec<u8>>)>> = HashMap::new();
+        // A small file may show one big chart in hundreds of frames: it is there once.
+        let mut done: HashMap<String, usize> = HashMap::new();
         for i in 0..self.charts.len() {
+            if let Chart::Pending(p, _) = &self.charts[i] {
+                if let Some(k) = done.get(p) {
+                    self.charts[i] = Chart::Same(*k);
+                    continue;
+                }
+            }
             let (mut path, mut was) = (None, None);
             let (node, picture) = match std::mem::replace(&mut self.charts[i], Chart::Lost) {
                 Chart::Inline(n) => (Some(n), None),
@@ -2914,7 +2943,9 @@ impl Ods {
                 if let Some(w) = was {
                     crate::chart::keep(&mut part.xml, &w, crate::chart::Data::Sheets(""));
                 }
-                self.charts[i] = Chart::Done(part.xml);
+                let kind = crate::chart::modern(&part.xml);
+                self.charts[i] = Chart::Done(part.xml, kind);
+                done.extend(path.map(|p| (p, i)));
                 continue;
             }
             // The size of a chart with something else is that of its content, already in memory.
@@ -3084,7 +3115,8 @@ impl Ods {
         let mut drawings = 0;
         let mut tables = 0;
         let mut notes = 0;
-        let mut charts = 0;
+        // The part of each chart, by its place in `self.charts`.
+        let (mut charts, mut chart_parts) = (0usize, HashMap::<usize, usize>::new());
         let mut embedded = HashMap::new();
         let mut object_pictures = super::objects::Pictures::default();
         let sheets = std::mem::take(&mut self.sheets);
@@ -3148,7 +3180,7 @@ impl Ods {
             for mut m in std::mem::take(&mut h.floating) {
                 if let Placed::Chart(i) = m.content {
                     match &self.charts[i] {
-                        Chart::Done(_) => {}
+                        Chart::Done(..) | Chart::Same(_) => {}
                         Chart::Image(p) => m.content = Placed::Image(p.clone()),
                         Chart::Object(o) => {
                             let c = o.control();
@@ -3175,12 +3207,19 @@ impl Ods {
                     let body = self.inside(m, &rel, &mut next, &mut pictures);
                     d.push_str(&Self::anchor(&h, m, &body));
                     if let Placed::Chart(i) = &m.content {
-                        charts += 1;
-                        if let Chart::Done(x) = &self.charts[*i] {
-                            set(&mut z, &format!("xl/charts/chart{charts}.xml"), x.as_bytes(), true)?;
+                        let i = if let Chart::Same(k) = &self.charts[*i] { *k } else { *i };
+                        let new = !chart_parts.contains_key(&i);
+                        charts += new as usize;
+                        let number = *chart_parts.entry(i).or_insert(charts);
+                        let (part, content, kind) = match self.modern_at(m) {
+                            Some(_) => (format!("chartEx{number}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
+                            None => (format!("chart{number}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
+                        };
+                        if let (true, Chart::Done(x, _)) = (new, &self.charts[i]) {
+                            set(&mut z, &format!("xl/charts/{part}.xml"), x.as_bytes(), true)?;
+                            kinds.push_str(&format!("<Override PartName=\"/xl/charts/{part}.xml\" ContentType=\"{content}\"/>"));
                         }
-                        kinds.push_str(&format!("<Override PartName=\"/xl/charts/chart{charts}.xml\" ContentType=\"{}\"/>", crate::chart::CONTENT_TYPE));
-                        dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{R}/chart\" Target=\"../charts/chart{charts}.xml\"/>"));
+                        dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{kind}\" Target=\"../charts/{part}.xml\"/>"));
                     }
                 }
                 for (rel, p) in pictures {

@@ -88,8 +88,9 @@ impl Editor {
     fn permute(&mut self, fresh: &dyn Fn(usize) -> usize) -> R<()> {
         self.workbook_xml(|a| {
             let move_to = |e: &mut Elem, k: &str| {
-                if let Some(i) = e.attr(k).and_then(|i| i.parse::<usize>().ok()) {
-                    e.set_attr(k, &fresh(i).to_string());
+                // A file may say any number: they are of 32 bits.
+                if let Some(i) = e.attr(k).and_then(|i| i.parse::<u32>().ok()) {
+                    e.set_attr(k, &fresh(i as usize).to_string());
                 }
             };
             if let Some(n) = a.root.child_mut("definedNames") {
@@ -266,7 +267,7 @@ impl Editor {
             let part = crate::structure::free_sheet(&s.package);
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
-            let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), lost };
+            let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), own: l.names.iter().filter(|n| ooxml::chart::modern::is_own_name(&n.name)).map(|n| (n.name.to_lowercase(), l.chart_ref(&n.name).to_string())).collect(), charts: Default::default(), lost };
             c.of_sheet(&origin, &part).map_err(err)?;
             let lost = c.lost;
             // If it reads nothing of itself by name, its cells are those of the other.
@@ -530,6 +531,24 @@ mod tests {
         e.undo(&mut l, false).unwrap();
         e.undo(&mut l, false).unwrap();
         assert_eq!(names(&l), ["A", "B", "C"]);
+    }
+
+    /// A file may say that the sheet in front is any other.
+    #[test]
+    fn an_active_sheet_past_all_of_them() {
+        for n in [u32::MAX as u64, i64::MAX as u64, u64::MAX] {
+            let (mut l, mut e) = three();
+            e.workbook_xml(|a| {
+                let v = a.root.child_mut("bookViews").and_then(|v| v.elems_mut().next()).unwrap();
+                ["activeTab", "firstSheet"].iter().for_each(|k| v.set_attr(k, &n.to_string()));
+            })
+            .unwrap();
+            e.copy_sheet(&mut l, 0).unwrap();
+            e.add_sheet(&mut l, 0).unwrap();
+            e.move_sheet(&mut l, 0, 3).unwrap();
+            e.remove_sheet(&mut l, 1).unwrap();
+            assert_eq!((l.sheets.len(), names(&reread(&mut e, &l))), (4, names(&l)));
+        }
     }
 
     #[test]

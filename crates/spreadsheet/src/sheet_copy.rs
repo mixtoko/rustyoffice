@@ -19,7 +19,7 @@ pub(crate) const OF_SHEET: &[&str] = &["drawing", "vmlDrawing", "comments", "ima
 const DEPTH: usize = 6;
 
 /// `xl/charts/chart3.xml` → the first `xl/charts/chartN.xml` that is not there.
-fn free_name(q: &Package, part: &str) -> String {
+pub(crate) fn free_name(q: &Package, part: &str) -> String {
     let (dir, name) = part.rsplit_once('/').unwrap_or(("", part));
     let (stem, ext) = name.split_once('.').unwrap_or((name, "xml"));
     let stem = stem.trim_end_matches(|c: char| c.is_ascii_digit());
@@ -46,6 +46,10 @@ pub(crate) struct Copier<'a> {
     pub q: &'a mut Package,
     /// The sheet and its copy.
     pub names: (&'a str, &'a str),
+    /// The cells of each hidden name of a chart, by the name in small letters.
+    pub own: HashMap<String, String>,
+    /// The charts that were copied, and what they are called: many frames may show the same.
+    pub charts: HashMap<String, String>,
     /// Something of the original does not go.
     pub lost: bool,
 }
@@ -91,9 +95,18 @@ impl Copier<'_> {
             self.lost = true;
             return Ok(None);
         }
+        if let Some(p) = self.charts.get(from) {
+            return Ok(Some(p.clone()));
+        }
         let mut b = self.q.part(from)?;
         let drawing = from.contains("/drawings/") && from.ends_with(".xml");
         let chart = from.contains("/charts/chart") && from.ends_with(".xml");
+        if chart {
+            // The names go on being of the original.
+            if let Some((x, _)) = ooxml::chart::modern::without_names(&b, &|n| self.own.get(&n.to_lowercase()).cloned()) {
+                b = x;
+            }
+        }
         if drawing || chart {
             let mut a = Tree::read(&b)?;
             if drawing {
@@ -124,6 +137,9 @@ impl Copier<'_> {
             add_type(self.q, &new, &t)?;
         }
         self.relationships(from, &new, &|_| true, depth)?;
+        if chart {
+            self.charts.insert(from.into(), new.clone());
+        }
         Ok(Some(new))
     }
 }

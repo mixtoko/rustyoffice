@@ -91,7 +91,7 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
             }
             Some(r)
         }
-        "mc:AlternateContent" => choose(e)?.elems().find_map(|c| slide(c, texts, n, lost, depth + 1)),
+        "mc:AlternateContent" => choose(e, |_| false)?.elems().find_map(|c| slide(c, texts, n, lost, depth + 1)),
         "wpg:graphicFrame" | "wpg:contentPart" => {
             *lost = true;
             None

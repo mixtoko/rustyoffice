@@ -1614,12 +1614,17 @@ impl Editor {
     }
     /// New sheet after the given one. Returns its position.
     pub fn add_sheet(&mut self, l: &mut Workbook, following: usize) -> R<usize> {
+        self.add_named_sheet(l, following, None)
+    }
+    /// With that name, if it is free: giving it later means looking for the old one in every part.
+    pub(crate) fn add_named_sheet(&mut self, l: &mut Workbook, following: usize, name: Option<String>) -> R<usize> {
         if self.is_csv() {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
         }
         self.structure_unlocked(l)?;
         let base = crate::labels::label("Hoja");
-        let name = (1..).map(|i| format!("{base}{i}")).find(|n| self.is_valid_name(l, None, n).is_ok()).unwrap_or_default();
+        let own = name.filter(|n| self.is_valid_name(l, None, n).is_ok());
+        let name = own.or_else(|| (1..).map(|i| format!("{base}{i}")).find(|n| self.is_valid_name(l, None, n).is_ok())).unwrap_or_default();
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
             s.dump(l)?;
             let part = free_sheet(&s.package);
@@ -1659,7 +1664,7 @@ impl Editor {
         let p = self.workbook_part.clone();
         edit(&mut self.package, &p, |a| {
             let move_to = |e: &mut Elem, k: &str| {
-                if let Some(i) = e.attr(k).and_then(|i| i.parse::<i64>().ok()).filter(|i| *i >= en as i64) {
+                if let Some(i) = e.attr(k).and_then(|i| i.parse::<u32>().ok()).map(i64::from).filter(|i| *i >= en as i64) {
                     e.set_attr(k, &(i + d).max(0).to_string());
                 }
             };

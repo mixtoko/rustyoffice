@@ -1011,6 +1011,12 @@ fn reorder(h: &mut Sheet) {
     h.formulas.light_sort_by_key(|x| (x.0, x.1));
 }
 
+/// A chart of Office 2016: older programs have a text in its place.
+fn modern_chart(a: &Node) -> Option<&Node> {
+    let f = a.child("AlternateContent")?.child("Choice")?.child("graphicFrame")?;
+    f.path(&["graphic", "graphicData", "chart"]).map(|_| f)
+}
+
 /// The parts that several objects may show: they are read once.
 pub(crate) struct Pictures {
     files: ooxml::shared_parts::SharedParts,
@@ -1024,7 +1030,12 @@ impl Pictures {
         if let Some(g) = self.charts.get(part) {
             return Some(g.clone());
         }
-        let g = Arc::new(ooxml::chart::read(&p.xml(part).ok()?, theme));
+        let n = p.xml(part).ok()?;
+        let g = Arc::new(ooxml::chart::read(&n, theme));
+        // A map, or one that came later: it cannot be drawn, nor changed.
+        if g.modern.is_none() && ooxml::chart::modern::is_modern(&n) {
+            return None;
+        }
         self.charts.insert(part.into(), g.clone());
         Some(g)
     }
@@ -1119,11 +1130,14 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     }
     let content = if let Some(x) = a.child("pic") {
         picture(x, p, rels, cache)
-    } else if let Some(x) = a.child("graphicFrame") {
+    } else if let Some(x) = a.child("graphicFrame").or_else(|| modern_chart(a)) {
         let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
         match g.and_then(|r| cache.chart(p, &r.target, theme)) {
             Some(g) => {
-                h.warnings.extend(g.warnings.iter().cloned());
+                // Those of 2016 seldom keep their data, that is in the cells.
+                if g.modern.is_none() || !g.series().any(|s| s.refs[2].is_some()) {
+                    h.warnings.extend(g.warnings.iter().cloned());
+                }
                 Content::Chart(g)
             }
             None => {
@@ -1331,6 +1345,7 @@ impl Workbook {
                 }
             }
         }
+        l.resolve_charts();
         Ok(l)
     }
 }

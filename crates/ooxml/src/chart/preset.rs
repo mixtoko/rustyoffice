@@ -17,6 +17,10 @@ pub const COUNT: usize = 11;
 
 /// The offered kind closest to that of the chart.
 pub fn kind_of(g: &Chart) -> usize {
+    // Those of Office 2016 go after the rest.
+    if let Some(m) = &g.modern {
+        return COUNT + modern::index_of(m);
+    }
     let kinds: Vec<Kind> = g.groups.iter().map(|q| q.kind).collect();
     if kinds.contains(&Kind::Lines) && kinds.iter().any(|k| matches!(k, Kind::Bars { .. })) {
         return COMBINED;
@@ -54,6 +58,13 @@ fn group(kind: usize) -> Group {
 
 /// Changes the kind of the whole chart. The data stays, and what the new kind also has.
 pub fn set_kind(g: &mut Chart, kind: usize) {
+    if let Some(k) = kind.checked_sub(COUNT) {
+        let total = g.series().next().and_then(|s| modern::closing(&s.values));
+        return modern::set(g, modern::nth(k, total));
+    }
+    if g.modern.take().is_some() {
+        g.y2 = Axis::default();
+    }
     let old: Vec<(Kind, Series)> = std::mem::take(&mut g.groups).into_iter().flat_map(|q| q.series.into_iter().map(move |s| (q.kind, s))).collect();
     let first = group(kind);
     let new = first.kind;

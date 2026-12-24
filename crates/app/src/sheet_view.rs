@@ -72,7 +72,8 @@ pub struct SheetView {
     area: Rect,
     e: f32,
     /// Charts already prepared, by sheet, number and size.
-    charts: HashMap<(usize, usize), (f32, f32, Vec<Command>)>,
+    /// What was drawn of each object: its size, the commands and the chart, that others may show too.
+    charts: HashMap<(usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
     slicers: slicers::Slicers,
     pub timelines: timelines::Timelines,
     /// Conditional formatting already computed for the current sheet.
@@ -1352,11 +1353,12 @@ impl SheetView {
                 let k = (self.idx, i);
                 if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
                     // With what the cells say: the copy in the file may be older.
-                    let v = render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f);
+                    let same = self.charts.iter().find(|(q, e)| q.0 == k.0 && (e.0, e.1) == (w, h) && std::sync::Arc::ptr_eq(&e.3, g)).map(|(_, e)| e.2.clone());
+                    let v = same.unwrap_or_else(|| render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f));
                     if self.charts.len() > 60 {
                         self.charts.clear();
                     }
-                    self.charts.insert(k, (w, h, v));
+                    self.charts.insert(k, (w, h, v, g.clone()));
                 }
                 if let Some(g) = self.charts.get(&k) {
                     let mut v = g.2.clone();
@@ -1951,5 +1953,39 @@ mod frame_tests {
         // One in the middle of the pane, and a selection that goes on in another one.
         assert_eq!(whole_frame([139., 104., 81., 10.], pane, 1.), [139., 104., 81., 10.]);
         assert_eq!(whole_frame([139., 99., 81., 200.], pane, 1.), [139., 101., 81., 198.]);
+    }
+}
+
+#[cfg(test)]
+mod chart_tests {
+    use super::*;
+
+    /// Many frames of one chart are drawn once, and as each of them alone.
+    #[test]
+    fn a_chart_in_many_frames_is_drawn_once() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..40u32).map(|i| (i, 0, (i * i).to_string())).collect()).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 39, c1: 0 }, 0).unwrap();
+        let one = l.sheets[0].objects[k].clone();
+        let spreadsheet::Content::Chart(g) = &one.content else { panic!() };
+        // The same one, one that says the same and one of another size.
+        let mut apart = one.clone();
+        apart.content = spreadsheet::Content::Chart(Arc::new((**g).clone()));
+        let mut wide = one.clone();
+        if let Anchor::OneCell(_, w, _) = &mut wide.anchor {
+            *w += 90.;
+        }
+        Arc::make_mut(&mut l.sheets[0]).objects.extend([one, apart, wide]);
+        let mut v = SheetView::fresh(l);
+        let h = v.sheet().unwrap();
+        v.on_paper(&h, Range { f0: 0, c0: 0, f1: 60, c1: 20 }, (None, None), 1., &mut Fonts::default());
+        let text = |k: usize| format!("{:?}", v.charts[&(0, k)].2);
+        assert_eq!(v.charts.len(), 4);
+        assert_eq!(text(0), text(1));
+        assert_eq!(text(0), text(2));
+        assert_ne!((v.charts[&(0, 0)].0, text(0)), (v.charts[&(0, 3)].0, text(3)));
+        assert!(Arc::ptr_eq(&v.charts[&(0, 0)].3, &v.charts[&(0, 1)].3));
     }
 }

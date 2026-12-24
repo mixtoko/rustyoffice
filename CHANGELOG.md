@@ -13,6 +13,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a floating picture, shape or text box in a table cell, or in the header or footer being edited, can be chosen with the mouse**, dragged,
   sized and moved with the arrows. It was seen and could not be reached. What floats in a header, as a watermark, is not chosen from the page.
 - RustyWriter: what is drawn, sized or grouped in a cell stays where it is seen, and what is struck out waiting to be deleted is not moved nor resized.
+- RustyCalc: a turned shape or picture is chosen where it is seen, and not where it would be without turning.
 - **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
   added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.
 - **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost
@@ -23,7 +24,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: updating an alphabetical index keeps its columns and what else its field says, instead of leaving it in only one.
 - RustyImpress and RustyDraw: Esc in the middle of a resize or a turn did not cancel it, and what was chosen was let go.
 - RustyWriter: a click on text over an object that is behind it goes to the text, and not to the object.
-- RustyCalc: a turned shape or picture is chosen where it is seen, and not where it would be without turning.
 - **ODP and ODG: the outline of a shape became thinner when it was saved with only its colour, its transparency or its corners changed**, and the round and
   bevelled corners were lost. It keeps the width that its style gives it.
 - **ODP and ODG: a shape without text keeps the margins, place, direction, columns and wrapping chosen for its text**, which were lost when saving.
@@ -139,6 +139,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hidden with the buttons on it, and `SUBTOTAL` counted it.
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
 - Charts: labels written by hand or taken from cells showed the value of the point.
+- **RustyCalc: when two charts of a workbook share the same data inside the file, changing one no longer changes the other**, nor leaves it out when saving.
+- The wheel moves the lists of the dialogs that have the keyboard; they went back to what was chosen. In the kinds of chart, the arrows do not stop at
+  one that the data cannot have.
+- Charts: the names of an axis in the middle of the values are no longer covered by the bars that cross it.
 - Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
   shapes as far as they say.
@@ -194,6 +198,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   at the bottom of the page, the margins or the text; dashes for the outline of shapes and pictures; raised dots before a tab stop, and 1.15
   line spacing in the paragraph dialog.
 - RustyCalc: a change of a data validation can go to all the cells that have it.
+- **RustyCalc: the charts of Excel 2016**: waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst. They were an empty frame; now they are drawn,
+  inserted from the same menu, changed in the same dialog (totals, intervals, means and outliers) and kept in XLSX. The last column of
+  a waterfall is a total if it is what the others add up to. In an ODS, which has none of them,
+  LibreOffice sees the chart with the usual kinds, and RustyCalc opens it as it was. In RustyWriter and RustyImpress they are seen, not changed yet.
 - **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
   data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
   lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down
@@ -217,6 +225,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Faster
 - **Saving photos in DOCX, XLSX and PPTX**: they are not compressed again, which made them only 1 % smaller. A presentation of 16 MB of photos goes from
   ODP to PPTX with 85 % less work.
+- A file that shows the same chart in hundreds of frames is opened, drawn and converted at once: a small one could take a minute and gigabytes of memory.
+- Pasting several big charts in a workbook no longer takes longer with each one.
 - **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
   immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.

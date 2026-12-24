@@ -181,6 +181,40 @@ fn address(f: &str, sheet: &str) -> Option<String> {
 
 /// The ODF chart of a chart part, drawn at `size` points; `None` if it has no kind that ODF has.
 pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64)) -> Option<Object> {
+    if ooxml::chart::modern::is_modern(part) {
+        // ODF has none of these: it goes as the chart it looks like, with its own data. A workbook
+        // keeps next to it what it is.
+        let mut g = ooxml::chart::read(part, theme);
+        // One we do not know: whatever goes instead of it in the file is better than nothing at all.
+        g.modern.as_ref()?;
+        let like = g.plain().into_owned();
+        let like = Node::read(ooxml::chart::write::write(&like, None).as_bytes()).ok()?;
+        let mut o = from_ooxml(&like, theme, Data::Own, size)?;
+        if matches!(data, Data::Sheets(_)) {
+            let said = |g: &ooxml::chart::Chart| {
+                let x = ooxml::chart::modern::write(g);
+                Some(x.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;").replace('\r', "&#13;").replace('\n', "&#10;").replace('\t', "&#9;")).filter(|x| x.len() <= super::MAX_CHART_XML / 4)
+            };
+            let x = said(&g).or_else(|| {
+                // The points that are in the cells are read from there again.
+                for s in g.groups.iter_mut().flat_map(|q| &mut q.series) {
+                    if s.refs[2].is_some() {
+                        s.values.clear();
+                    }
+                    if s.refs[1].is_some() {
+                        s.categories.clear();
+                        s.levels.clear();
+                    }
+                }
+                said(&g)
+            });
+            match x {
+                Some(x) => o.xml = o.xml.replacen("<chart:chart ", &format!("<chart:chart ro:modern=\"{x}\" "), 1),
+                None => o.lessened = true,
+            }
+        }
+        return Some(o);
+    }
     let ch = part.child("chart")?;
     let area = ch.child("plotArea")?;
     let groups: Vec<(Kind, &Node)> = area.children.iter().filter_map(|g| Some((kind(g)?, g))).take(64).collect();
@@ -358,7 +392,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-content {NS} office:version=\"1.3\"><office:automatic-styles>{}</office:automatic-styles><office:body><office:chart>{x}</office:chart></office:body></office:document-content>",
         w.st.xml
     );
-    Some(Object { xml, ranges, styles: String::new() })
+    Some(Object { xml, ranges, styles: String::new(), lessened: false })
 }
 
 /// What the reader left written about a chart that came from ODF: `counterclockwise` or `inwards`.

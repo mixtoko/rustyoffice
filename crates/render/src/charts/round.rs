@@ -58,9 +58,11 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
             }
             let b1 = p[0];
             let c = s.point_color(i).unwrap_or_else(|| g.palette(i));
-            d.o.push(Command::Polygon { points: p, color: c });
-            let b2 = if ri > 0. { point(begin, ri) } else { (cx, cy) };
-            d.line(b2.0, b2.1, b1.0, b1.1, 1., 0xFFFFFF);
+            if !s.is_hollow(i) {
+                d.o.push(Command::Polygon { points: p, color: c });
+                let b2 = if ri > 0. { point(begin, ri) } else { (cx, cy) };
+                d.line(b2.0, b2.1, b1.0, b1.1, 1., 0xFFFFFF);
+            }
             let l = s.point_labels.iter().find(|p| p.0 == i).map_or(Some(&s.labels), |p| p.1.as_ref());
             if let (Some(l), Some(t)) = (l.filter(|l| l.any()), texts[nth].get(i).filter(|t| !t.is_empty())) {
                 let ink = inks[nth].of(i);

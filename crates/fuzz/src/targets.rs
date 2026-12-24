@@ -93,8 +93,8 @@ impl Target {
             Target::Svg => seeds::svg(),
             Target::Encryption => seeds::encryption(),
             Target::Slides => seeds::slides(),
-            // And the two books with greedy charts, the first ones.
-            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(2)).collect(),
+            // And the books with greedy charts and with those of Office 2016, the first ones.
+            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(6)).collect(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
@@ -424,6 +424,18 @@ impl Target {
                 "loext:data-labels-cell-range",
                 "chart:data-label",
                 "chart:mean-value",
+                "ro:modern",
+                "waterfall",
+                "funnel",
+                "clusteredColumn",
+                "paretoLine",
+                "boxWhisker",
+                "treemap",
+                "sunburst",
+                "cx:subtotals",
+                "cx:binCount",
+                "cx:binSize",
+                "cx:lvl",
                 "text:list-item",
             ],
         }
@@ -1109,9 +1121,11 @@ fn odf(b: &[u8]) -> bool {
     let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
     for n in 1..=8 {
         for folder in ["xl", "word", "ppt"] {
-            let name = format!("{folder}/charts/chart{n}.xml");
-            if let (Ok(x), Ok(part)) = (q.xml(&name), q.part(&name)) {
-                chart(&x, &part);
+            for name in ["chart", "chartEx", "chartex"] {
+                let name = format!("{folder}/charts/{name}{n}.xml");
+                if let (Ok(x), Ok(part)) = (q.xml(&name), q.part(&name)) {
+                    chart(&x, &part);
+                }
             }
         }
     }
@@ -1224,11 +1238,21 @@ fn chapters(b: &[u8]) {
 
 /// Everything that is done with a chart: draw it, change it and write it.
 fn chart(x: &ooxml::xml::Node, part: &[u8]) {
-    use ooxml::chart::{book, data, edit, preset, read, write};
+    use ooxml::chart::{book, data, edit, modern, preset, read, write};
     let theme = Default::default();
     let g = read(x, &theme);
     let _ = render::charts::draw_new(&g, 0., 0., 300., 200., &mut Default::default());
     let _ = write::write(&g, None);
+    for k in 0..modern::COUNT {
+        let mut n = g.clone();
+        preset::set_kind(&mut n, preset::COUNT + k);
+        let _ = render::charts::draw_new(&n, 0., 0., 300., 200., &mut Default::default());
+        let _ = modern::write(&n);
+        // One of the other family gets a new part: it is never changed into one of these.
+        if g.modern.is_some() {
+            let _ = edit::update(part, &n, &theme);
+        }
+    }
     let t = data::table(&g);
     let _ = book::updated(None, &g, &t, &t);
     for kind in [preset::LINES, preset::RING, preset::BUBBLES] {
@@ -1367,6 +1391,20 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
 fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     use spreadsheet::edit::Axis2;
     use spreadsheet::objects_many::{Hold, Item, Order};
+    // Each chart is copied and saved a dozen times: those of many points, that would be all the time
+    // there is, go first.
+    let mut left = 10_000usize;
+    for i in 0..l.sheets.len() {
+        for k in (0..l.sheets[i].objects.len()).rev() {
+            let spreadsheet::Content::Chart(g) = &l.sheets[i].objects[k].content else { continue };
+            match left.checked_sub(g.series().map(|s| s.values.len()).sum()) {
+                Some(n) => left = n,
+                // One that cannot be removed is in a sheet where nothing can be done.
+                None if e.remove_object(&mut l, i, k).is_err() => return,
+                None => {}
+            }
+        }
+    }
     for i in 0..l.sheets.len().min(3) {
         let all = |l: &spreadsheet::Workbook| -> Vec<Item> { (0..l.sheets[i].objects.len().min(8)).map(Item::Object).chain((0..l.sheets[i].controls.len().min(3)).map(Item::Control)).collect() };
         let numbers = |l: &spreadsheet::Workbook| -> Vec<usize> { (0..l.sheets[i].objects.len().min(8)).collect() };
@@ -1578,7 +1616,19 @@ fn sheets(b: &[u8]) -> bool {
         }
     }
     if let Ok(c) = odf::sheets::from_xlsx(&xlsx) {
-        whole("XLSX to ODS", Some(&xlsx), &c.bytes);
+        // An object that was broken in the ODS is kept as it came, and goes back so: that, and
+        // nothing else that is wrong in what it has inside.
+        let said = |p: &str| p.split_once(": ").map_or(String::new(), |x| x.1.to_string());
+        let known = || {
+            let before: Vec<String> = testdir::package::problems(b).iter().map(|p| said(p)).collect();
+            let v = testdir::package::problems(&c.bytes);
+            // Of a ZIP with a part that cannot be read no more than that is said.
+            let unread = testdir::package::parts(b).is_err();
+            !v.is_empty() && v.iter().all(|p| p.starts_with("Embedded ") && (unread || before.contains(&said(p))))
+        };
+        if odf::kind(b).is_none() || !known() {
+            whole("XLSX to ODS", Some(&xlsx), &c.bytes);
+        }
     }
     true
 }

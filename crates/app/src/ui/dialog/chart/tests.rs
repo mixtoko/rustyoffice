@@ -9,6 +9,7 @@ fn written_data() {
     assert_eq!(data_text(&Some((Some("Mis datos".into()), Range::read("A1:B9").unwrap()))), "'Mis datos'!A1:B9");
 }
 
+#[track_caller]
 fn dialog(b: &Bench) -> &Dialog {
     b.app.dialog.as_ref().expect("the dialog is open")
 }
@@ -33,6 +34,7 @@ fn no_context(b: &mut Bench) {
     let v: Vec<&str> = t.nodes.iter().filter_map(|n| n.1.label().or(n.1.value())).filter(|s| s.contains("::")).collect();
     assert!(v.is_empty(), "{v:?}");
 }
+#[track_caller]
 fn no_note(b: &Bench) {
     assert_eq!(dialog(b).note, None);
 }
@@ -66,36 +68,125 @@ fn every_page_of_every_kind() {
     let mut b = Bench::new();
     b.app.make(Action::NewDocument);
     b.paint();
-    for k in 0..preset::COUNT {
-        act(&mut b, Act::Open(Open::NewChart));
-        act(&mut b, Act::Choose(KIND, k as u16));
-        no_note(&b);
+    every_page(&mut b, 0..preset::COUNT);
+    assert!(b.app.dialog.is_none() && doc_chart(&mut b).is_none());
+}
+/// Those of Office 2016 are only in the sheets.
+#[test]
+fn every_page_of_the_modern_ones() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t-2\t6\nmar\t-1\t3\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    every_page(&mut b, preset::COUNT..preset::COUNT + MODERN.len());
+    assert!(b.app.dialog.is_none() && drawings(&mut b)[0].modern.is_none());
+    // One in the menu, that ends in a total, changed to another one and back.
+    b.app.make(Action::Chart(preset::COUNT as u8));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Toggle(LINKS));
+    act(&mut b, Act::Toggle(LAST_TOTAL));
+    act(&mut b, Act::Choose(TAB, 2));
+    write(&mut b, TITLE, "Caja");
+    act(&mut b, Act::Accept);
+    let last = |b: &mut Bench| drawings(b).pop().unwrap();
+    let g = last(&mut b);
+    assert_eq!((g.modern.clone(), g.title.as_deref()), (Some(Modern::Waterfall { totals: vec![], links: false }), Some("Caja")));
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(KIND, (preset::COUNT + 2) as u16));
+    act(&mut b, Act::Choose(BINS, 1));
+    write(&mut b, BIN_SIZE, "-1");
+    act(&mut b, Act::Accept);
+    assert!(dialog(&b).note.is_some());
+    write(&mut b, BIN_SIZE, "2,5");
+    write(&mut b, OVER, "4");
+    act(&mut b, Act::Accept);
+    let Some(Modern::Histogram(n)) = last(&mut b).modern else { panic!() };
+    assert_eq!((n.width, n.count, n.under, n.over), (Some(2.5), None, None, Some(4.)));
+    b.key(Key::Char('z'), true);
+    assert_eq!(last(&mut b), g);
+    // Undoing leaves nothing chosen.
+    let Some(View::Sheet(v)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
+    v.selected = Some(v.sheet().unwrap().objects.len() - 1);
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(KIND, preset::LINES as u16));
+    act(&mut b, Act::Accept);
+    let n = last(&mut b);
+    assert_eq!((n.modern.clone(), preset::kind_of(&n), &n.title), (None, preset::LINES, &g.title));
+    assert_eq!(n.series().next().unwrap().values, g.series().next().unwrap().values);
+}
+/// With the mouse and with the arrows, past the one that these data cannot have.
+#[test]
+fn all_the_kinds_are_within_reach() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\nene\t1\nfeb\t-2\nmar\t4\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().focus = KIND;
+    b.paint();
+    let seen = |b: &Bench, k: usize| b.app.areas.iter().any(|a| a.1 == Action::Dialog(Act::Choose(KIND, k as u16)));
+    assert!(seen(&b, 0));
+    let c = dialog(&b).place_of(KIND).unwrap();
+    b.app.mouse = (c[0] + 9., c[1] + 9.);
+    for _ in 0..2 {
+        b.app.dialog_wheel(1.);
+        b.paint();
+    }
+    assert!(seen(&b, CHARTS.len() + MODERN.len() - 1) && !seen(&b, 0));
+    let mut way = vec![];
+    for _ in 0..CHARTS.len() + MODERN.len() {
+        b.key(Key::Down, false);
+        b.paint();
+        way.push(dialog(&b).choice(KIND));
+    }
+    let end = CHARTS.len() + MODERN.len() - 1;
+    assert!(way.windows(2).all(|w| w[1] > w[0] || w[0] == end) && way.ends_with(&[end]), "{way:?}");
+    assert!(!way.contains(&preset::STOCK) && !way.contains(&preset::COMBINED));
+    for _ in 0..end {
+        b.key(Key::Up, false);
+        b.paint();
+    }
+    assert_eq!(dialog(&b).choice(KIND), 0);
+}
+fn every_page(b: &mut Bench, kinds: std::ops::Range<usize>) {
+    for k in kinds {
+        b.app.dialog = None;
+        act(b, Act::Open(if k < preset::COUNT { Open::NewChart } else { Open::Chart }));
+        act(b, Act::Choose(KIND, k as u16));
+        no_note(b);
         for t in 0..TABS.len() as u16 {
-            act(&mut b, Act::Choose(TAB, t));
+            act(b, Act::Choose(TAB, t));
             // Everything that can be touched, twice: as it was.
             for more in [G_MORE, A_MORE] {
-                if dialog(&b).order.iter().any(|x| x.0 == more) {
-                    act(&mut b, Act::Button(more));
-                    no_context(&mut b);
-                    act(&mut b, Act::Button(more));
+                if dialog(b).order.iter().any(|x| x.0 == more) {
+                    act(b, Act::Button(more));
+                    no_context(b);
+                    act(b, Act::Button(more));
                 }
             }
-            no_context(&mut b);
-            let v: Vec<(u8, Kind, usize, usize)> = dialog(&b).order.iter().filter(|x| ![TAB, KIND, SWAP, DELETE_COLUMN, DELETE_ROW].contains(&x.0)).copied().collect();
+            no_context(b);
+            let v: Vec<(u8, Kind, usize, usize)> = dialog(b).order.iter().filter(|x| ![TAB, KIND, SWAP, DELETE_COLUMN, DELETE_ROW].contains(&x.0)).copied().collect();
             for (id, kind, now, n) in v {
                 match kind {
-                    Kind::Checkbox => (0..2).for_each(|_| act(&mut b, Act::Toggle(id))),
-                    Kind::Options => (0..n).chain([now]).for_each(|i| act(&mut b, Act::Choose(id, i as u16))),
+                    Kind::Checkbox => (0..2).for_each(|_| act(b, Act::Toggle(id))),
+                    Kind::Options => (0..n).chain([now]).for_each(|i| act(b, Act::Choose(id, i as u16))),
                     _ => {}
                 }
                 // Asked to leave the main axis without series, it says so.
                 b.app.dialog.as_mut().unwrap().note = None;
             }
-            assert!(dialog(&b).bboxes.values().all(|c| c[0] + c[2] < 875. && c[1] + c[3] < 560.), "kind {k} page {t}: {:?}", dialog(&b).bboxes);
+            assert!(dialog(b).bboxes.values().all(|c| c[0] + c[2] < 875. && c[1] + c[3] < 560.), "kind {k} page {t}: {:?}", dialog(b).bboxes);
         }
     }
-    act(&mut b, Act::Cancel);
-    assert!(b.app.dialog.is_none() && doc_chart(&mut b).is_none());
+    act(b, Act::Cancel);
 }
 
 #[test]
