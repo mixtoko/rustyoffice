@@ -32,6 +32,8 @@ const SIDE: usize = 0;
 const SIZES: usize = 14;
 const NOT_PLAIN: [usize; 3] = [2, 3, 6];
 const WRAP: usize = 6;
+const WIDER: usize = 3;
+const STRETCHED: usize = 4;
 /// The place in `KEPT`.
 fn place_of(n: &str) -> Option<usize> {
     // All of them are asked, for each shape: a `match` looks first at how long they are.
@@ -99,6 +101,10 @@ pub(super) fn from_odf(styles: &[&El], f: &Shape, boxed: bool, written: impl FnO
         // LibreOffice says in every file that nothing wraps, and wraps its text boxes. One with a background is
         // written as a shape, that does as it is told.
         found[WRAP] = None;
+        // One that gets wider with its text does not stretch it.
+        if found[WIDER] == Some("true") && found[STRETCHED].is_some_and(stretches) {
+            found[STRETCHED] = None;
+        }
     }
     if found.iter().all(|v| v.is_none()) {
         return None;
@@ -144,7 +150,14 @@ pub(super) fn to_odf(s: &mut String, f: &Shape) {
             continue;
         }
         super::letters::put(s, n, v);
+        // A shape whose text does not wrap is written as a box that gets wider with it once it has no background.
+        if k == STRETCHED && stretches(v) && s.contains(" draw:auto-grow-width=") {
+            super::letters::put(s, KEPT[WIDER].0, "false");
+        }
     }
+}
+fn stretches(v: &str) -> bool {
+    matches!(v, "true" | "all")
 }
 
 #[test]
