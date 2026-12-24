@@ -243,7 +243,7 @@ impl SheetView {
                 let (fa, fb, ca, cb) = (g.f0.max(r.f0), g.f1.min(r.f1), g.c0.max(r.c0), g.c1.min(r.c1));
                 let (x, y) = (x0 + (h.width.pos(ca) - px) * zw, y0 + at + (h.height.pos(fa) - py) * zd);
                 let bbox = [x as f32, y as f32, ((h.width.pos(cb + 1) - h.width.pos(ca)) * zw) as f32, ((h.height.pos(fb + 1) - h.height.pos(fa)) * zd) as f32];
-                p.links.push(PageLink { bbox, target: e.target.as_str().into() });
+                p.links.push(PageLink { turn: 0., bbox, target: e.target.as_str().into() });
             }
         }
         if h.rtl {

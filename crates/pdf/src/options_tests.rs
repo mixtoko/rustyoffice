@@ -188,7 +188,7 @@ fn nested_bookmarks() {
 #[test]
 fn internal_external_links_and_notes() {
     let mut p = pages(2);
-    let e = |d: &str, x: f32| PageLink { bbox: [x, 100., 50., 12.], target: d.into() };
+    let e = |d: &str, x: f32| PageLink { turn: 0., bbox: [x, 100., 50., 12.], target: d.into() };
     p[0].links = vec![e("https://ejemplo.org/a b", 10.), e("#_Toc1", 70.), e("#sin_sitio", 130.), e("file:///etc/passwd", 190.)];
     let mut op = Options { notes: vec![Note { page: 1, bbox: [10., 100., 50., 12.], text: "Ana: revisar esto".into() }], ..Default::default() };
     op.targets.insert("#_Toc1".into(), (1, 200.));
@@ -260,4 +260,19 @@ fn too_many_looks_of_a_picture() {
     // Nine with their look, the rest as the file is, and the other one.
     assert_eq!(v.len(), 11);
     assert_eq!(v.iter().filter(|o| ParsedPdf::ref_after(o, "/Width") == Some(3)).count(), 1, "without what is cropped");
+}
+
+/// A link of a turned text is only on it, and not on all of the box around it.
+#[test]
+fn links_of_turned_text() {
+    let mut p = pages(1);
+    p[0].links = vec![PageLink { turn: 90., bbox: [80., 100., 60., 20.], target: "https://example.org/".into() }];
+    let l = create_now(&p, &Options::default());
+    let t = l.all_items().join("\n");
+    let h = p[0].height;
+    let [top, bottom] = [80., 140.].map(|y| (h - y).round());
+    let numbers = |k: &str| -> Vec<f32> { t.split(&format!("{k}[")).nth(1).unwrap().split(']').next().unwrap().split(' ').map(|v| v.parse::<f32>().unwrap().round()).collect() };
+    assert_eq!(numbers("/Rect"), [100., bottom, 120., top]);
+    // Where the text begins is at the top right.
+    assert_eq!(numbers("/QuadPoints"), [120., top, 120., bottom, 100., top, 100., bottom]);
 }

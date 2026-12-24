@@ -1225,7 +1225,7 @@ impl Slide<'_, '_> {
             effects.glow(body, &mut self.m.effects, &mut d);
         }
         if let Some(target) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| link::target(h, rels)) {
-            d.links.push(PageLink { bbox, target });
+            d.links.push(PageLink { turn: 0., bbox, target });
         }
         let real = s.child("txBody");
         let with_text = real.is_some_and(|t| t.all_items("p").any(|p| p.find("t").is_some_and(|t| !t.text.is_empty()) || p.child("fld").is_some() || p.find("m").is_some()));
@@ -1360,7 +1360,7 @@ impl Slide<'_, '_> {
         }
         // Over the link of the whole picture: the last one at a place counts.
         if let Some(m) = s.is("pic").then(|| s.child("nvPicPr")?.child("cNvPr")).flatten().and_then(ooxml::image_map::ImageMap::read) {
-            d.links.extend(m.links(g.w, g.h, g.rotation, [g.fh, g.fv]).into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [g.x + x, g.y + y, w, h], target }));
+            d.links.extend(m.links(g.w, g.h, g.rotation, [g.fh, g.fv]).into_iter().rev().map(|([x, y, w, h], target)| PageLink { turn: 0., bbox: [g.x + x, g.y + y, w, h], target }));
         }
         if self.m.edit {
             self.last = Some((g, recorded, track));

@@ -181,7 +181,7 @@ impl WordView {
     pub fn object_below(&self, x: f32, y: f32, top: Option<u32>, through: bool) -> Option<ObjectView> {
         let (page_idx, px, py) = self.in_page(x, y)?;
         let g = self.pages.get(page_idx)?;
-        let text = !through && g.texts.iter().any(|t| t.source.p != 0 && in_box([t.x, t.y, t.w, t.h], px, py, 0.));
+        let text = !through && g.texts.iter().any(|t| t.source.p != 0 && t.holds(px, py));
         let behind = |o: &ObjectView| self.with_editor(|e| e.object_info(o.id)).flatten().is_some_and(|i| i.wrapper == document::edit::Wrapper::Behind);
         let mut all: Vec<ObjectView> = g.objects.iter().rev().filter(|o| self.reachable(o) && o.near(px, py, 3. / self.k().max(0.01))).filter_map(|o| self.seen(page_idx, o)).filter(|o| !text || !behind(o)).collect();
         if let Some(k) = top.and_then(|t| all.iter().position(|o| o.id == t)) {

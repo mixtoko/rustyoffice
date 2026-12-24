@@ -143,6 +143,8 @@ struct DocReader<'a> {
     warnings: BTreeSet<String>,
     linked_boxes: bool,
     depth: usize,
+    /// Degrees that the groups being read are turned.
+    around: f32,
     diagrams: ooxml::smartart::Budget,
     known_charts: ooxml::chart::modern::Known,
     signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
@@ -846,7 +848,10 @@ impl DocReader<'_> {
         let own = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map(|w| w / EMU);
         let thickness = own.or_else(|| t.line_width(n.path(&["style", "lnRef"]))).map_or(0.75, |w| w.clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
-        let art = sp.filter(|s| crate::art::needed(s, &t, style("lnRef").is_some()));
+        let body = n.child("bodyPr");
+        let (rotation, flip) = crate::art::placed(sp);
+        let letters = crate::art::Letters::of(body, rotation, flip, self.around);
+        let art = sp.filter(|s| letters.turn != 0. || crate::art::needed(s, &t, style("lnRef").is_some()));
         let is_line = ooxml::shapes::is_line(geo);
         if is_line && art.is_none() {
             let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
@@ -855,10 +860,9 @@ impl DocReader<'_> {
             });
             return Drawing::Line { thickness, color: color.unwrap_or(0), rise };
         }
-        let body = n.child("bodyPr");
         let m = |k: &str, d: f32| body.filter(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(0., 200.);
         let margin = [m("tIns", 3.6), m("rIns", 7.2), m("bIns", 3.6), m("lIns", 7.2)];
-        let margin = sp.map_or(margin, |s| crate::art::text_margin(geo, margin, s));
+        let margin = sp.map_or(margin, |s| crate::art::text_margin(geo, margin, s, letters));
         // The margins are those of the shape: here, of the text already turned.
         let [mt, mr, mb, ml] = margin;
         let (turn, margin) = match body.and_then(|b| b.attr("vert")) {
@@ -885,7 +889,7 @@ impl DocReader<'_> {
         if let (Some(sp), false) = (sp, is_line) {
             if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
                 let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
-                let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)));
+                let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)), letters);
                 a.warp = Some(Arc::new(w));
                 return Drawing::Art(Box::new(a));
             }
@@ -900,7 +904,7 @@ impl DocReader<'_> {
             let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)), style("lnRef").is_some());
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
-            return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));
+            return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside, letters)));
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
@@ -924,6 +928,9 @@ impl DocReader<'_> {
         self.depth += 1;
         let mut v = vec![];
         let x = n.child("grpSpPr").and_then(|g| g.child("xfrm"));
+        let (turn, flip) = crate::art::placed(n.child("grpSpPr"));
+        let around = self.around;
+        self.around += turn;
         let para = |x: Option<&Node>, k: &str, a: &str, b: &str| {
             x.and_then(|x| x.child(k)).map_or((0., 0.), |q| (emu(q, a), emu(q, b)))
         };
@@ -942,7 +949,20 @@ impl DocReader<'_> {
                 };
                 let (a, b) = para(xf, "off", "x", "y");
                 let (pw, ph) = para(xf, "ext", "cx", "cy");
-                let bbox = [(a - ox) * ex, (b - oy) * ey, pw * ex, ph * ey];
+                let mut bbox = [(a - ox) * ex, (b - oy) * ey, pw * ex, ph * ey];
+                let other;
+                let s = if flip == (false, false) {
+                    s
+                } else {
+                    if flip.0 {
+                        bbox[0] = w - bbox[0] - bbox[2];
+                    }
+                    if flip.1 {
+                        bbox[1] = h - bbox[1] - bbox[3];
+                    }
+                    other = crate::art::mirrored(s, flip);
+                    &other
+                };
                 let d = match &*s.name {
                     "wsp" | "sp" => self.shape(s),
                     "pic" => self.pic(s),
@@ -953,7 +973,9 @@ impl DocReader<'_> {
             }
         }
         self.depth -= 1;
-        Drawing::Group(v)
+        self.around = around;
+        let d = Drawing::Group(v);
+        if turn == 0. { d } else { Drawing::Placed(Box::new(d), turn, (false, false)) }
     }
 
     fn smartart(&mut self, ids: &Node, (w, h): (f32, f32)) -> Option<Drawing> {
@@ -1825,6 +1847,7 @@ impl Document {
             warnings,
             linked_boxes: false,
             depth: 0,
+            around: 0.,
             diagrams: Default::default(),
             known_charts: Default::default(),
             signatures: Default::default(),

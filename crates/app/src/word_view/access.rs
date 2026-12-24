@@ -38,7 +38,8 @@ impl WordView {
         let mut starts = Vec::with_capacity(g.texts.len());
         let mut open = false;
         for (q, t) in g.texts.iter().enumerate() {
-            let r = [ox + t.x * k, oy + t.y * k, t.w * k, t.h * k];
+            let [x, y, w, h] = t.around();
+            let r = [ox + x * k, oy + y * k, w * k, h * k];
             if !open {
                 lines.push(Line { text: String::new(), rect: r, newline: false, para: t.source.p });
                 open = true;
@@ -64,7 +65,7 @@ impl WordView {
                     open = false;
                 }
                 // The next piece further down is a line the paragraph wrapped onto.
-                After::Nothing => open = g.texts.get(q + 1).is_some_and(|n| n.y < t.y + t.h * 0.5),
+                After::Nothing => open = g.texts.get(q + 1).is_some_and(|n| t.corner_of(n).1 < t.y + t.h * 0.5),
             }
         }
         let place = |p: Pos| -> (usize, usize) {
@@ -87,7 +88,8 @@ impl WordView {
         let caret = self.sel.and_then(|(_, b)| {
             let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
             let (ox, oy) = self.origin(b.page_idx);
-            Some((ox + (t.x + super::edit::x_of(t, b.byte)) * k, oy + (t.y + t.h * 0.5) * k))
+            let (x, y) = t.at(super::edit::x_of(t, b.byte));
+            Some((ox + x * k, oy + y * k))
         });
         let caret = caret.or_else(|| self.waiting_cursor().map(|(i, c)| (self.origin(i).0 + c[0] * k, self.origin(i).1 + (c[1] + c[3] * 0.5) * k)));
         Some(PageText { page, pages: self.pages.len(), lines, sel, editable: self.editing.is_some(), caret })

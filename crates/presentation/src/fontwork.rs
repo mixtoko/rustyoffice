@@ -139,7 +139,7 @@ impl Slide<'_, '_> {
             for (j, p) in l.iter().enumerate() {
                 let following = if j + 1 < l.len() { layout::After::Nothing } else { layout::After::Paragraph };
                 let wd = p.shape.width * p.size;
-                o.texts.push(layout::PageText { x: px, y: y + hh * i as f32 / n, w: wd, h: hh / n, size: p.size, shape: p.shape.clone(), following, source: layout::SourcePos { lang: document::lang::NO_PROOFING, ..Default::default() }, turn: 0 });
+                o.texts.push(layout::PageText { x: px, y: y + hh * i as f32 / n, w: wd, h: hh / n, size: p.size, shape: p.shape.clone(), following, source: layout::SourcePos { lang: document::lang::NO_PROOFING, ..Default::default() }, turn: 0, angle: 0. });
                 px += wd;
             }
         }
