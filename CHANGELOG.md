@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: in ODT, a paragraph end deleted with the changes tracked is no longer lost when the look of the paragraph is changed too**, also
+  putting it in a list: the paragraphs were apart again. When both had a change of their own, the first one is kept, and it is said.
 - **RustyWriter: a turned picture in a line of text is seen whole in LibreOffice when saved as ODT.** It was cut by the box it had before turning, also in
   cells and headers.
 - **RustyWriter: in ODT, a line break is as tall as its letters.** With letters smaller than those of the document, the lines of a paragraph broken by hand
