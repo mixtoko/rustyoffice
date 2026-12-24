@@ -25,6 +25,7 @@ mod later;
 mod save_behind;
 mod unaccepted;
 mod imposition;
+mod pointing;
 mod poster;
 mod sheets;
 mod dialog;
@@ -631,6 +632,10 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// Cells for a field of a dialog.
+    Pointing,
+    /// A dialog, by its title.
+    Panel { by: (f32, f32) },
     /// Something over the picture of a dialog.
     Board,
     /// The tab of a sheet.
@@ -695,6 +700,7 @@ pub struct App {
     /// The names there are, if a script asked for an order that is not one (`Screen::unknown_order`).
     pub(crate) no_such_order: Option<Vec<String>>,
     /// What has the keyboard in a panel without controls of its own, and whether it had it when painting began.
+    pointer: pointing::Pointer,
     ring: Option<ring::Ring>,
     ring_shown: bool,
     /// It has been said that some change is not recorded: once is enough.
@@ -973,6 +979,7 @@ impl App {
             prompt: None,
             prompt_at: None,
             no_such_order: None,
+            pointer: Default::default(),
             ring: None,
             ring_shown: false,
             told_unrecorded: false,
@@ -1378,6 +1385,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        self.pointer.frame = None;
         access::begin(aw, ah, e);
         let mut l = Canvas::new(px, w, h);
         self.drawn_fields.clear();
@@ -2482,6 +2490,14 @@ impl App {
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
+            Drag::Pointing => {
+                self.pointer_drag(x, y);
+                return (true, Cursor::Cell);
+            }
+            Drag::Panel { by } => {
+                self.panel_drag(by, x, y);
+                return (true, Cursor::Arrow);
+            }
             Drag::Board => {
                 self.board_drag(x, y);
                 return (true, Cursor::Cell);
@@ -2491,6 +2507,8 @@ impl App {
         let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
+        } else if self.over_pointed(x, y) {
+            Cursor::Cell
         } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
             self.ruler_cursor(v, x, y)
         } else if now.is_some() || !inside(self.content, x, y) {
@@ -2641,6 +2659,9 @@ impl App {
             }
         }
         if a == Some(Action::MenuOff) {
+            return None;
+        }
+        if self.pointer_press(a, x, y, m) {
             return None;
         }
         if self.prompt.is_none() && self.board_press(a, x, y, times) {
@@ -2908,6 +2929,14 @@ impl App {
             return;
         }
         if self.shared_wheel(dy) {
+            return;
+        }
+        if self.over_pointed(self.mouse.0, self.mouse.1) {
+            let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (dx, dy) };
+            let mouse = self.mouse;
+            if let Some(v) = self.sheet_view() {
+                v.scroll_at(mouse, dx, dy);
+            }
             return;
         }
         if self.data.opened() {

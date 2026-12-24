@@ -1,7 +1,7 @@
 //! CSV: numbers, amounts and dates are values shown as they were written, and the rest is text.
 use ooxml::light_sort::LightSort as _;
 use crate::csv_reading::{decoded, Reading};
-use crate::csv_values::{decimal_mark, plain_figure, value, Look};
+use crate::csv_values::{decimal_clue, decimal_mark, plain_figure, value, Look};
 use crate::styles::{Style, Styles};
 use crate::{Cell, Axis, Error, Row, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
 use std::borrow::Cow;
@@ -565,8 +565,9 @@ pub fn detect(b: &[u8]) -> (Options, bool) {
     let s = decode_with(sample, code);
     let (sep, doubt) = separator_and_doubt(&s);
     let from = s.starts_with("sep=") as u32;
-    // With a `;` the decimals are commas (European files); otherwise English ones use points.
-    let point = ooxml::regional::current().decimal == '.' && sep != b';';
+    // The figures say it; without them, with a `;` the decimals are commas (European files) and
+    // otherwise English ones use points.
+    let point = decimal_clue(&s, sep).map_or(ooxml::regional::current().decimal == '.' && sep != b';', |m| m == b'.');
     (Options { sep, quotes: Some(b'"'), code, from, point, join: false, kinds: vec![], cuts: None }, doubt)
 }
 type Fields<'a> = Vec<Cow<'a, str>>;
@@ -849,7 +850,16 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
                     break;
                 }
                 let raw = matches!(k, ColumnKind::Date(_)).then_some(&*t);
-                match put(&mut e, &mut l, &mut h, &mut looks, (f, col), &input(&t, k, o.point), raw) {
+                // Amounts are what they are when the file is opened without asking, with their format.
+                let amount = if k == ColumnKind::Standard { value(&t, if o.point { b'.' } else { b',' }).filter(|x| matches!(x.1, Look::Number { .. })) } else { None };
+                let done = match amount {
+                    Some((v, look)) => look_of(&mut e, &mut l, &mut looks, look.code().map(Cow::from)).map(|style| {
+                        h.cells.push(Cell { datum: v.to_bits(), col: col as u16, style, kind: Kind::Num, formula: false });
+                        h.used = (f + 1, h.used.1.max(col + 1));
+                    }),
+                    None => put(&mut e, &mut l, &mut h, &mut looks, (f, col), &input(&t, k, o.point), raw),
+                };
+                match done {
                     Ok(()) => {}
                     Err(x) => {
                         result = Err(x);
@@ -892,6 +902,16 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     e.read_from(Origin::read_with(s, code, old_mac, o));
     Ok((l, e))
 }
+/// The style of a format, made the first time.
+fn look_of(e: &mut crate::edit::Editor, l: &mut Workbook, looks: &mut Vec<(Cow<'static, str>, u16)>, format: Option<Cow<'static, str>>) -> Result<u16, String> {
+    let Some(k) = format else { return Ok(0) };
+    if let Some(x) = looks.iter().find(|x| x.0 == k) {
+        return Ok(x.1);
+    }
+    let n = e.derive(l, 0, &crate::stylize::Restyle::Format(k.to_string()))?;
+    looks.push((k, n));
+    Ok(n)
+}
 /// Puts in the sheet being made what would be there if that was typed. `raw` is what stays if it is
 /// only a text: a date that does not exist, as the file has it.
 fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut Vec<(Cow<'static, str>, u16)>, (f, c): (u32, u32), t: &str, raw: Option<&str>) -> Result<(), String> {
@@ -900,17 +920,7 @@ fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut
     if let (Value::Txt(_), Some(raw)) = (&x.value, raw) {
         x = e.read(l, 0, f, c, &format!("'{raw}"))?.0;
     }
-    let style = match format {
-        None => 0,
-        Some(k) => match looks.iter().find(|x| x.0 == k) {
-            Some(x) => x.1,
-            None => {
-                let n = e.derive(l, 0, &crate::stylize::Restyle::Format(k.to_string()))?;
-                looks.push((k, n));
-                n
-            }
-        },
-    };
+    let style = look_of(e, l, looks, format)?;
     let (kind, datum) = match x.value {
         Value::Num(n) => (Kind::Num, n.to_bits()),
         Value::Log(b) => (Kind::Bool, b as u64),
@@ -1086,6 +1096,17 @@ mod tests {
             assert!(decode_with(b"\xef\xbb\xbfuno;a\xf1o", c).ends_with("uno;año"), "{c:?}");
         }
     }
+    /// Changing how the dates are read does not change what the amounts are.
+    #[test]
+    fn amounts_are_the_same_with_the_dialog() {
+        let s = "d,a\n12/31/2026,\"2,150.00\"\n1/2/2026,\"(1,200.00)\"\n1/3/2026,\"$1,725.43\"\n1/4/2026,-38.40\n1/5/2026,7\n1/6/2026,007\n1/7/2026,5%\n";
+        let o = Options { kinds: vec![ColumnKind::Date(1), ColumnKind::Standard], ..detect(s.as_bytes()).0 };
+        assert!(o.point && !detect(b"a;b\n1,5;2\n").0.point);
+        let (l, plain) = (import(s.as_bytes(), &o, "n").unwrap().0, read(s.into(), "n".into()));
+        let see = |l: &Workbook| (1..8).map(|f| (v(l, f, 1), l.sheets[0].cell(f, 1).unwrap().kind)).collect::<Vec<_>>();
+        assert_eq!(see(&l), see(&plain));
+        assert_eq!((v(&l, 2, 1), v(&l, 1, 0)), ("-1.200,00".into(), "31/12/2026".into()));
+    }
     #[test]
     fn export_options() {
         let l = read("a;1,5\n\"x\ty\";€\n".into(), "n".into());
@@ -1193,7 +1214,7 @@ mod tests {
     /// What is imported is as if it had been typed: it is changed, undone, saved and opened again.
     #[test]
     fn imported_and_then_changed() {
-        let b = "Fecha;Vale;Nota;Error\n2026-01-05;VERDADERO;\"dos\nlíneas\";#N/A\n5 €;12,5%;=1+1;1.234,50\n\n;;último\n";
+        let b = "Fecha;Vale;Nota;Error\n2026-01-05;VERDADERO;\"dos\nlíneas\";#N/A\n5 €;12,50%;=1+1;1.234,50\n\n;;último\n";
         let (mut l, mut e) = import(b.as_bytes(), &detect(b.as_bytes()).0, "n").unwrap();
         // The same as typing it cell by cell.
         let (mut m, mut t) = crate::pivot::tests::workbook(&[""]);

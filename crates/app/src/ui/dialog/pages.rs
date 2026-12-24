@@ -106,6 +106,13 @@ impl Content for Print {
     fn width(&self) -> f32 {
         620.
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            ROWS => Points::Rows,
+            COLUMNS => Points::Columns,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let tabs = vec![Control::Tabs { id: TABS, options: PAGES.to_vec(), selected: self.page }];
         if self.page == 1 {

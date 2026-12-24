@@ -224,6 +224,11 @@ pub(crate) fn compare_numbers(x: f64, y: f64) -> Option<Ordering> {
 }
 
 type R = Result<Value, u8>;
+/// The values of a list: those of some cells, or computed.
+pub(crate) enum Listed<'a> {
+    Cells(&'a Sheet, Range),
+    Values(Vec<Value>),
+}
 #[derive(Clone)]
 struct Mat {
     f: usize,
@@ -401,6 +406,14 @@ impl<'a> Ctx<'a> {
         lacking.set(false);
         let v = self.eval(e);
         if lacking.get() { Error(VALUE) } else { v }
+    }
+    /// What the source of a list gives, if it can be trusted.
+    pub(crate) fn listed(&self, e: &Expr) -> Option<Listed<'a>> {
+        let r = match self.range(e) {
+            Some(r) => r.ok().map(|(h, g)| Listed::Cells(h, g)),
+            None => self.matrix(e).ok().map(|m| Listed::Values(m.v)),
+        };
+        r.filter(|_| !self.count.doubtful.get() && !self.count.endless.get())
     }
     fn reads(&self, h: &Sheet, g: &Range) {
         if let Some(x) = self.lacking.filter(|_| !h.no_value.is_empty()) {

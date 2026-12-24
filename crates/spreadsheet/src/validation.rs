@@ -1,7 +1,7 @@
 //! Data validation: what can be typed into a cell, and the drop-down list.
 use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
-use crate::eval::{compare, compile, Ctx, Value};
+use crate::eval::{compare, compile, Ctx, Listed, Value};
 use crate::dump::{around, insert, ORDER};
 use crate::functions::shift;
 use crate::{Sheet, Workbook, Range, Kind};
@@ -186,17 +186,27 @@ impl Validation {
     fn anchor(&self) -> (u32, u32) {
         (self.ranges.iter().map(|g| g.f0).min().unwrap_or(0), self.ranges.iter().map(|g| g.c0).min().unwrap_or(0))
     }
-    /// Values of the list: the ones written between quotes or those of a range.
-    pub fn options(&self, l: &Workbook, h: &Sheet) -> Vec<String> {
+    /// Values of the list in that cell: the ones written between quotes, those of a range or what
+    /// a formula gives, such as `INDIRECT(A1)` to depend on another cell.
+    pub fn options(&self, l: &Workbook, h: &Sheet, cell: (u32, u32)) -> Vec<String> {
         if self.class != Class::List {
             return vec![];
         }
         let f = self.f1.trim();
-        if let Some(t) = f.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
+        if let Some(t) = f.strip_prefix('"').and_then(|t| t.strip_suffix('"')).filter(|t| !t.replace("\"\"", "").contains('"')) {
             return t.replace("\"\"", "\"").split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).take(MAX_LIST).collect();
         }
-        let Some((sheet, r)) = cell_ref(l, h, f, 0) else { return vec![] };
-        sheet.in_range(r).filter(|(_, c)| c.kind != Kind::Blank).map(|(_, c)| l.text(sheet, c).formatted.text).filter(|s| !s.is_empty()).take(MAX_LIST).collect()
+        let of = |sheet: &Sheet, r: Range| sheet.in_range(r).filter(|(_, c)| c.kind != Kind::Blank).map(|(_, c)| l.text(sheet, c).formatted.text).filter(|s| !s.is_empty()).take(MAX_LIST).collect();
+        let a = self.anchor();
+        if let Some((sheet, r)) = cell_ref(l, h, &shift(f, cell.0 as i64 - a.0 as i64, cell.1 as i64 - a.1 as i64), 0) {
+            return of(sheet, r);
+        }
+        let Some(e) = crate::parse::compile_cell(f) else { return vec![] };
+        match Ctx::new(l, h, cell, a).listed(&e) {
+            Some(Listed::Cells(sheet, r)) => of(sheet, r),
+            Some(Listed::Values(v)) => v.iter().filter(|v| !v.is_error()).map(Value::txt).filter(|s| !s.is_empty()).take(MAX_LIST).collect(),
+            None => vec![],
+        }
     }
     /// Is that value valid in that cell?
     pub fn matches(&self, l: &Workbook, h: &Sheet, (f, c): (u32, u32), v: &Value) -> bool {
@@ -217,7 +227,7 @@ impl Validation {
                     Value::Log(b) => crate::logical(*b).into(),
                     _ => return false,
                 };
-                let ops = self.options(l, h);
+                let ops = self.options(l, h, (f, c));
                 let n = v.num().filter(|_| matches!(v, Value::Num(_)));
                 ops.iter().any(|o| o.eq_ignore_ascii_case(&t) || n.is_some_and(|n| crate::input::number(o, 0., l.f1904).is_some_and(|x| x.0 == n)))
             }
@@ -455,6 +465,28 @@ mod tests {
         assert_eq!(subtract(r("A1:A3"), r("C1")), vec![r("A1:A3")]);
     }
 
+    /// The list of a cell that depends on what another one says.
+    #[test]
+    fn lists_that_a_formula_gives() {
+        let (mut e, mut l) = workbook("");
+        let t = |s: &str| s.to_string();
+        e.write(&mut l, 0, vec![(0, 6, t("pear")), (1, 6, t("fig")), (0, 7, t("leek")), (0, 1, t("Fruit")), (1, 1, t("Greens")), (2, 1, t("none"))]).unwrap();
+        e.define_name(&mut l, None, "Fruit", None, "$G$1:$G$2").unwrap();
+        e.define_name(&mut l, None, "Greens", None, "$H$1").unwrap();
+        let list = |f: &str| Some(Validation { class: Class::List, f1: f.into(), dropdown: true, ..Default::default() });
+        let of = |l: &Workbook, f: u32| l.sheets[0].validation(f, 2).unwrap().options(l, &l.sheets[0], (f, 2));
+        e.validate(&mut l, 0, Range::read("C1:C3").unwrap(), list("INDIRECT(B1)")).unwrap();
+        assert_eq!((of(&l, 0), of(&l, 1), of(&l, 2)), (vec![t("pear"), t("fig")], vec![t("leek")], vec![]));
+        let v = l.sheets[0].validation(1, 2).unwrap();
+        assert!(v.matches(&l, &l.sheets[0], (1, 2), &Value::Txt(t("leek"))) && !v.matches(&l, &l.sheets[0], (1, 2), &Value::Txt(t("fig"))));
+        for (f, x) in [("OFFSET($G$1,0,0,COUNTA($G:$G),1)", vec!["pear", "fig"]), ("SORT($G$1:$G$2)", vec!["fig", "pear"]), ("IF(B1=\"Fruit\",$G$1:$G$2,$H$1)", vec!["pear", "fig"])] {
+            e.validate(&mut l, 0, Range::read("C1").unwrap(), list(f)).unwrap();
+            assert_eq!(of(&l, 0), x, "{f}");
+        }
+        // A range without dollars is another one in each cell.
+        e.validate(&mut l, 0, Range::read("C1:C2").unwrap(), list("G1:H1")).unwrap();
+        assert_eq!((of(&l, 0), of(&l, 1)), (vec![t("pear"), t("leek")], vec![t("fig")]));
+    }
     #[test]
     fn lists_numbers_and_saving() {
         let dv = "<dataValidations count=\"1\"><dataValidation type=\"whole\" operator=\"between\" allowBlank=\"1\" showErrorMessage=\"1\" errorTitle=\"Ojo\" error=\"De 1 a 10\" sqref=\"A1:A5\"><formula1>1</formula1><formula2>10</formula2></dataValidation></dataValidations>";
@@ -474,7 +506,7 @@ mod tests {
         assert_eq!(h.validation(2, 0).unwrap().class, Class::List);
         assert_eq!(h.validation(3, 0).unwrap().class, Class::Whole);
         let x = h.validation(2, 1).unwrap();
-        assert_eq!(x.options(&l, &h), ["uno", "dos", "tres"]);
+        assert_eq!(x.options(&l, &h, (2, 1)), ["uno", "dos", "tres"]);
         assert!(x.matches(&l, &h, (2, 1), &Value::Txt("DOS".into())));
         assert!(!x.matches(&l, &h, (2, 1), &Value::Txt("cuatro".into())));
         let r = reread(&mut e, &l);
@@ -498,7 +530,7 @@ mod tests {
         let (_, l) = workbook("");
         let h = &l.sheets[0];
         let v = Validation { class: Class::List, f1: "\"sí,no, quizá\"".into(), ..Default::default() };
-        assert_eq!(v.options(&l, h), ["sí", "no", "quizá"]);
+        assert_eq!(v.options(&l, h, (0, 0)), ["sí", "no", "quizá"]);
         let n = Validation { class: Class::TextLength, operator: "lessThanOrEqual".into(), f1: "3".into(), ..Default::default() };
         assert!(n.matches(&l, h, (0, 0), &Value::Txt("abc".into())));
         assert!(!n.matches(&l, h, (0, 0), &Value::Txt("abcd".into())));

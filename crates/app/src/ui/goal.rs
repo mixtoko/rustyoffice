@@ -10,6 +10,12 @@ pub(super) struct GoalSeekPanel {
     pub fields: Vec<TextField>,
     found: Option<(Found, CellPos)>,
 }
+impl GoalSeekPanel {
+    /// Whether the field with the keyboard is for a cell.
+    pub fn points(&self) -> bool {
+        self.found.is_none() && self.focus != 1
+    }
+}
 const WIDTH: f32 = 408.;
 const LABELS: [&str; 3] = ["Celda con la fórmula", "Valor buscado", "Celda variable"];
 
@@ -39,6 +45,7 @@ impl App {
         Some((h, f, c))
     }
     pub(super) fn accept_goal_seek(&mut self) {
+        self.stop_pointing();
         let Some(Panel::GoalSeek(p)) = &self.data.panel else { return };
         if let Some((h, (vh, vf, vc))) = p.found {
             // Apply: the value goes into the variable cell, as one undo step.
@@ -61,7 +68,7 @@ impl App {
     pub(super) fn goal_seek_key(&mut self, k: Key, m: Mods, text: Option<&str>) {
         let Some(Panel::GoalSeek(p)) = &mut self.data.panel else { return };
         match k {
-            Key::Esc => self.data.panel = None,
+            Key::Esc => self.close_data(),
             Key::Enter => self.accept_goal_seek(),
             Key::Tab | Key::Down | Key::Up if p.found.is_none() => {
                 let back = m.shift || k == Key::Up;

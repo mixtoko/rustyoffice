@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
+  operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.
 - **RustyCalc: the same over the cells of a sheet**: a double click, Enter, F2 or typing with a shape or a text box chosen put the cursor in its text, with
   selection, copy and paste with its look, undo, autocorrection and the format of the bar for what is chosen, also in groups and in turned shapes. It goes to
   the sheet as one step when it is left, as a cell does. Lines and bent WordArt keep the dialog.
@@ -31,6 +33,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **RustyCalc: a drop-down list that a formula gives works**: `INDIRECT` to depend on another cell, `OFFSET`, `UNIQUE`, `IF`. It was empty and refused every
+  value. A range without dollars is now another one in each cell, as in Excel.
+- **CSV: amounts with their thousands grouped with a space or an apostrophe are numbers**, as French and Swiss files have them, and so are negative ones in
+  brackets, with the sign behind or with the typographic minus. They were text and were not added up. The import dialog reads amounts as opening the file does.
+- RustyCalc: rows put in several sheets at once take along the formulas that add them up.
+- **RustyWriter: accepting or rejecting with several changes selected decides on all of them**, as in Word: with a replaced word selected, only half of it was.
+- RustyWriter: bold, italics or a size asked for before Enter go to the next line, and a reference to a sub-item carries the numbers above it: "2.b" and not "b".
+- **ODT: the distance between tabs is written**, so that LibreOffice does not put them at 2 cm and move what is lined up with them.
+- RustyWriter: the table of figures comes with a label that the document has, and that of the tables is called "List of tables".
+- RustyCalc: a click outside the goal seek, pivot table or subtotals panel no longer closes it with what was typed.
 - **RustyCalc: rejecting changes over the titles of a table left `#REF!` in the formulas that name its columns**, as after a paste over the table. They
   have their column again, also when two titles changed places, and a row that a filter hid is hidden again when its value comes back later.
 - RustyCalc: a data validation whose help or error message is switched off keeps their texts when its dialog is accepted. They were lost.

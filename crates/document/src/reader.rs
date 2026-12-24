@@ -1893,7 +1893,7 @@ impl Document {
                 .and_then(|a| a.child("defaultTabStop"))
                 .and_then(|t| twips(t, "val"))
                 .filter(|t| *t >= 1.)
-                .unwrap_or(35.4),
+                .unwrap_or(36.),
             ..Default::default()
         };
         let mut areas = HashMap::new();

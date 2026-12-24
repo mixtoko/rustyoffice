@@ -57,6 +57,7 @@ impl App {
         };
         let mut f = Form::new("Filtro avanzado", items, Box::new(apply));
         f.labels = 190.;
+        f.cells = &[(1, Points::Range), (2, Points::Range), (4, Points::Cell)];
         f.width = 500.;
         f.visible = |v, id| id != 4 || v.on(3);
         self.open_form(f, vec![(2, String::new()), (1, r.a1()), (4, String::new())]);

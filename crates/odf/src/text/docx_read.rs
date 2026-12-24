@@ -267,12 +267,14 @@ impl L<'_, '_> {
         }
         // Without settings, as our new documents, it is the mode of the Word before 2013.
         (self.indent_of_text, self.doc.no_shrink) = (true, true);
+        // Said or not, half an inch; LibreOffice takes an ODT that does not say it for 2 cm.
+        self.doc.default_tab = Some(36.);
         if let Some(s) = self.of_kind("settings").and_then(|p| self.xml(&p)) {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.mirrored = s.child("w:mirrorMargins").is_some_and(active);
             self.gutter_top = s.child("w:gutterAtTop").is_some_and(active);
             self.doc.recording = s.child("w:trackRevisions").is_some_and(active);
-            self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
+            self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw).or(self.doc.default_tab);
             super::typography::docx_settings(&s, &mut self.doc);
             let compat = |k: &str| s.child("w:compat").and_then(|c| c.child(k)).is_some_and(active);
             self.doc.add_spacing = compat("w:doNotUseHTMLParagraphAutoSpacing");

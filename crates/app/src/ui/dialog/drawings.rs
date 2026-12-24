@@ -205,6 +205,10 @@ impl App {
             let at = v.range(app, 2)?;
             app.dialog_edit(|e, w| e.insert_sparklines(&mut w.workbook, at.0, at.1, data, &n))
         };
-        self.open_form(Form::new(if change { "Cambiar los minigráficos" } else { "Insertar minigráficos" }, items, Box::new(apply)), texts);
+        let mut f = Form::new(if change { "Cambiar los minigráficos" } else { "Insertar minigráficos" }, items, Box::new(apply));
+        if !change {
+            f.cells = &[(1, Points::Range), (2, Points::Range)];
+        }
+        self.open_form(f, texts);
     }
 }

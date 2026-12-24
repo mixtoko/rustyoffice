@@ -1157,7 +1157,7 @@ pub(super) fn word(t: &str) -> &str {
     // After a digit or a `$` it is a reference.
     if t[..i].ends_with(|c: char| c.is_ascii_digit() || c == '$' || c == '!') { "" } else { &t[i..] }
 }
-fn ends(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u32))> {
+pub(super) fn ends(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u32))> {
     match d {
         (Some(f), Some(c)) => Some(((f, c), (f, c))),
         (None, Some(c)) => Some(((0, c), (MAX_ROWS - 1, c))),

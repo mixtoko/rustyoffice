@@ -2126,6 +2126,13 @@ impl Content for ChartDialog {
     fn width(&self) -> f32 {
         850.
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            RANGE => Points::Range,
+            _ if self.sheet() && REFS.contains(&id) => Points::Range,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let page = match self.tab {
             0 => self.page_kind(),
