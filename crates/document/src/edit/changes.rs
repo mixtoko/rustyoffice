@@ -831,17 +831,22 @@ impl Editor {
                 v.extend(all(b));
             }
             // What was changed by others than who put it or took it.
-            let others = |x: &Elem| {
-                let mut o = false;
-                x.walk(&mut |m| o |= (is_rev(m) || m.is("rPrChange") || m.is("pPrChange")) && !around.who.contains(&table_changes::who(Some(m))));
-                o
-            };
-            if others(e) {
-                let said = |id: u32| e.find(id).is_some_and(|x| if is_rev(x) { others(&x.childless()) } else { x.child("rPr").is_some_and(others) });
+            let other = |m: &Elem| (is_rev(m) || m.is("rPrChange") || m.is("pPrChange")) && !around.who.contains(&table_changes::who(Some(m)));
+            // Those changes, and the runs with a format that they changed.
+            let mut said = HashSet::new();
+            let mut any = false;
+            e.walk(&mut |x| {
+                let is = other(x);
+                any |= is;
+                if is && is_rev(x) || x.is("r") && x.child("rPr").is_some_and(|q| q.elems().any(other)) {
+                    said.insert(x.id);
+                }
+            });
+            if any {
                 v.extend(Self::changes_in(para, e, Default::default()).into_iter().filter(|(_, b)| match b {
-                    Blank::Wrapper(id) | Blank::Format(id) => said(*id),
-                    Blank::Paragraph => e.child("pPr").and_then(|q| q.child("pPrChange")).is_some_and(|m| others(&m.childless())),
-                    Blank::Mark | Blank::Whole => resolve::mark_change(e).is_some_and(others),
+                    Blank::Wrapper(id) | Blank::Format(id) => said.contains(id),
+                    Blank::Paragraph => e.child("pPr").and_then(|q| q.child("pPrChange")).is_some_and(other),
+                    Blank::Mark | Blank::Whole => resolve::mark_change(e).is_some_and(other),
                     _ => false,
                 }));
             }
@@ -863,9 +868,10 @@ impl Editor {
                 let (from, to) = homes.extent(id);
                 v.push(((TextPos { p: e.id, i: from }, TextPos { p: e.id, i: to }), b));
             }
-            for (id, i) in homes.unseen {
-                let k = v.iter().position(|c| c.0.0.i > i).unwrap_or(v.len());
-                v.insert(k, ((TextPos { p: e.id, i }, TextPos { p: e.id, i }), Blank::Wrapper(id)));
+            // Each in its place, after those that begin there too.
+            if !homes.unseen.is_empty() {
+                v.extend(homes.unseen.into_iter().map(|(id, i)| ((TextPos { p: e.id, i }, TextPos { p: e.id, i }), Blank::Wrapper(id))));
+                v.light_sort_by(|a, b| a.0.0.i.cmp(&b.0.0.i));
             }
         }
         if resolve::mark_change(e).is_some() {
