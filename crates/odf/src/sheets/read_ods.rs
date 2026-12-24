@@ -2204,7 +2204,17 @@ impl Ods {
             x.kind = Kind::Error;
             // The text comes in the language of whoever saved it; if the formula is the error itself, better.
             let f = x.f.trim();
-            x.v = error_code(f).or_else(|| error_code(&c.text)).unwrap_or("#VALUE!").to_string();
+            if formulas::is_other_error(f) {
+                // It was not a formula: it could only be written so.
+                x.v = std::mem::take(&mut x.f).trim().into();
+                return true;
+            }
+            let told = c.text.trim();
+            x.v = match error_code(f).or_else(|| error_code(told)) {
+                Some(e) => e.into(),
+                None if formulas::is_other_error(told) => told.into(),
+                None => "#VALUE!".into(),
+            };
             return true;
         }
         match a.kind.as_str() {

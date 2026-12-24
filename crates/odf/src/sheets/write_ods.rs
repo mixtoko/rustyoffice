@@ -2159,7 +2159,8 @@ impl Xlsx {
                 }
             }
             b'e' => {
-                let v = c.v.trim().to_string();
+                // What is no error would be a formula of any kind.
+                let v = Some(c.v.trim()).filter(|v| v.starts_with('#')).unwrap_or("#VALUE!").to_string();
                 if c.f.is_none() {
                     // An error typed by hand: in ODF it can only be a formula.
                     t.push_str(" table:formula=\"");
