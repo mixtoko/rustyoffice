@@ -93,7 +93,8 @@ impl Target {
             Target::Svg => seeds::svg(),
             Target::Encryption => seeds::encryption(),
             Target::Slides => seeds::slides(),
-            Target::Sheets => seeds::sheets(),
+            // And the two books with greedy charts, the first ones.
+            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(2)).collect(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
@@ -374,6 +375,7 @@ impl Target {
             ],
             Target::Clipboard => &[
                 "c:pt", "c:ptCount", "c:numCache", "c:strCache", "c:f", "c:ser", "c:barChart", "c:pieChart", "c:scatterChart", "c:bubbleChart", "c:surfaceChart", "c:valAx", "c:crossAx", "c:externalData", "c:userShapes",
+                "c:dTable", "c:dispUnits", "c:custUnit val=\"0\"", "c:upDownBars", "c:dropLines", "c:hiLowLines", "c:multiLvlStrRef", "c:multiLvlStrCache", "c:lvl", "a:fld", "CELLRANGE", "c15:datalabelsRange", "c15:dlblRangeCache",
                 "c:pivotSource", "c:extLst", "mc:AlternateContent", "Sheet1!$A$1:$XFD$1048576", "[1]Hoja!$A$1", "NaN", "INF", "r:id", "r:embed", "rId1",
             ],
             Target::Binary | Target::Metafile | Target::Picture => &[],
@@ -416,6 +418,13 @@ impl Target {
                 "true",
                 "percentStacked",
                 "named-symbol",
+                "step-center-y",
+                "loext:data-table",
+                "loext:display-units",
+                "loext:data-labels-cell-range",
+                "chart:data-label",
+                "chart:mean-value",
+                "text:list-item",
             ],
         }
     }

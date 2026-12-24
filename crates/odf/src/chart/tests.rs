@@ -438,3 +438,102 @@ fn stock_charts_have_no_lines() {
     let lines = |s: &str| to_ooxml(&Node::read(doc(s).as_bytes()).unwrap(), SHEET).unwrap().xml.matches("<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>").count();
     assert_eq!((lines(""), lines(" chart:style-name=\"l\"")), (3, 0));
 }
+
+/// Levels, labels by hand and from cells, units, the table, and what joins the points.
+#[test]
+fn the_less_common_things_go_and_come() {
+    use ooxml::chart::{write::write, Bit, DataTable, Group, Labels, Series, Step, Trend, TrendKind, Units};
+    let label = |text: Vec<Bit>| Labels { text, value: true, ..Default::default() };
+    let own = |i: usize| Series {
+        name: format!("S{i}"),
+        categories: ["ene", "feb", "mar"].map(String::from).to_vec(),
+        levels: vec![vec!["T1 & co".into(), String::new(), "T2".into()]],
+        values: vec![Some(1.), Some(2.), Some(3.)],
+        line: true,
+        refs: [Some("'Datos 1'!$C$1".into()), Some("'Datos 1'!$A$2:$B$4".into()), Some("'Datos 1'!$C$2:$C$4".into())],
+        ..Default::default()
+    };
+    let mut a = own(0);
+    a.point_labels = vec![(1, Some(label(vec![Bit::Text("Pico <de>\nventas: ".into()), Bit::Value])))];
+    a.trends = vec![Trend { name: Some("Media".into()), color: Some(0x112233), ..Trend::new(TrendKind::Mean) }];
+    let mut b = own(1);
+    b.labels = Labels { cells: true, ..Default::default() };
+    (b.label_ref, b.label_cells) = (Some("'Datos 1'!$D$2:$D$4".into()), vec!["n1".into(), "n2".into(), "n3".into()]);
+    let mut g = Chart { groups: vec![Group { kind: T::Lines, series: vec![a, b], drops: true, spans: true, candles: true, step: Step::CenterX, ..Default::default() }], ..Default::default() };
+    g.table = Some(DataTable { vertical: false, ..Default::default() });
+    g.y.units = Some(Units { by: 1e3, shown: true, text: None });
+    let p = Node::read(write(&g, None).as_bytes()).unwrap();
+    for data in [SHEET, Data::Own] {
+        let (_, r) = round(&p, data);
+        let (q, was) = (&r.groups[0], &g.groups[0]);
+        assert_eq!((q.drops, q.spans, q.candles, q.step), (true, true, true, Step::CenterX));
+        assert_eq!(r.table.as_ref().map(|t| (t.horizontal, t.vertical, t.outline, t.keys)), Some((true, false, true, true)));
+        assert_eq!(r.y.units, g.y.units);
+        for (x, y) in q.series.iter().zip(&was.series) {
+            assert_eq!((&x.categories, &x.levels, &x.trends), (&y.categories, &y.levels, &y.trends));
+        }
+        let l = q.series[0].point_labels.iter().find(|p| p.0 == 1).and_then(|p| p.1.clone()).unwrap();
+        assert_eq!((l.text, l.value), (vec![Bit::Text("Pico <de>\nventas: ".into()), Bit::Value], true));
+        assert_eq!((q.series[1].labels.cells, &q.series[1].label_cells, &q.series[1].label_ref), (true, &was.series[1].label_cells, &was.series[1].label_ref));
+        assert!(q.series[1].point_labels.is_empty(), "{:?} {:?}", q.series[1].labels, q.series[1].point_labels);
+    }
+    // Units that ODF has no name for.
+    g.y.units = Some(Units { by: 250., shown: false, text: None });
+    let p = Node::read(write(&g, None).as_bytes()).unwrap();
+    assert_eq!(round(&p, SHEET).1.y.units, g.y.units);
+}
+
+/// A chart with a long name in every label of the points, 50 times each.
+#[test]
+fn a_long_name_in_all_the_labels_is_short() {
+    let fields = "<a:fld id=\"{0}\" type=\"SERIESNAME\"><a:t>x</a:t></a:fld>".repeat(50);
+    let labels: String = (0..2_000).map(|i| format!("<c:dLbl><c:idx val=\"{i}\"/><c:tx><c:rich><a:p>{fields}</a:p></c:rich></c:tx><c:showSerName val=\"1\"/></c:dLbl>")).collect();
+    let values = numbers("val", "'Datos 1'!$B$2:$B$2001", &vec![1.; 2_000]);
+    let body = format!("<c:plotArea><c:lineChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>{}<c:dLbls>{labels}</c:dLbls>{values}</c:ser>{AX}</c:lineChart>{}</c:plotArea>", strings("tx", "'Datos 1'!$B$1", &["ñ".repeat(20_000).as_str()]), axes(""));
+    let o = from_ooxml(&part(&body), &Theme::default(), SHEET, (400., 300.)).unwrap();
+    assert!(o.xml.len() < 16 << 20, "{}", o.xml.len());
+    // The fields are still there, also those that had no more room.
+    assert_eq!(o.xml.matches("ro:field=").count(), 100_000);
+    assert!(o.xml.contains(&format!(">{}<", "ñ".repeat(200))));
+}
+/// The points of the levels count like the others.
+#[test]
+fn levels_have_the_limit_of_the_points() {
+    let doc = |rows: usize, series: usize| {
+        let item = "<text:list-item><text:p>g</text:p></text:list-item>".repeat(6);
+        let range = |c: &str| format!("local-table.${c}$1:.${c}${rows}");
+        let s = format!("<chart:series chart:values-cell-range-address=\"{}\"/>", range("B")).repeat(series);
+        let x = format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:table=\"t\" xmlns:text=\"x\"><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"{}\"/></chart:axis><chart:axis chart:dimension=\"y\"/>{s}</chart:plot-area><table:table table:name=\"local-table\"><table:table-rows><table:table-row table:number-rows-repeated=\"{rows}\"><table:table-cell office:value-type=\"string\"><text:p>g</text:p><text:list>{item}</text:list></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>", range("A"));
+        to_ooxml(&Node::read(x.as_bytes()).unwrap(), Data::Own).unwrap().xml
+    };
+    let x = doc(20_000, 100);
+    assert!(x.matches("<c:pt ").count() <= 400_000, "{}", x.matches("<c:pt ").count());
+    let x = doc(3, 2);
+    assert_eq!((x.matches("<c:lvl>").count(), x.matches("<c:v>g</c:v>").count()), (12, 36), "{x}");
+}
+/// The groups of many categories, mostly without a name, take no longer for each one.
+#[test]
+fn groups_without_a_name_are_not_looked_for_again() {
+    let n = 32_000;
+    let first: String = (0..n).map(|i| format!("<c:pt idx=\"{i}\"><c:v>a</c:v></c:pt>")).collect();
+    let empty = format!("<c:lvl><c:pt idx=\"1\"><c:v>z</c:v></c:pt><c:pt idx=\"{}\"><c:v>z</c:v></c:pt></c:lvl>", n - 1).repeat(5);
+    let body = format!("<c:plotArea><c:barChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:cat><c:multiLvlStrRef><c:f>'Datos 1'!$A$2:$F$32001</c:f><c:multiLvlStrCache><c:ptCount val=\"{n}\"/><c:lvl>{first}</c:lvl>{empty}</c:multiLvlStrCache></c:multiLvlStrRef></c:cat>{}</c:ser>{AX}</c:barChart>{}</c:plotArea>", numbers("val", "'Datos 1'!$G$2:$G$32001", &vec![1.; n]), axes(""));
+    let p = part(&body);
+    let t = testdir::CpuTimer::start();
+    let x = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    assert!(t.elapsed().as_millis() < 500, "{:?}", t.elapsed());
+    // The group goes on with those that come after it.
+    assert_eq!(x.matches("<text:p>z z z z z a</text:p>").count(), n - 1);
+}
+/// A label by hand that says nothing, or that is of several points, does not hide the usual ones.
+#[test]
+fn labels_that_were_not_written_are_the_usual_ones() {
+    let doc = |point: &str| {
+        let x = format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:style=\"s\" xmlns:text=\"x\" xmlns:table=\"t\"><office:automatic-styles><style:style style:name=\"l\" style:family=\"chart\"><style:chart-properties chart:data-label-number=\"value\"/></style:style></office:automatic-styles><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"/><chart:axis chart:dimension=\"y\"/><chart:series chart:values-cell-range-address=\"A.$B$1:A.$B$4\">{point}</chart:series></chart:plot-area></chart:chart></office:chart></office:body></office:document-content>");
+        let x = to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml;
+        engine(&Node::read(x.as_bytes()).unwrap(), &Theme::default()).groups[0].series[0].point_labels.iter().map(|p| (p.0, p.1.as_ref().is_some_and(|l| l.value), p.1.as_ref().is_some_and(|l| !l.text.is_empty()))).collect::<Vec<_>>()
+    };
+    assert_eq!(doc("<chart:data-point chart:style-name=\"l\"><chart:data-label/></chart:data-point>"), [(0, true, false)]);
+    let hand = "<chart:data-label><text:p>Pico</text:p></chart:data-label>";
+    assert_eq!(doc(&format!("<chart:data-point chart:style-name=\"l\" chart:repeated=\"3\">{hand}</chart:data-point>")), [(0, true, true), (1, true, false), (2, true, false)]);
+}

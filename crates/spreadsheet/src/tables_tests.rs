@@ -112,6 +112,25 @@ fn grows_when_typing_below_and_right() {
     assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:D5").unwrap());
 }
 
+/// Next to a table, up to the last column of the sheet: it took minutes.
+#[test]
+fn grows_with_a_whole_row() {
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, (3..crate::MAX_COLS).map(|c| (2, c, "9".to_string())).chain([(0, 4, "uds".into()), (0, 6, "Columna4".into())]).collect()).unwrap();
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.range, t.columns.len()), (Range { f0: 0, c0: 0, f1: 3, c1: crate::MAX_COLS - 1 }, crate::MAX_COLS as usize));
+    // Those that nobody typed do not take the name of one that was.
+    assert_eq!(t.columns[1..8].join(" "), "Uds Precio Columna42 uds2 Columna6 Columna4 Columna8");
+    for v in [&t.columns.iter().map(|x| x.to_lowercase()).collect::<Vec<_>>(), &t.column_ids.iter().map(|x| x.to_string()).collect()] {
+        assert_eq!(v.iter().collect::<BTreeSet<_>>().len(), v.len());
+    }
+    for (c, x) in [(3, "Columna42"), (4, "uds2"), (6, "Columna4"), (crate::MAX_COLS - 1, "Columna16384")] {
+        assert_eq!((l.visible(&l.sheets[0], 0, c).as_str(), t.columns[c as usize].as_str()), (x, x));
+    }
+    e.undo(&mut l, false);
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:C4").unwrap());
+}
+
 #[test]
 fn calculated_columns_fill_new_rows() {
     let (mut l, mut e) = sales();

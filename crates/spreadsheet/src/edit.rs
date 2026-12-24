@@ -1966,6 +1966,14 @@ impl Editor {
     pub fn was_csv(&self) -> bool {
         self.from_csv.is_some()
     }
+    /// It has been made from this one.
+    pub(crate) fn read_from(&mut self, o: Option<csv::Origin>) {
+        self.from_csv = o;
+    }
+    /// Whether it was one, and a file with tabs or without them may go on as it.
+    pub fn goes_on_as_csv(&self, tabs: bool) -> bool {
+        self.from_csv.as_ref().is_some_and(|o| o.has_tabs() == tabs)
+    }
     /// What a CSV of this workbook does not keep.
     pub fn csv_losses(&self, l: &Workbook) -> Vec<&'static str> {
         let mut v = vec![];
@@ -2107,12 +2115,44 @@ impl Sheet {
     }
     /// Sets, changes or removes many cells at once.
     #[allow(clippy::type_complexity)]
-    pub(crate) fn set_many(&mut self, mut v: Vec<(u32, u32, Option<Cell>, Option<Formula>)>) {
+    pub(crate) fn set_many(&mut self, v: Vec<(u32, u32, Option<Cell>, Option<Formula>)>) {
+        let (rows, cols) = self.used;
+        // Whether something may have gone from the last row and from the last column.
+        let (mut last_row, mut last_col) = (false, false);
         for x in &v {
             if x.2.is_some_and(|c| c.kind != Kind::Blank) {
                 self.used = (self.used.0.max(x.0 + 1), self.used.1.max(x.1 + 1));
+            } else {
+                last_row |= x.0 + 1 == rows;
+                last_col |= x.1 + 1 == cols;
             }
         }
+        self.put_many(v);
+        if last_row && self.used.0 == rows || last_col && self.used.1 == cols {
+            self.tighten(last_row, last_col);
+        }
+    }
+    /// The last row and the last column with something, when what was there may have gone.
+    fn tighten(&mut self, rows: bool, cols: bool) {
+        let something = |c: &Cell| c.kind != Kind::Blank || c.formula;
+        // What is over the cells counts too, as when they are read.
+        let (mut f, mut c) = self.objects.iter().map(|o| crate::objects::end(self, &o.anchor)).fold((0, 0), |a, b| (a.0.max(b.0), a.1.max(b.1)));
+        if rows {
+            f = f.max(self.rows.iter().rev().find(|r| self.cells[r.range()].iter().any(something)).map_or(0, |r| r.num + 1));
+            self.used.0 = self.used.0.min(f);
+        }
+        if cols {
+            for r in &self.rows {
+                if c >= self.used.1 {
+                    return;
+                }
+                c = c.max(self.cells[r.range()].iter().rfind(|c| something(c)).map_or(0, |x| x.col as u32 + 1));
+            }
+            self.used.1 = self.used.1.min(c);
+        }
+    }
+    #[allow(clippy::type_complexity)]
+    fn put_many(&mut self, mut v: Vec<(u32, u32, Option<Cell>, Option<Formula>)>) {
         v.light_sort_by_key(|x| (x.0, x.1));
         let any = |h: &Sheet, f: u32, c: u32| h.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
         // Both are in order: each one is looked for from where the last one was.

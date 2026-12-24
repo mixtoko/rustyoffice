@@ -112,6 +112,7 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
     if let Some(area) = c.child_mut("plotArea") {
         plot(&mut m, area, &old, new, theme);
         relook(&mut m, area, &old.wall, &new.wall, &["extLst"]);
+        retable(&mut m, area, &old.table, &new.table, theme);
     }
     if let Some(l) = c.child_mut("legend") {
         relist(&mut m, l, &old, new);
@@ -120,6 +121,26 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
     Ok(a.write())
 }
 
+/// The data under the chart. It goes after the axes.
+fn retable(m: &mut Maker, area: &mut Elem, old: &Option<DataTable>, new: &Option<DataTable>, theme: &Theme) {
+    const TABLE: &[&str] = &["showHorzBorder", "showVertBorder", "showOutline", "showKeys", "spPr", "txPr", "extLst"];
+    if old == new {
+        return;
+    }
+    let (Some(t), Some(e)) = (new, area.child_mut("dTable")) else {
+        area.remove("dTable");
+        if let Some(t) = new {
+            let e = m.make(&extras::table_part(t));
+            let at = area.children.iter().position(|h| matches!(h, Child::E(x) if x.is("spPr") || x.is("extLst"))).unwrap_or(area.children.len());
+            area.children.insert(at, Child::E(e));
+        }
+        return;
+    };
+    for (k, v) in [("showHorzBorder", t.horizontal), ("showVertBorder", t.vertical), ("showOutline", t.outline), ("showKeys", t.keys)] {
+        m.val(e, k, Some(if v { "1" } else { "0" }), TABLE);
+    }
+    font::put(m, e, &t.font, theme, TABLE);
+}
 /// The background and the border of an area.
 fn relook(m: &mut Maker, e: &mut Elem, old: &Look, new: &Look, order: &[&str]) {
     if old == new {
@@ -446,6 +467,17 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
             m.val(e, k, Some(w::mark(b)), AXIS);
         }
     }
+    if old.units != new.units && e.is("valAx") {
+        match (&old.units, &new.units, e.child_mut("dispUnits")) {
+            // Its text keeps its letters and its place.
+            (Some(a), Some(b), Some(d)) if (a.shown, &a.text) == (b.shown, &b.text) => {
+                let mut x = m.make(&extras::units_part(b));
+                d.children.retain(|h| !matches!(h, Child::E(x) if x.is("builtInUnit") || x.is("custUnit")));
+                d.children.insert(0, x.children.remove(0));
+            }
+            _ => m.put(e, "dispUnits", new.units.as_ref().map(extras::units_part).as_deref(), AXIS),
+        }
+    }
     if old.line != new.line {
         let sp = have(m, e, "c:spPr", AXIS);
         reline(m, sp, old.line, new.line);
@@ -527,21 +559,22 @@ fn regroup(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
             insert(e, b.clone(), GROUP);
         }
     }
-    if (old.counterclockwise, old.inwards) != (new.counterclockwise, new.inwards) {
-        if let Some(l) = e.child_mut("extLst") {
-            l.children.retain(|h| !matches!(h, Child::E(x) if x.attr("uri").as_deref() == Some(ODF_URI)));
-            if l.elems().next().is_none() {
-                e.remove("extLst");
+    if (old.drops, old.spans, old.candles) != (new.drops, new.spans, new.candles) && matches!(e.local(), "lineChart" | "areaChart") {
+        let all = m.make(&format!("<c:x>{}</c:x>", w::between(new)));
+        for k in ["dropLines", "hiLowLines", "upDownBars"] {
+            match (e.child(k).is_some(), all.child(k)) {
+                (true, None) => {
+                    e.remove(k);
+                }
+                (false, Some(x)) => insert(e, x.clone(), GROUP),
+                _ => {}
             }
         }
+    }
+    if (old.counterclockwise, old.inwards, old.step) != (new.counterclockwise, new.inwards, new.step) {
         let s = w::marks(new);
-        if !s.is_empty() {
-            let mut l = m.make(&s);
-            match e.child_mut("extLst") {
-                Some(own) => own.children.append(&mut l.children),
-                None => insert(e, l, GROUP),
-            }
-        }
+        let ext = s.strip_prefix("<c:extLst>").and_then(|s| s.strip_suffix("</c:extLst>"));
+        re_extend(m, e, (ODF_URI, "chart", ("xmlns:ro", ODF_URI)), ext, GROUP);
     }
 }
 
@@ -612,7 +645,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     }
     let format = e.child("val").or_else(|| e.child("yVal")).and_then(|v| v.elems().next()).and_then(|r| r.child("numCache").or_else(|| r.is("numLit").then_some(r))).and_then(|c| c.child("formatCode")).map(Elem::text);
     let tags = if kb.is_xy() { ("xVal", "yVal") } else { ("cat", "val") };
-    if (&old.categories, &old.xs, &old.refs[1]) != (&new.categories, &new.xs, &new.refs[1]) || e.child(tags.0).is_none() {
+    if (&old.categories, &old.levels, &old.xs, &old.refs[1]) != (&new.categories, &new.levels, &new.xs, &new.refs[1]) || e.child(tags.0).is_none() {
         m.put(e, tags.0, w::across(new, kb).as_deref(), SERIES);
     }
     if (&old.values, &old.refs[2]) != (&new.values, &new.refs[2]) || e.child(tags.1).is_none() {
@@ -689,25 +722,85 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
         let s = w::labels(new, kb, q.grouping, &had);
         // Without them, but in a group where all have them.
         let s = s.or_else(|| old.labels.any().then(|| "<c:dLbls><c:delete val=\"1\"/></c:dLbls>".into()));
+        let kept = if moved || oq.grouping != q.grouping { vec![] } else { same_labels(e, old, new) };
         relabel(m, e, s);
+        for p in e.child_mut("dLbls").into_iter().flat_map(Elem::elems_mut).filter(|p| p.is("dLbl")) {
+            if let Ok(k) = kept.binary_search_by_key(&number_of(p), |x| Some(x.0)) {
+                *p = kept[k].1.clone();
+            }
+        }
     }
     // Their letters on their own: the rest of what they had stays.
     if let Some(d) = e.child_mut("dLbls").filter(|d| d.child("delete").is_none()) {
         font::put(m, d, &new.labels.font, theme, LABELS);
         for p in d.elems_mut().filter(|p| p.is("dLbl")) {
-            let i = p.child("idx").and_then(|k| k.attr("val")).and_then(|v| v.trim().parse::<usize>().ok());
-            if let Some((_, Some(l))) = new.point_labels.iter().find(|l| Some(l.0) == i) {
-                font::put(m, p, &l.font, theme, LABELS);
+            let i = number_of(p);
+            match new.point_labels.iter().find(|l| Some(l.0) == i) {
+                Some((_, Some(l))) => font::put(m, p, &l.font, theme, LABELS),
+                None if new.labels.cells => font::put(m, p, &new.labels.font, theme, LABELS),
+                _ => {}
             }
         }
     }
     if w::has_trends(kb) {
-        if old.trends != new.trends {
-            replace(m, e, "trendline", new.trends.iter().map(|t| (w::trend(t, new.color), old.trends.iter().position(|o| o == t))).collect());
+        let lines = |s: &Series| s.trends.iter().filter(|t| t.kind != TrendKind::Mean).cloned().collect::<Vec<_>>();
+        let (was, now) = (lines(old), lines(new));
+        if was != now {
+            replace(m, e, "trendline", now.iter().map(|t| (w::trend(t, new.color), was.iter().position(|o| o == t))).collect());
         }
         if old.errors != new.errors || moved && ka.is_xy() != kb.is_xy() {
             error_bars(m, e, if ka.is_xy() == kb.is_xy() { &old.errors } else { &[] }, &new.errors, kb);
         }
+    }
+    let (was, now) = (extras::series_exts(old), extras::series_exts(new));
+    for (uri, child, space) in [(extras::CELLS_URI, "datalabelsRange", ("xmlns:c15", extras::C15)), (ODF_URI, "mean", ("xmlns:ro", ODF_URI))] {
+        let of = |v: &[(&str, String)]| v.iter().find(|x| x.0 == uri).map(|x| x.1.clone());
+        let now = of(&now);
+        if moved || of(&was) != now {
+            re_extend(m, e, (uri, child, space), now.as_deref(), SERIES);
+        }
+    }
+}
+/// The number of a point, or of its label.
+fn number_of(p: &Elem) -> Option<usize> {
+    p.child("idx")?.attr("val")?.trim().parse().ok()
+}
+/// The labels of single points that go on saying the same, by their number.
+fn same_labels(e: &Elem, old: &Series, new: &Series) -> Vec<(usize, Elem)> {
+    let bare = |l: &Labels| Labels { font: Font::default(), ..l.clone() };
+    let own = |s: &Series| s.point_labels.iter().map(|p| (p.0, p.1.as_ref().map(bare))).collect::<std::collections::HashMap<_, _>>();
+    let (a, b, all_a, all_b) = (own(old), own(new), Some(bare(&old.labels)), Some(bare(&new.labels)));
+    let all = e.child("dLbls").into_iter().flat_map(Elem::elems).filter(|p| p.is("dLbl"));
+    let same = |i: usize| a.get(&i).unwrap_or(&all_a) == b.get(&i).unwrap_or(&all_b);
+    let mut v: Vec<(usize, Elem)> = all.filter_map(|p| Some((number_of(p)?, p))).filter(|x| same(x.0)).map(|x| (x.0, x.1.clone())).collect();
+    v.light_sort_by_key(|x| x.0);
+    v
+}
+/// Leaves the extension `uri` with what `new` (a whole `c:ext`) says in `child`, or without it. What
+/// else is in it stays, like the other extensions.
+fn re_extend(m: &mut Maker, e: &mut Elem, (uri, child, space): (&str, &str, (&str, &str)), new: Option<&str>, order: &[&str]) {
+    let new = new.map(|s| m.make(s));
+    let is_it = |h: &Child| matches!(h, Child::E(x) if x.is("ext") && x.attr("uri").is_some_and(|u| u.eq_ignore_ascii_case(uri)));
+    let place = e.child("extLst").and_then(|l| l.children.iter().position(is_it));
+    match (place, new) {
+        (None, None) => return,
+        (None, Some(x)) => have(m, e, "c:extLst", order).children.push(Child::E(x)),
+        (Some(k), new) => {
+            let l = have(m, e, "c:extLst", order);
+            let Child::E(x) = &mut l.children[k] else { return };
+            let at = x.children.iter().position(|h| matches!(h, Child::E(x) if x.is(child))).unwrap_or(0);
+            x.remove(child);
+            if let Some(mut c) = new.and_then(|n| n.child(child).cloned()) {
+                c.set_attr(space.0, space.1);
+                x.children.insert(at.min(x.children.len()), Child::E(c));
+            }
+            if x.elems().next().is_none() {
+                l.children.remove(k);
+            }
+        }
+    }
+    if e.child("extLst").is_some_and(|l| l.elems().next().is_none()) {
+        e.remove("extLst");
     }
 }
 /// The labels without their letters.

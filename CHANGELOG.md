@@ -10,6 +10,22 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: with the changes tracked, a table put in a row that somebody else had inserted can be accepted or rejected apart, deleting a table
   just inserted does not join the paragraphs around it, and changing the case of a word takes all of it when it has letters struck out.
 - RustyWriter: a caption inserted and deleted again leaves no style in the paragraph above.
+- **RustyCalc: a CSV or a TSV is saved as it came.** One read with the import dialog, as one of a single column with decimals, came back with a
+  separator at the end of each line and other line ends; a file with the line ends of old Macs was read as one cell; and a changed text keeps its
+  quotes, and a last line without a break stays without it.
+- RustyCalc: after emptying the last row or the last column there is room to insert others, without saving and opening the file.
+- RustyCalc: in ODS, `SUM(Jan:Feb!A1)` is no longer turned into `SUM('Jan:Feb'!A1:A1)`, the widest columns do not shrink, what a merged cell
+  covers does not take its alignment, and a table whose name is also that of a cell is kept.
+- **RustyImpress: cutting all the slides and pasting them back** pasted a picture of them in the slide that was left, if they had more than one layout.
+- RustyDraw and RustyImpress: in ODP and ODG, a stretched text stays so when its shape loses its background.
+- RustyDraw and RustyImpress: a dimension line is not converted to a curve, which was saved without its length; and the shadow just given to a line that
+  has a color for its inside is seen at once, and not only when the file is opened again.
+- RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text.
+- RustyCalc: after deleting the titles of a filtered list, the first row that is left takes their place and is seen, also if the filter hid it: it stayed
+  hidden with the buttons on it, and `SUBTOTAL` counted it.
+- **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
+- Charts: labels written by hand or taken from cells showed the value of the point.
+- Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
   shapes as far as they say.
 - RustyDraw and RustyImpress: in a table made with LibreOffice, the rows of a merged cell share its height, and turned text is placed, as there.
@@ -47,6 +63,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
+  data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
+  lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down
+  bars are only understood by RustyOffice in ODF files, and steps and means only by RustyOffice in Office ones.
+- **Charts: categories in two or more columns** (a year and its months) are drawn in levels, each group under its own.
 - **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
   typed first replaced what was there.
 - **RustyImpress: in an ODP with only its title slide, Ctrl+M adds a slide with title and contents**, as in a new presentation, instead of another title.
@@ -63,6 +84,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
 
 ### Faster
+- **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
+  immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
 
 ### Smaller

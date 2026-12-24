@@ -846,7 +846,7 @@ impl ReadState<'_> {
             h.controls = Arc::new(ooxml::form_controls::read(p, &r.target, &self.rels, controls.as_ref()).unwrap_or_default());
         }
         if let Some(n) = objects {
-            let found = ooxml::sheet_objects::read(p, drawn.map(|r| &*r.target), &self.rels, &n, &mut self.pictures.borrow_mut());
+            let found = ooxml::sheet_objects::read(p, drawn.map(|r| &*r.target), &self.rels, &n, &mut self.pictures.borrow_mut().files);
             let v = found.objects;
             if found.missed {
                 h.warnings.push("controles u objetos incrustados no visibles".into());
@@ -896,14 +896,8 @@ impl ReadState<'_> {
             }
         }
         for o in &h.objects {
-            let q = match &o.anchor {
-                Anchor::TwoCell(_, b) => *b,
-                a => {
-                    let [x, y, w, al] = crate::objects::bbox(h, a);
-                    crate::objects::point(h, x + w, y + al)
-                }
-            };
-            h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
+            let end = crate::objects::end(h, &o.anchor);
+            h.used = (h.used.0.max(end.0), h.used.1.max(end.1));
         }
         h.warnings.light_sort();
         h.warnings.dedup();
@@ -1015,14 +1009,31 @@ fn reorder(h: &mut Sheet) {
     h.formulas.light_sort_by_key(|x| (x.0, x.1));
 }
 
-use ooxml::shared_parts::SharedParts as Pictures;
+/// The parts that several objects may show: they are read once.
+pub(crate) struct Pictures {
+    files: ooxml::shared_parts::SharedParts,
+    charts: std::collections::HashMap<String, Arc<ooxml::chart::Chart>>,
+}
+impl Pictures {
+    fn new(max: usize) -> Pictures {
+        Pictures { files: ooxml::shared_parts::SharedParts::new(max), charts: Default::default() }
+    }
+    fn chart(&mut self, p: &mut Package, part: &str, theme: &ooxml::theme::Theme) -> Option<Arc<ooxml::chart::Chart>> {
+        if let Some(g) = self.charts.get(part) {
+            return Some(g.clone());
+        }
+        let g = Arc::new(ooxml::chart::read(&p.xml(part).ok()?, theme));
+        self.charts.insert(part.into(), g.clone());
+        Some(g)
+    }
+}
 /// Bytes of all the pictures of a workbook, each one once.
 const MAX_PICTURES: usize = 1 << 30;
 fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures) -> Content {
     // Without its PNG, the SVG it was made from.
     match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
         Some(r) if !r.external => {
-            let Some(data) = cache.get(p, &r.target) else { return Content::Other("Imagen dañada".into()) };
+            let Some(data) = cache.files.get(p, &r.target) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
             Content::Image(crate::Picture {
                 data,
@@ -1104,11 +1115,10 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         picture(x, p, rels, cache)
     } else if let Some(x) = a.child("graphicFrame") {
         let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
-        match g.and_then(|r| p.xml(&r.target).ok()) {
+        match g.and_then(|r| cache.chart(p, &r.target, theme)) {
             Some(g) => {
-                let g = ooxml::chart::read(&g, theme);
                 h.warnings.extend(g.warnings.iter().cloned());
-                Content::Chart(g.into())
+                Content::Chart(g)
             }
             None => {
                 let [_, _, w, al] = crate::objects::bbox(h, &anchor);
@@ -1274,7 +1284,7 @@ impl Workbook {
                 advance(&l);
             }
         }
-        if pictures.borrow().full || logos.borrow().full() {
+        if pictures.borrow().files.full || logos.borrow().full() {
             l.warnings.push("hay imágenes que no se muestran: entre todas ocupan demasiado".into());
         }
         crate::slicers::resolve(q, &part, &mut l, &parts);
