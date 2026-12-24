@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: a list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3
+  instead of 1 and 2.
+- **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
+  outline.
+- **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight.
 - **RustyWriter: with the changes tracked, what was typed right before a field of Word, such as the author or the title, was lost**, and right
   after it the first letter was.
 - **RustyWriter: with the changes tracked, deleting or typing over a selection with a text box in it left a copy of the text of the box** in the
@@ -69,6 +74,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   keep the curve, the distances to their shapes and the kind (one of lines became a straight one).
 - **RustyWriter: a floating picture or shape stays where it is dropped.** With columns, or with text around it, it could jump up or to another
   column, because the paragraph it hung from had moved.
+- RustyImpress on Windows: a clip that two shows play for the first time at the same moment could fail to open in one of them.
 - RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
 
 ### Faster
