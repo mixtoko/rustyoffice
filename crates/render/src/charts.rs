@@ -689,14 +689,14 @@ mod tests {
     }
     #[test]
     fn a_long_name_is_short_in_the_labels() {
-        let label = Labels { series: true, category: true, cells: true, text: vec![Bit::Series, Bit::Category, Bit::Cell], ..Default::default() };
-        let long = "n".repeat(100_000);
-        let s = Series { name: long.clone(), categories: vec![long.clone()], label_cells: vec![long], values: vec![Some(1.)], ..Default::default() };
-        for l in [label.clone(), Labels { text: vec![], ..label }] {
-            let q = Group { series: vec![Series { labels: l, ..s.clone() }], ..Default::default() };
-            let v = said(&Chart { groups: vec![q], ..Default::default() });
-            assert!(v.iter().all(|t| t.len() < 1_000), "{:?}", v.iter().map(|t| t.len()).collect::<Vec<_>>());
+        let labels = Labels { text: vec![Bit::Series; 50], ..Default::default() };
+        let s = Series { name: "n".repeat(1_000_000), labels, ..Default::default() };
+        let w = Writer::new(&s, None);
+        let t = testdir::CpuTimer::start();
+        for i in 0..200 {
+            assert_eq!(w.text(&s, i, Some(1.), None).len(), 200);
         }
+        assert!(t.elapsed().as_millis() < 200, "{:?}", t.elapsed());
     }
     #[test]
     fn what_joins_the_points() {

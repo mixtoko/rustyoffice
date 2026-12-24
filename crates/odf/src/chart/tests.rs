@@ -516,14 +516,14 @@ fn levels_have_the_limit_of_the_points() {
 fn groups_without_a_name_are_not_looked_for_again() {
     let n = 32_000;
     let first: String = (0..n).map(|i| format!("<c:pt idx=\"{i}\"><c:v>a</c:v></c:pt>")).collect();
-    let empty = format!("<c:lvl><c:pt idx=\"{}\"><c:v>z</c:v></c:pt></c:lvl>", n / 2 + 1).repeat(5);
+    let empty = format!("<c:lvl><c:pt idx=\"1\"><c:v>z</c:v></c:pt><c:pt idx=\"{}\"><c:v>z</c:v></c:pt></c:lvl>", n - 1).repeat(5);
     let body = format!("<c:plotArea><c:barChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:cat><c:multiLvlStrRef><c:f>'Datos 1'!$A$2:$F$32001</c:f><c:multiLvlStrCache><c:ptCount val=\"{n}\"/><c:lvl>{first}</c:lvl>{empty}</c:multiLvlStrCache></c:multiLvlStrRef></c:cat>{}</c:ser>{AX}</c:barChart>{}</c:plotArea>", numbers("val", "'Datos 1'!$G$2:$G$32001", &vec![1.; n]), axes(""));
     let p = part(&body);
     let t = testdir::CpuTimer::start();
     let x = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
-    assert!(t.elapsed().as_millis() < 700, "{:?}", t.elapsed());
+    assert!(t.elapsed().as_millis() < 500, "{:?}", t.elapsed());
     // The group goes on with those that come after it.
-    assert_eq!(x.matches("<text:p>z z z z z a</text:p>").count(), n / 2 - 1);
+    assert_eq!(x.matches("<text:p>z z z z z a</text:p>").count(), n - 1);
 }
 /// A label by hand that says nothing, or that is of several points, does not hide the usual ones.
 #[test]
