@@ -1,5 +1,12 @@
 //! Splits a text into words to check, with LibreOffice's default rules:
-//! web addresses, e-mails, numbers, words with digits and acronyms are not checked.
+//! web addresses, e-mails, numbers, words with digits and acronyms are not checked. Neither are
+//! the units of a number («600 mm», «0,15 €/kWh»), which dictionaries do not have.
+
+/// Symbols of units, sorted. They are the same in every language.
+pub(crate) const UNITS: [&str; 56] = [
+    "Ah", "GB", "GHz", "GWh", "Hz", "KB", "MB", "MHz", "MPa", "MWh", "Mb", "Nm", "Pa", "TB", "Wh", "cc", "cg", "cl", "cm", "dB", "dL", "dam", "dg", "dl", "dm", "hPa", "ha", "hg", "hl", "hm",
+    "kB", "kHz", "kJ", "kN", "kPa", "kV", "kW", "kWh", "kcal", "kg", "km", "lm", "lx", "mA", "mAh", "mL", "mV", "mW", "mg", "ml", "mm", "mol", "ms", "nm", "px", "rpm",
+];
 
 /// Part of a word (digits too, so the whole word can be discarded later).
 fn letter(c: char) -> bool {
@@ -40,8 +47,11 @@ pub fn revisable(w: &str) -> bool {
 pub fn words(s: &str) -> Vec<(usize, usize)> {
     let mut v = vec![];
     let mut begin = 0;
+    // The last word was a number.
+    let mut counted = false;
     for t in s.split(|c: char| c.is_whitespace() || c == '\u{200b}') {
         let base = begin;
+        let after_number = std::mem::replace(&mut counted, t.ends_with(|c: char| c.is_ascii_digit()));
         begin += t.len() + s[base + t.len()..].chars().next().map_or(0, char::len_utf8);
         if t.is_empty() || is_address(t) {
             continue;
@@ -68,7 +78,8 @@ pub fn words(s: &str) -> Vec<(usize, usize)> {
                     _ => break,
                 }
             }
-            if revisable(&t[i..end]) {
+            let is_unit = || (after_number && i == 0 || t[..i].ends_with('/')) && UNITS.binary_search(&&t[i..end]).is_ok();
+            if revisable(&t[i..end]) && !is_unit() {
                 v.push((base + i, base + end));
             }
         }

@@ -121,7 +121,7 @@ impl Editor {
         }
         let t = t.trim();
         let t = t.strip_prefix("{=").and_then(|t| t.strip_suffix('}')).unwrap_or(t);
-        let near = l.books.typed(t, &mut |_| Err("Ese libro no está en la lista".into()))?;
+        let near = l.typed(t, &mut |_| Err("Ese libro no está en la lista".into()))?;
         let x = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
         let array = Fills::Fixed(r.f1 - r.f0 + 1, r.c1 - r.c0 + 1);
         let mut v: Vec<Item> = h.in_range(r).map(|(f, c)| (f, c.col as u32)).filter(|p| *p != (r.f0, r.c0)).map(|(f, c)| (f, c, Some(Content::empty()), None)).collect();

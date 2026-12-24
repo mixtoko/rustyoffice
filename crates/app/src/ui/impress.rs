@@ -770,6 +770,9 @@ impl App {
         if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
+        if p.warnings.iter().any(|a| a == odf::CUT) {
+            return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
+        }
         // ODP is edited through its in-memory PPTX translation, as when it was read.
         let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
             self.reload();

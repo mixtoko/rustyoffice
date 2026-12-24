@@ -65,7 +65,7 @@ struct Base<'a> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let content = dom::read(&z.read("content.xml").ok_or("falta content.xml")?)?;
+    let (content, cut) = dom::read_whole(&z.read("content.xml").ok_or("falta content.xml")?)?;
     let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
     let about = z.read("meta.xml");
     let meta = about.as_ref().and_then(|b| dom::read(b).ok());
@@ -75,6 +75,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if let Some(s) = settings {
         p.guides = super::guides::from_odf(&s);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
+    }
+    if cut {
+        p.warnings.insert(crate::CUT.trim_end_matches('.').into());
     }
     if z.names.iter().any(|n| crate::macros::is_macro(n)) {
         // It gets its full stop with the others.

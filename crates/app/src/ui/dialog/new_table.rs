@@ -2,12 +2,14 @@
 use super::super::impress::placing::Fit;
 use super::super::writer_layout::table_look::{kind_name, looks};
 use super::*;
-use document::edit::{LookKind, TableLook};
+use document::edit::{LookKind, NewLook, TableLook};
 
 const ROWS: u8 = 1;
 const COLUMNS: u8 = 2;
 const STYLE: u8 = 3;
 const HEADER: u8 = 4;
+/// The place in the list of the one without lines.
+const BARE: usize = 1;
 
 struct NewTable {
     /// Rows and columns that can be asked for here.
@@ -17,21 +19,24 @@ struct NewTable {
 /// What only the tables of a text have.
 struct Text {
     header: bool,
-    /// Identifiers and names, after the one for a plain grid.
+    /// Identifiers and names: those are after the plain grid and the one without lines.
     styles: Vec<String>,
     names: Vec<String>,
     at: usize,
     sample: Vec<Vec<CellLook>>,
 }
 impl Text {
-    fn look(&self) -> Option<TableLook> {
-        let style = self.styles.get(self.at.checked_sub(1)?)?.clone();
-        Some(TableLook { style, parts: [true, false, false, false, true, false] })
+    fn look(&self) -> NewLook {
+        match self.at.checked_sub(BARE + 1).and_then(|i| self.styles.get(i)) {
+            Some(s) => NewLook::Style(TableLook { style: s.clone(), parts: [true, false, false, false, true, false] }),
+            None if self.at == BARE => NewLook::Bare,
+            None => NewLook::Grid,
+        }
     }
     fn draw(&mut self, app: &mut App) {
         let look = self.look();
-        let t = look.and_then(|l| app.with_word_editor(|e| e.sample_table(&l, 7, 5)).flatten());
-        let line = Some((0.5, 0x808080));
+        let t = if let NewLook::Style(l) = &look { app.with_word_editor(|e| e.sample_table(l, 7, 5)).flatten() } else { None };
+        let line = matches!(look, NewLook::Grid).then_some((0.5, 0x808080));
         self.sample = t.map_or_else(|| vec![vec![CellLook { borders: [line; 4], ..Default::default() }; 5]; 7], |t| looks(&t));
     }
 }
@@ -62,7 +67,7 @@ impl Content for NewTable {
         match a {
             Act::Toggle(HEADER) => t.header = !t.header,
             Act::Choose(STYLE, i) => {
-                t.at = (i as usize).min(t.styles.len());
+                t.at = (i as usize).min(BARE + t.styles.len());
                 t.draw(app);
             }
             _ => {}
@@ -73,7 +78,7 @@ impl Content for NewTable {
         match &self.text {
             Some(t) => {
                 let (look, header) = (t.look(), t.header);
-                app.edit_word(|e, s| e.insert_table_as(s, rows, cols, header, look.as_ref()));
+                app.edit_word(|e, s| e.insert_table_as(s, rows, cols, header, &look));
             }
             None => app.table_on_slide(rows, cols),
         }
@@ -111,7 +116,7 @@ impl App {
                 let list = self.with_word_editor(|e| e.table_looks("")).unwrap_or_default();
                 // A plain grid is the first one, without any style.
                 let list: Vec<_> = list.into_iter().filter(|l| l.in_document || !matches!(l.own, Some((LookKind::Plain, _)))).collect();
-                let names = std::iter::once(crate::lang::tr("Cuadrícula").to_string()).chain(list.iter().map(|x| x.own.map_or_else(|| x.name.clone(), |(k, c)| kind_name(k, c)))).collect();
+                let names = ["Cuadrícula", "Sin bordes"].iter().map(|n| crate::lang::tr(n).to_string()).chain(list.iter().map(|x| x.own.map_or_else(|| x.name.clone(), |(k, c)| kind_name(k, c)))).collect();
                 let mut t = Text { header: true, styles: list.into_iter().map(|x| x.style).collect(), names, at: 0, sample: vec![] };
                 t.draw(self);
                 (document::edit::MAX_TABLE, Some(t))
@@ -165,8 +170,8 @@ mod tests {
         size(&mut b, "0", "4");
         act(&mut b, Act::Accept);
         assert!(b.app.dialog.as_ref().unwrap().note.as_ref().unwrap().contains("1000"));
-        // The second one is the first with a filled heading.
-        act(&mut b, Act::Choose(STYLE, 1));
+        // After the grid and the one without lines, the first with a filled heading.
+        act(&mut b, Act::Choose(STYLE, 2));
         size(&mut b, "40", "10");
         act(&mut b, Act::Accept);
         assert!(b.app.dialog.is_none());
@@ -181,6 +186,19 @@ mod tests {
         size(&mut b, "1000", "63");
         act(&mut b, Act::Accept);
         assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    }
+    #[test]
+    fn a_table_without_lines() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        act(&mut b, Act::Open(Open::NewTable));
+        act(&mut b, Act::Choose(STYLE, BARE as u16));
+        act(&mut b, Act::Accept);
+        assert_eq!(in_text(&b), Some((3, 3, false)));
+        let Some(View::Word(v)) = b.app.view() else { panic!("not a text") };
+        let blocks = &v.document().unwrap().sections[0].blocks;
+        let Some(t) = blocks.iter().find_map(|x| if let document::Block::Table(t) = x { Some(t) } else { None }) else { panic!("no table") };
+        assert!(t.rows.iter().flat_map(|r| &r.cells).all(|c| c.borders.iter().all(Option::is_none)));
     }
     #[test]
     fn typed_size_on_a_slide_and_a_drawing() {

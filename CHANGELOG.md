@@ -5,6 +5,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **An ODT, ODP, ODG, DOCX or PPTX that is damaged and missing something says so, and is not written over**, as an ODS and an XLSX. If its contents
+  closed before their end, it was opened as if that was all, and saving it lost the rest.
+- **RustyCalc: `=Sheet1.A1`, as LibreOffice writes the cells of other sheets, works when typed** and is written `=Sheet1!A1`; so do `$Sheet1.A1:B3`
+  and `'My sheet'.A1`. They gave `#NAME?`.
+- **Units after a number, as in «600 mm» or «0.15 €/kWh», are no longer marked as misspelt.**
+- **RustyWriter: Ctrl+A in a table chooses the text of the cell, then the table and then the whole document**, as in LibreOffice. It went straight to the
+  document, and left the Table menu with nothing to do.
+- RustyWriter: a picture just inserted is left chosen, so that it can be given its size or its format at once; typing goes on after it.
+- In a dialog, the letters typed on a list choose the option that they spell in all of them, and those typed on the list before no longer count.
 - RustyCalc: cells that read a dynamic array are computed again when adding subtotals leaves it without room.
 - RustyCalc: conditional formats, validations and the conditions of an advanced filter do not take the text of a circular formula, which has no
   result, for something to compare with.
@@ -27,6 +36,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
 
 ### Added
+- RustyWriter: a table can be inserted without borders (Table > Insert Custom Table), to put things side by side.
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
 
 ### Faster

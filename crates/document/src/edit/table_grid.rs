@@ -354,7 +354,7 @@ impl Editor {
             })
         })
     }
-    fn same_cell(&self, p: u32, q: u32) -> bool {
+    pub(super) fn same_cell(&self, p: u32, q: u32) -> bool {
         matches!((self.in_table_of(p), self.in_table_of(q)), (Ok(a), Ok(b)) if a.table.id == b.table.id && (a.row, a.cell) == (b.row, b.cell))
     }
     /// Height of the chosen rows (or of all of them) in points: at least that, or exactly.

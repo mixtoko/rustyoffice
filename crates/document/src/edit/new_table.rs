@@ -3,21 +3,29 @@ use super::*;
 
 /// Rows, and the columns that Word opens.
 pub const MAX_TABLE: (usize, usize) = (1000, 63);
+/// How the new table looks.
+pub enum NewLook {
+    /// A plain grid.
+    Grid,
+    /// Without lines: to put things side by side.
+    Bare,
+    Style(TableLook),
+}
 /// Every cell is a paragraph that is laid out.
 const MAX_CELLS: usize = 20_000;
 
 impl Editor {
     /// Inserts a table, with its first row repeated on every page if it is a `header`, and with the
-    /// style of `look`; without it, a plain grid. A single undo step.
-    pub fn insert_table_as(&mut self, sel: Selection, rows: usize, cols: usize, header: bool, look: Option<&TableLook>) -> R<Selection> {
+    /// `look`. A single undo step.
+    pub fn insert_table_as(&mut self, sel: Selection, rows: usize, cols: usize, header: bool, look: &NewLook) -> R<Selection> {
         if rows == 0 || cols == 0 || rows > MAX_TABLE.0 || cols > MAX_TABLE.1 || rows * cols > MAX_CELLS {
             return Err("la tabla es demasiado grande".into());
         }
         self.as_one(|e| {
-            let s = e.insert_grid(sel, rows, cols, header)?;
+            let s = e.insert_grid(sel, rows, cols, header, !matches!(look, NewLook::Bare))?;
             match look {
-                Some(l) => e.set_table_look(s, l, true),
-                None => Ok(s),
+                NewLook::Style(l) => e.set_table_look(s, l, true),
+                _ => Ok(s),
             }
         })
     }
@@ -36,8 +44,8 @@ mod tests {
         let mut e = Editor::blank();
         let at = e.start();
         let look = e.table_looks("").into_iter().find(|l| l.own.is_some_and(|o| o.0 == LookKind::Grid)).unwrap();
-        let look = TableLook { style: look.style, parts: [true, false, false, false, true, false] };
-        let s = e.insert_table_as((at, at), 30, 12, true, Some(&look)).unwrap();
+        let look = NewLook::Style(TableLook { style: look.style, parts: [true, false, false, false, true, false] });
+        let s = e.insert_table_as((at, at), 30, 12, true, &look).unwrap();
         assert_eq!(table(&e), (30, 12, true));
         assert!(e.table_props(s.1.p).unwrap().header == 1);
         let b = e.bytes().unwrap();
@@ -54,10 +62,10 @@ mod tests {
         let mut e = Editor::blank();
         let at = e.start();
         for (r, c) in [(0, 2), (2, 0), (1001, 1), (1, 64), (1000, 63)] {
-            assert!(e.insert_table_as((at, at), r, c, false, None).is_err(), "{r}×{c}");
+            assert!(e.insert_table_as((at, at), r, c, false, &NewLook::Grid).is_err(), "{r}×{c}");
         }
         let t = testdir::CpuTimer::start();
-        e.insert_table_as((at, at), 317, 63, true, None).unwrap();
+        e.insert_table_as((at, at), 317, 63, true, &NewLook::Grid).unwrap();
         assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
     }
 }
