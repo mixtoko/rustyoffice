@@ -48,6 +48,8 @@ pub(crate) struct Copier<'a> {
     pub names: (&'a str, &'a str),
     /// The cells of each hidden name of a chart, by the name in small letters.
     pub own: HashMap<String, String>,
+    /// The charts that were copied, and what they are called: many frames may show the same.
+    pub charts: HashMap<String, String>,
     /// Something of the original does not go.
     pub lost: bool,
 }
@@ -93,6 +95,9 @@ impl Copier<'_> {
             self.lost = true;
             return Ok(None);
         }
+        if let Some(p) = self.charts.get(from) {
+            return Ok(Some(p.clone()));
+        }
         let mut b = self.q.part(from)?;
         let drawing = from.contains("/drawings/") && from.ends_with(".xml");
         let chart = from.contains("/charts/chart") && from.ends_with(".xml");
@@ -132,6 +137,9 @@ impl Copier<'_> {
             add_type(self.q, &new, &t)?;
         }
         self.relationships(from, &new, &|_| true, depth)?;
+        if chart {
+            self.charts.insert(from.into(), new.clone());
+        }
         Ok(Some(new))
     }
 }

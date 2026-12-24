@@ -301,6 +301,32 @@ fn two_frames_with_the_same_part() {
         }
     }
 }
+/// The copy of a sheet has one chart where there was one, however many frames show it.
+#[test]
+fn the_copy_of_a_sheet_shares_what_was_shared() {
+    for kind in [0, CHARTS.len()] {
+        let (mut l, mut e) = book();
+        e.insert_chart(&mut l, 0, range("A1:B5"), kind).unwrap();
+        let (mut l, mut e) = opened(twice(e.bytes(&l).unwrap(), false));
+        let all = |l: &Workbook, i: usize| -> Vec<Chart> { l.sheets[i].objects.iter().filter_map(|o| if let Content::Chart(g) = &o.content { Some((**g).clone()) } else { None }).collect() };
+        let was = all(&l, 0);
+        let k = e.copy_sheet(&mut l, 0).unwrap().0;
+        let count = |l: &Workbook, e: &mut Editor| parts(l, e).iter().filter(|p| !p.contains("rels")).count();
+        assert_eq!((all(&l, k).len(), count(&l, &mut e)), (2, 2), "{kind}");
+        // One of the copy changes, and one goes: the rest stay.
+        let copied = all(&l, k);
+        let mut g = copied[1].clone();
+        (g.title, g.title_ref) = (Some("Otro".into()), None);
+        e.set_chart(&mut l, k, 1, &g).unwrap();
+        let n = saved(&l, &mut e);
+        assert_eq!((all(&n, 0), all(&n, k)[0].clone()), (was.clone(), copied[0].clone()), "{kind}");
+        assert_eq!((all(&n, k)[1].title.as_deref(), count(&l, &mut e)), (Some("Otro"), 3), "{kind}");
+        e.undo(&mut l, false).unwrap();
+        e.remove_object(&mut l, k, 1).unwrap();
+        let n = saved(&l, &mut e);
+        assert_eq!((all(&n, 0), all(&n, k)), (was, vec![copied[0].clone()]), "{kind}");
+    }
+}
 #[test]
 fn a_description_for_who_does_not_see_it() {
     let (mut l, mut e) = book();

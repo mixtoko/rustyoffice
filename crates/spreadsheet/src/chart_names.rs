@@ -116,7 +116,7 @@ impl Editor {
         let new = crate::sheet_copy::free_name(q, &part);
         let (kind, content) = if part.to_ascii_lowercase().contains("/chartex") { (modern::RELATIONSHIP, modern::CONTENT_TYPE) } else { ("chart", ooxml::chart::write::CONTENT_TYPE) };
         let id = ooxml::parts::add_part(q, &d, &new, b, kind, content).map_err(err)?;
-        crate::sheet_copy::Copier { q, names: ("", ""), own: HashMap::new(), lost: false }.relationships(&part, &new, &|_| true, 1).map_err(err)?;
+        crate::sheet_copy::Copier { q, names: ("", ""), own: HashMap::new(), charts: HashMap::new(), lost: false }.relationships(&part, &new, &|_| true, 1).map_err(err)?;
         let n = l.sheets[i].objects[k].n;
         ooxml::parts::edit(q, &d, |a| {
             if let Some(e) = crate::objects::anchor(a, n) {
