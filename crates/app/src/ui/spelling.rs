@@ -921,7 +921,7 @@ mod tests {
     /// The letters that were there stay, struck out: the cursor does not lose its place.
     #[test]
     fn autocorrect_with_the_changes_tracked() {
-        for (there, then, after) in [("uno dos", " y cuatro. cinco ", "Uno dos y cuatro. Cinco "), ("HOla", " que tal ", "Hola que tal ")] {
+        for (there, then, after) in [("delta", "new words ", "Deltanew words "), ("uno", " dos. tres ", "Uno dos. Tres "), ("HOla", " que tal ", "Hola que tal ")] {
             let mut b = bench();
             typed(&mut b, there);
             b.app.spell_cmd(Oo::Autocorrect);
