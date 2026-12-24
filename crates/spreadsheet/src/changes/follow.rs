@@ -609,6 +609,59 @@ impl Track {
         }
         self.touched();
     }
+    pub(crate) fn has_formulas(&self) -> bool {
+        let says = |w: &Was| w.formula.is_some();
+        !self.kept.is_empty() || self.ghosts.iter().any(|g| says(&g.was)) || self.list.iter().any(|c| matches!(&c.what, What::Cell { was, .. } if says(was)))
+    }
+    /// Rewrites with `f` the formulas it keeps: it takes the sheet and the cell of each one (the sheet is
+    /// `usize::MAX` if there is none) and its text. Those of lines that a deletion took are where they were.
+    pub(crate) fn reword(&mut self, f: &dyn Fn(usize, (u32, u32), &str) -> Option<String>) {
+        let tops = self.tops();
+        let fixed = |s: Option<&Spot>, t: &str| {
+            let Some(s) = s.filter(|s| s.sheet.gone == 0 && s.under == 0) else { return f(usize::MAX, (0, 0), t) };
+            let seats = |x: Line| if x.gone == 0 { vec![x.n] } else { tops.get(&x.gone).map_or(vec![], |n| vec![*n, n.saturating_sub(1)]) };
+            // The last line of a table is no longer in it: the one before says whose it was.
+            let new = seats(s.row).into_iter().flat_map(|r| seats(s.col).into_iter().map(move |c| (r, c))).find_map(|at| f(s.sheet.n as usize, at, t));
+            new
+        };
+        let mut homes: HashMap<u32, Spot> = HashMap::new();
+        for c in &mut self.list {
+            let What::Cell { at, was: Was { formula: Some(t), .. }, .. } = &c.what else { continue };
+            homes.insert(c.id, *at);
+            if let Some(n) = fixed(Some(at), t) {
+                if let What::Cell { was, .. } = &mut Arc::make_mut(c).what {
+                    was.formula = Some(n.into());
+                }
+            }
+        }
+        if self.ghosts.iter().any(|g| g.was.formula.is_some()) {
+            for g in Arc::make_mut(&mut self.ghosts) {
+                if let Some(n) = g.was.formula.as_ref().and_then(|t| fixed(Some(&g.at), t)) {
+                    g.was.formula = Some(n.into());
+                }
+            }
+        }
+        if !self.kept.is_empty() {
+            for k in Arc::make_mut(&mut self.kept) {
+                let at = match &k.home {
+                    Home::Cell(s) => Some(s),
+                    Home::Was(id) => homes.get(id),
+                    Home::Name(..) => None,
+                };
+                if let Some(n) = fixed(at, &k.now) {
+                    k.now = n.into();
+                }
+                for p in &mut k.pieces {
+                    if let super::refs::Piece::Text(t) = p {
+                        if let Some(n) = fixed(at, t) {
+                            *t = n.into();
+                        }
+                    }
+                }
+            }
+        }
+        self.touched();
+    }
     /// Cells of a sheet go to another place, over what was there. With `id`, that change does it.
     pub(super) fn carry(&mut self, id: u32, (i, de): (usize, Range), (j, dest): (usize, Range)) {
         let (df, dc) = (dest.f0 as i64 - de.f0 as i64, dest.c0 as i64 - de.c0 as i64);

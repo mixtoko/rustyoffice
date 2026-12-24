@@ -653,7 +653,8 @@ impl Editor {
     }
     /// Cells of each sheet have what they had. The titles of a table name its columns again.
     fn cells_back(&mut self, l: &mut Workbook, mut all: Vec<(usize, Vec<Item>)>) -> R<()> {
-        for (i, v) in &mut all {
+        for n in 0..all.len() {
+            let (i, v) = &mut all[n];
             let title = |h: &crate::Sheet, f: u32, c: u32| h.tables.iter().find(|t| t.header && f == t.range.f0 && t.range.contains(f, c)).map(|t| t.columns[(c - t.range.c0) as usize].clone());
             let named = |x: &Content| match (&x.formula, &x.value) {
                 (None, Value::Txt(t)) => t.clone(),
@@ -674,10 +675,25 @@ impl Editor {
                     }
                 }
             }
-            self.write_headers(l, *i, &titles)?;
+            let i = *i;
+            let named_then: Vec<crate::Table> = l.sheets[i].tables.clone();
+            self.write_headers(l, i, &titles)?;
+            // The formulas that come back with them say the columns as they were called until now.
+            for (t, now) in named_then.iter().zip(&l.sheets[i].tables) {
+                let new: Vec<(String, String)> = t.columns.iter().zip(&now.columns).filter(|(a, b)| a != b).map(|(a, b)| (a.clone(), b.clone())).collect();
+                for (j, v) in all.iter_mut().filter(|_| !new.is_empty()) {
+                    for (f, c, x, _) in v.iter_mut() {
+                        if let Some(x) = x.as_mut().and_then(|x| x.formula.as_mut()) {
+                            if let Some(y) = crate::tables::renamed(x, t, *j == i && t.range.contains(*f, *c), &t.name, &new) {
+                                *x = y;
+                            }
+                        }
+                    }
+                }
+            }
             // One that cannot be the name of a column, or is taken, stays as the table has it.
-            for x in v.iter_mut() {
-                if title(&l.sheets[*i], x.0, x.1).is_some_and(|t| x.2.as_ref().is_some_and(|x| named(x) != t || !matches!(x.value, Value::Txt(_)))) {
+            for x in all[n].1.iter_mut() {
+                if title(&l.sheets[i], x.0, x.1).is_some_and(|t| x.2.as_ref().is_some_and(|x| named(x) != t || !matches!(x.value, Value::Txt(_)))) {
                     x.2 = None;
                 }
             }

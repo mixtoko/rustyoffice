@@ -92,6 +92,23 @@ fn ranges_come_back() {
             write(e, l, 1, 6, "7");
         }),
         ("rows of the filter", true, |e, l| delete(e, l, Rows, 4, 1)),
+        ("a title, and something over what says it", true, |e, l| {
+            write(e, l, 0, 1, "=1+1");
+            e.write(l, 1, vec![(2, 0, "x".into())]).unwrap();
+        }),
+        ("what says a title deleted, and then the title", true, |e, l| {
+            e.insert(l, 1, Rows, 2, -1).unwrap();
+            write(e, l, 0, 1, "Much");
+        }),
+        ("a title, what says it deleted, and the title again", true, |e, l| {
+            write(e, l, 0, 1, "Much");
+            e.insert(l, 1, Rows, 1, -2).unwrap();
+            write(e, l, 0, 1, "Many");
+        }),
+        ("two titles that change places", true, |e, l| {
+            e.write(l, 0, vec![(0, 0, "Qty".into()), (0, 1, "Name".into())]).unwrap();
+            e.write(l, 1, vec![(2, 0, "".into())]).unwrap();
+        }),
         ("the filter goes on", true, |e, l| {
             write(e, l, 5, 5, "x");
             write(e, l, 6, 5, "z");
