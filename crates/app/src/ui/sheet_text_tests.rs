@@ -4,7 +4,7 @@ use super::*;
 use ::spreadsheet::objects_many::Item;
 use ::spreadsheet::shapes::Shape;
 
-fn sheet(texts: &[&str]) -> Bench {
+pub(super) fn sheet(texts: &[&str]) -> Bench {
     let mut b = Bench::new();
     b.action(Action::New);
     b.paint();
@@ -17,14 +17,14 @@ fn sheet(texts: &[&str]) -> Bench {
     b.paint();
     b
 }
-fn view(b: &mut Bench) -> &mut crate::sheet_view::SheetView {
+pub(super) fn view(b: &mut Bench) -> &mut crate::sheet_view::SheetView {
     b.app.sheet_view().unwrap()
 }
-fn middle(b: &mut Bench, k: usize) -> (f32, f32) {
+pub(super) fn middle(b: &mut Bench, k: usize) -> (f32, f32) {
     let c = view(b).object_box(k).unwrap();
     (c[0] + c[2] / 2., c[1] + c[3] / 2.)
 }
-fn click(b: &mut Bench, at: (f32, f32), times: u32) {
+pub(super) fn click(b: &mut Bench, at: (f32, f32), times: u32) {
     for n in 1..=times {
         b.app.move_to(at.0, at.1);
         b.app.press(at.0, at.1, Mods::default(), n);
@@ -32,12 +32,12 @@ fn click(b: &mut Bench, at: (f32, f32), times: u32) {
         b.paint();
     }
 }
-fn types(b: &mut Bench, s: &str) {
+pub(super) fn types(b: &mut Bench, s: &str) {
     for c in s.chars() {
         b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
     }
 }
-fn key(b: &mut Bench, k: Key, ctrl: bool, shift: bool) {
+pub(super) fn key(b: &mut Bench, k: Key, ctrl: bool, shift: bool) {
     b.app.key(k, Mods { ctrl, shift, ..Default::default() }, None);
 }
 fn text(b: &mut Bench, k: usize) -> String {
@@ -48,10 +48,10 @@ fn bytes(b: &mut Bench) -> Vec<u8> {
     testdir::package::check("writing in shapes", &v);
     v
 }
-fn drawing(b: &mut Bench) -> String {
+pub(super) fn drawing(b: &mut Bench) -> String {
     String::from_utf8(ooxml::Package::from_bytes(bytes(b)).unwrap().part("xl/drawings/drawing1.xml").unwrap()).unwrap()
 }
-fn writes(b: &Bench) -> bool {
+pub(super) fn writes(b: &Bench) -> bool {
     b.app.writes_in_shape()
 }
 
@@ -355,4 +355,275 @@ fn as_fast_with_a_thousand_shapes() {
     };
     let (one, many) = (time(1), time(1000));
     assert!(many < one * 3. + 0.02, "{one} {many}");
+}
+
+// ---------- Finding ----------
+
+fn looks_for(b: &mut Bench, s: &str) {
+    b.key(Key::Char('f'), true);
+    types(b, s);
+    b.paint();
+}
+#[test]
+fn finds_in_the_shapes_and_in_the_cells() {
+    let mut b = sheet(&["a cat, a Cat", "cat"]);
+    b.app.start_cell(Some("cat"));
+    b.key(Key::Enter, false);
+    b.app.make(Action::NewSheet);
+    b.app.edit(|e, v| e.insert_shape(&mut v.workbook, 1, [10., 60., 150., 80.], &Shape { text: "far cat".into(), ..Shape::new("rect") }));
+    view(&mut b).go_to_sheet(0);
+    b.paint();
+    let version = b.app.tabs[0].editor.as_ref().unwrap().version();
+    looks_for(&mut b, "cat");
+    assert_eq!(b.app.match_count().0, 4);
+    // Round all of them, and what is written goes on being looked for.
+    let mut seen = vec![];
+    for _ in 0..4 {
+        let v = view(&mut b);
+        seen.push(v.writing.as_ref().map(|w| (w.object, w.cur.i, w.chosen_text())));
+        b.key(Key::Enter, false);
+        b.paint();
+    }
+    seen.sort();
+    assert_eq!(seen, [None, Some((0, 5, "cat".into())), Some((0, 12, "Cat".into())), Some((1, 3, "cat".into()))]);
+    types(&mut b, "s");
+    assert_eq!((b.app.query.as_ref().unwrap().text.as_str(), b.app.match_count().0), ("cats", 0));
+    b.key(Key::Backspace, false);
+    // In all of the sheets.
+    b.app.make(Action::Herr(tools::Hr::Choice(3)));
+    assert_eq!(b.app.match_count().0, 5);
+    b.app.make(Action::Next(-1));
+    b.app.make(Action::Herr(tools::Hr::FindAll));
+    b.paint();
+    assert_eq!(b.app.tabs[0].editor.as_ref().unwrap().version(), version);
+}
+#[test]
+fn replaces_in_the_shapes_and_in_the_cells() {
+    let mut b = sheet(&["a cat, a cat", "one", "cat"]);
+    b.app.edit(|e, v| e.group_items(&mut v.workbook, 0, &[1, 2]));
+    b.app.start_cell(Some("cat"));
+    b.key(Key::Enter, false);
+    let saved = drawing(&mut b);
+    looks_for(&mut b, "cat");
+    b.app.make(Action::ReplaceField);
+    types(&mut b, "dog");
+    // One by one: the cell and what is in the shapes.
+    for left in [3, 2, 1, 0] {
+        b.app.make(Action::Replace(false));
+        b.paint();
+        assert_eq!(b.app.match_count().0, left);
+    }
+    b.app.make(Action::CloseSearch);
+    assert!(b.app.leave_shape_text());
+    let x = drawing(&mut b);
+    assert!(!x.contains("cat") && x.contains("a dog, a dog"), "{x}");
+    for _ in 0..4 {
+        b.app.make(Action::Undo);
+    }
+    assert!(drawing(&mut b) == saved);
+    // All at once, that is one step.
+    looks_for(&mut b, "cat");
+    b.app.make(Action::ReplaceField);
+    types(&mut b, "dog");
+    b.app.make(Action::Replace(true));
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("4 cambios"));
+    b.app.make(Action::CloseSearch);
+    assert_eq!(drawing(&mut b).matches("dog").count(), 3);
+    let h = view(&mut b).sheet().unwrap();
+    assert_eq!(view(&mut b).workbook.edit_text(&h, 0, 0), "dog");
+    b.app.make(Action::Undo);
+    assert!(drawing(&mut b) == saved);
+}
+#[test]
+fn finds_by_the_look_of_the_letters() {
+    let mut b = sheet(&["a cat, a cat"]);
+    let at = middle(&mut b, 0);
+    click(&mut b, at, 2);
+    key(&mut b, Key::End, true, false);
+    key(&mut b, Key::Left, true, true);
+    b.app.make(Action::Bold);
+    key(&mut b, Key::Esc, false, false);
+    b.app.shared.format = search::Format { bold: Some(true), ..Default::default() };
+    looks_for(&mut b, "cat");
+    assert_eq!(b.app.match_count().0, 1);
+    assert_eq!(view(&mut b).writing.as_ref().unwrap().cur.i, 12);
+    // Without text, all that is like that.
+    for _ in 0..3 {
+        b.key(Key::Backspace, false);
+    }
+    assert_eq!(b.app.match_count().0, 1);
+}
+
+// ---------- Paragraphs ----------
+
+use super::impress::{objects::obj, OpO};
+use ooxml::text_edit::BodyPos;
+
+#[test]
+fn lists_levels_and_lines_of_the_paragraphs() {
+    let mut b = sheet(&["one\ntwo\nthree", "plain"]);
+    let saved = drawing(&mut b);
+    let at = middle(&mut b, 0);
+    click(&mut b, at, 2);
+    let lists = |b: &mut Bench| {
+        view(b).writing.as_mut().unwrap().all();
+        view(b).writing.as_ref().unwrap().lists()
+    };
+    assert_eq!(b.app.appearance().unwrap().list, 0);
+    view(&mut b).writing.as_mut().unwrap().all();
+    b.paint();
+    b.action(Action::ListText(false));
+    assert_eq!((lists(&mut b), b.app.appearance().unwrap().list), (vec![(0, 1); 3], 1));
+    assert_eq!(b.app.appearance().unwrap().can, (true, false));
+    // Tab and Shift+Tab are its levels.
+    key(&mut b, Key::End, true, false);
+    key(&mut b, Key::Tab, false, false);
+    assert_eq!(lists(&mut b), [(0, 1), (0, 1), (1, 1)]);
+    key(&mut b, Key::Tab, false, true);
+    assert_eq!(lists(&mut b), [(0, 1), (0, 1), (0, 1)]);
+    b.paint();
+    b.action(Action::ListText(true));
+    b.action(Action::HAlign(3));
+    b.app.make(Action::LineRule(2));
+    let p = view(&mut b).writing.as_ref().unwrap().paragraph().cloned().unwrap();
+    assert_eq!((p.bullet, p.align, p.line), (2, 3, presentation::Spacing::Lines(1.5)));
+    // The same again takes the list away.
+    b.app.make(Action::ListText(true));
+    assert_eq!(lists(&mut b), [(0, 0); 3]);
+    // Where a paragraph starts, Tab is a level that is seen; further on, a tab.
+    key(&mut b, Key::Home, true, false);
+    let left = |b: &mut Bench| view(b).writing.as_ref().unwrap().paragraph().unwrap().left;
+    let was = left(&mut b);
+    key(&mut b, Key::Tab, false, false);
+    assert!(left(&mut b) > was + 30.);
+    key(&mut b, Key::Tab, false, true);
+    assert_eq!(left(&mut b), was);
+    key(&mut b, Key::End, false, false);
+    key(&mut b, Key::Tab, false, false);
+    assert_eq!(view(&mut b).writing.as_ref().unwrap().says(0), "one\t");
+    // All of it is a step, and nothing is left behind.
+    assert!(b.app.leave_shape_text());
+    testdir::package::check("lists in a shape", &b.app.tabs[0].bytes().unwrap());
+    b.app.make(Action::Undo);
+    assert!(drawing(&mut b) == saved);
+}
+#[test]
+fn the_dialog_and_the_menu_of_lists() {
+    let mut b = sheet(&["one\ntwo", "three", ""]);
+    let at = middle(&mut b, 0);
+    click(&mut b, at, 2);
+    view(&mut b).writing.as_mut().unwrap().all();
+    b.app.make(obj(OpO::Sign(1)));
+    let sign = |b: &mut Bench| view(b).writing.as_ref().unwrap().paragraph().unwrap().sign.clone();
+    assert_eq!(sign(&mut b), presentation::edit::SIGNS[1].to_string());
+    // The menu marks the one it has.
+    b.paint();
+    b.action(obj(OpO::ListMenu));
+    let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("no menu") };
+    assert!(v.iter().any(|c| c.text == format!("✓ {}", presentation::edit::SIGNS[1])));
+    b.app.menu = None;
+    // Accepting the dialog as it was changes nothing.
+    let was = view(&mut b).writing.as_ref().unwrap().said();
+    b.app.make(obj(OpO::Paragraph));
+    b.paint();
+    b.app.dialog_action(dialog::Act::Accept);
+    assert!(b.app.dialog.is_none() && view(&mut b).writing.as_ref().unwrap().said() == was);
+    b.app.make(obj(OpO::Paragraph));
+    b.app.dialog_action(dialog::Act::Choose(19, 2));
+    b.app.dialog_action(dialog::Act::Choose(10, 3));
+    b.app.dialog_action(dialog::Act::Accept);
+    let p = view(&mut b).writing.as_ref().unwrap().paragraph().cloned().unwrap();
+    assert_eq!((p.align, p.line), (2, presentation::Spacing::Lines(2.)));
+    // It is one step of what is being written.
+    key(&mut b, Key::Char('z'), true, false);
+    assert!(view(&mut b).writing.as_ref().unwrap().said() == was);
+    assert!(b.app.leave_shape_text());
+    // With whole shapes chosen, all of their text; the bar says how it is.
+    view(&mut b).pick(vec![Item::Object(0), Item::Object(1), Item::Object(2)]);
+    b.paint();
+    let before = drawing(&mut b);
+    b.app.make(Action::ListText(true));
+    assert_eq!((drawing(&mut b).matches("buAutoNum").count(), b.app.appearance().unwrap().list), (4, 2));
+    b.app.make(obj(OpO::Paragraph));
+    b.app.dialog_action(dialog::Act::Choose(10, 3));
+    b.app.dialog_action(dialog::Act::Accept);
+    let x = drawing(&mut b);
+    assert_eq!((x.matches("spcPct val=\"200000\"").count(), x.matches("buAutoNum").count()), (4, 4));
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert!(drawing(&mut b) == before);
+    // A cell has none of this.
+    view(&mut b).pick(vec![]);
+    b.app.make(obj(OpO::Paragraph));
+    assert!(b.app.dialog.is_none());
+}
+
+// ---------- From the keyboard of another language and from other programs ----------
+
+#[test]
+fn composed_letters_and_dead_keys() {
+    let mut b = sheet(&["a", ""]);
+    let at = middle(&mut b, 0);
+    click(&mut b, at, 2);
+    key(&mut b, Key::End, true, false);
+    b.paint();
+    // The candidates go by the cursor of the text, and nothing goes in until it is accepted.
+    let (c, k) = (b.app.caret_area(), view(&mut b).writing_caret().unwrap());
+    assert!((c[0] - k[0]).abs() < 1. && (c[1] - k[1]).abs() < 1.);
+    b.app.compose("\u{65e5}".into(), Some((0, 3)));
+    b.paint();
+    assert!(!view(&mut b).writing.as_ref().unwrap().changed());
+    b.app.compose(String::new(), None);
+    let send = |b: &mut Bench, c: char, t: Option<&str>| b.app.key(Key::Char(c), Mods::default(), t);
+    send(&mut b, '\u{65e5}', Some("\u{65e5}"));
+    // The accent alone says nothing; the letter comes with it.
+    send(&mut b, '\u{b4}', None);
+    send(&mut b, 'e', Some("é"));
+    send(&mut b, 'n', Some("n\u{303}"));
+    assert_eq!(view(&mut b).writing.as_ref().unwrap().says(0), "a\u{65e5}én\u{303}");
+    key(&mut b, Key::Backspace, false, false);
+    // Back takes the last mark, as in a slide.
+    assert_eq!(view(&mut b).writing.as_ref().unwrap().says(0), "a\u{65e5}én");
+    // With the shape only chosen, what is accepted opens it.
+    assert!(b.app.leave_shape_text());
+    view(&mut b).pick(vec![Item::Object(1)]);
+    send(&mut b, '\u{672c}', Some("\u{672c}"));
+    assert_eq!(view(&mut b).writing.as_ref().unwrap().says(0), "\u{672c}");
+}
+#[test]
+fn pasted_from_another_program() {
+    use crate::clip::{Memory, Offer, Ready, HTML};
+    let mut b = sheet(&["ab"]);
+    let at = middle(&mut b, 0);
+    click(&mut b, at, 2);
+    key(&mut b, Key::Home, true, false);
+    key(&mut b, Key::Right, false, false);
+    let was = view(&mut b).writing.as_ref().unwrap().said();
+    let page = |text: &str, html: &str| Memory(Some(Offer::new(text.into(), Some(Arc::new(Ready(HTML, Arc::new(html.as_bytes().to_vec())))))));
+    let html = "<p>one <b>two</b></p><p><i>th</i>ree</p>";
+    b.app.paste_from(&mut page("one two\r\nthree", html));
+    let x = view(&mut b).writing.as_ref().unwrap().said();
+    assert_eq!([0, 1].map(|p| view(&mut b).writing.as_ref().unwrap().says(p)), ["aone two", "threeb"]);
+    assert_eq!((x.matches("<a:rPr sz=\"1100\" b=\"1\"").count(), x.matches("<a:rPr sz=\"1100\" i=\"1\"").count()), (1, 1), "{x}");
+    // One step, and the cursor behind.
+    assert_eq!(view(&mut b).writing.as_ref().unwrap().cur, BodyPos { p: 1, i: 5 });
+    key(&mut b, Key::Char('z'), true, false);
+    assert!(view(&mut b).writing.as_ref().unwrap().said() == was);
+    // Without format, or if the page says another thing, only the text.
+    b.app.values_only = true;
+    b.app.paste_from(&mut page("two", "<b>two</b>"));
+    b.app.paste_from(&mut page("two", "<b>something else</b>"));
+    b.app.paste_from(&mut page("1\t2", "<table><tr><td><b>1</b></td><td>2</td></tr></table>"));
+    let w = view(&mut b).writing.as_ref().unwrap();
+    assert!(w.says(0) == "atwotwo1\t2b" && !w.said().contains("b=\"1\""), "{}", w.said());
+    // The same in a slide.
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    b.app.make(Action::Impress(impress::Op::TextBox));
+    b.app.paste_from(&mut page("one two\nthree", html));
+    b.paint();
+    let v = b.app.slides().unwrap();
+    v.text.as_mut().unwrap().cur = BodyPos { p: 0, i: 7 };
+    v.text.as_mut().unwrap().anchor = BodyPos { p: 0, i: 5 };
+    assert!(b.app.appearance().unwrap().bold);
 }

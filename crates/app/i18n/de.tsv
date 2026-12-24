@@ -4989,6 +4989,13 @@ Tamaño del segundo (%)	Größe des zweiten (%)
 Unidad base	Basiseinheit
 Van aparte las últimas de la tabla.	Ausgelagert werden die letzten der Tabelle.
 Otros	Sonstige
+Haga clic para cambiar el estilo del texto	Klicken, um das Format des Textes zu ändern
+Segundo nivel	Zweite Ebene
+Tercer nivel	Dritte Ebene
+Cuarto nivel	Vierte Ebene
+Quinto nivel	Fünfte Ebene
+Más colores y degradados…	Weitere Farben und Verläufe…
+Fondo de la página	Seitenhintergrund
 Ampliar la selección con las flechas	Auswahl mit den Pfeiltasten erweitern
 Ampliar selección	Auswahl erweitern
 Bajar la diapositiva	Folie nach unten verschieben
@@ -5074,3 +5081,4 @@ Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos
 los datos personales no se han podido quitar: el archivo los lleva	die persönlichen Daten konnten nicht entfernt werden: die Datei enthält sie
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	die Namen der Autoren: die Datei selbst verlangt, sie beim Speichern zu entfernen
 Texto si se cumple (con «Campo» dentro si hace falta)	Text, wenn zutreffend (bei Bedarf mit «Feld» darin)
+{} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden

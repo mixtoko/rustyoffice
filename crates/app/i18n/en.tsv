@@ -4990,6 +4990,13 @@ Tamaño del segundo (%)	Size of the second (%)
 Unidad base	Base unit
 Van aparte las últimas de la tabla.	The last ones of the table go apart.
 Otros	Other
+Haga clic para cambiar el estilo del texto	Click to change the style of the text
+Segundo nivel	Second level
+Tercer nivel	Third level
+Cuarto nivel	Fourth level
+Quinto nivel	Fifth level
+Más colores y degradados…	More colors and gradients…
+Fondo de la página	Page Background
 Ampliar la selección con las flechas	Extend the Selection with the Arrows
 Ampliar selección	Extend Selection
 Bajar la diapositiva	Move Slide Down
@@ -5075,3 +5082,4 @@ Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos
 los datos personales no se han podido quitar: el archivo los lleva	the personal data could not be removed: the file has it
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	the names of its authors: the file itself asks to remove them when saving
 Texto si se cumple (con «Campo» dentro si hace falta)	Text if true (with «Field» inside if needed)
+{} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed

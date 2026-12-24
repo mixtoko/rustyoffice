@@ -5,8 +5,10 @@ use super::letters::{Change, Letters};
 use super::sheet::other_size;
 use super::*;
 use ::spreadsheet::objects_many::Item;
+use ::spreadsheet::shape_words::InShape;
+use ::spreadsheet::shapes::Shape;
 use crate::sheet_view::writing::Writing;
-use ooxml::text_edit::{ParaFormat, TextFormat};
+use ooxml::text_edit::{BodyPos, ParaFormat, TextFormat};
 use ooxml::tree::Elem;
 
 /// What was copied from a text, with its look, and what the clipboard says if it is still that.
@@ -26,7 +28,7 @@ impl App {
         matches!(self.view(), Some(View::Sheet(v)) if v.is_writing())
     }
     /// Changes what is being written, and lays it out: the next key may need it.
-    fn on_writing(&mut self, f: impl FnOnce(&mut Writing)) {
+    pub(super) fn on_writing(&mut self, f: impl FnOnce(&mut Writing)) {
         if let Some(w) = self.writing() {
             f(w);
         }
@@ -40,7 +42,10 @@ impl App {
     pub(super) fn enter_shape_text(&mut self, at: Option<(f32, f32)>) -> bool {
         let [Item::Object(k)] = self.picks()[..] else { return false };
         let Some(View::Sheet(v)) = self.view() else { return false };
-        let Some((member, shape)) = v.member_to_write(k, at) else { return false };
+        let Some(which) = v.member_to_write(k, at) else { return false };
+        self.write_in_member(k, which, at)
+    }
+    fn write_in_member(&mut self, k: usize, (member, shape): (usize, Shape), at: Option<(f32, f32)>) -> bool {
         // Why not is already said.
         if !self.confirm_cell(0, 0) || !self.can_edit() {
             return true;
@@ -89,6 +94,57 @@ impl App {
         done
     }
 
+    // ---------- Words found in the shapes ----------
+
+    /// Goes to a piece of the text of a shape, and chooses it: in its text or, if it cannot be written in,
+    /// the shape.
+    pub(super) fn show_in_shape(&mut self, x: &InShape) {
+        if !self.leave_shape_text() {
+            return;
+        }
+        let Some(v) = self.sheet_view() else { return };
+        if v.idx != x.sheet {
+            v.go_to_sheet(x.sheet);
+        }
+        v.pick(vec![Item::Object(x.object)]);
+        v.reveal_picks();
+        let Some(which) = v.this_member(x.object, x.member) else { return };
+        let focus = self.focus;
+        // Only to be read, or protected: it is seen with the shape chosen, and nothing is said.
+        let p = &mut self.tabs[self.current];
+        let note = p.note.take();
+        self.write_in_member(x.object, which, None);
+        self.tabs[self.current].note = note;
+        self.focus = focus;
+        self.on_writing(|w| {
+            w.go(x.a, false);
+            w.go(x.b, true);
+        });
+    }
+    /// Writes over a word of the text of a shape, if it is still there.
+    pub(super) fn change_in_shape(&mut self, x: &InShape, was: &str, fresh: &str) -> Result<(), String> {
+        const CHANGED: &str = "el texto ha cambiado";
+        if let Some(w) = self.writing().filter(|w| (w.sheet, w.object, w.member) == x.shape()) {
+            if w.says(x.a.p).get(x.a.i..x.b.i) != Some(was) {
+                return Err(CHANGED.into());
+            }
+            self.on_writing(|w| w.write_over(x.a, x.b, fresh));
+            return Ok(());
+        }
+        let v = self.sheet_view().ok_or("no es una hoja")?;
+        if v.paragraph_of(x).as_ref().and_then(|s| s.get(x.a.i..x.b.i)) != Some(was) {
+            return Err(CHANGED.into());
+        }
+        // Why not is already said.
+        self.edit(|e, v| e.replace_in_shapes(&mut v.workbook, x.sheet, &[(*x, fresh.to_string())], false, &[]));
+        Ok(())
+    }
+    pub(super) fn shape_word_at(&mut self, x: f32, y: f32) -> Option<(spelling::Place, String, String)> {
+        let v = self.sheet_view()?;
+        let (at, word) = v.wrong_word_at(x, y)?;
+        Some((spelling::Place::Shape(at), word, v.spell.code()))
+    }
+
     // ---------- Mouse ----------
 
     /// A press in the text that is being written.
@@ -119,12 +175,18 @@ impl App {
             return false;
         }
         let sx = self.sheet_x(x, y);
-        let Some(v) = self.sheet_view().filter(|v| inside(v.body(), sx, y) && v.over_writing(sx, y)) else { return false };
+        if !self.sheet_view().is_some_and(|v| inside(v.body(), sx, y) && v.over_writing(sx, y)) {
+            return false;
+        }
+        if self.word_menu(x, y) {
+            return true;
+        }
+        let Some(v) = self.sheet_view() else { return false };
         // What is chosen stays so.
         if v.writing.as_ref().is_some_and(|w| w.cur == w.anchor) {
             v.write_at(sx, y, false);
         }
-        self.open_menu(x, y, vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule(), op("Seleccionar todo", "Ctrl+A", Action::All)]);
+        self.open_menu(x, y, vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule(), op("Seleccionar todo", "Ctrl+A", Action::All), op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph))]);
         true
     }
 
@@ -150,8 +212,17 @@ impl App {
     }
     /// The keys while a shape is written in. `None` if it is for something else.
     pub(super) fn shape_text_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {
-        if !self.writes_in_shape() {
+        // In a field, as that of the search, the keys are for it.
+        if !self.writes_in_shape() || self.focus.is_some() {
             return None;
+        }
+        // The panel goes on from word to word with the one of the text chosen.
+        if self.spell_key(k) {
+            return Some(None);
+        }
+        if k == Key::F7 && !m.ctrl && !m.alt && !m.shift {
+            self.spell_cmd(spelling::Oo::Check);
+            return Some(None);
         }
         if !m.alt && self.writing().is_some_and(|w| w.moves(k, m)) {
             return Some(None);
@@ -165,7 +236,16 @@ impl App {
             }
             Key::Backspace | Key::Delete if !m.alt => self.on_writing(|w| w.erase(k == Key::Backspace, m.ctrl)),
             Key::Enter if !m.alt => self.on_writing(|w| w.split(m.shift)),
-            Key::Tab if !m.ctrl && !m.alt => self.type_in_shape("\t"),
+            // As in a slide: in a list, or where a paragraph starts, it is another level of it.
+            Key::Tab if !m.ctrl && !m.alt => {
+                let w = self.writing()?;
+                let (a, b) = w.range();
+                if m.shift || a.p != b.p || b == (BodyPos { p: a.p, i: 0 }) || w.paragraph().is_some_and(|p| p.bullet > 0) {
+                    self.shape_paragraph_cmd(Action::Indent(if m.shift { -1 } else { 1 }));
+                } else {
+                    self.type_in_shape("\t");
+                }
+            }
             Key::Char(_) if !m.ctrl && !m.alt => {
                 let s: String = text.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
                 if !s.is_empty() {
@@ -193,9 +273,14 @@ impl App {
         let format = super::autocorrect::format_of(&x);
         self.on_writing(|w| w.correct(x.from, x.until, &x.text, &format));
     }
-    pub(super) fn paste_in_shape(&mut self, s: &str, plain: bool) {
+    /// What was copied here, if the clipboard still says that.
+    pub(super) fn own_text_copy(&self, s: &str) -> Option<&TextCopy> {
         let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
-        let own = self.calc.text_copy.as_ref().filter(|c| !plain && clean(&c.said) == clean(s)).map(|c| c.what.0.clone());
+        self.calc.text_copy.as_ref().filter(|c| clean(&c.said) == clean(s))
+    }
+    pub(super) fn paste_in_shape(&mut self, s: &str, plain: bool) {
+        let own = self.own_text_copy(s).filter(|_| !plain).map(|c| c.what.0.clone());
+        let s = &s.replace("\r\n", "\n");
         self.on_writing(|w| match own {
             Some(v) => w.paste(v),
             None if s.is_empty() => {}
@@ -240,7 +325,8 @@ impl App {
         let Some(l) = self.written_letters() else { return false };
         (a.font, a.size, a.bold, a.italic, a.underline, a.strike, a.position, a.color) = (l.font, l.size, l.bold, l.italic, l.underline.is_some(), l.strike > 0, l.position, l.color);
         if let Some(View::Sheet(v)) = self.view() {
-            a.align = v.writing.as_ref().and_then(|w| w.side()).unwrap_or(0);
+            a.can = v.writing.as_ref().map_or(a.can, |w| w.can_go_back());
+            (a.align, a.list) = v.writing.as_ref().and_then(|w| w.paragraph()).map_or((0, 0), |p| (p.align, p.bullet));
         }
         true
     }
@@ -252,11 +338,17 @@ impl App {
         self.on_writing(|w| w.format(&v));
         true
     }
+    pub(super) fn change_written_paragraphs(&mut self, x: impl Fn(&[(usize, u8)]) -> Vec<ParaFormat>) -> bool {
+        let Some(now) = self.writing().map(|w| w.lists()) else { return false };
+        let v = x(&now);
+        self.on_writing(|w| w.paragraphs(&v, &now));
+        true
+    }
     /// An order of the bar or of the keys. Returns whether it was for the letters or the paragraphs.
     pub(super) fn written_letters_cmd(&mut self, a: Action) -> bool {
         let Some(now) = self.written_letters() else { return false };
         match a {
-            Action::HAlign(x) => self.on_writing(|w| w.paragraphs(ParaFormat::Align(x % 4))),
+            _ if self.shape_paragraph_cmd(a) => {}
             Action::VAlign(x) => self.on_writing(|w| w.stand(x as usize)),
             _ => {
                 let Some(f) = format_asked(a, &now) else { return false };

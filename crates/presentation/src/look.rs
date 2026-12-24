@@ -80,7 +80,7 @@ impl Gradient {
         before.chain(self.stops.iter().map(|s| (0.5 + s.0 / 2., s.1, s.2))).collect()
     }
     /// A straight one that is the same from the middle to both sides is a mirrored one.
-    fn folded(mut self, v: &[GradientStop]) -> Option<Gradient> {
+    pub(crate) fn folded(mut self, v: &[GradientStop]) -> Option<Gradient> {
         let n = v.len();
         let near = |a: f32, b: f32| (a - b).abs() < 0.002;
         let same = |a: &GradientStop, b: &GradientStop| near(a.0, 1. - b.0) && a.1 == b.1 && near(a.2, b.2);

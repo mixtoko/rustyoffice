@@ -41,7 +41,8 @@ impl App {
             } else {
                 let k = SCALE.min(MAX_PX / p.width.max(p.height).max(1.));
                 let (w, h) = (((p.width * k).round() as usize).max(1), ((p.height * k).round() as usize).max(1));
-                super::more::save_png(&Map::from_page(&p, w, h, 0xFFFFFF, &mut self.painter), path)
+                // As in LibreOffice, only the shapes: a logo goes over any colour.
+                super::draw_image::save_clear(&p, (w, h), &mut self.painter, path)
             }
         });
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();

@@ -14,6 +14,8 @@ pub fn shape(f: &Shape, media: usize) -> Option<(String, Vec<(String, Target)>)>
     let names: Vec<String> = (0..media).map(|m| m.to_string()).collect();
     let mut ctx = Ctx::new(Rels::default(), &names);
     let mut x = Xml::default();
+    // A connector ends in the shapes that go with it.
+    ctx.reserve(std::slice::from_ref(f));
     super::shape(&mut x, f, &mut ctx, Role::Normal);
     let mut t = Tree::read(format!("<x {NS}>{}</x>", x.0).as_bytes()).ok()?;
     let mut links = HashMap::new();
@@ -39,8 +41,8 @@ pub fn shape(f: &Shape, media: usize) -> Option<(String, Vec<(String, Target)>)>
                 used.extend(id);
                 return true;
             }
-            // What is only of a slide: its place in the layout, its actions and its connections.
-            !(link || &*e.name == "p:nvPr" || e.is("stCxn") || e.is("endCxn"))
+            // What is only of a slide: its place in the layout and its actions.
+            !(link || &*e.name == "p:nvPr")
         });
         // What a slide takes for granted, a sheet does not.
         if (e.is("rPr") || e.is("endParaRPr")) && e.attr("sz").is_none() {

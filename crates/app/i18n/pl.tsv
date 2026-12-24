@@ -4925,6 +4925,13 @@ Tamaño del segundo (%)	Rozmiar drugiego (%)
 Unidad base	Jednostka podstawowa
 Van aparte las últimas de la tabla.	Wydzielane są ostatnie z tabeli.
 Otros	Inne
+Haga clic para cambiar el estilo del texto	Kliknij, aby zmienić styl tekstu
+Segundo nivel	Drugi poziom
+Tercer nivel	Trzeci poziom
+Cuarto nivel	Czwarty poziom
+Quinto nivel	Piąty poziom
+Más colores y degradados…	Więcej kolorów i gradientów…
+Fondo de la página	Tło strony
 Ampliar la selección con las flechas	Rozszerz zaznaczenie strzałkami
 Ampliar selección	Rozszerz zaznaczenie
 Bajar la diapositiva	Przenieś slajd w dół
@@ -5010,3 +5017,4 @@ Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos
 los datos personales no se han podido quitar: el archivo los lleva	nie udało się usunąć danych osobowych: plik je zawiera
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	nazwiska autorów: sam plik wymaga ich usunięcia przy zapisie
 Texto si se cumple (con «Campo» dentro si hace falta)	Tekst, gdy spełniony (w razie potrzeby z «Pole» w środku)
+{} de {}: el resto no se puede cambiar	{} z {}: reszty nie można zmienić

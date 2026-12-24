@@ -4925,6 +4925,13 @@ Tamaño del segundo (%)	Grootte van de tweede (%)
 Unidad base	Basiseenheid
 Van aparte las últimas de la tabla.	De laatste van de tabel staan apart.
 Otros	Overige
+Haga clic para cambiar el estilo del texto	Klik om de stijl van de tekst te wijzigen
+Segundo nivel	Tweede niveau
+Tercer nivel	Derde niveau
+Cuarto nivel	Vierde niveau
+Quinto nivel	Vijfde niveau
+Más colores y degradados…	Meer kleuren en kleurverlopen…
+Fondo de la página	Pagina-achtergrond
 Ampliar la selección con las flechas	Selectie uitbreiden met de pijltoetsen
 Ampliar selección	Selectie uitbreiden
 Bajar la diapositiva	Dia omlaag verplaatsen
@@ -5010,3 +5017,4 @@ Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos
 los datos personales no se han podido quitar: el archivo los lleva	de persoonsgegevens konden niet worden verwijderd: het bestand bevat ze
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	de namen van de auteurs: het bestand zelf vraagt ze bij opslaan te verwijderen
 Texto si se cumple (con «Campo» dentro si hace falta)	Tekst indien waar (zo nodig met «Veld» erin)
+{} de {}: el resto no se puede cambiar	{} van {}: de rest kan niet worden gewijzigd

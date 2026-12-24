@@ -1413,7 +1413,7 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
 
 /// Writes in the text of the first shapes, also in those of a group, as over the cells.
 fn shape_texts(e: &mut spreadsheet::edit::Editor, l: &mut spreadsheet::Workbook, i: usize) {
-    use ooxml::text_edit::{self as text, BodyPos, TextFormat};
+    use ooxml::text_edit::{self as text, BodyPos, ParaFormat, TextFormat};
     for k in 0..l.sheets[i].objects.len().min(8) {
         for member in 0..3 {
             let Ok(mut t) = e.take_text(l, i, k, member) else { continue };
@@ -1423,9 +1423,18 @@ fn shape_texts(e: &mut spreadsheet::edit::Editor, l: &mut spreadsheet::Workbook,
             text::format_value(&mut t, &mut x, BodyPos::default(), end, &TextFormat::Bold(true), &pre);
             let to = text::write(&mut t, &mut x, BodyPos::default(), "a\nñ", &[], &pre);
             text::split(&mut t, &mut x, to, &pre);
+            let now: Vec<_> = spreadsheet::shape_text::lists(&x.to_node()).collect();
+            let looks = [ParaFormat::Level(1), ParaFormat::Bullet(1), ParaFormat::Align(3)];
+            spreadsheet::shape_text::set_paragraphs(&mut t, &mut x, 0, end.p, &looks, &now, &pre);
+            let to = BodyPos { p: 0, i: 1 };
+            text::write_pieces(&mut t, &mut x, BodyPos::default(), to, "b\nñc", &[(0, vec![TextFormat::Italic(true)]), (3, vec![])], &pre);
             assert!(e.put_text(l, i, k, member, &x).is_err() || e.take_text(l, i, k, member).is_ok(), "the text of a shape is not there after writing it");
         }
     }
+    // All that says "a", at once.
+    let Ok(p) = search::Pattern::new("a", Default::default()) else { return };
+    let v: Vec<_> = l.find_in_shapes(i, &p, 200).into_iter().map(|x| (x, "ñu".to_string())).collect();
+    let _ = e.replace_in_shapes(l, i, &v, false, &[TextFormat::Bold(false)]);
 }
 
 /// Moves, sizes, orders, copies, groups and separates what is over the cells, with rows and

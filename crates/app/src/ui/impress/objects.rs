@@ -52,7 +52,7 @@ pub(in crate::ui) enum OpO {
     /// Curves, their points and combining shapes (`curve_edit`).
     Curve(super::curve_edit::CurveCmd),
 }
-pub(super) fn obj(o: OpO) -> Action {
+pub(in crate::ui) fn obj(o: OpO) -> Action {
     Action::Impress(Op::Extra(OpX::Obj(o)))
 }
 pub(super) fn help(o: OpO) -> &'static str {

@@ -85,6 +85,18 @@ mod tests {
         assert!(r.xml.starts_with("<xdr:grpSp>") && r.xml.matches("<xdr:sp>").count() == 2, "{}", r.xml);
     }
     #[test]
+    fn a_connector_ends_in_what_goes_with_it() {
+        let boxes = sp(7, "", AT, TEXT) + &sp(9, "", "><a:off x=\"500000\" y=\"4600000\"/><a:ext cx=\"8000000\" cy=\"1000000\"/>", "<a:p/>");
+        let line = |to: u32| format!("<p:cxnSp><p:nvCxnSpPr><p:cNvPr id=\"12\" name=\"c\"/><p:cNvCxnSpPr><a:stCxn id=\"7\" idx=\"2\"/><a:endCxn id=\"{to}\" idx=\"0\"/></p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x=\"4500000\" y=\"2600000\"/><a:ext cx=\"0\" cy=\"2000000\"/></a:xfrm><a:prstGeom prst=\"straightConnector1\"><a:avLst/></a:prstGeom><a:ln w=\"9525\"><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:ln></p:spPr></p:cxnSp>");
+        let x = for_sheet(&page(&(line(9) + &boxes))).unwrap().xml;
+        let of = |k: &str| x.split(k).nth(1).unwrap().split('"').next().unwrap().to_string();
+        for id in [of("stCxn id=\""), of("endCxn id=\"")] {
+            assert_eq!(x.matches(&format!("cNvPr id=\"{id}\"")).count(), 1, "{x}");
+        }
+        let x = for_sheet(&page(&(line(40) + &boxes))).unwrap().xml;
+        assert!(x.contains("stCxn") && !x.contains("endCxn"), "{x}");
+    }
+    #[test]
     fn what_would_be_lost_is_refused() {
         assert!(for_sheet(&page(&sp(2, "<p:ph type=\"title\"/>", AT, "<a:p/>"))).is_err());
         assert!(for_sheet(&page("")).is_err() && for_sheet(b"PK nothing").is_err());

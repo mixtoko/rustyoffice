@@ -1225,6 +1225,7 @@ dependencies = [
  "pdf_import",
  "presentation",
  "render",
+ "search",
  "signatures",
  "spreadsheet",
  "testdir",

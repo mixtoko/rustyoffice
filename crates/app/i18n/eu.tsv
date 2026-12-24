@@ -4925,6 +4925,13 @@ Tamaño del segundo (%)	Bigarrenaren tamaina (%)
 Unidad base	Oinarrizko unitatea
 Van aparte las últimas de la tabla.	Taulako azkenak doaz aparte.
 Otros	Besteak
+Haga clic para cambiar el estilo del texto	Egin klik testuaren estiloa aldatzeko
+Segundo nivel	Bigarren maila
+Tercer nivel	Hirugarren maila
+Cuarto nivel	Laugarren maila
+Quinto nivel	Bosgarren maila
+Más colores y degradados…	Kolore eta gradiente gehiago…
+Fondo de la página	Orriaren atzeko planoa
 Ampliar la selección con las flechas	Zabaldu hautapena geziekin
 Ampliar selección	Zabaldu hautapena
 Bajar la diapositiva	Eraman diapositiba behera
@@ -5010,3 +5017,4 @@ Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos
 los datos personales no se han podido quitar: el archivo los lleva	ezin izan dira datu pertsonalak kendu: fitxategiak baditu
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	egileen izenak: fitxategiak berak eskatzen du gordetzean kentzeko
 Texto si se cumple (con «Campo» dentro si hace falta)	Testua betetzen bada (barruan «Eremua» behar bada)
+{} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu

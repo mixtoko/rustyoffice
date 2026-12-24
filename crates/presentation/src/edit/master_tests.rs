@@ -134,3 +134,19 @@ fn masters_load_lazily_and_survive_undo() {
     assert!(e.undo(true));
     assert!(e.draw(k, &mut Fonts::default()).is_ok());
 }
+/// A page with a gradient or a pattern is read back as it was put.
+#[test]
+fn a_background_with_a_gradient_or_a_pattern() {
+    let mut e = blank();
+    assert_eq!(e.background_look(0), FillLook::Nothing);
+    let mut g = crate::Gradient { angle: 90., ..crate::Gradient::two(0x1F3864, 0xFFC000) };
+    g.stops = crate::Stops::new(&[(0., 0x1F3864, 1.), (0.4, 0xFF0000, 1.), (1., 0xFFC000, 1.)]).unwrap();
+    let round = crate::Gradient { spread: crate::Spread::Radial, focus: [0.25, 0.5, 0.25, 0.5], ..crate::Gradient::two(1, 2) };
+    let mirrored = crate::Gradient { spread: crate::Spread::Mirrored, angle: 45., ..crate::Gradient::two(3, 4) };
+    for f in [FillLook::Solid(0x123456), FillLook::Gradient(g), FillLook::Gradient(round), FillLook::Gradient(mirrored), FillLook::Pattern { prst: "wave", front: 1, back: 0xFFFFFF }] {
+        e.set_background(0, Background::Fill(f)).unwrap();
+        assert_eq!(e.background_look(0), f);
+    }
+    e.set_background(0, Background::Fill(FillLook::Nothing)).unwrap();
+    assert!(!e.has_background(0));
+}
