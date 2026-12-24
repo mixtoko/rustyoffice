@@ -231,6 +231,9 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         None => " draw:stroke=\"none\"".into(),
     };
     let text = w.font(None, 10.);
+    // What nobody said is not what LibreOffice has when nobody says it: on the way back, neither.
+    let unsaid: Vec<&str> = [(" fo:color=", "color"), (" fo:font-family=", "font")].into_iter().filter(|k| !text.contains(k.0)).map(|k| k.1).collect();
+    let unsaid = if unsaid.is_empty() { String::new() } else { format!(" ro:unsaid=\"{}\"", unsaid.join(" ")) };
     let style = w.st.name("", &g, &text, None);
     let side = |v: f64, usual: f64| if (1. ..=20_000.).contains(&v) { v } else { usual };
     let size = (side(size.0, 450.), side(size.1, 250.));
@@ -238,7 +241,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     // A pivot chart: LibreOffice names its pivot table.
     let pivot = part.path(&["pivotSource", "name"]).map(|n| n.text.rsplit('!').next().unwrap_or("").trim().to_string()).filter(|n| !n.is_empty());
     let pivot = pivot.map(|n| format!(" loext:data-pilot-source=\"{}\"", n.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;"))).unwrap_or_default();
-    let _ = write!(x, "<chart:chart svg:width=\"{}\" svg:height=\"{}\" xlink:href=\"{href}\" xlink:type=\"simple\" chart:class=\"{}\" chart:style-name=\"{style}\"{pivot}>", cm(size.0), cm(size.1), class(base));
+    let _ = write!(x, "<chart:chart svg:width=\"{}\" svg:height=\"{}\" xlink:href=\"{href}\" xlink:type=\"simple\" chart:class=\"{}\" chart:style-name=\"{style}\"{pivot}{unsaid}>", cm(size.0), cm(size.1), class(base));
 
     // Title: a single series lends its name if nobody removed it.
     let single = series.len() == 1 && groups.len() == 1;
