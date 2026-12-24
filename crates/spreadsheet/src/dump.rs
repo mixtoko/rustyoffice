@@ -633,7 +633,7 @@ pub fn sheet_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, h: &Shee
         return None;
     }
     write(&mut waiting, &mut o, true)?;
-    let shell = match sheet_with(&around, h, &k, |_, _, _| Ok(())) {
+    let shell = match sheet_with(&around, l.place_of(h), h, &k, |_, _, _| Ok(())) {
         Ok(x) => x,
         Err(e) => return Some(Err(e)),
     };
@@ -660,7 +660,7 @@ fn with_shared(h: &Sheet, k: &Changes) -> Changes {
 /// The XML of the sheet with the changes.
 pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Error> {
     let whole = split(s)?.rows;
-    sheet_with(s, h, k, |k, pre, o| {
+    sheet_with(s, l.place_of(h), h, k, |k, pre, o| {
         let later = k.moved.as_ref().map(|m| m.rows(h)).transpose()?;
         let f = later.as_deref().unwrap_or(whole);
         if k.cells.is_empty() && k.rows.is_empty() {
@@ -671,7 +671,7 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
     })
 }
 /// `write` puts the rows, with the changes that there are at the end.
-fn sheet_with(s: &str, h: &Sheet, k: &Changes, write: impl FnOnce(&Changes, &str, &mut String) -> Result<(), Error>) -> Result<String, Error> {
+fn sheet_with(s: &str, place: Option<crate::place::Place>, h: &Sheet, k: &Changes, write: impl FnOnce(&Changes, &str, &mut String) -> Result<(), Error>) -> Result<String, Error> {
     let k = with_shared(h, k);
     let r = around(
         s,
@@ -752,6 +752,9 @@ fn sheet_with(s: &str, h: &Sheet, k: &Changes, write: impl FnOnce(&Changes, &str
                         if h.rtl { v.set_attr("rightToLeft", "1") } else { v.remove_attr("rightToLeft") }
                     }
                 }
+            }
+            if let Some(p) = place {
+                crate::place::write(a, pre, h, p);
             }
             if k.print {
                 paper(a, pre, &h.print);

@@ -208,3 +208,25 @@ fn all_at_once() {
     b.key(Key::Char('z'), true);
     assert_eq!(all(&mut b), "5/5/5");
 }
+
+/// It opened at A1: what was typed first replaced what was there.
+#[test]
+fn a_workbook_opens_where_it_was_left() {
+    let dir = testdir::TempDir::new("sheet-cursor");
+    for f in ["a.xlsx", "a.ods"] {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        write(&mut b, 0, "uno");
+        write(&mut b, 1, "dos");
+        saved(&mut b, dir.join(f));
+        // Moving is not a change to save.
+        b.app.sheet_view().unwrap().go_to_cell(1, 0);
+        assert!(!b.app.tabs[0].is_modified());
+        let mut b = Bench::new();
+        b.app.open(dir.join(f));
+        b.wait();
+        b.write("tres");
+        b.key(Key::Enter, false);
+        assert_eq!([0, 1, 2].map(|k| see(&mut b, k, 0)), ["uno", "dos", "tres"], "{f}");
+    }
+}
