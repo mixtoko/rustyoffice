@@ -811,13 +811,20 @@ impl OdtWriter<'_> {
         }
     }
     fn master_page_of(&mut self, p: &Page, pages: &mut String, master_pages: &mut String) -> String {
-        let mut key = p.clone();
-        key.page_num_start = None;
+        let key = super::page_layout::key(self.d, p);
         if let Some((_, n)) = self.master_pages.iter().find(|(x, _)| *x == key) {
             return n.clone();
         }
         // The page that starts in an odd or an even one, and the one that goes on after it.
         let follows = p.side.map(|_| self.master_page_of(&Page { side: None, ..p.clone() }, pages, master_pages));
+        // Those that were a style for the first page and another for the others.
+        if let Some((a, b)) = p.first.as_ref().and_then(|f| f.split(self.d, p)) {
+            let next = self.master_page_of(&b, pages, master_pages);
+            return self.new_master_page(key, &a, Some(next), pages, master_pages);
+        }
+        self.new_master_page(key, p, follows, pages, master_pages)
+    }
+    fn new_master_page(&mut self, key: Page, p: &Page, follows: Option<String>, pages: &mut String, master_pages: &mut String) -> String {
         let i = self.master_pages.len() + 1;
         // The name it had. Two that are no longer alike cannot share it.
         let wanted = p.style_name.clone().unwrap_or_else(|| if i == 1 { "Standard".into() } else { format!("Pagina{i}") });
@@ -837,10 +844,10 @@ impl OdtWriter<'_> {
             None if self.d.mirrored => " style:page-usage=\"mirrored\"",
             None => "",
         };
-        let kept = p.layout.as_ref().filter(|l| l.holds(self.d, p));
+        let kept = p.layout.as_ref().filter(|l| p.first.is_none() && l.holds(self.d, p));
         let mut own = p.clone();
         if let Some(l) = kept {
-            let xml = super::header_back::give_back(l.written(p.background.as_deref()), &mut own);
+            let xml = super::header_back::give_back(l.written(p.background.as_deref()), l.backs, &mut own);
             let usage = l.usage.map_or(usage.to_string(), |u| format!(" style:page-usage=\"{u}\""));
             let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(xml, " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
         } else {

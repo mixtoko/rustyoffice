@@ -1048,7 +1048,8 @@ impl<'a> Reader<'a> {
         };
         // Of the header and the footer of this page and of the next one, from where to where they go.
         let mut bands = [[None; 2]; 2];
-        let mut same = next.is_none();
+        let mut same = true;
+        let mut padded = 0;
         for (i, kind, k) in [(0, "style:header-style", "fo:margin-top"), (2, "style:footer-style", "fo:margin-bottom")] {
             let band = |e: (f32, f32, Option<f32>), pl: Option<&E>| e.2.map(|_| (e.0, e.1 - area(pl, kind).1));
             let set = if i == 0 { &p.header } else { &p.footer };
@@ -1077,9 +1078,12 @@ impl<'a> Reader<'a> {
             };
             same &= even_gap <= 1.;
             let set = if i == 0 { &mut p.header } else { &mut p.footer };
-            for (b, [outer, inner]) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])] {
+            for (k, (b, [outer, inner])) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])].into_iter().enumerate() {
                 for (h, at_start) in [(outer, i == 0), (inner, i == 2)] {
                     if h > 1. {
+                        if k < 2 {
+                            padded |= super::page_layout::pad(i == 2, k == 0, at_start);
+                        }
                         let pp = PropP { line_spacing: Some(LineRule::Exact(h.min(1500.))), before: Some(0.), after: Some(0.), ..Default::default() };
                         let b = b.get_or_insert_default();
                         b.insert(if at_start { 0 } else { b.len() }, Block::P(Paragraph { pp, ..Default::default() }));
@@ -1090,7 +1094,12 @@ impl<'a> Reader<'a> {
             p.margin[i] = margin;
             *(if i == 0 { &mut p.header_dist } else { &mut p.footer_dist }) = if any { dist } else { (mg[i] / 2.).min(35.4) };
         }
-        p.layout = pl.filter(|_| same).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone());
+        if let (Some(_), Some(a), Some(b), true) = (next, pl, next_layout, same) {
+            if let Some((f, l)) = super::page_layout::First::read(style_name(m), a, b, padded) {
+                (p.first, p.layout) = (Some(std::sync::Arc::new(f)), Some(l));
+            }
+        }
+        p.layout = p.layout.or_else(|| pl.filter(|_| same && next.is_none()).and_then(|l| self.layouts.entry(l as *const E as usize).or_insert_with(|| super::page_layout::Layout::read(l)).clone()));
         self.page_fills(&mut p, [(Some(m), pl), (next, next_layout)], bands);
         p
     }

@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: an ODT whose first page is of a style that leads to another keeps both when saving, each with its margins.
 - **RustyWriter: a field deleted with the changes tracked, such as the author or the title, stayed in the text when the deletion was accepted in
   LibreOffice.** The same with one in a paragraph moved or sorted.
 - **RustyWriter: a text whose format had been changed and that was then deleted, with the changes tracked, stayed there when the deletion was accepted
