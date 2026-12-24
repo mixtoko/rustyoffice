@@ -1061,3 +1061,50 @@ fn memory_of_saving() {
         }
     }
 }
+
+/// What was in the last row or column is taken away: there is room again, without saving.
+#[test]
+fn an_emptied_edge_leaves_room() {
+    let (rows, cols) = (crate::MAX_ROWS, crate::MAX_COLS);
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "1"), ("B2", "2"), ("XFD1", "x"), ("A1048576", "y")]);
+    assert_eq!(l.sheets[0].used, (rows, cols));
+    assert!(e.insert(&mut l, 0, Axis2::Rows, 0, 1).is_err() && e.insert(&mut l, 0, Axis2::Columns, 0, 1).is_err());
+    e.delete(&mut l, 0, r("A1048576")).unwrap();
+    assert_eq!(l.sheets[0].used, (2, cols));
+    e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+    e.undo(&mut l, false).unwrap();
+    e.delete(&mut l, 0, r("XFD1")).unwrap();
+    assert_eq!(l.sheets[0].used, (2, 2));
+    e.insert(&mut l, 0, Axis2::Columns, 0, 1).unwrap();
+    // Undone, it is there again and nothing fits.
+    for _ in 0..2 {
+        e.undo(&mut l, false).unwrap();
+    }
+    assert_eq!(l.sheets[0].used, (2, cols));
+    assert!(e.insert(&mut l, 0, Axis2::Columns, 0, 1).is_err());
+    // A cell that keeps its look has nothing, and one that is not at the edge changes nothing.
+    e.style(&mut l, 0, r("XFD1"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+    put(&mut e, &mut l, &[("XFD1", ""), ("B1", "3"), ("A2", "")]);
+    assert_eq!(l.sheets[0].used, (2, 2));
+    let g = saved(&mut e, &l);
+    assert_eq!(g.sheets[0].used, l.sheets[0].used);
+    e.delete(&mut l, 0, r("A1:XFD1048576")).unwrap();
+    assert_eq!(l.sheets[0].used, (0, 0));
+}
+/// Emptying a long sheet from its end, cell by cell, does not go through all of it each time.
+#[test]
+fn emptying_from_the_end_is_quick() {
+    let (mut l, mut e) = empty();
+    e.write(&mut l, 0, (0..60_000).flat_map(|f| [(f, 0, "1".to_string()), (f, 1, "2".to_string())]).collect()).unwrap();
+    let mut h = (*l.sheets[0]).clone();
+    let t = testdir::CpuTimer::start();
+    for f in (59_000..60_000).rev() {
+        let c = h.cell(f, 1).map(|c| crate::Cell { kind: crate::Kind::Blank, datum: 0, ..*c });
+        h.set_many(vec![(f, 1, c, None)]);
+        let c = h.cell(f, 0).map(|c| crate::Cell { kind: crate::Kind::Blank, datum: 0, ..*c });
+        h.set_many(vec![(f, 0, c, None)]);
+        assert_eq!(h.used, (f, 2));
+    }
+    assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
+}

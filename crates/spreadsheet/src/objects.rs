@@ -41,6 +41,17 @@ pub fn bbox(h: &Sheet, a: &Anchor) -> [f64; 4] {
         Anchor::Absolute(x, y, w, al) => [*x, *y, *w, *al],
     }
 }
+/// How many rows and columns there are up to the end of something over the cells.
+pub(crate) fn end(h: &Sheet, a: &Anchor) -> (u32, u32) {
+    let q = match a {
+        Anchor::TwoCell(_, b) => *b,
+        a => {
+            let [x, y, w, al] = bbox(h, a);
+            point(h, x + w, y + al)
+        }
+    };
+    (q.row + 1, q.col + 1)
+}
 
 fn picture_type(ext: &str) -> R<&'static str> {
     Ok(match ext {
