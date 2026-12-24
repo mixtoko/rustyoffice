@@ -85,6 +85,7 @@ mod frames;
 mod find_format;
 mod cell_block;
 mod tracked_blocks;
+mod table_changes;
 mod whole_text;
 #[cfg(test)]
 mod tracked_tests;

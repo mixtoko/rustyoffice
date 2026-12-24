@@ -126,7 +126,7 @@ fn properties(e: &mut Elem, accept: bool) {
     e.elems_mut().filter(|x| x.local().ends_with("Pr") || x.is("tblGrid") || x.is("tblPrEx")).for_each(|x| properties(x, accept));
 }
 /// Removes a mark of change among the properties; `Some(false)` if its element has to go.
-fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
+pub(super) fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
     let pr = pr?;
     let is_mark = |x: &Elem| is_wrapper(x) || matches!(x.local(), "cellIns" | "cellDel");
     pr.elems().find(|x| is_mark(x))?;
@@ -179,6 +179,7 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     }
     if e.is("tbl") {
         wrapped(&mut e.children, accept);
+        super::table_cells::resolve_cells(e, accept, None);
         let goes = |h: &Child| matches!(h, Child::E(x) if x.is("tr") && x.child("trPr").is_some_and(|q| q.elems().any(|m| is_wrapper(m) && deletes(m) == accept)));
         for k in 0..e.children.len() {
             if goes(&e.children[k]) {

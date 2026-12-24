@@ -325,20 +325,23 @@ impl Editor {
             q.children.insert(k, Child::E(w));
         }
     }
+    pub(super) fn strike_cell(&mut self, c: &mut Elem) {
+        let (pr, v): (Vec<Child>, Vec<Child>) = std::mem::take(&mut c.children).into_iter().partition(|h| matches!(h, Child::E(x) if x.is("tcPr")));
+        c.children = pr;
+        let v = self.struck_blocks(v);
+        c.children.extend(v);
+        // A cell ends in a paragraph, though it was new.
+        if !matches!(c.elems().last(), Some(x) if x.is("p")) {
+            let p = self.e("p", &[]);
+            c.children.push(Child::E(p));
+        }
+    }
     fn strike_cells(&mut self, r: &mut Elem, done: bool) {
         for c in r.elems_mut().filter(|c| !c.local().ends_with("Pr")) {
             if done && c.is("p") {
                 self.mark_paragraph(c, "del");
             } else if !done && c.is("tc") {
-                let (pr, v): (Vec<Child>, Vec<Child>) = std::mem::take(&mut c.children).into_iter().partition(|h| matches!(h, Child::E(x) if x.is("tcPr")));
-                c.children = pr;
-                let v = self.struck_blocks(v);
-                c.children.extend(v);
-                // A cell ends in a paragraph, though it was new.
-                if !matches!(c.elems().last(), Some(x) if x.is("p")) {
-                    let p = self.e("p", &[]);
-                    c.children.push(Child::E(p));
-                }
+                self.strike_cell(c);
             } else if !matches!(c.local(), "p" | "tblGrid") {
                 self.strike_cells(c, done);
             }

@@ -198,6 +198,7 @@ impl Editor {
         let p = p.clone();
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = t;
+            let was = table.clone();
             let (first_line, last) = (fs.first().copied().unwrap_or(0), fs.last().copied().unwrap_or(0));
             for &k in &fs {
                 let Child::E(f) = &mut table.children[k] else { continue };
@@ -255,6 +256,7 @@ impl Editor {
                     }
                 }
             }
+            e.note_table(&was, &mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })
