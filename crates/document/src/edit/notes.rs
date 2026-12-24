@@ -1,5 +1,4 @@
 //! Footnotes and endnotes: inserted at the cursor and their text is edited in place.
-use super::comments::put_at;
 use super::*;
 
 fn is_mark(x: &Elem) -> bool {
@@ -372,15 +371,18 @@ impl Editor {
         let signs = self.note_signs(final_);
         let mut inside = 0;
         let r = self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
+            let a = e.delete_before(sel)?;
             e.reread()?;
             let a = e.outside_deletion(a);
             let ref_after = e.xml(&format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{kind}Reference w:id=\"{id}\"/></w:r>"));
             let (pp, i, mut x) = e.place(a.p)?;
             let mut f = e.fonts(a.p);
             match super::forms::beside_value(&x, &f, a.i).and_then(|(c, k, _)| Some((x.at_path_mut(&c)?, k))) {
-                Some((c, k)) => c.children.insert(k, Child::E(ref_after)),
-                None => put_at(&mut e.tree, &mut x, &mut f, a.i, vec![ref_after]),
+                Some((c, k)) => {
+                    let ref_after = if e.doc.track_changes { e.as_inserted(vec![ref_after]) } else { ref_after };
+                    c.children.insert(k, Child::E(ref_after));
+                }
+                None => drop(e.put_new(&mut x, &mut f, a.i, vec![ref_after])),
             }
             e.set_paragraph(pp, i, x);
             let mut note = e.xml(&format!(

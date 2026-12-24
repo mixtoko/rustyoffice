@@ -637,7 +637,7 @@ impl Editor {
     pub(super) fn insert_drawing(&mut self, sel: Selection, xml: &str) -> R<Selection> {
         let xml = xml.to_string();
         self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
+            let a = e.delete_before(sel)?;
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;

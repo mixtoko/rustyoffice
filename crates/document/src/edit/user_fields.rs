@@ -230,7 +230,7 @@ impl Editor {
         }
         let marks = c.marks(&shown);
         self.step(sel, false, |e| {
-            e.put_field_runs(sel, &shown, |e, rpr| {
+            e.put_field_runs(sel, |e, rpr| {
                 let mut v = vec![];
                 for m in marks {
                     let mut r = e.e("r", &[]);

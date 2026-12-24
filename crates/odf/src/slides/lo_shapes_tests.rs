@@ -181,3 +181,88 @@ fn a_gradient_chosen_here_is_not_that_of_the_file() {
     let x = part(&back, "styles.xml") + &part(&back, "content.xml");
     assert!(x.contains("draw:style=\"radial\"") && !x.contains("ellipsoid"), "{x}");
 }
+
+/// The slide of a table of three by three made with a template of LibreOffice, and what is written back.
+fn templated(uses: &str, cell: &str) -> (String, String) {
+    let part_of = |k: &str, s: &str| format!(r#"<table:{k} table:style-name="{s}"/>"#);
+    let parts = [("first-row", "title"), ("last-row", "title"), ("first-column", "title"), ("last-column", "title"), ("body", "normal"), ("odd-rows", "banded"), ("odd-columns", "upright")].map(|p| part_of(p.0, p.1)).concat();
+    let style = |n: &str, parent: &str, body: &str| format!(r#"<style:style style:name="{n}" style:family="table-cell"{parent}>{body}</style:style>"#);
+    let filled = |c: &str| format!(r##"<loext:graphic-properties draw:fill="solid" draw:fill-color="#{c}"/>"##);
+    let of = r#" style:parent-style-name="default""#;
+    let common = [
+        style("default", "", r##"<loext:graphic-properties fo:padding-left="0.1cm" fo:padding-right="0.1cm" fo:padding-top="0.1cm" fo:padding-bottom="0.1cm"/><style:paragraph-properties fo:border="0.5pt solid #00aa00"/>"##),
+        style("title", of, &(filled("111111") + r##"<style:text-properties fo:color="#fefefe"/>"##)),
+        style("banded", of, &filled("222222")),
+        style("upright", of, &filled("444444")),
+        style("normal", of, &filled("333333")),
+        format!(r#"<table:table-template table:name="T">{parts}</table:table-template>"#),
+    ].concat();
+    let auto = style("c1", "", cell);
+    let row = r#"<table:table-row>"#.to_string() + &r#"<table:table-cell table:style-name="c1"><text:p>a</text:p></table:table-cell>"#.repeat(3) + "</table:table-row>";
+    let page = format!(r#"<draw:frame draw:name="F" svg:x="1cm" svg:y="1cm" svg:width="6cm" svg:height="3cm"><table:table table:template-name="T" {uses}>{}{}</table:table></draw:frame>"#, "<table:table-column/>".repeat(3), row.repeat(3));
+    let (pptx, back) = round_trip(&odg(&common, "", &auto, &page));
+    (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"))
+}
+/// The fill of each cell, one digit each.
+fn fills(slide: &str) -> String {
+    slide.split("<a:tcPr").skip(1).map(|c| {
+        let c = c.split("</a:tcPr>").next().unwrap();
+        let after = c.rsplit("</a:lnB>").next().unwrap();
+        after.split_once("srgbClr val=\"").map_or('-', |x| x.1.chars().next().unwrap())
+    }).collect()
+}
+
+#[test]
+fn a_table_has_the_look_of_its_template() {
+    let (slide, back) = templated(r#"table:use-first-row-styles="true" table:use-banding-rows-styles="true""#, "");
+    assert_eq!(fills(&slide), "111222333", "{slide}");
+    // The letters of the title, the lines and the margins too.
+    // In the run and after it.
+    assert_eq!(slide.matches("FEFEFE").count(), 3 * 2, "{slide}");
+    assert_eq!(slide.matches("00AA00").count(), 9 * 4, "{slide}");
+    assert!(slide.contains("marL=\"36000\""), "{slide}");
+    assert!(back.contains("draw:fill-color=\"#111111\"") && back.contains("fo:border-left=\"0.5pt solid #00aa00\""), "{back}");
+}
+
+#[test]
+fn the_parts_of_a_template_go_in_order() {
+    let on = |v: &[&str]| fills(&templated(&v.iter().map(|k| format!("table:use-{k}-styles=\"true\" ")).collect::<String>(), "").0);
+    assert_eq!(on(&[]), "333333333");
+    assert_eq!(on(&["last-row"]), "333333111");
+    assert_eq!(on(&["first-column", "last-column"]), "131131131");
+    // Where no band of rows says anything, that of columns does.
+    assert_eq!(on(&["banding-rows", "banding-columns"]), "343222343");
+}
+
+#[test]
+fn a_cell_says_more_than_its_template() {
+    let (slide, _) = templated(r#"table:use-first-row-styles="true""#, r##"<loext:graphic-properties draw:fill="solid" draw:fill-color="#999999"/><style:paragraph-properties fo:border="2pt solid #0000bb"/>"##);
+    assert_eq!(fills(&slide), "999999999", "{slide}");
+    assert!(slide.contains("0000BB") && !slide.contains("00AA00") && slide.contains("FEFEFE"), "{slide}");
+}
+
+#[test]
+fn two_cells_share_the_wider_line() {
+    use super::model::{Cell, Color, Line, Table};
+    let line = |width| Some(Line { color: Some(Color::from_rgb(width as u32)), width, ..Default::default() });
+    let cell = |w: i64| Cell { borders: [line(w), line(w), line(w), line(w)], cols: 1, rows: 1, ..Default::default() };
+    let mut t = Table { cols: vec![1, 1], rows: vec![(1, vec![cell(1), cell(5)]), (1, vec![cell(3), Cell { borders: Default::default(), ..cell(1) }])], ..Default::default() };
+    super::table_style::share_borders(&mut t);
+    let w = |r: usize, c: usize| t.rows[r].1[c].borders.clone().map(|l| l.map_or(0, |l| l.width));
+    assert_eq!([w(0, 0), w(0, 1)], [[1, 5, 1, 3], [5, 5, 5, 5]]);
+    assert_eq!([w(1, 0), w(1, 1)], [[3, 3, 3, 3], [3, 0, 5, 0]]);
+}
+
+/// A rectangle and an ellipse of 4 x 2 cm that lean as much as they are tall.
+#[test]
+fn a_shape_that_leans_does_so() {
+    let k = 1f64.atan();
+    let of = |tag: &str| plain("", &format!(r#"<draw:{tag} draw:name="F" draw:style-name="g" svg:width="4cm" svg:height="2cm" draw:transform="skewX ({k}) translate (3cm 1cm)"/>"#));
+    let (slide, back) = of("rect");
+    // From 1 to 7 cm, with the top at the right.
+    assert!(slide.contains("<a:off x=\"360000\" y=\"360000\"/><a:ext cx=\"2160000\" cy=\"720000\"/>"), "{slide}");
+    assert!(slide.contains("<a:moveTo><a:pt x=\"720000\" y=\"0\"/></a:moveTo><a:lnTo><a:pt x=\"2160000\" y=\"0\"/></a:lnTo><a:lnTo><a:pt x=\"1440000\" y=\"720000\"/></a:lnTo><a:lnTo><a:pt x=\"0\" y=\"720000\"/>"), "{slide}");
+    assert!(!back.contains("<draw:rect"), "{back}");
+    let (slide, _) = of("ellipse");
+    assert!(slide.contains("cubicBezTo") && slide.contains("cx=\"2160000\""), "{slide}");
+}

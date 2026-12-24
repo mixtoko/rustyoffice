@@ -53,9 +53,37 @@ fn is_content(e: &Elem) -> bool {
 pub(crate) fn is_empty(p: &Elem) -> bool {
     !p.elems().any(is_content)
 }
-/// Change of the mark of a paragraph: `Some(true)` if deleted.
+/// Nothing of what a paragraph had stays when its changes are accepted, or rejected: it is empty, or
+/// all that is left in it is new.
+pub(crate) fn emptied(p: &Elem, accept: bool) -> bool {
+    /// If something goes, and if something stays.
+    fn look(e: &Elem, accept: bool, r: &mut (bool, bool)) {
+        for x in e.elems().filter(|x| is_content(x) && !x.local().ends_with("Pr")) {
+            match x.local() {
+                _ if is_wrapper(x) => {
+                    let any = x.elems().any(is_content);
+                    if deletes(x) == accept {
+                        r.0 |= any;
+                    } else if !accept {
+                        r.1 |= any;
+                    }
+                }
+                "hyperlink" | "fldSimple" | "smartTag" | "customXml" | "dir" | "bdo" | "sdt" | "sdtContent" => look(x, accept, r),
+                _ => r.1 = true,
+            }
+        }
+    }
+    let mut r = (false, false);
+    look(p, accept, &mut r);
+    !r.1 && (r.0 || is_empty(p))
+}
+/// Change of the mark of a paragraph. Of one that somebody inserted and another deleted, the
+/// deletion, which is the last one.
 pub(crate) fn mark_change(p: &Elem) -> Option<&Elem> {
-    p.child("pPr")?.child("rPr")?.elems().find(|x| is_wrapper(x))
+    let r = p.child("pPr")?.child("rPr")?;
+    let mut marks = r.elems().filter(|x| is_wrapper(x));
+    let first = marks.next()?;
+    if deletes(first) { Some(first) } else { Some(marks.find(|x| deletes(x)).unwrap_or(first)) }
 }
 pub(crate) fn is_block(e: &Elem) -> bool {
     matches!(e.local(), "p" | "tbl")
@@ -141,6 +169,7 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
         return;
     }
     // Text.
+    let mut changed = e.elems().any(is_wrapper);
     wrapped(&mut e.children, accept);
     e.children.retain_mut(|h| {
         let Child::E(x) = h else { return true };
@@ -155,8 +184,52 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
         let before = holds(x);
         resolve(x, accept);
         // A link or a control whose text goes away goes with it.
-        !before || holds(x)
+        let stays = !before || holds(x);
+        changed |= !stays;
+        stays
     });
+    if changed {
+        let mut k = 1;
+        while k < e.children.len() {
+            if !mend(&mut e.children, k) {
+                k += 1;
+            }
+        }
+    }
+}
+/// Joins a child with the one before it if they are the two halves of a link or a control that was
+/// cut to insert something in the middle.
+fn mend(v: &mut Vec<Child>, k: usize) -> bool {
+    let (Some(Child::E(a)), Some(Child::E(b))) = (k.checked_sub(1).and_then(|k| v.get(k)), v.get(k)) else { return false };
+    let own = |e: &Elem| {
+        let mut q = e.child("sdtPr").cloned();
+        q.as_mut().map(|q| q.remove("id"));
+        q.map(|q| {
+            let mut s = String::new();
+            q.write(&mut s);
+            s
+        })
+    };
+    let halves = match (a.local(), b.local()) {
+        ("hyperlink", "hyperlink") => a.list() == b.list(),
+        // The second one has no number of its own.
+        ("sdt", "sdt") => b.child("sdtPr").is_none_or(|q| q.child("id").is_none()) && b.child("sdtContent").is_some() && own(a) == own(b),
+        _ => false,
+    };
+    if !halves {
+        return false;
+    }
+    let Child::E(mut b) = v.remove(k) else { return false };
+    if let Some(Child::E(a)) = v.get_mut(k - 1) {
+        if a.is("sdt") {
+            if let (Some(x), Some(y)) = (a.child_mut("sdtContent"), b.child_mut("sdtContent")) {
+                x.children.append(&mut y.children);
+            }
+        } else {
+            a.children.append(&mut b.children);
+        }
+    }
+    true
 }
 /// Unwraps or removes the changed text among some children.
 fn wrapped(v: &mut Vec<Child>, accept: bool) {
@@ -183,9 +256,10 @@ fn wrapped(v: &mut Vec<Child>, accept: bool) {
 }
 
 /// Joins a paragraph whose mark goes away with the next one.
-/// The format is that of the one with text, so an empty one leaves nothing behind.
-fn join(mut a: Elem, mut b: Elem) -> Elem {
-    if is_empty(&a) {
+/// `second`: the format is that of the second one, and not that of the first. An empty one leaves
+/// nothing of its own behind.
+fn join(mut a: Elem, mut b: Elem, second: bool) -> Elem {
+    if second {
         // Its loose marks (bookmarks) stay at the start of the next one.
         a.children.retain(|h| !matches!(h, Child::E(x) if x.is("pPr")));
         let k = b.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPr"))).map_or(0, |k| k + 1);
@@ -209,7 +283,9 @@ fn join(mut a: Elem, mut b: Elem) -> Elem {
     if let Some(p) = pa {
         a.children.insert(0, Child::E(p));
     }
+    let k = a.children.len();
     a.children.append(&mut b.children);
+    mend(&mut a.children, k);
     a
 }
 
@@ -219,6 +295,8 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
     let mut out: Vec<Option<Child>> = Vec::with_capacity(v.len());
     // Paragraph whose mark goes away, waiting for the next one.
     let mut waiting: Option<usize> = None;
+    // Nothing of what it had is left in it.
+    let mut hollow = false;
     let mut last_is_p = after;
     let mut stack: Vec<Child> = v.into_iter().rev().collect();
     while let Some(h) = stack.pop() {
@@ -264,16 +342,22 @@ fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Ve
             out.push(Some(Child::E(e)));
             continue;
         }
+        let left = accept && (waiting.is_some() || mark_change(&e).is_some_and(deletes)) && emptied(&e, true);
         resolve(&mut e, accept);
         let goes = take_state(e.child_mut("pPr").and_then(|p| p.child_mut("rPr")), accept) == Some(false);
         let i = match waiting.take() {
             Some(i) => {
                 if let Some(Child::E(a)) = out[i].take() {
-                    e = join(a, e);
+                    // As when it is deleted without tracking: the format of a paragraph of which
+                    // nothing is left goes with it, unless nothing is left of the other either.
+                    let second = if accept { hollow && !left } else { is_empty(&a) };
+                    e = join(a, e, second);
                 }
+                hollow &= left;
                 i
             }
             None => {
+                hollow = left;
                 out.push(None);
                 out.len() - 1
             }
