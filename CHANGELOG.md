@@ -79,6 +79,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   ellipse stays an ellipse and not a custom shape.
 - The label of a horizontal line that is anchored above it was two millimetres too low.
 - ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level.
+- **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
+  outline.
 - **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight.
 - **ODP: a shape that grows, and letters that do, grow as much in LibreOffice as in PowerPoint.** 150 % was read there as 250 %.
 - **ODP: the effect of a shape is no longer taken as the transition of its slide.** A shape that faded in, or came in with any other
