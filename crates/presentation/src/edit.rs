@@ -221,6 +221,13 @@ pub struct Clip {
     rels: Relationships,
     pub text: String,
 }
+impl Clip {
+    /// How many shapes there are.
+    #[allow(clippy::len_without_is_empty)]
+    pub fn len(&self) -> usize {
+        self.shapes.len()
+    }
+}
 
 pub struct Editor {
     q: Package,

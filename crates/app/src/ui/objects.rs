@@ -520,7 +520,9 @@ impl App {
     /// Copies what is chosen when it is several, or a control. `None` if it is not.
     pub(super) fn copy_picks(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
         let picks = self.picks();
-        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() {
+        // A picture alone, as it is: its size, its name, its crop…
+        let image = self.lone_picture(&picks);
+        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() && image.is_none() {
             return None;
         }
         if cut && !self.can_edit() {
@@ -533,11 +535,18 @@ impl App {
         let View::Sheet(v) = &mut p.view else { return None };
         let (what, group) = match p.editor.as_mut() {
             Some(e) => {
-                let group = e.loose_group(&v.workbook, v.idx, &picks);
+                let group = match picks[0].object().filter(|_| image.is_some()) {
+                    Some(k) => e.loose_shape(&v.workbook, v.idx, k),
+                    None => e.loose_group(&v.workbook, v.idx, &picks),
+                };
                 (e.copy_items(&v.workbook, v.idx, &picks), group.and_then(|s| super::shape_clip::shared(s).bytes(e.theme_part().as_deref())))
             }
             None => (Copied::default(), None),
         };
+        if let Some(d) = image.as_ref().filter(|_| what.is_empty() && !cut) {
+            self.offer(super::clip_io::Image(d.clone()));
+            return Some(Some(WindowCommand::Copy(String::new())));
+        }
         if what.is_empty() || cut && what.left_out > 0 {
             self.notify("Algunos objetos no se pueden copiar");
             return Some(None);
@@ -554,13 +563,24 @@ impl App {
         });
         let left_out = what.left_out > 0;
         self.calc.several = Some(Several { tab, mark: mark.clone(), what });
-        self.offer(Out { mark, picture });
+        match image {
+            Some(d) => self.offer(clip::Both(Arc::new(clip::Ready(clip::SHAPES, Arc::new(mark))), Arc::new(super::clip_io::Image(d)))),
+            None => self.offer(Out { mark, picture }),
+        }
         if cut {
             self.remove_picks();
         } else if left_out {
             self.notify("Algunos objetos no se pueden copiar");
         }
         Some(Some(WindowCommand::Copy(String::new())))
+    }
+    /// The data of a picture, if it is all that is chosen.
+    fn lone_picture(&mut self, picks: &[Item]) -> Option<Arc<Vec<u8>>> {
+        let [one] = picks else { return None };
+        match &self.sheet_view()?.sheet()?.objects.get(one.object()?)?.content {
+            ::spreadsheet::Content::Image(d) => Some(d.data.clone()),
+            _ => None,
+        }
     }
     /// Whether these are the last ones copied in this window.
     pub(super) fn copied_here(&self, b: &[u8]) -> bool {
