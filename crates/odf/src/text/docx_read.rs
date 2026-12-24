@@ -1010,6 +1010,7 @@ impl L<'_, '_> {
                     let n = x.attr("w:name").unwrap_or("");
                     if n != "_GoBack" && !n.is_empty() {
                         self.marks.insert(x.attr("w:id").unwrap_or("").to_string(), n.to_string());
+                        self.doc.mark_kind(n, x.attr("ro:mark").is_some());
                         o.push(Ins::BookmarkStart(n.to_string()));
                     }
                 }

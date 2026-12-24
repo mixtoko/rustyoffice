@@ -8,6 +8,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress: a presentation that goes from LibreOffice to RustyOffice and back looks the same.** The subtitles went up in their places, the
   tables without a design lost the colour of their cells, and the footer changed its font, and its size the second time. LibreOffice also knows
   again which layout each slide has.
+- RustyWriter: in ODT, the marks that LibreOffice sets for the references are still that, and not bookmarks. RustyImpress: in ODP, a link has
+  the colour of the text around it, as there; it became blue and underlined.
 - RustyWriter: in ODT, the styles of the lists keep their names, as `Numbering 123`. RustyDraw: an ODG keeps the margins of its pages.
 - RustyCalc: the text of the shapes that LibreOffice puts in a sheet keeps its font, its size and the space around it: it became bigger and was
   broken into several lines.

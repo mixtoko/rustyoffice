@@ -1737,10 +1737,15 @@ impl<'a> Reader<'a> {
             }
             "text:bookmark" | "text:reference-mark" => {
                 let n = x.attr("text:name").unwrap_or("").to_string();
+                self.doc.mark_kind(&n, x.n == "text:reference-mark");
                 o.push(Ins::BookmarkStart(n.clone()));
                 o.push(Ins::BookmarkEnd(n));
             }
-            "text:bookmark-start" | "text:reference-mark-start" => o.push(Ins::BookmarkStart(x.attr("text:name").unwrap_or("").to_string())),
+            "text:bookmark-start" | "text:reference-mark-start" => {
+                let n = x.attr("text:name").unwrap_or("").to_string();
+                self.doc.mark_kind(&n, x.n == "text:reference-mark-start");
+                o.push(Ins::BookmarkStart(n));
+            }
             "text:bookmark-end" | "text:reference-mark-end" => o.push(Ins::BookmarkEnd(x.attr("text:name").unwrap_or("").to_string())),
             "text:note" => {
                 let final_ = x.attr("text:note-class") == Some("endnote");

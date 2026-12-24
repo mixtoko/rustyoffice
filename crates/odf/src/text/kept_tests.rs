@@ -471,3 +471,16 @@ fn two_lists_never_share_a_name() {
     assert!(names.contains(&"Lista2"), "{names:?}");
     assert_eq!(names.iter().collect::<std::collections::HashSet<_>>().len(), names.len(), "{names:?}");
 }
+
+#[test]
+fn the_marks_of_the_references_are_not_bookmarks() {
+    let body = r#"<text:p><text:reference-mark-start text:name="here"/>words<text:reference-mark-end text:name="here"/><text:reference-mark text:name="point"/><text:bookmark text:name="other"/><text:reference-ref text:reference-format="text" text:ref-name="here">words</text:reference-ref><text:bookmark-ref text:reference-format="page" text:ref-name="other">1</text:bookmark-ref></text:p>"#;
+    let mut b = odt("", "", body, "");
+    for _ in 0..2 {
+        b = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+        let x = part(&b, "content.xml");
+        for t in [r#"<text:reference-mark-start text:name="here"/>"#, r#"<text:reference-mark-end text:name="here"/>"#, r#"<text:reference-mark text:name="point"/>"#, r#"<text:bookmark text:name="other"/>"#, r#"<text:reference-ref text:reference-format="text" text:ref-name="here">"#, r#"<text:bookmark-ref text:reference-format="page" text:ref-name="other">"#] {
+            assert!(x.contains(t), "{t}: {x}");
+        }
+    }
+}

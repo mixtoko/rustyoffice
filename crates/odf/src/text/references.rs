@@ -441,7 +441,8 @@ pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>, ar
                 RefShow::LastNumber => "number-no-superior",
                 RefShow::Direction => "direction",
             };
-            format!("<text:bookmark-ref text:reference-format=\"{show}\" text:ref-name=\"{}\">{t}</text:bookmark-ref>", xml_escape(target))
+            let tag = if d.is_reference_mark(target) { "reference-ref" } else { "bookmark-ref" };
+            format!("<text:{tag} text:reference-format=\"{show}\" text:ref-name=\"{}\">{t}</text:{tag}>", xml_escape(target))
         }
         Field::NoteRef(n) => match notes.get(n) {
             Some(end) => format!("<text:note-ref text:note-class=\"{}\" text:reference-format=\"text\" text:ref-name=\"{NOTE_ID}{}\">{t}</text:note-ref>", if *end { "endnote" } else { "footnote" }, xml_escape(n)),

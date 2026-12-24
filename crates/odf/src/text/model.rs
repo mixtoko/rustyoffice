@@ -955,6 +955,8 @@ pub struct Comment {
 
 #[derive(Clone, Debug, Default)]
 pub struct Doc {
+    /// The names of the bookmarks, and whether ODF has them as a mark of the references. Word has one kind.
+    pub reference_marks: std::collections::HashMap<String, bool>,
     pub styles: Vec<Style>,
     pub default_pp: PropP,
     pub default_rp: PropC,
@@ -1010,6 +1012,18 @@ pub struct Doc {
     pub citation_style: ooxml::bibliography::Style,
     /// Name and style sheet of a style of Word that is not written here.
     pub foreign_citations: Option<(String, String)>,
+}
+impl Doc {
+    /// Notes what a bookmark is. If two share their name, both are bookmarks.
+    pub fn mark_kind(&mut self, name: &str, reference: bool) {
+        self.reference_marks.entry(name.to_string()).and_modify(|r| *r &= reference).or_insert(reference);
+    }
+    pub fn is_reference_mark(&self, name: &str) -> bool {
+        self.reference_marks.get(name) == Some(&true)
+    }
+    pub fn mark_tag(&self, name: &str) -> &'static str {
+        if self.is_reference_mark(name) { "reference-mark" } else { "bookmark" }
+    }
 }
 /// Data file of the mail merge.
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -1490,15 +1490,16 @@ impl OdtWriter<'_> {
                 }
                 Ins::FormEnd => open.close_form(o, "</text:a>"),
                 Ins::BookmarkStart(n) => {
+                    let kind = self.d.mark_tag(n);
                     if matches!(ins.get(i), Some(Ins::BookmarkEnd(m)) if m == n) {
                         i += 1;
-                        let _ = write!(o, "<text:bookmark text:name=\"{}\"/>", xml_escape(n));
+                        let _ = write!(o, "<text:{kind} text:name=\"{}\"/>", xml_escape(n));
                     } else {
-                        let _ = write!(o, "<text:bookmark-start text:name=\"{}\"/>", xml_escape(n));
+                        let _ = write!(o, "<text:{kind}-start text:name=\"{}\"/>", xml_escape(n));
                     }
                 }
                 Ins::BookmarkEnd(n) => {
-                    let _ = write!(o, "<text:bookmark-end text:name=\"{}\"/>", xml_escape(n));
+                    let _ = write!(o, "<text:{}-end text:name=\"{}\"/>", self.d.mark_tag(n), xml_escape(n));
                 }
                 Ins::Note { final_, body, pc, mark } => {
                     let marked = &mut self.marked_notes[usize::from(*final_)];
