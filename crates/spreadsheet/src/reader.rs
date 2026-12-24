@@ -771,8 +771,9 @@ impl ReadState<'_> {
                                     g.read_any(&n, &self.e.dxf);
                                 }
                                 conditional::extended(&n, &mut h.conditional, &|c| self.e.color(c));
+                                h.conditional.extend(conditional::outside(&n, &|c| self.e.color(c), &mut h.warnings, &mut cf_order));
                                 let mut others = false;
-                                n.walk(&mut |x| others |= x.is("cfRule") && x.attr("type").is_some_and(|t| t != "dataBar"));
+                                n.walk(&mut |x| others |= x.is("cfRule") && x.attr("type").is_some_and(|t| t != "dataBar" && t != "iconSet"));
                                 if others {
                                     h.warnings.push("regla de formato condicional no compatible".into());
                                 }

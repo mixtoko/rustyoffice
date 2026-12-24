@@ -443,9 +443,9 @@ impl Desk {
         }
         o
     }
-    /// How a CSV has been read.
+    /// How a CSV has been read, and in which tab: read again after saving it, there is nothing to undo.
     fn reading(&self) -> Option<String> {
-        self.app.tabs.get(self.app.current).and_then(|t| t.csv.as_ref()).map(|b| format!("{:?}", b.reading))
+        self.app.tabs.get(self.app.current).and_then(|t| Some((t.id, t.csv.as_ref()?))).map(|(id, b)| format!("{id} {:?}", b.reading))
     }
     fn breaks(&mut self) -> bool {
         match self.app.view() {
@@ -586,6 +586,8 @@ mod tests {
     fn a_csv_read_in_another_way() {
         // Spaces press the buttons of the dialog that asks how to read it.
         run("tsv pt tsv\nt: \nc:302,144\nt:       \nk:+Enter");
+        // Saved, and read again from there in the same way.
+        run("csv de csv\nt: \nk:Tab\ns:\nc:273,140\nk:Enter");
     }
     #[test]
     fn wheel_and_mouse() {

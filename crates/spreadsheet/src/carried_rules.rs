@@ -202,7 +202,7 @@ impl Ruled for CfRule {
     fn look(&self) -> u64 {
         let d = &self.def;
         // The colours and the ends of a scale tell apart those without formulas.
-        let more = (!self.by_cell()).then(|| format!("{:?}{:?}{:?}{}{}", d.colors, d.limits, d.bar, d.icons, d.range));
+        let more = (!self.by_cell()).then(|| format!("{:?}{:?}{:?}{}{:?}{}", d.colors, d.limits, d.bar, d.icons, d.own_icons, d.range));
         hashed((self.dxf, &d.kind, &d.operator, &d.text, d.formulas.len(), more))
     }
     fn key(&self) -> u64 {

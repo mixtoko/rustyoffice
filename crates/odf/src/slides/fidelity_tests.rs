@@ -202,7 +202,7 @@ fn right_to_left_paragraphs_both_ways() {
 }
 
 /// An ODP whose page has these styles and shapes, and a picture of 80 x 40.
-fn with_picture(styles: &str, shapes: &str) -> Vec<u8> {
+pub(super) fn with_picture(styles: &str, shapes: &str) -> Vec<u8> {
     use std::io::Write;
     // A PNG as far as its size.
     let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x50\0\0\0\x28\x08\x02\0\0\0".to_vec();

@@ -160,6 +160,7 @@ anchos no válidos	largeurs non valides
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	le tableau contient des cellules fusionnées verticalement : il ne peut pas être trié
 solo se convierten párrafos del cuerpo, fuera de las tablas	seuls les paragraphes du corps, en dehors des tableaux, peuvent être convertis
 en lo elegido hay algo que no es un párrafo de texto	la sélection contient autre chose qu'un paragraphe de texte
+en lo elegido no hay ningún texto	la sélection ne contient aucun texte
 estilo de tabla desconocido	style de tableau inconnu
 el cursor no está en una fila	le curseur n'est pas dans une ligne
 el cursor está en la primera fila: no hay nada que dividir	le curseur est dans la première ligne : il n'y a rien à scinder

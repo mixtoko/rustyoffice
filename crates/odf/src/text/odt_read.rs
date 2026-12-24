@@ -1176,7 +1176,7 @@ impl<'a> Reader<'a> {
                     self.columns = cols;
                     self.cut_columns();
                 }
-                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let named = super::named_sections::from_odt(c, props, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
                 self.set(named.into_iter().map(|s| Block::Open(Box::new(s))).collect());
                 for x in c.elems() {
@@ -1272,10 +1272,11 @@ impl<'a> Reader<'a> {
             }
             "table:table" => vec![Block::T(self.table(c))],
             "text:section" => {
-                if self.section_columns(c).1.is_some() {
+                let (props, cols) = self.section_columns(c);
+                if cols.is_some() {
                     self.doc.warn("Una sección con columnas se queda en una sola columna.");
                 }
-                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let named = super::named_sections::from_odt(c, props, &mut self.doc);
                 let name = named.as_ref().map(|s| s.name.clone());
                 let inside = self.blocks(c);
                 named.map(|s| Block::Open(Box::new(s))).into_iter().chain(inside).chain(name.map(Block::Close)).collect()

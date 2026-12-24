@@ -137,3 +137,37 @@ fn the_outline_goes_over_the_lines_of_a_hatch() {
     }).collect();
     assert!(kinds.starts_with("fl") && kinds.ends_with("ls") && !kinds.contains('b'), "{kinds}");
 }
+
+#[test]
+fn letters_with_a_glow_have_it_under_them() {
+    let run = |glow: &str| format!("<a:r><a:rPr sz='2800'>{glow}</a:rPr><a:t>Ab</a:t></a:r>");
+    let of = |runs: &str| {
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p>{runs}</a:p></p:txBody></p:sp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        c.iter().filter_map(|c| match c {
+            Command::Figure(f) if matches!(f.fill, Some(render::Paint::Image { .. })) => Some('g'),
+            Command::Text { .. } => Some('t'),
+            _ => None,
+        }).collect::<String>()
+    };
+    let glow = run("<a:effectLst><a:glow rad='72000'><a:srgbClr val='00CC00'/></a:glow></a:effectLst>");
+    assert!(of(&glow).starts_with("gt") && of(&glow.repeat(2)).starts_with("gt"));
+    // Only some of them: not all the text.
+    assert!(!of(&(glow + &run(""))).contains('g'));
+}
+
+/// Letters can be told from their glow, or from the shadow of their shape: a page on its way to being
+/// redacted has neither, only the letters that are taken out.
+#[test]
+fn what_is_redacted_has_no_glow() {
+    let glow = "<a:effectLst><a:glow rad='72000'><a:srgbClr val='00CC00'/></a:glow></a:effectLst>";
+    let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/><a:solidFill><a:srgbClr val='FFFFFF'/></a:solidFill>{glow}</p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2800'>{glow}</a:rPr><a:t>Secret</a:t></a:r></a:p></p:txBody></p:sp>");
+    let mut q = Package::from_bytes(crate::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let slide = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    q.changes.insert("ppt/slides/slide1.xml".to_string(), ("ppt/slides/slide1.xml".to_string(), Some(std::sync::Arc::new(slide.replacen("</p:spTree>", &format!("{s}</p:spTree>"), 1).into_bytes()))));
+    let mut e = crate::edit::Editor::new(q.write().unwrap()).unwrap();
+    let images = |c: &[Command]| c.iter().filter(|c| matches!(c, Command::Figure(f) if matches!(f.fill, Some(render::Paint::Image { .. })))).count();
+    let mut f = Fonts::default();
+    assert_eq!(images(&e.draw(0, &mut f).unwrap().0.commands), 2);
+    assert_eq!(images(&e.unmarked(0, &mut f).unwrap().commands), 0);
+}
