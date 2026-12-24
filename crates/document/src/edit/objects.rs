@@ -311,12 +311,19 @@ impl Editor {
             Ok(())
         })
     }
+    /// How far down from the top of its paragraph an object is, if that is how its place is said.
+    pub fn hangs_down(&self, id: u32) -> Option<f32> {
+        let d = self.drawing(id)?;
+        let v = frame(&d)?.child("positionV").filter(|v| v.attr("relativeFrom").as_deref() == Some("paragraph"))?;
+        let v = v.child("posOffset")?.text().trim().parse::<f32>().ok()? / EMU;
+        v.is_finite().then_some(v)
+    }
     /// What the place across of what hangs from a paragraph is said from.
     pub(super) fn placed_from(&self, p: u32) -> &'static str {
-        if self.in_cell(p) { "column" } else { "page" }
+        if self.in_cell(p) || self.at_the_foot(p) { "column" } else { "page" }
     }
     /// Moves a floating object to another position: `x` from the edge of the page, or from that
-    /// of the text of its cell, and `y` from the start of paragraph `target`, which becomes its anchor.
+    /// of the text of its cell or its footnote, and `y` from the start of paragraph `target`, which becomes its anchor.
     pub fn move_object(&mut self, sel: Selection, id: u32, x: f32, target: u32, y: f32) -> R<Selection> {
         let (x, y) = (x.clamp(-2000., 4000.), y.clamp(-4000., 4000.));
         let current = {

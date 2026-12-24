@@ -134,8 +134,8 @@ impl App {
         let x = existing.clone().unwrap_or(Validation { blank: true, dropdown: true, ..Default::default() });
         let class = CLASSES.iter().position(|k| k.1 == x.class).unwrap_or(0);
         let op = OPERATORS.iter().position(|k| k.1 == x.operator).unwrap_or(0);
-        let (te, me) = x.input.clone().unwrap_or_default();
-        let (tr, mr) = x.error.clone().unwrap_or_default();
+        let (te, me) = x.input.clone().or_else(|| x.quiet[0].clone()).unwrap_or_default();
+        let (tr, mr) = x.error.clone().or_else(|| x.quiet[1].clone()).unwrap_or_default();
         let mut d = ValidationDialog {
             sheet,
             range,
@@ -296,14 +296,14 @@ impl Content for ValidationDialog {
             }
         }
         let short = |s: String| s.chars().take(255).collect::<String>();
-        if self.input {
-            v.input = Some((short(t(INPUT_TITLE)), short(t(INPUT_MSG))));
-        }
-        if self.error && class != Class::Any {
-            v.error = Some((short(t(TITLE_ERROR)), short(t(MSG_ERROR))));
-        }
+        let input = (short(t(INPUT_TITLE)), short(t(INPUT_MSG)));
+        let error = (short(t(TITLE_ERROR)), short(t(MSG_ERROR)));
+        // What was typed is kept even if it is not to be shown.
+        let some = |x: (String, String)| Some(x).filter(|x| !x.0.is_empty() || !x.1.is_empty());
+        if self.input { v.input = Some(input) } else { v.quiet[0] = some(input) }
+        if self.error && class != Class::Any { v.error = Some(error) } else { v.quiet[1] = some(error) }
         let (sheet, r) = (self.sheet, self.range);
-        let remove = class == Class::Any && v.input.is_none();
+        let remove = class == Class::Any && v.input.is_none() && v.quiet[0].is_none();
         let others = if self.others { self.rest() } else { vec![] };
         // The same one in the same cells: whatever is not shown of it stays.
         if let Some(x) = &self.existing {

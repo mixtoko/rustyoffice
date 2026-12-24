@@ -9,6 +9,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   typing with the shape chosen do it too, Esc goes back to the shape, and a click outside leaves it. It was asked for in a dialog, which is still in the
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
+### Fixed
+- **RustyCalc: rejecting changes over the titles of a table left `#REF!` in the formulas that name its columns**, as after a paste over the table. They
+  have their column again, also when two titles changed places, and a row that a filter hid is hidden again when its value comes back later.
+- RustyCalc: a data validation whose help or error message is switched off keeps their texts when its dialog is accepted. They were lost.
+- **RustyWriter: charts, embedded objects, pictures and shapes that float in a footnote or a merged cell go where they are left.** In a note they
+  went a whole margin further to the right, and in a cell they could end up in another one or lower down.
+- RustyWriter: the edge of a column that a merged cell covers is no longer dragged by mistake when choosing what is over it.
+
 ## [0.9.0-alpha] - 2026-12-24
 
 ### Fixed first

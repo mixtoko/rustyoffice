@@ -74,6 +74,8 @@ pub struct Validation {
     pub dropdown: bool,
     pub input: Option<(String, String)>,
     pub error: Option<(String, String)>,
+    /// What those two would say, title and text, while they are not shown.
+    pub quiet: [Option<(String, String)>; 2],
     pub warning: Warning,
     /// Number in the file, to copy it as it is if it does not change.
     pub order: Option<u32>,
@@ -105,6 +107,7 @@ pub fn read(n: &Node) -> Vec<Validation> {
             t
         };
         let f = |a: &str| d.child(a).map(|x| crate::arrays::known_names(x.text.trim().into())).unwrap_or_default();
+        let quiet = |shown: &str, title: &str, text: &str| (!on(shown)).then(|| (t(title), t(text))).filter(|x| !x.0.is_empty() || !x.1.is_empty());
         v.push(Validation {
             ranges,
             class: Class::from_name(d.attr("type").unwrap_or("none")),
@@ -116,6 +119,7 @@ pub fn read(n: &Node) -> Vec<Validation> {
             dropdown: !on("showDropDown"),
             input: on("showInputMessage").then(|| (t("promptTitle"), t("prompt"))).filter(|x| !x.0.is_empty() || !x.1.is_empty()),
             error: on("showErrorMessage").then(|| (t("errorTitle"), t("error"))),
+            quiet: [quiet("showInputMessage", "promptTitle", "prompt"), quiet("showErrorMessage", "errorTitle", "error")],
             warning: match d.attr("errorStyle") {
                 Some("warning") => Warning::Warn,
                 Some("information") => Warning::Inform,
@@ -142,11 +146,14 @@ impl Validation {
         if self.class == Class::List && !self.dropdown {
             a += " showDropDown=\"1\"";
         }
-        if let Some((t, m)) = &self.input {
-            a += &format!(" showInputMessage=\"1\" promptTitle=\"{}\" prompt=\"{}\"", said(t), said(m));
+        if self.input.is_some() {
+            a += " showInputMessage=\"1\"";
         }
-        if let Some((t, m)) = &self.error {
-            if self.class != Class::Any {
+        if let Some((t, m)) = self.input.as_ref().or(self.quiet[0].as_ref()) {
+            a += &format!(" promptTitle=\"{}\" prompt=\"{}\"", said(t), said(m));
+        }
+        if let Some((t, m)) = self.error.as_ref().or(self.quiet[1].as_ref()) {
+            if self.class != Class::Any && self.error.is_some() {
                 a += " showErrorMessage=\"1\"";
             }
             a += &format!(" errorTitle=\"{}\" error=\"{}\"", said(t), said(m));

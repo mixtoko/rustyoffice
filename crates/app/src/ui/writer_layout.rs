@@ -41,6 +41,8 @@ mod changes_tests;
 #[cfg(test)]
 mod handling_tests;
 #[cfg(test)]
+mod charts_handling_tests;
+#[cfg(test)]
 mod turned_tests;
 #[cfg(test)]
 mod inside_tests;

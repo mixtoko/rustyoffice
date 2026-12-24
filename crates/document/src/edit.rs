@@ -2241,6 +2241,11 @@ impl Editor {
     pub fn in_body(&self, p: u32) -> bool {
         self.groups.get(&p) == Some(&0)
     }
+    /// Whether the paragraph is in a note that goes at the foot of its page.
+    pub fn at_the_foot(&self, p: u32) -> bool {
+        let n = self.groups.get(&p).and_then(|g| self.doc.notes.get((*g as usize).checked_sub(1)?));
+        n.is_some_and(|n| !n.final_) && self.doc.note_place != crate::NotePlace::End
+    }
     /// Whether the paragraph is in a header or a footer.
     pub fn in_story(&self, p: u32) -> bool {
         self.groups.get(&p).is_some_and(|g| *g > self.doc.notes.len() as u32)
