@@ -56,6 +56,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   of several sheets saved as ODS goes on counting there.
 - RustyCalc: dates before 1900 are seen as dates, as in LibreOffice, and not as `########`.
 - RustyCalc: a cell aligned to fill repeats what it has, and a distributed one wraps its text and spreads it from side to side.
+- RustyWriter: the colour behind the header or the footer of an ODT is still that when saving, and not a rectangle.
 - RustyWriter: links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
 - **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
   curves, subtitles, error bars, gradients, stock charts and where each thing is.
