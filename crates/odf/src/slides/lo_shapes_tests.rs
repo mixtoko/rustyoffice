@@ -465,3 +465,12 @@ fn where_libreoffice_puts_a_text_is_kept() {
         }
     }
 }
+
+/// The oldest shapes do nothing of what they say of wrapping their text or growing with it.
+#[test]
+fn what_an_old_shape_cannot_do_is_not_kept() {
+    let look = r#"fo:wrap-option="wrap" draw:auto-grow-height="true" draw:textarea-horizontal-align="right""#;
+    let (slide, back) = plain(look, r#"<draw:rect draw:name="F" draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm"><text:p>Ab</text:p><text:p>Cd</text:p></draw:rect>"#);
+    assert!(slide.contains(";draw:textarea-horizontal-align=right\"") && !slide.contains("auto-grow"), "{slide}");
+    assert!(back.contains("draw:textarea-horizontal-align=\"right\""), "{back}");
+}

@@ -2,6 +2,7 @@
 //! another way: that it is stretched to its box, that it moves, how small its box may get. It goes
 //! along with the shape, with what was known of its text, and is said again while that is the same.
 use super::extras::FRAME;
+use super::dom::El;
 use super::letters::valid_value;
 use super::model::*;
 use super::read_odp::length;
@@ -28,6 +29,11 @@ const KEPT: [(&str, &str); 16] = [
 ];
 /// From here on, only while the shape is as big.
 const SIZES: usize = 14;
+const NOT_PLAIN: [usize; 3] = [2, 3, 6];
+fn place_of(n: &str) -> Option<usize> {
+    // Most attributes are of something else.
+    matches!(n.as_bytes(), [b'd', b'r', b'a', b'w', b':', b't' | b'a' | b'f', ..] | [b's', b't', b'y', b'l', b'e', b':', b's', ..] | [b'f', b'o', b':', b'w' | b'm', ..] | [b't', b'e', b'x', b't', b':', ..]).then(|| KEPT.iter().position(|k| k.0 == n)).flatten()
+}
 
 /// What is known of the text, to see if it has changed.
 fn state(f: &Shape) -> String {
@@ -56,13 +62,29 @@ fn said<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
     let a = attrs.find(&start)? + start.len();
     attrs[a..].split('"').next()
 }
-/// What `prop` finds that `written`, what is written of the same shape, does not say.
-pub(super) fn from_odf<'a>(prop: impl Fn(&str) -> Option<&'a str>, f: &Shape, written: &str) -> Option<String> {
+/// What the styles say, the nearest one first, that `written`, what is written of the same shape, does not.
+pub(super) fn from_odf(styles: &[&El], f: &Shape, written: impl FnOnce() -> String) -> Option<String> {
+    let mut found = [None; KEPT.len()];
+    // In one go: there are many attributes, and a deck has thousands of shapes.
+    for p in styles.iter().flat_map(|e| e.elems().filter(|p| matches!(&*p.n, "style:graphic-properties" | "loext:graphic-properties"))) {
+        for (n, v) in &p.a {
+            if let Some(k) = place_of(n) {
+                found[k] = found[k].or(Some(v.trim()));
+            }
+        }
+    }
+    if super::extras::get(&f.extras, super::extras::PLAIN).is_some() {
+        // The oldest shapes neither wrap their text nor grow with it, whatever they say.
+        NOT_PLAIN.iter().for_each(|k| found[*k] = None);
+    }
+    if found.iter().all(|v| v.is_none()) {
+        return None;
+    }
+    let written = written();
     let mut o = String::new();
-    for (name, usual) in KEPT {
-        // When nobody says it, what is written here does as well.
-        let Some(v) = prop(name).map(str::trim).filter(|v| valid_value(v)) else { continue };
-        if v != said(written, name).unwrap_or(usual) {
+    // When nobody says it, what is written here does as well.
+    for (v, (name, usual)) in found.iter().zip(KEPT).filter_map(|(v, k)| Some((v.filter(|v| valid_value(v))?, k))) {
+        if v != said(&written, name).unwrap_or(usual) {
             let _ = write!(o, ";{name}={v}");
         }
     }

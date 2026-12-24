@@ -872,4 +872,12 @@ fn what_dresses_too_many_words_goes_anyway() {
     let left: Vec<&Command> = v.iter().filter(|c| !matches!(c, Command::Text { .. } | Command::Line { .. })).collect();
     assert!(matches!(left[..], [Command::Rect { h, .. }, Command::Polygon { points, .. }] if *h == 300. && points[1].0 == 90.), "{}", left.len());
     assert!(!v.iter().any(|c| matches!(c, Command::Line { x0, .. } if *x0 == 20.)));
+    // Not even behind letters as big as the page is its background of a word.
+    let Command::Text { color, shape, .. } = v.iter().next().cloned().unwrap_or_else(|| p.text(0., 0., "Zoraida")) else { unreachable!() };
+    let big = Command::Text { x: 0., y: 250., size: 250., color, shape, rotation: 0. };
+    let mut v = vec![big; n];
+    v.extend((0..n).map(|_| line(300., 121.)));
+    v.extend([page, table]);
+    super::dress::take_off(&mut v, &[[-FAR, -FAR, FAR, FAR]], [0., 0., 400., 300.], &mut Ink::default());
+    assert!(matches!(v[n..], [.., Command::Rect { h, .. }] if h == 300.) && !v.iter().any(|c| matches!(c, Command::Polygon { .. })));
 }

@@ -1292,8 +1292,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         if drawn && matches!(&f.kind, Kind::Geom { .. } | Kind::Custom(_)) {
             let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
-            let written = if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) };
-            f.extras.extend(super::frame::from_odf(|k| prop(&look, "style:graphic-properties", k), &f, &written).map(|v| (super::extras::FRAME.into(), v)));
+            let kept = super::frame::from_odf(&look, &f, || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
+            f.extras.extend(kept.map(|v| (super::extras::FRAME.into(), v)));
         }
         Some(f)
     }
