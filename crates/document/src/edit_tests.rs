@@ -358,12 +358,13 @@ fn typing_in_a_header_reads_only_that_part() {
     let cell = s.1;
     for at in [TextPos { p: foot, i: 1 }, cell] {
         let mut s = (at, at);
+        e.take_change();
         for c in ["a", "b"] {
             s = e.write(s, c, &[]).unwrap();
-            assert_eq!((e.take_change(), e.reread_alone), (Change::All, true), "{c}");
+            assert_eq!((e.take_change(), e.reread_alone), (Change::Story, true), "{c}");
         }
         s = e.split(s).unwrap();
-        assert_eq!((e.take_change(), e.reread_alone), (Change::All, true));
+        assert_eq!((e.take_change(), e.reread_alone), (Change::Story, true));
         s = e.write(s, "c", &[]).unwrap();
         assert!(e.reread_alone);
         s = e.delete((TextPos { i: 0, ..s.1 }, s.1)).unwrap();
