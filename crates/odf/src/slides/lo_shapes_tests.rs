@@ -462,6 +462,9 @@ fn where_libreoffice_puts_a_text_is_kept() {
         if !text.is_empty() {
             let center = change("<a:bodyPr", "<a:bodyPr anchorCtr=\"1\"");
             assert!(!kept.iter().any(|k| center.contains(k)), "{center}");
+            // On another side, but as stretched as it is seen here.
+            let right = change("<a:p>", "<a:p><a:pPr algn=\"r\"/>");
+            assert!(right.contains(kept[0]) && right.contains(kept[3]) && right.contains("fo:text-align=\"end\""), "{right}");
         }
     }
 }
