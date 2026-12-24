@@ -122,6 +122,24 @@ fn table_formulas_both_ways() {
     assert!(x.contains("=A1*B1") && x.contains("=SUM(A1:B1)"), "{x}");
 }
 
+/// A formula that LibreOffice does not have leaves its result: before, such a document could not be saved.
+#[test]
+fn formulas_that_only_word_has_leave_their_result() {
+    let body = r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell><text:p>2</text:p></table:table-cell><table:table-cell table:formula="ooow:&lt;A1&gt;*3" office:value-type="float" office:value="6"><text:p>6</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
+    let docx = to_docx(&odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    assert!(x.contains(" =A1*3 "), "{x}");
+    for (f, there) in [("IF(A1&gt;1,2,3)", None), ("SUM(A1,A1*2)", None), ("SUM(ABOVE)", None), ("foo(A1)", None), ("", None), ("max (A1:A1)|(A1)", Some("max &lt;A1:A1&gt;|&lt;A1&gt;")), ("(A1)+(A1)", Some("(&lt;A1&gt;)+(&lt;A1&gt;)")), ("SUM(LEFT)", Some("sum &lt;A1:A1&gt;"))] {
+        let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+        q.set("word/document.xml", x.replace(" =A1*3 ", &format!(" ={f} ")).into_bytes());
+        let o = from_docx(&q.write().unwrap()).unwrap();
+        let c = part(&o.bytes, "content.xml");
+        assert!(c.contains(">6<"), "{f}: {c}");
+        assert_eq!((c.contains("table:formula="), o.warnings.len()), (there.is_some(), usize::from(there.is_none())), "{f}: {:?}", o.warnings);
+        assert!(there.is_none_or(|t| c.contains(&format!("table:formula=\"ooow:{t}\""))), "{f}: {c}");
+    }
+}
+
 #[test]
 fn frame_side_and_position_both_ways() {
     use document::edit::{FramePosition, NewShape, ShapeKind};

@@ -1053,6 +1053,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	L'espace entre les
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les tableaux entourés de texte sont enregistrés à leur place dans le texte, sans habillage.
 Los cambios de formato registrados se guardan ya aceptados.	Les modifications de mise en forme suivies sont enregistrées comme déjà acceptées.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Les champs que le format ne connaît pas sont enregistrés comme le texte qu'ils affichent.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Les formules que LibreOffice n’a pas sont enregistrées en ODT comme leur résultat.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Les formules qui ne sont pas seules dans une cellule sont enregistrées en ODT comme leur résultat.
 El espacio entre las celdas de una tabla no se guarda en RTF.	L'espace entre les cellules d'un tableau n'est pas enregistré en RTF.
 algunas transiciones se cambian por un fundido	certaines transitions sont remplacées par un fondu
