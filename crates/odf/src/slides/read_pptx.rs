@@ -140,6 +140,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         layouts.push(layout);
         masters.push(m);
     }
+    join_equal(&mut l.p, &mut layouts, &mut masters);
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
         l.p.masters.push(Master { name: ooxml::word("Predeterminado").into(), body: vec![Level::default(); 9], ..Default::default() });
@@ -163,6 +164,32 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     }
     super::language::settle(&mut l.p);
     Ok(l.p)
+}
+
+/// Layouts of a master that differ only in the placeholders they do without are one ODP master:
+/// a slide says which ones it has.
+fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>) {
+    // The placeholders, by their kind, and the rest in their order.
+    let look = |m: &Master| {
+        let mut v: Vec<Shape> = m.shapes.iter().map(|f| Shape { id: None, name: Default::default(), ..f.clone() }).collect();
+        v.sort_by_key(|f| f.placeholder.map(|m| m.class as u8));
+        Master { name: String::new(), shapes: v, ..m.clone() }
+    };
+    let mut looks: Vec<Master> = p.masters.iter().map(look).collect();
+    let mut k = 1;
+    while k < looks.len().min(masters.len()) {
+        let Some(j) = (0..k).find(|j| masters[*j] == masters[k] && looks[*j] == looks[k]) else {
+            k += 1;
+            continue;
+        };
+        looks.remove(k);
+        p.masters.remove(k);
+        layouts.remove(k);
+        masters.remove(k);
+        for s in &mut p.slides {
+            s.master = if s.master == k { j } else { s.master - (s.master > k) as usize };
+        }
+    }
 }
 
 /// The alternative text and the title of a shape or group, from its `cNvPr`.
