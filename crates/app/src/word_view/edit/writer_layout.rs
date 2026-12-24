@@ -621,8 +621,9 @@ fn first_top(g: &layout::Page, p: u32) -> f32 {
 fn cell_left(g: &layout::Page, p: u32) -> Option<f32> {
     let t = g.texts.iter().find(|t| t.source.p == p)?;
     let cells = g.tables.iter().flat_map(|t| &t.cells).filter(|c| in_box(c.bbox, t.x, t.y + t.h / 2., 0.5));
-    // The one inside of the others.
-    cells.min_by(|a, b| (a.bbox[2] * a.bbox[3]).total_cmp(&(b.bbox[2] * b.bbox[3]))).map(|c| c.bbox[0] + c.inset)
+    // Without a margin, the text begins where the cell before ends. Then, the one inside of the others.
+    let ends = |c: &layout::PageCell| t.x > c.bbox[0] + c.bbox[2] - 0.5;
+    cells.min_by(|a, b| ends(a).cmp(&ends(b)).then((a.bbox[2] * a.bbox[3]).total_cmp(&(b.bbox[2] * b.bbox[3])))).map(|c| c.bbox[0] + c.inset)
 }
 fn in_box(c: [f32; 4], x: f32, y: f32, m: f32) -> bool {
     x >= c[0] - m && x <= c[0] + c[2] + m && y >= c[1] - m && y <= c[1] + c[3] + m

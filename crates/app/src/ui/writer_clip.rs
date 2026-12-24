@@ -121,9 +121,11 @@ impl App {
         } else {
             self.selected_image().map(|(b, _)| Arc::new(Image(Arc::new(b))) as Arc<dyn Render>)
         };
-        // As shapes for the slides and the sheets, unless it is a chart or an object of its own.
+        // As shapes for the slides and the sheets, unless it is a chart or an object of its own, or
+        // there is no room for its pictures twice.
         let picture = one && self.selected_image().is_some();
-        let shapes = if known.is_none() || picture { self.shapes_for_others(&chosen) } else { None };
+        let fits = whole.as_ref().is_ok_and(|w| w.0.size <= MAX_COPY / 2);
+        let shapes = if fits && (known.is_none() || picture) { self.shapes_for_others(&chosen) } else { None };
         match whole {
             Ok((w, named, clip)) => {
                 let others = known.or_else(|| Some(Arc::new(self.drawn_together(w.shown.as_ref()?, &chosen)?) as Arc<dyn Render>)).unwrap_or_else(|| Arc::new(Nothing));
@@ -546,7 +548,7 @@ mod tests {
         let m = take(&mut b, Action::Copy);
         let good = m.0.unwrap().get(clip::SHAPES).unwrap().to_vec();
         let r = read(&good).unwrap();
-        assert!(r.partial && r.inner.is_empty() && for_others(good.clone()).is_none() && for_others(b"x".to_vec()).is_some());
+        assert!(r.partial && for_others(good.clone()).is_some_and(|b| b == r.inner && !b.is_empty()) && for_others(b"x".to_vec()).is_some());
         for n in 0..MARK.len() + 21 {
             assert!(read(&good[..n]).is_none(), "{n}");
         }

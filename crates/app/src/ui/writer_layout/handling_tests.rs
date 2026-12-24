@@ -397,15 +397,26 @@ fn a_click_out_of_a_shape_is_for_the_text() {
 /// The same in a cell, in a header, in the second column, and with the changes tracked.
 #[test]
 fn wherever_it_is() {
-    for place in ["cell", "header", "column", "tracked"] {
+    for place in ["cell", "bare cell", "header", "column", "tracked"] {
         let mut b = bench("");
         b.app.edit_word(|e, s| e.paste_text(s, "first\nsecond\nthird"));
         let start = vw(&mut b).editor().unwrap().start();
         vw(&mut b).go_to_pos((start, start));
         match place {
-            "cell" => {
+            "cell" | "bare cell" => {
                 b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+                if place == "bare cell" {
+                    // Its text begins where the cell before ends.
+                    b.app.edit_word(|e, s| e.set_cell_margins(s, [0.; 4], true));
+                    b.app.edit_word(|e, s| e.column_widths(s.1, &[200., 250.]));
+                }
                 b.app.key(Key::Tab, NO, None);
+                if place == "bare cell" {
+                    let first = vw(&mut b).cursor_pos().unwrap();
+                    // Tall enough to be dragged inside of it.
+                    b.app.edit_word(|e, s| e.paste_text(s, "a\nb\nc\nd\ne\nf"));
+                    vw(&mut b).go_to_pos((first, first));
+                }
             }
             "header" => {
                 let c = vw(&mut b).to_screen(0, [300., 20., 0., 0.]);
