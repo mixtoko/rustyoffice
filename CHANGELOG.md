@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyImpress: the slide show.** Going back on the first slide showed all its effects at once; those that start by themselves did not when the same slide
+  came again, as with Home or in a show of one slide that repeats, and could not be left behind going back; from a hidden slide it began in
+  another one; a second click on the shape that starts an effect went on to the next slide, and now plays it again; and that shape could be
+  clicked without being seen.
+- RustyImpress: the clock, snake and spiral entrances of LibreOffice become the most similar ones of PowerPoint, and not shapes that just appear.
 - **RustyImpress: saving a PPTX as ODP lost the animations of tables and charts, and the look and the place that a footer, a date or a number had of
   its own in a slide; and they were not seen at all if its design had no place for them.** It happened up to 0.8.0, without a warning. What was
   only saved in ODP cannot be recovered: if you still have the PPTX, save it again from there.
