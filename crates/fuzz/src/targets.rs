@@ -1289,13 +1289,22 @@ fn whole_book(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good
     }
 }
 
+/// Bytes of a chart that takes long to read.
+const BIG_CHART: usize = 2 << 20;
 /// Saves with each of the first sheets in front, as whoever changes sheet before saving: the file
 /// opens there. Returns the last one. Only small workbooks: each is saved, checked and read three times.
 pub(crate) fn fronts(xlsx: &[u8], l: &spreadsheet::Workbook, good: bool) -> Option<Vec<u8>> {
     if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > 5_000 {
         return None;
     }
-    let mut e = spreadsheet::edit::Editor::from_package(Package::from_bytes(xlsx.to_vec()).ok()?).ok()?;
+    let mut q = Package::from_bytes(xlsx.to_vec()).ok()?;
+    // Nor those with a chart of many points: most of the time would go in reading it.
+    let charts: Vec<String> = q.names().filter(|n| n.starts_with("xl/charts/")).map(String::from).collect();
+    if charts.iter().any(|n| q.start(n, BIG_CHART + 1).is_some_and(|b| b.len() > BIG_CHART)) {
+        return None;
+    }
+    q.refresh();
+    let mut e = spreadsheet::edit::Editor::from_package(q).ok()?;
     let mut l = l.clone();
     let mut last = None;
     for i in (0..l.sheets.len()).filter(|i| !l.sheets[*i].hidden).take(3).collect::<Vec<_>>().into_iter().rev() {
