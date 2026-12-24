@@ -1089,7 +1089,11 @@ impl Slide<'_, '_> {
         let rim = stroke.filter(|_| s.is("pic") && odf.is_some_and(|o| o.attr("rim").is_some())).map_or(0., |t| t.thickness / 2.);
         // Over a pattern or a picture there are no shades to paint.
         let plain = tiled.is_none() && !matches!(fill, Some(Paint::Image { .. }));
+        let stubs = odf.and_then(|_| arrowheads::stubs(s));
         for mut t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
+            if let Some(b) = stubs {
+                arrowheads::elbow(&mut t.contours, b);
+            }
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
             let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));
             let re = if t.fill { fill.clone().map(|f| t.shaded(f)) } else { None };

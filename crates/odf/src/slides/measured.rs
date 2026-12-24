@@ -32,7 +32,7 @@ pub(super) fn from_odf<'a>(prop: impl Fn(&str) -> Option<&'a str>, look: &str) -
             // It chooses the place itself unless it is told.
             "draw:measure-vertical-align" => v.or(Some("automatic")).filter(|v| *v == "automatic"),
             "draw:unit" => v.filter(|v| Unit::read(v).is_none()),
-            "draw:line-distance" => v.filter(|_| below),
+            "draw:line-distance" => below.then(|| v.unwrap_or("0.8cm")),
             _ => v,
         };
         if let Some(v) = v.filter(|v| valid_value(v)) {
