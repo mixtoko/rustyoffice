@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyCalc: cells that read a dynamic array are computed again when adding subtotals leaves it without room.
+- RustyCalc: conditional formats, validations and the conditions of an advanced filter do not take the text of a circular formula, which has no
+  result, for something to compare with.
 - **RustyDraw and RustyImpress: a word wider than its cell or its box is broken** however short it is, instead of going over what is beside it.
 - **RustyDraw and RustyImpress: the lines of text of an ODP or an ODG are as high as in LibreOffice**, where with some fonts they took a little more.
 - RustyDraw and RustyImpress: a table made with LibreOffice keeps its design, its shadow, its layer, and the double and dash-dot lines and the
@@ -22,6 +25,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   one of them nothing was deleted.
 - RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
 - RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
+
+### Added
+- RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
+
+### Faster
+- **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
 
 ## [0.8.0-alpha] - 2026-12-24
 

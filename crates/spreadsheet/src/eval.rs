@@ -76,6 +76,8 @@ pub struct Ctx<'a> {
     pub(crate) cache: Option<&'a Cache>,
     /// A dynamic array being computed: the cells it takes now, which are not data for it.
     pub(crate) own: Option<Range>,
+    /// For what is not a cell (`known`): set when it reads one without a result.
+    pub(crate) lacking: Option<&'a Cell<bool>>,
 }
 type Named<'a> = (String, Option<std::rc::Rc<lambda::Closure<'a>>>);
 /// What a calculation has spent.
@@ -340,7 +342,7 @@ const MAX: u64 = 2_000_000;
 
 impl<'a> Ctx<'a> {
     pub fn new(workbook: &'a Workbook, sheet: &'a Sheet, cell: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
-        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, without_result: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None, own: None }
+        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, without_result: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None, own: None, lacking: None }
     }
     fn locate(&self, r: &Corner) -> Option<(u32, u32)> {
         let m = |x: u32, fixed: bool, a: u32, b: u32, max: u32| {
@@ -392,8 +394,28 @@ impl<'a> Ctx<'a> {
     fn doubt(&self) {
         self.count.doubtful.set(true);
     }
+    /// The value of the expression of a rule, a validation or a filter. A cell without a result shows
+    /// its formula, which is not a text to compute with: then there is no value either.
+    pub(crate) fn known(&self, e: &Expr) -> Value {
+        let Some(lacking) = self.lacking else { return self.eval(e) };
+        lacking.set(false);
+        let v = self.eval(e);
+        if lacking.get() { Error(VALUE) } else { v }
+    }
+    fn reads(&self, h: &Sheet, g: &Range) {
+        if let Some(x) = self.lacking.filter(|_| !h.no_value.is_empty()) {
+            x.set(x.get() || h.lacks_result(g, &self.count.cells));
+        }
+    }
     /// Cells the expression refers to, if it is a reference.
     fn range(&self, e: &Expr) -> Option<Result<(&'a Sheet, Range), u8>> {
+        let r = self.place(e);
+        if let Some(Ok((h, g))) = &r {
+            self.reads(h, g);
+        }
+        r
+    }
+    fn place(&self, e: &Expr) -> Option<Result<(&'a Sheet, Range), u8>> {
         match e {
             Expr::R(r) => Some(self.ref_after(r)),
             Expr::Name(n) => {
@@ -451,7 +473,7 @@ impl<'a> Ctx<'a> {
     /// For defined names: their references do not shift.
     fn abs(&self) -> Ctx<'a> {
         let mut c = Ctx::new(self.workbook, self.sheet, self.cell, self.cell);
-        (c.pending_items, c.without_result) = (self.pending_items, self.without_result);
+        (c.pending_items, c.without_result, c.lacking) = (self.pending_items, self.without_result, self.lacking);
         c.count.depth.set(self.count.depth.get() + 1);
         c
     }
@@ -591,6 +613,7 @@ impl<'a> Ctx<'a> {
                     return v;
                 };
                 for (h, r) in places {
+                    self.reads(h, &r);
                     if !h.loaded {
                         self.doubt();
                     }

@@ -172,8 +172,10 @@ impl Validation {
         if empty {
             return true;
         }
-        let x = Ctx::new(l, h, (f, c), self.anchor());
-        let eval = |s: &str| compile(s).map(|e| x.eval(&e));
+        let lacking = std::cell::Cell::new(false);
+        let mut x = Ctx::new(l, h, (f, c), self.anchor());
+        x.lacking = Some(&lacking);
+        let eval = |s: &str| compile(s).map(|e| x.known(&e));
         match self.class {
             Class::Any => true,
             Class::List => {
@@ -283,7 +285,8 @@ impl Workbook {
                         return (o, false);
                     }
                     let c = c.col as u32;
-                    if !v.matches(self, h, (f, c), &crate::eval::cell_value(self, h, f, c)) {
+                    // What it will be is not known.
+                    if !h.no_value.contains(&(f, c)) && !v.matches(self, h, (f, c), &crate::eval::cell_value(self, h, f, c)) {
                         o.push((f, c));
                     }
                 }

@@ -519,9 +519,132 @@ pub fn around<T>(s: &str, f: impl FnOnce(&mut Tree, &str) -> Result<T, Error>, c
     Ok((o, r))
 }
 
-/// The XML of the sheet with the changes.
-pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Error> {
-    // If the cell that holds a shared formula changes, the others need their own.
+/// The same as `sheet`, reading the old text as the new one is written, a few pieces of about
+/// `size` at a time: whole, both would be in memory. `None`: it has something out of the ordinary,
+/// and has to be read whole.
+pub fn sheet_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, h: &Sheet, k: &Changes) -> Option<Result<String, Error>> {
+    use memchr::memmem;
+    if k.moved.is_some() {
+        return None;
+    }
+    let mut b: Vec<u8> = Vec::with_capacity(size * 2);
+    // Reads `size` bytes more. False at the end.
+    let mut more = |b: &mut Vec<u8>| -> Option<bool> {
+        use std::io::Read;
+        (&mut *r).take(size as u64).read_to_end(b).ok().map(|n| n > 0)
+    };
+    more(&mut b)?;
+    if b.first().is_some_and(|x| *x >= 0xEF) {
+        return None;
+    }
+    let name = memmem::find(&b, b"sheetData")?;
+    let begin = b[..name].iter().rposition(|c| *c == b'<')?;
+    let pre = std::str::from_utf8(&b[begin + 1..name]).ok()?.to_string();
+    let end = name + b[name..].iter().position(|c| *c == b'>')? + 1;
+    let plain = |b: &[u8]| memmem::find(b, b"<!--").is_none() && memmem::find(b, b"<![CDATA[").is_none();
+    if b[end - 2] == b'/' || !matches!(b[name + 9], b'>' | b' ') || pre.contains(['/', ' ', '!']) || !plain(&b[..end]) {
+        return None;
+    }
+    let (closing, opener) = (format!("</{pre}sheetData>"), format!("<{pre}row "));
+    let mut around = String::from_utf8(b[..end].to_vec()).ok()?;
+    b.drain(..end);
+
+    let k = with_shared(h, k);
+    let touched: BTreeSet<u32> = k.cells.keys().map(|x| x.0).chain(k.rows.keys().copied()).collect();
+    let touched: Vec<u32> = touched.into_iter().collect();
+    // Its first row, and that it is ordinary.
+    let first = |s: &str| -> Option<u32> {
+        if !plain(s.as_bytes()) || !s.starts_with(&opener) {
+            return None;
+        }
+        attributes(&s[opener.len()..s.find('>')?]).find(|a| a.0 == "r")?.1.trim().parse::<u32>().ok()?.checked_sub(1)
+    };
+    let threads = threads();
+    let mut o = String::new();
+    // Those read and not written yet: the last one waits to know where the next one starts.
+    let mut waiting: Vec<(u32, String)> = vec![];
+    let mut done = 0;
+    let mut write = |waiting: &mut Vec<(u32, String)>, o: &mut String, last: bool| -> Option<()> {
+        let n = waiting.len() - usize::from(!last);
+        let parts: Vec<Option<Option<String>>> = std::thread::scope(|scope| {
+            let mut a = done;
+            let hs: Vec<_> = (0..n)
+                .map(|i| {
+                    let below = waiting.get(i + 1).map_or(u32::MAX, |x| x.0);
+                    let b = touched.partition_point(|f| *f < below);
+                    let (mine, s, k, pre) = (&touched[a..b], &waiting[i].1, &k, &pre);
+                    // After the last one that changes nothing is looked at.
+                    let any = a < touched.len();
+                    a = b;
+                    any.then(|| {
+                        scope.spawn(move || {
+                            let mut o = String::with_capacity(s.len() + s.len() / 8 + 4096);
+                            some_rows(s, l, h, pre, k, mine, Some(below), &mut o).ok()?.then_some(o)
+                        })
+                    })
+                })
+                .collect();
+            done = a;
+            hs.into_iter().map(|h| h.map_or(Some(None), |h| h.join().ok().flatten().map(Some))).collect()
+        });
+        for (part, old) in parts.into_iter().zip(waiting.drain(..n)) {
+            o.push_str(&part?.unwrap_or(old.1));
+        }
+        Some(())
+    };
+    let mut add = |b: Vec<u8>, waiting: &mut Vec<(u32, String)>, o: &mut String| -> Option<()> {
+        let s = String::from_utf8(b).ok()?;
+        let f = first(&s)?;
+        if waiting.last().is_some_and(|x| x.0 >= f) {
+            return None;
+        }
+        waiting.push((f, s));
+        if waiting.len() > threads { write(waiting, o, false) } else { Some(()) }
+    };
+    let mut seen = 0;
+    loop {
+        if let Some(i) = memmem::find(&b[seen..], closing.as_bytes()).map(|i| i + seen) {
+            let mut last = b.split_off(i);
+            if !b.is_empty() {
+                add(b, &mut waiting, &mut o)?;
+            }
+            while more(&mut last)? {}
+            // A sheet inside another is not cut well.
+            if memmem::find(&last[closing.len()..], b"sheetData").is_some() {
+                return None;
+            }
+            around.push_str(std::str::from_utf8(&last).ok()?);
+            break;
+        }
+        seen = b.len().saturating_sub(closing.len());
+        if b.len() >= size {
+            let i = memmem::rfind(&b, opener.as_bytes()).filter(|i| *i > 0)?;
+            let mut next = Vec::with_capacity(size * 2);
+            next.extend_from_slice(&b[i..]);
+            b.truncate(i);
+            add(std::mem::replace(&mut b, next), &mut waiting, &mut o)?;
+            seen = 0;
+        }
+        if !more(&mut b)? {
+            return None;
+        }
+    }
+    if waiting.is_empty() {
+        return None;
+    }
+    write(&mut waiting, &mut o, true)?;
+    let shell = match sheet_with(&around, h, &k, |_, _, _| Ok(())) {
+        Ok(x) => x,
+        Err(e) => return Some(Err(e)),
+    };
+    let (x, y) = shell.split_at(shell.find(&closing)?);
+    o.reserve_exact(shell.len());
+    o.insert_str(0, x);
+    o.push_str(y);
+    Some(Ok(o))
+}
+/// If the cell that holds a shared formula changes, the others need their own.
+fn with_shared(h: &Sheet, k: &Changes) -> Changes {
     let mut k = k.clone();
     let broken: BTreeSet<u32> = h.bases.iter().filter(|(_, b)| k.cells.get(&(b.0, b.1 as u32)).is_some_and(|q| q & CONTENT != 0)).map(|b| *b.0).collect();
     if !broken.is_empty() {
@@ -531,6 +654,25 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
             }
         }
     }
+    k
+}
+
+/// The XML of the sheet with the changes.
+pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Error> {
+    let whole = split(s)?.rows;
+    sheet_with(s, h, k, |k, pre, o| {
+        let later = k.moved.as_ref().map(|m| m.rows(h)).transpose()?;
+        let f = later.as_deref().unwrap_or(whole);
+        if k.cells.is_empty() && k.rows.is_empty() {
+            o.push_str(f);
+            return Ok(());
+        }
+        rows(f, l, h, pre, k, o)
+    })
+}
+/// `write` puts the rows, with the changes that there are at the end.
+fn sheet_with(s: &str, h: &Sheet, k: &Changes, write: impl FnOnce(&Changes, &str, &mut String) -> Result<(), Error>) -> Result<String, Error> {
+    let k = with_shared(h, k);
     let r = around(
         s,
         |a, pre| {
@@ -617,15 +759,7 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
             crate::outline::dump(a, pre, &h.outline, &k, ORDER);
             Ok(())
         },
-        |f, pre, o| {
-            let later = k.moved.as_ref().map(|m| m.rows(h)).transpose()?;
-            let f = later.as_deref().unwrap_or(f);
-            if k.cells.is_empty() && k.rows.is_empty() {
-                o.push_str(f);
-                return Ok(());
-            }
-            rows(f, l, h, pre, &k, o)
-        },
+        |_, pre, o| write(&k, pre, o),
     )?;
     Ok(r.0)
 }
@@ -736,6 +870,35 @@ fn set_global(a: &mut Tree, pre: &str, (f, c): (u32, u32)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn in_pieces_is_the_same() {
+        let mut q = crate::blank::template("Datos");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = crate::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..500u32).filter(|f| f % 7 != 3).flat_map(|f| [(f, 0, format!("{f}")), (f, 2, format!("año {}", f % 13)), (f, 3, format!("=A{}+1", f + 1))]).collect()).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        e.write(&mut l, 0, (0..560).map(|f| (f, f % 5, format!("n{f}"))).collect()).unwrap();
+        let h = &l.sheets[0];
+        let read = |x: &str, size: usize, k: &Changes| sheet_from(&mut x.as_bytes(), size, &l, h, k);
+        // From nothing to all, at the beginning, in the middle, at the end and in rows that are new.
+        for rows in [vec![], vec![0], vec![3], vec![250], vec![499], vec![520, 559], (0..560).collect::<Vec<u32>>()] {
+            let mut k = Changes { merged: true, ..Default::default() };
+            rows.iter().for_each(|f| { k.cells.insert((*f, f % 5), CONTENT); });
+            let whole = sheet(&x, &l, h, &k).unwrap();
+            for size in [600, 1000, 4096, x.len() - 1, x.len(), x.len() * 2] {
+                assert!(read(&x, size, &k).unwrap().unwrap() == whole, "{size} {}", rows.len());
+            }
+        }
+        // What is out of the ordinary is read whole.
+        for (a, b) in [("<row ", "<!-- <row> --><row "), ("<sheetData>", "<sheetData><?x?>"), ("</sheetData>", ""), ("</sheetData>", "</sheetData><a><sheetData/></a>"), ("<?xml", "\u{feff}<?xml"), ("<row r=\"2\"", "<row r=\"900\""), ("<row r=\"1\"", "<row")] {
+            assert!(x.contains(a), "{a}");
+            let x = x.replacen(a, b, 1);
+            let k = Changes { cells: [((300, 0), CONTENT)].into(), ..Default::default() };
+            assert!(read(&x, 700, &k).is_none(), "{a} {b}");
+        }
+    }
 
     #[test]
     fn rows_in_threads_are_the_same() {
