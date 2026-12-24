@@ -11,7 +11,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress: animating a slide that already had a transition wrote both in the wrong order in the PPTX**, which the format does not allow and
   PowerPoint may refuse. Since 0.3.0, with any transition chosen from the menu and an animation added after it. A presentation saved so says it on
   opening, and saving it again mends it.
-- RustyCalc: a table or sparklines added to an XLSX sheet that has form controls of Excel are written after the controls, as the format asks.
+- RustyCalc: a table added to an XLSX sheet that has form controls of Excel is written after the controls, as the format asks.
 - RustyDraw and RustyImpress: a picture slanted in LibreOffice is drawn slanted, and is still so when saving.
 - RustyDraw and RustyImpress: a "Line Connector" of LibreOffice is drawn with the bit it has at each end, and the arrowhead of a curve points the way the curve goes.
 - RustyDraw: a dimension line that LibreOffice puts below what it measures is drawn there, and what else it says is kept when saving.
