@@ -623,7 +623,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 if v.radial == g.radial && v.center == g.center && (v.radial || (v.angle - g.angle).abs() < 0.5) {
                     // Both run the same way: each one has its stops.
                     let at: Vec<f32> = g.stops.iter().chain(&v.stops).map(|s| s.0).collect();
-                    let mut stops: Vec<(f32, Color)> = at.into_iter().map(|p| (p, Color { rgb: shade_at(&g.stops, p).rgb, alpha: shade_at(&v.stops, p).alpha })).collect();
+                    let mut stops: Vec<(f32, Color)> = at.into_iter().map(|p| (p, Color { rgb: shade_at(&g.stops, p).rgb, alpha: shade_at(&v.stops, p).alpha, auto: false })).collect();
                     stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
                     stops.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-4 && a.1 == b.1);
                     g.stops = stops;
@@ -651,10 +651,10 @@ impl<'a, 'b> Odp<'a, 'b> {
     fn opaque_fill(&self, c: &[&El], kind: &str, p: &mut Pres, alpha: f32, unsaid: Option<&str>) -> Option<Fill> {
         Some(match prop(c, kind, "draw:fill").or(unsaid)? {
             "none" => Fill::Nothing,
-            "solid" => Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha }),
+            "solid" => Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha, auto: false }),
             "gradient" => {
                 let Some(g) = prop(c, kind, "draw:fill-gradient-name").and_then(|n| self.objects.get(&("draw:gradient", n))) else {
-                    return Some(Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha }));
+                    return Some(Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha, auto: false }));
                 };
                 Fill::Gradient(gradient(g, alpha))
             }
@@ -669,10 +669,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
             }
             "hatch" => {
-                let background = (prop(c, kind, "draw:fill-hatch-solid") == Some("true")).then(|| Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha });
+                let background = (prop(c, kind, "draw:fill-hatch-solid") == Some("true")).then(|| Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha, auto: false });
                 match prop(c, kind, "draw:fill-hatch-name").and_then(|n| self.objects.get(&("draw:hatch", n))) {
                     Some(h) => Fill::Trama(super::hatch::from_odf(h, background)),
-                    None => Fill::Solid(Color { rgb: 0x808080, alpha }),
+                    None => Fill::Solid(Color { rgb: 0x808080, alpha, auto: false }),
                 }
             }
             _ => return None,
@@ -685,7 +685,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             return Some(Line::default());
         }
         let alpha = said.opacity.and_then(|v| pct(v).map(|p| p / 100.).or_else(|| v.parse().ok())).unwrap_or(1f32).clamp(0., 1.);
-        let col = Color { rgb: said.color.and_then(color).unwrap_or(0x3465A4), alpha };
+        let col = Color { rgb: said.color.and_then(color).unwrap_or(0x3465A4), alpha, auto: false };
         let width = said.width.and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
         let dash = if stroke == "dash" {
             match said.dash.and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
@@ -833,7 +833,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         // The nearest style that says something: a colour or the automatic one.
         let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());
         let col = c.iter().find(says).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
-        let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } });
+        let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha }, auto: false });
         let mut c = Char {
             font,
             size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
@@ -2046,7 +2046,7 @@ fn shade_at(stops: &[(f32, Color)], at: f32) -> Color {
         let c = |v: u32| (v >> s & 255) as f32;
         ((c(a.1.rgb) + (c(b.1.rgb) - c(a.1.rgb)) * f).round() as u32) << s
     };
-    Color { rgb: one(16) | one(8) | one(0), alpha: a.1.alpha + (b.1.alpha - a.1.alpha) * f }
+    Color { rgb: one(16) | one(8) | one(0), alpha: a.1.alpha + (b.1.alpha - a.1.alpha) * f, auto: false }
 }
 
 fn body_props(c: &[&El]) -> Body {
@@ -2217,7 +2217,7 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
 fn gradient(g: &El, alpha: f32) -> Gradient {
     let begin = g.attr("draw:start-color").and_then(color).unwrap_or(0);
     let end = g.attr("draw:end-color").and_then(color).unwrap_or(0xFFFFFF);
-    let c = |rgb| Color { rgb, alpha };
+    let c = |rgb| Color { rgb, alpha, auto: false };
     let mut stops: Vec<(f32, Color)> = g
         .all_items("loext:gradient-stop")
         .filter_map(|s| Some((s.attr("svg:offset")?.parse::<f32>().ok()?.clamp(0., 1.), c(color(s.attr("loext:color-value")?)?))))
@@ -2241,7 +2241,7 @@ fn gradient(g: &El, alpha: f32) -> Gradient {
 
 /// A colour with the transparency of a `draw:opacity`, which runs like a gradient.
 fn see_through(g: &El, rgb: u32) -> Gradient {
-    let c = |v: f32| Color { rgb, alpha: v.clamp(0., 1.) };
+    let c = |v: f32| Color { rgb, alpha: v.clamp(0., 1.), auto: false };
     let mut stops: Vec<(f32, Color)> = g
         .all_items("loext:opacity-stop")
         .filter_map(|s| Some((s.attr("svg:offset")?.parse::<f32>().ok()?.clamp(0., 1.), c(s.attr("svg:stop-opacity")?.parse().ok()?))))

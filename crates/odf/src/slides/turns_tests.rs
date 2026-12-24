@@ -103,3 +103,17 @@ fn a_link_in_a_title_looks_as_the_title() {
         }
     }
 }
+
+#[test]
+fn an_automatic_colour_is_still_so() {
+    let own = r##"<style:style style:name="dark" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#101010"/></style:style><style:style style:name="light" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#fefefe"/></style:style><style:style style:name="Home-title" style:family="presentation"><style:text-properties style:use-window-font-color="true"/></style:style>"##;
+    let shape = |s: &str| format!(r#"<draw:custom-shape draw:style-name="{s}" {BELOW}><text:p>On {s}</text:p></draw:custom-shape>"#);
+    let page = format!(r#"<draw:page draw:master-page-name="Home">{}{}{}</draw:page>"#, frame("title", "Home-title", TITLE, "<text:p>Hello</text:p>"), shape("dark"), shape("light"));
+    let b = deck(own, "", "", &page);
+    // It is seen in white over something dark.
+    let slide = part(&super::to_pptx(&b).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(slide.split("On dark").next().unwrap().contains(r#"<a:sysClr val="window" lastClr="FFFFFF"/>"#), "{slide}");
+    for x in turns(&b) {
+        assert!(!x.contains("fo:color=\"#ffffff\"") && !x.contains("fo:color=\"#000000\"") && x.matches("style:use-window-font-color=\"true\"").count() > 2, "{x}");
+    }
+}

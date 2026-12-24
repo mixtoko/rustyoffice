@@ -21,7 +21,7 @@ pub const FLAGS: [(&str, &str); 6] = [("firstRow", "use-first-row-styles"), ("la
 pub fn look(style: &Node, t: &Theme, on: &[bool; 6], size: (usize, usize), (f, c): (usize, usize), (ff, cf): (usize, usize)) -> CellLook {
     let place = Place { row: f, col: c, row_end: ff, col_end: cf, rows: size.0, cols: size.1, on: *on };
     let parts: Vec<&Node> = place.parts(style).into_iter().map(|p| p.1).collect();
-    let rgb = |n: &Node| t.color_alpha(n, None).map(|(rgb, a)| Color { rgb, alpha: a as f32 });
+    let rgb = |n: &Node| t.color_alpha(n, None).map(|(rgb, a)| Color { rgb, alpha: a as f32, auto: false });
     let mut o = CellLook::default();
     for p in &parts {
         let Some(s) = p.child("tcStyle").filter(|_| o.fill.is_none()) else { continue };
@@ -95,7 +95,7 @@ pub fn over(cell: Option<Fill>, back: &Fill, table: &Rect, own: &Rect) -> Option
     };
     let tinged = |b: Color| {
         let Some(c) = front else { return b };
-        Color { rgb: ooxml::theme::mix(b.rgb, c.rgb, c.alpha as f64), alpha: c.alpha + b.alpha * (1. - c.alpha) }
+        Color { rgb: ooxml::theme::mix(b.rgb, c.rgb, c.alpha as f64), alpha: c.alpha + b.alpha * (1. - c.alpha), auto: false }
     };
     Some(match back {
         Fill::Solid(b) => Fill::Solid(tinged(*b)),

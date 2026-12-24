@@ -14,10 +14,15 @@ pub struct Color {
     pub rgb: u32,
     /// From 0 (transparent) to 1.
     pub alpha: f32,
+    /// That of the text of ODF that says none, and depends on what is behind it: black or white.
+    pub auto: bool,
 }
 impl Color {
+    pub fn automatic(white: bool) -> Color {
+        Color { rgb: if white { 0xFFFFFF } else { 0 }, alpha: 1., auto: true }
+    }
     pub fn from_rgb(rgb: u32) -> Color {
-        Color { rgb, alpha: 1. }
+        Color { rgb, alpha: 1., auto: false }
     }
 }
 
@@ -154,7 +159,7 @@ impl Gradient {
             let (x, y) = ((p.1.rgb >> n & 0xFF) as f32, (q.1.rgb >> n & 0xFF) as f32);
             ((x + (y - x) * f).round() as u32) << n
         };
-        Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f }
+        Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f, auto: false }
     }
     /// The part that falls on `part` of a straight one that goes across all of `all`.
     pub fn section(&self, all: &Rect, part: &Rect) -> Gradient {

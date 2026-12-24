@@ -42,7 +42,7 @@ pub fn shadow_of(pr: &Node, theme: &Theme) -> Option<Shadow> {
     let (rgb, alpha) = theme.color_alpha(d, None)?;
     let n = |k: &str| d.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., MAX_SIZE);
     let a = (d.num::<f64>("dir").filter(|v| v.is_finite()).unwrap_or(0.) / 60_000.).to_radians();
-    Some(Shadow { color: Color { rgb, alpha: alpha as f32 }, dx: (n("dist") * a.cos()).round() as Emu, dy: (n("dist") * a.sin()).round() as Emu, blur: n("blurRad") as Emu })
+    Some(Shadow { color: Color { rgb, alpha: alpha as f32, auto: false }, dx: (n("dist") * a.cos()).round() as Emu, dy: (n("dist") * a.sin()).round() as Emu, blur: n("blurRad") as Emu })
 }
 /// From the properties of a shape (`p:spPr`) and its non-visual ones.
 pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
@@ -52,7 +52,7 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
     o.shadow = pr.and_then(|p| shadow_of(p, theme));
     if let Some(e) = pr.and_then(|p| p.child("effectLst")) {
         let radius = |n: &Node| n.num::<f64>("rad").filter(|v| *v >= 1.).map(|v| v.min(MAX_SIZE) as Emu);
-        o.glow = e.child("glow").and_then(|g| Some((theme.color_alpha(g, None).map(|(rgb, alpha)| Color { rgb, alpha: alpha as f32 })?, radius(g)?)));
+        o.glow = e.child("glow").and_then(|g| Some((theme.color_alpha(g, None).map(|(rgb, alpha)| Color { rgb, alpha: alpha as f32, auto: false })?, radius(g)?)));
         o.soft = e.child("softEdge").and_then(radius);
     }
     let locks = nv.children.iter().filter(|c| matches!(&*c.name, "cNvSpPr" | "cNvPicPr")).flat_map(|c| &c.children).any(|l| matches!(l.attr("noChangeAspect"), Some("1" | "true")));
@@ -205,9 +205,9 @@ pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
     let mut o = Look::default();
     if prop("draw:shadow") == Some("visible") {
         let rgb = prop("draw:shadow-color").and_then(super::read_odp::color).unwrap_or(0x80_8080);
-        o.shadow = Some(Shadow { color: Color { rgb, alpha: percent("draw:shadow-opacity").unwrap_or(1.) }, dx: length("draw:shadow-offset-x"), dy: length("draw:shadow-offset-y"), blur: length("loext:shadow-blur").max(0) });
+        o.shadow = Some(Shadow { color: Color { rgb, alpha: percent("draw:shadow-opacity").unwrap_or(1.), auto: false }, dx: length("draw:shadow-offset-x"), dy: length("draw:shadow-offset-y"), blur: length("loext:shadow-blur").max(0) });
     }
-    o.glow = Some(length("loext:glow-radius")).filter(|r| *r > 0).map(|r| (Color { rgb: prop("loext:glow-color").and_then(super::read_odp::color).unwrap_or(0), alpha: 1. - percent("loext:glow-transparency").unwrap_or(0.) }, r));
+    o.glow = Some(length("loext:glow-radius")).filter(|r| *r > 0).map(|r| (Color { rgb: prop("loext:glow-color").and_then(super::read_odp::color).unwrap_or(0), alpha: 1. - percent("loext:glow-transparency").unwrap_or(0.), auto: false }, r));
     o.soft = Some(length("loext:softedge-radius")).filter(|r| *r > 0);
     o.seen = ooxml::picture::Look::from_odf(&prop);
     o.held = held_from_odf(prop("style:protect"));
