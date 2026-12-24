@@ -670,6 +670,26 @@ fn a_caption_has_the_line_that_libreoffice_traces() {
     assert!(o.contains("<draw:custom-shape ") && !o.contains("draw:caption") && o.contains("draw:marker-start=\"Arrow\""), "{o}");
 }
 
+/// LibreOffice says the family of the font in the styles with a name, and only its font in what is changed by hand.
+#[test]
+fn a_text_has_the_font_of_its_nearest_style() {
+    let text = |p: &str| format!("<style:text-properties {p}/>");
+    let auto = format!(
+        r#"<style:style style:name="g" style:family="graphic" style:parent-style-name="named"/><style:style style:name="P" style:family="paragraph">{}</style:style><style:style style:name="T" style:family="text">{}</style:style>"#,
+        text(r#"style:font-name="Gentium 1""#), text(r#"style:font-name="Cousine""#)
+    );
+    let named = format!(r#"<style:style style:name="named" style:family="graphic">{}</style:style>"#, text(r#"style:font-name="Arimo" fo:font-family="Arimo""#));
+    let faces = r#"<office:font-face-decls><style:font-face style:name="Gentium 1" svg:font-family="'Gentium Plus'"/></office:font-face-decls>"#;
+    let rect = r#"<draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="9cm" svg:height="3cm"><text:p>one</text:p><text:p text:style-name="P">two<text:span text:style-name="T">three</text:span></text:p></draw:rect>"#;
+    let b = super::draw_tests::saved_by(&odg(&named, "", &auto, rect), "LibreOffice/26.8.3.1$Linux_X86_64", "<office:automatic-styles>", &format!("{faces}<office:automatic-styles>"));
+    let mid = super::to_pptx(&b).unwrap().bytes;
+    let fonts = |s: &str| s.split("<a:latin typeface=\"").skip(1).map(|v| v.split('"').next().unwrap().to_string()).collect::<Vec<_>>();
+    let seen = fonts(part(&mid, "ppt/slides/slide1.xml").split("<p:txBody>").nth(1).unwrap());
+    assert_eq!(seen.iter().filter(|f| *f != "Arimo").collect::<Vec<_>>(), ["Gentium Plus", "Cousine", "Gentium Plus"], "with the end of the paragraph: {seen:?}");
+    let back = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    assert!(back.contains("Gentium Plus") && back.contains("Cousine"), "{back}");
+}
+
 /// A dimension line below its points, and what it says that is not drawn here.
 #[test]
 fn what_a_dimension_line_says_is_kept() {
