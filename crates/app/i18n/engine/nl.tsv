@@ -148,6 +148,7 @@ el salto de sección va en el texto, fuera de tablas	het sectie-einde hoort in d
 esta tabla tiene una estructura que no se puede cambiar aquí	deze tabel heeft een structuur die hier niet kan worden gewijzigd
 elige celdas de una misma tabla	selecteer cellen van dezelfde tabel
 elige varias celdas de una misma fila o de una misma columna	selecteer meerdere cellen van dezelfde rij of dezelfde kolom
+acepta o rechaza antes la columna insertada o eliminada	accepteer of weiger eerst de ingevoegde of verwijderde kolom
 fila no válida	ongeldige rij
 celda no válida	ongeldige cel
 las filas no tienen esa celda	de rijen hebben die cel niet
@@ -1205,3 +1206,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	het wijzigingenoverzicht zou niet meer te lezen zijn, en er is niets opgeslagen: u kunt de werkmap zonder dit overzicht opslaan
 el registro de cambios no se podría volver a leer: el archivo va sin él	het wijzigingenoverzicht zou niet meer te lezen zijn: het bestand bevat het niet
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	er staan formules in cellen van een matrixformule: ze zijn niet gelezen
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Een bijgehouden wijziging kan in deze indeling niet hetzelfde worden opgeslagen: alles accepteren of weigeren zou niet hetzelfde document geven als nu.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Pagina-, kolom- en sectie-einden die met wijzigingen bijhouden zijn ingevoegd of verwijderd, worden zonder markering opgeslagen.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Bijgehouden wijzigingen binnen een veld worden als geaccepteerd opgeslagen.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Kolommen die met wijzigingen bijhouden zijn ingevoegd of verwijderd, worden in ODT zonder markering opgeslagen.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Kolommen die met wijzigingen bijhouden zijn ingevoegd of verwijderd, worden in RTF zonder markering opgeslagen.

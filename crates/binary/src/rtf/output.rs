@@ -275,6 +275,7 @@ impl Reader<'_> {
             if d.header {
                 o.push_str("<w:tblHeader/>");
             }
+            o.push_str(&r.mark);
             o.push_str("</w:trPr>");
             let mut k = 0;
             let mut col = before;

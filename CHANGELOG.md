@@ -18,6 +18,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: the borders of a thick and a thin line of a DOCX take what they do in Word.
 - **Charts: stacked lines with a value below zero pile up as in Excel and LibreOffice**, where that line fell to the axis. Marks that nobody chose
   are different in each series, and the 3D lines and stock charts of an XLSX made with LibreOffice have their colours and no lines too many.
+- **RustyWriter: the tracked changes go to RTF and come back.** Saved as RTF, the inserted or deleted ends of paragraphs, rows, notes and fields were
+  not marked: joining two paragraphs, for example, could not be rejected any more. The text that one inserted and another deleted keeps both.
+- **RustyWriter: an ODT keeps more of the tracked changes**: fields, empty rows and tables that were inserted, and the text that one inserted
+  and another deleted, that came back when rejecting everything, or was lost on opening one of LibreOffice. The deleted capital of a drop cap is
+  no longer there again as any other text.
+- RustyWriter: a deleted field of a document of Word keeps what it was, and rejecting it brings the field back.
+- RustyWriter: saving in ODT or RTF says which tracked changes these formats have no place for.
+- RustyWriter: cells are not merged across a column with its insertion or deletion to be decided: LibreOffice would take away the whole of it.
+- RustyWriter: accepting that some text goes takes its comments and bookmarks along, as deleting it does. They stayed there on nothing.
 - **A broken ODT, ODP or ODG with an endless number in a style** took minutes to open: it was read again for each paragraph or shape.
 - **RustyCalc: formulas that use a name gave a wrong result after deleting some cells with those below moving up**, when they were the last ones
   of what is named: they counted the cells that had taken their place. The result was right again when something else in the name changed, or

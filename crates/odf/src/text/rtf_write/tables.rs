@@ -41,10 +41,17 @@ impl RtfWriter<'_> {
             if cells.is_empty() {
                 self.paragraph(&Paragraph::default(), End::Cell, false);
             }
+            let mark = r.mark.as_deref().map(|m| self.told(m));
             if self.depth == 1 {
-                self.o.push_str("\\row\n");
+                match mark {
+                    Some(m) => {
+                        let _ = writeln!(self.o, "{{{m}\\row}}");
+                    }
+                    None => self.o.push_str("\\row\n"),
+                }
             } else {
-                let _ = write!(self.o, "\\pard\\plain\\intbl\\itap{}{{\\*\\nesttableprops{def}\\nestrow}}{{\\nonesttables\\par}}\n", self.depth);
+                let mark = mark.unwrap_or_default();
+                let _ = write!(self.o, "\\pard\\plain\\intbl\\itap{}{{\\*\\nesttableprops{def}{mark}\\nestrow}}{{\\nonesttables\\par}}\n", self.depth);
             }
         }
         self.depth -= 1;

@@ -166,7 +166,8 @@ struct RtfWriter<'a> {
     full: HashMap<String, Rc<Full>>,
     nums: Vec<Num>,
     instances: HashMap<(usize, u32), usize>,
-    change: Option<(ChangeKind, usize, String)>,
+    /// The words of the change that is open.
+    change: Option<String>,
     /// Tables open around the text.
     depth: usize,
     /// Named hidden sections open.
@@ -788,6 +789,22 @@ impl<'a> RtfWriter<'a> {
             // Out of the field, the properties are again those of the paragraph it began in.
             let _ = write!(self.o, "}}}}{head}");
         }
+        if p.before.is_some() {
+            self.warn(super::docx_read::FORMAT_CHANGES);
+        }
+        // The change of an empty cell, that its row says too, would be for LibreOffice the beginning of one
+        // that goes on through all that comes after the table.
+        let said = !(matches!(end, End::Cell) && p.ins.is_empty());
+        if let (End::Par | End::Cell, Some(m), true) = (end, &p.mark, said) {
+            let c = self.told(m);
+            let word = match end {
+                End::Par => "\\par",
+                _ if self.depth > 1 => "\\nestcell{\\nonesttables\\par}",
+                _ => "\\cell",
+            };
+            let _ = writeln!(self.o, "{{{c}{word}}}");
+            return;
+        }
         self.o.push_str(match end {
             End::Par => "\\par\n",
             // An empty one would not be there without its end.
@@ -811,26 +828,37 @@ impl<'a> RtfWriter<'a> {
         }
         c.over(pc);
         o += &self.rpr(&c, Some(base));
-        o += &self.changed();
+        o += self.change.as_deref().unwrap_or("");
         let _ = write!(self.o, "{o} {body}}}");
     }
-    fn changed(&mut self) -> String {
-        let Some((kind, author, date)) = &self.change else { return String::new() };
-        let when = dttm(date);
-        let (a, b) = match kind {
-            ChangeKind::Insertion => ("\\revised\\revauth", "\\revdttm"),
-            ChangeKind::Deleted => ("\\deleted\\revauthdel", "\\revdttmdel"),
+    fn changed(&self) -> String {
+        self.change.clone().unwrap_or_default()
+    }
+    /// The words of a change.
+    fn told(&mut self, m: &Mark) -> String {
+        let mut o = String::new();
+        let mut one = |a: &str, author: &str, b: &str, date: &str| {
+            let _ = write!(o, "{a}{}", self.authors.get(author));
+            if let Some(w) = dttm(date) {
+                let _ = write!(o, "{b}{}", w as i32);
+            }
         };
-        let mut o = format!("{a}{author}");
-        if let Some(w) = when {
-            let _ = write!(o, "{b}{}", w as i32);
+        let inserted = if m.kind == ChangeKind::Insertion { Some((&m.author, &m.date)) } else { m.inserted.as_deref().map(|x| (&x.0, &x.1)) };
+        if let Some((author, date)) = inserted {
+            one("\\revised\\revauth", author, "\\revdttm", date);
+        }
+        if m.kind == ChangeKind::Deleted {
+            one("\\deleted\\revauthdel", &m.author, "\\revdttmdel", &m.date);
         }
         o
     }
     fn field(&mut self, instr: &str, result: &str) -> String {
         let mut i = String::new();
         escape(instr, &mut i);
-        format!("{{\\field{{\\*\\fldinst{{{i}}}}}{{\\fldrslt {result}}}}}")
+        // Said of the whole field, LibreOffice takes all that comes after it as part of the change,
+        // and rejecting it would leave nothing of that: it says it of the pieces, as Word does.
+        let c = self.changed();
+        format!("{{\\field{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt {result}}}}}")
     }
 
     fn inside(&mut self, ins: &[Ins], base: &PropC) {
@@ -852,8 +880,15 @@ impl<'a> RtfWriter<'a> {
                 Ins::Tab { pc } => self.run(base, None, pc, "\\tab "),
                 Ins::Break(b) => match b {
                     Break::Line => self.run(base, None, &none, "\\line "),
-                    Break::Page if self.depth == 0 => self.o.push_str("\\page "),
-                    Break::Column if self.depth == 0 => self.o.push_str("\\column "),
+                    Break::Page | Break::Column if self.depth == 0 => {
+                        let word = if *b == Break::Page { "\\page " } else { "\\column " };
+                        match &self.change {
+                            Some(c) => {
+                                let _ = write!(self.o, "{{{c}{word}}}");
+                            }
+                            None => self.o.push_str(word),
+                        }
+                    }
                     _ => {}
                 },
                 Ins::Field { field: Field::TocEntry { text, level, .. }, .. } => {
@@ -943,8 +978,8 @@ impl<'a> RtfWriter<'a> {
                         w.blocks(body, End::Nothing);
                         w.in_note = false;
                     });
-                    self.run(base, None, &mark, shown.as_deref().unwrap_or("\\chftn "));
-                    let _ = write!(self.o, "{{\\footnote{} {text}}}", if *final_ { "\\ftnalt" } else { "" });
+                    let number = shown.as_deref().unwrap_or("\\chftn ");
+                    self.run(base, None, &mark, &format!("{number}{{\\footnote{} {text}}}", if *final_ { "\\ftnalt" } else { "" }));
                 }
                 // Its picture comes next, and is what goes.
                 Ins::Object(_) => {}
@@ -967,10 +1002,7 @@ impl<'a> RtfWriter<'a> {
                     let _ = write!(self.o, "{{\\*\\atrfstart {i}}}");
                 }
                 Ins::CommentEnd(i) => self.comment(*i),
-                Ins::ChangeStart { kind, author, date, .. } => {
-                    let a = self.authors.get(author);
-                    self.change = Some((*kind, a, date.clone()));
-                }
+                Ins::ChangeStart { .. } => self.change = super::deletions::change(i).map(|m| self.told(&m)),
                 Ins::ChangeEnd(_) => self.change = None,
                 Ins::FormatStart(_) => self.warn(super::docx_read::FORMAT_CHANGES),
                 Ins::FormatEnd | Ins::DeletedBreak(_) => {}

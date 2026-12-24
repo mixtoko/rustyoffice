@@ -64,11 +64,15 @@ struct Chars {
     kern: u16,
     raised: i16,
     lang: u16,
-    /// Inserted 1, deleted 2.
+    /// Inserted 1, deleted 2, both 3.
     change: u8,
+    /// Who inserted it.
     author: u16,
     /// As Word packs it.
     date: u32,
+    /// And who deleted it.
+    author_deleted: u16,
+    date_deleted: u32,
     /// Number of its character style.
     style: u16,
     /// Of the scripts written from right to left and of the Asian ones; 0, the same.
@@ -210,6 +214,8 @@ impl Default for RowDef {
 }
 struct RowDone {
     def: Rc<RowDef>,
+    /// Its tracked change.
+    mark: String,
     cells: Vec<String>,
 }
 impl RowDone {
@@ -465,6 +471,8 @@ struct Reader<'a> {
     /// Number, the one it is based on and whether it is of paragraph (1), of character (2) or none.
     style: (i32, Option<i32>, u8),
     authors: Vec<String>,
+    /// The tracked change of the end of paragraph that comes.
+    end_mark: String,
     lists: Vec<List>,
     list_ids: HashMap<i32, usize>,
     nums: Vec<Num>,
@@ -473,8 +481,9 @@ struct Reader<'a> {
     over: (i32, i32, Vec<(usize, i32)>),
     old: OldNumbering,
     stories: Vec<Story>,
-    /// Open fields: whether their beginning was written.
-    fields: Vec<bool>,
+    /// Open fields: the letters of their instruction, once their beginning was written.
+    fields: Vec<Option<Chars>>,
+    instruction_chars: Chars,
     instruction: String,
     picture: Picture,
     /// Shapes being read: one, or a group and what it has inside.
@@ -566,6 +575,7 @@ impl<'a> Reader<'a> {
             name: String::new(),
             style: (0, None, 1),
             authors: vec![],
+            end_mark: String::new(),
             lists: vec![],
             list_ids: HashMap::new(),
             nums: vec![],
@@ -575,6 +585,7 @@ impl<'a> Reader<'a> {
             old: OldNumbering::default(),
             stories: vec![Story::new(StoryKind::Body)],
             fields: vec![],
+            instruction_chars: Chars::default(),
             instruction: String::new(),
             picture: Picture::default(),
             shapes: vec![],
@@ -727,7 +738,12 @@ impl<'a> Reader<'a> {
                 let s: &str = c.encode_utf8(&mut b);
                 xml_escape(&mut self.story().text, s);
             }
-            Dest::Instruction if self.instruction.len() < 4096 => self.instruction.push(c),
+            Dest::Instruction if self.instruction.len() < 4096 => {
+                if self.instruction.is_empty() {
+                    self.instruction_chars = self.state.chars;
+                }
+                self.instruction.push(c);
+            }
             Dest::Name => self.name_char(c),
             Dest::ShapeName | Dest::ShapeValue => self.shape_char(self.state.dest == Dest::ShapeName, c),
             Dest::Fonts => {
@@ -792,7 +808,7 @@ impl<'a> Reader<'a> {
     }
     fn run_rpr(&mut self, c: Chars) -> Rc<str> {
         let style = self.state.para.style;
-        let key = (Chars { change: 0, author: 0, date: 0, ..c }, style);
+        let key = (Chars { change: 0, author: 0, date: 0, author_deleted: 0, date_deleted: 0, ..c }, style);
         if let Some(x) = self.rpr.get(&key) {
             return x.clone();
         }
@@ -820,7 +836,7 @@ impl<'a> Reader<'a> {
         let c = self.story().chars;
         let rpr = self.run_rpr(c);
         let t = std::mem::take(&mut self.story().text);
-        let tag = if c.change == 2 { "delText" } else { "t" };
+        let tag = if c.change & 2 != 0 { "delText" } else { "t" };
         self.push_run(c, |o| {
             let _ = write!(o, "<w:r>{rpr}<w:{tag} xml:space=\"preserve\">{t}</w:{tag}></w:r>");
         });
@@ -829,25 +845,35 @@ impl<'a> Reader<'a> {
         s.text = t;
         s.text.clear();
     }
+    /// What says that something was inserted and that it was deleted, each one empty if it was not.
+    fn marks(&self, c: Chars, end: &str) -> [String; 2] {
+        [("ins", 1, c.author, c.date), ("del", 2, c.author_deleted, c.date_deleted)].map(|(tag, bit, author, date)| {
+            if c.change & bit == 0 {
+                return String::new();
+            }
+            let mut o = format!("<w:{tag} w:id=\"{}\" w:author=\"", self.i);
+            xml_escape(&mut o, self.authors.get(author as usize).map_or("?", |s| s.as_str()));
+            o.push('"');
+            if let Some(d) = (date != 0).then(|| more::date(date)).flatten() {
+                let _ = write!(o, " w:date=\"{d}\"");
+            }
+            o + end + ">"
+        })
+    }
     /// Writes in the current paragraph, as a tracked change if it is one.
     fn push_run(&mut self, c: Chars, f: impl FnOnce(&mut String)) {
-        let author = (c.change != 0).then(|| {
-            let mut a = String::new();
-            xml_escape(&mut a, self.authors.get(c.author as usize).map_or("?", |s| s.as_str()));
-            a
-        });
-        let id = self.i;
-        let date = (c.date != 0).then(|| more::date(c.date)).flatten().map(|d| format!(" w:date=\"{d}\"")).unwrap_or_default();
+        let [inserted, deleted] = self.marks(c, "");
         let s = self.story();
         let before = s.runs.len();
         s.started = true;
-        let tag = if c.change == 2 { "del" } else { "ins" };
-        if let Some(a) = &author {
-            let _ = write!(s.runs, "<w:{tag} w:id=\"{id}\" w:author=\"{a}\"{date}>");
-        }
+        s.runs.push_str(&inserted);
+        s.runs.push_str(&deleted);
         f(&mut s.runs);
-        if author.is_some() {
-            let _ = write!(s.runs, "</w:{tag}>");
+        if !deleted.is_empty() {
+            s.runs.push_str("</w:del>");
+        }
+        if !inserted.is_empty() {
+            s.runs.push_str("</w:ins>");
         }
         let n = s.runs.len() - before;
         self.count(n);
@@ -867,9 +893,17 @@ impl<'a> Reader<'a> {
         self.flush_text();
         let c = self.state.chars;
         let rpr = self.run_rpr(c);
+        let deleted = (c.change & 2 != 0 && x.starts_with("<w:instrText")).then(|| x.replace("w:instrText", "w:delInstrText"));
+        let x = deleted.as_deref().unwrap_or(x);
         self.push_run(c, |o| {
             let _ = write!(o, "<w:r>{rpr}{x}</w:r>");
         });
+    }
+    /// What comes was inserted or deleted with the instruction of its field.
+    fn as_changed(&mut self, c: Chars) {
+        if self.state.chars.change == 0 {
+            self.state.chars = Chars { change: c.change, author: c.author, date: c.date, author_deleted: c.author_deleted, date_deleted: c.date_deleted, ..self.state.chars };
+        }
     }
     fn simple_field(&mut self, name: &str) {
         self.element("<w:fldChar w:fldCharType=\"begin\"/>");
@@ -888,7 +922,7 @@ impl<'a> Reader<'a> {
                 let def = if self.story().tables.is_empty() { self.row.clone() } else { self.nested_row.clone() };
                 Self::end_cell(&mut t);
                 let cells = std::mem::take(&mut t.cells);
-                t.rows.push(RowDone { def, cells });
+                t.rows.push(RowDone { def, mark: String::new(), cells });
             }
             let mut o = String::new();
             self.table(&mut o, &t.rows);
@@ -946,9 +980,20 @@ impl<'a> Reader<'a> {
         self.ppr(&mut x, &p, of_style);
         // The size of an empty line is the one of its mark.
         // And so does the number of a list: with the look the text has at its end.
+        let mark = std::mem::take(&mut self.end_mark);
         if num > 0 || !self.story().started {
             let r = self.run_rpr(Chars { change: 0, vertical: 0, ..self.state.chars });
-            x.push_str(&r);
+            match r.strip_prefix("<w:rPr>") {
+                Some(r) if !mark.is_empty() => {
+                    let _ = write!(x, "<w:rPr>{mark}{r}");
+                }
+                None if !mark.is_empty() => {
+                    let _ = write!(x, "<w:rPr>{mark}</w:rPr>");
+                }
+                _ => x.push_str(&r),
+            }
+        } else if !mark.is_empty() {
+            let _ = write!(x, "<w:rPr>{mark}</w:rPr>");
         }
         let ppr = x.len();
         self.count(ppr);
@@ -982,6 +1027,7 @@ impl<'a> Reader<'a> {
     }
     /// `\cell` and `\nestcell`.
     fn cell_end(&mut self, depth: usize) {
+        self.end_mark = self.marks(self.state.chars, "/").concat();
         self.end_paragraph(depth.max(1));
         if let Some(t) = self.story().tables.last_mut() {
             Self::end_cell(t);
@@ -1000,6 +1046,8 @@ impl<'a> Reader<'a> {
         }
         self.close_tables(depth);
         let def = if nested { self.nested_row.clone() } else { self.row.clone() };
+        let mark = self.marks(self.state.chars, "/");
+        let mark = mark.concat();
         // What a row takes around its cells.
         self.count(300);
         if let Some(t) = self.story().tables.last_mut() {
@@ -1008,7 +1056,7 @@ impl<'a> Reader<'a> {
             }
             if !t.cells.is_empty() {
                 let cells = std::mem::take(&mut t.cells);
-                t.rows.push(RowDone { def, cells });
+                t.rows.push(RowDone { def, mark, cells });
             }
         }
     }
@@ -1070,7 +1118,8 @@ impl<'a> Reader<'a> {
         match self.state.opened {
             Opened::Nothing => {}
             Opened::Field => {
-                if self.fields.pop() == Some(true) {
+                if let Some(Some(c)) = self.fields.pop() {
+                    self.as_changed(c);
                     self.element("<w:fldChar w:fldCharType=\"end\"/>");
                 }
             }
@@ -1078,8 +1127,9 @@ impl<'a> Reader<'a> {
                 self.state.dest = Dest::Text;
                 let i = std::mem::take(&mut self.instruction);
                 let form = self.form_data();
-                if let Some(f) = self.fields.last_mut().filter(|f| !**f && !i.trim().is_empty()) {
-                    *f = true;
+                if let Some(f) = self.fields.last_mut().filter(|f| f.is_none() && !i.trim().is_empty()) {
+                    *f = Some(self.instruction_chars);
+                    self.as_changed(self.instruction_chars);
                     let mut x = String::from("<w:instrText xml:space=\"preserve\">");
                     xml_escape(&mut x, &i);
                     x.push_str("</w:instrText>");
@@ -1684,9 +1734,10 @@ impl<'a> Reader<'a> {
             "kerning" => self.state.chars.kern = v.clamp(0, 3276) as u16,
             "expndtw" => self.state.chars.spacing = v.clamp(-31_680, 31_680) as i16,
             "lang" => self.state.chars.lang = v.clamp(0, 65_535) as u16,
-            "revised" => self.state.chars.change = on as u8,
-            "deleted" => self.state.chars.change = 2 * on as u8,
-            "revauth" | "revauthdel" => self.state.chars.author = v.clamp(0, 65_535) as u16,
+            "revised" => self.state.chars.change = self.state.chars.change & 2 | on as u8,
+            "deleted" => self.state.chars.change = self.state.chars.change & 1 | 2 * on as u8,
+            "revauth" => self.state.chars.author = v.clamp(0, 65_535) as u16,
+            "revauthdel" => self.state.chars.author_deleted = v.clamp(0, 65_535) as u16,
             "plain" => {
                 self.state.chars = self.plain;
                 self.state.said = [false; 2];
@@ -1730,6 +1781,7 @@ impl<'a> Reader<'a> {
             // ---- Paragraphs ----
             "par" if text => {
                 let d = self.depth();
+                self.end_mark = self.marks(self.state.chars, "/").concat();
                 self.end_paragraph(d);
             }
             "pard" => {
@@ -1930,7 +1982,7 @@ impl<'a> Reader<'a> {
             }
             // ---- Fields, pictures and drawings ----
             "field" if text => {
-                self.fields.push(false);
+                self.fields.push(None);
                 self.state.opened = Opened::Field;
             }
             "formfield" if self.state.dest == Dest::Instruction => self.state.dest = Dest::Form,

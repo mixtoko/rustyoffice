@@ -2,6 +2,7 @@
 //!
 //! Both formats are read into a neutral model (`model`) and written from it.
 mod charts;
+mod changes;
 mod deletions;
 mod docx_write;
 mod docx_read;
@@ -93,11 +94,16 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut doc = docx_read::read(ooxml)?;
     doc.fit_odf();
+    doc.ends_before();
+    if doc.changed_breaks(true) {
+        doc.warn(changes::BREAKS);
+    }
     let bytes = odt_write::write(&doc)?;
     // What is compared, so that the text is not twice in memory.
     let (before, texts, breaks) = (doc.shapes(), doc.texts(), doc.deleted_breaks());
     let stranded = doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks));
     let formats = doc.sections.iter().any(|s| deletions::formats_in_deleted(&s.blocks));
+    let decided = doc.has_changes().then(|| [true, false].map(|a| doc.decided(a)));
     let ends_empty = doc.sections.last().is_some_and(|s| s.blocks.is_empty());
     doc.sections = vec![];
     let roundtrip = odt_read::read(&bytes).map_err(|e| format!("El ODT escrito no se puede releer: {e}"))?;
@@ -113,6 +119,8 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     }
     if roundtrip.deleted_breaks() < breaks {
         doc.warn("Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.");
+    } else if decided.is_some_and(|d| d != [true, false].map(|a| roundtrip.decided(a))) {
+        doc.warn(changes::NOT_THE_SAME);
     }
     // A last section with nothing in it has to have a paragraph in ODT.
     let mut read = roundtrip.texts();
@@ -133,12 +141,23 @@ pub type PaintChart<'a> = &'a mut dyn FnMut(&ooxml::chart::Chart, (f32, f32)) ->
 
 /// DOCX to RTF. Its charts go as pictures, which `paint` makes.
 pub fn to_rtf(ooxml: &[u8], paint: PaintChart) -> ConvResult {
-    let doc = docx_read::read_painting(ooxml, Some(paint))?;
+    let mut doc = docx_read::read_painting(ooxml, Some(paint))?;
+    doc.ends_before();
     let (text, more) = rtf_write::write(&doc);
     // What the reader says is about where it was thought to go.
+    if doc.changed_breaks(false) {
+        doc.warn(changes::BREAKS);
+    }
     let mut warnings: Vec<String> = doc.warnings.iter().filter(|w| !w.contains("bibliográficas")).map(|w| w.replace("ODT", "RTF")).collect();
     warnings.extend(more.into_iter().map(String::from));
     Ok(Converted { bytes: text.into_bytes(), warnings })
+}
+/// If the tracked changes of a DOCX are not the same in what `again` gives, as [`changes::NOT_THE_SAME`]
+/// says it. Without changes it is not asked for.
+pub fn changes_lost(docx: &[u8], again: impl FnOnce() -> Option<Vec<u8>>) -> Option<&'static str> {
+    let d = docx_read::read(docx).ok().filter(|d| d.has_changes())?;
+    let same = again().and_then(|b| docx_read::read(&b).ok()).is_some_and(|b| [true, false].iter().all(|a| d.decided(*a) == b.decided(*a)));
+    (!same).then_some(changes::NOT_THE_SAME)
 }
 /// Whether two DOCX have the same text, paragraph by paragraph and leaving out the empty ones.
 pub fn same_text(a: &[u8], b: &[u8]) -> bool {

@@ -152,6 +152,7 @@ el salto de sección va en el texto, fuera de tablas	le saut de section se place
 esta tabla tiene una estructura que no se puede cambiar aquí	la structure de ce tableau ne peut pas être modifiée ici
 elige celdas de una misma tabla	sélectionnez des cellules d'un même tableau
 elige varias celdas de una misma fila o de una misma columna	sélectionnez plusieurs cellules d'une même ligne ou d'une même colonne
+acepta o rechaza antes la columna insertada o eliminada	acceptez ou refusez d'abord la colonne insérée ou supprimée
 fila no válida	ligne non valide
 celda no válida	cellule non valide
 las filas no tienen esa celda	les lignes n'ont pas cette cellule
@@ -1225,3 +1226,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	le registre des modifications ne pourrait pas être relu, et rien n’a été enregistré : vous pouvez enregistrer le classeur sans lui
 el registro de cambios no se podría volver a leer: el archivo va sin él	le registre des modifications ne pourrait pas être relu : le fichier ne le contient pas
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	il y a des formules écrites sur les cellules d'une formule matricielle : elles n'ont pas été lues
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Une modification suivie ne peut pas être enregistrée à l'identique dans ce format : les accepter ou les refuser toutes ne donnerait pas le même document qu'à présent.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Les sauts de page, de colonne ou de section insérés ou supprimés avec le suivi des modifications sont enregistrés sans marque.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Les modifications suivies à l'intérieur d'un champ sont enregistrées comme acceptées.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Les colonnes insérées ou supprimées avec le suivi des modifications sont enregistrées en ODT sans marque.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Les colonnes insérées ou supprimées avec le suivi des modifications sont enregistrées en RTF sans marque.

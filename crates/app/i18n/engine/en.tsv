@@ -153,6 +153,7 @@ el salto de sección va en el texto, fuera de tablas	section breaks go in the te
 esta tabla tiene una estructura que no se puede cambiar aquí	this table has a structure that cannot be changed here
 elige celdas de una misma tabla	select cells of the same table
 elige varias celdas de una misma fila o de una misma columna	select several cells of the same row or column
+acepta o rechaza antes la columna insertada o eliminada	accept or reject first the column that was inserted or deleted
 fila no válida	invalid row
 celda no válida	invalid cell
 las filas no tienen esa celda	the rows do not have that cell
@@ -1226,3 +1227,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	the change record could not be read again, and nothing has been saved: you can save the workbook without it
 el registro de cambios no se podría volver a leer: el archivo va sin él	the change record could not be read again: the file goes without it
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	there are formulas written over the cells of an array formula: they have not been read
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Some tracked change cannot be saved the same in this format: accepting or rejecting them all would not leave the document as it would now.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Page, column and section breaks inserted or deleted with change tracking are saved without their mark.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Tracked changes inside a field are saved as already accepted.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Columns inserted or deleted with change tracking are saved in ODT without their mark.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Columns inserted or deleted with change tracking are saved in RTF without their mark.

@@ -148,6 +148,7 @@ el salto de sección va en el texto, fuera de tablas	sekzio-jauzia testuan doa, 
 esta tabla tiene una estructura que no se puede cambiar aquí	taula honek hemen aldatu ezin den egitura bat du
 elige celdas de una misma tabla	hautatu taula bereko gelaxkak
 elige varias celdas de una misma fila o de una misma columna	hautatu errenkada edo zutabe bereko hainbat gelaxka
+acepta o rechaza antes la columna insertada o eliminada	onartu edo baztertu lehenik txertatutako edo ezabatutako zutabea
 fila no válida	errenkada baliogabea
 celda no válida	gelaxka baliogabea
 las filas no tienen esa celda	errenkadek ez dute gelaxka hori
@@ -1205,3 +1206,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	aldaketen erregistroa ezingo litzateke berriro irakurri, eta ez da ezer gorde: liburua hura gabe gorde dezakezu
 el registro de cambios no se podría volver a leer: el archivo va sin él	aldaketen erregistroa ezingo litzateke berriro irakurri: fitxategia hura gabe doa
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	matrize-formula baten gelaxken gainean idatzitako formulak daude: ez dira irakurri
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Erregistratutako aldaketaren bat ezin da berdin gorde formatu honetan: denak onartuta edo baztertuta, dokumentua ez litzateke orain bezala geratuko.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Aldaketen kontrolarekin txertatutako edo ezabatutako orri-, zutabe- edo sekzio-jauziak markatu gabe gordetzen dira.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Eremu baten barruan erregistratutako aldaketak onartuta gordetzen dira.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Aldaketen kontrolarekin txertatutako edo ezabatutako zutabeak markatu gabe gordetzen dira ODT formatuan.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Aldaketen kontrolarekin txertatutako edo ezabatutako zutabeak markatu gabe gordetzen dira RTF formatuan.
