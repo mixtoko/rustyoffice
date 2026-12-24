@@ -336,6 +336,8 @@ struct XlsxStyles {
     fills: Vec<String>,
     borders: Vec<String>,
     formats: Vec<(u32, String, Option<String>)>,
+    /// The number of each one, by its code and what is kept of it.
+    format_ids: HashMap<(String, Option<String>), u32>,
     xfs: Vec<String>,
     dxfs: Vec<String>,
     data_bars: usize,
@@ -350,6 +352,7 @@ impl Default for XlsxStyles {
             fills: vec!["<fill><patternFill patternType=\"none\"/></fill>".into(), "<fill><patternFill patternType=\"gray125\"/></fill>".into()],
             borders: vec!["<border><left/><right/><top/><bottom/><diagonal/></border>".into()],
             formats: vec![],
+            format_ids: HashMap::new(),
             xfs: vec![],
             dxfs: vec![],
             data_bars: 0,
@@ -393,11 +396,11 @@ impl XlsxStyles {
     }
     /// `kept` is what the code does not say (`numbers::whole`).
     fn format_with(&mut self, c: &str, kept: Option<String>) -> u32 {
-        if let Some(f) = self.formats.iter().find(|f| f.1 == c && f.2 == kept) {
-            return f.0;
-        }
-        let id = 164 + self.formats.len() as u32;
-        self.formats.push((id, c.into(), kept));
+        let next = 164 + self.formats.len() as u32;
+        let id = *self.format_ids.entry((c.into(), kept)).or_insert_with_key(|k| {
+            self.formats.push((next, k.0.clone(), k.1.clone()));
+            next
+        });
         id
     }
 }
