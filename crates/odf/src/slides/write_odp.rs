@@ -26,7 +26,7 @@ const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const NOTES_SLIDE: Rect = Rect { x: 1_107_000, y: 812_520, w: 5_345_280, h: 3_006_000, rot: 0., fh: false, fv: false };
 const NOTES_BODY: Rect = Rect { x: 756_000, y: 5_078_520, w: 6_047_640, h: 4_811_040, rot: 0., fh: false, fv: false };
 
-fn cm(v: Emu) -> String {
+pub(super) fn cm(v: Emu) -> String {
     let s = format!("{:.4}", v as f64 / CM);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{}cm", if s.is_empty() || s == "-" { "0" } else { s })
@@ -1294,6 +1294,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             } else {
                 ""
             };
+            let far = super::extras::get(&f.extras, super::extras::SPACING).unwrap_or("");
+            for (k, v) in super::extras::SPACINGS.iter().zip(far.split(' ')).filter_map(|(k, v)| Some((k, v.parse::<Emu>().ok()?))) {
+                let _ = write!(g, " {k}=\"{}\"", cm(v));
+            }
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>{letters}"));
             let ((x1, y1), (x2, y2)) = f.bbox.ends();
             let p = |v: f64| cm(v.round() as Emu);
@@ -1302,11 +1306,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 _ if length.is_some() => ("draw:measure", ""),
                 "line" if !paste => ("draw:line", ""),
                 "line" => ("draw:connector", " draw:type=\"line\""),
+                "straightConnector1" if super::extras::get(&f.extras, super::extras::STUBS).is_some() => ("draw:connector", " draw:type=\"lines\""),
                 "straightConnector1" => ("draw:connector", " draw:type=\"line\""),
                 p if p.starts_with("curved") => ("draw:connector", " draw:type=\"curve\""),
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
-            let mut refs = super::connectors::skew(f).filter(|_| tag == "draw:connector").map_or(String::new(), |k| format!(" draw:line-skew=\"{}\"", cm(k)));
+            let mut refs = if tag == "draw:connector" { super::connectors::written_skew(f) } else { String::new() };
             refs += &super::connectors::route(f);
             // Which sides were chosen by hand: ODF always says the side.
             if let Some(v) = super::extras::get(&f.extras, "sides").filter(|_| f.link.is_some() && tag == "draw:connector") {

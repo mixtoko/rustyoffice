@@ -1466,6 +1466,17 @@ impl Reader {
         let warnings = m.save(&mut self.cache).into_iter().collect();
         (page_idx, shapes, warnings)
     }
+    /// Whether the layout or the master of a slide with those relationships has shapes that are only for the
+    /// printer or only for the screen.
+    pub(crate) fn behind_says_where(&mut self, q: &mut Package, f: &mut Fonts, rels: Relationships) -> bool {
+        let mut m = Engine::with_cache(q, f, &mut self.cache, false);
+        let slide = Part { node: Node::default(), rels: Arc::new(rels) };
+        let layout = m.of_kind(&slide, "slideLayout");
+        let master = layout.as_ref().and_then(|d| m.of_kind(d, "slideMaster"));
+        let any = [layout, master].iter().flatten().any(|p| layers::says_where(&p.node));
+        m.save(&mut self.cache);
+        any
+    }
 }
 
 pub fn open(p: &Path, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page>)) -> Result<Presentation, Error> {

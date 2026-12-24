@@ -27,6 +27,10 @@ pub struct LayerState {
 pub(crate) fn display_of(shape: &Node) -> Option<&str> {
     odf_ext(shape)?.attr("display")
 }
+/// Whether some shape of a slide, a layout or a master says where it is seen.
+pub(crate) fn says_where(n: &Node) -> bool {
+    n.is("odf") && n.attr("display").is_some() || n.children.iter().any(says_where)
+}
 impl LayerState {
     /// Whether the shape itself is hidden, whatever its layer is.
     pub(crate) fn hides(&self, shape: &Node) -> bool {

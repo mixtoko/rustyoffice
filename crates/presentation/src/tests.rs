@@ -92,6 +92,15 @@ fn a_box_with_an_equation_is_not_written_in() {
     assert!(box_.text.is_none());
     let at = Default::default();
     assert!(e.write(0, box_.id, 0, at, at, "x", &[]).is_err());
+    // It is found, in the box that is seen, and stays as it is when the rest is replaced.
+    let other = e.insert_shape(0, 0, [20., 300., 100., 60.]).unwrap();
+    e.write(0, other, 0, at, at, "area", &[]).unwrap();
+    let found = e.find("area", false);
+    assert_eq!(found.iter().map(|m| (m.shape, m.fixed)).collect::<Vec<_>>(), [(box_.id, true), (other, false)]);
+    assert!(e.replace(&found[..1], "x").is_err());
+    assert_eq!(e.replace(&found, "volumen").unwrap(), 1);
+    assert_eq!(e.find("area", false).len(), 1);
+    assert_eq!(e.find("volumen", false).len(), 1);
 }
 #[test]
 fn text_ends_or_is_centred_at_its_tab_stop() {
