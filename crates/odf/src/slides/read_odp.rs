@@ -713,6 +713,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             None if self.ours => 0,
             None => 288_000,
         };
+        let distance = if super::measured::is_below(g) { -distance } else { distance };
         let unit = Some(g("draw:unit").and_then(Unit::read).unwrap_or_default());
         MeasureLook {
             decimals: decimals.unwrap_or(2).min(MeasureLook::MOST_DECIMALS),
@@ -984,6 +985,14 @@ impl<'a, 'b> Odp<'a, 'b> {
         if e.child("draw:image").is_some() && f.line.as_ref().is_some_and(|l| l.color.is_some()) {
             f.extras.push((super::extras::RIM.into(), "1".into()));
         }
+        if let Some(k) = slant(e).filter(|_| e.child("draw:image").is_some() && placeholder.is_none()) {
+            // Its middle moves along its side, which may be turned.
+            let by = k * f.bbox.h as f64 / 2.;
+            let (s, c) = f.bbox.rot.to_radians().sin_cos();
+            f.bbox.x = emu(f.bbox.x as f64 + by * c);
+            f.bbox.y = emu(f.bbox.y as f64 + by * s);
+            f.extras.push((super::extras::LEANS.into(), format!("{k:.5}")));
+        }
         if let Some(t) = super::look::letters_from_odf(|k| prop(&look, "style:text-properties", k)) {
             f.extras.push((super::extras::LETTERS.into(), t));
         }
@@ -1160,7 +1169,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                         // One that says none is in centimetres, whatever the others say.
                         self.unit.set(Some(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read).unwrap_or_default()));
                     }
-                    f.extras.push(("measure".into(), self.measure_look(&custom).written()));
+                    let look = self.measure_look(&custom).written();
+                    f.extras.extend(super::measured::from_odf(|k| prop(&custom, "style:graphic-properties", k), &look).map(|v| (super::extras::MEASURED.into(), v)));
+                    f.extras.push(("measure".into(), look));
                 } else {
                     with_text(&mut f, e);
                 }

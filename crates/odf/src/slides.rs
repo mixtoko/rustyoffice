@@ -27,6 +27,7 @@ mod links;
 mod frame;
 mod letters;
 mod caption;
+mod measured;
 mod tips;
 pub(crate) mod look;
 pub(crate) mod outlines;

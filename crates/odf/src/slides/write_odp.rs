@@ -1085,6 +1085,15 @@ fn mirror(b: &Rect) -> String {
     };
     format!(" style:mirror=\"{v}\"")
 }
+/// The same of a picture that leans `k` to the right for each unit down.
+fn leaning(c: &Rect, k: f64) -> String {
+    let a = -c.rot.to_radians();
+    let (sn, co) = a.sin_cos();
+    let (hx, hy) = (-(c.w as f64 + k * c.h as f64) / 2., -c.h as f64 / 2.);
+    let (tx, ty) = (c.x as f64 + c.w as f64 / 2. + hx * co + hy * sn, c.y as f64 + c.h as f64 / 2. - hx * sn + hy * co);
+    let turn = if c.rot == 0. { String::new() } else { format!("rotate ({a}) ") };
+    format!(" svg:width=\"{}\" svg:height=\"{}\" draw:transform=\"skewX ({}) {turn}translate ({} {})\"", cm(c.w.max(0)), cm(c.h.max(0)), -k.atan(), cm(tx.round() as Emu), cm(ty.round() as Emu))
+}
 /// Box with rotation: `svg:x`... or `draw:transform`.
 fn position(c: &Rect) -> String {
     let mut s = format!(" svg:width=\"{}\" svg:height=\"{}\"", cm(c.w.max(0)), cm(c.h.max(0)));
@@ -1311,7 +1320,9 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
             let plugin = f.clip.and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, &c.play))).unwrap_or_default();
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}{}{}{listener}{description}</draw:frame>", position(&bbox), ctx.object(f), picture(&h));
+            let leans = super::extras::get(&f.extras, super::extras::LEANS).and_then(|k| k.parse::<f64>().ok()).filter(|k| k.abs() <= 20.);
+            let place = leans.map_or_else(|| position(&bbox), |k| leaning(&bbox, k));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{place}>{plugin}{}{}{listener}{description}</draw:frame>", ctx.object(f), picture(&h));
         }
         Kind::Table(t) => {
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
@@ -1337,7 +1348,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let letters = if let Some(m) = &length {
                 // As it is drawn here: small letters.
                 let place = ["above", "center", "below"][m.place as usize];
-                let _ = write!(g, " draw:unit=\"{}\" draw:show-unit=\"{}\" draw:decimal-places=\"{}\" draw:measure-vertical-align=\"{place}\" draw:line-distance=\"{}\"", ctx.p.scale.of(m).unit.odf(), m.show_unit, m.decimals, cm((m.distance as f64 * 12_700.).round() as Emu));
+                let _ = write!(g, " draw:unit=\"{}\" draw:show-unit=\"{}\" draw:decimal-places=\"{}\" draw:measure-vertical-align=\"{place}\" draw:line-distance=\"{}\"", ctx.p.scale.of(m).unit.name(), m.show_unit, m.decimals, cm((m.distance as f64 * 12_700.).round() as Emu));
+                super::measured::to_odf(&mut g, f, super::extras::get(&f.extras, "measure").unwrap_or(""));
                 "<style:text-properties fo:font-size=\"10pt\" style:font-size-asian=\"10pt\" style:font-size-complex=\"10pt\"/>"
             } else {
                 ""

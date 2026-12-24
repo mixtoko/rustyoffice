@@ -38,7 +38,7 @@ pub mod transition;
 
 use render::figure::GradientStop;
 use render::geometry::{self, GeomPath};
-use render::tiles::tiles;
+use render::tiles::{tiles, tiles_in_step};
 use render::{Color, Figure, Fonts, Command, Dash, LineCap, LineJoin, Paint, Stroke};
 use layout::{PageLink, Page, PageText};
 use ooxml::theme::{mix, Theme};
@@ -323,6 +323,18 @@ impl Batch {
         self.links.append(&mut o.links);
         self.checkpoints.append(&mut o.checkpoints);
         self.pars.append(&mut o.pars);
+    }
+    /// Moves the pictures from `begin` on to the right, `k` for each unit below `middle`.
+    fn lean(&mut self, begin: usize, k: f32, middle: f32) {
+        for o in &mut self.cmds[begin..] {
+            if let Command::Image { x, y, w, h, data, clip } = o {
+                let contours = vec![(vec![(*x, *y), (*x + *w, *y), (*x + *w, *y + *h), (*x, *y + *h)], true)];
+                *o = Command::Figure(Box::new(Figure { contours, fill: Some(Paint::Image { data: data.clone(), clip: *clip, m: [*w, 0., 0., *h, *x, *y], alpha: 1., look: Default::default() }), stroke: None }));
+            }
+            if let Command::Figure(g) = o {
+                g.transform(&|p| (p.0 + k * (p.1 - middle), p.1));
+            }
+        }
     }
     /// Its texts are drawn as the figures from `begin` on: each is somewhere in the box of them all.
     fn boxed(&mut self, begin: usize) {
@@ -768,8 +780,8 @@ impl Slide<'_, '_> {
         })
     }
     /// The copies that cover `area` of a picture to repeat, or of a pattern that is drawn as one.
-    fn tiled(&mut self, layers: &[&Node], fill: Option<&Paint>, area: [f32; 4]) -> Option<Paint> {
-        if let Some(v) = fill.and_then(|f| tiles(layers.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, area)) {
+    fn tiled(&mut self, layers: &[&Node], fill: Option<&Paint>, step: Option<render::tiles::Step>, area: [f32; 4]) -> Option<Paint> {
+        if let Some(v) = fill.and_then(|f| tiles_in_step(layers.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, area, step)) {
             return Some(v);
         }
         let f = layers.iter().find_map(|p| p.children.iter().find(|c| matches!(&*c.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill"))).filter(|f| f.is("pattFill"))?;
@@ -1078,16 +1090,22 @@ impl Slide<'_, '_> {
             }
             fill = f.fill.map(|p| if still { unturned(p, &g) } else { p });
         }
-        let tiled = self.tiled(&sp, fill.as_ref(), if level_picture { around(&g) } else { [g.x, g.y, g.w, g.h] }).map(|p| if level_picture { unturned(p, &g) } else { p });
+        let odf = layers::odf_ext(s);
+        let out_of_step = odf.and_then(|e| hatch::step(e.attr("tile")?));
+        let tiled = self.tiled(&sp, fill.as_ref(), out_of_step, if level_picture { around(&g) } else { [g.x, g.y, g.w, g.h] }).map(|p| if level_picture { unturned(p, &g) } else { p });
         if level_picture {
             fill = fill.map(|p| unturned(p, &g));
         }
-        let tips = layers::odf_ext(s).and_then(|e| e.attr("tips"));
+        let tips = odf.and_then(|e| e.attr("tips"));
         // LibreOffice draws the line of a picture around it.
-        let rim = stroke.filter(|_| s.is("pic") && layers::odf_ext(s).is_some_and(|o| o.attr("rim").is_some())).map_or(0., |t| t.thickness / 2.);
+        let rim = stroke.filter(|_| s.is("pic") && odf.is_some_and(|o| o.attr("rim").is_some())).map_or(0., |t| t.thickness / 2.);
         // Over a pattern or a picture there are no shades to paint.
         let plain = tiled.is_none() && !matches!(fill, Some(Paint::Image { .. }));
+        let stubs = odf.and_then(|_| arrowheads::stubs(s));
         for mut t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
+            if let Some(b) = stubs {
+                arrowheads::elbow(&mut t.contours, b);
+            }
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
             let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));
             let re = if t.fill { fill.clone().map(|f| t.shaded(f)) } else { None };
@@ -1123,6 +1141,9 @@ impl Slide<'_, '_> {
                 hatch::lines_turned(&c, h, g.rotation, (g.x + g.w / 2., g.y + g.h / 2.), &mut d.cmds);
             }
             d.cmds.extend(outline);
+        }
+        if let Some(k) = odf.and_then(|e| e.attr("leans")).and_then(|k| k.parse::<f32>().ok()).filter(|k| k.abs() <= 20. && s.is("pic")) {
+            d.lean(body, k, g.y + g.h / 2.);
         }
         d.cmds.extend(measured.into_iter().flatten());
         if effects != effects::Effects::default() && d.cmds.len() > body {
@@ -1660,7 +1681,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
         let hatch = b.child("bgPr").and_then(|b| b.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, l.theme.color_alpha(f.child("fgClr")?, None)?.0, b));
         if let Some(h) = hatch {
             hatch::lines(&page, &h, &mut o.cmds);
-        } else if let Some(v) = b.child("bgPr").and_then(|b| l.tiled(&[b], painted.as_ref(), bbox)) {
+        } else if let Some(v) = b.child("bgPr").and_then(|b| l.tiled(&[b], painted.as_ref(), None, bbox)) {
             o.cmds.clear();
             l.page_fill = Some(v.clone());
             o.cmds.push(Command::Figure(Box::new(Figure { contours: page, fill: Some(v), stroke: None })));
