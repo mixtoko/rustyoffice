@@ -16,6 +16,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   two paragraphs where there was one. With tracking off, the joined paragraph was left as inserted, and rejecting joined it to the next one.
 - **RustyWriter: typing over text that somebody else had deleted, with tracking off, put the first letter among what is deleted**, and it was
   gone when accepting.
+- **RustyWriter: with the changes tracked, deleting a table or a row left no trace**, and it could not be rejected. Now it stays, struck out, until
+  somebody accepts it, as in Word and LibreOffice.
+- **RustyWriter: more of what is done with the changes tracked is recorded**, and can be rejected: tables and rows inserted, cells pasted over
+  others, paragraphs moved or sorted, rows sorted, text made into a table and a table into text, links put, changed or removed, captions, character
+  styles and the space between paragraphs.
+- RustyWriter: a row inserted beside one that somebody else had inserted or deleted is no longer theirs too, and accepting that a row goes does not
+  break the cells merged down from it.
+- RustyWriter: rejecting or accepting a caption numbers the others again.
 - RustyWriter: with the changes tracked, a paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it
   would without tracking.
 - **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of

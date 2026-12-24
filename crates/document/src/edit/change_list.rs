@@ -206,25 +206,28 @@ impl Editor {
         }
         let near = which.first().map(|c| c.sel.0);
         self.step(sel, false, |e| {
-            // Last to first: the places of the ones before stay as they are.
-            for p in order.iter().rev() {
-                let (Some((k, path, all)), Some(mine)) = (places.get(p), chosen.get(p)) else { continue };
-                for b in all.iter().rev().filter(|b| mine.contains(b)) {
-                    if let Blank::Row(_) = b {
-                        e.resolve(*p, *b, accept)?;
-                        continue;
+            e.keeping_captions(|e| {
+                // Last to first: the places of the ones before stay as they are.
+                for p in order.iter().rev() {
+                    let (Some((k, path, all)), Some(mine)) = (places.get(p), chosen.get(p)) else { continue };
+                    for b in all.iter().rev().filter(|b| mine.contains(b)) {
+                        if let Blank::Row(_) = b {
+                            e.resolve(*p, *b, accept)?;
+                            continue;
+                        }
+                        let root = if *k == 0 { &e.tree.root } else { &e.others[*k - 1].tree.root };
+                        let (Some((i, rest)), Some(x)) = (path.split_last(), root.at_path(path)) else { continue };
+                        let Some(parent) = root.at_path(rest).map(|x| x.id) else { continue };
+                        // It went away with another change of its own.
+                        if x.id != *p {
+                            continue;
+                        }
+                        let at = (parent, *i, x.clone());
+                        e.resolve_at(at, *b, accept)?;
                     }
-                    let root = if *k == 0 { &e.tree.root } else { &e.others[*k - 1].tree.root };
-                    let (Some((i, rest)), Some(x)) = (path.split_last(), root.at_path(path)) else { continue };
-                    let Some(parent) = root.at_path(rest).map(|x| x.id) else { continue };
-                    // It went away with another change of its own.
-                    if x.id != *p {
-                        continue;
-                    }
-                    let at = (parent, *i, x.clone());
-                    e.resolve_at(at, *b, accept)?;
                 }
-            }
+                Ok(())
+            })?;
             Ok((sel.0, sel.0))
         })?;
         let r = near.map(|s| TextPos { i: s.i.min(self.len(s.p)), ..s }).into_iter().chain([sel.1]).find(|s| self.exists(*s)).unwrap_or_else(|| self.start());

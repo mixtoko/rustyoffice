@@ -174,7 +174,7 @@ impl Editor {
     }
     /// Puts an element at a position, outside the changes that are there: these are cut in two.
     /// Returns where it is: after a link of which what follows is struck out, after that too.
-    fn put_outside(&mut self, p: &mut Elem, f: &[Font], i: u32, fresh: Elem, inside: bool) -> u32 {
+    pub(super) fn put_outside(&mut self, p: &mut Elem, f: &[Font], i: u32, fresh: Elem, inside: bool) -> u32 {
         // Before the number of a note, which is not of the text.
         if i == 0 && f.iter().find(|x| x.len > 0).is_some_and(|x| x.id == 0) {
             p.children.insert(after_ppr(p), Child::E(fresh));
@@ -413,7 +413,7 @@ impl Editor {
             self.mark_block(x, !open || i + 1 < n);
         }
     }
-    fn mark_block(&mut self, x: &mut Elem, mark: bool) {
+    pub(super) fn mark_block(&mut self, x: &mut Elem, mark: bool) {
         match x.local() {
             "p" => {
                 self.wrap_inserted(x);
@@ -422,12 +422,11 @@ impl Editor {
                 }
             }
             "tbl" => {
-                self.mark_cells(x);
-                for r in x.elems_mut().filter(|r| r.is("tr")) {
-                    self.row_properties(r);
-                    let w = self.rev_mark("ins");
-                    if let Some(q) = r.child_mut("trPr") {
-                        q.children.push(Child::E(w));
+                for r in x.elems_mut() {
+                    if r.is("tr") {
+                        self.mark_row(r);
+                    } else if !matches!(r.local(), "tblPr" | "tblGrid") {
+                        self.mark_cells(r);
                     }
                 }
             }
@@ -442,7 +441,7 @@ impl Editor {
         }
     }
     /// The text of an inserted table is inserted too: for LibreOffice the row alone is not enough.
-    fn mark_cells(&mut self, x: &mut Elem) {
+    pub(super) fn mark_cells(&mut self, x: &mut Elem) {
         for e in x.elems_mut().filter(|e| !matches!(e.local(), "tblPr" | "trPr" | "tcPr" | "tblGrid" | "sdtPr")) {
             if e.is("p") {
                 self.wrap_inserted(e);
@@ -469,9 +468,42 @@ impl Editor {
         w.children.push(Child::E(r));
         w
     }
+    /// The simple fields, with their instruction in runs of its own: a change can only hold runs, and
+    /// around the result alone the field would be left there without it.
+    fn open_fields(&mut self, x: &mut Elem) {
+        let mut k = 0;
+        while k < x.children.len() {
+            let simple = matches!(&x.children[k], Child::E(f) if f.is("fldSimple") && f.elems().all(|r| r.is("r")));
+            let instr = if let (true, Child::E(f)) = (simple, &x.children[k]) { f.attr("instr") } else { None };
+            let Some(instr) = instr else {
+                k += 1;
+                continue;
+            };
+            let Child::E(f) = x.children.remove(k) else { continue };
+            let look = f.elems().find_map(|r| r.child("rPr")).cloned();
+            let run = |e: &mut Self, c: Elem| {
+                let mut r = e.e("r", &[]);
+                r.children.extend(look.as_ref().map(|q| Child::E(e.tree.copy(q))));
+                r.children.push(Child::E(c));
+                Child::E(r)
+            };
+            let mark = |e: &mut Self, kind: &str| e.e("fldChar", &[("fldCharType", kind)]);
+            let mut i = self.e("instrText", &[]);
+            i.set_attr("xml:space", "preserve");
+            i.children.push(Child::T(instr.as_str().into()));
+            let (a, b, c) = (mark(self, "begin"), mark(self, "separate"), mark(self, "end"));
+            let mut v = vec![run(self, a), run(self, i), run(self, b)];
+            v.extend(f.children);
+            v.push(run(self, c));
+            let n = v.len();
+            x.children.splice(k..k, v);
+            k += n;
+        }
+    }
     /// Each group of runs of a paragraph, or of a link of it, inside a change.
-    fn wrap_inserted(&mut self, x: &mut Elem) {
+    pub(super) fn wrap_inserted(&mut self, x: &mut Elem) {
         let mut v: Vec<Child> = vec![];
+        self.open_fields(x);
         for mut h in std::mem::take(&mut x.children) {
             match &mut h {
                 Child::E(e) if e.is("r") => {
@@ -829,7 +861,7 @@ impl Editor {
         };
         let near = self.neighbor(s.p, 1).or_else(|| self.neighbor(s.p, -1));
         self.step(sel, false, |e| {
-            e.resolve(s.p, b, accept)?;
+            e.keeping_captions(|e| e.resolve(s.p, b, accept))?;
             Ok((s, s))
         })?;
         let r = [Some(s.p), near].into_iter().flatten().map(|p| TextPos { p, i: 0 }).find(|x| self.exists(*x)).unwrap_or_else(|| self.start());
@@ -845,8 +877,18 @@ impl Editor {
             let (Some(k), Some(mut table)) = (c.last().copied(), t.at_path(&c[..c.len() - 1]).cloned()) else { return Err("no se encuentra la fila".into()) };
             // Only this row of the table.
             let row = table.children.remove(k);
+            let was = row.clone();
             let others = std::mem::replace(&mut table.children, vec![row]);
             resolve::resolve(&mut table, accept);
+            if let (true, Child::E(was)) = (table.children.is_empty(), was) {
+                let next = others.iter().skip(k).find(|h| matches!(h, Child::E(x) if x.is("tr"))).cloned();
+                if let Some(mut next) = next.filter(|_| resolve::begins_merge(&was)) {
+                    resolve::hand_over(&was, std::iter::once(&mut next));
+                    if let Child::E(r) = next {
+                        self.change_elem(r.id, Some(r));
+                    }
+                }
+            }
             if table.children.is_empty() && !others.iter().any(|h| matches!(h, Child::E(x) if x.is("tr"))) {
                 self.change_elem(table.id, None);
             } else {
@@ -918,7 +960,10 @@ impl Editor {
     /// Accepts or rejects all changes in the document, in a single step.
     pub fn resolve_all_changes(&mut self, sel: Selection, accept: bool) -> R<Selection> {
         self.step(sel, false, |e| {
-            e.resolve_parts(accept);
+            e.keeping_captions(|e| {
+                e.resolve_parts(accept);
+                Ok(())
+            })?;
             let s = e.start();
             Ok((s, s))
         })

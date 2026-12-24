@@ -337,6 +337,7 @@ impl Editor {
                 isolate(&mut self.tree, &mut e, &mut fu, *d);
                 isolate(&mut self.tree, &mut e, &mut fu, n.min(*h));
             }
+            let there = if self.doc.track_changes { self.not_own(&e) } else { HashSet::new() };
             let mut finished = HashSet::new();
             for (begin, x) in runs(&fu) {
                 if x.id == 0 || !parts.iter().any(|(d, h, _)| begin >= *d && begin + x.len <= *h) {
@@ -344,9 +345,14 @@ impl Editor {
                 }
                 let Some(c) = path(&e, x.id) else { continue };
                 let Some(r) = e.at_path_mut(&c[..c.len() - 1]).filter(|r| finished.insert(r.id)) else { continue };
+                let id = r.id;
                 self.rpr(r, &[]);
                 if let Some(k) = r.child_mut("rPr") {
+                    let old = k.clone();
                     f(self, k);
+                    if there.contains(&id) {
+                        self.note_format(k, old);
+                    }
                 }
             }
             self.set_paragraph(pp, i, e);

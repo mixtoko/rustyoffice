@@ -279,6 +279,16 @@ impl<'a> Canon<'a> {
                 self.now += &format!("<{}>", x.local());
                 x.elems().for_each(|y| self.inline(y, ""));
             }
+            // The same as with its parts in runs.
+            "fldSimple" => {
+                if !self.loose {
+                    self.now += &format!("<begin><{}><separate>", x.attr("instr").unwrap_or_default());
+                }
+                x.elems().for_each(|y| self.inline(y, ""));
+                if !self.loose {
+                    self.now += "<end>";
+                }
+            }
             n => {
                 let tag = !self.loose && self.level >= Level::Letters && matches!(n, "hyperlink" | "sdt") || !self.loose && n == "fldSimple";
                 let before = self.now.clone();
@@ -600,7 +610,8 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
         say("cursor nowhere", String::new());
     } else {
         let (is, should) = ((before(&e, s.0), before(&e, s.1)), (before(&plain, ps.0), before(&plain, ps.1)));
-        if is != should {
+        // Sorting the rows takes the cursor along, but not one that somebody else had deleted.
+        if is != should && !(name == "rows of others" && edit.name == "sort the table") {
             say("cursor", format!("{is:?} {should:?}"));
         }
     }
@@ -637,7 +648,13 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
                         o.push(("accept, at the edge".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
                         break;
                     }
-                    if is != should && accept && level == Level::Paragraphs && (a.0 != b.0 || edit.name == "backspace three times" || name == "marks of others") {
+                    if is != should && accept && level == Level::Text && matches!(name, "marks of others" | "rows of others") && ["move par", "sort", "table to"].iter().any(|n| edit.name.starts_with(n)) {
+                        // What is moved is a copy, without what somebody else had deleted in it: the
+                        // break after it or a row. Without tracking they go on deleted elsewhere.
+                        o.push(("accept, what others deleted".into(), format!("\n   is     {is:?}\n   should {should:?}\n   marked {marked:?}")));
+                        break;
+                    }
+                    if is != should && accept && level == Level::Paragraphs && (a.0 != b.0 || edit.name.starts_with("move par") || edit.name == "backspace three times" || name == "marks of others") {
                         // Two paragraphs with a deleted mark between them are one with the format of the
                         // first, or of the second if nothing of the first stays. The marks do not say
                         // when each thing was deleted, nor by whom first: without tracking that counts.
@@ -734,9 +751,46 @@ fn sweep_all() {
     let v = sweep(&|i| i % every == 0, env("BODY").as_deref(), env("EDIT").as_deref());
     println!("{}", told(&v, env("EXAMPLES").and_then(|n| n.parse().ok()).unwrap_or(1)));
 }
+/// Saves in OUT some of the documents before editing and after, with and without tracking, for other
+/// programs to accept and reject them.
+#[test]
+#[ignore]
+fn save_edited() {
+    let env = |n: &str| std::env::var(n).ok();
+    let out = env("OUT").expect("OUT: where to");
+    let every: usize = env("EVERY").and_then(|n| n.parse().ok()).unwrap_or(97);
+    let mut k = 0;
+    for (name, body) in bodies() {
+        let bytes = bytes_of(&body);
+        std::fs::write(format!("{out}/{name}.docx"), open(&bytes).bytes().unwrap()).unwrap();
+        let v = places(&open(&bytes)).len();
+        for x in edits().iter().filter(|x| env("EDIT").is_none_or(|n| n.split(',').any(|n| x.name == n))) {
+            for (a, b) in (0..v).flat_map(|a| (a..v).map(move |b| (a, b))).filter(|q| x.on == On::Any || (x.on == On::Caret) == (q.0 == q.1)) {
+                k += 1;
+                if k % every != 0 {
+                    continue;
+                }
+                let saved = |tracks: bool| {
+                    let mut e = open(&bytes);
+                    e.doc.track_changes = tracks;
+                    let p = places(&e);
+                    let s = if a == b { (p[a], p[a]) } else { e.spread((p[a], p[b])) };
+                    if !e.same_story(s.0.p, s.1.p) { return Err("".into()) }
+                    (x.make)(&mut e, s)?;
+                    e.bytes()
+                };
+                if let (Ok(plain), Ok(tracked)) = (saved(false), saved(true)) {
+                    for (how, bytes) in [("plain", plain), ("tracked", tracked)] {
+                        std::fs::write(format!("{out}/{name}@{}@{a}-{b}@{how}.docx", x.name), bytes).unwrap();
+                    }
+                }
+            }
+        }
+    }
+}
 /// What must never happen. The rest has its reason: see [`tried`].
 fn grave(w: &Wrong) -> bool {
-    const LEFT: [&str; 4] = ["not recorded", "accept, at the edge", "accept, format of what follows", "cursor nowhere without tracking"];
+    const LEFT: [&str; 5] = ["not recorded", "accept, what others deleted", "accept, at the edge", "accept, format of what follows", "cursor nowhere without tracking"];
     !w.what.ends_with(" Marks") && !LEFT.iter().any(|x| w.what.starts_with(x))
 }
 /// A few of all of them, always the same.
@@ -826,6 +880,21 @@ fn what_went_wrong_once() {
         ("text box", "0:2-2:0", &["footnote", "paste html", "paste lines", "picture"]),
         ("text box", "0:2-2:1", &["delete the selection", "paste it all"]),
         ("text box", "0:3-0:3", &["backspace three times"]),
+        ("merged cells", "1:0-1:0", &["no row", "no table", "row after", "row before", "table to text", "table to paragraphs"]),
+        ("merged cells", "2:0-2:0", &["no row", "row before", "table"]),
+        ("table in a table", "2:0-2:0", &["no row", "no table", "row after", "sort the table", "table to text"]),
+        ("table in a table", "5:0-5:0", &["next cell", "no table", "sort the table"]),
+        ("rows of others", "2:0-2:0", &["no row", "row before", "row after", "no table"]),
+        ("tables together", "0:0-0:0", &["no row", "no table", "table to paragraphs"]),
+        ("headings", "0:1-1:1", &["move paragraphs up", "sort", "text to table"]),
+        ("lists", "0:0-1:1", &["move paragraphs down", "sort", "text to table"]),
+        ("comment and bookmark over two", "1:0-2:0", &["move paragraphs down and up", "sort"]),
+        ("comment and bookmark in a word", "0:1-0:3", &["link", "text to table", "style of letters", "more spacing"]),
+        ("link", "0:2-0:2", &["link", "no link"]),
+        ("own changes", "0:2-0:6", &["link", "style of letters", "more spacing", "move paragraphs down"]),
+        ("sections", "1:1-1:1", &["caption", "table"]),
+        ("text of others", "0:4-0:4", &["link"]),
+        ("note", "0:0-0:1", &["link", "caption", "move paragraphs down", "text to table"]),
         ("word in pieces", "0:0-0:0", &["replace one"]),
         ("words", "0:5-2:1", &["write in bold"]),
     ];
@@ -893,6 +962,76 @@ fn deleting_past_a_text_box_does_not_copy_its_text() {
         assert_eq!(accepted.concat(), format!("P {typed}"));
         assert_eq!(rejected, untouched("text box"));
     }
+}
+/// The text of the paragraphs, each with what happens to its mark.
+fn marked_paragraphs(e: &Editor) -> Vec<String> {
+    e.ids.iter().map(|p| {
+        let x = e.root(*p).find(*p).unwrap();
+        format!("{}{}", e.logical(*p), resolve::mark_change(x).map_or(String::new(), |m| format!(" {}", m.local())))
+    }).collect()
+}
+#[test]
+fn a_deleted_table_stays_struck_out() {
+    let edit = |name: &str| edits().into_iter().find(|x| x.name == name).unwrap().make;
+    for (name, rows) in [("no table", 2), ("no row", 1), ("table to text", 2)] {
+        let make = edit(name);
+        let go = |e: &mut Editor| { let s = at(e, 1, 0); make(e, (s, s)) };
+        let [_, accepted, rejected] = after("merged cells", true, go);
+        assert_eq!(accepted, after("merged cells", false, go)[0], "{name}");
+        assert_eq!(rejected, untouched("merged cells"), "{name}");
+        // As Word writes it: the row, its text and the marks of its paragraphs.
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+        e.doc.track_changes = true;
+        go(&mut e).unwrap();
+        let mut n = (0, 0);
+        e.tree.root.walk(&mut |x| {
+            n.0 += (x.is("tr") && x.child("trPr").is_some_and(|q| q.child("del").is_some())) as usize;
+            n.1 += (x.is("delText") && ["b", "c"].contains(&x.text().as_str())) as usize;
+        });
+        assert_eq!(n, (rows, 2), "{name}");
+    }
+}
+#[test]
+fn a_row_accepted_alone_hands_its_merge_over() {
+    for (accept, rows) in [(true, 1), (false, 2)] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "merged cells").unwrap().1));
+        e.doc.track_changes = true;
+        let s = at(&e, 1, 0);
+        e.table(s, false, true).unwrap();
+        let s = at(&e, 1, 0);
+        e.decide((s, s), accept).unwrap();
+        assert!(!e.doc.has_changes);
+        let mut starts = vec![];
+        e.tree.root.walk(&mut |x| if x.is("tr") { starts.push(resolve::begins_merge(x)) });
+        assert_eq!((starts.len(), starts[0]), (rows, true));
+    }
+}
+#[test]
+fn moved_paragraphs_leave_theirs_struck_out() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b")), p(&r("c"))].concat()));
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 1);
+    let s = e.move_paragraphs((s, s), false).unwrap();
+    assert_eq!(marked_paragraphs(&e), ["a del", "b", "a ins", "c"]);
+    // It goes on from there, and it is not struck out twice.
+    let s = e.move_paragraphs(s, false).unwrap();
+    assert_eq!(marked_paragraphs(&e), ["a del", "b", "c", "a ins"]);
+    assert_eq!((e.logical(s.0.p), s.0.i), ("a".to_string(), 1));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(marked_paragraphs(&e), ["a", "b", "c"]);
+}
+#[test]
+fn captions_after_a_rejected_one_have_their_number_again() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+    let s = at(&e, 1, 0);
+    e.insert_caption((s, s), "Figura", "two").unwrap();
+    let was = seen(&e, Level::Text);
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 0);
+    e.insert_caption((s, s), "Figura", "one").unwrap();
+    e.resolve_all_changes((s, s), false).unwrap();
+    assert_eq!(seen(&e, Level::Text), was);
 }
 #[test]
 fn notes_dates_and_page_numbers_are_recorded() {
