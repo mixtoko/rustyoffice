@@ -36,7 +36,19 @@ fn valid(k: usize, v: &str) -> bool {
     if k == MARK {
         return v.chars().count() == 1 && !v.contains([';', '=']) && !v.contains(char::is_control);
     }
+    valid_value(v)
+}
+pub(super) fn valid_value(v: &str) -> bool {
     !v.is_empty() && v.len() <= 40 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b" %-.#".contains(&b))
+}
+/// Writes an attribute among others, instead of the one of that name.
+pub(super) fn put(s: &mut String, name: &str, v: &str) {
+    let start = format!(" {name}=\"");
+    if let Some(a) = s.find(&start) {
+        let end = s[a + start.len()..].find('"').map_or(s.len(), |e| a + start.len() + e + 1);
+        s.replace_range(a..end, "");
+    }
+    let _ = write!(s, "{start}{}\"", xml_escape(v));
 }
 
 /// `name=value;...` of what `prop` finds, if there is something. `c` is the rest of the letter.
@@ -87,13 +99,7 @@ pub(super) fn to_odf(s: &mut String, c: &Char) {
         if !still || std::mem::replace(&mut seen[k], true) {
             continue;
         }
-        let name = KEPT[k].0;
-        let start = format!(" {name}=\"");
-        if let Some(a) = s.find(&start) {
-            let end = s[a + start.len()..].find('"').map_or(s.len(), |e| a + start.len() + e + 1);
-            s.replace_range(a..end, "");
-        }
-        let _ = write!(s, "{start}{}\"", xml_escape(v));
+        put(s, KEPT[k].0, v);
     }
 }
 /// The extension of the `a:rPr`.

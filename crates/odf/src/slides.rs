@@ -24,6 +24,7 @@ mod hatch;
 mod native;
 pub(crate) mod language;
 mod links;
+mod frame;
 mod letters;
 pub(crate) mod look;
 pub(crate) mod outlines;
