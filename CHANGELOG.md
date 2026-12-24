@@ -89,6 +89,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
 
 ### Faster
+- **Opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 - **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
 - **Saving a big DOCX, ODT, ODP or ODG** needs less memory on top of what the open document takes: about half in presentations and drawings,
   and a third or less in documents.
