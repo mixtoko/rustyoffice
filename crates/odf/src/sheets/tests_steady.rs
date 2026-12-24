@@ -82,3 +82,18 @@ fn a_table_called_as_a_cell_is_still_one() {
         assert_eq!(l.sheets[0].tables.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), [name]);
     }
 }
+
+/// Covered cells that repeat to the end of the sheet, in a great many rows, cost what they take in the file.
+#[test]
+fn covered_cells_to_the_end_of_many_rows() {
+    let auto = "<style:style style:name=\"ce1\" style:family=\"table-cell\" style:parent-style-name=\"Default\"><style:table-cell-properties fo:background-color=\"#ffff00\"/></style:style>";
+    let row = "<table:table-row><table:covered-table-cell table:style-name=\"ce1\" table:number-columns-repeated=\"16384\"/></table:table-row>";
+    let body = format!("<table:table table:name=\"S\"><table:table-column table:number-columns-repeated=\"16384\"/>{}</table:table>", row.repeat(20_000));
+    let b = ods(auto, &body, "", "");
+    let t = testdir::CpuTimer::start();
+    let o = to_xlsx(&b).unwrap();
+    let spent = t.elapsed();
+    println!("{} bytes, {spent:?}", b.len());
+    assert!(!o.bytes.is_empty());
+    assert!(spent.as_millis() < 700, "{spent:?}");
+}

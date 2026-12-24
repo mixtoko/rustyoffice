@@ -1936,13 +1936,17 @@ impl Ods {
                             let first = st.spans.iter().find(|x| st.row <= x.0.2 && (x.0.1..=x.0.3).contains(&col)).map(|x| x.1);
                             let own = if st.attr.style.is_empty() { None } else { Some(self.xf(&st.attr.style)) };
                             if first.is_some() || own.is_some() {
-                                for c in col..col + n {
-                                    let below = row_xf.unwrap_or_else(|| Self::column_xf(h, c));
+                                // By runs of columns with the same format, not one by one.
+                                let mut c = col;
+                                while c < col + n {
+                                    let (below, end) = row_xf.map_or_else(|| Self::column_run(h, c), |x| (x, u32::MAX));
+                                    let end = end.min(col + n);
                                     let own = own.unwrap_or(below);
                                     let x = first.map_or(own, |f| self.covered_xf(f, own));
                                     if x != below {
-                                        st.gap(c, 1, x);
+                                        st.gap(c, end - c, x);
                                     }
+                                    c = end;
                                 }
                             }
                         }
