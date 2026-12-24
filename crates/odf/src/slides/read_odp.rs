@@ -1675,7 +1675,7 @@ fn move_to(c: &mut Path, dx: f64, dy: f64) {
     }
 }
 
-/// The alternative text and the title of a shape or group.
+/// A weight that is seen as bold (`fo:font-weight`).
 pub(super) fn is_bold(w: &str) -> bool {
     w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)
 }
@@ -1687,6 +1687,7 @@ pub(super) fn rise(s: &str) -> i32 {
         x => pct(x).unwrap_or(0.) as i32,
     }
 }
+/// The alternative text and the title of a shape or group.
 fn labels(e: &El, f: &mut Shape) {
     let label = |k: &str| e.child(k).map(|d| d.text()).filter(|d| !d.is_empty());
     f.description = label("svg:desc");

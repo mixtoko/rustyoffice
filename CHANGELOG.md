@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow letters are drawn hollow, in PPTX too.
+- **ODG and ODP: what is typed in LibreOffice in a shape saved here without text goes in its middle**, and not in a corner.
+- **ODP: polygons, polylines and curves stay as such**, so LibreOffice still lets their points be moved. They became custom shapes.
+- **PDF without what is redacted: the lines under, over and through a word that goes, and its highlight, go with it.** With a tall font, a long word or raised letters, a piece of them could be left out of the mark, and say how wide the word was.
+- RustyWriter: an ODT whose first page is of a style that leads to another keeps both when saving, each with its margins.
 - **RustyWriter: a field deleted with the changes tracked, such as the author or the title, stayed in the text when the deletion was accepted in
   LibreOffice.** The same with one in a paragraph moved or sorted.
 - **RustyWriter: a text whose format had been changed and that was then deleted, with the changes tracked, stayed there when the deletion was accepted
@@ -25,10 +30,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Pictures in greys or in black and white are as light as in LibreOffice.**
 - **ODG, ODP and PPTX: text with a glow is seen with it and keeps it.** It was lost on saving. If only some of its letters have it, it is not drawn.
 - **ODG and ODP: LibreOffice kerns the letters of what is saved here**, as it does in its own files: the text took a slightly different width.
-- **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow letters are drawn hollow, in PPTX too.
-- **ODG and ODP: what is typed in LibreOffice in a shape saved here without text goes in its middle**, and not in a corner.
-- **ODP: polygons, polylines and curves stay as such**, so LibreOffice still lets their points be moved. They became custom shapes.
-- **PDF without what is redacted: the lines under, over and through a word that goes, and its highlight, go with it.** With a tall font, a long word or raised letters, a piece of them could be left out of the mark, and say how wide the word was.
 - **RustyWriter: with the changes tracked, deleting a table or a row left no trace**, and it could not be rejected. Now it stays, struck out, until
   somebody accepts it, as in Word and LibreOffice.
 - **RustyWriter: more of what is done with the changes tracked is recorded**, and can be rejected: tables and rows inserted, cells pasted over
