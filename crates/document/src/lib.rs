@@ -49,6 +49,8 @@ mod sections_tests;
 #[cfg(test)]
 mod named_sections_tests;
 #[cfg(test)]
+mod inside_shapes_tests;
+#[cfg(test)]
 mod groups_tests;
 #[cfg(test)]
 mod carried_tests;

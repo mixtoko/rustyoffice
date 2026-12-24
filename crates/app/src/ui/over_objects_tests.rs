@@ -73,7 +73,10 @@ fn in_the_line_of_a_text() {
             let mut b = Bench::new();
             b.open("line.docx", &file);
             twice(&mut b, *p);
-            assert!(b.app.dialog.is_some() || b.app.layout_dialog_open(), "{changed} {k}");
+            // The data of the chart are asked for; the cursor goes to the text of the shape.
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            let written = v.shape_written_in().is_some();
+            assert_eq!((written, b.app.dialog.is_some()), (k == 0, k == 1), "{changed} {k}");
         }
     }
 }

@@ -1199,6 +1199,13 @@ fn linked_boxes(mut e: document::edit::Editor, b: &[u8]) {
             let _ = e.link_boxes(at, *id, *next);
         }
         let _ = e.shape_text(*id);
+        for w in e.writable_shapes(*id, (100., 50.)) {
+            if let Some((_, end)) = w.text {
+                let _ = e.write((end, end), "x", &[]);
+            } else {
+                let _ = e.write_first(at, *id, w.shape, |e, s| e.write(s, "x", &[]));
+            }
+        }
     }
     for id in &boxes {
         let _ = e.delete_object((e.start(), e.start()), *id);

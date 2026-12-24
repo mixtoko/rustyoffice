@@ -224,6 +224,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 - Pasting something made with hundreds of elements one inside another no longer leaves a presentation that cannot be saved: it is refused, and said.
 ### Added
+- **RustyWriter: a double click in a shape puts the cursor in its text, on the page**, also in one without text and in those of a group. Enter, F2 or just
+  typing with the shape chosen do it too, Esc goes back to the shape, and a click outside leaves it. It was asked for in a dialog, which is still in the
+  menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 - **RustyCalc: bold, the font, the size, the colour, the alignment and the rest of the format of the letters go to the text of the shapes that are
   chosen**, one or several, also in groups, from the bar, the keys and the Character dialog. The bar shows how their text is.
 - **Charts: axes of dates**: categories that are dates go on their day, month or year, in order, with the days that have no data left empty,

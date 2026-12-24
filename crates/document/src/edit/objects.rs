@@ -868,14 +868,7 @@ impl Editor {
         let mut recorded = false;
         let said = self.unrecorded;
         let r = self.with_drawing(sel, id, |e, d| {
-            let f = frame_mut(d).and_then(figure_mut).filter(|f| f.is("wsp")).ok_or("solo las formas llevan texto")?;
-            if f.child("txbx").is_none() {
-                let pre = f.prefix().to_string();
-                let x = e.tree.from_text(&format!("<{pre}:txbx><w:txbxContent/></{pre}:txbx>"));
-                let k = f.children.iter().position(|h| matches!(h, Child::E(y) if y.is("bodyPr"))).unwrap_or(f.children.len());
-                f.children.insert(k, Child::E(x));
-            }
-            let c = f.child_mut("txbx").and_then(|x| x.child_mut("txbxContent")).ok_or("forma no válida")?;
+            let c = e.text_box(Self::own_shape(d)?)?;
             let ppr = c.elems().find(|x| x.is("p")).and_then(|p| p.child("pPr")).cloned();
             let rpr = c.elems().find(|x| x.is("p")).and_then(|p| p.elems().find(|r| r.is("r"))).and_then(|r| r.child("rPr")).cloned();
             // With what is not on the page, there is nothing to strike out.

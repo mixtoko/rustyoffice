@@ -220,7 +220,7 @@ impl WordView {
     /// Whether there is one there, also before the document can be changed.
     pub fn over_object(&self, x: f32, y: f32) -> bool {
         if self.editing.is_some() {
-            return self.object_at_point(x, y).is_some() && !self.on_linked_text(x, y);
+            return self.object_at_point(x, y).is_some() && !self.on_linked_text(x, y) && self.inside_written(x, y).is_none();
         }
         self.in_page(x, y).and_then(|(i, px, py)| Some(self.pages.get(i)?.objects.iter().any(|o| !o.of_story && o.holds(px, py)))).unwrap_or(false)
     }

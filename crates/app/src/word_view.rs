@@ -344,7 +344,8 @@ impl WordView {
         if d >= t.length() { t.shape.text.len() } else { t.shape.byte_at(d / t.size.max(0.1)) }
     }
     fn page_pos_at(&self, x: f32, y: f32) -> Option<Pos> {
-        self.pos_with(x, y, false, None)
+        // In the shape that is written in, its text, whatever is behind it.
+        self.pos_with(x, y, false, self.inside_written(x, y).filter(|p| *p != 0))
     }
     fn editable_pos(&self, x: f32, y: f32) -> Option<Pos> {
         self.pos_with(x, y, true, None)
