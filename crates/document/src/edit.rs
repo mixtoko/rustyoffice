@@ -455,11 +455,11 @@ fn in_cells(b: &mut Block, p: u32) -> Option<(&mut Vec<Block>, usize)> {
 fn depends(e: &Elem) -> bool {
     is_note(e) || depends_but_notes(e) || e.elems().any(depends)
 }
-/// Whether two blocks have the same paragraphs, with those of their boxes.
-fn same_inside(a: &Block, b: &Block) -> bool {
+/// Whether two blocks have the same paragraphs, with those of their boxes, but for some.
+fn same_inside(a: &Block, b: &Block, but: &[u32]) -> bool {
     let ids = |b: &Block| {
         let mut v = vec![];
-        paragraphs(std::slice::from_ref(b), &mut |p| v.push(p.id));
+        paragraphs(std::slice::from_ref(b), &mut |p| if !but.contains(&p.id) { v.push(p.id) });
         v
     };
     ids(a) == ids(b)
@@ -1385,10 +1385,11 @@ impl Editor {
         if !only_text_but(old, new, true) {
             return None;
         }
-        self.reread_whole(old, new)
+        self.reread_whole(old, new, &[])
     }
-    /// The same, knowing already that it does not affect the rest.
-    fn reread_whole(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
+    /// The same, knowing already that it does not affect the rest. `inside`: the paragraphs of a box of
+    /// its own that are the ones changed.
+    fn reread_whole(&mut self, old: &Elem, new: &Elem, inside: &[u32]) -> Option<(usize, usize)> {
         let open = self.doc.spans.get(&new.id).cloned().unwrap_or_default();
         if open.many {
             return None;
@@ -1399,7 +1400,7 @@ impl Editor {
         let (mut v, changes) = self.read_alone_inside(&[old], &[new], &notes, spans)?;
         let (a, n) = (v.next()?, v.next()?);
         // A box that is struck out or hidden, or comes back, brings paragraphs or takes them away.
-        if !same_inside(&a, &n) {
+        if !same_inside(&a, &n, inside) {
             return None;
         }
         let (Block::Paragraph(mut a), Block::Paragraph(mut n), None) = (a, n, v.next()) else { return None };
@@ -1455,7 +1456,8 @@ impl Editor {
             return None;
         }
         list.children.splice(at..at + new.len(), old.iter().map(|e| Child::E((*e).clone())));
-        let r = self.reread_whole(&before, &after)?;
+        let inside: Vec<u32> = old.iter().chain(new).map(|e| e.id).collect();
+        let r = self.reread_whole(&before, &after, &inside)?;
         self.renew_ids(old, new);
         Some(r)
     }
