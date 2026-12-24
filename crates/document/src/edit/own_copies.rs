@@ -279,6 +279,9 @@ impl Editor {
     /// The document as a DOCX that other programs open.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
         let b = self.held_bytes()?;
+        self.for_others(b)
+    }
+    pub(super) fn for_others(&mut self, b: Vec<u8>) -> R<Vec<u8>> {
         let wrong = anywhere(&mut self.q).is_some() || self.others.iter().any(|p| marks_out_of_place(&p.tree.root)) || self.others.iter().any(|p| p.tree.root.is("footnotes") || p.tree.root.is("endnotes")) && notes_in_text(&self.tree.root).1;
         if wrong { Ok(settled(Package::from_bytes(b).map_err(err)?)?.0) } else { Ok(b) }
     }

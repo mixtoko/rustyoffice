@@ -1109,7 +1109,19 @@ impl Editor {
     pub fn blank() -> Editor {
         Self::from_package(crate::blank::template()).expect("plantilla propia")
     }
-    pub fn from_package(mut q: Package) -> R<Editor> {
+    pub fn from_package(q: Package) -> R<Editor> {
+        let mut e = Self::unread(q)?;
+        e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
+        e.load_parts();
+        e.marks_to_their_place();
+        e.reread()?;
+        if e.ids.is_empty() {
+            return Err("no hay texto que editar".into());
+        }
+        Ok(e)
+    }
+    /// With its trees, and nothing read from them.
+    fn unread(mut q: Package) -> R<Editor> {
         let part = q.primary().map_err(err)?;
         let tree = Tree::read(&q.part(&part).map_err(err)?).map_err(err)?;
         let pre = tree.root.prefix().to_string();
@@ -1128,7 +1140,7 @@ impl Editor {
                 return Err("el documento está protegido contra cambios".into());
             }
         }
-        let mut e = Editor {
+        Ok(Editor {
             q,
             part,
             tree,
@@ -1175,15 +1187,7 @@ impl Editor {
             page_labels: vec![],
             last: Default::default(),
             wide: Default::default(),
-        };
-        e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
-        e.load_parts();
-        e.marks_to_their_place();
-        e.reread()?;
-        if e.ids.is_empty() {
-            return Err("no hay texto que editar".into());
-        }
-        Ok(e)
+        })
     }
     /// What has changed since the last call.
     /// Next time everything has to be laid out: how it is shown has changed.
@@ -2154,6 +2158,10 @@ impl Editor {
     }
     pub fn is_modified(&self) -> bool {
         self.done.last().map_or(self.base, |p| p.id) != self.saved
+    }
+    /// What is in the file is that version, and something may have changed since.
+    pub fn mark_saved_at(&mut self, version: u64) {
+        self.saved = version;
     }
     pub fn mark_saved(&mut self) {
         self.close_group();
@@ -3846,10 +3854,31 @@ impl Editor {
         b
     }
 
+    /// What there is to save, for doing it in another thread while this one goes on changing. The
+    /// text goes already written: writing it takes much less than a copy of its tree. `None` if it
+    /// has to be done here.
+    pub fn held(&mut self) -> Option<Held> {
+        self.q.fork()?;
+        self.put_parts();
+        let (texts, comments) = (self.said(&self.doc), self.doc.comments.clone());
+        Some(Held { q: self.q.fork()?, part: self.part.clone(), charts: self.charts.clone(), embedded: self.embedded.clone(), comments, texts })
+    }
     /// The whole document, for this program and for what turns it into other formats: its notes and
     /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].
     /// It is read again to check that it says the same.
     pub fn held_bytes(&mut self) -> R<Vec<u8>> {
+        self.put_parts();
+        // In the tests, whatever is saved has to be the same from another thread.
+        #[cfg(test)]
+        let other = self.held().map(Held::held_bytes);
+        let b = self.written()?;
+        let b = self.checked(b, &self.said(&self.doc));
+        #[cfg(test)]
+        assert!(other.is_none_or(|o| o == b), "another file from what is held");
+        b
+    }
+    /// Moves what has changed into the package.
+    fn put_parts(&mut self) {
         self.mend();
         // The alternative version for old programs of a changed box is no longer valid.
         let touched = &self.touched;
@@ -3872,7 +3901,10 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let b = std::sync::Arc::new(self.written()?);
+    }
+    /// The file, once read again to see that it says that.
+    fn checked(&self, b: Vec<u8>, said: &[String]) -> R<Vec<u8>> {
+        let b = std::sync::Arc::new(b);
         let read = (|| {
             let mut q = Package::from_shared(b.clone())?;
             let part = q.primary()?;
@@ -3880,18 +3912,53 @@ impl Editor {
             Document::read(&mut q, &part, &a.root.to_node(), &mut Default::default())
         })()
         .map_err(err)?;
-        let marked = self.marked();
-        let texts = |d: &Document| {
-            let mut v = vec![];
-            all_paragraphs(d, &mut |p| v.push(p.logical()));
-            let parent = |c: &crate::Comment| c.parent.and_then(|p| d.comments.get(p)).map(|p| p.id.clone());
-            v.extend(d.comments.iter().filter(|c| marked.contains(&("comment", c.id.clone()))).map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, parent(c), c.resolved)));
-            v
-        };
-        if texts(&read) != texts(&self.doc) {
+        if self.said(&read) != said {
             return Err("al comprobar el archivo no salía lo mismo; no se ha tocado el original".into());
         }
         Ok(std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
+    }
+    /// The texts and the comments of a document, of those that are marked in this one.
+    fn said(&self, d: &Document) -> Vec<String> {
+        let marked = self.marked();
+        let mut v = vec![];
+        all_paragraphs(d, &mut |p| v.push(p.logical()));
+        let parent = |c: &crate::Comment| c.parent.and_then(|p| d.comments.get(p)).map(|p| p.id.clone());
+        v.extend(d.comments.iter().filter(|c| marked.contains(&("comment", c.id.clone()))).map(|c| format!("{}|{}|{:?}|{}", c.author, c.text, parent(c), c.resolved)));
+        v
+    }
+}
+
+/// What a document has to save, apart from the editor: see [`Editor::held`].
+pub struct Held {
+    q: Package,
+    part: String,
+    charts: Vec<String>,
+    embedded: Vec<String>,
+    comments: Vec<crate::Comment>,
+    texts: Vec<String>,
+}
+impl Held {
+    fn editor(self) -> R<(Editor, Vec<String>)> {
+        let mut e = Editor::unread(self.q)?;
+        if e.part != self.part {
+            return Err("el documento está dañado".into());
+        }
+        e.load_parts();
+        (e.charts, e.embedded, e.doc.comments) = (self.charts, self.embedded, self.comments);
+        Ok((e, self.texts))
+    }
+    /// What [`Editor::held_bytes`] would have given.
+    pub fn held_bytes(self) -> R<Vec<u8>> {
+        let (mut e, said) = self.editor()?;
+        let b = e.written()?;
+        e.checked(b, &said)
+    }
+    /// What [`Editor::bytes`] would have given.
+    pub fn bytes(self) -> R<Vec<u8>> {
+        let (mut e, said) = self.editor()?;
+        let b = e.written()?;
+        let b = e.checked(b, &said)?;
+        e.for_others(b)
     }
 }
 

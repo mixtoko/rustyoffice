@@ -229,6 +229,17 @@ impl WordView {
             e.ed.mark_saved()
         }
     }
+    /// See `document::edit::Editor::mark_saved_at`.
+    pub fn mark_saved_at(&mut self, version: u64) {
+        if let Some(e) = &mut self.editing {
+            e.ed.mark_saved_at(version)
+        }
+    }
+    pub fn close_group(&mut self) {
+        if let Some(e) = &mut self.editing {
+            e.ed.close_group()
+        }
+    }
     /// State of the document, to know whether it has changed since the last copy.
     pub fn version(&self) -> Option<u64> {
         self.editing.as_ref().map(|e| e.ed.version())
@@ -244,6 +255,10 @@ impl WordView {
     }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
+    }
+    /// See `Editor::held`.
+    pub fn held(&mut self) -> Option<document::edit::Held> {
+        self.editing.as_mut()?.ed.held()
     }
     /// See `Editor::held_bytes`.
     pub fn held_bytes(&mut self) -> Result<Vec<u8>, String> {

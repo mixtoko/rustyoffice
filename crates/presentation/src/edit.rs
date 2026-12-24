@@ -844,6 +844,10 @@ impl Editor {
     pub fn is_modified(&self) -> bool {
         self.current_id() != self.saved
     }
+    /// What is in the file is that version, and something may have changed since.
+    pub fn mark_saved_at(&mut self, version: u64) {
+        self.saved = version;
+    }
     pub fn mark_saved(&mut self) {
         self.close_group();
         self.saved = self.current_id();
@@ -1492,8 +1496,68 @@ impl Editor {
             };
         }
     }
+    /// Another editor with the same to save, for doing it in another thread while this one goes on
+    /// changing: they share the slides. It cannot undo. `None` if it cannot be made.
+    pub fn fork(&self) -> Option<Editor> {
+        // What was read to draw is not needed.
+        let reader = Reader { width: self.reader.width, height: self.reader.height, first: self.reader.first, total: self.reader.total, layers: self.reader.layers.clone(), ..Default::default() };
+        Some(Editor {
+            q: self.q.fork()?,
+            note_texts: Default::default(),
+            notes_look: None,
+            reader,
+            active_layer: self.active_layer.clone(),
+            own_sizes: self.own_sizes,
+            inside: None,
+            pres_part: self.pres_part.clone(),
+            pres: self.pres.clone(),
+            pres_rels: self.pres_rels.clone(),
+            kinds: self.kinds.clone(),
+            state: self.state.clone(),
+            done: vec![],
+            gathering: 0,
+            undone: vec![],
+            next: self.next,
+            base: self.base,
+            names_version: self.names_version,
+            saved: self.saved,
+            next_version: self.next_version,
+            next_sid: self.next_sid,
+            next_rid: self.next_rid,
+            layouts: self.layouts.clone(),
+            added: self.added.clone(),
+            font_parts: self.font_parts.clone(),
+            charts: self.charts.clone(),
+            used: self.used.clone(),
+            written: self.written.clone(),
+            en_memoria: self.en_memoria.clone(),
+            originals: self.originals.clone(),
+            master_info: self.master_info.clone(),
+            parsed_masters: self.parsed_masters,
+            design_parts: self.design_parts.clone(),
+            leads_nowhere: self.leads_nowhere,
+            fonts_left: self.fonts_left,
+            in_between: self.in_between,
+            next_master: self.next_master,
+            sync_state: self.sync_state.clone(),
+            previous: self.previous.clone(),
+            show_file: self.show_file.clone(),
+            comments_read: self.comments_read.clone(),
+            stand_in: Default::default(),
+            drawn_rows: Default::default(),
+        })
+    }
     /// The whole presentation, checked before it is accepted.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
+        // In the tests, whatever is saved has to be the same from another thread.
+        #[cfg(test)]
+        let other = self.fork().map(|mut e| e.made());
+        let b = self.made();
+        #[cfg(test)]
+        assert!(other.is_none_or(|o| o == b), "another file from a fork");
+        b
+    }
+    fn made(&mut self) -> R<Vec<u8>> {
         self.note_texts.clear();
         self.q.refresh();
         self.clean_up();

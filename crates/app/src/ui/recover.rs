@@ -265,8 +265,11 @@ impl App {
         let r = &mut self.common.recovery;
         let Some(a) = &r.storage else { return };
         let failed = a.borrow().failures();
-        for (id, why) in failed {
-            r.copied.remove(&id);
+        for crate::recovery::Failure { id, why, again } in failed {
+            // What cannot be copied waits for the next change: never in a loop.
+            if again {
+                r.copied.remove(&id);
+            }
             if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id).filter(|_| !std::mem::replace(&mut r.cannot, true)) {
                 p.note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", crate::lang::message(&why)));
             }
@@ -305,7 +308,8 @@ impl App {
         }
         self.common.recovery.due = false;
         let Some(i) = self.tabs.iter().position(|p| self.pending(p)) else { return };
-        if self.derive_first(i) {
+        // It is being saved: what there is to copy is seen afterwards.
+        if self.tabs[i].saving.is_some() || self.derive_first(i) {
             return;
         }
         self.copy_tab(i);
@@ -400,10 +404,12 @@ impl App {
             self.current = i;
             // Nobody asked for it: if it fails, the bar says so and there is a copy. What was being asked stays.
             let prompt = self.prompt.take();
-            self.write_to(path);
+            if !self.save_behind(true) {
+                self.write_to(path);
+            }
             self.prompt = prompt;
             self.current = before;
-            if self.tabs.get(i).is_some_and(|p| p.id == id && !p.is_modified()) {
+            if self.tabs.get(i).is_some_and(|p| p.id == id && (p.saving.is_some() || !p.is_modified())) {
                 return;
             }
         }
@@ -415,12 +421,7 @@ impl App {
         let (v, dialog) = (self.copy_version(&self.tabs[i]), self.unaccepted(id));
         let p = &mut self.tabs[i];
         let t = Instant::now();
-        let b = match &mut p.view {
-            View::Slides(v) if v.text.is_some() || v.notes_field.is_some() => v.bytes_while_typing(),
-            // It is to be opened here again, and perhaps saved in the format it was.
-            View::Word(v) => v.held_bytes(),
-            _ => p.bytes(),
-        };
+        let b = p.later(super::later::For::Copy);
         let cell = typed_cell(p).map(|c| (c.sheet, c.pos, c.field.text.clone()));
         let csv = p.editor.as_ref().is_some_and(|e| e.is_csv());
         self.common.recovery.last = Some(t.elapsed());
@@ -430,7 +431,8 @@ impl App {
         self.common.recovery.copied.insert(id, v.unwrap_or(0));
         match (b, &self.common.recovery.storage) {
             // Encrypted where it is written, like its document: never in the clear on disk.
-            (Ok(b), Some(a)) => a.borrow_mut().save_with(id, info, b, move |b| {
+            (Ok(b), Some(a)) => a.borrow_mut().save_with(id, info, move || {
+                let b = b()?;
                 let (b, left) = match cell {
                     Some((sheet, pos, text)) => with_cell(b, csv, sheet, pos, text),
                     None => (b, None),
@@ -439,7 +441,7 @@ impl App {
                     Some(t) => super::unaccepted::put(b, &t),
                     None => b,
                 };
-                crate::encrypted::seal(password.as_ref(), restrict(b)).ok()
+                Ok(crate::encrypted::seal(password.as_ref(), restrict(b)).ok())
             }),
             (Err(e), _) => self.tabs[i].note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}

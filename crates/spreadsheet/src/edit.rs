@@ -311,6 +311,10 @@ impl Editor {
     pub fn moves(&self) -> u64 {
         self.moves
     }
+    /// What is in the file is that version, and something may have changed since.
+    pub fn mark_saved_at(&mut self, version: u64) {
+        self.saved = version;
+    }
     pub fn mark_saved(&mut self) {
         self.saved = self.id;
     }
@@ -1678,9 +1682,27 @@ impl Editor {
         self.k[i] = Changes::default();
         Ok(())
     }
+    /// Another editor with the same to save, for doing it in another thread while this one goes on
+    /// changing. It cannot undo. `None` if it cannot be made.
+    pub fn fork(&self) -> Option<Editor> {
+        let mut e = Self::from_parts(self.package.fork()?, self.parts.clone(), self.workbook_part.clone());
+        (e.csv, e.from_csv) = (self.csv.clone(), self.from_csv.clone());
+        (e.fresh, e.fresh_part, e.plain_parts) = (self.fresh, self.fresh_part.clone(), self.plain_parts);
+        (e.k, e.styles) = (self.k.clone(), self.styles.clone());
+        (e.compute, e.computed) = (self.compute, self.computed);
+        (e.tables_dirty, e.books_dirty) = (self.tables_dirty, self.books_dirty);
+        (e.stale, e.unknown, e.copied) = (self.stale.clone(), self.unknown.clone(), self.copied.clone());
+        Some(e)
+    }
     /// The file with all the changes, already checked.
     pub fn bytes(&mut self, l: &Workbook) -> R<Vec<u8>> {
-        self.bytes_and(l, |_| ()).map(|x| x.0)
+        // In the tests, whatever is saved has to be the same from another thread.
+        #[cfg(test)]
+        let other = self.fork().map(|mut e| e.bytes_and(l, |_| ()).map(|x| x.0));
+        let b = self.bytes_and(l, |_| ()).map(|x| x.0);
+        #[cfg(test)]
+        assert!(other.is_none_or(|o| o == b), "another file from a fork");
+        b
     }
     /// The same, giving the file to `then` while it is still being checked: whatever comes of it
     /// is only returned if the file is right.
