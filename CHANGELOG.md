@@ -12,6 +12,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: marking a text everywhere to redact it also finds it in fontwork, where it used to be left unmarked without saying so.
 - RustyDraw and RustyImpress: arrowheads made with LibreOffice are as big as there, and keep their size when saving; a line stops inside its arrowhead.
 - RustyDraw and RustyImpress: the line of a LibreOffice caption bends and leaves the box where it does there, and it is still a caption when saving.
+- **A broken ODT, ODP or ODG with an endless number in a style** took minutes to open: it was read again for each paragraph or shape.
+- **RustyCalc: formulas that use a name gave a wrong result after deleting some cells with those below moving up**, when they were the last ones
+  of what is named: they counted the cells that had taken their place. The result was right again when something else in the name changed, or
+  when recalculating everything.
 - RustyWriter: an index in columns made with LibreOffice is seen in them.
 - RustyWriter: a table of contents lists the `TC` entries it asks for, and only the headings it asks for.
 - **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its box may get. While the text and the shape are as they were, it is saved as it came.

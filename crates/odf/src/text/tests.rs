@@ -383,3 +383,20 @@ fn a_table_with_thousands_of_rows_is_read_whole() {
     let (n, warned) = read(&bomb);
     assert!(n < 9000 && warned == 1, "{n} {warned}");
 }
+
+/// A number with a million digits in a style is not read once and again for each one that has it.
+#[test]
+fn endless_numbers_in_a_style() {
+    let n = "9".repeat(1_000_000);
+    let all = |names: &[&str]| names.iter().map(|k| format!(" {k}=\"{n}\"")).collect::<String>();
+    let paragraph = all(&["fo:margin-bottom", "fo:margin-left", "fo:text-indent", "fo:line-height", "fo:padding"]);
+    let letters = all(&["fo:font-size", "style:text-position", "style:text-scale", "fo:letter-spacing", "style:font-name", "fo:language"]);
+    let autos = format!(r#"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="{n}"><style:paragraph-properties{paragraph}><style:tab-stops><style:tab-stop style:position="{n}"/></style:tab-stops></style:paragraph-properties><style:text-properties{letters}/></style:style><style:style style:name="T1" style:family="text"><style:text-properties{letters}/></style:style><style:style style:name="g" style:family="graphic"><style:graphic-properties{}/></style:style>"#, all(&["fo:margin-left", "fo:padding", "draw:opacity", "svg:stroke-width", "fo:min-height", "draw:shadow-offset-x"]));
+    let shape = r#"<draw:custom-shape text:anchor-type="paragraph" draw:style-name="g" svg:width="3cm" svg:height="1cm"><text:p text:style-name="P1">b</text:p><draw:enhanced-geometry draw:type="rectangle"/></draw:custom-shape>"#;
+    let body = format!(r#"<text:p text:style-name="P1">a<text:span text:style-name="T1">b</text:span>{shape}</text:p>"#).repeat(2000);
+    let t = testdir::CpuTimer::start();
+    let docx = to_docx(&odt("", &autos, &body, MASTER_PAGES)).unwrap().bytes;
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    let document = ooxml::Package::from_bytes(docx).unwrap().part("word/document.xml").unwrap().to_vec();
+    assert_eq!(String::from_utf8_lossy(&document).matches("<wps:wsp>").count(), 2000);
+}
