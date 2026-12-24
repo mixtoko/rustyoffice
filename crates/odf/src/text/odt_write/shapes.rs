@@ -86,9 +86,12 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
     let mut turn = s.bbox.rot.rem_euclid(360.);
     let straight = |t: f64| !(0.01..=359.99).contains(&t);
     let mut flip = (s.bbox.fh, s.bbox.fv);
+    let mut kept = f.kept.clone();
     // Turned in a line it goes as a drawing, which is not flipped upside down: this is the same.
     if f.anchor.is_none() && !straight(turn) && flip.1 {
         flip = (!flip.0, false);
+        // How it was flipped in the file would go over it.
+        kept.look.without(super::super::kept::MIRROR);
         turn = (turn + 180.) % 360.;
     }
     let drawing = f.anchor.is_none() && !straight(turn);
@@ -115,7 +118,7 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
         let _ = write!(more, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");
     }
     let (width, height) = f.size();
-    let im = Image { middle: *middle, width, height, anchor: f.anchor.clone(), name: s.name.clone(), rise: 0., description: s.description.clone().unwrap_or_default(), washout: false, look: k.seen.clone(), signature: None, map: s.map.clone(), kept: f.kept.clone() };
+    let im = Image { middle: *middle, width, height, anchor: f.anchor.clone(), name: s.name.clone(), rise: 0., description: s.description.clone().unwrap_or_default(), washout: false, look: k.seen.clone(), signature: None, map: s.map.clone(), kept };
     Some((im, more, if straight(turn) { 0. } else { turn }))
 }
 
