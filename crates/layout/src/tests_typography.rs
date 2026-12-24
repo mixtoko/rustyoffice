@@ -140,7 +140,9 @@ fn the_number_of_a_page_near_this_one() {
     let mut d = doc((1..4).map(page).collect());
     assert_eq!(shown(&d), ["p/2/III/", "p/3//0", "p///1"]);
     d.sections[0].page_num_start = Some(5);
-    assert_eq!(shown(&d), ["p/6/VII/3", "p/7//4", "p///5"]);
+    assert_eq!(shown(&d), ["p/6/VII/3", "p/7/VIII/4", "p/8/IX/5"]);
+    d.sections[0].page_num_start = Some(1);
+    assert_eq!(shown(&d), ["p/2/III/", "p/3/IV/0", "p/4/V/1"]);
 }
 
 /// A frame of Word: its paragraphs go together where it says, and the text goes round them.

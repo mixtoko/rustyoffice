@@ -123,17 +123,29 @@ pub fn odf_field(element: &str, attrs: impl Iterator<Item = (String, String)>) -
     }
     o + " "
 }
-/// Those of the sender have their data (a telephone, an address) without showing it: the instruction
-/// without them, if it has some, for a file that goes to others.
+/// What a field has and nobody sees: those of the sender, their data (a telephone, an address), and a
+/// hidden text, that text.
+fn unseen(element: &str, attrs: &[(String, String)]) -> Option<&'static str> {
+    let has = |k: &str| attrs.iter().any(|a| a.0 == k);
+    let shown = attrs.iter().any(|a| a.0 == "text:is-hidden" && a.1 == "false");
+    match element {
+        e if e.starts_with("text:sender-") => Some(ODF_UNSEEN),
+        "text:hidden-text" if !shown => Some("text:string-value"),
+        _ => None,
+    }
+    .filter(|k| has(k))
+}
+/// The instruction without what nobody sees, if it has something, for a file that goes to others.
 pub fn without_unseen(instr: &str) -> Option<String> {
-    if !instr.contains(ODF_FIELD) || !instr.contains(ODF_UNSEEN) {
+    if !instr.contains(ODF_FIELD) {
         return None;
     }
     let v = words_up_to(instr, ODF_WORDS);
-    let element = v.get(2).filter(|e| e.starts_with("text:sender-"))?;
-    let of = |x: &String| x.split_once('=').map(|(a, b)| (a.to_string(), b.to_string()));
-    let all: Vec<_> = v.iter().skip(3).filter_map(of).collect();
-    all.iter().any(|a| a.0 == ODF_UNSEEN).then(|| odf_field(element, all.into_iter().filter(|a| a.0 != ODF_UNSEEN)))
+    let element = v.get(2)?;
+    let mut all: Vec<_> = v.iter().skip(3).filter_map(|x| x.split_once('=')).map(|(a, b)| (a.to_string(), b.to_string())).collect();
+    let k = unseen(element, &all)?;
+    all.retain(|a| a.0 != k);
+    Some(odf_field(element, all.into_iter()))
 }
 /// Instructions for a new merge field, as Word writes them.
 pub fn merge_instruction(name: &str) -> String {

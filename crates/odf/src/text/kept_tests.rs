@@ -370,14 +370,21 @@ fn a_page_layout_that_is_too_long_is_not_copied() {
 }
 
 #[test]
-fn what_the_sender_has_and_nobody_sees_is_only_in_an_odt() {
-    let f = |x: &str| format!("<text:p>a<text:sender-phone-work>{x}</text:sender-phone-work>b<text:sender-email text:fixed=\"true\">fijo@a</text:sender-email></text:p>");
+fn what_nobody_sees_is_only_in_an_odt() {
+    let hidden = |t: &str, is: bool| format!("<text:hidden-text text:condition=\"ooow:x eq 1\" text:string-value=\"{t}\" text:is-hidden=\"{is}\">{}</text:hidden-text>", if is { "" } else { t });
+    let f = |x: &str| format!("<text:p>a<text:sender-phone-work>{x}</text:sender-phone-work>b<text:sender-email text:fixed=\"true\">fijo@a</text:sender-email>{}{}</text:p>", hidden(&format!("oculto{}", &x[6..]), true), hidden("a la vista", false));
     let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header>{}</style:header></style:master-page>"#, f("600333444"));
     let b = odt("", "", &format!("{}<text:p><text:note text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body>{}</text:note-body></text:note></text:p>", f("600111222"), f("600555666")), &master);
     let has = |b: &[u8]| {
         let all: String = testdir::package::parts(b).unwrap().iter().map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
-        assert!(all.contains("fijo@a"));
-        ["600111222", "600333444", "600555666"].map(|n| all.contains(n))
+        assert!(["fijo@a", "a la vista", "x eq 1"].iter().all(|x| all.contains(x)));
+        // A text that is not hidden is both seen and in its field. An inserted document comes without its header.
+        let seen = all.matches("a la vista").count();
+        assert!(seen == 6 || seen == 4, "{seen}");
+        ["600111222", "600333444", "600555666"].map(|n| {
+            assert_eq!(all.contains(&format!("oculto{}", &n[6..])), all.contains(n), "{n}");
+            all.contains(n)
+        })
     };
     let held = to_docx(&b).unwrap().bytes;
     assert_eq!(has(&from_docx(&held).unwrap().bytes), [true; 3]);
