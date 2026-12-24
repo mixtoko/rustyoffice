@@ -625,6 +625,18 @@ fn unturned(p: Paint, g: &TextPos) -> Paint {
     f.fill.unwrap_or(p)
 }
 
+/// The picture of a shape with the colours that only LibreOffice changes.
+fn tinted(mut p: Option<Paint>, s: &Node) -> Option<Paint> {
+    let Some(t) = layers::odf_ext(s).and_then(|o| o.attr("tint")) else { return p };
+    let v: Vec<i32> = t.split(' ').take(4).filter_map(|v| v.parse().ok()).collect();
+    if let (Some(Paint::Image { data, look, .. }), &[r, g, b, gamma]) = (&mut p, &v[..]) {
+        if !render::metafile::is_metafile(data) {
+            *look = look.toned([r, g, b].map(|v| v.clamp(-100, 100) as i8), gamma.clamp(1, 1000) as u16);
+        }
+    }
+    p
+}
+
 impl Slide<'_, '_> {
     fn format(&self, list: &str, i: usize) -> Option<&Node> {
         self.styles.as_ref()?.node.find("fmtScheme")?.child(list)?.children.get(i)
@@ -943,7 +955,7 @@ impl Slide<'_, '_> {
                     o.cmds.append(&mut d);
                     return;
                 }
-                r => r.flatten(),
+                r => tinted(r.flatten(), s),
             },
             None => {
                 let mut r = None;

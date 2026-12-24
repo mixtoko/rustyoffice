@@ -1,6 +1,7 @@
 //! Shadow, transparency and outline of pictures, kept proportions and text columns, between both
 //! formats. What ODF cannot say (the outline of a picture and whether it keeps its proportions)
 //! goes in attributes of RustyOffice's own namespace, which other programs skip.
+use super::extras::{TINT, TINTS};
 use super::dom::El;
 use super::model::{Body, Color, Emu, CM, PT};
 use ooxml::theme::Theme;
@@ -144,6 +145,16 @@ pub fn odf_style(l: &Look, picture: bool) -> String {
         o.push_str(&l.seen.odf());
     }
     o
+}
+/// The colours of a picture that OOXML does not know how to change, among what goes with its shape.
+pub fn tint<'a>(prop: impl Fn(&str) -> Option<&'a str>) -> Option<String> {
+    let v = TINTS.map(|(k, usual, least, most)| prop(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map_or(usual, |v| (v.round() as i32).clamp(least, most)));
+    (v != TINTS.map(|t| t.1)).then(|| v.map(|v| v.to_string()).join(" "))
+}
+/// Attributes of `style:graphic-properties` for that.
+pub fn odf_tint(extras: &[(String, String)]) -> String {
+    let Some(v) = super::extras::get(extras, TINT) else { return String::new() };
+    TINTS.iter().zip(v.split(' ')).filter_map(|(t, v)| Some((t, v.parse::<i32>().ok()?))).filter(|(t, v)| *v != t.1).map(|(t, v)| format!(" {}=\"{}%\"", t.0, v.clamp(t.2, t.3))).collect()
 }
 /// Attributes of the shape itself.
 pub fn odf_own(l: &Look) -> String {

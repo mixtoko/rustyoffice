@@ -1197,6 +1197,9 @@ fn map_of(f: &Shape, ctx: &Ctx) -> String {
 fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listener, description): (&str, &str, &str, &str)) {
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
+    if matches!(f.kind, Kind::Image { .. }) {
+        g += &super::look::odf_tint(&f.extras);
+    }
     if let Some(r) = &f.fill {
         g += &fill_of(r, f, ctx);
     }

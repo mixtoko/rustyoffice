@@ -266,3 +266,24 @@ fn a_shape_that_leans_does_so() {
     let (slide, _) = of("ellipse");
     assert!(slide.contains("cubicBezTo") && slide.contains("cx=\"2160000\""), "{slide}");
 }
+
+/// More red and another gamma: OOXML has neither, so they go along with the picture.
+#[test]
+fn a_picture_keeps_the_colours_only_libreoffice_changes() {
+    use presentation::edit::Editor;
+    const GREY: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGNIAQMGCAUAIN4EsWejomQAAAAASUVORK5CYII=";
+    let mut e = Editor::blank();
+    let png = crate::text::base64(GREY).unwrap();
+    e.insert_image(0, png, "png", 200, 200).unwrap();
+    let odp = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let odp = super::tests::relayout(&odp, &|n, t| if n == "content.xml" { t.replacen("<style:graphic-properties ", "<style:graphic-properties draw:red=\"50%\" draw:green=\"0%\" draw:gamma=\"200%\" ", 9) } else { t });
+    let mid = super::to_pptx(&odp).unwrap().bytes;
+    assert!(part(&mid, "ppt/slides/slide1.xml").contains("tint=\"50 0 0 200\""), "{}", part(&mid, "ppt/slides/slide1.xml"));
+    let shown = super::tests::open(&mid, "tint");
+    let look = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { if let Some(render::Paint::Image { look, .. }) = &f.fill { Some(*look) } else { None } } else { None }).unwrap();
+    let mut px = [0xFF646464];
+    look.apply(&mut px);
+    assert_eq!(px, [0xFFF1A0A0]);
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    assert!(content.contains("draw:red=\"50%\"") && content.contains("draw:gamma=\"200%\"") && !content.contains("draw:green"), "{content}");
+}

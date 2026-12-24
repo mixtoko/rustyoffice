@@ -975,6 +975,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         f.line = self.line(&look, unsaid);
         f.bbox = odf_box(e);
         f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
+        if let Some(t) = super::look::tint(|k| prop(&custom, "style:graphic-properties", k)).filter(|_| e.child("draw:image").is_some()) {
+            f.extras.push((super::extras::TINT.into(), t));
+        }
         f.click = super::links::from_listeners(e, &self.pages);
         let shape_list = e
             .attr("draw:style-name")
