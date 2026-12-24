@@ -93,7 +93,8 @@ impl Target {
             Target::Svg => seeds::svg(),
             Target::Encryption => seeds::encryption(),
             Target::Slides => seeds::slides(),
-            Target::Sheets => seeds::sheets(),
+            // And the two books with greedy charts, the first ones.
+            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(2)).collect(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
