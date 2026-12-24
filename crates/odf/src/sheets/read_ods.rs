@@ -1998,7 +1998,7 @@ impl Ods {
                             let until = if self.stretches < MAX_STRETCHES { until } else { end };
                             let k = until.min(end) - col;
                             let xf = own_xf.unwrap_or(base);
-                            let mut said = k < 256;
+                            let mut said = k <= 1024;
                             if xf != base {
                                 st.gap(col, k, xf);
                                 said = false;

@@ -310,4 +310,9 @@ fn the_cells_before_a_format_up_to_the_end_do_not_have_it() {
             assert_eq!(fill(16_383), (end == 16_384).then_some(RED), "{k}");
         }
     }
+    // As many as those of a sheet of LibreOffice of before.
+    let rows = format!("{plain}{}", row(1, &format!("{}{}", cell("", 1000), cell("ce1", 15_384))));
+    let l = workbook(&to_xlsx(&sheet(&rows, "")).unwrap().bytes);
+    let fill = |c: u32| l.styles.style(l.sheets[0].style(0, c)).fill.map(|c| c & 0xffffff);
+    assert_eq!([0, 500, 999, 1000, 16_383].map(fill), [None, None, None, Some(RED), Some(RED)]);
 }
