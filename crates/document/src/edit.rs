@@ -94,6 +94,8 @@ mod tracked_tests;
 #[cfg(test)]
 mod tracked_wide_tests;
 #[cfg(test)]
+mod tracked_many_tests;
+#[cfg(test)]
 mod tracked_chain_tests;
 #[cfg(test)]
 mod tracked_more_tests;
@@ -2352,7 +2354,13 @@ impl Editor {
             v.iter().for_each(|h| if let Child::E(e) = h { texts(e, &mut o) });
             o
         };
-        let old = |id: u32| c.new_ones.iter().find_map(|h| if let Child::E(e) = h { e.find(id) } else { None });
+        // How each control was.
+        let mut old: HashMap<u32, &Elem> = HashMap::new();
+        for h in &c.new_ones {
+            if let Child::E(e) = h {
+                e.walk(&mut |x| if x.is("sdt") { old.insert(x.id, x); });
+            }
+        }
         let Some(p) = self.elem_mut(c.parent) else { return vec![] };
         let now = &mut p.children[c.i..c.i + c.n];
         if together(&c.new_ones) == together(now) {
@@ -2369,7 +2377,7 @@ impl Editor {
                         texts(x, &mut o);
                         o
                     };
-                    let was = old(x.id);
+                    let was = old.get(&x.id).copied();
                     // Its hint has just been put back.
                     let hint = |x: &Elem| x.child("sdtPr").is_some_and(|q| q.child("showingPlcHdr").is_some());
                     if was.is_some_and(|v| !hint(v)) && hint(x) {
