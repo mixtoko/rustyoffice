@@ -180,9 +180,10 @@ fn what_does_not_come_back_is_said() {
 #[test]
 #[ignore]
 fn those_of_a_folder() {
+    let Ok(dir) = std::env::var("DIR") else { return };
     let mut all: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Vec<String>>> = Default::default();
     let mut n = 0;
-    let mut files: Vec<_> = std::fs::read_dir(std::env::var("DIR").unwrap()).unwrap().map(|f| f.unwrap().path()).filter(|f| f.to_string_lossy().ends_with("@tracked.docx")).collect();
+    let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.to_string_lossy().ends_with("@tracked.docx")).collect();
     files.sort();
     for f in files {
         n += 1;
@@ -206,8 +207,8 @@ fn those_of_a_folder() {
 #[test]
 #[ignore]
 fn write_them() {
-    let out = std::env::var("OUT").unwrap();
-    for f in std::fs::read_dir(std::env::var("DIR").unwrap()).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "docx")) {
+    let (Ok(dir), Ok(out)) = (std::env::var("DIR"), std::env::var("OUT")) else { return };
+    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "docx")) {
         let b = std::fs::read(&f).unwrap();
         let name = f.file_stem().unwrap().to_string_lossy().into_owned();
         for (x, o) in [("odt", odf::text::from_docx(&b)), ("rtf", odf::text::to_rtf(&b, &mut |_, _| None))] {
