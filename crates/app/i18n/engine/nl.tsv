@@ -1212,6 +1212,7 @@ Los saltos de página, de columna o de sección insertados o eliminados con el c
 Los cambios registrados dentro de un campo se guardan ya aceptados.	Bijgehouden wijzigingen binnen een veld worden als geaccepteerd opgeslagen.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Kolommen die met wijzigingen bijhouden zijn ingevoegd of verwijderd, worden in ODT zonder markering opgeslagen.
 Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Kolommen die met wijzigingen bijhouden zijn ingevoegd of verwijderd, worden in RTF zonder markering opgeslagen.
+Otros programas pueden no leer un RTF que empieza por un salto de línea insertado o eliminado con el control de cambios.	Andere programma's lezen een RTF mogelijk niet als die begint met een regeleinde dat met wijzigingen bijhouden is ingevoegd of verwijderd.
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Het bestand is beschadigd en een deel van de inhoud ontbreekt: alleen wat kon worden gelezen, wordt weergegeven.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	De kolommen van de bron van een draaitabel zijn niet meer dezelfde: in ODS wordt ze als gewone gegevens opgeslagen.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Deze draaitabel komt niet overeen met de titels van de bron: ze kan hier niet opnieuw worden opgebouwd
