@@ -43,8 +43,7 @@ pub(crate) mod numbers;
 /// Said when a filter has more than what is read or written.
 /// It was written wrong, and all of it could be read.
 pub const MENDED: &str = "este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo";
-/// Not all of it could be read.
-pub const CUT: &str = "El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.";
+pub use crate::CUT;
 const TOO_MANY_CONDITIONS: &str = "Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.";
 #[cfg(test)]
 pub(crate) mod tests;

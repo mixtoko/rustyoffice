@@ -100,6 +100,10 @@ impl E {
 
 /// Reads a whole XML document. No DOCTYPE (avoids expanding entities), with depth and size limits.
 pub fn read(b: &[u8]) -> Result<E, String> {
+    read_whole(b).map(|x| x.0)
+}
+/// The same, and `true` if it ended too soon: there is more after it, which is not in it.
+pub fn read_whole(b: &[u8]) -> Result<(E, bool), String> {
     let bad = |s: &str| format!("XML dañado: {s}");
     let s = String::from_utf8_lossy(b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b));
     let s: &str = &s;
@@ -169,7 +173,7 @@ pub fn read(b: &[u8]) -> Result<E, String> {
             let _ = n;
             match stack.last_mut() {
                 Some(p) => p.h.push(H::E(e)),
-                None => return Ok(e),
+                None => return Ok((e, ooxml::tree::goes_on(&s[i..]))),
             }
             continue;
         }
@@ -208,7 +212,7 @@ pub fn read(b: &[u8]) -> Result<E, String> {
         if is_blank {
             match stack.last_mut() {
                 Some(p) => p.h.push(H::E(e)),
-                None => return Ok(e),
+                None => return Ok((e, ooxml::tree::goes_on(&s[i..]))),
             }
         } else {
             stack.push(e);
@@ -238,6 +242,16 @@ pub fn xml_escape(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn what_goes_on_after_its_end_is_said() {
+        let cut = |x: &str| (read_whole(x.as_bytes()).unwrap().1, crate::slides::dom::read_whole(x.as_bytes()).unwrap().1);
+        for x in ["<a><b/></a>", "<a/>\n", "<?xml version=\"1.0\"?><a>x</a> <!-- <b/> --><?c d?>\n"] {
+            assert_eq!(cut(x), (false, false), "{x}");
+        }
+        for x in ["<a><b/></b></a>", "<a><b>1</b></b><b>2</b></a>", "<a/><b/>", "<a/><!-- <b/>"] {
+            assert_eq!(cut(x), (true, true), "{x}");
+        }
+    }
     #[test]
     fn mixed_and_prefixes() {
         let x = r#"<?xml version="1.0"?><o:doc xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><t:p t:style-name="P&amp;1">a <t:s t:c="2"/>b<![CDATA[<c>]]></t:p></o:doc>"#;
