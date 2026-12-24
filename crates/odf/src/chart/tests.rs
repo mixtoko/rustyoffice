@@ -326,3 +326,70 @@ fn letters_go_both_ways() {
     let n = to_ooxml(&Node::read(o.as_bytes()).unwrap(), Data::Own).unwrap().xml;
     assert_eq!(engine(&Node::read(n.as_bytes()).unwrap(), &theme).title_font.bold, Some(false));
 }
+
+/// The `styles.xml` of an object, with something that a chart part does not have.
+pub(crate) const SAMPLE_STYLES: &str = "<office:document-styles xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\"><office:styles><draw:marker draw:name=\"A &amp; B\"/></office:styles></office:document-styles>";
+
+fn kept(object: &str, styles: &str, data: Data) -> String {
+    let mut p = to_ooxml(&Node::read(object.as_bytes()).unwrap(), data).unwrap().xml;
+    let was = whole::Original::at("O/content.xml", &mut |n| match n {
+        "O/content.xml" => Some(object.into()),
+        "O/styles.xml" => (!styles.is_empty()).then(|| styles.into()),
+        _ => panic!("{n}"),
+    });
+    if let Some(w) = was {
+        whole::keep(&mut p, &w, data);
+    }
+    p
+}
+fn given(part: &str, data: Data) -> Object {
+    let n = Node::read(part.as_bytes()).unwrap();
+    whole::give_back(&n, data, from_ooxml(&n, &Theme::default(), data, (100., 100.)).unwrap())
+}
+/// What only LibreOffice has of a chart is there again if nobody changed it.
+#[test]
+fn a_chart_that_nobody_changed_is_as_it_was() {
+    let own = sample_object();
+    let object = own.replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
+    assert_ne!(own, object);
+    for styles in [SAMPLE_STYLES, ""] {
+        let p = kept(&object, styles, Data::Own);
+        let o = given(&p, Data::Own);
+        assert_eq!((o.xml.as_str(), o.styles.as_str()), (object.as_str(), styles));
+        check_sample(&engine(&Node::read(p.as_bytes()).unwrap(), &Theme::default()));
+        // With another value it is no longer that one.
+        let p = p.replacen("<c:v>20</c:v>", "<c:v>21</c:v>", 1);
+        let o = given(&p, Data::Own);
+        assert!(!o.xml.contains("4.2cm") && o.xml.contains("office:value=\"21\"") && o.styles.is_empty(), "{}", o.xml);
+    }
+}
+/// With its values in the cells of a sheet, the ones of now are written, and the old ones are nowhere.
+#[test]
+fn the_values_of_the_cells_are_those_of_now() {
+    let object = from_ooxml(&part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), axes(""))), &Theme::default(), SHEET, (283., 170.)).unwrap().xml;
+    let object = object.replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
+    let p = kept(&object, "", Data::Sheets(""));
+    assert!(p.contains("4.2cm") && !p.contains("office:value="), "{p}");
+    let q = p.replacen("<c:v>20</c:v>", "<c:v>21</c:v>", 1);
+    let o = given(&q, SHEET);
+    assert!(o.xml.contains("4.2cm") && o.xml.contains("office:value=\"21\"") && !o.xml.contains("office:value=\"20\"") && !o.ranges.is_empty(), "{}", o.xml);
+    // Other cells, another chart.
+    let o = given(&q.replace("$B$5", "$B$6"), SHEET);
+    assert!(!o.xml.contains("4.2cm"), "{}", o.xml);
+}
+/// Nothing that runs, is outside or is broken goes through.
+#[test]
+fn nothing_else_is_kept_of_a_chart() {
+    let object = sample_object();
+    let with = |x: &str| object.replacen("<chart:plot-area ", &format!("{x}<chart:plot-area "), 1);
+    for x in ["<office:event-listeners/>", "<draw:image/>", "<draw:a xlink:href=\"http://a.b\"/>", "<draw:a xlink:href='x'/>", "<office:scripts/>"] {
+        assert!(!kept(&with(x), "", Data::Own).contains("ro:original"), "{x}");
+        assert!(!kept(&object, x, Data::Own).contains("ro:original"), "{x}");
+    }
+    assert!(!kept(&with(&" ".repeat(300 << 10)), "", Data::Own).contains("ro:original"));
+    let p = kept(&object, SAMPLE_STYLES, Data::Own);
+    for (a, b) in [("&lt;office:document-styles", "&lt;office:x"), ("&lt;chart:plot-area", "&lt;draw:image/&gt;&lt;chart:plot-area"), ("stamp=\"", "stamp=\"0")] {
+        assert!(p.contains(a), "{a}");
+        assert!(given(&p.replacen(a, b, 1), Data::Own).styles.is_empty(), "{a}");
+    }
+}

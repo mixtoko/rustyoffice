@@ -785,6 +785,8 @@ pub struct Pres {
 pub struct ChartPart {
     /// The `c:chartSpace` part for PowerPoint, or the `content.xml` of the object for ODF.
     pub xml: String,
+    /// The `styles.xml` of the object for ODF, if it has one.
+    pub styles: String,
     /// Workbook with its data, which PowerPoint opens to edit them.
     pub book: Option<Vec<u8>>,
 }

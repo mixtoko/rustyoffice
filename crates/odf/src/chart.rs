@@ -13,11 +13,13 @@ use ooxml::Package;
 mod read;
 #[cfg(test)]
 mod tests;
+mod whole;
 mod write;
 #[cfg(test)]
-pub(crate) use tests::{check_sample, sample_object};
+pub(crate) use tests::{check_sample, sample_object, SAMPLE_STYLES};
 
 pub(crate) use read::to_ooxml;
+pub(crate) use whole::{give_back, keep, without_originals, Original};
 pub(crate) use write::from_ooxml;
 
 /// Charts read from one file, and the XML of all of them together.
@@ -58,6 +60,8 @@ pub(crate) struct Part {
 pub(crate) struct Object {
     pub xml: String,
     pub ranges: Vec<String>,
+    /// Its `styles.xml`, if it has one.
+    pub styles: String,
 }
 
 /// What is left to read of the charts of a file.
@@ -218,6 +222,7 @@ pub(crate) fn book_rels(n: usize) -> String {
 pub(crate) const BOOK_TYPE: &str = "<Default Extension=\"xlsx\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"/>";
 
 /// Manifest entries of a chart object.
-pub(crate) fn manifest(folder: &str) -> String {
-    format!("<manifest:file-entry manifest:full-path=\"{folder}/\" manifest:version=\"1.3\" manifest:media-type=\"{MEDIA_TYPE}\"/><manifest:file-entry manifest:full-path=\"{folder}/content.xml\" manifest:media-type=\"text/xml\"/>")
+pub(crate) fn manifest(folder: &str, styles: bool) -> String {
+    let more = if styles { format!("<manifest:file-entry manifest:full-path=\"{folder}/styles.xml\" manifest:media-type=\"text/xml\"/>") } else { String::new() };
+    format!("<manifest:file-entry manifest:full-path=\"{folder}/\" manifest:version=\"1.3\" manifest:media-type=\"{MEDIA_TYPE}\"/><manifest:file-entry manifest:full-path=\"{folder}/content.xml\" manifest:media-type=\"text/xml\"/>{more}")
 }

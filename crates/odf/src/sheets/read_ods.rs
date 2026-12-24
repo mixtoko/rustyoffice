@@ -2644,7 +2644,11 @@ impl Ods {
                     continue;
                 }
             };
-            if let Some(part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
+            if let Some(mut part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
+                let at = path.as_ref().zip(q.as_mut()).and_then(|(p, q)| Some((crate::chart::content_path(p, |p| q.exists(p))?, q)));
+                if let Some(w) = at.and_then(|(p, q)| crate::chart::Original::at(&p, &mut |n| q.part(n).ok())) {
+                    crate::chart::keep(&mut part.xml, &w, crate::chart::Data::Sheets(""));
+                }
                 self.charts[i] = Chart::Done(part.xml);
                 continue;
             }

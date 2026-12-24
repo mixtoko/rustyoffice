@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
+  curves, subtitles, error bars, gradients, stock charts and where each thing is.
 - The label of a horizontal line that is anchored above it was two millimetres too low.
 - **ODG and ODP: gradients look as in LibreOffice.** Square and rectangular ones keep their angle, their centre and their
   border, long ones end in a line and not in a point, none turns or is mirrored with its shape, and the intensity of

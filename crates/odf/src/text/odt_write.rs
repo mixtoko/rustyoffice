@@ -146,7 +146,7 @@ struct OdtWriter<'a> {
     pointed_notes: HashMap<String, bool>,
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
-    charts: Vec<String>,
+    charts: Vec<(String, String)>,
     objects: crate::objects::Folders,
     /// The one of the next picture.
     object: Option<crate::objects::Object>,
@@ -1488,7 +1488,7 @@ impl OdtWriter<'_> {
                 }
                 Ins::Image(im) => self.image(im, o),
                 Ins::Chart(c) => {
-                    self.charts.push(c.xml.clone());
+                    self.charts.push((c.xml.clone(), c.styles.clone()));
                     let k = self.charts.len();
                     let (st, attrs) = self.frame(c.anchor.as_ref(), " draw:ole-draw-aspect=\"1\"");
                     let n = self.next_frame;

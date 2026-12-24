@@ -146,3 +146,15 @@ fn zeros_and_grid_lines_that_are_not_seen() {
     assert!(book.contains(&item("ShowZeroValues", false)) && !book.contains("HasColumnRowHeaders"), "{s}");
     assert!(s.split("</config:config-item-map-named>").next().unwrap().contains(&(item("ShowGrid", false) + &item("ShowZeroValues", false))), "{s}");
 }
+
+#[test]
+fn a_chart_keeps_what_only_libreoffice_has() {
+    let object = crate::chart::sample_object().replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
+    let body = "<table:table table:name=\"A\"><table:shapes><draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame></table:shapes><table:table-row><table:table-cell/></table:table-row></table:table>";
+    let mut q = Package::from_bytes(ods("", body, "", "")).unwrap();
+    q.set("Object 1/content.xml", object.clone().into_bytes());
+    q.set("Object 1/styles.xml", crate::chart::SAMPLE_STYLES.into());
+    let (_, o) = round(&q.write().unwrap());
+    assert_eq!((part(&o, "Chart 1/content.xml"), part(&o, "Chart 1/styles.xml")), (object, crate::chart::SAMPLE_STYLES.to_string()));
+    has(&part(&o, "META-INF/manifest.xml"), &["Chart 1/styles.xml"]);
+}
