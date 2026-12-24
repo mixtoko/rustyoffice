@@ -242,7 +242,8 @@ const SLIDE_SIZE: f32 = 14.;
 /// Where the chart is, or will be.
 #[derive(Clone, Copy, PartialEq)]
 enum Place {
-    Sheet { sheet: usize, object: usize },
+    /// The object, or the group it is in with its place there.
+    Sheet { sheet: usize, object: usize, member: Option<usize> },
     /// Without a drawing or a shape, it is a new one.
     Word(Option<u32>),
     Slide(usize, Option<u32>),
@@ -521,8 +522,10 @@ impl Typed {
 impl App {
     /// Entries of the menu of a sheet object.
     pub(in super::super) fn object_options(&mut self, i: usize) -> Vec<bar::Choice> {
-        let chart = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.objects.get(i).is_some_and(|o| matches!(o.content, Object::Chart(_))));
-        if chart {
+        let chart = self.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.only_chart(i));
+        if chart.is_some_and(|c| c.member.is_some()) {
+            vec![edit_chart()]
+        } else if chart.is_some() {
             let mut v = vec![edit_chart(), crate::ui::save_picture::chart_entry(), op("Texto alternativo…", "", Action::WriterLayout(crate::ui::writer_layout::Am::Check(crate::ui::writer_layout::check_ui::CheckOp::Describe)))];
             if self.chosen_pivot_chart().is_some() {
                 v.push(op(format!("{} ▸", crate::lang::tr("Tipo de gráfico dinámico")), "", Action::Data(super::super::data::DataAction::Tool(data_tools::Tool::Table(4)))));
@@ -544,7 +547,9 @@ impl App {
         let open = self.is_chosen_at(x, y) && (matches!(self.view(), Some(View::Sheet(_))) || self.chosen_chart());
         if open {
             self.dnd = Drag::No;
-            self.open_chart();
+            // In a group, the one that has been pressed.
+            let at = self.sheet_view().and_then(|v| v.chart_at(x, y));
+            self.open_chart_at(at);
         }
         open
     }
@@ -553,7 +558,7 @@ impl App {
     pub(in super::super) fn is_chosen_at(&mut self, x: f32, y: f32) -> bool {
         let chosen = self.selected_object_id();
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.object_at(x, y).is_some_and(|i| v.selected == Some(i) && v.sheet().is_some_and(|h| matches!(h.objects.get(i).map(|o| &o.content), Some(Object::Chart(_))))),
+            Some(View::Sheet(v)) => v.chart_at(x, y).is_some_and(|c| v.selected == Some(c.object)),
             Some(View::Word(v)) if v.slides.is_none() => chosen.is_some() && v.object_at_point(x, y).map(|o| o.id) == chosen,
             Some(View::Slides(v)) if v.text.is_none() => {
                 let (sx, sy) = v.to_slide(x, y);
@@ -577,6 +582,9 @@ impl App {
         }
     }
     pub(in super::super) fn open_chart(&mut self) {
+        self.open_chart_at(None);
+    }
+    fn open_chart_at(&mut self, at: Option<::spreadsheet::ChartAt>) {
         if !self.can_edit() {
             return;
         }
@@ -595,11 +603,11 @@ impl App {
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
         let Some(k) = v.selected else { return self.warn("Elige antes un gráfico pulsando en él") };
-        let Some(Object::Chart(g)) = h.objects.get(k).map(|o| &o.content) else { return self.warn("Elige antes un gráfico pulsando en él") };
+        let Some((at, g)) = at.filter(|c| c.object == k).or_else(|| h.only_chart(k)).and_then(|c| Some((c, h.chart(c)?))) else { return self.warn("Elige antes un gráfico pulsando en él") };
         if h.forbids(::spreadsheet::protection::Permission::Objects) {
             return self.warn("La hoja está protegida");
         }
-        let place = Place::Sheet { sheet: v.idx, object: k };
+        let place = Place::Sheet { sheet: v.idx, object: k, member: at.member };
         let g = v.workbook.refreshed_chart(g, v.idx);
         self.chart_dialog(place, g, None, 0);
     }
@@ -636,7 +644,14 @@ impl App {
         });
         let here = self.sheet_view().and_then(|v| v.sheet()).map(|h| h.name.clone()).unwrap_or_default();
         let real = match place {
-            Place::Sheet { object, .. } => self.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.objects.get(object).map(|o| ::spreadsheet::objects::bbox(&h, &o.anchor)[2] as f32 * 0.75)),
+            Place::Sheet { object, member, .. } => self.sheet_view().and_then(|v| v.sheet()).and_then(|h| {
+                let o = h.objects.get(object)?;
+                let w = ::spreadsheet::objects::bbox(&h, &o.anchor)[2] as f32 * 0.75;
+                match (&o.content, member) {
+                    (Object::Group(v), Some(k)) => v.members.get(k).map(|m| m.0[2] * w),
+                    _ => Some(w),
+                }
+            }),
             Place::Word(Some(_)) => self.chosen_box().map(|b| b[2]),
             Place::Slide(_, Some(id)) => match self.tabs.get(self.current).map(|p| &p.view) {
                 Some(View::Slides(v)) => v.shape(id).map(|f| f.bbox[2]),
@@ -2217,7 +2232,7 @@ impl Content for ChartDialog {
         }
         let g = &self.g;
         let done = match self.place {
-            Place::Sheet { sheet, object } => app.edit(|e, w| e.set_chart(&mut w.workbook, sheet, object, g)).is_some(),
+            Place::Sheet { sheet, object, member } => app.edit(|e, w| e.set_chart(&mut w.workbook, sheet, ::spreadsheet::ChartAt { object, member }, g)).is_some(),
             Place::Word(id) => app
                 .in_word(|v, f| {
                     v.edit(f, |e, s| match id {

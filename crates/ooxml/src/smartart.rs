@@ -285,7 +285,7 @@ pub fn settle(tree: &mut Node) {
     }
 }
 
-/// The shapes and pictures of a group (`xdr:grpSp`), also those of the groups inside it, each with
+/// What a group (`xdr:grpSp`) has, also in the groups inside it: shapes, pictures and frames, each with
 /// its box as parts of the whole, that measures `size` in any unit. How the groups inside are turned
 /// goes to what they have; that of the group itself is [`stands`], unless it is `all` of it.
 pub fn members(group: &Node, (w, h): (f32, f32), all: bool) -> Vec<([f32; 4], Node)> {
@@ -323,6 +323,11 @@ fn stand(m: &mut ([f32; 4], Node), whole: [f32; 4], how: (f32, (bool, bool))) {
     if how == (0., (false, false)) {
         return;
     }
+    if m.1.is("graphicFrame") {
+        // A chart goes with the group, but it is always upright.
+        m.0 = stood(m.0, (0., (false, false)), whole, how).0;
+        return;
+    }
     let Some(f) = m.1.children.iter_mut().find(|p| p.is("spPr")).and_then(|p| p.children.iter_mut().find(|f| f.is("xfrm"))) else { return };
     let (to, turn, flip) = stood(m.0, stands(Some(f)), whole, how);
     m.0 = to;
@@ -334,6 +339,13 @@ fn stand(m: &mut ([f32; 4], Node), whole: [f32; 4], how: (f32, (bool, bool))) {
 fn near(m: &([f32; 4], Node)) -> bool {
     m.0.iter().all(|v| v.abs() <= 1000.)
 }
+/// What is seen of an `mc:AlternateContent` in a drawing: a chart of Office 2016, or else what there is
+/// for the programs that do not know the rest.
+fn chosen(n: &Node) -> &[Node] {
+    let chart = |c: &&Node| c.children.iter().any(|f| f.is("graphicFrame") && f.path(&["graphic", "graphicData", "chart"]).is_some());
+    let valid = |c: &&Node| !c.children.is_empty();
+    n.child("Choice").filter(chart).or(n.child("Fallback").filter(valid)).or(n.child("Choice")).map_or(&[], |c| &c.children)
+}
 fn placed(group: &Node, (w, h): (f32, f32)) -> Vec<([f32; 4], Node)> {
     let pair = |n: Option<&Node>, k: &str, a: &str, b: &str| {
         let q = n.and_then(|n| n.child(k));
@@ -342,12 +354,13 @@ fn placed(group: &Node, (w, h): (f32, f32)) -> Vec<([f32; 4], Node)> {
     };
     fn walk(g: &Node, inside: [f32; 4], to: [f32; 4], pair: &dyn Fn(Option<&Node>, &str, &str, &str) -> (f32, f32), o: &mut Vec<([f32; 4], Node)>, depth: usize) {
         let scale = (to[2] / inside[2].max(1.), to[3] / inside[3].max(1.));
-        for s in &g.children {
-            let group = s.is("grpSp");
-            if o.len() >= 2000 || !group && !s.is("sp") && !s.is("cxnSp") && !s.is("pic") {
+        let all = g.children.iter().flat_map(|s| if s.is("AlternateContent") { chosen(s) } else { std::slice::from_ref(s) });
+        for s in all {
+            let (group, frame) = (s.is("grpSp"), s.is("graphicFrame"));
+            if o.len() >= 2000 || !group && !frame && !s.is("sp") && !s.is("cxnSp") && !s.is("pic") {
                 continue;
             }
-            let f = s.child(if group { "grpSpPr" } else { "spPr" }).and_then(|p| p.child("xfrm"));
+            let f = if frame { s.child("xfrm") } else { s.child(if group { "grpSpPr" } else { "spPr" }).and_then(|p| p.child("xfrm")) };
             let ((x, y), (w, h)) = (pair(f, "off", "x", "y"), pair(f, "ext", "cx", "cy"));
             let at = [to[0] + (x - inside[0]) * scale.0, to[1] + (y - inside[1]) * scale.1, w * scale.0, h * scale.1].map(|v| v.clamp(-FAR, FAR));
             if !group {

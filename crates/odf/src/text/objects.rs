@@ -111,7 +111,7 @@ pub(super) fn dressed(e: &E, style: &str, im: Image) -> Ins {
         return Ins::Image(im);
     }
     let shape = Shape { bbox, line, description: Some(im.description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle: im.middle, clip }) };
-    Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor: im.anchor, room: [0.; 4], kept: Default::default() }))
+    Ins::Figure(Box::new(Figure { shape, charts: vec![], texts: vec![], anchor: im.anchor, room: [0.; 4], kept: Default::default() }))
 }
 /// An old drawing with only one shape, placed as its picture is.
 pub(super) fn arranged(x: String, im: &Image) -> String {

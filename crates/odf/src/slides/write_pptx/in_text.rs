@@ -7,12 +7,17 @@ pub trait Host {
     fn text(&mut self, id: u32) -> Option<String>;
     /// The relationship of a picture.
     fn image(&mut self, m: usize) -> Option<String>;
+    /// The relationship of the chart with that number.
+    fn chart(&mut self, _i: usize) -> Option<String> {
+        None
+    }
     /// A new drawing identifier.
     fn next(&mut self) -> u32;
 }
 
 pub const SHAPE: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
 const PICTURE: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
+const CHART: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 pub const GROUP: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
 
 /// The `a:graphic` of the shape; its place on the page is that of the drawing that holds it.
@@ -61,7 +66,13 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
             looks(x, f, h);
             x.raw("</pic:spPr></pic:pic>");
         }
-        Kind::Table(_) | Kind::Chart(_) => {}
+        Kind::Chart(i) => {
+            let Some(r) = h.chart(*i) else { return };
+            let _ = write!(x.0, "<wpg:graphicFrame>{}<wpg:cNvFrPr/>", nv("wpg:cNvPr"));
+            xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "wpg:xfrm");
+            let _ = write!(x.0, "<a:graphic><a:graphicData uri=\"{CHART}\"><c:chart xmlns:c=\"{CHART}\" r:id=\"{r}\"/></a:graphicData></a:graphic></wpg:graphicFrame>");
+        }
+        Kind::Table(_) => {}
         _ => {
             let line = matches!(f.kind, Kind::Connector(_)) || matches!(&f.kind, Kind::Geom { prst, .. } if ooxml::shapes::is_line(prst));
             let mut text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));

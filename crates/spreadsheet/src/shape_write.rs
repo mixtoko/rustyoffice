@@ -19,7 +19,11 @@ fn is_drawn(e: &Elem) -> bool {
 fn shape(x: &Elem, member: usize, size: (f32, f32)) -> Option<u32> {
     if x.is("grpSp") {
         let v = ooxml::smartart::members(&x.to_node(), size, false);
-        return v.get(member).filter(|m| m.1.is("sp")).map(|m| m.1.id);
+        let id = v.get(member).filter(|m| m.1.is("sp"))?.1.id;
+        // One that is there in two ways would say two things.
+        let mut twice = false;
+        x.walk(&mut |e| twice |= e.is("AlternateContent") && e.find(id).is_some());
+        return (!twice).then_some(id);
     }
     (member == 0 && x.is("sp")).then_some(x.id)
 }

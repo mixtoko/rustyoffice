@@ -6,13 +6,14 @@ pub struct Shapes<'b> {
     z: Zip<'b>,
     c: Layers,
     p: Pres,
+    charts: crate::chart::Budget,
 }
 
 impl<'b> Shapes<'b> {
     pub fn new(package: &'b [u8], theme: Option<Node>) -> Option<Shapes<'b>> {
         let format = theme.map(|node| Rc::new(Part { node, rels: HashMap::new() }));
         let theme = format.as_ref().map(|t| Theme::read(&t.node)).unwrap_or_default();
-        Some(Shapes { z: Zip::from_bytes(package).ok()?, c: Layers { slide: None, layout: None, master: None, theme, format }, p: Pres::default() })
+        Some(Shapes { z: Zip::from_bytes(package).ok()?, c: Layers { slide: None, layout: None, master: None, theme, format }, p: Pres::default(), charts: Default::default() })
     }
 
     /// The shape inside `tree`, written with the names of a slide. `target` is the part of a
@@ -23,17 +24,25 @@ impl<'b> Shapes<'b> {
             if let Some((id, target)) = n.rel("embed").and_then(|i| Some((i, target(i)?))) {
                 rels.insert(id.to_string(), Rel { kind: "image".into(), target, external: false });
             }
+            if let Some((id, target)) = n.rel("id").filter(|_| n.is("chart")).and_then(|i| Some((i, target(i)?))) {
+                rels.insert(id.to_string(), Rel { kind: "chart".into(), target, external: false });
+            }
         });
         let part = Part { node: Node::default(), rels };
-        let mut r = Reader { z: &mut self.z, parts: HashMap::new(), p: std::mem::take(&mut self.p), default: None, shapes: 0, known_charts: Default::default(), charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
+        let mut r = Reader { z: &mut self.z, parts: HashMap::new(), p: std::mem::take(&mut self.p), default: None, shapes: 0, known_charts: Default::default(), charts: std::mem::take(&mut self.charts), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None, of_text: true };
         let mut v = vec![];
         r.tree(&tree, &part, &self.c, &mut v, Step::default(), 0, false);
-        self.p = r.p;
+        (self.p, self.charts) = (r.p, r.charts);
         if !self.p.objects.is_empty() {
             self.p.objects.clear();
             self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
         }
         v.pop()
+    }
+
+    /// The charts of the last shape that was read, by the number they have in it.
+    pub fn charts(&mut self) -> Vec<ChartPart> {
+        std::mem::take(&mut self.p.charts)
     }
 
     /// Path in the package of a picture of the shapes.

@@ -35,6 +35,8 @@ pub mod sparklines;
 pub mod validation;
 mod chart_caches;
 mod chart_names;
+mod chart_place;
+pub use chart_place::ChartAt;
 pub mod edit_chart;
 pub mod rich;
 pub mod records;
@@ -42,6 +44,8 @@ pub mod calculation;
 pub mod books;
 #[cfg(test)]
 mod modern_charts_tests;
+#[cfg(test)]
+mod grouped_charts_tests;
 #[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;

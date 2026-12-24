@@ -1133,7 +1133,7 @@ el objeto ya no está en el documento	objektua ez dago jada dokumentuan
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt diagramak forma-talde gisa gordetzen dira ODSn.
 Elige antes dos objetos o más	Hautatu lehenik bi objektu edo gehiago
 Elige antes un grupo pulsando en él	Hautatu lehenik talde bat, gainean klik eginda
-Solo se pueden agrupar formas, líneas e imágenes	Formak, marrak eta irudiak soilik taldeka daitezke
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Formak, marrak, irudiak eta grafikoak soilik taldeka daitezke
 este grupo no se puede separar	talde hau ezin da banandu
 los comentarios solo se ponen en el texto del documento	iruzkinak dokumentuaren testuan soilik jartzen dira
 hay demasiadas excepciones	salbuespen gehiegi daude
@@ -1227,3 +1227,4 @@ Los márgenes no dejan sitio para las celdas	Marjinek ez dute gelaxkentzako leku
 Este gráfico no está disponible en esta versión de Excel.	Grafiko hau ez dago erabilgarri Excel-en bertsio honetan.
 Proyección solar	Eguzki-proiekzioa
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Diagramaren bat handiegia da ODSrako, eta ohiko motetako bat bezala gordetzen da.
+ese tipo de gráfico no puede ir dentro de un grupo	grafiko mota hori ezin da talde baten barruan joan

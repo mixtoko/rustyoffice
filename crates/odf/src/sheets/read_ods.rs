@@ -2770,7 +2770,8 @@ impl Ods {
     }
     /// What an anchor has inside: a picture, a chart, a shape or a group. `rel` is how its part is
     /// called in the drawing; the pictures are noted with theirs. `next`: the numbers given.
-    fn inside(&self, m: &Floating, rel: &str, next: &mut usize, pictures: &mut Vec<(String, String)>) -> String {
+    /// In a group, a chart says where it is; on its own, its anchor does.
+    fn inside(&self, m: &Floating, rel: &str, next: &mut usize, pictures: &mut Vec<(String, String)>, grouped: bool) -> String {
         *next += 1;
         let (id, e) = (*next, emu);
         let chart = matches!(m.content, Placed::Chart(_));
@@ -2778,18 +2779,21 @@ impl Ods {
         let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
         let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
         if let Placed::Group(v) = &m.content {
-            let inside: String = v.iter().enumerate().map(|(k, x)| self.inside(x, &format!("{rel}g{k}"), next, pictures)).collect();
+            let inside: String = v.iter().enumerate().map(|(k, x)| self.inside(x, &format!("{rel}g{k}"), next, pictures, true)).collect();
             let [x, y, w, h] = [m.x, m.y, m.w, m.h].map(e);
             return format!("<xdr:grpSp><xdr:nvGrpSpPr>{who}<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/><a:chOff x=\"{x}\" y=\"{y}\"/><a:chExt cx=\"{w}\" cy=\"{h}\"/></a:xfrm></xdr:grpSpPr>{inside}</xdr:grpSp>");
         }
+        let [x, y, w, t] = if grouped { [m.x, m.y, m.w, m.h].map(e) } else { [0; 4] };
+        let place = format!("<a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{t}\"/>");
         if let Placed::Shape(x) = &m.content {
             x.replacen("{who}", &who, 1)
         } else if let Some(k) = self.modern_at(m) {
             let space = ooxml::chart::modern::NAMESPACE;
-            let f = format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{space}\"><cx:chart xmlns:cx=\"{space}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>");
-            ooxml::chart::modern::alternate(k, "xdr", &f, (e(m.w), e(m.h)))
+            let f = format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm>{place}</xdr:xfrm><a:graphic><a:graphicData uri=\"{space}\"><cx:chart xmlns:cx=\"{space}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>");
+            let both = ooxml::chart::modern::alternate(k, "xdr", &f, (e(m.w), e(m.h)));
+            if grouped { both.replacen("<a:off x=\"0\" y=\"0\"/>", &format!("<a:off x=\"{x}\" y=\"{y}\"/>"), 1) } else { both }
         } else if chart {
-            format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
+            format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm>{place}</xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
         } else {
             if let Placed::Image(p) = &m.content {
                 pictures.push((rel.to_string(), p.clone()));
@@ -3230,7 +3234,7 @@ impl Ods {
                 let (mut next, mut pictures) = (0, vec![]);
                 for (j, m) in floating.iter().enumerate() {
                     let rel = format!("rId{}", j + 1);
-                    let body = self.inside(m, &rel, &mut next, &mut pictures);
+                    let body = self.inside(m, &rel, &mut next, &mut pictures, false);
                     d.push_str(&Self::anchor(&h, m, &body));
                     if let Placed::Chart(i) = &m.content {
                         let i = if let Chart::Same(k) = &self.charts[*i] { *k } else { *i };
