@@ -673,6 +673,10 @@ impl Node {
         f(self);
         self.children.iter().for_each(|h| h.walk(f));
     }
+    /// Its attributes, as they are written.
+    pub fn attributes(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.attributes.iter().map(|(k, v)| (&**k, &**v))
+    }
     /// Whether it has attributes, besides the declarations of its namespaces.
     pub fn has_attributes(&self) -> bool {
         self.attributes.iter().any(|a| !a.0.starts_with("xmlns"))

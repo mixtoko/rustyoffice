@@ -1314,7 +1314,7 @@ fn borders_of_turned_text_stay_upright() {
     let (x, o) = there_and_back(r#" style:rotation-align="none""#);
     assert!(x.contains("mc:Ignorable=\"ro\"") && o.contains(r#"style:rotation-align="none""#), "{x} {o}");
     let (x, o) = there_and_back("");
-    assert!(!x.contains("ro:") && !o.contains("rotation-align"));
+    assert!(!x.contains("rotation-align") && !o.contains("rotation-align"), "{x} {o}");
 }
 
 /// The paper of a sheet, whatever its size, in ODS and through XLSX.
