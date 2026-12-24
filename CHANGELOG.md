@@ -106,6 +106,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   workbook no longer goes through its formulas letter by letter.
 - **RustyWriter: in a document of 1,000 pages, bold on everything, undoing it and searching** take less than half, and Page Down after a
   change no longer waits for the rest of the pages.
+- **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
 - **RustyCalc**: formatting or copying a whole big sheet takes about half.
 - **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
 
