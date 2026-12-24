@@ -324,7 +324,7 @@ fn dates_have_an_average_and_no_sum() {
     b.enter("1/3/2026");
     b.enter("3/3/2026");
     b.app.sheet_view().unwrap().choose(::spreadsheet::Range { f0: 0, c0: 0, f1: 1, c1: 0 });
-    let s = b.sheet().summary().unwrap();
+    let s = b.sheet().summary(crate::ui::habits::USUAL_SUMS).unwrap();
     assert!(s.contains("2026") && !s.contains("Suma") && !s.contains("461"), "{s}");
 }
 #[test]

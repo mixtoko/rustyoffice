@@ -72,7 +72,8 @@ impl Rels {
                 let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"http://schemas.microsoft.com/office/2011/relationships/{t}\" Target=\"{d}\"/>");
                 continue;
             }
-            let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"{R}/{t}\" Target=\"{}\"{}/>", xml_escape(d), if *ext { " TargetMode=\"External\"" } else { "" });
+            let base = if t.starts_with("http") { String::new() } else { format!("{R}/") };
+            let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"{base}{t}\" Target=\"{}\"{}/>", xml_escape(d), if *ext { " TargetMode=\"External\"" } else { "" });
         }
         o + "</Relationships>"
     }
@@ -1147,10 +1148,9 @@ impl DocxWriter<'_> {
                     self.run(o, &position(im.anchor.is_none(), im.rise), &x);
                 }
                 Ins::Chart(c) => {
-                    let rid = rels.set("chart", &format!("charts/chart{}.xml", self.charts.len() + 1), false);
-                    self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), ..Default::default() });
+                    self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), modern: c.modern.clone(), ..Default::default() });
                     let n = self.docpr;
-                    let x = self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &ooxml::numbered("Gráfico", n), &c.description, &super::charts::graphic(&rid));
+                    let x = crate::chart::drawn(self.charts.len(), c.modern.as_deref(), |k, t| rels.set(k, &t, false), |g| self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &ooxml::numbered("Gráfico", n), &c.description, g));
                     self.run(o, "", &x);
                 }
                 Ins::TextBox(c) => {

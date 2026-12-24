@@ -1,7 +1,6 @@
 //! The orders about letters and paragraphs with shapes of a sheet chosen: they go to all their text.
 use super::impress::letter_format::for_slides;
 use super::letters::{Change, Letters};
-use super::sheet::other_size;
 use super::*;
 use ::spreadsheet::objects_many::Item;
 use ::spreadsheet::shapes::{Place, Shape};
@@ -54,10 +53,13 @@ impl App {
         Some((s, &v.workbook.styles.theme))
     }
     pub(super) fn chosen_shape_letters(&self) -> Option<Letters> {
-        self.chosen_shape().map(|(s, t)| letters_of(s, t))
+        self.written_letters().or_else(|| self.chosen_shape().map(|(s, t)| letters_of(s, t)))
     }
     /// What the bar shows of them.
     pub(super) fn show_shape_letters(&self, a: &mut bar::Appearance) {
+        if self.show_written_letters(a) {
+            return;
+        }
         let Some((s, theme)) = self.chosen_shape() else { return };
         let l = letters_of(s, theme);
         (a.font, a.size, a.bold, a.italic, a.underline, a.strike, a.position, a.color) = (l.font, l.size, l.bold, l.italic, l.underline.is_some(), l.strike > 0, l.position, l.color);
@@ -76,6 +78,9 @@ impl App {
     }
     /// Changes of the letters while there are shapes chosen. False if there is none.
     pub(super) fn change_shape_letters(&mut self, v: &[Change]) -> bool {
+        if self.change_written_letters(v) {
+            return true;
+        }
         if self.chosen_shape().is_none() {
             return false;
         }
@@ -87,32 +92,18 @@ impl App {
     }
     /// An order of the bar or of the keys, for the text of the chosen shapes. Returns whether it was.
     pub(super) fn shape_letters_cmd(&mut self, a: Action) -> bool {
+        if self.written_letters_cmd(a) {
+            return true;
+        }
         let Some(now) = self.chosen_shape_letters() else { return false };
-        let f = match a {
-            Action::Bold => TextFormat::Bold(!now.bold),
-            Action::Italic => TextFormat::Italic(!now.italic),
-            Action::Underline => TextFormat::Underline(now.underline.is_none()),
-            Action::Strike => TextFormat::Strike(now.strike == 0),
-            Action::Size(d) => TextFormat::Size(other_size(now.size, d)),
-            Action::SetSize(i) => TextFormat::Size(i as f32 / 10.),
-            Action::Font(n) => TextFormat::Font(n.into()),
-            Action::Color(false, c) => TextFormat::Color(c),
-            Action::HAlign(x) => {
-                self.dress_chosen(&[], Some(x % 4), None);
-                return true;
+        match a {
+            Action::HAlign(x) => self.dress_chosen(&[], Some(x % 4), None),
+            Action::VAlign(x) => self.dress_chosen(&[], None, Some([Place::Start, Place::Middle, Place::End][x as usize % 3])),
+            _ => {
+                let Some(f) = super::sheet_text::format_asked(a, &now) else { return false };
+                self.dress_chosen(&f, None, None);
             }
-            Action::VAlign(x) => {
-                self.dress_chosen(&[], None, Some([Place::Start, Place::Middle, Place::End][x as usize % 3]));
-                return true;
-            }
-            Action::ClearFormat => {
-                // Without a size, each program would give them its own.
-                self.dress_chosen(&[TextFormat::Clear, TextFormat::Size(11.)], None, None);
-                return true;
-            }
-            _ => return false,
-        };
-        self.dress_chosen(&[f], None, None);
+        }
         true
     }
 }

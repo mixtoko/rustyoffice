@@ -592,6 +592,13 @@ impl Content for CfRule {
     fn width(&self) -> f32 {
         560.
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            RANGE => Points::Here,
+            V1 | V2 | FORMULA => Points::Formula,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let list = |id: u8, width: f32, v: Vec<&str>, e: usize| Control::Dropdown { id, width, options: v.into_iter().map(String::from).collect(), selected: e };
         let names = |v: &[(&'static str, &'static str)]| v.iter().map(|x| x.0).collect::<Vec<_>>();

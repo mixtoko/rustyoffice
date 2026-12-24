@@ -177,8 +177,8 @@ fn caption_and_table_of_figures_from_menu() {
     choose(&mut b, 0, 1);
     set(&mut b, 1, "Ventas");
     accept(&mut b);
+    // The only label there is comes chosen.
     b.app.writer_layout_cmd(Am::FiguresIndex);
-    choose(&mut b, 0, 1);
     accept(&mut b);
     let mut t = vec![];
     if let Some(e) = vw(&mut b).editor() {
@@ -190,6 +190,7 @@ fn caption_and_table_of_figures_from_menu() {
     }
     assert!(t.iter().any(|x| x == "Tabla 1: Ventas"), "{t:?}");
     assert!(t.iter().any(|x| x == "Tabla 1: Ventas\t1"), "{t:?}");
+    assert!(t.iter().any(|x| x == "Índice de tablas"), "{t:?}");
 }
 
 /// A label of one's own stays in the list, and the next caption is written as the last one.

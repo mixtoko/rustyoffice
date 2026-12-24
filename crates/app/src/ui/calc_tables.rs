@@ -2,6 +2,7 @@
 //! the filter buttons of tables.
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
+use crate::ui::pointing::Points;
 use ::spreadsheet::table_styles::{self, Options};
 use ::spreadsheet::tables::{Total, FUNCTIONS};
 use ::spreadsheet::{Range, TableSettings};
@@ -77,6 +78,12 @@ impl Content for NewTable {
     fn width(&self) -> f32 {
         520.
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            RANGE => Points::Range,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let o = Options { header: true, totals: false, banded_rows: true, banded_columns: false, first_column: false, last_column: false };
         vec![
@@ -118,6 +125,12 @@ impl Content for Design {
     }
     fn width(&self) -> f32 {
         560.
+    }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            RANGE => Points::Range,
+            _ => Points::No,
+        }
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let s = &self.settings;

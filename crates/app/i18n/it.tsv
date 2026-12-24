@@ -792,8 +792,6 @@ Seleccionar todo	Seleziona tutto
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordini solo la selezione, le sue righe non corrisponderanno più al resto.
 Solo la selección	Solo la selezione attuale
 Tachado	Barrato
-Promedio: {}    Recuento: {}	Media: {}    Conteggio: {}
-Promedio: {}    Recuento: {}    Suma: {}	Media: {}    Conteggio: {}    Somma: {}
 Recuento: {}	Conteggio: {}
 # Printing
 CUPS no contesta	CUPS non risponde
@@ -4991,3 +4989,83 @@ Tamaño del segundo (%)	Dimensione del secondo (%)
 Unidad base	Unità di base
 Van aparte las últimas de la tabla.	Vanno a parte le ultime della tabella.
 Otros	Altro
+Ampliar la selección con las flechas	Estendi la selezione con le frecce
+Ampliar selección	Estendi selezione
+Bajar la diapositiva	Sposta la diapositiva in basso
+Subir la diapositiva	Sposta la diapositiva in alto
+Mover la diapositiva al principio	Sposta la diapositiva all'inizio
+Mover la diapositiva al final	Sposta la diapositiva alla fine
+Borrar hasta el final de la frase	Elimina fino alla fine della frase
+Borrar hasta el principio de la frase	Elimina fino all'inizio della frase
+Cambiar un código por su carácter	Converti un codice nel suo carattere
+Copiar la fórmula de arriba	Copia la formula soprastante
+Dejar elegida una sola celda	Seleziona solo la cella attiva
+Editar en la barra de fórmulas	Modifica nella barra della formula
+El documento no tiene imágenes ni otros objetos	Il documento non contiene immagini né altri oggetti
+Elegir el objeto siguiente	Seleziona l'oggetto successivo
+Tamaño del objeto	Dimensione dell'oggetto
+Espacio estrecho que no se parte	Spazio stretto unificatore
+Espacio que no se parte	Spazio unificatore
+Permitir un salto de línea aquí	Consenti qui un'interruzione di riga
+Esta celda no es de una fórmula matricial	Questa cella non fa parte di una formula matrice
+Esta celda no usa otras	Questa cella non ne usa altre
+Ninguna fórmula usa esta celda	Nessuna formula usa questa cella
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Questa pagina non ha intestazione: un doppio clic sul margine superiore la crea
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Questa pagina non ha piè di pagina: un doppio clic sul margine inferiore lo crea
+Ir al encabezado	Vai all'intestazione
+Ir al pie de página	Vai al piè di pagina
+Ir a la hoja…	Vai al foglio…
+Ir a las celdas que usa la fórmula	Vai alle celle usate dalla formula
+Ir a las fórmulas que usan la celda	Vai alle formule che usano la cella
+Promedio: {}	Media: {}
+Números: {}	Numeri: {}
+Mínimo: {}	Min: {}
+Máximo: {}	Max: {}
+Suma: {}	Somma: {}
+Recuento	Conteggio
+Recuento de números	Conteggio dei numeri
+No hay ningún texto automático con el nombre que está antes del cursor	Nessun testo automatico ha il nome che precede il cursore
+Poner el texto automático	Inserisci il testo automatico
+Página anterior	Pagina precedente
+Página siguiente	Pagina successiva
+Repetir la búsqueda	Ripeti ricerca
+Seleccionar hasta la última columna con datos	Seleziona fino all'ultima colonna con dati
+Última columna con datos	Ultima colonna con dati
+Seleccionar la fórmula matricial	Seleziona la formula matrice
+Una pantalla a la derecha	Una schermata a destra
+Una pantalla a la izquierda	Una schermata a sinistra
+Volver a la celda elegida	Torna alla cella attiva
+tecla::Insertar	Ins
+Subir un nivel	Alza di livello
+Bajar un nivel	Abbassa di livello
+Duplicar hoja	Duplica foglio
+Elegir de la lista	Elenco di selezione
+Estilos ▸	Stili ▸
+Ir al texto de la nota	Vai al testo della nota
+Volver a la llamada de la nota	Torna al richiamo della nota
+Organizar ▸	Disponi ▸
+Pegar solo ▸	Incolla solo ▸
+Viñetas y numeración…	Elenchi puntati e numerati…
+Índice de tablas	Indice delle tabelle
+Superficie	Superficie
+Vista desde arriba	Vista dall'alto
+Los colores van por la altura, con los del tema.	I colori seguono l'altezza, con quelli del tema.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	le macro non vanno in questo formato: per conservarle, salvalo nel suo (.docm, .xlsm o .pptm)
+Plantilla de Excel	Modello Excel
+Plantilla de PowerPoint	Modello PowerPoint
+Plantilla de Word	Modello Word
+Plantilla de dibujo ODF	Modello di disegno ODF
+Plantilla de hoja de cálculo ODF	Modello di foglio di calcolo ODF
+Plantilla de presentación ODF	Modello di presentazione ODF
+Plantilla de texto ODF	Modello di testo ODF
+Presentación que se abre en pantalla completa	Presentazione che si apre a schermo intero
+Guardado como {}: aquí no se escriben archivos .{}	Salvato come {}: qui non si scrivono file .{}
+Si lo reemplazas, se pierde lo que tiene.	Se lo sostituisci, il suo contenuto va perso.
+Ya hay un archivo «{}»	Esiste già un file «{}»
+Modificar la plantilla	Modifica il modello
+Nuevo documento con ella	Nuovo documento da questo
+Que los nuevos empiecen con ella	I nuovi iniziano con questo
+✓ Los nuevos empiezan con ella	✓ I nuovi iniziano con questo
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	i fogli macro di Excel 4 non sono di questo formato, ed Excel potrebbe non aprire il file: salvalo come .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	i fogli macro di Excel 4 vengono salvati come fogli normali
+Ajustar al papel	Adatta alla carta

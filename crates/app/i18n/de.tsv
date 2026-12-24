@@ -792,8 +792,6 @@ Seleccionar todo	Alles auswählen
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Wenn Sie nur die Auswahl sortieren, passen ihre Zeilen nicht mehr zum Rest.
 Solo la selección	Nur aktuelle Auswahl
 Tachado	Durchgestrichen
-Promedio: {}    Recuento: {}	Mittelwert: {}    Anzahl: {}
-Promedio: {}    Recuento: {}    Suma: {}	Mittelwert: {}    Anzahl: {}    Summe: {}
 Recuento: {}	Anzahl: {}
 # Printing
 CUPS no contesta	CUPS antwortet nicht
@@ -4991,3 +4989,83 @@ Tamaño del segundo (%)	Größe des zweiten (%)
 Unidad base	Basiseinheit
 Van aparte las últimas de la tabla.	Ausgelagert werden die letzten der Tabelle.
 Otros	Sonstige
+Ampliar la selección con las flechas	Auswahl mit den Pfeiltasten erweitern
+Ampliar selección	Auswahl erweitern
+Bajar la diapositiva	Folie nach unten verschieben
+Subir la diapositiva	Folie nach oben verschieben
+Mover la diapositiva al principio	Folie an den Anfang verschieben
+Mover la diapositiva al final	Folie ans Ende verschieben
+Borrar hasta el final de la frase	Bis zum Satzende löschen
+Borrar hasta el principio de la frase	Bis zum Satzanfang löschen
+Cambiar un código por su carácter	Code in sein Zeichen umwandeln
+Copiar la fórmula de arriba	Formel von oben kopieren
+Dejar elegida una sola celda	Nur die aktive Zelle auswählen
+Editar en la barra de fórmulas	In der Formelleiste bearbeiten
+El documento no tiene imágenes ni otros objetos	Das Dokument enthält keine Bilder oder andere Objekte
+Elegir el objeto siguiente	Nächstes Objekt auswählen
+Tamaño del objeto	Objektgröße
+Espacio estrecho que no se parte	Schmales geschütztes Leerzeichen
+Espacio que no se parte	Geschütztes Leerzeichen
+Permitir un salto de línea aquí	Hier Zeilenumbruch erlauben
+Esta celda no es de una fórmula matricial	Diese Zelle gehört zu keiner Matrixformel
+Esta celda no usa otras	Diese Zelle verwendet keine anderen
+Ninguna fórmula usa esta celda	Keine Formel verwendet diese Zelle
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Diese Seite hat keine Kopfzeile: Ein Doppelklick auf den oberen Rand erstellt eine
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Diese Seite hat keine Fußzeile: Ein Doppelklick auf den unteren Rand erstellt eine
+Ir al encabezado	Zur Kopfzeile
+Ir al pie de página	Zur Fußzeile
+Ir a la hoja…	Gehe zu Tabelle…
+Ir a las celdas que usa la fórmula	Zu den Zellen, die die Formel verwendet
+Ir a las fórmulas que usan la celda	Zu den Formeln, die die Zelle verwenden
+Promedio: {}	Mittelwert: {}
+Números: {}	Zahlen: {}
+Mínimo: {}	Min.: {}
+Máximo: {}	Max.: {}
+Suma: {}	Summe: {}
+Recuento	Anzahl
+Recuento de números	Anzahl der Zahlen
+No hay ningún texto automático con el nombre que está antes del cursor	Es gibt keinen AutoText mit dem Namen vor dem Cursor
+Poner el texto automático	AutoText einfügen
+Página anterior	Vorherige Seite
+Página siguiente	Nächste Seite
+Repetir la búsqueda	Suche wiederholen
+Seleccionar hasta la última columna con datos	Bis zur letzten Spalte mit Daten auswählen
+Última columna con datos	Letzte Spalte mit Daten
+Seleccionar la fórmula matricial	Matrixformel auswählen
+Una pantalla a la derecha	Eine Bildschirmseite nach rechts
+Una pantalla a la izquierda	Eine Bildschirmseite nach links
+Volver a la celda elegida	Zurück zur aktiven Zelle
+tecla::Insertar	Einfg
+Subir un nivel	Höherstufen
+Bajar un nivel	Herunterstufen
+Duplicar hoja	Tabelle duplizieren
+Elegir de la lista	Auswahlliste
+Estilos ▸	Vorlagen ▸
+Ir al texto de la nota	Zum Text der Fußnote
+Volver a la llamada de la nota	Zurück zum Notenzeichen
+Organizar ▸	Anordnen ▸
+Pegar solo ▸	Nur einfügen ▸
+Viñetas y numeración…	Aufzählung und Nummerierung…
+Índice de tablas	Tabellenverzeichnis
+Superficie	Oberfläche
+Vista desde arriba	Von oben gesehen
+Los colores van por la altura, con los del tema.	Die Farben richten sich nach der Höhe und kommen aus dem Design.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	Makros passen nicht in dieses Format: um sie zu behalten, im eigenen speichern (.docm, .xlsm oder .pptm)
+Plantilla de Excel	Excel-Vorlage
+Plantilla de PowerPoint	PowerPoint-Vorlage
+Plantilla de Word	Word-Vorlage
+Plantilla de dibujo ODF	ODF-Zeichnungsvorlage
+Plantilla de hoja de cálculo ODF	ODF-Tabellenvorlage
+Plantilla de presentación ODF	ODF-Präsentationsvorlage
+Plantilla de texto ODF	ODF-Textvorlage
+Presentación que se abre en pantalla completa	Präsentation, die im Vollbild öffnet
+Guardado como {}: aquí no se escriben archivos .{}	Gespeichert als {}: .{}-Dateien werden hier nicht geschrieben
+Si lo reemplazas, se pierde lo que tiene.	Beim Ersetzen geht sein Inhalt verloren.
+Ya hay un archivo «{}»	Es gibt schon eine Datei „{}“
+Modificar la plantilla	Vorlage bearbeiten
+Nuevo documento con ella	Neues Dokument daraus
+Que los nuevos empiecen con ella	Neue damit beginnen
+✓ Los nuevos empiezan con ella	✓ Neue beginnen damit
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel-4-Makroblätter gehören nicht in dieses Format, und Excel öffnet die Datei vielleicht nicht: als .xlsm speichern
+las hojas de macros de Excel 4 se guardan como hojas normales	Excel-4-Makroblätter werden als normale Blätter gespeichert
+Ajustar al papel	An Papier anpassen

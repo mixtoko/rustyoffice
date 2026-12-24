@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 mod decorations;
 mod shapes;
+pub mod writing;
 pub mod overlay;
 pub mod spelling;
 pub mod slicers;
@@ -117,6 +118,8 @@ pub struct SheetView {
     pub division_tmp: Option<(f32, f32)>,
     /// Page breaks and traced formulas, drawn over the cells.
     pub overlay: overlay::Overlay,
+    /// The text of a shape that is being written.
+    pub writing: Option<Box<writing::Writing>>,
     /// A table being typed with Tab and Enter.
     entry: Option<entry::Entry>,
     /// The cells that were selected when one of them began to be typed, if there were several.
@@ -215,7 +218,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -1370,8 +1373,19 @@ impl SheetView {
                     o.extend(v);
                 }
             }
+            Content::Shape(_) if self.draw_writing(i, 0, b, z, f, o) => {}
             Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
-            Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
+            Content::Group(v) => {
+                let here = self.writing.as_ref().filter(|w| w.object == i).map(|w| w.member);
+                for (k, (b, c)) in v.placed(b).enumerate() {
+                    match &*c {
+                        Content::Shape(_) if here == Some(k) && self.draw_writing(i, k, b, z, f, o) => {}
+                        // Its own shape, and not the one of the group with that place.
+                        Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
+                        c => self.object(i, c, b, z, f, o),
+                    }
+                }
+            }
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, &crate::lang::message(n)),
         }
@@ -1607,6 +1621,19 @@ impl SheetView {
         self.shift(0., d as f64 * vis * 0.9 * self.zoom() as f64);
         self.set_cursor(h.height.index(p, MAX_ROWS), c, extend);
     }
+    /// A screen to the right or to the left, with the cursor.
+    pub fn page_sideways(&mut self, forward: bool) {
+        let Some(h) = self.sheet() else { return };
+        let d = self.bar(false).1 * if forward { 0.9 } else { -0.9 };
+        let (f, c) = self.est[self.idx].cur;
+        let p = (h.width.pos(c) + d).max(0.);
+        self.shift(d * self.zoom() as f64, 0.);
+        self.set_cursor(f, h.width.index(p, MAX_COLS), false);
+    }
+    /// The end of the selection that moves.
+    pub fn moving_cell(&self) -> (u32, u32) {
+        self.est.get(self.idx).map_or((0, 0), |s| s.cur)
+    }
     pub fn start(&mut self, all: bool, extend: bool) {
         let f = if all { 0 } else { self.est[self.idx].cur.0 };
         self.set_cursor(f, 0, extend);
@@ -1622,8 +1649,9 @@ impl SheetView {
         s.others.clear();
     }
 
-    /// Sum, average and count of the selection.
-    pub fn summary(&self) -> Option<String> {
+    /// What is asked for of the selection: a bit for each of average, count, count of numbers,
+    /// minimum, maximum and sum.
+    pub fn summary(&self, wanted: u8) -> Option<String> {
         let (h, (r, _)) = (self.sheet()?, self.selection()?);
         let several = self.multi();
         if !several && (r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r)) {
@@ -1632,6 +1660,7 @@ impl SheetView {
         // Dates apart from the other figures, which they would make senseless.
         let mut n = 0u64;
         let mut sums = [(0u64, 0f64, None); 2];
+        let mut ends = [(f64::INFINITY, f64::NEG_INFINITY); 2];
         let mut dates: Vec<Option<bool>> = vec![];
         // Most cells look like the one before: with a million, asking for each one would be seen.
         let mut last = None;
@@ -1652,22 +1681,37 @@ impl SheetView {
                 let (k, s, style) = &mut sums[day as usize];
                 *k += 1;
                 *s += v;
+                let e = &mut ends[day as usize];
+                *e = (e.0.min(v), e.1.max(v));
                 style.get_or_insert(c.style);
             }
         }
-        let (k, s, style) = sums[(sums[0].0 == 0) as usize];
+        let which = (sums[0].0 == 0) as usize;
+        let ((k, s, style), (min, max)) = (sums[which], ends[which]);
+        if n == 0 {
+            return None;
+        }
         // As the first figure is written: amounts add up to an amount.
         let format = style.and_then(|x| self.workbook.total_format(x));
-        if let Some(f) = style.and_then(|x| self.workbook.date_format(x)).filter(|_| k > 0) {
-            // Dates have a middle one, but adding them up says nothing.
-            return Some(trf!("Promedio: {}    Recuento: {}", f.number((s / k as f64).floor(), self.workbook.f1904).text.trim(), n));
-        }
-        let g = |v| format.as_ref().map_or_else(|| ooxml::format::general(v, 11), |f| f.number(v, false).text.trim().to_string());
-        match (n, k) {
-            (0, _) => None,
-            (n, 0) => Some(trf!("Recuento: {}", n)),
-            _ => Some(trf!("Promedio: {}    Recuento: {}    Suma: {}", g(s / k as f64), n, g(s))),
-        }
+        let date = style.and_then(|x| self.workbook.date_format(x)).filter(|_| k > 0);
+        let g = |v: f64| match (&date, &format) {
+            (Some(f), _) => f.number(v, self.workbook.f1904).text.trim().to_string(),
+            (_, Some(f)) => f.number(v, false).text.trim().to_string(),
+            _ => ooxml::format::general(v, 11),
+        };
+        // Dates have a middle one, but adding them up says nothing.
+        let mean = s / k as f64;
+        let has = |i: u8| wanted & 1 << i != 0 && (k > 0 || i == 1) && (i != 5 || date.is_none());
+        let parts = [
+            has(0).then(|| trf!("Promedio: {}", g(if date.is_some() { mean.floor() } else { mean }))),
+            has(1).then(|| trf!("Recuento: {}", n)),
+            has(2).then(|| trf!("Números: {}", k)),
+            has(3).then(|| trf!("Mínimo: {}", g(min))),
+            has(4).then(|| trf!("Máximo: {}", g(max))),
+            has(5).then(|| trf!("Suma: {}", g(s))),
+        ];
+        let v: Vec<String> = parts.into_iter().flatten().collect();
+        (!v.is_empty()).then(|| v.join("    "))
     }
 
     /// With the find options (case, whole words, regular expressions).
@@ -1778,6 +1822,17 @@ fn text_lines(o: &mut Vec<Command>, f: &spreadsheet::styles::Font, t: &Run, ends
     }
 }
 
+/// Where what an object shows begins and ends across and down, as it is turned.
+fn seen_ends(o: &spreadsheet::Object, h: &Sheet, wider: f64) -> ((f64, f64), (f64, f64)) {
+    let ((a, b), (c, d)) = (ends(o.anchor, h, false, wider), ends(o.anchor, h, true, 1.));
+    let turn = f64::from(o.content.turn().unwrap_or(0.));
+    if turn == 0. {
+        return ((a, b), (c, d));
+    }
+    let (sin, cos) = turn.to_radians().sin_cos();
+    let (w, t) = ((b - a) * cos.abs() + (d - c) * sin.abs(), (b - a) * sin.abs() + (d - c) * cos.abs());
+    (((a + b - w) / 2., (a + b + w) / 2.), ((c + d - t) / 2., (c + d + t) / 2.))
+}
 /// The box around one that is turned about its centre.
 fn around_turned([x, y, w, h]: Rect, degrees: f32) -> Rect {
     if degrees == 0. {

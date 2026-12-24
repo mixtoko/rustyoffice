@@ -47,7 +47,7 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
             })?
         }
     };
-    Some(ChartPart { xml: p.xml, styles: String::new(), book: p.book })
+    Some(ChartPart { xml: p.xml, styles: String::new(), book: p.book, modern: p.modern })
 }
 
 const NO_FILL: &str = r#"<c:spPr xmlns:c="c" xmlns:a="a"><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>"#;
@@ -63,13 +63,9 @@ pub(super) fn from_part(z: &mut Zip, path: &str, theme: &Theme, budget: &mut Bud
         }
         Some(chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, size)?))
     })?;
-    Some(ChartPart { xml: o.xml, styles: o.styles, book: None })
+    Some(ChartPart { xml: o.xml, styles: o.styles, book: None, modern: None })
 }
 
-/// `a:graphic` of a chart of a PPTX.
-pub(super) fn graphic(rid: &str) -> String {
-    format!("<a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rid}\"/></a:graphicData></a:graphic>", chart::NAMESPACE)
-}
 /// The object of a chart, to go inside its `draw:frame`.
 pub(super) fn object(i: usize) -> String {
     format!("<draw:object xlink:href=\"./{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", folder(i))

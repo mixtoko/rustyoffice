@@ -300,6 +300,9 @@ pub struct Track {
     pub(crate) merged: Arc<Vec<Union>>,
     pub(crate) kept: Arc<Vec<Kept>>,
     pub(crate) areas: Arc<Vec<ranges::Area>>,
+    /// Only while some are rejected: sheets and rows that had taken the place of the titles of a filter, and
+    /// may have to be hidden again once their cells have what they had.
+    pub(crate) shown: Vec<(Line, Line)>,
     pub(crate) next: u32,
     /// The names of the sheets the places are of.
     pub(crate) names: Arc<Vec<String>>,
@@ -369,7 +372,7 @@ impl Track {
         }
     }
     pub(crate) fn new(l: &Workbook) -> Track {
-        let mut t = Track { recording: false, authors: Default::default(), list: vec![], ghosts: Default::default(), looks: Default::default(), merged: Default::default(), kept: Default::default(), areas: Default::default(), next: 1, names: Arc::new(l.sheets.iter().map(|h| h.name.clone()).collect()), key: None, texts: 0, filled: 0, pieces: 0, generation: 0 };
+        let mut t = Track { recording: false, authors: Default::default(), list: vec![], ghosts: Default::default(), looks: Default::default(), merged: Default::default(), kept: Default::default(), areas: Default::default(), shown: vec![], next: 1, names: Arc::new(l.sheets.iter().map(|h| h.name.clone()).collect()), key: None, texts: 0, filled: 0, pieces: 0, generation: 0 };
         t.touched();
         t
     }

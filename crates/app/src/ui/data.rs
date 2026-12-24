@@ -176,9 +176,11 @@ impl App {
         vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), rule()]
     }
     pub(super) fn close_data(&mut self) {
+        self.stop_pointing();
         self.data.panel = None;
     }
     fn accept_data(&mut self) {
+        self.stop_pointing();
         match &self.data.panel {
             Some(Panel::Pivot(_)) => self.accept_pivot(),
             Some(Panel::Subtotals(_)) => self.accept_subtotals(),
@@ -193,10 +195,10 @@ impl App {
         match &mut self.data.panel {
             Some(Panel::Pivot(p)) => p.focus = on,
             Some(Panel::Csv(p)) => p.focus = on.then_some(i),
-            Some(Panel::GoalSeek(p)) => p.focus = i,
+            Some(Panel::GoalSeek(p)) if on => p.focus = i,
             _ => {}
         }
-        if let Some(c) = self.data_field(i).filter(|_| on) {
+        if let Some(c) = on.then(|| self.data_field(i)).flatten() {
             c.all();
         }
     }
@@ -317,10 +319,9 @@ impl App {
     }
     /// Frame of a centered panel. Returns its corner.
     pub(super) fn panel_frame(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, w: f32, h: f32, title: &str, t: &Theme) -> (f32, f32) {
-        let (x, y) = (((aw - w) / 2.).max(2.), ((ah - h) / 3.).max(2.));
-        // The file being imported was chosen: only a button or Esc leaves it.
-        let keeps = matches!(&self.data.panel, Some(Panel::Csv(p)) if p.imports());
-        self.areas.push(([0., 0., aw, ah], Action::Data(if keeps { DataAction::Focus(u8::MAX) } else { DataAction::Cancel })));
+        let (x, y) = self.placed(title, [((aw - w) / 2.).max(2.), ((ah - h) / 3.).max(2.), w, h], [aw, ah]);
+        // Only a button or Esc leaves it: a click outside would lose what was chosen.
+        self.areas.push(([0., 0., aw, ah], Action::Data(DataAction::Focus(u8::MAX))));
         self.dialog_panel(o, [x, y, w, h], [aw, ah], 12., title, t);
         // Clicking inside, outside the controls, does nothing.
         self.areas.push(([x, y, w, h], Action::Data(DataAction::Focus(u8::MAX))));

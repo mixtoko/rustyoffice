@@ -1463,7 +1463,11 @@ impl App {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
                 let hidden = v.hidden(i);
-                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), op("Añadir una sección…", "", sections::section(sections::SectionCmd::Add)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                let [up, down] = App::move_entries();
+                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), up, down, op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), op("Añadir una sección…", "", sections::section(sections::SectionCmd::Add)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+            } else {
+                v.panel_focus = true;
+                o = App::empty_panel_menu(false);
             }
         } else {
             v.panel_focus = false;
@@ -1477,13 +1481,14 @@ impl App {
                     let group = v.shape(id).is_some_and(|f| f.group);
                     let cell = v.menu_on_cell(id, sx, sy);
                     let multiline = v.sel.len() > 1;
+                    let writing = v.text.is_some();
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
                     if cell {
                         o.extend(self.table_options());
                         o.extend(self.cell_menu());
                         o.push(rule());
                     }
-                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Delante de un objeto…", "", obj(OpO::Beside(true))), op("Detrás de un objeto…", "", obj(OpO::Beside(false)))]);
+                    o.extend(App::shape_entries(writing));
                     o.extend(self.shape_options(id));
                     if multiline {
                         o.push(op("Agrupar", "", Action::Impress(Op::Group)));
@@ -1496,7 +1501,8 @@ impl App {
                     v.leave_text();
                     v.sel.clear();
                     o.extend(group_edit::menu(v));
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                    let [background, grid] = App::background_entries();
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), background, op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), grid, op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
                 }
             }
         }

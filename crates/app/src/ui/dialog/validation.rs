@@ -134,8 +134,8 @@ impl App {
         let x = existing.clone().unwrap_or(Validation { blank: true, dropdown: true, ..Default::default() });
         let class = CLASSES.iter().position(|k| k.1 == x.class).unwrap_or(0);
         let op = OPERATORS.iter().position(|k| k.1 == x.operator).unwrap_or(0);
-        let (te, me) = x.input.clone().unwrap_or_default();
-        let (tr, mr) = x.error.clone().unwrap_or_default();
+        let (te, me) = x.input.clone().or_else(|| x.quiet[0].clone()).unwrap_or_default();
+        let (tr, mr) = x.error.clone().or_else(|| x.quiet[1].clone()).unwrap_or_default();
         let mut d = ValidationDialog {
             sheet,
             range,
@@ -172,6 +172,12 @@ impl Content for ValidationDialog {
     }
     fn width(&self) -> f32 {
         540.
+    }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            SOURCE | V1 | V2 => Points::Formula,
+            _ => Points::No,
+        }
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let rot = |s: &str| Control::Label(s.into());
@@ -296,14 +302,14 @@ impl Content for ValidationDialog {
             }
         }
         let short = |s: String| s.chars().take(255).collect::<String>();
-        if self.input {
-            v.input = Some((short(t(INPUT_TITLE)), short(t(INPUT_MSG))));
-        }
-        if self.error && class != Class::Any {
-            v.error = Some((short(t(TITLE_ERROR)), short(t(MSG_ERROR))));
-        }
+        let input = (short(t(INPUT_TITLE)), short(t(INPUT_MSG)));
+        let error = (short(t(TITLE_ERROR)), short(t(MSG_ERROR)));
+        // What was typed is kept even if it is not to be shown.
+        let some = |x: (String, String)| Some(x).filter(|x| !x.0.is_empty() || !x.1.is_empty());
+        if self.input { v.input = Some(input) } else { v.quiet[0] = some(input) }
+        if self.error && class != Class::Any { v.error = Some(error) } else { v.quiet[1] = some(error) }
         let (sheet, r) = (self.sheet, self.range);
-        let remove = class == Class::Any && v.input.is_none();
+        let remove = class == Class::Any && v.input.is_none() && v.quiet[0].is_none();
         let others = if self.others { self.rest() } else { vec![] };
         // The same one in the same cells: whatever is not shown of it stays.
         if let Some(x) = &self.existing {
@@ -458,7 +464,7 @@ impl App {
         let Some(h) = v.sheet() else { return };
         let Some((_, (f, c))) = v.selection() else { return };
         let Some(x) = h.validation(f, c) else { return };
-        let ops = x.options(&v.workbook, &h);
+        let ops = x.options(&v.workbook, &h, (f, c));
         let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
         if ops.is_empty() {
             return self.warn("La lista de esta celda está vacía");
@@ -474,7 +480,7 @@ impl App {
         let Some((sheet, _, (f, c))) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
-        let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h)).filter(|o| !o.is_empty());
+        let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h, (f, c))).filter(|o| !o.is_empty());
         // Without one, those of Alt+Down: what the column has.
         let list = list.unwrap_or_else(|| ::spreadsheet::autoinput::ColumnIndex::build(&v.workbook, sheet, c, f).texts().map(String::from).collect());
         let Some(s) = list.into_iter().nth(k as usize) else { return };

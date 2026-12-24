@@ -90,6 +90,8 @@ fn samples() -> Vec<(String, Chart)> {
         let t = renumbered(g);
         data::apply(g, &t, data::SHEET);
     });
+    add("surface", preset::SURFACE, &|_| {});
+    add("map of lines", preset::SURFACE, &|g| (g.groups[0].kind, g.groups[0].tilt, g.groups[0].angle, g.groups[0].bands) = (Kind::Surface { wire: true }, Some(90.), 0., vec![(1, 0x102030)]));
     add("a hole in the data", preset::LINES, &|g| g.series_mut().next().unwrap().values[1] = None);
     v
 }
@@ -119,6 +121,9 @@ fn view(g: &Chart) -> Vec<String> {
         }
     }
     for q in &g.groups {
+        if matches!(q.kind, Kind::Surface { .. }) {
+            v.push(format!("seen from {:?} {} {:?}", q.tilt, q.angle, q.bands));
+        }
         v.push(format!("group {:?} {:?} overlap {} secondary {} angle {}", q.kind, q.grouping, if matches!(q.kind, Kind::Bars { .. }) { q.overlap } else { 0 }, q.secondary, if q.kind.is_round() { q.angle.round() } else { 0. }));
         for s in &q.series {
             let xs = if q.kind.is_xy() { format!("{:?}", s.xs) } else { format!("{:?}", s.categories) };
@@ -266,6 +271,90 @@ fn odf_and_back() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Those of Office 2016, some with more than what they come with.
+fn modern_ones() -> Vec<(String, Chart)> {
+    use ooxml::chart::modern::{self, Modern};
+    (0..modern::COUNT)
+        .map(|k| {
+            let mut g = preset::sample(preset::COUNT + k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+            g.title = Some(format!("One & \"two\" {k}"));
+            if let Some(Modern::Waterfall { totals, .. }) = &mut g.modern {
+                *totals = vec![3];
+            }
+            g.series_mut().next().unwrap().color = Some(0x336699);
+            (format!("modern {k}"), g)
+        })
+        .collect()
+}
+/// They come back from ODF as what they are, and there they look like something.
+#[test]
+fn modern_ones_in_odf_and_back() {
+    let v = modern_ones();
+    for f in &FORMATS[..2] {
+        let b = (f.make)(&v);
+        let theirs = (f.to_odf)(&b);
+        // As the file says them: a funnel has no axis of values, nor its lines.
+        let modern = |b: Vec<u8>| {
+            let mut v: Vec<Chart> = (f.read)(b).into_iter().filter(|g| g.modern.is_some()).collect();
+            v.dedup_by(|a, b| a.title == b.title);
+            v
+        };
+        let v = modern(b);
+        assert_eq!(v.len(), modern_ones().len());
+        testdir::package::check("modern charts", &theirs);
+        let mut c = (f.from_odf)(&theirs);
+        for again in 0..2 {
+            testdir::package::check("modern charts", &c);
+            let got = modern(c.clone());
+            assert_eq!(got.len(), v.len(), "{}", f.ext);
+            for (n, (a, b)) in v.iter().zip(&got).enumerate() {
+                assert_eq!((&a.modern, &a.title, a.legend, view(a)), (&b.modern, &b.title, b.legend, view(b)), "{} {n} {again}", f.ext);
+                let (x, y) = (a.series().next().unwrap(), b.series().next().unwrap());
+                assert_eq!((x.color, &x.levels), (y.color, &y.levels));
+            }
+            c = (f.from_odf)(&(f.to_odf)(&c));
+        }
+    }
+}
+/// What LibreOffice shows and saves is something, and in the slides, where it knows them, the same.
+#[test]
+fn modern_ones_in_libreoffice() {
+    if !Path::new(SOFFICE).exists() {
+        eprintln!("no LibreOffice: skipped");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lo-modern-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let v = modern_ones();
+    let mut bad = vec![];
+    for f in &FORMATS {
+        let b = (f.make)(&v);
+        let (own, theirs) = (dir.join(format!("a.{}", f.ext)), dir.join(format!("a.{}", f.odf)));
+        std::fs::write(&own, &b).unwrap();
+        std::fs::write(&theirs, (f.to_odf)(&b)).unwrap();
+        for p in [&own, &theirs] {
+            for (k, filter) in f.filters.iter().enumerate() {
+                let b = convert(&dir, filter, p);
+                let b = if k == 1 { (f.from_odf)(&b) } else { b };
+                let got = (f.read)(b);
+                for (n, a) in &v {
+                    let of: Vec<&Chart> = got.iter().filter(|g| g.title == a.title).collect();
+                    let values = |g: &Chart| g.series().next().map(|s| s.values.clone());
+                    let same = of.iter().any(|g| g.modern.as_ref().map(std::mem::discriminant) == a.modern.as_ref().map(std::mem::discriminant) && values(g) == values(a));
+                    let some = of.iter().any(|g| g.series().any(|s| s.values.iter().flatten().any(|v| *v != 0.)));
+                    println!("{} {filter} {n}: {}", p.extension().unwrap().display(), if same { "same" } else if some { "like" } else { "NOTHING" });
+                    if !some {
+                        bad.push(format!("{} {filter} {n}", p.display()));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 const SOFFICE: &str = "/usr/bin/soffice";
 /// Converts with its own profile, without a window.
 fn convert(dir: &Path, filter: &str, file: &Path) -> Vec<u8> {
@@ -295,7 +384,8 @@ fn libreoffice_and_back() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lo-charts-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let v = samples();
+    // It has no surfaces: it opens them empty and saves columns.
+    let v: Vec<_> = samples().into_iter().filter(|c| !matches!(c.1.groups[0].kind, Kind::Surface { .. })).collect();
     let mut bad = vec![];
     for f in &FORMATS {
         let b = (f.make)(&v);

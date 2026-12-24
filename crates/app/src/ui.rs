@@ -25,6 +25,7 @@ mod later;
 mod save_behind;
 mod unaccepted;
 mod imposition;
+mod pointing;
 mod poster;
 mod sheets;
 mod dialog;
@@ -41,6 +42,7 @@ mod data_tools;
 mod trace;
 mod pivot;
 mod group;
+mod habits;
 mod import;
 mod goal;
 mod filter;
@@ -59,6 +61,10 @@ mod object_clip;
 mod writer_clip;
 mod shape_clip;
 mod shape_letters;
+mod sheet_text;
+#[cfg(test)]
+mod sheet_text_tests;
+pub(crate) mod text_moves;
 mod sheet_group;
 mod sheet_tabs;
 mod filling;
@@ -262,6 +268,7 @@ pub enum Key {
     Backspace,
     Delete,
     Tab,
+    Insert,
     F1,
     F2,
     F3,
@@ -484,6 +491,7 @@ enum Action {
     Letters(letters::Op),
     Lists(lists::Op),
     Keys(keys::Do),
+    Habit(habits::Habit),
     /// Font or fill.
     Color(bool, Option<u32>),
     HAlign(u8),
@@ -608,6 +616,8 @@ enum Drag {
     Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copies: bool },
     /// A box drawn around some of them.
     Marquee { add: bool },
+    /// Choosing in the text of a shape of a sheet.
+    ShapeText,
     /// A range is being pointed at for a formula.
     ArrowHead,
     TextField(FieldId),
@@ -622,6 +632,10 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// Cells for a field of a dialog.
+    Pointing,
+    /// A dialog, by its title.
+    Panel { by: (f32, f32) },
     /// Something over the picture of a dialog.
     Board,
     /// The tab of a sheet.
@@ -655,6 +669,7 @@ pub struct App {
     mods: Mods,
     /// A notice that does not fit in the bar (`note`).
     note_over: Option<String>,
+    habits: habits::State,
     query: Option<TextField>,
     /// Replacement text, if replacing.
     replacement: Option<TextField>,
@@ -685,6 +700,7 @@ pub struct App {
     /// The names there are, if a script asked for an order that is not one (`Screen::unknown_order`).
     pub(crate) no_such_order: Option<Vec<String>>,
     /// What has the keyboard in a panel without controls of its own, and whether it had it when painting began.
+    pointer: pointing::Pointer,
     ring: Option<ring::Ring>,
     ring_shown: bool,
     /// It has been said that some change is not recorded: once is enough.
@@ -940,6 +956,7 @@ impl App {
             ctrl_pressed: false,
             mods: Mods::default(),
             note_over: None,
+            habits: Default::default(),
             query: None,
             replacement: None,
             focus: None,
@@ -962,6 +979,7 @@ impl App {
             prompt: None,
             prompt_at: None,
             no_such_order: None,
+            pointer: Default::default(),
             ring: None,
             ring_shown: false,
             told_unrecorded: false,
@@ -1036,6 +1054,10 @@ impl App {
         if crate::templates::is_template(&path) {
             return self.from_template(&path);
         }
+        self.open_itself(path);
+    }
+    /// Opens a file of this window: also a template, to change it.
+    fn open_itself(&mut self, path: PathBuf) {
         let path = std::path::absolute(&path).unwrap_or(path);
         let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
         if let Some(i) = self.tabs.iter().position(|p| real(&p.path) == real(&path)) {
@@ -1083,7 +1105,7 @@ impl App {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && p.saving.is_none()) else { return };
         let s = stamp(&p.path);
         if s.is_some() && s != p.stamp && s != p.unreadable && p.conversion.is_none() {
-            if p.is_modified() || p.cell.is_some() {
+            if p.is_modified() || p.is_open() {
                 p.note = Some("Otro programa ha cambiado el archivo: aquí siguen tus cambios".into());
                 return;
             }
@@ -1367,6 +1389,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        self.pointer.frame = None;
         access::begin(aw, ah, e);
         let mut l = Canvas::new(px, w, h);
         self.drawn_fields.clear();
@@ -1375,6 +1398,11 @@ impl App {
                 return;
             }
             self.show = None;
+        }
+        // The buttons behind a dialog cannot be pressed: they neither light up nor say what they do.
+        let mouse = self.mouse;
+        if self.covered() {
+            self.mouse = (-9., -9.);
         }
         let mut y = TAB_HEIGHT + BAR_HEIGHT;
         let is_sheet = matches!(self.view(), Some(View::Sheet(_)));
@@ -1478,6 +1506,7 @@ impl App {
         self.paint_note_over(&mut o, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
+        self.mouse = mouse;
         self.ring_shown = self.ring_is_on();
         self.paint_filter(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);
@@ -1742,23 +1771,29 @@ impl App {
             debug_assert!(w > 0.);
         }
         right -= 10.;
-        let count = self.writer_count().map(|c| format!("     {c}")).unwrap_or_default();
+        right -= self.paint_extend(o, right, y, t);
+        let words = self.writer_count();
+        let count = words.as_ref().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {
-            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) } + &count),
+            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) }),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
             Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
             _ => None,
         };
         if let Some(s) = word {
-            let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s };
+            if !self.tabs[self.current].is_loading && self.paint_places(o, &s, words.as_deref(), right, y, t) {
+                return;
+            }
+            let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s + &count };
             self.clipped(o, &s, 12., m, right - 12., SIZE, t.text);
             return;
         }
+        let sums = self.sums();
         let Some(View::Sheet(v)) = self.view() else { return };
         if v.selection().is_some() {
             let k = (self.tabs[self.current].id, v.idx, v.selection_key());
             if self.summary.as_ref().is_none_or(|x| x.0 != k) {
-                let s = v.summary();
+                let s = v.summary(sums);
                 self.summary = Some((k, s));
             }
         }
@@ -1771,6 +1806,7 @@ impl App {
         }
         // Sheet tabs.
         right -= self.paint_group(o, right, y, t);
+        self.habits.footer = (y, right, right);
         let Some(View::Sheet(v)) = self.view() else { return };
         let idx = v.idx;
         let group: Vec<usize> = if v.grouped() > 0 { v.chosen_sheets() } else { vec![] };
@@ -1833,8 +1869,9 @@ impl App {
         }
         self.paint_sheet_gap(o, y, t);
         if x + 28. < right {
-            self.button(o, "+", x + 2., y + 1., FOOTER_HEIGHT - 2., Action::NewSheet, t);
+            x += 2. + self.button(o, "+", x + 2., y + 1., FOOTER_HEIGHT - 2., Action::NewSheet, t);
         }
+        self.habits.footer.1 = x;
     }
 
     fn find_box(&mut self, o: &mut Vec<Command>, aw: f32, y: f32, t: &Theme) {
@@ -2087,6 +2124,9 @@ impl App {
         }
     }
     fn close_search(&mut self) {
+        if let Some(q) = self.query.as_ref().filter(|q| !q.text.is_empty()) {
+            self.habits.last_query = q.text.clone();
+        }
         (self.query, self.replacement, self.focus) = (None, None, None);
         self.shared.format = Default::default();
         self.shared.new_format = Default::default();
@@ -2167,6 +2207,10 @@ impl App {
             self.finish_saving();
         }
         self.note_order(a);
+        if let Some(r) = self.shape_text_order(a) {
+            self.menu = None;
+            return r;
+        }
         if !matches!(a, Action::FilterMark(_) | Action::FilterSort(_) | Action::FilterAccept) {
             self.filter = None;
         }
@@ -2206,6 +2250,7 @@ impl App {
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
             Action::Keys(o) => return self.keys_op(o),
+            Action::Habit(h) => return self.habit(h),
             Action::Tab(i) => self.choose(i),
             Action::TabList => self.list_tabs(),
             Action::Close(i) => self.request_close(i),
@@ -2439,6 +2484,10 @@ impl App {
             }
             Drag::Object { grip, .. } => return self.objects_drag(grip, x, y),
             Drag::Marquee { .. } => return self.marquee_drag(x, y),
+            Drag::ShapeText => {
+                self.shape_text_drag(x, y);
+                return (true, Cursor::Text);
+            }
             Drag::Border { rows, .. } => return (true, if rows { Cursor::RowResize } else { Cursor::ColResize }),
             Drag::Split { rows } => {
                 if let Some(v) = self.sheet_view() {
@@ -2451,6 +2500,14 @@ impl App {
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
+            Drag::Pointing => {
+                self.pointer_drag(x, y);
+                return (true, Cursor::Cell);
+            }
+            Drag::Panel { by } => {
+                self.panel_drag(by, x, y);
+                return (true, Cursor::Arrow);
+            }
             Drag::Board => {
                 self.board_drag(x, y);
                 return (true, Cursor::Cell);
@@ -2460,6 +2517,8 @@ impl App {
         let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
+        } else if self.over_pointed(x, y) {
+            Cursor::Cell
         } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
             self.ruler_cursor(v, x, y)
         } else if now.is_some() || !inside(self.content, x, y) {
@@ -2539,6 +2598,7 @@ impl App {
             return self.show_window_click(x, y);
         }
         self.layout_before(false);
+        let m = self.extended_click(x, y, m);
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
@@ -2562,7 +2622,7 @@ impl App {
             return None;
         }
         if let Some(Action::TextField(c)) = a {
-            if c == FieldId::Formula && !self.is_editing() && !self.start_cell(None) {
+            if c == FieldId::Formula && (!self.leave_shape_text() || !self.is_editing() && !self.start_cell(None)) {
                 return None;
             }
             if matches!(c, FieldId::Cell | FieldId::Formula) {
@@ -2611,8 +2671,14 @@ impl App {
         if a == Some(Action::MenuOff) {
             return None;
         }
+        if self.pointer_press(a, x, y, m) {
+            return None;
+        }
         if self.prompt.is_none() && self.board_press(a, x, y, times) {
             self.dnd = Drag::Board;
+            return None;
+        }
+        if self.prompt.is_none() && self.shape_text_press(a, m, x, y, times) {
             return None;
         }
         if self.prompt.is_none() && (self.objects_press(a, m, x, y, times) || self.time_press(a, m.shift) || self.control_press(a, x, y)) {
@@ -2644,6 +2710,9 @@ impl App {
                 self.hold_sheet_tab(i, x, y);
             }
             return c;
+        }
+        if times == 2 && self.double_click_bar(x, y) {
+            return None;
         }
         let x = self.sheet_x(x, y);
         self.pressed.0 = x;
@@ -2707,6 +2776,9 @@ impl App {
                 self.writer.ctrl = m.ctrl;
                 if times == 2 {
                     if self.open_equation(true) {
+                        return None;
+                    }
+                    if self.double_click_note(x, y) {
                         return None;
                     }
                     self.writer_double_click(x, y);
@@ -2822,19 +2894,23 @@ impl App {
         if self.prompt.is_none() && self.dialog.is_none() && self.letters_context(x, y) {
             return;
         }
-        if self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
+        if self.prompt.is_none() && self.dialog.is_none() && self.shape_text_menu(x, y) {
+            return;
+        }
+        if self.field_context(x, y) || self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
         self.menu = None;
         self.sheet_name = None;
         match self.area(x, y) {
+            Some(Action::Common(common::Op::Own(i))) => self.own_template_menu(i, x, y),
             Some(Action::Tab(i) | Action::Close(i)) => {
                 self.choose(i);
                 self.open_menu(x, y, vec![op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Cerrar", "Ctrl+W", Action::Close(i)), rule(), self.move_choice("Mover a otra ventana")]);
             }
             Some(Action::Sheet(i)) => {
                 self.make(Action::Sheet(i));
-                let mut v = vec![op("Cambiar nombre…", "", Action::RenameSheet(i)), op("Insertar hoja", "Mayús+F11", Action::NewSheet)];
+                let mut v = vec![op("Cambiar nombre…", "", Action::RenameSheet(i)), op("Insertar hoja", "Mayús+F11", Action::NewSheet), op("Duplicar hoja", "", habits::habit(habits::Habit::DuplicateSheet))];
                 self.sheet_options(i, &mut v);
                 v.extend([rule(), op("Eliminar hoja", "", Action::RemoveSheet(i))]);
                 self.open_menu(x, y, v);
@@ -2843,6 +2919,7 @@ impl App {
             Some(a @ Action::Writer(writer::Extra::Balloon(_))) => {
                 self.make(a);
             }
+            a if self.bar_context(a, x, y) => {}
             None if inside(self.content, x, y) => {
                 if !self.object_menu(x, y) && !self.word_menu(x, y) {
                     self.content_menu(x, y)
@@ -2863,6 +2940,14 @@ impl App {
             return;
         }
         if self.shared_wheel(dy) {
+            return;
+        }
+        if self.over_pointed(self.mouse.0, self.mouse.1) {
+            let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (dx, dy) };
+            let mouse = self.mouse;
+            if let Some(v) = self.sheet_view() {
+                v.scroll_at(mouse, dx, dy);
+            }
             return;
         }
         if self.data.opened() {
@@ -2925,6 +3010,8 @@ impl App {
             p.from = 0;
         } else if let Some((_, c)) = &mut self.sheet_name {
             c.insert(&line());
+        } else if self.writes_in_shape() {
+            self.paste_in_shape(s, values);
         } else if self.is_editing() {
             self.type_in_cell(&s.replace('\r', ""));
         } else if let Some(c) = self.focus.filter(|_| self.query.is_some()) {
@@ -2945,7 +3032,7 @@ impl App {
     }
     /// In a spreadsheet, the numeric keypad's comma is the decimal separator.
     pub fn decimal_comma(&self) -> bool {
-        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(_)))
+        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(v)) if !v.is_writing())
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -2958,6 +3045,8 @@ impl App {
             keys::Own::Key(k, m) => (k, m, None),
             keys::Own::Done(r) => return r,
         };
+        let (k, m, text) = habits::same_key(k, m).map_or((k, m, text), |(k, m)| (k, m, None));
+        let Ok(m) = self.extended_key(k, m) else { return None };
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }
@@ -3021,6 +3110,11 @@ impl App {
         if self.data.opened() {
             return self.data_key(k, m, text);
         }
+        if self.sheet_name.is_none() && self.filter.is_none() {
+            if let Some(r) = self.shape_text_key(k, m, text) {
+                return r;
+            }
+        }
         if self.data_shortcut(k, m) {
             return None;
         }
@@ -3054,6 +3148,9 @@ impl App {
         // With nothing to make bold, Ctrl+N is a new document as in every other program.
         if k == Key::Char('n') && m.ctrl && !m.alt && self.tabs.is_empty() {
             return self.make(Action::NewCustom);
+        }
+        if let Some(r) = self.habit_key(k, m) {
+            return r;
         }
         // What always applies.
         let bound = self.key_always(k, m);
@@ -3168,7 +3265,7 @@ impl App {
                 self.mark();
             }
         }
-        if let Some(a) = self.key_document(k, m) {
+        if let Some(a) = self.key_document(k, m).filter(|_| !self.control_held(k, m)) {
             return self.make(a);
         }
         if let Some(a) = self.writer_key(k, m) {
@@ -3285,6 +3382,9 @@ impl App {
 #[cfg(test)]
 #[path = "ui/sweep_tests.rs"]
 pub(crate) mod sweep;
+#[cfg(test)]
+#[path = "ui/habits_tests.rs"]
+mod habits_tests;
 #[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]

@@ -506,8 +506,8 @@ fn names_table(n: &str, t: &Table, here: bool) -> bool {
     if n.is_empty() { here } else { n.eq_ignore_ascii_case(&t.name) }
 }
 
-/// A formula after renaming a table, or a column of it from `old` to `new`.
-pub(crate) fn renamed(formula: &str, t: &Table, here: bool, name: &str, column: Option<(&str, &str)>) -> Option<String> {
+/// A formula after renaming a table, or some of its columns: each with its old name and the new one.
+pub(crate) fn renamed(formula: &str, t: &Table, here: bool, name: &str, columns: &[(String, String)]) -> Option<String> {
     rewrite_named(formula, Some(&t.name), &mut |n, v| {
         if !names_table(n, t, here) {
             return None;
@@ -517,13 +517,12 @@ pub(crate) fn renamed(formula: &str, t: &Table, here: bool, name: &str, column: 
         }
         let mut v = v.to_vec();
         let mut changed = !n.is_empty() && n != name;
-        if let Some((old, new)) = column {
-            for p in v.iter_mut() {
-                if let Part::Column(c) = p {
-                    if c.to_lowercase() == old.to_lowercase() {
-                        *c = new.to_string();
-                        changed = true;
-                    }
+        for p in v.iter_mut().filter(|_| !columns.is_empty()) {
+            if let Part::Column(c) = p {
+                let low = c.to_lowercase();
+                if let Some((_, new)) = columns.iter().find(|x| x.0.to_lowercase() == low) {
+                    *c = new.clone();
+                    changed = true;
                 }
             }
         }
@@ -747,13 +746,13 @@ mod tests {
     fn renames_and_cells() {
         let t = table();
         let f = "SUM(Ventas[Uds])+Ventas[[#This Row],[Uds]]*Otra[Uds]";
-        assert_eq!(renamed(f, &t, false, "Pedidos", None).unwrap(), "SUM(Pedidos[Uds])+Pedidos[[#This Row],[Uds]]*Otra[Uds]");
-        assert_eq!(renamed(f, &t, false, "Ventas", Some(("uds", "Cantidad"))).unwrap(), "SUM(Ventas[Cantidad])+Ventas[[#This Row],[Cantidad]]*Otra[Uds]");
-        assert_eq!(renamed("[[#This Row],[Uds]]*2", &t, true, "Ventas", Some(("Uds", "N"))).unwrap(), "[[#This Row],[N]]*2");
-        assert_eq!(renamed("SUM(A1:A3)", &t, false, "X", None), None);
+        assert_eq!(renamed(f, &t, false, "Pedidos", &[]).unwrap(), "SUM(Pedidos[Uds])+Pedidos[[#This Row],[Uds]]*Otra[Uds]");
+        assert_eq!(renamed(f, &t, false, "Ventas", &[("uds".to_string(), "Cantidad".to_string())]).unwrap(), "SUM(Ventas[Cantidad])+Ventas[[#This Row],[Cantidad]]*Otra[Uds]");
+        assert_eq!(renamed("[[#This Row],[Uds]]*2", &t, true, "Ventas", &[("Uds".to_string(), "N".to_string())]).unwrap(), "[[#This Row],[N]]*2");
+        assert_eq!(renamed("SUM(A1:A3)", &t, false, "X", &[]), None);
         // The name on its own too, but not a function, a name of a sheet, a text or a longer name.
-        assert_eq!(renamed("ROWS(ventas)+Ventas()+Hoja1!Ventas&\"Ventas\"+Ventas2", &t, false, "Pedidos", None).unwrap(), "ROWS(Pedidos)+Ventas()+Hoja1!Ventas&\"Ventas\"+Ventas2");
-        assert_eq!(renamed("ROWS(Ventas)", &t, false, "Ventas", Some(("Uds", "N"))), None);
+        assert_eq!(renamed("ROWS(ventas)+Ventas()+Hoja1!Ventas&\"Ventas\"+Ventas2", &t, false, "Pedidos", &[]).unwrap(), "ROWS(Pedidos)+Ventas()+Hoja1!Ventas&\"Ventas\"+Ventas2");
+        assert_eq!(renamed("ROWS(Ventas)", &t, false, "Ventas", &[("Uds".to_string(), "N".to_string())]), None);
         let a = |f: &str, at| to_a1(f, &t, None, at, false).unwrap();
         assert_eq!(a("SUM(Ventas[Uds])", (0, 0)), "SUM($D$3:$D$9)");
         assert_eq!(a("Ventas[[#This Row],[Precio total]]*2", (4, 7)), "C5*2");

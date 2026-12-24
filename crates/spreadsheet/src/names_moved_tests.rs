@@ -61,7 +61,7 @@ fn shown(l: &Workbook) -> Vec<(String, String)> {
     let u = &l.sheets[1];
     v.push(("rule".into(), format!("{:?}", (0..24).map(|f| crate::conditional::effect(l, u, f, 3).is_some()).collect::<Vec<_>>())));
     for f in 0..2 {
-        v.push((format!("list {f}"), format!("{:?}", u.validation(f, 4).map(|x| x.options(l, u)))));
+        v.push((format!("list {f}"), format!("{:?}", u.validation(f, 4).map(|x| x.options(l, u, (f, 4))))));
     }
     for (i, h) in l.sheets.iter().enumerate() {
         for o in &h.objects {

@@ -775,8 +775,6 @@ Seleccionar todo	Alles selecteren
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Als u alleen de selectie sorteert, komen de rijen niet meer overeen met de rest.
 Solo la selección	Alleen de selectie
 Tachado	Doorhalen
-Promedio: {}    Recuento: {}	Gemiddelde: {}    Aantal: {}
-Promedio: {}    Recuento: {}    Suma: {}	Gemiddelde: {}    Aantal: {}    Som: {}
 Recuento: {}	Aantal: {}
 CUPS no contesta	CUPS antwoordt niet
 CUPS no está instalado	CUPS is niet geïnstalleerd
@@ -4927,3 +4925,83 @@ Tamaño del segundo (%)	Grootte van de tweede (%)
 Unidad base	Basiseenheid
 Van aparte las últimas de la tabla.	De laatste van de tabel staan apart.
 Otros	Overige
+Ampliar la selección con las flechas	Selectie uitbreiden met de pijltoetsen
+Ampliar selección	Selectie uitbreiden
+Bajar la diapositiva	Dia omlaag verplaatsen
+Subir la diapositiva	Dia omhoog verplaatsen
+Mover la diapositiva al principio	Dia naar het begin verplaatsen
+Mover la diapositiva al final	Dia naar het einde verplaatsen
+Borrar hasta el final de la frase	Verwijderen tot einde van de zin
+Borrar hasta el principio de la frase	Verwijderen tot begin van de zin
+Cambiar un código por su carácter	Een code omzetten in het teken
+Copiar la fórmula de arriba	Formule van hierboven kopiëren
+Dejar elegida una sola celda	Alleen de actieve cel selecteren
+Editar en la barra de fórmulas	Bewerken in de formulebalk
+El documento no tiene imágenes ni otros objetos	Het document bevat geen afbeeldingen of andere objecten
+Elegir el objeto siguiente	Volgend object selecteren
+Tamaño del objeto	Objectgrootte
+Espacio estrecho que no se parte	Smalle vaste spatie
+Espacio que no se parte	Vaste spatie
+Permitir un salto de línea aquí	Hier een regeleinde toestaan
+Esta celda no es de una fórmula matricial	Deze cel hoort niet bij een matrixformule
+Esta celda no usa otras	Deze cel gebruikt geen andere
+Ninguna fórmula usa esta celda	Geen enkele formule gebruikt deze cel
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Deze pagina heeft geen koptekst: dubbelklik in de bovenmarge om er een te maken
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Deze pagina heeft geen voettekst: dubbelklik in de ondermarge om er een te maken
+Ir al encabezado	Naar koptekst
+Ir al pie de página	Naar voettekst
+Ir a la hoja…	Naar werkblad…
+Ir a las celdas que usa la fórmula	Naar de cellen die de formule gebruikt
+Ir a las fórmulas que usan la celda	Naar de formules die de cel gebruiken
+Promedio: {}	Gemiddelde: {}
+Números: {}	Getallen: {}
+Mínimo: {}	Min.: {}
+Máximo: {}	Max.: {}
+Suma: {}	Som: {}
+Recuento	Aantal
+Recuento de números	Aantal getallen
+No hay ningún texto automático con el nombre que está antes del cursor	Er is geen AutoTekst met de naam vóór de cursor
+Poner el texto automático	AutoTekst invoegen
+Página anterior	Vorige pagina
+Página siguiente	Volgende pagina
+Repetir la búsqueda	Zoekopdracht herhalen
+Seleccionar hasta la última columna con datos	Selecteren tot de laatste kolom met gegevens
+Última columna con datos	Laatste kolom met gegevens
+Seleccionar la fórmula matricial	Matrixformule selecteren
+Una pantalla a la derecha	Eén scherm naar rechts
+Una pantalla a la izquierda	Eén scherm naar links
+Volver a la celda elegida	Terug naar de actieve cel
+tecla::Insertar	Ins
+Subir un nivel	Niveau hoger
+Bajar un nivel	Niveau lager
+Duplicar hoja	Werkblad dupliceren
+Elegir de la lista	Kiezen uit lijst
+Estilos ▸	Stijlen ▸
+Ir al texto de la nota	Naar de noottekst
+Volver a la llamada de la nota	Terug naar het nootteken
+Organizar ▸	Schikken ▸
+Pegar solo ▸	Alleen plakken ▸
+Viñetas y numeración…	Opsommingstekens en nummering…
+Índice de tablas	Lijst van tabellen
+Superficie	Oppervlak
+Vista desde arriba	Van bovenaf gezien
+Los colores van por la altura, con los del tema.	De kleuren volgen de hoogte, met die van het thema.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	macro's gaan niet mee in deze indeling: sla op in de eigen indeling om ze te behouden (.docm, .xlsm of .pptm)
+Plantilla de Excel	Excel-sjabloon
+Plantilla de PowerPoint	PowerPoint-sjabloon
+Plantilla de Word	Word-sjabloon
+Plantilla de dibujo ODF	ODF-tekeningsjabloon
+Plantilla de hoja de cálculo ODF	ODF-werkbladsjabloon
+Plantilla de presentación ODF	ODF-presentatiesjabloon
+Plantilla de texto ODF	ODF-tekstsjabloon
+Presentación que se abre en pantalla completa	Presentatie die schermvullend opent
+Guardado como {}: aquí no se escriben archivos .{}	Opgeslagen als {}: .{}-bestanden worden hier niet geschreven
+Si lo reemplazas, se pierde lo que tiene.	Als je het vervangt, gaat de inhoud verloren.
+Ya hay un archivo «{}»	Er is al een bestand ‘{}’
+Modificar la plantilla	Sjabloon bewerken
+Nuevo documento con ella	Nieuw document hiermee
+Que los nuevos empiecen con ella	Nieuwe hiermee beginnen
+✓ Los nuevos empiezan con ella	✓ Nieuwe beginnen hiermee
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4-macrobladen horen niet in deze indeling, en Excel opent het bestand mogelijk niet: sla het op als .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4-macrobladen worden als gewone bladen opgeslagen
+Ajustar al papel	Aan papier aanpassen

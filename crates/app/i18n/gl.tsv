@@ -775,8 +775,6 @@ Seleccionar todo	Seleccionar todo
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordena só a selección, as súas filas deixarán de casar co resto.
 Solo la selección	Só a selección
 Tachado	Riscado
-Promedio: {}    Recuento: {}	Media: {}    Conta: {}
-Promedio: {}    Recuento: {}    Suma: {}	Media: {}    Conta: {}    Suma: {}
 Recuento: {}	Conta: {}
 CUPS no contesta	CUPS non contesta
 CUPS no está instalado	CUPS non está instalado
@@ -4927,3 +4925,83 @@ Tamaño del segundo (%)	Tamaño do segundo (%)
 Unidad base	Unidade base
 Van aparte las últimas de la tabla.	Van á parte as últimas da táboa.
 Otros	Outros
+Ampliar la selección con las flechas	Ampliar a selección coas frechas
+Ampliar selección	Ampliar selección
+Bajar la diapositiva	Baixar a diapositiva
+Subir la diapositiva	Subir a diapositiva
+Mover la diapositiva al principio	Mover a diapositiva ao principio
+Mover la diapositiva al final	Mover a diapositiva ao final
+Borrar hasta el final de la frase	Borrar ata o final da frase
+Borrar hasta el principio de la frase	Borrar ata o principio da frase
+Cambiar un código por su carácter	Cambiar un código polo seu carácter
+Copiar la fórmula de arriba	Copiar a fórmula de arriba
+Dejar elegida una sola celda	Deixar elixida unha soa cela
+Editar en la barra de fórmulas	Editar na barra de fórmulas
+El documento no tiene imágenes ni otros objetos	O documento non ten imaxes nin outros obxectos
+Elegir el objeto siguiente	Elixir o obxecto seguinte
+Tamaño del objeto	Tamaño do obxecto
+Espacio estrecho que no se parte	Espazo estreito que non se parte
+Espacio que no se parte	Espazo que non se parte
+Permitir un salto de línea aquí	Permitir un salto de liña aquí
+Esta celda no es de una fórmula matricial	Esta cela non é dunha fórmula matricial
+Esta celda no usa otras	Esta cela non usa outras
+Ninguna fórmula usa esta celda	Ningunha fórmula usa esta cela
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Esta páxina non ten cabeceira: cun dobre clic na marxe de arriba créase
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Esta páxina non ten pé: cun dobre clic na marxe de abaixo créase
+Ir al encabezado	Ir á cabeceira
+Ir al pie de página	Ir ao pé de páxina
+Ir a la hoja…	Ir á folla…
+Ir a las celdas que usa la fórmula	Ir ás celas que usa a fórmula
+Ir a las fórmulas que usan la celda	Ir ás fórmulas que usan a cela
+Promedio: {}	Media: {}
+Números: {}	Números: {}
+Mínimo: {}	Mínimo: {}
+Máximo: {}	Máximo: {}
+Suma: {}	Suma: {}
+Recuento	Reconto
+Recuento de números	Reconto de números
+No hay ningún texto automático con el nombre que está antes del cursor	Non hai ningún texto automático co nome que está antes do cursor
+Poner el texto automático	Poñer o texto automático
+Página anterior	Páxina anterior
+Página siguiente	Páxina seguinte
+Repetir la búsqueda	Repetir a busca
+Seleccionar hasta la última columna con datos	Seleccionar ata a última columna con datos
+Última columna con datos	Última columna con datos
+Seleccionar la fórmula matricial	Seleccionar a fórmula matricial
+Una pantalla a la derecha	Unha pantalla á dereita
+Una pantalla a la izquierda	Unha pantalla á esquerda
+Volver a la celda elegida	Volver á cela elixida
+tecla::Insertar	Inserir
+Subir un nivel	Subir un nivel
+Bajar un nivel	Baixar un nivel
+Duplicar hoja	Duplicar folla
+Elegir de la lista	Elixir da lista
+Estilos ▸	Estilos ▸
+Ir al texto de la nota	Ir ao texto da nota
+Volver a la llamada de la nota	Volver á chamada da nota
+Organizar ▸	Organizar ▸
+Pegar solo ▸	Pegar só ▸
+Viñetas y numeración…	Viñetas e numeración…
+Índice de tablas	Índice de táboas
+Superficie	Superficie
+Vista desde arriba	Vista desde arriba
+Los colores van por la altura, con los del tema.	As cores van pola altura, coas do tema.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	as macros non van neste formato: para conservalas, gárdao co seu (.docm, .xlsm ou .pptm)
+Plantilla de Excel	Modelo de Excel
+Plantilla de PowerPoint	Modelo de PowerPoint
+Plantilla de Word	Modelo de Word
+Plantilla de dibujo ODF	Modelo de debuxo ODF
+Plantilla de hoja de cálculo ODF	Modelo de folla de cálculo ODF
+Plantilla de presentación ODF	Modelo de presentación ODF
+Plantilla de texto ODF	Modelo de texto ODF
+Presentación que se abre en pantalla completa	Presentación que se abre a pantalla completa
+Guardado como {}: aquí no se escriben archivos .{}	Gardado como {}: aquí non se escriben ficheiros .{}
+Si lo reemplazas, se pierde lo que tiene.	Se o substitúes, pérdese o que ten.
+Ya hay un archivo «{}»	Xa hai un ficheiro «{}»
+Modificar la plantilla	Modificar o modelo
+Nuevo documento con ella	Novo documento con el
+Que los nuevos empiecen con ella	Que os novos comecen con el
+✓ Los nuevos empiezan con ella	✓ Os novos comezan con el
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as follas de macros de Excel 4 non son deste formato, e pode que Excel non abra o ficheiro: gárdao como .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	as follas de macros de Excel 4 gárdanse como follas normais
+Ajustar al papel	Axustar ao papel

@@ -35,6 +35,8 @@ mod recent;
 mod recovery;
 mod regional;
 mod rtf;
+mod said_kind;
+mod save_filters;
 mod dispatch;
 #[cfg(test)]
 mod ui_symbols;
@@ -485,7 +487,7 @@ const KEYS: &[(&str, ui::Key)] = {
     &[
         ("Enter", Enter), ("Intro", Enter), ("Tab", Tab), ("Esc", Esc), ("Left", Left), ("Izq", Left), ("Right", Right), ("Der", Right), ("Up", Up), ("Arr", Up), ("Down", Down), ("Aba", Down),
         ("Home", Home), ("Inicio", Home), ("End", End), ("Fin", End), ("Backspace", Backspace), ("Borrar", Backspace), ("Delete", Delete), ("Supr", Delete), ("PageDown", PageDown), ("AvPag", PageDown),
-        ("PageUp", PageUp), ("RePag", PageUp), ("Menu", ContextMenu), ("F1", F1), ("F2", F2), ("F3", F3), ("F4", F4), ("F5", F5), ("F6", F6), ("F7", F7), ("F8", F8), ("F9", F9), ("F10", F10), ("F11", F11), ("F12", F12),
+        ("PageUp", PageUp), ("RePag", PageUp), ("Menu", ContextMenu), ("Insert", Insert), ("F1", F1), ("F2", F2), ("F3", F3), ("F4", F4), ("F5", F5), ("F6", F6), ("F7", F7), ("F8", F8), ("F9", F9), ("F10", F10), ("F11", F11), ("F12", F12),
     ]
 };
 fn key_named(s: &str) -> Option<ui::Key> {

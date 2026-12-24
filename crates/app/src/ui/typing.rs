@@ -380,7 +380,7 @@ impl Desk {
             View::Slides(v) => {
                 let t = v.text.as_ref()?;
                 let f = v.shape(t.shape)?;
-                let (x, y, h) = impress::paint::cursor_pos(v.current_text_view()?, t.cur)?;
+                let (x, y, h) = text_moves::cursor_pos(v.current_text_view()?, t.cur)?;
                 Some(v.to_screen(Some(f), (x, y + h / 2.)))
             }
             _ => None,

@@ -15,7 +15,7 @@ impl Bench {
         let Some(View::Sheet(v)) = self.app.view() else { panic!("not a sheet") };
         v
     }
-    fn cell(&self, a1: &str) -> String {
+    pub(super) fn cell(&self, a1: &str) -> String {
         let (f, c) = ::spreadsheet::cell_ref(a1).unwrap();
         let v = self.data_workbook();
         v.workbook.visible(&v.sheet().unwrap(), f, c)
@@ -371,10 +371,9 @@ fn import_ambiguous_csv() {
     // Clicking outside does not throw away what was being opened.
     b.click(5., 595.);
     assert!(b.app.data.panel.is_some());
-    // Start at line 2, decimal point, first column as month-day-year.
+    // Start at line 2, first column as month-day-year. The decimal point is seen in the file.
     b.action(Action::Data(DataAction::Focus(1)));
     b.app.key(Key::Char('2'), Mods::default(), Some("2"));
-    b.action(Action::Data(DataAction::CsvOption(2)));
     // Its title opens the list of types.
     b.paint();
     b.action(Action::Data(DataAction::CsvKind(0)));

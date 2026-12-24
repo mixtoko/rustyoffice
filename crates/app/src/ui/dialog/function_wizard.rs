@@ -137,6 +137,12 @@ impl Content for FunctionWizard {
     fn button(&self) -> Option<&'static str> {
         Some("Insertar")
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            ARG..70 => Points::Argument,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let v = self.functions(d);
         let f = self.current(&v);

@@ -175,6 +175,7 @@ impl Editor {
         let used = self.is_used(l, i, op)?;
         if matches!(op, Op::Cells { .. }) {
             self.not_recording(l)?;
+            self.note_moved(i, op);
         }
         self.moving = true;
         // Rejecting changes has its own state to go back to, and says to them what moves.

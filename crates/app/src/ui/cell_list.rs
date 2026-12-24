@@ -40,7 +40,7 @@ impl App {
     }
     /// The list of its validation, the filter of its title or, if there is none, what the
     /// column already has.
-    fn open_cell_list(&mut self) {
+    pub(super) fn open_cell_list(&mut self) {
         let Some(v) = self.sheet_view() else { return };
         let (Some(h), Some((_, (f, c)))) = (v.sheet(), v.selection()) else { return };
         if h.validation(f, c).is_some_and(|x| x.class == ::spreadsheet::validation::Class::List && x.dropdown) {

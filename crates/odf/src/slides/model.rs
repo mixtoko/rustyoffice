@@ -876,6 +876,8 @@ pub struct ChartPart {
     pub styles: String,
     /// Workbook with its data, which PowerPoint opens to edit them.
     pub book: Option<Vec<u8>>,
+    /// What it is, if it is one of Office 2016.
+    pub modern: Option<Box<crate::chart::ModernPart>>,
 }
 
 /// A fixed guide of the pages, and where it is.

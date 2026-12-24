@@ -340,7 +340,10 @@ impl App {
             return false;
         }
         let Some(now) = self.cell_letters() else { return false };
-        let v = letters_options(&now, false);
+        let selected = self.cell_edit().is_some_and(|c| !c.field.selected().is_empty());
+        let mut v = super::habits::of_a_field(selected);
+        v.push(rule());
+        v.extend(letters_options(&now, false));
         self.open_menu(x, y, v);
         true
     }

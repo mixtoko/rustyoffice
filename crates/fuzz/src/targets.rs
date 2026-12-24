@@ -1199,6 +1199,13 @@ fn linked_boxes(mut e: document::edit::Editor, b: &[u8]) {
             let _ = e.link_boxes(at, *id, *next);
         }
         let _ = e.shape_text(*id);
+        for w in e.writable_shapes(*id, (100., 50.)) {
+            if let Some((_, end)) = w.text {
+                let _ = e.write((end, end), "x", &[]);
+            } else {
+                let _ = e.write_first(at, *id, w.shape, |e, s| e.write(s, "x", &[]));
+            }
+        }
     }
     for id in &boxes {
         let _ = e.delete_object((e.start(), e.start()), *id);
@@ -1395,6 +1402,23 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
     }
 }
 
+/// Writes in the text of the first shapes, also in those of a group, as over the cells.
+fn shape_texts(e: &mut spreadsheet::edit::Editor, l: &mut spreadsheet::Workbook, i: usize) {
+    use ooxml::text_edit::{self as text, BodyPos, TextFormat};
+    for k in 0..l.sheets[i].objects.len().min(8) {
+        for member in 0..3 {
+            let Ok(mut t) = e.take_text(l, i, k, member) else { continue };
+            let mut x = t.root.clone();
+            let pre = text::pre(&x);
+            let end = BodyPos { p: text::para_count(&x).saturating_sub(1), i: usize::MAX };
+            text::format_value(&mut t, &mut x, BodyPos::default(), end, &TextFormat::Bold(true), &pre);
+            let to = text::write(&mut t, &mut x, BodyPos::default(), "a\nñ", &[], &pre);
+            text::split(&mut t, &mut x, to, &pre);
+            assert!(e.put_text(l, i, k, member, &x).is_err() || e.take_text(l, i, k, member).is_ok(), "the text of a shape is not there after writing it");
+        }
+    }
+}
+
 /// Moves, sizes, orders, copies, groups and separates what is over the cells, with rows and
 /// columns through it, and removes it.
 fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
@@ -1427,6 +1451,7 @@ fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
             let _ = e.hold_items(&mut l, i, &some, hold);
         }
         let _ = (e.insert(&mut l, i, Axis2::Rows, 1, 3), e.insert(&mut l, i, Axis2::Columns, 1, -1));
+        shape_texts(e, &mut l, i);
         let _ = e.order_items(&mut l, i, &[0], Order::Front);
         let items = all(&l);
         let _ = e.duplicate_items(&mut l, i, &items, (16., 16.));
@@ -1517,6 +1542,16 @@ fn sheets(b: &[u8]) -> bool {
         for f in 0..h.used.0.min(50) {
             for c in 0..h.used.1.min(30) {
                 let _ = l.visible(h, f, c);
+            }
+        }
+    }
+    // The lists of the cells that have one, as when they are dropped down.
+    for h in l.sheets.iter().take(MAX_EACH) {
+        for v in h.validations.iter().take(MAX_EACH) {
+            for r in v.ranges.iter().take(2) {
+                for at in [(r.f0, r.c0), (r.f1, r.c1)] {
+                    let _ = v.options(&l, h, at);
+                }
             }
         }
     }

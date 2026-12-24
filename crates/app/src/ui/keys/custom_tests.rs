@@ -118,7 +118,7 @@ fn a_taken_combination_changes_hands_only_where_it_should() {
     l.give(&undo, "Ctrl+D", false);
     assert!(PLACES.iter().all(|p| l.given(*p, "Ctrl+D", false).is_some_and(|e| e.2 == Action::Undo)));
     assert_eq!(l.list.len(), 1);
-    assert_eq!(l.keys(&quote, false), ["Ctrl+M"]);
+    assert_eq!(l.keys(&quote, false), ["Ctrl+M", "Ctrl+Mayús+M"]);
     // Giving it back leaves nothing written.
     let double = item(menus::Kind::Writer, DOUBLE);
     l.restore(&double, false);

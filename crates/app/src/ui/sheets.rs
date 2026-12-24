@@ -29,10 +29,12 @@ pub struct Sheets {
     pub only: Option<bool>,
     /// Each page on several sheets, to glue them. Only with one page per sheet.
     pub poster: Option<super::poster::Poster>,
+    /// Per cent of its size that a page alone on the paper has. 0: as it is, or fitted if the paper is another one.
+    pub scale: u16,
 }
 impl Default for Sheets {
     fn default() -> Self {
-        Sheets { per_sheet: 1, brochure: false, paper: super::imposition::sheet(), landscape: false, forced: false, margin: 0., reverse: false, duplex: false, only: None, poster: None }
+        Sheets { per_sheet: 1, brochure: false, paper: super::imposition::sheet(), landscape: false, forced: false, margin: 0., reverse: false, duplex: false, only: None, poster: None, scale: 0 }
     }
 }
 
@@ -107,19 +109,26 @@ impl Sheets {
     }
     /// The pages go to the paper in their order and as they are: nothing to copy.
     pub fn changes_nothing(&self, pages: &dyn PageList) -> bool {
-        self.slots() == 1 && !self.reverse && self.only.is_none() && (0..pages.len()).all(|i| pages.size(i).is_some_and(|p| self.fits(p)))
+        self.slots() == 1 && matches!(self.scale, 0 | 100) && !self.reverse && self.only.is_none() && (0..pages.len()).all(|i| pages.size(i).is_some_and(|p| self.fits(p)))
     }
     pub fn compose(&self, side: &Side, s: &Source, f: &mut Fonts) -> Page {
         if self.slots() == 1 {
             let Some(p) = side.first().copied().flatten().and_then(|i| s.page(i, f)) else { return self.blank() };
             let size = (p.width, p.height);
-            if self.fits(size) {
+            if self.fits(size) && matches!(self.scale, 0 | 100) {
                 return p;
             }
             let (w, h) = self.alone(size);
             let mut o = Page { width: w, height: h, ..Default::default() };
             let m = self.margin;
-            let (k, x, y) = fit(size, [m, m, w - 2. * m, h - 2. * m]);
+            let (k, x, y) = match self.scale {
+                0 => fit(size, [m, m, w - 2. * m, h - 2. * m]),
+                // Centred: what does not fit is cut on all sides.
+                n => {
+                    let k = n as f32 / 100.;
+                    (k, (w - size.0 * k) / 2., (h - size.1 * k) / 2.)
+                }
+            };
             put(&mut o, &p, k, x, y);
             return o;
         }
@@ -269,6 +278,14 @@ mod tests {
         let t = Sheets { forced: true, landscape: true, ..Default::default() };
         let p = t.compose(&vec![Some(0)], &src, &mut f);
         assert_eq!((p.width, p.height), (841.9, 595.3));
+        // At a scale it stays centred, and the size it has is not the one of the paper.
+        let half = Sheets { scale: 50, ..Default::default() };
+        assert!(!half.changes_nothing(&&font[..2]) && Sheets { scale: 100, ..Default::default() }.changes_nothing(&&font[..2]));
+        let rect = |p: &Page| p.commands.iter().find_map(|o| if let render::Command::Rect { x, y, w, h, .. } = o { Some([*x, *y, *w, *h]) } else { None }).unwrap();
+        let p = half.compose(&vec![Some(0)], &src, &mut f);
+        assert_eq!(((p.width, p.height), rect(&p).map(f32::round)), ((595.3, 841.9), [149., 210., 298., 421.]));
+        let p = Sheets { scale: 100, margin: 14., ..Default::default() }.compose(&vec![Some(2)], &src, &mut f);
+        assert_eq!(rect(&p)[2..], [720., 405.]);
         // Four on a side, all inside it.
         let q = Sheets { per_sheet: 4, ..Default::default() };
         let p = q.compose(&q.sides(3)[0], &src, &mut f);

@@ -1,0 +1,388 @@
+//! The text of a shape that is being written over the cells. It is apart from the workbook until it
+//! is left, as the cell being typed is: a key only lays out that text, however many shapes there are.
+use super::shapes::{loose, PT};
+use super::*;
+use crate::ui::text_moves::{self, Around};
+use ooxml::text_edit::{self as text, BodyPos, ParaFormat, TextFormat};
+use ooxml::tree::{Elem, Tree};
+use presentation::loose::Laid;
+use presentation::GlyphInfo;
+use render::{Figure, Paint};
+use spreadsheet::shapes::{Shape, Written};
+
+/// What going back keeps at most, in bytes, and in steps.
+const MOST_KEPT: usize = 16 << 20;
+const MOST_STEPS: usize = 200;
+/// Room at the edges of a shape, in the window, that takes the shape and not its text.
+const EDGE: f32 = 5.;
+const CHOSEN: u32 = 0x1A6FD4;
+
+pub struct Writing {
+    pub sheet: usize,
+    pub object: usize,
+    /// Which one of a group.
+    pub member: usize,
+    /// How it is, without its text.
+    shape: Shape,
+    outline: Option<std::sync::Arc<ooxml::xml::Node>>,
+    /// It begins at the `txBody`.
+    tree: Tree,
+    /// What the file said.
+    first: String,
+    pub cur: BodyPos,
+    pub anchor: BodyPos,
+    /// Format for whatever is typed next.
+    pub pending: Vec<TextFormat>,
+    column: Option<f32>,
+    before: Vec<(Elem, BodyPos)>,
+    after: Vec<(Elem, BodyPos)>,
+    /// The last step goes on with the next letter.
+    typing: bool,
+    /// For this size, in points; nothing if the text has changed.
+    laid: Option<((f32, f32), Laid)>,
+}
+
+fn said(e: &Elem) -> String {
+    let mut o = String::new();
+    e.write(&mut o);
+    o
+}
+/// A shape that has or can have text, and is not bent.
+fn takes_text(c: &Content) -> Option<&Shape> {
+    let Content::Shape(s) = c else { return None };
+    (!s.line && !s.warp.as_ref().is_some_and(|w| render::fontwork::is_warp(&w.preset))).then_some(s)
+}
+
+impl Writing {
+    pub fn new(at: (usize, usize, usize), shape: &Shape, tree: Tree) -> Writing {
+        let first = said(&tree.root);
+        let shape = Shape { text: String::new(), ..shape.clone() };
+        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None };
+        w.cur = w.end();
+        w.anchor = w.cur;
+        w
+    }
+    pub fn body(&self) -> &Elem {
+        &self.tree.root
+    }
+    /// All of it as the file will have it.
+    pub fn said(&self) -> String {
+        said(&self.tree.root)
+    }
+    pub fn changed(&self) -> bool {
+        self.said() != self.first
+    }
+    pub fn range(&self) -> (BodyPos, BodyPos) {
+        (self.cur.min(self.anchor), self.cur.max(self.anchor))
+    }
+    fn long(&self) -> Vec<usize> {
+        text::lengths(&self.tree.root).collect()
+    }
+    fn end(&self) -> BodyPos {
+        let v = self.long();
+        BodyPos { p: v.len().saturating_sub(1), i: v.last().copied().unwrap_or(0) }
+    }
+    pub fn says(&self, p: usize) -> String {
+        self.tree.root.elems().filter(|e| e.is("p")).nth(p).map(text::logical).unwrap_or_default()
+    }
+    pub fn chosen_text(&self) -> String {
+        let (a, b) = self.range();
+        text::text_between(&self.tree.root, a, b)
+    }
+    pub fn chosen(&self) -> (Vec<Elem>, String) {
+        let (a, b) = self.range();
+        text::chosen(&self.tree.root, a, b)
+    }
+    /// Its text as it is laid out in a box of `size` points.
+    fn lay(&mut self, size: (f32, f32), theme: &ooxml::theme::Theme, f: &mut Fonts) -> &Laid {
+        if self.laid.as_ref().is_none_or(|l| l.0 != size) {
+            let written = self.shape.written.as_ref();
+            let w = Written { body: self.tree.root.to_node(), color: written.and_then(|w| w.color), major: written.is_some_and(|w| w.major) };
+            let laid = loose(&self.shape, &w, self.outline.as_deref(), theme).laid(size, f);
+            self.laid = Some((size, laid));
+        }
+        &self.laid.as_ref().expect("laid out").1
+    }
+
+    // ---------- Changes ----------
+
+    /// Changes the text; the cursor ends where `f` says. Letters typed in a row are a single step.
+    fn act(&mut self, typed: bool, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> BodyPos) {
+        let old = (self.tree.root.clone(), self.cur);
+        let mut root = std::mem::replace(&mut self.tree.root, Elem::new(0, ""));
+        let pre = text::pre(&root);
+        let to = f(&mut self.tree, &mut root, &pre);
+        self.tree.root = root;
+        if said(&old.0) != said(&self.tree.root) {
+            if !(typed && self.typing) {
+                self.before.push(old);
+                self.typing = typed;
+                let mut left = MOST_KEPT;
+                let keep = self.before.iter().rev().take(MOST_STEPS).take_while(|b| {
+                    let n = b.0.weight();
+                    let fits = n <= left;
+                    left = left.saturating_sub(n);
+                    fits
+                });
+                let n = keep.count().max(1);
+                self.before.drain(..self.before.len() - n);
+            }
+            self.after.clear();
+        }
+        (self.cur, self.anchor, self.column, self.laid) = (to, to, None, None);
+    }
+    pub fn write(&mut self, s: &str) {
+        let (a, b) = self.range();
+        let format = std::mem::take(&mut self.pending);
+        self.act(a == b && s.chars().count() == 1, |t, x, p| if a == b { text::write(t, x, a, s, &format, p) } else { text::replace(t, x, a, b, s, &format, p) });
+    }
+    /// Writes over a part of the paragraph of the cursor, which stays at the same letter.
+    pub fn correct(&mut self, from: usize, until: usize, s: &str, format: &[TextFormat]) {
+        let cur = self.cur;
+        let at = |i: usize| BodyPos { p: cur.p, i };
+        self.act(false, |t, x, p| {
+            text::replace(t, x, at(from), at(until), s, format, p);
+            at((cur.i + s.len()).saturating_sub(until - from))
+        });
+    }
+    pub fn paste(&mut self, v: Vec<Elem>) {
+        let (a, b) = self.range();
+        self.act(false, |t, x, p| {
+            let v = v.iter().map(|e| t.copy(e)).collect();
+            text::paste(t, x, a, b, v, p)
+        });
+    }
+    /// Another paragraph, or only another line.
+    pub fn split(&mut self, line: bool) {
+        let (a, b) = self.range();
+        self.act(false, |t, x, p| {
+            let at = text::delete(t, x, a, b, p);
+            if line { text::line_break(t, x, at, p) } else { text::split(t, x, at, p) }
+        });
+    }
+    pub fn erase(&mut self, back: bool, word: bool) {
+        let Some((_, laid)) = &self.laid else { return };
+        let (long, root) = (self.long(), &self.tree.root);
+        let mut says = |p: usize| root.elems().filter(|e| e.is("p")).nth(p).map(text::logical).unwrap_or_default();
+        let Some((a, b)) = (Around { tv: &laid.view, long: &long, says: &mut says }).erased(back, word, self.cur, self.anchor) else { return };
+        self.pending.clear();
+        self.act(false, |t, x, p| text::delete(t, x, a, b, p));
+    }
+    /// For what is chosen or, with nothing, for what is typed next.
+    pub fn format(&mut self, v: &[TextFormat]) {
+        let (a, b) = self.range();
+        let (cur, anchor) = (self.cur, self.anchor);
+        let empty = self.long().get(a.p) == Some(&0);
+        if a == b {
+            for f in v {
+                self.pending.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(f));
+                self.pending.push(f.clone());
+            }
+        }
+        // In an empty paragraph, also for its end mark.
+        if a != b || empty {
+            self.act(false, |t, x, p| {
+                v.iter().for_each(|f| text::format_value(t, x, a, b, f, p));
+                cur
+            });
+            self.anchor = anchor;
+        }
+    }
+    pub fn paragraphs(&mut self, f: ParaFormat) {
+        let (a, b) = self.range();
+        let (cur, anchor) = (self.cur, self.anchor);
+        self.act(false, |t, x, p| {
+            text::paragraphs_with(t, x, a.p, b.p, f, &[], p);
+            cur
+        });
+        self.anchor = anchor;
+    }
+    /// Its height in the shape: top, middle or bottom.
+    pub fn stand(&mut self, down: usize) {
+        let (cur, anchor) = (self.cur, self.anchor);
+        self.act(false, |_, x, _| {
+            if let Some(b) = x.child_mut("bodyPr") {
+                b.set_attr("anchor", ["t", "ctr", "b"][down % 3]);
+            }
+            cur
+        });
+        self.anchor = anchor;
+    }
+    pub fn undo(&mut self, again: bool) {
+        let (from, to) = if again { (&mut self.after, &mut self.before) } else { (&mut self.before, &mut self.after) };
+        let Some((e, at)) = from.pop() else { return };
+        to.push((std::mem::replace(&mut self.tree.root, e), self.cur));
+        (self.cur, self.anchor, self.column, self.laid, self.typing) = (at, at, None, None, false);
+        self.pending.clear();
+    }
+
+    // ---------- Going around ----------
+
+    /// Puts the cursor in a place; with `extend`, what there is up to there is chosen.
+    pub fn go(&mut self, to: BodyPos, extend: bool) {
+        self.cur = to;
+        if !extend {
+            self.anchor = to;
+        }
+        (self.column, self.typing) = (None, false);
+        self.pending.clear();
+    }
+    pub fn all(&mut self) {
+        self.go(BodyPos::default(), false);
+        self.go(self.end(), true);
+    }
+    /// The word at the cursor, or its whole paragraph.
+    pub fn take(&mut self, paragraph: bool) {
+        let s = self.says(self.cur.p);
+        let (a, b) = if paragraph { (0, s.len()) } else { text_moves::word_at(&s, self.cur.i) };
+        self.go(BodyPos { p: self.cur.p, i: a }, false);
+        self.go(BodyPos { p: self.cur.p, i: b }, true);
+    }
+    /// A key that moves the cursor. `false` if it is another.
+    pub fn moves(&mut self, k: crate::ui::Key, m: crate::ui::Mods) -> bool {
+        let Some((_, laid)) = &self.laid else { return false };
+        let (long, root) = (self.long(), &self.tree.root);
+        let mut says = |p: usize| root.elems().filter(|e| e.is("p")).nth(p).map(text::logical).unwrap_or_default();
+        let Some((to, column)) = (Around { tv: &laid.view, long: &long, says: &mut says }).moved(k, m, self.cur, self.anchor, self.column) else { return false };
+        self.go(to, m.shift);
+        self.column = column;
+        true
+    }
+    /// The letters at the cursor or at the start of what is chosen.
+    pub fn letter(&self) -> Option<GlyphInfo> {
+        text_moves::letter_at(&self.laid.as_ref()?.1.view, self.cur, self.anchor)
+    }
+    /// The side of its paragraph.
+    pub fn side(&self) -> Option<u8> {
+        self.laid.as_ref()?.1.view.paragraphs.get(self.range().0.p).map(|p| p.align)
+    }
+}
+
+impl SheetView {
+    /// The member of an object at a point, or the first one with text: the one to write in, as it is
+    /// turned with its group.
+    pub fn member_to_write(&self, k: usize, at: Option<(f32, f32)>) -> Option<(usize, Shape)> {
+        let h = self.workbook.sheets.get(self.idx)?;
+        // The text of a SmartArt cannot be changed.
+        let o = h.objects.get(k).filter(|o| o.with_text().is_some())?;
+        let Content::Group(v) = &o.content else { return takes_text(&o.content).map(|s| (0, s.clone())) };
+        let all = |b| v.placed(b).enumerate().filter_map(|(i, (b, c))| takes_text(&c).map(|s| (i, b, s.clone())));
+        match at {
+            Some(at) => {
+                let (b, _) = self.object_boxes(k).find(|b| inside(b.1, at.0, at.1))?;
+                let at = (if h.rtl { 2. * b[0] + b[2] - at.0 } else { at.0 }, at.1);
+                let under = all(b).filter(|(_, c, s)| {
+                    let q = turned(at, (c[0] + c[2] / 2., c[1] + c[3] / 2.), -s.rotation);
+                    inside(*c, q.0, q.1)
+                });
+                under.last()
+            }
+            None => all([0., 0., 1., 1.]).find(|x| !x.2.text.is_empty()).or_else(|| all([0., 0., 1., 1.]).next()),
+        }
+        .map(|(i, _, s)| (i, s))
+    }
+    pub fn is_writing(&self) -> bool {
+        self.writing.is_some()
+    }
+    /// Lays out what is being written, if it has changed: what moves the cursor needs it.
+    pub fn lay_writing(&mut self, f: &mut Fonts) {
+        let Some(w) = &mut self.writing else { return };
+        let Some(h) = self.workbook.sheets.get(w.sheet) else { return };
+        let Some(o) = h.objects.get(w.object) else { return };
+        let [_, _, bw, bh] = spreadsheet::objects::bbox(h, &o.anchor).map(|v| v as f32 / PT);
+        let part = match &o.content {
+            Content::Group(v) => v.get(w.member).map_or([0., 0., 1., 1.], |m| m.0),
+            _ => [0., 0., 1., 1.],
+        };
+        w.lay((bw * part[2], bh * part[3]), &self.workbook.styles.theme, f);
+    }
+    /// Whether there is anywhere for the cursor in it.
+    pub fn writes_somewhere(&self) -> bool {
+        self.writing.as_ref().and_then(|w| w.laid.as_ref()).is_some_and(|l| !l.1.view.checkpoints.is_empty())
+    }
+    /// The box in the window of the shape that is written in, in the part of the sheet that has that
+    /// point, or in the first one.
+    fn writing_box(&self, at: Option<(f32, f32)>) -> Option<Rect> {
+        let w = self.writing.as_ref().filter(|w| w.sheet == self.idx)?;
+        let b = self.object_boxes(w.object).find(|b| at.is_none_or(|p| inside(b.1, p.0, p.1)))?.0;
+        match &self.workbook.sheets.get(w.sheet)?.objects.get(w.object)?.content {
+            Content::Group(v) => {
+                let c = v.placed(b).nth(w.member)?.0;
+                // From right to left the group is drawn the other way round in its box.
+                Some(if self.rtl() { [2. * b[0] + b[2] - c[0] - c[2], c[1], c[2], c[3]] } else { c })
+            }
+            _ => Some(b),
+        }
+    }
+    /// A point of the window in that shape, in points and before turning it.
+    fn in_writing(&self, b: Rect, (x, y): (f32, f32)) -> Option<(f32, f32)> {
+        let (size, laid) = self.writing.as_ref()?.laid.as_ref()?;
+        let x = if self.rtl() { b[0] + b[2] - x } else { x - b[0] };
+        Some(laid.unturned((x / b[2].max(0.01) * size.0, (y - b[1]) / b[3].max(0.01) * size.1)))
+    }
+    /// Whether that point is for the text that is being written, and not for its shape.
+    pub fn over_writing(&self, x: f32, y: f32) -> bool {
+        let Some(b) = self.writing_box(Some((x, y))) else { return false };
+        let turn = self.writing.as_ref().map_or(0., |w| if self.rtl() { -w.shape.rotation } else { w.shape.rotation });
+        let p = turned((x, y), (b[0] + b[2] / 2., b[1] + b[3] / 2.), -turn);
+        let (ex, ey) = (EDGE.min(b[2] / 4.), EDGE.min(b[3] / 4.));
+        inside([b[0] + ex, b[1] + ey, b[2] - 2. * ex, b[3] - 2. * ey], p.0, p.1)
+    }
+    /// Takes the cursor of that text to a point.
+    pub fn write_at(&mut self, x: f32, y: f32, extend: bool) {
+        let Some(p) = self.writing_box(Some((x, y))).or_else(|| self.writing_box(None)).and_then(|b| self.in_writing(b, (x, y))) else { return };
+        if let Some(w) = &mut self.writing {
+            if let Some(to) = w.laid.as_ref().map(|l| text_moves::pos_at(&l.1.view, p)) {
+                w.go(to, extend);
+            }
+        }
+    }
+    /// The cursor in the window, for the input methods.
+    pub fn writing_caret(&self) -> Option<Rect> {
+        let b = self.writing_box(None)?;
+        let w = self.writing.as_ref()?;
+        let (size, laid) = w.laid.as_ref()?;
+        let (x, y, h) = text_moves::cursor_pos(&laid.view, w.cur)?;
+        let on = |p| {
+            let (x, y) = laid.turned(p);
+            (b[0] + x / size.0.max(0.01) * b[2], b[1] + y / size.1.max(0.01) * b[3])
+        };
+        let (p, q) = (on((x, y)), on((x, y + h)));
+        // As it is seen: from right to left the box is at the other side, and what it has is not.
+        let left = if self.rtl() { self.mirror_x(b[0] + b[2]) - b[0] } else { 0. };
+        Some([p.0.min(q.0) + left, p.1.min(q.1), 1.3, (p.1 - q.1).abs().max(4.)])
+    }
+    /// Draws the shape that is written in, with what is chosen and the cursor. `false` if it is not that one.
+    pub(super) fn draw_writing(&mut self, i: usize, member: usize, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) -> bool {
+        if self.paper || !self.writing.as_ref().is_some_and(|w| (w.sheet, w.object, w.member) == (self.idx, i, member)) {
+            return false;
+        }
+        self.lay_writing(f);
+        let Some(w) = &self.writing else { return false };
+        let Some((_, laid)) = &w.laid else { return false };
+        shapes::draw(&w.shape, b, z, &mut self.letters, &self.workbook.styles.theme, f, o);
+        let k = z * PT;
+        o.extend(laid.commands.iter().map(|c| {
+            let mut c = c.clone();
+            shapes::grow(&mut c, k);
+            render::translate(&mut c, b[0], b[1]);
+            c
+        }));
+        let on = |p: (f32, f32)| {
+            let p = laid.turned(p);
+            (b[0] + p.0 * k, b[1] + p.1 * k)
+        };
+        let (from, to) = w.range();
+        for [x, y, w, h] in text_moves::marks(&laid.view, from, to) {
+            let corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(on).to_vec();
+            o.push(Command::Figure(Figure { contours: vec![(corners, true)], fill: Some(Paint::Solid(CHOSEN, 0.3)), stroke: None }.into()));
+        }
+        if let Some((x, y, h)) = text_moves::cursor_pos(&laid.view, w.cur) {
+            let (p, q) = (on((x, y)), on((x, y + h)));
+            // Of the colour of its letters, that are seen over whatever there is.
+            let color = w.letter().map_or(0, |l| l.color);
+            o.push(Command::Line { x0: p.0, y0: p.1, x1: q.0, y1: q.1, thickness: 1.6, color, dash: Dash::Solid });
+        }
+        true
+    }
+}
