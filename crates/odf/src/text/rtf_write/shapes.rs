@@ -44,6 +44,52 @@ fn twips(v: i64) -> i64 {
     (v as f64 / 635.).round() as i64
 }
 
+/// The order in which what a paragraph has is written. With a text box after a floating picture,
+/// LibreOffice reads one line more than there is, and what hangs from the paragraph goes down with
+/// it: those boxes go before the picture. Which one is on top is said apart.
+pub fn order(ins: &[Ins]) -> Vec<usize> {
+    let mut o: Vec<usize> = (0..ins.len()).collect();
+    let floats = |i: &Ins| match i {
+        Ins::Image(m) => m.anchor.is_some(),
+        Ins::Figure(f) => f.anchor.is_some() && matches!(f.shape.kind, Kind::Image { .. }),
+        _ => false,
+    };
+    // Those placed from the letter where they are stay with it, and those whose depth is their order.
+    let moves = |a: &Option<Anchor>| a.as_ref().is_some_and(|a| a.rel_h != RelH::Character && a.rel_v != RelV::Line && a.depth.is_some());
+    let boxed = |i: &Ins| match i {
+        Ins::TextBox(b) => moves(&b.anchor),
+        Ins::Figure(f) => !f.texts.is_empty() && moves(&f.anchor),
+        _ => false,
+    };
+    // Links, fields of forms and changes that are open, and where the outermost began.
+    let (mut open, mut began) = (0usize, 0);
+    let mut before: Option<usize> = None;
+    for (k, i) in ins.iter().enumerate() {
+        match i {
+            Ins::LinkStart(_) | Ins::FormStart(_) | Ins::ChangeStart { .. } => {
+                if open == 0 {
+                    began = k;
+                }
+                open += 1;
+            }
+            Ins::LinkEnd | Ins::FormEnd | Ins::ChangeEnd(_) => open = open.saturating_sub(1),
+            // It would be on another page.
+            Ins::Break(Break::Page | Break::Column) => before = None,
+            i if before.is_none() && floats(i) => before = Some(if open > 0 { began } else { k }),
+            i if open == 0 && boxed(i) => {
+                if let Some(b) = &mut before {
+                    // Nothing before `b` has moved: it is still in its place.
+                    let x = o.remove(k);
+                    o.insert(*b, x);
+                    *b += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    o
+}
+
 impl RtfWriter<'_> {
     /// Something anchored: its size in points, its name, its alternative text, the properties of
     /// what it is and its text.
@@ -196,7 +242,11 @@ impl RtfWriter<'_> {
         for (k, v) in [("relLeft", x), ("relTop", y), ("relRight", x + w), ("relBottom", y + h)] {
             o += &property(k, twips(v));
         }
-        o += &property("fRelFlipH", 0);
+        for (k, v) in [("wzName", s.name.as_str()), ("wzDescription", s.description.as_deref().unwrap_or(""))] {
+            if !v.is_empty() {
+                o += &words(k, v);
+            }
+        }
         o += &self.what(s, texts);
         if let Kind::Group(v) = &s.kind {
             v.iter().for_each(|c| o += &self.child(c, texts, level + 1));

@@ -433,6 +433,7 @@ impl App {
             Key::F11 if !m.shift => self.toggle_styles(),
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
+            Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_chosen(k, m) => {}
             Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
             Key::Esc if self.links_box() => self.writer_layout.linking = None,
             Key::Esc | Key::Enter if self.draws_shape() => self.leave_pen(k == Key::Enter),
