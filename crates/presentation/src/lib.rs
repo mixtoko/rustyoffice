@@ -982,7 +982,14 @@ impl Slide<'_, '_> {
             Some(p) => {
                 let aj = |k: &str| adjust_value(p, k);
                 let n = p.attr("prst").unwrap_or("rect");
-                geometry::preset(n, &aj, g.w, g.h).unwrap_or_else(|| {
+                // What comes from ODF has the curves of LibreOffice.
+                let own = n.strip_prefix("curvedConnector").filter(|_| self.m.font_lines).and_then(|k| {
+                    let mut v = geometry::preset(&format!("bentConnector{k}"), &aj, g.w, g.h)?;
+                    let c = &mut v.first_mut()?.contours.first_mut()?.0;
+                    *c = geometry::rounded_corners(c)?;
+                    Some(v)
+                });
+                own.or_else(|| geometry::preset(n, &aj, g.w, g.h)).unwrap_or_else(|| {
                     self.m.warnings.insert(format!("la forma {n} se ve como un rectángulo"));
                     geometry::preset("rect", &|_| None, g.w, g.h).unwrap_or_default()
                 })

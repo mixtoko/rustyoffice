@@ -157,6 +157,33 @@ fn the_exact_hatch_of_a_cell() {
     // Every 10 points in cells of 20, or every 3.
     assert!(lines(exact) <= 12 * 3 && lines("") >= 12 * 5, "{} {}", lines(exact), lines(""));
 }
+/// A table with a merged cell of three lines in its first column, and a turned one: LibreOffice's or not.
+#[test]
+fn a_table_of_libreoffice_makes_room_as_there() {
+    let cell = |attr: &str, text: &str, pr: &str| format!("<a:tc {attr}><a:txBody><a:bodyPr/>{text}</a:txBody><a:tcPr {pr}/></a:tc>");
+    let p = |t: &str| format!("<a:p><a:r><a:rPr sz='1000'/><a:t>{t}</a:t></a:r></a:p>");
+    let row = |a: String, b: String| format!("<a:tr h='381000'>{a}{b}</a:tr>");
+    let of = |ours: bool, turned: &str| {
+        let rows = row(cell("rowSpan='2'", &p("a").repeat(3), ""), cell("", &p("b"), turned)) + &row(cell("vMerge='1'", "", ""), cell("", &p("c"), "")) + &row(cell("", &p("d"), ""), cell("", &p("e"), ""));
+        let s = format!("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id='4' name='t'/></p:nvGraphicFramePr><p:xfrm><a:off x='0' y='0'/><a:ext cx='1524000' cy='1143000'/></p:xfrm><a:graphic><a:graphicData><a:tbl><a:tblPr/><a:tblGrid><a:gridCol w='762000'/><a:gridCol w='762000'/></a:tblGrid>{rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>");
+        let mut q = package(&s, "");
+        if ours {
+            q.set("ppt/presentation.xml", b"<p:presentation xmlns:p='p' xmlns:r='r'><p:sldIdLst><p:sldId id='1' r:id='r0'/></p:sldIdLst><p:sldSz cx='6350000' cy='3810000'/><p:extLst><p:ext uri='urn:rustyoffice:lines'/></p:extLst></p:presentation>".to_vec());
+        }
+        let v = read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        v.iter().filter_map(|c| if let Command::Text { x, y, .. } = c { Some((*x, *y)) } else { None }).collect::<Vec<_>>()
+    };
+    // Three letters of the merged cell, and `b`, `c`, `d` and `e`: `c` is in the second row, and `d` in the third.
+    let (there, here) = (of(false, ""), of(true, ""));
+    assert!((there[4].1 - there[3].1 - 30.).abs() < 0.1 && (there[5].1 - there[3].1 - 60.).abs() < 0.1, "{there:?}");
+    let rows = (here[4].1 - here[3].1, here[5].1 - here[4].1);
+    let whole = here[2].1 - here[0].1 + 12.2 + 7.2;
+    assert!((rows.1 - whole).abs() < 0.5 && (rows.0 + rows.1 - (90. - (90. - whole) / 2.)).abs() < 0.5, "{here:?}");
+    // What is turned stays at the left in LibreOffice, and where it is told to in PowerPoint.
+    for (turned, wanted) in [("vert='vert'", [false, true]), ("vert='vert270' anchor='b'", [false, true]), ("vert='vert270'", [true, true]), ("vert='vert' anchor='b'", [true, true])] {
+        assert_eq!([false, true].map(|o| of(o, turned)[3].0 < 90.), wanted, "{turned}");
+    }
+}
 /// A word wider than its cell is broken by letters, however short it is, and each line is filled.
 #[test]
 fn a_short_word_in_a_narrow_cell() {

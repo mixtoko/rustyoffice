@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
+  shapes as far as they say.
+- RustyDraw and RustyImpress: in a table made with LibreOffice, the rows of a merged cell share its height, and turned text is placed, as there.
 - **RustyImpress: the slide show.** Going back on the first slide showed all its effects at once; those that start by themselves did not when the same slide
   came again, as with Home or in a show of one slide that repeats, and could not be left behind going back; from a hidden slide it began in
   another one; a second click on the shape that starts an effect went on to the next slide, and now plays it again; and that shape could be

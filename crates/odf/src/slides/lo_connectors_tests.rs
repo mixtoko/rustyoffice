@@ -88,6 +88,28 @@ fn connectors_of_lines_and_their_distances_survive() {
     }
 }
 
+/// The path says half a centimetre; its style, one or none.
+#[test]
+fn a_connector_with_its_own_distances_goes_round_as_far() {
+    let rect = |id: &str, x: &str, y: &str| format!(r#"<draw:rect xml:id="{id}" draw:id="{id}" svg:x="{x}cm" svg:y="{y}cm" svg:width="1.4cm" svg:height="1cm"/>"#);
+    let of = |far: &str, more: &str| {
+        let far: String = ["start-line-spacing-horizontal", "start-line-spacing-vertical", "end-line-spacing-horizontal", "end-line-spacing-vertical"].iter().map(|k| format!(" draw:{k}=\"{far}\"")).collect();
+        let auto = format!(r##"<style:style style:name="c" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="solid"{far}/></style:style>"##);
+        let page = format!(r#"{}{}<draw:connector draw:name="K" draw:style-name="c" {GLUE} {more} draw:start-shape="a" draw:end-shape="b" svg:x1="4cm" svg:y1="1.6cm" svg:x2="5.8cm" svg:y2="3.6cm" svg:d="M4000 1600h900v2000h900"/>"#, rect("a", "2.6", "1.1"), rect("b", "5.8", "3.1"));
+        let pptx = to_pptx(&odg("", "", &auto, &page)).unwrap().bytes;
+        (route(&part(&pptx, "ppt/slides/slide1.xml")), part(&from_pptx_drawing(&pptx).unwrap().bytes, "content.xml"))
+    };
+    assert_eq!(of("0.5cm", "").0, ("bentConnector3".into(), vec![]));
+    let (way, back) = of("1cm", "");
+    assert_eq!(way, ("bentConnector5".into(), vec![585, -777, -1363]));
+    // LibreOffice looks for the way again: what it said is given back.
+    assert!(back.contains("svg:d=\"M4000 1600h900v2000h900\"") && back.contains("draw:end-line-spacing-vertical=\"1cm\""), "{back}");
+    // Moved by hand, it is where it was put.
+    assert_eq!(of("1cm", "draw:line-skew=\"0.7cm\"").0, ("bentConnector3".into(), vec![889]));
+    // And the way that this program wrote is that one.
+    assert_eq!(of("1cm", "xmlns:ro=\"urn:rustyoffice:odf\" ro:route=\"bentConnector3 0 70000\"").0, ("bentConnector3".into(), vec![700]));
+}
+
 #[test]
 fn a_path_that_is_not_of_its_ends_is_left_alone() {
     let long = "l1 1".repeat(3000);
