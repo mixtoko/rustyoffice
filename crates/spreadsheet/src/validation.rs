@@ -80,6 +80,9 @@ pub struct Validation {
 }
 
 const MAX_LIST: usize = 10_000;
+/// Ranges in all the validations of a sheet.
+const MAX_PIECES: usize = 10_000;
+const TOO_MANY: &str = "Son demasiados trozos de validación";
 
 /// A message in an attribute, where a line break is written as Excel does.
 fn said(t: &str) -> String {
@@ -332,6 +335,9 @@ impl Editor {
         if l.sheets[i].protected {
             return Err("La hoja está protegida".into());
         }
+        if others.len() > MAX_PIECES {
+            return Err(TOO_MANY.into());
+        }
         let mut list: Vec<Validation> = vec![];
         for x in &l.sheets[i].validations {
             let mut ranges: Vec<Range> = x.ranges.iter().flat_map(|g| subtract(*g, r)).collect();
@@ -350,8 +356,8 @@ impl Editor {
             y.ranges = ranges;
             list.push(y);
         }
-        if list.iter().map(|x| x.ranges.len()).sum::<usize>() > 10_000 {
-            return Err("Son demasiados trozos de validación".into());
+        if list.iter().map(|x| x.ranges.len()).sum::<usize>() > MAX_PIECES {
+            return Err(TOO_MANY.into());
         }
         if let Some(mut v) = v {
             v.ranges = std::iter::once(r).chain(others.iter().flat_map(|o| subtract(*o, r))).collect();
@@ -469,6 +475,8 @@ mod tests {
         assert_eq!(h.validations.len(), 2);
         assert_eq!(h.validation(4, 0).unwrap().error.as_ref().unwrap().1, "De 1 a 10");
         assert_eq!(h.validation(2, 1).unwrap().input.as_ref().unwrap().0, "Elige");
+        let many = vec![Range::single(9, 9); MAX_PIECES + 1];
+        assert!(e.validate_all(&mut l, 0, Range::single(9, 9), &many, None).is_err());
         // Remove it and undo.
         e.validate(&mut l, 0, Range::read("A1:Z100").unwrap(), None).unwrap();
         assert!(l.sheets[0].validations.is_empty());

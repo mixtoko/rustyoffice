@@ -152,7 +152,7 @@ impl Editor {
                         _ => {}
                     }
                     if !x.tip.is_empty() {
-                        e.set_attr("tooltip", &ooxml::escape_x(&x.tip));
+                        e.set_attr("tooltip", &ooxml::escape_x(&x.tip).replace('\n', "_x000a_"));
                     }
                     if !text.is_empty() {
                         e.set_attr("display", text);
@@ -348,6 +348,16 @@ mod tests {
         assert_eq!((l.sheets[0].link(1, 0).is_some(), l.visible(&l.sheets[0], 1, 0)), (true, "web".into()));
         e.delete_many(&mut l, 0, &[Range::single(0, 0), Range::single(2, 0)]).unwrap();
         assert_eq!([0, 1, 2].map(|f| l.sheets[0].link(f, 0).is_some()), [false, true, false]);
+    }
+    /// What is read over a link is the same once it is saved, with its line breaks.
+    #[test]
+    fn a_tip_of_several_lines() {
+        let mut q = crate::blank::template("Hoja1");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let tip = "one\ntwo \"_x000a_\" & three";
+        e.link_with_tip(&mut l, 0, (0, 0), Some("https://example.org/".into()), None, tip.into()).unwrap();
+        assert_eq!(reread(&mut e, &l).sheets[0].link_at(0, 0).unwrap().tip, tip);
     }
     #[test]
     fn targets() {
