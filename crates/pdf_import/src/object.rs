@@ -1,5 +1,6 @@
 //! The PDF object syntax (ISO 32000-2, 7.2 and 7.3): a lexer over bytes and the objects it
 //! builds. Everything is bounded: nesting depth, array and dictionary sizes, string lengths.
+use ooxml::light_sort::LightSort as _;
 use std::rc::Rc;
 
 /// Deepest nesting of arrays and dictionaries.
@@ -65,7 +66,7 @@ impl Dict {
             return;
         }
         // Stable: of the same key, the last one read stays last, and is the one kept.
-        self.0.sort_by(|a, b| a.0.cmp(&b.0));
+        self.0.light_sort_by(|a, b| a.0.cmp(&b.0));
         let v = std::mem::take(&mut self.0);
         for e in v {
             match self.0.last_mut() {

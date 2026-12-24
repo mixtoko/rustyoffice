@@ -385,6 +385,19 @@ fn minute() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 60)
 }
 
+/// The slides tell the time: with another minute in the middle it is done again.
+fn in_a_minute(seed: u64, said: &mut Vec<String>) -> (Try, Vec<Fault>) {
+    loop {
+        said.clear();
+        let now = minute();
+        let mut t = Try::new(seed);
+        let v = t.run(said);
+        if minute() == now {
+            return (t, v);
+        }
+    }
+}
+
 #[test]
 fn slides_changed_at_random() {
     let one = std::env::var("SLIDES_ONE").ok().and_then(|s| s.parse::<u64>().ok());
@@ -398,16 +411,9 @@ fn slides_changed_at_random() {
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
-                let mut now = minute();
                 while let Some(seed) = seeds.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
                     let mut said = vec![];
-                    let mut v = Try::new(*seed).run(&mut said);
-                    // The slides tell the time: with another minute in the middle it is done again.
-                    while minute() != now {
-                        now = minute();
-                        said.clear();
-                        v = Try::new(*seed).run(&mut said);
-                    }
+                    let v = in_a_minute(*seed, &mut said).1;
                     if one.is_some() {
                         eprintln!("{}", said.join("\n"));
                     }
@@ -454,8 +460,8 @@ fn libreoffice_opens_what_is_left() {
         std::fs::create_dir(d.join(k)).unwrap();
     }
     for seed in 0..std::env::var("SLIDES_LO").ok().and_then(|s| s.parse().ok()).unwrap_or(16) {
-        let mut t = Try::new(seed);
-        assert!(t.run(&mut vec![]).is_empty(), "{seed}");
+        let (t, v) = in_a_minute(seed, &mut vec![]);
+        assert!(v.is_empty(), "{seed}: {v:?}");
         // With every slide hidden there is nothing for LibreOffice to print.
         let mut e = Editor::new(t.files[0].clone()).unwrap();
         if (0..e.num()).all(|i| e.hidden(i)) {

@@ -1,5 +1,6 @@
 //! A data style of an ODS that a code of Excel does not say whole (its language, the names of its
 //! quarters, numbers in letters or in other digits…), kept next to the code as it was.
+use ooxml::light_sort::LightSort as _;
 use super::{code, style};
 use ooxml::tree::escape;
 use ooxml::xml::Node;
@@ -23,7 +24,7 @@ fn write(n: &Node, name: Option<&str>, links: &str, depth: usize, o: &mut String
     }
     let known = |a: &str| a.starts_with("number:") || a.starts_with("loext:") || matches!(a, "fo:color" | "style:condition" | "style:volatile");
     let mut all = crate::sound::attributes(n.attributes().filter(|a| known(a.0)));
-    all.sort_unstable();
+    all.light_sort();
     for (a, v) in all {
         let _ = write!(o, " {a}=\"{}\"", escape(v));
     }

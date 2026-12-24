@@ -447,9 +447,10 @@ fn prefix(root: &mut Elem, uri: &str, proposed: &str) -> String {
 /// The prefixes that something inside `e` can name relationships with: `own`, that of the slide,
 /// and those declared on the way.
 fn reference_prefixes(e: &Elem, own: &str) -> Vec<String> {
+    use ooxml::light_sort::LightSort as _;
     let mut v = vec![own.to_string()];
     e.walk(&mut |x| v.extend(x.namespace(RNS)));
-    v.sort_unstable();
+    v.light_sort();
     v.dedup();
     v
 }

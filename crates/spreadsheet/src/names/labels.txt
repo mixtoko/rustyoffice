@@ -1,0 +1,105 @@
+Total general|Grand Total|Total général|Gesamtergebnis|Totale complessivo|Total geral|Total geral|Total general|Total xeral|Guztira orokorra|Eindtotaal|Suma końcowa
+Valores|Values|Valeurs|Werte|Valori|Valores|Valores|Valors|Valores|Balioak|Waarden|Wartości
+T|Q|T|Q|T|T|T|T|T|H|K|K
+Todos los periodos|All Periods|Toutes les périodes|Alle Zeiträume|Tutti i periodi|Todos os períodos|Todos os períodos|Tots els períodes|Todos os períodos|Aldi guztiak|Alle perioden|Wszystkie okresy
+Años|Years|Années|Jahre|Anni|Anos|Anos|Anys|Anos|Urteak|Jaren|Lata
+Trimestres|Quarters|Trimestres|Quartale|Trimestri|Trimestres|Trimestres|Trimestres|Trimestres|Hiruhilekoak|Kwartalen|Kwartały
+Meses|Months|Mois|Monate|Mesi|Meses|Meses|Mesos|Meses|Hilabeteak|Maanden|Miesiące
+Días|Days|Jours|Tage|Giorni|Dias|Dias|Dies|Días|Egunak|Dagen|Dni
+Horas|Hours|Heures|Stunden|Ore|Horas|Horas|Hores|Horas|Orduak|Uren|Godziny
+Minutos|Minutes|Minutes|Minuten|Minuti|Minutos|Minutos|Minuts|Minutos|Minutuak|Minuten|Minuty
+Segundos|Seconds|Secondes|Sekunden|Secondi|Segundos|Segundos|Segons|Segundos|Segundoak|Seconden|Sekundy
+(vacío)|(blank)|(vide)|(Leer)|(vuoto)|(vazio)|(vazio)|(buit)|(baleiro)|(hutsik)|(leeg)|(puste)
+(Todo)|(All)|(Tous)|(Alle)|(Tutto)|(Tudo)|(Tudo)|(Tot)|(Todo)|(Dena)|(Alles)|(Wszystko)
+(Varios elementos)|(Multiple Items)|(Plusieurs éléments)|(Mehrere Elemente)|(Più elementi)|(Vários itens)|(Vários itens)|(Diversos elements)|(Varios elementos)|(Hainbat elementu)|(Meerdere items)|(Wiele elementów)
+Hoja|Sheet|Feuille|Tabelle|Foglio|Folha|Planilha|Full|Folla|Orria|Blad|Arkusz
+Hoja1|Sheet1|Feuille1|Tabelle1|Foglio1|Folha1|Planilha1|Full1|Folla1|Orria1|Blad1|Arkusz1
+TablaDinámica|PivotTable|TableDynamique|PivotTabelle|TabellaPivot|TabelaDinâmica|TabelaDinâmica|TaulaDinàmica|TáboaDinámica|TaulaDinamikoa|Draaitabel|TabelaPrzestawna
+Datos|Data|Données|Daten|Dati|Dados|Dados|Dades|Datos|Datuak|Gegevens|Dane
+Suma|Sum|Somme|Summe|Somma|Soma|Soma|Suma|Suma|Batura|Som|Suma
+Cuenta|Count|Nombre|Anzahl|Conteggio|Contagem|Contagem|Recompte|Conta|Kopurua|Aantal|Liczba
+Promedio|Average|Moyenne|Mittelwert|Media|Média|Média|Mitjana|Media|Batezbestekoa|Gemiddelde|Średnia
+Máx.|Max|Max|Max|Max|Máx.|Máx.|Màx.|Máx.|Max.|Max.|Maks.
+Mín.|Min|Min|Min|Min|Mín.|Mín.|Mín.|Mín.|Min.|Min.|Min.
+Producto|Product|Produit|Produkt|Prodotto|Produto|Produto|Producte|Produto|Biderkadura|Product|Iloczyn
+Contar números|Count Numbers|Nombre de nombres|Anzahl Zahlen|Conta numeri|Contar números|Contar números|Compta nombres|Contar números|Zenbakien kopurua|Aantal getallen|Liczba liczb
+DesvEst|StdDev|Ecartype|StdAbw|Dev.st|DesvPad|DesvPad|DesvEst|DesvEst|DesbEst|StDev|OdchStd
+DesvEstP|StdDevp|Ecartypep|StdAbwN|Dev.st.pop|DesvPadP|DesvPadP|DesvEstP|DesvEstP|DesbEstP|StDevP|OdchStdP
+Var|Var|Var|Varianz|Var|Var|Var|Var|Var|Bar|Var|War
+VarP|Varp|Varp|VarianzN|Var.pop|VarP|VarP|VarP|VarP|BarP|VarP|WarP
+Tabla|Table|Tableau|Tabelle|Tabella|Tabela|Tabela|Taula|Táboa|Taula|Tabel|Tabela
+Columna|Column|Colonne|Spalte|Colonna|Coluna|Coluna|Columna|Columna|Zutabea|Kolom|Kolumna
+Resumen de escenarios|Scenario summary|Résumé des scénarios|Szenarioübersicht|Riepilogo scenari|Resumo de cenários|Resumo de cenários|Resum d’escenaris|Resumo de escenarios|Agertokien laburpena|Scenario-overzicht|Podsumowanie scenariuszy
+Valores actuales|Current values|Valeurs actuelles|Aktuelle Werte|Valori attuali|Valores atuais|Valores atuais|Valors actuals|Valores actuais|Uneko balioak|Huidige waarden|Bieżące wartości
+Celdas que cambian|Changing cells|Cellules variables|Veränderbare Zellen|Celle variabili|Células que mudam|Células variáveis|Cel·les que canvien|Celas que cambian|Aldatzen diren gelaxkak|Veranderende cellen|Komórki zmieniane
+Resultados|Results|Résultats|Ergebnisse|Risultati|Resultados|Resultados|Resultats|Resultados|Emaitzak|Resultaten|Wyniki
+Estadísticas|Statistics|Statistiques|Statistik|Statistiche|Estatísticas|Estatísticas|Estadístiques|Estatísticas|Estatistikak|Statistieken|Statystyka
+Media|Mean|Moyenne|Mittelwert|Media|Média|Média|Mitjana|Media|Batezbestekoa|Gemiddelde|Średnia
+Error típico|Standard error|Erreur type|Standardfehler|Errore standard|Erro padrão|Erro padrão|Error típic|Erro típico|Errore estandarra|Standaardfout|Błąd standardowy
+Mediana|Median|Médiane|Median|Mediana|Mediana|Mediana|Mediana|Mediana|Mediana|Mediaan|Mediana
+Moda|Mode|Mode|Modus|Moda|Moda|Moda|Moda|Moda|Moda|Modus|Dominanta
+Desviación estándar|Standard deviation|Écart type|Standardabweichung|Deviazione standard|Desvio padrão|Desvio padrão|Desviació estàndard|Desviación estándar|Desbideratze estandarra|Standaarddeviatie|Odchylenie standardowe
+Varianza|Variance|Variance|Varianz|Varianza|Variância|Variância|Variància|Varianza|Bariantza|Variantie|Wariancja
+Curtosis|Kurtosis|Kurtosis|Kurtosis|Curtosi|Curtose|Curtose|Curtosi|Curtose|Kurtosia|Kurtosis|Kurtoza
+Coeficiente de asimetría|Skewness|Coefficient d’asymétrie|Schiefe|Asimmetria|Assimetria|Assimetria|Coeficient d’asimetria|Coeficiente de asimetría|Asimetria-koefizientea|Scheefheid|Skośność
+Rango|Range|Étendue|Spannweite|Intervallo|Amplitude|Amplitude|Rang|Rango|Barrutia|Bereik|Rozstęp
+Mínimo|Minimum|Minimum|Minimum|Minimo|Mínimo|Mínimo|Mínim|Mínimo|Minimoa|Minimum|Minimum
+Máximo|Maximum|Maximum|Maximum|Massimo|Máximo|Máximo|Màxim|Máximo|Maximoa|Maximum|Maksimum
+Correlación|Correlation|Corrélation|Korrelation|Correlazione|Correlação|Correlação|Correlació|Correlación|Korrelazioa|Correlatie|Korelacja
+Covarianza|Covariance|Covariance|Kovarianz|Covarianza|Covariância|Covariância|Covariància|Covarianza|Kobariantza|Covariantie|Kowariancja
+Regresión|Regression|Régression|Regression|Regressione|Regressão|Regressão|Regressió|Regresión|Erregresioa|Regressie|Regresja
+Regresión lineal|Linear regression|Régression linéaire|Lineare Regression|Regressione lineare|Regressão linear|Regressão linear|Regressió lineal|Regresión lineal|Erregresio lineala|Lineaire regressie|Regresja liniowa
+R múltiple|Multiple R|R multiple|Multiples R|R multiplo|R múltiplo|R múltiplo|R múltiple|R múltiple|R anizkoitza|Meervoudige R|Wielokrotność R
+R cuadrado|R squared|R carré|R-Quadrat|R quadrato|R quadrado|R quadrado|R quadrat|R cadrado|R karratua|R-kwadraat|R kwadrat
+R cuadrado ajustado|Adjusted R squared|R carré ajusté|Angepasstes R-Quadrat|R quadrato corretto|R quadrado ajustado|R quadrado ajustado|R quadrat ajustat|R cadrado axustado|R karratu doitua|Aangepaste R-kwadraat|Dopasowany R kwadrat
+Observaciones|Observations|Observations|Beobachtungen|Osservazioni|Observações|Observações|Observacions|Observacións|Behaketak|Waarnemingen|Obserwacje
+Análisis de varianza|Analysis of variance|Analyse de variance|Varianzanalyse|Analisi della varianza|Análise de variância|Análise de variância|Anàlisi de variància|Análise de varianza|Bariantzaren analisia|Variantieanalyse|Analiza wariancji
+Grados de libertad|Degrees of freedom|Degrés de liberté|Freiheitsgrade|Gradi di libertà|Graus de liberdade|Graus de liberdade|Graus de llibertat|Graos de liberdade|Askatasun-graduak|Vrijheidsgraden|Stopnie swobody
+Suma de cuadrados|Sum of squares|Somme des carrés|Quadratsumme|Somma dei quadrati|Soma dos quadrados|Soma dos quadrados|Suma de quadrats|Suma de cadrados|Karratuen batura|Kwadratensom|Suma kwadratów
+Media de cuadrados|Mean square|Moyenne des carrés|Mittlere Quadratsumme|Media dei quadrati|Média dos quadrados|Média dos quadrados|Mitjana de quadrats|Media de cadrados|Karratuen batezbestekoa|Gemiddelde kwadraten|Średni kwadrat
+Probabilidad|Probability|Probabilité|Wahrscheinlichkeit|Probabilità|Probabilidade|Probabilidade|Probabilitat|Probabilidade|Probabilitatea|Kans|Prawdopodobieństwo
+Residuos|Residuals|Résidus|Residuen|Residui|Resíduos|Resíduos|Residus|Residuos|Hondarrak|Residuen|Reszty
+Coeficiente|Coefficient|Coefficient|Koeffizient|Coefficiente|Coeficiente|Coeficiente|Coeficient|Coeficiente|Koefizientea|Coëfficiënt|Współczynnik
+Estadístico t|t statistic|Statistique t|t-Statistik|Statistica t|Estatística t|Estatística t|Estadístic t|Estatístico t|t estatistikoa|t-statistiek|Statystyka t
+Inferior 95 %|Lower 95%|Inférieur 95 %|Untere 95 %|Inferiore 95%|Inferior 95%|Inferior 95%|Inferior 95 %|Inferior 95 %|Behekoa % 95|Laagste 95%|Dolne 95%
+Superior 95 %|Upper 95%|Supérieur 95 %|Obere 95 %|Superiore 95%|Superior 95%|Superior 95%|Superior 95 %|Superior 95 %|Goikoa % 95|Hoogste 95%|Górne 95%
+Constante|Intercept|Constante|Konstante|Costante|Constante|Constante|Constant|Constante|Konstantea|Snijpunt|Wyraz wolny
+Grupo|Group|Groupe|Gruppe|Gruppo|Grupo|Grupo|Grup|Grupo|Taldea|Groep|Grupa
+Origen|Source|Source|Quelle|Origine|Origem|Origem|Origen|Orixe|Iturburua|Bron|Źródło
+F crítico al 5 %|Critical F at 5%|F critique à 5 %|Kritischer F-Wert bei 5 %|F critico al 5%|F crítico a 5%|F crítico a 5%|F crític al 5 %|F crítico ao 5 %|F kritikoa % 5ean|Kritieke F-waarde bij 5%|Wartość krytyczna F przy 5%
+Análisis de varianza de un factor|Analysis of variance, one factor|Analyse de variance à un facteur|Einfaktorielle Varianzanalyse|Analisi della varianza a un fattore|Análise de variância de um fator|Análise de variância de um fator|Anàlisi de variància d’un factor|Análise de varianza dun factor|Faktore bateko bariantzaren analisia|Variantieanalyse, één factor|Analiza wariancji jednoczynnikowa
+Análisis de varianza de dos factores|Analysis of variance, two factors|Analyse de variance à deux facteurs|Zweifaktorielle Varianzanalyse|Analisi della varianza a due fattori|Análise de variância de dois fatores|Análise de variância de dois fatores|Anàlisi de variància de dos factors|Análise de varianza de dous factores|Bi faktoreko bariantzaren analisia|Variantieanalyse, twee factoren|Analiza wariancji dwuczynnikowa
+Entre grupos|Between groups|Entre groupes|Zwischen den Gruppen|Tra gruppi|Entre grupos|Entre grupos|Entre grups|Entre grupos|Taldeen artean|Tussen groepen|Pomiędzy grupami
+Dentro de los grupos|Within groups|À l’intérieur des groupes|Innerhalb der Gruppen|Entro i gruppi|Dentro dos grupos|Dentro dos grupos|Dins dels grups|Dentro dos grupos|Taldeen barruan|Binnen groepen|W obrębie grup
+Filas|Rows|Lignes|Zeilen|Righe|Linhas|Linhas|Files|Filas|Errenkadak|Rijen|Wiersze
+Columnas|Columns|Colonnes|Spalten|Colonne|Colunas|Colunas|Columnes|Columnas|Zutabeak|Kolommen|Kolumny
+Total|Total|Total|Gesamt|Totale|Total|Total|Total|Total|Guztira|Totaal|Razem
+Prueba t|t-test|Test t|t-Test|Test t|Teste t|Teste t|Prova t|Proba t|t proba|t-toets|Test t
+Prueba F|F-test|Test F|F-Test|Test F|Teste F|Teste F|Prova F|Proba F|F proba|F-toets|Test F
+Prueba t de datos emparejados|Paired t-test|Test t apparié|Gepaarter t-Test|Test t per dati appaiati|Teste t de dados emparelhados|Teste t de dados pareados|Prova t de dades aparellades|Proba t de datos emparellados|Bikoteka lotutako datuen t proba|Gepaarde t-toets|Test t dla par
+Prueba t con varianzas iguales|t-test with equal variances|Test t à variances égales|t-Test mit gleichen Varianzen|Test t con varianze uguali|Teste t com variâncias iguais|Teste t com variâncias iguais|Prova t amb variàncies iguals|Proba t con varianzas iguais|Bariantza berdineko t proba|t-toets met gelijke varianties|Test t z równymi wariancjami
+Prueba t con varianzas distintas|t-test with unequal variances|Test t à variances inégales|t-Test mit ungleichen Varianzen|Test t con varianze diverse|Teste t com variâncias diferentes|Teste t com variâncias diferentes|Prova t amb variàncies diferents|Proba t con varianzas distintas|Bariantza desberdineko t proba|t-toets met ongelijke varianties|Test t z nierównymi wariancjami
+Prueba F de las varianzas|F-test of variances|Test F des variances|F-Test der Varianzen|Test F delle varianze|Teste F das variâncias|Teste F das variâncias|Prova F de les variàncies|Proba F das varianzas|Bariantzen F proba|F-toets van varianties|Test F dla wariancji
+Diferencia supuesta|Assumed difference|Différence supposée|Angenommene Differenz|Differenza ipotizzata|Diferença suposta|Diferença suposta|Diferència suposada|Diferenza suposta|Ustezko diferentzia|Verondersteld verschil|Zakładana różnica
+Probabilidad de una cola|One-tail probability|Probabilité unilatérale|Einseitige Wahrscheinlichkeit|Probabilità a una coda|Probabilidade unicaudal|Probabilidade unicaudal|Probabilitat d’una cua|Probabilidade dunha cola|Isats bakarreko probabilitatea|Eenzijdige kans|Prawdopodobieństwo jednostronne
+Probabilidad de dos colas|Two-tail probability|Probabilité bilatérale|Zweiseitige Wahrscheinlichkeit|Probabilità a due code|Probabilidade bicaudal|Probabilidade bicaudal|Probabilitat de dues cues|Probabilidade de dúas colas|Bi isatseko probabilitatea|Tweezijdige kans|Prawdopodobieństwo dwustronne
+t crítico de una cola al 5 %|One-tail critical t at 5%|t critique unilatéral à 5 %|Einseitiger kritischer t-Wert bei 5 %|t critico a una coda al 5%|t crítico unicaudal a 5%|t crítico unicaudal a 5%|t crític d’una cua al 5 %|t crítico dunha cola ao 5 %|Isats bakarreko t kritikoa % 5ean|Eenzijdige kritieke t-waarde bij 5%|Jednostronna wartość krytyczna t przy 5%
+t crítico de dos colas al 5 %|Two-tail critical t at 5%|t critique bilatéral à 5 %|Zweiseitiger kritischer t-Wert bei 5 %|t critico a due code al 5%|t crítico bicaudal a 5%|t crítico bicaudal a 5%|t crític de dues cues al 5 %|t crítico de dúas colas ao 5 %|Bi isatseko t kritikoa % 5ean|Tweezijdige kritieke t-waarde bij 5%|Dwustronna wartość krytyczna t przy 5%
+Media móvil|Moving average|Moyenne mobile|Gleitender Durchschnitt|Media mobile|Média móvel|Média móvel|Mitjana mòbil|Media móbil|Batezbesteko mugikorra|Voortschrijdend gemiddelde|Średnia ruchoma
+Histograma|Histogram|Histogramme|Histogramm|Istogramma|Histograma|Histograma|Histograma|Histograma|Histograma|Histogram|Histogram
+Intervalo|Interval|Intervalle|Intervall|Intervallo|Intervalo|Intervalo|Interval|Intervalo|Tartea|Interval|Przedział
+Frecuencia|Frequency|Fréquence|Häufigkeit|Frequenza|Frequência|Frequência|Freqüència|Frecuencia|Maiztasuna|Frequentie|Częstość
+% acumulado|Cumulative %|% cumulé|Kumuliert %|% cumulativa|% acumulada|% acumulada|% acumulat|% acumulado|% metatua|Cumulatief %|% skumulowany
+Desde|From|De|Von|Da|De|De|Des de|Desde|Hemendik|Van|Od
+Hasta|To|À|Bis|A|Até|Até|Fins a|Ata|Hona|Tot|Do
+Muestra|Sample|Échantillon|Stichprobe|Campione|Amostra|Amostra|Mostra|Mostra|Lagina|Steekproef|Próba
+Suavizado|Smoothing|Lissage|Glättung|Livellamento|Suavização|Suavização|Suavitzat|Suavizado|Leuntzea|Demping|Wygładzanie
+Prueba z|z-test|Test z|z-Test|Test z|Teste z|Teste z|Prova z|Proba z|z proba|z-toets|Test z
+Prueba z de dos medias|z-test of two means|Test z de deux moyennes|z-Test zweier Mittelwerte|Test z di due medie|Teste z de duas médias|Teste z de duas médias|Prova z de dues mitjanes|Proba z de dúas medias|Bi batezbestekoren z proba|z-toets van twee gemiddelden|Test z dla dwóch średnich
+Estadístico z|z statistic|Statistique z|z-Statistik|Statistica z|Estatística z|Estatística z|Estadístic z|Estatístico z|z estatistikoa|z-statistiek|Statystyka z
+z crítico de una cola al 5 %|One-tailed critical z at 5%|z critique unilatéral à 5 %|Kritischer z-Wert, einseitig, 5 %|z critico a una coda al 5 %|z crítico unilateral a 5 %|z crítico unicaudal a 5%|z crític d’una cua al 5 %|z crítico dunha cola ao 5 %|Isats bakarreko z kritikoa % 5ean|Eenzijdige kritieke z-waarde bij 5%|Jednostronna wartość krytyczna z przy 5%
+z crítico de dos colas al 5 %|Two-tailed critical z at 5%|z critique bilatéral à 5 %|Kritischer z-Wert, zweiseitig, 5 %|z critico a due code al 5 %|z crítico bilateral a 5 %|z crítico bicaudal a 5%|z crític de dues cues al 5 %|z crítico de dúas colas ao 5 %|Bi isatseko z kritikoa % 5ean|Tweezijdige kritieke z-waarde bij 5%|Dwustronna wartość krytyczna z przy 5%
+Ji cuadrado|Chi-square|Khi-deux|Chi-Quadrat|Chi quadrato|Qui-quadrado|Qui-quadrado|Khi quadrat|Ji cadrado|Khi karratua|Chi-kwadraat|Chi-kwadrat
+Prueba ji cuadrado de independencia|Chi-square test of independence|Test du khi-deux d’indépendance|Chi-Quadrat-Unabhängigkeitstest|Test chi quadrato di indipendenza|Teste qui-quadrado de independência|Teste qui-quadrado de independência|Prova khi quadrat d’independència|Proba ji cadrado de independencia|Independentziaren khi karratu proba|Chi-kwadraattoets op onafhankelijkheid|Test niezależności chi-kwadrat
+Ji cuadrado crítico al 5 %|Critical chi-square at 5%|Khi-deux critique à 5 %|Kritisches Chi-Quadrat, 5 %|Chi quadrato critico al 5 %|Qui-quadrado crítico a 5 %|Qui-quadrado crítico a 5%|Khi quadrat crític al 5 %|Ji cadrado crítico ao 5 %|Khi karratu kritikoa % 5ean|Kritieke chi-kwadraat bij 5%|Wartość krytyczna chi-kwadrat przy 5%
+Valores esperados|Expected values|Valeurs attendues|Erwartete Werte|Valori attesi|Valores esperados|Valores esperados|Valors esperats|Valores esperados|Itxarotako balioak|Verwachte waarden|Wartości oczekiwane

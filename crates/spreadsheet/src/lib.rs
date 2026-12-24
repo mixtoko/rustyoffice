@@ -31,7 +31,6 @@ pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
-mod report_labels;
 pub mod sparklines;
 pub mod validation;
 mod chart_caches;

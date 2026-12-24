@@ -1,4 +1,5 @@
 //! CSV: numbers, amounts and dates are values shown as they were written, and the rest is text.
+use ooxml::light_sort::LightSort as _;
 use crate::csv_reading::{decoded, Reading};
 use crate::csv_values::{decimal_mark, plain_figure, value, Look};
 use crate::styles::{Style, Styles};
@@ -516,7 +517,7 @@ const MOST_FIELDS: usize = MAX_COLS as usize;
 /// Hands over the lines cut always at the same letters, without the spaces around the fields.
 fn each_fixed<'a>(s: &'a str, from: u32, cuts: &[u32], each: &mut dyn FnMut(&mut Fields<'a>) -> bool) {
     let mut cuts: Vec<usize> = cuts.iter().filter(|c| **c > 0).map(|c| *c as usize).collect();
-    cuts.sort_unstable();
+    cuts.light_sort();
     cuts.dedup();
     cuts.truncate(MOST_FIELDS - 1);
     let mut v = vec![];

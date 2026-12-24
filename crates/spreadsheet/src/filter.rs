@@ -186,7 +186,7 @@ impl Filter {
     }
     pub(crate) fn read(n: &Node, dxfs: &[crate::styles::Dxf]) -> Option<Filter> {
         let range = Range::read(n.attr("ref")?)?;
-        Some(Filter { criteria: Filter::columns(n, range, dxfs).into_iter().collect(), ..Filter::new(range) })
+        Some(Filter { criteria: ooxml::light_sort::small_map(Filter::columns(n, range, dxfs)), ..Filter::new(range) })
     }
     fn columns(n: &Node, range: Range, dxfs: &[crate::styles::Dxf]) -> Branch {
         let mut criteria = vec![];

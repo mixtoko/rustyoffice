@@ -1,4 +1,5 @@
 //! A package written again with some of its parts changed, and the others as they were, byte by byte.
+use ooxml::light_sort::LightSort as _;
 use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
 
@@ -67,7 +68,7 @@ pub fn repack(b: &[u8], changes: Vec<(String, &str, Option<Vec<u8>>)>, kind: Opt
         }
     }
     let mut rest: Vec<(String, Vec<u8>)> = new.into_iter().filter_map(|(n, b)| Some((n, b?))).collect();
-    rest.sort();
+    rest.light_sort();
     for (n, b) in rest {
         put(&mut w, &n, &b)?;
     }

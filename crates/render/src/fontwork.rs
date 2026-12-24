@@ -67,7 +67,7 @@ const MAX_CACHED: usize = 64;
 
 fn definitions() -> Option<&'static Node> {
     static D: OnceLock<Option<Node>> = OnceLock::new();
-    D.get_or_init(|| Node::read(include_bytes!("text_warps.xml")).ok()).as_ref()
+    D.get_or_init(|| Node::read(&crate::fonts::inflate(include_bytes!(concat!(env!("OUT_DIR"), "/text_warps.xml.z")))).ok()).as_ref()
 }
 /// The definition of a preset; `None` for `textNoShape` and unknown names.
 fn definition(name: &str) -> Option<&'static Node> {
