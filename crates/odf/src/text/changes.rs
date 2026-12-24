@@ -111,7 +111,10 @@ impl Doc {
     /// after the end that was: it is the one before all that came with it.
     pub fn ends_before(&mut self) {
         for s in &mut self.sections {
-            lists(&mut s.blocks, &mut |b| (0..b.len()).for_each(|k| end_before(b, k)));
+            lists(&mut s.blocks, &mut |b| {
+                let mut without = None;
+                (0..b.len()).for_each(|k| end_before(b, k, &mut without));
+            });
         }
     }
     /// What there would be with everything accepted or rejected: each paragraph with text, and each
@@ -126,7 +129,9 @@ impl Doc {
         self.sections.iter().any(|s| any(&s.blocks))
     }
 }
-fn end_before(b: &mut [Block], k: usize) {
+/// `without` is the last one that had none before it, with its change: another with the same looks no
+/// further back than that.
+fn end_before(b: &mut [Block], k: usize, without: &mut Option<(usize, Mark)>) {
     let whole = |b: &Block, m: &Mark| match b {
         Block::P(p) => p.mark.as_deref() == Some(m) && !outside(&p.ins, ChangeKind::Insertion),
         Block::T(t) => t.float.is_none() && t.rows.iter().all(|r| r.mark.as_deref() == Some(m)),
@@ -137,10 +142,12 @@ fn end_before(b: &mut [Block], k: usize) {
     if matches!(b.get(k + 1), Some(Block::P(_))) || !whole(&b[k], &m) || insertion_goes_on(b, k) {
         return;
     }
-    let Some(j) = b[..k].iter().rposition(|x| !whole(x, &m)) else { return };
-    if !matches!(&b[j], Block::P(p) if p.mark.is_none()) {
+    let from = without.as_ref().filter(|w| w.1 == m).map_or(0, |w| w.0);
+    let before = b[from..k].iter().rposition(|x| !whole(x, &m)).map(|j| from + j);
+    let Some(j) = before.filter(|j| matches!(&b[*j], Block::P(p) if p.mark.is_none())) else {
+        *without = Some((k, m));
         return;
-    }
+    };
     if let Block::P(p) = &mut b[k] {
         p.mark = None;
     }

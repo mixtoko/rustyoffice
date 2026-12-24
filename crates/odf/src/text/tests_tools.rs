@@ -414,3 +414,32 @@ fn the_title_of_an_index_is_not_a_heading() {
     assert_eq!(levels(&back), [None, Some(0)]);
     assert!(part(&back, "word/styles.xml").contains("<w:outlineLvl w:val=\"9\"/>"));
 }
+
+/// Thousands of notes with their own mark in one run, and of tables inserted with their paragraphs.
+#[test]
+fn thousands_of_marked_notes_and_inserted_tables() {
+    const N: usize = 20_000;
+    let docx = to_docx(&odt("", "", "<text:p>a<text:note text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body><text:p>n</text:p></text:note-body></text:note></text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    let i = x.find("<w:p>").or_else(|| x.find("<w:p ")).unwrap();
+    let with = |body: &str| {
+        let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+        q.set("word/document.xml", format!("{}{body}{}", &x[..i], &x[i..]).into_bytes());
+        q.write().unwrap()
+    };
+    let t = testdir::CpuTimer::start();
+    let references: String = (0..N).map(|k| format!("<w:footnoteReference w:customMarkFollows=\"1\" w:id=\"{}\"/><w:t>*</w:t>", k + 9)).collect();
+    let all: String = (0..N).map(|k| format!("<w:footnote w:id=\"{}\"><w:p><w:r><w:t>* n</w:t></w:r></w:p></w:footnote>", k + 9)).collect();
+    let mut q = ooxml::Package::from_bytes(with(&format!("<w:p><w:r>{references}</w:r></w:p>"))).unwrap();
+    let n = part(&docx, "word/footnotes.xml").replace("</w:footnotes>", &(all + "</w:footnotes>"));
+    q.set("word/footnotes.xml", n.into_bytes());
+    let notes = q.write().unwrap();
+    let r = String::from_utf8(to_rtf(&notes, &mut |_, _| None).unwrap().bytes).unwrap();
+    assert!(r.matches("{\\footnote").count() > N);
+    let who = "w:author=\"Ana\" w:date=\"2026-01-01T00:00:00Z\"";
+    let row = format!("<w:tbl><w:tr><w:trPr><w:ins w:id=\"1\" {who}/></w:trPr><w:tc><w:p><w:ins w:id=\"4\" w:author=\"Luis\"><w:r><w:t>c</w:t></w:r></w:ins></w:p></w:tc></w:tr></w:tbl>");
+    let one = format!("<w:p><w:pPr><w:rPr><w:ins w:id=\"2\" {who}/></w:rPr></w:pPr><w:ins w:id=\"3\" {who}><w:r><w:t>b</w:t></w:r></w:ins></w:p>");
+    let tables = with(&(one + &row).repeat(N));
+    assert!(to_rtf(&tables, &mut |_, _| None).is_ok());
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+}

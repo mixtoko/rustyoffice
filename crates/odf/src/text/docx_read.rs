@@ -1137,17 +1137,16 @@ impl L<'_, '_> {
         let from = o.len();
         self.run_pieces(r, o);
         // The mark of a note without a number is the text that follows it, and starts the note.
-        for k in (from..o.len()).rev() {
+        let mut taken = false;
+        for k in from..o.len() {
             if !matches!(&o[k], Ins::Note { mark: Some(m), .. } if m.is_empty()) {
                 continue;
             }
-            let own = match o.get(k + 1) {
-                Some(Ins::Text { t, .. }) if !t.is_empty() => Some(t.clone()),
+            let own = match o.get_mut(k + 1) {
+                Some(Ins::Text { t, .. }) if !t.is_empty() => Some(std::mem::take(t)),
                 _ => None,
             };
-            if own.is_some() {
-                o.remove(k + 1);
-            }
+            taken |= own.is_some();
             let Ins::Note { mark, body, .. } = &mut o[k] else { continue };
             if let (Some(m), Some(Block::P(p))) = (&own, body.first_mut()) {
                 if let Some(Ins::Text { t, .. }) = p.ins.first_mut().filter(|i| matches!(i, Ins::Text { t, .. } if t.starts_with(m.as_str()))) {
@@ -1159,6 +1158,10 @@ impl L<'_, '_> {
                 }
             }
             *mark = own;
+        }
+        if taken {
+            let rest = o.split_off(from);
+            o.extend(rest.into_iter().filter(|i| !matches!(i, Ins::Text { t, .. } if t.is_empty())));
         }
     }
     fn run_pieces(&mut self, r: &E, o: &mut Vec<Ins>) {

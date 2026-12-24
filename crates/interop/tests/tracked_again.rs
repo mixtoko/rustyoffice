@@ -62,10 +62,8 @@ const FORMATS: [Again; 2] = [
         Ok((odf::text::to_docx(&o.bytes)?.bytes, o.warnings))
     }),
     ("rtf", |b| {
-        let mut o = odf::text::to_rtf(b, &mut |_, _| None)?;
-        let back = binary::rtf::to_docx(&o.bytes)?.bytes;
-        o.warnings.extend(odf::text::changes_lost(b, || Some(back.clone())).map(String::from));
-        Ok((back, o.warnings))
+        let o = odf::text::to_rtf_checked(b, &mut |_, _| None, Some(|b| binary::rtf::to_docx(b).ok().map(|x| x.bytes)))?;
+        Ok((binary::rtf::to_docx(&o.bytes)?.bytes, o.warnings))
     }),
 ];
 fn wrong(b: &[u8]) -> Vec<(String, String)> {

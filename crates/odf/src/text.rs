@@ -141,7 +141,13 @@ pub type PaintChart<'a> = &'a mut dyn FnMut(&ooxml::chart::Chart, (f32, f32)) ->
 
 /// DOCX to RTF. Its charts go as pictures, which `paint` makes.
 pub fn to_rtf(ooxml: &[u8], paint: PaintChart) -> ConvResult {
+    to_rtf_checked(ooxml, paint, None)
+}
+/// The same and, if there are tracked changes, whether `again`, which makes a DOCX of the RTF, gives
+/// them back: [`changes::NOT_THE_SAME`] says it if it does not.
+pub fn to_rtf_checked(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -> Option<Vec<u8>>>) -> ConvResult {
     let mut doc = docx_read::read_painting(ooxml, Some(paint))?;
+    let was = again.filter(|_| doc.has_changes()).map(|f| (f, [true, false].map(|a| doc.decided(a))));
     doc.ends_before();
     let (text, more) = rtf_write::write(&doc);
     // What the reader says is about where it was thought to go.
@@ -149,15 +155,16 @@ pub fn to_rtf(ooxml: &[u8], paint: PaintChart) -> ConvResult {
         doc.warn(changes::BREAKS);
     }
     let mut warnings: Vec<String> = doc.warnings.iter().filter(|w| !w.contains("bibliográficas")).map(|w| w.replace("ODT", "RTF")).collect();
+    drop(doc);
     warnings.extend(more.into_iter().map(String::from));
-    Ok(Converted { bytes: text.into_bytes(), warnings })
-}
-/// If the tracked changes of a DOCX are not the same in what `again` gives, as [`changes::NOT_THE_SAME`]
-/// says it. Without changes it is not asked for.
-pub fn changes_lost(docx: &[u8], again: impl FnOnce() -> Option<Vec<u8>>) -> Option<&'static str> {
-    let d = docx_read::read(docx).ok().filter(|d| d.has_changes())?;
-    let same = again().and_then(|b| docx_read::read(&b).ok()).is_some_and(|b| [true, false].iter().all(|a| d.decided(*a) == b.decided(*a)));
-    (!same).then_some(changes::NOT_THE_SAME)
+    let bytes = text.into_bytes();
+    if let Some((again, was)) = was {
+        let now = again(&bytes).and_then(|b| docx_read::read(&b).ok()).map(|d| [true, false].map(|a| d.decided(a)));
+        if now != Some(was) {
+            warnings.push(changes::NOT_THE_SAME.into());
+        }
+    }
+    Ok(Converted { bytes, warnings })
 }
 /// Whether two DOCX have the same text, paragraph by paragraph and leaving out the empty ones.
 pub fn same_text(a: &[u8], b: &[u8]) -> bool {
