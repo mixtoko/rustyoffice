@@ -10,6 +10,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   when it is saved again, and the sheets of macros of Excel 4 are kept and warned about. Asking for a format that is
   not written here (such as .doc) saves in the modern one and says so, and a name that gets its extension asks before replacing another file.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
+- **Personal data removed when saving** (Tools > Preferences): the author, who saved it last, and the names and dates of comments and tracked
+  changes, which become Author1, Author2… A Word, Excel or PowerPoint file that asks for it itself is saved so too. What the document says in its
+  text, its pictures and its own properties is not touched.
 - **Your templates have a menu** (right button in New from Template): a new document from it, edit the template itself, or start the new ones with it.
 - **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
   operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.

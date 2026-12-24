@@ -105,6 +105,9 @@ fn preferences_change_settings() {
     }
     b.app.make(Action::Common(Op::Preferences));
     b.paint();
+    // Further down than what this window shows.
+    let Some(super::common::Dialog::Preferences(p)) = &mut b.app.common.dialog else { panic!() };
+    p.scroll = 1e4;
     b.action(Action::Common(Op::MenuRegional));
     let bar::List::Options(v) = &b.app.menu.as_ref().expect("list of locales").what else { panic!() };
     assert_eq!(v.len(), Regional::ALL.len() + 1);

@@ -687,6 +687,9 @@ impl Runner {
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
     pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
+        if matches!(t, Target::Slides | Target::Sheets | Target::Docx | Target::Odf) {
+            nobody(b);
+        }
         match t {
             Target::Svg => self.svg(b),
             Target::Encryption => encryption(b),
@@ -1088,6 +1091,12 @@ fn restrictions(b: &[u8]) -> bool {
 }
 
 /// Every conversion the file allows, twice: what is written must be read without surprises too.
+/// The personal data out of a file: it can still be read, and the second time there is nothing left.
+fn nobody(b: &[u8]) {
+    let Ok(x) = ooxml::private::remove(b.to_vec(), true) else { return };
+    assert!(Package::from_bytes(x.clone()).is_ok(), "without names it is no longer a package");
+    assert!(ooxml::private::remove(x.clone(), true).is_ok_and(|y| y == x), "there were names left");
+}
 fn odf(b: &[u8]) -> bool {
     let to = |b: &[u8]| match odf::kind(b) {
         Some(odf::Kind::Sheet) => odf::sheets::to_xlsx(b).ok().map(|c| (0, c.bytes)),

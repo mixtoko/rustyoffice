@@ -152,6 +152,28 @@ fn from_file(r: &Path) -> Properties {
     Package::open(r).map(|mut q| props::read(&mut q)).unwrap_or_default()
 }
 
+const STILL_THERE: &str = "los datos personales no se han podido quitar: el archivo los lleva";
+/// Without who wrote it.
+fn nobody(p: Properties) -> Properties {
+    Properties { author: String::new(), last: String::new(), ..p }
+}
+/// Takes the personal data out of a DOCX, XLSX or PPTX, if the settings (`always`) or the file itself ask for it. Also
+/// whether it was so, and then whether with the dates of comments and changes.
+pub(in crate::ui) fn without_people(b: Vec<u8>, always: bool, warnings: &mut Vec<String>) -> (Vec<u8>, Option<bool>) {
+    let dates = if always { Some(true) } else { Package::from_bytes(b.clone()).ok().and_then(|mut q| ooxml::private::asked(&mut q)) };
+    let Some(d) = dates else { return (b, None) };
+    if !always {
+        warnings.push("los nombres de sus autores: el propio archivo pide quitarlos al guardar".into());
+    }
+    match ooxml::private::remove(b.clone(), d) {
+        Ok(x) => (x, dates),
+        Err(_) => {
+            warnings.push(STILL_THERE.into());
+            (b, dates)
+        }
+    }
+}
+
 /// What to write in `target`: like `formats::for_saving`, with the properties. Those of an
 /// OpenDocument file go on even if nobody touched them: the translation only carries a few.
 pub(in crate::ui) fn for_saving(target: &Path, own: &Path, pending_items: Option<&Properties>, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
@@ -171,6 +193,8 @@ pub(in crate::ui) fn for_saving(target: &Path, own: &Path, pending_items: Option
         },
         None => ooxml,
     };
+    let (ooxml, private) = without_people(ooxml, crate::settings::private(), &mut warnings);
+    let font = if private.is_some() { font.map(nobody) } else { font };
     // To OpenDocument: all of them, from the document itself if nothing else says.
     let for_odf = match (&font, to_odf) {
         (Some(p), true) => Some(p.clone()),
@@ -182,6 +206,14 @@ pub(in crate::ui) fn for_saving(target: &Path, own: &Path, pending_items: Option
         match props::set_in_odf(b.clone(), &p) {
             Ok(x) => b = x,
             Err(_) => warnings.push(no_van.to_string()),
+        }
+    }
+    // What an OpenDocument file has of its own: who, its versions.
+    if let Some(dates) = private.filter(|_| odf::kind(&b).is_some()) {
+        match ooxml::private::remove(b.clone(), dates) {
+            Ok(x) => b = x,
+            Err(_) if !warnings.iter().any(|w| w == STILL_THERE) => warnings.push(STILL_THERE.into()),
+            Err(_) => {}
         }
     }
     lost.extend(warnings);

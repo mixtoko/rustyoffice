@@ -673,6 +673,73 @@ fn each_extension_is_what_it_says() {
     }
 }
 
+/// With the names taken out, no part of the file says who, in any format, and the changes and comments are still there.
+#[test]
+fn nobody_is_in_what_is_saved() {
+    use super::tools::properties::{for_saving, without_people};
+    let w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    let mut q = Package::from_bytes(crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default())).unwrap();
+    let main = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let k = main.find("<w:p>").or(main.find("<w:p ")).unwrap();
+    let main = format!("{}<w:p><w:ins w:id=\"901\" w:author=\"Zutana Pérez\" w:date=\"2026-03-04T05:06:07Z\"><w:r><w:t>metido</w:t></w:r></w:ins></w:p>{}", &main[..k], &main[k..]);
+    q.set("word/document.xml", main.into_bytes());
+    let docx = ooxml::properties::set_in_ooxml(q.write().unwrap(), &ooxml::properties::Properties { title: "Acta".into(), author: "Zutana Pérez".into(), ..Default::default() }).unwrap();
+    let says = |b: &[u8], what: &str| {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        let names: Vec<String> = q.names().map(String::from).collect();
+        names.iter().any(|n| q.part(n).is_ok_and(|p| memchr::memmem::find(&p, what.as_bytes()).is_some()))
+    };
+    // The file asks for it, as Word leaves it written.
+    let mut q = Package::from_bytes(docx.clone()).unwrap();
+    q.set("word/settings.xml", format!("<w:settings {w}><w:removePersonalInformation/><w:removeDateAndTime/></w:settings>").into_bytes());
+    let asks = q.write().unwrap();
+    let d = Path::new("/nowhere");
+    for ext in ["docx", "odt"] {
+        let to = d.join(format!("a.{ext}"));
+        let (b, _) = for_saving(&to, &to, None, docx.clone()).unwrap();
+        assert!(says(&b, "Zutana") && says(&b, "2026-03-04"), "{ext}");
+        let (b, lost) = for_saving(&to, &to, None, asks.clone()).unwrap();
+        assert!(!says(&b, "Zutana") && !says(&b, "2026-03-04") && says(&b, "Author1") && says(&b, "metido") && says(&b, "Acta"), "{ext}");
+        assert!(lost.iter().any(|t| t.contains("autores")), "{lost:?}");
+    }
+    // Nor in an EPUB, though the document says it.
+    let doc = document::Document { field_data: document::fields::FieldData { author: "Zutana Pérez".into(), ..Default::default() }, ..Default::default() };
+    for nobody in [false, true] {
+        let b = document::epub::write(&doc, &document::epub::EpubOptions { nobody, ..Default::default() }).unwrap();
+        assert_eq!(says(&b, "Zutana"), !nobody);
+    }
+    let mut told = vec![];
+    let (b, dates) = without_people(docx, true, &mut told);
+    assert!(dates == Some(true) && told.is_empty() && !says(&b, "Zutana"));
+}
+
+/// The changes registered in a workbook are still its own once the names are out, also in an ODS.
+#[test]
+fn the_changes_of_a_workbook_without_names() {
+    let d = testdir::TempDir::new("no-names");
+    for ext in ["xlsx", "ods"] {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.paint();
+        b.app.edit(|e, v| e.record_changes(&mut v.workbook, true));
+        b.key(Key::Char('7'), false);
+        b.key(Key::Enter, false);
+        let p = d.path().join(format!("a.{ext}"));
+        b.app.save_to(b.app.tabs[0].id, p.clone());
+        let was = std::fs::read(&p).unwrap();
+        let out = ooxml::private::remove(was.clone(), true).unwrap();
+        assert_ne!(was, out);
+        std::fs::write(&p, out).unwrap();
+        let mut c = Bench::new();
+        c.app.open(p);
+        c.wait();
+        let said = c.app.tabs[0].warnings.clone();
+        let v = c.app.sheet_view().unwrap();
+        let t = v.workbook.changes.as_ref().unwrap_or_else(|| panic!("{ext}: {said:?}"));
+        assert_eq!(t.list().len(), 1, "{ext}");
+    }
+}
+
 /// With macros in it: `kind` is what it says it is.
 fn with_vba(b: Vec<u8>, dir: &str, main: &str, kind: &str) -> Vec<u8> {
     let mut q = Package::from_bytes(b).unwrap();

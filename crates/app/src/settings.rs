@@ -159,6 +159,10 @@ impl Settings {
     pub fn backup(&self) -> bool {
         self.value("copia_al_guardar") == Some("si")
     }
+    /// What is saved goes without names of people nor the like: see `ooxml::private`.
+    pub fn private(&self) -> bool {
+        self.value(PRIVATE) == Some("si")
+    }
     pub fn opendocument(&self) -> bool {
         self.value("formato") == Some("odf")
     }
@@ -256,6 +260,10 @@ pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
 /// What was in the file is kept beside it when it is saved.
 pub fn backup() -> bool {
     current().backup()
+}
+pub const PRIVATE: &str = "quitar_datos_personales";
+pub fn private() -> bool {
+    current().private()
 }
 /// New documents are saved in the formats of OpenDocument.
 pub fn opendocument() -> bool {

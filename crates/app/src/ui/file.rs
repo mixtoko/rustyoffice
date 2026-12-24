@@ -1020,7 +1020,11 @@ fn in_rtf(docx: Vec<u8>, props: &Option<Box<(ooxml::properties::Properties, bool
         Some(p) => ooxml::properties::set_in_ooxml(docx, &p.0)?,
         None => docx,
     };
-    crate::rtf::from_docx(&docx)
+    let mut warnings = vec![];
+    let (docx, _) = super::tools::properties::without_people(docx, crate::settings::private(), &mut warnings);
+    let mut r = crate::rtf::from_docx(&docx)?;
+    r.warnings.extend(warnings);
+    Ok(r)
 }
 /// The name that a document is saved with if that one is asked for: with an extension that says a format it can have.
 fn named(p: &Tab, asked: &Path) -> PathBuf {

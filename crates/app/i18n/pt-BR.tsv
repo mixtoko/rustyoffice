@@ -1701,3 +1701,6 @@ Si lo reemplazas, se pierde lo que tiene.	Se você o substituir, o conteúdo del
 Ya hay un archivo «{}»	Já existe um arquivo “{}”
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as planilhas de macros do Excel 4 não são deste formato, e o Excel pode não abrir o arquivo: salve-o como .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	as planilhas de macros do Excel 4 são salvas como planilhas normais
+Quitar los datos personales al guardar	Remover os dados pessoais ao salvar
+los datos personales no se han podido quitar: el archivo los lleva	não foi possível remover os dados pessoais: o arquivo os contém
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	os nomes dos autores: o próprio arquivo pede para removê-los ao salvar

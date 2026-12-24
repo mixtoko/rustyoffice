@@ -5066,3 +5066,8 @@ Que los nuevos empiecen con ella	Neue damit beginnen
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel-4-Makroblätter gehören nicht in dieses Format, und Excel öffnet die Datei vielleicht nicht: als .xlsm speichern
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel-4-Makroblätter werden als normale Blätter gespeichert
 Ajustar al papel	An Papier anpassen
+Quitar los datos personales al guardar	Persönliche Daten beim Speichern entfernen
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor und Namen in Kommentaren und Änderungen; nicht Text und Fotos
+los datos personales no se han podido quitar: el archivo los lleva	die persönlichen Daten konnten nicht entfernt werden: die Datei enthält sie
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	die Namen der Autoren: die Datei selbst verlangt, sie beim Speichern zu entfernen
+Texto si se cumple (con «Campo» dentro si hace falta)	Text, wenn zutreffend (bei Bedarf mit «Feld» darin)

@@ -5002,3 +5002,8 @@ Que los nuevos empiecen con ella	Nieuwe hiermee beginnen
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4-macrobladen horen niet in deze indeling, en Excel opent het bestand mogelijk niet: sla het op als .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4-macrobladen worden als gewone bladen opgeslagen
 Ajustar al papel	Aan papier aanpassen
+Quitar los datos personales al guardar	Persoonsgegevens verwijderen bij opslaan
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Auteur en namen in opmerkingen en wijzigingen; niet de tekst of foto's
+los datos personales no se han podido quitar: el archivo los lleva	de persoonsgegevens konden niet worden verwijderd: het bestand bevat ze
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	de namen van de auteurs: het bestand zelf vraagt ze bij opslaan te verwijderen
+Texto si se cumple (con «Campo» dentro si hace falta)	Tekst indien waar (zo nodig met «Veld» erin)
