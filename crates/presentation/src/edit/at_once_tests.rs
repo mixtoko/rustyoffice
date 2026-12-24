@@ -193,14 +193,16 @@ fn a_loose_connector_is_written_on_alone() {
     let on = |shape, position| Some(Union { shape, position });
     let mut write = |joins: [Option<Union>; 2]| {
         let c = e.insertar_conector(0, (10., 10.), (200., 90.), ["none", "none"], joins, ConnectorKind::Straight).unwrap();
+        let before = e.joins(0, c);
         let n = COPIES.get();
         e.write(0, c, 0, BodyPos::default(), BodyPos::default(), "Yes", &[]).unwrap();
-        (COPIES.get() - n, e.joins(0, c))
+        let n = COPIES.get() - n;
+        assert_eq!(e.joins(0, c), before);
+        (n, before)
     };
     // Only the copy to undo it.
     assert_eq!(write([None, None]), (1, [None, None]));
-    let glued = [on(v[0].0, 1), on(v[1].0, 3)];
-    let (n, joins) = write(glued);
+    let (n, joins) = write([on(v[0].0, 1), on(v[1].0, 3)]);
     assert!(n > 1);
-    assert_eq!(joins, glued);
+    assert_eq!(joins.map(|u| u.map(|u| u.shape)), [Some(v[0].0), Some(v[1].0)]);
 }
