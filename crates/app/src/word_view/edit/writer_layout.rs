@@ -292,7 +292,7 @@ impl WordView {
     /// The box of an object from where it is placed: the page, or the text of its cell and its paragraph.
     pub fn hung_box(&self, o: &ObjectView) -> [f32; 4] {
         let [x, y, w, h] = o.bbox;
-        match self.pages.get(o.page_idx).and_then(|g| cell_left(g, o.position.p).map(|left| (left, first_top(g, o.position.p)))) {
+        match self.pages.get(o.page_idx).and_then(|g| self.hung_left(g, o.position.p).map(|left| (left, self.hung_top(g, o.position.p)))) {
             Some((left, top)) => [x - left, y - top, w, h],
             None => o.bbox,
         }
@@ -311,13 +311,34 @@ impl WordView {
             last.get().1
         };
         let far = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
+        // In a cell, one of its own, however far it is from there. One that goes on with a merged cell has none.
+        let own = |c: &[f32; 4], t: &PageText| in_box(*c, t.x + 0.5, t.y + t.h / 2., 0.5);
+        let mut cells: Vec<[f32; 4]> = g.tables.iter().flat_map(|t| &t.cells).filter(|c| in_box(c.bbox, px, py, 0.)).map(|c| c.bbox).collect();
+        cells.light_sort_by(|a, b| (a[2] * a[3]).total_cmp(&(b[2] * b[3])));
+        let cell = cells.into_iter().find(|c| g.texts.iter().any(|t| t.source.p != 0 && own(c, t) && outside(t)));
+        let around = |t: &PageText| cell.is_some_and(|c| !own(&c, t));
         let (txt, t) = g.texts.iter().enumerate().filter(|t| t.1.source.p != 0 && outside(t.1)).min_by(|(_, a), (_, b)| {
             let d = |t: &PageText| far(py, t.y, t.h) * 100. + far(px, t.x, t.w);
-            d(a).total_cmp(&d(b))
+            around(a).cmp(&around(b)).then(d(a).total_cmp(&d(b)))
         })?;
         let p = Pos { page_idx, txt, byte: self.byte_at(t, px, py) };
         let s = self.position(p)?;
-        Some((s, [cell_left(g, s.p).unwrap_or(0.), first_top(g, s.p)]))
+        Some((s, [self.hung_left(g, s.p).unwrap_or(0.), self.hung_top(g, s.p)]))
+    }
+    /// The top of a paragraph: that of its first line on the page, unless what hangs from it pushed it down.
+    fn hung_top(&self, g: &layout::Page, p: u32) -> f32 {
+        let first = first_top(g, p);
+        let over = g.objects.iter().filter(|o| o.floating && o.source.p == p && o.bbox[1] + o.bbox[3] < first + 1.);
+        let place = |o: &layout::PageObject| {
+            let e = &self.editing.as_ref()?.ed;
+            Some(o.bbox[1] - e.hangs_down(e.object_at(TextPos { p, i: o.source.begin })?)?)
+        };
+        over.filter_map(place).fold(first, f32::min)
+    }
+    /// Where the text of the cell or of the footnote that has a paragraph begins, if it is in one: what
+    /// hangs from it is placed from there.
+    fn hung_left(&self, g: &layout::Page, p: u32) -> Option<f32> {
+        cell_left(g, p).or_else(|| self.with_editor(|e| e.at_the_foot(p)).unwrap_or(false).then_some(g.margin[3]))
     }
     /// Where the cursor is: from the left edge of its page and from the top of its paragraph.
     pub fn cursor_point(&self) -> Option<(f32, f32)> {
@@ -677,7 +698,13 @@ impl WordView {
         let k = self.scale().max(0.01);
         let g = self.pages.get(page_idx)?;
         g.tables.iter().filter(|t| py >= t.bbox[1] && py <= t.bbox[1] + t.bbox[3]).find_map(|t| {
+            let x = px;
             let px = if t.rtl { t.bbox[0] + t.bbox[2] - px } else { px - t.bbox[0] };
+            // In the middle of a merged cell there is none, and what is there is for the mouse.
+            let within = |c: &layout::PageCell| in_box(c.bbox, x, py, 0.) && (x - c.bbox[0]).min(c.bbox[0] + c.bbox[2] - x) * k > 3.;
+            if t.cells.iter().any(within) {
+                return None;
+            }
             let i = t.borders.iter().enumerate().skip(1).find(|(_, b)| (px - **b).abs() * k <= 3.)?.0;
             Some(ColumnBorder { p: t.p, k: i, borders: t.borders.clone(), rtl: t.rtl, bbox: self.to_screen(page_idx, t.bbox), scale: k })
         })

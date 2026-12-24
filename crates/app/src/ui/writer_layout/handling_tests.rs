@@ -5,12 +5,12 @@ use super::tools_tests::{bench, texts, vw};
 use super::*;
 use document::edit::{NewShape, ShapeKind, Wrapper};
 
-const NO: Mods = Mods { ctrl: false, shift: false, alt: false };
-const SHIFT: Mods = Mods { shift: true, ..NO };
-const CTRL: Mods = Mods { ctrl: true, ..NO };
-const ALT: Mods = Mods { alt: true, ..NO };
+pub(super) const NO: Mods = Mods { ctrl: false, shift: false, alt: false };
+pub(super) const SHIFT: Mods = Mods { shift: true, ..NO };
+pub(super) const CTRL: Mods = Mods { ctrl: true, ..NO };
+pub(super) const ALT: Mods = Mods { alt: true, ..NO };
 
-fn put(b: &mut Bench, kind: ShapeKind, [x, y, width, height]: [f32; 4], text: &str) {
+pub(super) fn put(b: &mut Bench, kind: ShapeKind, [x, y, width, height]: [f32; 4], text: &str) {
     let f = NewShape { kind, fill: Some(0x00FF00), shape_outline: Some((1., 0)), text: text.into(), width, height, x: Some(x), y };
     b.app.edit_word(|e, s| e.insert_shape(s, &f));
     b.paint();
@@ -27,7 +27,7 @@ fn three() -> Bench {
     b
 }
 /// Those there are, from the top and the left.
-fn all(b: &mut Bench) -> Vec<ObjectView> {
+pub(super) fn all(b: &mut Bench) -> Vec<ObjectView> {
     let v = vw(b);
     let mut o: Vec<ObjectView> = vec![];
     for g in &v.pages {
@@ -39,16 +39,16 @@ fn all(b: &mut Bench) -> Vec<ObjectView> {
     o.sort_by(|a, b| (a.page_idx, a.bbox[1].round() as i32, a.bbox[0].round() as i32).cmp(&(b.page_idx, b.bbox[1].round() as i32, b.bbox[0].round() as i32)));
     o
 }
-fn boxes(b: &mut Bench) -> Vec<[i32; 4]> {
+pub(super) fn boxes(b: &mut Bench) -> Vec<[i32; 4]> {
     all(b).iter().map(|o| o.bbox.map(|v| v.round() as i32)).collect()
 }
 /// A point of an object in the window: from 0 to 1 of its width and its height.
-fn at(b: &mut Bench, o: ObjectView, x: f32, y: f32) -> (f32, f32) {
+pub(super) fn at(b: &mut Bench, o: ObjectView, x: f32, y: f32) -> (f32, f32) {
     let c = vw(b).to_screen(o.page_idx, o.bbox);
     (c[0] + c[2] * x, c[1] + c[3] * y)
 }
 /// Drags that much, in points; the keys are pressed once it is held if `late`.
-fn drag(b: &mut Bench, from: (f32, f32), d: (f32, f32), m: Mods, late: bool) {
+pub(super) fn drag(b: &mut Bench, from: (f32, f32), d: (f32, f32), m: Mods, late: bool) {
     let k = vw(b).scale();
     b.app.move_to(from.0, from.1);
     b.app.press(from.0, from.1, if late { NO } else { m }, 1);
@@ -63,21 +63,21 @@ fn drag(b: &mut Bench, from: (f32, f32), d: (f32, f32), m: Mods, late: bool) {
     b.app.modifiers(NO);
     b.paint();
 }
-fn click(b: &mut Bench, p: (f32, f32), m: Mods) {
+pub(super) fn click(b: &mut Bench, p: (f32, f32), m: Mods) {
     drag(b, p, (0., 0.), m, false);
 }
-fn key(b: &mut Bench, k: Key, m: Mods) {
+pub(super) fn key(b: &mut Bench, k: Key, m: Mods) {
     b.app.key(k, m, if let Key::Char(_) = k { Some("d") } else { None });
     b.paint();
 }
-fn chosen(b: &mut Bench) -> Vec<[i32; 4]> {
+pub(super) fn chosen(b: &mut Bench) -> Vec<[i32; 4]> {
     b.app.all_chosen().iter().map(|o| o.bbox.map(|v| v.round() as i32)).collect()
 }
-fn near(a: &[i32], b: &[i32]) -> bool {
+pub(super) fn near(a: &[i32], b: &[i32]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 1)
 }
 /// The identifiers that the file has, none twice.
-fn saved(b: &mut Bench) -> document::Document {
+pub(super) fn saved(b: &mut Bench) -> document::Document {
     let bytes = vw(b).editor_mut().unwrap().bytes().unwrap();
     testdir::package::check("handling", &bytes);
     let mut q = ooxml::Package::from_bytes(bytes).unwrap();
