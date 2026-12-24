@@ -252,3 +252,17 @@ fn two_cells_share_the_wider_line() {
     assert_eq!([w(0, 0), w(0, 1)], [[1, 5, 1, 3], [5, 5, 5, 5]]);
     assert_eq!([w(1, 0), w(1, 1)], [[3, 3, 3, 3], [3, 0, 5, 0]]);
 }
+
+/// A rectangle and an ellipse of 4 x 2 cm that lean as much as they are tall.
+#[test]
+fn a_shape_that_leans_does_so() {
+    let k = 1f64.atan();
+    let of = |tag: &str| plain("", &format!(r#"<draw:{tag} draw:name="F" draw:style-name="g" svg:width="4cm" svg:height="2cm" draw:transform="skewX ({k}) translate (3cm 1cm)"/>"#));
+    let (slide, back) = of("rect");
+    // From 1 to 7 cm, with the top at the right.
+    assert!(slide.contains("<a:off x=\"360000\" y=\"360000\"/><a:ext cx=\"2160000\" cy=\"720000\"/>"), "{slide}");
+    assert!(slide.contains("<a:moveTo><a:pt x=\"720000\" y=\"0\"/></a:moveTo><a:lnTo><a:pt x=\"2160000\" y=\"0\"/></a:lnTo><a:lnTo><a:pt x=\"1440000\" y=\"720000\"/></a:lnTo><a:lnTo><a:pt x=\"0\" y=\"720000\"/>"), "{slide}");
+    assert!(!back.contains("<draw:rect"), "{back}");
+    let (slide, _) = of("ellipse");
+    assert!(slide.contains("cubicBezTo") && slide.contains("cx=\"2160000\""), "{slide}");
+}

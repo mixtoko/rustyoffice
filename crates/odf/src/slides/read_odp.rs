@@ -1263,6 +1263,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
             _ => return None,
         }
+        let leans = slant(e).filter(|_| matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:custom-shape")).is_some_and(|k| lean_whole(&mut f, k));
         // LibreOffice never wraps the text of its oldest shapes, nor makes them grow with it.
         if matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:polygon" | "draw:polyline" | "draw:path" | "draw:regular-polygon" | "draw:line" | "draw:connector") {
             if let Some(t) = &mut f.text {
@@ -1270,7 +1271,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     unwrapped(t, prop(&custom, "style:graphic-properties", "draw:textarea-horizontal-align"));
                 }
             }
-            if matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle") {
+            if matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle") && !leans {
                 f.extras.push((super::extras::PLAIN.into(), "1".into()));
             }
         }
@@ -1816,6 +1817,43 @@ fn lean(c: &mut Path, b: &mut Rect, k: f64) {
     b.w = emu(wide);
     b.x = emu((cx - wide / 2.).round());
     b.y = emu((cy - h / 2.).round());
+}
+
+/// The same for a rectangle, an ellipse or a shape of paths. False if it is another, left as it was.
+fn lean_whole(f: &mut Shape, k: f64) -> bool {
+    let (w, h) = (f.bbox.w as f64, f.bbox.h as f64);
+    if f.bbox.fh || f.bbox.fv || w <= 0. || h <= 0. {
+        return false;
+    }
+    let path = |cmds| Path { w, h, cmds, fill: true, line: true, shade: 0. };
+    let mut paths = match &f.kind {
+        Kind::Geom { prst, .. } if prst == "rect" => vec![path(vec![Cmd::M(0., 0.), Cmd::L(w, 0.), Cmd::L(w, h), Cmd::L(0., h), Cmd::Z])],
+        Kind::Geom { prst, .. } if prst == "ellipse" => {
+            // How far the handles of a quarter of a circle are.
+            const ROUND: f64 = 0.552_284_75;
+            let (x, y) = (w / 2., h / 2.);
+            let (dx, dy) = (x * ROUND, y * ROUND);
+            vec![path(vec![
+                Cmd::M(x, 0.),
+                Cmd::C([x + dx, 0., w, y - dy, w, y]),
+                Cmd::C([w, y + dy, x + dx, h, x, h]),
+                Cmd::C([x - dx, h, 0., y + dy, 0., y]),
+                Cmd::C([0., y - dy, x - dx, 0., x, 0.]),
+                Cmd::Z,
+            ])]
+        }
+        Kind::Custom(v) => v.clone(),
+        _ => return false,
+    };
+    let before = f.bbox.clone();
+    for c in &mut paths {
+        f.bbox = before.clone();
+        lean(c, &mut f.bbox, k);
+    }
+    f.kind = Kind::Custom(paths);
+    // What it was made of says nothing of this.
+    f.extras.retain(|e| e.0 != super::native::KEY);
+    true
 }
 
 /// Position of a shape, with its rotation (`draw:transform`).
