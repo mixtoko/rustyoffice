@@ -72,6 +72,9 @@ fn label(f: &Source, [first, from, until]: [u32; 3], bbox: [f32; 4], pages: &[Pa
     between(from, f.start.i).or_else(beside)
 }
 
+/// How many fields without a name get one: looking around each takes a while, and in a form there are a few.
+const MAX_NAMED: usize = 2000;
+
 /// Where each field is on the pages: the boxes of its text on the page it starts on.
 pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField> {
     // Texts of each paragraph: page and position.
@@ -85,6 +88,7 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
     }
     let mut v = vec![];
     let mut names: HashMap<String, usize> = HashMap::new();
+    let mut named = 0;
     let mut sorted: Vec<&(Source, String)> = fields.iter().collect();
     sorted.light_sort_by_key(|f| (f.0.start.p, f.0.start.i));
     for (at, (f, text)) in sorted.iter().enumerate() {
@@ -135,7 +139,8 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
             let from = near(at.checked_sub(1)).map_or(0, |x| if x.0.end.p == f.start.p { x.0.end.i } else { 0 });
             let until = near(Some(at + 1)).map_or(u32::MAX, |x| x.0.start.i);
             let first = sorted[..at].iter().rev().take_while(|x| x.0.start.p == f.start.p).last().map_or(f.start.i, |x| x.0.start.i);
-            clean(&label(f, [first, from, until], bbox, pages, (page, list)).unwrap_or_default())
+            named += 1;
+            clean(&Some(()).filter(|_| named <= MAX_NAMED).and_then(|_| label(f, [first, from, until], bbox, pages, (page, list))).unwrap_or_default())
         } else {
             clean(&f.name)
         };
