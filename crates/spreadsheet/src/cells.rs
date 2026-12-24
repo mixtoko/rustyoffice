@@ -767,6 +767,20 @@ mod tests {
         o.join("\n")
     }
 
+    /// A name, or one that says it, that loses its last cell gives its new result to who uses it.
+    #[test]
+    fn names_that_lose_cells_are_computed_again() {
+        let v = [("A1", "1"), ("A2", "2"), ("A3", "9"), ("A4", "4")];
+        let (mut l, mut e) = workbook(&v, "");
+        e.define_name(&mut l, None, "Todo", None, "Hoja1!$A$1:$A$3").unwrap();
+        e.define_name(&mut l, None, "Doble", None, "SUMA(Todo)*2").unwrap();
+        e.write(&mut l, 0, vec![(0, 3, "=MAX(Todo)".into()), (1, 3, "=Doble+0".into()), (2, 3, "=D1+1".into())]).unwrap();
+        assert_eq!(["D1", "D2", "D3"].map(|a| show(&l, a)), ["9", "24", "10"]);
+        e.remove_cells(&mut l, 0, r("A3"), Axis2::Rows).unwrap();
+        assert_eq!(["D1", "D2", "D3"].map(|a| show(&l, a)), ["2", "6", "3"]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(["D1", "D2", "D3"].map(|a| show(&l, a)), ["9", "24", "10"]);
+    }
     #[test]
     fn cells_make_room_and_come_back() {
         let v = [("A1", "1"), ("A2", "2"), ("A3", "3"), ("B1", "10"), ("B2", "20"), ("B3", "30"), ("D1", "=SUMA(A1:A3)"), ("D2", "=A3+B3"), ("D3", "=SUMA(A1:B3)"), ("A5", "=A2*2")];
