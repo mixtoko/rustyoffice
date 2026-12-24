@@ -206,3 +206,33 @@ fn a_loose_connector_is_written_on_alone() {
     assert!(n > 1);
     assert_eq!(joins.map(|u| u.map(|u| u.shape)), [Some(v[0].0), Some(v[1].0)]);
 }
+/// Many shapes with nothing written: each is found by its place, and not going over the slide.
+#[test]
+fn thousands_of_empty_shapes_are_changed_together() {
+    let mut e = Editor::blank();
+    let id = e.insert_shape(0, 0, [10., 10., 100., 50.]).unwrap();
+    let mut ids = vec![id];
+    while ids.len() < 4096 {
+        let v: Vec<_> = ids.iter().map(|id| (*id, [10., 10., 100., 50.])).collect();
+        let clip = e.copy(0, &v).unwrap();
+        ids.extend(e.paste(0, &clip).unwrap());
+    }
+    let t = testdir::CpuTimer::start();
+    e.at_once(|e| {
+        ids.iter().try_for_each(|id| {
+            let end = e.text_end(0, 0);
+            e.format_values(0, *id, 0, BodyPos::default(), end, &[TextFormat::Bold(true)]).map(|_| ())
+        })
+    }).unwrap();
+    let marks: Vec<[f32; 4]> = (0..4096).map(|k| [10. + k as f32, 10., 30. + k as f32, 40.]).collect();
+    let made = e.insert_marks(&[(0, marks)], "x").unwrap();
+    let t = t.elapsed();
+    assert_eq!((made.len(), slide(&mut e).matches(r#" b="1""#).count()), (4096, 4096));
+    // It was 40 s going over all of them for each one, and is 0.2.
+    assert!(t.as_secs_f64() < 5., "{t:?}");
+    let mut numbers: Vec<_> = e.xml(0).unwrap().0.root.find(1).map(|r| { let mut v = vec![]; r.walk(&mut |x| if x.is("cNvPr") { v.push(x.attr("id")) }); v }).unwrap();
+    let n = numbers.len();
+    numbers.sort();
+    numbers.dedup();
+    assert_eq!(numbers.len(), n);
+}

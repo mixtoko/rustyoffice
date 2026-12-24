@@ -1262,9 +1262,10 @@ impl Editor {
 
     fn shape_mut(x: &mut Tree, id: u32) -> R<&mut Elem> {
         // What is changed for the whole slide, such as its layout, is out of the group entered.
-        let within = scoped(x).is_some_and(|t| t.elems().any(|e| e.id == id));
-        let t = if within { scoped_mut(x) } else { tree_mut(&mut x.root) };
-        t.and_then(|t| t.elems_mut().find(|e| e.id == id)).ok_or_else(|| "la forma ya no está".into())
+        let within = scoped(x).and_then(|t| t.child_at(id));
+        let at = within.or_else(|| tree_of(&x.root)?.child_at(id));
+        let t = if within.is_some() { scoped_mut(x) } else { tree_mut(&mut x.root) };
+        t.and_then(|t| t.at_path_mut(&[at?])).ok_or_else(|| "la forma ya no está".into())
     }
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
