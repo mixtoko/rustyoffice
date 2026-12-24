@@ -9,8 +9,9 @@ const MOST: usize = 100_000;
 /// Tables inside others beyond this are not kept: the last ones are not even laid out.
 const DEEP: usize = 30;
 
-/// Which text it is, how wide, and whether inside a turned cell or a box that is being measured.
-type Key = (u64, u32, bool, bool);
+/// Which text it is, how wide, whether inside a turned cell or a box that is being measured, and
+/// the colour it is over.
+type Key = (u64, u32, bool, bool, Option<document::Color>);
 type Kept = Arc<(Vec<Piece>, usize)>;
 /// Those of the last time and those of now.
 #[derive(Default)]
@@ -48,7 +49,7 @@ impl Engine<'_> {
         if self.doc.shows_headings || self.doc.linked_boxes || self.depth > DEEP || self.drop.is_some() {
             return self.stack_waiting(&c.blocks, w);
         }
-        let k = (text.number(), w.to_bits(), self.in_turned, self.in_grown);
+        let k = (text.number(), w.to_bits(), self.in_turned, self.in_grown, self.over);
         let known = self.cells.as_mut().and_then(|x| x.now.get(&k).cloned().or_else(|| {
             let v = x.before.remove(&k)?;
             x.keep(k, v.clone());

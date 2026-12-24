@@ -65,6 +65,15 @@ const BOTH: &[Feature] = &[
         let b = e.paragraphs(i, id, b, 2, 2, ParaFormat::Align(1), &[])?;
         e.paragraphs(i, id, b, 3, 3, ParaFormat::Sign('✓'), &[]).map(drop)
     }),
+    ("paragraph-look", &[("fo:margin-right=\"1", 1), ("<style:tab-stop ", 4), ("style:type=\"center\"", 1), ("style:type=\"right\"", 1), ("style:type=\"char\"", 1), ("text:bullet-char=\"✿\"", 1), ("fo:font-size=\"150%\"", 1), ("fo:color=\"#cc0000\"", 1)], &["con viñeta", "2,5"], |e, i| {
+        let (id, b) = text(e, i, "con viñeta\n\ta\tb\t1\t2,5\nderecha\njustificada, con texto para que haya varias líneas y se vea en ellas")?;
+        let b = e.paragraphs(i, id, b, 0, 0, ParaFormat::Sign('✿'), &[])?;
+        let b = e.paragraphs(i, id, b, 0, 0, ParaFormat::SignLook { color: Some(Some(0xCC0000)), size: Some(1.5) }, &[])?;
+        let b = e.paragraphs(i, id, b, 1, 1, ParaFormat::Tabs(vec![(40., 0), (80., 1), (130., 2), (170., 3)].into()), &[])?;
+        let b = e.paragraphs(i, id, b, 2, 2, ParaFormat::Align(2), &[])?;
+        let b = e.paragraphs(i, id, b, 3, 3, ParaFormat::Align(3), &[])?;
+        e.paragraphs(i, id, b, 3, 3, ParaFormat::Right(28.35), &[]).map(drop)
+    }),
     ("text-frame", &[("fo:column-count=\"2\"", 1)], &["columnas"], |e, i| {
         let (id, _) = text(e, i, "en dos columnas de texto")?;
         e.set_text_frame(i, &[id], FrameChange { insets: [Some(10.); 4], fit: Some(presentation::Fit::Shrink), wrap: Some(true), anchor: Some(1), columns: Some(2), gap: Some(12.), ..Default::default() })
@@ -118,7 +127,7 @@ const BOTH: &[Feature] = &[
         e.set_fill(i, &id(1), &FillLook::Gradient(Gradient { spread: Spread::Rectangular, focus: [0.25, 0.75, 0.25, 0.75], ..Gradient::two(0xFF0000, 0x0000FF) }), 0.)?;
         e.set_fill(i, &id(2), &FillLook::Pattern { prst: "lgCheck", front: 0x00AA00, back: 0xFFFFEE }, 0.)?;
         e.set_picture_fill(i, &id(3), PNG.to_vec(), "png")?;
-        e.set_picture_place(i, &[v[3]], PicturePlace::Tiled { size: 50., corner: 4 })?;
+        e.set_picture_place(i, &[v[3]], PicturePlace::Tiled { size: [50., 100.], corner: 4, moved: [0.; 2] })?;
         e.set_shine(i, &[(v[4].0, None)], Shine { glow: Some((0xFFAA00, 0.6, 8.)), soft: Some(4.), mirror: false }, [true; 3])
     }),
     ("lines", &[("<draw:connector |<draw:line ", 4), ("draw:marker-end=", 1), ("draw:start-shape=", 1)], &[], |e, i| {
@@ -143,7 +152,9 @@ const BOTH: &[Feature] = &[
         let g = e.group_shapes(i, &v[..2])?;
         e.group_shapes(i, &[(g, [60., 80., 230., 60.]), v[2]]).map(drop)
     }),
-    ("pictures", &[("<draw:image", 1), ("<svg:title>Título & <1></svg:title>|<svg:title>Título &amp; &lt;1&gt;</svg:title>", 1), ("<svg:desc>Un gato", 1)], &[], |e, i| {
+    ("pictures", &[("<draw:image", 1), ("<svg:title>Título & <1></svg:title>|<svg:title>Título &amp; &lt;1&gt;</svg:title>", 1), ("<svg:desc>Un gato", 1), ("loext:decorative=\"true\"", 1)], &[], |e, i| {
+        let r = rects(e, i, 1)?;
+        e.set_decorative(i, r[0].0, true)?;
         let id = e.insert_image(i, PNG.to_vec(), "png", 200, 150)?;
         e.set_labels(i, id, &["Foto & <1>".into(), "Título & <1>".into(), "Un gato \"gris\"".into()])?;
         e.set_crop(i, id, [0.1, 0.1, 0.2, 0.], [100., 100., 200., 150.])

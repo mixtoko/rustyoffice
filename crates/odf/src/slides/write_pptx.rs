@@ -814,7 +814,9 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let slides = ctx.slides;
     let click = f.click.as_ref().filter(|_| f.clip.is_none()).and_then(|c| super::links::to_pptx(c, slides, |k, t, e| ctx.rels.set(k, t, e)));
     let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}{}", super::dom::xml_escape(&name), if f.hidden { " hidden=\"1\"" } else { "" }, {
-        let inside = click.unwrap_or_default() + &f.map.as_ref().filter(|_| f.clip.is_none()).map_or(String::new(), |m| m.ext_list());
+        let map = f.map.as_ref().filter(|_| f.clip.is_none());
+        let list = if f.look.decorative { ooxml::decorative::ext_list(&map.map_or(String::new(), |m| m.one())) } else { map.map_or(String::new(), |m| m.ext_list()) };
+        let inside = click.unwrap_or_default() + &list;
         if inside.is_empty() { "/>".into() } else { format!(">{inside}</p:cNvPr>") }
     });
     let mut extras = super::glue::to_extras(f);
@@ -842,7 +844,11 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
         // One extLst: the carried ODF attributes go next to the media's own extension.
         let carried = ext.strip_prefix("<p:extLst>").and_then(|e| e.strip_suffix("</p:extLst>")).unwrap_or("");
         nvpr = format!("<p:nvPr>{}</p:nvPr>", super::media::pptx_nvpr(c, &link, &media).replacen("</p:extLst>", &format!("{carried}</p:extLst>"), 1));
-        cnv = cnv.replacen("/>", &format!(">{}</p:cNvPr>", super::media::PPTX_CLICK), 1);
+        cnv = match cnv.strip_suffix("</p:cNvPr>").and_then(|c| c.split_once('>')) {
+            // Before the extensions.
+            Some((tag, inside)) => format!("{tag}>{}{inside}</p:cNvPr>", super::media::PPTX_CLICK),
+            None => cnv.replacen("/>", &format!(">{}</p:cNvPr>", super::media::PPTX_CLICK), 1),
+        };
     }
     let position = |x: &mut Xml| {
         if role != Role::Layout || f.bbox.w > 0 {

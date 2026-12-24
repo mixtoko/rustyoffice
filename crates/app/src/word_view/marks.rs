@@ -29,7 +29,8 @@ fn arrow(o: &mut Vec<Command>, from: (f32, f32), to: (f32, f32), s: f32) {
 
 /// Marks of the texts of a page between two heights of it.
 pub(super) fn paint(g: &Page, seen: (f32, f32), o: &mut Vec<Command>) {
-    for t in g.texts.iter().filter(|t| t.turn == 0 && t.y <= seen.1 && t.y + t.h >= seen.0) {
+    for t in g.texts.iter().filter(|t| t.turn == 0 && (t.angle != 0. || t.y <= seen.1 && t.y + t.h >= seen.0)) {
+        let from = o.len();
         let s = t.size;
         let (base, end) = (t.y + t.h - s * 0.25, t.x + t.w);
         let middle = base - s * 0.24;
@@ -66,6 +67,9 @@ pub(super) fn paint(g: &Page, seen: (f32, f32), o: &mut Vec<Command>) {
                 arrow(o, (x, base - s * 0.15), (end + s * 0.12, base - s * 0.15), s);
             }
         }
+        if t.angle != 0. {
+            o[from..].iter_mut().for_each(|c| *c = t.over(c.clone()));
+        }
     }
 }
 
@@ -82,7 +86,7 @@ mod tests {
         for (s, following, brk) in [("uno dos", After::Nothing, false), ("", After::Tab, false), ("\u{a0}", After::Line, false), ("", After::Paragraph, true)] {
             let shape = f.shape_text(&face, s);
             let w = if s.is_empty() { 20. } else { shape.width * 10. };
-            g.texts.push(PageText { turn: 0, x, y: 10., w, h: 12., size: 10., shape, following, source: layout::SourcePos { brk, ..Default::default() } });
+            g.texts.push(PageText { turn: 0, angle: 0., x, y: 10., w, h: 12., size: 10., shape, following, source: layout::SourcePos { brk, ..Default::default() } });
             x += w;
         }
         let mut o = vec![];

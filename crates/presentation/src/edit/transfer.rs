@@ -135,6 +135,47 @@ fn centre(f: &mut Elem, (w, h): (f32, f32)) {
     }
 }
 
+/// The same with all of them, which keep the place they have among them.
+fn centre_all(root: &mut Elem, page: (f32, f32)) {
+    let mut g = Elem::new(0, "p:grpSp");
+    let side = |f: &Elem, n: &str, k: &str| {
+        let own = if f.is("graphicFrame") { Some(f) } else { f.child(if f.is("grpSp") { "grpSpPr" } else { "spPr" }) };
+        own.and_then(|f| f.child("xfrm")?.child(n)?.attr(k)?.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.)
+    };
+    let all: Vec<[f32; 4]> = root.elems().map(|f| [side(f, "off", "x"), side(f, "off", "y"), side(f, "ext", "cx"), side(f, "ext", "cy")]).collect();
+    let least = |k: usize| all.iter().map(|b| b[k]).fold(f32::MAX, f32::min);
+    let most = |k: usize| all.iter().map(|b| b[k] + b[k + 2]).fold(f32::MIN, f32::max);
+    let (x, y) = (least(0), least(1));
+    let (w, h) = (most(0) - x, most(1) - y);
+    // A line has no height.
+    let (w, h) = (w.max(1.), h.max(1.));
+    // As one that has them inside would be left.
+    let mut p = Elem::new(0, "p:grpSpPr");
+    let mut f = Elem::new(0, "a:xfrm");
+    for (n, a, b) in [("a:off", ("x", 0.), ("y", 0.)), ("a:ext", ("cx", w), ("cy", h))] {
+        let mut e = Elem::new(0, n);
+        e.set_attr(a.0, &(a.1 as i64).to_string());
+        e.set_attr(b.0, &(b.1 as i64).to_string());
+        f.children.push(Child::E(e));
+    }
+    p.children.push(Child::E(f));
+    g.children.push(Child::E(p));
+    centre(&mut g, page);
+    let (tx, ty, tw) = (side(&g, "off", "x"), side(&g, "off", "y"), side(&g, "ext", "cx"));
+    let k = tw / w;
+    for f in root.elems_mut() {
+        let own = if f.is("graphicFrame") { Some(f) } else { f.child_mut(if f.is("grpSp") { "grpSpPr" } else { "spPr" }) };
+        let Some(q) = own.and_then(|f| f.child_mut("xfrm")) else { continue };
+        for (n, v) in [("off", [("x", x, tx), ("y", y, ty)]), ("ext", [("cx", 0., 0.), ("cy", 0., 0.)])] {
+            let Some(e) = q.child_mut(n) else { continue };
+            for (a, from, to) in v {
+                let was = e.attr(a).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.);
+                e.set_attr(a, &(((was - from) * k + to) as i64).to_string());
+            }
+        }
+    }
+}
+
 /// Renames element and attribute prefixes inside the tags of some XML.
 pub(super) fn rename_prefixes(xml: &str, map: &[(String, String)]) -> String {
     if map.iter().all(|(a, b)| a == b) {
@@ -409,9 +450,11 @@ impl Editor {
                 relationships.insert(id, ooxml::Relationship { kind: "chart".into(), target, external: false });
             }
         }
-        if t.root.attr("centred").as_deref() == Some("1") {
-            let page = self.size_of(i);
-            t.root.elems_mut().for_each(|f| centre(f, page));
+        let page = self.size_of(i);
+        match t.root.attr("centred").as_deref() {
+            Some("1") => t.root.elems_mut().for_each(|f| centre(f, page)),
+            Some("together") => centre_all(&mut t.root, page),
+            _ => {}
         }
         // Links to slides of the other presentation lead nowhere here.
         let attr = format!("{rp}:id");

@@ -57,7 +57,7 @@ pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
 pub use transfer::ClippedChart;
 mod transfer_sheet;
-pub use transfer_sheet::SheetShape;
+pub use transfer_sheet::{shapes_of_a_text, SheetShape};
 mod image_map;
 mod ink;
 mod resize;
@@ -704,6 +704,25 @@ impl Editor {
                     transition::set_advance(&mut e.touch(i)?.0, ms);
                     Ok(())
                 })?;
+            }
+            Ok(())
+        })
+    }
+    /// Whether a click goes on from a slide.
+    pub fn by_click(&mut self, i: usize) -> bool {
+        self.xml(i).map_or(true, |x| transition::by_click(&x.0.root.to_node()))
+    }
+    pub fn set_by_click(&mut self, slides: &[usize], on: bool) -> R<()> {
+        let n = self.num();
+        let v: Vec<usize> = slides.iter().copied().filter(|i| *i < n).collect();
+        self.group(|e| {
+            for i in v {
+                if e.by_click(i) != on {
+                    e.make(None, |e| {
+                        transition::set_by_click(&mut e.touch(i)?.0, on);
+                        Ok(())
+                    })?;
+                }
             }
             Ok(())
         })

@@ -7,20 +7,26 @@ use crate::xml::Node;
 pub mod book;
 pub mod carry;
 pub mod data;
+pub mod dates;
 pub mod edit;
 pub mod extras;
 pub mod font;
 pub mod modern;
 pub mod parts;
 pub mod preset;
+pub mod split;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod kinds_tests;
+#[cfg(test)]
 mod modern_tests;
 pub mod write;
+pub use dates::{How, Span, Time};
 pub use extras::{Bit, DataTable, Step, Units};
 pub use font::Font;
 pub use modern::Modern;
+pub use split::{Apart, Split};
 
 const MAX_POINTS: usize = 100_000;
 /// Values of all the series of a chart together, and how many series.
@@ -193,6 +199,9 @@ pub struct Series {
     /// The levels over the categories (the year of some months), from the nearest: what covers
     /// several of them is only in the first one.
     pub levels: Vec<Vec<String>>,
+    /// Its categories, if they are dates: serial numbers, and how they are written.
+    pub dates: Vec<Option<f64>>,
+    pub date_format: String,
     pub xs: Vec<f64>,
     pub values: Vec<Option<f64>>,
     /// Size of each bubble.
@@ -258,6 +267,10 @@ pub struct Group {
     pub inwards: bool,
     /// Hole of a ring, as a percentage.
     pub hole: u32,
+    /// The pie has a second one, or a bar, with some of its slices.
+    pub split: Option<Split>,
+    /// The pie is a cake seen from that many degrees over the table.
+    pub tilt: Option<f32>,
     /// Lines with marks unless a series says otherwise.
     pub markers: bool,
     /// Each point of a single series in its own colour.
@@ -273,7 +286,13 @@ pub struct Group {
 }
 impl Default for Group {
     fn default() -> Self {
-        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No, links: vec![] }
+        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, split: None, tilt: None, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No, links: vec![] }
+    }
+}
+impl Group {
+    /// A pie seen from its side.
+    pub fn is_cake(&self) -> bool {
+        self.tilt.is_some() && self.split.is_none() && self.kind == Kind::Circular { stub: false }
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -348,6 +367,8 @@ pub struct Axis {
     pub minor_marks: Marks,
     pub line: AxisLine,
     pub units: Option<Units>,
+    /// Of the categories: whether they are dates, and how they are counted.
+    pub time: Time,
 }
 /// What to do where there is no value.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -683,6 +704,7 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
         minor_marks: marks("minorTickMark"),
         line: painted(a.path(&["spPr", "ln"]), theme),
         units: extras::units(a),
+        time: dates::time(a),
     }
 }
 
@@ -763,11 +785,9 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             }
             _ => continue,
         };
-        if h.name.contains("3D") {
+        let cake = h.is("pie3DChart");
+        if h.name.contains("3D") && !cake {
             g.warnings.push("gráfico 3D mostrado en plano".into());
-        }
-        if h.is("ofPieChart") {
-            g.warnings.push("gráfico mostrado con un tipo parecido".into());
         }
         let mark = |k: &str| h.child("extLst").is_some_and(|l| l.all_items("ext").filter(|e| e.attr("uri") == Some(ODF_URI)).filter_map(|e| e.child("chart")).any(|c| c.attr(k) == Some("1")));
         let mut q = Group {
@@ -779,7 +799,10 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             },
             gap: num(h, "gapWidth").unwrap_or(150.).clamp(0., 500.) as u32,
             overlap: num(h, "overlap").unwrap_or(0.).clamp(-100., 100.) as i32,
-            angle: num(h, "firstSliceAng").unwrap_or(0.).rem_euclid(360.) as f32,
+            // A cake turns as a whole.
+            angle: num(h, "firstSliceAng").or_else(|| c.child("view3D").filter(|_| cake).and_then(|v| num(v, "rotY"))).unwrap_or(0.).rem_euclid(360.) as f32,
+            split: h.is("ofPieChart").then(|| Split::read(h)),
+            tilt: cake.then(|| c.child("view3D").and_then(|v| num(v, "rotX")).unwrap_or(30.).clamp(10., 90.) as f32),
             hole: num(h, "holeSize").unwrap_or(50.).clamp(1., 90.) as u32,
             counterclockwise: mark("counterclockwise"),
             inwards: mark("inwards"),
@@ -795,8 +818,10 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             step: extras::own(h, "chart").and_then(|c| c.attr("step")).map_or(Step::No, Step::named),
             ..Default::default()
         };
+        let mut across = None;
         if !kind.is_round() {
             let (x, y) = axes_of(area, h, kind.is_xy());
+            across = x;
             match main {
                 None => {
                     (g.x, g.y) = (axis(x, theme), axis(y, theme));
@@ -837,6 +862,8 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             let empty = |sp: &Node| !is_line && sp.child("noFill").is_some();
             let (label_ref, mut label_cells) = extras::label_cells(s, &mut texts);
             extras::pad(&mut label_cells, values.len(), &mut texts);
+            let (mut days, date_format) = dates::of_categories(s.child("cat"), across);
+            days.truncate(values.len().max(1));
             let categories: Vec<String> = within(s.child("cat").map(points).unwrap_or_default(), &mut others[0]).into_iter().map(Option::unwrap_or_default).collect();
             let mut levels = s.child("cat").map(|c| extras::levels(c, &mut texts)).unwrap_or_default();
             levels.iter_mut().for_each(|l| extras::pad(l, categories.len(), &mut texts));
@@ -862,6 +889,8 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                     .map(|(i, x)| x.unwrap_or(i as f64 + 1.))
                     .collect(),
                 levels,
+                dates: days,
+                date_format,
                 values,
                 label_cells,
                 label_ref,

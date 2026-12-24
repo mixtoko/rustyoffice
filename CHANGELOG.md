@@ -5,12 +5,32 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: in ODT, a paragraph end deleted with the changes tracked is no longer lost when the look of the paragraph is changed too**, also
+  putting it in a list: the paragraphs were apart again. When both had a change of their own, the first one is kept, and it is said.
+- **RustyWriter: the text of a turned shape turns with it, as in Word**, on the screen and in the PDF, with its pictures, tables and links, also in groups
+  that are turned or mirrored, which were shown level. That of a shape that is upside down is turned over. It stays level if the shape says so.
+- Charts: a smooth line with points at uneven distances made loops.
 - **RustyCalc: a picture or a shape turned at the top or the left edge of a sheet keeps its size when the file is saved and opened**, as XLSX and as ODS.
   It came back narrower. One that stands up over rows or columns put in later stays where it was, too. Lines in an ODS go on moving and sizing with the cells after saving it twice.
 - ODS: a shape over hidden rows or columns has its size again when they are shown, after saving and opening the file. It was left as a sliver beside them.
 - **RustyCalc: deleting the column or the row where a picture, a chart or a shape that sizes with the cells begins no longer makes it disappear.** It
   begins now at the next one, as in Excel.
 - RustyCalc: cutting or copying whole columns or rows takes the look of the empty cells after the last one with something, as their borders. It was lost.
+- **RustyWriter: letters of automatic colour are white over a dark cell, a dark shape or a dark page**, as in Word and LibreOffice. They were black, and
+  could hardly be read. Only the shading of their own paragraph was looked at.
+- **RustyWriter: a floating picture, shape or text box in a table cell, or in the header or footer being edited, can be chosen with the mouse**, dragged,
+  sized and moved with the arrows. It was seen and could not be reached. What floats in a header, as a watermark, is not chosen from the page.
+- RustyWriter: what is drawn, sized or grouped in a cell stays where it is seen, and what is struck out waiting to be deleted is not moved nor resized.
+- **RustyWriter: a format of the text, with shapes or text boxes chosen, goes to their text.** Bold, a colour or an alignment did nothing that could be
+  seen. If there is no text, it says so. The wrapping, the outline and the fill go to all the shapes that are chosen, and not only to the first.
+- RustyCalc: with a picture, a shape or a chart chosen, bold, a colour or a border no longer changes the cell behind it. It says what to do.
+- A picture alone pasted from a sheet or a slide in a text is written as a picture. It was under the name of a shape.
+- **RustyImpress: a slide that a click does not leave forgot it.** Its box in PowerPoint, "On mouse click", was lost when the time of the slide was
+  removed or changed, or just by accepting the transition dialog. The show respects it now: the keys go on and a click does not.
+- **ODP and ODG: what is marked as decorative is still so when the file is saved.** The mark was lost.
+- RustyImpress and RustyDraw: at a decimal tab stop, numbers have their separator there. They ended there, as at a right one.
+- ODP and ODG: a picture that is repeated and moved by more than its own size starts where it should.
+- Pictures from a file are put at the size that their resolution says, as in LibreOffice and as when they are pasted, and that is their original size.
 - **RustyWriter: a turned picture in a line of text is seen whole in LibreOffice when saved as ODT.** It was cut by the box it had before turning, also in
   cells and headers.
 - **RustyWriter: in ODT, a line break is as tall as its letters.** With letters smaller than those of the document, the lines of a paragraph broken by hand
@@ -194,6 +214,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **Charts: axes of dates**: categories that are dates go on their day, month or year, in order, with the days that have no data left empty,
+  and the dialog chooses the unit, the limits and the interval, or takes them as texts.
+- **Charts: pie of pie, bar of pie and pie in 3D**, drawn, chosen in the dialog and saved in both formats. The first two were drawn as a simple pie.
+- **RustyWriter: copied shapes, text boxes and groups are shapes in a slide, a drawing and a sheet**, with their text as it is in the document. They came as a
+  picture. One that has a table, a field or a WordArt still does.
+- RustyImpress: "Go on with a click" in the options of the transition, for one slide or for all.
+- RustyImpress and RustyDraw: a shape or picture can be marked as decorative in Name and description, so that screen readers skip it; and a picture that
+  fills a shape in tiles has its own width and height, and is moved to the right and down.
 - File > Properties > Custom: properties of your own (text, number, date, yes or no) in the documents, sheets, presentations and drawings of Office and
   OpenDocument.
 - RustyImpress and RustyDraw: the paragraph dialog has the alignment, the right indent, the tab stops, and the colour and size of bullets and numbers.
@@ -251,9 +279,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
   immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
-
-### Smaller
-- The program takes 0.5 MB less: some tables are kept compressed and code that was repeated is there once.
 
 ## [0.8.0-alpha] - 2026-12-24
 

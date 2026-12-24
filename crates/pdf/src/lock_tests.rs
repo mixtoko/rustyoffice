@@ -22,7 +22,7 @@ fn rich() -> (Vec<Page>, Options) {
     v[0].commands.push(Command::Image { x: 10., y: 60., w: 100., h: 100., data: Arc::new(jpg), clip: [0.; 4] });
     v[0].commands.push(Command::Rect { x: 0., y: 200., w: 50., h: 50., color: 0xFF0000 });
     v[0].commands.push(Command::Figure(Box::new(Figure { contours: vec![(vec![(10., 300.), (90., 300.), (90., 350.)], true)], fill: Some(Paint::Linear { a: (10., 300.), b: (90., 300.), stops: vec![(0., 0xFF0000, 1.), (1., 0x0000FF, 1.)] }), ..Default::default() })));
-    v[0].links.push(layout::PageLink { bbox: [10., 10., 50., 20.], target: "https://example.org/a".into() });
+    v[0].links.push(layout::PageLink { turn: 0., bbox: [10., 10., 50., 20.], target: "https://example.org/a".into() });
     let op = Options {
         title: "Informe".into(),
         author: "Ana".into(),

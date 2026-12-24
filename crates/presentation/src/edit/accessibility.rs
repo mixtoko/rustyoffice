@@ -23,7 +23,7 @@ fn labels(f: &Elem) -> Option<&Elem> {
     f.elems().find(|e| e.local().starts_with("nv"))?.child("cNvPr")
 }
 /// It says of itself that there is nothing to tell.
-fn is_decorative(f: &Elem) -> bool {
+pub(super) fn is_decorative(f: &Elem) -> bool {
     let mut yes = false;
     if let Some(c) = labels(f) {
         c.walk(&mut |e| yes |= e.is("decorative") && matches!(e.attr("val").as_deref(), Some("1" | "true")));

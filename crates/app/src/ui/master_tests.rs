@@ -298,6 +298,35 @@ fn all_slides_as_png() {
 }
 
 #[test]
+fn a_slide_that_a_click_does_not_leave() {
+    let mut b = presentation();
+    b.app.make(Action::Impress(Op::New(1)));
+    vl(&mut b).go_to(0).unwrap();
+    vl(&mut b).editor.as_mut().unwrap().set_by_click(&[0], false).unwrap();
+    // Kept through ODP.
+    let bytes = b.app.tabs[0].bytes().unwrap();
+    let odp = odf::slides::from_pptx(&bytes).unwrap();
+    let mut e = Editor::new(odf::slides::to_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    assert_eq!([0, 1].map(|i| e.by_click(i)), [false, true]);
+    b.app.key(Key::F5, Mods::default(), None);
+    let mut px = vec![0u32; 320 * 180];
+    b.app.paint_show(&mut Canvas::new(&mut px, 320, 180), 320, 180, 1.);
+    let at = |b: &Bench| b.app.show.as_ref().map(|p| p.i);
+    b.app.show_click(100., 100.);
+    assert_eq!(at(&b), Some(0));
+    // The keyboard does.
+    b.app.key(Key::Right, Mods::default(), None);
+    assert_eq!(at(&b), Some(1));
+    b.app.key(Key::Left, Mods::default(), None);
+    b.app.key(Key::Esc, Mods::default(), None);
+    vl(&mut b).go_to(0).unwrap();
+    b.app.make(Action::Impress(Op::Master(OpP::Progress(0))));
+    b.app.key(Key::F5, Mods::default(), None);
+    b.app.paint_show(&mut Canvas::new(&mut px, 320, 180), 320, 180, 1.);
+    b.app.show_click(100., 100.);
+    assert_eq!(at(&b), Some(1));
+}
+#[test]
 fn auto_advancing_slides() {
     let mut b = presentation();
     b.app.make(Action::Impress(Op::New(1)));

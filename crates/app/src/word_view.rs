@@ -258,7 +258,7 @@ impl WordView {
                 p.paint(l, &lines, k * e, dx, dy);
                 p.paint(l, above, k * e, dx, dy);
             }
-            let mut overlays: Vec<Command> = g.comments.iter().filter(|_| !self.no_comments).map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
+            let mut overlays: Vec<Command> = g.comments.iter().filter(|_| !self.no_comments).map(|c| layout::turned_box(c.bbox, c.turn, 0xFFC400, 0.25)).collect();
             spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
             self.paint_forms(g, &mut overlays);
             if self.marks {
@@ -266,8 +266,7 @@ impl WordView {
             }
             let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
                 let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
-                let [x, y, w, h] = t.part(xa, xb);
-                overlays.push(Command::Overlay { x, y, w, h, color, alpha });
+                overlays.push(layout::turned_box(t.part(xa, xb), t.angle, color, alpha));
             };
             let n = self.matches.partition_point(|h| h.0 < i);
             for (j, (_, v)) in self.matches[n..].iter().enumerate().take_while(|(_, h)| h.0 == i) {
@@ -295,7 +294,11 @@ impl WordView {
                 let g = (1.5 / k).max(1. / (k * e));
                 // Lying down in turned text.
                 let (w, h) = if c[2] > 0. { (c[2], g) } else { (g, c[3]) };
-                overlays.push(Command::Rect { x: if c[2] > 0. { c[0] } else { c[0] - g / 2. }, y: if c[2] > 0. { c[1] - g / 2. } else { c[1] }, w, h, color: 0x1F2328 });
+                let bbox = [if c[2] > 0. { c[0] } else { c[0] - g / 2. }, if c[2] > 0. { c[1] - g / 2. } else { c[1] }, w, h];
+                overlays.push(match self.cursor_angle() {
+                    0. => Command::Rect { x: bbox[0], y: bbox[1], w, h, color: 0x1F2328 },
+                    angle => layout::turned_box(bbox, angle, 0x1F2328, 1.),
+                });
             }
             self.paint_drop(i, k, e, &mut overlays);
             p.paint(l, &overlays, k * e, dx, dy);
@@ -314,6 +317,10 @@ impl WordView {
     }
     fn ordered_ends(&self) -> Option<(Pos, Pos)> {
         self.sel.map(|(a, b)| if a <= b { (a, b) } else { (b, a) }).filter(|(a, b)| a != b)
+    }
+    /// How the text with the cursor is turned, besides reading up or down.
+    fn cursor_angle(&self) -> f32 {
+        self.sel.and_then(|s| self.pages.get(s.1.page_idx)?.texts.get(s.1.txt)).map_or(0., |t| t.angle)
     }
     fn in_page(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
         if self.pages.is_empty() {
@@ -353,7 +360,10 @@ impl WordView {
         let nearest = |cell: Option<&[f32; 4]>, any: bool| {
             let texts = g.texts.iter().enumerate().filter(|t| (!editable || t.1.source.p != 0) && self.accepts(t.1.source.p));
             texts.filter(|(i, _)| any || boxed.get(*i) != Some(&true)).filter(|(_, t)| cell.is_none_or(|b| within(b, t.x + 0.5, t.y + t.h / 2.))).min_by(|(_, a), (_, b)| {
-                let d = |t: &PageText| far(y, t.y, t.h) * 100. + far(x, t.x, t.w);
+                let d = |t: &PageText| {
+                    let (x, y) = t.flat(x, y);
+                    far(y, t.y, t.h) * 100. + far(x, t.x, t.w)
+                };
                 d(a).total_cmp(&d(b))
             })
         };
@@ -467,8 +477,8 @@ impl WordView {
         move |g, q| {
             let Some((ed, a, b)) = ends else { return true };
             // The marker of a list goes with its text.
-            let y = g.texts[q].y;
-            let Some(p) = g.texts[q..].iter().take_while(|t| (t.y - y).abs() < 1.).map(|t| t.source.p).find(|p| *p != 0) else { return true };
+            let first = &g.texts[q];
+            let Some(p) = g.texts[q..].iter().take_while(|t| (first.corner_of(t).1 - first.y).abs() < 1.).map(|t| t.source.p).find(|p| *p != 0) else { return true };
             if ed.same_text(a, b) { ed.same_text(a, p) } else { ed.in_story(a) == ed.in_story(p) }
         }
     }
@@ -521,14 +531,14 @@ impl WordView {
     }
     pub fn comment_at(&self, x: f32, y: f32) -> Option<String> {
         let (i, x, y) = self.in_page(x, y)?;
-        self.pages[i].comments.iter().find(|e| crate::inside(e.bbox, x, y)).map(|e| e.target.to_string())
+        self.pages[i].comments.iter().find(|e| e.holds(x, y)).map(|e| e.target.to_string())
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
         let (i, x, y) = self.in_page(x, y)?;
-        self.pages[i].links.iter().rev().find(|e| crate::inside(e.bbox, x, y)).map(|e| e.target.to_string())
+        self.pages[i].links.iter().rev().find(|e| e.holds(x, y)).map(|e| e.target.to_string())
     }
     pub fn over_text(&self, x: f32, y: f32) -> bool {
-        self.in_page(x, y).is_some_and(|(i, x, y)| self.pages[i].texts.iter().any(|t| crate::inside([t.x, t.y, t.w, t.h], x, y)))
+        self.in_page(x, y).is_some_and(|(i, x, y)| self.pages[i].texts.iter().any(|t| t.holds(x, y)))
     }
 
     // ---------- Search ----------
@@ -635,7 +645,7 @@ mod tests {
         let mut p = Page { width: 200., height: 100., ..Default::default() };
         for (i, (s, following)) in [("Hola", After::Nothing), (" ", After::Nothing), ("MUN", After::Nothing), ("do", After::Paragraph), ("fin", After::Paragraph)].iter().enumerate() {
             let shape = f.shape_text(&c, s);
-            p.texts.push(PageText { turn: 0, x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
+            p.texts.push(PageText { turn: 0, angle: 0., x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
         }
         let mut v = WordView::fresh(vec![p.clone(), p]);
         v.area = [0., 0., 600., 400.];
@@ -662,7 +672,7 @@ mod tests {
         let v = view();
         let t = v.pages[0].texts[0].clone();
         for turn in [-1, 1] {
-            let t = PageText { turn, x: 50., y: 20., w: 12., h: t.w, ..t.clone() };
+            let t = PageText { turn, angle: 0., x: 50., y: 20., w: 12., h: t.w, ..t.clone() };
             for byte in 0..=4 {
                 let [x, y, w, h] = t.part(edit::x_of(&t, byte), edit::x_of(&t, byte));
                 assert!(w == 12. && h == 0. && x == 50. && y >= 19.99 && y <= 20.01 + t.h);

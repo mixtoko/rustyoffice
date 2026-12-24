@@ -111,6 +111,18 @@ fn text_ends_or_is_centred_at_its_tab_stop() {
     assert!(((word.0 + word.1) / 2. - a.0 - 100.).abs() < 0.5 && (price.1 - a.0 - 180.).abs() < 0.5, "{v:?}");
 }
 #[test]
+fn numbers_have_their_separator_at_a_decimal_stop() {
+    let at = |t: &str| {
+        let t = format!("<a:p><a:pPr><a:tabLst><a:tab pos='1270000' algn='dec'/></a:tabLst></a:pPr><a:r><a:rPr lang='es-ES'/><a:t>a\t{t}</a:t></a:r></a:p>");
+        let p = make(&shape("", &xf(""), &t), "");
+        let v: Vec<_> = p.pages[0].commands.iter().filter_map(|o| if let Command::Text { x, size, shape, .. } = o { Some((*x, x + shape.width * size)) } else { None }).collect();
+        (v[1].0 - v[0].0, v[1].1 - v[0].0)
+    };
+    // The whole part ends at the stop, whatever goes after; without a separator, all of it does.
+    let (long, short, whole) = (at("12,345 m"), at("12,3"), at("12"));
+    assert!((whole.1 - 100.).abs() < 0.5 && (long.0 - whole.0).abs() < 0.5 && (short.0 - whole.0).abs() < 0.5 && short.1 > 101., "{long:?} {short:?} {whole:?}");
+}
+#[test]
 fn rotations_and_groups() {
     let t = "<a:p><a:r><a:t>Giro</a:t></a:r></a:p>";
     let p = make(&shape("", &xf("rot='5400000'"), t), "");

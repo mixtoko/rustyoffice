@@ -272,9 +272,9 @@ fn nothing_but_what_is_drawn() {
     let mut v = page(vec![p.text(104., 120., "Zoraida"), p.text(20., 60., "Pregunta a Zoraida"), p.text(500., 60., "Fuera de la página")]);
     v.label = "Zoraida".into();
     v.links = vec![
-        layout::PageLink { bbox: [20., 50., 40., 10.], target: "https://a.es/zoraida".into(), ..link() },
-        layout::PageLink { bbox: [110., 105., 40., 10.], target: "https://secreto.es/".into(), ..link() },
-        layout::PageLink { bbox: [20., 250., 40., 10.], target: "https://bien.es/".into(), ..link() },
+        layout::PageLink { turn: 0., bbox: [20., 50., 40., 10.], target: "https://a.es/zoraida".into(), ..link() },
+        layout::PageLink { turn: 0., bbox: [110., 105., 40., 10.], target: "https://secreto.es/".into(), ..link() },
+        layout::PageLink { turn: 0., bbox: [20., 250., 40., 10.], target: "https://bien.es/".into(), ..link() },
     ];
     let mut v = vec![v, page(vec![p.text(20., 60., "También Zoráida, aquí")])];
     let o = redact(&mut v, &[vec![A]], false, &AtomicBool::new(false)).unwrap();
@@ -285,7 +285,7 @@ fn nothing_but_what_is_drawn() {
     assert!(o.secrets.touch("Informe de Zoraida.pdf"));
 }
 fn link() -> layout::PageLink {
-    layout::PageLink { bbox: [0.; 4], target: "".into() }
+    layout::PageLink { turn: 0., bbox: [0.; 4], target: "".into() }
 }
 #[test]
 fn a_font_does_not_tell_its_letters() {

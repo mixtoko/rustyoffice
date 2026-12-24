@@ -41,6 +41,8 @@ mod changes_tests;
 #[cfg(test)]
 mod handling_tests;
 #[cfg(test)]
+mod turned_tests;
+#[cfg(test)]
 mod multi_tests;
 #[cfg(test)]
 mod redact_tests;

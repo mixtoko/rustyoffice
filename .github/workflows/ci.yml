@@ -40,7 +40,8 @@ jobs:
       # All the failures at once: a macOS run takes half an hour.
       - run: cargo test --workspace --locked --no-fail-fast
         env:
-          RUSTYOFFICE_TEST_SLOWNESS: ${{ runner.os == 'macOS' && 12 || 1 }}
+          # Windows measures the time that passes, with what the other tests take at the same time.
+          RUSTYOFFICE_TEST_SLOWNESS: ${{ runner.os == 'macOS' && 12 || runner.os == 'Windows' && 4 || 1 }}
       - run: cargo build --release --locked -p rustyoffice
       - name: Smoke test (help, drawing without a window, PDF)
         shell: bash

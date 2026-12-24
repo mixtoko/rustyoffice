@@ -24,6 +24,8 @@ const ADD: u8 = 29;
 const PRESET: u8 = 30;
 const PLACE: u8 = 31;
 const SIZE: u8 = 32;
+/// Its height, and how far it is moved to each side.
+const TILE: [u8; 3] = [90, 91, 92];
 const CORNER: u8 = 33;
 const PICTURE: u8 = 34;
 /// Ten of each: the colours of a gradient, where they are, how much is seen through and the
@@ -86,11 +88,11 @@ impl App {
         let shapes = s.iter().filter(|f| !f.line).map(|f| (f.id, f.bbox)).collect();
         let color = 0x4472C4;
         let mut d = AreaDialog { shapes, kind: 1, color, gradient: Gradient { angle: 90., ..Gradient::two(color, 0xFFFFFF) }, front: color, back: None, crossed: false, preset: 0, distance: 8.5, angle: 45., transparency: look.transparency.unwrap_or(0.), place: 0, corner: 0, picture: None, first: look.fill, first_place };
-        let mut size = 100.;
+        let (mut size, mut moved) = ([100.; 2], [0.; 2]);
         match first_place {
             PicturePlace::Stretched => {}
             PicturePlace::Covering => d.place = 1,
-            PicturePlace::Tiled { size: s, corner } => (d.place, d.corner, size) = (2, corner, s),
+            PicturePlace::Tiled { size: s, corner, moved: m } => (d.place, d.corner, size, moved) = (2, corner, s, m),
             PicturePlace::Once => d.place = 3,
         }
         match look.fill {
@@ -102,7 +104,7 @@ impl App {
             FillLook::Picture => d.kind = IMAGE,
             FillLook::Other => d.kind = AS_IS,
         }
-        let mut was = vec![(TRANSPARENCY, trim(d.transparency * 100.)), (DISTANCE, cm(d.distance)), (SIZE, trim(size))];
+        let mut was = vec![(TRANSPARENCY, trim(d.transparency * 100.)), (DISTANCE, cm(d.distance)), (SIZE, trim(size[0])), (TILE[0], trim(size[1])), (TILE[1], cm(moved[0])), (TILE[2], cm(moved[1]))];
         was.extend(d.stop_fields());
         was.push((ANGLE, trim(if d.kind == HATCH { d.angle } else { d.gradient.angle })));
         self.open_dialog(Box::new(d), was, KIND);
@@ -283,9 +285,15 @@ impl Content for AreaDialog {
                 v.push(row);
                 v.push(vec![tag("Colocación"), Control::Dropdown { id: PLACE, width: 190., options: list(&["Estirada", "Llenar sin deformar", "En mosaico", "Una vez, a su tamaño"]), selected: self.place }]);
                 if self.place == 2 {
-                    v.push(field("Tamaño (%)", SIZE));
+                    let two = |s: &str, id: u8, t: &str, id2: u8| {
+                        let mut r = field(s, id);
+                        r.extend([Control::Label(t.into()), Control::TextField { id: id2, width: 80. }]);
+                        r
+                    };
+                    v.push(two("Ancho (%)", SIZE, "Alto (%)", TILE[0]));
                     let corners = ["Arriba a la izquierda", "Arriba", "Arriba a la derecha", "Izquierda", "En el centro", "Derecha", "Abajo a la izquierda", "Abajo", "Abajo a la derecha"];
                     v.push(vec![tag("Empieza"), Control::Dropdown { id: CORNER, width: 190., options: list(&corners), selected: self.corner as usize }]);
+                    v.push(two("A la derecha (cm)", TILE[1], "Hacia abajo (cm)", TILE[2]));
                 }
             }
             _ => {}
@@ -368,7 +376,17 @@ impl Content for AreaDialog {
         let place = match self.place {
             0 => PicturePlace::Stretched,
             1 => PicturePlace::Covering,
-            2 => PicturePlace::Tiled { size: changed(d, &[], SIZE, 1., 1000.)?.unwrap_or(100.), corner: self.corner },
+            2 => {
+                let (size, moved) = if let PicturePlace::Tiled { size, moved, .. } = self.first_place { (size, moved) } else { ([100.; 2], [0.; 2]) };
+                // What was not typed stays as exact as it was.
+                let part = |id: u8, k: usize| Ok::<_, String>(if d.text(id).trim() == trim(size[k]) { size[k] } else { changed(d, &[], id, 1., 1000.)?.unwrap_or(100.) });
+                let far = |id: u8, k: usize| match d.text(id).trim() {
+                    "" => Ok(0.),
+                    s if s == cm(moved[k]) => Ok(moved[k]),
+                    s => measures::between(s, -100. * measures::CM..=100. * measures::CM),
+                };
+                PicturePlace::Tiled { size: [part(SIZE, 0)?, part(TILE[0], 1)?], corner: self.corner, moved: [far(TILE[1], 0)?, far(TILE[2], 1)?] }
+            }
             _ => PicturePlace::Once,
         };
         if self.picture.is_none() && self.first != FillLook::Picture {

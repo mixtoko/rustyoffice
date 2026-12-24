@@ -65,8 +65,7 @@ impl WordView {
         for t in g.texts.iter().filter(|t| c.contains(&t.source.p)) {
             let (a, b) = (edit::x_of(t, 0), edit::x_of(t, usize::MAX));
             // An empty one shows too.
-            let [x, y, w, h] = t.part(a.min(b), a.max(b).max(a.min(b) + 4.));
-            o.push(Command::Overlay { x, y, w, h, color, alpha: 0.3 });
+            o.push(layout::turned_box(t.part(a.min(b), a.max(b).max(a.min(b) + 4.)), t.angle, color, 0.3));
         }
     }
     pub(super) fn copied_cells(&self) -> Option<String> {

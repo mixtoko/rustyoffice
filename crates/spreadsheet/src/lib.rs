@@ -954,6 +954,8 @@ impl Workbook {
         let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.sheets[h].cell(f, c).and_then(|x| self.number(x)));
         let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.sheets[h], f, c)).collect::<Vec<_>>();
         let mut g = g.clone();
+        let how = g.x.time.how;
+        let by_date = g.modern.is_none() && how != ooxml::chart::How::Texts;
         if let Some(v) = read(&g.title_ref) {
             g.title = Some(txt(v).join(" "));
         }
@@ -965,6 +967,7 @@ impl Workbook {
                 s.name = txt(v).join(" ");
             }
             if let Some(v) = place(&s.refs[1]).and_then(|c| levels(c, place(&s.refs[2])?)) {
+                s.dates.clear();
                 let mut v = v.into_iter().map(|c| txt(cells(c)));
                 s.categories = v.next().unwrap_or_default();
                 s.levels = v.collect();
@@ -973,6 +976,7 @@ impl Workbook {
                 if points || !s.xs.is_empty() {
                     s.xs = num(v.clone()).enumerate().map(|(i, x)| x.unwrap_or(i as f64 + 1.)).collect();
                 }
+                (s.dates, s.date_format) = if by_date && !points { self.dates(&v, how, &s.dates) } else { Default::default() };
                 s.categories = txt(v);
             }
             if let Some(v) = read(&s.refs[2]) {
@@ -986,6 +990,27 @@ impl Workbook {
             }
         }
         g
+    }
+    /// The dates of some cells that are categories, and how they are written, if all are dates and the
+    /// axis does not say another thing. `was` are those that the chart had.
+    pub(crate) fn dates(&self, v: &[(usize, u32, u32)], how: ooxml::chart::How, was: &[Option<f64>]) -> (Vec<Option<f64>>, String) {
+        let cell = |x: &(usize, u32, u32)| self.sheets[x.0].cell(x.1, x.2).filter(|c| c.kind != Kind::Blank);
+        let Some(first) = v.iter().find_map(cell) else { return Default::default() };
+        let code = self.styles.format(first.style).code().to_string();
+        // Of numbers without the looks of dates it is only known if the file, or somebody, said so.
+        if how != ooxml::chart::How::Dates && was.is_empty() && !ooxml::chart::dates::of_days(&code) {
+            return Default::default();
+        }
+        let mut days = Vec::with_capacity(v.len());
+        for x in v {
+            let c = cell(x);
+            let d = c.and_then(|c| self.number(c)).filter(|d| (0. ..=2_958_465.).contains(d));
+            if c.is_some() && d.is_none() {
+                return Default::default();
+            }
+            days.push(d);
+        }
+        (days, code)
     }
     /// The chart as it is drawn: the axes that say nothing write their numbers as their cells do.
     pub fn drawn_chart(&self, g: &Chart, sheet: usize) -> Chart {
@@ -1012,6 +1037,7 @@ impl Workbook {
             is_linked(axis).then(|| self.source_format(refs, sheet)).flatten()
         };
         let y = |second: bool| move |q: &ooxml::chart::Group| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct;
+        // That of the dates goes with them.
         [of(&g.x, &|_| g.groups.iter().any(|q| q.kind.is_xy()), 1), of(&g.y, &y(false), 2), of(&g.y2, &y(true), 2)]
     }
     /// The first cell there is that begins one of those references, and its format.
