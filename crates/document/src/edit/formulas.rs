@@ -51,7 +51,7 @@ impl Editor {
             return Ok(sel);
         }
         self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
+            let a = e.delete_before(sel)?;
             e.reread()?;
             let fu = e.fonts(a.p);
             let empty = len(&fu) == 0;
