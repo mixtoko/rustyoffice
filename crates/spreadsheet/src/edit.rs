@@ -1879,6 +1879,8 @@ impl Editor {
         if let Ok(Some((part, texts))) = self.without_old_texts(l) {
             self.package.set(&part, texts);
         }
+        // The same with these: without the list right, the file is as good as it was.
+        let _ = self.without_chart_names(l);
         // The last thing: they say what the other parts are.
         let changes = crate::changes::save(&mut self.package, &self.workbook_part, &self.parts, l);
         let b = changes.and_then(|_| self.package.write_linked());

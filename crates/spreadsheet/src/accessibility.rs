@@ -28,8 +28,13 @@ const MAX_CELLS: usize = 500_000;
 const MAX_LOOKS: usize = 200_000_000;
 const MAX_TEXT: usize = 4_000;
 
-fn labels(a: &Elem) -> Option<&Elem> {
-    let o = a.elems().find(|e| ["pic", "graphicFrame", "sp", "grpSp", "cxnSp"].contains(&e.local()))?;
+const OBJECTS: [&str; 5] = ["pic", "graphicFrame", "sp", "grpSp", "cxnSp"];
+/// The first of the alternatives, where the charts of Office 2016 are.
+fn inside(a: &Elem) -> &Elem {
+    a.child("AlternateContent").and_then(|x| x.child("Choice")).unwrap_or(a)
+}
+pub(crate) fn labels(a: &Elem) -> Option<&Elem> {
+    let o = inside(a).elems().find(|e| OBJECTS.contains(&e.local()))?;
     o.elems().find(|e| e.local().starts_with("nv"))?.child("cNvPr")
 }
 fn is_decorative(c: &Elem) -> bool {
@@ -167,7 +172,8 @@ impl Editor {
         let text: String = text.trim().chars().filter(|c| !c.is_control() || *c == '\n').take(MAX_TEXT).collect();
         self.touch_object(l, i, k, |t, n, h| {
             let a = t.root.elems_mut().nth(n)?;
-            let o = a.elems_mut().find(|e| ["pic", "graphicFrame", "sp", "grpSp", "cxnSp"].contains(&e.local()))?;
+            let a = if a.child("AlternateContent").is_some() { a.child_mut("AlternateContent")?.child_mut("Choice")? } else { a };
+            let o = a.elems_mut().find(|e| OBJECTS.contains(&e.local()))?;
             let c = o.elems_mut().find(|e| e.local().starts_with("nv"))?.child_mut("cNvPr")?;
             if text.is_empty() { c.remove_attr("descr") } else { c.set_attr("descr", &text) }
             if let Content::Image(p) = &mut h.objects.get_mut(k)?.content {

@@ -5,7 +5,8 @@ use ooxml::light_sort::LightSort as _;
 use super::grid::{Grid, GridOp, Pasted};
 use super::*;
 use ::spreadsheet::edit_chart::{by_rows, data_of, with_data};
-use ::spreadsheet::objects::CHARTS;
+use ::spreadsheet::objects::{CHARTS, MODERN};
+use ooxml::chart::modern::{Bins, Modern};
 use ::spreadsheet::{Content as Object, Range};
 use ooxml::chart::data::{self, Column, Table, Value};
 use ooxml::chart::{book, preset};
@@ -177,6 +178,17 @@ const SIZE: u8 = 90;
 const BOLD: u8 = 91;
 const ITALIC: u8 = 92;
 const INK: u8 = 93;
+// Those of Office 2016.
+const LINKS: u8 = 132;
+const LAST_TOTAL: u8 = 133;
+const TOTAL: u8 = 134;
+const BINS: u8 = 135;
+const BIN_SIZE: u8 = 136;
+const UNDER: u8 = 137;
+const OVER: u8 = 138;
+const BY_BINS: u8 = 139;
+/// The five of a box chart, as `Modern::Boxes` has them.
+const BOX: [u8; 5] = [140, 141, 142, 143, 144];
 
 /// Texts whose letters can be chosen. The axes are the horizontal one, the vertical one and the
 /// second one.
@@ -564,6 +576,9 @@ impl App {
                 _ => None,
             };
             let (Some(place), Some((g, book))) = (place, found) else { return self.warn("Elige antes un gráfico pulsando en él") };
+            if g.modern.is_some() {
+                return self.warn("Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.");
+            }
             let typed = Typed::new(&g, book);
             return self.chart_dialog(place, g, typed, 0);
         }
@@ -672,6 +687,9 @@ impl ChartDialog {
     fn texts(&self) -> Vec<(&'static str, Text)> {
         let g = &self.g;
         let mut v = vec![("Todo el gráfico", Text::All), ("Título", Text::Title)];
+        if g.modern.is_some() {
+            return v;
+        }
         if g.legend.is_some() {
             v.push(("Leyenda ", Text::Legend));
         }
@@ -748,7 +766,12 @@ impl ChartDialog {
         let mut v: Vec<(u8, String)> = vec![];
         let q = self.group();
         match self.tab {
-            0 => v.extend([(GAP, q.gap.to_string()), (OVERLAP, q.overlap.to_string()), (HOLE, q.hole.to_string()), (ANGLE, shown(Some(q.angle as f64)))]),
+            0 => {
+                v.extend([(GAP, q.gap.to_string()), (OVERLAP, q.overlap.to_string()), (HOLE, q.hole.to_string()), (ANGLE, shown(Some(q.angle as f64)))]);
+                if let Some(b) = self.bins() {
+                    v.extend([(BIN_SIZE, shown(b.width.or(b.count.map(|n| n as f64)))), (UNDER, shown(b.under)), (OVER, shown(b.over))]);
+                }
+            }
             1 if self.sheet() => {
                 v.push((RANGE, self.near(data_of(&self.g))));
                 if let Some(s) = self.one() {
@@ -849,6 +872,17 @@ impl ChartDialog {
         };
         match self.tab {
             0 => {
+                let (size, under, over) = (within(BIN_SIZE, 0., f64::MAX)?, within(UNDER, f64::MIN, f64::MAX)?, within(OVER, f64::MIN, f64::MAX)?);
+                if let Some(Modern::Histogram(b) | Modern::Pareto(Some(b))) = &mut g.modern {
+                    if let Some(v) = size.flatten().filter(|v| *v > 0.) {
+                        if b.count.is_some() {
+                            b.count = Some(v.clamp(1., 500.) as usize);
+                        } else {
+                            b.width = b.width.map(|_| v);
+                        }
+                    }
+                    (b.under, b.over) = (under.unwrap_or(b.under), over.unwrap_or(b.over));
+                }
                 let (gap, overlap, hole, angle) = (within(GAP, 0., 500.)?, within(OVERLAP, -100., 100.)?, within(HOLE, 1., 90.)?, within(ANGLE, 0., 360.)?);
                 for q in &mut g.groups {
                     if let Some(v) = gap.filter(|_| matches!(q.kind, ChartKind::Bars { .. })) {
@@ -1194,11 +1228,51 @@ impl ChartDialog {
                 self.each_error(|e| e.cap = on);
             }
             Act::Color(E_COLOR, c) => self.each_error(|e| e.color = c),
+            Act::Toggle(LINKS | LAST_TOTAL | TOTAL) => {
+                let last = self.one().map_or(0, |s| s.values.len()).checked_sub(1);
+                let at = if matches!(a, Act::Toggle(LAST_TOTAL)) { last } else { point.checked_sub(1) };
+                if let Some(Modern::Waterfall { totals, links }) = &mut self.g.modern {
+                    match at {
+                        _ if matches!(a, Act::Toggle(LINKS)) => *links = !*links,
+                        Some(p) if totals.contains(&p) => totals.retain(|t| *t != p),
+                        Some(p) => totals.push(p),
+                        None => {}
+                    }
+                }
+            }
+            Act::Toggle(BY_BINS) => {
+                if let Some(Modern::Pareto(b)) = &mut self.g.modern {
+                    *b = if b.is_some() { None } else { Some(Bins::default()) };
+                }
+            }
+            Act::Choose(BINS, i) => {
+                // Those that were being drawn are the ones to start from.
+                let v = self.one().map(|s| s.values.clone()).unwrap_or_default();
+                if let Some(b) = self.bins_mut() {
+                    let n = b.count(&v).0.len().max(1);
+                    let numbers = v.iter().flatten();
+                    let (lo, hi) = numbers.fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+                    let width = Some((hi - lo) / n as f64).filter(|w| w.is_finite() && *w > 0.).unwrap_or(1.);
+                    (b.width, b.count) = match i {
+                        1 => (Some(b.width.unwrap_or(width)), None),
+                        2 => (None, Some(n)),
+                        _ => (None, None),
+                    };
+                }
+            }
+            Act::Toggle(id) if BOX.contains(&id) => {
+                if let Some(Modern::Boxes { inclusive, mean, mean_line, points, outliers }) = &mut self.g.modern {
+                    let v = [mean, mean_line, points, outliers, inclusive].into_iter().nth((id - BOX[0]) as usize);
+                    if let Some(v) = v {
+                        *v = !*v;
+                    }
+                }
+            }
             Act::Choose(KIND, i) => {
                 if self.g.pivot.is_some() && !::spreadsheet::pivot_charts::suits(i as usize) {
                     return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
                 }
-                let kind = i as usize % CHARTS.len();
+                let kind = i as usize % (CHARTS.len() + if self.sheet() { MODERN.len() } else { 0 });
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {
                     self.g = Chart { font: self.g.font.clone(), ..sample(kind, &self.g.colors) };
@@ -1208,13 +1282,16 @@ impl ChartDialog {
                     if kind == preset::STOCK && self.g.series().count() < 3 {
                         return Err("Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)".into());
                     }
+                    if kind == preset::COMBINED && self.g.series().count() < 2 {
+                        return Err("Para un gráfico de columnas y líneas hacen falta dos series o más".into());
+                    }
                     preset::set_kind(&mut self.g, kind);
                     if let Some(q) = self.g.groups.first_mut().filter(|q| q.kind == ChartKind::Stock) {
                         q.candles = q.series.len() == 4;
                     }
                     self.reload_cells();
                 }
-                (self.series, self.point, self.of_labels) = (0, 0, 0);
+                (self.series, self.point, self.of_labels, self.axis) = (0, 0, 0, 0);
             }
             Act::Choose(GROUPING, i) => {
                 let v = GROUPINGS[i as usize % 3].1;
@@ -1380,8 +1457,9 @@ impl ChartDialog {
                             s.point_colors.retain(|x| x.0 != p);
                             s.point_colors.extend(c.map(|c| (p, c)));
                             s.point_colors.light_sort();
+                            s.hollow_points.retain(|x| *x != p || c.is_none());
                         }
-                        None => s.color = c,
+                        None => (s.color, s.hollow) = (c, s.hollow && c.is_none()),
                     }
                 }
             }
@@ -1491,6 +1569,51 @@ impl ChartDialog {
             self.gone = v.workbook.hidden_points(&self.g, sheet);
         }
     }
+    fn bins_mut(&mut self) -> Option<&mut Bins> {
+        match &mut self.g.modern {
+            Some(Modern::Histogram(b) | Modern::Pareto(Some(b))) => Some(b),
+            _ => None,
+        }
+    }
+    fn bins(&self) -> Option<&Bins> {
+        match &self.g.modern {
+            Some(Modern::Histogram(b) | Modern::Pareto(Some(b))) => Some(b),
+            _ => None,
+        }
+    }
+    /// What the kinds of Office 2016 have of their own.
+    fn page_modern(&self, m: &Modern) -> Vec<Vec<Control>> {
+        let field = |id| Control::TextField { id, width: 70. };
+        let mut v = vec![];
+        match m {
+            Modern::Waterfall { totals, links } => {
+                let last = self.one().map_or(0, |s| s.values.len()).checked_sub(1);
+                v.push(vec![check(LAST_TOTAL, "El último punto es un total", last.is_some_and(|l| totals.contains(&l)))]);
+                v.push(vec![check(LINKS, "Líneas de unión", *links)]);
+                v.push(vec![Control::Muted("Otros totales, en Series, eligiendo el punto.".into())]);
+            }
+            Modern::Pareto(b) => v.push(vec![check(BY_BINS, "Contar por intervalos", b.is_some())]),
+            Modern::Boxes { inclusive, mean, mean_line, points, outliers } => {
+                let names = ["Marcar la media", "Unir las medias", "Mostrar todos los puntos", "Mostrar los valores atípicos", "Cuartiles con la mediana incluida"];
+                let on = [mean, mean_line, points, outliers, inclusive];
+                v.extend(BOX.iter().zip(names).zip(on).map(|((id, n), on)| vec![check(*id, n, *on)]));
+            }
+            _ => {}
+        }
+        if let Some(b) = self.bins() {
+            let k = if b.width.is_some() { 1 } else if b.count.is_some() { 2 } else { 0 };
+            v.push(vec![Control::Dropdown { id: BINS, width: 200., options: ["Intervalos automáticos", "Intervalos de este ancho", "Este número de intervalos"].map(String::from).to_vec(), selected: k }]);
+            if k > 0 {
+                v.push(vec![label(""), field(BIN_SIZE)]);
+            }
+            v.push(vec![label("Juntar hasta"), field(UNDER)]);
+            v.push(vec![label("Juntar desde"), field(OVER)]);
+        }
+        if !matches!(m, Modern::Treemap | Modern::Sunburst) {
+            v.push(vec![label("Separación (%)"), field(GAP)]);
+        }
+        v
+    }
     fn stepped(&self) -> bool {
         self.g.groups.iter().any(|q| q.step != Step::No)
     }
@@ -1499,6 +1622,9 @@ impl ChartDialog {
     }
     /// Places for the labels that this kind of chart has.
     fn positions(&self) -> Vec<(&'static str, Option<LabelPos>)> {
+        if self.g.modern.is_some() {
+            return vec![];
+        }
         use LabelPos::*;
         let of = self.of_labels.checked_sub(1).and_then(|k| preset::place(&self.g, k)).map_or(0, |p| p.0);
         let q = self.g.groups.get(of).cloned().unwrap_or_default();
@@ -1519,7 +1645,9 @@ impl ChartDialog {
         let drop = |id, options, selected| Control::Dropdown { id, width: 200., options, selected };
         let field = |id| Control::TextField { id, width: 70. };
         let mut v = vec![];
-        if q.kind.stacks() {
+        if let Some(m) = &self.g.modern {
+            v = self.page_modern(m);
+        } else if q.kind.stacks() {
             v.push(vec![drop(GROUPING, names(&GROUPINGS), index(&GROUPINGS, &q.grouping))]);
         }
         if self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion | ChartKind::Radar { filled: false })) {
@@ -1541,6 +1669,7 @@ impl ChartDialog {
             v.push(vec![check(BODIES, "Barras de la primera a la última serie", on(&|q| q.candles))]);
         }
         match q.kind {
+            _ if self.g.modern.is_some() => {}
             ChartKind::Bars { .. } => {
                 v.push(vec![label("Separación (%)"), field(GAP)]);
                 if q.grouping == Grouping::No && self.g.series().count() > 1 {
@@ -1565,7 +1694,7 @@ impl ChartDialog {
             }
             _ => {}
         }
-        vec![vec![Control::List { id: KIND, width: 200., rows: CHARTS.len(), options: CHARTS.iter().map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
+        vec![vec![Control::List { id: KIND, width: 200., rows: if self.sheet() { 14 } else { CHARTS.len() }, options: CHARTS.iter().chain(MODERN.iter().filter(|_| self.sheet())).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
     }
     fn page_data(&self) -> Vec<Vec<Control>> {
         let button = |id, s: &str| Control::Button { id, text: s.into() };
@@ -1629,10 +1758,11 @@ impl ChartDialog {
             return v;
         }
         let mut v = vec![vec![label("Título"), field(TITLE)], vec![label("Leyenda "), drop(LEGEND, names(&LEGENDS), index(&LEGENDS, &self.g.legend))]];
-        if !round {
+        let modern = self.g.modern.is_some();
+        if !round && !modern {
             v.push(vec![label("Celdas vacías"), drop(BLANKS, names(&BLANKS_NAMES), index(&BLANKS_NAMES, &self.g.blanks))]);
         }
-        if self.sheet() {
+        if self.sheet() && !modern {
             v.push(vec![label(""), check(HIDDEN, "Incluir las filas y columnas ocultas", self.g.hidden_cells)]);
         }
         v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
@@ -1642,7 +1772,11 @@ impl ChartDialog {
         }
         what.push(check(L_CATEGORY, "Categoría", l.category));
         v.push(what);
-        v.push(vec![label(""), check(L_SERIES, "Nombre de la serie", l.series), check(L_KEY, "Color de la leyenda", l.key)]);
+        let mut what = vec![label(""), check(L_SERIES, "Nombre de la serie", l.series)];
+        if !modern {
+            what.push(check(L_KEY, "Color de la leyenda", l.key));
+        }
+        v.push(what);
         if positions.len() > 1 {
             v.push(vec![label("Posición"), drop(L_POS, names(&positions), index(&positions, &l.pos))]);
         }
@@ -1657,22 +1791,40 @@ impl ChartDialog {
             });
             v.push(vec![label("Separador"), drop(L_SEPARATOR, options, k)]);
         }
-        v.push(vec![label(""), Control::Button { id: G_MORE, text: "Más opciones…".into() }]);
+        if !modern {
+            v.push(vec![label(""), Control::Button { id: G_MORE, text: "Más opciones…".into() }]);
+        }
         v
     }
     fn page_axes(&self) -> Vec<Vec<Control>> {
         let kind = self.group().kind;
-        if kind.is_round() {
+        if kind.is_round() || matches!(self.g.modern, Some(Modern::Treemap | Modern::Sunburst)) {
             return vec![vec![Control::Label("Este tipo de gráfico no tiene ejes".into())]];
         }
         let field = |id, width| Control::TextField { id, width };
         let a = [&self.g.x, &self.g.y, &self.g.y2][self.axis];
         let sideways = matches!(kind, ChartKind::Bars { horizontal: true });
         let mut options = if sideways { vec!["Vertical (categorías)", "Horizontal (valores)"] } else if kind.is_xy() { vec!["Horizontal (X)", "Vertical (Y)"] } else { vec!["Horizontal (categorías)", "Vertical (valores)"] };
-        if self.g.groups.iter().any(|q| q.secondary) || self.axis == 2 {
+        let funnel = self.g.modern == Some(Modern::Funnel);
+        if self.g.groups.iter().any(|q| q.secondary) || self.axis == 2 || matches!(self.g.modern, Some(Modern::Pareto(_))) {
             options.push("Eje secundario");
+        } else if funnel {
+            options = vec!["Vertical (categorías)"];
         }
         let mut v = vec![vec![label("Eje"), Control::Dropdown { id: AXIS, width: 300., options: options.into_iter().map(String::from).collect(), selected: self.axis }], vec![label("Título"), field(A_TITLE, 300.)]];
+        if self.g.modern.is_some() {
+            if self.axis > 0 {
+                v.push(vec![label("Mínimo"), field(A_MIN, 100.), Control::Column(80., vec![vec![Control::Label("Máximo".into())]]), field(A_MAX, 100.)]);
+                v.push(vec![label("Intervalo"), field(A_STEP, 100.)]);
+                if self.axis == 1 {
+                    v.push(vec![label("Formato"), field(A_FORMAT, 300.)]);
+                }
+                v.push(vec![label("Cuadrícula"), check(A_GRID, "Principal", a.grid), check(A_MINOR, "Secundaria", a.minor_grid)]);
+            }
+            v.push(vec![label(""), check(A_HIDDEN, "Ocultar el eje", a.hidden)]);
+            v.push(vec![Control::Muted("Lo que se deje en blanco es automático.".into())]);
+            return v;
+        }
         let measured = self.axis > 0 || kind.is_xy();
         if self.more {
             let drop = |id, options, selected| Control::Dropdown { id, width: 180., options, selected };
@@ -1739,6 +1891,31 @@ impl ChartDialog {
             None => s.color.or(Some(self.g.palette(self.series))),
         };
         let mut v = vec![vec![label("Serie"), drop(SERIES, 300., self.series_names(), self.series)]];
+        if let Some(m) = &self.g.modern {
+            // Only these two have one place for each point.
+            let by_point = matches!(m, Modern::Waterfall { .. } | Modern::Funnel);
+            if matches!(m, Modern::Treemap | Modern::Sunburst) {
+                v.push(vec![Control::Muted("Cada rama toma un color del tema.".into())]);
+                return v;
+            }
+            let color = match (self.point.checked_sub(1), m) {
+                (Some(p), Modern::Waterfall { totals, .. }) => s.point_color(p).or(Some(self.g.palette(if totals.contains(&p) { 2 } else { s.values.get(p).is_some_and(|v| v.is_some_and(|v| v < 0.)) as usize }))),
+                _ => color,
+            };
+            let mut r = vec![label("Color de")];
+            if by_point {
+                r.push(drop(POINT, 220., points, self.point));
+            }
+            // Those of a waterfall go by what they do.
+            if self.point > 0 || !matches!(m, Modern::Waterfall { .. }) {
+                r.push(Control::Color { id: COLOR, color });
+            }
+            v.push(r);
+            if let (Some(p), Modern::Waterfall { totals, .. }) = (self.point.checked_sub(1), m) {
+                v.push(vec![label(""), check(TOTAL, "Es un total", totals.contains(&p))]);
+            }
+            return v;
+        }
         if self.more && has_trends(q) {
             self.more_series(s, q, &mut v);
             return v;

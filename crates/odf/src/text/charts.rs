@@ -9,26 +9,30 @@ use std::fmt::Write;
 /// `content.xml` of the embedded object. Without size, anchor or description.
 pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>, budget: &mut Budget) -> Option<Chart> {
     let o = f.child("draw:object")?;
-    let mut was = None;
-    let doc = match o.child("office:document") {
-        Some(d) => super::formulas::node(d)?,
+    let p = match o.child("office:document") {
+        Some(d) => chart::to_ooxml(&super::formulas::node(d)?, Data::Own)?,
         None => {
-            let (doc, how) = budget.object(q?, o.attr("xlink:href")?)?;
-            was = how;
-            doc
+            let (q, href) = (q?, o.attr("xlink:href")?);
+            budget.part(href, |budget| {
+                let (doc, was) = budget.object(q, href)?;
+                let mut p = chart::to_ooxml(&doc, Data::Own)?;
+                if let Some(w) = was {
+                    chart::keep(&mut p.xml, &w, Data::Own);
+                }
+                Some(p)
+            })?
         }
     };
-    let mut p = chart::to_ooxml(&doc, Data::Own)?;
-    if let Some(w) = was {
-        chart::keep(&mut p.xml, &w, Data::Own);
-    }
     Some(Chart { xml: p.xml, book: p.book, ..Default::default() })
 }
 
 /// The object for ODF of the chart part `path` of a DOCX, drawn at that size in points.
 pub(super) fn from_part(q: &mut ooxml::Package, path: &str, theme: &Theme, budget: &mut Budget, size: (f32, f32)) -> Option<Chart> {
-    let n = budget.read(&q.part(path).ok()?)?;
-    let o = chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, (size.0 as f64, size.1 as f64))?);
+    let size = (size.0 as f64, size.1 as f64);
+    let o = budget.drawn(path, size, |budget| {
+        let n = budget.read(&q.part(path).ok()?)?;
+        Some(chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, size)?))
+    })?;
     Some(Chart { xml: o.xml, styles: o.styles, ..Default::default() })
 }
 
