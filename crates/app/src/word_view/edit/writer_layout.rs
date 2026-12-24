@@ -306,6 +306,17 @@ impl WordView {
         }
         e.checkpoints.distrust();
     }
+    /// The same at the end of the document, with the pages that are too many for those there were.
+    pub(super) fn look_beyond(&mut self, f: &mut Fonts, from: usize, n: usize) {
+        let mut p = std::mem::take(&mut self.pages);
+        if let Some((d, v)) = self.editing.as_ref().and_then(|e| layout::preview(&e.ed.doc, f, from, n, &e.checkpoints)).filter(|x| x.0 <= p.len()) {
+            if d + v.len() > p.len() {
+                p.truncate(d);
+                p.extend(v);
+            }
+        }
+        self.set_pages(p);
+    }
     /// Lays out in another thread the pages that are not right, if there are any.
     pub(super) fn rest_in_background(&mut self) {
         let Some(e) = &mut self.editing else { return };
@@ -382,6 +393,13 @@ impl WordView {
     /// The right one of that page is still being made.
     pub fn is_stale(&self, page: usize) -> bool {
         self.in_background() && self.editing.as_ref().is_some_and(|e| e.checkpoints.stale().is_some_and(|n| page >= n))
+    }
+    /// What PgDn and PgUp may reach, from the cursor or from what is seen, is already right.
+    pub fn next_pages_ready(&self) -> bool {
+        let Some(valid) = self.editing.as_ref().and_then(|e| e.checkpoints.stale()) else { return true };
+        let height = self.area[3] as f64;
+        let cursor = self.sel.map_or(0., |s| self.top((s.1.page_idx + 1).min(self.pages.len().saturating_sub(1))));
+        self.page_at(cursor.max(self.y + height) + height) + self.columns() < valid
     }
     /// A layout is being made in another thread.
     pub fn in_background(&self) -> bool {
