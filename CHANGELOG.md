@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyImpress: a slide that a click does not leave forgot it.** Its box in PowerPoint, "On mouse click", was lost when the time of the slide was
+  removed or changed, or just by accepting the transition dialog. The show respects it now: the keys go on and a click does not.
+- **ODP and ODG: what is marked as decorative is still so when the file is saved.** The mark was lost.
+- RustyImpress and RustyDraw: at a decimal tab stop, numbers have their separator there. They ended there, as at a right one.
+- ODP and ODG: a picture that is repeated and moved by more than its own size starts where it should.
+- Pictures from a file are put at the size that their resolution says, as in LibreOffice and as when they are pasted, and that is their original size.
 - PPTX: dashed lines written with lengths of their own, as LibreOffice does when their ends are round or square, are seen dashed and not continuous. They
   were continuous in documents too.
 - **ODT and ODS: a custom property called "Category" was lost when the file was saved** after changing something in File > Properties, and in ODT after
@@ -182,6 +188,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- RustyImpress: "Go on with a click" in the options of the transition, for one slide or for all.
+- RustyImpress and RustyDraw: a shape or picture can be marked as decorative in Name and description, so that screen readers skip it; and a picture that
+  fills a shape in tiles has its own width and height, and is moved to the right and down.
 - File > Properties > Custom: properties of your own (text, number, date, yes or no) in the documents, sheets, presentations and drawings of Office and
   OpenDocument.
 - RustyImpress and RustyDraw: the paragraph dialog has the alignment, the right indent, the tab stops, and the colour and size of bullets and numbers.
