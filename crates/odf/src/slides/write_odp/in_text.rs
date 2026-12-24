@@ -46,7 +46,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
     let name = if f.name.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", xml_escape(&f.name)) };
     let description = f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
     let mut g = match &f.fill {
-        Some(r) => fill_of(r, &f.bbox, ctx),
+        Some(r) => fill_of(r, f, ctx),
         None => " draw:fill=\"none\"".into(),
     };
     g += &match &f.line {

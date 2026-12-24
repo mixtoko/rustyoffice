@@ -69,6 +69,8 @@ pub struct Gradient {
     pub square: bool,
     /// Centre of a radial one, in fractions of the shape.
     pub center: (f32, f32),
+    /// It does not turn with its shape: it goes by the box that the turned shape takes.
+    pub stays: bool,
 }
 
 impl Gradient {
@@ -105,6 +107,9 @@ impl Gradient {
     }
     /// One that turns and is mirrored with its shape, as it is seen on the page: as ODF says it.
     pub fn on_page(&self, b: &Rect) -> Gradient {
+        if self.stays {
+            return Gradient { stays: false, ..self.in_mirror(b) };
+        }
         let (mut g, (w, h), (wide, high), (s, c)) = (self.clone(), (b.w as f32, b.h as f32), b.around(), (b.rot as f32).to_radians().sin_cos());
         g.angle = (mirrored(self.angle, b) + b.rot as f32).rem_euclid(360.);
         if self.radial && (b.rot != 0. || b.fh || b.fv) && wide > 0. && high > 0. {
@@ -116,15 +121,16 @@ impl Gradient {
     }
     /// The other way round: what a shape has to have for this to be seen on the page.
     pub fn in_shape(&self, b: &Rect) -> Gradient {
-        let (mut g, (w, h), (wide, high), (s, c)) = (self.clone(), (b.w as f32, b.h as f32), b.around(), (b.rot as f32).to_radians().sin_cos());
-        g.angle = mirrored(self.angle - b.rot as f32, b).rem_euclid(360.);
-        if self.radial && (b.rot != 0. || b.fh || b.fv) && w > 0. && h > 0. {
-            let side = |away: bool| if away { -1. } else { 1. };
-            let (x, y) = ((self.center.0 - 0.5) * wide, (self.center.1 - 0.5) * high);
-            let at = |v: f32| (0.5 + v).clamp(0., 1.);
-            g.center = (at((x * c + y * s) / w * side(b.fh)), at((y * c - x * s) / h * side(b.fv)));
-        }
-        g
+        Gradient { stays: b.rot != 0., ..self.in_mirror(b) }
+    }
+    fn in_mirror(&self, b: &Rect) -> Gradient {
+        let at = |v: f32, away: bool| if away { 1. - v } else { v };
+        Gradient { angle: mirrored(self.angle, b).rem_euclid(360.), center: (at(self.center.0, b.fh), at(self.center.1, b.fv)), ..self.clone() }
+    }
+    /// How it runs, as OOXML says it: `rect` or `circle` and its centre.
+    pub fn runs(&self) -> String {
+        let at = |v: f32| (v.clamp(0., 1.) * 100_000.).round() as i64;
+        format!("{} {} {}", if self.square { "rect" } else { "circle" }, at(self.center.0), at(self.center.1))
     }
     /// The colour at `t` of the way.
     fn at(&self, t: f32) -> Color {

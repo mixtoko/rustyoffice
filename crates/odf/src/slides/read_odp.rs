@@ -616,6 +616,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         })
     }
 
+    /// A square, rectangular or elliptical gradient as it says it: its style, its angle in degrees, its centre
+    /// and its border in per cent.
+    fn way_it_runs(&self, c: &[&El]) -> Option<String> {
+        let of = |k: &str, kind| prop(c, "style:graphic-properties", k).and_then(|n| self.objects.get(&(kind, n)));
+        let g = if prop(c, "style:graphic-properties", "draw:fill") == Some("gradient") { of("draw:fill-gradient-name", "draw:gradient") } else { of("draw:opacity-name", "draw:opacity") }?;
+        let style = g.attr("draw:style").filter(|s| matches!(*s, "square" | "rectangular" | "ellipsoid"))?;
+        let n = |k: &str, d: f32| g.attr(k).and_then(pct).unwrap_or(d).clamp(0., 100.);
+        Some(format!("{style} {} {} {} {}", degrees(g.attr("draw:angle").unwrap_or("0")).rem_euclid(360.), n("draw:cx", 50.), n("draw:cy", 50.), n("draw:border", 0.)))
+    }
+
     fn opaque_fill(&self, c: &[&El], kind: &str, p: &mut Pres, alpha: f32, unsaid: Option<&str>) -> Option<Fill> {
         Some(match prop(c, kind, "draw:fill").or(unsaid)? {
             "none" => Fill::Nothing,
@@ -901,6 +911,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                             let (w, h) = f.bbox.around();
                             g.circle_from_odf(w as Emu, h as Emu);
                             *g = g.in_shape(&f.bbox);
+                            if let Some(e) = f.extras.iter_mut().find(|e| e.0 == super::extras::RUNS) {
+                                // Said even if it is not turned: one chosen here does turn, so this is not for it.
+                                g.stays = true;
+                                e.1 = format!("{}|{}", e.1, g.runs());
+                            }
                         }
                         o.push(f);
                     }
@@ -948,6 +963,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         f.fill = self.fill_or(&look, "style:graphic-properties", p, unsaid);
         if let Some(Fill::Trama(h)) = &f.fill {
             f.extras.push(("hatch".into(), super::hatch::spec(h)));
+        }
+        if let Some(r) = f.fill.as_ref().filter(|f| matches!(f, Fill::Gradient(g) if g.radial)).and_then(|_| self.way_it_runs(&look)) {
+            f.extras.push((super::extras::RUNS.into(), r));
         }
         f.line = self.line(&look, unsaid);
         f.bbox = odf_box(e);
@@ -2060,6 +2078,16 @@ fn gradient(g: &El, alpha: f32) -> Gradient {
     if stops.len() < 2 {
         stops = vec![(0., c(begin)), (1., c(end))];
     }
+    // How strong the first colour and the last one are: less is darker.
+    let strong = |k: &str| g.attr(k).and_then(pct).map_or(1., |v| v.clamp(0., 100.) / 100.);
+    let last = stops.len() - 1;
+    for (k, i) in [("draw:start-intensity", 0), ("draw:end-intensity", last)] {
+        let v = strong(k);
+        if v < 1. {
+            let rgb = stops[i].1.rgb;
+            stops[i].1.rgb = [16, 8, 0].iter().map(|n| (((rgb >> n & 0xFF) as f32 * v).round() as u32) << n).sum();
+        }
+    }
     blend(g, stops)
 }
 
@@ -2107,7 +2135,7 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
         let at = |p: f32, side: f32| 0.5 + side * p * (1. - border) / 2.;
         let mut v: Vec<(f32, Color)> = stops.iter().rev().map(|(p, c)| (at(*p, -1.), *c)).collect();
         v.extend(stops.iter().map(|(p, c)| (at(*p, 1.), *c)));
-        return Gradient { stops: v, angle: angle as f32, radial: false, square: false, center: (0.5, 0.5) };
+        return Gradient { stops: v, angle: angle as f32, radial: false, square: false, center: (0.5, 0.5), stays: false };
     }
     // The border is the unblended part at the start.
     if border > 0. {
@@ -2121,9 +2149,9 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
             // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
             let v = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
             let at = |k: &str| g.attr(k).and_then(pct).map_or(0.5, |p| (p / 100.).clamp(0., 1.));
-            Gradient { stops: v, angle: 0., radial: true, square: matches!(style, "square" | "rectangular"), center: (at("draw:cx"), at("draw:cy")) }
+            Gradient { stops: v, angle: 0., radial: true, square: matches!(style, "square" | "rectangular"), center: (at("draw:cx"), at("draw:cy")), stays: false }
         }
-        _ => Gradient { stops, angle: angle as f32, radial: false, square: false, center: (0.5, 0.5) },
+        _ => Gradient { stops, angle: angle as f32, radial: false, square: false, center: (0.5, 0.5), stays: false },
     }
 }
 
