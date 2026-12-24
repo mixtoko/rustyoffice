@@ -162,6 +162,13 @@ fn hidden_again() {
     assert!(!all(&l).2[0]);
     e.decide_all(&mut l, false).unwrap();
     same(all(&l), &before, "");
+    // Its cell has what it had only later, and there are other rows above.
+    write(&mut e, &mut l, 1, 5, "y");
+    e.insert(&mut l, 0, Axis2::Rows, 0, 2).unwrap();
+    delete(&mut e, &mut l, Axis2::Rows, 2, 1);
+    assert!(!all(&l).2[2]);
+    e.decide_all(&mut l, false).unwrap();
+    same(all(&l), &before, "");
 }
 /// What is accepted stays in the table, and rejecting the rest gives back only the rest.
 #[test]

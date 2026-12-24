@@ -346,6 +346,7 @@ impl Track {
                 gone.insert(c.id);
             }
         }
+        self.shown.retain_mut(|(sheet, row)| cut.point(Axis::Sheets, *sheet, sheet) && cut.point(Axis::Rows, *sheet, row));
         seats.light_sort();
         let mut ties: HashMap<(Line, Line), u32> = HashMap::new();
         for (_, k) in seats {

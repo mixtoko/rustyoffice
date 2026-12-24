@@ -397,6 +397,9 @@ impl Editor {
         if o.done == 0 {
             return Err(o.why.unwrap_or_default());
         }
+        // Those that were looked at before their cells had what they had.
+        let shown = l.changes.as_mut().filter(|t| !t.shown.is_empty()).map(|t| std::mem::take(&mut Arc::make_mut(t).shown)).unwrap_or_default();
+        self.hide_again(l, shown.into_iter().filter(|x| x.0.gone == 0 && x.1.gone == 0).map(|x| (x.0.n as usize, x.1.n)).collect());
         self.left_idle(l);
         Ok(o)
     }
@@ -747,6 +750,9 @@ impl Editor {
         let titles = self.right_areas(l, &mut cells);
         if !cells.is_empty() {
             self.cells_back(l, cells)?;
+        }
+        if let Some(t) = l.changes.as_mut().filter(|_| !titles.is_empty()).map(Arc::make_mut) {
+            t.shown.extend(titles.iter().map(|x| (Line::at(x.0 as u32), Line::at(x.1))));
         }
         self.hide_again(l, titles);
         // The last ones may be what was left of others.
