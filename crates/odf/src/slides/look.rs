@@ -32,6 +32,8 @@ pub struct Look {
     /// Its place and its size are protected.
     pub held: [bool; 2],
     pub mirror: Option<Box<Mirror>>,
+    /// Only decoration: there is nothing to tell of it.
+    pub decorative: bool,
 }
 /// The attributes of an `a:reflection`, as `name=number` with spaces between them. ODF has none.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +78,7 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
         o.ratio = Some(locks);
     }
     o.held = locks_of(nv);
+    o.decorative = nv.child("cNvPr").is_some_and(ooxml::decorative::of);
     if picture {
         o.seen = s.path(&["blipFill", "blip"]).map(ooxml::picture::Look::of).unwrap_or_default();
         if let Some(g) = pr.and_then(|p| p.child("prstGeom")) {
@@ -101,14 +104,15 @@ pub fn locks_of(nv: &Node) -> [bool; 2] {
 pub fn pptx_locks(l: &Look) -> String {
     [" noMove=\"1\"", " noResize=\"1\""].into_iter().zip(l.held).filter(|k| k.1).map(|k| k.0).collect()
 }
-/// The same in `style:graphic-properties`.
-pub fn odf_locks(l: &Look) -> &'static str {
-    match l.held {
+/// The same in `style:graphic-properties`, and that it is only decoration.
+pub fn odf_locks(l: &Look) -> String {
+    let held = match l.held {
         [true, true] => " style:protect=\"position size\"",
         [true, false] => " style:protect=\"position\"",
         [false, true] => " style:protect=\"size\"",
         _ => "",
-    }
+    };
+    format!("{held}{}", if l.decorative { " loext:decorative=\"true\"" } else { "" })
 }
 pub fn held_from_odf(protect: Option<&str>) -> [bool; 2] {
     ["position", "size"].map(|k| protect.is_some_and(|p| p.split_ascii_whitespace().take(8).any(|w| w == k)))
@@ -172,7 +176,7 @@ pub fn odf_style(l: &Look, picture: bool) -> String {
     if let Some(r) = &l.soft {
         let _ = write!(o, " loext:softedge-radius=\"{}\"", cm(*r));
     }
-    o.push_str(odf_locks(l));
+    o.push_str(&odf_locks(l));
     if picture {
         o.push_str(&l.seen.odf());
     }
@@ -246,6 +250,7 @@ pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
     o.soft = Some(length("loext:softedge-radius")).filter(|r| *r > 0);
     o.seen = ooxml::picture::Look::from_odf(&prop);
     o.held = held_from_odf(prop("style:protect"));
+    o.decorative = prop("loext:decorative") == Some("true");
     o.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");
     o.mirror = e.attr("ro:reflection").map(|v| v.chars().take(400).collect()).map(|m| Box::new(Mirror(m)));
     o.outline = e.attr("ro:outline").and_then(|s| {

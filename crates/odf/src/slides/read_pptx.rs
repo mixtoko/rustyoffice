@@ -210,6 +210,7 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
 
 /// The alternative text and the title of a shape or group, from its `cNvPr`.
 fn labels(c: Option<&Node>, f: &mut Shape) {
+    f.look.decorative = c.is_some_and(ooxml::decorative::of);
     f.description = c.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
     if let Some(t) = c.and_then(|c| c.attr("title")).filter(|t| !t.trim().is_empty()) {
         f.extras.push(("title".into(), t.to_string()));

@@ -117,6 +117,10 @@ impl ImageMap {
         }
         o + &format!("</ro:map></{a}ext>")
     }
+    /// Its extension alone, or nothing.
+    pub fn one(&self) -> String {
+        if self.0.is_empty() { String::new() } else { self.ext("a:") }
+    }
     /// The whole `a:extLst`, or nothing.
     pub fn ext_list(&self) -> String {
         if self.0.is_empty() {
