@@ -136,6 +136,10 @@ impl Editor {
     }
     /// Reads from the drawing what some objects are now.
     pub(crate) fn read_again(&mut self, l: &mut Workbook, i: usize, k: usize, count: usize) -> R<()> {
+        self.read_those_again(l, i, &(k..k + count).collect::<Vec<_>>())
+    }
+    /// The same with any of them, in order: the drawing is read once for all.
+    pub(crate) fn read_those_again(&mut self, l: &mut Workbook, i: usize, items: &[usize]) -> R<()> {
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.package.refresh();
         let n = self.package.xml(&d).map_err(crate::edit::err)?;
@@ -144,13 +148,14 @@ impl Editor {
         {
             let h = &l.sheets[i];
             (out.width, out.height) = (h.width.clone(), h.height.clone());
-            let v: Vec<(usize, &ooxml::xml::Node)> = h.objects.iter().skip(k).take(count).filter_map(|o| Some((o.n, n.children.get(o.n)?))).collect();
+            let v: Vec<(usize, &ooxml::xml::Node)> = items.iter().filter_map(|k| h.objects.get(*k)).filter_map(|o| Some((o.n, n.children.get(o.n)?))).collect();
             crate::reader::some_objects(&v, &mut self.package, &d, &theme, &mut out);
         }
-        if out.objects.len() != count {
+        if out.objects.len() != items.len() {
             return Err("este objeto no se puede cambiar".into());
         }
-        std::sync::Arc::make_mut(&mut l.sheets[i]).objects.splice(k..k + count, out.objects);
+        let h = std::sync::Arc::make_mut(&mut l.sheets[i]);
+        items.iter().zip(out.objects).for_each(|(k, o)| h.objects[*k] = o);
         Ok(())
     }
 }

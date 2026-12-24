@@ -2683,6 +2683,8 @@ impl Ods {
         if h.floating.len() + h.grouped > 5000 {
             return;
         }
+        // It is asked for each thing of each paragraph. No style has as many parts as this.
+        const PARTS: usize = 64;
         let find = |family: &str, name: &str, element: &str, k: &str| {
             if family == "gradient" {
                 return self.common.get(&format!("/{name}")).filter(|n| n.is("gradient"))?.attr(k).map(String::from);
@@ -2692,12 +2694,12 @@ impl Ods {
             }
             if family == "list" {
                 // `element` is the level. With no attribute, what kind it is.
-                let level = self.data.get(name).filter(|n| n.is("list-style"))?.children.iter().find(|l| l.attr("level") == Some(element))?;
+                let level = self.data.get(name).filter(|n| n.is("list-style"))?.children.iter().take(PARTS).find(|l| l.attr("level") == Some(element))?;
                 if k.is_empty() {
                     return Some(level.name.to_string());
                 }
                 let inside = |n: &Node| n.attr(k).map(String::from);
-                return inside(level).or_else(|| level.children.iter().find_map(|c| inside(c).or_else(|| c.children.iter().find_map(inside))));
+                return inside(level).or_else(|| level.children.iter().take(PARTS).find_map(|c| inside(c).or_else(|| c.children.iter().take(PARTS).find_map(inside))));
             }
             let mut n = self.style(family, name);
             if element.is_empty() {
@@ -2705,12 +2707,12 @@ impl Ods {
             }
             for _ in 0..20 {
                 let Some(x) = n else { break };
-                if let Some(v) = x.child(element).and_then(|e| e.attr(k)) {
+                if let Some(v) = x.children.iter().take(PARTS).find(|e| e.is(element)).and_then(|e| e.attr(k)) {
                     return Some(v.to_string());
                 }
                 n = x.attr("parent-style-name").and_then(|p| self.style(family, p));
             }
-            self.shape_default.as_ref().filter(|_| family == "graphic")?.child(element)?.attr(k).map(String::from)
+            self.shape_default.as_ref().filter(|_| family == "graphic")?.children.iter().take(PARTS).find(|e| e.is(element))?.attr(k).map(String::from)
         };
         let Some(r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");

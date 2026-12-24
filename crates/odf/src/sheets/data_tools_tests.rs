@@ -270,3 +270,20 @@ fn groups_without_end() {
     assert!((4_900..=5_001).contains(&n), "{n}");
     assert!(!workbook(&x).sheets[0].objects.is_empty());
 }
+
+/// What a paragraph says is asked many times: a style with parts without end, or that is its own parent, is not gone over each time.
+#[test]
+fn styles_of_shapes_without_end() {
+    let ns = |v: &[(&str, &str)]| v.iter().map(|(k, n)| format!(" xmlns:{k}=\"urn:oasis:names:tc:opendocument:xmlns:{n}:1.0\"")).collect::<String>();
+    let ns = ns(&[("office", "office"), ("table", "table"), ("draw", "drawing"), ("svg", "svg-compatible"), ("text", "text"), ("style", "style"), ("fo", "xsl-fo-compatible")]);
+    let levels = "<text:list-level-style-bullet text:level=\"99\" text:bullet-char=\"x\"/>".repeat(20_000);
+    let maps = "<style:map/>".repeat(20_000);
+    let styles = format!("<office:automatic-styles><text:list-style style:name=\"L\">{levels}</text:list-style><style:style style:name=\"P\" style:family=\"paragraph\" style:parent-style-name=\"P\">{maps}</style:style></office:automatic-styles>");
+    let text = format!("<text:list text:style-name=\"L\">{}</text:list>", "<text:list-item><text:p text:style-name=\"P\">a</text:p></text:list-item>".repeat(1_000));
+    let sheet = format!("<office:document{ns} office:mimetype=\"application/vnd.oasis.opendocument.spreadsheet\">{styles}<office:body><office:spreadsheet><table:table table:name=\"H\"><table:shapes><draw:custom-shape svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"5cm\" svg:height=\"5cm\">{text}<draw:enhanced-geometry draw:type=\"rectangle\"/></draw:custom-shape></table:shapes><table:table-row><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document>");
+    let t = testdir::CpuTimer::start();
+    let l = workbook(&to_xlsx(sheet.as_bytes()).unwrap().bytes);
+    assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+    let spreadsheet::Content::Shape(s) = &l.sheets[0].objects[0].content else { panic!() };
+    assert_eq!(s.text.lines().count(), 1_000);
+}

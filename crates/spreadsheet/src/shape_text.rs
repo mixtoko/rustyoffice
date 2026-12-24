@@ -194,8 +194,7 @@ impl Editor {
                     }
                     Ok(())
                 })?;
-                // Those that are together, at once: the drawing is read each time.
-                v.chunk_by(|a, b| a + 1 == *b).try_for_each(|c| s.read_again(l, i, c[0], c.len()))
+                s.read_those_again(l, i, &v)
             })
         })
     }
@@ -317,5 +316,25 @@ mod tests {
         assert_eq!((shape(&l, 0).text.as_str(), shape(&l, 0).size, shape(&l, 0).across), ("now", 20., Place::Middle));
         assert_eq!(shape(&l, 1).text, "now");
         testdir::package::check("empty shapes", &e.bytes(&l).unwrap());
+    }
+    /// The drawing is read once, and not for each shape.
+    #[test]
+    fn many_shapes_among_lines() {
+        let (mut l, mut e) = sheet(&[RICH]);
+        e.insert_shape(&mut l, 0, [10., 200., 50., 0.], &Shape::new("line")).unwrap();
+        let x = xml(&mut e, &l);
+        let (from, until) = (x.find("<xdr:twoCellAnchor").unwrap(), x.rfind("</xdr:wsDr>").unwrap());
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        q.set("xl/drawings/drawing1.xml", format!("{}{}{}", &x[..from], x[from..until].repeat(700), &x[until..]).into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let all: Vec<usize> = (0..l.sheets[0].objects.len()).collect();
+        assert_eq!(all.len(), 1400);
+        let t = testdir::CpuTimer::start();
+        e.format_shapes(&mut l, 0, &all, &[TextFormat::Italic(true)], None, None).unwrap();
+        assert!(t.elapsed().as_secs_f32() < 2., "{:?}", t.elapsed());
+        for (k, o) in l.sheets[0].objects.iter().enumerate() {
+            assert_eq!(o.content.with_text().map(|s| s.italic), (k % 2 == 0).then_some(true));
+        }
     }
 }
