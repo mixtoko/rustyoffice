@@ -1027,6 +1027,18 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                 if let Some(c) = cell.as_mut().filter(|c| !c.text.trim().is_empty() && !c.text.ends_with('\n')) {
                     new_line(&mut c.text);
                 }
+                // Word processors align the paragraph, and not the cell.
+                if let Some(c) = cell.as_mut().filter(|c| c.look.align.is_none() && c.number.is_none() && c.text.trim().is_empty()) {
+                    let a = attributes(tag);
+                    let mut l = Look::default();
+                    if let Some(al) = attr(&a, "align") {
+                        apply_css(&mut l, &format!("text-align:{al}"));
+                    }
+                    if let Some(s) = attr(&a, "style") {
+                        apply_css(&mut l, s);
+                    }
+                    c.look.align = l.align;
+                }
             }
             ("td" | "th", false) => {
                 if let Some(c) = cell.as_mut().filter(|c| !c.text.is_empty() && !c.text.ends_with([' ', '\n', '\t'])) {

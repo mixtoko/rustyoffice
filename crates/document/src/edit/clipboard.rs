@@ -53,6 +53,9 @@ impl Editor {
             if t.code {
                 f.push(CharFormat::Font("Courier New".into()));
             }
+            if let Some(c) = t.color {
+                f.push(CharFormat::Color(Some(c)));
+            }
             if t.link.is_some() {
                 f.extend([CharFormat::Color(Some(0x0563C1)), CharFormat::Underline(true)]);
             }
@@ -155,9 +158,17 @@ impl Editor {
                                 Merge::Alone | Merge::Left => (1, ""),
                             };
                             let across = if n > 1 { format!("<w:gridSpan w:val=\"{n}\"/>") } else { String::new() };
-                            let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}</w:tcPr></w:tc>", w * n as i32));
+                            let cell = f.get(k);
+                            let fill = cell.and_then(|c| c.fill).map(|c| format!("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{:06X}\"/>", c & 0xFF_FFFF)).unwrap_or_default();
+                            let side = match cell.and_then(|c| c.align) {
+                                Some(crate::Align::Center) => "<w:jc w:val=\"center\"/>",
+                                Some(crate::Align::Right) => "<w:jc w:val=\"right\"/>",
+                                Some(crate::Align::Justified) => "<w:jc w:val=\"both\"/>",
+                                _ => "",
+                            };
+                            let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}{fill}</w:tcPr></w:tc>", w * n as i32));
                             for c in paragraphs_of(f.get(k).map_or(&[], |c| &c.chunks)) {
-                                let mut p = self.xml("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p>");
+                                let mut p = self.xml(&format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{side}</w:pPr></w:p>"));
                                 p.children.extend(self.html_runs(&c, base.as_ref())?);
                                 tc.children.push(Child::E(p));
                             }

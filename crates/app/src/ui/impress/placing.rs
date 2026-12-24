@@ -48,7 +48,7 @@ fn below([x, y, w, h]: [f32; 4], [tx, ty, tw, th]: [f32; 4], (_, ph): (f32, f32)
 impl SlidesView {
     /// The empty placeholder that takes an object: the one selected or the first one; dropped on
     /// a point, only what is there.
-    fn object_place(&self, at: Option<(f32, f32)>) -> Option<(u32, [f32; 4])> {
+    pub(super) fn object_place(&self, at: Option<(f32, f32)>) -> Option<(u32, [f32; 4])> {
         if self.in_master() || self.in_group() {
             return None;
         }

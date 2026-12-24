@@ -55,6 +55,7 @@ mod paragraph;
 mod arrange;
 pub(super) mod letter_format;
 mod cells;
+mod cells_clip;
 pub(super) mod action;
 mod comments;
 pub(super) mod place_shape;
@@ -1317,6 +1318,9 @@ impl App {
             _ => return None,
         };
         v.ensure(f);
+        if v.chosen_cells().is_some() {
+            return self.copy_cells(cut);
+        }
         if let Some(t) = v.text.clone() {
             let (a, b) = t.range();
             if a == b {
@@ -1347,6 +1351,19 @@ impl App {
                 let s = if r.text.is_empty() { trf!("[{} formas]", bboxes.len()) } else { r.text.clone() };
                 let ids: Vec<u32> = bboxes.iter().map(|b| b.0).collect();
                 self.outgoing = self.shapes_out(&r, &ids);
+                // A table is one in the other programs too.
+                let table = if let [id] = ids[..] { self.slides().and_then(|v| v.cells_out(id, None)) } else { None };
+                let s = match table {
+                    Some((text, html)) => {
+                        let html = Arc::new(crate::clip::Ready(crate::clip::HTML, Arc::new(html.into_bytes()))) as Arc<dyn crate::clip::Render>;
+                        self.outgoing = Some(match self.outgoing.take() {
+                            Some(o) => Arc::new(crate::clip::Both(html, o)),
+                            None => html,
+                        });
+                        if text.trim().is_empty() { s } else { text }
+                    }
+                    None => s,
+                };
                 // What cannot be taken is not cut.
                 if cut && r.len() < chosen {
                     self.outgoing = None;
@@ -1386,6 +1403,9 @@ impl App {
         // What goes to the system clipboard also serves to recognise it when pasting.
         let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
         let own = self.copied_text.clone().filter(|c| !plain && clean(&c.text) == clean(&s));
+        if own.is_none() && self.paste_over_cells(&s) {
+            return;
+        }
         let Some(v) = self.slides() else { return };
         if v.text.is_some() {
             if let Some(c) = own {

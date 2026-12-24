@@ -185,7 +185,9 @@ impl App {
             return true;
         }
         // Shapes of ours go as they look, not as the text in them (which "without format" gives).
-        let shapes = !self.values_only && c.has(clip::SHAPES);
+        // A table of a slide is one in a document too, and not a picture of it.
+        let table = |c: &mut dyn Source| text.is_some() && c.has(clip::HTML);
+        let shapes = !self.values_only && c.has(clip::SHAPES) && !(matches!(self.view(), Some(View::Word(_))) && table(c));
         if !shapes && !text.is_none_or(just_a_link) {
             return false;
         }

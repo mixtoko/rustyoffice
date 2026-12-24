@@ -4,6 +4,7 @@
 use super::*;
 use crate::clip::{self, Both, Ready, Render};
 use crate::ui::clip_io::Picture;
+use presentation::edit::ClippedChart;
 
 /// Box around a shape turned `deg` degrees about its centre.
 fn turned(b: [f32; 4], deg: f32) -> [f32; 4] {
@@ -106,6 +107,17 @@ impl App {
         }
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
         v.leave_text();
+        v.ensure(&mut self.fonts);
+        // The chart of a sheet takes the empty place for the content, as one made here.
+        if v.object_place(None).is_some() && crate::clip::guarded(|| Some(ClippedChart::without_place(b))) == Some(true) {
+            let put = |e: &mut presentation::edit::Editor, i: usize, _: &mut Fonts| crate::clip::guarded(|| e.paste_bytes(i, b).ok()).and_then(|ids| ids.first().copied()).ok_or_else(|| "no se ha podido hacer".to_string());
+            let done = v.insert_object(&mut self.fonts, super::placing::Fit::Fill, put).is_ok();
+            if done {
+                v.touched();
+                self.tabs[self.current].note = None;
+            }
+            return done;
+        }
         let i = v.current;
         let Some(e) = v.editor.as_mut() else { return false };
         match crate::clip::guarded(|| Some(e.paste_bytes(i, b))).unwrap_or_else(|| Err("no se ha podido hacer".into())) {
@@ -135,6 +147,37 @@ mod tests {
         b.app.new_presentation();
         b.paint();
         b
+    }
+    #[test]
+    fn the_chart_of_a_sheet_takes_the_empty_content() {
+        let mut b = deck();
+        b.app.with_slides(|v, _| {
+            v.editor.as_mut().unwrap().new_slide(Some(0), 1)?;
+            v.touched();
+            v.go_to(1)
+        });
+        b.paint();
+        let place = |b: &mut Bench| b.app.slides().unwrap().object_place(None);
+        let (old, bbox) = place(&mut b).expect("there is an empty content");
+        let g = ooxml::chart::preset::sample(0, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        let (xml, book) = ooxml::chart::carry::detached(None, &g, &Default::default()).unwrap();
+        let c = ClippedChart { xml, book, size: (300., 200.), description: None }.bytes();
+        assert!(b.app.paste_foreign_shapes(&c));
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let s = v.shapes();
+        let one = s.iter().find(|f| v.sel == [f.id]).unwrap();
+        assert!(one.bbox.iter().zip(bbox).all(|(a, b)| (a - b).abs() < 0.1), "{:?} {bbox:?}", one.bbox);
+        assert!(s.iter().all(|f| f.id != old));
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(place(&mut b).map(|p| p.0), Some(old), "one step");
+        // With nothing empty, in the middle and of its size.
+        assert!(b.app.paste_foreign_shapes(&c) && b.app.paste_foreign_shapes(&c));
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let two = v.shapes().into_iter().find(|f| v.sel == [f.id]).unwrap();
+        assert!((two.bbox[2] - 300.).abs() < 0.1, "{:?}", two.bbox);
     }
     fn shapes(b: &mut Bench) -> usize {
         b.app.slides().unwrap().shapes().len()
