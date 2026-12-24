@@ -1136,7 +1136,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 f.bbox = Rect { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };
                 let prst = match (&*e.n, e.attr("draw:type")) {
                     ("draw:line" | "draw:measure", _) => "line",
-                    (_, Some("line")) => "straightConnector1",
+                    (_, Some("line" | "lines")) => "straightConnector1",
                     (_, Some("curve")) => "curvedConnector3",
                     _ => "bentConnector3",
                 };
@@ -1146,6 +1146,17 @@ impl<'a, 'b> Odp<'a, 'b> {
                     super::connectors::follow(&mut f, r);
                 }
                 if e.is("draw:connector") {
+                    if e.attr("draw:type") == Some("lines") {
+                        f.extras.push((super::extras::STUBS.into(), "1".into()));
+                    }
+                    if let Some(d) = e.attr("svg:d").filter(|_| e.attr("ro:route").is_none()) {
+                        super::connectors::drawn(&mut f, d, e.attr("draw:line-skew").unwrap_or(""));
+                    }
+                    let far = super::extras::SPACINGS.map(|k| prop(&custom, "style:graphic-properties", k).and_then(length).unwrap_or(0));
+                    if far != [0; 4] {
+                        f.extras.push((super::extras::SPACING.into(), far.map(|v| v.to_string()).join(" ")));
+                    }
+                    super::connectors::keep_skew(&mut f, e.attr("draw:line-skew").unwrap_or(""), e.attr("svg:d").unwrap_or(""));
                     if let Some(k) = e.attr("draw:line-skew").filter(|_| super::extras::get(&f.extras, "routed").is_none()).and_then(|v| length(v.split_whitespace().next()?)) {
                         f.extras.push(("skew".into(), k.to_string()));
                     }

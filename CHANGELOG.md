@@ -10,6 +10,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are not square have their corners as they are there, also after saving, and the values changed by hand in its shapes are kept.
 - **ODG and ODP: the text of a rectangle or an ellipse made in LibreOffice Draw does not wrap**, as there, and they are saved as they were: an
   ellipse stays an ellipse and not a custom shape.
+- **ODG and ODP: connectors go round the shapes where LibreOffice has them**, with the legs that were moved by hand in their place. Saved, they
+  keep the curve, the distances to their shapes and the kind (one of lines became a straight one).
 - ODG and ODP: cubes, cylinders, bevels and scrolls of LibreOffice have their lighter and darker faces.
 - ODG and ODP: shapes that LibreOffice only prints were shown on the screen, and those that are only for the screen were printed, and were no
   longer so when saved.
