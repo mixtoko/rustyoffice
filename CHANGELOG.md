@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: with the changes tracked, deleting a table or a row left no trace**, and it could not be rejected. Now it stays, struck out, until
+  somebody accepts it, as in Word and LibreOffice.
+- **RustyWriter: more of what is done with the changes tracked is recorded**, and can be rejected: tables and rows inserted, cells pasted over
+  others, paragraphs moved or sorted, rows sorted, text made into a table and a table into text, links put, changed or removed, captions, character
+  styles and the space between paragraphs.
+- RustyWriter: a row inserted beside one that somebody else had inserted or deleted is no longer theirs too, and accepting that a row goes does not
+  break the cells merged down from it.
+- RustyWriter: rejecting or accepting a caption numbers the others again.
 - **RustyWriter: a list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3
   instead of 1 and 2.
 - **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
