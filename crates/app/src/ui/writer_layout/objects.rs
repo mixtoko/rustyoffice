@@ -21,8 +21,8 @@ const SCALE: &str = "Escala (% del original)";
 const TURN: &str = "Giro (grados)";
 /// How big a picture is by itself, in points, without what is cropped.
 fn natural_size(b: &[u8], clip: [f32; 4]) -> Option<(f32, f32)> {
-    let (w, h, _) = render::canvas::image_size(b)?;
-    let side = |px: u32, a: f32, b: f32| px as f32 * 0.75 * (1. - a - b);
+    let (w, h) = crate::clip::own_points(b)?;
+    let side = |all: f32, a: f32, b: f32| all * (1. - a - b);
     Some((side(w, clip[0], clip[2]), side(h, clip[1], clip[3]))).filter(|s| s.0 >= 0.5 && s.1 >= 0.5)
 }
 fn percent(v: f32) -> String {

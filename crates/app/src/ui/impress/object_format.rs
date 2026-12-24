@@ -141,9 +141,9 @@ impl App {
         let mut own = None;
         if let Some((c, b)) = picture {
             let full = super::crop::full_size(b, c);
-            // Its pixels at 96 to the inch, as when it is put.
+            // As when it is put.
             let data = v.editor.as_mut().and_then(|e| e.image_data(v.current, shapes[0].id));
-            own = data.and_then(|(b, _)| render::image_size(&b)).map(|(w, h, _)| (w as f32 * 0.75, h as f32 * 0.75)).filter(|s| s.0 > 0. && s.1 > 0.);
+            own = data.and_then(|(b, _)| crate::clip::own_points(&b)).filter(|s| s.0 > 0. && s.1 > 0.);
             if let Some(s) = own {
                 field(PERCENT, Some(trim(full.0 / s.0 * 100.)));
                 field(PERCENT + 1, Some(trim(full.1 / s.1 * 100.)));
