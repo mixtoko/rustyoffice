@@ -452,7 +452,7 @@ impl Typed {
         let rows = self.cells.iter().enumerate().map(|(i, r)| {
             let cell = |(j, s): (usize, &String)| match s.trim() {
                 "" => Value::Blank,
-                t if i == 0 || self.columns.get(j) == Some(&Column::Categories) => Value::Text(t.into()),
+                t if i == 0 || matches!(self.columns.get(j), Some(Column::Categories | Column::Level(_))) => Value::Text(t.into()),
                 t => number(t).map_or_else(|| Value::Text(t.into()), Value::Number),
             };
             r.iter().enumerate().map(cell).collect()
@@ -587,9 +587,6 @@ impl App {
                 _ => None,
             };
             let (Some(place), Some((g, book))) = (place, found) else { return self.warn("Elige antes un gráfico pulsando en él") };
-            if g.modern.is_some() {
-                return self.warn("Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.");
-            }
             let typed = Typed::new(&g, book);
             return self.chart_dialog(place, g, typed, 0);
         }
@@ -1315,7 +1312,7 @@ impl ChartDialog {
                 if self.g.pivot.is_some() && !::spreadsheet::pivot_charts::suits(i as usize) {
                     return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
                 }
-                let kind = i as usize % (CHARTS.len() + if self.sheet() { MODERN.len() } else { 0 });
+                let kind = i as usize % (CHARTS.len() + MODERN.len());
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {
                     self.g = Chart { font: self.g.font.clone(), ..sample(kind, &self.g.colors) };
@@ -1759,7 +1756,7 @@ impl ChartDialog {
             }
             _ => {}
         }
-        vec![vec![Control::List { id: KIND, width: 200., rows: if self.sheet() { 14 } else { CHARTS.len() }, options: CHARTS.iter().chain(MODERN.iter().filter(|_| self.sheet())).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
+        vec![vec![Control::List { id: KIND, width: 200., rows: 14, options: CHARTS.iter().chain(&MODERN).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
     }
     fn page_data(&self) -> Vec<Vec<Control>> {
         let button = |id, s: &str| Control::Button { id, text: s.into() };

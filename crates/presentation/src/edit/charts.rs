@@ -1,14 +1,61 @@
 //! Charts on slides: new ones, and changing those there are. Each change goes to a new part and
 //! the frame points to it, so undoing it is undoing the slide.
 use super::*;
-use ooxml::chart::{parts, Chart};
+use ooxml::chart::{modern, parts, Chart};
 use ooxml::theme::Theme;
 
 /// What the package had for a part, by its key.
 pub(super) type Had = Vec<(String, Option<(String, Option<Arc<Vec<u8>>>)>)>;
 
+/// The frame of a shape, also of one that has another thing for old programs.
+fn frame_of(f: &Elem) -> Option<&Elem> {
+    if f.is("AlternateContent") { f.child("Choice")?.child("graphicFrame") } else { Some(f) }
+}
 fn chart_elem(f: &Elem) -> Option<&Elem> {
-    f.child("graphic")?.child("graphicData")?.child("chart")
+    frame_of(f)?.child("graphic")?.child("graphicData")?.child("chart")
+}
+
+/// The parts of a chart: its own, and that of the one that programs before Office 2016 show.
+pub(super) struct Put {
+    pub part: String,
+    pub plain: Option<String>,
+}
+/// The kind of the relationship to the chart `g`.
+pub(super) fn relationship(g: &Chart) -> &'static str {
+    if g.modern.is_some() { "chartEx" } else { "chart" }
+}
+/// The shape `f` with the chart of the relationship `rel`; one of Office 2016 goes with another frame
+/// for the programs that do not know them, that of `plain`. It is still the same shape.
+pub(super) fn dressed(a: &mut Tree, f: &Elem, g: &Chart, rel: &str, plain: Option<&str>) -> Option<Elem> {
+    let data = |a: &mut Tree, f: &mut Elem, g: &Chart, rel: &str| -> Option<()> {
+        *f.child_mut("graphic")?.child_mut("graphicData")? = a.from_text(&parts::data_of(g, rel));
+        Some(())
+    };
+    let mut shown = a.copy(frame_of(f)?);
+    data(a, &mut shown, g, rel)?;
+    let mut new = match (&g.modern, plain) {
+        (Some(m), Some(plain)) => {
+            let mut old = a.copy(&shown);
+            data(a, &mut old, &g.plain(), plain)?;
+            modern::choice(a, m, shown, old)
+        }
+        _ => shown,
+    };
+    new.id = f.id;
+    Some(new)
+}
+
+/// A copied shape for another window: a chart goes as its frame alone, that is dressed again there.
+pub(super) fn undressed(f: &mut Elem) {
+    if let Some(mut x) = Some(&*f).filter(|f| f.is("AlternateContent") && chart_elem(f).is_some()).and_then(frame_of).cloned() {
+        x.id = f.id;
+        *f = x;
+        if let Some(d) = f.child_mut("graphic").and_then(|g| g.child_mut("graphicData")) {
+            d.set_attr("uri", ooxml::chart::write::NAMESPACE);
+        }
+    } else if f.is("grpSp") {
+        f.elems_mut().for_each(undressed);
+    }
 }
 
 impl Editor {
@@ -36,13 +83,23 @@ impl Editor {
         self.q.refresh();
         Some((parts::chart_of(&mut self.q, &part, &theme)?, parts::book_of(&mut self.q, &part)))
     }
-    /// Writes a chart in new parts and returns that of the chart.
-    fn put_chart(&mut self, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme) -> R<String> {
-        self.place_chart(old, |q, free| parts::put(q, "ppt", old, g, book, theme, free))
+    /// Writes a chart in new parts and returns that of the chart, and for one of Office 2016, that of
+    /// the one that looks the same.
+    fn put_chart(&mut self, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme) -> R<Put> {
+        let part = self.place_chart(old, |q, free| parts::put(q, "ppt", old, g, book, theme, free))?;
+        self.with_plain(part, g, theme)
+    }
+    fn with_plain(&mut self, part: String, g: &Chart, theme: &Theme) -> R<Put> {
+        let plain = match &g.modern {
+            Some(_) => Some(self.place_chart(None, |q, free| parts::put(q, "ppt", None, &g.plain(), None, theme, free))?),
+            None => None,
+        };
+        Ok(Put { part, plain })
     }
     /// One that came from somewhere else, as `carry::received` gives it.
-    pub(super) fn put_carried(&mut self, xml: Vec<u8>, book: Vec<u8>) -> R<String> {
-        self.place_chart(None, |q, free| parts::put_xml(q, "ppt", None, xml, Some(book), free))
+    pub(super) fn put_carried(&mut self, xml: Vec<u8>, g: &Chart, book: Vec<u8>, theme: &Theme) -> R<Put> {
+        let part = self.place_chart(None, |q, free| parts::put_xml(q, "ppt", None, xml, Some(book), free))?;
+        self.with_plain(part, g, theme)
     }
     #[allow(clippy::type_complexity)]
     fn place_chart(&mut self, old: Option<&str>, put: impl FnOnce(&mut Package, &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<parts::Placed, ooxml::Error>) -> R<String> {
@@ -68,9 +125,12 @@ impl Editor {
         let (w, h) = (sw * 0.7, sh * 0.62);
         let c = [(sw - w) / 2., (sh - h) / 2., w, h];
         self.group(|e| {
-            let rel = e.make(None, |e| Ok(add_rel(&mut e.touch(i)?.1, dir_of(&slide), "chart", &part, false)))?;
+            let (rel, plain) = e.make(None, |e| {
+                let rels = &mut e.touch(i)?.1;
+                Ok((add_rel(rels, dir_of(&slide), relationship(g), &part.part, false), part.plain.as_ref().map(|p| add_rel(rels, dir_of(&slide), "chart", p, false))))
+            })?;
             let chart = parts::reference(&rel);
-            e.put(i, |p, a, _, n| {
+            let id = e.put(i, |p, a, _, n| {
                 let called = ooxml::word("Gráfico");
                 format!(
                     "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"{called} {n}\"/><{p}:cNvGraphicFramePr/><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{chart}</{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
@@ -79,7 +139,17 @@ impl Editor {
                     emu(c[2]),
                     emu(c[3])
                 )
-            })
+            })?;
+            if g.modern.is_some() {
+                e.make(None, |e| {
+                    let x = e.touch(i)?;
+                    let f = x.0.root.find(id).cloned().ok_or("no se encuentra el gráfico")?;
+                    let new = dressed(&mut x.0, &f, g, &rel, plain.as_deref()).ok_or("no se encuentra el gráfico")?;
+                    *x.0.root.find_mut(id).ok_or("no se encuentra el gráfico")? = new;
+                    Ok(())
+                })?;
+            }
+            Ok(id)
         })
     }
     /// Leaves the chart as `g` says. Without a workbook, the one it had stays.
@@ -91,15 +161,23 @@ impl Editor {
         self.close_group();
         self.make(None, |e| {
             let x = e.touch(i)?;
-            let rel = add_rel(&mut x.1, dir_of(&slide), "chart", &part, false);
-            let c = x.0.root.find_mut(shape).and_then(|f| f.child_mut("graphic")).and_then(|g| g.child_mut("graphicData")).and_then(|g| g.child_mut("chart"));
-            c.ok_or("no se encuentra el gráfico")?.set_attr("r:id", &rel);
-            // A copy of the frame may still show the one before.
-            let mut used = false;
-            x.0.root.walk(&mut |e| used |= e.is("chart") && e.attr("id").as_ref() == Some(&id));
-            if !used {
-                x.1.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").as_ref() == Some(&id)));
+            let rel = add_rel(&mut x.1, dir_of(&slide), relationship(g), &part.part, false);
+            let f = x.0.root.find(shape).cloned().ok_or("no se encuentra el gráfico")?;
+            let mut ids = vec![id];
+            f.walk(&mut |e| ids.extend(e.attr("id").filter(|_| e.is("chart"))));
+            if g.modern.is_some() || f.is("AlternateContent") {
+                let plain = part.plain.as_ref().map(|p| add_rel(&mut x.1, dir_of(&slide), "chart", p, false));
+                let new = dressed(&mut x.0, &f, g, &rel, plain.as_deref()).ok_or("no se encuentra el gráfico")?;
+                *x.0.root.find_mut(shape).ok_or("no se encuentra el gráfico")? = new;
+            } else {
+                let c = x.0.root.find_mut(shape).and_then(|f| f.child_mut("graphic")).and_then(|g| g.child_mut("graphicData")).and_then(|g| g.child_mut("chart"));
+                c.ok_or("no se encuentra el gráfico")?.set_attr("r:id", &rel);
             }
+            // A copy of the frame may still show the one before.
+            let mut used = HashSet::new();
+            x.0.root.walk(&mut |e| used.extend(e.attr("id").filter(|_| e.is("chart"))));
+            ids.retain(|i| !used.contains(i));
+            x.1.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| ids.contains(&i))));
             Ok(())
         })
     }
@@ -115,7 +193,7 @@ impl Editor {
         if all.values().any(|r| embedded::is_content(r)) {
             ooxml::embedded::used_relationships(&xml.root, &mut objects);
         }
-        let gone: Vec<_> = all.into_iter().filter(|(id, r)| !r.external && (r.kind == "chart" && !used.contains(id) || embedded::is_content(r) && !objects.contains(id))).collect();
+        let gone: Vec<_> = all.into_iter().filter(|(id, r)| !r.external && (matches!(r.kind.as_str(), "chart" | "chartEx") && !used.contains(id) || embedded::is_content(r) && !objects.contains(id))).collect();
         rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| gone.iter().any(|g| g.0 == i))));
         self.charts.extend(gone.into_iter().map(|g| g.1.target));
         Ok(())
@@ -162,6 +240,62 @@ mod tests {
         let q = Package::from_bytes(b.to_vec()).unwrap();
         let all = ["charts/chart1.xml", "charts/chart2.xml", "charts/chart3.xml", "embeddings/Microsoft_Excel_Sheet1.xlsx", "embeddings/Microsoft_Excel_Sheet2.xlsx"];
         all.iter().filter(|n| q.exists(&format!("ppt/{n}"))).map(|n| n.to_string()).collect()
+    }
+    /// Those of Office 2016 are made, changed, moved, copied and saved as the rest.
+    #[test]
+    fn modern_ones_too() {
+        use ooxml::chart::modern::{self, Modern};
+        let mut f = Fonts::default();
+        for k in 0..modern::COUNT {
+            let g = preset::sample(preset::COUNT + k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+            let book = data::book(&data::table(&g).rows).unwrap();
+            let mut e = Editor::blank();
+            let id = e.insert_chart(0, &g, book.clone(), &mut f).unwrap();
+            let seen = |e: &mut Editor, f: &mut Fonts, i: usize| e.draw(i, f).unwrap().1.iter().map(|s| (s.id, s.bbox.map(|v| v.round() as i32))).collect::<Vec<_>>();
+            let first = seen(&mut e, &mut f, 0);
+            assert!(first.iter().any(|s| s.0 == id), "{k} {first:?}");
+            let slide = |b: &[u8]| String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part("ppt/slides/slide1.xml").unwrap()).unwrap();
+            let b = e.bytes().unwrap();
+            testdir::package::check("modern chart", &b);
+            let x = slide(&b);
+            assert_eq!((x.matches("<mc:Choice").count(), x.matches("graphicFrame>").count()), (1, 4), "{x}");
+            // Read again, changed, resized.
+            let mut o = Editor::new(b.clone()).unwrap();
+            let all = seen(&mut o, &mut f, 0);
+            let id = all.iter().find(|s| o.is_chart(0, s.0)).unwrap().0;
+            let (mut n, had) = o.chart(0, id, &mut f).unwrap();
+            assert_eq!((n.modern.as_ref(), had.as_ref()), (g.modern.as_ref(), Some(&book)));
+            n.title = Some("T".into());
+            o.set_chart(0, id, &n, None, &mut f).unwrap();
+            o.set_boxes(0, &[(id, [10., 20., 200., 100.])]).unwrap();
+            assert!(seen(&mut o, &mut f, 0).contains(&(id, [10, 20, 200, 100])));
+            let x = slide(&o.bytes().unwrap());
+            assert_eq!(x.matches("<a:ext cx=\"2540000\" cy=\"1270000\"/>").count(), 2, "{x}");
+            let (m, now) = o.chart(0, id, &mut f).unwrap();
+            assert_eq!((m.title.as_deref(), now.as_ref()), (Some("T"), Some(&book)));
+            // A copy here, and one from another window.
+            let clip = o.copy(0, &[(id, [10., 20., 200., 100.])]).unwrap();
+            let bytes = o.clip_bytes(0, &clip).unwrap();
+            let other = o.paste(0, &clip).unwrap()[0];
+            assert_eq!(o.chart(0, other, &mut f).unwrap().0.modern, g.modern);
+            testdir::package::check("modern chart", &o.bytes().unwrap());
+            let mut w = Editor::blank();
+            let there = w.paste_bytes(0, &bytes).unwrap()[0];
+            let (c, with) = w.chart(0, there, &mut f).unwrap();
+            assert_eq!((c.modern.as_ref(), c.title.as_deref(), with.is_some()), (g.modern.as_ref(), Some("T"), true));
+            testdir::package::check("modern chart", &w.bytes().unwrap());
+            // One of the usual ones, and nothing is left of what it was.
+            o.delete_shapes(0, &[other]).unwrap();
+            let mut c = m.clone();
+            preset::set_kind(&mut c, preset::LINES);
+            o.set_chart(0, id, &c, None, &mut f).unwrap();
+            let b = o.bytes().unwrap();
+            testdir::package::check("modern chart", &b);
+            assert!(!slide(&b).contains("AlternateContent") && names(&b).iter().all(|n| !n.contains("chartEx")) && o.chart(0, id, &mut f).unwrap().1.is_some(), "{:?}", names(&b));
+            assert!(o.undo(false));
+            assert_eq!(o.chart(0, id, &mut f).unwrap().0, m);
+            assert!(!matches!(m.modern, None | Some(Modern::Waterfall { links: false, .. })));
+        }
     }
     #[test]
     fn insert_change_undo_and_save() {

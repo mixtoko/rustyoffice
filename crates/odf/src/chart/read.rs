@@ -200,7 +200,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     let ch = doc.path(&["body", "chart", "chart"])?;
     if let Some(x) = ch.attr("ro:modern").filter(|_| matches!(data, Data::Sheets(_))) {
         // It comes from outside, like anything else: only if it is one of those, and whole.
-        let good = ooxml::chart::carry::clean_any(x.as_bytes()).and_then(|b| String::from_utf8(b).ok());
+        let good = ooxml::chart::carry::clean(x.as_bytes()).and_then(|b| String::from_utf8(b).ok());
         if let Some(xml) = good.filter(|x| super::modern(x).is_some()) {
             return Some(Part { xml, book: None });
         }

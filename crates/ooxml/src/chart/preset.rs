@@ -237,7 +237,8 @@ pub fn sample(kind: usize, names: &[&str; 3], categories: &[&str; 4], theme: &Th
     let v = [[4.3, 2.5, 3.5, 4.5], [2.4, 4.4, 1.8, 2.8], [2., 2., 3., 5.]];
     let ohlc = [[34., 38., 36., 41.], [28., 31., 30., 35.], [32., 35., 34., 40.]];
     let xs = vec![0.7, 1.8, 2.6, 3.4];
-    let n = if matches!(kind, PIE) { 1 } else if kind == BUBBLES { 2 } else { 3 };
+    let alone = kind == PIE || kind >= COUNT && kind != COUNT + modern::BOXES;
+    let n = if alone { 1 } else if kind == BUBBLES { 2 } else { 3 };
     let v = if kind == STOCK { ohlc } else { v };
     let series = (0..n).map(|i| Series { name: names[i].into(), categories: categories.map(String::from).to_vec(), values: v[i].iter().copied().map(Some).collect(), line: true, ..Default::default() }).collect();
     let mut g = Chart { groups: vec![Group { series, ..Default::default() }], y: Axis { grid: true, ..Default::default() }, legend: Some(Pos::Bottom), colors: theme.colors[4..10].to_vec(), font: letters(theme), ..Default::default() };

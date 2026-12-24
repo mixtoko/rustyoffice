@@ -243,7 +243,24 @@ pub(super) fn link(part: &[u8], id: &str) -> Result<Vec<u8>, Error> {
     let chart = a.root.prefix().to_string();
     let rel = a.root.namespace(REL);
     let mut root = std::mem::replace(&mut a.root, Elem::new(0, ""));
-    if let Some(e) = root.child_mut("externalData") {
+    if let Some(d) = root.child_mut("chartData") {
+        // Those of Office 2016 have it with their data.
+        let p = rel.clone().unwrap_or("r".into());
+        let e = match d.child_mut("externalData") {
+            Some(e) => e,
+            None => {
+                let own = if chart.is_empty() { String::new() } else { format!("{chart}:") };
+                let mut e = a.new(&format!("{own}externalData"));
+                if rel.is_none() {
+                    e.set_attr("xmlns:r", REL);
+                }
+                e.set_attr(&format!("{own}autoUpdate"), "0");
+                d.children.insert(0, crate::tree::Child::E(e));
+                d.child_mut("externalData").expect("just put")
+            }
+        };
+        e.set_attr(&format!("{p}:id"), id);
+    } else if let Some(e) = root.child_mut("externalData") {
         e.set_attr("r:id", id);
     } else {
         let p = rel.clone().unwrap_or("r".into());

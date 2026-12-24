@@ -68,10 +68,53 @@ fn every_page_of_every_kind() {
     let mut b = Bench::new();
     b.app.make(Action::NewDocument);
     b.paint();
-    every_page(&mut b, 0..preset::COUNT);
+    every_page(&mut b, 0..preset::COUNT + MODERN.len());
     assert!(b.app.dialog.is_none() && doc_chart(&mut b).is_none());
 }
-/// Those of Office 2016 are only in the sheets.
+/// Those of Office 2016 are made and changed in documents and slides with the same dialog.
+#[test]
+fn modern_ones_out_of_the_sheets() {
+    for slides in [false, true] {
+        let mut b = Bench::new();
+        b.app.make(if slides { Action::Impress(crate::ui::impress::Op::NewPresentation) } else { Action::NewDocument });
+        b.paint();
+        for k in 0..MODERN.len() {
+            act(&mut b, Act::Open(Open::NewChart));
+            act(&mut b, Act::Choose(KIND, (preset::COUNT + k) as u16));
+            act(&mut b, Act::Choose(TAB, 2));
+            write(&mut b, TITLE, "Uno");
+            act(&mut b, Act::Accept);
+            b.paint();
+            let (g, book) = doc_chart(&mut b).unwrap();
+            assert_eq!((g.modern.is_some(), preset::kind_of(&g), book.is_some(), g.title.as_deref()), (true, preset::COUNT + k, true, Some("Uno")));
+            if !b.app.chosen_chart() {
+                // Chosen as anybody would.
+                let Some(View::Word(v)) = b.app.view() else { panic!("{k}") };
+                let c = v.to_screen(0, v.pages[0].objects[0].bbox);
+                b.click(c[0] + c[2] / 2., c[1] + 40.);
+            }
+            act(&mut b, Act::Open(Open::Chart));
+            no_note(&b);
+            act(&mut b, Act::Choose(TAB, 1));
+            let at = g.series().next().unwrap().levels.len() + 1;
+            act(&mut b, Act::Grid(CELLS, GridOp::At(1, at as u16)));
+            types(&mut b, "88");
+            act(&mut b, Act::Accept);
+            let (n, book) = doc_chart(&mut b).unwrap();
+            assert_eq!((preset::kind_of(&n), n.series().next().unwrap().values[0]), (preset::COUNT + k, Some(88.)), "{k}");
+            assert_eq!(n.series().next().unwrap().levels, g.series().next().unwrap().levels);
+            let w = ::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(book.unwrap()).unwrap(), &mut |_| {}).unwrap();
+            assert_eq!(w.refreshed_chart(&n, 0).series().next().unwrap().values, n.series().next().unwrap().values);
+            // Accepted as it was, nothing is changed.
+            act(&mut b, Act::Open(Open::Chart));
+            act(&mut b, Act::Accept);
+            b.key(Key::Char('z'), true);
+            assert_eq!(doc_chart(&mut b).unwrap().0, g);
+            b.key(Key::Char('z'), true);
+            assert!(doc_chart(&mut b).is_none(), "{k}");
+        }
+    }
+}
 #[test]
 fn every_page_of_the_modern_ones() {
     let mut b = Bench::new();
@@ -159,7 +202,8 @@ fn all_the_kinds_are_within_reach() {
 fn every_page(b: &mut Bench, kinds: std::ops::Range<usize>) {
     for k in kinds {
         b.app.dialog = None;
-        act(b, Act::Open(if k < preset::COUNT { Open::NewChart } else { Open::Chart }));
+        let sheet = matches!(b.app.view(), Some(View::Sheet(_)));
+        act(b, Act::Open(if sheet { Open::Chart } else { Open::NewChart }));
         act(b, Act::Choose(KIND, k as u16));
         no_note(b);
         for t in 0..TABS.len() as u16 {

@@ -842,6 +842,18 @@ pub fn alternate(m: &Modern, p: &str, frame: &str, size: (i64, i64)) -> String {
         size.0, size.1
     )
 }
+/// The same with the elements: `shown` for the programs that know these charts, and `plain`, that
+/// has one that looks the same, for the rest.
+pub fn choice(a: &mut Tree, m: &Modern, shown: Elem, plain: Elem) -> Elem {
+    let (short, uri) = needs(m);
+    let mut e = a.from_text(&format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:{short}=\"{uri}\" Requires=\"{short}\"/><mc:Fallback/></mc:AlternateContent>"));
+    for (k, x) in [("Choice", shown), ("Fallback", plain)] {
+        if let Some(c) = e.child_mut(k) {
+            c.children.push(Child::E(x));
+        }
+    }
+    e
+}
 const CHART: &[&str] = &["title", "plotArea", "legend", "extLst"];
 const SERIES: &[&str] = &["tx", "spPr", "valueColors", "valueColorPositions", "dataPt", "dataLabels", "dataId", "layoutPr", "axisId", "extLst"];
 
