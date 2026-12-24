@@ -4109,6 +4109,8 @@ mod tests {
             assert!(date_serial(d, false).is_some_and(f64::is_finite), "{d}");
         }
         assert_eq!(date_serial("2023-12-23T18:08:47.04", false), Some(45283.7561));
+        // As LibreOffice writes it.
+        assert_eq!(time_serial("PT241874H18M40.320000000S"), Some(10078.0963));
         assert_eq!(time_serial("PT12H00M00S"), Some(0.5));
         assert_eq!(time_serial("PT36H"), Some(1.5));
         assert_eq!(time_serial("-PT6H"), Some(-0.25));

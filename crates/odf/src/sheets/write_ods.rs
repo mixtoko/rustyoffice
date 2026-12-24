@@ -3225,6 +3225,12 @@ mod tests {
             let back = super::super::read_ods::time_serial(&duration(v)).unwrap();
             assert!((back - v).abs() < 2e-10, "{v} {back}");
         }
+        // What somebody typed is the same number again.
+        for i in 0..2000 {
+            let v = (452_830_000 + i * 37) as f64 / 10_000.;
+            assert_eq!(super::super::read_ods::date_serial(&iso_date(v, false), false), Some(v));
+            assert_eq!(super::super::read_ods::time_serial(&duration(v)), Some(v));
+        }
         // All the seconds of a day are whole.
         for s in (0..86400).step_by(7) {
             assert!(!iso_date(45283. + s as f64 / 86400., false).contains('.') && !duration(s as f64 / 86400.).contains('.'), "{s}");
