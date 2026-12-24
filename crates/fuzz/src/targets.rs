@@ -1109,7 +1109,16 @@ fn odf(b: &[u8]) -> bool {
     if let Ok(c) = from(k, &office) {
         // What it has inside goes back byte by byte, as good as it came: only that is not looked at.
         if testdir::package::problems(&office).is_empty() {
-            let v: Vec<String> = testdir::package::problems(&c.bytes).into_iter().filter(|p| !p.starts_with("Embedded ")).collect();
+            let mut v: Vec<String> = testdir::package::problems(&c.bytes).into_iter().filter(|p| !p.starts_with("Embedded ")).collect();
+            // A chart that nobody changed goes back as it came too, with the styles that it said wrong.
+            // Not one that others could not read: that one is made again.
+            if v.iter().any(|p| p.starts_with("Chart ")) {
+                let said = |p: &str| p.split_once(": ").map(|x| x.1.to_string()).filter(|t| t.contains(" style"));
+                let before: Vec<String> = testdir::package::problems(b).iter().filter_map(|p| said(p)).collect();
+                // Of a file with a part that cannot be read, only that one is known.
+                let known = testdir::package::parts(b).is_ok();
+                v.retain(|p| !p.starts_with("Chart ") || said(p).is_none_or(|t| known && !before.contains(&t)));
+            }
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }
         versions(b, &c.bytes);

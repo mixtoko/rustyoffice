@@ -9,6 +9,7 @@ mod names;
 pub mod objects;
 pub mod sheets;
 pub mod slides;
+mod sound;
 mod image_map;
 pub mod repack;
 pub mod text;

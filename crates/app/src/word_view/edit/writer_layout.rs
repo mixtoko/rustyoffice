@@ -8,11 +8,13 @@ use std::sync::{mpsc, Arc};
 pub(super) const BACKGROUND_LAYOUT_FROM: usize = 40;
 /// Changes kept for the navigator; with more, it is rebuilt.
 const MAX_CHANGES: usize = 64;
+/// Pages whose header and footer are drawn again between two events.
+const HEADS_AT_ONCE: usize = if cfg!(test) { 10 } else { 250 };
 
 /// Layout being made in another thread, and changes not yet seen by the navigator.
 #[derive(Default)]
 pub(super) struct Background {
-    job: Option<Job>,
+    pub(super) job: Option<Job>,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
     changes: Vec<(usize, usize)>,
     /// The navigator has to be built again.
@@ -20,6 +22,9 @@ pub(super) struct Background {
     /// The navigator has seen this editor.
     seen: bool,
     review: Feed,
+    /// The pages from this one on still have the header and footer from before the last change,
+    /// but for those that were seen.
+    pub(super) heads: Option<usize>,
 }
 /// What the list of changes has not seen yet: blocks as they are numbered now.
 #[derive(Default)]
@@ -35,7 +40,7 @@ impl Feed {
         }
         let (s, b) = match c {
             Change::Nothing | Change::Comments => return,
-            Change::All => return *self = Feed::default(),
+            Change::All | Change::Story => return *self = Feed::default(),
             Change::Paragraph(s, b) | Change::Block(s, b) => (s, b),
             Change::Split(s, b) => {
                 self.blocks.iter_mut().filter(|x| x.0 == s && x.1 > b).for_each(|x| x.1 += 1);
@@ -59,12 +64,14 @@ impl Feed {
         }
     }
 }
-struct Job {
+pub(super) struct Job {
     rx: mpsc::Receiver<layout::Rest>,
     /// Set when nobody wants it any more, so that it does not go on to the end.
     stop: Arc<AtomicBool>,
     /// Something changed since, outside the pages it was asked for.
     amended: bool,
+    /// The headers and footers changed since: its pages have the ones from before.
+    heads: bool,
 }
 impl Drop for Job {
     fn drop(&mut self) {
@@ -271,7 +278,7 @@ impl WordView {
         if r != s {
             more.clear();
         }
-        if e.ed.pending_change() != Change::All || !self.may_wait() {
+        if !matches!(e.ed.pending_change(), Change::All | Change::Story) || !self.may_wait() {
             self.redo(f, r);
             self.keep_ranges(more);
             return Ok(());
@@ -279,6 +286,7 @@ impl WordView {
         let e = self.editing.as_mut().ok_or("sin editor")?;
         let c = e.ed.take_change();
         e.background.change(c);
+        e.background.heads = None;
         let from = self.page_at(self.y);
         self.look(f, from, self.pages_seen());
         self.rest_in_background();
@@ -296,7 +304,13 @@ impl WordView {
     }
     /// Those pages laid out from the closest milestone, whatever changed: an approximation.
     pub(super) fn look(&mut self, f: &mut Fonts, from: usize, n: usize) {
-        let Some(e) = &mut self.editing else { return };
+        self.approximate(f, from, n);
+        if let Some(e) = &mut self.editing {
+            e.checkpoints.distrust();
+        }
+    }
+    fn approximate(&mut self, f: &mut Fonts, from: usize, n: usize) {
+        let Some(e) = &self.editing else { return };
         if let Some((d, v)) = layout::preview(&e.ed.doc, f, from, n, &e.checkpoints) {
             for (i, p) in v.into_iter().enumerate() {
                 if let Some(x) = self.pages.get_mut(d + i) {
@@ -304,7 +318,36 @@ impl WordView {
                 }
             }
         }
-        e.checkpoints.distrust();
+    }
+    /// Before going to an end of the text (`edge`) with pages still being made: what will be seen
+    /// there is laid out from the closest milestone, and the rest goes on in the other thread.
+    /// Waits for it if that place cannot be shown yet.
+    pub fn prepare_edge(&mut self, f: &mut Fonts, first: bool, extend: bool) {
+        if !self.in_background() {
+            return;
+        }
+        if !self.reaches_edge(f, first, extend) {
+            self.finish_with(Some(f));
+        }
+    }
+    fn reaches_edge(&mut self, f: &mut Fonts, first: bool, extend: bool) -> bool {
+        // With nothing that can be trusted (everything changed), it is better to wait.
+        let Some(valid) = self.editing.as_ref().and_then(|e| e.checkpoints.stale()).filter(|n| *n > 0) else { return false };
+        let (Some(to), Ok(s)) = (self.edge(first, extend), self.selection()) else { return false };
+        let found = |v: &Self| v.pos_of(to).filter(|p| v.position(*p) == Some(to)).map(|p| p.page_idx);
+        if found(self).is_some_and(|i| i < valid) {
+            return true;
+        }
+        if first {
+            return false;
+        }
+        let (more, n) = (self.more_texts(), self.pages_seen() + 1);
+        let from = self.pages.len().saturating_sub(n).max(valid);
+        self.approximate(f, from, n);
+        self.look_beyond(f, from, 3 * n);
+        self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
+        self.keep_ranges(more);
+        self.sel.is_some() && found(self).is_some_and(|i| i >= from)
     }
     /// The same at the end of the document, with the pages that are too many for those there were.
     pub(super) fn look_beyond(&mut self, f: &mut Fonts, from: usize, n: usize) {
@@ -328,7 +371,7 @@ impl WordView {
         let (doc, pending) = (e.ed.doc.clone(), e.checkpoints.pending());
         let (tx, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        e.background.job = Some(Job { rx, stop: stop.clone(), amended: false });
+        e.background.job = Some(Job { rx, stop: stop.clone(), amended: false, heads: false });
         std::thread::spawn(move || {
             // Its own fonts: the shapes cached here are not shared with the window.
             let r = pending.layout(&doc, &mut Fonts::default(), &stop);
@@ -339,7 +382,11 @@ impl WordView {
         });
     }
     /// Takes the layout of the other thread if it is ready. Returns if anything changed.
-    pub fn receive_background(&mut self) -> bool {
+    pub fn receive_background(&mut self, f: &mut Fonts) -> bool {
+        let heads = self.more_heads(f, HEADS_AT_ONCE);
+        self.receive_job() || heads
+    }
+    fn receive_job(&mut self) -> bool {
         let Some(j) = self.editing.as_ref().and_then(|e| e.background.job.as_ref()) else { return false };
         match j.rx.try_recv() {
             // Everything had to be laid out, and something has changed since.
@@ -356,9 +403,64 @@ impl WordView {
     }
     /// All the pages are needed now: waits for those being laid out. Returns if there were any.
     pub fn finish_layout(&mut self) -> bool {
-        let Some(j) = self.editing.as_ref().and_then(|e| e.background.job.as_ref()) else { return false };
-        let r = j.rx.recv().ok().filter(|r| !r.whole() || !j.amended);
-        self.put_rest(r);
+        self.finish_with(None)
+    }
+    /// The same with fonts at hand.
+    pub fn finish_with(&mut self, f: Option<&mut Fonts>) -> bool {
+        let job = self.editing.as_ref().and_then(|e| e.background.job.as_ref());
+        let there_is = job.is_some();
+        if let Some(j) = job {
+            let r = j.rx.recv().ok().filter(|r| !r.whole() || !j.amended);
+            self.put_rest(r);
+        }
+        if self.editing.as_ref().is_none_or(|e| e.background.heads.is_none()) {
+            return there_is;
+        }
+        match f {
+            Some(f) => self.more_heads(f, usize::MAX),
+            None => self.more_heads(&mut Fonts::default(), usize::MAX),
+        }
+    }
+    /// Draws again the header and footer of the pages that can be seen, and leaves the rest for later.
+    pub(super) fn heads_changed(&mut self, f: &mut Fonts) {
+        let (now, later) = (self.page_at(self.y), self.may_wait());
+        // Also the page of the cursor, wherever it is.
+        let near = self.editing.as_ref().map_or(0, |e| e.near);
+        let seen = self.pages_seen() + 1;
+        let Some(e) = &mut self.editing else { return };
+        e.background.heads = Some(0);
+        if !later {
+            self.more_heads(f, usize::MAX);
+            return;
+        }
+        let n = self.pages.len();
+        for r in [now..now + seen, near..near + 1] {
+            layout::redo_heads(&e.ed.doc, f, &mut self.pages[r.start.min(n)..r.end.min(n)], &mut e.checkpoints);
+        }
+        if let Some(w) = &e.background.wake {
+            w();
+        }
+    }
+    /// The next pages that have the header from before.
+    fn more_heads(&mut self, f: &mut Fonts, most: usize) -> bool {
+        if self.editing.as_ref().is_none_or(|e| e.background.heads.is_none()) {
+            return false;
+        }
+        // The texts of the header go before those of its page, and there may be more or fewer now.
+        let (s, more) = (self.selection().ok(), self.more_texts());
+        let Some(e) = &mut self.editing else { return false };
+        let Some(from) = e.background.heads else { return false };
+        let n = self.pages.len();
+        let to = from.saturating_add(most).min(n);
+        layout::redo_heads(&e.ed.doc, f, &mut self.pages[from.min(n)..to], &mut e.checkpoints);
+        e.background.heads = (to < n).then_some(to);
+        if let (Some(_), Some(w)) = (e.background.heads, &e.background.wake) {
+            w();
+        }
+        if let Some(s) = s {
+            self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
+        }
+        self.keep_ranges(more);
         true
     }
     /// After a change: what is being laid out is still good, or is started again.
@@ -367,6 +469,9 @@ impl WordView {
         let apart = matches!(c, Change::Paragraph(..) | Change::Block(..)) && e.checkpoints.apart();
         match &mut e.background.job {
             Some(j) if apart => j.amended = true,
+            // Its pages will be right but for their header.
+            Some(j) if c == Change::Story => (j.amended, j.heads) = (true, true),
+            None if c == Change::Story => {}
             Some(_) if c == Change::Nothing => {}
             _ => self.rest_in_background(),
         }
@@ -382,7 +487,7 @@ impl WordView {
         let (more, seen) = (self.more_texts(), self.end_height());
         let mut p = std::mem::take(&mut self.pages);
         let Some(e) = &mut self.editing else { return };
-        e.background.job = None;
+        let heads = e.background.job.take().is_some_and(|j| j.heads) && r.as_ref().is_some_and(|r| !r.whole());
         match r {
             Some(r) => e.checkpoints.complete(&mut p, r),
             None => (p, e.checkpoints) = layout::layout_editable(&e.ed.doc, &mut Fonts::default()),
@@ -400,6 +505,12 @@ impl WordView {
         self.keep_ranges(more);
         self.scroll_to(true, y);
         self.shift(0., 0.);
+        if let Some(e) = self.editing.as_mut().filter(|_| heads) {
+            e.background.heads = Some(0);
+            if let Some(w) = &e.background.wake {
+                w();
+            }
+        }
     }
     /// The right one of that page is still being made.
     pub fn is_stale(&self, page: usize) -> bool {
@@ -414,7 +525,7 @@ impl WordView {
     }
     /// A layout is being made in another thread.
     pub fn in_background(&self) -> bool {
-        self.editing.as_ref().is_some_and(|e| e.background.job.is_some())
+        self.editing.as_ref().is_some_and(|e| e.background.job.is_some() || e.background.heads.is_some())
     }
 }
 

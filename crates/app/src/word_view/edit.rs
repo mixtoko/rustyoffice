@@ -229,6 +229,17 @@ impl WordView {
             e.ed.mark_saved()
         }
     }
+    /// See `document::edit::Editor::mark_saved_at`.
+    pub fn mark_saved_at(&mut self, version: u64) {
+        if let Some(e) = &mut self.editing {
+            e.ed.mark_saved_at(version)
+        }
+    }
+    pub fn close_group(&mut self) {
+        if let Some(e) = &mut self.editing {
+            e.ed.close_group()
+        }
+    }
     /// State of the document, to know whether it has changed since the last copy.
     pub fn version(&self) -> Option<u64> {
         self.editing.as_ref().map(|e| e.ed.version())
@@ -244,6 +255,10 @@ impl WordView {
     }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
+    }
+    /// See `Editor::held`.
+    pub fn held(&mut self) -> Option<document::edit::Held> {
+        self.editing.as_mut()?.ed.held()
     }
     /// See `Editor::held_bytes`.
     pub fn held_bytes(&mut self) -> Result<Vec<u8>, String> {
@@ -470,16 +485,19 @@ impl WordView {
         let more = self.may_wait().then(|| self.pages_seen() + 1);
         let Some(e) = &mut self.editing else { return };
         let mut p = std::mem::take(&mut self.pages);
-        let c = e.ed.take_change();
+        let mut c = e.ed.take_change();
         e.background.change(c);
         self.count.change(c, &e.ed.doc);
+        if c == Change::Story && !layout::heads_stay(&e.ed.doc, f, &mut e.checkpoints) {
+            c = Change::All;
+        }
         e.checkpoints.keep_cells();
         let mut change = |at, blocks| layout::relayout_upto(&e.ed.doc, f, at, blocks, more, &mut p, &mut e.checkpoints);
         let done = match c {
             Change::Paragraph(i, b) | Change::Block(i, b) => change((i, b), 0),
             Change::Split(i, b) => change((i, b), 1),
             Change::Join(i, b) => change((i, b), -1),
-            Change::Nothing | Change::Comments => {
+            Change::Nothing | Change::Comments | Change::Story => {
                 if c == Change::Comments {
                     layout::refresh_balloons(&e.ed.doc, &mut p);
                 }
@@ -491,7 +509,14 @@ impl WordView {
         if done == Relaid::No && more.is_none() {
             (p, e.checkpoints) = layout::layout_editable(&e.ed.doc, f);
         }
+        if done == Relaid::No {
+            // All the pages are made again.
+            e.background.heads = None;
+        }
         self.set_pages(p);
+        if c == Change::Story {
+            self.heads_changed(f);
+        }
         if done == Relaid::No && more.is_some() {
             // Around the cursor, wherever it is now on the screen.
             let near = self.editing.as_ref().map_or(0, |e| e.near);
@@ -770,6 +795,12 @@ impl WordView {
         Some((Pos { page_idx: p.page_idx, txt, byte: self.byte_at(t, x, t.y + t.h / 2.) }, x))
     }
     /// Moves the cursor. Returns whether the key was a movement key.
+    /// Where Ctrl+Home and Ctrl+End go: from the edge of a note or a box, to that of the text it is in.
+    pub(super) fn edge(&self, first: bool, extend: bool) -> Option<TextPos> {
+        let (sel, e) = (self.ends().ok()?, self.editing.as_ref()?);
+        let edge = |p: u32| e.ed.whole_text(p).map(|t| if first { t.0 } else { t.1 });
+        edge(sel.1.p).and_then(|s| if s == sel.1 && sel.0 == s && !extend { edge(e.ed.start().p) } else { Some(s) })
+    }
     pub fn move_cursor(&mut self, k: Key, extend: bool, ctrl: bool) -> bool {
         let Ok(sel) = self.ends() else { return false };
         let Some((a, b)) = self.sel else { return false };
@@ -837,9 +868,7 @@ impl WordView {
                 .or(Some(b))
             }
             Key::Home | Key::End if ctrl => {
-                // From the edge of a note or a box, to that of the text it is in.
-                let edge = |p: u32| e.ed.whole_text(p).map(|t| if k == Key::Home { t.0 } else { t.1 });
-                edge(sel.1.p).and_then(|s| if s == sel.1 && sel.0 == s && !extend { edge(e.ed.start().p) } else { Some(s) }).and_then(|s| self.pos_of(s))
+                self.edge(k == Key::Home, extend).and_then(|s| self.pos_of(s))
             }
             Key::Home => self.line(b).first().map(|i| Pos { txt: *i, byte: 0, ..b }),
             Key::End => {

@@ -470,3 +470,28 @@ fn what_comes_after_an_effect_inside_it_is_read() {
     let v: Vec<_> = v.into_iter().take(4).map(|a| a.map(|a| (a.dim, a.next))).collect();
     assert_eq!(v, [Some((Some(0x112233), true)), Some((None, false)), Some((None, true)), None]);
 }
+
+/// PowerPoint says how big a shape gets and LibreOffice how much bigger: 150 % is 0.5 more.
+#[test]
+fn a_shape_grows_as_much_in_libreoffice() {
+    use super::super::draw_tests::{part, saved_by};
+    let mut e = Editor::blank();
+    let x = e.insert_shape(0, 0, [100., 100., 80., 40.]).unwrap();
+    e.set_effect(0, &[x], Some((Effect::Emphasis(6, 150), false))).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let now = "smil:by=\"0.5,0.5\" ro:by=\"more\"";
+    assert!(part(&odp, "content.xml").contains(now), "{}", part(&odp, "content.xml"));
+    let lo = "LibreOffice/26.8.3.1$Linux_X86_64 LibreOffice_project/680$Build-1";
+    for (by, who, big) in [(now, "RustyOffice/9", 150_000), ("smil:by=\"0.5,0.5\"", lo, 150_000), ("smil:by=\"1.5,1.5\"", lo, 250_000), ("smil:by=\"1.5,1.5\"", "RustyOffice/0.6.2", 150_000)] {
+        let slide = part(&to_pptx(&saved_by(&odp, who, now, by)).unwrap().bytes, "ppt/slides/slide1.xml");
+        assert!(slide.contains(&format!("<p:by x=\"{big}\" y=\"{big}\"/>")), "{by} {who}: {slide}");
+    }
+}
+
+#[test]
+fn letters_grow_in_times_and_in_per_cent() {
+    use super::{pptx_value, value};
+    for (pptx, odp) in [("1.5", "150%"), ("0.25", "25%"), ("28", "28pt")] {
+        assert_eq!((value("font-size", pptx).as_str(), pptx_value("font-size", odp).as_str()), (odp, pptx));
+    }
+}

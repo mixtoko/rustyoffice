@@ -281,7 +281,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         g if g.is_none_or(|g| g.attr("fill").is_none()) => shape(g, Some("FFFFFF")),
         g => shape(g, None),
     };
-    x += &r.font(ch, "txPr", None);
+    x += &r.usual_font(ch);
     let book = (r.data == Data::Own && !r.table.rows.is_empty()).then(|| {
         let value = |c: &Cell| match c.value {
             Some(v) => data::Value::Number(v),
@@ -409,6 +409,21 @@ impl<'a> R<'a> {
         let rot = rotation.map(|r| format!(" rot=\"{r}\" vert=\"horz\"")).unwrap_or_default();
         format!("<c:{tag}><a:bodyPr{rot}/><a:lstStyle/><a:p><a:pPr>{run}</a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:{tag}>")
     }
+    /// That of all the texts that do not say theirs, which in LibreOffice are black.
+    fn usual_font(&self, ch: &Node) -> String {
+        let mut run = self.run(ch, "defRPr");
+        let unsaid = |k: &str| ch.attr("ro:unsaid").is_some_and(|u| u.split(' ').any(|x| x == k));
+        if !run.contains("<a:latin") && !unsaid("font") {
+            run = run.replace("</a:defRPr>", "<a:latin typeface=\"Liberation Sans\"/></a:defRPr>");
+        }
+        if !run.contains("<a:solidFill>") && !unsaid("color") {
+            run = run.replacen('>', &format!(">{}", solid("000000", None)), 1);
+        }
+        if run == "<a:defRPr></a:defRPr>" {
+            return String::new();
+        }
+        format!("<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{run}</a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>")
+    }
     fn title(&self, v: &[&Node]) -> String {
         let mut p = String::new();
         for t in v {
@@ -417,7 +432,16 @@ impl<'a> R<'a> {
                 // The format of its first piece, which says more than the one of the title.
                 let own: Vec<&Node> = [*t].into_iter().chain(q.child("span")).collect();
                 // Office makes bold the titles that do not say it.
-                let run = |tag: &str| Some(self.run_of(&own, tag)).map(|r| if r.contains(" b=\"") { r } else { r.replacen(&format!("<a:{tag}"), &format!("<a:{tag} b=\"0\""), 1) }).unwrap_or_default();
+                // Nor do they have there the size of LibreOffice, 13 points.
+                let run = |tag: &str| {
+                    let mut r = self.run_of(&own, tag);
+                    for (k, usual) in [(" b=\"", " b=\"0\""), (" sz=\"", " sz=\"1300\"")] {
+                        if !r.contains(k) {
+                            r.insert_str("<a:".len() + tag.len(), usual);
+                        }
+                    }
+                    r
+                };
                 for l in text(q).lines().filter(|l| !l.trim().is_empty()).take(left) {
                     left -= 1;
                     let _ = write!(p, "<a:p><a:pPr>{}</a:pPr><a:r>{}<a:t>{}</a:t></a:r></a:p>", run("defRPr"), run("rPr"), escaped(l));
@@ -614,7 +638,12 @@ impl<'a> R<'a> {
         let palette = PALETTE[s.i % PALETTE.len()];
         if kind.is_line() {
             let fallback = g.and_then(|g| g.attr("fill-color")).and_then(color_hex).unwrap_or_else(|| palette.into());
-            let _ = write!(x, "<c:spPr>{}</c:spPr>", outline(g, Some(&fallback)));
+            // Of those of a stock chart there is no line, unless they say so.
+            if kind == Kind::Stock && g.is_none_or(|g| g.attr("stroke").is_none()) {
+                *x += "<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>";
+            } else {
+                let _ = write!(x, "<c:spPr>{}</c:spPr>", outline(g, Some(&fallback)));
+            }
             *x += &self.marker(n, s.i, g, &fallback);
         } else {
             *x += &shape(g, Some(palette));

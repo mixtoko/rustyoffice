@@ -484,9 +484,17 @@ fn has_macros(b: &[u8]) -> bool {
     any
 }
 
-/// A document of Office whose objects in ODF are translated, so that Office opens them: they come so
-/// from a file that was ODF. With what is lost of them; `None` if it has none.
+/// A document of Office as other programs get it, if that is not as it is: its objects in ODF are
+/// translated, so that Office opens them (they come so from a file that was ODF), and its charts do
+/// not have inside the ones they were. With what is lost of them.
 pub fn for_office(b: &Arc<Vec<u8>>) -> Option<crate::Converted> {
+    let r = objects_for_office(b);
+    match crate::chart::without_originals(r.as_ref().map_or(b, |c| &c.bytes)) {
+        Some(bytes) => Some(crate::Converted { bytes, warnings: r.map(|c| c.warnings).unwrap_or_default() }),
+        None => r,
+    }
+}
+fn objects_for_office(b: &Arc<Vec<u8>>) -> Option<crate::Converted> {
     let mut q = Package::from_shared(b.clone()).ok()?;
     // As they are called when they come from ODF: those that Office put there, it does open.
     let odf = |n: &str| n.contains("embeddings/oleobject") && [".odt", ".ods", ".odp"].iter().any(|e| n.ends_with(e));

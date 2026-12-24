@@ -4,6 +4,84 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.7.0-alpha] - 2026-12-24
+
+### Fixed first
+- **RustyWriter: with the changes tracked, what was typed right before a field of Word, such as the author or the title, was lost**, and right
+  after it the first letter was.
+- **RustyWriter: with the changes tracked, deleting or typing over a selection with a text box in it left a copy of the text of the box** in the
+  document, as a deleted paragraph that rejecting brought back.
+- **RustyWriter: typing over text that somebody else had deleted, with tracking off, put the first letter among what is deleted**, and it was
+  gone when accepting.
+- **RustyWriter: deleting the paragraph break that somebody else had inserted lost the mark of who inserted it**, and rejecting everything left
+  two paragraphs where there was one. With tracking off, the joined paragraph was left as inserted, and rejecting joined it to the next one.
+- RustyWriter: footnotes, dates and page numbers inserted with the changes tracked are marked as inserted, so rejecting takes them away. A
+  paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it would without tracking.
+
+### Faster
+- **Big files are saved, and copied for recovery, while you go on working.** The window no longer stops until the file is in the disk, which
+  took from a tenth of a second to a whole one in documents of 1,000 pages, workbooks of 100,000 rows and presentations of 500 slides.
+  What is typed meanwhile is still there, and unsaved, and closing waits for the file.
+- **RustyWriter: typing in a header, a footer or a text box of a document of 1,000 pages** answers as fast as in the text. Each letter took up
+  to ten times longer.
+- **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
+- **Saving a big DOCX, ODT, ODP or ODG** needs less memory on top of what the open document takes: about half in presentations and drawings,
+  and a third or less in documents.
+
+### RustyWriter
+- **A floating picture or shape stays where it is dropped.** With columns, or with text around it, it could jump up or to another column,
+  because the paragraph it hung from had moved.
+- **A list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3 instead of 1 and 2.
+- Links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
+
+### RustyCalc
+- **ODS files keep the pages of LibreOffice**: the name of each page style, its background, border and shadow, how pages are numbered, scaled
+  to a number of pages or mirrored, and the size and look of headers and footers, which came closer to the text. Pages are numbered as there,
+  beginning again at one in each sheet with another page style.
+- **ODS files keep the looks of cells that Excel does not have**, while nobody changes them: borders of any width, double lines and diagonals;
+  shadows, padding, turned and stacked texts; hidden formulas and cells that are not printed; outlined, embossed and spaced letters, overlines
+  and shadows, also in a piece of the text. Named styles are still based on the ones they were, and a rule of conditional formatting goes on
+  with its style.
+- **Number formats of an ODS keep their language and what Excel has no code for**: quarters and weeks, other calendars and digits, numbers in
+  letters. A number with the format of true or false became 0.
+- **More of what an ODS says is there when it is saved**: lists of validation that do not show their arrow (it came back), rules of conditional
+  formatting for errors, for years and with smileys, comments that are always seen, what each name is offered for, rows hidden by the filter
+  of a table (they stayed hidden without it), and the settings of the calculation, such as the precision as shown.
+- **A cell that undoes something of its named style, such as its bold or its background, got it back in an ODS file.**
+- **The names of days and months in the language that their format asks for** (`[$-407]mmmm`) also in French, German, Italian, Portuguese,
+  Dutch, Polish, Catalan, Galician and Basque, and not only in Spanish and English.
+- Dates before 1900 are seen as dates, as in LibreOffice, and not as `########`. A cell aligned to fill repeats what it has, and a distributed
+  one wraps its text and spreads it from side to side. An ODS with the grid lines or the zeros hidden for the whole workbook is seen so.
+
+### RustyImpress and RustyDraw
+- **ODP: every transition of LibreOffice is the same after saving.** 38 of its 88 became another one, a fade most of them. In PPTX they are
+  written as those of PowerPoint that look the same, and a transition whose direction is the usual one no longer changes it in ODP.
+- **ODP: the effect of a shape is no longer taken as the transition of its slide.** A shape that faded in, or came in with any other wipe,
+  gave its slide that same transition when the file was opened.
+- **ODP: a shape that grows, and letters that do, grow as much in LibreOffice as in PowerPoint.** 150 % was read there as 250 %.
+- **ODP and ODG: tables have the colours, the lines and the margins of their LibreOffice design.** They opened with none, and were saved
+  without them. Where two cells differ, the wider line is the one that is seen.
+- **ODG and ODP: gradients look as in LibreOffice.** Square and rectangular ones keep their angle, their centre and their border, long ones end
+  in a line and not in a point, none turns or is mirrored with its shape, and the intensity of each colour counts. Saved, they keep their type:
+  rectangular and elliptical ones were changed for others.
+- **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight. Hatches look as in LibreOffice:
+  thin lines, in the same place, that do not turn with the shape and stay below its outline.
+- **ODG and ODP: connectors go round the shapes where LibreOffice has them**, with the legs that were moved by hand in their place. Saved, they
+  keep the curve, the distances to their shapes and the kind (one of lines became a straight one).
+- **Some 25 preset shapes of PowerPoint and Word had another outline**: the explosions were a star, the cloud a flower, the tape a wave, the
+  bar of the "no" symbol did not go from corner to corner, the "or" and the summing junction of flow charts had no cross, the striped arrow no
+  stripes, and arrows with callouts, suns and divisions came apart with other values.
+- ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level. The label of a horizontal
+  line that is anchored above it was two millimetres too low.
+- RustyImpress on Windows: a clip that two shows play for the first time at the same moment could fail to open in one of them.
+- RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
+
+### Charts in every app
+- **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
+  curves, subtitles, error bars, gradients, stock charts and where each thing is.
+- **Charts of LibreOffice are seen more as there**: black texts of its usual font, titles of its size, and stock charts without lines that join
+  their values. Lines and areas begin on the axis if the chart says so, also in those of Excel.
+
 ## [0.6.3-alpha] - 2026-12-24
 
 ### Fixed first
@@ -1302,6 +1380,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.7.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.7.0-alpha
 [0.6.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.6.3-alpha
 [0.6.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.6.2-alpha
 [0.6.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.6.1-alpha

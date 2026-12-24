@@ -60,3 +60,23 @@ fn broken_odt_opens_externally() {
     b.open("roto.odt", &q.write().unwrap());
     assert!(matches!(b.app.view(), Some(View::Foreign(_))));
 }
+
+/// A template and the copy that LibreOffice opens are files for others: nothing in them that is not seen.
+#[test]
+fn templates_and_copies_do_not_have_charts_as_they_were() {
+    use crate::formats::macro_tests::{has, with_chart};
+    let dir = testdir::TempDir::new("chart-template");
+    for (k, ext) in [(odf::Kind::Text, "odt"), (odf::Kind::Sheet, "ods"), (odf::Kind::Presentation, "odp")] {
+        let p = dir.join(format!("a.{ext}"));
+        std::fs::write(&p, with_chart(k)).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p);
+        b.wait();
+        let (template, _) = b.app.template_of(0).unwrap();
+        let p = &mut b.app.tabs[0];
+        assert!(has(&p.bytes().unwrap(), "SECRET"), "{ext}");
+        for x in [template, p.bytes_for_others().unwrap()] {
+            assert!(has(&x, "Sales") && !has(&x, "SECRET"), "{ext}");
+        }
+    }
+}

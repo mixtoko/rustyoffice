@@ -74,13 +74,14 @@ impl Editor {
     /// Backspace at the start of an item: its number goes and the text stays where it is.
     pub(super) fn leave_list(&mut self, s: TextPos) -> R<Selection> {
         let left = self.paragraph(s.p).map_or(0., |p| p.prop.left);
+        let line = self.whole_line(&self.line_of(s.p));
         self.as_one(|e| {
-            let r = e.paragraphs_with((s, s), &ParaFormat::List(None))?;
-            if left <= 0. {
-                return Ok(r);
+            e.paragraphs_with(line, &ParaFormat::List(None))?;
+            if left > 0. {
+                let d = ParaChange { left: Some(left), first_line: Some(0.), ..Default::default() };
+                e.paragraphs_with(line, &ParaFormat::Change(Box::new(d)))?;
             }
-            let d = ParaChange { left: Some(left), first_line: Some(0.), ..Default::default() };
-            e.paragraphs_with((s, s), &ParaFormat::Change(Box::new(d)))
+            Ok((s, s))
         })
     }
     /// What Backspace takes away at the start of an indented paragraph, before joining it to the
@@ -328,7 +329,7 @@ impl Editor {
         }
         let s = self.split(sel)?;
         // The paragraph before the split closes a section with the properties of the current one.
-        let before = self.neighbor(s.1.p, -1).ok_or("no se puede partir aquí")?;
+        let before = self.story_neighbor(s.1.p, -1).ok_or("no se puede partir aquí")?;
         let sect_pr = self.section_xml(before)?;
         self.step(s, false, |e| {
             let (pp, i, mut x) = e.place(before)?;

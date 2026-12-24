@@ -26,7 +26,7 @@ const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const NOTES_SLIDE: Rect = Rect { x: 1_107_000, y: 812_520, w: 5_345_280, h: 3_006_000, rot: 0., fh: false, fv: false };
 const NOTES_BODY: Rect = Rect { x: 756_000, y: 5_078_520, w: 6_047_640, h: 4_811_040, rot: 0., fh: false, fv: false };
 
-fn cm(v: Emu) -> String {
+pub(super) fn cm(v: Emu) -> String {
     let s = format!("{:.4}", v as f64 / CM);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{}cm", if s.is_empty() || s == "-" { "0" } else { s })
@@ -193,7 +193,11 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         let folder = super::charts::folder(i);
         w.start_file(format!("{folder}/content.xml"), op).map_err(bad)?;
         w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
-        manifest += &crate::chart::manifest(&folder);
+        if !c.styles.is_empty() {
+            w.start_file(format!("{folder}/styles.xml"), op).map_err(bad)?;
+            w.write_all(c.styles.as_bytes()).map_err(|e| e.to_string())?;
+        }
+        manifest += &crate::chart::manifest(&folder, !c.styles.is_empty());
     }
     let mut objects = vec![];
     for (i, b) in p.objects.iter().enumerate() {
@@ -320,18 +324,26 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             if let Some((m, _)) = &t.sound {
                 sound = format!("<presentation:sound xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"new\" xlink:actuate=\"onRequest\"/>", address(*m));
             }
-            // A cut is no transition at all.
-            if !matches!(t.name.as_str(), "" | "cut") {
-                let (kind, sub, reverse) = smil_from_transition(t);
+            // A cut is no transition at all, unless it is through black.
+            if !t.name.is_empty() && (t.name != "cut" || !t.attrs.is_empty()) {
+                let (mut kind, mut sub, mut reverse) = smil_from_transition(t);
+                let mut color = String::new();
+                if let Some([k, s, r, c]) = &t.smil {
+                    (kind, sub, reverse) = (k, s, !r.is_empty());
+                    if !c.is_empty() {
+                        color = format!(" smil:fadeColor=\"{}\"", xml_escape(c));
+                    }
+                }
+                let (kind, sub) = (xml_escape(kind), xml_escape(sub));
                 let speed = match t.dur_ms {
                     Some(d) if d >= 1000 => "slow",
                     Some(d) if d < 700 => "fast",
                     _ => "medium",
                 };
                 let sub = if sub.is_empty() { String::new() } else { format!(" smil:subtype=\"{sub}\"") };
-                let _ = write!(dp, " presentation:transition-speed=\"{speed}\" smil:type=\"{kind}\"{sub}{}", if reverse { " smil:direction=\"reverse\"" } else { "" });
+                let _ = write!(dp, " presentation:transition-speed=\"{speed}\" smil:type=\"{kind}\"{sub}{}{color}", if reverse { " smil:direction=\"reverse\"" } else { "" });
                 let dur = t.dur_ms.unwrap_or(750) as f64 / 1000.;
-                let _ = write!(anim, "<anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{kind}\"{sub}{}/></anim:par>", if reverse { " smil:direction=\"reverse\"" } else { "" });
+                let _ = write!(anim, "<anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{kind}\"{sub}{}{color}/></anim:par>", if reverse { " smil:direction=\"reverse\"" } else { "" });
             }
         }
         if !drawing {
@@ -640,11 +652,16 @@ fn dash_name(g: DashStyle) -> &'static str {
 }
 
 /// The fill of a shape: in ODF a gradient neither turns nor is mirrored with it.
-fn fill_of(f: &Fill, b: &Rect, ctx: &mut Ctx) -> String {
+fn fill_of(f: &Fill, shape: &Shape, ctx: &mut Ctx) -> String {
     match f {
         Fill::Gradient(g) => {
-            let (w, h) = b.around();
-            fill_in(&Fill::Gradient(g.on_page(b)), w as Emu, h as Emu, ctx)
+            let (w, h) = shape.bbox.around();
+            let (w, h) = (w as Emu, h as Emu);
+            let own = super::extras::get(&shape.extras, super::extras::RUNS).and_then(|v| v.split_once('|')).filter(|v| g.radial && g.stays && v.1 == g.runs());
+            match own {
+                Some((runs, _)) => gradient_attrs(&g.on_page(&shape.bbox).circle_to_odf(w, h), Some(runs), ctx),
+                None => fill_in(&Fill::Gradient(g.on_page(&shape.bbox)), w, h, ctx),
+            }
         }
         f => fill_attrs(f, ctx),
     }
@@ -657,6 +674,52 @@ fn fill_in(f: &Fill, w: Emu, h: Emu, ctx: &mut Ctx) -> String {
     }
 }
 
+/// Whether the text of a line in that box goes the way the line does.
+fn along(b: &Rect, level: bool) -> bool {
+    let ((x1, y1), (x2, y2)) = b.ends();
+    let turn = (y2 - y1).atan2(x2 - x1).to_degrees() - if level { 0. } else { b.rot };
+    ((turn + 180.).rem_euclid(360.) - 180.).abs() < 0.5
+}
+fn gradient_attrs(g: &Gradient, runs: Option<&str>, ctx: &mut Ctx) -> String {
+    let mut stops = g.stops.clone();
+    if stops.is_empty() {
+        return " draw:fill=\"none\"".into();
+    }
+    // In ODF the radial gradient starts from the outside.
+    if g.radial {
+        stops = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
+    }
+    let (begin, end) = (stops[0].1, stops[stops.len() - 1].1);
+    // As LibreOffice said it, if it did: style, angle, centre and border.
+    let own = runs.map(|r| r.split(' ').collect::<Vec<_>>()).filter(|r| r.len() == 5 && matches!(r[0], "square" | "rectangular" | "ellipsoid"));
+    let own = own.and_then(|r| Some((r[0], [r[1], r[2], r[3], r[4]].map(|v| v.parse::<f32>().ok().filter(|v| v.is_finite()))))).and_then(|(s, [a, x, y, b])| Some((s, a?, x?, y?, b?)));
+    let mut border = 0.;
+    if let Some((.., b)) = own.filter(|o| o.4 > 0. && o.4 < 100. && stops.len() > 2 && stops[0].1 == stops[1].1 && (stops[1].0 - o.4 / 100.).abs() < 0.001) {
+        border = b;
+        stops.remove(0);
+        stops.iter_mut().for_each(|s| s.0 = ((s.0 - b / 100.) / (1. - b / 100.)).clamp(0., 1.));
+    }
+    let at = |v: f32| (v.clamp(0., 1.) * 1000.).round() / 10.;
+    let style = if let Some((s, _, x, y, _)) = own { format!("{s}\" draw:cx=\"{x}%\" draw:cy=\"{y}%") } else if g.radial { format!("{}\" draw:cx=\"{}%\" draw:cy=\"{}%", if g.square { "rectangular" } else { "radial" }, at(g.center.0), at(g.center.1)) } else { "linear".into() };
+    let angle = if let Some(o) = own { o.1 as f64 } else if g.radial { 0. } else { ((90. - g.angle as f64) % 360. + 360.) % 360. };
+    let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", hex(begin.rgb), hex(end.rgb), (angle * 10.).round() / 10.);
+    for (p, c) in &stops {
+        let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
+    }
+    let i = ctx.com.gradients.place(d);
+    let mut s = format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"", i + 1);
+    if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
+        let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"{border}%\">", (begin.alpha * 100.).round(), (end.alpha * 100.).round(), (angle * 10.).round() / 10.);
+        for (p, c) in &stops {
+            let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 1000.).round() / 1000.);
+        }
+        let i = ctx.com.veils.place(d);
+        let _ = write!(s, " draw:opacity=\"100%\" draw:opacity-name=\"Transparencia{}\"", i + 1);
+    } else if begin.alpha < 1. {
+        let _ = write!(s, " draw:opacity=\"{}%\"", (begin.alpha * 100.).round());
+    }
+    s
+}
 fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
     match f {
         Fill::Nothing => " draw:fill=\"none\"".into(),
@@ -667,37 +730,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             }
             s
         }
-        Fill::Gradient(g) => {
-            let mut stops = g.stops.clone();
-            if stops.is_empty() {
-                return " draw:fill=\"none\"".into();
-            }
-            // In ODF the radial gradient starts from the outside.
-            if g.radial {
-                stops = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
-            }
-            let (begin, end) = (stops[0].1, stops[stops.len() - 1].1);
-            let at = |v: f32| (v.clamp(0., 1.) * 1000.).round() / 10.;
-            let style = if g.radial { format!("{}\" draw:cx=\"{}%\" draw:cy=\"{}%", if g.square { "rectangular" } else { "radial" }, at(g.center.0), at(g.center.1)) } else { "linear".into() };
-            let angle = if g.radial { 0. } else { ((90. - g.angle as f64) % 360. + 360.) % 360. };
-            let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"0%\">", hex(begin.rgb), hex(end.rgb), (angle * 10.).round() / 10.);
-            for (p, c) in &stops {
-                let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
-            }
-            let i = ctx.com.gradients.place(d);
-            let mut s = format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"", i + 1);
-            if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
-                let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"0%\">", (begin.alpha * 100.).round(), (end.alpha * 100.).round(), (angle * 10.).round() / 10.);
-                for (p, c) in &stops {
-                    let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 1000.).round() / 1000.);
-                }
-                let i = ctx.com.veils.place(d);
-                let _ = write!(s, " draw:opacity=\"100%\" draw:opacity-name=\"Transparencia{}\"", i + 1);
-            } else if begin.alpha < 1. {
-                let _ = write!(s, " draw:opacity=\"{}%\"", (begin.alpha * 100.).round());
-            }
-            s
-        }
+        Fill::Gradient(g) => gradient_attrs(g, None, ctx),
         Fill::Trama(h) => {
             let d = super::hatch::odf_def("{}", h);
             let i = ctx.com.tramas.place(d);
@@ -1165,7 +1198,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
     if let Some(r) = &f.fill {
-        g += &fill_of(r, &f.bbox, ctx);
+        g += &fill_of(r, f, ctx);
     }
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);
@@ -1290,19 +1323,25 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             } else {
                 ""
             };
+            let far = super::extras::get(&f.extras, super::extras::SPACING).unwrap_or("");
+            for (k, v) in super::extras::SPACINGS.iter().zip(far.split(' ')).filter_map(|(k, v)| Some((k, v.parse::<Emu>().ok()?))) {
+                let _ = write!(g, " {k}=\"{}\"", cm(v));
+            }
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>{letters}"));
             let ((x1, y1), (x2, y2)) = f.bbox.ends();
             let p = |v: f64| cm(v.round() as Emu);
             let paste = f.link.is_some_and(|e| [e.begin, e.end].iter().flatten().any(|x| ctx.alive.contains(&x.0)));
             let (tag, kind) = match prst.as_str() {
                 _ if length.is_some() => ("draw:measure", ""),
-                "line" if !paste => ("draw:line", ""),
+                // The text of a line goes along it: one that does not is that of a connector.
+                "line" if !paste && f.text.as_ref().is_none_or(|t| t.paragraphs.iter().all(|p| p.runs.is_empty()) || along(&f.bbox, t.upright)) => ("draw:line", ""),
                 "line" => ("draw:connector", " draw:type=\"line\""),
+                "straightConnector1" if super::extras::get(&f.extras, super::extras::STUBS).is_some() => ("draw:connector", " draw:type=\"lines\""),
                 "straightConnector1" => ("draw:connector", " draw:type=\"line\""),
                 p if p.starts_with("curved") => ("draw:connector", " draw:type=\"curve\""),
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
-            let mut refs = super::connectors::skew(f).filter(|_| tag == "draw:connector").map_or(String::new(), |k| format!(" draw:line-skew=\"{}\"", cm(k)));
+            let mut refs = if tag == "draw:connector" { super::connectors::written_skew(f) } else { String::new() };
             refs += &super::connectors::route(f);
             // Which sides were chosen by hand: ODF always says the side.
             if let Some(v) = super::extras::get(&f.extras, "sides").filter(|_| f.link.is_some() && tag == "draw:connector") {

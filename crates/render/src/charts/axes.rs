@@ -118,8 +118,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     }
     let horizontal = g.groups.iter().any(|q| q.kind == Kind::Bars { horizontal: true });
     let xy = g.groups.iter().all(|q| q.kind.is_xy());
-    // Only areas: from edge to edge.
-    let edge = g.groups.iter().all(|q| q.kind == Kind::Area);
+    // From edge to edge.
+    let edge = g.from_the_axis();
     let n = g.groups.iter().map(num_cats).max().unwrap_or(0).max(1);
     let data: Vec<_> = g.groups.iter().map(|q| stack_up(q, n)).collect();
     let second = g.groups.iter().any(|q| q.secondary);

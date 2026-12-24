@@ -475,7 +475,7 @@ impl App {
     pub(super) fn layout_ready(&mut self, id: u64) {
         if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
             let View::Word(v) = &mut p.view else { return };
-            if v.receive_background() {
+            if v.receive_background(&mut self.fonts) {
                 // Those from before have just been freed: tens of MB in a long document.
                 crate::platform::release_memory();
                 if self.query.is_some() && self.tabs.get(self.current).is_some_and(|p| p.id == id) {
@@ -495,7 +495,7 @@ impl App {
             let em = em.clone();
             move || em(Event::WriterLayout(id))
         });
-        if !typing && v.finish_layout() {
+        if !typing && v.finish_with(Some(&mut self.fonts)) {
             crate::platform::release_memory();
             if self.query.is_some() {
                 self.find_again_here();
@@ -506,7 +506,9 @@ impl App {
     pub(super) fn is_typing(&self, k: Key, m: Mods) -> bool {
         let plain = matches!(k, Key::Enter | Key::Backspace | Key::Delete | Key::Tab | Key::Left | Key::Right | Key::Up | Key::Down) || matches!(k, Key::Char(_)) && !m.ctrl;
         let near = !m.ctrl && matches!(k, Key::PageDown | Key::PageUp) && matches!(self.view(), Some(View::Word(v)) if v.next_pages_ready());
-        self.focus.is_none() && !m.alt && (plain || near || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
+        // Ctrl+Home and Ctrl+End see to it themselves (`prepare_edge`), unless they do something else here.
+        let edge = m.ctrl && matches!(k, Key::Home | Key::End) && !self.is_own_key(k, m);
+        self.focus.is_none() && !m.alt && (plain || near || edge || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
     }
     /// A change that may touch the whole document: the visible pages at once, the rest after.
     fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {

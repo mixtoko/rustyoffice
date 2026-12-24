@@ -317,6 +317,10 @@ impl Editor {
     pub fn moves(&self) -> u64 {
         self.moves
     }
+    /// What is in the file is that version, and something may have changed since.
+    pub fn mark_saved_at(&mut self, version: u64) {
+        self.saved = version;
+    }
     pub fn mark_saved(&mut self) {
         self.saved = self.id;
     }
@@ -1697,9 +1701,57 @@ impl Editor {
         self.k[i] = Changes::default();
         Ok(())
     }
+    /// Another editor with the same to save, for doing it in another thread while this one goes on
+    /// changing. It cannot undo. `None` if it cannot be made.
+    /// Every field is written here: of a new one it has to be decided whether what is saved needs it.
+    pub fn fork(&self) -> Option<Editor> {
+        Some(Editor {
+            package: self.package.fork()?,
+            csv: self.csv.clone(),
+            from_csv: self.from_csv.clone(),
+            fresh: self.fresh,
+            fresh_part: self.fresh_part.clone(),
+            plain_parts: self.plain_parts,
+            parts: self.parts.clone(),
+            workbook_part: self.workbook_part.clone(),
+            k: self.k.clone(),
+            styles: self.styles.clone(),
+            compute: self.compute,
+            tables_dirty: self.tables_dirty,
+            books_dirty: self.books_dirty,
+            computed: self.computed,
+            stale: self.stale.clone(),
+            unknown: self.unknown.clone(),
+            copied: self.copied.clone(),
+            rules_left: self.rules_left,
+            id: self.id,
+            next: self.next,
+            saved: self.saved,
+            moves: self.moves,
+            // Only for changing and computing.
+            graph: None,
+            pending_graph: None,
+            done: vec![],
+            undone: vec![],
+            moving: false,
+            in_tables: false,
+            cut: vec![],
+            renaming: false,
+            restyled: Default::default(),
+            gathering: false,
+            late: Default::default(),
+            computing: false,
+        })
+    }
     /// The file with all the changes, already checked.
     pub fn bytes(&mut self, l: &Workbook) -> R<Vec<u8>> {
-        self.bytes_and(l, |_| ()).map(|x| x.0)
+        // In the tests, whatever is saved has to be the same from another thread.
+        #[cfg(test)]
+        let other = self.fork().map(|e| e.into_bytes(l));
+        let b = self.bytes_and(l, |_| ()).map(|x| x.0);
+        #[cfg(test)]
+        assert!(other.is_none_or(|o| o == b), "another file from a fork");
+        b
     }
     /// The same, giving the file to `then` while it is still being checked: whatever comes of it
     /// is only returned if the file is right.
@@ -1709,6 +1761,11 @@ impl Editor {
             let t = then(&b);
             return Ok((b, t));
         }
+        let b = self.file(l)?;
+        Self::check(b, l, then)
+    }
+    /// The file as it is written, still to be checked.
+    fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
         self.dump(l)?;
         self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
@@ -1721,7 +1778,20 @@ impl Editor {
         }
         let b = self.package.write_linked();
         self.package.changes = kept;
-        let b = Arc::new(b.map_err(err)?);
+        Ok(Arc::new(b.map_err(err)?))
+    }
+    /// The same from one that is not needed after: what it has written goes away before the file is
+    /// read again, and the biggest sheet is not twice in memory.
+    pub fn into_bytes(mut self, l: &Workbook) -> R<Vec<u8>> {
+        if self.csv.is_some() {
+            return self.bytes_and(l, |_| ()).map(|x| x.0);
+        }
+        let b = self.file(l)?;
+        drop(self);
+        Self::check(b, l, |_| ()).map(|x| x.0)
+    }
+    /// The file, and what comes of it, if reading it gives this workbook.
+    fn check<T>(b: Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {
             let mut q = Package::from_shared(b.clone()).map_err(err)?;

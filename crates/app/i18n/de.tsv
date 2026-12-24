@@ -4831,3 +4831,5 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	E
 En un DOCX solo la pide este programa.	In einer DOCX-Datei verlangt es nur dieses Programm.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	eine DOCX-Datei hat keinen Platz für das Kennwort eines geschützten Bereichs: nur dieses Programm verlangt es
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	das Kennwort eines Blatts oder der Arbeitsmappenstruktur ist von einer Art, die Excel nicht versteht: dort lässt sich der Schutz ohne es aufheben
+hay algo en el documento que no se puede guardar	etwas im Dokument lässt sich nicht speichern
+Guardando…	Wird gespeichert…

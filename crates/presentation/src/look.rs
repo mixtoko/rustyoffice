@@ -165,7 +165,7 @@ pub fn sample(look: &FillLook, transparency: f32, [x, y, w, h]: [f32; 4]) -> Vec
         FillLook::Hatch { color, back, angle, distance, lines } => {
             let mut v: Vec<Command> = back.map(|c| filled(Paint::Solid(c, 1.))).into_iter().collect();
             let angles = (0..(*lines).clamp(1, 3)).map(|k| angle + k as f32 * if *lines == 2 { 90. } else { 45. }).collect();
-            hatch::lines(&contours, &hatch::Hatch { angles, distance: distance.max((w + h) / SAMPLE_LINES), width: 0.75, color: *color }, &mut v);
+            hatch::lines(&contours, &hatch::Hatch { angles, distance: distance.max((w + h) / SAMPLE_LINES), width: 0.75, color: *color, exact: false }, &mut v);
             v
         }
         FillLook::Pattern { prst, front, back } => {
@@ -180,6 +180,56 @@ pub fn sample(look: &FillLook, transparency: f32, [x, y, w, h]: [f32; 4]) -> Vec
     }
 }
 /// A straight gradient in a box, which it crosses from side to side.
+/// How a square or a rectangular gradient of LibreOffice runs, which can be turned in its shape.
+pub(crate) struct Runs {
+    square: bool,
+    angle: f32,
+    center: (f32, f32),
+    border: f32,
+}
+impl Runs {
+    /// What the shape carries, while its fill `f` is as it was written with it.
+    pub(crate) fn of(shape: &Node, f: &Node) -> Option<Runs> {
+        let (own, written) = crate::layers::odf_ext(shape)?.attr("gradient")?.split_once('|')?;
+        if f.attr("rotWithShape") != Some("0") {
+            return None;
+        }
+        let path = f.child("path")?;
+        let r = path.child("fillToRect")?;
+        if format!("{} {} {}", path.attr("path")?, r.attr("l")?, r.attr("t")?) != written {
+            return None;
+        }
+        let mut v = own.split(' ');
+        let square = match v.next()? {
+            "square" => true,
+            "rectangular" => false,
+            _ => return None,
+        };
+        let mut n = || v.next()?.parse::<f32>().ok().filter(|v| v.is_finite());
+        Some(Runs { square, angle: n()?.rem_euclid(360.), center: (n()?.clamp(0., 100.) / 100., n()?.clamp(0., 100.) / 100.), border: n()?.clamp(0., 99.) / 100. })
+    }
+    /// The matrix of its outer edge for a shape in that box, and where it ends inside: it narrows as much on
+    /// all sides, so a long one ends in a line. If the box is not all in it, it is made larger, with the
+    /// colours where they were.
+    pub(crate) fn over(&self, [x, y, w, h]: [f32; 4], stops: &mut [GradientStop]) -> ([f32; 6], [f32; 4]) {
+        let (s, c) = (-self.angle).to_radians().sin_cos();
+        let (a, b) = if self.square { (w.max(h), w.max(h)) } else { (w, h) };
+        // Turned, it still covers the shape; the border makes it smaller, with its shape.
+        let inner = 1. - self.border;
+        let (a, b) = (((a * c.abs() + b * s.abs()) * inner).max(1e-3), ((b * c.abs() + a * s.abs()) * inner).max(1e-3));
+        let (cx, cy) = (x + w * self.center.0, y + h * self.center.1);
+        let out = |(px, py): (f32, f32)| {
+            let (dx, dy) = (px - cx, py - cy);
+            ((dx * c + dy * s).abs() - a / 2.).max((dy * c - dx * s).abs() - b / 2.)
+        };
+        let more = [(x, y), (x + w, y), (x, y + h), (x + w, y + h)].map(out).into_iter().fold(0., f32::max);
+        let half = a.min(b) / 2.;
+        stops.iter_mut().for_each(|p| p.0 = (p.0 / inner).min(1.) * half / (half + more));
+        let (a, b) = (a + 2. * more, b + 2. * more);
+        let (u, v) = ((half + more) / a, (half + more) / b);
+        ([a * c, a * s, -b * s, b * c, cx - (a * c - b * s) / 2., cy - (a * s + b * c) / 2.], [u, v, 1. - u, 1. - v])
+    }
+}
 pub(crate) fn linear([x, y, w, h]: [f32; 4], angle: f32, stops: Vec<GradientStop>) -> Paint {
     let (cx, cy) = (x + w / 2., y + h / 2.);
     let (s, c) = angle.to_radians().sin_cos();

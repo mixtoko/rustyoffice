@@ -153,6 +153,8 @@ impl Repeats {
 
 pub struct Package {
     zip: Option<Archive<'static>>,
+    /// The file, if it is in memory: another package can be made on it.
+    file: Option<Arc<Vec<u8>>>,
     index: HashMap<String, usize>,
     max_part: u64,
     remaining: u64,
@@ -181,7 +183,7 @@ impl Package {
     }
     /// On an in-memory copy: it does not depend on what happens to the file afterwards.
     pub fn from_bytes(b: Vec<u8>) -> Result<Package, Error> {
-        Self::from_reader(Box::new(Cursor::new(b)))
+        Self::from_shared(Arc::new(b))
     }
     pub fn from_shared(b: Arc<Vec<u8>>) -> Result<Package, Error> {
         struct B(Arc<Vec<u8>>);
@@ -190,11 +192,29 @@ impl Package {
                 &self.0
             }
         }
-        Self::from_reader(Box::new(Cursor::new(B(b))))
+        let mut q = Self::from_reader(Box::new(Cursor::new(B(b.clone()))))?;
+        q.file = Some(b);
+        Ok(q)
+    }
+    /// Another one that says the same, to be written in another thread while this one goes on
+    /// changing. Nothing is copied: they share the file and the parts that have changed. `None` if
+    /// the file is not in memory.
+    pub fn fork(&self) -> Option<Package> {
+        let mut q = match (&self.zip, &self.file) {
+            (None, _) => Package::new(&[]),
+            (Some(_), Some(b)) => Self::from_shared(b.clone()).ok()?,
+            _ => return None,
+        };
+        q.changes.clone_from(&self.changes);
+        q.max_part = self.max_part;
+        q.path.clone_from(&self.path);
+        q.author.clone_from(&self.author);
+        q.refresh();
+        Some(q)
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -223,7 +243,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -359,6 +379,14 @@ impl Package {
         self.part(n).map(Arc::new)
     }
 
+    /// The first `most` bytes of a part, which may have more: none if it is not there.
+    pub fn start(&mut self, n: &str, most: usize) -> Option<Vec<u8>> {
+        let mut v = vec![];
+        if !self.exists(n) {
+            return Some(v);
+        }
+        self.with_part(n, |r| r.take(most as u64).read_to_end(&mut v).map_err(Error::from_io)).ok().map(|_| v)
+    }
     /// A part of at most `most` bytes. All that is read is taken from `left`, of use or not.
     pub fn small_part(&mut self, n: &str, most: usize, left: &mut usize) -> Option<Vec<u8>> {
         let most = most.min(*left);

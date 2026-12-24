@@ -40,6 +40,30 @@ fn a_round_gradient_is_mirrored_too() {
     assert_eq!(c, Some((300., 100.)));
 }
 #[test]
+fn a_rectangular_gradient_of_libreoffice_ends_in_a_line() {
+    let of = |attr: &str, said: &str, turns: u8| {
+        let ext = format!("<p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><o:odf xmlns:o='urn:rustyoffice:odf' gradient='{said}|rect 50000 50000'/></p:ext></p:extLst></p:nvPr>");
+        let fill = format!("<a:gradFill rotWithShape='{turns}'>{TWO}<a:path path='rect'><a:fillToRect l='50000' t='50000' r='50000' b='50000'/></a:path></a:gradFill>");
+        let v = painted(&look(&xf(attr), &fill).replace("<p:nvPr/>", &ext));
+        v.into_iter().find_map(|c| match c {
+            Command::Figure(f) => if let Some(Paint::Rectangular { m, focus, stops }) = f.fill { Some((m, focus, stops)) } else { None },
+            _ => None,
+        }).unwrap()
+    };
+    let near = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.01);
+    // 200 by 100: a line of 100 in the middle.
+    let (m, focus, _) = of("", "rectangular 0 50 50 0", 0);
+    assert!(near(&m, &[200., 0., 0., 100., 100., 100.]) && near(&focus, &[0.25, 0.5, 0.75, 0.5]), "{m:?} {focus:?}");
+    // One chosen afterwards turns with its shape: it is that of PowerPoint.
+    assert_eq!(of("", "rectangular 0 50 50 0", 1).1, [0.5; 4]);
+    // The border leaves it half as big, and what is around has the colour of the edge.
+    let (m, focus, stops) = of("", "rectangular 0 50 50 50", 0);
+    assert!(near(&m, &[200., 0., 0., 150., 100., 75.]) && near(&focus, &[0.375, 0.5, 0.625, 0.5]) && near(&[stops[1].0], &[1. / 3.]), "{m:?} {focus:?} {stops:?}");
+    // It covers the shape when turned, and the centre is not mirrored with it.
+    let (m, ..) = of("flipH='1'", "square 0 20 50 0", 0);
+    assert!(near(&[m[4] + m[0] / 2., m[5] + m[3] / 2.], &[140., 150.]) && m[0] >= 319.9, "{m:?}");
+}
+#[test]
 fn a_wide_shadow_has_no_steps() {
     let of = |blur: u32| {
         let v = painted(&look(&xf(""), &format!("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill><a:effectLst><a:outerShdw blurRad='{blur}' dist='0'><a:srgbClr val='000000'><a:alpha val='50000'/></a:srgbClr></a:outerShdw></a:effectLst>")));
@@ -100,4 +124,16 @@ fn the_colour_of_a_link_is_that_of_the_theme() {
     };
     assert_eq!(of(""), Some(0x123456));
     assert_eq!(of(&ooxml::link::keeps_colour("a")), Some(0x00FF00));
+}
+
+#[test]
+fn the_outline_goes_over_the_lines_of_a_hatch() {
+    let s = "<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='1270000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/><a:pattFill prst='horz'><a:fgClr><a:srgbClr val='FF0000'/></a:fgClr><a:bgClr><a:srgbClr val='FFFF00'/></a:bgClr></a:pattFill><a:ln w='50800'><a:solidFill><a:srgbClr val='0000FF'/></a:solidFill></a:ln></p:spPr></p:sp>";
+    let c = read(&mut package(s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+    let kinds: String = c.iter().filter_map(|c| match c {
+        Command::Figure(f) => Some(if f.stroke.is_some() { if f.fill.is_some() { 'b' } else { 's' } } else { 'f' }),
+        Command::Line { color: 0xFF0000, .. } => Some('l'),
+        _ => None,
+    }).collect();
+    assert!(kinds.starts_with("fl") && kinds.ends_with("ls") && !kinds.contains('b'), "{kinds}");
 }

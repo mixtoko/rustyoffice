@@ -326,3 +326,115 @@ fn letters_go_both_ways() {
     let n = to_ooxml(&Node::read(o.as_bytes()).unwrap(), Data::Own).unwrap().xml;
     assert_eq!(engine(&Node::read(n.as_bytes()).unwrap(), &theme).title_font.bold, Some(false));
 }
+
+/// The `styles.xml` of an object, with something that a chart part does not have.
+pub(crate) const SAMPLE_STYLES: &str = "<office:document-styles xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\"><office:styles><draw:marker draw:name=\"A &amp; B\"/></office:styles></office:document-styles>";
+
+fn kept(object: &str, styles: &str, data: Data) -> String {
+    let mut p = to_ooxml(&Node::read(object.as_bytes()).unwrap(), data).unwrap().xml;
+    let was = whole::Original::at(object.as_bytes(), "O/content.xml", &mut |n, most| {
+        assert_eq!(n, "O/styles.xml");
+        Some(styles.bytes().take(most).collect())
+    });
+    if let Some(w) = was {
+        whole::keep(&mut p, &w, data);
+    }
+    p
+}
+fn given(part: &str, data: Data) -> Object {
+    let n = Node::read(part.as_bytes()).unwrap();
+    whole::give_back(&n, data, from_ooxml(&n, &Theme::default(), data, (100., 100.)).unwrap())
+}
+/// What only LibreOffice has of a chart is there again if nobody changed it.
+#[test]
+fn a_chart_that_nobody_changed_is_as_it_was() {
+    let own = sample_object();
+    let object = own.replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
+    assert_ne!(own, object);
+    for styles in [SAMPLE_STYLES, ""] {
+        let p = kept(&object, styles, Data::Own);
+        let o = given(&p, Data::Own);
+        assert_eq!((o.xml.as_str(), o.styles.as_str()), (object.as_str(), styles));
+        check_sample(&engine(&Node::read(p.as_bytes()).unwrap(), &Theme::default()));
+        // With another value it is no longer that one.
+        let p = p.replacen("<c:v>20</c:v>", "<c:v>21</c:v>", 1);
+        let o = given(&p, Data::Own);
+        assert!(!o.xml.contains("4.2cm") && o.xml.contains("office:value=\"21\"") && o.styles.is_empty(), "{}", o.xml);
+    }
+}
+/// With its values in the cells of a sheet, the ones of now are written, and the old ones are nowhere.
+#[test]
+fn the_values_of_the_cells_are_those_of_now() {
+    let object = from_ooxml(&part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), axes(""))), &Theme::default(), SHEET, (283., 170.)).unwrap().xml;
+    let object = object.replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
+    let p = kept(&object, "", Data::Sheets(""));
+    assert!(p.contains("4.2cm") && !p.contains("office:value="), "{p}");
+    let q = p.replacen("<c:v>20</c:v>", "<c:v>21</c:v>", 1);
+    let o = given(&q, SHEET);
+    assert!(o.xml.contains("4.2cm") && o.xml.contains("office:value=\"21\"") && !o.xml.contains("office:value=\"20\"") && !o.ranges.is_empty(), "{}", o.xml);
+    // Other cells, another chart.
+    let o = given(&q.replace("$B$5", "$B$6"), SHEET);
+    assert!(!o.xml.contains("4.2cm"), "{}", o.xml);
+}
+/// Nothing that runs, is outside or is broken goes through.
+#[test]
+fn nothing_else_is_kept_of_a_chart() {
+    let object = sample_object();
+    let with = |x: &str| object.replacen("<chart:plot-area ", &format!("{x}<chart:plot-area "), 1);
+    for x in ["<office:event-listeners/>", "<scripts xmlns=\"o\"/>", "<draw:image/>", "<draw:a xlink:href=\"http://a.b\"/>", "<draw:a xlink:href='x'/>", "<office:scripts/>"] {
+        assert!(!kept(&with(x), "", Data::Own).contains("ro:original"), "{x}");
+        assert!(!kept(&object, x, Data::Own).contains("ro:original"), "{x}");
+    }
+    assert!(!kept(&with(&" ".repeat(300 << 10)), "", Data::Own).contains("ro:original"));
+    assert!(!kept(&object, &" ".repeat(300 << 10), Data::Own).contains("ro:original"));
+    // One that is broken would be written broken.
+    for (a, b) in [("xmlns:chart=", "xmlns:fo=\"\" xmlns:chart="), ("<chart:plot-area ", "<chart:plot-area a=\"\" a=\"\" "), ("<chart:plot-area ", "<chart:plot-area xx:a=\"\" ")] {
+        assert!(object.contains(a) && !kept(&object.replacen(a, b, 1), "", Data::Own).contains("ro:original"), "{a}");
+    }
+    let p = kept(&object, SAMPLE_STYLES, Data::Own);
+    for (a, b) in [("&lt;office:document-styles", "&lt;office:x"), ("&lt;chart:plot-area", "&lt;draw:image/&gt;&lt;chart:plot-area"), ("stamp=\"", "stamp=\"0")] {
+        assert!(p.contains(a), "{a}");
+        assert!(given(&p.replacen(a, b, 1), Data::Own).styles.is_empty(), "{a}");
+    }
+}
+/// Many frames with the same object, whose styles are huge, neither take long nor lose their charts.
+#[test]
+fn huge_styles_do_not_use_up_what_is_read() {
+    let object = sample_object();
+    let mut q = Package::new(&[("O/content.xml", &object), ("O/styles.xml", &" ".repeat(8 << 20))]);
+    let mut budget = Budget::default();
+    let mut q = Package::from_bytes(q.write().unwrap()).unwrap();
+    for i in 0..MAX_CHARTS {
+        let (n, was) = budget.object(&mut q, "./O").unwrap_or_else(|| panic!("{i}"));
+        assert!(is_chart(&n) && was.is_none());
+    }
+}
+
+/// What nobody says in a chart of LibreOffice is as it is there, and one of Office goes on without saying it.
+#[test]
+fn what_is_not_said_is_as_in_libreoffice() {
+    let body = format!("<c:title><c:tx><c:rich><a:p><a:r><a:t>T</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:lineChart>{}{AX}</c:lineChart>{}</c:plotArea>", ser(0, ""), axes(""));
+    let p = part(&body);
+    let (_, g) = round(&p, SHEET);
+    assert_eq!((g.font.color, g.font.name.as_deref()), (None, None));
+    let there = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    assert!(there.contains(" ro:unsaid=\"color font\""), "{there}");
+    // The first point is half a category away, unless nothing says so.
+    assert!(!g.from_the_axis());
+    let theirs = there.replace(" ro:unsaid=\"color font\"", "").replace(" loext:major-origin=\"0.5\"", "").replace(" fo:font-size=\"18pt\"", "");
+    let read = |x: &str| engine(&Node::read(to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml.as_bytes()).unwrap(), &Theme::default());
+    let g = read(&theirs);
+    assert_eq!((g.font.color, g.font.name.as_deref(), g.title_font.size), (Some(0), Some("Liberation Sans"), Some(13.)));
+    assert!(g.from_the_axis());
+    // What it does say, stays.
+    let g = read(&theirs.replacen("<style:text-properties", "<style:text-properties fo:color=\"#ff0000\" fo:font-family=\"Carlito\"", 1));
+    assert_eq!((g.font.color, g.font.name.as_deref()), (Some(0xFF0000), Some("Carlito")));
+}
+/// LibreOffice does not join the values of a stock chart.
+#[test]
+fn stock_charts_have_no_lines() {
+    let series = |s: &str| format!("<chart:series chart:values-cell-range-address=\"A.$B$1:A.$B$2\"{s}/>").repeat(3);
+    let doc = |s: &str| format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:style=\"s\" xmlns:draw=\"d\"><office:automatic-styles><style:style style:name=\"l\" style:family=\"chart\"><style:graphic-properties draw:stroke=\"solid\"/></style:style></office:automatic-styles><office:body><office:chart><chart:chart chart:class=\"chart:stock\"><chart:plot-area><chart:axis chart:dimension=\"x\"/><chart:axis chart:dimension=\"y\"/>{}</chart:plot-area></chart:chart></office:chart></office:body></office:document-content>", series(s));
+    let lines = |s: &str| to_ooxml(&Node::read(doc(s).as_bytes()).unwrap(), SHEET).unwrap().xml.matches("<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>").count();
+    assert_eq!((lines(""), lines(" chart:style-name=\"l\"")), (3, 0));
+}
