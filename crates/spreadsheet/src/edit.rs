@@ -329,6 +329,10 @@ impl Editor {
     pub fn moves(&self) -> u64 {
         self.moves
     }
+    /// What is in the file is that version, and something may have changed since.
+    pub fn mark_saved_at(&mut self, version: u64) {
+        self.saved = version;
+    }
     pub fn mark_saved(&mut self) {
         self.saved = self.id;
     }
@@ -1736,9 +1740,57 @@ impl Editor {
         self.k[i] = Changes::default();
         Ok(())
     }
+    /// Another editor with the same to save, for doing it in another thread while this one goes on
+    /// changing. It cannot undo. `None` if it cannot be made.
+    /// Every field is written here: of a new one it has to be decided whether what is saved needs it.
+    pub fn fork(&self) -> Option<Editor> {
+        Some(Editor {
+            package: self.package.fork()?,
+            csv: self.csv.clone(),
+            from_csv: self.from_csv.clone(),
+            fresh: self.fresh,
+            fresh_part: self.fresh_part.clone(),
+            plain_parts: self.plain_parts,
+            parts: self.parts.clone(),
+            workbook_part: self.workbook_part.clone(),
+            k: self.k.clone(),
+            styles: self.styles.clone(),
+            compute: self.compute,
+            tables_dirty: self.tables_dirty,
+            books_dirty: self.books_dirty,
+            computed: self.computed,
+            stale: self.stale.clone(),
+            unknown: self.unknown.clone(),
+            copied: self.copied.clone(),
+            rules_left: self.rules_left,
+            id: self.id,
+            next: self.next,
+            saved: self.saved,
+            moves: self.moves,
+            // Only for changing and computing.
+            graph: None,
+            pending_graph: None,
+            done: vec![],
+            undone: vec![],
+            moving: false,
+            in_tables: false,
+            cut: vec![],
+            renaming: false,
+            restyled: Default::default(),
+            gathering: false,
+            late: Default::default(),
+            computing: false,
+        })
+    }
     /// The file with all the changes, already checked.
     pub fn bytes(&mut self, l: &Workbook) -> R<Vec<u8>> {
-        self.bytes_and(l, |_| ()).map(|x| x.0)
+        // In the tests, whatever is saved has to be the same from another thread.
+        #[cfg(test)]
+        let other = self.fork().map(|mut e| e.bytes_and(l, |_| ()).map(|x| x.0));
+        let b = self.bytes_and(l, |_| ()).map(|x| x.0);
+        #[cfg(test)]
+        assert!(other.is_none_or(|o| o == b), "another file from a fork");
+        b
     }
     /// The same, giving the file to `then` while it is still being checked: whatever comes of it
     /// is only returned if the file is right.
