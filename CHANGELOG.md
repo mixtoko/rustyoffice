@@ -133,6 +133,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   outline.
 
 ### Added
+- **RustyDraw: the rulers of a drawing with a scale measure what is drawn**, in the unit of the scale, instead of the paper.
+- PDF forms: a field without a name takes the one of what is written beside it («Name», «Email»...) instead of «Campo», «Campo_2», which is what whoever
+  fills it in reads.
 - RustyWriter: a table can be inserted without borders (Table > Insert Custom Table), to put things side by side.
 - **RustyCalc: tracked changes** (Edit > Track changes, Ctrl+Shift+C). What is typed, cleared or pasted, the rows, columns and sheets inserted
   or deleted and the cells moved are recorded with their author and date. They are seen with a frame of the colour of their author and, under
