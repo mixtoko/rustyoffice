@@ -13,7 +13,8 @@ pub struct Place {
 impl Workbook {
     pub(crate) fn place_of(&self, h: &Sheet) -> Option<Place> {
         let i = self.sheets.iter().position(|x| std::ptr::eq(&**x, h))?;
-        self.places.get(i).copied()
+        // Told before a sheet came or went, they would be those of others.
+        (self.places.len() == self.sheets.len()).then(|| self.places[i])
     }
 }
 

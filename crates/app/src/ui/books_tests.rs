@@ -218,6 +218,7 @@ fn a_workbook_opens_where_it_was_left() {
         b.action(Action::New);
         write(&mut b, 0, "uno");
         write(&mut b, 1, "dos");
+        b.action(Action::NewSheet);
         saved(&mut b, dir.join(f));
         // Moving is not a change to save.
         b.app.sheet_view().unwrap().go_to_cell(1, 0);
@@ -225,6 +226,8 @@ fn a_workbook_opens_where_it_was_left() {
         let mut b = Bench::new();
         b.app.open(dir.join(f));
         b.wait();
+        assert_eq!(b.app.sheet_view().unwrap().idx, 1);
+        b.app.sheet_view().unwrap().go_to_sheet(0);
         b.write("tres");
         b.key(Key::Enter, false);
         assert_eq!([0, 1, 2].map(|k| see(&mut b, k, 0)), ["uno", "dos", "tres"], "{f}");

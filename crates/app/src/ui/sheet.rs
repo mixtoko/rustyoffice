@@ -80,6 +80,8 @@ impl App {
         if v.workbook.is_recording() && !e.is_signed() {
             e.sign_as(&crate::settings::user_name());
         }
+        // Some changes write first those that there were.
+        v.tell_place();
         let r = f(e, v);
         // Whatever it takes, it is undone at once.
         e.join_since(version);
