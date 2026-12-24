@@ -1348,11 +1348,13 @@ impl App {
                 let ids: Vec<u32> = bboxes.iter().map(|b| b.0).collect();
                 self.outgoing = self.shapes_out(&r, &ids);
                 // What cannot be taken is not cut.
-                if cut && (r.len() < chosen || !self.outgoing.as_ref().is_some_and(|o| o.formats().contains(&crate::clip::SHAPES))) {
+                if cut && r.len() < chosen {
                     self.outgoing = None;
                     self.notify("Algunos objetos no se pueden copiar");
                     return None;
                 }
+                // The others would only have a picture of them.
+                let only_here = !self.outgoing.as_ref().is_some_and(|o| o.formats().contains(&crate::clip::SHAPES));
                 let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
                 v.clip = Some(r);
                 if cut {
@@ -1362,6 +1364,9 @@ impl App {
                     if let Some(r) = &mut v.clip {
                         r.text = s.clone();
                     }
+                }
+                if only_here {
+                    self.notify("Ocupa demasiado: solo se puede pegar entero en este documento");
                 }
                 Some(WindowCommand::Copy(s))
             }

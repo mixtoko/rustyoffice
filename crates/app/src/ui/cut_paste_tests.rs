@@ -137,3 +137,71 @@ fn shapes_of_a_slide_and_of_a_drawing() {
         assert_eq!(sorted(now[now.len() - 3..].to_vec()), sorted(was[n - 3..].to_vec()));
     }
 }
+
+/// Nothing goes, and it is said.
+fn stays(b: &mut Bench, n: impl Fn(&mut Bench) -> usize) {
+    let was = n(b);
+    b.app.tabs[b.app.current].note = None;
+    assert!(b.app.make(Action::Cut).is_none() && b.app.take_extra().is_none());
+    b.paint();
+    assert_eq!(n(b), was);
+    assert!(b.app.tabs[b.app.current].note.is_some());
+}
+#[test]
+fn what_cannot_be_taken_from_a_sheet_is_not_cut() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.app.edit(|e, v| {
+        e.insert_image(&mut v.workbook, 0, (3, 1), png(9), "png", (40, 20))?;
+        e.insert_image(&mut v.workbook, 0, (13, 1), png(99), "png", (40, 20))?;
+        Arc::make_mut(&mut v.workbook.sheets[0]).objects[1].content = ::spreadsheet::Content::Other("?".into());
+        Ok(())
+    });
+    b.paint();
+    for picks in [vec![Item::Object(0), Item::Object(1)], vec![Item::Object(1)]] {
+        sheet_of(&mut b).pick(picks);
+        stays(&mut b, |b| sheet_of(b).sheet().unwrap().objects.len());
+    }
+}
+#[test]
+fn what_cannot_be_taken_from_a_slide_is_not_cut() {
+    let mut b = Bench::new();
+    b.app.new_drawing();
+    b.wait();
+    b.paint();
+    b.app.prepare_slides().unwrap();
+    let i = b.app.slides().unwrap().current;
+    b.app.with_slides(|v, _| v.editor.as_mut().ok_or("no editor")?.insert_image(i, png(9), "png", 40, 20).map(|_| ()));
+    b.paint();
+    let v = b.app.slides().unwrap();
+    // One of them is not on the slide by itself.
+    v.sel = v.shapes().iter().map(|s| s.id).chain([999_999]).collect();
+    stays(&mut b, |b| b.app.slides().unwrap().shapes().len());
+}
+/// Too much for the other windows is not too much for this document.
+#[test]
+fn a_lot_of_a_slide_is_cut_too() {
+    let mut b = Bench::new();
+    b.app.new_drawing();
+    b.wait();
+    b.paint();
+    b.app.prepare_slides().unwrap();
+    let i = b.app.slides().unwrap().current;
+    b.app.with_slides(|v, _| {
+        for c in [9, 200] {
+            let mut p = png(c);
+            p.resize(33 << 20, c);
+            v.editor.as_mut().ok_or("no editor")?.insert_image(i, p, "png", 40, 20)?;
+        }
+        Ok(())
+    });
+    b.paint();
+    let v = b.app.slides().unwrap();
+    v.sel = v.shapes().iter().map(|s| s.id).collect();
+    let n = v.sel.len();
+    let mut m = take(&mut b, Action::Cut);
+    assert!(b.app.slides().unwrap().shapes().is_empty() && b.app.tabs[b.app.current].note.is_some());
+    b.app.paste_from(&mut m);
+    b.paint();
+    assert_eq!(b.app.slides().unwrap().shapes().len(), n);
+}

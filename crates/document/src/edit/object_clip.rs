@@ -7,9 +7,8 @@ use super::*;
 use crate::compare::{self, rels_of, Task};
 
 const MAX_PARTS: usize = 2000;
-/// What is copied may only be this big: more would not be read back from the clipboard.
-pub const MAX_COPY: usize = 48 << 20;
-const TOO_BIG: &str = "ocupa demasiado para copiarlo";
+/// What is kept for the other documents of this window.
+const MAX_HERE: usize = 1 << 30;
 const NOT_FOUND: &str = "no se encuentra el objeto";
 /// What Word does not let be inside a text box.
 fn is_box(d: &Elem) -> bool {
@@ -18,9 +17,38 @@ fn is_box(d: &Elem) -> bool {
     any
 }
 
+/// The parts of something copied. Those that are as they were in the file of the document, such as
+/// its pictures, are not read until they are asked for.
+pub struct Parts {
+    q: Package,
+    from: Option<Package>,
+    later: Vec<String>,
+}
+impl Parts {
+    /// All of them.
+    pub fn whole(&mut self) -> R<Package> {
+        if let Some(mut f) = self.from.take() {
+            f.refresh();
+            for n in &self.later {
+                match f.shared(n) {
+                    Ok(b) => self.q.set_shared(n, b),
+                    Err(e) => {
+                        self.from = Some(f);
+                        return Err(err(e));
+                    }
+                }
+            }
+        }
+        self.q.fork().ok_or_else(|| "lo copiado no se puede leer".into())
+    }
+}
+
 /// Something copied, as a document that has only that.
 pub struct Carried {
-    pub bytes: Vec<u8>,
+    /// `None` if it takes too much: it can only be pasted where it was copied.
+    pub parts: Option<Parts>,
+    /// What they take.
+    pub size: usize,
     /// The drawings, each in its place of the page: how they look together.
     pub shown: Option<Document>,
 }
@@ -148,6 +176,9 @@ impl Editor {
         // The picture of an object that only this program sees goes as anybody sees it.
         let mut seen: HashMap<String, Vec<u8>> = HashMap::new();
         for (_, r) in rels.iter_mut().filter(|r| !r.1.external) {
+            if !self.q.head(&r.target, 256).is_ok_and(|b| ooxml::stand_in::is(&b)) {
+                continue;
+            }
             let Ok(b) = self.q.part(&r.target) else { continue };
             if ooxml::stand_in::of(&b).is_some() {
                 r.target += ".png";
@@ -172,20 +203,33 @@ impl Editor {
         // The parts that are named, and those that they name.
         let mut names: HashSet<String> = HashSet::from([self.part.to_lowercase()]);
         let mut left: Vec<String> = rels.iter().filter(|r| !r.1.external).map(|r| r.1.target.clone()).collect();
-        let mut size = 0;
+        let (mut size, mut later) = (0, vec![]);
+        let from = self.q.fork();
         while let Some(n) = left.pop() {
             if !names.insert(n.to_lowercase()) {
                 continue;
             }
-            let b = match seen.remove(&n) {
-                Some(b) => b,
-                None => self.q.part(&n).map_err(err)?,
-            };
-            size += b.len();
-            if size > MAX_COPY || names.len() > MAX_PARTS {
-                return Err(TOO_BIG.into());
+            if let Some(b) = seen.remove(&n) {
+                size += b.len();
+                q.set(&n, b);
+            } else if from.is_some() && self.q.changed(&n).is_none() {
+                // Its size is said without reading it.
+                size += (self.q.fingerprint(&n).ok_or("falta una parte del documento")? & 0xFFFF_FFFF) as usize;
+                later.push(n.clone());
+            } else {
+                match self.q.shared(&n) {
+                    // It is there, and serves for this same document.
+                    Err(ooxml::Error::Large) => size = usize::MAX,
+                    b => {
+                        let b = b.map_err(err)?;
+                        size += b.len();
+                        q.set_shared(&n, b);
+                    }
+                }
             }
-            q.set(&n, b);
+            if size > MAX_HERE || names.len() > MAX_PARTS {
+                return Ok(Carried { parts: None, size: usize::MAX, shown: None });
+            }
             let path = ooxml::parts::rels_path(&n);
             if self.q.exists(&path) {
                 q.set(&path, self.q.part(&path).map_err(err)?);
@@ -225,12 +269,10 @@ impl Editor {
         let text = whole(c.0.clone())?;
         let part = self.part.clone();
         q.set(&part, text.clone());
-        let bytes = q.write().map_err(err)?;
-        if bytes.len() > MAX_COPY {
-            return Err(TOO_BIG.into());
-        }
+        let mut parts = Parts { q, from, later };
         let mut shown = None;
         if !boxes.is_empty() {
+            let mut q = parts.whole()?;
             // Read again: what is changed here has nothing to do with the document.
             let mut t = Tree::read(&text).map_err(err)?;
             let mut root = std::mem::replace(&mut t.root, Elem::new(0, "x"));
@@ -248,7 +290,7 @@ impl Editor {
             q.set(&part, t.write());
             shown = Document::from_package(&mut q).ok();
         }
-        Ok(Carried { bytes, shown })
+        Ok(Carried { parts: Some(parts), size: size + text.len(), shown })
     }
     /// `name` with the prefix of the elements of Word.
     fn name(&self, name: &str) -> String {
@@ -301,10 +343,9 @@ impl Editor {
         let k = (0..c.len()).rev().find(|k| root.at_path(&c[..*k]).is_some_and(|x| x.is("txbxContent")))?;
         (0..k).rev().find_map(|k| root.at_path(&c[..k]).filter(|x| x.is("p"))).map(|x| x.id).filter(|p| self.exists(TextPos { p: *p, i: 0 }))
     }
-    /// Pastes what another document, or another window, gave as [`Carried`]. `partial`: what was
+    /// Pastes what another document, or another window, gave as the parts of [`Carried`]. `partial`: what was
     /// copied stops inside its last paragraph. Also says whether something could not come.
-    pub fn paste_carried(&mut self, sel: Selection, b: Vec<u8>, partial: bool) -> R<(Selection, Vec<u32>, bool)> {
-        let mut q = Package::from_bytes(b).map_err(err)?;
+    pub fn paste_carried(&mut self, sel: Selection, mut q: Package, partial: bool) -> R<(Selection, Vec<u32>, bool)> {
         let main = q.primary().map_err(err)?;
         // It comes from outside, and is going to be written.
         if !Tree::read(&q.part(&main).map_err(err)?).map_err(err)?.is_well_formed() {
@@ -436,6 +477,7 @@ mod tests {
             let c = e.copy_objects(&v).unwrap();
             let w = e.carry(&c, &v).unwrap();
             assert_eq!(w.shown.unwrap().sections[0].blocks.len(), 1);
+            let mut parts = w.parts.unwrap().whole().unwrap();
             let named = e.named_in(&c);
             // Cut and put at the end.
             let s = end(&e);
@@ -452,7 +494,7 @@ mod tests {
             // In another one, that has other pictures and says nothing of shapes.
             let mut o = open(&doc(&[p(&r("other")), p(&picture(5))].concat(), b"\x89PNG another"));
             o.doc.track_changes = tracked;
-            let (_, ids, lost) = o.paste_carried(end(&o), w.bytes.clone(), true).unwrap();
+            let (_, ids, lost) = o.paste_carried(end(&o), parts.fork().unwrap(), true).unwrap();
             assert!(!lost);
             let now: Vec<String> = ids.iter().map(|x| said(&mut o, *x)).collect();
             assert_eq!(now, was);
@@ -460,7 +502,7 @@ mod tests {
             assert_eq!((all(&o).len(), numbers(&o)), (4, 4));
             assert!(o.image_data(all(&o)[1]).unwrap().0 == PNG);
             let s = end(&o);
-            o.paste_carried(s, w.bytes, true).unwrap();
+            o.paste_carried(s, Package::from_bytes(parts.write_soon().unwrap()).unwrap(), true).unwrap();
             // The picture is not kept twice.
             assert_eq!(o.q.names().filter(|n| n.contains("media/")).count(), 2);
             assert_eq!(numbers(&o), 7);
@@ -497,10 +539,12 @@ mod tests {
         let e = &mut open(&doc(&p(&picture(1)), PNG));
         let v = chosen(e);
         let c = e.copy_objects(&v).unwrap();
-        let b = e.carry(&c, &[]).unwrap().bytes;
+        let b = e.carry(&c, &[]).unwrap().parts.unwrap().whole().unwrap().write_soon().unwrap();
         let before = e.bytes().unwrap();
         for n in (0..b.len()).step_by(97) {
-            let _ = e.paste_carried(end(e), b[..n].to_vec(), true);
+            if let Ok(q) = Package::from_bytes(b[..n].to_vec()) {
+                let _ = e.paste_carried(end(e), q, true);
+            }
         }
         assert!(e.bytes().unwrap() == before);
         assert!(e.copy_objects(&[(9_999_999, [0.; 4])]).is_err() && e.copy_objects(&[]).is_err());
