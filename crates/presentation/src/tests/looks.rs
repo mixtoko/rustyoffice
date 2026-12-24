@@ -303,6 +303,10 @@ fn along(says: &str, geometry: &str, text: &str) -> (Vec<[f32; 4]>, usize) {
     let p = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0);
     let figures: Vec<&Figure> = p.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(&**f) } else { None }).collect();
     let bbox = |f: &Figure| f.contours.iter().flat_map(|c| &c.0).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+    // What it says is where it is drawn, for who looks for it.
+    if let (Some(t), Some(b)) = (p.texts.first(), figures.iter().filter(|f| f.fill.is_some()).map(|f| bbox(f)).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])) {
+        assert!(t.x <= b[0] + 0.1 && t.x > b[0] - 2. && t.y <= b[1] + 0.1 && t.y > b[1] - 2., "{} {} {b:?}", t.x, t.y);
+    }
     (figures.iter().filter(|f| f.fill.is_some()).map(|f| bbox(f)).collect(), figures.iter().filter(|f| f.stroke.is_some()).count())
 }
 const OPEN: &str = "<a:custGeom><a:pathLst><a:path w='200' h='100' fill='none'><a:moveTo><a:pt x='0' y='0'/></a:moveTo><a:lnTo><a:pt x='200' y='0'/></a:lnTo><a:moveTo><a:pt x='0' y='100'/></a:moveTo><a:lnTo><a:pt x='200' y='100'/></a:lnTo></a:path></a:pathLst></a:custGeom>";
