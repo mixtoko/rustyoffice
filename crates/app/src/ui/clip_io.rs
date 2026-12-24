@@ -133,6 +133,9 @@ impl App {
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.paste_from_unguarded(c))).is_err() {
             self.notify(crate::lang::tr("No se ha podido hacer"));
         }
+        if std::mem::take(&mut self.paste_lacks) {
+            self.notify("Ocupa demasiado para llevarlo entero a otra ventana");
+        }
         // What goes in a cell scrolled out of sight is seen when it is pasted.
         if objects(self) > before {
             if let Some(v) = self.sheet_view() {
@@ -336,7 +339,10 @@ impl App {
         match picture {
             Some(d) => self.offer(Image(d)),
             None if self.copy_sheet_shape(i, cut) => {}
-            None => return Some(None),
+            None => {
+                self.notify("Este objeto no se puede copiar");
+                return Some(None);
+            }
         }
         if cut {
             self.sheet_cmd(Action::RemoveObject);

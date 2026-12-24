@@ -5,9 +5,15 @@ use super::clip_io::{Image, Picture};
 use super::*;
 use crate::clip::{self, Render};
 use crate::word_view::ObjectView;
-use document::edit::{Clip, Editor};
+use document::edit::{Carried, Clip, Editor};
+use ooxml::Package;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
 
+/// More than this does not go through the clipboard of the system: other windows would not read it.
+const MAX_COPY: usize = 48 << 20;
+/// What is copied with all it uses, for the other documents.
+type Parts = Arc<Mutex<document::edit::Parts>>;
 const MARK: &[u8] = b"RO-WRITER\0";
 type Name = [u8; 16];
 /// How far the line around a drawing is seen out of its box.
@@ -28,7 +34,8 @@ struct Out {
     key: Name,
     /// It stops inside its last paragraph.
     partial: bool,
-    data: Vec<u8>,
+    /// `None` if they do not fit: it can only be pasted in this window.
+    parts: Option<Parts>,
     /// What there is for those that do not understand this.
     others: Arc<dyn Render>,
 }
@@ -43,7 +50,9 @@ impl Render for Out {
             return self.others.render(mime);
         }
         let inner = if self.others.formats().contains(&mime) { self.others.render(mime).unwrap_or_default() } else { vec![] };
-        Some([MARK, &self.key, &[self.partial as u8], &(inner.len() as u32).to_le_bytes(), &inner, &self.data].concat())
+        // Only now, if anybody asks. Empty, it says that they are missing.
+        let data = self.parts.as_ref().and_then(|p| p.lock().ok()?.whole().ok()?.write_soon().ok()).unwrap_or_default();
+        Some([MARK, &self.key, &[self.partial as u8], &(inner.len() as u32).to_le_bytes(), &inner, &data].concat())
     }
 }
 struct Read<'a> {
@@ -74,6 +83,7 @@ pub(super) struct Copied {
     tab: u64,
     key: Name,
     clip: Clip,
+    parts: Option<Parts>,
     /// The parts that it names, in case the document has been read again.
     named: Vec<(String, u64)>,
 }
@@ -92,9 +102,11 @@ impl App {
             return Some(None);
         }
         let chosen: Vec<(u32, [f32; 4])> = self.all_chosen().iter().map(|o| (o.id, o.bbox)).collect();
+        // A picture alone is that one: it has not to be drawn.
+        let drawn = if chosen.len() == 1 && self.selected_image().is_some() { &[][..] } else { &chosen[..] };
         let whole = self.writer_editor(|e| {
             let c = e.copy_objects(&chosen)?;
-            Ok::<_, String>((e.carry(&c, &chosen)?, e.named_in(&c), c))
+            Ok::<_, String>((e.carry(&c, drawn)?, e.named_in(&c), c))
         })?;
         let one = chosen.len() == 1;
         // As the chart, the object or the picture that it is.
@@ -109,8 +121,8 @@ impl App {
         };
         match whole {
             Ok((w, named, clip)) => {
-                let others = known.or_else(|| Some(Arc::new(self.drawn_together(&w.shown?, &chosen)?) as Arc<dyn Render>)).unwrap_or_else(|| Arc::new(Nothing));
-                self.keep_copy(clip, named, w.bytes, true, others);
+                let others = known.or_else(|| Some(Arc::new(self.drawn_together(w.shown.as_ref()?, &chosen)?) as Arc<dyn Render>)).unwrap_or_else(|| Arc::new(Nothing));
+                self.keep_copy(clip, named, w, true, others);
             }
             Err(e) if cut || known.is_none() => {
                 self.notify(trf!("No se ha copiado: {}", crate::lang::message(&e)));
@@ -130,11 +142,12 @@ impl App {
         }
         Some(Some(WindowCommand::Copy(String::new())))
     }
-    fn keep_copy(&mut self, clip: Clip, named: Vec<(String, u64)>, data: Vec<u8>, partial: bool, others: Arc<dyn Render>) {
+    fn keep_copy(&mut self, clip: Clip, named: Vec<(String, u64)>, w: Carried, partial: bool, others: Arc<dyn Render>) {
         let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
         let key = new_key();
-        self.writer_copy = Some(Copied { tab, key, clip, named });
-        self.outgoing = Some(Arc::new(Out { key, partial, data, others }));
+        let parts = w.parts.map(|q| Arc::new(Mutex::new(q)));
+        self.writer_copy = Some(Copied { tab, key, clip, parts: parts.clone(), named });
+        self.outgoing = Some(Arc::new(Out { key, partial, parts: parts.filter(|_| w.size <= MAX_COPY), others }));
     }
     /// How they look together, for the programs that only take pictures.
     fn drawn_together(&mut self, d: &document::Document, chosen: &[(u32, [f32; 4])]) -> Option<Picture> {
@@ -153,7 +166,7 @@ impl App {
         let Some(others) = self.outgoing.clone() else { return true };
         match self.writer_editor(|e| Ok::<_, String>((e.carry(clip, &[])?, e.named_in(clip)))) {
             Some(Ok((w, named))) => {
-                self.keep_copy(clip.clone(), named, w.bytes, clip.is_partial(), others);
+                self.keep_copy(clip.clone(), named, w, clip.is_partial(), others);
                 true
             }
             Some(Err(e)) => {
@@ -175,12 +188,24 @@ impl App {
         let own = self.writer_copy.take_if(|c| c.key == r.key);
         let here = own.as_ref().filter(|c| c.tab == tab).is_some_and(|c| self.writer_editor(|e| e.still_has(&c.clip, &c.named)) == Some(true));
         let (mut new, mut lost, mut done) = (vec![], false, false);
+        // Kept here it is whole, also when it does not fit in the clipboard.
+        let parts = if here { None } else { own.as_ref().and_then(|c| c.parts.as_ref()?.lock().ok()?.whole().ok()) };
+        if !here && parts.is_none() && r.data.is_empty() {
+            self.writer_copy = own.or(self.writer_copy.take());
+            // Said at the end: what the others understand may still be pasted.
+            self.paste_lacks = true;
+            return false;
+        }
         let (data, partial) = (r.data.to_vec(), r.partial);
         self.edit_word(|e, s| {
             let (s, ids) = match &own {
                 Some(c) if here => e.paste_objects(s, &c.clip)?,
                 _ => {
-                    let (s, ids, l) = clip::guarded(|| Some(e.paste_carried(s, data, partial))).ok_or("no se ha podido hacer")??;
+                    let q = match parts {
+                        Some(q) => q,
+                        None => Package::from_bytes(data).map_err(|_| "lo copiado no se puede leer")?,
+                    };
+                    let (s, ids, l) = clip::guarded(|| Some(e.paste_carried(s, q, partial))).ok_or("no se ha podido hacer")??;
                     lost = l;
                     (s, ids)
                 }
@@ -389,6 +414,57 @@ mod tests {
             b.app.make(Action::NewDocument);
         }
     }
+    /// More than fits in the clipboard: it is cut all the same, for this document and for the
+    /// others of this window. In another window it is said.
+    #[test]
+    fn a_lot_is_cut_too() {
+        let heavy = |n: u8| {
+            let mut b = png();
+            b.resize(30 << 20, n);
+            b
+        };
+        for text in [false, true] {
+            let mut b = Bench::new();
+            b.app.make(Action::NewDocument);
+            b.app.edit_word(|e, s| e.paste_text(s, "first\nlast"));
+            for n in [1, 2] {
+                b.app.edit_word(|e, s| e.insert_image(s, heavy(n), "png", 40, 20));
+            }
+            b.paint();
+            for o in drawings(&mut b) {
+                b.app.edit_word(|e, s| e.wrap(s, o.id, Wrapper::Square));
+            }
+            b.paint();
+            let was = told(&mut b);
+            assert_eq!(was.len(), 2);
+            if text { b.app.make(Action::All); } else { all(&mut b); }
+            let mut m = take(&mut b, Action::Cut);
+            assert_eq!(drawings(&mut b).len(), 0);
+            let sent = m.0.as_ref().unwrap().get(clip::SHAPES).unwrap();
+            assert!(sent.len() < 1 << 20 && read(&sent).unwrap().data.is_empty());
+            b.app.paste_from(&mut m);
+            b.paint();
+            assert_eq!(told(&mut b), was);
+            b.app.make(Action::NewDocument);
+            b.app.edit_word(|e, s| e.paste_text(s, "first\nlast"));
+            b.app.paste_from(&mut m);
+            b.paint();
+            assert_eq!(told(&mut b).len(), 2);
+            for o in drawings(&mut b) {
+                assert_eq!(word(&mut b).editor_mut().unwrap().image_data(o.id).unwrap().0.len(), 30 << 20);
+            }
+            let mut o = Bench::new();
+            o.app.make(Action::NewDocument);
+            o.app.paste_from(&mut m);
+            o.paint();
+            assert!(o.app.tabs[o.app.current].note.is_some(), "it is said");
+            // And the first window still has it.
+            b.app.make(Action::NewDocument);
+            b.app.paste_from(&mut m);
+            b.paint();
+            assert_eq!(drawings(&mut b).len(), 2);
+        }
+    }
     #[test]
     fn what_cannot_be_taken_is_not_cut() {
         let mut b = four();
@@ -413,7 +489,10 @@ mod tests {
             assert!(read(&good[..n]).is_none(), "{n}");
         }
         let was = told(&mut b);
+        // In another window, that has nothing of this one.
+        let mut b = Bench::new();
         b.app.make(Action::NewDocument);
+        b.app.edit_word(|e, s| e.paste_text(s, "first\nlast"));
         for n in (0..good.len()).step_by(good.len() / 40) {
             b.app.paste_writer(&good[..n], false);
         }
