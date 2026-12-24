@@ -5,6 +5,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: a drop-down list that a formula gives works**: `INDIRECT` to depend on another cell, `OFFSET`, `UNIQUE`, `IF`. It was empty and refused every
+  value. A range without dollars is now another one in each cell, as in Excel.
+- **CSV: amounts with their thousands grouped with a space or an apostrophe are numbers**, as French and Swiss files have them, and so are negative ones in
+  brackets, with the sign behind or with the typographic minus. They were text and were not added up. The import dialog reads amounts as opening the file does.
+- RustyCalc: rows put in several sheets at once take along the formulas that add them up.
+- **RustyWriter: accepting or rejecting with several changes selected decides on all of them**, as in Word: with a replaced word selected, only half of it was.
+- RustyWriter: bold, italics or a size asked for before Enter go to the next line, and a reference to a sub-item carries the numbers above it: "2.b" and not "b".
+- **ODT: the distance between tabs is written**, so that LibreOffice does not put them at 2 cm and move what is lined up with them.
+- RustyWriter: the table of figures comes with a label that the document has, and that of the tables is called "List of tables".
+- RustyCalc: a click outside the goal seek, pivot table or subtotals panel no longer closes it with what was typed.
 - ODS: a shape over hidden rows or columns has its size again when they are shown, after saving and opening the file. It was left as a sliver beside them.
 - **RustyCalc: deleting the column or the row where a picture, a chart or a shape that sizes with the cells begins no longer makes it disappear.** It
   begins now at the next one, as in Excel.
@@ -224,6 +234,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 - Pasting something made with hundreds of elements one inside another no longer leaves a presentation that cannot be saved: it is refused, and said.
 ### Added
+- **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
+  operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.
 - **RustyCalc: bold, the font, the size, the colour, the alignment and the rest of the format of the letters go to the text of the shapes that are
   chosen**, one or several, also in groups, from the bar, the keys and the Character dialog. The bar shows how their text is.
 - **Charts: axes of dates**: categories that are dates go on their day, month or year, in order, with the days that have no data left empty,
