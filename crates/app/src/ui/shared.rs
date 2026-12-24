@@ -7,6 +7,7 @@ mod file_links;
 pub(super) use file_links::lines as file_link_lines;
 mod fontwork;
 mod find_format;
+pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
 pub(super) mod image_map;
 mod mail;

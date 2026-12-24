@@ -254,6 +254,18 @@ fn trends_errors_and_formats() {
     assert_eq!(n.find("errBars").and_then(|e| e.child("val")).and_then(|x| x.attr("val")), Some("7"));
 }
 
+/// The cells of its own table have no format: the axis says the one it had from them.
+#[test]
+fn an_axis_keeps_the_format_of_data_that_travels_with_the_chart() {
+    let linked = axes("").replace("sourceLinked=\"0\"", "sourceLinked=\"1\"");
+    let p = part(&format!("<c:plotArea><c:lineChart>{}{AX}</c:lineChart>{linked}</c:plotArea>", ser(0, "")));
+    for (data, follows) in [(Data::Own, "0"), (SHEET, "1")] {
+        let (n, _) = round(&p, data);
+        let f = n.find("valAx").and_then(|a| a.child("numFmt")).unwrap();
+        assert_eq!((f.attr("formatCode"), f.attr("sourceLinked")), (Some("0.00"), Some(follows)));
+    }
+}
+
 #[test]
 fn addresses_of_objects() {
     let v = ["Object 1/content.xml", "a%20b/content.xml"];

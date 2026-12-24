@@ -4925,6 +4925,13 @@ Tamaño del segundo (%)	Rozmiar drugiego (%)
 Unidad base	Jednostka podstawowa
 Van aparte las últimas de la tabla.	Wydzielane są ostatnie z tabeli.
 Otros	Inne
+Haga clic para cambiar el estilo del texto	Kliknij, aby zmienić styl tekstu
+Segundo nivel	Drugi poziom
+Tercer nivel	Trzeci poziom
+Cuarto nivel	Czwarty poziom
+Quinto nivel	Piąty poziom
+Más colores y degradados…	Więcej kolorów i gradientów…
+Fondo de la página	Tło strony
 Ampliar la selección con las flechas	Rozszerz zaznaczenie strzałkami
 Ampliar selección	Rozszerz zaznaczenie
 Bajar la diapositiva	Przenieś slajd w dół
@@ -5005,3 +5012,4 @@ Que los nuevos empiecen con ella	Zaczynaj z nim nowe
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	arkusze makr Excel 4 nie należą do tego formatu i Excel może nie otworzyć pliku: zapisz go jako .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	arkusze makr Excel 4 są zapisywane jako zwykłe arkusze
 Ajustar al papel	Dopasuj do papieru
+{} de {}: el resto no se puede cambiar	{} z {}: reszty nie można zmienić

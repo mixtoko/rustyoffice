@@ -26,6 +26,7 @@ mod stand_in;
 pub use stand_in::Swapped;
 mod page;
 mod master;
+mod master_text;
 mod show;
 mod notes;
 mod notes_master;
@@ -81,7 +82,7 @@ mod arrange;
 pub use arrange::{Look, Series};
 mod links;
 mod text_clip;
-pub use text_clip::TextClip;
+pub use text_clip::{NewParagraph, TextClip};
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
@@ -1649,23 +1650,43 @@ impl Editor {
     }
     /// Several formats of the same letters.
     pub fn format_values(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, v: &[TextFormat]) -> R<u32> {
-        self.text(i, shape, body, false, |a, t, p| v.iter().for_each(|f| text_edit::format_value(a, t, from, until, f, p))).map(|r| r.0)
+        let own = |e: &mut Self| e.text(i, shape, body, false, |a, t, p| v.iter().for_each(|f| text_edit::format_value(a, t, from, until, f, p))).map(|r| r.0);
+        if i < MASTER {
+            return own(self);
+        }
+        self.at_once(|e| {
+            let c = own(e)?;
+            e.inherited_letters(i, shape, c, from.p.min(until.p), from.p.max(until.p), v)?;
+            Ok(c)
+        })
     }
     /// Changes the case of some letters. Returns the body and where they end now.
     pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
         self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, &|t, a, b| case.apply(t, a, b)))
+    }
+    /// Whether a shape is the title of its slide.
+    pub fn is_title(&mut self, i: usize, shape: u32) -> bool {
+        let title = |e: &Elem| placeholder_of(e).is_some_and(|p| matches!(p.0.as_str(), "title" | "ctrTitle"));
+        self.xml(i).is_ok_and(|x| x.0.root.find(shape).is_some_and(title))
     }
     /// `current`: level and bullet shown now in each paragraph of the range.
     pub fn paragraphs(&mut self, i: usize, shape: u32, body: u32, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)]) -> R<u32> {
         // A title has no levels: those of its style are for nothing, and its text would lose its look.
         if matches!(f, ParaFormat::Level(_)) {
             self.load(i)?;
-            let title = |e: &Elem| placeholder_of(e).is_some_and(|p| matches!(p.0.as_str(), "title" | "ctrTitle"));
-            if self.xml(i)?.0.root.find(shape).is_some_and(title) {
+            if self.is_title(i, shape) {
                 return Ok(body);
             }
         }
-        self.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f, current, p)).map(|r| r.0)
+        let own = |e: &mut Self| e.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f.clone(), current, p)).map(|r| r.0);
+        if i < MASTER {
+            return own(self);
+        }
+        self.at_once(|e| {
+            let c = own(e)?;
+            e.inherited_paragraphs(i, shape, c, from.min(until), from.max(until), &f, current)?;
+            Ok(c)
+        })
     }
     /// Text between two positions of a body.
     pub fn text_between(&mut self, i: usize, body: u32, from: BodyPos, until: BodyPos) -> String {
@@ -2062,4 +2083,4 @@ mod tests;
 
 #[path = "edit_extra.rs"]
 mod more;
-pub use more::{Match, Table};
+pub use more::{look_changes, Match, Table};

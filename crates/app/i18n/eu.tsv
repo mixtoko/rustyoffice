@@ -4925,6 +4925,13 @@ Tamaño del segundo (%)	Bigarrenaren tamaina (%)
 Unidad base	Oinarrizko unitatea
 Van aparte las últimas de la tabla.	Taulako azkenak doaz aparte.
 Otros	Besteak
+Haga clic para cambiar el estilo del texto	Egin klik testuaren estiloa aldatzeko
+Segundo nivel	Bigarren maila
+Tercer nivel	Hirugarren maila
+Cuarto nivel	Laugarren maila
+Quinto nivel	Bosgarren maila
+Más colores y degradados…	Kolore eta gradiente gehiago…
+Fondo de la página	Orriaren atzeko planoa
 Ampliar la selección con las flechas	Zabaldu hautapena geziekin
 Ampliar selección	Zabaldu hautapena
 Bajar la diapositiva	Eraman diapositiba behera
@@ -5005,3 +5012,4 @@ Que los nuevos empiecen con ella	Berriak harekin hastea
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4 makro-orriak ez dira formatu honetakoak, eta baliteke Excelek fitxategia ez irekitzea: gorde .xlsm gisa
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 makro-orriak orri arrunt gisa gordetzen dira
 Ajustar al papel	Doitu paperera
+{} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu

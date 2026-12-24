@@ -16,6 +16,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.
 - **Surface charts are drawn, made and changed**, in the three programs: as a sheet seen from the side, only its lines, or as a map seen from above, with the
   height in colours. They were left blank.
+- **RustyCalc: writing in a shape has what a slide has**: misspelled words are underlined, with their suggestions on the right button, and F7 goes on from the
+  cells to the shapes; bullets, numbers, levels with Tab and Shift+Tab, justified text and line spacing are in the bar, and Format > Paragraph opens the
+  dialog of the slides. They also work with whole shapes chosen.
+- **RustyCalc: find and replace look in the shapes too**, also in groups, in all the sheets and by format. The text found is shown chosen in its shape, and
+  replacing all is one step with the cells.
+- Text copied from a web page or another program keeps its bold, italics, colours, fonts and sizes when it is pasted in a shape of a sheet.
 - **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
   operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.
 - **RustyCalc: the same over the cells of a sheet**: a double click, Enter, F2 or typing with a shape or a text box chosen put the cursor in its text, with
@@ -66,6 +72,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: charts, embedded objects, pictures and shapes that float in a footnote or a merged cell go where they are left.** In a note they
   went a whole margin further to the right, and in a cell they could end up in another one or lower down.
 - RustyWriter: the edge of a column that a merged cell covers is no longer dragged by mistake when choosing what is over it.
+- **Text pasted in a slide or a drawing keeps its bold, italics, links and lists**, from RustyWriter and from other programs, and text copied from a
+  slide takes them there. Only the plain text went, with the bullets as letters.
+- **Tables and charts are copied between RustyWriter, RustyCalc, RustyImpress and RustyDraw as tables and charts, with their look**, and not as pictures.
+- **RustyImpress and RustyDraw: the background of a slide or a page can be any colour, a gradient, a hatch or a pattern** (Background > More colours
+  and gradients…). There were only a few colours.
+- RustyImpress: what is changed in a title or a text of a master is seen in the slides that use it, and Esc no longer leaves the masters: what was
+  typed next went on a slide. "Close" does it.
+- ODP: LibreOffice shows the footer of each slide, and the colour and the sign of its bullets.
+- ODP: a date or a footer that has just been added has its letter and its size at once. They were large and black until the file was opened again. A
+  subtitle pasted in a slide with text stays as it was seen.
+- Connectors go on joined to their shapes when they are pasted in a sheet, and a turned shape grows with its group.
+- Pictures in SVG that are inserted keep their gradients: each one was a flat colour.
+- RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
+- RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
+  measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
 
 ## [0.9.0-alpha] - 2026-12-24
 

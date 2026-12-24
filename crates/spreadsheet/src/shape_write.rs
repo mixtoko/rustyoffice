@@ -9,21 +9,23 @@ use ooxml::theme::Theme;
 use ooxml::tree::{insert, Child, Elem, Tree};
 
 const ORDER: &[&str] = &["nvSpPr", "spPr", "style", "txBody", "extLst"];
-const BAD: &str = "este objeto no se puede cambiar";
+pub(crate) const BAD: &str = "este objeto no se puede cambiar";
 
-fn is_drawn(e: &Elem) -> bool {
+pub(crate) fn is_drawn(e: &Elem) -> bool {
     e.is("sp") || e.is("grpSp")
 }
-/// The shape itself or, in a group, the one with that place among all that it has. They are the
+/// The shape itself or, in a group, all that it has, with nothing for what is not a shape. They are the
 /// same that were read: those of a group of that size.
-fn shape(x: &Elem, member: usize, size: (f32, f32)) -> Option<u32> {
+pub(crate) fn places(x: &Elem, size: (f32, f32)) -> Vec<Option<u32>> {
     if x.is("grpSp") {
-        let v = ooxml::smartart::members(&x.to_node(), size, false);
-        return v.get(member).filter(|m| m.1.is("sp")).map(|m| m.1.id);
+        return ooxml::smartart::members(&x.to_node(), size, false).iter().map(|m| m.1.is("sp").then_some(m.1.id)).collect();
     }
-    (member == 0 && x.is("sp")).then_some(x.id)
+    vec![x.is("sp").then_some(x.id)]
 }
-fn size_of(h: &crate::Sheet, o: &crate::Object) -> (f32, f32) {
+fn shape(x: &Elem, member: usize, size: (f32, f32)) -> Option<u32> {
+    places(x, size).get(member).copied().flatten()
+}
+pub(crate) fn size_of(h: &crate::Sheet, o: &crate::Object) -> (f32, f32) {
     let [_, _, w, t] = crate::objects::bbox(h, &o.anchor);
     (w as f32, t as f32)
 }

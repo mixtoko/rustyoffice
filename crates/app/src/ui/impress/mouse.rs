@@ -761,7 +761,8 @@ impl App {
                     v.sel = vec![x.id];
                 }
             }
-            Key::Char(c) if c != ' ' && !m.ctrl && !m.alt && !v.panel_focus && text.is_some() => return self.type_in_empty() && self.text_key(k, m, text),
+            // From the panel too: after making a slide there, its title is what is typed next.
+            Key::Char(c) if c != ' ' && !m.ctrl && !m.alt && text.is_some() => return self.type_in_empty() && self.text_key(k, m, text),
             _ => return false,
         }
         true

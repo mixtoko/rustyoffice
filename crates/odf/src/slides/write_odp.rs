@@ -1060,6 +1060,9 @@ fn bullet_size(size: Option<BulletSize>, n: &Paragraph) -> String {
     let letters = n.end.size.or_else(|| n.runs.iter().find_map(|r| if let Run::Text(_, l) = r { l.size } else { None }));
     format!(" fo:font-size=\"{}%\"{}", (size.map_or(1., |s| s.part(letters.unwrap_or(18.))) * 100.).round(), size.map_or(String::new(), BulletSize::odf_own))
 }
+/// The bullet has no colour of its own: it is said to be that of the text because LibreOffice makes it
+/// black without one.
+const COLOR_OF_TEXT: &str = " ro:color=\"text\"";
 /// One level of a list style.
 fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> String {
     let margin = n.margin_left.unwrap_or((k as f64 * 0.9 * CM) as Emu + (0.6 * CM) as Emu);
@@ -1074,6 +1077,8 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
             let mut tp = font_attrs(&Char { color: color.or(n.end.color), ..Default::default() }, ctx);
             if tp.is_empty() {
                 tp = " style:use-window-font-color=\"true\"".into();
+            } else if color.is_none() {
+                tp += COLOR_OF_TEXT;
             }
             format!("<text:list-level-style-number text:level=\"{level}\" style:num-format=\"{f}\" style:num-prefix=\"{pre}\" style:num-suffix=\"{suf}\" text:start-value=\"{start}\">{props}<style:text-properties{tp}{}/></text:list-level-style-number>", bullet_size(*size, n))
         }
@@ -1087,10 +1092,14 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
             let mut tp = String::new();
             if let Some(f) = font {
                 let _ = write!(tp, " fo:font-family=\"{}\"", xml_escape(&quotes(f)));
+                // Without it LibreOffice looks for a letter in them, and there is none.
+                if c.chars().all(|c| ('\u{f020}'..='\u{f0ff}').contains(&c)) {
+                    tp += " style:font-charset=\"x-symbol\"";
+                }
             }
-            match color {
-                Some(c) => {
-                    let _ = write!(tp, " fo:color=\"{}\"", hex(c.rgb));
+            match color.or(n.end.color) {
+                Some(x) => {
+                    let _ = write!(tp, " fo:color=\"{}\"{}", hex(x.rgb), if color.is_none() { COLOR_OF_TEXT } else { "" });
                 }
                 None => tp += " style:use-window-font-color=\"true\"",
             }
@@ -1276,6 +1285,29 @@ fn stands_alone(f: &Shape, master: Option<&Master>, alive: &std::collections::Ha
     let place = near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h) && a.rot == b.rot;
     !place || f.fill.is_some() && f.fill != m.fill || f.line.is_some() && f.line != m.line || f.id.is_some_and(|i| alive.contains(&i))
 }
+/// Whether the footer or the date written in a master is not what its slides show, which have another
+/// one: LibreOffice would show that of the master in all of them.
+fn replaced(class: Class, t: &Body, ctx: &Ctx) -> bool {
+    if !ctx.in_master || ctx.drawing || !matches!(class, Class::Footer | Class::Date) {
+        return false;
+    }
+    let words = |t: &Body| t.paragraphs.iter().map(|p| p.text()).collect::<Vec<_>>().join(" ").trim().to_string();
+    let own = words(t);
+    let others = || ctx.p.slides.iter().filter(|l| l.master == ctx.master).flat_map(|l| &l.shapes).filter(|f| f.placeholder.is_some_and(|m| m.class == class)).filter_map(|f| f.text.as_ref());
+    !own.is_empty() && others().any(|t| Some(words(t)).is_some_and(|w| !w.is_empty() && w != own))
+}
+/// The paragraphs without what is written in them, with the letters it has.
+fn emptied(v: &[Paragraph]) -> Vec<Paragraph> {
+    let Some(first) = v.first() else { return vec![] };
+    let mut p = first.clone();
+    let letter = p.runs.iter().find_map(|r| match r {
+        Run::Text(_, c) => Some(c.clone()),
+        _ => None,
+    });
+    p.runs.clear();
+    p.end = letter.unwrap_or(p.end);
+    vec![p]
+}
 /// The date, the footer and the number of a master are the places for what each slide declares or
 /// has, which is not seen without these fields. `from` is where the paragraphs of the frame start.
 /// `letter` is the text style of the footer, which has no run to say it.
@@ -1375,7 +1407,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                     };
                     let levels: Vec<Option<Paragraph>> = (0..9).map(level).collect();
                     let from = o.len();
-                    paragraphs(o, &t.paragraphs, ctx, body, &levels);
+                    let shown = if replaced(m.class, &t, ctx) { emptied(&t.paragraphs) } else { t.paragraphs.clone() };
+                    paragraphs(o, &shown, ctx, body, &levels);
                     if ctx.in_master && !ctx.drawing {
                         let letter = t.paragraphs.first().map(|p| font_attrs(&Char { link: None, ..p.end.clone() }, ctx)).filter(|a| !a.is_empty() && m.class == Class::Footer);
                         let letter = letter.map(|a| ctx.auto.set("text", "T", format!("><style:text-properties{a}/>")));
@@ -1915,7 +1948,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
             let mut lvl = String::new();
             for k in 0..=(p.level as usize) {
                 let b = levels.get(k).cloned().flatten().unwrap_or_default();
-                let n = if k == p.level as usize { Paragraph { margin_left: p.margin_left.or(b.margin_left), indent: p.indent.or(b.indent), end: Char { color: None, size: p.runs.iter().find_map(|r| if let Run::Text(_, c) = r { c.size } else { None }).or(p.end.size).or(b.end.size), ..Default::default() }, ..Default::default() } } else { b.clone() };
+                let n = if k == p.level as usize { Paragraph { margin_left: p.margin_left.or(b.margin_left), indent: p.indent.or(b.indent), end: Char { color: p.runs.iter().find_map(|r| if let Run::Text(_, c) = r { c.color } else { None }).or(p.end.color).or(b.end.color), size: p.runs.iter().find_map(|r| if let Run::Text(_, c) = r { c.size } else { None }).or(p.end.size).or(b.end.size), ..Default::default() }, ..Default::default() } } else { b.clone() };
                 let vk = if k == p.level as usize { bullet.clone() } else { b.bullet.clone() };
                 lvl += &list_level(k, &n, vk.as_ref().filter(|v| **v != Bullet::Nothing), ctx);
             }

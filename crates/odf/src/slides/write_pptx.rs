@@ -351,7 +351,24 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
             if matches!(m.class, Class::Date | Class::Footer | Class::Number) {
                 g.empty = false;
             }
+            let begin = x.0.len();
             shape(&mut x, &g, ctx, Role::Master);
+            // The date and the foot that are put later on a slide are as the one here.
+            let foot = matches!(m.class, Class::Date | Class::Footer | Class::Number).then(|| f.text.as_ref()?.paragraphs.first()).flatten();
+            if let (Some(one), Some(i)) = (foot, x.0[begin..].find("<a:lstStyle/>")) {
+                let mut own = Xml("<a:lstStyle>".into(), x.1, None);
+                level_style(&mut own, "a:lvl1pPr", &Level { end: Char { link: None, ..one.end.clone() }, runs: vec![], ..one.clone() }, ctx);
+                own.raw("</a:lstStyle>");
+                x.0.replace_range(begin + i..begin + i + "<a:lstStyle/>".len(), &own.0);
+            }
+            // Its levels, to be chosen there: nothing else says how they are.
+            if m.class == Class::Body {
+                let mut empty = Xml(String::new(), x.1, None);
+                empty_paragraph(&mut empty);
+                if let Some(i) = x.0[begin..].rfind(&empty.0) {
+                    x.0.replace_range(begin + i..begin + i + empty.0.len(), &ooxml::in_text_language(ooxml::body_levels()));
+                }
+            }
         } else {
             shape(&mut x, f, ctx, Role::Normal);
         }

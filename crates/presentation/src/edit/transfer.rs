@@ -101,6 +101,11 @@ impl ClippedChart {
         chart_record(&mut o, "rId1", &self.xml, &self.book);
         o
     }
+    /// If it is one that comes from a sheet or a document, with no place of its own in a slide.
+    pub fn without_place(b: &[u8]) -> bool {
+        let centred = || Tree::read(find(b, 1)?).ok()?.root.attr("centred");
+        ClippedChart::read(b).is_some() && centred().is_some()
+    }
     /// If that is all there is in some copied shapes.
     pub fn read(b: &[u8]) -> Option<ClippedChart> {
         if b.len() > MAX_TOTAL {
