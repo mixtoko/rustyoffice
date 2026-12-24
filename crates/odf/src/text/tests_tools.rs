@@ -156,6 +156,7 @@ fn notes_with_a_mark_of_their_own() {
             assert!(c.contains(t), "{t}: {c}");
         }
         assert!(["una", "propia", "dos", "fin"].iter().all(|t| c.contains(&format!(">{t}</text:p>"))) && c.contains("</text:note>c"), "{c}");
+        assert!(!c.contains("<text:tab/>") && !c.contains("<text:s/>") && !c.contains("> "), "{c}");
     };
     seen(&docx);
     // As LibreOffice writes it, with a tab and the mark in its style; and Word, in another run.
