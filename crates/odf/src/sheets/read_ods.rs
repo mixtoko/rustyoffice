@@ -178,6 +178,8 @@ struct View {
 
 #[derive(Default)]
 struct Ods {
+    /// What the default style says.
+    default_raw: Option<super::cell_kept::Raw>,
     own: bool,
     /// Whether the rows of each table reach the last one, when it had to be known.
     reach: Option<Vec<bool>>,
@@ -286,6 +288,8 @@ struct Sst {
     mapping: Map<u32>,
     xml: String,
     uses: u64,
+    /// Whether some text has what only this program knows.
+    ours: bool,
 }
 impl Sst {
     fn index(&mut self, key: &str, xml: impl FnOnce(&mut String)) -> u32 {
@@ -830,6 +834,8 @@ const KEYS: &[(&str, &[&str])] = &[
 #[derive(Default, Debug)]
 struct Props {
     p: HashMap<&'static str, String>,
+    /// What Excel cannot say, as it is written.
+    raw: super::cell_kept::Raw,
     data: Option<String>,
 }
 impl Props {
@@ -847,6 +853,7 @@ impl Props {
                 }
             }
         }
+        self.raw.apply(n);
         if let Some(d) = n.attr("data-style-name") {
             self.data = Some(d.into());
         }
@@ -1322,9 +1329,11 @@ impl Ods {
         }
         let style_id = self.style_id(name);
         let font = self.font_xml(&p, false);
+        let border = Self::border_xml(&p);
+        let inside_font = font.clone();
         let f = self.x.intern(b'f', font);
         let r = Self::fill_xml(&p, false).map_or(0, |s| self.x.intern(b'r', s));
-        let b = Self::border_xml(&p).map_or(0, |s| self.x.intern(b'b', s));
+        let b = border.clone().map_or(0, |s| self.x.intern(b'b', s));
         let code = p.data.as_deref().and_then(|d| numbers::code(d, &self.data));
         let nf = code.map_or(0, |c| self.x.format(&c));
         let al = Self::alignment(&p);
@@ -1353,15 +1362,17 @@ impl Ods {
         if protect.is_some() {
             xf.push_str(" applyProtection=\"1\"");
         }
-        if al.is_empty() && protect.is_none() {
+        let mut inside = if al.is_empty() { String::new() } else { format!("<alignment{al}/>") };
+        inside.push_str(protect.unwrap_or(""));
+        let seen = super::write_ods::looks_of(&inside_font, border.as_deref(), &inside);
+        xf.push_str(&p.raw.xlsx(&seen, self.default_raw.as_ref()));
+        if self.default_raw.is_none() {
+            self.default_raw = Some(p.raw);
+        }
+        if inside.is_empty() {
             xf.push_str("/>");
         } else {
-            xf.push('>');
-            if !al.is_empty() {
-                xf.push_str(&format!("<alignment{al}/>"));
-            }
-            xf.push_str(protect.unwrap_or(""));
-            xf.push_str("</xf>");
+            xf.push_str(&format!(">{inside}</xf>"));
         }
         let i = self.x.intern(b'x', xf);
         self.xf_names.entry(i).or_insert_with(|| name.to_string());
@@ -1400,6 +1411,11 @@ impl Ods {
         o.push_str("</dxf>");
         self.x.dxfs.push(o);
         let i = self.x.dxfs.len() as u32 - 1;
+        // LibreOffice calls its styles by their name. Those that only exist for a rule of Excel do not need it.
+        let display = self.style("table-cell", name).filter(|_| name != "Default" && !name.starts_with(super::cell_kept::OF_RULES)).map(|s| s.attr("display-name").unwrap_or(name).to_string());
+        if let (Some(d), Ok(x)) = (display, Node::read(self.x.dxfs[i as usize].as_bytes())) {
+            self.x.dxfs[i as usize].replace_range(..4, &format!("<dxf ro:style=\"{} {}\"", super::cell_kept::stamp(&x), escaped(&d)));
+        }
         self.dxf_cache.insert(name.into(), i);
         i
     }
@@ -1429,8 +1445,11 @@ impl Ods {
             p.p.remove("font-name");
             p.p.remove("font-family");
         }
+        let below = p.raw.clone();
         p.apply(n);
-        Some(self.font_xml(&p, false).replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "))
+        let font = self.font_xml(&p, false);
+        let kept = p.raw.letters(&super::write_ods::looks_of(&font, None, ""), &below);
+        Some(font.replace("<font>", &format!("<font{kept}>")).replace("<font ", "<rPr ").replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "))
     }
 
     // ---------- Sheets ----------
@@ -2216,6 +2235,7 @@ impl Ods {
         }
         run(&mut xml, pos, t.len(), None);
         xml.push_str("</si>");
+        self.sst.ours |= xml.contains(" ro:letters=");
         let key = format!("\0{xml}");
         self.sst.index(&key, |o| o.push_str(&xml))
     }
@@ -2988,7 +3008,8 @@ impl Ods {
         set(&mut z, "xl/_rels/workbook.xml.rels", workbook_rels.as_bytes(), true)?;
         self.import_named_styles();
         set(&mut z, "xl/styles.xml", self.styles_xml().as_bytes(), true)?;
-        let sst = format!("{X}<sst xmlns=\"{M}\" count=\"{}\" uniqueCount=\"{}\">", self.sst.uses, self.sst.mapping.len());
+        let ours = if self.sst.ours { super::protection::NS_XLSX } else { "" };
+        let sst = format!("{X}<sst xmlns=\"{M}\"{ours} count=\"{}\" uniqueCount=\"{}\">", self.sst.uses, self.sst.mapping.len());
         z.start_file("xl/sharedStrings.xml", fast).map_err(|e| bad(&e))?;
         z.write_all(sst.as_bytes()).map_err(|e| bad(&e))?;
         z.write_all(self.sst.xml.as_bytes()).map_err(|e| bad(&e))?;
@@ -3530,7 +3551,7 @@ impl Ods {
         o.push_str(&self.cell_styles_xml());
         list(&mut o, "dxfs", &x.dxfs);
         o.push_str("</styleSheet>");
-        if o.contains(UPRIGHT) {
+        if o.contains(" ro:") {
             o = o.replacen("/main\">", &format!("/main\"{}>", super::protection::NS_XLSX), 1);
         }
         o
