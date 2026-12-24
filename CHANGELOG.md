@@ -41,6 +41,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: a table made with LibreOffice keeps its design, its shadow, its layer, and the double and dash-dot lines and the
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
+- RustyCalc: after deleting the titles of a filtered list, the first row that is left takes their place and is seen, also if the filter hid it: it stayed
+  hidden with the buttons on it, and `SUBTOTAL` counted it.
 ### Added
 - **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
   typed first replaced what was there.
