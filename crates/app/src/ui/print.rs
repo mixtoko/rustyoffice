@@ -1453,6 +1453,11 @@ impl App {
         Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None, show_it: pdf_ && d.show_it })
     }
 
+    /// It is not known yet which printers there are: the buttons change with that.
+    #[cfg(test)]
+    pub(super) fn waits_for_printers(&self) -> bool {
+        self.imp.dialog.as_ref().is_some_and(|d| d.mode == Mode::Print && d.printers.is_none())
+    }
     /// Whether the first row has the keyboard, or the last one.
     pub(super) fn print_ends(&self, back: bool) -> bool {
         self.imp.dialog.as_ref().is_some_and(|d| d.focus == if back { 0 } else { d.rows.len().saturating_sub(1) })
