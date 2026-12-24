@@ -5,22 +5,22 @@ use ooxml::Package;
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
-fn open(b: &[u8]) -> (Workbook, Editor) {
+pub(super) fn open(b: &[u8]) -> (Workbook, Editor) {
     (Workbook::from_package(&mut Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap(), Editor::new(b.to_vec(), false).unwrap())
 }
 /// A formula with the name of its own sheet nowhere, as moving cells may leave it.
 fn plain(t: &Track, home: usize, x: &str) -> String {
     let Some(mut v) = refs::parse(x, Some(home), &t.names) else { return x.into() };
     v.iter_mut().for_each(|p| if let refs::Piece::Ref(r) = p { r.named = None });
-    t.written(&v, Line::at(home as u32))
+    t.written(&t.tops(), &v, Line::at(home as u32))
 }
 /// What a workbook with changes says of its cells, its lines and its names.
-fn seen(l: &Workbook) -> String {
+pub(super) fn seen(l: &Workbook) -> String {
     seen_with(l, true)
 }
 /// Formats that empty cells get when others are pasted or sorted are not recorded, nor are merged
 /// cells that come with those pasted.
-fn seen_with(l: &Workbook, styles: bool) -> String {
+pub(super) fn seen_with(l: &Workbook, styles: bool) -> String {
     let mut s = String::new();
     // The filter of a sheet is not back with it.
     let mut defined: Vec<_> = l.names.iter().filter(|n| styles || !n.name.ends_with("_FilterDatabase")).map(|n| format!("{} {:?} {}", n.name, n.sheet, n.formula)).collect();
@@ -50,6 +50,11 @@ fn seen_with(l: &Workbook, styles: bool) -> String {
                 // Without a result, the formula itself.
                 let t = if h.no_value.contains(&(f, c)) { String::from("?") } else { t };
                 let (x, e) = (h.formula(f, c).map(|x| plain(&names, i, &x)), if styles { h.style(f, c) } else { 0 });
+                // The letters of a text of several formats.
+                let runs = h.cell(f, c).and_then(|x| l.rich_runs(x)).map(|v| v.iter().map(|r| (r.begin, r.font.bold)).collect::<Vec<_>>());
+                if let Some(v) = runs {
+                    let _ = write!(s, " {v:?}");
+                }
                 if !t.is_empty() && t != "Empty" || x.is_some() || e != 0 {
                     let _ = write!(s, " {}={t:?} {x:?} {e} {:?}", crate::letters(c), h.arrays.at(f, c).map(|a| a.range.a1()));
                 }
@@ -59,13 +64,13 @@ fn seen_with(l: &Workbook, styles: bool) -> String {
     }
     s
 }
-fn same(a: &str, b: &str, what: &str) {
+pub(super) fn same(a: &str, b: &str, what: &str) {
     for (x, y) in a.lines().zip(b.lines()) {
         assert!(x == y, "{what}\nwas {x}\nis  {y}");
     }
     assert_eq!(a.lines().count(), b.lines().count(), "{what}");
 }
-fn all(l: &Workbook) -> Vec<u32> {
+pub(super) fn all(l: &Workbook) -> Vec<u32> {
     l.changes.iter().flat_map(|t| t.list()).map(|c| c.id).collect()
 }
 /// One of the things that are recorded.
@@ -103,11 +108,9 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor, order: bool) -> String
         14 => e.sort(l, i, Range { f0: 1, c0: 0, f1: 8, c1: 6 }, c, n > 0),
         _ => e.write(l, i, vec![(f, c, text.clone())]),
     };
+    // What is recorded can always be read again.
+    assert!(l.changes.as_ref().is_none_or(|t| t.is_sound(l)), "{k} in {i}: {f} {c} {n} {r:?} to {to} {tf} {tc}: {:?}", l.changes);
     format!("{k} in {i}: {f} {c} {n} {r:?} to {to} {tf} {tc} {text} {done:?}")
-}
-/// A cell of an array with a formula of its own is only in a broken file.
-fn broken(l: &Workbook) -> bool {
-    l.sheets.iter().any(|h| h.formulas.iter().any(|x| h.arrays.covering(x.0, x.1 as u32).is_some_and(|a| a.anchor() != (x.0, x.1 as u32))))
 }
 fn begin(seed: u64) -> (Dice, Vec<u8>) {
     let mut d = Dice(seed.wrapping_mul(6_151) + 5);
@@ -258,6 +261,7 @@ fn decide_one(d: &mut Dice, l: &mut Workbook, e: &mut Editor, ways: usize, said:
     let what = l.changes.as_ref().unwrap().get(id).unwrap().what.clone();
     let r = e.decide(l, &[id], accept);
     let _ = writeln!(said, "accept {accept} {id} {what:?}: {r:?}");
+    assert!(l.changes.as_ref().is_none_or(|t| t.is_sound(l)), "{said}{:?}", l.changes);
     if accept || r.is_err() {
         same(&before, &seen(l), &format!("{said}\nnothing changes"));
     }
@@ -335,7 +339,7 @@ fn alike(a: &Track, b: &Track, said: &str) {
     };
     same(&of(a), &of(b), said);
 }
-fn item(b: &[u8]) -> (Package, String) {
+pub(super) fn item(b: &[u8]) -> (Package, String) {
     let mut q = Package::from_bytes(b.to_vec()).unwrap();
     let n = q.names().find(|n| n.to_lowercase().starts_with("customxml/item") && !n.to_lowercase().contains("props")).unwrap().to_string();
     let s = String::from_utf8(q.part(&n).unwrap()).unwrap();
@@ -395,7 +399,7 @@ fn broken_parts() {
                     _ => drop(x.remove(k)),
                 }
             }
-            let Some(t) = Track::read(&x, &l) else { left += 1; continue };
+            let Some(t) = Track::read(&x, &mut l) else { left += 1; continue };
             read += 1;
             println!("seed {seed}\n{}", String::from_utf8_lossy(&x));
             let mut w = l.clone();
@@ -418,7 +422,7 @@ fn broken_parts() {
     assert!(read > left / 10);
 }
 /// The workbook after going through an OpenDocument file; without `own`, as another program leaves it.
-fn through_ods(b: &[u8], own: bool) -> Vec<u8> {
+pub(super) fn through_ods(b: &[u8], own: bool) -> Vec<u8> {
     let b = crate::for_ods(b).unwrap().unwrap_or(b.to_vec());
     let mut b = odf::sheets::from_xlsx(&b).unwrap().bytes;
     if !own {
@@ -434,9 +438,6 @@ fn saved_as_opendocument() {
         let (mut d, b) = begin(seed);
         // What that format changes is changed from the start.
         let (mut l, mut e) = open(&through_ods(&through_ods(&b, true), true));
-        if broken(&l) {
-            continue;
-        }
         let bare = seen_with(&l, false);
         e.sign_as("Ana & <Luis>");
         e.record_changes(&mut l, true).unwrap();
@@ -593,9 +594,6 @@ fn those_of_others_rejected() {
     for seed in of("FROM", 0)..of("UNTIL", 200) {
         let (mut d, b) = begin(seed);
         let (mut l, mut e) = open(&through_ods(&b, true));
-        if broken(&l) {
-            continue;
-        }
         let before = typed(&l);
         e.record_changes(&mut l, true).unwrap();
         let mut said = format!("seed {seed}:\n");
@@ -674,10 +672,15 @@ fn as_libreoffice_reads_them() {
     }
 }
 /// A book of OpenDocument with these changes, opened. How many it has, or what is said of them.
-fn with_changes(x: &str) -> Result<(Workbook, Editor), String> {
+pub(super) fn with_changes(x: &str) -> Result<(Workbook, Editor), String> {
+    with_changes_after(x, |_, _| ())
+}
+/// The same in a workbook with something else done to it.
+pub(super) fn with_changes_after(x: &str, f: impl FnOnce(&mut Editor, &mut Workbook)) -> Result<(Workbook, Editor), String> {
     let b = crate::blank::template("Uno").write().unwrap();
     let (mut l, mut e) = open(&b);
     e.write(&mut l, 0, (0..40).map(|f| (f, 0, format!("{f}"))).collect()).unwrap();
+    f(&mut e, &mut l);
     let mut q = Package::from_bytes(odf::sheets::from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes).unwrap();
     let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
     let i = c.find("<office:spreadsheet").unwrap();
@@ -690,7 +693,7 @@ fn with_changes(x: &str) -> Result<(Workbook, Editor), String> {
         None => Err(l.warnings.iter().chain(&c.warnings).cloned().collect::<Vec<_>>().join(" ")),
     }
 }
-const INFO: &str = "<office:change-info><dc:creator>Eva</dc:creator><dc:date>2026-01-02T03:04:05.123456789</dc:date></office:change-info>";
+pub(super) const INFO: &str = "<office:change-info><dc:creator>Eva</dc:creator><dc:date>2026-01-02T03:04:05.123456789</dc:date></office:change-info>";
 fn deletion(id: usize, kind: &str, at: usize, inside: &str) -> String {
     format!("<table:deletion table:id=\"ct{id}\" table:type=\"{kind}\" table:position=\"{at}\" table:table=\"0\">{INFO}<table:deletions>{inside}</table:deletions></table:deletion>")
 }
@@ -765,10 +768,12 @@ fn many_in_opendocument() {
             first + &deletion(2 * k + 2, "row", 3, &(inside(2 * k + 1) + &within))
         }).collect()
     };
-    let (mut l, mut e) = with_changes(&format!(">{}", levels(90))).unwrap();
-    assert_eq!(all(&l).len(), 90);
+    let (mut l, mut e) = with_changes(&format!(">{}", levels(400))).unwrap();
+    assert_eq!(all(&l).len(), 400);
     all_back(&mut l, &mut e);
-    assert_eq!(with_changes(&format!(">{}", levels(20_000))).err().unwrap(), "los cambios registrados no se han podido leer");
+    println!("some levels {:?}", t.elapsed());
+    // However many there are.
+    assert_eq!(all(&with_changes(&format!(">{}", levels(20_000))).unwrap().0).len(), 20_000);
     println!("levels {:?}", t.elapsed());
     // The columns of a sheet, as LibreOffice deletes them.
     let sheet: String = (1..=16_384).map(|k| deletion(k, "column", 0, &if k > 1 { inside(k - 1) } else { String::new() })).collect();

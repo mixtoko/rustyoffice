@@ -14,12 +14,14 @@ mod standard;
 #[cfg(test)]
 mod cost_tests;
 #[cfg(test)]
+mod limits_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::edit::{Content, Fills};
 use crate::eval::Value;
 use crate::{Range, Sheet, Workbook};
-pub(crate) use part::{any, before_ods, for_ods, load, save};
+pub(crate) use part::{any, before_ods, for_ods, load, save, UNREADABLE};
 pub(crate) use record::Grown;
 pub use resolve::Decided;
 use std::collections::HashMap;
@@ -34,9 +36,14 @@ pub const MAX_TEXTS: usize = 64 << 20;
 pub const MAX_AUTHORS: usize = 1_000;
 pub(crate) const FULL: &str = "Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos";
 pub(crate) const NOT_NOW: &str = "Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos";
-/// What blocks a move that can no longer be undone.
 /// Characters of what is said of a change.
 const MAX_NOTE: usize = 4_000;
+/// Cells of all the arrays that the changes found or took, and those of one of them.
+const MAX_FILLED: u64 = 1 << 22;
+const MAX_ARRAY: u64 = 1 << 20;
+/// Pieces of places and of formulas that they keep.
+const MAX_PIECES: usize = 4 * MAX_CHANGES;
+/// What blocks a move that can no longer be undone.
 pub(crate) const NEVER: u32 = u32::MAX;
 
 /// A row, a column or a sheet: one of now or, with `gone`, one that deletion took.
@@ -168,6 +175,13 @@ impl Was {
     pub(crate) fn same(&self, x: &Was) -> bool {
         self.formula == x.formula && (self.formula.is_some() && self.array == x.array || self.formula.is_none() && self.value == x.value)
     }
+    /// Cells that its array takes: more than there can be, if they are too many for one.
+    fn filled(&self) -> u64 {
+        match self.array {
+            Fills::Fixed(r, c) => Some(r as u64 * c as u64).filter(|n| *n <= MAX_ARRAY).unwrap_or(MAX_FILLED + 1),
+            _ => 0,
+        }
+    }
     fn weight(&self) -> usize {
         (if let Value::Txt(t) = &self.value { t.len() } else { 0 }) + self.formula.as_ref().map_or(0, |t| t.len())
     }
@@ -285,6 +299,9 @@ pub struct Track {
     /// Attributes of the password that protects them, as the file has them.
     pub(crate) key: Option<Arc<str>>,
     pub(crate) texts: usize,
+    /// Cells of the arrays they keep, and pieces of places and of formulas.
+    filled: u64,
+    pieces: usize,
     /// Another number after anything but adding changes at the end.
     generation: u64,
 }
@@ -292,12 +309,20 @@ static GENERATION: AtomicU64 = AtomicU64::new(1);
 
 /// Whether a workbook, as it is saved, has any or records them.
 pub fn in_file(b: &[u8]) -> bool {
-    ooxml::Package::from_bytes(b.to_vec()).is_ok_and(|mut q| part::any(&mut q))
+    // Their part has that name, and it can be seen without opening it.
+    let may = memchr::memmem::find_iter(b, b"ustom").any(|k| b.get(k + 5..k + 13).is_some_and(|n| n.eq_ignore_ascii_case(b"xml/item")));
+    may && ooxml::Package::from_bytes(b.to_vec()).is_ok_and(|mut q| part::any(&mut q))
+}
+
+/// Whether the workbook read again has fewer than the one that was saved.
+pub(crate) fn is_lost(l: &Workbook, again: &Workbook) -> bool {
+    let of = |l: &Workbook| l.changes.as_ref().filter(|t| !t.is_idle()).map(|t| (t.list.len(), t.items()));
+    of(l) != of(again)
 }
 
 impl Track {
     pub(crate) fn new(l: &Workbook) -> Track {
-        let mut t = Track { recording: false, authors: Default::default(), list: vec![], ghosts: Default::default(), looks: Default::default(), merged: Default::default(), kept: Default::default(), next: 1, names: Arc::new(l.sheets.iter().map(|h| h.name.clone()).collect()), key: None, texts: 0, generation: 0 };
+        let mut t = Track { recording: false, authors: Default::default(), list: vec![], ghosts: Default::default(), looks: Default::default(), merged: Default::default(), kept: Default::default(), next: 1, names: Arc::new(l.sheets.iter().map(|h| h.name.clone()).collect()), key: None, texts: 0, filled: 0, pieces: 0, generation: 0 };
         t.touched();
         t
     }
@@ -321,7 +346,7 @@ impl Track {
         self.list.binary_search_by_key(&id, |c| c.id).ok()
     }
     pub fn pending(&self) -> usize {
-        self.list.iter().filter(|c| c.state == State::Pending).count()
+        self.list.iter().filter(|c| c.state == State::Pending && !matches!(c.what, What::Rejection)).count()
     }
     /// Nothing to keep.
     pub(crate) fn is_idle(&self) -> bool {
@@ -338,7 +363,7 @@ impl Track {
         self.items() * 16 + self.texts
     }
     fn room(&self, more: usize) -> Result<(), String> {
-        if self.items() + more > MAX_CHANGES || self.texts > MAX_TEXTS || self.next > NEVER / 2 { Err(FULL.into()) } else { Ok(()) }
+        if self.items() + more > MAX_CHANGES || self.texts > MAX_TEXTS || self.filled > MAX_FILLED || self.pieces > MAX_PIECES || self.next > NEVER / 2 { Err(FULL.into()) } else { Ok(()) }
     }
     pub(crate) fn author_id(&mut self, name: &str) -> Result<u16, String> {
         if let Some(k) = self.authors.iter().position(|a| **a == *name) {
@@ -350,23 +375,51 @@ impl Track {
         Arc::make_mut(&mut self.authors).push(name.into());
         Ok(self.authors.len() as u16 - 1)
     }
-    /// What a change left in its cell: what the next one found or, after the last one, what there is.
-    pub fn left(&self, l: &Workbook, k: usize) -> Option<Was> {
-        let What::Cell { at, .. } = &self.list.get(k)?.what else { return None };
-        let next = self.list[k + 1..].iter().find_map(|c| match &c.what {
-            What::Cell { at: a, was, .. } if a == at => Some(was.clone()),
+    /// What some changes left in their cells: what the next one found or, after the last one, what
+    /// there is. The list is gone over once for all of them.
+    pub fn left(&self, l: &Workbook, which: &[usize]) -> Vec<Option<Was>> {
+        let at = |k: usize| match &self.list.get(k)?.what {
+            What::Cell { at, .. } => Some(at),
             _ => None,
-        });
-        if next.is_some() {
-            return next;
+        };
+        // Those of each cell that still wait for the next one.
+        let mut wait: HashMap<&Spot, Vec<usize>> = HashMap::new();
+        which.iter().enumerate().for_each(|(n, k)| at(*k).into_iter().for_each(|p| wait.entry(p).or_default().push(n)));
+        let mut o = vec![None; which.len()];
+        for (k, c) in self.list.iter().enumerate().skip(which.iter().min().map_or(self.list.len(), |k| k + 1)) {
+            if wait.is_empty() {
+                break;
+            }
+            let What::Cell { at, was, .. } = &c.what else { continue };
+            if let Some(v) = wait.get_mut(at) {
+                v.retain(|n| {
+                    let found = which[*n] < k;
+                    if found {
+                        o[*n] = Some(was.clone());
+                    }
+                    !found
+                });
+                if v.is_empty() {
+                    wait.remove(at);
+                }
+            }
         }
-        match at.now() {
-            Some((i, f, c)) => Was::of(l, l.sheets.get(i)?, f, c),
-            None => Some(self.ghosts.iter().find(|g| g.at == *at).map_or(Was::empty(), |g| g.was.clone())),
+        for (at, v) in wait {
+            let now = match at.now() {
+                Some((i, f, c)) => l.sheets.get(i).and_then(|h| Was::of(l, h, f, c)),
+                None => Some(self.ghosts.iter().find(|g| g.at == *at).map_or(Was::empty(), |g| g.was.clone())),
+            };
+            v.into_iter().for_each(|n| o[n] = now.clone());
         }
+        o
     }
 }
 
+/// Lines and frames of changes drawn at once in a piece of a sheet, at most: the last ones.
+const MAX_DRAWN: usize = 2000;
+/// Pieces of a sheet that are seen at once: with frozen rows and columns, four.
+const PIECES: usize = 4;
+type Piece = (u32, Range, Vec<(Range, u32)>);
 /// Where the pending changes are seen, made again only when it has to be.
 #[derive(Default)]
 pub struct Marks {
@@ -375,8 +428,33 @@ pub struct Marks {
     pub cells: HashMap<(u32, u32, u32), u32>,
     /// Inserted lines, deletions and moves: the sheet, where it is seen and its place in the list.
     pub others: Vec<(u32, Range, u32)>,
+    /// Those of `others` to draw in the pieces of a sheet that were seen last.
+    pieces: Vec<Piece>,
 }
 impl Marks {
+    /// The lines and moves to draw in a piece of a sheet. Of those that are seen at the same place,
+    /// however many, only the last one.
+    pub fn drawn(&mut self, t: &Track, i: u32, vis: &Range) -> &[(Range, u32)] {
+        let at = self.pieces.iter().position(|p| p.0 == i && p.1 == *vis).unwrap_or_else(|| {
+            let mut seen = std::collections::HashSet::new();
+            let near = |r: &Range| r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0;
+            let mut v: Vec<(Range, u32)> = self.others.iter().rev().filter(|m| m.0 == i && near(&m.1)).filter(|(_, r, k)| {
+                let kind = match t.list.get(*k as usize).map(|c| &c.what) {
+                    Some(What::Delete(d)) => 1 + (d.axis == Axis::Rows) as u8,
+                    Some(What::Insert { .. }) => 3,
+                    _ => 0,
+                };
+                seen.insert((kind, r.f0, r.c0, r.f1, r.c1))
+            }).take(MAX_DRAWN).map(|m| (m.1, m.2)).collect();
+            v.reverse();
+            if self.pieces.len() >= PIECES {
+                self.pieces.remove(0);
+            }
+            self.pieces.push((i, *vis, v));
+            self.pieces.len() - 1
+        });
+        &self.pieces[at].2
+    }
     pub fn update(&mut self, t: &Track) {
         if self.seen.0 != t.generation || self.seen.1 > t.list.len() {
             *self = Marks::default();
@@ -396,6 +474,9 @@ impl Marks {
                 What::Delete(d) if d.axis == Axis::Sheets => {}
                 x => self.others.extend(x.shown().map(|(i, r)| (i as u32, r, k as u32))),
             }
+        }
+        if self.seen != (t.generation, t.list.len()) {
+            self.pieces.clear();
         }
         self.seen = (t.generation, t.list.len());
     }

@@ -6,8 +6,8 @@ use crate::{letters, Range, MAX_COLS, MAX_ROWS};
 
 /// The sheet of what is lost for good.
 pub(super) const DEAD: Line = Line { gone: u32::MAX, n: 0 };
-/// Deletions inside deletions that are looked through.
-pub(crate) const MAX_DEPTH: usize = 100;
+/// The line of now that follows each deletion, with whatever others are around it.
+pub(super) type Tops = std::collections::HashMap<u32, u32>;
 
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Piece {
@@ -114,29 +114,29 @@ pub(super) fn parse(t: &str, home: Option<usize>, names: &[String]) -> Option<Ve
 }
 
 impl Track {
+    pub(super) fn tops(&self) -> Tops {
+        let mut o = Tops::new();
+        // Each one can only be inside a later one.
+        for c in self.list.iter().rev() {
+            if let What::Delete(d) = &c.what {
+                let n = if d.at.gone == 0 { Some(d.at.n) } else { o.get(&d.at.gone).copied() };
+                o.extend(n.map(|n| (c.id, n)));
+            }
+        }
+        o
+    }
     /// The line of its sheet where one is now. For one that a deletion took, the next one that is
     /// there if it is the first of a range, or the one before (and one more) if it is the last.
-    fn seat(&self, x: Line, last: bool) -> Option<i64> {
-        let mut x = x;
-        for _ in 0..MAX_DEPTH {
-            if x.gone == 0 {
-                return Some(x.n as i64);
-            }
-            let What::Delete(d) = &self.get(x.gone)?.what else { return None };
-            if d.at.gone == 0 {
-                return Some(d.at.n as i64 - last as i64);
-            }
-            x = d.at;
-        }
-        None
+    fn seat(tops: &Tops, x: Line, last: bool) -> Option<i64> {
+        if x.gone == 0 { Some(x.n as i64) } else { tops.get(&x.gone).map(|n| *n as i64 - last as i64) }
     }
-    fn side(&self, x: Option<(Line, Line)>, max: u32) -> Option<(u32, u32)> {
+    fn side(tops: &Tops, x: Option<(Line, Line)>, max: u32) -> Option<(u32, u32)> {
         let Some((a, b)) = x else { return Some((0, max - 1)) };
-        let (a, b) = (self.seat(a, false)?, self.seat(b, true)?);
+        let (a, b) = (Self::seat(tops, a, false)?, Self::seat(tops, b, true)?);
         (a <= b && a >= 0).then_some((a as u32, b as u32))
     }
     /// The formula as it is now.
-    pub(super) fn written(&self, v: &[Piece], home: Line) -> String {
+    pub(super) fn written(&self, tops: &Tops, v: &[Piece], home: Line) -> String {
         let mut o = String::new();
         for p in v {
             let r = match p {
@@ -147,7 +147,7 @@ impl Track {
                 Piece::Ref(r) => r,
                 Piece::Span(a, b, raw) => {
                     let turned = a.gone == 0 && b.gone == 0 && a.n > b.n;
-                    let name = |x: Line, last: bool| self.seat(x, last).and_then(|k| self.names.get(usize::try_from(k).ok()?)).cloned().unwrap_or_default();
+                    let name = |x: Line, last: bool| Self::seat(tops, x, last).and_then(|k| self.names.get(usize::try_from(k).ok()?)).cloned().unwrap_or_default();
                     let (a, b) = (name(*a, turned), name(*b, !turned));
                     let v = tokens(raw);
                     match crate::sheet_span::span(&v, 0) {
@@ -157,7 +157,7 @@ impl Track {
                     continue;
                 }
             };
-            let sides = (r.sheet.gone == 0).then(|| Some((self.names.get(r.sheet.n as usize)?, self.side(r.rows, MAX_ROWS)?, self.side(r.cols, MAX_COLS)?))).flatten();
+            let sides = (r.sheet.gone == 0).then(|| Some((self.names.get(r.sheet.n as usize)?, Self::side(tops, r.rows, MAX_ROWS)?, Self::side(tops, r.cols, MAX_COLS)?))).flatten();
             let Some((name, (f0, f1), (c0, c1))) = sides else {
                 o.push_str("#REF!");
                 continue;

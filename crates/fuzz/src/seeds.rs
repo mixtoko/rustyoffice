@@ -700,7 +700,53 @@ fn tracked() -> Vec<Vec<u8>> {
         q.delete("RustyOffice/changes.xml");
         q.write().ok()
     });
-    ods.into_iter().chain(other).chain([xlsx]).collect()
+    let hostile = hostile_changes(&xlsx, other.as_deref().unwrap_or_default());
+    ods.into_iter().chain(other).chain([xlsx]).chain(hostile).collect()
+}
+/// Changes that ask for much more than they are: spaces, arrays, lines said more than once, deletions
+/// inside deletions and as large as a sheet, and sheets.
+fn hostile_changes(xlsx: &[u8], ods: &[u8]) -> Vec<Vec<u8>> {
+    let info = "<office:change-info><dc:creator>Eva</dc:creator><dc:date>2026-05-04T10:00:00</dc:date></office:change-info>";
+    let deleted = |k: usize, kind: &str, inside: &str| format!("<table:deletion table:id=\"ct{k}\" table:type=\"{kind}\" table:position=\"0\" table:table=\"0\">{info}<table:deletions>{inside}</table:deletions></table:deletion>");
+    let nested = |k: usize| if k > 1 { format!("<table:change-deletion table:id=\"ct{}\"/>", k - 1) } else { String::new() };
+    let spaces = "<text:p><text:s text:c=\"32767\"/></text:p>".repeat(20_000);
+    let of_ods = [
+        format!("<table:insertion table:id=\"ct1\" table:type=\"row\" table:position=\"1\" table:table=\"0\"><office:change-info>{spaces}</office:change-info></table:insertion>"),
+        format!("<table:cell-content-change table:id=\"ct1\"><table:cell-address table:column=\"0\" table:row=\"0\" table:table=\"0\"/>{info}<table:previous><table:change-track-table-cell office:value-type=\"string\">{spaces}</table:change-track-table-cell></table:previous></table:cell-content-change>"),
+        format!("<table:insertion table:id=\"ct1\" table:type=\"table\" table:position=\"0\" table:count=\"2\">{info}</table:insertion><table:rejection table:id=\"ct2\">{info}</table:rejection>"),
+        (1..=300).map(|k| deleted(k, "table", "")).collect(),
+        (1..=300).map(|k| deleted(k, "row", &nested(k))).collect(),
+    ];
+    // In the part of its own, that says the lines and the cells as they are kept.
+    let own = |n: usize, one: &dyn Fn(usize) -> String| (1..=n).map(one).collect::<String>();
+    let of_xlsx = [
+        own(2_000, &|k| format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"cell\" at=\"0.{k}.0\" fill=\"1000 1000\"><f>A1</f></c>")),
+        own(1, &|_| format!("<c i=\"1\" a=\"0\" t=\"\" k=\"in\" x=\"r\" h=\"0\" v=\"{}\"/><c i=\"2\" a=\"0\" t=\"\" k=\"out\" x=\"r\" h=\"0\" at=\"3\" tie=\"0\" n=\"200000\"/>", "0@2+200000 ".repeat(5_000).trim_end())),
+        own(5_000, &|k| format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"out\" x=\"r\" h=\"0\" at=\"7\" tie=\"{k}\" n=\"1000000\"/>")),
+        own(300, &|k| format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"out\" x=\"r\" h=\"0\" at=\"{}\" tie=\"0\" n=\"1000000\"/>", if k == 300 { "7".into() } else { format!("5@{}", k + 1) })),
+    ];
+    let within = |b: &[u8], part: &str, f: &dyn Fn(String) -> Option<String>| {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).ok()?;
+        let s = f(String::from_utf8(q.part(part).ok()?).ok()?)?;
+        q.set(part, s.into_bytes());
+        q.write().ok()
+    };
+    let ods = of_ods.iter().filter_map(|x| {
+        within(ods, "content.xml", &|s| {
+            let (a, rest) = s.split_once("<table:tracked-changes")?;
+            Some(format!("{a}<table:tracked-changes>{x}{}", rest.get(rest.find("</table:tracked-changes>")?..)?))
+        })
+    });
+    let xlsx = of_xlsx.iter().filter_map(|x| {
+        within(xlsx, "customXml/item1.xml", &|s| {
+            // With numbers for all of them; the authors stay.
+            let (first, rest) = s.split_once(" next=\"")?;
+            let s = format!("{first} next=\"900000{}", &rest[rest.find('"')?..]);
+            let (a, b) = (s.rfind("</author>")? + 9, s.rfind("</track>")?);
+            Some(format!("{}{x}{}", &s[..a], &s[b..]))
+        })
+    });
+    ods.chain(xlsx).collect()
 }
 /// Check boxes, options, lists and bars over the cells: XLSX and ODS.
 pub fn controls() -> Vec<Vec<u8>> {

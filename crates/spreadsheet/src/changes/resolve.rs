@@ -19,6 +19,8 @@ pub struct Decided {
 type Item = (u32, u32, Option<Content>, Option<u16>);
 /// With more, whatever other changes may need stays.
 const MANY_STUCK: usize = 1_000;
+/// Rows that come or go at once.
+const MANY_ROWS: u64 = 100_000;
 const TOO_MANY: &str = "Son demasiados cambios de una vez: acéptalos o recházalos por partes";
 const TOUCHED: &str = "Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios";
 
@@ -59,16 +61,40 @@ fn leans(c: &Change, x: &Change) -> bool {
     }
 }
 
+/// What putting one back takes besides going over the others, in the same measure.
+fn cost(l: &Workbook, c: &Change) -> usize {
+    let one = |i: Line| 40_000 + if l.sheets.len() > 1 { 2_000 * l.sheets.len() } else { 0 } + l.sheets.get(i.n as usize).filter(|_| i.gone == 0).map_or(0, |h| 2 * h.cells.len());
+    // The whole workbook is read again.
+    let sheet = MOST_WORK / 200 + 20 * l.sheets.iter().map(|h| h.cells.len()).sum::<usize>();
+    match &c.what {
+        What::Insert { axis: Axis::Sheets, spans, .. } => sheet * spans.iter().map(|s| s.n as usize).sum::<usize>().max(1),
+        What::Delete(d) if d.axis == Axis::Sheets => sheet,
+        What::Insert { sheet, spans, .. } => one(*sheet).saturating_mul(spans.len()),
+        // They come by pieces.
+        What::Delete(d) => one(d.sheet) * d.n.div_ceil(MANY_ROWS as u32) as usize,
+        What::Move(m) => one(m.from.sheet) + one(m.to.sheet),
+        _ => 0,
+    }
+}
+/// The array of a cell, whole, if it has one and it is in the sheet.
+fn array_at(x: &Item) -> R<Option<Range>> {
+    let Some(Fills::Fixed(rows, cols)) = x.2.as_ref().map(|x| x.array) else { return Ok(None) };
+    if x.0 as u64 + rows as u64 > MAX_ROWS as u64 || x.1 as u64 + cols as u64 > crate::MAX_COLS as u64 {
+        return Err(TOUCHED.into());
+    }
+    Ok(Some(Range { f0: x.0, c0: x.1, f1: x.0 + rows - 1, c1: x.1 + cols - 1 }))
+}
 /// Arrays are changed with all their cells or not at all.
-fn whole_arrays(h: &Sheet, v: &mut Vec<Item>) {
+fn whole_arrays(h: &Sheet, v: &mut Vec<Item>) -> R<()> {
     let place: HashMap<(u32, u32), usize> = v.iter().enumerate().map(|(k, x)| ((x.0, x.1), k)).collect();
-    let mut covered = vec![];
+    let mut covered: HashSet<(u32, u32)> = HashSet::new();
+    let mut room = MAX_FILLED;
     for x in v.iter() {
-        if let Some(Fills::Fixed(rows, cols)) = x.2.as_ref().map(|x| x.array) {
-            covered.extend((x.0..x.0 + rows).flat_map(|f| (x.1..x.1 + cols).map(move |c| (f, c))).filter(|p| *p != (x.0, x.1)));
+        if let Some(r) = array_at(x)? {
+            room = room.checked_sub((r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64).ok_or(TOO_MANY)?;
+            covered.extend((r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))).filter(|p| *p != (x.0, x.1)));
         }
     }
-    let covered: HashSet<(u32, u32)> = covered.into_iter().collect();
     let empty = |p: &(u32, u32)| Some(Content { covered: covered.contains(p), ..Content::empty() });
     let mut more: HashMap<(u32, u32), Item> = HashMap::new();
     if !h.arrays.is_empty() {
@@ -85,6 +111,7 @@ fn whole_arrays(h: &Sheet, v: &mut Vec<Item>) {
     }
     v.extend(more.into_values());
     v.sort_unstable_by_key(|x| (x.0, x.1));
+    Ok(())
 }
 
 impl Track {
@@ -200,6 +227,32 @@ impl Editor {
             s.untracked(|s| s.reject(l, all))
         })
     }
+    /// Accepts or rejects all there are, as one step. Nothing is left of who changed what, neither
+    /// of what another program had already decided.
+    pub fn decide_all(&mut self, l: &mut Workbook, accept: bool) -> R<Decided> {
+        let Some(t) = l.changes.clone().filter(|t| !t.list.is_empty()) else { return Ok(Decided::default()) };
+        if t.key.is_some() {
+            return Err("El registro de cambios está protegido con una contraseña en el archivo".into());
+        }
+        let ids: BTreeSet<u32> = t.list.iter().filter(|c| c.state == State::Pending && !matches!(c.what, What::Rejection)).map(|c| c.id).collect();
+        let focus = ids.iter().find_map(|id| t.get(*id)?.what.shown()).unwrap_or((l.active, Range::single(0, 0)));
+        let (all, on, next) = (t.list.len(), t.recording, t.next);
+        drop(t);
+        self.whole(l, focus, |s, l| {
+            let mut o = Decided { done: all, ..Default::default() };
+            if !accept && !ids.is_empty() {
+                o = s.untracked(|s| s.reject(l, ids))?;
+            }
+            if o.left == 0 {
+                l.changes = on.then(|| Arc::new(Track { recording: on, next, ..Track::new(l) }));
+            } else if let Some(t) = l.changes.as_mut().map(Arc::make_mut) {
+                // Those that stay may be of a deletion or a move that was accepted.
+                let gone = t.list.iter().filter(|c| c.state != State::Pending && !matches!(c.what, What::Delete(_) | What::Move(_)) || matches!(c.what, What::Rejection)).map(|c| c.id).collect();
+                t.forget(gone);
+            }
+            Ok(o)
+        })
+    }
     /// What somebody says of a change, or nothing.
     pub fn note_change(&mut self, l: &mut Workbook, id: u32, note: &str) -> R<()> {
         let note: Option<Arc<str>> = Some(note.trim_end()).filter(|n| !n.is_empty()).map(|n| n.chars().take(MAX_NOTE).collect::<String>().into());
@@ -219,30 +272,6 @@ impl Editor {
             Ok(())
         })
     }
-    /// Forgets the changes that were already decided when the file was opened.
-    pub fn forget_decided(&mut self, l: &mut Workbook) -> R<()> {
-        let ids: HashSet<u32> = l.changes.iter().flat_map(|t| t.list.iter()).filter(|c| c.state != State::Pending).map(|c| c.id).collect();
-        if ids.is_empty() {
-            return Ok(());
-        }
-        self.whole(l, (l.active, Range::single(0, 0)), |s, l| {
-            if let Some(t) = &mut l.changes {
-                Arc::make_mut(t).forget(ids);
-            }
-            s.left_idle(l);
-            Ok(())
-        })
-    }
-    /// Without any trace of who changed what: everything stays as it is now.
-    pub fn forget_changes(&mut self, l: &mut Workbook) -> R<()> {
-        if l.changes.is_none() {
-            return Ok(());
-        }
-        self.whole(l, (l.active, Range::single(0, 0)), |_, l| {
-            l.changes = None;
-            Ok(())
-        })
-    }
     fn left_idle(&self, l: &mut Workbook) {
         if l.changes.as_ref().is_some_and(|t| t.is_idle()) {
             l.changes = None;
@@ -254,6 +283,8 @@ impl Editor {
         // Those that could not be rejected keep what they need.
         let mut stuck: Vec<Arc<Change>> = vec![];
         let mut work = 0;
+        // Those from this one on are not tried together again.
+        let mut one_by_one = NEVER;
         while let Some(id) = ids.pop() {
             // It may have gone with another one.
             let Some(c) = l.changes.as_ref().and_then(|t| t.get(id)).cloned() else {
@@ -278,12 +309,37 @@ impl Editor {
                 continue;
             }
             let held = !stuck.is_empty() && matches!(c.what, What::Insert { .. } | What::Move(_)) && (stuck.len() > MANY_STUCK || stuck.iter().any(|x| leans(&c, x)));
-            // Each one goes over all of them.
-            work += l.changes.as_ref().map_or(0, |t| t.items());
+            // Each one goes over all of them, and changes the sheet or the workbook.
+            work += l.changes.as_ref().map_or(0, |t| t.items()) + cost(l, &c);
+            if work > MOST_WORK {
+                stuck.push(c);
+                o.left += 1;
+                o.why.get_or_insert_with(|| TOO_MANY.into());
+                continue;
+            }
+            // Rows of the same sheet, all at once: there may be thousands, like those that a filter showed.
+            if let Some(k) = Some(Self::rows_of(&c)).filter(|k| k.is_some() && !held && id < one_by_one).flatten() {
+                let mut some = vec![id];
+                let mut n = k.2;
+                while let Some((x, k)) = ids.last().and_then(|x| l.changes.as_ref()?.get(*x)).and_then(|c| Some((c.clone(), Self::rows_of(c)?))).filter(|(x, y)| (y.0, y.1) == (k.0, k.1) && n + y.2 <= MANY_ROWS && !(y.0 && stuck.iter().any(|s| leans(x, s)))) {
+                    n += k.2;
+                    some.push(x.id);
+                    ids.pop();
+                }
+                if some.len() > 1 {
+                    let done = self.unrecorded(|s| s.whole(l, (l.active, Range::single(0, 0)), |s, l| s.reject_rows(l, k.1, k.0, &some)));
+                    if done.is_ok() {
+                        o.done += some.len();
+                    } else {
+                        // Some of them cannot be: which ones is known one by one.
+                        one_by_one = some.last().copied().unwrap_or(0);
+                        ids.extend(some.into_iter().rev());
+                    }
+                    continue;
+                }
+            }
             let r = if held {
                 Err(TOUCHED.into())
-            } else if work > 20 * MOST_WORK {
-                Err(TOO_MANY.into())
             } else { self.unrecorded(|s| {
                 s.whole(l, (l.active, Range::single(0, 0)), |s, l| {
                     match &c.what {
@@ -310,6 +366,50 @@ impl Editor {
         }
         self.left_idle(l);
         Ok(o)
+    }
+    /// Of rows there are now, or that were deleted from among them: whether they were inserted, their
+    /// sheet and how many.
+    fn rows_of(c: &Change) -> Option<(bool, usize, u64)> {
+        match &c.what {
+            What::Insert { axis: Axis::Rows, sheet, spans } if sheet.gone == 0 && spans.iter().all(|s| s.line.gone == 0) => Some((true, sheet.n as usize, spans.iter().map(|s| s.n as u64).sum())),
+            What::Delete(d) if d.axis == Axis::Rows && d.sheet.gone == 0 && d.at.gone == 0 => Some((false, d.sheet.n as usize, d.n as u64)),
+            _ => None,
+        }
+    }
+    /// Several insertions or deletions of rows of sheet `i`, from the last one, with only one change of it.
+    fn reject_rows(&mut self, l: &mut Workbook, i: usize, inserted: bool, ids: &[u32]) -> R<()> {
+        // Where they are now, before any of them goes.
+        let mut rows: Vec<u32> = vec![];
+        for c in ids.iter().filter_map(|id| l.changes.as_ref()?.get(*id)) {
+            match &c.what {
+                What::Insert { spans, .. } => rows.extend(spans.iter().flat_map(|s| s.line.n..s.line.n + s.n)),
+                What::Delete(d) => rows.extend(std::iter::repeat_n(d.at.n, d.n as usize)),
+                _ => {}
+            }
+        }
+        rows.sort_unstable();
+        if inserted && rows.windows(2).any(|w| w[0] == w[1]) {
+            return Err(TOUCHED.into());
+        }
+        let op = if inserted { Op::Gone(rows.clone()) } else { Op::Rows(rows.clone()) };
+        if inserted { self.remove_rows_at(l, i, rows)? } else { self.insert_rows_at(l, i, rows)? }
+        self.with_track(l, |t, l| -> R<()> {
+            let name = &l.sheets[i].name;
+            let sheet = Line::at(i as u32);
+            let mut lines = vec![];
+            for id in ids {
+                match t.get(*id).map(|c| &c.what) {
+                    Some(What::Insert { spans, .. }) => lines.extend(spans.iter().map(|s| (s.line.n, s.n, 0))),
+                    Some(What::Delete(d)) => lines.push((d.at.n, d.n, *id)),
+                    _ => {}
+                }
+            }
+            t.cut(Cut::new(Space { axis: Axis::Rows, sheet, gone: 0 }, if inserted { Act::Drop } else { Act::Back }, lines))?;
+            t.rewrite(i, name, &op);
+            Ok(())
+        })??;
+        self.pour(l)?;
+        self.give_back_formulas(l)
     }
     fn with_track<T>(&mut self, l: &mut Workbook, f: impl FnOnce(&mut Track, &Workbook) -> T) -> R<T> {
         let mut t = l.changes.take().ok_or("Ya no hay cambios registrados")?;
@@ -381,12 +481,9 @@ impl Editor {
             t.list.retain(|c| !gone.contains(&c.id));
             t.tidy();
             t.touched();
-            let live: Vec<_> = live.into_iter().map(|(i, mut v)| {
-                whole_arrays(&l.sheets[i], &mut v);
-                (i, v)
-            }).collect();
-            (live, !t.kept.is_empty())
-        })?;
+            let live = live.into_iter().map(|(i, mut v)| whole_arrays(&l.sheets[i], &mut v).map(|_| (i, v))).collect::<R<Vec<_>>>()?;
+            R::Ok((live, !t.kept.is_empty()))
+        })??;
         if !live.is_empty() {
             self.change_unrecorded(l, live)?;
         }
@@ -397,31 +494,36 @@ impl Editor {
             if let (Some(op), Some(h)) = (op, l.sheets.get(cut.at.sheet.n as usize)) {
                 t.rewrite(cut.at.sheet.n as usize, &h.name, op);
             }
-            t.cut(cut);
-        })
+            t.cut(cut)
+        })?
     }
     fn reject_insertion(&mut self, l: &mut Workbook, axis: Axis, sheet: Line, spans: &[Span]) -> R<()> {
         // From the last one, so that the others stay where they are; those that a deletion took, on their own.
         let mut spans = spans.to_vec();
         spans.sort_unstable_by_key(|s| s.line);
         for s in spans.iter().rev() {
-            let cut = Cut { at: Space { axis, sheet, gone: s.line.gone }, p: s.line.n, n: s.n, act: Act::Drop };
+            let at = Space { axis, sheet, gone: s.line.gone };
+            let cut = Cut::one(at, Act::Drop, s.line.n, s.n, 0);
             if s.line.gone != 0 || axis != Axis::Sheets && sheet.gone != 0 {
                 self.cut_and_rewrite(l, cut, None)?;
                 continue;
             }
-            if axis == Axis::Sheets {
-                let k = s.line.n as usize;
+            // One by one.
+            for k in (s.line.n as usize..s.line.n as usize + s.n as usize).rev().filter(|_| axis == Axis::Sheets) {
+                let cut = Cut::one(at, Act::Drop, k as u32, 1, 0);
                 let op = Op::Remove { before: l.sheets.iter().take(k).map(|h| h.name.clone()).collect(), next: l.sheets.get(k + 1).map(|h| h.name.clone()).unwrap_or_default() };
                 self.remove_sheet(l, k)?;
                 self.with_track(l, |t, _| {
-                    t.cut(cut);
+                    t.cut(cut)?;
                     if k < t.names.len() {
                         let name = Arc::make_mut(&mut t.names).remove(k);
                         // The sheets there are now do not matter: nobody reads it any more.
                         t.rewrite(usize::MAX, &name, &op);
                     }
-                })?;
+                    R::Ok(())
+                })??;
+            }
+            if axis == Axis::Sheets {
                 continue;
             }
             let en = if axis == Axis::Rows { Axis2::Rows } else { Axis2::Columns };
@@ -437,7 +539,8 @@ impl Editor {
         Ok(())
     }
     fn reject_deletion(&mut self, l: &mut Workbook, id: u32, d: &Deletion) -> R<()> {
-        let cut = Cut { at: Space { axis: d.axis, sheet: d.sheet, gone: d.at.gone }, p: d.at.n, n: d.n, act: Act::Back(id) };
+        let at = Space { axis: d.axis, sheet: d.sheet, gone: d.at.gone };
+        let cut = Cut::one(at, Act::Back, d.at.n, d.n, id);
         if d.at.gone != 0 || d.axis != Axis::Sheets && d.sheet.gone != 0 {
             return self.cut_and_rewrite(l, cut, None);
         }
@@ -451,10 +554,11 @@ impl Editor {
                 self.rename(l, p, n)?;
             }
             return self.with_track(l, |t, l| {
-                t.cut(Cut { p: p as u32, ..cut });
+                t.cut(Cut::one(at, Act::Back, p as u32, d.n, id))?;
                 let n = t.names.len();
                 Arc::make_mut(&mut t.names).insert(p.min(n), l.sheets[p].name.clone());
-            });
+                Ok(())
+            })?;
         }
         let en = if d.axis == Axis::Rows { Axis2::Rows } else { Axis2::Columns };
         let i = d.sheet.n as usize;
@@ -546,6 +650,9 @@ impl Editor {
             v.sort_unstable_by_key(|x| (x.0, x.1));
             (i, v)
         }).collect();
+        for x in cells.iter().flat_map(|x| &x.1) {
+            array_at(x)?;
+        }
         if !cells.is_empty() {
             self.change_unrecorded(l, cells)?;
         }
@@ -613,6 +720,7 @@ impl Editor {
                 return (vec![], names);
             }
             let mut kept = std::mem::take(&mut t.kept);
+            let tops = t.tops();
             let ghosts: HashMap<Spot, usize> = t.ghosts.iter().enumerate().map(|(k, g)| (g.at, k)).collect();
             let mut live: std::collections::BTreeMap<usize, Vec<Item>> = Default::default();
             Arc::make_mut(&mut kept).retain_mut(|x| {
@@ -642,7 +750,7 @@ impl Editor {
                 if x.pieces.iter().any(|p| matches!(p, refs::Piece::Span(a, b, _) if a.gone != 0 || b.gone != 0)) {
                     return true;
                 }
-                let new = t.written(&x.pieces, home);
+                let new = t.written(&tops, &x.pieces, home);
                 if *new == *x.now {
                     return true;
                 }

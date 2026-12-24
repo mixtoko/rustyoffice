@@ -105,7 +105,7 @@ impl Editor {
             return Ok(None);
         }
         let mut v = vec![];
-        let mut texts = 0;
+        let (mut texts, mut filled) = (0, 0);
         for (i, items) in all {
             let Some(h) = l.sheets.get(*i) else { continue };
             for (f, c, x, e) in items {
@@ -115,12 +115,13 @@ impl Editor {
                     continue;
                 }
                 texts += was.weight();
+                filled += was.filled();
                 v.push((Spot::new(*i, *f, *c), was, e.is_some()));
             }
         }
         if let Some(t) = &l.changes {
             t.room(v.len())?;
-            if t.texts + texts > MAX_TEXTS {
+            if t.texts + texts > MAX_TEXTS || t.filled + filled > MAX_FILLED {
                 return Err(FULL.into());
             }
         }
@@ -157,6 +158,7 @@ impl Editor {
                 let id = t.next;
                 t.next += 1;
                 t.texts += was.weight();
+                t.filled += was.filled();
                 // What the formula lost goes with it.
                 if let Some(x) = lost.get(&at).map(|k| &t.kept[*k]).filter(|x| Some(&x.now) == was.formula.as_ref()) {
                     let x = Kept { home: Home::Was(id), ..x.clone() };
@@ -174,13 +176,15 @@ impl Editor {
         if redo {
             let mut t = l.changes.take().unwrap_or_else(|| Arc::new(Track::new(l)));
             let x = Arc::make_mut(&mut t);
-            x.texts += weight(&grown.tail);
+            let (texts, filled) = weight(&grown.tail);
+            (x.texts, x.filled) = (x.texts + texts, x.filled + filled);
             x.list.append(&mut grown.tail);
             l.changes = Some(t);
         } else if let Some(t) = &mut l.changes {
             let x = Arc::make_mut(t);
             grown.tail = x.list.split_off(grown.from.min(x.list.len()));
-            x.texts = x.texts.saturating_sub(weight(&grown.tail));
+            let (texts, filled) = weight(&grown.tail);
+            (x.texts, x.filled) = (x.texts.saturating_sub(texts), x.filled.saturating_sub(filled));
             x.touched();
             if x.is_idle() {
                 l.changes = None;
@@ -204,9 +208,6 @@ impl Editor {
         match op {
             Op::Shift { .. } | Op::Rows(_) | Op::Gone(_) => {
                 let runs = runs(op);
-                if runs.len() * (shared.items() + 1) > MOST_WORK {
-                    return Err(FULL.into());
-                }
                 let t = Arc::make_mut(shared);
                 let sheet = Line::at(i as u32);
                 let taking: Vec<(Axis, u32, u32)> = runs.iter().filter(|r| r.2 < 0).map(|r| (r.0, r.1, r.2.unsigned_abs() as u32)).collect();
@@ -217,19 +218,26 @@ impl Editor {
                     t.room(1)?;
                 }
                 let mut spans = vec![];
-                for (axis, p, n) in runs {
-                    let at = Space { axis, sheet, gone: 0 };
-                    let k = n.unsigned_abs() as u32;
+                if let Some((axis, _, n)) = runs.first().copied() {
                     let act = match (n > 0, recording) {
                         (true, _) => Act::Open,
-                        (_, true) => Act::Take(self.change_id(t, What::Delete(Deletion { axis, sheet, at: Line::at(p), tie: 0, n: k, name: None }))?),
+                        (_, true) => Act::Take,
                         _ => Act::Drop,
                     };
-                    t.cut(Cut { at, p, n: k, act });
-                    if n > 0 {
+                    let mut lines = Vec::with_capacity(runs.len());
+                    for (_, p, n) in &runs {
+                        let k = n.unsigned_abs() as u32;
+                        let id = if act == Act::Take { self.change_id(t, What::Delete(Deletion { axis, sheet, at: Line::at(*p), tie: 0, n: k, name: None }))? } else { 0 };
+                        lines.push((*p, k, id));
+                    }
+                    t.cut(Cut::new(Space { axis, sheet, gone: 0 }, act, lines))?;
+                    if n > 0 && recording {
                         // From the last one: those after it go down with each one.
-                        spans.iter_mut().for_each(|s: &mut Span| s.line.n += k);
-                        spans.insert(0, Span { line: Line::at(p), n: k });
+                        let mut down = 0;
+                        spans.extend(runs.iter().rev().map(|(_, p, n)| {
+                            down += *n as u32;
+                            Span { line: Line::at(p + down - *n as u32), n: *n as u32 }
+                        }));
                     }
                 }
                 t.rewrite(i, &name, op);
@@ -301,7 +309,7 @@ impl Editor {
             self.change_id(t, What::Move(Box::new(Moved { from: Rect::new(i, de), to: Rect::new(j, dest) })))?;
         }
         t.weigh();
-        Ok(())
+        if id != 0 { t.room(0) } else { Ok(()) }
     }
     /// Keeps what goes with some rows or columns, from the last ones.
     fn take_cells(&mut self, l: &Workbook, i: usize, runs: &[(Axis, u32, u32)], op: &Op, t: &mut Track) -> R<()> {
@@ -315,38 +323,60 @@ impl Editor {
             count += h.in_range(whole(*r)).count();
             t.room(count)?;
         }
-        self.keep_formulas(l, t, i, op, &|r| runs.iter().any(|(axis, p, n)| ends_in(r, *axis, i, *p, *n)))?;
-        for r in runs {
-            let area = whole(*r);
-            self.take_area(l, i, area, r.0, op, t);
+        // They are of the same axis, and do not overlap.
+        let mut in_order = runs.to_vec();
+        in_order.sort_unstable_by_key(|r| r.1);
+        let ends = |r: &refs::Ref, axis: Axis| {
+            let side = if axis == Axis::Rows { r.rows } else { r.cols };
+            side.is_some_and(|(a, b)| [a, b].iter().any(|x| in_order.partition_point(|r| r.1 <= x.n).checked_sub(1).is_some_and(|k| ends_in(r, axis, i, in_order[k].1, in_order[k].2))))
+        };
+        self.keep_formulas(l, t, i, op, &|r| ends(r, runs[0].0))?;
+        let areas: Vec<Range> = in_order.iter().map(|r| whole(*r)).collect();
+        if let Some(r) = runs.first() {
+            self.take_areas(l, i, &areas, r.0, op, t)?;
         }
         t.weigh();
         t.room(0)
     }
     /// The cells, the merged ones and how the lines look.
-    fn take_area(&self, l: &Workbook, i: usize, area: Range, axis: Axis, op: &Op, t: &mut Track) {
+    /// `areas`: whole lines, in order, or the sheet.
+    fn take_areas(&self, l: &Workbook, i: usize, areas: &[Range], axis: Axis, op: &Op, t: &mut Track) -> R<()> {
         let h = &l.sheets[i];
         let sheet = Line::at(i as u32);
         let ghosts = Arc::make_mut(&mut t.ghosts);
-        for (f, c) in h.in_range(area) {
+        // The first one that ends at that line or after.
+        let from = |x: u32| areas.partition_point(|r| if axis == Axis::Columns { r.c1 } else { r.f1 } < x);
+        for (f, c) in areas.iter().flat_map(|r| h.in_range(*r)) {
             let c = c.col as u32;
             ghosts.push(Ghost { at: Spot::new(i, f, c), was: Was::taken(l, h, f, c) });
         }
         let looks = Arc::make_mut(&mut t.looks);
         if axis != Axis::Columns {
             // Only the rows that are not like any other.
-            let own = h.height.list().flat_map(|(a, b, _)| a.max(area.f0)..b.min(area.f1 + 1)).chain(h.rows.iter().map(|r| r.num).filter(|f| *f >= area.f0 && *f <= area.f1 && h.row_style(*f).is_some()));
-            let own: std::collections::BTreeSet<u32> = own.take(MAX_CHANGES / 4).collect();
+            let mut own = std::collections::BTreeSet::new();
+            for (a, b, _) in h.height.list() {
+                for r in areas[from(a)..].iter().take_while(|r| r.f0 < b) {
+                    own.extend((a.max(r.f0)..b.min(r.f1 + 1)).take(MAX_CHANGES + 1));
+                }
+                if own.len() > MAX_CHANGES {
+                    return Err(FULL.into());
+                }
+            }
+            own.extend(h.rows.iter().map(|r| r.num).filter(|f| areas.get(from(*f)).is_some_and(|r| r.f0 <= *f) && h.row_style(*f).is_some()));
+            if own.len() > MAX_CHANGES {
+                return Err(FULL.into());
+            }
             looks.extend(own.into_iter().map(|f| Look { axis: Axis::Rows, sheet, line: Line::at(f), size: h.height.own(f), shown: h.previous_heights.get(&f).copied(), fixed: h.fixed_heights.binary_search(&f).is_ok(), style: h.row_style(f) }));
         }
         if axis != Axis::Rows {
-            let last = area.c1.min(if axis == Axis::Columns { area.c1 } else { h.columns_said() });
-            looks.extend((area.c0..=last).map(|c| Look { axis: Axis::Columns, sheet, line: Line::at(c), size: h.width.own(c), shown: None, fixed: false, style: h.column_style(c) }));
+            let columns = areas.iter().flat_map(|r| r.c0..=if axis == Axis::Columns { r.c1 } else { r.c1.min(h.columns_said()) });
+            looks.extend(columns.map(|c| Look { axis: Axis::Columns, sheet, line: Line::at(c), size: h.width.own(c), shown: None, fixed: false, style: h.column_style(c) }));
         }
-        let merged = h.merged.iter().filter(|m| intersect(**m, area).is_some());
+        let merged = h.merged.iter().filter(|m| areas.get(from(if axis == Axis::Columns { m.c0 } else { m.f0 })).is_some_and(|r| intersect(**m, *r).is_some()));
         // What is left of them may be a single cell.
         let alone = |m: Range| axis == Axis::Sheets || crate::structure::move_range(m, op).is_none_or(|x| (x.f0, x.c0) == (x.f1, x.c1));
         Arc::make_mut(&mut t.merged).extend(merged.map(|m| Union { rect: Rect::new(i, *m), under: 0, alone: alone(*m) }));
+        t.room(0)
     }
     /// Keeps what the formulas read that are going to lose something, as `loses` says.
     fn keep_formulas(&self, l: &Workbook, t: &mut Track, i: usize, op: &Op, loses: &dyn Fn(&refs::Ref) -> bool) -> R<()> {
@@ -416,19 +446,19 @@ impl Editor {
     fn follow_gone(&mut self, l: &Workbook, i: usize, t: &mut Track) -> R<()> {
         let op = Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
         let at = Space { axis: Axis::Sheets, sheet: Line::default(), gone: 0 };
-        let mut act = Act::Drop;
+        let (mut act, mut id) = (Act::Drop, 0);
         if t.recording {
             let h = &l.sheets[i];
             t.room(h.num_cells() + 1)?;
             self.keep_formulas(l, t, i, &op, &|r| ends_in(r, Axis::Sheets, i, i as u32, 1))?;
             let area = Range { f0: 0, c0: 0, f1: crate::MAX_ROWS - 1, c1: crate::MAX_COLS - 1 };
-            self.take_area(l, i, area, Axis::Sheets, &op, t);
+            self.take_areas(l, i, &[area], Axis::Sheets, &op, t)?;
             t.weigh();
             t.room(1)?;
-            act = Act::Take(self.change_id(t, What::Delete(Deletion { axis: Axis::Sheets, sheet: Line::default(), at: Line::at(i as u32), tie: 0, n: 1, name: Some(h.name.as_str().into()) }))?);
+            (act, id) = (Act::Take, self.change_id(t, What::Delete(Deletion { axis: Axis::Sheets, sheet: Line::default(), at: Line::at(i as u32), tie: 0, n: 1, name: Some(h.name.as_str().into()) }))?);
         }
         t.rewrite(i, &l.sheets[i].name, &op);
-        t.cut(Cut { at, p: i as u32, n: 1, act });
+        t.cut(Cut::one(at, act, i as u32, 1, id))?;
         Arc::make_mut(&mut t.names).remove(i);
         t.weigh();
         Ok(())
@@ -458,7 +488,7 @@ impl Editor {
             }
         }
         while let Some(k) = t.names.iter().position(|n| !now.contains(n)) {
-            t.cut(Cut { at, p: k as u32, n: 1, act: Act::Drop });
+            t.cut(Cut::one(at, Act::Drop, k as u32, 1, 0))?;
             Arc::make_mut(&mut t.names).remove(k);
         }
         for (k, n) in now.iter().enumerate() {
@@ -466,7 +496,7 @@ impl Editor {
                 continue;
             }
             let k = k.min(t.names.len());
-            t.cut(Cut { at, p: k as u32, n: 1, act: Act::Open });
+            t.cut(Cut::one(at, Act::Open, k as u32, 1, 0))?;
             Arc::make_mut(&mut t.names).insert(k, n.clone());
             if t.recording {
                 t.room(1)?;
@@ -475,7 +505,7 @@ impl Editor {
         }
         while t.names.len() > now.len() {
             let k = t.names.len() - 1;
-            t.cut(Cut { at, p: k as u32, n: 1, act: Act::Drop });
+            t.cut(Cut::one(at, Act::Drop, k as u32, 1, 0))?;
             Arc::make_mut(&mut t.names).pop();
         }
         if *t.names != now {
@@ -493,8 +523,10 @@ pub(crate) struct Grown {
     /// Once undone.
     pub tail: Vec<Arc<Change>>,
 }
-fn weight(v: &[Arc<Change>]) -> usize {
-    v.iter().map(|c| if let What::Cell { was, .. } = &c.what { was.weight() } else { 0 }).sum()
+
+/// Of their texts, and the cells of their arrays.
+fn weight(v: &[Arc<Change>]) -> (usize, u64) {
+    v.iter().fold((0, 0), |n, c| if let What::Cell { was, .. } = &c.what { (n.0 + was.weight(), n.1 + was.filled()) } else { n })
 }
 
 impl Track {

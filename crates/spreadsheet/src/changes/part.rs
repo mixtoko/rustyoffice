@@ -4,7 +4,7 @@
 //! Places go in short: `3` is the line there is now and `3@12` one that change 12 deleted; a cell is
 //! `sheet.row.column`, and `sheet.row.column^7` one that move 7 covered. The numbers of formats are
 //! always in the attributes `s` and `d`, for whoever has to give them others.
-use super::refs::{Piece, Ref, DEAD, MAX_DEPTH};
+use super::refs::{Piece, Ref, DEAD};
 use super::*;
 use crate::{MAX_COLS, MAX_ROWS};
 use ooxml::tree::escape;
@@ -13,6 +13,8 @@ use ooxml::Package;
 use std::collections::HashSet;
 use std::fmt::Write;
 
+/// Pixels of a row or a column.
+const MAX_SIZE: f32 = 10_000.;
 const NS: &str = "urn:rustyoffice:changes";
 const ITEM_ID: &str = "{B4C5D9A6-7E1D-4E0B-9C33-52A7F1E60D48}";
 /// Where they come from an OpenDocument file, that has already looked whether they are of it.
@@ -22,10 +24,7 @@ pub(crate) const STANDARD: &str = "customXml/rustyoffice-changes.xml";
 pub(crate) const FOREIGN: &str = "los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa";
 pub(super) const UNSURE: &str = "el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después";
 pub(crate) const BROKEN: &str = "los cambios registrados no se han podido leer";
-/// Parts of others that are looked at to find it.
-const MAX_ITEMS: usize = 100;
-/// Cells a formula of an array takes.
-const MAX_FILLED: u64 = 1 << 20;
+pub(crate) const UNREADABLE: &str = "el registro de cambios no se podría volver a leer, y no se ha guardado nada: acepta todos los cambios registrados y guarda otra vez";
 
 fn text(o: &mut String, name: &str, t: &str) {
     let _ = write!(o, "<{name}>{}</{name}>", escape(&ooxml::escape_x(t)).replace('\r', "&#13;"));
@@ -58,8 +57,9 @@ fn axis(a: Axis) -> char {
         Axis::Sheets => 's',
     }
 }
-/// Its attributes, and what goes inside.
-fn was(w: &Was) -> (String, String) {
+/// Its attributes, and what goes inside. `plain`: the colours of its letters do not depend on the
+/// theme of the workbook.
+fn was(w: &Was, texts: &crate::SharedStrings, plain: bool) -> (String, String) {
     let (mut a, mut o) = (String::new(), String::new());
     let mut value = |k: char, t: String| {
         let _ = write!(a, " y=\"{k}\"");
@@ -68,7 +68,15 @@ fn was(w: &Was) -> (String, String) {
     match &w.value {
         Value::Empty => {}
         Value::Num(n) => value('n', n.to_string()),
-        Value::Txt(t) => value('t', t.clone()),
+        Value::Txt(t) => match w.shared.and_then(|d| texts.runs(d, t, plain)) {
+            Some(runs) => {
+                a.push_str(" y=\"t\"");
+                o.push_str("<si>");
+                crate::rich::write(&mut o, "", t, &runs, |t| escape(&ooxml::escape_x(t)).replace('\r', "&#13;"));
+                o.push_str("</si>");
+            }
+            None => value('t', t.clone()),
+        },
         Value::Log(b) => value('b', (*b as u8).to_string()),
         Value::Error(e) => value('e', e.to_string()),
     }
@@ -89,7 +97,8 @@ fn was(w: &Was) -> (String, String) {
 
 impl Track {
     /// `sum`: what the rest of the file is, to know whether it is still the same.
-    pub(crate) fn write(&self, sum: u64) -> String {
+    pub(crate) fn write(&self, sum: u64, l: &Workbook, plain: bool) -> String {
+        let was = |w: &Was| was(w, &l.texts, plain);
         let mut o = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<track xmlns=\"{NS}\" v=\"1\" on=\"{}\" next=\"{}\" sum=\"{sum:016x}\">", self.recording as u8, self.next);
         self.names.iter().for_each(|n| text(&mut o, "sheet", n));
         // Not those with nothing left.
@@ -197,7 +206,28 @@ impl Track {
         o
     }
     /// What `write` wrote. `None` if anything in it is not as it writes it.
-    pub(crate) fn read(b: &[u8], l: &Workbook) -> Option<Track> {
+    pub(crate) fn read(b: &[u8], l: &mut Workbook) -> Option<Track> {
+        let (mut fonts, mut rich) = (Default::default(), vec![]);
+        let mut t = Self::read_with(b, l, &mut fonts, &mut rich)?;
+        // Those with letters of several formats go with the texts of the workbook.
+        let texts = Arc::make_mut(&mut l.texts);
+        for (ghost, k, runs) in rich {
+            let was = if ghost {
+                &mut Arc::make_mut(&mut t.ghosts).get_mut(k)?.was
+            } else {
+                match &mut Arc::make_mut(t.list.get_mut(k)?).what {
+                    What::Cell { was, .. } => was,
+                    _ => return None,
+                }
+            };
+            if let Value::Txt(x) = &was.value {
+                was.shared = texts.add(x, runs);
+            }
+        }
+        Some(t)
+    }
+    /// `rich`: whether it is of what was taken or of the changes, its place there and its letters.
+    fn read_with(b: &[u8], l: &Workbook, fonts: &mut crate::rich::Fonts, rich: &mut Vec<(bool, usize, Vec<crate::rich::Run>)>) -> Option<Track> {
         let mut r = Reader::of(b).ok()?;
         while r.next().ok()? != Ev::Open {}
         if r.name() != b"track" || r.attr("v")? != "1" {
@@ -208,7 +238,7 @@ impl Track {
         t.next = r.attr_num("next")?;
         let (mut names, mut authors, mut ghosts, mut looks, mut merged, mut kept) = (vec![], vec![], vec![], vec![], vec![], vec![]);
         // Everything counts, also the pieces of the places.
-        let mut room = 4 * MAX_CHANGES;
+        let mut room = 2 * MAX_PIECES + MAX_CHANGES;
         let mut texts = 0usize;
         loop {
             match r.next().ok()? {
@@ -243,7 +273,8 @@ impl Track {
                         _ => return None,
                     };
                     let mut note = None;
-                    inside(&mut r, &mut texts, |name, t| {
+                    let mut runs = None;
+                    inside(&mut r, &mut texts, Some((l, fonts, &mut runs)), |name, t| {
                         match (name, &mut what) {
                             (b"note", _) => note = Some(t.into()),
                             (b"name", What::Delete(d)) => d.name = Some(t.into()),
@@ -254,26 +285,26 @@ impl Track {
                     })?;
                     if let What::Cell { was, .. } = &mut what {
                         settle(was);
+                        rich.extend(runs.map(|v| (false, t.list.len(), v)));
                     }
                     t.list.push(Arc::new(Change { id, author, date, note, state, rejects, what }));
                 }
                 b"g" => {
                     let (at, mut was) = (to_spot(&r.attr("at")?)?, to_was(&r)?);
-                    inside(&mut r, &mut texts, |name, t| fill(&mut was, name, t))?;
+                    let mut runs = None;
+                    inside(&mut r, &mut texts, Some((l, fonts, &mut runs)), |name, t| fill(&mut was, name, t))?;
                     settle(&mut was);
+                    rich.extend(runs.map(|v| (true, ghosts.len(), v)));
                     ghosts.push(Ghost { at, was });
                 }
                 b"l" => {
                     let (size, shown) = (r.attr_num::<f32>("z"), r.attr_num::<f32>("shown"));
-                    if size.into_iter().chain(shown).any(|z| !(0. ..=10_000.).contains(&z)) {
-                        return None;
-                    }
                     looks.push(Look { axis: to_axis(&r.attr("x")?)?, sheet: to_line(&r.attr("h")?)?, line: to_line(&r.attr("at")?)?, size, shown, fixed: r.attr("fixed").is_some(), style: r.attr_num("s") });
-                    inside(&mut r, &mut texts, |_, _| None)?;
+                    inside(&mut r, &mut texts, None, |_, _| None)?;
                 }
                 b"u" => {
                     merged.push(Union { rect: to_rect(&r.attr("r")?, &mut room)?, under: r.attr_num("under")?, alone: r.attr("alone")? == "1" });
-                    inside(&mut r, &mut texts, |_, _| None)?;
+                    inside(&mut r, &mut texts, None, |_, _| None)?;
                 }
                 b"k" => {
                     let mut home = match (r.attr("at"), r.attr_num("was"), r.attr("h")) {
@@ -326,11 +357,13 @@ impl Track {
         }
         (t.authors, t.ghosts, t.looks, t.merged, t.kept) = (Arc::new(authors), Arc::new(ghosts), Arc::new(looks), Arc::new(merged), Arc::new(kept));
         t.weigh();
-        (t.items() <= MAX_CHANGES && t.is_sound(l)).then_some(t)
+        t.right_formats(l);
+        t.is_sound(l).then_some(t)
     }
     /// Every place is one that can be, and nothing goes round in circles.
-    pub(super) fn is_sound(&mut self, l: &Workbook) -> bool {
-        if self.next > NEVER / 2 || self.authors.len() > MAX_AUTHORS || !self.list.is_sorted_by(|a, b| a.id < b.id) || self.list.first().is_some_and(|c| c.id == 0) || self.list.last().is_some_and(|c| c.id >= self.next) {
+    /// What does not pass is not read, and what is recorded always has to.
+    pub(super) fn is_sound(&self, l: &Workbook) -> bool {
+        if self.items() > MAX_CHANGES || self.texts > MAX_TEXTS || self.filled > MAX_FILLED || self.pieces > MAX_PIECES || self.next > NEVER / 2 || self.authors.len() > MAX_AUTHORS || !self.list.is_sorted_by(|a, b| a.id < b.id) || self.list.first().is_some_and(|c| c.id == 0) || self.list.last().is_some_and(|c| c.id >= self.next) {
             return false;
         }
         let (mut gone, mut moves) = (HashMap::new(), HashSet::new());
@@ -341,28 +374,23 @@ impl Track {
                 _ => {}
             }
         }
-        let limit = |axis: Axis| match axis {
-            Axis::Rows => MAX_ROWS,
-            Axis::Columns => MAX_COLS,
-            Axis::Sheets => l.sheets.len() as u32,
-        };
+        let limit = |axis: Axis| if axis == Axis::Sheets { l.sheets.len() as u32 } else { super::follow::limit(axis) };
         // `n` lines from `x`, that are all in the same place.
         let good = |axis: Axis, x: Line, n: u32| {
             let max = if x.gone == 0 { limit(axis) } else { gone.get(&x.gone).filter(|g| g.0 == axis).map_or(0, |g| g.1) };
             x.n <= max && n <= max - x.n
         };
-        // What was deleted can only be inside what was deleted later: from the last one, each has
-        // those around it already counted.
-        let mut deep: HashMap<u32, usize> = HashMap::new();
+        // What was deleted can only be inside what was deleted later.
+        let mut later: HashSet<u32> = HashSet::new();
         for c in self.list.iter().rev() {
             let What::Delete(d) = &c.what else { continue };
-            let inside = |x: Line| if x.gone == 0 { Some(0) } else { deep.get(&x.gone).copied() };
-            let (Some(a), Some(b)) = (inside(d.at), inside(d.sheet)) else { return false };
-            let ends = if d.axis == Axis::Sheets { true } else { good(Axis::Sheets, d.sheet, 1) };
-            if a.max(b) + 1 > MAX_DEPTH || d.n == 0 || d.n > if d.axis == Axis::Sheets { 1 } else { limit(d.axis) } || !good(d.axis, d.at, 0) || !ends || d.tie as usize > MAX_CHANGES {
+            let inside = |x: Line| x.gone == 0 || later.contains(&x.gone);
+            // One sheet at a time, and nothing is inside it but its own rows and columns.
+            let ends = if d.axis == Axis::Sheets { d.at.gone == 0 } else { good(Axis::Sheets, d.sheet, 1) };
+            if !inside(d.at) || !inside(d.sheet) || d.n == 0 || d.n > if d.axis == Axis::Sheets { 1 } else { limit(d.axis) } || !good(d.axis, d.at, 0) || !ends || d.tie as usize > MAX_CHANGES {
                 return false;
             }
-            deep.insert(c.id, a.max(b) + 1);
+            later.insert(c.id);
         }
         let spot = |s: &Spot| {
             if s.under != 0 {
@@ -371,10 +399,16 @@ impl Track {
             }
             good(Axis::Sheets, s.sheet, 1) && good(Axis::Rows, s.row, 1) && good(Axis::Columns, s.col, 1)
         };
-        let some = |axis: Axis, v: &[Span]| v.iter().all(|s| s.n > 0 && good(axis, s.line, s.n));
+        // Each line once.
+        let apart = |v: &[Span]| {
+            let mut v: Vec<(Line, u32)> = v.iter().map(|s| (s.line, s.n)).collect();
+            v.sort_unstable();
+            v.windows(2).all(|w| w[0].0.gone != w[1].0.gone || w[1].0.n - w[0].0.n >= w[0].1)
+        };
+        let some = |axis: Axis, v: &[Span]| !v.is_empty() && v.iter().all(|s| s.n > 0 && good(axis, s.line, s.n)) && (v.len() == 1 || apart(v));
         let rect = |r: &Rect| good(Axis::Sheets, r.sheet, 1) && some(Axis::Rows, &r.rows) && some(Axis::Columns, &r.cols);
-        let fits = |s: &Spot, w: &Was| match w.array {
-            Fills::Fixed(r, c) => w.formula.is_some() && r > 0 && c > 0 && r as u64 * c as u64 <= MAX_FILLED && s.row.n as u64 + r as u64 <= MAX_ROWS as u64 && s.col.n as u64 + c as u64 <= MAX_COLS as u64,
+        let fits = |w: &Was| match w.array {
+            Fills::Fixed(r, c) => w.formula.is_some() && r > 0 && c > 0 && w.filled() <= MAX_ARRAY,
             Fills::Dynamic => w.formula.is_some(),
             Fills::Same => w.formula.is_none() && w.value == Value::Empty,
             Fills::One => true,
@@ -383,7 +417,7 @@ impl Track {
         let list = self.list.iter().all(|c| {
             (c.author as usize) < authors
                 && match &c.what {
-                    What::Cell { at, was, .. } => spot(at) && fits(at, was) && was.array != Fills::Same,
+                    What::Cell { at, was, .. } => spot(at) && fits(was) && was.array != Fills::Same,
                     What::Insert { axis, sheet, spans } => some(*axis, spans) && (*axis == Axis::Sheets || good(Axis::Sheets, *sheet, 1)),
                     What::Move(m) => rect(&m.from) && rect(&m.to),
                     What::Delete(_) | What::Rejection => true,
@@ -392,7 +426,7 @@ impl Track {
         let mut there = HashSet::new();
         // Kept only for what is not in the sheets: with one of a cell that is, there would be two.
         let away = |s: &Spot| s.under != 0 || [s.sheet, s.row, s.col].iter().any(|x| x.gone != 0);
-        let ghosts = self.ghosts.iter().all(|g| away(&g.at) && spot(&g.at) && fits(&g.at, &g.was) && there.insert(g.at));
+        let ghosts = self.ghosts.iter().all(|g| away(&g.at) && spot(&g.at) && fits(&g.was) && there.insert(g.at));
         let looks = self.looks.iter().all(|x| (x.line.gone != 0 || x.sheet.gone != 0) && x.axis != Axis::Sheets && good(Axis::Sheets, x.sheet, 1) && good(x.axis, x.line, 1));
         let merged = self.merged.iter().all(|u| rect(&u.rect) && (u.under == 0 || moves.contains(&u.under)));
         let side = |axis: Axis, p: Option<(Line, Line)>| p.is_none_or(|(a, b)| good(axis, a, 1) && good(axis, b, 1) && (a.gone != b.gone || a.n <= b.n));
@@ -408,10 +442,11 @@ impl Track {
                 Piece::Ref(r) => (r.sheet == DEAD || good(Axis::Sheets, r.sheet, 1)) && side(Axis::Rows, r.rows) && side(Axis::Columns, r.cols),
             })
         });
-        if !(list && ghosts && looks && merged && kept && self.texts <= MAX_TEXTS) {
-            return false;
-        }
-        // A format that is not there is none.
+        let sizes = self.looks.iter().flat_map(|x| x.size.into_iter().chain(x.shown)).all(|z| (0. ..=MAX_SIZE).contains(&z));
+        list && ghosts && looks && merged && kept && sizes
+    }
+    /// A format that is not there is none.
+    fn right_formats(&mut self, l: &Workbook) {
         let styles = l.styles.count();
         let wrong = |s: u16| s as usize >= styles;
         for c in &mut self.list {
@@ -428,22 +463,31 @@ impl Track {
         if self.looks.iter().any(|x| x.style.is_some_and(wrong)) {
             Arc::make_mut(&mut self.looks).iter_mut().filter(|x| x.style.is_some_and(wrong)).for_each(|x| x.style = None);
         }
-        true
     }
 }
 fn string(r: &mut Reader, texts: &mut usize) -> Option<String> {
     let mut t = r.text_until_end().ok()?;
-    *texts += t.len();
     ooxml::unescape(&mut t);
-    (*texts <= 2 * MAX_TEXTS).then_some(t)
+    *texts += t.len();
+    (*texts <= 4 * MAX_TEXTS).then_some(t)
 }
-/// Its children, which only have text.
-fn inside(r: &mut Reader, texts: &mut usize, mut f: impl FnMut(&[u8], String) -> Option<()>) -> Option<()> {
+type Letters<'a> = (&'a Workbook, &'a mut crate::rich::Fonts, &'a mut Option<Vec<crate::rich::Run>>);
+/// Its children, which only have text; but for the text of a cell, that may say its letters.
+fn inside(r: &mut Reader, texts: &mut usize, mut letters: Option<Letters>, mut f: impl FnMut(&[u8], String) -> Option<()>) -> Option<()> {
     loop {
         match r.next().ok()? {
             Ev::Close => return Some(()),
             Ev::Open => {
                 let name = r.name().to_vec();
+                if let (b"si", Some((l, fonts, runs))) = (&name[..], &mut letters) {
+                    let (t, v) = crate::reader::read_si(r, &l.styles, fonts).ok()?;
+                    *texts += t.len();
+                    if *texts > 4 * MAX_TEXTS || v.is_empty() || runs.replace(v).is_some() {
+                        return None;
+                    }
+                    f(b"v", t)?;
+                    continue;
+                }
                 let t = string(r, texts)?;
                 f(&name, t)?;
             }
@@ -545,17 +589,19 @@ fn find(q: &mut Package, workbook: &str) -> Option<String> {
     if !q.names().any(|n| n.to_ascii_lowercase().starts_with("customxml/")) {
         return None;
     }
-    let items: Vec<String> = q.relationships(workbook).into_values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target).take(MAX_ITEMS).collect();
+    // Each part once, however many times it is named.
+    let items: std::collections::BTreeSet<String> = q.relationships(workbook).into_values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target).collect();
     items.into_iter().find(|p| {
         let head = q.head(p, 400).unwrap_or_default();
         memchr::memmem::find(&head, NS.as_bytes()).is_some()
     })
 }
-/// What the sheets, their formats and their texts are now, without reading them.
-fn sum(q: &mut Package, workbook: &str, sheets: &[String]) -> u64 {
+/// What the sheets, their formats and their texts are now, without reading them, and which date is
+/// the first one.
+fn sum(q: &mut Package, workbook: &str, sheets: &[String], l: &Workbook) -> u64 {
     let rels = q.relationships(workbook);
     let others = ["styles", "sharedStrings"].iter().filter_map(|k| rels.values().find(|r| r.kind == *k)).map(|r| r.target.clone()).collect::<Vec<_>>();
-    sheets.iter().chain(&others).fold(0xCBF2_9CE4_8422_2325, |h: u64, p| (h ^ q.fingerprint(p).unwrap_or(1)).wrapping_mul(0x0100_0000_01B3).rotate_left(23))
+    sheets.iter().chain(&others).fold(0xCBF2_9CE4_8422_2325 ^ l.f1904 as u64, |h: u64, p| (h ^ q.fingerprint(p).unwrap_or(1)).wrapping_mul(0x0100_0000_01B3).rotate_left(23))
 }
 /// Takes them out of the file.
 fn remove(q: &mut Package, workbook: &str) {
@@ -575,8 +621,8 @@ fn remove(q: &mut Package, workbook: &str) {
     props.iter().chain([&item]).for_each(|p| q.delete(p));
 }
 /// Puts them in the file, whose other parts have to be already as they will be.
-fn put(q: &mut Package, workbook: &str, sheets: &[String], t: &Track) -> Result<(), ooxml::Error> {
-    let xml = t.write(sum(q, workbook, sheets)).into_bytes();
+fn put(q: &mut Package, workbook: &str, sheets: &[String], t: &Track, l: &Workbook) -> Result<(), ooxml::Error> {
+    let xml = t.write(sum(q, workbook, sheets, l), l, false).into_bytes();
     if let Some(item) = find(q, workbook) {
         q.set(&item, xml);
         return Ok(());
@@ -610,7 +656,7 @@ pub(crate) fn load(q: &mut Package, l: &mut Workbook) {
     }
     let Some((workbook, item)) = q.primary().ok().and_then(|w| find(q, &w).map(|i| (w, i))) else { return };
     let Ok(sheets) = crate::reader::parts(q, &workbook) else { return };
-    let now = format!(" sum=\"{:016x}\"", sum(q, &workbook, &sheets));
+    let now = format!(" sum=\"{:016x}\"", sum(q, &workbook, &sheets, l));
     if memchr::memmem::find(&q.head(&item, 400).unwrap_or_default(), now.as_bytes()).is_none() {
         l.warnings.push(FOREIGN.into());
         return;
@@ -628,7 +674,7 @@ pub(crate) fn save(q: &mut Package, workbook: &str, sheets: &[String], l: &Workb
         }
     }
     match &l.changes {
-        Some(t) if !t.is_idle() => put(q, workbook, sheets, t),
+        Some(t) if !t.is_idle() => put(q, workbook, sheets, t, l),
         _ => {
             remove(q, workbook);
             Ok(())
@@ -676,6 +722,6 @@ pub(crate) fn before_ods(l: &mut Workbook) {
 /// Leaves in a file on its way to OpenDocument those of `l`, as `odf::sheets` wants them.
 pub(crate) fn for_ods(q: &mut Package, l: &Workbook) {
     let Some(t) = l.changes.as_ref().filter(|t| !t.is_idle()) else { return };
-    q.set(FROM_ODS, t.write(0).into_bytes());
+    q.set(FROM_ODS, t.write(0, l, true).into_bytes());
     q.set(STANDARD, super::standard::write(t, l).unwrap_or_default().into_bytes());
 }

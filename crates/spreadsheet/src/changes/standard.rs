@@ -15,6 +15,8 @@ use std::fmt::Write;
 const MAX_LINES: u64 = 200_000;
 /// Pairs of moves and changes that are looked at to say which depend on which.
 const MAX_PAIRS: usize = 20_000_000;
+/// Names of changes that others need, in all.
+const MAX_NEEDS: usize = 2_000_000;
 /// Steps to put in order the deletions of a same place.
 const MAX_STEPS: usize = 50_000_000;
 
@@ -93,6 +95,7 @@ struct Writer<'a> {
     t: &'a Track,
     sheets: u32,
     gone: HashMap<u32, &'a Deletion>,
+    tops: super::refs::Tops,
     /// The first number of each change there: a deletion has one for each line.
     ids: HashMap<u32, u32>,
     /// First and last of the lines of an insertion that go together, where there is more than one
@@ -101,13 +104,8 @@ struct Writer<'a> {
 }
 impl Writer<'_> {
     /// Where a line is, or was if it is no longer there.
-    fn now(&self, mut x: Line) -> u32 {
-        // Each is inside a later one: `is_sound`.
-        while x.gone != 0 {
-            let Some(d) = self.gone.get(&x.gone) else { return x.n };
-            x = d.at;
-        }
-        x.n
+    fn now(&self, x: Line) -> u32 {
+        self.tops.get(&x.gone).filter(|_| x.gone != 0).copied().unwrap_or(x.n)
     }
     fn sheet(&self, x: Line) -> u32 {
         self.now(x).min(self.sheets.saturating_sub(1))
@@ -172,7 +170,7 @@ impl Inserted {
 }
 
 /// The lines of an insertion there are now, together with those inserted later among them.
-fn groups(id: u32, axis: Axis, sheet: Line, spans: &[Span], inserted: &Inserted, among: &mut HashMap<u32, Vec<(u32, u32)>>) -> Vec<(u32, u32)> {
+fn groups(id: u32, axis: Axis, sheet: Line, spans: &[Span], inserted: &Inserted, among: &mut HashMap<u32, Vec<(u32, u32)>>, room: &mut usize) -> Option<Vec<(u32, u32)>> {
     let mut v: Vec<(u32, u32)> = spans.iter().filter(|s| s.line.gone == 0).map(|s| (s.line.n, s.line.n + s.n - 1)).collect();
     v.sort_unstable();
     let mut o: Vec<(u32, u32)> = vec![];
@@ -186,6 +184,7 @@ fn groups(id: u32, axis: Axis, sheet: Line, spans: &[Span], inserted: &Inserted,
         while p < x.0 {
             match inserted.span(axis, sheet, Line::at(p)).filter(|s| s.3 > id) {
                 Some(s) => {
+                    *room = room.checked_sub(1)?;
                     those.push((s.3, s.1));
                     p = s.1 + s.2;
                 }
@@ -199,15 +198,16 @@ fn groups(id: u32, axis: Axis, sheet: Line, spans: &[Span], inserted: &Inserted,
             o.push(x);
         }
     }
-    o
+    Some(o)
 }
 /// `None` if they are too many for other programs.
 pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
-    let mut w = Writer { t, sheets: l.sheets.len() as u32, gone: HashMap::new(), ids: HashMap::new(), groups: HashMap::new() };
+    let mut w = Writer { t, sheets: l.sheets.len() as u32, gone: HashMap::new(), tops: t.tops(), ids: HashMap::new(), groups: HashMap::new() };
     let inserted = Inserted::of(t);
     // Those inserted later among the lines of an insertion, and one of their lines.
     let mut among: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
     let (mut next, mut lines) = (1u32, 0u64);
+    let mut room = MAX_NEEDS;
     for c in &t.list {
         w.ids.insert(c.id, next);
         next += match &c.what {
@@ -217,7 +217,7 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
                 d.n
             }
             What::Insert { axis, sheet, spans } if spans.len() > 1 => {
-                let v = groups(c.id, *axis, *sheet, spans, &inserted, &mut among);
+                let v = groups(c.id, *axis, *sheet, spans, &inserted, &mut among, &mut room)?;
                 let n = v.len().max(1) as u32;
                 if n > 1 {
                     w.groups.insert(c.id, v);
@@ -226,6 +226,10 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
             }
             _ => 1,
         };
+        // Each deleted line of an insertion is looked at on its own.
+        if let What::Insert { spans, .. } = &c.what {
+            lines += spans.iter().filter(|s| s.line.gone != 0).map(|s| s.n as u64).sum::<u64>();
+        }
         if lines > MAX_LINES {
             return None;
         }
@@ -381,6 +385,7 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
             };
             for (id, v) in moves.iter().take_while(|m| m.0 < c.id) {
                 if v.iter().any(|r| within(r, at.0, at.1, at.2)) {
+                    room = room.checked_sub(1)?;
                     needs.entry(w.id(*id, 0)).or_default().push(w.id(c.id, 0));
                 }
             }
@@ -728,7 +733,7 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
         }
         if let Some((first, n)) = k.checked_sub(1).and_then(|p| line[p]) {
             let p = &raw[k - 1];
-            let place = ["type", "table", "position"].iter().all(|a| p.n.attr(a) == x.attr(a)) && state(k) == state(k - 1);
+            let place = x.attr("type") != Some("table") && ["type", "table", "position"].iter().all(|a| p.n.attr(a) == x.attr(a)) && state(k) == state(k - 1);
             // LibreOffice deletes a sheet by columns, and then only the date says that they go
             // together: here it has no fractions of a second, and nothing has to be guessed.
             let when = |n: &Node| n.attr("date").filter(|d| d.len() > 19).and_then(|d| d.get(..19)).map(String::from);
@@ -903,7 +908,8 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
     }
     of_two(&alone, &mut ghosts, &place, &mut steps)?;
     // The order of those that are at the same line.
-    let mut ties: HashMap<(Axis, Line, Line), Vec<usize>> = HashMap::new();
+    // Most of them go at one of the ends.
+    let mut ties: HashMap<(Axis, Line, Line), std::collections::VecDeque<usize>> = HashMap::new();
     let mut seat: HashMap<usize, (Line, Line)> = HashMap::new();
     for (k, x) in raw.iter().enumerate() {
         if line[k].is_none_or(|x| x.0 != k) {
@@ -925,7 +931,7 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
                 b.contains(x)
             }).map_or(0, |p| p + 1),
         };
-        steps += v.len() - place;
+        steps += place.min(v.len() - place);
         if steps > MAX_STEPS {
             return None;
         }

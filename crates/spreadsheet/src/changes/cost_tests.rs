@@ -72,3 +72,36 @@ fn typing_while_recording() {
     // Double, and something more for a machine with other things to do.
     assert!(on < off * 2. + 5., "{off:.2} ms, {on:.2} ms");
 }
+/// Thousands of rows that a filter showed, and hundreds of sheets.
+#[test]
+#[ignore]
+fn many_deletions() {
+    for (n, cols) in [(5_000u32, 1u32), (20_000, 1), (20_000, 10)] {
+        let mut q = crate::blank::template("Uno");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.sign_as("Eva");
+        e.write(&mut l, 0, (0..2 * n).flat_map(|f| (0..cols).map(move |c| (f, c, format!("{f}")))).collect()).unwrap();
+        e.record_changes(&mut l, true).unwrap();
+        let (t, r) = timed(|| e.remove_rows_at(&mut l, 0, (0..n).map(|f| 2 * f).collect()));
+        println!("{n} x {cols}: delete {t:.0} ms {r:?}");
+        if r.is_ok() {
+            println!("   reject {:.0} ms, {:?}", { let (t, r) = timed(|| e.decide_all(&mut l, false)); println!("   {r:?}"); t }, l.changes.as_ref().map(|t| t.list.len()));
+        }
+        let (t, r) = timed(|| e.insert_rows_at(&mut l, 0, (0..n).map(|f| 2 * f).collect()));
+        println!("{n}: insert {t:.0} ms {r:?}");
+        println!("   reject {:.0} ms", timed(|| println!("   {:?}", e.decide_all(&mut l, false))).0);
+    }
+    for n in [50, 200, 400] {
+        let mut q = crate::blank::template("Uno");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        for k in 0..n {
+            e.add_sheet(&mut l, k).unwrap();
+        }
+        e.sign_as("Eva");
+        e.record_changes(&mut l, true).unwrap();
+        println!("{n} sheets: delete {:.0} ms", timed(|| (0..n).for_each(|_| e.remove_sheet(&mut l, 0).unwrap())).0);
+        println!("   reject {:.0} ms", timed(|| println!("   {:?}", e.decide_all(&mut l, false))).0);
+    }
+}

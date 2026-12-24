@@ -16,45 +16,113 @@ pub(super) struct Space {
 pub(super) enum Act {
     /// New lines.
     Open,
-    /// Lines that go to that deletion.
-    Take(u32),
+    /// Lines that go to a deletion.
+    Take,
     /// Lines that go for good.
     Drop,
-    /// Those of that deletion are back.
-    Back(u32),
+    /// Those of a deletion are back.
+    Back,
 }
+/// Lines that come or go together.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Cut {
-    pub at: Space,
+pub(super) struct Run {
     pub p: u32,
     pub n: u32,
-    pub act: Act,
+    /// The deletion that takes or gives them.
+    pub id: u32,
+    tie: u32,
+}
+/// Runs of lines that come or go at once, each with its place before any of them does.
+#[derive(Debug)]
+pub(super) struct Cut {
+    pub at: Space,
+    act: Act,
+    /// In order. Those that go do not overlap.
+    runs: Vec<Run>,
+    /// Lines of those before each one, and of all.
+    before: Vec<u64>,
+    /// Which run each deletion is, in order.
+    ids: Vec<(u32, usize)>,
+}
+/// Lines there can be. Of the sheets, only the ones there are.
+pub(super) fn limit(axis: Axis) -> u32 {
+    match axis {
+        Axis::Rows => crate::MAX_ROWS,
+        Axis::Columns => crate::MAX_COLS,
+        Axis::Sheets => u32::MAX / 4,
+    }
 }
 impl Cut {
+    pub(super) fn new(at: Space, act: Act, runs: impl IntoIterator<Item = (u32, u32, u32)>) -> Cut {
+        let mut runs: Vec<Run> = runs.into_iter().map(|(p, n, id)| Run { p, n, id, tie: 0 }).collect();
+        runs.sort_by_key(|r| r.p);
+        let mut c = Cut { at, act, runs, before: vec![], ids: vec![] };
+        c.count();
+        c
+    }
+    pub(super) fn one(at: Space, act: Act, p: u32, n: u32, id: u32) -> Cut {
+        Cut::new(at, act, [(p, n, id)])
+    }
+    fn count(&mut self) {
+        let mut sum = 0;
+        self.before = std::iter::once(0).chain(self.runs.iter().map(|r| {
+            sum += r.n as u64;
+            sum
+        })).collect();
+        self.ids = self.runs.iter().enumerate().map(|(k, r)| (r.id, k)).collect();
+        self.ids.sort_unstable();
+    }
+    /// The lines that there can be where this one is: those that no longer fit fall off the end of
+    /// the sheet. What a deletion took has been counted before.
+    fn end(&self) -> u64 {
+        if self.at.gone == 0 { limit(self.at.axis) as u64 } else { u32::MAX as u64 }
+    }
+    fn all(&self) -> u64 {
+        self.before.last().copied().unwrap_or(0)
+    }
+    /// Lines come, and do not go.
+    fn comes(&self) -> bool {
+        matches!(self.act, Act::Open | Act::Back)
+    }
     fn mine(&self, sheet: Line, x: Line) -> bool {
         x.gone == self.at.gone && (x.gone != 0 || self.at.axis == Axis::Sheets || sheet == self.at.sheet)
     }
-    fn is_back(&self, x: Line) -> bool {
-        matches!(self.act, Act::Back(d) if d == x.gone)
+    /// The run that puts it back, and its first line.
+    fn back(&self, x: Line) -> Option<(usize, u64)> {
+        if self.act != Act::Back || x.gone == 0 {
+            return None;
+        }
+        let k = self.ids[self.ids.binary_search_by_key(&x.gone, |r| r.0).ok()?].1;
+        Some((k, self.runs[k].p as u64 + self.before[k]))
+    }
+    /// How many start at that line or before.
+    fn upto(&self, x: u32) -> usize {
+        self.runs.partition_point(|r| r.p <= x)
     }
     /// `false` if it goes for good.
     fn point(&self, axis: Axis, sheet: Line, x: &mut Line) -> bool {
         if axis != self.at.axis {
             return true;
         }
-        if self.is_back(*x) {
-            *x = Line { gone: self.at.gone, n: self.p + x.n };
+        let back = self.back(*x);
+        if back.is_none() && !self.mine(sheet, *x) {
             return true;
         }
-        if !self.mine(sheet, *x) || x.n < self.p {
-            return true;
+        let k = if back.is_none() { self.upto(x.n) } else { 0 };
+        if back.is_some() || self.comes() {
+            let n = x.n as u64 + back.map_or(self.before[k], |b| b.1);
+            if n < self.end() {
+                *x = Line { gone: self.at.gone, n: n as u32 };
+            }
+            return n < self.end();
         }
-        let goes = x.n < self.p + self.n;
-        match self.act {
-            Act::Open | Act::Back(_) => x.n += self.n,
-            Act::Take(d) if goes => *x = Line { gone: d, n: x.n - self.p },
-            Act::Drop if goes => return false,
-            _ => x.n -= self.n,
+        let Some(r) = k.checked_sub(1).map(|k| self.runs[k]) else { return true };
+        if x.n - r.p >= r.n {
+            x.n -= self.before[k] as u32;
+        } else if self.act == Act::Take {
+            *x = Line { gone: r.id, n: x.n - r.p };
+        } else {
+            return false;
         }
         true
     }
@@ -71,33 +139,49 @@ impl Cut {
             return;
         }
         let mut o: Vec<Span> = Vec::with_capacity(v.len() + 1);
-        let mut put = |gone: u32, a: u32, b: u32| {
+        let (here, end) = (self.at.gone, self.end());
+        let mut put = |gone: u32, a: u64, b: u64| {
+            let b = if gone == here { b.min(end) } else { b };
             if a >= b {
                 return;
             }
+            let (a, n) = (a as u32, (b - a) as u32);
             match o.last_mut() {
-                Some(x) if x.line.gone == gone && x.line.n + x.n == a => x.n += b - a,
-                _ => o.push(Span { line: Line { gone, n: a }, n: b - a }),
+                Some(x) if x.line.gone == gone && x.line.n + x.n == a => x.n += n,
+                _ => o.push(Span { line: Line { gone, n: a }, n }),
             }
         };
-        let (p, n) = (self.p, self.n);
         for s in v.iter() {
-            let (g, a, b) = (s.line.gone, s.line.n, s.line.n + s.n);
-            if self.is_back(s.line) {
-                put(self.at.gone, a + p, b + p);
-            } else if !self.mine(sheet, s.line) || b <= p {
+            let (g, a, b) = (s.line.gone, s.line.n as u64, s.line.n as u64 + s.n as u64);
+            if let Some((_, to)) = self.back(s.line) {
+                put(here, a + to, b + to);
+            } else if !self.mine(sheet, s.line) {
                 put(g, a, b);
-            } else if matches!(self.act, Act::Open | Act::Back(_)) {
-                put(g, a, p.max(a));
-                put(g, p.max(a) + n, b + n);
-            } else {
-                put(g, a, p.max(a));
-                if let Act::Take(d) = self.act {
-                    let (x, y) = (a.max(p), b.min(p + n));
-                    put(d, x - p, y.max(x) - p);
+            } else if self.comes() {
+                let (mut a, mut k) = (a, self.upto(s.line.n));
+                while let Some(r) = self.runs.get(k).filter(|r| (r.p as u64) < b) {
+                    put(g, a + self.before[k], r.p as u64 + self.before[k]);
+                    a = r.p as u64;
+                    k += 1;
                 }
-                let x = a.max(p + n);
-                put(g, x - n, b.max(x) - n);
+                put(g, a + self.before[k], b + self.before[k]);
+            } else {
+                let mut a = a;
+                let mut k = self.runs.partition_point(|r| r.p as u64 + r.n as u64 <= a);
+                while let Some(r) = self.runs.get(k).filter(|r| (r.p as u64) < b) {
+                    let (p, q) = (r.p as u64, r.p as u64 + r.n as u64);
+                    if a < p {
+                        put(g, a - self.before[k], p - self.before[k]);
+                    }
+                    if self.act == Act::Take {
+                        put(r.id, a.max(p) - p, b.min(q) - p);
+                    }
+                    a = a.max(q);
+                    k += 1;
+                }
+                if a < b {
+                    put(g, a - self.before[k], b - self.before[k]);
+                }
             }
         }
         *v = o;
@@ -119,52 +203,85 @@ impl Cut {
         }
         let side = if self.at.axis == Axis::Rows { &mut r.rows } else { &mut r.cols };
         let Some((a, b)) = side else { return };
+        // Where the run that a line goes with was.
+        let hole = |x: Line| {
+            let k = self.upto(x.n).max(1) - 1;
+            self.runs[k].p - self.before[k] as u32
+        };
+        let (first, last) = (*a, *b);
         let (x, y) = (self.point(self.at.axis, r.sheet, a), self.point(self.at.axis, r.sheet, b));
-        if !x && !y || !y && self.p == 0 {
+        if self.comes() {
+            // One that fell off the end: what is left of it goes up to there.
+            if !x {
+                r.sheet = DEAD;
+            } else if !y {
+                *b = Line { gone: self.at.gone, n: self.end() as u32 - 1 };
+            }
+            return;
+        }
+        if !x {
+            *a = Line { gone: self.at.gone, n: hole(first) };
+        }
+        if !y {
+            match hole(last).checked_sub(1) {
+                Some(n) => *b = Line { gone: self.at.gone, n },
+                None => r.sheet = DEAD,
+            }
+        }
+        if !(x && y) && a.gone == b.gone && a.n > b.n {
             r.sheet = DEAD;
-        } else if !x {
-            *a = Line { gone: self.at.gone, n: self.p };
-        } else if !y {
-            *b = Line { gone: self.at.gone, n: self.p - 1 };
         }
     }
     /// The line that follows a deletion, and where it goes among those that end up at the same one.
-    fn seat(&self, d: &mut Deletion, tie: u32) -> Option<(u32, u32, u32, u32, u32)> {
+    fn seat(&self, d: &mut Deletion) -> Option<(u32, u32, u32, u32, u32)> {
         if d.axis != self.at.axis {
             return None;
         }
-        let (p, n) = (self.p, self.n);
-        if self.is_back(d.at) {
-            let k = d.at.n;
-            d.at = Line { gone: self.at.gone, n: p + k };
-            return Some((p, tie, 1, k, d.tie));
+        let to = |n: u64| Line { gone: self.at.gone, n: n.min(self.end()) as u32 };
+        if let Some((k, first)) = self.back(d.at) {
+            let n = d.at.n;
+            d.at = to(first + n as u64);
+            return Some((self.runs[k].p, self.runs[k].tie, 1, n, d.tie));
         }
         if !self.mine(d.sheet, d.at) {
             return None;
         }
         let key = (d.at.n, d.tie, 0, 0, 0);
-        let x = &mut d.at;
+        let x = d.at.n;
         match self.act {
-            Act::Open if x.n >= p => x.n += n,
-            Act::Back(_) if x.n > p || x.n == p && d.tie > tie => x.n += n,
-            Act::Take(_) | Act::Drop if x.n >= p + n => x.n -= n,
-            Act::Take(g) if x.n > p => *x = Line { gone: g, n: x.n - p },
-            Act::Drop if x.n > p => x.n = p,
-            _ => {}
+            Act::Open => d.at = to(x as u64 + self.before[self.upto(x)]),
+            Act::Back => d.at = to(x as u64 + self.before[self.runs.partition_point(|r| (r.p, r.tie) < (x, d.tie))]),
+            Act::Take | Act::Drop => {
+                let k = self.runs.partition_point(|r| r.p as u64 + r.n as u64 <= x as u64);
+                let gone = self.before[k] as u32;
+                d.at.n -= gone;
+                if let Some(r) = self.runs.get(k).filter(|r| r.p < x) {
+                    d.at = if self.act == Act::Take { Line { gone: r.id, n: x - r.p } } else { Line { gone: self.at.gone, n: r.p - gone } };
+                }
+            }
         }
         Some(key)
     }
 }
 
 impl Track {
-    /// Lines come or go. A new deletion has to be in the list already, with its line and no tie.
-    pub(super) fn cut(&mut self, cut: Cut) {
-        let new = if let Act::Take(d) = cut.act { d } else { 0 };
-        let back = if let Act::Back(d) = cut.act { self.place(d) } else { None };
-        let tie = back.map_or(0, |k| if let What::Delete(d) = &self.list[k].what { d.tie } else { 0 });
-        if let Some(k) = back {
-            self.list.remove(k);
+    /// Lines come or go. A new deletion has to be in the list already, with no tie.
+    pub(super) fn cut(&mut self, mut cut: Cut) -> Result<(), String> {
+        if cut.at.gone != 0 && cut.comes() {
+            let has = self.get(cut.at.gone).map_or(0, |c| if let What::Delete(d) = &c.what { d.n } else { 0 });
+            if has as u64 + cut.all() > if cut.at.axis == Axis::Sheets { 1 } else { limit(cut.at.axis) as u64 } {
+                return Err("No cabe en la hoja".into());
+            }
         }
+        if cut.act == Act::Back {
+            for r in &mut cut.runs {
+                r.tie = self.get(r.id).map_or(0, |c| if let What::Delete(d) = &c.what { d.tie } else { 0 });
+            }
+            cut.runs.sort_by_key(|r| (r.p, r.tie));
+            cut.count();
+            self.list.retain(|c| cut.ids.binary_search_by_key(&c.id, |r| r.0).is_err());
+        }
+        let cut = &cut;
         let mut gone: HashSet<u32> = HashSet::new();
         let mut seats = vec![];
         for (k, c) in self.list.iter_mut().enumerate() {
@@ -190,13 +307,15 @@ impl Track {
                     let id = c.id;
                     if let What::Delete(d) = &mut Arc::make_mut(c).what {
                         stays = d.axis == Axis::Sheets || cut.point(Axis::Sheets, d.sheet, &mut d.sheet);
-                        if id == new {
-                            seats.push(((cut.p, u32::MAX, 0, 0, 0), k));
-                        } else if let Some(key) = cut.seat(d, tie) {
+                        let new = if cut.act == Act::Take { cut.ids.binary_search_by_key(&id, |r| r.0).ok().map(|x| cut.ids[x].1) } else { None };
+                        if let Some(r) = new {
+                            d.at = Line { gone: cut.at.gone, n: cut.runs[r].p - cut.before[r] as u32 };
+                            seats.push(((cut.runs[r].p, u32::MAX, 0, 0, 0), k));
+                        } else if let Some(key) = cut.seat(d) {
                             seats.push((key, k));
                         }
                         if id == cut.at.gone {
-                            d.n = if cut.act == Act::Drop { d.n.saturating_sub(cut.n) } else { d.n + cut.n };
+                            d.n = if cut.act == Act::Drop { d.n.saturating_sub(cut.all() as u32) } else { d.n + cut.all() as u32 };
                             stays &= d.n > 0;
                         }
                     }
@@ -259,6 +378,7 @@ impl Track {
         }
         self.forget(gone);
         self.touched();
+        Ok(())
     }
     /// Takes changes away, with everything that was only waiting for them.
     pub(super) fn forget(&mut self, mut ids: HashSet<u32>) {
@@ -284,11 +404,10 @@ impl Track {
                 ids.insert(c.id);
             }
         }
-        for c in &self.list {
+        for c in self.list.iter().rev().filter(|c| ids.contains(&c.id)) {
             if let What::Delete(d) = &c.what {
-                if ids.contains(&c.id) {
-                    seats.insert(c.id, d.at);
-                }
+                // The later one it was inside of is known already.
+                seats.insert(c.id, seats.get(&d.at.gone).filter(|_| d.at.gone != 0).copied().unwrap_or(d.at));
             }
         }
         let within = |x: Line| x.gone != 0 && ids.contains(&x.gone);
@@ -331,12 +450,7 @@ impl Track {
             cut(&mut x.rect.cols);
             !(within(x.rect.sheet) || x.rect.rows.is_empty() || x.rect.cols.is_empty() || x.under != 0 && ids.contains(&x.under))
         });
-        let seat = |mut x: Line| {
-            while let Some(y) = seats.get(&x.gone).filter(|_| x.gone != 0) {
-                x = *y;
-            }
-            x
-        };
+        let seat = |x: Line| seats.get(&x.gone).filter(|_| x.gone != 0).copied().unwrap_or(x);
         Arc::make_mut(&mut self.kept).retain_mut(|x| {
             for p in &mut x.pieces {
                 if matches!(p, Piece::Span(a, b, _) if within(*a) || within(*b)) {
@@ -393,7 +507,17 @@ impl Track {
         self.weigh();
     }
     pub(super) fn weigh(&mut self) {
-        let list = self.list.iter().map(|c| if let What::Cell { was, .. } = &c.what { was.weight() } else { 0 }).sum::<usize>();
+        let list = self.list.iter().map(|c| c.note.as_ref().map_or(0, |n| n.len()) + if let What::Cell { was, .. } = &c.what { was.weight() } else { 0 }).sum::<usize>();
+        let all = self.list.iter().filter_map(|c| if let What::Cell { was, .. } = &c.what { Some(was) } else { None }).chain(self.ghosts.iter().map(|g| &g.was));
+        self.filled = all.fold(0, |n, w| n.saturating_add(w.filled()));
+        let rect = |r: &Rect| r.rows.len() + r.cols.len() + r.blocked.len();
+        let pieces = |c: &Arc<Change>| match &c.what {
+            What::Insert { spans, .. } => spans.len(),
+            What::Move(m) => rect(&m.from) + rect(&m.to),
+            _ => 0,
+        };
+        let of_formulas = |k: &Kept| k.pieces.iter().map(|p| 1 + if let Piece::Ref(r) = p { r.stay.len() } else { 0 }).sum::<usize>();
+        self.pieces = self.list.iter().map(pieces).sum::<usize>() + self.merged.iter().map(|u| rect(&u.rect)).sum::<usize>() + self.kept.iter().map(of_formulas).sum::<usize>();
         self.texts = list + self.ghosts.iter().map(|g| g.was.weight()).sum::<usize>() + self.kept.iter().map(|k| 2 * k.now.len()).sum::<usize>();
     }
     /// The formulas that are kept say the same after `op` on sheet `i`.

@@ -1729,6 +1729,10 @@ impl Editor {
         let check = || -> R<()> {
             let mut q = Package::from_shared(b.clone()).map_err(err)?;
             let r = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
+            // One that is not read again would be lost without anybody knowing.
+            if crate::changes::is_lost(l, &r) {
+                return Err(crate::changes::UNREADABLE.into());
+            }
             match distinct(l, &r) {
                 Some(d) => Err(format!("La comprobación ha fallado en {d} y no se ha guardado nada")),
                 None => Ok(()),

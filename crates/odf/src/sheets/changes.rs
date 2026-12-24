@@ -100,6 +100,32 @@ pub(super) fn own(q: &mut Package, format: &mut dyn FnMut(&str) -> Option<u32>) 
     Some(with_formats(&own, &mut |s| format(&ooxml::xml::unescape(s.as_bytes())).map(|n| n.to_string())))
 }
 
+/// What is left to read of the changes of a file. Each element takes some of it, and so do the texts
+/// while they are put together: a few letters may ask for thousands of spaces.
+struct Room(std::cell::Cell<usize>);
+impl Room {
+    const ELEMENT: usize = 20;
+    /// Whether there was so much. If not, there is nothing left for the rest.
+    fn take(&self, n: usize) -> bool {
+        let left = self.0.get().checked_sub(n);
+        self.0.set(left.unwrap_or(0));
+        left.is_some()
+    }
+    /// Nothing else is kept once there is as much as this.
+    fn check(&self, written: usize) {
+        if written > MAX_BYTES {
+            self.0.set(0);
+        }
+    }
+    fn is_over(&self) -> bool {
+        self.0.get() == 0
+    }
+    /// The text as it goes in the file, or nothing if there is no room for it.
+    fn escaped(&self, s: &str) -> String {
+        let more = s.bytes().filter(|b| matches!(b, b'<' | b'>' | b'&' | b'"')).count();
+        if self.take(s.len() + 5 * more) { escaped(s).to_string() } else { String::new() }
+    }
+}
 /// Whatever prefix the file gives it.
 fn attr<'a>(l: &'a Reader, name: &str) -> Option<Cow<'a, str>> {
     let (_, v) = l.attributes().find(|(k, _)| ooxml::xml::local(k) == name.as_bytes() && !k.starts_with(b"xml:"))?;
@@ -115,7 +141,7 @@ pub(super) fn standard(l: &mut Reader, formula: &mut dyn FnMut(&str) -> Option<S
         let _ = write!(o, " key=\"{}\"", escaped(&format!("{k}\n{how}")).replace('\n', "&#10;"));
     }
     o.push('>');
-    let mut large = false;
+    let room = Room(MAX_BYTES.into());
     loop {
         match l.next()? {
             Ev::Open => {
@@ -130,7 +156,7 @@ pub(super) fn standard(l: &mut Reader, formula: &mut dyn FnMut(&str) -> Option<S
                         continue;
                     }
                 };
-                change(l, name, &mut o, formula, &mut large)?;
+                change(l, name, &mut o, formula, &room)?;
             }
             Ev::Close => break,
             Ev::End => return Err(Error::Corrupt("XML incompleto".into())),
@@ -138,21 +164,22 @@ pub(super) fn standard(l: &mut Reader, formula: &mut dyn FnMut(&str) -> Option<S
         }
     }
     o.push_str("</tracked-changes>");
-    Ok((!large).then_some(o))
+    Ok((!room.is_over()).then_some(o))
 }
-fn copy(l: &Reader, names: &[&str], o: &mut String) {
+fn copy(l: &Reader, names: &[&str], room: &Room, o: &mut String) {
     for n in names {
         if let Some(v) = attr(l, n) {
-            let _ = write!(o, " {n}=\"{}\"", escaped(&v));
+            let _ = write!(o, " {n}=\"{}\"", room.escaped(&v));
         }
     }
 }
 /// The children of an element, one after another; what `f` does not read is skipped.
-fn each(l: &mut Reader, f: &mut dyn FnMut(&mut Reader) -> Result<bool, Error>) -> Result<(), Error> {
+fn each(l: &mut Reader, room: &Room, f: &mut dyn FnMut(&mut Reader) -> Result<bool, Error>) -> Result<(), Error> {
     loop {
         match l.next()? {
             Ev::Open => {
-                if !f(l)? {
+                // With no more room, it is only gone through.
+                if !room.take(Room::ELEMENT) || !f(l)? {
                     super::read_ods::skip(l)?;
                 }
             }
@@ -162,10 +189,10 @@ fn each(l: &mut Reader, f: &mut dyn FnMut(&mut Reader) -> Result<bool, Error>) -
         }
     }
 }
-fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&str) -> Option<String>, large: &mut bool) -> Result<(), Error> {
+fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&str) -> Option<String>, room: &Room) -> Result<(), Error> {
     // The author and the date come in an element, and go as attributes.
     let mut head = format!("<{name}");
-    copy(l, &["id", "type", "position", "count", "table", "multi-deletion-spanned"], &mut head);
+    copy(l, &["id", "type", "position", "count", "table", "multi-deletion-spanned"], room, &mut head);
     if let Some(s) = attr(l, "acceptance-state") {
         let _ = write!(head, " state=\"{}\"", escaped(&s));
     }
@@ -176,15 +203,12 @@ fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&s
     let size = o.len();
     // A broken file may say them more than once.
     let (mut signed, mut dated) = (false, false);
-    each(l, &mut |l| {
-        if size + body.len() > MAX_BYTES {
-            *large = true;
-            return Ok(false);
-        }
+    each(l, room, &mut |l| {
+        room.check(size + body.len());
         match l.name() {
             b"cell-address" => {
                 body.push_str("<cell-address");
-                copy(l, &["table", "row", "column"], &mut body);
+                copy(l, &["table", "row", "column"], room, &mut body);
                 body.push_str("/>");
                 return Ok(false);
             }
@@ -193,7 +217,7 @@ fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&s
                 // One of a single cell may say it like that.
                 for (own, short) in [("start-table", "table"), ("start-row", "row"), ("start-column", "column"), ("end-table", "table"), ("end-row", "row"), ("end-column", "column")] {
                     if let Some(v) = attr(l, own).or_else(|| attr(l, short)) {
-                        let _ = write!(body, " {own}=\"{}\"", escaped(&v));
+                        let _ = write!(body, " {own}=\"{}\"", room.escaped(&v));
                     }
                 }
                 body.push_str("/>");
@@ -201,36 +225,36 @@ fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&s
             }
             b"change-info" => {
                 let mut note: Vec<String> = vec![];
-                each(l, &mut |l| {
+                each(l, room, &mut |l| {
                     match l.name() {
                         b"creator" if !std::mem::replace(&mut signed, true) => {
-                            let _ = write!(head, " author=\"{}\"", escaped(&l.text_until_end()?));
+                            let _ = write!(head, " author=\"{}\"", room.escaped(&l.text_until_end()?));
                         }
                         b"date" if !std::mem::replace(&mut dated, true) => {
-                            let _ = write!(head, " date=\"{}\"", escaped(&l.text_until_end()?));
+                            let _ = write!(head, " date=\"{}\"", room.escaped(&l.text_until_end()?));
                         }
-                        b"p" => note.push(paragraph(l)?),
+                        b"p" => note.push(paragraph(l, room)?),
                         _ => return Ok(false),
                     }
                     Ok(true)
                 })?;
                 if !note.is_empty() {
-                    let _ = write!(body, "<note>{}</note>", escaped(&note.join("\n")));
+                    let _ = write!(body, "<note>{}</note>", room.escaped(&note.join("\n")));
                 }
             }
             b"previous" => {
                 body.push_str("<previous");
-                copy(l, &["id"], &mut body);
+                copy(l, &["id"], room, &mut body);
                 body.push('>');
-                each(l, &mut |l| cell(l, &mut body, formula))?;
+                each(l, room, &mut |l| cell(l, &mut body, formula, room))?;
                 body.push_str("</previous>");
             }
             b"dependencies" => {
                 body.push_str("<dependencies>");
-                each(l, &mut |l| {
-                    if l.name() == b"dependency" && size + body.len() <= MAX_BYTES {
+                each(l, room, &mut |l| {
+                    if l.name() == b"dependency" {
                         body.push_str("<dependency");
-                        copy(l, &["id"], &mut body);
+                        copy(l, &["id"], room, &mut body);
                         body.push_str("/>");
                     }
                     Ok(false)
@@ -239,10 +263,10 @@ fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&s
             }
             b"cut-offs" => {
                 body.push_str("<cut-offs>");
-                each(l, &mut |l| {
-                    if l.name() == b"insertion-cut-off" && size + body.len() <= MAX_BYTES {
+                each(l, room, &mut |l| {
+                    if l.name() == b"insertion-cut-off" {
                         body.push_str("<insertion-cut-off");
-                        copy(l, &["id"], &mut body);
+                        copy(l, &["id"], room, &mut body);
                         body.push_str("/>");
                     }
                     Ok(false)
@@ -251,30 +275,27 @@ fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&s
             }
             b"deletions" => {
                 body.push_str("<deletions>");
-                each(l, &mut |l| {
-                    if size + body.len() > MAX_BYTES {
-                        *large = true;
-                        return Ok(false);
-                    }
+                each(l, room, &mut |l| {
+                    room.check(size + body.len());
                     match l.name() {
                         b"change-deletion" => {
                             body.push_str("<change-deletion");
-                            copy(l, &["id"], &mut body);
+                            copy(l, &["id"], room, &mut body);
                             body.push_str("/>");
                             Ok(false)
                         }
                         b"cell-content-deletion" => {
                             body.push_str("<cell-content-deletion");
-                            copy(l, &["id"], &mut body);
+                            copy(l, &["id"], room, &mut body);
                             body.push('>');
-                            each(l, &mut |l| {
+                            each(l, room, &mut |l| {
                                 if l.name() == b"cell-address" {
                                     body.push_str("<cell-address");
-                                    copy(l, &["table", "row", "column"], &mut body);
+                                    copy(l, &["table", "row", "column"], room, &mut body);
                                     body.push_str("/>");
                                     return Ok(false);
                                 }
-                                cell(l, &mut body, formula)
+                                cell(l, &mut body, formula, room)
                             })?;
                             body.push_str("</cell-content-deletion>");
                             Ok(true)
@@ -288,15 +309,13 @@ fn change(l: &mut Reader, name: &str, o: &mut String, formula: &mut dyn FnMut(&s
         }
         Ok(true)
     })?;
-    if size + head.len() + body.len() > MAX_BYTES {
-        *large = true;
-    } else if !*large {
+    if room.take(Room::ELEMENT) {
         let _ = write!(o, "{head}>{body}</{name}>");
     }
     Ok(())
 }
 /// What a cell had.
-fn cell(l: &mut Reader, o: &mut String, formula: &mut dyn FnMut(&str) -> Option<String>) -> Result<bool, Error> {
+fn cell(l: &mut Reader, o: &mut String, formula: &mut dyn FnMut(&str) -> Option<String>, room: &Room) -> Result<bool, Error> {
     if l.name() != b"change-track-table-cell" {
         return Ok(false);
     }
@@ -325,31 +344,35 @@ fn cell(l: &mut Reader, o: &mut String, formula: &mut dyn FnMut(&str) -> Option<
     if attr(l, "matrix-covered").as_deref() == Some("true") {
         o.push_str(" covered=\"1\"");
     } else if let Some(f) = attr(l, "formula").and_then(|f| formula(&f)) {
-        let _ = write!(o, " f=\"{}\"", escaped(&f));
+        let _ = write!(o, " f=\"{}\"", room.escaped(&f));
         if let (Some(c), Some(r)) = (count("number-matrix-columns-spanned"), count("number-matrix-rows-spanned")) {
             let _ = write!(o, " rows=\"{r}\" cols=\"{c}\"");
         }
     }
     o.push('>');
-    each(l, &mut |l| {
+    each(l, room, &mut |l| {
         if !text || l.name() != b"p" {
             return Ok(false);
         }
-        let t = paragraph(l)?;
-        let _ = write!(o, "<p>{}</p>", escaped(&t));
+        let t = paragraph(l, room)?;
+        let _ = write!(o, "<p>{}</p>", room.escaped(&t));
         Ok(true)
     })?;
     o.push_str("</cell>");
     Ok(true)
 }
 /// The text of a paragraph.
-fn paragraph(l: &mut Reader) -> Result<String, Error> {
+fn paragraph(l: &mut Reader, room: &Room) -> Result<String, Error> {
     let (mut t, mut depth) = (String::new(), 1);
     loop {
         match l.next()? {
             Ev::Open => {
+                let some = room.take(Room::ELEMENT);
                 match l.name() {
-                    b"s" => t.extend(std::iter::repeat_n(' ', attr(l, "c").and_then(|n| n.parse().ok()).unwrap_or(1).min(MAX_SPACES.saturating_sub(t.len())))),
+                    b"s" => {
+                        let n = attr(l, "c").and_then(|n| n.parse().ok()).unwrap_or(1).min(MAX_SPACES.saturating_sub(t.len()));
+                        t.extend(std::iter::repeat_n(' ', if some && room.take(n) { n } else { 0 }));
+                    }
                     b"tab" => t.push('\t'),
                     b"line-break" => t.push('\n'),
                     _ => {}
@@ -362,7 +385,12 @@ fn paragraph(l: &mut Reader) -> Result<String, Error> {
                     return Ok(t);
                 }
             }
-            Ev::Text => t.push_str(&l.text()),
+            Ev::Text => {
+                let x = l.text();
+                if room.take(x.len()) {
+                    t.push_str(&x);
+                }
+            }
             Ev::End => return Err(Error::Corrupt("XML incompleto".into())),
         }
     }
@@ -370,4 +398,35 @@ fn paragraph(l: &mut Reader) -> Result<String, Error> {
 /// A formula of theirs in English, without the equals sign.
 pub(super) fn english(f: &str, far: &mut dyn FnMut(&str) -> Option<Result<formulas::Ref, String>>) -> Option<String> {
     formulas::to_excel_with(f, far).ok().filter(|f| !f.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A few letters that ask for many spaces take from what there is for all the texts.
+    #[test]
+    fn texts_share_their_room() {
+        let one = "<text:p><text:s text:c=\"32767\"/>a</text:p>";
+        let xml = format!("<a>{}</a>", one.repeat(2_000));
+        let mut l = Reader::new(xml.as_bytes()).unwrap();
+        assert!(matches!(l.next(), Ok(Ev::Open)));
+        let room = Room((1 << 20).into());
+        let mut all = vec![];
+        each(&mut l, &room, &mut |l| {
+            all.push(paragraph(l, &room)?);
+            Ok(true)
+        })
+        .unwrap();
+        assert!(room.is_over());
+        assert_eq!(all[0].len(), 32_768);
+        assert!(all.iter().map(|t| t.len()).sum::<usize>() <= 1 << 20);
+        // With all of them in one note, nothing is read.
+        let xml = format!("<a><table:insertion table:id=\"ct1\" table:type=\"row\" table:position=\"0\" table:table=\"0\"><office:change-info>{}</office:change-info></table:insertion></a>", one.repeat(20_000));
+        let time = testdir::CpuTimer::start();
+        let mut l = Reader::new(xml.as_bytes()).unwrap();
+        assert!(matches!(l.next(), Ok(Ev::Open)));
+        assert_eq!(standard(&mut l, &mut |_| None).unwrap(), None);
+        assert!(time.elapsed().as_secs() < 5, "{:?}", time.elapsed());
+    }
 }
