@@ -934,6 +934,7 @@ impl Slide<'_, '_> {
         // Fill: image, own, that of the page, inherited or from the style.
         let with_page = is_true(s.attr("useBgFill")) && s.child("blipFill").is_none() && !s.child("spPr").is_some_and(|p| p.children.iter().any(|f| f.name.ends_with("Fill")));
         let (mut still, mut in_group) = (false, false);
+        let mut runs = None;
         let mut fill = match s.child("blipFill") {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
@@ -956,6 +957,7 @@ impl Slide<'_, '_> {
                     if r.is_some() {
                         still = way.is_some_and(level);
                         in_group = way.is_some_and(|n| n.is("grpFill"));
+                        runs = way.filter(|_| i == 0).and_then(|f| look::Runs::of(s, f));
                         break;
                     }
                 }
@@ -972,6 +974,11 @@ impl Slide<'_, '_> {
                 }
             }
         };
+        if let (Some(Paint::Rectangular { m, focus, stops }), Some(r)) = (&mut fill, &runs) {
+            // It neither turns nor is mirrored with its shape.
+            (*m, *focus) = r.over(around(&g), stops);
+            still = true;
+        }
         if let (Some(Paint::Image { m, .. }), true) = (&mut fill, (g.fh || g.fv) && !with_page) {
             if g.fh {
                 (m[4], m[0]) = (2. * g.x + g.w - m[4], -m[0]);
@@ -1020,9 +1027,9 @@ impl Slide<'_, '_> {
         }
         let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Rectangular { .. }));
         if let Some(p) = fill.take_if(|_| gradient && !with_page && !in_group) {
-            // It is mirrored with its shape, turned or not.
+            // It is mirrored with its shape, turned or not, unless LibreOffice made it.
             let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
-            if g.fh || g.fv {
+            if runs.is_none() && (g.fh || g.fv) {
                 f.transform(&|p| (if g.fh { 2. * g.x + g.w - p.0 } else { p.0 }, if g.fv { 2. * g.y + g.h - p.1 } else { p.1 }));
             }
             fill = f.fill.map(|p| if still { unturned(p, &g) } else { p });

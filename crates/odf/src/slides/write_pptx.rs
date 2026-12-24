@@ -615,7 +615,7 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             x.raw("</a:solidFill>");
         }
         Fill::Gradient(g) => {
-            x.raw("<a:gradFill rotWithShape=\"1\"><a:gsLst>");
+            let _ = write!(x.0, "<a:gradFill rotWithShape=\"{}\"><a:gsLst>", !g.stays as u8);
             for (p, c) in &g.stops {
                 let _ = write!(x.0, "<a:gs pos=\"{}\">", (p.clamp(0., 1.) * 100_000.).round() as i64);
                 srgb(x, c);
