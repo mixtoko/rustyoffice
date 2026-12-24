@@ -77,6 +77,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         if let Some(u) = super::guides::unit_of(&s).filter(|_| !super::write_odp::every(&p).any(|f| super::extras::get(&f.extras, "measure").is_some())) {
             p.scale.unit = u;
         }
+        p.greatest_gap = super::guides::gaps_add_up(&s).map_or(p.greatest_gap, |added| !added);
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
     }
     if cut {
@@ -161,7 +162,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         }
     }
     o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
-    let mut p = Pres { from_odf: true, font_lines: pres_el.attr("ro:lines") != Some("even"), layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    // What we wrote before saying it was seen with the spaces added up.
+    let font_lines = pres_el.attr("ro:lines") != Some("even");
+    let greatest_gap = super::guides::gaps_add_up(content).map_or(font_lines, |added| !added);
+    let mut p = Pres { from_odf: true, font_lines, greatest_gap, layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));

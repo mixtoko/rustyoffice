@@ -233,7 +233,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     meta += "</office:meta></office:document-meta>";
     w.start_file("meta.xml", op).map_err(bad)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;
-    if let Some(s) = super::guides::settings(HEADER, &p.guides, p.scale) {
+    if let Some(s) = super::guides::settings(HEADER, &p.guides, p.scale, !p.greatest_gap) {
         w.start_file("settings.xml", op).map_err(bad)?;
         w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
         manifest += "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";

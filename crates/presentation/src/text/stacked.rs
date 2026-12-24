@@ -50,7 +50,7 @@ impl Slide<'_, '_> {
             let size = |l: Option<&Char>| l.map_or((21.6, 18.), |l| ((l.face.line(as_it_is).0 + l.face.line(as_it_is).1) * l.size, l.size));
             let first = size(p.letters.first().or(p.is_blank.as_ref()));
             let new = |before: f32| Column { wide: first.0, before, para: k, ..Default::default() };
-            columns.push(new(if k == 0 { 0. } else { p.before + ps[k - 1].after }));
+            columns.push(new(if k == 0 { 0. } else { self.m.gap(&ps[k - 1], p) }));
             for piece in &p.pieces {
                 match piece {
                     Piece::Break => columns.push(new(0.)),

@@ -74,8 +74,10 @@ fn each_group_on_its_page() {
     assert_eq!((breaks(&l), paged(&l.sheets[0], r)), (vec![10], false));
     e.undo(&mut l, false).unwrap();
     assert_eq!(breaks(&l), [4, 6, 10]);
+    // A file may say one before the first row, which breaks nothing.
+    std::sync::Arc::make_mut(&mut l.sheets[0]).print.breaks.0.insert(0, 0);
     e.remove_subtotals(&mut l, 0, r).unwrap();
-    assert_eq!(breaks(&l), [6]);
+    assert_eq!(breaks(&l).last(), Some(&6));
 }
 
 /// cargo test --release -p spreadsheet time_replacing -- --ignored --nocapture

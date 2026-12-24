@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
+  added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.
+- **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost
+  white, and some light greens had it white too.
+- RustyImpress and RustyDraw: the colour of a page that is seen through is as light as it should be. It was painted whole.
 - RustyWriter: a value of a dialog that is more than what can be typed in it, as a page border with art of 20 points or a line spacing of 20 lines, no
   longer keeps the rest from being changed, nor is it cut. And cropping one side of a picture leaves the other ones exactly as they were.
 - RustyWriter: updating an alphabetical index keeps its columns and what else its field says, instead of leaving it in only one.
@@ -36,7 +41,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tab stops with raised dots, or with any other sign in ODT, keep them. A dashed line of a shape is seen with its own dashes.
 - RustyWriter: the borders dialog of a table starts from the line that the cell has.
 - **ODG and ODP: lines with a least height, or with space added between them, are as in LibreOffice**, also with letters of several sizes in a
-  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were.
+  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were,
+  and in a PPTX the lines are not one over another either when the letters are made bigger.
 - ODG and ODP: the length of a dimension line has the size, the font and the colour that LibreOffice gave it, and keeps its unit automatic. They were
   always small letters in the colour of the line, also in what was saved.
 - **RustyCalc: the lines that go straight across or down are seen**, on the screen, on paper and in PDF, as arrows and connectors too. Only slanted ones

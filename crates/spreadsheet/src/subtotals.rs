@@ -99,7 +99,7 @@ impl Editor {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.outline.rows.change(r.f0 + 1, r.f1, -2);
             if paged_after(h, &rows) {
-                h.print.breaks.0.retain(|b| !rows.contains(&(b - 1)));
+                h.print.breaks.0.retain(|b| b.checked_sub(1).is_none_or(|b| !rows.contains(&b)));
                 e.k[i].print = true;
             }
             e.show(l, i, true, r.f0 + 1, r.f1, true);

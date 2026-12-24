@@ -38,17 +38,21 @@ pub fn from_pptx(pres: &Node) -> Vec<Guide> {
     l.all_items("guide").take(MAX).filter_map(|g| Some(Guide { vertical: g.attr("orient") != Some("horz"), at: (g.num::<f64>("pos").filter(|v| v.is_finite())? * EIGHTH).clamp(-1e9, 1e9) as Emu })).collect()
 }
 /// `settings.xml`, if there is something to say.
-pub fn settings(header: &str, v: &[Guide], scale: Scale) -> Option<String> {
+pub fn settings(header: &str, v: &[Guide], scale: Scale, gaps_add_up: bool) -> Option<String> {
     let scaled = scale.paper != scale.real;
     let measured = measure_unit(scale.unit).filter(|_| scale.unit != Unit::default());
-    if v.is_empty() && !scaled && measured.is_none() {
+    if v.is_empty() && !scaled && measured.is_none() && !gaps_add_up {
         return None;
     }
     let s: String = v.iter().take(MAX).map(|g| format!("{}{}", if g.vertical { 'V' } else { 'H' }, (g.at as f64 / HUNDREDTH).round() as i64)).collect();
     let view = if v.is_empty() { String::new() } else { format!("<config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item config:name=\"SnapLinesDrawing\" config:type=\"string\">{s}</config:config-item><config:config-item config:name=\"SnapLineIsVisible\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>") };
-    let unit = measured.map_or(String::new(), |k| format!("<config:config-item config:name=\"MeasureUnit\" config:type=\"short\">{k}</config:config-item>"));
-    let scale = if scaled { format!("<config:config-item config:name=\"ScaleNumerator\" config:type=\"int\">{}</config:config-item><config:config-item config:name=\"ScaleDenominator\" config:type=\"int\">{}</config:config-item>", scale.paper, scale.real) } else { String::new() };
-    let scale = if scaled || measured.is_some() { format!("<config:config-item-set config:name=\"ooo:configuration-settings\">{scale}{unit}</config:config-item-set>") } else { String::new() };
+    let item = |name: &str, kind: &str, v: String| format!("<config:config-item config:name=\"{name}\" config:type=\"{kind}\">{v}</config:config-item>");
+    let mut own = if scaled { item("ScaleNumerator", "int", scale.paper.to_string()) + &item("ScaleDenominator", "int", scale.real.to_string()) } else { String::new() };
+    own += &measured.map_or(String::new(), |k| item("MeasureUnit", "short", k.to_string()));
+    if gaps_add_up {
+        own += &item("ParagraphSummation", "boolean", "true".into());
+    }
+    let scale = if own.is_empty() { own } else { format!("<config:config-item-set config:name=\"ooo:configuration-settings\">{own}</config:config-item-set>") };
     Some(format!("{header}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings>{view}{scale}</office:settings></office:document-settings>"))
 }
 /// From the settings of an ODF: those of its first view.
@@ -73,6 +77,10 @@ fn measure_unit(u: Unit) -> Option<u8> {
 pub fn unit_of(root: &El) -> Option<Unit> {
     let k = setting(root, "MeasureUnit")?.trim().parse().ok()?;
     MEASURE_UNITS.iter().find(|m| m.1 == k).map(|m| m.0)
+}
+/// Whether the spaces of two paragraphs are added up, if the settings say so.
+pub fn gaps_add_up(root: &El) -> Option<bool> {
+    setting(root, "ParagraphSummation").map(|v| v.trim() == "true")
 }
 /// The scale of the drawing, from the settings of an ODF.
 pub fn scale_of(root: &El, unit: Unit) -> Option<Scale> {
@@ -108,15 +116,15 @@ mod tests {
         let p = Node::read(format!("<p:presentation xmlns:p=\"p\">{}</p:presentation>", with_ext("<p:extLst><p:ext uri=\"a\"/></p:extLst>".into(), &g)).as_bytes()).unwrap();
         let near = |a: &[Guide], b: &[Guide]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.vertical == b.vertical && (a.at - b.at).abs() < 1000);
         assert!(x.starts_with("<p:extLst>") && near(&from_pptx(&p), &g), "{:?}", from_pptx(&p));
-        let s = settings("", &g, Scale::default()).unwrap();
+        let s = settings("", &g, Scale::default(), false).unwrap();
         assert!(s.contains(">V10000H5000<"));
         assert_eq!(from_odf(&super::super::dom::read(s.as_bytes()).unwrap()), g);
         // The unit of the dimension lines, for when there is none that says it.
         for unit in Unit::ALL.into_iter().filter(|u| *u != Unit::default()) {
-            let s = settings("", &[], Scale { unit, ..Default::default() }).unwrap();
+            let s = settings("", &[], Scale { unit, ..Default::default() }, false).unwrap();
             assert_eq!(unit_of(&super::super::dom::read(s.as_bytes()).unwrap()), Some(unit));
         }
-        assert!(settings("", &[], Scale::default()).is_none() && with_ext(String::new(), &[]).is_empty());
+        assert!(settings("", &[], Scale::default(), false).is_none() && with_ext(String::new(), &[]).is_empty());
         assert_eq!(parse("P100,200V-50H7xH99999999999V"), [Guide { vertical: true, at: -18_000 }, Guide { vertical: false, at: 2_520 }]);
     }
 }

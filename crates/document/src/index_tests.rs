@@ -437,3 +437,20 @@ fn the_text_before_an_index_in_a_control_stays() {
         assert_eq!(texts(&e), ["Uno", "Dos", title, "uva, 1", "Fin"]);
     }
 }
+
+/// Marking an entry everywhere does not go over the whole document for each place.
+#[test]
+fn an_entry_in_many_places() {
+    let took = |n: usize| {
+        let mut e = editor_with(&p("the red fox").repeat(n));
+        let s = (e.start(), e.start());
+        let time = testdir::CpuTimer::start();
+        assert_eq!(e.insert_index_entries(s, "fox", "fox", "").unwrap().1, n);
+        let t = time.elapsed().as_secs_f64();
+        e.undo(false).unwrap();
+        println!("{n}: {t:.2} s");
+        t
+    };
+    let (few, many) = (took(1500), took(12_000));
+    assert!(many < few.max(0.05) * 30., "{few} {many}");
+}
