@@ -213,7 +213,7 @@ impl App {
                 let old = before.as_ref().and_then(|b| b.key.clone()).filter(|_| with_key);
                 let protected = d.is_checked(1) || with_key && old.is_none();
                 let key = old.filter(|_| protected);
-                let s = NamedSection { name: d.text(0), protected, hidden: d.is_checked(2), key };
+                let s = NamedSection { name: d.text(0), protected, hidden: d.is_checked(2), key, look: before.as_ref().and_then(|b| b.look.clone()) };
                 if s.name.trim().is_empty() {
                     return Err(crate::lang::tr("Escribe un nombre").into());
                 }

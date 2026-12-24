@@ -14,7 +14,7 @@ fn content(b: &[u8]) -> String {
     part(b, "content.xml")
 }
 fn named(name: &str, hidden: bool, protected: bool) -> NamedSection {
-    NamedSection { name: name.into(), hidden, protected, key: None }
+    NamedSection { name: name.into(), hidden, protected, key: None, look: None }
 }
 fn texts(e: &Editor) -> Vec<String> {
     let mut v = vec![];
@@ -194,4 +194,46 @@ fn passwords_are_kept() {
     // What cannot be a digest is said.
     let r = to_docx(&odt("", AUTOS, &section(" text:protection-key=\"?\"", 0), MASTER_PAGES)).unwrap();
     assert_eq!(r.warnings, ["La contraseña de alguna sección protegida no se entiende: queda protegida sin ella."]);
+}
+
+/// What Word does not have of a section goes and comes back, while nobody changes it.
+#[test]
+fn sections_keep_their_looks() {
+    let style = |n: &str, attrs: &str, inside: &str| format!("<style:style style:name=\"{n}\" style:family=\"section\"><style:section-properties {attrs}>{inside}</style:section-properties></style:style>");
+    let notes = "<text:notes-configuration text:note-class=\"footnote\" text:start-value=\"5\" style:num-prefix=\"(\" style:num-format=\"I\"/><text:notes-configuration text:note-class=\"endnote\"/>";
+    let back = "fo:background-color=\"#ffeeaa\"";
+    let sides = "fo:margin-left=\"1cm\" fo:margin-right=\"2cm\"";
+    let two = "<style:columns fo:column-count=\"2\" fo:column-gap=\"0.5cm\"/>";
+    let autos = [style("A", &format!("{back} style:editable=\"false\""), ""), style("B", &format!("{sides} style:writing-mode=\"rl-tb\""), notes), style("C", &format!("{back} text:dont-balance-text-columns=\"true\""), two), style("D", "style:editable=\"false\"", "")].concat();
+    let condition = "text:condition=\"ooow:page &gt; 3\" text:display=\"condition\"";
+    let body = [("A", ""), ("B", ""), ("C", ""), ("D", condition), ("D", "")].iter().enumerate().map(|(i, (s, more))| format!("<text:section text:style-name=\"{s}\" text:name=\"S{i}\" {more}><text:p>t{i}</text:p></text:section><text:p>fuera</text:p>")).collect::<String>();
+    let docx = to_docx(&odt("", &autos, &body, "")).unwrap().bytes;
+    well_formed(&docx);
+    // One with nothing special says nothing.
+    assert_eq!(part(&docx, "word/document.xml").matches("ro:sectionLook=").count(), 4);
+    let of = |b: &[u8], n: usize| {
+        let x = content(b);
+        let i = x.find(&format!("text:name=\"S{n}\"")).unwrap();
+        let tag = x[x[..i].rfind('<').unwrap()..].split('>').next().unwrap().to_string();
+        let style = tag.split("style-name=\"").nth(1).map_or("", |s| s.split('"').next().unwrap());
+        let look = x.split(&format!("<style:style style:name=\"{style}\"")).nth(1).map_or("", |s| s.split("</style:style>").next().unwrap());
+        format!("{tag} {look}")
+    };
+    let b = from_docx(&docx).unwrap().bytes;
+    well_formed(&b);
+    for (n, all) in [(0, vec![back]), (1, vec![sides, "style:writing-mode=\"rl-tb\"", notes]), (2, vec![back, "text:dont-balance-text-columns=\"true\"", "fo:column-count=\"2\""]), (3, vec!["text:display=\"condition\"", "text:condition=\"ooow:page &gt; 3\""])] {
+        let x = of(&b, n);
+        all.iter().for_each(|a| assert!(x.contains(a), "{n} {a}: {x}"));
+    }
+    assert!(!of(&b, 4).contains("style-name"));
+    // Hidden by hand, there is no condition any more; its other looks stay.
+    let mut e = Editor::new(docx).unwrap();
+    for n in [3, 0] {
+        let s = e.start();
+        let old = e.named_sections().into_iter().find(|s| s.name == format!("S{n}")).unwrap();
+        e.change_named_section((s, s), &old.name.clone(), &NamedSection { hidden: true, ..old }).unwrap();
+    }
+    let b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let (x, y) = (of(&b, 0), of(&b, 3));
+    assert!(x.contains(back) && x.contains("text:display=\"none\"") && y.contains("text:display=\"none\"") && !y.contains("condition"), "{x} {y}");
 }

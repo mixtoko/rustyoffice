@@ -34,6 +34,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a cell aligned to fill repeats what it has, and a distributed one wraps its text and spreads it from side to side.
 - **RustyWriter: a list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3
   instead of 1 and 2.
+- **RustyCalc: the icons of stars, triangles and boxes of the conditional formats are seen**, and so are those chosen one by one in Excel;
+  they can also be chosen for a new rule.
+- RustyCalc: the headers and footers of a page printed smaller or larger take its scale, unless the file says otherwise.
+- RustyWriter: the sections of an ODT keep their background, their margins, the numbering of their own notes, the filling of their columns and
+  the condition that hides them.
 - RustyWriter: links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
 - **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
   curves, subtitles, error bars, gradients, stock charts and where each thing is.
