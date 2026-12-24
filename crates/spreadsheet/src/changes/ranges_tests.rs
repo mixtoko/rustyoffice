@@ -289,3 +289,68 @@ fn whatever_is_done() {
     }
     assert!(told > 600 && waited < told / 20, "{told} {waited}");
 }
+
+/// The last row of data of a table with totals, and what a file may say of its titles.
+#[test]
+fn a_table_with_totals_and_titles_that_stay() {
+    let totals = |l: &mut Workbook, e: &mut Editor| {
+        let x = crate::tables_edit::Settings { totals: true, ..crate::tables_edit::Settings::of(&l.sheets[0].tables[0]) };
+        e.set_table(l, 0, 0, &x).unwrap();
+    };
+    for rows in [(4, 1), (3, 1), (3, 2), (2, 2), (0, 1)] {
+        let (mut l, mut e) = book(true);
+        totals(&mut l, &mut e);
+        let before = all(&l);
+        e.record_changes(&mut l, true).unwrap();
+        let r = e.insert(&mut l, 0, Axis2::Rows, rows.0, -rows.1);
+        if r.is_err() {
+            continue;
+        }
+        let (mut m, mut d) = open(&e.bytes(&l).unwrap());
+        for (l, e) in [(&mut m, &mut d), (&mut l, &mut e)] {
+            let done = e.decide_all(l, false).unwrap();
+            assert_eq!((done.left, done.why), (0, None), "{rows:?}");
+            same(all(l), &before, &format!("{rows:?}"));
+            assert!(l.sheets[0].tables[0].totals);
+            e.bytes(l).unwrap();
+        }
+    }
+    // Rows above its titles that a file says are its own.
+    let (mut l, mut e) = book(true);
+    e.insert(&mut l, 0, Axis2::Rows, 0, 3).unwrap();
+    e.record_changes(&mut l, true).unwrap();
+    write(&mut e, &mut l, 12, 0, "x");
+    let was = l.sheets[0].tables[0].range;
+    let name = l.sheets[0].tables[0].name.clone();
+    let areas = Track::read_areas(&format!("0|{name}|0+3||||"), &l, &mut 100).unwrap();
+    let t = Arc::make_mut(l.changes.as_mut().unwrap());
+    t.areas = Arc::new(areas);
+    assert_eq!(l.changes.as_ref().unwrap().flaw(&l), None);
+    e.decide_all(&mut l, false).unwrap();
+    assert_eq!(l.sheets[0].tables[0].range, was);
+}
+/// A row that comes just before the totals is of the table and of its filter: also in the file, where it was left out.
+#[test]
+fn a_row_before_the_totals_is_filtered() {
+    let (mut l, mut e) = book(true);
+    let x = crate::tables_edit::Settings { totals: true, ..crate::tables_edit::Settings::of(&l.sheets[0].tables[0]) };
+    e.set_table(&mut l, 0, 0, &x).unwrap();
+    let refs = |e: &mut Editor, l: &Workbook| {
+        let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        let n = q.names().find(|n| n.starts_with("xl/tables/")).unwrap().to_string();
+        let s = String::from_utf8(q.part(&n).unwrap()).unwrap();
+        s.split(" ref=\"").skip(1).map(|x| x.split('"').next().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(refs(&mut e, &l), ["A1:C5", "A1:C4"]);
+    e.insert(&mut l, 0, Axis2::Rows, 4, 2).unwrap();
+    assert_eq!(l.sheets[0].tables[0].filter.as_ref().unwrap().range.f1, 5);
+    assert_eq!(refs(&mut e, &l), ["A1:C7", "A1:C6"]);
+    e.insert(&mut l, 0, Axis2::Rows, 3, -3).unwrap();
+    assert_eq!(refs(&mut e, &l), ["A1:C4", "A1:C3"]);
+    // One that was saved so is read right.
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let n = q.names().find(|n| n.starts_with("xl/tables/")).unwrap().to_string();
+    let s = String::from_utf8(q.part(&n).unwrap()).unwrap().replace("A1:C3", "A1:C2");
+    q.set(&n, s.into_bytes());
+    assert_eq!(open(&q.write().unwrap()).0.sheets[0].tables[0].filter.as_ref().unwrap().range.f1, 2);
+}

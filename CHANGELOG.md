@@ -43,6 +43,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 - RustyCalc: after deleting the titles of a filtered list, the first row that is left takes their place and is seen, also if the filter hid it: it stayed
   hidden with the buttons on it, and `SUBTOTAL` counted it.
+- **RustyCalc: a row inserted just above the totals of a table is filtered with the others.** It was in the table but not in its filter, and the file
+  was saved with both saying different things.
 - **RustyCalc: rejecting tracked changes gives a table and a filtered list the size that they had.** A table that grew with what was typed next to it, or a
   filter that went on with it, stays larger no more; and the last rows and columns of a table can be deleted with the changes tracked, and are its own
   again when that is rejected. It said that this could not be done while tracking. The row that took the place of the titles of a filter is hidden

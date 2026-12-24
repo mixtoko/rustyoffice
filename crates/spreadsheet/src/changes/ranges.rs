@@ -310,6 +310,8 @@ impl Editor {
             let i = a.sheet.n as usize;
             let Some(was) = range(l, i, a.table) else { continue };
             let mut r = was;
+            // Its titles are not taken from it, whatever a file says: nothing goes above them.
+            let titles_stay = l.sheets[i].tables.iter().any(|t| a.table != 0 && t.id == a.table && t.header);
             for (k, v) in a.gone.iter().enumerate() {
                 if v.iter().all(|s| s.line.gone != 0) {
                     continue;
@@ -320,7 +322,9 @@ impl Editor {
                 let (a, b) = if k == 0 { (&mut r.f0, &mut r.f1) } else { (&mut r.c0, &mut r.c1) };
                 // Only from one next to the other.
                 *b = back.iter().fold(*b, |b, x| if x.0 <= b + 1 { b.max(x.1) } else { b });
-                *a = back.iter().rev().fold(*a, |a, x| if x.1 + 1 >= a { a.min(x.0) } else { a });
+                if k == 1 || !titles_stay {
+                    *a = back.iter().rev().fold(*a, |a, x| if x.1 + 1 >= a { a.min(x.0) } else { a });
+                }
             }
             // It may have been given to another one since then.
             let h = &l.sheets[i];
@@ -336,7 +340,8 @@ impl Editor {
                 // Only what the table wrote.
                 let h = &l.sheets[i];
                 let t = h.tables.iter().find(|t| a.table != 0 && t.id == a.table && t.header);
-                let wrote = |c: u32| has(&a.bare, c) && t.is_some_and(|t| {
+                let bare_ones = Lines::of(&a.bare);
+                let wrote = |c: u32| bare_ones.has(c) && t.is_some_and(|t| {
                     // With a number after it if there was another one with that name.
                     let seen = l.visible(h, t.range.f0, c);
                     !seen.is_empty() && t.columns[(c - t.range.c0) as usize].strip_prefix(&*seen).is_some_and(|x| x.bytes().all(|b| b.is_ascii_digit()))
@@ -359,7 +364,8 @@ impl Editor {
                 let x = t.area(i, a.table);
                 left(&mut x.new[0], 0);
                 left(&mut x.new[1], 1);
-                x.bare.extend(bare.into_iter().filter(|c| has(&x.new[1], *c) && !has(&x.bare, *c)).map(|c| Span { line: Line::at(c), n: 1 }).collect::<Vec<_>>());
+                let (new, known) = (Lines::of(&x.new[1]), Lines::of(&x.bare));
+                x.bare.extend(bare.into_iter().filter(|c| new.has(*c) && !known.has(*c)).map(|c| Span { line: Line::at(c), n: 1 }).collect::<Vec<_>>());
                 left(&mut x.bare, 1);
                 for (v, (a, b)) in x.gone.iter_mut().zip([of(widest, 0), of(widest, 1)]) {
                     v.retain(|s| s.line.gone != 0 || s.line.n < a || s.line.n > b);

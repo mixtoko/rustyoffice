@@ -5,7 +5,7 @@ use crate::filter::Filter;
 use crate::functions::{tokens, Token};
 use crate::{letters, Range, Table, MAX_COLS, MAX_ROWS};
 use ooxml::regional::{Conventions, Language};
-use ooxml::tree::{insert, Child, Tree};
+use ooxml::tree::{insert, Child, Elem, Tree};
 use ooxml::xml::Node;
 
 /// Most bytes read of a table part: more is not a table.
@@ -119,10 +119,26 @@ pub(crate) fn read(n: &Node, part: &str, dxfs: &[crate::styles::Dxf]) -> Option<
         style: style.and_then(|e| e.attr("name")).filter(|s| !s.is_empty()).map(String::from),
         filter: n.child("autoFilter").and_then(|f| Filter::read(f, dxfs)).map(|mut g| {
             n.child("extLst").inspect(|x| g.read_any(x, dxfs));
+            g.range = filtered(range, totals, g.range);
             g
         }),
         part: part.into(),
     })
+}
+
+/// What the filter of a table goes over: all of it but its totals.
+fn filtered(table: Range, totals: bool, was: Range) -> Range {
+    Range { f0: was.f0.clamp(table.f0, table.f1 - totals as u32), f1: table.f1 - totals as u32, ..table }
+}
+/// The same in its part, once its lines have moved: each range moves by itself, and a row that comes just before the
+/// totals is of the table, but not among those that its filter had.
+pub(crate) fn fit_filter(table: &mut Elem) {
+    let Some(r) = table.attr("ref").as_deref().and_then(Range::read) else { return };
+    let totals = table.attr("totalsRowCount").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0) > 0 && r.f1 > r.f0;
+    let Some(g) = table.child_mut("autoFilter") else { return };
+    if let Some(was) = g.attr("ref").as_deref().and_then(Range::read) {
+        g.set_attr("ref", &filtered(r, totals, was).a1());
+    }
 }
 
 /// The ids of the columns, which have to be distinct: those missing or repeated get a new one.
