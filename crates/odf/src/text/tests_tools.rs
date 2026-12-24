@@ -175,14 +175,36 @@ fn notes_with_a_mark_of_their_own() {
 /// The count of pages keeps its own numbers.
 #[test]
 fn the_count_of_pages_in_other_numbers() {
-    let body = r#"<text:p>de <text:page-count style:num-format="I">III</text:page-count> y <text:page-count style:num-format="1">3</text:page-count></text:p>"#;
-    let docx = to_docx(&odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
-    let x = part(&docx, "word/document.xml");
-    assert!(x.contains(" NUMPAGES \\* ROMAN ") && x.contains("\" NUMPAGES \""), "{x}");
-    let c = part(&from_docx(&docx).unwrap().bytes, "content.xml");
-    assert!(c.contains("<text:page-count style:num-format=\"I\">III</text:page-count>") && c.contains("<text:page-count>3</text:page-count>"), "{c}");
-    let r = String::from_utf8(to_rtf(&docx, &mut |_, _| None).unwrap().bytes).unwrap();
-    assert!(r.contains("NUMPAGES \\\\* ROMAN"), "{r}");
+    let docx = to_docx(&odt("", "", "<text:p>de <text:page-count>3</text:page-count></text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    for (switch, seen) in [("ROMAN", " style:num-format=\"I\""), ("alphabetic", " style:num-format=\"a\" style:num-letter-sync=\"true\""), ("Arabic", "")] {
+        let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+        let x = part(&docx, "word/document.xml");
+        assert!(x.contains("\" NUMPAGES \""), "{x}");
+        q.set("word/document.xml", x.replace("\" NUMPAGES \"", &format!("\" NUMPAGES \\* {switch} \\* MERGEFORMAT \"")).into_bytes());
+        let docx = q.write().unwrap();
+        let c = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+        assert!(c.contains(&format!("<text:page-count{seen}>3</text:page-count>")), "{switch}: {c}");
+        let r = String::from_utf8(to_rtf(&docx, &mut |_, _| None).unwrap().bytes).unwrap();
+        assert_eq!(r.contains(&format!("NUMPAGES \\\\* {switch}")), !seen.is_empty(), "{r}");
+    }
+}
+
+/// A list that goes on after another one of its style has the number LibreOffice gives it.
+#[test]
+fn lists_that_go_on_after_another_of_their_style() {
+    let auto = r#"<text:list-style style:name="L"><text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1"/><text:list-level-style-number text:level="2" style:num-suffix="." style:num-format="1" text:display-levels="2"/></text:list-style>"#;
+    let list = |id: &str, on: &str, items: &str| format!("<text:list xml:id=\"{id}\" text:style-name=\"L\"{}>{items}</text:list>", if on.is_empty() { String::new() } else { format!(" text:continue-list=\"{on}\"") });
+    let one = "<text:list-item><text:p>x</text:p></text:list-item>";
+    let two = format!("<text:list-item><text:p>x</text:p><text:list>{one}</text:list></text:list-item>");
+    let body = [list("a", "", &format!("{one}{two}")), list("b", "", one), list("c", "a", &two), list("d", "b", one), list("e", "c", one)].concat();
+    let mut b = to_docx(&odt(auto, "", &body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    for round in 0..3 {
+        let e = document::edit::Editor::new(b.clone()).unwrap();
+        let mut labels = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| labels.extend(p.mark.as_ref().map(|m| m.text.to_string())));
+        assert_eq!(labels, ["1.", "2.", "2.1.", "1.", "3.", "3.1.", "2.", "4."], "{round}");
+        b = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    }
 }
 
 /// Numbers with more zeros: Word has no name for them.

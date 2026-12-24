@@ -10,7 +10,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter: saving a DOCX as ODT keeps the numbers of a list that goes on after another one of its kind began at its own number**, and the
   levels that a list changes of its definition.
-- RustyWriter: the count of pages in Roman numerals or letters stays so between DOCX, ODT and RTF.
+- RustyWriter: an ODT with lists that go on after another one of their style shows the numbers LibreOffice gives them.
+- RustyWriter: the count of pages of a DOCX in Roman numerals or letters stays so when saving as ODT or RTF.
 - RustyWriter: a DOCX with a formula in a table that LibreOffice does not have, as `IF`, can be saved as ODT: its result stays.
 - RustyWriter: a note with a mark of its own (`*`) keeps it between DOCX, ODT and RTF, where it was seen twice or as one more number.
 - RustyWriter: lists numbered `001`, `0001` or `00001` are seen so and can be made.
