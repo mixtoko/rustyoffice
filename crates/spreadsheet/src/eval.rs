@@ -22,6 +22,8 @@ pub const ND: u8 = 6;
 mod more;
 #[path = "eval_cache.rs"]
 mod cache;
+#[path = "eval_totals.rs"]
+mod totals;
 #[path = "eval_stats.rs"]
 mod stats;
 #[path = "eval_engineering.rs"]
@@ -284,6 +286,10 @@ struct Criterion {
     pattern: Vec<char>,
 }
 impl Criterion {
+    /// Whether it looks for just one value.
+    fn is_plain(&self) -> bool {
+        matches!(self.op, "" | "=") && !self.pattern.iter().any(|c| matches!(c, '*' | '?' | '~'))
+    }
     fn matches(&self, x: &Value) -> bool {
         let same = || match (&self.val, x) {
             // Without a value: «=» looks for empty cells and «<>» for those that hold something.
@@ -1085,6 +1091,14 @@ impl<'a> Ctx<'a> {
         }
         self.aggregate(n, &v)
     }
+    /// SUM and company of any arguments.
+    fn plain_total(&self, n: &str, a: &[Expr]) -> R {
+        Ok(Num(match n {
+            "COUNT" => self.values(a).iter().filter(|(x, d)| matches!(x, Num(_)) || *d && *x != Empty && !x.is_error() && self.number(x).is_ok()).count() as f64,
+            "COUNTA" => self.values(a).iter().filter(|x| x.0 != Empty).count() as f64,
+            _ => return self.aggregate(n, &self.nums(a)?),
+        }))
+    }
     fn aggregate(&self, n: &str, v: &[f64]) -> R {
         let k = v.len() as f64;
         let sum = || sum(v);
@@ -1098,7 +1112,11 @@ impl<'a> Ctx<'a> {
             "AVERAGE" if v.is_empty() => return Err(DIV0),
             "AVERAGE" => sum() / k,
             "MEDIAN" | "MODE" if v.is_empty() => return Err(if n == "MODE" { ND } else { NUM }),
-            "MEDIAN" => percentile(v, 0.5),
+            "MEDIAN" => {
+                let mut v = v.to_vec();
+                v.sort_by(f64::total_cmp);
+                percentile(&v, 0.5)
+            }
             "MODE" => {
                 let mut m: std::collections::HashMap<u64, usize> = Default::default();
                 v.iter().for_each(|x| *m.entry(x.to_bits()).or_default() += 1);
@@ -1371,29 +1389,29 @@ impl<'a> Ctx<'a> {
                     let (h, r) = self.range(&a[0]).ok_or(VALUE)??;
                     Log(h.cell(r.f0, r.c0).is_some_and(|c| c.formula))
                 }
-                "COUNT" => Num(self.values(a).iter().filter(|(x, d)| matches!(x, Num(_)) || *d && *x != Empty && !x.is_error() && self.number(x).is_ok()).count() as f64),
-                "COUNTA" => Num(self.values(a).iter().filter(|x| x.0 != Empty).count() as f64),
+                "SUM" | "AVERAGE" | "MAX" | "MIN" | "COUNT" | "COUNTA" if self.cache.is_some() && a.len() == 1 => {
+                    let place = self.one_range(a);
+                    let counts = n.starts_with("COUNT");
+                    return match (self.cache, place) {
+                        (Some(c), Some(Ok((h, g)))) => {
+                            let t = self.total(c, h, g, totals::Which::All)?;
+                            t.error.filter(|_| !counts).map_or_else(|| t.result(n), Err)
+                        }
+                        // An error counts as something, but not as a number.
+                        (_, Some(Err(_))) if counts => Ok(Num((n == "COUNTA") as u8 as f64)),
+                        (_, Some(Err(e))) => Err(e),
+                        _ => self.plain_total(n, a),
+                    };
+                }
+                "SUM" | "MAX" | "MIN" | "AVERAGE" | "COUNT" | "COUNTA" => return self.plain_total(n, a),
                 "COUNTBLANK" => {
                     let (h, r) = self.range(&a[0]).ok_or(VALUE)??;
                     let filled = h.in_range(r).filter(|(_, c)| value(self.workbook, h, c) != Empty && value(self.workbook, h, c) != Txt(String::new())).count();
                     Num((r.f1 - r.f0 + 1) as f64 * (r.c1 - r.c0 + 1) as f64 - filled as f64)
                 }
-                "SUM" | "AVERAGE" if self.cache.is_some() && a.len() == 1 => {
-                    let (s, k) = match self.running(a) {
-                        Some(r) => r?,
-                        None => return self.aggregate(n, &self.nums(a)?),
-                    };
-                    return match (n, k) {
-                        ("AVERAGE", 0) => Err(DIV0),
-                        _ => {
-                            let r = if n == "SUM" { s } else { s / k as f64 };
-                            if r.is_finite() { Ok(Num(r)) } else { Err(NUM) }
-                        }
-                    };
-                }
-                "SUM" | "MAX" | "MIN" | "AVERAGE" | "PRODUCT" | "SUMSQ" | "MEDIAN" => return self.aggregate(n, &self.nums(a)?),
-                "MODE" | "MODE.SNGL" => return self.aggregate("MODE", &self.nums(a)?),
-                "STDEV" | "STDEV.S" | "STDEV.P" | "STDEVP" | "VAR" | "VAR.S" | "VAR.P" | "VARP" => return self.aggregate(n, &self.nums(a)?),
+                "PRODUCT" | "SUMSQ" | "MEDIAN" => return self.of_numbers(n, a),
+                "MODE" | "MODE.SNGL" => return self.of_numbers("MODE", a),
+                "STDEV" | "STDEV.S" | "STDEV.P" | "STDEVP" | "VAR" | "VAR.S" | "VAR.P" | "VARP" => return self.of_numbers(n, a),
                 "GCD" | "LCM" => {
                     let v = self.strict_nums(a)?;
                     if v.iter().any(|x| !(0. ..9e15).contains(x)) {
@@ -1409,32 +1427,33 @@ impl<'a> Ctx<'a> {
                     Num(r.unwrap_or(0.))
                 }
                 "LARGE" | "SMALL" | "PERCENTILE" | "PERCENTILE.INC" | "QUARTILE" | "QUARTILE.INC" => {
-                    let mut x = self.nums(&a[..1])?;
+                    let x = self.listed_numbers(&a[..1])?;
                     let k = num(1)?;
-                    if x.is_empty() {
+                    if x.list.is_empty() {
                         return Err(NUM);
                     }
+                    let x = x.sorted();
                     if n.starts_with(['P', 'Q']) {
                         let p = if n.starts_with('Q') { k.trunc() / 4. } else { k };
                         if !(0. ..=1.).contains(&p) {
                             return Err(NUM);
                         }
-                        return Ok(Num(percentile(&x, p)));
+                        return Ok(Num(percentile(x, p)));
                     }
                     let k = k.ceil();
                     if k < 1. || k > x.len() as f64 {
                         return Err(NUM);
                     }
-                    x.sort_by(f64::total_cmp);
                     Num(if n == "SMALL" { x[k as usize - 1] } else { x[x.len() - k as usize] })
                 }
                 "RANK" | "RANK.EQ" => {
-                    let (x, l) = (num(0)?, self.nums(&a[1..2])?);
+                    let (x, l) = (num(0)?, self.listed_numbers(&a[1..2])?);
                     let asc = a.len() > 2 && num(2)? != 0.;
-                    if !l.contains(&x) {
+                    let [below, equal, above] = l.around(x);
+                    if equal == 0 {
                         return Err(ND);
                     }
-                    Num(l.iter().filter(|y| if asc { **y < x } else { **y > x }).count() as f64 + 1.)
+                    Num(if asc { below } else { above } as f64 + 1.)
                 }
                 "CORREL" | "SLOPE" | "INTERCEPT" | "FORECAST" => {
                     let k = (n == "FORECAST") as usize;
@@ -1501,6 +1520,12 @@ impl<'a> Ctx<'a> {
                     let (k, every) = if k > 100 { (k - 100, true) } else { (k, false) };
                     let f = ["AVERAGE", "COUNT", "COUNTA", "MAX", "MIN", "PRODUCT", "STDEV.S", "STDEV.P", "SUM", "VAR.S", "VAR.P"];
                     let f = *usize::try_from(k - 1).ok().and_then(|k| f.get(k)).ok_or(VALUE)?;
+                    if let (Some(c), [Expr::R(_)], "SUM" | "AVERAGE" | "MAX" | "MIN" | "COUNT" | "COUNTA") = (self.cache, &a[1..], f) {
+                        if let Some(Ok((h, g))) = self.one_range(&a[1..]) {
+                            let t = self.total(c, h, g, totals::Which::Subtotal { hidden: every })?;
+                            return t.error.filter(|_| !f.starts_with("COUNT")).map_or_else(|| t.result(f), Err);
+                        }
+                    }
                     let (mut v, mut n) = (vec![], 0);
                     for e in &a[1..] {
                         let (h, r) = self.range(e).ok_or(VALUE)??;
@@ -2127,9 +2152,8 @@ fn sum(v: &[f64]) -> f64 {
     }
     if c.is_finite() { s + c } else { s }
 }
+/// Of numbers in order.
 fn percentile(v: &[f64], p: f64) -> f64 {
-    let mut v = v.to_vec();
-    v.sort_by(f64::total_cmp);
     let k = p * (v.len() - 1) as f64;
     let i = k.floor() as usize;
     v[i] + (v[(i + 1).min(v.len() - 1)] - v[i]) * k.fract()
