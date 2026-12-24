@@ -875,7 +875,7 @@ impl<'a> RtfWriter<'a> {
                     }
                     open.push(true);
                     let mut i = String::new();
-                    let clean = d.replace(['"', '\n', '\r'], "");
+                    let clean = d.to.replace(['"', '\n', '\r'], "");
                     escape(&match clean.strip_prefix('#') {
                         Some(m) => format!(" HYPERLINK \\l \"{m}\" "),
                         None => format!(" HYPERLINK \"{}\" ", clean.replace('\\', "\\\\")),

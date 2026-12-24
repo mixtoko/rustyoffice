@@ -410,3 +410,21 @@ fn a_list_with_many_options_keeps_them() {
     let x = odt_with("", &format!("<text:p><text:drop-down text:name=\"L\">{options}opción 3</text:drop-down></text:p>"));
     assert_eq!(x.matches("<text:label ").count(), 150);
 }
+
+/// What is read when pointing at a link and its window are also of Word.
+#[test]
+fn links_keep_their_tip_and_their_window() {
+    let to = |m: &str| format!("xlink:type=\"simple\" xlink:href=\"https://example.org/\"{m}");
+    let own = to(" office:target-frame-name=\"_blank\" xlink:show=\"new\" office:title=\"One &amp; &quot;two&quot;\"");
+    let body = format!("<text:p><text:a {own}>a</text:a><text:a xlink:type=\"simple\" xlink:href=\"#Mark\" office:title=\"There\">b</text:a><text:a {}>c</text:a></text:p>", to(""));
+    let docx = to_docx(&odt("", "", &body, "")).unwrap().bytes;
+    let d = part(&docx, "word/document.xml");
+    for t in [" w:tgtFrame=\"_blank\" w:tooltip=\"One &amp; &quot;two&quot;\">", "<w:hyperlink w:anchor=\"Mark\" w:tooltip=\"There\">"] {
+        assert_eq!(d.matches(t).count(), 1, "{t} {d}");
+    }
+    let o = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    for t in [format!("<text:a {own}"), "xlink:href=\"#Mark\" office:title=\"There\"".into()] {
+        assert!(o.contains(&t), "{t} {o}");
+    }
+    assert_eq!((o.matches("office:title").count(), o.matches("target-frame").count()), (2, 1));
+}
