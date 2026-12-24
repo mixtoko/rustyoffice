@@ -324,6 +324,18 @@ impl Batch {
         self.checkpoints.append(&mut o.checkpoints);
         self.pars.append(&mut o.pars);
     }
+    /// Moves the pictures from `begin` on to the right, `k` for each unit below `middle`.
+    fn lean(&mut self, begin: usize, k: f32, middle: f32) {
+        for o in &mut self.cmds[begin..] {
+            if let Command::Image { x, y, w, h, data, clip } = o {
+                let contours = vec![(vec![(*x, *y), (*x + *w, *y), (*x + *w, *y + *h), (*x, *y + *h)], true)];
+                *o = Command::Figure(Box::new(Figure { contours, fill: Some(Paint::Image { data: data.clone(), clip: *clip, m: [*w, 0., 0., *h, *x, *y], alpha: 1., look: Default::default() }), stroke: None }));
+            }
+            if let Command::Figure(g) = o {
+                g.transform(&|p| (p.0 + k * (p.1 - middle), p.1));
+            }
+        }
+    }
     /// Its texts are drawn as the figures from `begin` on: each is somewhere in the box of them all.
     fn boxed(&mut self, begin: usize) {
         let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
@@ -1129,6 +1141,9 @@ impl Slide<'_, '_> {
                 hatch::lines_turned(&c, h, g.rotation, (g.x + g.w / 2., g.y + g.h / 2.), &mut d.cmds);
             }
             d.cmds.extend(outline);
+        }
+        if let Some(k) = odf.and_then(|e| e.attr("leans")).and_then(|k| k.parse::<f32>().ok()).filter(|k| k.abs() <= 20. && s.is("pic")) {
+            d.lean(body, k, g.y + g.h / 2.);
         }
         d.cmds.extend(measured.into_iter().flatten());
         if effects != effects::Effects::default() && d.cmds.len() > body {

@@ -580,9 +580,36 @@ fn what_a_dimension_line_says_is_kept() {
     for t in said.trim().split(" draw:").map(|t| format!(" draw:{}", t.trim_start_matches("draw:"))).chain([" draw:measure-vertical-align=\"automatic\"".into()]) {
         assert_eq!(o.matches(&t).count(), 1, "{t}: {o}");
     }
+    // The inch, however it is called.
+    for inch in ["in", "inch"] {
+        assert!(back(&of(&format!(" draw:unit=\"{inch}\""))).contains(" draw:unit=\"in\""));
+    }
     // Another look is that of here.
     let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
     q.set("ppt/slides/slide1.xml", slide(&mid).replace(" measure=\"2 ", " measure=\"3 ").into_bytes());
     let o = back(&q.write().unwrap());
     assert!(o.contains("draw:line-distance=\"-1cm\"") && o.contains("draw:decimal-places=\"3\"") && !o.contains("draw:placing") && !o.contains("guide"), "{o}");
+}
+
+/// A slanted picture is drawn slanted, and written back as it was, turned or not.
+#[test]
+fn a_slanted_picture_stays_slanted() {
+    for turn in ["", "rotate (0.5) "] {
+        let page = format!(r#"<draw:frame svg:width="4cm" svg:height="2cm" draw:transform="skewX (0.4636476) {turn}translate (3cm 4cm)"><draw:image xlink:href="Pictures/a.png"/></draw:frame>"#);
+        let mid = super::to_pptx(&super::fidelity_tests::with_picture("", &page)).unwrap().bytes;
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        let shown = presentation::read(&mut q, &mut render::Fonts::default(), &mut |_| {}).unwrap();
+        let v = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { f.fill.as_ref().map(|_| f.contours[0].0.clone()) } else { None }).unwrap();
+        let cm = 72. / 2.54;
+        // Its bottom is half its height to the left of its top, whose corner is where it was.
+        let (s, c) = if turn.is_empty() { (0f32, 1f32) } else { 0.5f32.sin_cos() };
+        for (p, (x, y)) in v.iter().zip([(0., 0.), (4., 0.), (3., 2.), (-1., 2.)]) {
+            let want = ((3. + x * c + y * s) * cm, (4. - x * s + y * c) * cm);
+            assert!((p.0 - want.0).abs() < 0.2 && (p.1 - want.1).abs() < 0.2, "{turn}{v:?} {want:?}");
+        }
+        let o = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+        let t = o.split("draw:transform=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(t.starts_with("skewX (0.4636") && t.contains("rotate") != turn.is_empty() && t.ends_with("translate (3cm 4cm)"), "{t}");
+        assert!(o.contains("svg:width=\"4cm\"") && o.contains("svg:height=\"2cm\""), "{o}");
+    }
 }

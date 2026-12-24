@@ -985,6 +985,14 @@ impl<'a, 'b> Odp<'a, 'b> {
         if e.child("draw:image").is_some() && f.line.as_ref().is_some_and(|l| l.color.is_some()) {
             f.extras.push((super::extras::RIM.into(), "1".into()));
         }
+        if let Some(k) = slant(e).filter(|_| e.child("draw:image").is_some() && placeholder.is_none()) {
+            // Its middle moves along its side, which may be turned.
+            let by = k * f.bbox.h as f64 / 2.;
+            let (s, c) = f.bbox.rot.to_radians().sin_cos();
+            f.bbox.x = emu(f.bbox.x as f64 + by * c);
+            f.bbox.y = emu(f.bbox.y as f64 + by * s);
+            f.extras.push((super::extras::LEANS.into(), format!("{k:.5}")));
+        }
         if let Some(t) = super::look::letters_from_odf(|k| prop(&look, "style:text-properties", k)) {
             f.extras.push((super::extras::LETTERS.into(), t));
         }

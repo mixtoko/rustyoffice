@@ -8,6 +8,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyDraw and RustyImpress: a picture slanted in LibreOffice is drawn slanted, and is still so when saving.
 - RustyDraw and RustyImpress: a "Line Connector" of LibreOffice is drawn with the bit it has at each end, and the arrowhead of a curve points the way the curve goes.
 - RustyDraw: a dimension line that LibreOffice puts below what it measures is drawn there, and what else it says is kept when saving.
 - RustyDraw and RustyImpress: a picture that fills a shape with its rows or columns out of step, as LibreOffice can, is drawn so.
