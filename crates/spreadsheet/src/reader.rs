@@ -1017,18 +1017,53 @@ fn modern_chart(a: &Node) -> Option<&Node> {
     f.path(&["graphic", "graphicData", "chart"]).map(|_| f)
 }
 
+/// What a part was when a chart was read from it: what it had been changed to, or how it is in the file.
+#[derive(Clone)]
+enum Mark {
+    Changed(Arc<Vec<u8>>),
+    File(u64),
+}
+impl Mark {
+    fn of(p: &mut Package, part: &str) -> Option<Mark> {
+        p.changed(part).map(Mark::Changed).or_else(|| p.fingerprint(part).map(Mark::File))
+    }
+    fn is(&self, other: &Mark) -> bool {
+        match (self, other) {
+            (Mark::Changed(a), Mark::Changed(b)) => Arc::ptr_eq(a, b),
+            (Mark::File(a), Mark::File(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+/// The charts of a workbook as their parts say, with the theme they were read with. The workbook is
+/// read again after many edits, and few of them touch its charts.
+#[derive(Clone, Default)]
+pub(crate) struct Charts {
+    theme: ooxml::theme::Theme,
+    known: std::collections::HashMap<String, (Mark, Arc<ooxml::chart::Chart>)>,
+}
 /// The parts that several objects may show: they are read once.
 pub(crate) struct Pictures {
     files: ooxml::shared_parts::SharedParts,
-    charts: std::collections::HashMap<String, Arc<ooxml::chart::Chart>>,
+    charts: std::collections::HashMap<String, (Option<Mark>, Arc<ooxml::chart::Chart>)>,
+    /// Those of the last time.
+    before: Charts,
 }
 impl Pictures {
     fn new(max: usize) -> Pictures {
-        Pictures { files: ooxml::shared_parts::SharedParts::new(max), charts: Default::default() }
+        Pictures { files: ooxml::shared_parts::SharedParts::new(max), charts: Default::default(), before: Default::default() }
     }
     fn chart(&mut self, p: &mut Package, part: &str, theme: &ooxml::theme::Theme) -> Option<Arc<ooxml::chart::Chart>> {
         if let Some(g) = self.charts.get(part) {
-            return Some(g.clone());
+            return Some(g.1.clone());
+        }
+        let mark = Mark::of(p, part);
+        if let Some(g) = self.before.known.get(part).filter(|x| mark.as_ref().is_some_and(|m| m.is(&x.0)) && self.before.theme == *theme).map(|x| x.1.clone()) {
+            // In the tests, it is the same as reading it.
+            #[cfg(test)]
+            assert_eq!(*g, ooxml::chart::read(&p.xml(part).unwrap(), theme), "{part}");
+            self.charts.insert(part.into(), (mark, g.clone()));
+            return Some(g);
         }
         let n = p.xml(part).ok()?;
         let g = Arc::new(ooxml::chart::read(&n, theme));
@@ -1036,7 +1071,7 @@ impl Pictures {
         if g.modern.is_none() && ooxml::chart::modern::is_modern(&n) {
             return None;
         }
-        self.charts.insert(part.into(), g.clone());
+        self.charts.insert(part.into(), (mark, g.clone()));
         Some(g)
     }
 }
@@ -1193,7 +1228,7 @@ impl Workbook {
         Ok(l)
     }
     /// The same when the cells of some sheets are already known.
-    pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept) -> Result<Workbook, Error> {
+    pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept<'_>) -> Result<Workbook, Error> {
         let part = q.primary()?;
         let n = q.xml(&part)?;
         if !n.is("workbook") {
@@ -1263,7 +1298,7 @@ impl Workbook {
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
         let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
-        let pictures = std::cell::RefCell::new(Pictures::new(MAX_PICTURES));
+        let pictures = std::cell::RefCell::new(Pictures { before: kept.charts.as_deref_mut().map(std::mem::take).unwrap_or_default(), ..Pictures::new(MAX_PICTURES) });
         let pivots = Default::default();
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
@@ -1344,6 +1379,10 @@ impl Workbook {
                     h.warnings.push(format!("{remaining} fórmulas sin resultado guardado: se muestra la fórmula"));
                 }
             }
+        }
+        if let Some(c) = kept.charts {
+            let known = pictures.into_inner().charts.into_iter().filter_map(|(p, (mark, g))| Some((p, (mark?, g)))).collect();
+            *c = Charts { theme: l.styles.theme.clone(), known };
         }
         l.resolve_charts();
         Ok(l)

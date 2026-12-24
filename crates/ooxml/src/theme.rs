@@ -4,7 +4,7 @@ use crate::xml::Node;
 /// 0xRRGGBB
 pub type Color = u32;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Theme {
     /// dk1 lt1 dk2 lt2 accent1..6 hlink folHlink
     pub colors: [Color; 12],

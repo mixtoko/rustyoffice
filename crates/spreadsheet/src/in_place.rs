@@ -16,10 +16,12 @@ use std::sync::Arc;
 
 /// What does not need to be read again.
 #[derive(Default)]
-pub(crate) struct Kept {
+pub(crate) struct Kept<'a> {
     pub(crate) texts: Option<Arc<SharedStrings>>,
     /// Sheets with their cells as they are in the part, by its name.
     pub(crate) sheets: HashMap<String, Arc<Sheet>>,
+    /// The charts of the last time, that give way to those of this one.
+    pub(crate) charts: Option<&'a mut crate::reader::Charts>,
 }
 
 /// The XML of a sheet without its rows. `None`: better to read it whole.
@@ -49,7 +51,7 @@ impl Sheet {
 
 impl Editor {
     /// What can be kept to read the package again, now that everything is written in it.
-    pub(crate) fn kept(&mut self, l: &Workbook) -> Kept {
+    pub(crate) fn kept(&mut self, l: &Workbook) -> Kept<'static> {
         let (unknown, copied) = (std::mem::take(&mut self.unknown), self.copied.take());
         if l.sheets.len() != self.parts.len() {
             return Kept::default();
@@ -64,7 +66,7 @@ impl Editor {
         if let Some((h, new)) = copied.and_then(|(p, new)| Some((sheets.get(&p)?.clone(), new))) {
             sheets.insert(new, h);
         }
-        Kept { texts: Some(l.texts.clone()), sheets }
+        Kept { texts: Some(l.texts.clone()), sheets, charts: None }
     }
 }
 
