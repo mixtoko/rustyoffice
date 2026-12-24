@@ -38,7 +38,7 @@ mod formulas;
 mod notes;
 mod own_copies;
 mod stories;
-mod anchors;
+pub(crate) mod anchors;
 mod paragraph;
 mod clipboard;
 mod excerpt;

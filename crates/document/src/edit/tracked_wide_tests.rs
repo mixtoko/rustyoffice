@@ -979,6 +979,28 @@ fn deleting_past_a_text_box_does_not_copy_its_text() {
         assert_eq!(rejected, untouched("text box"));
     }
 }
+/// All together and from the list; one that was on nothing before stays.
+#[test]
+fn a_comment_and_a_bookmark_go_with_their_text() {
+    let point = "<w:bookmarkStart w:id=\"7\" w:name=\"punto\"/><w:bookmarkEnd w:id=\"7\"/>";
+    let body = bodies().into_iter().find(|b| b.0 == "comment and bookmark in a word").unwrap().1.replacen("<w:p>", &format!("<w:p>{point}"), 1);
+    let marks = |e: &Editor| marks_in(&seen(e, Level::Marks)).len();
+    for one_by_one in [false, true] {
+        for (accept, left) in [(true, 2), (false, 7)] {
+            let mut e = open(&bytes_of(&body));
+            e.doc.track_changes = true;
+            let s = e.delete((at(&e, 0, 0), at(&e, 0, 4))).unwrap();
+            assert_eq!(marks(&e), 7);
+            if one_by_one {
+                let v = e.list_changes();
+                e.resolve_changes(s, &v, accept).unwrap();
+            } else {
+                e.resolve_all_changes(s, accept).unwrap();
+            }
+            assert_eq!(marks(&e), left, "{one_by_one} {accept}");
+        }
+    }
+}
 /// The text of the paragraphs, each with what happens to its mark.
 fn marked_paragraphs(e: &Editor) -> Vec<String> {
     e.ids.iter().map(|p| {
@@ -1333,7 +1355,8 @@ fn many_paragraphs_are_joined() {
         let t = t.elapsed();
         let mut names = vec![];
         e.tree.root.walk(&mut |x| if x.is("bookmarkStart") { names.extend(x.attr("name")) });
-        assert_eq!(names, (0..n).map(|i| format!("b{i}")).collect::<Vec<_>>());
+        // Those on text that is accepted as deleted go with it.
+        assert_eq!(names, (0..if text == "delText" { 0 } else { n }).map(|i| format!("b{i}")).collect::<Vec<_>>());
         assert_eq!(e.ids.len(), 1);
         assert!(t.as_secs() < 5, "{w} {text}: {t:?}");
     }

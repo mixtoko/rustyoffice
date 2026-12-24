@@ -41,6 +41,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: with the changes tracked, merging or splitting cells and tables, which is not recorded, says so the first time.
 - RustyWriter: a tracked change of only the format of a paragraph, with no other change in the document, was not in the list of changes nor found
   going to the next one.
+- RustyWriter: accepting that some text goes takes its comments and bookmarks along, as deleting it does. They stayed there on nothing.
 - RustyWriter: accepting or rejecting the changes of a document with thousands of paragraphs deleted, or inserted, in a row takes a moment instead
   of many seconds.
 - RustyWriter: a row inserted beside one that somebody else had inserted or deleted is no longer theirs too, and accepting that a row goes does not
