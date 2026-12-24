@@ -775,12 +775,15 @@ mod tests {
         // Without changes there is nothing to copy and no timer.
         assert!(!b.app.common.recovery.armed);
         tic(&mut b);
+        // As the window does it: it draws after the timer.
+        b.paint();
         assert!(copies(&d).is_empty());
         b.app.key(Key::Char('h'), Mods::default(), Some("hola"));
         b.paint();
         assert!(b.app.common.recovery.armed, "un cambio arma el reloj");
         // While the user is typing, it waits.
         b.app.handle_event(Event::Recover);
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
         assert!(copies(&d).is_empty());
         tic(&mut b);
         let pid = std::process::id();

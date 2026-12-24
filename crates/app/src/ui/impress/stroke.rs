@@ -737,10 +737,14 @@ impl App {
                     o.push(op("Estilo de relleno…", "", od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))));
                     o.push(op("Capa…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))));
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
+                    let cells = (v.menu_on_cell(id, sx, sy) && !multiline).then_some(o.len());
                     if multiline {
                         o.push(op("Agrupar", "", Action::Impress(Op::Group)));
                     } else if v.shape(id).is_some_and(|f| f.group) {
                         o.push(op("Desagrupar", "", Action::Impress(Op::Ungroup)));
+                    }
+                    if let Some(at) = cells {
+                        o.splice(at..at, self.table_options().into_iter().chain(self.cell_menu()).chain([rule()]));
                     }
                     o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
                     o.extend(self.shape_options(id));

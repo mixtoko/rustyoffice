@@ -482,6 +482,11 @@ fn degrees(s: &str) -> f64 {
     }
 }
 
+/// Those of the ends of an arc, which without a unit have always been degrees.
+fn arc_degrees(s: &str) -> f64 {
+    s.trim().parse().ok().filter(|v: &f64| v.is_finite()).unwrap_or_else(|| degrees(s))
+}
+
 /// First value of a property attribute along the style chain.
 fn prop<'x>(c: &[&'x El], kind: &str, k: &str) -> Option<&'x str> {
     c.iter().find_map(|e| {
@@ -551,12 +556,15 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         v
     }
+    /// Whether it is a style with a name, and not one of a shape alone.
+    fn named(&self, family: &str, e: &El) -> bool {
+        e.attr("style:name").and_then(|n| self.common.get(&(family, n))).is_some_and(|c| std::ptr::eq(*c, e))
+    }
     /// The same chain and the space around the text when nobody says it. A shape with no named style
     /// has `standard`, and LibreOffice puts its own if the file does not have one.
     fn based(&self, family: &str, chain: &[&'a El]) -> (Vec<&'a El>, [Emu; 4]) {
         let mut v = chain.to_vec();
-        let named = |e: &&El| e.attr("style:name").and_then(|n| self.common.get(&(family, n))).is_some_and(|c| std::ptr::eq(*c, *e));
-        if family != "graphic" || chain.iter().any(named) {
+        if family != "graphic" || chain.iter().any(|e| self.named(family, e)) {
             return (v, [0; 4]);
         }
         let Some(s) = self.common.get(&("graphic", "standard")) else { return (v, [90_000, 45_000, 90_000, 45_000]) };
@@ -579,9 +587,13 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 
     fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
+        self.fill_or(c, kind, p, None)
+    }
+    /// The same, with the kind of fill if nobody says it.
+    fn fill_or(&self, c: &[&El], kind: &str, p: &mut Pres, unsaid: Option<&str>) -> Option<Fill> {
         let alpha = prop(c, kind, "draw:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
         let veil = prop(c, kind, "draw:opacity-name").and_then(|n| self.objects.get(&("draw:opacity", n)));
-        let fill = self.opaque_fill(c, kind, p, alpha)?;
+        let fill = self.opaque_fill(c, kind, p, alpha, unsaid)?;
         Some(match (fill, veil) {
             (Fill::Solid(q), Some(v)) => Fill::Gradient(see_through(v, q.rgb)),
             (Fill::Gradient(mut g), Some(v)) => {
@@ -604,8 +616,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         })
     }
 
-    fn opaque_fill(&self, c: &[&El], kind: &str, p: &mut Pres, alpha: f32) -> Option<Fill> {
-        Some(match prop(c, kind, "draw:fill")? {
+    fn opaque_fill(&self, c: &[&El], kind: &str, p: &mut Pres, alpha: f32, unsaid: Option<&str>) -> Option<Fill> {
+        Some(match prop(c, kind, "draw:fill").or(unsaid)? {
             "none" => Fill::Nothing,
             "solid" => Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha }),
             "gradient" => {
@@ -635,9 +647,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         })
     }
 
-    fn line(&self, c: &[&El]) -> Option<Line> {
+    fn line(&self, c: &[&El], unsaid: Option<&str>) -> Option<Line> {
         let t = "style:graphic-properties";
-        let stroke = prop(c, t, "draw:stroke")?;
+        let stroke = prop(c, t, "draw:stroke").or(unsaid)?;
         if stroke == "none" {
             return Some(Line::default());
         }
@@ -925,11 +937,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         f.placeholder = placeholder;
         f.hidden = is_hidden(e);
         labels(e, &mut f);
-        f.fill = self.fill(&custom, "style:graphic-properties", p);
+        // Unless a style says that it has none, a shape with a named style has a fill and a line.
+        // Pictures, tables and other objects are left without them.
+        let drawn = family == "graphic" && placeholder.is_none() && (&*e.n != "draw:frame" || e.child("draw:text-box").is_some());
+        let look = if drawn { self.based(family, &custom).0 } else { custom.clone() };
+        let unsaid = (drawn && look.iter().any(|e| self.named(family, e))).then_some("solid");
+        f.fill = self.fill_or(&look, "style:graphic-properties", p, unsaid);
         if let Some(Fill::Trama(h)) = &f.fill {
             f.extras.push(("hatch".into(), super::hatch::spec(h)));
         }
-        f.line = self.line(&custom);
+        f.line = self.line(&look, unsaid);
         f.bbox = odf_box(e);
         f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
         f.click = super::links::from_listeners(e, &self.pages);
@@ -1084,8 +1101,15 @@ impl<'a, 'b> Odp<'a, 'b> {
             "draw:ellipse" | "draw:circle" => {
                 with_text(&mut f, e);
                 let kind = e.attr("draw:kind").unwrap_or("full");
-                let (a0, a1) = (e.attr("draw:start-angle").map(degrees).unwrap_or(0.), e.attr("draw:end-angle").map(degrees).unwrap_or(360.));
-                let ooxml = |g: f64| (((360. - g) % 360. + 360.) % 360. * 60_000.) as i64;
+                let (a0, a1) = (e.attr("draw:start-angle").map(arc_degrees).unwrap_or(0.), e.attr("draw:end-angle").map(arc_degrees).unwrap_or(360.));
+                // Here an angle is that of the circle before it is squashed; there, the one that is seen.
+                let (w, h) = (f.bbox.w.max(1) as f64, f.bbox.h.max(1) as f64);
+                let seen = |g: f64| (h * g.to_radians().sin()).atan2(w * g.to_radians().cos()).to_degrees();
+                let ooxml = |g: f64| ((-seen(g)).rem_euclid(360.) * 60_000.).round() as i64 % 21_600_000;
+                if kind == "arc" {
+                    // It is only a line; here it would be filled as a slice.
+                    f.fill = Some(Fill::Nothing);
+                }
                 f.kind = match kind {
                     "section" => Kind::Geom { prst: "pie".into(), aj: vec![("adj1".into(), ooxml(a1)), ("adj2".into(), ooxml(a0))] },
                     "cut" => Kind::Geom { prst: "chord".into(), aj: vec![("adj1".into(), ooxml(a1)), ("adj2".into(), ooxml(a0))] },

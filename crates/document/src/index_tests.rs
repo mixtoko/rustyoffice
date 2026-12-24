@@ -159,11 +159,35 @@ fn formulas_in_cells() {
     assert_eq!(e.paragraph(total).unwrap().text(), "9,50 €");
     // Kept in the file as fields; one undo step takes the update back.
     let x = part(&mut e, "word/document.xml");
-    assert!(x.contains("=SUM(ABOVE)") && x.contains("\\# &quot;#,##0.00 €&quot;"), "{x}");
+    assert!(x.contains("=SUM(ABOVE)") && x.contains("\\# &quot;#.##0,00 €&quot;"), "{x}");
     e.undo(false);
     assert_eq!(e.paragraph(total).unwrap().text(), "7,50 €");
     let f = Editor::new(e.bytes().unwrap()).unwrap();
     assert_eq!(f.paragraph(cells(&f)[7]).unwrap().text(), "7,50 €");
+}
+
+/// `1.200 €` is a thousand and more where decimals go after a comma, and the picture of the total
+/// is the one Word writes there. Updating everything works out the formulas too.
+#[test]
+fn formulas_with_the_numbers_of_each_language() {
+    let word = |lang: &str, a: &str, b: &str, picture: &str| {
+        let r = |t: &str| format!("<w:r><w:rPr><w:lang w:val=\"{lang}\"/></w:rPr><w:t>{t}</w:t></w:r>");
+        let c = |t: &str| format!("<w:tr><w:tc><w:p>{t}</w:p></w:tc></w:tr>");
+        let field = format!("<w:fldSimple w:instr=\" =SUM(ABOVE) {picture} \">{}</w:fldSimple>", r("0"));
+        let mut e = editor_with(&format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid>{}{}{}</w:tbl>{}", c(&r(a)), c(&r(b)), c(&field), p("fin")));
+        let s = at(cells(&e)[0], 0);
+        let (s, done) = e.update_all(s, &|_| None).unwrap();
+        assert_eq!(done.fields, 1);
+        let total = e.paragraph(cells(&e)[2]).unwrap().text();
+        assert_eq!(e.update_all(s, &|_| None).unwrap().1.fields, 0, "it was up to date");
+        total
+    };
+    assert_eq!(word("es-ES", "1.200 €", "450 €", ""), "1650");
+    assert_eq!(word("es-ES", "1.200 €", "450 €", "\\# &quot;#.##0,00 €&quot;"), "1.650,00 €");
+    assert_eq!(word("es-ES", "750,50", "1.060", "\\# &quot;#,##0.00&quot;"), "1.810,50");
+    assert_eq!(word("es-ES", "12.50", "1.25", ""), "13.75");
+    assert_eq!(word("en-US", "$1,200", "$450.25", "\\# &quot;$#,##0.00&quot;"), "$1,650.25");
+    assert_eq!(word("en-US", "1.200", "2", ""), "3.2");
 }
 
 #[test]

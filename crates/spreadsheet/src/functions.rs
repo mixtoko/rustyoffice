@@ -473,8 +473,11 @@ pub fn starting_with(p: &str) -> Vec<String> {
 }
 /// Format that suits the result of a formula, if it is a date or a time.
 pub(crate) fn returns_date(f: &str) -> Option<&'static str> {
-    let n = strip_prefixes(f.split('(').next().unwrap_or("")).to_ascii_uppercase();
-    match n.as_str() {
+    date_code(&strip_prefixes(f.split('(').next().unwrap_or("")).to_ascii_uppercase())
+}
+/// The same, by the name of the function.
+pub(crate) fn date_code(name: &str) -> Option<&'static str> {
+    match name {
         "TODAY" | "DATE" | "EDATE" | "EOMONTH" | "WORKDAY" | "DATEVALUE" | "COUPNCD" | "COUPPCD" | "EASTERSUNDAY" => Some("dd/mm/yyyy"),
         "NOW" => Some("dd/mm/yyyy h:mm"),
         "TIME" | "TIMEVALUE" => Some("h:mm"),
@@ -489,20 +492,32 @@ pub fn quote_sheet(n: &str) -> String {
 
 /// A1 reference with its `$` marks: (column, absolute, row, absolute), from zero.
 pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
-    let cf = t.starts_with('$');
-    let r = &t[cf as usize..];
-    let n = r.bytes().take_while(|b| b.is_ascii_alphabetic()).count();
-    if n == 0 || n > 3 {
+    let b = t.as_bytes();
+    let cf = b.first() == Some(&b'$');
+    let mut i = cf as usize;
+    let (mut c, mut letters) = (0u32, 0);
+    while let Some(x) = b.get(i).filter(|x| x.is_ascii_alphabetic()) {
+        letters += 1;
+        if letters > 3 {
+            return None;
+        }
+        c = c * 26 + ((x | 32) - b'a') as u32 + 1;
+        i += 1;
+    }
+    let ff = b.get(i) == Some(&b'$');
+    let digits = &b[i + ff as usize..];
+    if letters == 0 || digits.is_empty() {
         return None;
     }
-    let ff = r[n..].starts_with('$');
-    let d = &r[n + ff as usize..];
-    if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
+    let mut f = 0u32;
+    for x in digits {
+        if !x.is_ascii_digit() {
+            return None;
+        }
+        // Past the end of the sheet however it goes on.
+        f = (f * 10 + (x - b'0') as u32).min(MAX_ROWS + 1);
     }
-    // `cell_ref` skips the `$` itself.
-    let (f, c) = crate::cell_ref(r)?;
-    Some((c, cf, f, ff))
+    (f > 0 && f <= MAX_ROWS && c <= MAX_COLS).then(|| (c - 1, cf, f - 1, ff))
 }
 
 /// Moves relative references, as when copying the formula to another cell.
@@ -587,6 +602,26 @@ pub(crate) fn shift_tokens(f: &str, df: i64, dc: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn references_as_cell_ref_reads_them() {
+        const P: [&str; 14] = ["$", "A", "xfd", "XFE", "ZZ", "B", "1", "0", "1048576", "1048577", "99999999999", "7", ".", "\u{f1}"];
+        let mut n = 5u32;
+        let mut yes = 0;
+        for _ in 0..50_000 {
+            let t: String = (0..5).filter_map(|_| {
+                n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+                P.get((n >> 16) as usize % (P.len() + 6))
+            }).copied().collect();
+            let r = t.strip_prefix('$').unwrap_or(&t);
+            let letters = r.bytes().take_while(u8::is_ascii_alphabetic).count();
+            let (row, fixed) = r[letters..].strip_prefix('$').map_or((&r[letters..], false), |x| (x, true));
+            let right = (1..=3).contains(&letters) && !row.is_empty() && row.bytes().all(|b| b.is_ascii_digit());
+            let slow = crate::cell_ref(r).filter(|_| right).map(|(f, c)| (c, r.len() != t.len(), f, fixed));
+            assert_eq!(super::ref_a1(&t), slow, "{t}");
+            yes += slow.is_some() as u32;
+        }
+        assert!(yes > 1000, "{yes}");
+    }
     #[test]
     fn translates() {
         assert_eq!(to_spanish("SUM(A1,B2)"), "SUMA(A1;B2)");

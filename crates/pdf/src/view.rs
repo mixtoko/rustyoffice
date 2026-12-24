@@ -133,7 +133,7 @@ impl View {
 const DARK: f32 = 0.25;
 impl crate::State<'_> {
     /// The text across a page, over what it has.
-    pub(crate) fn watermark(&mut self, s: &mut String, letters: &mut std::collections::BTreeMap<String, usize>, overlays: &mut std::collections::BTreeMap<u32, f32>, (w, h): (f32, f32)) {
+    pub(crate) fn watermark(&mut self, s: &mut crate::Content, letters: &mut crate::Letters, overlays: &mut std::collections::BTreeMap<u32, f32>, (w, h): (f32, f32)) {
         let op: &options::Options = self.op;
         let Some(shape) = op.watermark.as_deref().filter(|f| f.width > 0. && w > 0. && h > 0.) else { return };
         let size = (w.hypot(h) * 0.7 / shape.width).min(w.min(h) * 0.25);

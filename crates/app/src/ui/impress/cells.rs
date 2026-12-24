@@ -51,6 +51,20 @@ impl SlidesView {
             }
         }
     }
+    /// The menu was asked for over a cell of a table: its orders are for that one, and not for the
+    /// one that was being written in, unless it is among several chosen. Whether there is a cell.
+    pub(super) fn menu_on_cell(&mut self, id: u32, sx: f32, sy: f32) -> bool {
+        let cell = self.cell_at(id, sx, sy).map(|c| (c.row, c.col, c.text.body));
+        self.extra.menu_cell = cell.map(|c| (c.0, c.1));
+        let Some((row, col, body)) = cell else { return false };
+        let chosen = self.chosen_cells().is_some_and(|(t, g)| t == id && g.holds(row, col));
+        if !chosen && self.text.as_ref().is_some_and(|t| t.shape == id && t.body != body) {
+            let end = self.editor.as_mut().map(|e| e.text_end(self.current, body)).unwrap_or_default();
+            self.extra.cells = None;
+            self.write_cell(id, body, end);
+        }
+        true
+    }
     /// The table and cells an order applies to: those chosen, or the one written in or clicked.
     pub(super) fn table_target(&self) -> Option<(u32, CellRange)> {
         if let Some(c) = self.chosen_cells() {
@@ -421,6 +435,48 @@ mod tests {
         b.app.make(obj(OpO::SplitDialog));
         b.app.dialog_action(Act::Accept);
         assert_eq!(count(&mut b, id), 14);
+    }
+    /// The menu asked for over a cell is about that one, not about the one being written in.
+    #[test]
+    fn the_menu_is_for_the_cell_under_it() {
+        for drawing in [false, true] {
+            let (mut b, id) = if drawing {
+                let mut b = Bench::new();
+                b.app.new_drawing();
+                b.app.prepare_slides().unwrap();
+                let v = b.app.slides().unwrap();
+                let id = v.editor.as_mut().unwrap().insert_table(0, 3, 3).unwrap();
+                v.sel = vec![id];
+                b.paint();
+                (b, id)
+            } else {
+                bench()
+            };
+            let first = center(&mut b, id, 0, 0);
+            for _ in 0..2 {
+                b.click(first.0, first.1);
+                b.paint();
+            }
+            assert_eq!(b.app.slides().unwrap().current_cell(), Some((0, 0)));
+            let c = center(&mut b, id, 2, 1);
+            b.app.right_click(c.0, c.1);
+            assert_eq!(b.app.slides().unwrap().current_cell(), Some((2, 1)));
+            let order = Action::Impress(Op::Table(0));
+            let Some(bar::Menu { what: bar::List::Options(o), .. }) = b.app.menu.take() else { panic!("no menu") };
+            assert!(o.iter().any(|o| o.order == Some(order.clone())), "{drawing}");
+            b.app.make(order);
+            assert_eq!(count(&mut b, id), 12);
+            // And what is typed next goes on there, one row below now.
+            assert_eq!(b.app.slides().unwrap().current_cell(), Some((3, 1)));
+            b.app.make(Action::Impress(Op::Table(2)));
+            b.paint();
+            assert_eq!(b.app.slides().unwrap().current_cell(), Some((2, 1)));
+            // Over one of several chosen, it is for them all.
+            choose(&mut b, id, (0, 0), (1, 1));
+            let c = center(&mut b, id, 1, 0);
+            b.app.right_click(c.0, c.1);
+            assert_eq!(b.app.slides().unwrap().chosen_cells(), Some((id, CellRange::new((0, 0), (1, 1)))));
+        }
     }
     #[test]
     fn format_of_several_cells_at_once() {

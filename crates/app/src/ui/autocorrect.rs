@@ -179,7 +179,9 @@ impl App {
             return;
         }
         let end = written == "\n";
-        let Some(r) = self.auto_rules(false) else { return };
+        let Some(mut r) = self.auto_rules(false) else { return };
+        // The apostrophe of a name has to match the one in the data it is looked for in.
+        r.single_quotes = false;
         let lang = self.autocorrect_lang();
         let table = self.auto_table(&lang);
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) else { return };

@@ -531,6 +531,8 @@ impl<'a> Reader<'a> {
             let level = e.attr("style:default-outline-level").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=10).contains(n));
             if let Some(n) = level {
                 pp.outline = Some(n.min(9));
+            } else if e.attr("style:default-outline-level") == Some("") {
+                pp.outline = Some(0);
             }
             let list = match (e.attr("style:list-style-name").filter(|s| !s.is_empty()), level, self.outline) {
                 (Some(l), _, _) => {
@@ -2089,6 +2091,9 @@ impl<'a> Reader<'a> {
             let blocks = self.blocks(t);
             self.loose = outside;
             self.in_styles = en;
+            // What the frame does not say is in the style of LibreOffice for all of them, which has a border.
+            let chain = self.graphic(f);
+            let ga = |k: &str| chain.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k));
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
@@ -2426,6 +2431,10 @@ impl<'a> Reader<'a> {
         let whole = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties"));
         if row.mark.is_none() && whole.is_some_and(|p| p.attr("loext:text-changes-only") == Some("false")) {
             row.mark = super::deletions::of_row(&row);
+        }
+        // The color of the row is seen through the cells without one.
+        if let Some(color) = whole.and_then(|p| p.attr("fo:background-color")).and_then(hex) {
+            row.cells.iter_mut().filter(|c| c.background.is_none()).for_each(|c| c.background = Some(color.clone()));
         }
         // Merged cells that continue downwards copy the formatting of the top one when written.
         row

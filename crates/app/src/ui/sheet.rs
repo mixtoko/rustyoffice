@@ -229,7 +229,7 @@ impl App {
     }
     /// Enter or Tab in the cell being typed: keeps it and goes to the next one.
     fn confirm_entry(&mut self, down: bool, back: bool) {
-        if self.confirm_cell(0, 0) {
+        if self.confirm_cell(0, 0) && (down || back || !self.tab_in_cells()) {
             if let Some(v) = self.sheet_view() {
                 v.advance(down, back);
             }
@@ -267,6 +267,9 @@ impl App {
             return None;
         }
         if self.letters_key(k, m) {
+            return None;
+        }
+        if k == Key::Enter && m.ctrl && !m.alt && !m.shift && self.fill_typed() {
             return None;
         }
         let señala = self.señalando();
@@ -404,18 +407,6 @@ impl App {
         let spans = ::spreadsheet::areas::spans(&self.ranges(), false);
         let v = if r.f1 - r.f0 == MAX_ROWS - 1 && spans.iter().any(|x| (x.0..=x.1).contains(&i)) { spans } else { vec![(i, i)] };
         self.optimal_widths(&v);
-    }
-    fn fill_down(&mut self, r: Range) {
-        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        let full = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != Kind::Blank);
-        // As far as the data in the neighbouring column goes.
-        let side = [r.c0.checked_sub(1), Some(r.c1 + 1)].into_iter().flatten().find(|c| full(r.f1 + 1, *c));
-        let Some(c) = side else { return };
-        let mut f = r.f1;
-        while f + 1 < MAX_ROWS && full(f + 1, c) {
-            f += 1;
-        }
-        self.fill_in(r, Range { f1: f, ..r });
     }
     pub(super) fn fill_in(&mut self, de: Range, until: Range) {
         if de != until && self.edit_group(|e, l, i| e.fill_in(l, i, de, until)).is_some() {
@@ -777,6 +768,7 @@ impl App {
                 let f = r.f0;
                 self.edit(|ed, v| ed.write(&mut v.workbook, sheet, vec![(f, c, today)]));
             }
+            Key::Tab if !m.shift && !m.ctrl && !m.alt && self.tab_in_cells() => {}
             Key::Enter | Key::Tab if (r.f0, r.c0) != (r.f1, r.c1) => return false,
             Key::Char(x) if !m.ctrl && !m.alt => {
                 let t: String = text.unwrap_or("").chars().filter(|c| !c.is_control()).collect();

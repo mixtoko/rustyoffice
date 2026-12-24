@@ -3,10 +3,10 @@
 use super::*;
 use crate::notes::{difference, theme_of, Notes};
 
-/// Longest notes that can be written, in letters.
+/// Longest notes that can be written, in letters, unless they were longer.
 const MAX_LETTERS: usize = 100_000;
 /// Stands for the notes among the bodies being typed in: no element has it.
-const TYPED: u32 = u32::MAX - 1;
+const TYPED: u32 = Match::NOTES;
 
 /// The text body of the notes placeholder; made if there is none.
 fn body_id(a: &mut Tree) -> Option<u32> {
@@ -34,16 +34,24 @@ fn body_id(a: &mut Tree) -> Option<u32> {
 fn whole(tx: &Elem) -> String {
     text_edit::text_between(tx, BodyPos::default(), BodyPos { p: usize::MAX - 1, i: usize::MAX })
 }
-fn position(tx: &Elem, mut at: usize) -> BodyPos {
-    let n = text_edit::para_count(tx);
-    for p in 0..n {
-        let len = text_edit::len(tx, p);
-        if at <= len || p + 1 == n {
-            return BodyPos { p, i: at.min(len) };
-        }
-        at -= len + 1;
+fn position(tx: &Elem, at: usize) -> BodyPos {
+    position_from(&starts(tx), at)
+}
+/// Where each paragraph starts in that string, and where the last one ends.
+fn starts(tx: &Elem) -> Vec<usize> {
+    let mut at = 0;
+    let mut v = vec![0];
+    for n in text_edit::lengths(tx) {
+        at += n + 1;
+        v.push(at);
     }
-    BodyPos::default()
+    v
+}
+fn position_from(starts: &[usize], at: usize) -> BodyPos {
+    let last = starts.len().saturating_sub(2);
+    let p = starts.partition_point(|s| *s <= at).saturating_sub(1).min(last);
+    let len = starts.get(p + 1).map_or(0, |n| n - 1 - starts[p]);
+    BodyPos { p, i: (at - starts[p]).min(len) }
 }
 fn fresh() -> Tree {
     let (picture, notes) = (ooxml::word("Imagen de la diapositiva"), ooxml::word("Notas"));
@@ -77,6 +85,47 @@ impl Editor {
     }
     pub fn notes(&mut self, i: usize) -> String {
         self.rich_notes(i).text
+    }
+    /// Only their text, kept while they are not changed: looking for something asks for all of them
+    /// at every letter.
+    pub(super) fn notes_text(&mut self, i: usize) -> Arc<str> {
+        let part = match self.state.slides.get(i) {
+            Some(d) if d.notes.is_none() => self.notes_part(i),
+            Some(_) => return self.notes(i).into(),
+            None => None,
+        };
+        let Some(part) = part else { return "".into() };
+        if let Some(t) = self.note_texts.get(&part) {
+            return t.clone();
+        }
+        let t: Arc<str> = self.notes(i).into();
+        self.note_texts.insert(part, t.clone());
+        t
+    }
+    /// Another text (unless `keep`), another look or both for what was found in the notes of a
+    /// slide, given from the last to the first. All at once: there may be thousands.
+    pub(super) fn replace_in_notes(&mut self, v: &[(&Match, String)], keep: bool, format: &[TextFormat]) -> R<()> {
+        let Some(i) = v.first().map(|x| x.0.slide) else { return Ok(()) };
+        let text = self.notes_text(i);
+        let lines: Vec<usize> = std::iter::once(0).chain(text.match_indices('\n').map(|(k, _)| k + 1)).collect();
+        let place = |x: &Match| {
+            let line = *lines.get(x.from.p)?;
+            let r = line + x.from.i..line + x.until.i;
+            text.get(r.clone()).map(|_| r)
+        };
+        let places: Vec<_> = v.iter().map(|(x, _)| place(x)).collect::<Option<_>>().ok_or("las notas han cambiado")?;
+        self.in_notes(i, false, |a, tx, pre| {
+            let starts = starts(tx);
+            for (r, (_, by)) in places.iter().zip(v) {
+                let (from, mut until) = (position_from(&starts, r.start), position_from(&starts, r.end));
+                if !keep {
+                    until = text_edit::replace(a, tx, from, until, by, &[], pre);
+                }
+                if from != until {
+                    format.iter().for_each(|f| text_edit::format_value(a, tx, from, until, f, pre));
+                }
+            }
+        })
     }
     /// The notes part of a slide as it is now, or a new one.
     fn notes_tree(&mut self, i: usize) -> R<Arc<Tree>> {
@@ -124,8 +173,11 @@ impl Editor {
         self.write_notes(i, text, true)
     }
     fn write_notes(&mut self, i: usize, text: &str, typed: bool) -> R<()> {
-        let text = text.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).take(MAX_LETTERS).collect::<String>();
-        if self.notes(i) == text {
+        let now = self.notes(i);
+        // Those of a file may be longer: what they have is not cut.
+        let most = MAX_LETTERS.max(now.chars().count());
+        let text = text.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).take(most).collect::<String>();
+        if now == text {
             return Ok(());
         }
         self.in_notes(i, typed, |a, tx, pre| {

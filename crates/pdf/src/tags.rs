@@ -400,7 +400,7 @@ impl Tagger {
         n
     }
     /// Opens what the next command belongs to, closing what was open.
-    pub(crate) fn switch(&mut self, w: &mut Writer, t: &mut PageTags, tag: Option<Tag>, s: &mut String) {
+    pub(crate) fn switch(&mut self, w: &mut Writer, t: &mut PageTags, tag: Option<Tag>, s: &mut crate::Content) {
         if t.open == tag {
             return;
         }
@@ -424,7 +424,7 @@ impl Tagger {
         }
     }
     /// Closes the page; its entry in the parent tree.
-    pub(crate) fn end_page(&mut self, w: &mut Writer, mut t: PageTags, s: &mut String) {
+    pub(crate) fn end_page(&mut self, w: &mut Writer, mut t: PageTags, s: &mut crate::Content) {
         self.switch(w, &mut t, None, s);
         if let Some(v) = self.parent_tree.get_mut(t.page) {
             *v = t.parents;
