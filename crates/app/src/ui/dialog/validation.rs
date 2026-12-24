@@ -173,6 +173,12 @@ impl Content for ValidationDialog {
     fn width(&self) -> f32 {
         540.
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            SOURCE | V1 | V2 => Points::Formula,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let rot = |s: &str| Control::Label(s.into());
         let list = |id: u8, width: f32, v: Vec<&str>, e: usize| Control::Dropdown { id, width, options: v.into_iter().map(String::from).collect(), selected: e };
@@ -458,7 +464,7 @@ impl App {
         let Some(h) = v.sheet() else { return };
         let Some((_, (f, c))) = v.selection() else { return };
         let Some(x) = h.validation(f, c) else { return };
-        let ops = x.options(&v.workbook, &h);
+        let ops = x.options(&v.workbook, &h, (f, c));
         let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
         if ops.is_empty() {
             return self.warn("La lista de esta celda está vacía");
@@ -474,7 +480,7 @@ impl App {
         let Some((sheet, _, (f, c))) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
-        let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h)).filter(|o| !o.is_empty());
+        let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h, (f, c))).filter(|o| !o.is_empty());
         // Without one, those of Alt+Down: what the column has.
         let list = list.unwrap_or_else(|| ::spreadsheet::autoinput::ColumnIndex::build(&v.workbook, sheet, c, f).texts().map(String::from).collect());
         let Some(s) = list.into_iter().nth(k as usize) else { return };
