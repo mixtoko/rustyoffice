@@ -166,3 +166,44 @@ fn a_cell_undoes_the_numbers_of_its_style() {
     let x = part(&o, "content.xml");
     assert!(x.contains(&format!("<number:number-style style:name=\"{n}\"")), "{own} {x}");
 }
+
+/// The numbers of a cell go on in their language, and what is changed is as it was changed.
+#[test]
+fn numbers_keep_their_language() {
+    let auto = |own: &str| format!("<number:date-style style:name=\"N1\" number:language=\"pl\" number:country=\"PL\"><number:quarter/><number:text> </number:text><number:year number:style=\"long\"/></number:date-style><number:number-style style:name=\"N2\" number:language=\"en\" number:country=\"US\"><number:number number:decimal-places=\"2\" number:min-decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:number-style><style:style style:name=\"t\" style:family=\"table-cell\" style:parent-style-name=\"Default\" style:data-style-name=\"{own}\"/>");
+    let body = "<table:table table:name=\"A\"><table:table-row><table:table-cell table:style-name=\"t\" office:value-type=\"float\" office:value=\"45000.5\"/></table:table-row></table:table>";
+    let data = |o: &[u8]| {
+        let own = style(o);
+        let n = own.split("style:data-style-name=\"").nth(1).unwrap_or_else(|| panic!("{own}")).split('"').next().unwrap().to_string();
+        let x = part(o, "content.xml");
+        x[x.find(&format!("-style style:name=\"{n}\"")).unwrap()..].split("-style>").next().unwrap().to_string()
+    };
+    for (n, all) in [("N1", ["number:language=\"pl\"", "<number:quarter"]), ("N2", ["number:language=\"en\"", "number:country=\"US\""])] {
+        let b = ods(&auto(n), body, "", "");
+        let x = to_xlsx(&b).unwrap().bytes;
+        testdir::package::check("the XLSX", &x);
+        let o = data(&from_xlsx(&x).unwrap().bytes);
+        assert!(all.iter().all(|a| o.contains(a)), "{o}");
+        // One with the same code asked for here is that of here.
+        let mut q = Package::from_bytes(x).unwrap();
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let r = Range { f0: 0, c0: 0, f1: 0, c1: 0 };
+        e.style(&mut l, 0, r, &|_, _| vec![Restyle::Format("0.000".into())]).unwrap();
+        e.style(&mut l, 0, r, &|_, _| vec![Restyle::Format("0.00".into())]).unwrap();
+        let o = data(&from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes);
+        assert!(!o.contains("number:language"), "{o}");
+    }
+}
+
+/// LibreOffice writes any number in a cell of true or false as one of them.
+#[test]
+fn a_number_seen_as_true_is_still_that_number() {
+    let auto = "<number:boolean-style style:name=\"N9\"><number:boolean/></number:boolean-style><style:style style:name=\"t\" style:family=\"table-cell\" style:parent-style-name=\"Default\" style:data-style-name=\"N9\"/>";
+    let cell = |v: &str| format!("<table:table-cell table:style-name=\"t\" office:value-type=\"boolean\" office:boolean-value=\"{v}\"/>");
+    let x = to_xlsx(&ods(auto, &format!("<table:table table:name=\"A\"><table:table-row>{}{}</table:table-row></table:table>", cell("45.5"), cell("true")), "", "")).unwrap().bytes;
+    let s = part(&x, "xl/worksheets/sheet1.xml");
+    assert!(s.contains("<v>45.5</v>") && s.contains("t=\"b\"><v>1</v>"), "{s}");
+    let c = part(&from_xlsx(&x).unwrap().bytes, "content.xml");
+    assert!(c.contains("office:value=\"45.5\"") && c.contains("<number:boolean-style") && c.contains("office:boolean-value=\"true\""), "{c}");
+}

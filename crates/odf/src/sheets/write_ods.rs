@@ -184,6 +184,8 @@ struct Xlsx {
     /// What is not seen in the view, as items of its settings.
     hides: String,
     formats: HashMap<u32, String>,
+    /// The data styles of those that a code does not say.
+    whole: HashMap<u32, String>,
     fonts: Vec<Font>,
     fills: Vec<Option<Color>>,
     /// Looks of the texts of the headers and footers, each one a style.
@@ -711,6 +713,9 @@ impl Xlsx {
         for f in n.child("numFmts").iter().flat_map(|x| x.all_items("numFmt")) {
             if let (Some(i), Some(c)) = (f.num::<u32>("numFmtId"), f.attr("formatCode")) {
                 self.formats.insert(i, c.to_string());
+                if let Some(k) = f.plain_attr("ro:odf") {
+                    self.whole.insert(i, k.to_string());
+                }
             }
         }
         for f in n.child("fonts").iter().flat_map(|x| x.all_items("font")) {
@@ -900,6 +905,11 @@ impl Xlsx {
     /// Format code of an `xf`.
     fn code(&self, id: u32) -> Option<String> {
         self.formats.get(&id).cloned().or_else(|| ooxml::format::builtin(id).map(String::from)).filter(|c| !c.eq_ignore_ascii_case("general"))
+    }
+
+    /// Its data style with that name, as the ODS it comes from had it if that is known.
+    fn data_xml(&self, name: &str, id: u32) -> Option<String> {
+        self.whole.get(&id).and_then(|k| numbers::whole::back(name, k)).or_else(|| numbers::style(name, &self.code(id)?))
     }
 
     fn class(&mut self, s: usize) -> (Class, bool) {
@@ -1092,9 +1102,8 @@ impl Xlsx {
         if let Some(n) = self.written_data.get(&id) {
             return Some(n.clone());
         }
-        let c = self.code(id)?;
         let n = format!("N{id}");
-        let x = numbers::style(&n, &c)?;
+        let x = self.data_xml(&n, id)?;
         self.auto.push_str(&x);
         self.written_data.insert(id, n.clone());
         Some(n)
@@ -1123,7 +1132,7 @@ impl Xlsx {
             let x = self.xfs[i].clone();
             let on = self.named.at(&x);
             // It undoes the one of its named style.
-            let data = self.data_style(x.format).or_else(|| on.is_some_and(|k| self.code(self.named.format(k)).is_some()).then(|| self.general()));
+            let data = self.data_style(x.format).or_else(|| on.is_some_and(|k| self.data_xml("N", self.named.format(k)).is_some()).then(|| self.general()));
             o.push_str(&format!("<style:style style:name=\"ce{i}\" style:family=\"table-cell\" style:parent-style-name=\"{}\"", self.parent_style(&x)));
             if let Some(d) = data {
                 o.push_str(&format!(" style:data-style-name=\"{d}\""));
@@ -2468,7 +2477,10 @@ impl Xlsx {
                     }),
                     "dataBar" => r.child("dataBar").map(|b| super::data_bars::odf(r, b, w.child("extLst"), &|c| self.color(c), &threshold)),
                     "iconSet" => r.child("iconSet").map(|b| {
-                        let mut x = format!("<calcext:icon-set calcext:icon-set-type=\"{}\"", escaped(b.attr("iconSet").unwrap_or("3TrafficLights1")));
+                        let mut x = format!("<calcext:icon-set calcext:icon-set-type=\"{}\"", escaped(match (b.attr("iconSet").unwrap_or("3TrafficLights1"), b.attr("ro:set")) {
+                            ("3Symbols", Some(s @ ("3Smilies" | "3ColorSmilies"))) => s,
+                            (s, _) => s,
+                        }));
                         let is = |k: &str, v: [&str; 2]| b.attr(k).is_some_and(|x| v.contains(&x));
                         if is("showValue", ["0", "false"]) {
                             x.push_str(" calcext:show-value=\"false\"");
@@ -2827,7 +2839,7 @@ impl Xlsx {
         let text0 = Self::text_props(&f0, None);
         let [c0, p0, letters0] = self.looks(&x0);
         let mut common = String::new();
-        let data0 = self.code(x0.format).and_then(|c| numbers::style("N0Defecto", &c)).map(|x| {
+        let data0 = self.data_xml("N0Defecto", x0.format).map(|x| {
             common.push_str(&x);
             "N0Defecto".to_string()
         });

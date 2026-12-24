@@ -10,6 +10,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   overlines and shadows, also in a piece of the text. Named styles are still based on the ones they were, and a rule of conditional formatting
   goes on with its style.
 - **RustyCalc: a cell that undoes something of its named style, such as its bold or its background, got it back in an ODS file.**
+- **RustyCalc: ODS files keep the pages of LibreOffice**: the name of each page style, its background, border and shadow, how pages are
+  numbered, scaled to a number of pages or mirrored, and the size and look of headers and footers, which came closer to the text.
+- **RustyCalc: number formats of an ODS keep their language and what Excel has no code for**: quarters and weeks, other calendars and digits,
+  numbers in letters. A number with the format of true or false became 0.
+- **RustyCalc: more of what an ODS says is there when it is saved**: lists of validation that do not show their arrow (it came back), rules of
+  conditional formatting for errors, for years and with smileys, comments that are always seen, what each name is offered for, rows hidden by
+  the filter of a table (they stayed hidden without it), and the settings of the calculation, such as the precision as shown.
+- RustyCalc: an ODS with the grid lines or the zeros hidden for the whole workbook is seen so.
+- **RustyCalc: the names of days and months in the language that their format asks for** (`[$-407]mmmm`) also in French, German, Italian,
+  Portuguese, Dutch, Polish, Catalan, Galician and Basque, and not only in Spanish and English.
 - **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
 - **RustyWriter: with the changes tracked, replacing a word written in several runs, or typing over it, could put the new text at the end
   of the paragraph.** Word divides words like that all the time. It happened in every version until now.
@@ -42,7 +52,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
   The number of the next page, or of one some pages away, is the one LibreOffice shows.
   What those of the sender have and is not seen, or a hidden text, is not written in a DOCX.
-- **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
 - ODT files with a very long page layout used by thousands of pages, or with thousands of attributes in a frame, open without delay.
 - **RustyWriter: searching finds a word whose first letter is a drop cap**, and replaces and copies it whole.
 - **RustyWriter, mail merge: when the last line of the letter was a field without data, two copies were joined in one.** The preview no

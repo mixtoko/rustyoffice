@@ -88,6 +88,14 @@ fn a_list_that_is_not_shown_and_rules_of_errors_and_years() {
 }
 
 #[test]
+fn faces_are_still_faces() {
+    let body = "<table:table table:name=\"A\"><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row><calcext:conditional-formats><calcext:conditional-format calcext:target-range-address=\"A.A1:A.A9\"><calcext:icon-set calcext:icon-set-type=\"3ColorSmilies\"><calcext:formatting-entry calcext:value=\"0\" calcext:type=\"percent\"/><calcext:formatting-entry calcext:value=\"33\" calcext:type=\"percent\"/><calcext:formatting-entry calcext:value=\"66\" calcext:type=\"percent\"/></calcext:icon-set></calcext:conditional-format></calcext:conditional-formats></table:table>";
+    let (x, o) = round(&ods("", body, "", ""));
+    has(&part(&x, "xl/worksheets/sheet1.xml"), &["iconSet=\"3Symbols\"", "mc:Ignorable"]);
+    has(&part(&o, "content.xml"), &["calcext:icon-set-type=\"3ColorSmilies\""]);
+}
+
+#[test]
 fn settings_and_names_as_they_were() {
     let set = |a: &str| format!("<table:calculation-settings {a}/><table:table table:name=\"A\"><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table><table:named-expressions><table:named-range table:name=\"n\" table:base-cell-address=\"$A.$A$1\" table:cell-range-address=\"$A.$A$1:.$B$2\" table:range-usable-as=\"print-range filter\"/></table:named-expressions>");
     let own = "table:precision-as-shown=\"true\" table:search-criteria-must-apply-to-whole-cell=\"false\" table:use-regular-expressions=\"false\" table:use-wildcards=\"true\" table:null-year=\"1950\"";

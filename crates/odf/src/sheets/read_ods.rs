@@ -335,7 +335,7 @@ struct XlsxStyles {
     fonts: Vec<String>,
     fills: Vec<String>,
     borders: Vec<String>,
-    formats: Vec<(u32, String)>,
+    formats: Vec<(u32, String, Option<String>)>,
     xfs: Vec<String>,
     dxfs: Vec<String>,
     data_bars: usize,
@@ -389,11 +389,15 @@ impl XlsxStyles {
         i
     }
     fn format(&mut self, c: &str) -> u32 {
-        if let Some(f) = self.formats.iter().find(|f| f.1 == c) {
+        self.format_with(c, None)
+    }
+    /// `kept` is what the code does not say (`numbers::whole`).
+    fn format_with(&mut self, c: &str, kept: Option<String>) -> u32 {
+        if let Some(f) = self.formats.iter().find(|f| f.1 == c && f.2 == kept) {
             return f.0;
         }
         let id = 164 + self.formats.len() as u32;
-        self.formats.push((id, c.into()));
+        self.formats.push((id, c.into(), kept));
         id
     }
 }
@@ -1362,7 +1366,11 @@ impl Ods {
         let r = Self::fill_xml(&p, false).map_or(0, |s| self.x.intern(b'r', s));
         let b = border.clone().map_or(0, |s| self.x.intern(b'b', s));
         let code = p.data.as_deref().and_then(|d| numbers::code(d, &self.data));
-        let nf = code.map_or(0, |c| self.x.format(&c));
+        let kept = p.data.as_deref().and_then(|d| numbers::whole::kept(d, &self.data));
+        let nf = match (code, kept) {
+            (None, None) => 0,
+            (c, k) => self.x.format_with(c.as_deref().unwrap_or("General"), k),
+        };
         let al = Self::alignment(&p);
         let mut xf = format!("<xf numFmtId=\"{nf}\" fontId=\"{f}\" fillId=\"{r}\" borderId=\"{b}\" xfId=\"{style_id}\"");
         if nf > 0 {
@@ -2199,8 +2207,14 @@ impl Ods {
                 }
             }
             "boolean" => {
-                x.kind = Kind::Bool;
-                x.v.push(if matches!(a.logical.as_str(), "true" | "1") { '1' } else { '0' });
+                // LibreOffice writes so any number with that format.
+                if let Some(v) = a.logical.parse::<f64>().ok().filter(|v| v.is_finite() && *v != 0. && *v != 1.) {
+                    x.kind = Kind::Num;
+                    x.v = num_text(v);
+                } else {
+                    x.kind = Kind::Bool;
+                    x.v.push(if matches!(a.logical.as_str(), "true" | "1") { '1' } else { '0' });
+                }
             }
             "string" | "" => {
                 let t = a.string.as_deref().unwrap_or(&c.text);
@@ -3554,13 +3568,13 @@ impl Ods {
                     "icon-set" => {
                         let kind = c.attr("icon-set-type").unwrap_or("3Arrows");
                         let cfvo: String = c.all_items("formatting-entry").map(threshold).collect();
-                        let kind = if kind.ends_with("Smilies") {
-                            self.warning("Algún formato condicional no se pudo traducir.");
-                            "3Symbols"
-                        } else {
-                            kind
+                        // Excel has no faces: they are seen as signs, and are still faces when saved.
+                        let (kind, faces) = match kind {
+                            "3Smilies" => ("3Symbols", " ro:set=\"3Smilies\""),
+                            "3ColorSmilies" => ("3Symbols", " ro:set=\"3ColorSmilies\""),
+                            _ => (kind, ""),
                         };
-                        let more = format!("{}{}", if hidden(c) { " showValue=\"0\"" } else { "" }, if c.attr("reverse") == Some("true") { " reverse=\"1\"" } else { "" });
+                        let more = format!("{faces}{}{}", if hidden(c) { " showValue=\"0\"" } else { "" }, if c.attr("reverse") == Some("true") { " reverse=\"1\"" } else { "" });
                         if matches!(kind, "3Stars" | "3Triangles" | "5Boxes") {
                             // Excel only takes these in the extension of the sheet.
                             self.x.data_bars += 1;
@@ -3589,8 +3603,9 @@ impl Ods {
         let mut o = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
         if !x.formats.is_empty() {
             o.push_str(&format!("<numFmts count=\"{}\">", x.formats.len()));
-            for (id, c) in &x.formats {
-                o.push_str(&format!("<numFmt numFmtId=\"{id}\" formatCode=\"{}\"/>", escaped(c)));
+            for (id, c, kept) in &x.formats {
+                let kept = kept.as_deref().map(|k| format!(" ro:odf=\"{}\"", escaped(k))).unwrap_or_default();
+                o.push_str(&format!("<numFmt numFmtId=\"{id}\" formatCode=\"{}\"{kept}/>", escaped(c)));
             }
             o.push_str("</numFmts>");
         }
