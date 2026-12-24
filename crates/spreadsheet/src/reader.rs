@@ -1123,12 +1123,24 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                 let drawn = a.children.iter().find(|e| ["sp", "cxnSp", "pic", "grpSp"].iter().any(|n| e.is(n)));
                 let frame = drawn.and_then(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm"));
                 let turn = frame.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+                let cut = seen;
+                if let Some((off, ext)) = frame.filter(|_| turn != 0.).and_then(|f| f.child("off").zip(f.child("ext"))) {
+                    let v = |e: &ooxml::xml::Node, k: &str| e.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.) / EMU;
+                    seen = ooxml::past_the_edge(seen, [v(off, "x"), v(off, "y"), v(ext, "cx"), v(ext, "cy")], turn);
+                }
                 // Our versions before 0.5.1 said the cells of the shape as if it was not turned: then
                 // they are wide when it is wide, and tall when it is tall.
                 let as_it_is = frame.and_then(|f| f.child("ext")).and_then(|e| Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)).is_some_and(|d| d * (seen[2] - seen[3]) > 0.);
-                if ooxml::on_its_side(turn) && !as_it_is {
-                    seen = crate::objects_many::on_its_side(seen);
+                let lies = ooxml::on_its_side(turn) && !as_it_is;
+                if lies || seen != cut {
+                    if lies {
+                        seen = crate::objects_many::on_its_side(seen);
+                    }
+                    // At the very edge, what is lost rounding does not take it out.
                     let [x, y, w, t] = seen;
+                    let edge = |v: f64| if v > -0.5 { v.max(0.) } else { v };
+                    let (x, y) = (edge(x), edge(y));
+                    seen = [x, y, w, t];
                     // Tall and near an edge, its box is partly out of the sheet.
                     both = if x < 0. || y < 0. { Anchor::Absolute(x, y, w, t) } else { Anchor::TwoCell(crate::objects::point(h, x, y), crate::objects::point(h, x + w, y + t)) };
                 }

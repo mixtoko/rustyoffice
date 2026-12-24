@@ -5,11 +5,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: in ODT, a paragraph end deleted with the changes tracked is no longer lost when the look of the paragraph is changed too**, also
+  putting it in a list: the paragraphs were apart again. When both had a change of their own, the first one is kept, and it is said.
 - **RustyWriter: the text of a turned shape turns with it, as in Word**, on the screen and in the PDF, with its pictures, tables and links, also in groups
   that are turned or mirrored, which were shown level. That of a shape that is upside down is turned over. It stays level if the shape says so.
 - RustyWriter: a turned shape is seen straight while the cursor is in its text, and goes back to its turn when it leaves.
 - **ODT: the space between the edge of a shape and its text was lost when a DOCX was saved as ODT**, and there the text touched the edge.
 - **ODT: the tables that LibreOffice writes inside shapes were not read**, and were lost when the file was saved.
+- Charts: a smooth line with points at uneven distances made loops.
+- **RustyCalc: a picture or a shape turned at the top or the left edge of a sheet keeps its size when the file is saved and opened**, as XLSX and as ODS.
+  It came back narrower. Lines in an ODS go on moving and sizing with the cells after saving it twice.
+- RustyCalc: cutting or copying whole columns or rows takes the look of the empty cells after the last one with something, as their borders. It was lost.
 - **RustyWriter: letters of automatic colour are white over a dark cell, a dark shape or a dark page**, as in Word and LibreOffice. They were black, and
   could hardly be read. Only the shading of their own paragraph was looked at.
 - **RustyWriter: a floating picture, shape or text box in a table cell, or in the header or footer being edited, can be chosen with the mouse**, dragged,
@@ -208,6 +214,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **Charts: axes of dates**: categories that are dates go on their day, month or year, in order, with the days that have no data left empty,
+  and the dialog chooses the unit, the limits and the interval, or takes them as texts.
+- **Charts: pie of pie, bar of pie and pie in 3D**, drawn, chosen in the dialog and saved in both formats. The first two were drawn as a simple pie.
 - **RustyWriter: copied shapes, text boxes and groups are shapes in a slide, a drawing and a sheet**, with their text as it is in the document. They came as a
   picture. One that has a table, a field or a WordArt still does.
 - RustyImpress: "Go on with a click" in the options of the transition, for one slide or for all.

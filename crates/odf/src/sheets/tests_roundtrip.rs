@@ -584,6 +584,32 @@ fn a_shape_turned_here() {
 }
 /// A picture that is turned, or turned over, went back to standing level in an ODS, and somewhere else.
 #[test]
+fn turned_over_the_edge_of_the_sheet() {
+    use super::tests::workbook;
+    use spreadsheet::Workbook;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    e.insert_image(&mut l, 0, (0, 0), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (160, 80)).unwrap();
+    e.insert_shape(&mut l, 0, [100., 0., 40., 120.], &spreadsheet::shapes::Shape::new("rightArrow")).unwrap();
+    // A line follows the cells, and goes on doing it.
+    e.insert_shape(&mut l, 0, [20., 200., 90., 40.], &spreadsheet::shapes::Shape::new("line")).unwrap();
+    let at = |l: &Workbook| l.sheets[0].objects.iter().map(|o| (spreadsheet::objects::bbox(&l.sheets[0], &o.anchor), o.anchor.hold())).collect::<Vec<_>>();
+    let was = at(&l);
+    for turn in [90f32, 60., 270., 30.] {
+        (0..2).for_each(|k| e.turn_shape(&mut l, 0, k, turn).unwrap());
+        let mut b = e.bytes(&l).unwrap();
+        for _ in 0..3 {
+            b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+            let now = at(&workbook(&b));
+            assert_eq!((now.len(), now[2].1), (3, was[2].1));
+            for (a, b) in now.iter().zip(&was) {
+                assert!(a.0.iter().zip(b.0).all(|(a, b)| (a - b).abs() < 1.), "{turn}: {now:?} {was:?}");
+            }
+        }
+    }
+}
+#[test]
 fn a_picture_turned_here() {
     use super::tests::workbook;
     use spreadsheet::{Content, Workbook};

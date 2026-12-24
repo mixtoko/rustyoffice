@@ -645,6 +645,26 @@ mod image_tests {
         assert_eq!(Editor::picture(&saved(&mut e, &l).1, 0, 0).unwrap().flip, (true, false));
     }
     #[test]
+    fn turned_over_the_edge() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        // Wide and tall, in the corner of the sheet: on their side they go out of it.
+        e.insert_image(&mut l, 0, (0, 0), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (200, 100)).unwrap();
+        e.insert_image(&mut l, 0, (0, 0), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (60, 180)).unwrap();
+        e.insert_shape(&mut l, 0, [0., 0., 150., 70.], &crate::shapes::Shape::new("rightArrow")).unwrap();
+        let at = |l: &Workbook| l.sheets[0].objects.iter().map(|o| (bbox(&l.sheets[0], &o.anchor).map(|v| v.round()), o.anchor.hold())).collect::<Vec<_>>();
+        let was = at(&l);
+        for turn in [90., 60., 270., 30.] {
+            (0..3).for_each(|k| e.turn_shape(&mut l, 0, k, turn).unwrap());
+            assert_eq!([at(&l), at(&saved(&mut e, &l).1)], [was.clone(), was.clone()], "{turn}");
+        }
+        // Smaller cells make smaller what follows them, and it is not taken for something cut.
+        e.turn_shape(&mut l, 0, 2, 90.).unwrap();
+        e.height(&mut l, 0, 0, 1, 5.).unwrap();
+        assert!(at(&saved(&mut e, &l).1)[2].0[2] < 140.);
+    }
+    #[test]
     fn crop_look_and_replace() {
         use ooxml::picture::{Look, Tone};
         let mut q = crate::blank::template("H");

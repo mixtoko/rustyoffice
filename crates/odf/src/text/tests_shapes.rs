@@ -348,3 +348,20 @@ fn turned_text_goes_and_comes_back() {
     q.set("content.xml", x.replace("<table:", "<loext:").replace("</table:", "</loext:").into_bytes());
     assert_eq!(seen(&to_docx(&q.write().unwrap()).unwrap().bytes), before);
 }
+
+#[test]
+fn a_rectangle_nobody_has_written_in_is_still_a_shape() {
+    let autos = r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#88cc88" draw:stroke="none" draw:textarea-vertical-align="top" draw:auto-grow-height="false"/></style:style>"##;
+    let content = |b: &[u8]| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap()).unwrap();
+    let shape = |text: &str| format!(r#"<text:p>a<draw:custom-shape text:anchor-type="paragraph" draw:name="Plain" draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="1cm">{text}<draw:enhanced-geometry svg:viewBox="0 0 2000 1000" draw:type="rectangle" draw:enhanced-path="M 0 0 L 2000 0 2000 1000 0 1000 Z N"/></draw:custom-shape></text:p>"#);
+    for text in ["", "<text:p/>"] {
+        let word = to_docx(&odt("", autos, &shape(text), "")).unwrap().bytes;
+        let back = from_docx(&word).unwrap().bytes;
+        let content = content(&back);
+        assert!(content.contains("<draw:custom-shape") && !content.contains("<draw:text-box"), "{text}: {content}");
+    }
+    // A text box says that it is one, also when it is empty.
+    let boxed = r#"<text:p>a<draw:frame text:anchor-type="paragraph" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="1cm"><draw:text-box><text:p/></draw:text-box></draw:frame></text:p>"#;
+    let back = from_docx(&to_docx(&odt("", "", boxed, "")).unwrap().bytes).unwrap().bytes;
+    assert!(content(&back).contains("<draw:text-box"));
+}

@@ -428,3 +428,45 @@ fn deletions_inside_deletions() {
     saved(&b);
     assert_eq!(to_docx(&b).unwrap().warnings, [UNREAD]);
 }
+
+/// A deleted end of a paragraph and a tracked change of how the paragraphs at both sides look: ODF has a
+/// single paragraph there, with a single change, and none of the others is lost.
+#[test]
+fn a_deleted_break_and_changes_of_format() {
+    let who = |id: u32| format!("w:id=\"{id}\" w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"");
+    let list = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let item = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>";
+    let center = "<w:jc w:val=\"center\"/>";
+    let p = |id: u32, text: &str, changed: &str, cut: bool, gone: bool| {
+        let end = if cut { format!("<w:rPr><w:del {}/></w:rPr>", who(id)) } else { String::new() };
+        let was = if changed.is_empty() { String::new() } else { format!("<w:pPrChange {}><w:pPr/></w:pPrChange>", who(id + 1)) };
+        let run = if gone { format!("<w:del {}><w:r><w:delText>{text}</w:delText></w:r></w:del>", who(id + 2)) } else { format!("<w:r><w:t>{text}</w:t></w:r>") };
+        format!("<w:p><w:pPr>{changed}{end}{was}</w:pPr>{run}</w:p>")
+    };
+    // The text of each paragraph, and if it is centred or in a list.
+    let shown = |docx: &[u8], accept: bool| {
+        let mut e = Editor::new(docx.to_vec()).unwrap();
+        e.resolve_all_changes((e.start(), e.start()), accept).unwrap();
+        let x = Package::from_bytes(e.bytes().unwrap()).unwrap().part("word/document.xml").unwrap();
+        let x = String::from_utf8(x.to_vec()).unwrap();
+        x.split("<w:p>").skip(1).map(|p| {
+            let text: String = p.split("<w:t").skip(1).filter_map(|t| t.split_once('>')?.1.split('<').next()).collect();
+            (text, p.contains("\"center\""), p.contains("<w:numPr>"))
+        }).collect::<Vec<_>>()
+    };
+    for look in [center, item] {
+        for (a, b, c) in [(look, "", ""), ("", look, ""), (look, look, ""), ("", look, look), (look, "", look), (center, item, "")] {
+            for gone in [[false; 3], [true, false, false], [false, true, false]] {
+                // Of two in a row after an item of a list, the second one does not say that it is out of it.
+                let body = p(10, "one", a, true, gone[0]) + &p(20, "two", b, look == center && a != item && b != item, gone[1]) + &p(30, "three", c, false, gone[2]);
+                let first = super::tests_roundtrip::docx(&body, "", "", list, "");
+                let odt = from_docx(&first).unwrap();
+                well_formed(&odt.bytes);
+                let again = to_docx(&odt.bytes).unwrap().bytes;
+                for accept in [true, false] {
+                    assert_eq!(shown(&again, accept), shown(&first, accept), "{accept} {gone:?} {a} / {b} / {c}");
+                }
+            }
+        }
+    }
+}

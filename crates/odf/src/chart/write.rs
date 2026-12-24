@@ -8,7 +8,7 @@ use ooxml::theme::{tint, Color, Theme};
 use std::collections::HashMap;
 use std::fmt::Write;
 
-const NS: &str = "xmlns:ro=\"urn:rustyoffice:odf\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:chartooo=\"http://openoffice.org/2010/chart\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"";
+const NS: &str = "xmlns:dr3d=\"urn:oasis:names:tc:opendocument:xmlns:dr3d:1.0\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:chartooo=\"http://openoffice.org/2010/chart\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"";
 
 /// Automatic styles of the chart, each one once.
 #[derive(Default)]
@@ -96,6 +96,11 @@ struct W<'a> {
     text: Option<&'a Node>,
 }
 
+/// The axis of the categories of a group.
+fn main_axis<'a>(area: &'a Node, group: &Node) -> Option<&'a Node> {
+    let ids: Vec<&str> = group.all_items("axId").filter_map(|a| a.attr("val")).collect();
+    area.children.iter().filter(|a| a.is("catAx") || a.is("dateAx")).find(|a| val(a, "axId").is_some_and(|i| ids.contains(&i)))
+}
 /// Points of size in an ODF measure.
 fn cm(pt: f64) -> String {
     format!("{}cm", short(pt / 72. * 2.54))
@@ -280,7 +285,19 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     // A pivot chart: LibreOffice names its pivot table.
     let pivot = part.path(&["pivotSource", "name"]).map(|n| n.text.rsplit('!').next().unwrap_or("").trim().to_string()).filter(|n| !n.is_empty());
     let pivot = pivot.map(|n| format!(" loext:data-pilot-source=\"{}\"", n.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;"))).unwrap_or_default();
-    let _ = write!(x, "<chart:chart svg:width=\"{}\" svg:height=\"{}\" xlink:href=\"{href}\" xlink:type=\"simple\" chart:class=\"{}\" chart:style-name=\"{style}\"{pivot}{unsaid}>", cm(size.0), cm(size.1), class(base));
+    let split = if first.is("ofPieChart") {
+        let s = ooxml::chart::Split::read(first);
+        let gap = first.child("gapWidth").and_then(|g| g.num::<u32>("val")).unwrap_or(150).min(500);
+        let values = series.first().and_then(|s| s.n.child("val")).map(values_of).unwrap_or_default();
+        let n = s.among(&values).iter().filter(|x| **x).count();
+        // LibreOffice only knows how many of the last ones.
+        let told = s.told(gap);
+        let more = if told == format!("pos;{n};75;100;1") { String::new() } else { format!(" ro:split=\"{told}\"") };
+        format!(" loext:sub-{}=\"true\" loext:split-position=\"{n}\"{more}", if s.bar { "bar" } else { "pie" })
+    } else {
+        String::new()
+    };
+    let _ = write!(x, "<chart:chart svg:width=\"{}\" svg:height=\"{}\" xlink:href=\"{href}\" xlink:type=\"simple\" chart:class=\"{}\" chart:style-name=\"{style}\"{split}{pivot}{unsaid}>", cm(size.0), cm(size.1), class(base));
 
     // Title: a single series lends its name if nobody removed it.
     let single = series.len() == 1 && groups.len() == 1;
@@ -337,7 +354,8 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     }
     p += &extras::between(groups.iter().map(|g| g.1));
     if base.is_round() {
-        let a = first.child("firstSliceAng").and_then(|a| a.num::<f64>("val")).filter(|a| a.is_finite()).unwrap_or(0.);
+        let turned = if first.is("pie3DChart") { ch.path(&["view3D", "rotY"]) } else { first.child("firstSliceAng") };
+        let a = turned.and_then(|a| a.num::<f64>("val")).filter(|a| a.is_finite()).unwrap_or(0.);
         let _ = write!(p, " chart:angle-offset=\"{}\"", (90. - a).rem_euclid(360.).round() as i64);
         // ODF has rings with one hole only.
         if let Some(h) = first.child("holeSize").and_then(|h| h.num::<u32>("val")).filter(|h| (1..=90).contains(h) && *h != 50) {
@@ -354,7 +372,13 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         let own = w.st.name(&props, "", &text, None);
         let _ = write!(x, "<loext:data-table chart:style-name=\"{own}\"/>");
     }
-    let _ = write!(x, "<chart:plot-area chart:style-name=\"{style}\">");
+    let seen = if first.is("pie3DChart") {
+        let (s, c) = ch.path(&["view3D", "rotX"]).and_then(|r| r.num::<f64>("val")).filter(|r| r.is_finite()).unwrap_or(30.).clamp(10., 90.).to_radians().sin_cos();
+        format!(" dr3d:transform=\"matrix (1 0 0 0 {} {} 0 {} {} 0cm 0cm 0cm)\"", number(s), number(-c), number(c), number(s))
+    } else {
+        String::new()
+    };
+    let _ = write!(x, "<chart:plot-area chart:style-name=\"{style}\"{seen}>");
 
     // Categories: those of the first series that has them. Texts for the X of some points too.
     let cat = series.iter().find_map(|s| if base.is_xy() { s.n.child("xVal").filter(|x| only_texts(x)) } else { s.n.child("cat") });
@@ -367,7 +391,12 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
             Data::Own => Some(format!("local-table.$A$2:.$A${}", v.len() + 1)),
         };
         w.levels = ooxml::chart::extras::levels(c, &mut w.texts);
-        w.table[0].cells = Cells::Texts(v);
+        // Dates are numbers, for whoever puts them in their place.
+        let days = main_axis(area, first).filter(|a| a.is("dateAx") || a.is("catAx") && flag(a, "auto") == Some(true)).map(|_| values_of(c)).filter(|d| d.len() == v.len() && d.iter().any(Option::is_some) && !base.is_xy());
+        w.table[0].cells = match days {
+            Some(d) if c.find("formatCode").is_some_and(|f| ooxml::chart::dates::of_days(&f.text)) || main_axis(area, first).is_some_and(|a| a.is("dateAx")) => Cells::Numbers(d),
+            _ => Cells::Texts(v),
+        };
         w.table[0].range = categories.clone();
         w.ranges.extend(categories.iter().cloned());
     }
@@ -549,7 +578,8 @@ impl W<'_> {
                 let _ = write!(p, " chart:{c}=\"{}\"", number(m));
             }
         }
-        if let Some(step) = finite(v("majorUnit")).filter(|s| *s > 0.) {
+        let dated = n.is_some_and(|n| n.is("dateAx"));
+        if let Some(step) = finite(v("majorUnit")).filter(|s| *s > 0. && !dated) {
             let _ = write!(p, " chart:interval-major=\"{}\"", number(step));
             if let Some(m) = finite(v("minorUnit")).filter(|m| *m > 0.) {
                 let _ = write!(p, " chart:interval-minor-divisor=\"{}\"", (step / m).round().clamp(1., 1000.) as i64);
@@ -608,6 +638,16 @@ impl W<'_> {
             _ => "",
         };
         let _ = write!(x, "<chart:axis chart:dimension=\"{dimension}\" chart:name=\"{name}\" chart:style-name=\"{style}\"{kind}>");
+        if dated {
+            let mut o = v("baseTimeUnit").and_then(ooxml::chart::Span::named).map(|u| format!(" chart:base-time-unit=\"{}\"", u.name())).unwrap_or_default();
+            for (k, step, unit) in [("major", "majorUnit", "majorTimeUnit"), ("minor", "minorUnit", "minorTimeUnit")] {
+                if let Some(s) = finite(v(step)).filter(|s| *s > 0.) {
+                    let u = v(unit).and_then(ooxml::chart::Span::named).unwrap_or(ooxml::chart::Span::Days);
+                    let _ = write!(o, " chart:{k}-interval-value=\"{}\" chart:{k}-interval-unit=\"{}\"", number(s), u.name());
+                }
+            }
+            let _ = write!(x, "<chartooo:date-scale{o}/>");
+        }
         if let Some((t, s)) = n.and_then(|n| n.child("title")).and_then(|t| Some((t, title_text(t)?))) {
             let upright = val(n.unwrap_or(t), "axPos").is_some_and(|p| matches!(p, "l" | "r"));
             *x += &self.title(&s, Some(t), 10., upright);

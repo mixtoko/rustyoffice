@@ -454,7 +454,9 @@ fn a_change_of_format_in_deleted_text_is_said() {
     let two = |a: &str, b: &str| format!("<w:p><w:pPr><w:jc w:val=\"center\"/>{a}</w:pPr><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val=\"center\"/>{b}</w:pPr><w:r><w:t>two</w:t></w:r></w:p>");
     assert_eq!(said(&two(&before, &before)), (2, false));
     assert_eq!(said(&two(&(deleted.clone() + &before), "")), (1, false));
-    assert_eq!(said(&two(&deleted, &before)), (1, false));
+    // It is one paragraph there: the change of the first one is the one that is told.
+    assert_eq!(said(&two(&deleted, &before)), (0, true));
+    assert_eq!(said(&two(&(deleted.clone() + &before), &before)), (1, false));
     let table = |row: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr>{row}<w:tc>{}</w:tc></w:tr></w:tbl><w:p/>", format_args!("<w:p><w:r>{format}<w:t>one</w:t></w:r></w:p>"));
     assert_eq!(said(&table("")), (1, false));
     assert!(said(&table(&format!("<w:trPr><w:del {who}/></w:trPr>"))).1);

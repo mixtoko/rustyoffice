@@ -2649,7 +2649,18 @@ impl Xlsx {
                 }
                 _ => continue,
             };
-            let ((x, y), (w, h), end) = match turn_of(a) {
+            let turned = turn_of(a);
+            let own = turned.filter(|_| &*a.name == "twoCellAnchor").and_then(|t| Some((t, own_box(a)?)));
+            let ((x, y), (w, h)) = match own {
+                // One that goes over the edge of the sheet has only the cells of what is inside.
+                Some((turn, own)) => {
+                    let (left, top) = cell.map_or((0., 0.), |c| place((c.0, c.1, 0., 0.)));
+                    let [x, y, w, h] = ooxml::past_the_edge([left + x, top + y, w, h], own, turn);
+                    ((x - left, y - top), (w, h))
+                }
+                None => ((x, y), (w, h)),
+            };
+            let ((x, y), (w, h), end) = match turned {
                 // Excel says the cells of what lies on its side as if it had been turned a quarter. And
                 // where it ends is not said: LibreOffice fits the rows again, and would deform it.
                 Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !as_it_is(a, w - h) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
@@ -3136,6 +3147,13 @@ fn as_it_is(a: &Node, wider: f64) -> bool {
         Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)
     };
     size().is_some_and(|d| d * wider > 0.)
+}
+/// The box, in points, that a shape or a picture keeps from before turning it.
+fn own_box(a: &Node) -> Option<[f64; 4]> {
+    let f = a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?.child("spPr")?.child("xfrm")?;
+    let v = |e: &Node, k: &str| e.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.) / 12700.;
+    let (off, ext) = f.child("off").zip(f.child("ext"))?;
+    Some([v(off, "x"), v(off, "y"), v(ext, "cx"), v(ext, "cy")])
 }
 /// How much a shape or a picture of a drawing is turned, in degrees, if it is.
 fn turn_of(a: &Node) -> Option<f64> {
