@@ -1279,7 +1279,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     unwrapped(t, prop(&custom, "style:graphic-properties", "draw:textarea-horizontal-align"));
                 }
             }
-            if matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle") && !leans {
+            if matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle") && !leans || matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path") {
                 f.extras.push((super::extras::PLAIN.into(), "1".into()));
             }
         }

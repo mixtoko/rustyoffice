@@ -403,3 +403,31 @@ fn letters_that_changed_say_what_they_are_now() {
     assert_eq!(odf(c(Some(true), Some(-20)), " fo:font-weight=\"bold\" style:text-position=\"-20% 58%\""), " fo:font-weight=\"bold\" style:text-position=\"-20% 58%\" style:text-scale=\"90%\"");
     assert_eq!(odf(c(Some(false), Some(50)), " fo:font-weight=\"normal\" style:text-position=\"50% 58%\""), " fo:font-weight=\"300\" style:text-position=\"50% 100%\" style:text-scale=\"90%\"");
 }
+
+/// What is typed in LibreOffice in a shape saved without text goes in the middle, and not in a corner.
+#[test]
+fn a_shape_without_text_has_the_place_of_its_text() {
+    for shape in [r#"<draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#, r#"<draw:custom-shape draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="diamond"/></draw:custom-shape>"#, r#"<draw:polygon draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,0 400,0 200,200"/>"#] {
+        let (_, content) = plain("", shape);
+        let style = content.split("<style:style style:name=\"gr").nth(1).unwrap().split("</style:style>").next().unwrap();
+        for t in ["draw:textarea-horizontal-align=\"center\"", "draw:textarea-vertical-align=\"middle\"", "<style:paragraph-properties fo:text-align=\"center\"/>"] {
+            assert_eq!(style.matches(t).count(), 1, "{t}: {style}");
+        }
+    }
+}
+
+/// In LibreOffice the points of a path can be moved, and those of a custom shape cannot.
+#[test]
+fn the_paths_of_a_presentation_are_still_paths() {
+    let shapes = [
+        r#"<draw:polyline svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,200 200,0 400,200"/>"#,
+        r#"<draw:polygon svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,200 200,0 400,200"><text:p>Ab</text:p></draw:polygon>"#,
+        r#"<draw:path svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" svg:d="M0 200c0-100 200-200 400-200"/>"#,
+    ];
+    let mid = super::to_pptx(&super::fidelity_tests::with_picture("", &shapes.concat())).unwrap().bytes;
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    for t in ["<draw:polyline", "<draw:polygon", "<draw:path"] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+    assert!(!content.contains("<draw:custom-shape"), "{content}");
+}
