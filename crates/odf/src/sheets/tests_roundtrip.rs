@@ -609,6 +609,27 @@ fn turned_over_the_edge_of_the_sheet() {
         }
     }
 }
+/// Over hidden columns there is nothing of it to see, and all of it when they are shown again.
+#[test]
+fn over_hidden_columns() {
+    use super::tests::workbook;
+    use spreadsheet::{edit::Editor, objects::bbox, shapes::Shape};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.insert_shape(&mut l, 0, [6., 6., 150., 80.], &Shape::new("rightArrow")).unwrap();
+    let was = bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+    e.show_rows(&mut l, 0, false, &[(0, 3)], false).unwrap();
+    let mut b = e.bytes(&l).unwrap();
+    for _ in 0..3 {
+        b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let mut l = workbook(&b);
+        let mut e = Editor::from_package(ooxml::Package::from_bytes(b.clone()).unwrap()).unwrap();
+        e.show_rows(&mut l, 0, false, &[(0, 3)], true).unwrap();
+        let now = bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+        assert!(now.iter().zip(was).all(|(a, b)| (a - b).abs() < 8.), "{now:?} {was:?}");
+    }
+}
 /// More columns under a wide shape that stands up make it wide there, and it goes on being what it was.
 #[test]
 fn turned_and_stretched_by_its_cells() {

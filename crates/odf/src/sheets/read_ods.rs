@@ -2827,6 +2827,11 @@ impl Ods {
             let body = off.map_or(body.into(), |(a, b)| format!("{}<a:off x=\"{}\" y=\"{}\"/>{}", &body[..a], e(left), e(top), &body[b..]));
             return format!("<xdr:twoCellAnchor{hold}>{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>", point("from", at(x, y)), point("to", at(x + w, y + t)));
         }
+        // Over hidden rows or columns it would begin after where it ends: it is left where it says.
+        let from = match (from, m.end, m.cell) {
+            (Some(a), Some(b), Some((f, c))) if (b.0 < a.0 || b.1 < a.1) && b.0 >= f && b.1 >= c => Some((f, c, m.x.max(0.), m.y.max(0.))),
+            _ => from,
+        };
         let (open, close) = match (from, m.end.filter(|e| from.is_some_and(|f| (e.0, e.1) >= (f.0, 0) && e.1 >= f.1))) {
             (Some(a), Some(b)) => (format!("<xdr:twoCellAnchor>{}{}", point("from", a), point("to", b)), "</xdr:twoCellAnchor>"),
             (Some(a), None) => (format!("<xdr:oneCellAnchor>{}<xdr:ext cx=\"{}\" cy=\"{}\"/>", point("from", a), e(m.w), e(m.h)), "</xdr:oneCellAnchor>"),
