@@ -1403,6 +1403,56 @@ fn work_in_a_long_document() {
         }
     }
 }
+/// What is written in the result of a field is lost when it is worked out again.
+#[test]
+fn nothing_is_typed_into_a_field_just_inserted() {
+    for name in ["caption", "date", "page number", "page count", "field", "reference"] {
+        let Some(edit) = edits().into_iter().find(|x| x.name == name) else { continue };
+        for tracks in [false, true] {
+            // What is typed after it, before the text that is there or in its place.
+            for (own, away, with) in [("", 0, "Q"), ("z: t", 0, "Q"), ("z: t", 4, "Q"), ("z: t", 4, "QQ Q"), ("z: t", 4, "Q\tQ"), ("z: t", 3, "Q"), ("z: t", 1, "Q")] {
+                for apart in [false, true] {
+                    let mut e = open(&bytes_of(&format!("{}{}", p(&format!("<w:bookmarkStart w:id=\"70\" w:name=\"sitio\"/>{}<w:bookmarkEnd w:id=\"70\"/>", r("ab"))), p(&r("c")))));
+                    e.doc.track_changes = tracks;
+                    let s = at(&e, 0, 2);
+                    let s = (edit.make)(&mut e, (s, s)).unwrap();
+                    // Where the field of that paragraph ends.
+                    let place = |e: &Editor| {
+                        e.ids.iter().find_map(|q| {
+                            let (_, _, x) = e.place(*q).ok()?;
+                            let f = e.fonts(*q);
+                            let c = fields(&x).into_iter().next()?;
+                            runs(&f).filter(|(_, y)| c.inside.contains(&y.id)).map(|(a, y)| TextPos { p: *q, i: a + y.len }).last()
+                        })
+                    };
+                    let Some(end) = place(&e) else { panic!("{name}: {s:?}") };
+                    let rest = e.len(end.p);
+                    e.write((end, TextPos { p: end.p, i: rest }), "", &[]).unwrap();
+                    keys(&mut e, (end, end), own).unwrap();
+                    let from = TextPos { p: end.p, i: end.i + own.len() as u32 - away };
+                    let to = TextPos { p: end.p, i: end.i + own.len() as u32 };
+                    let s = if apart {
+                        e.write((from, to), "", &[]).unwrap()
+                    } else {
+                        (from, to)
+                    };
+                    if with.contains('\t') { e.write(s, with, &[]).unwrap() } else { keys(&mut e, s, with).unwrap() };
+                    let x = e.place(end.p).unwrap().2;
+                    let said = format!("{name} {tracks} {own:?} {away} {with:?} {apart}: {}", e.logical(end.p));
+                    let mut n = 0;
+                    x.walk(&mut |t| if t.is("t") { n += t.text().matches('Q').count() });
+                    assert_eq!(n, with.matches('Q').count(), "{said}");
+                    for c in fields(&x) {
+                        x.walk(&mut |t| assert!(!(t.is("t") && c.inside.contains(&t.id) && t.text().contains('Q')), "{said}"));
+                    }
+                    let mut end = String::new();
+                    x.walk(&mut |t| if t.is("t") { end += &t.text() });
+                    assert!(end.replace(' ', "").ends_with(&format!("{}{}", &own[..own.len() - away as usize], with).replace([' ', '\t'], "")), "{said} {end}");
+                }
+            }
+        }
+    }
+}
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {
     let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
