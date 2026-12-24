@@ -626,7 +626,7 @@ pub enum Ins {
     /// Index into `Doc::comments`.
     CommentStart(usize),
     CommentEnd(usize),
-    ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
+    ChangeStart { id: usize, kind: ChangeKind, author: String, date: String, inserted: Option<Box<(String, String)>> },
     ChangeEnd(usize),
     /// A paragraph break deleted with tracking: ODF has as one paragraph those it was between.
     DeletedBreak(Box<DeletedBreak>),
@@ -667,6 +667,13 @@ pub struct Mark {
     pub kind: ChangeKind,
     pub author: String,
     pub date: String,
+    /// Of something deleted, who had inserted it and when, if that was not accepted.
+    pub inserted: Option<Box<(String, String)>>,
+}
+impl Mark {
+    pub fn start(&self, id: usize) -> Ins {
+        Ins::ChangeStart { id, kind: self.kind, author: self.author.clone(), date: self.date.clone(), inserted: self.inserted.clone() }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -709,11 +716,13 @@ impl Paragraph {
         let mut begin = 0;
         for (k, i) in self.ins.iter().enumerate() {
             if let Ins::Break(s @ (Break::Page | Break::Column)) = i {
-                if k > begin {
-                    v.push((before.take(), &self.ins[begin..k], None));
+                // The break is of the paragraph that comes: its change cannot be said.
+                let own = k > begin && matches!((&self.ins[k - 1], self.ins.get(k + 1)), (Ins::ChangeStart { .. }, Some(Ins::ChangeEnd(_))));
+                if k - own as usize > begin {
+                    v.push((before.take(), &self.ins[begin..k - own as usize], None));
                 }
                 before = Some(*s);
-                begin = k + 1;
+                begin = k + 1 + own as usize;
             }
         }
         if begin < self.ins.len() {

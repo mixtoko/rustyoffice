@@ -12,5 +12,8 @@ pub fn from_docx(docx: &[u8]) -> odf::ConvResult {
     let docx = &crate::embedded::painted(docx.to_vec(), &mut unseen);
     let mut c = odf::text::to_rtf(docx, &mut paint)?;
     c.warnings.extend(unseen);
+    let again = || binary::rtf::to_docx(&c.bytes).ok().map(|x| x.bytes);
+    let lost = odf::text::changes_lost(docx, again);
+    c.warnings.extend(lost.map(String::from));
     Ok(c)
 }

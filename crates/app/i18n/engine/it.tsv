@@ -152,6 +152,7 @@ el salto de sección va en el texto, fuera de tablas	l'interruzione di sezione v
 esta tabla tiene una estructura que no se puede cambiar aquí	questa tabella ha una struttura che non può essere modificata qui
 elige celdas de una misma tabla	seleziona celle della stessa tabella
 elige varias celdas de una misma fila o de una misma columna	seleziona più celle della stessa riga o della stessa colonna
+acepta o rechaza antes la columna insertada o eliminada	accetta o rifiuta prima la colonna inserita o eliminata
 fila no válida	riga non valida
 celda no válida	cella non valida
 las filas no tienen esa celda	le righe non hanno quella cella
@@ -1224,3 +1225,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	il registro delle modifiche non si potrebbe rileggere, e non è stato salvato nulla: puoi salvare la cartella di lavoro senza
 el registro de cambios no se podría volver a leer: el archivo va sin él	il registro delle modifiche non si potrebbe rileggere: il file ne è privo
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	ci sono formule scritte sulle celle di una formula matrice: non sono state lette
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Qualche modifica registrata non si può salvare uguale in questo formato: accettandole o rifiutandole tutte, il documento non resterebbe come ora.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Le interruzioni di pagina, di colonna o di sezione inserite o eliminate con il controllo delle modifiche si salvano senza segno.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Le modifiche registrate dentro un campo si salvano già accettate.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Le colonne inserite o eliminate con il controllo delle modifiche si salvano in ODT senza segno.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Le colonne inserite o eliminate con il controllo delle modifiche si salvano in RTF senza segno.

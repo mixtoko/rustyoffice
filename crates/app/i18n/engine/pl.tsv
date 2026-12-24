@@ -148,6 +148,7 @@ el salto de sección va en el texto, fuera de tablas	podział sekcji wstawia si�
 esta tabla tiene una estructura que no se puede cambiar aquí	ta tabela ma strukturę, której nie można tutaj zmienić
 elige celdas de una misma tabla	zaznacz komórki tej samej tabeli
 elige varias celdas de una misma fila o de una misma columna	zaznacz kilka komórek w tym samym wierszu lub w tej samej kolumnie
+acepta o rechaza antes la columna insertada o eliminada	najpierw zaakceptuj lub odrzuć wstawioną albo usuniętą kolumnę
 fila no válida	nieprawidłowy wiersz
 celda no válida	nieprawidłowa komórka
 las filas no tienen esa celda	wiersze nie mają tej komórki
@@ -1204,3 +1205,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	rejestru zmian nie dałoby się ponownie odczytać i nic nie zapisano: możesz zapisać skoroszyt bez niego
 el registro de cambios no se podría volver a leer: el archivo va sin él	rejestru zmian nie dałoby się ponownie odczytać: plik go nie zawiera
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	w komórkach formuły macierzowej są zapisane inne formuły: nie zostały odczytane
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Niektórej zarejestrowanej zmiany nie można zapisać tak samo w tym formacie: po zaakceptowaniu lub odrzuceniu wszystkich dokument nie wyglądałby tak jak teraz.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Podziały strony, kolumny lub sekcji wstawione albo usunięte przy śledzeniu zmian są zapisywane bez oznaczenia.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Zmiany zarejestrowane wewnątrz pola są zapisywane jako już zaakceptowane.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Kolumny wstawione lub usunięte przy śledzeniu zmian są zapisywane w ODT bez oznaczenia.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Kolumny wstawione lub usunięte przy śledzeniu zmian są zapisywane w RTF bez oznaczenia.

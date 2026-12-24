@@ -2,7 +2,7 @@
 use super::*;
 
 /// What is on a stretch of text: whether it is a bookmark, and its number.
-type Anchor = (bool, String);
+pub(crate) type Anchor = (bool, String);
 
 /// Where one begins or ends, and which: `Some((bookmark, begins, number))`.
 fn end_of_anchor(x: &Elem) -> Option<(bool, bool, String)> {
@@ -23,8 +23,12 @@ fn is_seen(x: &Elem) -> bool {
 }
 /// The ones of a paragraph that begin and end with nothing between.
 pub(super) fn empty_anchors(p: &Elem) -> HashSet<Anchor> {
+    empty_in(std::iter::once(p))
+}
+/// The same among some elements that go one after the other.
+pub(crate) fn empty_in<'a>(v: impl Iterator<Item = &'a Elem>) -> HashSet<Anchor> {
     let (mut seen, mut begun, mut empty) = (0u32, HashMap::new(), HashSet::new());
-    p.walk(&mut |x| {
+    v.for_each(|p| p.walk(&mut |x| {
         seen += is_seen(x) as u32;
         match end_of_anchor(x) {
             Some((b, true, id)) => {
@@ -38,7 +42,7 @@ pub(super) fn empty_anchors(p: &Elem) -> HashSet<Anchor> {
             }
             None => {}
         }
-    });
+    }));
     empty
 }
 /// Removes those that have been left empty, with the sign of the comments; not the ones that were.
@@ -58,7 +62,7 @@ pub(super) fn emptied_by(p: &Elem, f: &[Font], a: u32, b: u32) -> HashSet<Anchor
     delete_in(&mut q, f, a, b);
     empty_anchors(&q).difference(&empty_anchors(p)).cloned().collect()
 }
-pub(super) fn drop_anchors(p: &mut Elem, gone: &HashSet<Anchor>) {
+pub(crate) fn drop_anchors(p: &mut Elem, gone: &HashSet<Anchor>) {
     if gone.is_empty() {
         return;
     }

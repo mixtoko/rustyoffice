@@ -166,11 +166,11 @@ pub fn of_row(r: &Row) -> Option<Box<Mark>> {
     all.then(|| Box::new(m))
 }
 /// If something of it is not in a change of that kind.
-fn outside(ins: &[Ins], of: ChangeKind) -> bool {
+pub fn outside(ins: &[Ins], of: ChangeKind) -> bool {
     let mut open = vec![];
     ins.iter().any(|i| {
         match i {
-            Ins::ChangeStart { kind, .. } => open.push(*kind == of),
+            Ins::ChangeStart { kind, inserted, .. } => open.push(*kind == of || of == ChangeKind::Insertion && inserted.is_some()),
             Ins::ChangeEnd(_) => {
                 open.pop();
             }
@@ -182,9 +182,9 @@ fn outside(ins: &[Ins], of: ChangeKind) -> bool {
     })
 }
 
-fn change(i: &Ins) -> Option<Mark> {
+pub fn change(i: &Ins) -> Option<Mark> {
     match i {
-        Ins::ChangeStart { kind, author, date, .. } => Some(Mark { kind: *kind, author: author.clone(), date: date.clone() }),
+        Ins::ChangeStart { kind, author, date, inserted, .. } => Some(Mark { kind: *kind, author: author.clone(), date: date.clone(), inserted: inserted.clone() }),
         _ => None,
     }
 }
@@ -262,7 +262,7 @@ pub fn at_deleted_ends(bs: &[Block]) -> Option<Vec<Block>> {
             (_, Some(m), Some(n)) => {
                 let Block::P(b) = &bs[n] else { return None };
                 let mut p = Paragraph { ins: vec![], ..b.clone() };
-                p.ins.push(Ins::ChangeStart { id: 0, kind: m.kind, author: m.author.clone(), date: m.date.clone() });
+                p.ins.push(m.start(0));
                 p.ins.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: m.clone(), next: None, was: None, between: unmarked(&bs[k..n]), bare: true })));
                 let goes_on = b.ins.first().and_then(change).as_ref() == Some(m);
                 if !goes_on {
@@ -289,7 +289,7 @@ pub fn at_deleted_ends(bs: &[Block]) -> Option<Vec<Block>> {
             if last.as_ref() == Some(&*m) && matches!(a.ins.last(), Some(Ins::ChangeEnd(_))) {
                 a.ins.pop();
             } else {
-                a.ins.push(Ins::ChangeStart { id: 0, kind: m.kind, author: m.author.clone(), date: m.date.clone() });
+                a.ins.push(m.start(0));
             }
             // With nothing left of the first one, what stays is as the second.
             let mut was = None;
@@ -362,7 +362,7 @@ pub fn strike(b: &mut [Block], m: &Mark, id: &mut usize) {
         p.ins.retain(|i| !is_mark(i));
         (p.mark, p.before) = (mark(), None);
         if !p.ins.is_empty() {
-            p.ins.insert(0, Ins::ChangeStart { id: *id, kind: m.kind, author: m.author.clone(), date: m.date.clone() });
+            p.ins.insert(0, m.start(*id));
             p.ins.push(Ins::ChangeEnd(*id));
             *id += 1;
         }
@@ -493,7 +493,7 @@ fn pairs(ins: &[Ins], no_links: bool) -> Vec<bool> {
 mod tests {
     use super::*;
     fn mark() -> Option<Box<Mark>> {
-        Some(Box::new(Mark { kind: ChangeKind::Deleted, author: "Ana".into(), date: String::new() }))
+        Some(Box::new(Mark { kind: ChangeKind::Deleted, author: "Ana".into(), date: String::new(), inserted: None }))
     }
     fn table() -> Block {
         let row = Row { mark: mark(), cells: vec![Cell::default()], ..Default::default() };

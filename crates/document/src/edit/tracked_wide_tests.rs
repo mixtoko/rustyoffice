@@ -979,6 +979,28 @@ fn deleting_past_a_text_box_does_not_copy_its_text() {
         assert_eq!(rejected, untouched("text box"));
     }
 }
+/// All together and from the list; one that was on nothing before stays.
+#[test]
+fn a_comment_and_a_bookmark_go_with_their_text() {
+    let point = "<w:bookmarkStart w:id=\"7\" w:name=\"punto\"/><w:bookmarkEnd w:id=\"7\"/>";
+    let body = bodies().into_iter().find(|b| b.0 == "comment and bookmark in a word").unwrap().1.replacen("<w:p>", &format!("<w:p>{point}"), 1);
+    let marks = |e: &Editor| marks_in(&seen(e, Level::Marks)).len();
+    for one_by_one in [false, true] {
+        for (accept, left) in [(true, 2), (false, 7)] {
+            let mut e = open(&bytes_of(&body));
+            e.doc.track_changes = true;
+            let s = e.delete((at(&e, 0, 0), at(&e, 0, 4))).unwrap();
+            assert_eq!(marks(&e), 7);
+            if one_by_one {
+                let v = e.list_changes();
+                e.resolve_changes(s, &v, accept).unwrap();
+            } else {
+                e.resolve_all_changes(s, accept).unwrap();
+            }
+            assert_eq!(marks(&e), left, "{one_by_one} {accept}");
+        }
+    }
+}
 /// The text of the paragraphs, each with what happens to its mark.
 fn marked_paragraphs(e: &Editor) -> Vec<String> {
     e.ids.iter().map(|p| {
@@ -1226,6 +1248,26 @@ fn a_column_under_a_merged_cell_loses_no_text() {
         }
     }
 }
+#[test]
+fn a_marked_column_is_not_merged_with_others() {
+    let two = |a: &str, b: &str| [cell("", &p(&r(a))), cell("", &p(&r(b)))].concat();
+    for removes in [true, false] {
+        let mut e = open(&bytes_of(&[table(2, &[two("a", "b"), two("c", "d")]), p(&r("e"))].concat()));
+        e.doc.track_changes = true;
+        let s = at(&e, 1, 0);
+        e.table(s, true, removes).unwrap();
+        // The deleted one is the second; the inserted one goes after it.
+        let (from, last) = if removes { (0, 3) } else { (1, 5) };
+        let across = (at(&e, from, 0), at(&e, from + 1, 0));
+        assert!(e.merge_cells(across).is_err());
+        assert!(e.merge_cells((across.0, at(&e, last, 0))).is_err());
+        // Down the column nothing is lost.
+        e.merge_cells((at(&e, 0, 0), at(&e, if removes { 2 } else { 3 }, 1))).unwrap();
+        e.undo(false);
+        e.resolve_all_changes(across, true).unwrap();
+        assert!(e.merge_cells((at(&e, 0, 0), at(&e, 1, 0))).is_ok());
+    }
+}
 /// With the cursor in one of its cells, each column is decided apart.
 #[test]
 fn a_column_of_somebody_else_is_decided_alone() {
@@ -1333,7 +1375,8 @@ fn many_paragraphs_are_joined() {
         let t = t.elapsed();
         let mut names = vec![];
         e.tree.root.walk(&mut |x| if x.is("bookmarkStart") { names.extend(x.attr("name")) });
-        assert_eq!(names, (0..n).map(|i| format!("b{i}")).collect::<Vec<_>>());
+        // Those on text that is accepted as deleted go with it.
+        assert_eq!(names, (0..if text == "delText" { 0 } else { n }).map(|i| format!("b{i}")).collect::<Vec<_>>());
         assert_eq!(e.ids.len(), 1);
         assert!(t.as_secs() < 5, "{w} {text}: {t:?}");
     }

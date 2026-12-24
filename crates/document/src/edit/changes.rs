@@ -939,6 +939,13 @@ impl Editor {
     }
     /// A change that is not a row, in a paragraph taken from its place.
     pub(super) fn resolve_at(&mut self, (pp, i, mut e): (u32, usize, Elem), b: Blank, accept: bool) -> R<()> {
+        // What is on text that goes, goes with it; and what marks the text of a comment, with its sign.
+        let signs = |e: &Elem| {
+            let mut v = HashSet::new();
+            e.walk(&mut |x| if x.is("commentReference") { v.extend(x.attr("id").map(|i| (false, i))) });
+            v
+        };
+        let (empty, had) = (anchors::empty_anchors(&e), signs(&e));
         let merges = match b {
             Blank::Wrapper(id) => {
                 resolve_wrapper(&mut e, id, accept);
@@ -972,6 +979,11 @@ impl Editor {
                 del == accept
             }
         };
+        let mut gone: HashSet<_> = had.difference(&signs(&e)).cloned().collect();
+        if accept {
+            gone.extend(anchors::empty_anchors(&e).difference(&empty).cloned());
+        }
+        anchors::drop_anchors(&mut e, &gone);
         if merges && resolve::is_empty(&e) {
             // It leaves nothing behind, unless it is the only paragraph there.
             let parent = self.root(pp).find(pp);
