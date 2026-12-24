@@ -147,6 +147,7 @@ impl Editor {
         let empty = sel.0 == sel.1;
         self.step(sel, false, |e| {
             let (mut end, before) = (b, e.len(b.p));
+            let mut cursor = sel.1;
             for p in v {
                 let t = e.logical(p);
                 let (d, h) = limits(e, p);
@@ -157,30 +158,36 @@ impl Editor {
                     .map(|(k, y)| ((k as usize).max(d), ((k + y.len) as usize).min(h), k as usize, y.id))
                     .filter(|r| r.0 < r.1)
                     .collect();
-                let mut changed = false;
+                let mut done = vec![];
                 // From the end, so what is still to be done does not move.
                 for (from, to, begin, id) in ranges.into_iter().rev() {
                     let s = case.apply(&t, from, to);
                     if s == t[from..to] {
                         continue;
                     }
-                    changed = true;
+                    let mut one = Done { from: from as u32, to: to as u32, at: 0, gone: (to - from) as u32, len: s.len() as u32 };
                     if e.doc.track_changes {
-                        e.replace_in(&mut x, &f, from as u32, to as u32, &s);
+                        let (gone, at) = e.replace_in(&mut x, &f, from as u32, to as u32, &s);
+                        (one.gone, one.at) = (gone, at.saturating_sub(one.from));
                     } else if let Some(y) = x.find_mut(id) {
                         let mut v = y.text();
                         v.replace_range(from - begin..to - begin, &s);
                         set_t(y, &v);
                     }
+                    done.insert(0, one);
                 }
-                if changed {
+                if p == cursor.p {
+                    cursor.i = carried_along(&done, cursor.i);
+                }
+                if !done.is_empty() {
                     e.set_paragraph(pp, i, x);
                 }
             }
             e.reread()?;
             // With track changes, what was there is still in the text, struck out.
             end.i = (b.i + e.len(b.p)).saturating_sub(before).min(e.len(b.p));
-            Ok(if empty { (TextPos { i: sel.1.i.min(end.i), ..sel.1 }, TextPos { i: sel.1.i.min(end.i), ..sel.1 }) } else { (a, end) })
+            cursor.i = cursor.i.min(e.len(cursor.p));
+            Ok(if empty { (cursor, cursor) } else { (a, end) })
         })
     }
 }

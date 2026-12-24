@@ -453,11 +453,12 @@ impl Editor {
     }
     /// A field in place of the selection, inside a step.
     pub(super) fn put_field(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
-        self.put_field_runs(sel, res, |e, rpr| e.field(instr, res, rpr))
+        self.put_field_runs(sel, |e, rpr| e.field(instr, res, rpr))
     }
     /// The same for one made of any runs, which shows `res`.
-    pub(super) fn put_field_runs(&mut self, sel: Selection, res: &str, runs: impl FnOnce(&mut Self, Option<&Elem>) -> Vec<Elem>) -> R<Selection> {
-        let a = self.delete_sel(sel)?;
+    pub(super) fn put_field_runs(&mut self, sel: Selection, runs: impl FnOnce(&mut Self, Option<&Elem>) -> Vec<Elem>) -> R<Selection> {
+        let look = self.look_of(sel);
+        let a = self.delete_before(sel)?;
         self.reread()?;
         let a = self.outside_deletion(a);
         let (pp, k, mut x) = self.place(a.p)?;
@@ -465,12 +466,14 @@ impl Editor {
         // Inside the result of another field it would be lost with it: after that field.
         let worked_out = |c: &&Field| !super::contents::first_word(&super::references::instruction(&x, c), "HYPERLINK");
         let a = fields(&x).iter().filter(worked_out).filter_map(|c| super::references::result_span(&f, c)).find(|(b, e)| *b < a.i && a.i < *e).map_or(a, |(_, e)| TextPos { p: a.p, i: e });
-        let rpr = format_at(&x, &f, a.i);
+        let rpr = look.unwrap_or_else(|| if leaves_link(&x, &f, a.i) { None } else { format_at(&x, &f, a.i) });
         let v = runs(self, rpr.as_ref());
-        put_at(&mut self.tree, &mut x, &mut f, a.i, v);
+        let before = len(&f);
+        let at = self.put_new(&mut x, &mut f, a.i, v);
         self.set_paragraph(pp, k, x);
         self.reread()?;
-        let s = TextPos { p: a.p, i: (a.i + res.len() as u32).min(self.len(a.p)) };
+        // One that is worked out, as a page number, takes a single place.
+        let s = TextPos { p: a.p, i: (at + self.len(a.p).saturating_sub(before)).min(self.len(a.p)) };
         Ok((s, s))
     }
     /// Cross-reference to a bookmark: its text, or the page where it is.

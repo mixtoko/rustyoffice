@@ -5,6 +5,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: with the changes tracked, what was typed right before a field of Word, such as the author or the title, was lost**, and right
+  after it the first letter was.
+- **RustyWriter: with the changes tracked, deleting or typing over a selection with a text box in it left a copy of the text of the box** in the
+  document, as a deleted paragraph that rejecting brought back.
+- **RustyWriter: with the changes tracked, typing over a word written in several runs, or replacing it, could put the new text at the end of the
+  paragraph.** Word divides words like that all the time.
+- RustyWriter: footnotes, dates and page numbers inserted with the changes tracked are marked as inserted, so rejecting takes them away.
+- **RustyWriter: deleting the paragraph break that somebody else had inserted lost the mark of who inserted it**, and rejecting everything left
+  two paragraphs where there was one. With tracking off, the joined paragraph was left as inserted, and rejecting joined it to the next one.
+- **RustyWriter: typing over text that somebody else had deleted, with tracking off, put the first letter among what is deleted**, and it was
+  gone when accepting.
+- RustyWriter: with the changes tracked, a paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it
+  would without tracking.
 - **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
   with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
   The number of the next page, or of one some pages away, is the one LibreOffice shows.

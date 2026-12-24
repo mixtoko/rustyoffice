@@ -17,17 +17,30 @@ impl Editor {
         self.as_one(|e| {
             let mut to = target;
             if !copies {
-                e.delete((a, b))?;
-                // What followed it now goes on from where it started; with changes tracked it is
-                // still there, crossed out.
-                if to.p == b.p && to.i >= b.i && !e.doc.track_changes {
-                    to = TextPos { p: a.p, i: a.i + to.i - b.i };
+                // Where what followed it is now.
+                let next = if e.doc.track_changes {
+                    // It is still there, crossed out, but what the author had just written.
+                    let rest = e.len(b.p).saturating_sub(b.i);
+                    let end = e.step((a, b), false, |e| e.delete_tracked((a, b)).map(|x| (x.1, x.1)))?.1;
+                    if e.order.contains_key(&b.p) { TextPos { p: b.p, i: e.len(b.p).saturating_sub(rest) } } else { end }
+                } else {
+                    e.delete((a, b))?;
+                    // In another cell they are not one paragraph now.
+                    if a.p != b.p && e.order.contains_key(&b.p) { TextPos { p: b.p, i: 0 } } else { a }
+                };
+                if to.p == b.p && to.i >= b.i {
+                    to = TextPos { p: next.p, i: next.i + to.i - b.i };
                 }
                 if !e.exists(to) || to.i > e.len(to.p) {
                     return Err("ahí no se puede soltar".into());
                 }
             }
+            let k = e.order.get(&to.p).copied();
             let end = e.paste((to, to), &clip)?.1;
+            // An empty paragraph has been left to what goes in its place.
+            if !e.exists(to) {
+                to = k.and_then(|k| e.ids.get(k)).map_or(end, |p| TextPos { p: *p, i: 0 });
+            }
             // Chosen still, to go on with it.
             Ok((to, end))
         })

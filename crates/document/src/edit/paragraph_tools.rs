@@ -249,10 +249,13 @@ impl Editor {
         let at = self.normalized(sel).1;
         self.step(sel, false, |e| {
             let (pp, i, x) = e.place(at.p)?;
-            let line = e.xml(&format!(
+            let mut line = e.xml(&format!(
                 "<w:p xmlns:w=\"{W}\"><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"808080\"/></w:pBdr><w:spacing w:before=\"0\" w:after=\"140\"/></w:pPr></w:p>"
             ));
-            if e.len(at.p) == 0 && !x.child("pPr").is_some_and(|q| q.child("sectPr").is_some()) {
+            if e.doc.track_changes {
+                e.mark_paragraph(&mut line, "ins");
+            }
+            if e.fonts(at.p).iter().all(|x| x.deleted || x.len == 0) && !x.child("pPr").is_some_and(|q| q.child("sectPr").is_some()) {
                 e.subst(pp, i, 0, vec![Child::E(line)]);
                 return Ok((at, at));
             }
@@ -261,7 +264,10 @@ impl Editor {
             let target = match next {
                 Some((true, id)) => id,
                 _ => {
-                    let p = e.e("p", &[]);
+                    let mut p = e.e("p", &[]);
+                    if e.doc.track_changes {
+                        e.mark_paragraph(&mut p, "ins");
+                    }
                     let id = p.id;
                     v.push(Child::E(p));
                     id
