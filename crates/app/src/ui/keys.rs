@@ -164,6 +164,8 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl++", ELSEWHERE, "Ampliar"),
     Entry(All, "Ctrl+-", ELSEWHERE, "Reducir"),
     Entry(All, "Ctrl+0", ELSEWHERE, "Tamaño real"),
+    Entry(Slides, "Ctrl+Mayús+G", Action::Impress(Im::Group), "Agrupar"),
+    Entry(Slides, "Ctrl+Mayús+Alt+G", Action::Impress(Im::Ungroup), "Desagrupar"),
     Entry(All, "Ctrl+Mayús+J", Action::Shared(shared::Cmd::FullScreen), "Pantalla completa"),
     Entry(All, "F7", ELSEWHERE, "Revisar la ortografía"),
     Entry(All, "F10", ELSEWHERE, "Abrir los menús"),
