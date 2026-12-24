@@ -804,7 +804,7 @@ pub fn charts() -> Vec<Vec<u8>> {
     if let Some(spreadsheet::Content::Chart(g)) = l.sheets[0].objects.first().map(|o| o.content.clone()) {
         // The first one with everything that is less common.
         use ooxml::chart::{Bit, Labels, Step, Trend, TrendKind, Units};
-        let mut g = *g;
+        let mut g = (*g).clone();
         ooxml::chart::preset::set_kind(&mut g, ooxml::chart::preset::LINES);
         g.table = Some(Default::default());
         g.y.units = Some(Units { by: 1000., shown: true, text: Some("k".into()) });
