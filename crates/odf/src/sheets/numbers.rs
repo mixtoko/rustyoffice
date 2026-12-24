@@ -5,6 +5,7 @@ use ooxml::xml::Node;
 use std::collections::HashMap;
 
 mod blanks;
+pub mod whole;
 pub use blanks::{code, style};
 use blanks::BLANK;
 
@@ -42,6 +43,53 @@ const LOCALES: &[(&str, &str, u32)] = &[
     ("mr", "IN", 0x044E),
     ("sa", "IN", 0x044F),
     ("kok", "IN", 0x0457),
+    ("es", "PE", 0x280A),
+    ("es", "VE", 0x200A),
+    ("es", "UY", 0x380A),
+    ("es", "EC", 0x300A),
+    ("en", "CA", 0x1009),
+    ("en", "AU", 0x0C09),
+    ("en", "NZ", 0x1409),
+    ("en", "IE", 0x1809),
+    ("en", "ZA", 0x1C09),
+    ("de", "AT", 0x0C07),
+    ("de", "CH", 0x0807),
+    ("fr", "BE", 0x080C),
+    ("fr", "CA", 0x0C0C),
+    ("fr", "CH", 0x100C),
+    ("it", "CH", 0x0810),
+    ("nl", "NL", 0x0413),
+    ("nl", "BE", 0x0813),
+    ("sv", "SE", 0x041D),
+    ("da", "DK", 0x0406),
+    ("nb", "NO", 0x0414),
+    ("nn", "NO", 0x0814),
+    ("fi", "FI", 0x040B),
+    ("is", "IS", 0x040F),
+    ("pl", "PL", 0x0415),
+    ("cs", "CZ", 0x0405),
+    ("sk", "SK", 0x041B),
+    ("sl", "SI", 0x0424),
+    ("hr", "HR", 0x041A),
+    ("hu", "HU", 0x040E),
+    ("ro", "RO", 0x0418),
+    ("bg", "BG", 0x0402),
+    ("ru", "RU", 0x0419),
+    ("uk", "UA", 0x0422),
+    ("el", "GR", 0x0408),
+    ("tr", "TR", 0x041F),
+    ("lt", "LT", 0x0427),
+    ("lv", "LV", 0x0426),
+    ("et", "EE", 0x0425),
+    ("he", "IL", 0x040D),
+    ("ar", "SA", 0x0401),
+    ("ar", "EG", 0x0C01),
+    ("fa", "IR", 0x0429),
+    ("ko", "KR", 0x0412),
+    ("zh", "TW", 0x0404),
+    ("th", "TH", 0x041E),
+    ("vi", "VN", 0x042A),
+    ("id", "ID", 0x0421),
 ];
 
 /// Excel code for an ODF data style; `None` if it is the general one.

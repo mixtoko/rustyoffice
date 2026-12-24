@@ -35,10 +35,29 @@ impl Panel {
 }
 
 impl App {
+    /// Whether the filter key takes one away: that of the table where the cursor is, or that of the sheet.
+    pub(super) fn filtered_here(&mut self) -> bool {
+        let Some((_, _, (f, c))) = self.active() else { return false };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return false };
+        h.tables.iter().find(|t| t.range.contains(f, c)).map_or(h.filter.is_some(), |t| t.filter.is_some())
+    }
     /// Sets or removes the filter on the data around the cursor.
     pub(super) fn toggle_filter(&mut self) {
         let Some((sheet, r, (f, c))) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        // In a table, its own buttons.
+        if let Some((k, t)) = h.tables.iter().enumerate().find(|(_, t)| t.range.contains(f, c)) {
+            if !t.header {
+                return self.notify("El filtro necesita una fila de títulos y datos debajo");
+            }
+            let mut x = ::spreadsheet::TableSettings::of(t);
+            x.filter_buttons = !x.filter_buttons;
+            let r = Range { f1: t.range.f0, ..t.range };
+            if self.edit(|e, v| e.set_table(&mut v.workbook, sheet, k, &x)).is_some() && x.filter_buttons {
+                self.grow_titles(sheet, r);
+            }
+            return;
+        }
         let z = match (&h.filter, (r.f0, r.c0) == (r.f1, r.c1)) {
             (Some(_), _) => None,
             (None, true) => Some(sheet::whole_block(&h, f, c)),

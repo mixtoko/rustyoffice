@@ -72,10 +72,103 @@ struct Xf {
     style: u32,
     /// The one its cells have without the look of their table (see `spreadsheet::for_ods`).
     plain: Option<usize>,
+    /// What LibreOffice said and Excel does not.
+    kept: super::cell_kept::Looks,
+}
+
+/// How a format of an XLSX with that font, border, alignment and protection is written in an ODS.
+pub(super) fn looks_of(font: &str, border: Option<&str>, inside: &str) -> [String; 3] {
+    let read = |s: &str| Node::read(s.as_bytes()).ok();
+    let x = Xlsx::default();
+    let more = read(&format!("<xf>{inside}</xf>")).unwrap_or_default();
+    let (c, p) = x.cell_props(None, border.and_then(read).as_ref(), more.child("alignment"), more.child("protection"));
+    [c, p, read(font).map(|f| Xlsx::text_props(&x.font(&f), None)).unwrap_or_default()]
+}
+
+/// How the page of a sheet is written, and its header and its footer if it has them (`page_kept`).
+pub(super) fn page_looks(w: &Node, fit: bool) -> [String; 3] {
+    let m = w.child("pageMargins");
+    let inches = |k: &str, d: f64| m.and_then(|m| m.num::<f64>(k)).filter(|v| (0.0..10.).contains(v)).unwrap_or(d) * 72.;
+    let (left, right, up, bottom, header, footer) = (inches("left", 0.7), inches("right", 0.7), inches("top", 0.75), inches("bottom", 0.75), inches("header", 0.3), inches("footer", 0.3));
+    let texts = super::header_footer::Texts::read(w.child("headerFooter"));
+    let p = w.child("pageSetup");
+    let (an, al) = p.map_or_else(ooxml::paper::usual_size, |p| ooxml::paper::of_sheet(|k| p.attr(k)));
+    let landscape = an > al;
+    let (an, al) = (an as f64, al as f64);
+    let mut props = format!(
+        " fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"",
+        cm(an),
+        cm(al),
+        if landscape { "landscape" } else { "portrait" },
+        // Without a header the margin goes to the sheet itself.
+        cm(if texts.any(0) { header } else { up }),
+        cm(if texts.any(1) { footer } else { bottom }),
+        cm(left),
+        cm(right)
+    );
+    if fit {
+        let k = |s: &str| p.and_then(|p| p.num::<u32>(s)).unwrap_or(1);
+        props.push_str(&format!(" style:scale-to-X=\"{}\" style:scale-to-Y=\"{}\"", k("fitToWidth"), k("fitToHeight")));
+    } else if let Some(e) = p.and_then(|p| p.num::<u32>("scale")).filter(|e| *e != 100) {
+        props.push_str(&format!(" style:scale-to=\"{}%\"", e.clamp(10, 400)));
+    }
+    if p.and_then(|p| p.attr("pageOrder")) == Some("overThenDown") {
+        props.push_str(" style:print-page-order=\"ltr\"");
+    }
+    if let Some(n) = p.filter(|p| p.attr("useFirstPageNumber").is_some_and(|x| x == "1" || x == "true")).and_then(|p| p.num::<u32>("firstPageNumber")) {
+        props.push_str(&format!(" style:first-page-number=\"{n}\""));
+    }
+    let po = w.child("printOptions");
+    let si = |k: &str| po.and_then(|p| p.attr(k)).is_some_and(|x| x == "1" || x == "true");
+    let mut print = vec!["charts", "drawings", "objects", "zero-values"];
+    let (notes, more) = super::print_options::odf(p);
+    if notes {
+        print.insert(0, "annotations");
+    }
+    props.push_str(&more);
+    if si("gridLines") {
+        print.push("grid");
+    }
+    if si("headings") {
+        print.push("headers");
+    }
+    props.push_str(&format!(" style:print=\"{}\"", print.join(" ")));
+    match (si("horizontalCentered"), si("verticalCentered")) {
+        (true, true) => props.push_str(" style:table-centering=\"both\""),
+        (true, false) => props.push_str(" style:table-centering=\"horizontal\""),
+        (false, true) => props.push_str(" style:table-centering=\"vertical\""),
+        _ => {}
+    }
+    props.push_str(" style:writing-mode=\"lr-tb\"");
+    // The height goes from the margin of the header to that of the sheet.
+    let zone = |k: usize, height: f64| {
+        if !texts.any(k) {
+            // What LibreOffice gives to the one that is put there later, or it would take two centimeters at each side.
+            return format!(" fo:min-height=\"0.75cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" {}=\"0.25cm\"", ["fo:margin-bottom", "fo:margin-top"][k]);
+        }
+        let height = height.max(0.);
+        format!(" fo:min-height=\"{}\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" {}=\"{}\"", cm(height), ["fo:margin-bottom", "fo:margin-top"][k], cm((height * 0.25).min(18.)))
+    };
+    let (header, footer) = (zone(0, up - header), zone(1, bottom - footer));
+    [props, header, footer]
+}
+
+/// The page style of some sheets.
+struct PageStyle {
+    /// What makes it another one.
+    key: String,
+    name: String,
+    display: String,
+    usage: Option<&'static str>,
+    layout: String,
+    master: String,
 }
 
 #[derive(Default)]
 struct Xlsx {
+    /// The looks of the default style and of the named ones.
+    base_looks: Vec<[String; 3]>,
+    with_general: bool,
     /// Attributes of `office:spreadsheet` when the structure is protected.
     structure: Option<String>,
     /// Named cell styles.
@@ -86,7 +179,13 @@ struct Xlsx {
     /// Computed by hand; and `table:iteration`, if it is not the usual one.
     manual: bool,
     iteration: String,
+    /// Attributes of the settings of the calculation.
+    settings: String,
+    /// What is not seen in the view, as items of its settings.
+    hides: String,
     formats: HashMap<u32, String>,
+    /// The data styles of those that a code does not say.
+    whole: HashMap<u32, String>,
     fonts: Vec<Font>,
     fills: Vec<Option<Color>>,
     /// Looks of the texts of the headers and footers, each one a style.
@@ -122,7 +221,7 @@ struct Xlsx {
     row_default: Option<f64>,
     table_styles: HashMap<String, String>,
     written_data: HashMap<u32, String>,
-    pages: Vec<(String, String)>,
+    pages: Vec<PageStyle>,
     tables: String,
     /// Other workbooks that the formulas read.
     books: super::books::Targets,
@@ -342,6 +441,8 @@ struct Deco {
     /// (range, validation name)
     validations: Vec<((u32, u32, u32, u32), String)>,
     comments: BTreeMap<(u32, u32), (String, String)>,
+    /// Those that are always seen.
+    seen_comments: std::collections::HashSet<(u32, u32)>,
     /// Pictures and charts anchored to each cell, already in ODF.
     frames: BTreeMap<(u32, u32), String>,
     /// The attributes of each `text:a`.
@@ -368,7 +469,8 @@ struct WriteState<'a> {
     /// The rows that are not in the file are hidden.
     default_hidden: bool,
     titles_open: bool,
-    filter: Option<(u32, u32)>,
+    /// The first and the last row of each filter that hides some.
+    filters: Vec<(u32, u32)>,
     /// Columns with their own style: (start, end excluded).
     styled_cols: Vec<(u32, u32)>,
     groups: super::outline::Groups,
@@ -467,6 +569,7 @@ impl Xlsx {
         self.theme = q.theme(&rels);
         self.palette = PALETTE.to_vec();
         self.f1904 = w.child("workbookPr").is_some_and(|p| matches!(p.attr("date1904"), Some("1" | "true")));
+        self.settings = super::page_kept::settings_odf(w.child("calcPr"));
         if let Some(c) = w.child("calcPr") {
             self.manual = c.attr("calcMode") == Some("manual");
             let on = matches!(c.attr("iterate"), Some("1" | "true"));
@@ -551,7 +654,12 @@ impl Xlsx {
             }
             more.push_str(&self.structured.name(n, local));
             // LibreOffice only knows it of ranges.
-            let usable = if hidden { " table:range-usable-as=\"hidden\"" } else { "" };
+            let uses = super::read_ods::usable(d.plain_attr("ro:usable").unwrap_or(""));
+            let usable = match (hidden, uses.is_empty()) {
+                (true, _) => " table:range-usable-as=\"hidden\"".to_string(),
+                (_, false) => format!(" table:range-usable-as=\"{uses}\""),
+                _ => String::new(),
+            };
             let x = match formulas::address_to_odf(f) {
                 Some(r) => format!("<table:named-range table:name=\"{}\" table:base-cell-address=\"{}\" table:cell-range-address=\"{}\"{usable}{more}/>", escaped(n), escaped(&base), escaped(&r)),
                 None => match formulas::to_odf_with(f, 0, 0, &|r| self.books.reference(r)) {
@@ -605,6 +713,9 @@ impl Xlsx {
         for f in n.child("numFmts").iter().flat_map(|x| x.all_items("numFmt")) {
             if let (Some(i), Some(c)) = (f.num::<u32>("numFmtId"), f.attr("formatCode")) {
                 self.formats.insert(i, c.to_string());
+                if let Some(k) = f.plain_attr("ro:odf") {
+                    self.whole.insert(i, k.to_string());
+                }
             }
         }
         for f in n.child("fonts").iter().flat_map(|x| x.all_items("font")) {
@@ -638,6 +749,7 @@ impl Xlsx {
                 protect: x.child("protection").cloned(),
                 style: x.num("xfId").unwrap_or(0),
                 plain: x.num("roBase"),
+                kept: super::cell_kept::Looks::from_xlsx(x),
             });
         }
         for i in 0..self.xfs.len() {
@@ -765,7 +877,7 @@ impl Xlsx {
                     let style = h.child("rPr").map(|p| {
                         format = true;
                         let f = self.font(p);
-                        self.text_style(&f)
+                        self.text_style(&f, &super::cell_kept::Looks::from_xlsx(p))
                     });
                     runs.push((x, style.flatten()));
                 }
@@ -775,8 +887,10 @@ impl Xlsx {
         (t, format.then_some(runs))
     }
 
-    fn text_style(&mut self, f: &Font) -> Option<String> {
-        let p = Self::text_props(f, None);
+    fn text_style(&mut self, f: &Font, kept: &super::cell_kept::Looks) -> Option<String> {
+        let mut o = [String::new(), String::new(), Self::text_props(f, None)];
+        kept.put(&mut o);
+        let [.., p] = o;
         if p.is_empty() {
             return None;
         }
@@ -791,6 +905,11 @@ impl Xlsx {
     /// Format code of an `xf`.
     fn code(&self, id: u32) -> Option<String> {
         self.formats.get(&id).cloned().or_else(|| ooxml::format::builtin(id).map(String::from)).filter(|c| !c.eq_ignore_ascii_case("general"))
+    }
+
+    /// Its data style with that name, as the ODS it comes from had it if that is known.
+    fn data_xml(&self, name: &str, id: u32) -> Option<String> {
+        self.whole.get(&id).and_then(|k| numbers::whole::back(name, k)).or_else(|| numbers::style(name, &self.code(id)?))
     }
 
     fn class(&mut self, s: usize) -> (Class, bool) {
@@ -958,22 +1077,49 @@ impl Xlsx {
         (c, p)
     }
 
+    /// The three groups of properties of a cell format (`cell_kept::PARTS`), all of them said.
+    fn looks(&self, x: &Xf) -> [String; 3] {
+        let fill = self.fills.get(x.fill).copied().flatten();
+        let (c, p) = self.cell_props(fill, self.borders.get(x.border), x.align.as_ref(), x.protect.as_ref());
+        let mut o = [c, p, Self::text_props(self.fonts.get(x.font).unwrap_or(&Font::default()), None)];
+        x.kept.put(&mut o);
+        o
+    }
+    /// The same, as it is written for a format based on the named style in that place, or on the default one.
+    fn looks_on(&self, x: &Xf, parent: Option<usize>) -> [String; 3] {
+        let mut o = self.looks(x);
+        super::cell_kept::on(&self.base_looks[parent.map_or(0, |k| k + 1)], &mut o);
+        o
+    }
+    fn gather_looks(&mut self) {
+        let base = self.looks(&self.xfs.first().cloned().unwrap_or_default());
+        let named = self.named.formats().map(|x| self.looks(x));
+        self.base_looks = std::iter::once(base).chain(named).collect();
+    }
+
     /// Data style for an Excel code; returns its name.
     fn data_style(&mut self, id: u32) -> Option<String> {
         if let Some(n) = self.written_data.get(&id) {
             return Some(n.clone());
         }
-        let c = self.code(id)?;
         let n = format!("N{id}");
-        let x = numbers::style(&n, &c)?;
+        let x = self.data_xml(&n, id)?;
         self.auto.push_str(&x);
         self.written_data.insert(id, n.clone());
         Some(n)
     }
 
+    /// The style of numbers without a format.
+    fn general(&mut self) -> String {
+        if !std::mem::replace(&mut self.with_general, true) {
+            self.auto.push_str("<number:number-style style:name=\"N0\"><number:number number:min-integer-digits=\"1\"/></number:number-style>");
+        }
+        "N0".into()
+    }
+
     fn cell_styles_xml(&mut self) -> String {
         let mut o = String::new();
-        let base = self.fonts.first().cloned();
+        self.gather_looks();
         for i in 1..self.xfs.len() {
             if let Some(k) = self.xfs[i].plain.filter(|_| self.used[i]) {
                 self.used[k] = true;
@@ -984,7 +1130,9 @@ impl Xlsx {
                 continue;
             }
             let x = self.xfs[i].clone();
-            let data = self.data_style(x.format);
+            let on = self.named.at(&x);
+            // It undoes the one of its named style.
+            let data = self.data_style(x.format).or_else(|| on.is_some_and(|k| self.data_xml("N", self.named.format(k)).is_some()).then(|| self.general()));
             o.push_str(&format!("<style:style style:name=\"ce{i}\" style:family=\"table-cell\" style:parent-style-name=\"{}\"", self.parent_style(&x)));
             if let Some(d) = data {
                 o.push_str(&format!(" style:data-style-name=\"{d}\""));
@@ -995,19 +1143,7 @@ impl Xlsx {
                 None => {}
             }
             o.push('>');
-            let fill = self.fills.get(x.fill).copied().flatten();
-            let (c, p) = self.cell_props(fill, self.borders.get(x.border), x.align.as_ref(), x.protect.as_ref());
-            if !c.is_empty() {
-                o.push_str(&format!("<style:table-cell-properties{c}/>"));
-            }
-            if !p.is_empty() {
-                o.push_str(&format!("<style:paragraph-properties{p}/>"));
-            }
-            let f = self.fonts.get(x.font).cloned().unwrap_or_default();
-            let t = Self::text_props(&f, base.as_ref());
-            if !t.is_empty() {
-                o.push_str(&format!("<style:text-properties{t}/>"));
-            }
+            o.push_str(&super::cell_kept::xml(&self.looks_on(&x, on)));
             o.push_str("</style:style>");
         }
         o
@@ -1099,6 +1235,18 @@ impl Xlsx {
                 d.comments.insert(p, (author, t));
             }
         }
+        if !d.comments.is_empty() {
+            for r in rels.values().filter(|r| r.kind == "vmlDrawing" && !r.external) {
+                let Some(b) = q.part(&r.target).ok().filter(|b| b.windows(7).any(|w| w == b"Visible")) else { continue };
+                let Ok(n) = Node::read(&b) else { continue };
+                n.walk(&mut |x| {
+                    if x.is("ClientData") && x.attr("ObjectType") == Some("Note") && x.child("Visible").is_some_and(|v| !v.text.trim().eq_ignore_ascii_case("false")) {
+                        let of = |k: &str| x.child(k).and_then(|n| n.text.trim().parse::<u32>().ok());
+                        d.seen_comments.extend(of("Row").zip(of("Column")));
+                    }
+                });
+            }
+        }
         if rels.values().any(|r| r.kind == "threadedComment") {
             self.warning("Los hilos de comentarios se guardan como notas simples.");
         }
@@ -1147,6 +1295,7 @@ impl Xlsx {
             v.extend(w.child(n).iter().flat_map(|b| b.all_items("brk")).filter(|b| matches!(b.attr("man"), Some("1" | "true"))).filter_map(|b| b.num::<u32>("id")).filter(|i| *i > 0 && *i < cap).take(2000));
         }
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
+        let mut filters: Vec<(u32, u32)> = filter.iter().map(|f| (f.1 .0, f.1 .2)).collect();
         if let Some((a, r)) = &filter {
             let base = format!("__Anonymous_Sheet_DB__{index}");
             self.add_base(|x, left| database(&base, "", "", name, *r, (a, w.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), left));
@@ -1183,6 +1332,10 @@ impl Xlsx {
                 Some(a) => (a, true),
                 None => (&none, false),
             };
+            if a.child("filterColumn").is_some() {
+                let r = a.attr("ref").and_then(range).unwrap_or(r);
+                filters.push((r.0, r.2));
+            }
             if !buttons {
                 extra.push_str(" table:display-filter-buttons=\"false\"");
             }
@@ -1412,7 +1565,7 @@ impl Xlsx {
             default_row,
             default_hidden,
             titles_open: false,
-            filter: filter.as_ref().map(|f| (f.1 .0, f.1 .2)),
+            filters,
             styled_cols: vec![],
             groups: super::outline::Groups::of_rows(&b[begin..end]),
         };
@@ -1548,6 +1701,12 @@ impl Xlsx {
         }
         if name == self.active {
             self.breaks = kind == super::print_options::View::Breaks;
+            // LibreOffice has these for the whole workbook.
+            for (k, x) in [("ShowZeroValues", "showZeros"), ("HasColumnRowHeaders", "showRowColHeaders")] {
+                if shown(x) == "false" {
+                    self.hides.push_str(&format!("<config:config-item config:name=\"{k}\" config:type=\"boolean\">false</config:config-item>"));
+                }
+            }
         }
         if formulas {
             item(&mut o, "ShowFormulas", "boolean", "true");
@@ -1815,7 +1974,7 @@ impl Xlsx {
             t.push('"');
         }
         if hidden {
-            let filtered = e.filter.is_some_and(|(a, b)| f > a && f <= b);
+            let filtered = e.filters.iter().any(|(a, b)| f > *a && f <= *b);
             t.push_str(if filtered { " table:visibility=\"filter\"" } else { " table:visibility=\"collapse\"" });
         }
         t.push('>');
@@ -2065,7 +2224,7 @@ impl Xlsx {
         }
         t.push('>');
         if let Some((author, x)) = comment {
-            t.push_str("<office:annotation>");
+            t.push_str(if d.seen_comments.contains(&(f, col)) { "<office:annotation office:display=\"true\">" } else { "<office:annotation>" });
             if !author.is_empty() {
                 t.push_str("<dc:creator>");
                 xml_escape(t, author);
@@ -2168,7 +2327,7 @@ impl Xlsx {
             si("allowBlank")
         );
         if kind == "list" {
-            o.push_str(if si("showDropDown") { " table:display-list=\"none\"" } else { " table:display-list=\"unsorted\"" });
+            o.push_str(if si("showDropDown") { " table:display-list=\"no\"" } else { " table:display-list=\"unsorted\"" });
         }
         o.push_str(&format!(" table:base-cell-address=\"{}\">", escaped(&dir(sheet, r.0, r.1))));
         if v.attr("prompt").is_some() || v.attr("promptTitle").is_some() {
@@ -2215,10 +2374,12 @@ impl Xlsx {
                 });
                 let style = own.or_else(|| r.num::<usize>("dxfId")).filter(|i| *i < self.dxfs.len()).map(|i| {
                     self.used_dxfs.insert(i);
-                    format!("Excel_Condicional_{i}")
+                    self.named_of_dxf(i).map_or_else(|| format!("Excel_Condicional_{i}"), String::from)
                 });
                 let style = style.unwrap_or_else(|| "Default".into());
                 let cond = |v: String| format!("<calcext:condition calcext:apply-style-name=\"{style}\" calcext:value=\"{}\" calcext:base-cell-address=\"{}\"/>", escaped(&v), escaped(&base));
+                let first = format!("{}{}", col_letters(ranges[0].1), ranges[0].0 + 1);
+                let year = fs.first().filter(|f| f.contains("YEAR(TODAY())")).and_then(|f| (0..3).find(|k| super::read_ods::year_rule(&first, *k) == **f)).map(|k| super::read_ods::YEARS[k].0);
                 let x = 'rule: { match r.attr("type").unwrap_or("") {
                     "cellIs" => {
                         let a = fs.first().and_then(|f| odf(f));
@@ -2236,6 +2397,8 @@ impl Xlsx {
                         };
                         v.map(cond)
                     }
+                    // That of a year, as this program writes it (`read_ods::year_rule`).
+                    "expression" if year.is_some() => year.map(|y| format!("<calcext:date-is calcext:style=\"{style}\" calcext:date=\"{y}\"/>")),
                     "expression" => fs.first().and_then(|f| odf(f)).map(|f| cond(format!("formula-is({f})"))),
                     t @ ("containsText" | "notContainsText" | "beginsWith" | "endsWith") => r.attr("text").map(|x| {
                         let n = match t {
@@ -2248,8 +2411,8 @@ impl Xlsx {
                     }),
                     "duplicateValues" => Some(cond("duplicate".into())),
                     "uniqueValues" => Some(cond("unique".into())),
-                    "containsErrors" => Some(cond("error".into())),
-                    "notContainsErrors" => Some(cond("no-error".into())),
+                    "containsErrors" => Some(cond("is-error".into())),
+                    "notContainsErrors" => Some(cond("is-no-error".into())),
                     "containsBlanks" => Some(cond(format!("formula-is(LEN(TRIM([.{}{}]))=0)", col_letters(ranges[0].1), ranges[0].0 + 1))),
                     "notContainsBlanks" => Some(cond(format!("formula-is(LEN(TRIM([.{}{}]))>0)", col_letters(ranges[0].1), ranges[0].0 + 1))),
                     "top10" => {
@@ -2314,7 +2477,10 @@ impl Xlsx {
                     }),
                     "dataBar" => r.child("dataBar").map(|b| super::data_bars::odf(r, b, w.child("extLst"), &|c| self.color(c), &threshold)),
                     "iconSet" => r.child("iconSet").map(|b| {
-                        let mut x = format!("<calcext:icon-set calcext:icon-set-type=\"{}\"", escaped(b.attr("iconSet").unwrap_or("3TrafficLights1")));
+                        let mut x = format!("<calcext:icon-set calcext:icon-set-type=\"{}\"", escaped(match (b.attr("iconSet").unwrap_or("3TrafficLights1"), b.attr("ro:set")) {
+                            ("3Symbols", Some(s @ ("3Smilies" | "3ColorSmilies"))) => s,
+                            (s, _) => s,
+                        }));
                         let is = |k: &str, v: [&str; 2]| b.attr(k).is_some_and(|x| v.contains(&x));
                         if is("showValue", ["0", "false"]) {
                             x.push_str(" calcext:show-value=\"false\"");
@@ -2586,63 +2752,11 @@ impl Xlsx {
 
     /// Page setup of a sheet: creates (or reuses) its master page and returns its name.
     fn page(&mut self, w: &Node, found: &[ooxml::header_pictures::Found]) -> String {
-        let m = w.child("pageMargins");
-        let inches = |k: &str, d: f64| m.and_then(|m| m.num::<f64>(k)).filter(|v| (0.0..10.).contains(v)).unwrap_or(d) * 72.;
-        let (left, right, up, bottom, header, footer) = (inches("left", 0.7), inches("right", 0.7), inches("top", 0.75), inches("bottom", 0.75), inches("header", 0.3), inches("footer", 0.3));
-        let texts = super::header_footer::Texts::read(w.child("headerFooter"));
-        let p = w.child("pageSetup");
-        let (an, al) = p.map_or_else(ooxml::paper::usual_size, |p| ooxml::paper::of_sheet(|k| p.attr(k)));
-        let landscape = an > al;
-        let (an, al) = (an as f64, al as f64);
-        let mut props = format!(
-            "fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"",
-            cm(an),
-            cm(al),
-            if landscape { "landscape" } else { "portrait" },
-            // Without a header the margin goes to the sheet itself.
-            cm(if texts.any(0) { header } else { up }),
-            cm(if texts.any(1) { footer } else { bottom }),
-            cm(left),
-            cm(right)
-        );
         let fit = w.path(&["sheetPr", "pageSetUpPr"]).and_then(|x| x.attr("fitToPage")).is_some_and(|f| f == "1" || f == "true");
-        if fit {
-            let k = |s: &str| p.and_then(|p| p.num::<u32>(s)).unwrap_or(1);
-            props.push_str(&format!(" style:scale-to-X=\"{}\" style:scale-to-Y=\"{}\"", k("fitToWidth"), k("fitToHeight")));
-        } else if let Some(e) = p.and_then(|p| p.num::<u32>("scale")).filter(|e| *e != 100) {
-            props.push_str(&format!(" style:scale-to=\"{}%\"", e.clamp(10, 400)));
-        }
-        if p.and_then(|p| p.attr("pageOrder")) == Some("overThenDown") {
-            props.push_str(" style:print-page-order=\"ltr\"");
-        }
-        if let Some(n) = p.filter(|p| p.attr("useFirstPageNumber").is_some_and(|x| x == "1" || x == "true")).and_then(|p| p.num::<u32>("firstPageNumber")) {
-            props.push_str(&format!(" style:first-page-number=\"{n}\""));
-        }
-        let po = w.child("printOptions");
-        let si = |k: &str| po.and_then(|p| p.attr(k)).is_some_and(|x| x == "1" || x == "true");
-        let mut print = vec!["charts", "drawings", "objects", "zero-values"];
-        let (notes, more) = super::print_options::odf(p);
-        if notes {
-            print.insert(0, "annotations");
-        }
-        props.push_str(&more);
-        if si("gridLines") {
-            print.push("grid");
-        }
-        if si("headings") {
-            print.push("headers");
-        }
-        props.push_str(&format!(" style:print=\"{}\"", print.join(" ")));
-        match (si("horizontalCentered"), si("verticalCentered")) {
-            (true, true) => props.push_str(" style:table-centering=\"both\""),
-            (true, false) => props.push_str(" style:table-centering=\"horizontal\""),
-            (false, true) => props.push_str(" style:table-centering=\"vertical\""),
-            _ => {}
-        }
-        let hf = texts;
-        // Header height: the distance from the header margin to the body margin.
-        let header_height = (up - header).max(0.);
-        let footer_height = (bottom - footer).max(0.);
+        let mut looks = page_looks(w, fit);
+        super::page_kept::put(w.child("pageSetup"), &mut looks);
+        let [props, header, footer] = looks;
+        let hf = super::header_footer::Texts::read(w.child("headerFooter"));
         let logos = [false, true].map(|footer| {
             let (one, lost) = super::logos::chosen(found, &hf, footer);
             if lost {
@@ -2654,30 +2768,24 @@ impl Xlsx {
             }
             one.zip(name).map_or_else(String::new, |(x, name)| super::logos::style(&name, x.0 as usize % 3, footer))
         });
-        let hf_style = |height: f64, top: bool| {
-            let sep = (height * 0.25).min(18.);
-            format!(
-                "<style:header-footer-properties fo:min-height=\"{}\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" {}=\"{}\">{}</style:header-footer-properties>",
-                cm(height),
-                if top { "fo:margin-bottom" } else { "fo:margin-top" },
-                cm(sep),
-                logos[usize::from(!top)]
-            )
-        };
+        let zone = |props: &str, k: usize| format!("<style:header-footer-properties{props}>{}</style:header-footer-properties>", logos[k]);
         let layout = format!(
-            "<style:page-layout-properties {props} style:writing-mode=\"lr-tb\"/><style:header-style>{}</style:header-style><style:footer-style>{}</style:footer-style>",
-            if hf.any(0) { hf_style(header_height, true) } else { String::new() },
-            if hf.any(1) { hf_style(footer_height, false) } else { String::new() }
+            "<style:page-layout-properties{props}/><style:header-style>{}</style:header-style><style:footer-style>{}</style:footer-style>",
+            zone(&header, 0),
+            zone(&footer, 1)
         );
         let master_page = hf.odf(&mut |t| super::header_footer::regions(t, &mut self.header_looks));
-        let key = format!("{layout}{master_page}");
-        if let Some(i) = self.pages.iter().position(|p| p.0 == key) {
-            return if i == 0 { "Default".into() } else { format!("Pagina{}", i + 1) };
+        let (own, usage) = super::page_kept::name(w.child("pageSetup"));
+        let key = format!("{layout}{master_page}\u{0}{}\u{0}{}", own.unwrap_or(""), usage.unwrap_or(""));
+        if let Some(p) = self.pages.iter().find(|p| p.key == key) {
+            return p.name.clone();
         }
-        self.pages.push((key, String::new()));
-        let i = self.pages.len() - 1;
-        let name = if i == 0 { "Default".to_string() } else { format!("Pagina{}", i + 1) };
-        self.pages[i].1 = format!("{layout}\u{0}{master_page}");
+        // Two sheets may have now other margins with the same name.
+        let n = self.pages.len() + 1;
+        let free = |x: &String| !self.pages.iter().any(|p| p.name.eq_ignore_ascii_case(x));
+        let named = own.map(|o| (cell_styles::encode(o), o.to_string())).filter(|x| free(&x.0));
+        let (name, display) = named.unwrap_or_else(|| (["Default".into(), format!("Pagina{n}")].into_iter().find(free).unwrap_or_else(|| format!("Pagina_{n}_")), String::new()));
+        self.pages.push(PageStyle { key, name: name.clone(), display, usage, layout, master: master_page });
         name
     }
 
@@ -2706,7 +2814,9 @@ impl Xlsx {
         content.push_str(self.structure.as_deref().unwrap_or(""));
         content.push('>');
         // Criteria and searches as in Excel: `*` and `?`, without minding the case.
-        content.push_str("<table:calculation-settings table:case-sensitive=\"false\" table:use-regular-expressions=\"false\" table:use-wildcards=\"true\">");
+        content.push_str("<table:calculation-settings");
+        content.push_str(&self.settings);
+        content.push('>');
         if self.f1904 {
             content.push_str("<table:null-date table:date-value=\"1904-01-01\"/>");
         }
@@ -2727,20 +2837,19 @@ impl Xlsx {
         let x0 = self.xfs.first().cloned().unwrap_or_default();
         let f0 = self.fonts.get(x0.font).cloned().unwrap_or(font0);
         let text0 = Self::text_props(&f0, None);
-        let fill0 = self.fills.get(x0.fill).copied().flatten();
-        let (c0, p0) = self.cell_props(fill0, self.borders.get(x0.border), x0.align.as_ref(), x0.protect.as_ref());
+        let [c0, p0, letters0] = self.looks(&x0);
         let mut common = String::new();
-        let data0 = self.code(x0.format).and_then(|c| numbers::style("N0Defecto", &c)).map(|x| {
+        let data0 = self.data_xml("N0Defecto", x0.format).map(|x| {
             common.push_str(&x);
             "N0Defecto".to_string()
         });
         let mut auto_est = String::new();
         let mut master_pages = String::new();
-        for (i, (_, p)) in self.pages.iter().enumerate() {
-            let (layout, master_page) = p.split_once('\u{0}').unwrap_or((p, ""));
-            let name = if i == 0 { "Default".to_string() } else { format!("Pagina{}", i + 1) };
-            auto_est.push_str(&format!("<style:page-layout style:name=\"Mpm{}\">{layout}</style:page-layout>", i + 1));
-            master_pages.push_str(&format!("<style:master-page style:name=\"{name}\" style:page-layout-name=\"Mpm{}\">{master_page}</style:master-page>", i + 1));
+        for (i, p) in self.pages.iter().enumerate() {
+            let usage = p.usage.map(|u| format!(" style:page-usage=\"{u}\"")).unwrap_or_default();
+            auto_est.push_str(&format!("<style:page-layout style:name=\"Mpm{}\"{usage}>{}</style:page-layout>", i + 1, p.layout));
+            let display = if p.display.is_empty() { String::new() } else { format!(" style:display-name=\"{}\"", escaped(&p.display)) };
+            master_pages.push_str(&format!("<style:master-page style:name=\"{}\"{display} style:page-layout-name=\"Mpm{}\">{}</style:master-page>", p.name, i + 1, p.master));
         }
         if self.pages.is_empty() {
             auto_est.push_str("<style:page-layout style:name=\"Mpm1\"/>");
@@ -2750,6 +2859,9 @@ impl Xlsx {
         // Conditional formatting styles.
         let base = Some(&f0);
         for i in std::mem::take(&mut self.used_dxfs) {
+            if self.named_of_dxf(i).is_some() {
+                continue;
+            }
             let d = self.dxfs[i].clone();
             let f = d.child("font").map(|f| self.font(f));
             let fill = d.child("fill").and_then(|f| f.child("patternFill")).and_then(|p| p.child("bgColor").and_then(|c| self.color(c)).or_else(|| p.child("fgColor").and_then(|c| self.color(c))));
@@ -2801,7 +2913,7 @@ impl Xlsx {
         let markers: String = if self.shapes > 0 { std::iter::once(super::shapes::MARKER).chain(self.gradients.values().map(String::as_str)).collect() } else { String::new() };
         let rows = self.row_default.map(|h| format!("<style:default-style style:family=\"table-row\"><style:table-row-properties style:row-height=\"{h}pt\" style:use-optimal-row-height=\"true\"/></style:default-style>")).unwrap_or_default();
         let styles = format!(
-            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{text0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{letters0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
             data0.as_ref().map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default(),
             if c0.is_empty() { String::new() } else { format!("<style:table-cell-properties{c0}/>") },
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },
@@ -2810,7 +2922,7 @@ impl Xlsx {
             "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item>{}</config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>{}</office:settings></office:document-settings>",
             self.views,
             escaped(&self.active),
-            if self.breaks { "<config:config-item config:name=\"ShowPageBreakPreview\" config:type=\"boolean\">true</config:config-item>" } else { "" },
+            if self.breaks { "<config:config-item config:name=\"ShowPageBreakPreview\" config:type=\"boolean\">true</config:config-item>" } else { "" }.to_string() + &self.hides,
             if self.manual { "<config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set>" } else { "" }
         );
         let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>");

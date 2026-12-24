@@ -14,6 +14,8 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 pub mod accessibility;
+#[cfg(test)]
+mod at_once_tests;
 mod animations;
 pub mod empty;
 mod access;
@@ -236,11 +238,16 @@ pub struct Editor {
     pres_part: String,
     pres: Tree,
     pres_rels: Tree,
+    pres_links: Option<PresLinks>,
     kinds: Tree,
     state: State,
     done: Vec<Step>,
     /// Inside operations made of several steps, one inside another.
     gathering: usize,
+    /// Number of the first step of the group being gathered: those after it are not kept.
+    group_from: Option<u64>,
+    /// In the middle of `at_once`: nothing is kept of how things were on the way.
+    whole: bool,
     undone: Vec<Step>,
     next: u64,
     base: u64,
@@ -259,6 +266,8 @@ pub struct Editor {
     charts: Vec<String>,
     /// Part names already used, so none is repeated.
     used: HashSet<String>,
+    /// The first number that may be free for each kind of part.
+    free: crate::HashMap<String, usize>,
     /// Parts the save rewrites, which have to be cleaned up before saving again.
     written: Vec<String>,
     /// Parts that only lived in memory when it was opened (a new document): cleaning up after a
@@ -323,14 +332,61 @@ fn list_rels(a: &Tree, dir: &str) -> Relationships {
 }
 /// Adds a relationship to a relationship tree; if an equal one exists, returns that one.
 fn add_rel(a: &mut Tree, dir: &str, kind: &str, target: &str, external: bool) -> String {
+    #[cfg(test)]
+    at_once_tests::COPIES.set(at_once_tests::COPIES.get() + 1);
     let already = list_rels(a, dir).into_iter().find(|(_, r)| r.kind == kind && r.target == target && r.external == external).map(|r| r.0);
     if let Some(id) = already {
         return id;
     }
     let id = ooxml::parts::free_id(&a.root);
+    push_rel(a, dir, &id, kind, target, external);
+    id
+}
+/// To add many to the same tree, going over it once.
+struct ManyRels {
+    /// Of each one with its kind, target and whether it is external.
+    ids: crate::HashMap<(String, String, bool), String>,
+    /// The kind and the target of each one.
+    known: crate::HashMap<String, (String, String)>,
+    used: HashSet<String>,
+    next: usize,
+}
+impl ManyRels {
+    fn of(a: &Tree, dir: &str) -> ManyRels {
+        let (mut ids, mut known) = (crate::HashMap::new(), crate::HashMap::new());
+        for (id, r) in list_rels(a, dir) {
+            known.insert(id.clone(), (r.kind.clone(), r.target.clone()));
+            ids.entry((r.kind, r.target, r.external)).or_insert(id);
+        }
+        ManyRels { ids, known, used: ooxml::parts::used_ids(&a.root), next: 1 }
+    }
+    /// Whether the one with that id is of that kind and goes to the same place.
+    fn is(&self, id: &str, r: &ooxml::Relationship) -> bool {
+        self.known.get(id).is_some_and(|k| k.0 == r.kind && k.1 == r.target)
+    }
+    /// As [`add_rel`].
+    fn add(&mut self, a: &mut Tree, dir: &str, r: &ooxml::Relationship) -> String {
+        let k = (r.kind.clone(), r.target.clone(), r.external);
+        if let Some(id) = self.ids.get(&k) {
+            return id.clone();
+        }
+        let id = loop {
+            let id = format!("rId{}", self.next);
+            self.next += 1;
+            if self.used.insert(id.clone()) {
+                break id;
+            }
+        };
+        push_rel(a, dir, &id, &r.kind, &r.target, r.external);
+        self.known.insert(id.clone(), (k.0.clone(), k.1.clone()));
+        self.ids.insert(k, id.clone());
+        id
+    }
+}
+fn push_rel(a: &mut Tree, dir: &str, id: &str, kind: &str, target: &str, external: bool) {
     let pre = a.root.prefix().to_string();
     let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
-    e.set_attr("Id", &id);
+    e.set_attr("Id", id);
     let t = if kind.contains('/') { kind.to_string() } else { format!("{REL}/{kind}") };
     e.set_attr("Type", &t);
     e.set_attr("Target", &if external { target.to_string() } else { relative(dir, target) });
@@ -338,7 +394,25 @@ fn add_rel(a: &mut Tree, dir: &str, kind: &str, target: &str, external: bool) ->
         e.set_attr("TargetMode", "External");
     }
     a.root.children.push(Child::E(e));
-    id
+}
+/// The values of the attributes written there, and maybe others.
+fn values(xml: &str) -> HashSet<&str> {
+    let mut v = HashSet::new();
+    let mut rest = xml;
+    while let Some(i) = rest.find("=\"") {
+        rest = &rest[i + 2..];
+        let Some(n) = rest.find('"') else { break };
+        // Not past the quote: in a text they do not go in pairs, and it may open a value.
+        v.insert(&rest[..n]);
+    }
+    v
+}
+/// What a slide and its shapes ask of the presentation's own relationships.
+struct PresLinks {
+    /// How many there were: they are only added and taken away.
+    len: usize,
+    all: Arc<Relationships>,
+    ids: HashSet<String>,
 }
 fn emu(v: f32) -> String {
     ((v * EMU).round().clamp(-2e12, 2e12) as i64).to_string()
@@ -449,10 +523,13 @@ impl Editor {
             pres_part,
             pres,
             pres_rels,
+            pres_links: None,
             kinds,
             state: State { slides, ..Default::default() },
             done: vec![],
             gathering: 0,
+            group_from: None,
+            whole: false,
             undone: vec![],
             next: 1,
             base: 0,
@@ -466,6 +543,7 @@ impl Editor {
             font_parts: vec![],
             charts: vec![],
             used,
+            free: crate::HashMap::new(),
             written: vec![],
             en_memoria: Default::default(),
             originals,
@@ -743,7 +821,12 @@ impl Editor {
     }
     /// One copy of the code for the many changes there are.
     fn make_boxed(&mut self, opened: Option<(usize, u32)>, f: Box<dyn FnOnce(&mut Self) -> R<()> + '_>) -> R<()> {
+        if self.whole {
+            return f(self);
+        }
         let before = self.state.clone();
+        #[cfg(test)]
+        at_once_tests::COPIES.set(at_once_tests::COPIES.get() + 1);
         let next_version = self.next_version;
         match f(self) {
             // As it was (a dialog accepted untouched): nothing to undo or to save.
@@ -757,6 +840,15 @@ impl Editor {
                     let raw = self.raw_state();
                     self.fit_groups(&before);
                     before = raw.unwrap_or(before);
+                }
+                // Of a group only how it was before the first one counts: thousands of copies of a
+                // slide do not fit in memory.
+                let from = self.group_from;
+                if let Some(u) = self.done.last_mut().filter(|u| from.is_some_and(|n| u.id >= n)) {
+                    self.undone.clear();
+                    (u.id, u.opened) = (self.next, None);
+                    self.next += 1;
+                    return Ok(());
                 }
                 let e = std::mem::replace(&mut self.state, before);
                 self.step(opened);
@@ -774,9 +866,16 @@ impl Editor {
         self.close_group();
         // By their number: how many there are does not change once the oldest ones go.
         let mark = self.next;
+        if self.gathering == 0 {
+            self.group_from = Some(mark);
+        }
         self.gathering += 1;
-        let r = f(self);
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
         self.gathering -= 1;
+        if self.gathering == 0 {
+            self.group_from = None;
+        }
+        let r = r.unwrap_or_else(|p| std::panic::resume_unwind(p));
         if let (Some(first), Some(last)) = (self.done.iter().position(|p| p.id >= mark), self.done.last().map(|p| p.id)) {
             self.done.truncate(first + 1);
             self.done[first].id = last;
@@ -785,11 +884,38 @@ impl Editor {
         self.close_group();
         r
     }
+    /// A group of changes that go all together: if one fails, none is left, so they are not to be
+    /// tried one by one. The slide is copied once, however many there are.
+    pub fn at_once<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        if self.whole {
+            return self.group(f);
+        }
+        self.group(|e| {
+            e.make(None, |e| {
+                e.whole = true;
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(e)));
+                e.whole = false;
+                r.unwrap_or_else(|p| std::panic::resume_unwind(p))
+            })
+        })
+    }
     /// A group that leaves nothing done if it fails.
     pub fn all_or_nothing(&mut self, f: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
+        // Among changes that go all together there is no step of its own to undo.
+        if self.whole {
+            let before = self.state.clone();
+            let r = f(self);
+            if r.is_err() {
+                self.state = before;
+            }
+            return r;
+        }
         let n = self.done.len();
         let last = self.done.last().map(|p| p.id);
+        // With its own steps, also in the middle of another one.
+        let from = self.group_from.take();
         let r = self.group(f);
+        self.group_from = from;
         if r.is_err() && (self.done.len() > n || self.done.last().map(|p| p.id) != last) {
             self.undo(false);
             self.undone.pop();
@@ -872,19 +998,35 @@ impl Editor {
     // ---------- Slides ----------
 
     fn free_part(&mut self, dir: &str, base: &str, ext: &str) -> String {
-        let n = (1..).map(|n| format!("{dir}/{base}{n}.{ext}")).find(|p| !self.used.contains(&key(p))).unwrap_or_default();
-        self.used.insert(key(&n));
-        n
+        let from = self.free.entry(format!("{dir}/{base}.{ext}")).or_insert(1);
+        loop {
+            let n = format!("{dir}/{base}{from}.{ext}");
+            *from += 1;
+            if self.used.insert(key(&n)) {
+                return n;
+            }
+        }
     }
     fn new_rid(&mut self) -> String {
-        let used = ooxml::parts::used_ids(&self.pres_rels.root);
         loop {
             let r = format!("rId{}", self.next_rid);
             self.next_rid += 1;
-            if !used.contains(&r) {
+            if !self.pres_links().ids.contains(&r) {
                 return r;
             }
         }
+    }
+    /// The relationships of the presentation, one for each slide: they are not read again for each.
+    fn pres_links(&mut self) -> &PresLinks {
+        let len = self.pres_rels.root.children.len();
+        if self.pres_links.as_ref().is_some_and(|x| x.len != len) {
+            self.pres_links = None;
+        }
+        self.pres_links.get_or_insert_with(|| {
+            #[cfg(test)]
+            at_once_tests::COPIES.set(at_once_tests::COPIES.get() + 1);
+            PresLinks { len, all: Arc::new(list_rels(&self.pres_rels, dir_of(&self.pres_part))), ids: ooxml::parts::used_ids(&self.pres_rels.root) }
+        })
     }
     fn new_slide_xml(&mut self, xml: Tree, rels: Tree, notes: Option<Arc<Tree>>) -> Slide {
         let part = self.free_part("ppt/slides", "slide", "xml");
@@ -1234,9 +1376,10 @@ impl Editor {
         // have more (its notes, comments, the charts of others).
         let mut xml = String::new();
         r.shapes.iter().for_each(|f| f.write(&mut xml));
+        let asked = values(&xml);
         let mut copies = vec![];
         for (id, x) in &r.rels {
-            if !xml.contains(&format!("=\"{}\"", ooxml::tree::escape(id))) {
+            if !asked.contains(&*ooxml::tree::escape(id)) {
                 continue;
             }
             if !x.external && !["image", "hyperlink", "media", "video", "audio", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
@@ -1250,6 +1393,7 @@ impl Editor {
             let busy: Vec<(String, Option<String>)> = tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()).filter_map(placeholder_of).collect();
             let mut new_ones = vec![];
             let mut numbers: Vec<(String, String)> = vec![];
+            let mut rels = ManyRels::of(&x.1, dir_of(&part));
             for f in &r.shapes {
                 let mut c = x.0.copy(f);
                 let mut pending_items = vec![];
@@ -1265,7 +1409,7 @@ impl Editor {
                 for (eid, n, v) in pending_items {
                     let Some(rel) = r.rels.get(&v) else { continue };
                     let target = copies.iter().find(|c| c.0 == v).map_or(rel.target.clone(), |c| c.1.clone());
-                    let nid = add_rel(&mut x.1, dir_of(&part), &rel.kind, &target, rel.external);
+                    let nid = rels.add(&mut x.1, dir_of(&part), &ooxml::Relationship { target, ..rel.clone() });
                     if let Some(el) = c.find_mut(eid) {
                         el.set_attr(&n, &nid);
                     }
@@ -1378,7 +1522,7 @@ impl Editor {
     /// Text body of a shape; created if it has none.
     fn body(x: &mut Tree, shape: u32, body: u32) -> R<u32> {
         let lang = crate::text_language();
-        if body != 0 && x.root.find(body).is_some_and(|c| c.is("txBody")) {
+        if body != 0 && x.root.find(shape).and_then(|s| s.find(body)).or_else(|| x.root.find(body)).is_some_and(|c| c.is("txBody")) {
             return Ok(body);
         }
         let pa = prefix(&mut x.root, A, "a");
@@ -1415,7 +1559,7 @@ impl Editor {
             let x = e.touch(i)?;
             let c = Self::body(&mut x.0, shape, body)?;
             let rels = &mut x.1;
-            let r = with_body(&mut x.0, c, |a, t, p| op(a, rels, t, p)).ok_or("el texto ya no está")?;
+            let r = text_edit::with_body_of(&mut x.0, shape, c, |a, t, p| op(a, rels, t, p)).ok_or("el texto ya no está")?;
             if let Ok(f) = Self::shape_mut(&mut x.0, shape) {
                 if label::is_connector(f) {
                     label::place(f);

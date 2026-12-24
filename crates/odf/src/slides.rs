@@ -58,6 +58,8 @@ mod draw_tests;
 #[cfg(test)]
 mod embedded_tests;
 #[cfg(test)]
+mod lo_connectors_tests;
+#[cfg(test)]
 mod lo_shapes_tests;
 
 use crate::{Converted, ConvResult};

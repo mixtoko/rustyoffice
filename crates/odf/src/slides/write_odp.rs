@@ -26,7 +26,7 @@ const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const NOTES_SLIDE: Rect = Rect { x: 1_107_000, y: 812_520, w: 5_345_280, h: 3_006_000, rot: 0., fh: false, fv: false };
 const NOTES_BODY: Rect = Rect { x: 756_000, y: 5_078_520, w: 6_047_640, h: 4_811_040, rot: 0., fh: false, fv: false };
 
-fn cm(v: Emu) -> String {
+pub(super) fn cm(v: Emu) -> String {
     let s = format!("{:.4}", v as f64 / CM);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{}cm", if s.is_empty() || s == "-" { "0" } else { s })
@@ -1290,6 +1290,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             } else {
                 ""
             };
+            let far = super::extras::get(&f.extras, super::extras::SPACING).unwrap_or("");
+            for (k, v) in super::extras::SPACINGS.iter().zip(far.split(' ')).filter_map(|(k, v)| Some((k, v.parse::<Emu>().ok()?))) {
+                let _ = write!(g, " {k}=\"{}\"", cm(v));
+            }
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>{letters}"));
             let ((x1, y1), (x2, y2)) = f.bbox.ends();
             let p = |v: f64| cm(v.round() as Emu);
@@ -1298,11 +1302,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 _ if length.is_some() => ("draw:measure", ""),
                 "line" if !paste => ("draw:line", ""),
                 "line" => ("draw:connector", " draw:type=\"line\""),
+                "straightConnector1" if super::extras::get(&f.extras, super::extras::STUBS).is_some() => ("draw:connector", " draw:type=\"lines\""),
                 "straightConnector1" => ("draw:connector", " draw:type=\"line\""),
                 p if p.starts_with("curved") => ("draw:connector", " draw:type=\"curve\""),
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
-            let mut refs = super::connectors::skew(f).filter(|_| tag == "draw:connector").map_or(String::new(), |k| format!(" draw:line-skew=\"{}\"", cm(k)));
+            let mut refs = if tag == "draw:connector" { super::connectors::written_skew(f) } else { String::new() };
             refs += &super::connectors::route(f);
             // Which sides were chosen by hand: ODF always says the side.
             if let Some(v) = super::extras::get(&f.extras, "sides").filter(|_| f.link.is_some() && tag == "draw:connector") {
@@ -1324,8 +1329,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 // The length goes in fields: LibreOffice shows nothing without them.
                 _ if length.is_some() => {
                     let m = length.unwrap_or_default();
-                    let v = ctx.p.scale.of(&m).value(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32);
-                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v:.*}</text:measure>{}<text:measure text:kind=\"unit\">{unit}</text:measure></text:p>", m.decimals as usize, if m.show_unit { "<text:s/>" } else { "" }, unit = ctx.p.scale.of(&m).unit.name());
+                    let v = ctx.p.scale.figures(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32, &m);
+                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v}</text:measure>{}<text:measure text:kind=\"unit\">{unit}</text:measure></text:p>", if m.show_unit { "<text:s/>" } else { "" }, unit = ctx.p.scale.of(&m).unit.name());
                 }
                 _ => o.push_str("<text:p/>"),
             }
@@ -1378,6 +1383,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let plain = if text_box || turned { None } else { plain_shape(f) };
             let across = match (&t.warp, t.centered, plain.is_some() || t.wrap == Some(false)) {
                 (Some(_), ..) | (_, true, _) => "center",
+                (_, _, true) if !text_box && t.paragraphs.windows(2).any(|p| p[0].align != p[1].align) => "justify",
                 (_, _, true) if !text_box => match t.paragraphs.first().and_then(|p| p.align) {
                     Some(Align::Right) => "right",
                     Some(Align::Center) => "center",

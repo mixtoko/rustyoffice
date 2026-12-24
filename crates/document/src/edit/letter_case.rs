@@ -152,8 +152,9 @@ impl Editor {
                 let (d, h) = limits(e, p);
                 let f = e.fonts(p);
                 let (pp, i, mut x) = e.place(p)?;
+                let homes = many::Homes::of(&x);
                 let ranges: Vec<_> = runs(&f)
-                    .filter(|(_, y)| y.id != 0 && y.text && !y.deleted && alternate(&x, y.id).is_none())
+                    .filter(|(_, y)| y.id != 0 && y.text && !y.deleted && (!homes.alternates || alternate(&x, y.id).is_none()))
                     .map(|(k, y)| ((k as usize).max(d), ((k + y.len) as usize).min(h), k as usize, y.id))
                     .filter(|r| r.0 < r.1)
                     .collect();
@@ -167,7 +168,7 @@ impl Editor {
                     changed = true;
                     if e.doc.track_changes {
                         e.replace_in(&mut x, &f, from as u32, to as u32, &s);
-                    } else if let Some(y) = x.find_mut(id) {
+                    } else if let Some(y) = homes.find_mut(&mut x, id) {
                         let mut v = y.text();
                         v.replace_range(from - begin..to - begin, &s);
                         set_t(y, &v);

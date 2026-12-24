@@ -22,15 +22,25 @@ fn ends_text(v: [Option<(u32, u8)>; 2]) -> String {
 /// The shapes whose connection sites are not just the middle of their sides, by their number.
 pub(super) type Sites = std::collections::HashMap<u32, &'static [(f64, f64)]>;
 pub(super) fn sites_of(root: &Elem) -> Sites {
-    let mut m = Sites::new();
-    root.walk(&mut |e| {
-        if e.is("sp") {
-            let s = e.child("spPr").and_then(|p| p.child("prstGeom")).and_then(|g| g.attr("prst")).and_then(|p| ooxml::shapes::sites(&p));
-            if let (Some(s), Some(id)) = (s, cnv(e)) {
-                m.insert(id, s);
+    // A shape has no others in it: what it is made of is not gone over.
+    fn go_to(e: &Elem, m: &mut Sites) {
+        for e in e.elems() {
+            match e.local() {
+                "sp" => {
+                    let s = e.child("spPr").and_then(|p| p.child("prstGeom")).and_then(|g| g.attr("prst")).and_then(|p| ooxml::shapes::sites(&p));
+                    if let (Some(s), Some(id)) = (s, cnv(e)) {
+                        m.insert(id, s);
+                    }
+                }
+                "cxnSp" | "pic" => {}
+                _ => go_to(e, m),
             }
         }
-    });
+    }
+    #[cfg(test)]
+    super::at_once_tests::COPIES.set(super::at_once_tests::COPIES.get() + 1);
+    let mut m = Sites::new();
+    go_to(root, &mut m);
     m
 }
 /// The ends of a connector as the file has them, with the side of each shape.
@@ -94,7 +104,9 @@ pub(super) fn to_shape(s: &mut Elem) {
 pub(super) fn write_on(x: &mut Tree, shape: u32, pa: &str) -> R<()> {
     let pp = x.root.prefix().to_string();
     let mut f = Editor::shape_mut(x, shape)?.clone();
-    let sites = sites_of(&x.root);
+    // Where the sites are only matters to one that is glued.
+    let loose = glued(&f, &Sites::new()) == [None; 2];
+    let sites = if loose { Sites::new() } else { sites_of(&x.root) };
     let v = glued(&f, &sites);
     to_shape(&mut f);
     // A plain line has no label anywhere else.

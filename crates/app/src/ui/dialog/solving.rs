@@ -16,7 +16,7 @@ struct Job {
     tab: u64,
     /// Of the editor, and the names, that are others if the file is read again.
     version: u64,
-    names: Arc<Vec<::spreadsheet::Name>>,
+    names: Arc<::spreadsheet::names::Names>,
     stop: Arc<AtomicBool>,
 }
 #[derive(Default)]

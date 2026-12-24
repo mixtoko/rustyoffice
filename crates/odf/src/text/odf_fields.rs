@@ -109,10 +109,6 @@ impl OdfField {
     pub fn told(&self, k: &str) -> Option<&str> {
         self.attrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str())
     }
-    /// Whether it has something of the sender that is not seen: a file for others goes without it.
-    pub fn is_private(&self) -> bool {
-        self.element.starts_with("text:sender-") && self.told(INSIDE).is_some()
-    }
     /// The instruction of the Word field.
     pub fn word(&self) -> String {
         odf_field(self.element, self.attrs.iter().map(|(k, v)| (k.to_string(), v.clone())))

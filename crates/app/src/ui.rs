@@ -2654,6 +2654,9 @@ impl App {
                 self.dnd = Drag::Text;
                 return None;
             }
+            if !m.shift {
+                self.leave_form();
+            }
             match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                 Some(View::Sheet(v)) => v.press(x, y, m.shift),
                 Some(View::Word(v)) if m.alt && !m.shift && v.slides.is_none() => v.press_block(x, y),

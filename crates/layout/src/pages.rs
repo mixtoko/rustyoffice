@@ -500,7 +500,8 @@ impl<'a> Engine<'a> {
     pub fn page_at(&self, after: i64, format: Option<&str>) -> String {
         let (now, sec) = self.page_value;
         let s = &self.doc.sections[sec];
-        let last = self.total as i64 + (s.page_num_start.unwrap_or(1) - 1).max(0);
+        // It does not look for the last one if some page of the document has a number of its own.
+        let last = if self.doc.sections.iter().any(|s| s.page_num_start.is_some()) { i64::MAX } else { self.total as i64 };
         let n = now.saturating_add(after);
         if n < 0 || n > last { String::new() } else { number(n, format.unwrap_or(&s.page_num_format)) }
     }

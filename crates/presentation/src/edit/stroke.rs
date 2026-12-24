@@ -190,6 +190,10 @@ fn true_site(c: &Elem, end: usize, g: &Xf, sites: &[(f64, f64)]) -> Option<(f32,
 /// The same, and those of `fresh` in any case.
 fn reconnect_all_of(a: &mut Tree, fresh: &[u32]) {
     let Some(t) = scoped(a) else { return };
+    // Nothing is glued: the shapes are not gone over for each one that changes.
+    if !t.elems().any(|e| matches!(e.local(), "cxnSp" | "sp") && joins_of(e, &label::Sites::new()).iter().any(Option::is_some)) {
+        return;
+    }
     // Those out of the group being edited are still there.
     let bboxes = boxes_by_cnv(tree_of(&a.root).unwrap_or(t));
     let glue: HashMap<u32, Vec<(f32, f32)>> = t.elems().filter_map(|e| Some((cnv(e)?, glue::glue_of(e)))).filter(|g| !g.1.is_empty()).collect();
@@ -696,6 +700,10 @@ impl Editor {
             crate::animation::prune(&mut x.0.root, &removed);
             Ok(id)
         })
+    }
+    /// Whether a shape is a group that can be undone.
+    pub fn is_group(&mut self, i: usize, id: u32) -> bool {
+        self.xml(i).ok().and_then(|x| scoped(&x.0)).is_some_and(|t| t.elems().any(|e| e.id == id && e.is("grpSp")))
     }
     /// Takes the shapes out of a group, where the group showed them. Returns them.
     pub fn ungroup(&mut self, i: usize, id: u32) -> R<Vec<u32>> {

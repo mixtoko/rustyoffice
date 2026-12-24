@@ -15,7 +15,7 @@ pub struct TextClip {
 }
 
 /// Leaves in what comes from another slide only the links that can be followed from this one.
-fn relate(e: &mut Elem, c: &TextClip, here: &mut Tree, dir: &str, rp: &str) {
+fn relate(e: &mut Elem, c: &TextClip, here: &mut Tree, many: &mut ManyRels, dir: &str, rp: &str) {
     // Extensions may be in a namespace that is not declared here.
     e.walk_mut(&mut |x| {
         x.remove("extLst");
@@ -23,7 +23,6 @@ fn relate(e: &mut Elem, c: &TextClip, here: &mut Tree, dir: &str, rp: &str) {
     let prefixes = reference_prefixes(e, &c.prefix_rels);
     let mut wanted = vec![];
     e.walk_mut(&mut |x| wanted.extend(references(x, &prefixes).into_iter().map(|(n, v)| (x.id, n, v))));
-    let known = if wanted.is_empty() { Default::default() } else { list_rels(here, dir) };
     let mut gone = vec![];
     for (id, n, v) in wanted {
         let local = format!("{rp}:{}", n.rsplit(':').next().unwrap_or(&n));
@@ -35,10 +34,10 @@ fn relate(e: &mut Elem, c: &TextClip, here: &mut Tree, dir: &str, rp: &str) {
             }
             continue;
         }
-        let rel = c.rels.get(&v).filter(|r| r.external || known.get(&v).is_some_and(|k| k.kind == r.kind && k.target == r.target));
+        let rel = c.rels.get(&v).filter(|r| r.external || many.is(&v, r));
         match (rel, e.find_mut(id)) {
             (Some(r), Some(x)) => {
-                let new = add_rel(here, dir, &r.kind, &r.target, r.external);
+                let new = many.add(here, dir, r);
                 x.remove_attr(&n);
                 x.set_attr(&local, &new);
             }
@@ -69,9 +68,10 @@ impl Editor {
                 return text_edit::replace(a, t, from, until, &c.text, &[], p);
             }
             let rp = prefix(&mut a.root, RNS, "r");
+            let mut many = ManyRels::of(here, dir_of(&part));
             let v = c.paragraphs.iter().map(|x| {
                 let mut x = a.copy(x);
-                relate(&mut x, c, here, dir_of(&part), &rp);
+                relate(&mut x, c, here, &mut many, dir_of(&part), &rp);
                 x
             }).collect();
             text_edit::paste(a, t, from, until, v, p)

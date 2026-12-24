@@ -111,6 +111,12 @@ pub(crate) struct Step {
     pub(crate) weight: usize,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Times all the formats, or one of them, were written.
+    pub(crate) static STYLES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub struct Editor {
     pub(crate) package: Package,
     pub(crate) csv: Option<csv::Origin>,
@@ -1286,6 +1292,9 @@ impl Editor {
     pub(crate) fn styles_written(&mut self, l: &mut Workbook) {
         let Some(t) = self.styles.as_mut().filter(|t| t.is_modified) else { return };
         t.is_modified = false;
+        t.forget_said();
+        #[cfg(test)]
+        STYLES_READ.set(STYLES_READ.get() + 1);
         let (p, b) = (t.part.clone(), t.tree.write());
         l.styles = Arc::new(crate::styles::Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
         self.package.set(&p, b);
@@ -1296,35 +1305,43 @@ impl Editor {
         self.restyle_runs(l, i, &[r], &|_, f, c| what(f, c));
         // Nearly always there are a few styles, one for each column, and all of them change the same.
         let mut seen: Vec<(u16, Vec<Restyle>, u16)> = vec![];
-        let done = self.style_with(l, i, r, &mut |s, l, base, f, c| {
+        let done = self.style_with(l, i, r, &mut |s, _, base, f, c| {
             let what = what(f, c);
             if let Some(x) = seen.iter().find(|x| x.0 == base && x.1 == what) {
                 return Ok(x.2);
             }
-            let e = s.restyled(l, &mut memo, base, what.clone())?;
+            let e = s.restyled_unwritten(&mut memo, base, what.clone())?;
             if seen.len() < 32 {
                 seen.push((base, what, e));
             }
             Ok(e)
         });
+        self.styles_written(l);
         self.restyled.clear();
         done
     }
     /// Style that results from changing another; the ones already seen are not looked for again.
-    pub(crate) fn restyled(&mut self, l: &mut Workbook, memo: &mut Memo, base: u16, what: Vec<Restyle>) -> R<u16> {
+    /// `style_with` writes them all together once it has them: reading them again for each one takes
+    /// minutes in a sheet with thousands.
+    fn restyled_unwritten(&mut self, memo: &mut Memo, base: u16, what: Vec<Restyle>) -> R<u16> {
         let mut e = base;
         for x in what {
             let k = (e, format!("{x:?}"));
             e = match memo.get(&k) {
                 Some(y) => *y,
                 None => {
-                    let y = self.derive(l, e, &x)?;
+                    let y = self.table_styles()?.derive(e, &x)?;
                     memo.insert(k, y);
                     y
                 }
             };
         }
         Ok(e)
+    }
+    pub(crate) fn restyled(&mut self, l: &mut Workbook, memo: &mut Memo, base: u16, what: Vec<Restyle>) -> R<u16> {
+        let e = self.restyled_unwritten(memo, base, what);
+        self.styles_written(l);
+        e
     }
     /// Style `s` that also says it comes from `base`.
     pub(crate) fn marked(&mut self, l: &mut Workbook, memo: &mut Memo, s: u16, base: u16) -> R<u16> {
@@ -1354,6 +1371,7 @@ impl Editor {
                 }
             }
             drop(h);
+            self.styles_written(l);
             self.change(l, i, v, r)?;
             self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
             return Ok(());
@@ -1439,6 +1457,7 @@ impl Editor {
                     s.k[i].rows.entry(f).or_default().1 = true;
                 }
             }
+            s.styles_written(l);
             v.light_sort_by_key(|x| (x.0, x.1));
             v.dedup_by_key(|x| (x.0, x.1));
             let taller = v.iter().map(|x| x.0).filter(|f| *f < 5000).collect();
@@ -1673,7 +1692,7 @@ impl Editor {
             }
         }
         if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
-            self.free_objects(l, i, |_| true)?;
+            self.free_objects(l, i, None, |_| true)?;
         }
         let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
         let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;

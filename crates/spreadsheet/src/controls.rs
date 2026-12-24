@@ -38,7 +38,7 @@ impl Workbook {
         if f.is_empty() || f.len() > 1000 {
             return None;
         }
-        read(f).or_else(|| read(&self.names.iter().find(|n| n.name.eq_ignore_ascii_case(f.trim()))?.formula)).filter(|r| r.0 < self.sheets.len())
+        read(f).or_else(|| read(&self.names.called(f.trim()).next()?.formula)).filter(|r| r.0 < self.sheets.len())
     }
     /// The cells a control says, as a user would write them.
     pub(crate) fn control_place(&self, i: usize, f: &str) -> Option<(usize, Range)> {
