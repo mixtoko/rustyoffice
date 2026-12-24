@@ -1518,7 +1518,7 @@ impl Editor {
     /// Text body of a shape; created if it has none.
     fn body(x: &mut Tree, shape: u32, body: u32) -> R<u32> {
         let lang = crate::text_language();
-        if body != 0 && x.root.find(body).is_some_and(|c| c.is("txBody")) {
+        if body != 0 && x.root.find(shape).and_then(|s| s.find(body)).or_else(|| x.root.find(body)).is_some_and(|c| c.is("txBody")) {
             return Ok(body);
         }
         let pa = prefix(&mut x.root, A, "a");
@@ -1555,7 +1555,7 @@ impl Editor {
             let x = e.touch(i)?;
             let c = Self::body(&mut x.0, shape, body)?;
             let rels = &mut x.1;
-            let r = with_body(&mut x.0, c, |a, t, p| op(a, rels, t, p)).ok_or("el texto ya no está")?;
+            let r = text_edit::with_body_of(&mut x.0, shape, c, |a, t, p| op(a, rels, t, p)).ok_or("el texto ya no está")?;
             if let Ok(f) = Self::shape_mut(&mut x.0, shape) {
                 if label::is_connector(f) {
                     label::place(f);
