@@ -13,9 +13,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a deleted line break, page break, note, date or page number is in the list of tracked changes and can be accepted or rejected alone;
   rejecting one by one the changes of a pasted table joins again the paragraph it was in; and accepting some of a list does not stop at a table
   that goes with its last row.
-- **RustyWriter: deleting from after a text box to a table that follows it emptied the text box**, and from one cell to another with a text box in
-  one of them nothing was deleted.
-- RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
+- **RustyWriter: with a text box in one of the cells, deleting from one cell to another did nothing.**
+- The engine of documents no longer empties a text box when it is told to delete from after it to the start of a table, nor fails changing a drop
+  cap that has a text box in its letter. No way of doing either from the program has been found.
 - RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
 
 ## [0.8.0-alpha] - 2026-12-24
