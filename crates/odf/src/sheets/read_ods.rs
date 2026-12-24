@@ -384,7 +384,8 @@ enum Chart {
     Pending(String, Option<String>),
     /// Inline, in a flat ODS.
     Inline(Node),
-    Done(String),
+    /// Its part, and whether it is one of those of Office 2016.
+    Done(String, Option<ooxml::chart::Modern>),
     /// Another frame shows the same object: its place.
     Same(usize),
     /// It was not a chart, but a document.
@@ -2732,12 +2733,12 @@ impl Ods {
     }
 
     /// The kind of a chart, if it is one of those of Office 2016.
-    fn modern_at(&self, m: &Floating) -> Option<ooxml::chart::Modern> {
+    fn modern_at(&self, m: &Floating) -> Option<&ooxml::chart::Modern> {
         match m.content {
             Placed::Chart(i) => match self.charts.get(i)? {
-                Chart::Done(x) => crate::chart::modern(x),
+                Chart::Done(_, k) => k.as_ref(),
                 Chart::Same(k) => match self.charts.get(*k)? {
-                    Chart::Done(x) => crate::chart::modern(x),
+                    Chart::Done(_, k) => k.as_ref(),
                     _ => None,
                 },
                 _ => None,
@@ -2764,7 +2765,7 @@ impl Ods {
         } else if let Some(k) = self.modern_at(m) {
             let space = ooxml::chart::modern::NAMESPACE;
             let f = format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{space}\"><cx:chart xmlns:cx=\"{space}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>");
-            ooxml::chart::modern::alternate(&k, "xdr", &f, (e(m.w), e(m.h)))
+            ooxml::chart::modern::alternate(k, "xdr", &f, (e(m.w), e(m.h)))
         } else if chart {
             format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
         } else {
@@ -2929,7 +2930,8 @@ impl Ods {
                 if let Some(w) = was {
                     crate::chart::keep(&mut part.xml, &w, crate::chart::Data::Sheets(""));
                 }
-                self.charts[i] = Chart::Done(part.xml);
+                let kind = crate::chart::modern(&part.xml);
+                self.charts[i] = Chart::Done(part.xml, kind);
                 done.extend(path.map(|p| (p, i)));
                 continue;
             }
@@ -3165,7 +3167,7 @@ impl Ods {
             for mut m in std::mem::take(&mut h.floating) {
                 if let Placed::Chart(i) = m.content {
                     match &self.charts[i] {
-                        Chart::Done(_) | Chart::Same(_) => {}
+                        Chart::Done(..) | Chart::Same(_) => {}
                         Chart::Image(p) => m.content = Placed::Image(p.clone()),
                         Chart::Object(o) => {
                             let c = o.control();
@@ -3200,7 +3202,7 @@ impl Ods {
                             Some(_) => (format!("chartEx{number}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
                             None => (format!("chart{number}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
                         };
-                        if let (true, Chart::Done(x)) = (new, &self.charts[i]) {
+                        if let (true, Chart::Done(x, _)) = (new, &self.charts[i]) {
                             set(&mut z, &format!("xl/charts/{part}.xml"), x.as_bytes(), true)?;
                             kinds.push_str(&format!("<Override PartName=\"/xl/charts/{part}.xml\" ContentType=\"{content}\"/>"));
                         }

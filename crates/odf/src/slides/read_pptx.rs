@@ -38,6 +38,7 @@ struct Reader<'z, 'b> {
     default: Option<Node>,
     shapes: usize,
     charts: crate::chart::Budget,
+    known_charts: ooxml::chart::modern::Known,
     objects: crate::objects::Objects,
     diagrams: ooxml::smartart::Budget,
     /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
@@ -55,7 +56,7 @@ struct Reader<'z, 'b> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), known_charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -720,7 +721,11 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 "AlternateContent" => {
                     // In place of a chart of Office 2016 there is only a picture, or a text.
-                    let modern = |c: &&Node| c.child("graphicFrame").is_some_and(|f| f.path(&["graphic", "graphicData", "chart"]).is_some());
+                    let modern = |c: &&Node| {
+                        let g = c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "chart"]));
+                        let r = g.and_then(|g| part.rels.get(g.rel("id")?)).filter(|r| !r.external);
+                        r.is_some_and(|r| self.known_charts.shows(&r.target, || self.z.read(&r.target)))
+                    };
                     if let Some(x) = s.child("Choice").filter(modern).or(s.child("Fallback")).or(s.child("Choice")) {
                         self.tree(x, part, c, o, step, depth + 1, from_master);
                     }

@@ -67,6 +67,8 @@ pub(crate) struct Object {
     pub ranges: Vec<String>,
     /// Its `styles.xml`, if it has one.
     pub styles: String,
+    /// It is one of Office 2016 that does not fit: only the usual one it looks like goes.
+    pub lessened: bool,
 }
 
 /// What is left to read of the charts of a file.
@@ -99,30 +101,38 @@ impl Budget {
     }
     /// The part of the chart at `path`, that `make` makes if it is not the last one.
     pub fn part(&mut self, path: &str, make: impl FnOnce(&mut Budget) -> Option<Part>) -> Option<Part> {
-        let p = match self.last_part.take().filter(|l| l.0 == path) {
-            Some(l) => self.again(l.1)?,
+        let last = self.last_part.take().filter(|l| l.0 == path);
+        // Those that are other ones have the limit of what is read; a copy costs nothing to ask for.
+        if last.as_ref().is_some_and(|(_, p)| !self.again(p.xml.len() + p.book.as_ref().map_or(0, Vec::len))) {
+            self.last_part = last;
+            return None;
+        }
+        let p = match last {
+            Some(l) => l.1,
             None => make(self)?,
         };
         self.last_part = Some((path.into(), p.clone()));
-        self.gives(p.xml.len() + p.book.as_ref().map_or(0, Vec::len)).then_some(p)
+        Some(p)
     }
     /// The same with an object drawn at `size`.
     pub fn drawn(&mut self, path: &str, size: (f64, f64), make: impl FnOnce(&mut Budget) -> Option<Object>) -> Option<Object> {
-        let o = match self.last_object.take().filter(|l| l.0 == path && l.1 == size) {
-            Some(l) => self.again(l.2)?,
+        let last = self.last_object.take().filter(|l| l.0 == path && l.1 == size);
+        if last.as_ref().is_some_and(|(_, _, o)| !self.again(o.xml.len() + o.styles.len())) {
+            self.last_object = last;
+            return None;
+        }
+        let o = match last {
+            Some(l) => l.2,
             None => make(self)?,
         };
         self.last_object = Some((path.into(), size, o.clone()));
-        self.gives(o.xml.len() + o.styles.len()).then_some(o)
+        Some(o)
     }
-    fn again<T>(&mut self, x: T) -> Option<T> {
-        self.charts = self.charts.checked_sub(1)?;
-        Some(x)
-    }
-    fn gives(&mut self, n: usize) -> bool {
-        let left = self.made.checked_sub(n);
-        self.made = left.unwrap_or(self.made);
-        left.is_some()
+    /// Whether one more of a chart of `n` bytes that was already made fits.
+    fn again(&mut self, n: usize) -> bool {
+        let (Some(charts), Some(left)) = (self.charts.checked_sub(1), self.made.checked_sub(n)) else { return false };
+        (self.charts, self.made) = (charts, left);
+        true
     }
     /// The XML of a chart part or object, if it fits.
     pub fn read(&mut self, b: &[u8]) -> Option<Node> {

@@ -471,6 +471,7 @@ pub(crate) struct Engine<'a> {
     parts: HashMap<String, Option<Arc<Part>>>,
     images: HashMap<String, Option<Arc<Vec<u8>>>>,
     charts: Charts,
+    known_charts: ooxml::chart::modern::Known,
     /// Patterns that can still be made into a picture.
     patterns: usize,
     remaining: usize,
@@ -512,7 +513,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
@@ -984,7 +985,12 @@ impl Slide<'_, '_> {
                 "AlternateContent" => {
                     let valid = |n: &&Node| !n.children.is_empty();
                     // In place of a chart of Office 2016 there is only a picture, or a text.
-                    let modern = |c: &&Node| c.child("graphicFrame").is_some_and(|f| f.path(&["graphic", "graphicData", "chart"]).is_some());
+                    let m = &mut *self.m;
+                    let modern = |c: &&Node| {
+                        let g = c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "chart"]));
+                        let r = g.and_then(|g| rels.get(g.rel("id")?)).filter(|r| !r.external);
+                        r.is_some_and(|r| m.known_charts.shows(&r.target, || m.q.part(&r.target).ok()))
+                    };
                     if let Some(c) = s.child("Choice").filter(modern).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
                         self.tree(c, rels, step, bookmarks, depth + 1, o);
                     }

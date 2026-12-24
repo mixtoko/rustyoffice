@@ -273,6 +273,8 @@ struct Xlsx {
     controls: usize,
     diagrams: ooxml::smartart::Budget,
     chart_budget: crate::chart::Budget,
+    /// The hidden names with the data of the charts, in small letters.
+    chart_names: HashMap<String, String>,
 }
 
 fn color_of(n: &Node, theme: &Theme, palette: &[Color]) -> Option<Color> {
@@ -657,6 +659,11 @@ impl Xlsx {
                     continue;
                 }
                 _ if slicers && f == "#N/A" => continue,
+                // The charts say it themselves here.
+                _ if ooxml::chart::modern::is_own_name(n) => {
+                    self.chart_names.insert(n.to_lowercase(), f.trim_start_matches('=').to_string());
+                    continue;
+                }
                 _ if n.starts_with("_xlnm.") || n.starts_with("_xlfn.") => continue,
                 _ => {}
             }
@@ -2693,9 +2700,11 @@ impl Xlsx {
                     }
                     let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
                     let object = chart.and_then(|r| {
-                        let theme = &self.theme;
+                        let (theme, names) = (&self.theme, &self.chart_names);
                         self.chart_budget.drawn(&format!("{}\n{sheet}", r.target), (w, h), |budget| {
-                            let p = budget.read(&q.part(&r.target).ok()?)?;
+                            let b = q.part(&r.target).ok()?;
+                            let plain = ooxml::chart::modern::without_names(&b, &|n| names.get(&n.to_lowercase()).cloned());
+                            let p = budget.read(plain.as_ref().map_or(&b, |p| &p.0))?;
                             let data = crate::chart::Data::Sheets(sheet);
                             Some(crate::chart::give_back(&p, data, crate::chart::from_ooxml(&p, theme, data, (w, h))?))
                         })
@@ -2704,6 +2713,9 @@ impl Xlsx {
                         self.warning("Algún gráfico no se pudo guardar en ODS.");
                         continue;
                     };
+                    if c.lessened {
+                        self.warning("Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.");
+                    }
                     let name = format!("Chart {}", self.charts.len() + 1);
                     let ranges = if c.ranges.is_empty() { String::new() } else { format!(" draw:notify-on-update-of-ranges=\"{}\"", escaped(&c.ranges.join(" "))) };
                     let x = format!("<draw:object{ranges} xlink:href=\"./{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");

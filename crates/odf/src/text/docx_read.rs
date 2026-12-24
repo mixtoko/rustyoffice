@@ -70,6 +70,7 @@ struct L<'b, 'p> {
     media: HashMap<String, usize>,
     clearing: render::look::Clearing,
     charts: crate::chart::Budget,
+    known_charts: ooxml::chart::modern::Known,
     objects: crate::objects::Objects,
     signatures: ooxml::signature_line::Pictures<usize>,
     diagrams: ooxml::smartart::Budget,
@@ -137,6 +138,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         media: HashMap::new(),
         clearing: Default::default(),
         charts: Default::default(),
+        known_charts: Default::default(),
         objects: Default::default(),
         signatures: Default::default(),
         diagrams: Default::default(),
@@ -1049,7 +1051,7 @@ impl L<'_, '_> {
                     }
                 }
                 "mc:AlternateContent" => {
-                    if let Some(c) = choose(x) {
+                    if let Some(c) = self.choose(x) {
                         self.inline(c, o);
                     }
                 }
@@ -1350,7 +1352,7 @@ impl L<'_, '_> {
                     }
                 }
                 "mc:AlternateContent" => {
-                    if let Some(c) = choose(x) {
+                    if let Some(c) = self.choose(x) {
                         let r2 = E { n: "w:r".into(), a: vec![], h: r.h.iter().filter(|h| matches!(h, H::E(e) if e.n == "w:rPr")).cloned().chain(c.h.iter().cloned()).collect() };
                         self.run(&r2, o);
                     }
@@ -1599,6 +1601,12 @@ impl L<'_, '_> {
             self.rels = r;
         }
         f
+    }
+    fn choose<'x>(&mut self, x: &'x E) -> Option<&'x E> {
+        choose(x, |c| {
+            let Some(r) = c.attr("r:id").and_then(|i| self.rels.get(i)).filter(|r| !r.external) else { return false };
+            self.known_charts.shows(&r.target, || self.q.part(&r.target).ok())
+        })
     }
     fn painted_chart(&mut self, gd: &E, size: (f32, f32)) -> Option<usize> {
         let path = self.rels.get(gd.find("c:chart").or_else(|| gd.find("cx:chart"))?.attr("r:id")?).filter(|r| !r.external)?.target.clone();
@@ -1967,9 +1975,10 @@ fn after_mark(body: &mut [Block]) {
         p.ins.remove(0);
     }
 }
-/// The branch of `mc:AlternateContent` that we understand.
-fn choose(x: &E) -> Option<&E> {
+/// The branch of `mc:AlternateContent` that we understand; `chart` says if a chart of Office 2016 can be drawn.
+fn choose(x: &E, chart: impl FnOnce(&E) -> bool) -> Option<&E> {
     let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14" | "cx1" | "cx2" | "cx3" | "cx4" | "cx5" | "cx6" | "cx7" | "cx8"))));
+    let choice = choice.filter(|c| c.find("cx:chart").is_none_or(chart) || x.child("mc:Fallback").is_none());
     choice.or(x.child("mc:Fallback"))
 }
 
