@@ -1,6 +1,6 @@
 //! Named cell styles of the XLSX (`cellStyles`) as common ODF `table-cell` styles, the parents of
 //! the automatic styles of their cells.
-use super::{escaped, numbers, Xf, Xlsx};
+use super::{escaped, Xf, Xlsx};
 use ooxml::xml::Node;
 
 /// No workbook needs more; the rest are left out.
@@ -103,7 +103,7 @@ impl Xlsx {
             let (name, odf, x) = self.named.list[i].clone();
             let on = self.named.parents[i];
             let n = format!("N{}S{i}", x.format);
-            let code = self.code(x.format).filter(|_| x.format != 0).and_then(|c| numbers::style(&n, &c));
+            let code = self.data_xml(&n, x.format).filter(|_| x.format != 0);
             let code = code.or_else(|| on.filter(|k| self.named.format(*k) != 0).map(|_| format!("<number:number-style style:name=\"{n}\"><number:number number:min-integer-digits=\"1\"/></number:number-style>")));
             let data = code.map(|c| {
                 o.push_str(&c);

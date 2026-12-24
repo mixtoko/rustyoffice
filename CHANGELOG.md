@@ -5,6 +5,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: ODS files keep the pages of LibreOffice**: the name of each page style, its background, border and shadow, how pages are
+  numbered, scaled to a number of pages or mirrored, and the size and look of headers and footers, which came closer to the text.
+- **RustyCalc: number formats of an ODS keep their language and what Excel has no code for**: quarters and weeks, other calendars and digits,
+  numbers in letters. A number with the format of true or false became 0.
+- **RustyCalc: more of what an ODS says is there when it is saved**: lists of validation that do not show their arrow (it came back), rules of
+  conditional formatting for errors, for years and with smileys, comments that are always seen, what each name is offered for, rows hidden by
+  the filter of a table (they stayed hidden without it), and the settings of the calculation, such as the precision as shown.
+- RustyCalc: an ODS with the grid lines or the zeros hidden for the whole workbook is seen so.
+- **RustyCalc: the names of days and months in the language that their format asks for** (`[$-407]mmmm`) also in French, German, Italian,
+  Portuguese, Dutch, Polish, Catalan, Galician and Basque, and not only in Spanish and English.
 - **RustyCalc: ODS files keep the looks of cells that Excel does not have**, while nobody changes them: borders of any width, double lines
   and diagonals; shadows, padding, turned and stacked texts; hidden formulas and cells that are not printed; outlined, embossed and spaced letters,
   overlines and shadows, also in a piece of the text. Named styles are still based on the ones they were, and a rule of conditional formatting
