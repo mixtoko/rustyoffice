@@ -198,13 +198,64 @@ struct R<'a> {
 /// The chart part of an ODF chart; `None` if it is not one, or of a kind that is not known.
 pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     let ch = doc.path(&["body", "chart", "chart"])?;
-    if let Some(x) = ch.attr("ro:modern").filter(|_| matches!(data, Data::Sheets(_))) {
+    if let Some(x) = ch.attr("ro:modern") {
         // It comes from outside, like anything else: only if it is one of those, and whole.
         let good = ooxml::chart::carry::clean(x.as_bytes()).and_then(|b| String::from_utf8(b).ok());
-        if let Some(xml) = good.filter(|x| super::modern(x).is_some()) {
-            return Some(Part { xml, book: None });
+        let kind = good.as_deref().and_then(super::modern);
+        match (good, kind) {
+            (Some(xml), Some(_)) if data != Data::Own => return Some(Part { xml, ..Default::default() }),
+            (Some(xml), Some(kind)) => {
+                let theme = Default::default();
+                let g = ooxml::chart::read(&Node::read(xml.as_bytes()).ok()?, &theme);
+                if let Ok((xml, book)) = ooxml::chart::carry::linked(xml.as_bytes(), &g, &theme, "rId1") {
+                    let modern = String::from_utf8(xml).ok().map(|xml| Box::new(super::ModernPart { kind, xml, book }));
+                    return Some(Part { xml: ooxml::chart::write::write(&g.plain(), None), book: None, modern });
+                }
+            }
+            _ => {}
         }
     }
+    let p = usual(doc, ch, data)?;
+    Some(match of_libreoffice(ch) {
+        Some(k) => as_modern(&p, k, data).unwrap_or(p),
+        None => p,
+    })
+}
+/// Those of Office 2016 as LibreOffice saves them, since its version 26: the place in `preset`.
+fn of_libreoffice(ch: &Node) -> Option<usize> {
+    const THEIRS: [&str; 7] = ["Waterfall", "Funnel", "histogram", "ClusteredColumn", "BoxWhisker", "Treemap", "Sunburst"];
+    let class = ch.attr("class")?;
+    let class = class.strip_prefix("ooo:com.sun.star.chart").or_else(|| ch.attr("loext:class")?.strip_prefix("loext:"))?;
+    THEIRS.iter().position(|t| class.contains(t)).map(|k| ooxml::chart::preset::COUNT + k)
+}
+/// The chart that its data make, as one of those.
+fn as_modern(p: &Part, kind: usize, data: Data) -> Option<Part> {
+    use ooxml::chart::{carry, modern, preset, write};
+    let theme = Default::default();
+    let mut g = ooxml::chart::read(&Node::read(p.xml.as_bytes()).ok()?, &theme);
+    // A Pareto chart comes with its line, that has nothing.
+    for q in &mut g.groups {
+        q.series.retain(|s| s.values.iter().any(Option::is_some));
+    }
+    g.groups.retain(|q| !q.series.is_empty());
+    g.series().next()?;
+    preset::set_kind(&mut g, kind);
+    if let Some(modern::Modern::Histogram(_)) = g.modern {
+        // Its values, that it gives as the categories too.
+        for s in g.series_mut() {
+            s.categories.clear();
+            s.refs[1] = None;
+        }
+    }
+    let xml = modern::write(&g);
+    if data != Data::Own {
+        return Some(Part { xml, ..Default::default() });
+    }
+    let (xml, book) = carry::linked(xml.as_bytes(), &g, &theme, "rId1").ok()?;
+    let modern = Box::new(super::ModernPart { kind: g.modern.clone()?, xml: String::from_utf8(xml).ok()?, book });
+    Some(Part { xml: write::write(&g.plain(), None), book: None, modern: Some(modern) })
+}
+fn usual(doc: &Node, ch: &Node, data: Data) -> Option<Part> {
     let area = ch.child("plot-area")?;
     let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None };
     for group in ["styles", "automatic-styles"] {
@@ -220,7 +271,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     r.plot = r.props(area, "chart-properties");
     r.vertical = r.on("vertical");
     let class = ch.attr("class").unwrap_or("bar");
-    let base = kind(class)?;
+    let base = kind(class).or_else(|| of_libreoffice(ch).map(|_| Kind::Bar))?;
     let mut series: Vec<Series> = vec![];
     for n in area.all_items("series").take(MAX_SERIES) {
         // LibreOffice calls the series of a ring circles.
@@ -345,7 +396,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         x += "<c:externalData r:id=\"rId1\"><c:autoUpdate val=\"0\"/></c:externalData>";
     }
     x += "</c:chartSpace>";
-    Some(Part { xml: x, book })
+    Some(Part { xml: x, book, modern: None })
 }
 
 fn kind(class: &str) -> Option<Kind> {

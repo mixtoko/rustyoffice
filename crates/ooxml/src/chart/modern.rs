@@ -842,11 +842,15 @@ pub fn alternate(m: &Modern, p: &str, frame: &str, size: (i64, i64)) -> String {
         size.0, size.1
     )
 }
+/// That `shown`, and `plain` for the programs that do not know these charts.
+pub fn either(m: &Modern, shown: &str, plain: &str) -> String {
+    let (short, uri) = needs(m);
+    format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:{short}=\"{uri}\" Requires=\"{short}\">{shown}</mc:Choice><mc:Fallback>{plain}</mc:Fallback></mc:AlternateContent>")
+}
 /// The same with the elements: `shown` for the programs that know these charts, and `plain`, that
 /// has one that looks the same, for the rest.
 pub fn choice(a: &mut Tree, m: &Modern, shown: Elem, plain: Elem) -> Elem {
-    let (short, uri) = needs(m);
-    let mut e = a.from_text(&format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:{short}=\"{uri}\" Requires=\"{short}\"/><mc:Fallback/></mc:AlternateContent>"));
+    let mut e = a.from_text(&either(m, "", ""));
     for (k, x) in [("Choice", shown), ("Fallback", plain)] {
         if let Some(c) = e.child_mut(k) {
             c.children.push(Child::E(x));

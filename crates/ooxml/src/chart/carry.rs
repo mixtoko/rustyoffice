@@ -48,6 +48,11 @@ pub fn detached(part: Option<&[u8]>, g: &Chart, theme: &Theme) -> Result<(Vec<u8
     let xml = with_data(part, g, &t, data::SHEET, theme);
     Ok((xml, data::book(&t.rows)?))
 }
+/// The same, that says already that its workbook is the relationship `rel`.
+pub fn linked(part: &[u8], g: &Chart, theme: &Theme, rel: &str) -> Result<(Vec<u8>, Vec<u8>), Error> {
+    let (xml, book) = detached(Some(part), g, theme)?;
+    Ok((edit::link(&xml, rel)?, book))
+}
 /// The part with its data in the cells of `sheet`, from A1 on.
 pub fn with_data(part: Option<&[u8]>, g: &Chart, t: &data::Table, sheet: &str, theme: &Theme) -> Vec<u8> {
     let mut g = g.clone();

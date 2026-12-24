@@ -187,20 +187,31 @@ fn address(f: &str, sheet: &str) -> Option<String> {
 /// The ODF chart of a chart part, drawn at `size` points; `None` if it has no kind that ODF has.
 pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64)) -> Option<Object> {
     if ooxml::chart::modern::is_modern(part) {
-        // ODF has none of these: it goes as the chart it looks like, with its own data. A workbook
-        // keeps next to it what it is.
+        // ODF has none of these: it goes as the chart it looks like, with its own data, and next
+        // to it what it is.
         let mut g = ooxml::chart::read(part, theme);
         // One we do not know: whatever goes instead of it in the file is better than nothing at all.
         g.modern.as_ref()?;
         let like = g.plain().into_owned();
         let like = Node::read(ooxml::chart::write::write(&like, None).as_bytes()).ok()?;
         let mut o = from_ooxml(&like, theme, Data::Own, size)?;
-        if matches!(data, Data::Sheets(_)) {
+        {
+            let cells = data != Data::Own;
+            if !cells {
+                // Its workbook stays behind: it is made again from what the chart has.
+                g.title_ref = None;
+                for s in g.groups.iter_mut().flat_map(|q| &mut q.series) {
+                    (s.refs, s.size_ref) = (Default::default(), None);
+                }
+            }
             let said = |g: &ooxml::chart::Chart| {
                 let x = ooxml::chart::modern::write(g);
                 Some(x.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;").replace('\r', "&#13;").replace('\n', "&#10;").replace('\t', "&#9;")).filter(|x| x.len() <= super::MAX_CHART_XML / 4)
             };
             let x = said(&g).or_else(|| {
+                if !cells {
+                    return None;
+                }
                 // The points that are in the cells are read from there again.
                 for s in g.groups.iter_mut().flat_map(|q| &mut q.series) {
                     if s.refs[2].is_some() {

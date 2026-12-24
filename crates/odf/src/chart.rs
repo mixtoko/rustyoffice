@@ -58,6 +58,49 @@ pub(crate) enum Data<'a> {
 pub(crate) struct Part {
     pub xml: String,
     pub book: Option<Vec<u8>>,
+    /// In a document, what it is if it is one of Office 2016: the other is what goes for the programs
+    /// that do not know them.
+    pub modern: Option<Box<ModernPart>>,
+}
+impl Part {
+    fn len(&self) -> usize {
+        self.xml.len() + self.book.as_ref().map_or(0, Vec::len) + self.modern.as_ref().map_or(0, |m| m.xml.len() + m.book.len())
+    }
+}
+/// The part of a chart of Office 2016, that reads its workbook.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModernPart {
+    pub kind: ooxml::chart::Modern,
+    pub xml: String,
+    pub book: Vec<u8>,
+}
+/// A part to write: its name in the folder of the document, its content type and what it has.
+type Written = (String, Option<&'static str>, Vec<u8>);
+/// The parts of the `n`-th chart of a document.
+pub(crate) fn written(n: usize, xml: String, book: Option<Vec<u8>>, modern: Option<Box<ModernPart>>) -> Vec<Written> {
+    let mut v = vec![(format!("charts/chart{n}.xml"), Some(CONTENT_TYPE), xml.into_bytes())];
+    let mut with = |part: String, n: String, b: Vec<u8>| {
+        v.push((format!("charts/_rels/{part}.xml.rels"), None, book_rels(&n).into_bytes()));
+        v.push((format!("embeddings/{n}"), None, b));
+    };
+    if let Some(b) = book {
+        with(format!("chart{n}"), book_name(n), b);
+    }
+    if let Some(m) = modern {
+        with(format!("chartEx{n}"), format!("Microsoft_Excel_SheetEx{n}.xlsx"), m.book);
+        v.push((format!("charts/chartEx{n}.xml"), Some(ooxml::chart::modern::CONTENT_TYPE), m.xml.into_bytes()));
+    }
+    v
+}
+/// What goes around the `a:graphic` of a chart: `drawing` makes it with that inside, and `rel` gives
+/// the relationship to a part, of that kind. One of Office 2016 has two.
+pub(crate) fn drawn(n: usize, modern: Option<&ModernPart>, mut rel: impl FnMut(&str, String) -> String, mut drawing: impl FnMut(&str) -> String) -> String {
+    let graphic = |uri: &str, p: &str, id: &str| format!("<a:graphic><a:graphicData uri=\"{uri}\"><{p}:chart xmlns:{p}=\"{uri}\" r:id=\"{id}\"/></a:graphicData></a:graphic>");
+    let id = rel("chart", format!("charts/chart{n}.xml"));
+    let plain = drawing(&graphic(NAMESPACE, "c", &id));
+    let Some(m) = modern else { return plain };
+    let id = rel(ooxml::chart::modern::RELATIONSHIP, format!("charts/chartEx{n}.xml"));
+    ooxml::chart::modern::either(&m.kind, &drawing(&graphic(ooxml::chart::modern::NAMESPACE, "cx", &id)), &plain)
 }
 
 /// The `content.xml` of a chart object, and the ranges of the sheets it reads.
@@ -103,7 +146,7 @@ impl Budget {
     pub fn part(&mut self, path: &str, make: impl FnOnce(&mut Budget) -> Option<Part>) -> Option<Part> {
         let last = self.last_part.take().filter(|l| l.0 == path);
         // Those that are other ones have the limit of what is read; a copy costs nothing to ask for.
-        if last.as_ref().is_some_and(|(_, p)| !self.again(p.xml.len() + p.book.as_ref().map_or(0, Vec::len))) {
+        if last.as_ref().is_some_and(|(_, p)| !self.again(p.len())) {
             self.last_part = last;
             return None;
         }
@@ -294,8 +337,8 @@ pub(crate) fn book_name(n: usize) -> String {
     format!("Microsoft_Excel_Sheet{n}.xlsx")
 }
 /// Relationships of the chart part, which look for that workbook.
-pub(crate) fn book_rels(n: usize) -> String {
-    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"../embeddings/{}\"/></Relationships>", book_name(n))
+pub(crate) fn book_rels(book: &str) -> String {
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"../embeddings/{book}\"/></Relationships>")
 }
 /// Content type of those workbooks.
 pub(crate) const BOOK_TYPE: &str = "<Default Extension=\"xlsx\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"/>";
