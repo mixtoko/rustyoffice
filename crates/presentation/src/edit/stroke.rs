@@ -62,6 +62,12 @@ impl Xf {
     pub fn from_ends(a: (f32, f32), b: (f32, f32)) -> Xf {
         Xf { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), rot: 0., fh: b.0 < a.0, fv: b.1 < a.1 }
     }
+    /// The same line, as a level one that is turned.
+    pub fn along(a: (f32, f32), b: (f32, f32)) -> Xf {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let w = dx.hypot(dy);
+        Xf { x: (a.0 + b.0 - w) / 2., y: (a.1 + b.1) / 2., w, h: 0., rot: dy.atan2(dx).to_degrees().rem_euclid(360.), fh: false, fv: false }
+    }
     /// Axis-aligned box around the rotated shape.
     pub(super) fn bounding_box(&self) -> [f32; 4] {
         let c = [(self.x, self.y), (self.x + self.w, self.y), (self.x + self.w, self.y + self.h), (self.x, self.y + self.h)].map(|p| self.rotated(p));
@@ -464,7 +470,9 @@ impl Editor {
             if !matches!(f.local(), "cxnSp" | "sp") {
                 return Err("no es una línea".into());
             }
-            set_xf(&mut x.0, &mut f, Xf::from_ends(a, b), &pa);
+            // The text of a line that is turned goes along it.
+            let along = f.is("sp") && connector::preset_of(&f).as_deref() == Some("line") && xf_of(&f).is_some_and(|g| g.rot != 0. && g.h == 0.);
+            set_xf(&mut x.0, &mut f, if along { Xf::along(a, b) } else { Xf::from_ends(a, b) }, &pa);
             let pp = x.0.root.prefix().to_string();
             if label::is_connector(&f) {
                 let sites = label::sites_of(&x.0.root);

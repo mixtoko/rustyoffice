@@ -932,7 +932,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                     let begin = x.0.len();
                     body(x, t, ctx, f.placeholder.is_some() && role == Role::Normal);
                     // The box of a connector turns to leave its shapes; its label does not.
-                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| !t.upright && f.bbox.rot != 0. && matches!(f.kind, Kind::Connector(_))) {
+                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| !t.upright && f.bbox.rot != 0. && matches!(&f.kind, Kind::Connector(p) if p != "line")) {
                         x.0.insert_str(begin + i + 9, " upright=\"1\"");
                     }
                 }

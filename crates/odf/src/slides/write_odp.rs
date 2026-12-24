@@ -662,6 +662,12 @@ fn fill_in(f: &Fill, w: Emu, h: Emu, ctx: &mut Ctx) -> String {
     }
 }
 
+/// Whether the text of a line in that box goes the way the line does.
+fn along(b: &Rect, level: bool) -> bool {
+    let ((x1, y1), (x2, y2)) = b.ends();
+    let turn = (y2 - y1).atan2(x2 - x1).to_degrees() - if level { 0. } else { b.rot };
+    ((turn + 180.).rem_euclid(360.) - 180.).abs() < 0.5
+}
 fn gradient_attrs(g: &Gradient, runs: Option<&str>, ctx: &mut Ctx) -> String {
     let mut stops = g.stops.clone();
     if stops.is_empty() {
@@ -1315,7 +1321,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let paste = f.link.is_some_and(|e| [e.begin, e.end].iter().flatten().any(|x| ctx.alive.contains(&x.0)));
             let (tag, kind) = match prst.as_str() {
                 _ if length.is_some() => ("draw:measure", ""),
-                "line" if !paste => ("draw:line", ""),
+                // The text of a line goes along it: one that does not is that of a connector.
+                "line" if !paste && f.text.as_ref().is_none_or(|t| t.paragraphs.iter().all(|p| p.runs.is_empty()) || along(&f.bbox, t.upright)) => ("draw:line", ""),
                 "line" => ("draw:connector", " draw:type=\"line\""),
                 "straightConnector1" if super::extras::get(&f.extras, super::extras::STUBS).is_some() => ("draw:connector", " draw:type=\"lines\""),
                 "straightConnector1" => ("draw:connector", " draw:type=\"line\""),

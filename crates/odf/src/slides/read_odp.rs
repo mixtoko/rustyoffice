@@ -1160,6 +1160,12 @@ impl<'a, 'b> Odp<'a, 'b> {
                 };
                 f.kind = Kind::Connector(prst.into());
                 f.fill = None;
+                // The text of a line goes along it, from its beginning; that of a connector is level.
+                if e.is("draw:line") && f.text.as_ref().is_some_and(|t| t.paragraphs.iter().any(|p| !p.runs.is_empty())) {
+                    let (dx, dy) = ((x2 - x1) as f64, (y2 - y1) as f64);
+                    let long = emu(dx.hypot(dy));
+                    f.bbox = Rect { x: emu((x1 as f64 + x2 as f64 - long as f64) / 2.), y: emu((y1 as f64 + y2 as f64) / 2.), w: long, h: 0, rot: dy.atan2(dx).to_degrees().rem_euclid(360.), fh: false, fv: false };
+                }
                 if let Some(r) = e.attr("ro:route").filter(|_| e.is("draw:connector")) {
                     super::connectors::follow(&mut f, r);
                 }

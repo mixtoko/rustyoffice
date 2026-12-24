@@ -119,3 +119,46 @@ fn a_connector_of_a_shape_that_moves_goes_with_it() {
         }
     }
 }
+
+#[test]
+fn the_text_of_a_line_goes_along_it() {
+    for ([x1, y1, x2, y2], turn) in [([2, 2, 2, 6], "5400000"), ([6, 6, 2, 2], "13500000"), ([2, 3, 6, 3], "0")] {
+        let line = |text: &str| format!(r#"<draw:line draw:name="K" svg:x1="{x1}cm" svg:y1="{y1}cm" svg:x2="{x2}cm" svg:y2="{y2}cm">{text}</draw:line>"#);
+        let pptx = to_pptx(&odg("", "", "", &line("<text:p>Una</text:p>"))).unwrap().bytes;
+        let slide = part(&pptx, "ppt/slides/slide1.xml");
+        assert_eq!(slide.contains(&format!("rot=\"{turn}\"")), turn != "0", "{slide}");
+        assert!(!slide.contains("upright=\"1\""), "{slide}");
+        // The one that has no text is as it was.
+        assert!(!part(&to_pptx(&odg("", "", "", &line(""))).unwrap().bytes, "ppt/slides/slide1.xml").contains("rot=\""));
+        let back = part(&from_pptx_drawing(&pptx).unwrap().bytes, "content.xml");
+        let tag = back.split_once("<draw:line").unwrap().1.split('>').next().unwrap().to_string();
+        for (k, v) in [("x1", x1), ("y1", y1), ("x2", x2), ("y2", y2)] {
+            let said: f64 = tag.split_once(&format!("svg:{k}=\"")).unwrap().1.split("cm").next().unwrap().parse().unwrap();
+            assert!((said - v as f64).abs() < 0.002, "{k} {tag}");
+        }
+        // Its end is moved: the text still goes along it.
+        if turn != "0" {
+            let mut e = presentation::edit::Editor::new(pptx).unwrap();
+            let id = e.draw(0, &mut render::Fonts::default()).unwrap().1[0].id;
+            e.set_ends(0, id, (100., 100.), (100., 40.), [None; 2]).unwrap();
+            assert!(part(&e.bytes().unwrap(), "ppt/slides/slide1.xml").contains("rot=\"16200000\""));
+        }
+    }
+}
+
+#[test]
+fn the_text_of_a_line_of_powerpoint_stays_level() {
+    let page = r#"<draw:rect draw:name="K" svg:x="2cm" svg:y="2cm" svg:width="4cm" svg:height="4cm"><text:p>Una</text:p></draw:rect>"#;
+    let mut q = ooxml::Package::from_bytes(to_pptx(&odg("", "", "", page)).unwrap().bytes).unwrap();
+    let slide = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    assert!(slide.contains("prst=\"rect\""), "{slide}");
+    q.set("ppt/slides/slide1.xml", slide.replace("prst=\"rect\"", "prst=\"line\"").into_bytes());
+    let mut e = presentation::edit::Editor::new(q.write().unwrap()).unwrap();
+    let id = e.draw(0, &mut render::Fonts::default()).unwrap().1[0].id;
+    e.set_ends(0, id, (60., 60.), (170., 170.), [None; 2]).unwrap();
+    let pptx = e.bytes().unwrap();
+    assert!(!part(&pptx, "ppt/slides/slide1.xml").contains("rot=\""));
+    // LibreOffice would turn it in a line, not in a connector.
+    let back = part(&from_pptx_drawing(&pptx).unwrap().bytes, "content.xml");
+    assert!(back.contains("<draw:connector") && back.contains("draw:type=\"line\"") && !back.contains("<draw:line"), "{back}");
+}
