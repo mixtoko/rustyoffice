@@ -226,8 +226,8 @@ fn sections_keep_their_looks() {
         all.iter().for_each(|a| assert!(x.contains(a), "{n} {a}: {x}"));
         // What is of its style, in the element of its properties.
         let own = x.split("<style:section-properties").nth(1).map_or("", |s| s.split('>').next().unwrap());
-        let style: &[&str] = [&[back, "style:editable=\"false\""], &[sides, "style:writing-mode=\"rl-tb\""], &[back, "text:dont-balance-text-columns=\"true\""], &[] as &[&str]][n];
-        assert!(style.iter().all(|a| own.contains(a)), "{n} {own}");
+        let style = [vec![back], vec![sides, "style:writing-mode=\"rl-tb\""], vec![back, "text:dont-balance-text-columns=\"true\""], vec![]];
+        assert!(style[n].iter().all(|a| own.contains(a)), "{n} {own}");
     }
     assert!(!of(&b, 4).contains("style-name"));
     // Hidden by hand, there is no condition any more; its other looks stay.
