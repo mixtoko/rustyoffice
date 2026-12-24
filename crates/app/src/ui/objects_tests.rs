@@ -313,3 +313,64 @@ fn the_menu_says_what_can_be_done() {
     b.app.right_click(p.0, p.1);
     assert_eq!(b.app.picks(), [O(2)]);
 }
+/// Lines that go straight across or down, in both senses and as arrows: they are seen on the screen and
+/// on paper, taken with the mouse from nearby, and are still straight when they are moved or made longer.
+#[test]
+fn straight_lines() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.paint();
+    let mut want = vec![];
+    b.app.edit(|e, v| {
+        let mut k = 0.;
+        for preset in ["line", "straightConnector1"] {
+            for (w, h) in [(120., 0.), (0., 70.)] {
+                for flip in [(false, false), (w > 0., h > 0.)] {
+                    let color = 0xC00000 + want.len() as u32;
+                    let s = Shape { flip, border: Some(color), heads: (false, preset != "line"), ..Shape::new(preset) };
+                    want.push((color, w, h));
+                    e.insert_shape(&mut v.workbook, 0, [30. + 55. * k, 30. + 30. * k, w, h], &s)?;
+                    k += 1.;
+                }
+            }
+        }
+        Ok(())
+    });
+    b.paint();
+    let drawn = |c: &[Command]| -> Vec<u32> {
+        let mut v: Vec<u32> = c.iter().filter_map(|c| if let Command::Figure(f) = c { f.stroke.as_ref().map(|s| s.color) } else { None }).filter(|c| c >> 16 == 0xC0).collect();
+        v.sort();
+        v.dedup();
+        v
+    };
+    let all: Vec<u32> = want.iter().map(|w| w.0).collect();
+    // In the PDF and in what is printed.
+    let l = view(&mut b).workbook.clone();
+    let (pages, ..) = crate::sheet_view::SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+    assert_eq!(drawn(&pages.iter().flat_map(|p| p.commands.clone()).collect::<Vec<_>>()), all);
+    for (k, (_, w, h)) in want.iter().enumerate() {
+        let i = O(k);
+        let p = middle(&mut b, i);
+        assert!(b.pixel(p.0 as usize, p.1 as usize) != 0xFFFFFF, "{k} is not seen");
+        // Two pixels away from it.
+        let aside = if *h == 0. { (p.0, p.1 + 2.) } else { (p.0 + 2., p.1) };
+        drag(&mut b, aside, aside, NO);
+        assert_eq!(b.app.picks(), [i], "{k}");
+        let was = boxes(&mut b)[k];
+        drag(&mut b, aside, (aside.0 + 14., aside.1 + 9.), NO);
+        assert_eq!(boxes(&mut b)[k], [was[0] + 14, was[1] + 9, *w as i32, *h as i32], "{k}");
+        // Longer, by the handle at its end.
+        let end = at(&mut b, f64::from(was[0] + 14) + w, f64::from(was[1] + 9) + h);
+        let by = if *h == 0. { (25., 0.) } else { (0., 25.) };
+        drag(&mut b, end, (end.0 + by.0, end.1 + by.1), NO);
+        assert_eq!(boxes(&mut b)[k], [was[0] + 14, was[1] + 9, *w as i32 + by.0 as i32, *h as i32 + by.1 as i32], "{k}");
+    }
+    // One whose row is hidden is not seen.
+    key(&mut b, Key::Esc, NO);
+    b.cell_at("A2");
+    assert!(view(&mut b).object_box(0).is_some());
+    b.app.make(Action::Hide(true, true));
+    b.paint();
+    assert!(view(&mut b).object_box(0).is_none());
+}

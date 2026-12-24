@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: the lines that go straight across or down are seen**, on the screen, on paper and in PDF, as arrows and connectors too. Only slanted ones
+  were. They can be chosen with the mouse, and no longer slant a little when they are saved from XLSX to ODS.
+- RustyWriter: a line that goes straight across or down can be chosen with a click, and stays straight when it is made longer.
 - RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
 - **RTF: a group is opened as a group**, with the names of what it has inside, and not as loose shapes. One inside another
   is in its place in LibreOffice.
