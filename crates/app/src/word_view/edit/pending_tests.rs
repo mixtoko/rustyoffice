@@ -87,6 +87,16 @@ fn typing_with_the_rest_on_its_way() {
     assert!(v.bytes().unwrap() == w.bytes().unwrap());
 }
 
+/// Waits for what is being laid out. What was before the last change may come first.
+fn receive(v: &mut WordView, rx: &mpsc::Receiver<()>, f: &mut Fonts) {
+    loop {
+        rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
+        if v.receive_background(f) {
+            return;
+        }
+    }
+}
+
 /// Ctrl+End and Ctrl+Home right after a change: they do not wait for the other thread, the text of
 /// that end is there, and what is typed then goes where it has to.
 #[test]
@@ -128,8 +138,7 @@ fn the_ends_do_not_wait_for_the_rest() {
         }
         if v.in_background() && !type_at_once {
             let height = v.end_height().unwrap() - v.y;
-            rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
-            assert!(v.receive_background(&mut f));
+            receive(&mut v, &rx, &mut f);
             let now = v.end_height().unwrap() - v.y;
             assert!(now >= 0. && now <= v.area[3] as f64 && (now - height).abs() < v.area[3] as f64, "{k}: {height} {now}");
         }
@@ -194,8 +203,7 @@ fn a_click_does_not_wait_for_the_rest() {
         }
         assert!(v.selection().unwrap().1.p > s.1.p && v.selection().unwrap().0 == s.0, "{page}");
         if v.in_background() {
-            rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
-            assert!(v.receive_background(&mut f));
+            receive(&mut v, &rx, &mut f);
         }
         assert!(shown(&v.pages) == shown(&whole.pages), "{page}");
     }
