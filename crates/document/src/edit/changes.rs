@@ -676,7 +676,7 @@ impl Editor {
     }
     /// Deletes a selection, leaving it marked as deleted. Returns where it begins and where it ends.
     pub(super) fn delete_tracked(&mut self, s: Selection) -> R<Selection> {
-        let (a, b) = self.but_floats(self.reach(s));
+        let (mut a, b) = self.but_floats(self.reach(s));
         if a == b {
             return Ok((a, a));
         }
@@ -688,10 +688,15 @@ impl Editor {
         let consecutive = pa == pb && root.find(pa).is_some_and(|x| x.children[ia..=ib].iter().all(|h| !matches!(h, Child::E(e) if !e.is("p"))));
         let mut v = vec![];
         let mut end = b;
+        // Those that had nothing already, neither a bookmark nor the end of a section.
+        let mut bare = HashSet::new();
         for p in &ps {
             let mut f = self.fonts(*p);
             let (d, h) = (if *p == a.p { a.i } else { 0 }, if *p == b.p { b.i } else { len(&f) });
             let (pp, i, mut e) = self.place(*p)?;
+            if e.elems().all(|x| x.is("pPr") && x.child("sectPr").is_none()) {
+                bare.insert(*p);
+            }
             let empty = anchors::empty_anchors(&e);
             let removed = self.strike_at(&mut e, &mut f, d, h);
             if removed > 0 {
@@ -720,6 +725,28 @@ impl Editor {
         let mut es: Vec<Elem> = v.into_iter().map(|x| x.2).collect();
         for k in (0..es.len() - 1).rev() {
             let custom = es[k].child("pPr").and_then(|x| x.child("rPr")).and_then(|x| x.child("ins")).is_some_and(|x| self.is_own(x));
+            // An empty one of the author's own just goes, and the one beside it stays as it was.
+            let (this, next) = (es[k].id, es[k + 1].id);
+            if custom && bare.contains(&this) {
+                for t in [&mut a, &mut end] {
+                    if t.p == this {
+                        *t = TextPos { p: next, i: 0 };
+                    }
+                }
+                es.remove(k);
+                continue;
+            }
+            // But the end of a section that is deleted has to be struck out.
+            let section = es[k].child("pPr").is_some_and(|q| q.child("sectPr").is_some());
+            if !custom && !section && bare.contains(&next) && !bare.contains(&this) && self.is_new(&es[k + 1]) {
+                for t in [&mut a, &mut end] {
+                    if t.p == next {
+                        *t = TextPos { p: this, i: lengths[k] };
+                    }
+                }
+                es.remove(k + 1);
+                continue;
+            }
             if custom {
                 if end.p == es[k + 1].id {
                     end = TextPos { p: es[k].id, i: end.i + lengths[k] };

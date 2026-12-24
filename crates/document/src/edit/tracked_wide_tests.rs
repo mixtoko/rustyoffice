@@ -1499,6 +1499,22 @@ fn after_a_link_the_format_goes_on() {
         }
     }
 }
+/// Deleting it whole again, from its end or from its start, leaves the paragraphs beside it as they were.
+#[test]
+fn a_caption_that_is_deleted_again_leaves_no_style() {
+    for back in [true, false] {
+        let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
+        e.doc.track_changes = true;
+        let before = e.tree.write();
+        let s = at(&e, 0, 1);
+        let s = e.insert_caption((s, s), "Figura", "pie").unwrap();
+        let s = e.write((TextPos { i: 0, ..s.1 }, s.1), "", &[]).unwrap();
+        let s = e.delete_forward(s.1, if back { -1 } else { 1 }, false).unwrap();
+        assert_eq!(String::from_utf8_lossy(&e.tree.write()), String::from_utf8_lossy(&before), "{back}");
+        assert_eq!(e.logical(s.1.p), if back { "a" } else { "b" });
+        assert_eq!(s.1.i, back as u32);
+    }
+}
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {
     let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
