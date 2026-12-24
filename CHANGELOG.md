@@ -34,6 +34,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: the texts of a group that is flipped are read as in PowerPoint, and its pictures are flipped with it.
 - **RustyImpress: changing the footers of the slides keeps the look, the place and the animations** of those that they had.
 - RustyDraw and RustyImpress: a connector pasted alone in another slide is not joined to a shape there that had nothing to do with it.
+- **RustyImpress: the slide show.** Going back on the first slide showed all its effects at once; those that start by themselves did not when the same slide
+  came again, as with Home or in a show of one slide that repeats, and could not be left behind going back; from a hidden slide it began in
+  another one; a second click on the shape that starts an effect went on to the next slide, and now plays it again; and that shape could be
+  clicked without being seen.
+- RustyImpress: the clock, snake and spiral entrances of LibreOffice become the most similar ones of PowerPoint, and not shapes that just appear.
 - RustyImpress: ungrouping, changing the layout or removing footers leaves no animations of what is gone.
 - RustyImpress: the second and further levels of a subtitle are centred and without bullets, as the first.
 

@@ -27,23 +27,35 @@ impl SlideShow {
     }
 }
 
-/// Moves the trigger clicks already played (trigger shape, position) to where they were played.
+/// Moves the trigger clicks already played (trigger shape, position) to where they were played. After the
+/// last one of a shape comes the first again.
 pub(super) fn replay(a: &mut Anim, fired: &[(u32, usize)]) {
+    let mut all: HashMap<u32, Vec<Vec<Animation>>> = HashMap::new();
+    for (t, click) in a.trig.iter().zip(&a.steps[a.main()..]) {
+        all.entry(*t).or_default().push(click.clone());
+    }
+    let mut played: HashMap<u32, usize> = HashMap::new();
     for &(t, at) in fired {
-        let Some(j) = a.trig.iter().position(|x| *x == t) else { continue };
-        let from = a.main() + j;
-        a.trig.remove(j);
-        let click = a.steps.remove(from);
+        let Some(clicks) = all.get(&t) else { continue };
+        let n = played.entry(t).or_default();
+        let click = clicks[*n % clicks.len()].clone();
+        *n += 1;
+        if let Some(j) = a.trig.iter().position(|x| *x == t) {
+            let from = a.main() + j;
+            a.trig.remove(j);
+            a.steps.remove(from);
+        }
         let at = at.min(a.main());
         a.steps.insert(at, click);
     }
+    a.triggers = all.into_keys().collect();
 }
 
-/// The trigger shape under a point of the slide (page units), if it still has clicks to play.
-pub(super) fn trigger_at(a: &Anim, x: f32, y: f32) -> Option<u32> {
+/// The trigger shape under a point of the slide (page units) that is seen after `click` clicks.
+pub(super) fn trigger_at(a: &Anim, click: usize, x: f32, y: f32) -> Option<u32> {
     // The topmost one: the last drawn.
     let mut best: Option<((usize, std::cmp::Reverse<usize>), u32)> = None;
-    for t in &a.trig {
+    for t in a.triggers.iter().filter(|t| animation::visible(&a.steps, **t, click)) {
         let Some(((i0, i1), [bx, by, bw, bh])) = a.ranges.get(&(*t, None)).copied() else { continue };
         if x >= bx && x <= bx + bw && y >= by && y <= by + bh && best.is_none_or(|b| (i0, std::cmp::Reverse(i1)) > b.0) {
             best = Some(((i0, std::cmp::Reverse(i1)), *t));
@@ -57,16 +69,17 @@ impl App {
     pub(super) fn trigger_click(&mut self, x: f32, y: f32) -> bool {
         let Some(p) = self.show.as_ref() else { return false };
         let (Some(k), (tw, th)) = (p.order.get(p.i).copied(), p.size) else { return false };
-        if p.busy() || p.screen.is_some() {
+        // While something comes in it can be clicked too: that ends at once.
+        if p.screen.is_some() {
             return false;
         }
         self.show_steps(k);
         let Some(p) = self.show.as_mut() else { return false };
-        let Some(a) = p.anim.as_ref().filter(|a| a.k == k && !a.trig.is_empty()) else { return false };
+        let Some(a) = p.anim.as_ref().filter(|a| a.k == k && !a.triggers.is_empty()) else { return false };
         let (pw, ph) = (a.page.width.max(1.), a.page.height.max(1.));
         let s = (tw / pw).min(th / ph);
         let (ox, oy) = ((tw - pw * s) / 2., (th - ph * s) / 2.);
-        let Some(t) = trigger_at(a, (x - ox) / s, (y - oy) / s) else { return false };
+        let Some(t) = trigger_at(a, p.click, (x - ox) / s, (y - oy) / s) else { return false };
         // A button that only plays a clip can be used again and again.
         let mut left = a.trig.iter().enumerate().filter(|x| *x.1 == t);
         if let (Some((j, _)), None) = (left.next(), left.next()) {
@@ -77,6 +90,8 @@ impl App {
             }
         }
         p.fired.push((k, t, p.click));
+        // What was seen after as many clicks was another thing.
+        p.frame = None;
         // Built again with that click where the show is.
         self.show_steps(k);
         if let Some(p) = self.show.as_mut() {
@@ -95,7 +110,7 @@ mod tests {
         let mut ranges = HashMap::new();
         ranges.insert((7, None), ((10, 20), [100., 100., 50., 50.]));
         ranges.insert((8, None), ((30, 40), [120., 120., 50., 50.]));
-        Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, within: HashMap::new(), steps, trig, fired: 0, timelines: HashMap::new(), hidden: Default::default() }
+        Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, within: HashMap::new(), steps, triggers: trig.iter().copied().collect(), trig, fired: 0, timelines: HashMap::new(), hidden: Default::default() }
     }
     fn one(id: u32) -> Vec<Animation> {
         vec![Animation { id, effect: animation::Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 1, para: None, after: None, node: 0 }]
@@ -111,10 +126,14 @@ mod tests {
         assert_eq!(a.main(), 3);
         assert_eq!(a.steps.iter().map(|s| s[0].id).collect::<Vec<_>>(), [1, 3, 2, 4]);
         assert!(animation::visible(&a.steps, 3, 2) && !animation::visible(&a.steps, 4, 3));
+        // After the last one, the first again.
+        let mut a = anim(vec![one(1), one(3), one(4)], vec![7, 7]);
+        replay(&mut a, &[(7, 0), (7, 1), (7, 2)]);
+        assert_eq!((a.steps.iter().map(|s| s[0].id).collect::<Vec<_>>(), a.main()), (vec![3, 4, 3, 1], 4));
         // The topmost trigger under the point.
         let a = anim(vec![one(1), one(2)], vec![7, 8]);
-        assert_eq!(trigger_at(&a, 130., 130.), Some(8));
-        assert_eq!(trigger_at(&a, 105., 105.), Some(7));
-        assert_eq!(trigger_at(&a, 10., 10.), None);
+        assert_eq!(trigger_at(&a, 0, 130., 130.), Some(8));
+        assert_eq!(trigger_at(&a, 0, 105., 105.), Some(7));
+        assert_eq!(trigger_at(&a, 0, 10., 10.), None);
     }
 }
