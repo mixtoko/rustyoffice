@@ -1,4 +1,5 @@
 //! What happens to the places that are kept when lines or cells come, go and move.
+use ooxml::light_sort::LightSort as _;
 use super::refs::{Piece, Ref, DEAD};
 use super::*;
 use crate::areas::{inside, intersect};
@@ -55,7 +56,7 @@ pub(super) fn limit(axis: Axis) -> u32 {
 impl Cut {
     pub(super) fn new(at: Space, act: Act, runs: impl IntoIterator<Item = (u32, u32, u32)>) -> Cut {
         let mut runs: Vec<Run> = runs.into_iter().map(|(p, n, id)| Run { p, n, id, tie: 0 }).collect();
-        runs.sort_by_key(|r| r.p);
+        runs.light_sort_by_key(|r| r.p);
         let mut c = Cut { at, act, runs, before: vec![], ids: vec![] };
         c.count();
         c
@@ -70,7 +71,7 @@ impl Cut {
             sum
         })).collect();
         self.ids = self.runs.iter().enumerate().map(|(k, r)| (r.id, k)).collect();
-        self.ids.sort_unstable();
+        self.ids.light_sort();
     }
     /// The lines that there can be where this one is: those that no longer fit fall off the end of
     /// the sheet. What a deletion took has been counted before.
@@ -87,6 +88,14 @@ impl Cut {
     fn mine(&self, sheet: Line, x: Line) -> bool {
         x.gone == self.at.gone && (x.gone != 0 || self.at.axis == Axis::Sheets || sheet == self.at.sheet)
     }
+    /// The first one of the lines that come there, and how many, once all of them have.
+    pub(super) fn arrived(&self, axis: Axis, sheet: Line) -> Vec<(u32, u32)> {
+        if axis != self.at.axis || !self.comes() || self.at.gone != 0 || sheet != self.at.sheet {
+            return vec![];
+        }
+        let end = self.end() as u32;
+        self.runs.iter().zip(&self.before).map(|(r, k)| (r.p + *k as u32, r.n)).filter(|x| x.0 < end).map(|(a, n)| (a, n.min(end - a))).collect()
+    }
     /// The run that puts it back, and its first line.
     fn back(&self, x: Line) -> Option<(usize, u64)> {
         if self.act != Act::Back || x.gone == 0 {
@@ -100,7 +109,7 @@ impl Cut {
         self.runs.partition_point(|r| r.p <= x)
     }
     /// `false` if it goes for good.
-    fn point(&self, axis: Axis, sheet: Line, x: &mut Line) -> bool {
+    pub(super) fn point(&self, axis: Axis, sheet: Line, x: &mut Line) -> bool {
         if axis != self.at.axis {
             return true;
         }
@@ -134,7 +143,7 @@ impl Cut {
             Axis::Columns => self.point(Axis::Columns, s.sheet, &mut s.col),
         }
     }
-    fn spans(&self, axis: Axis, sheet: Line, v: &mut Vec<Span>) {
+    pub(super) fn spans(&self, axis: Axis, sheet: Line, v: &mut Vec<Span>) {
         if axis != self.at.axis {
             return;
         }
@@ -276,7 +285,7 @@ impl Track {
             for r in &mut cut.runs {
                 r.tie = self.get(r.id).map_or(0, |c| if let What::Delete(d) = &c.what { d.tie } else { 0 });
             }
-            cut.runs.sort_by_key(|r| (r.p, r.tie));
+            cut.runs.light_sort_by_key(|r| (r.p, r.tie));
             cut.count();
             self.list.retain(|c| cut.ids.binary_search_by_key(&c.id, |r| r.0).is_err());
         }
@@ -337,7 +346,7 @@ impl Track {
                 gone.insert(c.id);
             }
         }
-        seats.sort_unstable();
+        seats.light_sort();
         let mut ties: HashMap<(Line, Line), u32> = HashMap::new();
         for (_, k) in seats {
             if let What::Delete(d) = &mut Arc::make_mut(&mut self.list[k]).what {
@@ -345,6 +354,9 @@ impl Track {
                 d.tie = *next;
                 *next += 1;
             }
+        }
+        if cut.act == Act::Drop {
+            self.unnest();
         }
         if !self.ghosts.is_empty() {
             Arc::make_mut(&mut self.ghosts).retain_mut(|g| cut.spot(&mut g.at));
@@ -375,9 +387,45 @@ impl Track {
                 }
             });
         }
+        if !self.areas.is_empty() {
+            let deleted: HashMap<u32, Line> = self.list.iter().filter_map(|c| if let What::Delete(d) = &c.what { Some((c.id, d.at)) } else { None }).collect();
+            // Where the lines that a deletion took would be, as it may be inside others.
+            let place = |mut x: Line| {
+                while x.gone != 0 {
+                    x = *deleted.get(&x.gone)?;
+                }
+                Some(x.n)
+            };
+            Arc::make_mut(&mut self.areas).retain_mut(|a| a.follow(cut, &place));
+        }
         self.forget(gone);
         self.touched();
         Ok(())
+    }
+    /// The deletions inside one with no lines left take its place, instead of going with it.
+    fn unnest(&mut self) {
+        let empty = |c: &Arc<Change>| if let What::Delete(d) = &c.what { d.n == 0 } else { false };
+        // One can only be inside a later one.
+        for k in (0..self.list.len()).rev().filter(|k| empty(&self.list[*k])).collect::<Vec<_>>() {
+            let (id, What::Delete(old)) = (self.list[k].id, self.list[k].what.clone()) else { continue };
+            let mut inner: Vec<(u32, u32, usize)> = self.list.iter().enumerate().filter_map(|(k, c)| if let What::Delete(d) = &c.what { (d.at.gone == id).then_some((d.at.n, d.tie, k)) } else { None }).collect();
+            if inner.is_empty() {
+                continue;
+            }
+            inner.light_sort();
+            for c in &mut self.list {
+                if matches!(&c.what, What::Delete(d) if (d.axis, d.sheet, d.at) == (old.axis, old.sheet, old.at) && d.tie > old.tie) {
+                    if let What::Delete(d) = &mut Arc::make_mut(c).what {
+                        d.tie += inner.len() as u32;
+                    }
+                }
+            }
+            for (tie, (.., k)) in (old.tie..).zip(inner) {
+                if let What::Delete(d) = &mut Arc::make_mut(&mut self.list[k]).what {
+                    (d.at, d.tie) = (old.at, tie);
+                }
+            }
+        }
     }
     /// Takes changes away, with everything that was only waiting for them.
     pub(super) fn forget(&mut self, mut ids: HashSet<u32>) {
@@ -449,6 +497,7 @@ impl Track {
             cut(&mut x.rect.cols);
             !(within(x.rect.sheet) || x.rect.rows.is_empty() || x.rect.cols.is_empty() || x.under != 0 && ids.contains(&x.under))
         });
+        Arc::make_mut(&mut self.areas).retain_mut(|a| a.forget(&within));
         let seat = |x: Line| seats.get(&x.gone).filter(|_| x.gone != 0).copied().unwrap_or(x);
         Arc::make_mut(&mut self.kept).retain_mut(|x| {
             for p in &mut x.pieces {
@@ -517,7 +566,7 @@ impl Track {
             _ => 0,
         };
         let of_formulas = |k: &Kept| k.pieces.iter().map(|p| 1 + if let Piece::Ref(r) = p { r.stay.len() } else { 0 }).sum::<usize>();
-        self.pieces = self.list.iter().map(pieces).sum::<usize>() + self.merged.iter().map(|u| rect(&u.rect)).sum::<usize>() + self.kept.iter().map(of_formulas).sum::<usize>();
+        self.pieces = self.list.iter().map(pieces).sum::<usize>() + self.merged.iter().map(|u| rect(&u.rect)).sum::<usize>() + self.kept.iter().map(of_formulas).sum::<usize>() + self.areas.iter().map(|a| a.pieces()).sum::<usize>();
         self.texts = list + self.ghosts.iter().map(|g| g.was.weight()).sum::<usize>() + self.kept.iter().map(|k| 2 * k.now.len()).sum::<usize>();
     }
     /// The formulas that are kept say the same after `op` on sheet `i`.

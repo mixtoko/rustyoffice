@@ -156,6 +156,12 @@ impl Settings {
     pub fn minutes(&self) -> u32 {
         self.value("recuperacion_minutos").and_then(|v| v.parse().ok()).map_or(DEFAULT_MINUTES, |m: u32| m.min(240))
     }
+    pub fn backup(&self) -> bool {
+        self.value("copia_al_guardar") == Some("si")
+    }
+    pub fn opendocument(&self) -> bool {
+        self.value("formato") == Some("odf")
+    }
     pub fn autosave(&self) -> bool {
         matches!(self.value("guardar_automaticamente"), Some("si" | "sí" | "1" | "true"))
     }
@@ -247,6 +253,14 @@ pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
     Ok(())
 }
 
+/// What was in the file is kept beside it when it is saved.
+pub fn backup() -> bool {
+    current().backup()
+}
+/// New documents are saved in the formats of OpenDocument.
+pub fn opendocument() -> bool {
+    current().opendocument()
+}
 /// Name for comments and track changes.
 #[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
 pub fn user_name() -> String {

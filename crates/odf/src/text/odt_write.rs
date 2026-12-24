@@ -134,6 +134,8 @@ struct OdtWriter<'a> {
     lists: Vec<String>,
     outline: Option<usize>,
     inst_ids: HashMap<u32, String>,
+    /// Those whose list is still to be written.
+    named_lists: std::collections::HashSet<u32>,
     next_list: u32,
     n_footnotes: u32,
     n_endnotes: u32,
@@ -182,6 +184,8 @@ struct OdtWriter<'a> {
     label_styles: String,
     labels: u32,
     insertion: Option<u32>,
+    /// Writing what was deleted with tracking.
+    deleting: bool,
     /// The insertion of the end of a paragraph, which closes in the next one.
     end_inserted: Option<u32>,
     /// How the paragraph being written looks and its list, if it has breaks deleted.
@@ -251,6 +255,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         lists: vec![],
         outline: None,
         inst_ids: HashMap::new(),
+        named_lists: Default::default(),
         next_list: 1,
         n_footnotes: 0,
         n_endnotes: 0,
@@ -285,6 +290,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         label_styles: String::new(),
         labels: 0,
         insertion: None,
+        deleting: false,
         end_inserted: None,
         here: None,
         followed: false,
@@ -522,10 +528,17 @@ impl OdtWriter<'_> {
             }
             self.names.insert(s.id.clone(), n2);
         }
+        let mut taken = HashSet::new();
         for (i, l) in self.d.lists.iter().enumerate() {
             let n = l.name.clone().filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).unwrap_or_else(|| format!("Lista{}", i + 1));
-            let n = if self.lists.contains(&n) { format!("Lista{}", i + 1) } else { n };
-            self.lists.push(n);
+            // Another one may have it already: two with the same name would be a single list.
+            let mut own = n;
+            let mut k = i + 1;
+            while !taken.insert(own.clone()) {
+                own = format!("Lista{k}");
+                k += 1;
+            }
+            self.lists.push(own);
         }
     }
     fn name(&self, id: &str) -> String {
@@ -699,7 +712,9 @@ impl OdtWriter<'_> {
                 let _ = write!(o, "<text:outline-style style:name=\"Outline\">{levels}</text:outline-style>");
             } else {
                 let levels = self.levels(l, false);
-                let _ = write!(o, "<text:list-style style:name=\"{}\">{levels}</text:list-style>", xml_escape(&self.lists[i]));
+                let (n, shown) = (&self.lists[i], super::odt_read::decode(&self.lists[i]));
+                let label = if shown == *n { String::new() } else { format!(" style:display-name=\"{}\"", xml_escape(&shown)) };
+                let _ = write!(o, "<text:list-style style:name=\"{}\"{label}>{levels}</text:list-style>", xml_escape(n));
             }
         }
         o.push_str(&std::mem::take(&mut self.label_styles));
@@ -988,8 +1003,12 @@ impl OdtWriter<'_> {
             }
             while items.len() < level + 1 {
                 if items.is_empty() {
-                    let id = format!("lista{}", self.next_list);
-                    self.next_list += 1;
+                    let id = if self.named_lists.remove(&l.instance) {
+                        self.inst_ids.remove(&l.instance).unwrap_or_default()
+                    } else {
+                        self.next_list += 1;
+                        format!("lista{}", self.next_list - 1)
+                    };
                     let continues = self.inst_ids.get(&l.instance).map(|x| format!(" text:continue-list=\"{x}\"")).unwrap_or_default();
                     self.inst_ids.entry(l.instance).or_insert(id.clone());
                     let _ = write!(o, "<text:list xml:id=\"{id}\" text:style-name=\"{}\"{continues}>", xml_escape(&self.lists[l.list]));
@@ -1034,8 +1053,24 @@ impl OdtWriter<'_> {
         let n = chunks.len();
         self.around = (std::mem::take(&mut self.floating), String::new());
         if let Some(b) = &p.before {
-            let name = self.look_name(&b.style, &b.pp, p.list.as_ref(), true);
-            let n = self.format_change(&format!(" ro:paragraph-style=\"{}\"", xml_escape(&name)), &b.author, &b.date);
+            let name = self.look_name(&b.style, &b.pp, b.list.as_ref(), true);
+            let mut was = format!(" ro:paragraph-style=\"{}\"", xml_escape(&name));
+            let same = |a: &ListRef, b: &ListRef| (a.list, a.instance, a.level, a.unnumbered) == (b.list, b.instance, b.level, b.unnumbered);
+            match (&b.list, &p.list) {
+                (Some(a), Some(b)) if same(a, b) => {}
+                (None, None) => {}
+                (Some(l), _) if !l.unnumbered && l.list < self.lists.len() => {
+                    // The list may begin after it: it will have this name then.
+                    let id = self.inst_ids.entry(l.instance).or_insert_with(|| {
+                        self.next_list += 1;
+                        self.named_lists.insert(l.instance);
+                        format!("lista{}", self.next_list - 1)
+                    });
+                    let _ = write!(was, " ro:list-style=\"{}\" ro:list=\"{id}\" ro:list-level=\"{}\"", xml_escape(&self.lists[l.list]), l.level + 1);
+                }
+                _ => was.push_str(" ro:list=\"\""),
+            }
+            let n = self.format_change(&was, &b.author, &b.date);
             let _ = write!(self.around.0, "<text:change-start text:change-id=\"ct{n}\"/>");
             self.around.1 = format!("<text:change-end text:change-id=\"ct{n}\"/>");
         }
@@ -1222,6 +1257,7 @@ impl OdtWriter<'_> {
         let saved = (self.master_page.take(), self.brk.take(), self.end_inserted.take(), self.object.take());
         let (format, around, floating) = (std::mem::take(&mut self.format_end), std::mem::take(&mut self.around), std::mem::take(&mut self.floating));
         let followed = std::mem::take(&mut self.followed);
+        let deleting = std::mem::replace(&mut self.deleting, true);
         let mut b = String::new();
         if ins.iter().any(|i| matches!(i, Ins::DeletedBreak(_))) {
             let of = |l: &Option<Look>| l.clone().unwrap_or_default().paragraph(vec![]);
@@ -1253,6 +1289,7 @@ impl OdtWriter<'_> {
         }
         (self.master_page, self.brk, self.end_inserted, self.object) = saved;
         (self.format_end, self.around, self.floating, self.followed) = (format, around, floating, followed);
+        self.deleting = deleting;
         b
     }
 
@@ -1272,6 +1309,7 @@ impl OdtWriter<'_> {
         while i < ins.len() {
             let x = &ins[i];
             i += 1;
+            let from = o.len();
             match x {
                 Ins::Text { t, style, pc } => {
                     match self.text_style_name(style.as_deref(), pc) {
@@ -1287,11 +1325,16 @@ impl OdtWriter<'_> {
                     o.push_str("<text:tab/>");
                     spacing = false;
                 }
-                Ins::Break(Break::Line) => {
-                    o.push_str("<text:line-break/>");
+                Ins::Break(Break::Line, letters) => {
+                    match letters.as_ref().and_then(|l| self.text_style_name(l.0.as_deref(), &l.1)) {
+                        Some(n) => {
+                            let _ = write!(o, "<text:span text:style-name=\"{}\"><text:line-break/></text:span>", xml_escape(&n));
+                        }
+                        None => o.push_str("<text:line-break/>"),
+                    }
                     spacing = false;
                 }
-                Ins::Break(_) => {}
+                Ins::Break(..) => {}
                 Ins::Field { field: Field::IndexEntry { main, sub, strong }, .. } => {
                     let strong = if *strong { " text:main-entry=\"true\"" } else { "" };
                     if sub.is_empty() {
@@ -1475,15 +1518,16 @@ impl OdtWriter<'_> {
                 }
                 Ins::FormEnd => open.close_form(o, "</text:a>"),
                 Ins::BookmarkStart(n) => {
+                    let kind = self.d.mark_tag(n);
                     if matches!(ins.get(i), Some(Ins::BookmarkEnd(m)) if m == n) {
                         i += 1;
-                        let _ = write!(o, "<text:bookmark text:name=\"{}\"/>", xml_escape(n));
+                        let _ = write!(o, "<text:{kind} text:name=\"{}\"/>", xml_escape(n));
                     } else {
-                        let _ = write!(o, "<text:bookmark-start text:name=\"{}\"/>", xml_escape(n));
+                        let _ = write!(o, "<text:{kind}-start text:name=\"{}\"/>", xml_escape(n));
                     }
                 }
                 Ins::BookmarkEnd(n) => {
-                    let _ = write!(o, "<text:bookmark-end text:name=\"{}\"/>", xml_escape(n));
+                    let _ = write!(o, "<text:{}-end text:name=\"{}\"/>", self.d.mark_tag(n), xml_escape(n));
                 }
                 Ins::Note { final_, body, pc, mark } => {
                     let marked = &mut self.marked_notes[usize::from(*final_)];
@@ -1646,6 +1690,9 @@ impl OdtWriter<'_> {
                     }
                 }
             }
+            if (self.deleting || self.insertion.is_some()) && matches!(x, Ins::Image(_) | Ins::Object(_) | Ins::Chart(_) | Ins::TextBox(_) | Ins::Label(_) | Ins::Figure(_)) {
+                super::changes::hold_floating(o, from);
+            }
         }
         open.close_all(o);
         if let Some(n) = std::mem::replace(&mut self.insertion, around) {
@@ -1681,7 +1728,10 @@ impl OdtWriter<'_> {
         // Without `Graphics` behind it LibreOffice takes it for a drawing: it has no caption, no crop
         // and no text around it as a picture has.
         // A line to sign on has to be one, or it is only a picture there.
-        let parent = im.signature.is_none().then_some("Graphics");
+        // One turned in a line would be cut there by the box it had before turning: LibreOffice writes
+        // it as a drawing.
+        let drawing = turn != 0. && im.anchor.is_none();
+        let parent = (im.signature.is_none() && !drawing).then_some("Graphics");
         self.picture_style |= parent.is_some();
         let st = self.pool().set("graphic", "fr", parent, "", &format!("<style:graphic-properties {look}/>"));
         let n = self.next_frame;
@@ -1695,7 +1745,14 @@ impl OdtWriter<'_> {
         im.kept.frame.put(super::kept::FRAME, &mut attrs);
         if turn != 0. {
             let (x, y) = (im.width / 2., im.height / 2.);
-            let _ = write!(attrs, " draw:transform=\"translate ({} {}) rotate ({}) translate ({} {})\"", pt(-x), pt(-y), (360. - turn).to_radians(), pt(x), pt(y));
+            if drawing {
+                // Where the corner goes, with the turned box on the line.
+                let (sn, cs) = (turn as f32).to_radians().sin_cos();
+                let (wide, tall) = (x * cs.abs() + y * sn.abs(), x * sn.abs() + y * cs.abs());
+                let _ = write!(attrs, " draw:transform=\"rotate ({}) translate ({} {})\"", -turn.to_radians(), pt(wide - x * cs + y * sn), pt(-tall - x * sn - y * cs));
+            } else {
+                let _ = write!(attrs, " draw:transform=\"translate ({} {}) rotate ({}) translate ({} {})\"", pt(-x), pt(-y), (360. - turn).to_radians(), pt(x), pt(y));
+            }
         }
         let said = ["title", "desc"].map(|k| (k, super::kept::take(&mut attrs, &format!("svg:{k}"))));
         let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}\"{attrs} draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", xml_escape(&path));
@@ -2381,7 +2438,7 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
             Block::P(p) => {
                 let mut p = p.clone();
                 p.list = None;
-                p.ins.retain(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(Break::Line) | Ins::LinkStart(_) | Ins::LinkEnd));
+                p.ins.retain(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(Break::Line, _) | Ins::LinkStart(_) | Ins::LinkEnd));
                 o.push(Block::P(p));
             }
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| flatten(&c.blocks, o)),

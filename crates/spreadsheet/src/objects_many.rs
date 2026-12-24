@@ -164,6 +164,12 @@ pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: O
     }
     let ends = [corner(t, &pre, "from", &p), corner(t, &pre, "to", &q)];
     e.children.splice(0..0, ends.map(Child::E));
+    // Over the edge of the sheet, its own box is what says how big it is.
+    if side {
+        if let Some(f) = e.elems_mut().find(|e| is_drawn(e)).and_then(|d| frame_of(t, d)) {
+            set_frame(f, bbox(h, a));
+        }
+    }
 }
 /// Puts what an anchor has in another box of the sheet.
 pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f64; 4]) -> Option<()> {
@@ -252,7 +258,7 @@ impl Editor {
         let mut objects: Vec<usize> = items.iter().filter_map(|x| x.object()).collect();
         let mut controls: Vec<usize> = items.iter().filter_map(|x| if let Item::Control(k) = x { Some(*k) } else { None }).collect();
         for v in [&mut objects, &mut controls] {
-            v.sort_unstable();
+            v.light_sort();
             v.dedup();
         }
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
@@ -335,11 +341,14 @@ impl Editor {
         })
     }
     /// Places some and says how others follow the cells, in one step.
-    pub fn settle_items(&mut self, l: &mut Workbook, i: usize, to: &[(Item, [f64; 4])], held: &[usize], hold: Option<Hold>) -> R<()> {
+    pub fn settle_items(&mut self, l: &mut Workbook, i: usize, to: &[(Item, [f64; 4])], held: &[usize], hold: Option<Hold>, turn: Option<(usize, f32)>) -> R<()> {
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 if !to.is_empty() {
                     s.place_items(l, i, to)?;
+                }
+                if let Some((k, degrees)) = turn {
+                    s.turn_shape(l, i, k, degrees)?;
                 }
                 hold.map_or(Ok(()), |hold| s.hold_items(l, i, held, hold))
             })

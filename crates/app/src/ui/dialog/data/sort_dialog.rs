@@ -15,6 +15,7 @@ pub(in super::super) const SORT_KEY: u8 = 100;
 /// The colours of a key that sorts by them.
 const COLORS: u8 = 120;
 const COPY: u8 = 24;
+const FORMATS: u8 = 26;
 pub(super) const TO: u8 = 25;
 
 /// Column (0 = none) and descending, for each key.
@@ -64,6 +65,7 @@ pub(super) fn option_rows(o: &SortOptions) -> Vec<Vec<Control>> {
     vec![
         vec![Control::Checkbox { id: CASE, text: "Distinguir mayúsculas y minúsculas".into(), on: o.case_sensitive }],
         vec![Control::Checkbox { id: NATURAL, text: "Orden natural (2 antes que 10)".into(), on: o.natural }],
+        vec![Control::Checkbox { id: FORMATS, text: "El formato va con el contenido".into(), on: !o.still_formats }],
         vec![Control::Label("Orden personalizado ".into()), Control::Dropdown { id: CUSTOM, width: 290., options: lists, selected: o.custom.map_or(0, |i| i + 1) }],
         vec![
             Control::Label("Dirección                   ".into()),
@@ -77,6 +79,7 @@ pub(super) fn touch(o: &mut SortOptions, a: Act) -> bool {
     match a {
         Act::Toggle(CASE) => o.case_sensitive = !o.case_sensitive,
         Act::Toggle(NATURAL) => o.natural = !o.natural,
+        Act::Toggle(FORMATS) => o.still_formats = !o.still_formats,
         Act::Choose(CUSTOM, i) => o.custom = (i as usize).checked_sub(1),
         Act::Choose(DIRECTION, i) => {
             let columns = i == 1;

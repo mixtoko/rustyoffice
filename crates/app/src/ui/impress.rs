@@ -53,7 +53,7 @@ mod object_format;
 mod crop;
 mod paragraph;
 mod arrange;
-mod letter_format;
+pub(super) mod letter_format;
 mod cells;
 pub(super) mod action;
 mod comments;
@@ -289,6 +289,7 @@ pub struct SlidesView {
     read_cells: Vec<Arc<Page>>,
     hidden_items: Vec<bool>,
     read_sections: Vec<(usize, String)>,
+    read_scale: ooxml::drawing_scale::Scale,
     notes: Vec<presentation::Notes>,
     read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
@@ -329,6 +330,7 @@ impl SlidesView {
             read_cells: p.pages.into_iter().map(Arc::new).collect(),
             hidden_items: p.hidden_items,
             read_sections: p.sections,
+            read_scale: p.scale,
             notes: p.notes,
             read_notes_page: p.notes_page,
             read_comments: p.comments,
@@ -358,7 +360,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { scale: Default::default(), pages: vec![], hidden_items: vec![], sections: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![], advances: vec![] });
         v.editor = Some(e);
         v
     }
@@ -548,14 +550,14 @@ impl SlidesView {
         }
         self.sheet = None;
         self.ensure(f);
-        let set = |t: &presentation::TextView, h: f32| match t.frame.fit {
+        let set = |t: &presentation::TextView, b: [f32; 4]| match t.frame.fit {
             presentation::Fit::None => true,
-            presentation::Fit::Grow => (t.height + (h - t.bbox[3]).max(0.) - h).abs() < 0.5,
+            presentation::Fit::Grow => t.grown(b).is_none(),
             presentation::Fit::Shrink => false,
         };
         let i = self.current;
         for id in ids {
-            if self.shape(*id).and_then(|s| Some(set(s.text.as_ref()?, s.bbox[3]))).unwrap_or(true) {
+            if self.shape(*id).and_then(|s| Some(set(s.text.as_ref()?, s.bbox))).unwrap_or(true) {
                 continue;
             }
             if let Some(e) = &mut self.editor {
@@ -769,6 +771,9 @@ impl App {
         }
         if let Some(e) = &v.read_only {
             return Err(e.clone());
+        }
+        if p.warnings.iter().any(|a| a == odf::CUT) {
+            return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
         }
         // ODP is edited through its in-memory PPTX translation, as when it was read.
         let Some(b) = crate::formats::read_unchanged(&p.path, p.stamp) else {
@@ -1334,7 +1339,7 @@ impl App {
             }
             return o;
         }
-        let i = v.current;
+        let (i, chosen) = (v.current, v.sel.len());
         let r = v.editor.as_mut()?.copy(i, &bboxes);
         match r {
             Ok(r) => {
@@ -1342,6 +1347,14 @@ impl App {
                 let s = if r.text.is_empty() { trf!("[{} formas]", bboxes.len()) } else { r.text.clone() };
                 let ids: Vec<u32> = bboxes.iter().map(|b| b.0).collect();
                 self.outgoing = self.shapes_out(&r, &ids);
+                // What cannot be taken is not cut.
+                if cut && r.len() < chosen {
+                    self.outgoing = None;
+                    self.notify("Algunos objetos no se pueden copiar");
+                    return None;
+                }
+                // The others would only have a picture of them.
+                let only_here = !self.outgoing.as_ref().is_some_and(|o| o.formats().contains(&crate::clip::SHAPES));
                 let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
                 v.clip = Some(r);
                 if cut {
@@ -1351,6 +1364,9 @@ impl App {
                     if let Some(r) = &mut v.clip {
                         r.text = s.clone();
                     }
+                }
+                if only_here {
+                    self.notify("Ocupa demasiado: solo se puede pegar entero en este documento");
                 }
                 Some(WindowCommand::Copy(s))
             }
@@ -1540,3 +1556,6 @@ mod first_gesture_tests;
 #[cfg(test)]
 #[path = "impress/find_tests.rs"]
 mod find_tests;
+#[cfg(test)]
+#[path = "impress/dialog_values_tests.rs"]
+mod dialog_values_tests;

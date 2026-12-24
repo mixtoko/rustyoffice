@@ -14,10 +14,15 @@ pub struct Color {
     pub rgb: u32,
     /// From 0 (transparent) to 1.
     pub alpha: f32,
+    /// That of the text of ODF that says none, and depends on what is behind it: black or white.
+    pub auto: bool,
 }
 impl Color {
+    pub fn automatic(white: bool) -> Color {
+        Color { rgb: if white { 0xFFFFFF } else { 0 }, alpha: 1., auto: true }
+    }
     pub fn from_rgb(rgb: u32) -> Color {
-        Color { rgb, alpha: 1. }
+        Color { rgb, alpha: 1., auto: false }
     }
 }
 
@@ -117,6 +122,18 @@ impl Gradient {
             let (x, y) = ((self.center.0 - 0.5) * w * side(b.fh), (self.center.1 - 0.5) * h * side(b.fv));
             g.center = (0.5 + (x * c - y * s) / wide, 0.5 + (x * s + y * c) / high);
         }
+        // A straight one goes from side to side of the box that the turned shape takes, which is longer.
+        if !self.radial && b.rot != 0. {
+            let long = |a: f32, w: f32, h: f32| (w * a.to_radians().cos()).abs() + (h * a.to_radians().sin()).abs();
+            let k = long(self.angle, w, h) / long(g.angle, wide, high).max(1.);
+            if k > 0. && k < 0.999 {
+                g.stops.iter_mut().for_each(|s| s.0 = 0.5 + (s.0 - 0.5) * k);
+                if let (Some(a), Some(z)) = (g.stops.first().copied(), g.stops.last().copied()) {
+                    g.stops.insert(0, (0., a.1));
+                    g.stops.push((1., z.1));
+                }
+            }
+        }
         g
     }
     /// The other way round: what a shape has to have for this to be seen on the page.
@@ -142,7 +159,7 @@ impl Gradient {
             let (x, y) = ((p.1.rgb >> n & 0xFF) as f32, (q.1.rgb >> n & 0xFF) as f32);
             ((x + (y - x) * f).round() as u32) << n
         };
-        Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f }
+        Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f, auto: false }
     }
     /// The part that falls on `part` of a straight one that goes across all of `all`.
     pub fn section(&self, all: &Rect, part: &Rect) -> Gradient {
@@ -206,8 +223,11 @@ pub const DASHES: [(DashStyle, &str, u32, f64, f64); 10] = [
 
 /// The nearest kind to a dash `long` widths of the line, `dots` dots after it and gaps of `gap`.
 pub fn nearest_dash(dots: u32, long: f64, gap: f64) -> DashStyle {
-    let far = |d: &(DashStyle, &str, u32, f64, f64)| (d.2 as f64 - dots.min(2) as f64).abs() * 100. + (d.3 - long.min(12.)).abs() * 2. + (d.4 - gap.min(4.)).abs();
-    DASHES.iter().min_by(|a, b| far(a).total_cmp(&far(b))).map_or(DashStyle::Dash, |d| d.0)
+    dash_called(ooxml::dash::nearest(dots, long, gap))
+}
+/// That of an `a:prstDash`.
+pub fn dash_called(name: &str) -> DashStyle {
+    DASHES.iter().find(|d| d.1 == name).map_or(DashStyle::Solid, |d| d.0)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -232,6 +252,8 @@ pub struct Line {
     /// The ends of the line and the way its corners go, if said (`CAPS`, `JOINS`).
     pub cap: Option<u8>,
     pub join: Option<u8>,
+    /// Two lines with a gap between them, all three as wide. In ODF, only around a cell.
+    pub double: bool,
 }
 /// LibreOffice counts a thinner line as this one to size its arrowheads.
 pub const MIN_HEADED: Emu = 25_200;
@@ -453,6 +475,20 @@ pub struct Body {
     pub warp: Option<TextWarp>,
 }
 
+impl Body {
+    /// Whether it says how to place what is typed later in a shape without text, and not only what
+    /// every new shape does: in the middle, with the margins of PowerPoint or those of LibreOffice.
+    pub fn places(&self) -> bool {
+        let near = |m: [Emu; 4], usual: [Emu; 4]| m.iter().zip(usual).all(|(a, b)| (a - b).abs() < 2_000);
+        matches!(self.anchor, Some(TextAnchor::Top | TextAnchor::Bottom))
+            || self.margins.is_some_and(|m| !near(m, [91_440, 45_720, 91_440, 45_720]) && !near(m, [90_000, 45_000, 90_000, 45_000]))
+            || self.columns.is_some_and(|c| c.0 > 1)
+            || self.vertical
+            || self.wrap == Some(false)
+            || matches!(self.fitting, Some(Wrap::Shape | Wrap::Shrink(..)))
+    }
+}
+
 /// Text bent along an OOXML text warp preset.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TextWarp {
@@ -480,6 +516,26 @@ pub enum Space {
     /// 1 = single.
     Pct(f32),
     Pt(f32),
+    /// Only between lines, and only in ODF: the least height of each one, and what is added to its own.
+    Least(f32),
+    Added(f32),
+}
+impl Space {
+    /// What it comes to for those that do not have the last two, which depend on the letters.
+    pub fn plain(self, p: &Paragraph) -> Space {
+        use ooxml::odf_lines::{tall, OdfLines};
+        let tall = |c: &Char| tall(c.size.unwrap_or(18.), c.font.as_deref());
+        let line = || p.runs.iter().filter_map(|r| if let Run::Text(_, c) | Run::Field(_, _, c) = r { Some(tall(c)) } else { None }).reduce(f32::max).unwrap_or_else(|| tall(&p.end));
+        let own = match self {
+            Space::Least(v) => OdfLines::Least(v),
+            Space::Added(v) => OdfLines::Added(v),
+            s => return s,
+        };
+        match own.closest(line()) {
+            ("spcPts", v) => Space::Pt(v as f32 / 100.),
+            (_, v) => Space::Pct(v as f32 / 100_000.),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -660,6 +716,12 @@ pub struct Cell {
     /// Covered by another merged cell.
     pub covered: bool,
 }
+impl Cell {
+    /// Its hatch as it is, if it has one (`hatch::spec`).
+    pub fn hatch(&self) -> Option<String> {
+        if let Some(Fill::Trama(h)) = &self.fill { Some(super::hatch::spec(h)) } else { None }
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Table {
@@ -751,6 +813,18 @@ pub struct Medium {
     pub name: Option<String>,
 }
 
+impl Medium {
+    /// The pattern that a picture made here is of (`Zip::pattern`), with its colours, from its name.
+    pub fn pattern(origin: &str) -> Option<(&'static str, u32, Option<u32>)> {
+        let mut v = origin.strip_prefix('\0')?.strip_suffix(".png")?.split(' ');
+        let prst = render::pattern::known(v.next()?)?;
+        let rgb = |s: &str| u32::from_str_radix(s, 16).ok();
+        let front = rgb(v.next()?)?;
+        let behind = v.next()?;
+        Some((prst, front, behind.strip_prefix("Some(").and_then(|s| s.strip_suffix(')')).and_then(rgb)))
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Pres {
     pub width: Emu,
@@ -766,6 +840,8 @@ pub struct Pres {
     pub warnings: std::collections::BTreeSet<String>,
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,
+    /// Margins of the pages, that only programs which print them look at: left, top, right and bottom.
+    pub margins: [Emu; 4],
     pub guides: Vec<Guide>,
     /// Scale of a drawing and unit of its dimension lines.
     pub scale: ooxml::drawing_scale::Scale,
@@ -782,6 +858,11 @@ pub struct Pres {
     /// Lines are as tall as the font shown, as in ODF, and not as PowerPoint makes those of a font that
     /// is not installed.
     pub font_lines: bool,
+    /// Between two paragraphs there is the greatest of what one asks for below and the other above, and not
+    /// both: so is ODF, unless its settings say otherwise.
+    pub greatest_gap: bool,
+    /// It was an ODP or an ODG: its master pages are the ones it had.
+    pub from_odf: bool,
     /// That of nearly all the text.
     pub lang: Option<Lang>,
 }
@@ -870,6 +951,26 @@ pub fn shrink(f: &mut Shape, master_def: &Master) {
         for tr in &mut p.runs {
             let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = tr;
             q!(l, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow, asian, complex);
+        }
+    }
+}
+
+/// In ODF a link looks as the text around it, and in PPTX as the theme says: it has to say how it is.
+pub fn links_as_text(f: &mut Shape, master_def: &Master) {
+    let class = f.placeholder.map(|m| m.class);
+    for p in f.text.iter_mut().flat_map(|t| &mut t.paragraphs) {
+        let n = match class {
+            Some(Class::Title | Class::CenteredTitle) => &master_def.title,
+            Some(Class::Subtitle) => &master_def.subtitle,
+            Some(Class::Body | Class::Object) => master_def.body.get(p.level as usize).unwrap_or(&master_def.other),
+            _ => &master_def.other,
+        };
+        for r in &mut p.runs {
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = r;
+            if l.link.is_some() {
+                l.color = l.color.or(n.end.color);
+                l.underline = l.underline.or(n.end.underline).or(Some(Under::default()));
+            }
         }
     }
 }

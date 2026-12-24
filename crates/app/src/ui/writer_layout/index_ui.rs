@@ -24,8 +24,11 @@ impl App {
             _ => String::new(),
         };
         let chosen: String = chosen.lines().next().unwrap_or("").trim().chars().take(200).collect();
-        let fields = vec![(crate::lang::trc("índice", "Entrada"), Value::Text(TextField::new(&chosen))), ("Subentrada (opcional)", Value::Text(TextField::new("")))];
-        self.open_layout_dialog(Dialog::new("Entrada de índice", Target::IndexEntry, fields, tab));
+        let mut fields = vec![(crate::lang::trc("índice", "Entrada"), Value::Text(TextField::new(&chosen))), ("Subentrada (opcional)", Value::Text(TextField::new("")))];
+        if !chosen.is_empty() {
+            fields.push(("En todos los párrafos que dicen lo seleccionado", Value::Check(false)));
+        }
+        self.open_layout_dialog(Dialog::new("Entrada de índice", Target::IndexEntry(chosen), fields, tab));
     }
 
     pub(super) fn accept_index(&mut self, d: &Dialog, index: bool) -> Result<(), String> {
@@ -34,7 +37,18 @@ impl App {
             if main.trim().is_empty() {
                 return Err(crate::lang::tr("Escribe el texto de la entrada").into());
             }
-            self.edit_word(|e, s| e.insert_index_entry(s, &main, &sub));
+            let Target::IndexEntry(chosen) = &d.para else { return Ok(()) };
+            if !d.is_checked(2) {
+                self.edit_word(|e, s| e.insert_index_entry(s, &main, &sub));
+                return Ok(());
+            }
+            let mut n = 0;
+            let mut mark = |e: &mut Editor, s| e.insert_index_entries(s, chosen, &main, &sub).map(|(s, k)| {
+                n = k;
+                s
+            });
+            self.edit_word(&mut mark);
+            self.notify(if n == 0 { crate::lang::tr("Ya estaba marcado en todos").to_string() } else { trf!("Marcado en {} párrafos", n) });
             return Ok(());
         }
         let (title, letters) = (d.text(0), d.is_checked(1));

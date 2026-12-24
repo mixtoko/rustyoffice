@@ -635,12 +635,24 @@ impl App {
         let i = v.current;
         let Some(e) = &mut v.editor else { return 1 };
         match e.layout_of(i) {
-            Some(0) | None if e.layouts().len() > 1 => 1,
+            Some(0) | None if e.layouts().len() > 1 => {
+                // In an ODP each layout is a master of its own, with its places: that of the title has the
+                // text in the middle in all of its layouts.
+                let is = |n: &str| ["Título y objetos", "Title and Content", ooxml::word("Título y objetos")].iter().any(|w| n.ends_with(w));
+                e.layouts().iter().position(|n| n.split_once(" · ").is_some_and(|(m, d)| is(m) && is(d))).unwrap_or(1) as u8
+            }
             Some(k) => k as u8,
             None => 0,
         }
     }
     pub(in crate::ui) fn slides_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
+        // With the mouse still down, everything stays where it was, and chosen.
+        if k == Key::Esc {
+            if let Some((v, _)) = self.slides_view().filter(|(v, _)| matches!(v.gesture, Gesture::Move { .. } | Gesture::Size { .. } | Gesture::Rotate { .. } | Gesture::Endpoint { .. })) {
+                v.gesture = Gesture::Nothing;
+                return true;
+            }
+        }
         if let Some(r) = self.outline_key(k, m, text).filter(|r| *r || !m.ctrl) {
             return r;
         }

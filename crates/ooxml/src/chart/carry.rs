@@ -15,6 +15,11 @@ pub const MAX_BOOK: usize = 32 << 20;
 /// The part with nothing that points outside it. `None` if it is not a chart, or if something in
 /// the middle of it (a picture that fills a bar) does.
 pub fn clean(part: &[u8]) -> Option<Vec<u8>> {
+    // Those of Office 2016 are other parts, that not every program has: they go as they look.
+    clean_any(part).filter(|p| Node::read(p).is_ok_and(|n| !super::modern::is_modern(&n)))
+}
+/// The same, also with those of Office 2016.
+pub fn clean_any(part: &[u8]) -> Option<Vec<u8>> {
     if part.len() > MAX_XML {
         return None;
     }
@@ -40,13 +45,14 @@ pub fn clean(part: &[u8]) -> Option<Vec<u8>> {
 /// A chart with a workbook of its own, made from what it shows. `part` is where it was, for what
 /// is in it and is not known.
 pub fn detached(part: Option<&[u8]>, g: &Chart, theme: &Theme) -> Result<(Vec<u8>, Vec<u8>), Error> {
+    let g = &*g.plain();
     let t = data::table(g);
     let xml = with_data(part, g, &t, data::SHEET, theme);
     Ok((xml, data::book(&t.rows)?))
 }
 /// The part with its data in the cells of `sheet`, from A1 on.
 pub fn with_data(part: Option<&[u8]>, g: &Chart, t: &data::Table, sheet: &str, theme: &Theme) -> Vec<u8> {
-    let mut g = g.clone();
+    let mut g = g.plain().into_owned();
     data::apply(&mut g, t, sheet);
     // The title stays as it reads: its cell does not come along.
     g.title_ref = None;
@@ -60,7 +66,7 @@ pub fn received(part: &[u8], book: &[u8], theme: &Theme) -> Option<(Vec<u8>, Cha
     if part.len() > MAX_XML {
         return None;
     }
-    let g = read(&Node::read(part).ok()?, theme);
+    let g = read(&Node::read(part).ok()?, theme).plain().into_owned();
     if g.series().next().is_none() {
         return None;
     }

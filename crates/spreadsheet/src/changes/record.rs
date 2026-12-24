@@ -1,4 +1,5 @@
 //! What is changed while changes are recorded, and what happens to those already there.
+use ooxml::light_sort::LightSort as _;
 use super::follow::{shifted, Act, Cut, Space};
 use super::refs::{ends_in, parse, sheet_of, Piece};
 use super::*;
@@ -184,6 +185,12 @@ impl Editor {
     }
     /// Takes away the changes that a step added, or puts them back.
     pub(crate) fn track_swap(&mut self, l: &mut Workbook, grown: &mut Grown, redo: bool) {
+        let swap = |x: &mut Track, areas: &mut Option<Arc<Vec<ranges::Area>>>| {
+            if let Some(a) = areas {
+                std::mem::swap(a, &mut x.areas);
+                x.weigh();
+            }
+        };
         if redo {
             let mut t = l.changes.take().unwrap_or_else(|| Arc::new(Track::new(l)));
             let x = Arc::make_mut(&mut t);
@@ -195,6 +202,7 @@ impl Editor {
             }
             x.next = x.next.max(grown.next);
             x.list.append(&mut grown.tail);
+            swap(x, &mut grown.areas);
             l.changes = Some(t);
         } else if let Some(t) = &mut l.changes {
             let x = Arc::make_mut(t);
@@ -202,6 +210,7 @@ impl Editor {
             grown.tail = x.list.split_off(grown.from.min(x.list.len()));
             let (texts, filled) = weight(&grown.tail);
             (x.texts, x.filled) = (x.texts.saturating_sub(texts), x.filled.saturating_sub(filled));
+            swap(x, &mut grown.areas);
             x.touched();
             if x.is_idle() {
                 l.changes = None;
@@ -247,7 +256,10 @@ impl Editor {
                         let id = if act == Act::Take { self.change_id(t, What::Delete(Deletion { axis, sheet, at: Line::at(*p), tie: 0, n: k, name: None }))? } else { 0 };
                         lines.push((*p, k, id));
                     }
-                    t.cut(Cut::new(Space { axis, sheet, gone: 0 }, act, lines))?;
+                    let cut = Cut::new(Space { axis, sheet, gone: 0 }, act, lines);
+                    let lost = if act == Act::Take { super::ranges::taken(l, i, &cut) } else { vec![] };
+                    t.cut(cut)?;
+                    t.areas_lost(i, axis, lost);
                     if n > 0 && recording {
                         // From the last one: those after it go down with each one.
                         let mut down = 0;
@@ -359,7 +371,7 @@ impl Editor {
         }
         // They are of the same axis, and do not overlap.
         let mut in_order = runs.to_vec();
-        in_order.sort_unstable_by_key(|r| r.1);
+        in_order.light_sort_by_key(|r| r.1);
         let ends = |r: &refs::Ref, axis: Axis| {
             let side = if axis == Axis::Rows { r.rows } else { r.cols };
             side.is_some_and(|(a, b)| [a, b].iter().any(|x| in_order.partition_point(|r| r.1 <= x.n).checked_sub(1).is_some_and(|k| ends_in(r, axis, i, in_order[k].1, in_order[k].2))))
@@ -559,6 +571,8 @@ pub(crate) struct Grown {
     /// Those of the record then, and the number of its next change.
     pub authors: Arc<Vec<Arc<str>>>,
     pub next: u32,
+    /// Its areas before the step or, once undone, after it; only if they changed.
+    pub areas: Option<Arc<Vec<ranges::Area>>>,
 }
 
 /// Of their texts, and the cells of their arrays.
@@ -591,6 +605,7 @@ impl Track {
         Arc::make_mut(&mut self.ghosts).iter_mut().for_each(|g| line(&mut g.at.sheet));
         Arc::make_mut(&mut self.looks).iter_mut().for_each(|x| line(&mut x.sheet));
         Arc::make_mut(&mut self.merged).iter_mut().for_each(|x| line(&mut x.rect.sheet));
+        Arc::make_mut(&mut self.areas).iter_mut().for_each(|a| line(&mut a.sheet));
         for k in Arc::make_mut(&mut self.kept) {
             for p in &mut k.pieces {
                 match p {

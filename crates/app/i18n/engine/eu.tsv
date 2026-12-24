@@ -100,6 +100,8 @@ Un estilo no puede basarse en sí mismo	Estilo bat ezin da bere buruan oinarritu
 Solo se borran los estilos creados a mano	Eskuz sortutako estiloak soilik ezaba daitezke
 no se puede poner la ecuación aquí	ezin da ekuazioa hemen jarri
 no se encuentra la ecuación	ez da ekuazioa aurkitzen
+esa ecuación está eliminada	ekuazio hori ezabatuta dago
+ese objeto está eliminado	objektu hori ezabatuta dago
 dibujo no válido	marrazki baliogabea
 el objeto está en línea con el texto: elige antes otro ajuste	objektua testuarekin lerroan dago: aukeratu lehenik beste doikuntza bat
 el cursor no está en el documento	kurtsorea ez dago dokumentuan
@@ -252,7 +254,6 @@ Algún gráfico no se pudo guardar en ODS.	Diagramaren bat ezin izan da ODSn gor
 un dibujo no tiene páginas ocultas: se ven todas	marrazki batek ez du ezkutuko orririk: guztiak ikusten dira
 las transiciones no se guardan en un dibujo	trantsizioak ez dira marrazki batean gordetzen
 las notas del orador no se guardan en un dibujo	hizlariaren oharrak ez dira marrazki batean gordetzen
-los pies, fechas y números de página no se guardan en un dibujo	oinak, datak eta orrialde-zenbakiak ez dira marrazki batean gordetzen
 El archivo es demasiado grande.	Fitxategia handiegia da.
 No es un dibujo ni una presentación de ODF.	Ez da ODF marrazki edo aurkezpen bat.
 El archivo tiene demasiadas imágenes incrustadas.	Fitxategiak irudi kapsulatu gehiegi ditu.
@@ -967,6 +968,8 @@ ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	gelaxka konbinatuak, baliozkotze-arauak eta baldintzazko formatuak ez dira gordetzen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta beste programek ez dute irekitzen: gorde ezazu konpontzeko
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta baliteke beste programek ez irekitzea: gorde ezazu konpontzeko
+los gráficos y las tablas de un grupo girado se quedan derechos	biratutako talde bateko grafikoak eta taulak zuzen geratzen dira
+los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork errotuluak kolore bakarrarekin geratzen dira, eta beren laukiaren atzealderik eta ertzik gabe
 el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
 algunas anotaciones del PDF no se entienden y no se muestran	PDFaren ohar batzuk ez dira ulertzen eta ez dira erakusten
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	PDFaren betetako eremu batzuek ez dute esaten nola marrazten diren eta ez dira erakusten
@@ -1216,3 +1219,11 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Fitxategia hondatuta dago eta edukia falta zaio: irakurri ahal izan dena bakarrik erakusten da.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Taula dinamiko baten iturburuko zutabeak ez dira lehengoak: ODSn datu arrunt gisa gordetzen da.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Taula dinamiko hau ez dator bat bere iturburuko tituluekin: ezin da hemen berregin
+lo copiado no se puede leer	kopiatutakoa ezin da irakurri
+falta una parte del documento	dokumentuaren zati bat falta da
+las secciones de este documento no se pueden cambiar todas a la vez	dokumentu honetako sekzioak ezin dira guztiak batera aldatu
+Ese tamaño de papel no es válido	Paper-tamaina hori ez da baliozkoa
+Los márgenes no dejan sitio para las celdas	Marjinek ez dute gelaxkentzako lekurik uzten
+Este gráfico no está disponible en esta versión de Excel.	Grafiko hau ez dago erabilgarri Excel-en bertsio honetan.
+Proyección solar	Eguzki-proiekzioa
+Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Diagramaren bat handiegia da ODSrako, eta ohiko motetako bat bezala gordetzen da.

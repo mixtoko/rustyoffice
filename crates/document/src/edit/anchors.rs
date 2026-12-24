@@ -173,14 +173,14 @@ pub(super) fn in_sequence(root: &Elem, order: &HashMap<(bool, String), usize>) -
     }
     let notes = root.elems().filter(|x| matches!(x.local(), "footnote" | "endnote") && x.attr("type").is_none_or(|t| t == "normal"));
     let mut v = notes.map(|x| x.attr("id").and_then(|i| Some((order.get(&(end, i.clone())).copied().unwrap_or(usize::MAX), i.parse::<i64>().ok()?, i)))).collect::<Option<Vec<_>>>()?;
-    v.sort_by_key(|x| x.0);
+    v.light_sort_by_key(|x| x.0);
     // Those without a mark are not looked at, if the others are right.
     let marked = v.partition_point(|x| x.0 < usize::MAX);
     if v[..marked].is_sorted_by_key(|x| x.1) {
         return None;
     }
     let mut numbers: Vec<(i64, String)> = v.iter().map(|x| (x.1, x.2.clone())).collect();
-    numbers.sort();
+    numbers.light_sort();
     if numbers.windows(2).any(|w| w[0].0 == w[1].0) {
         return None;
     }

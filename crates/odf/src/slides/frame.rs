@@ -32,6 +32,8 @@ const SIDE: usize = 0;
 const SIZES: usize = 14;
 const NOT_PLAIN: [usize; 3] = [2, 3, 6];
 const WRAP: usize = 6;
+const WIDER: usize = 3;
+const STRETCHED: usize = 4;
 /// The place in `KEPT`.
 fn place_of(n: &str) -> Option<usize> {
     // All of them are asked, for each shape: a `match` looks first at how long they are.
@@ -54,6 +56,20 @@ fn place_of(n: &str) -> Option<usize> {
         "fo:min-width" => 15,
         _ => return None,
     })
+}
+
+/// The alignment of the shape itself, when it is not that of its paragraphs. LibreOffice looks there to know where a
+/// text wider than the shape begins, and only "center" and "right" are a side for it: with "end" it is on the left.
+const OWN: &str = "fo:text-align=";
+/// The one that its paragraphs would give it.
+pub(super) fn implied(t: &Body) -> &'static str {
+    let first = t.paragraphs.first().filter(|p| p.rtl != Some(true)).and_then(|p| p.align);
+    match first {
+        Some(Align::Center | Align::Right) if t.paragraphs.iter().any(|p| p.align != first) => "start",
+        Some(Align::Center) => "center",
+        Some(Align::Right) => "right",
+        _ => "start",
+    }
 }
 
 /// Which letter of `state` is the alignment of the paragraphs.
@@ -81,7 +97,7 @@ fn state(f: &Shape) -> String {
 }
 /// What the styles say, the nearest one first, that `written`, what is written of the same shape, does not. `boxed`: it is a
 /// text box, and not a shape.
-pub(super) fn from_odf(styles: &[&El], f: &Shape, boxed: bool, written: impl FnOnce() -> String) -> Option<String> {
+pub(super) fn from_odf(styles: &[&El], f: &Shape, boxed: bool, own: impl FnOnce() -> Option<String>, written: impl FnOnce() -> String) -> Option<String> {
     let mut found = [None; KEPT.len()];
     // In one go: there are many attributes, and a deck has thousands of shapes.
     for p in styles.iter().flat_map(|e| e.elems().filter(|p| matches!(&*p.n, "style:graphic-properties" | "loext:graphic-properties"))) {
@@ -99,8 +115,17 @@ pub(super) fn from_odf(styles: &[&El], f: &Shape, boxed: bool, written: impl FnO
         // LibreOffice says in every file that nothing wraps, and wraps its text boxes. One with a background is
         // written as a shape, that does as it is told.
         found[WRAP] = None;
+        // One that gets wider with its text does not stretch it.
+        if found[WIDER] == Some("true") && found[STRETCHED].is_some_and(stretches) {
+            found[STRETCHED] = None;
+        }
     }
-    if found.iter().all(|v| v.is_none()) {
+    let loose = |t: &&Box<Body>| !boxed && t.wrap == Some(false) && !t.vertical && t.paragraphs.iter().all(|p| p.rtl != Some(true));
+    let own = f.text.as_ref().filter(|t| matches!(found[SIDE], None | Some("justify")) && loose(t)).and_then(|t| {
+        let own = own().and_then(|v| ["center", "right"].into_iter().find(|k| *k == v)).unwrap_or("start");
+        (own != implied(t)).then_some(own)
+    });
+    if own.is_none() && found.iter().all(|v| v.is_none()) {
         return None;
     }
     // As LibreOffice draws nearly all of them, and as they are written here: not worth writing it to see.
@@ -123,6 +148,9 @@ pub(super) fn from_odf(styles: &[&El], f: &Shape, boxed: bool, written: impl FnO
             let _ = write!(o, ";{}={v}", KEPT[k].0);
         }
     }
+    if let Some(v) = own {
+        let _ = write!(o, ";{OWN}{v}");
+    }
     (!o.is_empty()).then(|| format!("{};{} {}{o}", state(f), f.bbox.w, f.bbox.h))
 }
 /// Puts it among the attributes `s` of the shape, if its text is as it was. Another alignment of its paragraphs
@@ -144,7 +172,19 @@ pub(super) fn to_odf(s: &mut String, f: &Shape) {
             continue;
         }
         super::letters::put(s, n, v);
+        // A shape whose text does not wrap is written as a box that gets wider with it once it has no background.
+        if k == STRETCHED && stretches(v) && s.contains(" draw:auto-grow-width=") {
+            super::letters::put(s, KEPT[WIDER].0, "false");
+        }
     }
+}
+/// The alignment that the shape itself had, if it was another and its text is as it was.
+pub(super) fn own_align(f: &Shape) -> Option<&str> {
+    let mut parts = super::extras::get(&f.extras, FRAME)?.split(';');
+    (parts.next() == Some(&state(f))).then(|| parts.find_map(|p| p.strip_prefix(OWN)))?
+}
+fn stretches(v: &str) -> bool {
+    matches!(v, "true" | "all")
 }
 
 #[test]

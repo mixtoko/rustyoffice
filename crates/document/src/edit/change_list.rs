@@ -77,9 +77,17 @@ struct Inside<'a> {
     columns: HashMap<u32, (u32, Vec<&'a Elem>)>,
     table: Option<(u32, &'a Elem)>,
 }
+impl Inside<'_> {
+    /// Whether a changed row or cell is a change apart from that of the row or column it is in.
+    fn is_new(&self, x: &Elem) -> bool {
+        self.whole.is_none() || table_changes::authors(x).iter().any(|a| !self.who.contains(a))
+    }
+}
 /// Goes once through some elements looking for paragraphs with changes. With `path`, also where each one is.
 fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut dyn FnMut(Changed<'a>, &[usize])) {
-    let mut own = false;
+    // What it was in before: an own table in a row that somebody else inserted is another change.
+    let mut outer = None;
+    let mut enter = |now: &mut Inside<'a>, whole, who| outer = Some((now.whole.replace(whole), std::mem::replace(&mut now.who, who)));
     match e.local() {
         "tbl" => {
             let columns = table_cells::columns(e);
@@ -93,16 +101,10 @@ fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut
                 now.table = Some((e.id, c));
             }
         }
-        "tr" if now.whole.is_none() && table_changes::is_changed_row(e) => {
-            now.whole = Some((Blank::Row(e.id), true, vec![e]));
-            now.who = table_changes::authors(e);
-            own = true;
-        }
-        "tc" if now.whole.is_none() => {
-            if let Some((first, its)) = now.columns.get(&e.id) {
-                now.whole = Some((Blank::Column(*first), e.id == *first, its.clone()));
-                now.who = table_changes::authors(e);
-                own = true;
+        "tr" if table_changes::is_changed_row(e) && now.is_new(e) => enter(now, (Blank::Row(e.id), true, vec![e]), table_changes::authors(e)),
+        "tc" if now.columns.contains_key(&e.id) && now.is_new(e) => {
+            if let Some((first, its)) = now.columns.get(&e.id).cloned() {
+                enter(now, (Blank::Column(first), e.id == first, its), table_changes::authors(e));
             }
         }
         _ => {}
@@ -125,8 +127,8 @@ fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut
             path.pop();
         }
     }
-    if own {
-        now.whole = None;
+    if let Some((whole, who)) = outer {
+        (now.whole, now.who) = (whole, who);
     }
 }
 /// The paragraphs of some elements with changes, and what of a table each is in, in one pass.
@@ -262,13 +264,11 @@ impl Editor {
             let Some(e) = root.at_path(&x.1) else { return };
             x.2 = Self::changes_in(p, e, x.3).into_iter().map(|c| c.1).collect();
         });
-        let mut chosen: HashMap<u32, Vec<Blank>> = HashMap::new();
+        let mut chosen: HashMap<u32, HashSet<Blank>> = HashMap::new();
         for c in which {
-            if places.get(&c.paragraph()).is_some_and(|x| x.2.contains(&c.blank)) {
-                chosen.entry(c.paragraph()).or_default().push(c.blank);
-            }
+            chosen.entry(c.paragraph()).or_default().insert(c.blank);
         }
-        if chosen.is_empty() {
+        if !chosen.iter().any(|(p, v)| places.get(p).is_some_and(|x| x.2.iter().any(|b| v.contains(b)))) {
             return Err("ese cambio ya no está".into());
         }
         let near = which.first().map(|c| c.sel.0);
@@ -277,7 +277,12 @@ impl Editor {
                 // Last to first: the places of the ones before stay as they are.
                 for p in order.iter().rev() {
                     let (Some((k, path, all, _)), Some(mine)) = (places.get(p), chosen.get(p)) else { continue };
-                    for b in all.iter().rev().filter(|b| mine.contains(b)) {
+                    let these: Vec<Blank> = all.iter().rev().filter(|b| mine.contains(b)).copied().collect();
+                    // Those of its text and format go together: with thousands of them, the paragraph
+                    // is not gone through for each one.
+                    let inside = |b: &Blank| matches!(b, Blank::Wrapper(_) | Blank::Format(_) | Blank::Paragraph);
+                    for v in these.chunk_by(|a, b| inside(a) && inside(b)) {
+                        let b = &v[0];
                         if let Blank::Row(id) | Blank::Column(id) | Blank::Table(id) = b {
                             // It went away with its last row or its last column.
                             if e.path(*id).is_some() {
@@ -293,7 +298,7 @@ impl Editor {
                             continue;
                         }
                         let at = (parent, *i, x.clone());
-                        e.resolve_at(at, *b, accept)?;
+                        e.resolve_at(at, v, accept)?;
                     }
                 }
                 Ok(())

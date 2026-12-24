@@ -280,3 +280,8 @@ un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quin
 uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte
 veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve
 vigésimo trigésimo cuadragésimo quincuagésimo sexagésimo septuagésimo octogésimo nonagésimo
+Title and Content
+a step is a letter, a colon and what goes with it
+it takes four numbers: from x,y to x,y
+it takes two numbers: x,y
+there is no such step: they are c d r s + l m a A C L M z w t k o n N f h P V

@@ -129,6 +129,8 @@ fn what_people_do_comes_back() {
         ("an end of both", p(&(her_ins.clone() + &my_del), &t("a")) + &p("", &t("b"))),
         ("empty rows", table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&my_ins, &empty) + &row(&my_del, &empty))) + &p("", &t("c"))),
         ("a row of hers with my text deleted", table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&her_ins, &[p("", &ins(ANA, &del(YO, &t("c")))), p("", &ins(YO, &t("d")))]))) + &p("", &t("e"))),
+        ("a table I delete with a row of hers", p("", &t("x")) + &table(&(row(&my_del, &[p("", &del(YO, &t("a"))), p("", &del(YO, &t("b")))]) + &row(&(her_ins.clone() + &my_del), &[p("", &ins(ANA, &del(YO, &t("c")))), p("", &ins(ANA, &del(YO, &t("d"))))]))) + &p("", &t("y"))),
+        ("a control of mine in a row of hers", p("", &t("x")) + &table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&her_ins, &[p("", &(ins(ANA, &t("c")) + &format!("<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", ins(YO, &t("d"))))), p("", &ins(ANA, &t("e")))]))) + &p("", &t("y"))),
         ("a table at the end", p("", &t("a")) + &table(&row(&my_ins, &[p("", &ins(YO, &t("b"))), p("", "")])) + &p(&my_ins, "")),
         ("a field inserted", p("", &(t("a") + &ins(YO, field) + &t("b")))),
         ("a field deleted", p("", &(t("a") + &del(YO, field) + &t("b")))),
@@ -137,6 +139,32 @@ fn what_people_do_comes_back() {
     let mut bad = vec![];
     for (name, body) in samples {
         bad.extend(wrong(&docx(&body)).into_iter().map(|(k, x)| format!("{name}: {k} {x}")));
+    }
+    // A floating object goes at a character and between two that are not seen, as LibreOffice writes
+    // it: it lost it on rejecting. Nobody sees them when it is opened again.
+    let shape = r#"<w:r><w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" simplePos="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1" relativeHeight="1" distT="0" distB="0" distL="0" distR="0"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>900000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="900000" cy="600000"/><wp:wrapNone/><wp:docPr id="3" name="Shape"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="900000" cy="600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#;
+    for change in [del(YO, shape), ins(YO, shape)] {
+        let b = docx(&p("", &(t("a") + &change + &t("b"))));
+        bad.extend(wrong(&b).into_iter().map(|(k, x)| format!("a floating shape: {k} {x}")));
+        let o = odf::text::from_docx(&b).unwrap().bytes;
+        let x = ooxml::Package::from_bytes(o.clone()).unwrap().part("content.xml").unwrap().to_vec();
+        let x = String::from_utf8_lossy(&x);
+        assert!(x.contains("\u{200B}<draw:custom-shape") && x.contains("</draw:custom-shape>\u{200B}") && x.contains("anchor-type=\"char\""), "{x}");
+        assert!(!text_of(&odf::text::to_docx(&o).unwrap().bytes).concat().contains('\u{200B}'));
+    }
+    // In RTF an equation was as if nobody had deleted it.
+    let equation = r#"<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>abc</m:t></m:r></m:oMath>"#;
+    for change in [del(YO, equation), ins(YO, equation)] {
+        let b = docx(&p("", &(t("a") + &change + &t("b"))));
+        for (name, again) in FORMATS {
+            let c = again(&b).unwrap().0;
+            for accept in [true, false] {
+                let has = |b: &[u8]| String::from_utf8_lossy(&ooxml::Package::from_bytes(b.to_vec()).unwrap().part("word/document.xml").unwrap()).contains("oMath");
+                if has(&resolved(&c, accept)) != has(&resolved(&b, accept)) {
+                    bad.push(format!("{name}, an equation, {accept}"));
+                }
+            }
+        }
     }
     // LibreOffice takes the rest of the text along with a field that has its change outside.
     let o = odf::text::to_rtf(&docx(&p("", &ins(YO, field))), &mut |_, _| None).unwrap().bytes;
@@ -171,12 +199,50 @@ fn what_does_not_come_back_is_said() {
     // In RTF, LibreOffice reads nothing after it.
     let first = p("", &(ins(YO, "<w:r><w:br/></w:r>") + &t("a")));
     let later = p("", &(t("a") + &ins(YO, "<w:r><w:br/></w:r>") + &t("b")));
+    // My text in a row she deleted: it was not saved.
+    let hers = table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&format!("<w:del {ANA}/>"), &[p("", &(del(ANA, &t("c")) + &ins(YO, &t("d")))), p("", &del(ANA, &t("e")))]))) + &p("", &t("f"));
+    // Rejecting is right, and accepting leaves two paragraphs that were one.
+    let around = p(&format!("<w:del {YO}/>"), &(t("w") + &del(YO, &t("x")))) + &table(&(row(&format!("<w:del {YO}/>"), &[p("", &del(YO, &t("a"))), p("", &del(YO, &t("b")))]) + &row(&format!("<w:ins {ANA}/><w:del {YO}/>"), &[p("", &ins(ANA, &del(YO, &t("c")))), p("", &ins(ANA, &del(YO, &t("d"))))]))) + &p("", &(del(YO, &t("y")) + &t("z")));
     // The first is what is not kept in ODT, and the second, in RTF.
-    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false])] {
+    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false]), (hers, [true, false]), (around, [true, false])] {
         for ((name, again), not) in FORMATS.iter().zip(not) {
             let said = again(&docx(&body)).unwrap().1;
             assert_eq!(!said.is_empty(), not, "{name}: {said:?} {body}");
         }
+    }
+}
+/// What is only a mark goes with the text it was inserted with.
+#[test]
+fn links_and_entries_go_whole() {
+    let field = |i: &str, t: &str| {
+        let c = |k: &str| format!("<w:r><w:fldChar w:fldCharType=\"{k}\"/></w:r>");
+        format!("{}<w:r><w:instrText xml:space=\"preserve\"> {i} </w:instrText></w:r>{}{t}{}", c("begin"), if t.is_empty() { String::new() } else { c("separate") }, c("end"))
+    };
+    let form = format!("<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", ins(YO, &t("x")));
+    let (link, entry) = (field("HYPERLINK \"https://example.org\"", &t("link")), field("XE \"word\"", ""));
+    for x in [ins(YO, &link), format!("<w:hyperlink w:anchor=\"a\">{}</w:hyperlink>", ins(YO, &t("link"))), ins(YO, &entry), form] {
+        let b = docx(&p("", &(t("a") + &x + &t("b"))));
+        for (name, again) in FORMATS {
+            let c = resolved(&again(&b).unwrap().0, false);
+            assert_eq!(text_of(&c), ["ab"], "{name}");
+            let x = String::from_utf8_lossy(&ooxml::Package::from_bytes(c).unwrap().part("word/document.xml").unwrap()).into_owned();
+            assert!(!x.contains("fldChar") && !x.contains("hyperlink"), "{name} {x}");
+        }
+    }
+}
+/// Rejecting one just inserted left an empty paragraph and a field that shows nothing.
+#[test]
+fn an_index_goes_whole() {
+    let field = |k: &str| format!("<w:r><w:fldChar w:fldCharType=\"{k}\"/></w:r>");
+    let mark = format!("<w:ins {YO}/>");
+    let toc = p(&mark, &ins(YO, &(field("begin") + "<w:r><w:instrText> TOC \\o \"1-3\" </w:instrText></w:r>" + &field("separate") + &t("b") + &field("end"))));
+    let toc = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>{}{toc}</w:sdtContent></w:sdt>", p(&mark, &ins(YO, &t("Contents"))));
+    let b = docx(&(p("", &t("a")) + &toc + &p("", &t("c"))));
+    for (name, again) in FORMATS {
+        let c = resolved(&again(&b).unwrap().0, false);
+        assert_eq!(text_of(&c), ["a", "c"], "{name}");
+        let x = String::from_utf8_lossy(&ooxml::Package::from_bytes(c).unwrap().part("word/document.xml").unwrap()).into_owned();
+        assert!(!x.contains("fldChar"), "{x}");
     }
 }
 /// All those of a folder: `DIR`, `EXAMPLES` of each kind.

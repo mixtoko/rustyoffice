@@ -56,8 +56,10 @@ pub(super) enum Target {
     Answer(super::check_ui::Answer),
     AltText(u32),
     ObjectLink(u32),
-    Size(u32, f32),
-    Clip(u32),
+    /// The proportion it has, and how big the picture is by itself.
+    Size(u32, f32, Option<(f32, f32)>),
+    /// With what it had.
+    Clip(u32, [f32; 4]),
     Border(u32),
     Fill(u32),
     ShapeText(u32),
@@ -67,14 +69,16 @@ pub(super) enum Target {
     StartList,
     /// A caption, or (true) the table of figures.
     Legend(bool),
-    PageBorders,
+    /// The ones there were.
+    PageBorders(Box<document::Borders>),
     Watermark,
     DropCap,
     LineNumbering,
     /// Where the word is, and the synonyms offered.
     Thesaurus(document::edit::Selection, Vec<String>),
     PictureWatermark,
-    IndexEntry,
+    /// What was selected, to mark it everywhere.
+    IndexEntry(String),
     AlphabeticalIndex,
     HyphenOptions,
     TableFormula,
@@ -109,7 +113,7 @@ pub(super) enum Target {
     GoToPage,
     /// What can be pointed at, and the kind listed.
     Reference(Vec<document::edit::RefTarget>, usize),
-    Contents(Box<document::edit::TocOptions>),
+    Contents(Box<document::edit::TocOptions>, Vec<(String, String)>),
     /// The languages offered.
     DocumentLanguage(Vec<String>),
     /// Where the link is.
@@ -132,12 +136,17 @@ pub(super) struct Dialog {
     pub sketch: bool,
     /// The paper and the orientation there were, for a page.
     pub chosen: (usize, usize),
+    /// What it shows is not in the document yet.
+    pub new: bool,
     /// The fields for a number or a length: narrow.
     short: Vec<bool>,
     /// How it was painted: a dialog like the others.
     shown: Option<Box<shared::Dialog>>,
     /// What the fields said at first.
     was: Vec<String>,
+    /// How every field was at first, those that are not typed too.
+    first: Vec<String>,
+    typed: shared::Spelled,
 }
 /// A line of the form: the name of a group or some fields.
 #[derive(Clone, Copy)]
@@ -204,12 +213,32 @@ impl Dialog {
             _ => false,
         });
         let short = short.collect();
-        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), short, shown: None, was: vec![] };
+        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), new: false, short, shown: None, was: vec![], first: vec![], typed: Default::default() };
         d.was = (0..d.fields.len()).map(|i| d.text(i)).collect();
+        d.first = (0..d.fields.len()).map(|i| d.state(i)).collect();
         if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Length(c, ..))) = d.fields.first_mut() {
             c.all();
         }
         d
+    }
+    fn state(&self, i: usize) -> String {
+        match self.fields.get(i).map(|c| &c.1) {
+            Some(Value::Choose(k, _)) => k.to_string(),
+            Some(Value::Check(on)) => on.to_string(),
+            Some(Value::Color(c)) => format!("{c:?}"),
+            _ => self.text(i),
+        }
+    }
+    /// Whether a field still says what it did at first.
+    pub fn is_same(&self, i: usize) -> bool {
+        self.first.get(i).is_some_and(|f| *f == self.state(i))
+    }
+    /// Whether it shows something of the document and nothing of it was changed: then accepting it
+    /// writes nothing, since what it shows may be less than what there is.
+    fn is_untouched(&self) -> bool {
+        use Target::*;
+        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | Size(..) | Clip(..) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
+        shows && !self.new && (0..self.fields.len()).all(|i| self.is_same(i))
     }
     /// What is typed in it, for the recovery copy of a tab.
     pub fn unaccepted<'a>(&'a self, tab: u64, v: &mut Vec<&'a str>) {
@@ -325,6 +354,9 @@ impl Dialog {
     }
     /// The field that Tab goes to: in the order they are painted.
     fn next(&self, back: bool) -> usize {
+        if let Some(i) = self.shown.as_ref().and_then(|s| s.next_control(self.focus, back, LIST_ID)) {
+            return i as usize;
+        }
         let n = self.fields.len().max(1);
         let order: Vec<usize> = self.lines.iter().flat_map(|l| if let Line::Of(v) = l { *v } else { &[] }).copied().collect();
         let to = |at: usize, n: usize| (at + if back { n - 1 } else { 1 }) % n;
@@ -333,14 +365,10 @@ impl Dialog {
             None => to(self.focus, n),
         }
     }
-    /// The next option of a list to choose from that begins with what is typed.
+    /// The option of a list to choose from that begins with what is typed.
     fn option_typed(&mut self, s: &str) {
-        let s = s.to_lowercase();
         if let Some((_, Value::Choose(k, v))) = self.fields.get_mut(self.focus) {
-            let n = v.len();
-            if let Some(i) = (1..=n).map(|i| (*k + i) % n).find(|i| crate::lang::tr(&v[*i]).to_lowercase().starts_with(&s)) {
-                *k = i;
-            }
+            *k = self.typed.find(self.focus, s, v, *k).unwrap_or(*k);
         }
     }
     fn change(&mut self, i: usize, d: i8) {
@@ -395,6 +423,10 @@ impl App {
     }
     pub(in crate::ui) fn layout_dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let d = self.writer_layout.dialog.as_mut()?;
+        if let Some(a) = d.shown.as_ref().and_then(|s| s.button_key(d.focus, k)) {
+            self.form_act(a);
+            return None;
+        }
         match k {
             Key::Esc => self.writer_layout.dialog = None,
             Key::Enter if m.shift && matches!(d.fields.get(d.focus), Some((_, Value::Lines(_)))) => {
@@ -541,6 +573,8 @@ impl App {
     fn form_changed(&mut self) {
         self.refresh_reference_dialog();
         self.refresh_page_dialog();
+        self.refresh_object_dialog();
+        self.refresh_contents_dialog();
     }
     fn pick_in_form(&mut self, i: u8) {
         let Some(d) = &mut self.writer_layout.dialog else { return };
@@ -558,9 +592,12 @@ impl App {
         if d.tab != self.layout_tab() {
             return;
         }
+        if d.is_untouched() {
+            return;
+        }
         let r = match &d.para {
             Target::NewStyle => self.accept_style(&d),
-            Target::Page(_) | Target::PageBorders | Target::Watermark => self.accept_page(&d),
+            Target::Page(_) | Target::PageBorders(_) | Target::Watermark => self.accept_page(&d),
             Target::StartList => self.accept_start_list(&d),
             Target::Legend(index) => self.accept_caption(&d, *index),
             Target::HyphenOptions => self.accept_hyphen_options(&d),
@@ -577,11 +614,11 @@ impl App {
             Target::Condition(..) => self.accept_condition(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
-            Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
+            Target::IndexEntry(_) | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
             Target::DocumentLanguage(_) | Target::LinkText(_) | Target::Answer(_) => self.accept_check(&d),
             Target::Redact => self.accept_redact(&d),
-            Target::Contents(_) => self.accept_contents(&d),
+            Target::Contents(..) => self.accept_contents(&d),
             Target::Sources(..) => self.accept_sources(&d),
             Target::Source(..) => self.accept_source(&d),
             Target::DropCap | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),

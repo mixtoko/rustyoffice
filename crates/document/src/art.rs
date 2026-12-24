@@ -19,6 +19,30 @@ pub struct Art {
     pub inside: Option<Box<Drawing>>,
     /// The text is bent (WordArt): then `fill` and `line` are those of its letters.
     pub warp: Option<Arc<Warp>>,
+    pub letters: Letters,
+}
+/// How the text of a shape is turned.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Letters {
+    /// Degrees over the centre of the shape, clockwise, as they are seen: with those of the shape.
+    pub turn: f32,
+    /// They stay level however the shape is turned (`upright`).
+    pub level: bool,
+    /// Their box is as wide as the shape is high.
+    pub across: bool,
+}
+impl Letters {
+    /// Of a shape turned `turn` degrees and mirrored, inside groups that are turned `around` degrees,
+    /// which take all they have with them.
+    pub(crate) fn of(body: Option<&Node>, turn: f32, flip: (bool, bool), around: f32) -> Letters {
+        let quarter = |a: f32| (a.rem_euclid(180.) - 90.).abs() < 45.;
+        let level = on(body, "upright");
+        let more = body.and_then(|b| b.num::<f32>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+        // Upside down, the letters are turned over; they are never seen in a mirror.
+        let own = more + if flip.1 { 180. } else { 0. };
+        let seen = if level { own - around } else { own + turn };
+        Letters { turn: seen.rem_euclid(360.), level, across: quarter(more) != (level && quarter(turn + around)) }
+    }
 }
 /// Text bent along a text warp preset of DrawingML.
 #[derive(Clone, Debug, PartialEq)]
@@ -69,16 +93,11 @@ pub struct Line {
     pub thickness: f32,
     pub color: Color,
     pub alpha: f32,
-    pub dash: Dash,
+    /// By its DrawingML name.
+    pub dash: String,
     pub join: LineJoin,
     /// At the start and at the end.
     pub heads: [Option<Head>; 2],
-}
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Dash {
-    Solid,
-    Points,
-    Dashed,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HeadShape {
@@ -111,7 +130,7 @@ pub(crate) fn needed(sp: &Node, theme: &Theme, styled: bool) -> bool {
     let adjusted = sp.path(&["prstGeom", "avLst"]).is_some_and(|a| !a.children.is_empty());
     let clear = |f: Option<&Node>| f.and_then(|f| f.child("solidFill")).and_then(|f| theme.color_alpha(f, None)).is_some_and(|c| c.1 < 1.);
     let ln = sp.child("ln");
-    let dashed = ln.is_some_and(|l| l.child("prstDash").is_some_and(|d| d.attr("val") != Some("solid")) || ["headEnd", "tailEnd"].iter().any(|k| l.child(k).is_some_and(|e| e.attr("type").is_some_and(|t| t != "none"))));
+    let dashed = ln.is_some_and(|l| ooxml::dash::of(l).is_some_and(|d| d != "solid") || ["headEnd", "tailEnd"].iter().any(|k| l.child(k).is_some_and(|e| e.attr("type").is_some_and(|t| t != "none"))));
     // Only connectors that are drawn with corners or curves.
     let routed = line && sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(|p| !matches!(p, "line" | "straightConnector1"));
     // Corners that are not pointed, where that can be seen; but text boxes are not only a drawing.
@@ -151,11 +170,7 @@ pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl
 
 pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Option<Color>, styled: bool) -> Option<Line> {
     let (color, alpha) = ln.and_then(|l| l.child("solidFill")).and_then(|f| theme.color_alpha(f, None)).or(color.map(|c| (c, 1.)))?;
-    let dash = match ln.and_then(|l| l.child("prstDash")).and_then(|d| d.attr("val")) {
-        None | Some("solid") => Dash::Solid,
-        Some("dot" | "sysDot") => Dash::Points,
-        _ => Dash::Dashed,
-    };
+    let dash = ln.and_then(ooxml::dash::of).unwrap_or("solid").to_string();
     let head = |k: &str| {
         let e = ln?.child(k)?;
         let shape = match e.attr("type")? {
@@ -194,10 +209,10 @@ pub fn turned_size(turn: f32, w: f32, h: f32) -> (f32, f32) {
 }
 
 /// `inside` is what the shape carries.
-pub(crate) fn art(sp: &Node, fill: Option<Fill>, line: Option<Line>, inside: Option<Box<Drawing>>) -> Art {
+pub(crate) fn art(sp: &Node, fill: Option<Fill>, line: Option<Line>, inside: Option<Box<Drawing>>, letters: Letters) -> Art {
     let geometry = sp.child("custGeom").or_else(|| sp.child("prstGeom")).cloned().unwrap_or_default();
     let (rotation, flip) = placed(Some(sp));
-    Art { geometry: Arc::new(geometry), rotation, flip, fill, line, inside, warp: None }
+    Art { geometry: Arc::new(geometry), rotation, flip, fill, line, inside, warp: None, letters }
 }
 
 /// Most characters of a WordArt.
@@ -259,13 +274,39 @@ pub(crate) fn warp(body: Option<&Node>, blocks: &[crate::Block], txbx: Option<&N
 }
 
 /// Margins of the text, with the part of the shape where it does not fit.
-pub(crate) fn text_margin(shape: &str, mut m: [f32; 4], sp: &Node) -> [f32; 4] {
+pub(crate) fn text_margin(shape: &str, mut m: [f32; 4], sp: &Node, letters: Letters) -> [f32; 4] {
     let ext = sp.path(&["xfrm", "ext"]);
     let size = |k: &str| ext.and_then(|e| e.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 5e7) / 12_700.;
     let (w, h) = (size("cx"), size("cy"));
     let [l, t, r, b] = if has(sp, "custGeom") { [0.; 4] } else { ooxml::shapes::text_area(shape) };
-    for (m, more) in m.iter_mut().zip([t * h, r * w, b * h, l * w]) {
+    let mut more = [t * h, r * w, b * h, l * w];
+    let (turn, flip) = placed(Some(sp));
+    if flip.1 {
+        more.swap(0, 2);
+    }
+    // They are those of the shape: here, of its text, which may not be turned as it is.
+    let quarters = ((letters.turn - turn) / 90.).round().rem_euclid(4.) as usize;
+    more.rotate_left(quarters);
+    for (m, more) in m.iter_mut().zip(more) {
         *m += more;
     }
     m
+}
+
+/// A shape or group of a group that is mirrored: it is as if it were mirrored itself.
+pub(crate) fn mirrored(n: &Node, flip: (bool, bool)) -> Node {
+    let mut n = n.clone();
+    let xf = match &*n.name {
+        "graphicFrame" => n.children.iter_mut().find(|c| c.is("xfrm")),
+        _ => n.children.iter_mut().find(|c| c.is("spPr") || c.is("grpSpPr")).and_then(|p| p.children.iter_mut().find(|c| c.is("xfrm"))),
+    };
+    if let Some(xf) = xf {
+        let (turn, own) = (xf.num::<f64>("rot").filter(|r| r.is_finite()).unwrap_or(0.), (on(Some(xf), "flipH"), on(Some(xf), "flipV")));
+        let turn = if flip.0 != flip.1 { -turn } else { turn };
+        let flips = |f: bool| if f { "1" } else { "0" };
+        xf.set_attr("rot", &turn.to_string());
+        xf.set_attr("flipH", flips(own.0 != flip.0));
+        xf.set_attr("flipV", flips(own.1 != flip.1));
+    }
+    n
 }

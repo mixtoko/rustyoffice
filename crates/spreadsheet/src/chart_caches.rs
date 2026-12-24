@@ -7,6 +7,10 @@ use std::collections::{HashMap, HashSet};
 
 /// References to more cells than these are left as they are, as when drawing.
 const MOST: u64 = 20_000;
+/// The same for a chart of Office 2016 that came with no data: a histogram counts many cells.
+pub(crate) const MOST_MODERN: u64 = 200_000;
+/// The levels of a tree of categories.
+const MOST_LEVELS: u32 = 16;
 /// And the cells of all the charts of a workbook: past these, the other charts stay as they came.
 /// A long text counts as one more for every 32 bytes.
 const MOST_IN_ALL: u64 = 2_000_000;
@@ -36,15 +40,16 @@ impl Stale {
     /// Whether some reference of the chart, which is looked for without reading its XML, has
     /// cells that were touched.
     fn asks(&self, chart: &[u8], l: &Workbook, parts: &[String]) -> bool {
-        if self.all {
-            return true;
-        }
         let Ok(s) = std::str::from_utf8(chart) else { return true };
-        s.split('<').filter_map(|x| x.strip_prefix("c:f>").or_else(|| x.strip_prefix("f>")).or_else(|| x.split_once(":f>").filter(|p| !p.0.contains([' ', '/', '>'])).map(|p| p.1))).any(|f| {
+        if self.all {
+            // One with its own data has nothing to ask for.
+            return ooxml::chart::modern::names_in(s).next().is_some();
+        }
+        ooxml::chart::modern::names_in(s).any(|f| {
             if f.contains('&') {
                 return true;
             }
-            let Some((sheet, cells)) = f.trim().rsplit_once('!') else { return false };
+            let Some((sheet, cells)) = l.chart_ref(f).rsplit_once('!') else { return false };
             let (Some(i), Some(r)) = (l.sheet_index(&parse::sheet_name(&format!("{sheet}!"))), Range::read(cells)) else { return false };
             parts.get(i).and_then(|p| self.sheets.get(p)).is_some_and(|t| areas::intersect(*t, r).is_some())
         })
@@ -78,9 +83,65 @@ impl Editor {
     }
 }
 
+/// The charts of 2016 that only say where their data is, as Excel leaves them.
+fn bare(e: &Elem) -> bool {
+    (e.is("strDim") || e.is("numDim")) && e.child("lvl").is_none() && e.child("f").is_some()
+}
+pub(crate) fn any_bare(q: &mut ooxml::Package) -> bool {
+    let parts: Vec<String> = q.names().filter(|n| n.starts_with("xl/charts/chart") && n.ends_with(".xml")).map(String::from).collect();
+    parts.iter().any(|p| {
+        let Some(b) = q.part(p).ok().filter(|b| memchr::memmem::find(b, ooxml::chart::modern::NAMESPACE.as_bytes()).is_some()) else { return false };
+        let mut found = false;
+        if let Ok(t) = Tree::read(&b) {
+            t.root.walk(&mut |e| found |= bare(e));
+        }
+        found
+    })
+}
+/// They get what their cells have, for those that do not look there.
+pub(crate) fn fill_bare(q: &mut ooxml::Package, l: &Workbook) {
+    fn go(e: &mut Elem, l: &Workbook, t: &mut Tree, left: &mut u64) -> bool {
+        if !bare(e) {
+            return e.elems_mut().fold(false, |any, x| go(x, l, t, left) | any);
+        }
+        let Some((h, r, n)) = placed(e, l, left, MOST_MODERN) else { return false };
+        let (rows, cols) = (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1);
+        let levels = if e.is("numDim") || rows == 1 || cols == 1 { 1 } else if e.child("f").and_then(|f| f.attr("dir")).as_deref() == Some("row") { rows } else { cols };
+        if levels > MOST_LEVELS {
+            return false;
+        }
+        let pre = e.prefix().to_string();
+        let name = if pre.is_empty() { "lvl".to_string() } else { format!("{pre}:lvl") };
+        for _ in 0..levels {
+            let mut x = t.new(&name);
+            if e.is("numDim") {
+                x.set_attr("formatCode", "General");
+            }
+            e.children.push(Child::E(x));
+        }
+        points(e, (h, r, n), l, t, left);
+        true
+    }
+    let parts: Vec<String> = q.names().filter(|n| n.starts_with("xl/charts/chart") && n.ends_with(".xml")).map(String::from).collect();
+    let mut left = MOST_IN_ALL;
+    for p in parts {
+        let Some(b) = q.part(&p).ok().filter(|b| memchr::memmem::find(b, ooxml::chart::modern::NAMESPACE.as_bytes()).is_some()) else { continue };
+        let Ok(mut t) = Tree::read(&b) else { continue };
+        let mut root = std::mem::replace(&mut t.root, Elem::new(0, ""));
+        let any = go(&mut root, l, &mut t, &mut left);
+        t.root = root;
+        if any {
+            q.set(&p, t.write());
+        }
+    }
+}
+
 fn each(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) -> bool {
-    if e.is("strRef") || e.is("numRef") {
+    if ["strRef", "numRef", "multiLvlStrRef", "datalabelsRange"].iter().any(|k| e.is(k)) {
         return refresh(e, parent, l, t, left).unwrap_or(false);
+    }
+    if ["strDim", "numDim", "txData"].iter().any(|k| e.is(k)) {
+        return modern(e, l, t, left).unwrap_or(false);
     }
     let name = e.local().to_string();
     let mut changed = false;
@@ -90,15 +151,19 @@ fn each(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) 
     changed
 }
 
-/// The points of a reference that is read and whose cells are all seen: the hidden ones do not go
-/// in the chart, and which it had is not known.
-fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) -> Option<bool> {
+/// The cells of a reference, if they are all seen and there is room for them.
+fn place<'a>(e: &Elem, l: &'a Workbook, left: &mut u64) -> Option<(&'a crate::Sheet, Range, u64)> {
+    let (h, r, count) = placed(e, l, left, MOST)?;
+    let hidden = (r.f0..=r.f1).any(|f| h.height.size(f) <= 0.) || (r.c0..=r.c1).any(|c| h.width.size(c) <= 0.);
+    (!hidden).then_some((h, r, count))
+}
+fn placed<'a>(e: &Elem, l: &'a Workbook, left: &mut u64, most: u64) -> Option<(&'a crate::Sheet, Range, u64)> {
     let f = e.child("f")?.text();
-    let (sheet, cells) = f.trim().rsplit_once('!')?;
+    let (sheet, cells) = l.chart_ref(f.trim()).rsplit_once('!')?;
     let h = &l.sheets[l.sheet_index(&parse::sheet_name(&format!("{sheet}!")))?];
     let r = Range::read(cells)?;
     let count = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
-    if count > MOST {
+    if count > most {
         return None;
     }
     if count > *left {
@@ -106,10 +171,78 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
         return None;
     }
     *left -= count;
-    if (r.f0..=r.f1).any(|f| h.height.size(f) <= 0.) || (r.c0..=r.c1).any(|c| h.width.size(c) <= 0.) {
+    Some((h, r, count))
+}
+/// The data, or the text, of a chart of Office 2016: the points have their text inside.
+fn modern(e: &mut Elem, l: &Workbook, t: &mut Tree, left: &mut u64) -> Option<bool> {
+    let place = place(e, l, left)?;
+    points(e, place, l, t, left)
+}
+fn points(e: &mut Elem, (h, r, _): (&crate::Sheet, Range, u64), l: &Workbook, t: &mut Tree, left: &mut u64) -> Option<bool> {
+    let text = |f: u32, c: u32| l.visible(h, f, c);
+    let all = || (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (f, c)));
+    if e.is("txData") {
+        let now = all().map(|(f, c)| text(f, c)).collect::<Vec<_>>().join(" ");
+        let v = e.child_mut("v")?;
+        let changed = v.text() != now;
+        if changed {
+            v.set_text(&now);
+        }
+        return Some(changed);
+    }
+    let numbers = e.is("numDim");
+    let levels = e.elems().filter(|x| x.is("lvl")).count() as u32;
+    let (rows, cols) = (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1);
+    let down = cols == levels;
+    if levels == 0 || levels > 1 && !down && rows != levels {
         return None;
     }
+    let mut changed = false;
+    for (i, x) in e.elems_mut().filter(|x| x.is("lvl")).enumerate() {
+        let i = i as u32;
+        let cells: Vec<(u32, u32)> = if levels == 1 { all().collect() } else if down { (r.f0..=r.f1).map(|f| (f, r.c1 - i)).collect() } else { (r.c0..=r.c1).map(|c| (r.f1 - i, c)).collect() };
+        let now: Vec<Option<String>> = cells.into_iter().map(|(f, c)| if numbers { h.cell(f, c).and_then(|x| l.number(x)).map(|n| n.to_string()) } else { Some(text(f, c)).filter(|s| !s.is_empty()) }).collect();
+        *left = left.saturating_sub(now.iter().flatten().map(|x| x.len() as u64 / 32).sum());
+        if *left == 0 {
+            return None;
+        }
+        let mut was: Vec<Option<String>> = vec![None; now.len()];
+        for p in x.elems().filter(|p| p.is("pt")) {
+            if let Some(w) = p.attr("idx").and_then(|i| i.parse::<usize>().ok()).and_then(|i| was.get_mut(i)) {
+                *w = Some(p.text());
+            }
+        }
+        let same = |a: &Option<String>, b: &Option<String>| match (a, b) {
+            (Some(a), Some(b)) if numbers => a.parse::<f64>().ok() == b.trim().parse::<f64>().ok(),
+            (a, b) => a == b,
+        };
+        if x.attr("ptCount").is_some_and(|n| n == now.len().to_string()) && now.iter().zip(&was).all(|(a, b)| same(a, b)) {
+            continue;
+        }
+        changed = true;
+        let pre = x.prefix().to_string();
+        let name = if pre.is_empty() { "pt".to_string() } else { format!("{pre}:pt") };
+        x.children.retain(|c| !matches!(c, Child::E(e) if e.is("pt")));
+        x.set_attr("ptCount", &now.len().to_string());
+        for (i, a) in now.into_iter().enumerate() {
+            let Some(a) = a else { continue };
+            let mut p = t.new(&name);
+            p.set_attr("idx", &i.to_string());
+            p.set_text(&a);
+            x.children.push(Child::E(p));
+        }
+    }
+    Some(changed)
+}
+
+/// The points of a reference that is read and whose cells are all seen: the hidden ones do not go
+/// in the chart, and which it had is not known.
+fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) -> Option<bool> {
+    let (h, r, count) = place(e, l, left)?;
     let numbers = e.is("numRef");
+    if e.is("multiLvlStrRef") {
+        return levels(e, l, h, r, t, left);
+    }
     let of = |f, c| match numbers {
         true => h.cell(f, c).and_then(|x| l.number(x)).map(|n| n.to_string()),
         false => Some(l.visible(h, f, c)).filter(|s| !s.is_empty()),
@@ -127,10 +260,39 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
     if numbers && matches!(parent, "cat" | "xVal") && now.iter().any(Option::is_none) {
         return None;
     }
-    let kind = if numbers { "numCache" } else { "strCache" };
-    let cache = e.child(kind)?;
+    let kind = if numbers { "numCache" } else if e.is("datalabelsRange") { "dlblRangeCache" } else { "strCache" };
+    renew(e.child_mut(kind)?, now, numbers, true, t)
+}
+
+/// Categories in several columns, or rows if there are more columns than rows: the first level
+/// is the last of them.
+fn levels(e: &mut Elem, l: &Workbook, h: &crate::Sheet, r: Range, t: &mut Tree, left: &mut u64) -> Option<bool> {
+    let cache = e.child_mut("multiLvlStrCache")?;
+    let across = cache.elems().filter(|x| x.is("lvl")).count() as u32;
+    let (rows, cols) = (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1);
+    // How it goes is what its levels and its points say.
+    let points = cache.child("ptCount").and_then(|c| c.attr("val")).and_then(|v| v.parse::<u32>().ok());
+    let down = cols == across && (rows != across || points == Some(rows));
+    if !down && rows != across {
+        return None;
+    }
+    let mut changed = false;
+    for (i, x) in cache.elems_mut().filter(|x| x.is("lvl")).enumerate() {
+        let i = i as u32;
+        let now: Vec<Option<String>> = if down { (r.f0..=r.f1).map(|f| (f, r.c1 - i)).collect::<Vec<_>>() } else { (r.c0..=r.c1).map(|c| (r.f1 - i, c)).collect() }.into_iter().map(|(f, c)| Some(l.visible(h, f, c)).filter(|s| !s.is_empty())).collect();
+        *left = left.saturating_sub(now.iter().flatten().map(|x| x.len() as u64 / 32).sum());
+        if *left == 0 {
+            return None;
+        }
+        changed |= renew(x, now, false, false, t)?;
+    }
+    Some(changed)
+}
+
+/// Leaves the points of a cache as they are `now`. Those that say the same stay as they came.
+fn renew(cache: &mut Elem, now: Vec<Option<String>>, numbers: bool, counted: bool, t: &mut Tree) -> Option<bool> {
     let mut was: Vec<Option<&Elem>> = vec![None; now.len()];
-    let whole = cache.child("ptCount").and_then(|c| c.attr("val")).is_some_and(|n| n == now.len().to_string());
+    let whole = !counted || cache.child("ptCount").and_then(|c| c.attr("val")).is_some_and(|n| n == now.len().to_string());
     for p in cache.elems().filter(|p| p.is("pt")) {
         if let Some(x) = p.attr("idx").and_then(|i| i.parse::<usize>().ok()).and_then(|i| was.get_mut(i)) {
             *x = Some(p);
@@ -146,12 +308,15 @@ fn refresh(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u6
         return Some(false);
     }
     let was: Vec<Option<Elem>> = now.iter().zip(was).map(|(a, p)| p.filter(|_| same(a, p)).cloned()).collect();
-    let cache = e.child_mut(kind)?;
     let pre = cache.prefix().to_string();
     let pre = if pre.is_empty() { pre } else { format!("{pre}:") };
     cache.children.retain(|c| !matches!(c, Child::E(e) if e.is("pt") || e.is("ptCount")));
-    let mut points = vec![t.new(&format!("{pre}ptCount"))];
-    points[0].set_attr("val", &now.len().to_string());
+    let mut points = vec![];
+    if counted {
+        let mut n = t.new(&format!("{pre}ptCount"));
+        n.set_attr("val", &now.len().to_string());
+        points.push(n);
+    }
     for (i, (a, p)) in now.into_iter().zip(was).enumerate() {
         let Some(a) = a else { continue };
         let p = p.unwrap_or_else(|| {

@@ -49,8 +49,8 @@ pub(crate) struct Line {
     pub d: DrawList,
     pub notes: Vec<usize>,
     pub brk: Option<Break>,
-    /// With their link.
-    pub floats: Vec<(Arc<Object>, Option<Arc<str>>)>,
+    /// With their link and where they are in the text.
+    pub floats: Vec<(Arc<Object>, Arc<PropC>, SourcePos)>,
     /// Baseline, from the top of the line.
     pub base: f32,
     /// What a line spacing of more than one adds under the text: the last line of a page does not
@@ -258,8 +258,8 @@ impl Engine<'_> {
                 break;
             }
             let deleted = t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
-            // What is deleted is not spell checked.
-            let lang = if deleted { lang::NO_PROOFING } else { t.prop.lang };
+            // What is deleted is not spell checked, nor what nobody wrote.
+            let lang = if deleted || t.prop.computed { lang::NO_PROOFING } else { t.prop.lang };
             let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), lang };
             pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
@@ -268,7 +268,12 @@ impl Engine<'_> {
             }
             let from = v.len();
             let face = |s: &mut Self| s.face_of(&t.prop);
-            match &t.content {
+            // What is struck out and takes no place in the text: the cursor does not go through it.
+            let (content, source) = match &t.content {
+                RunContent::Gone(x) => (&**x, SourcePos { p: 0, begin: 0, fixed: false, brk: false, lang: lang::NO_PROOFING }),
+                x => (x, source),
+            };
+            match content {
                 RunContent::Text(s) if source.begin == 0 && own_mark.as_ref().is_some_and(|m| place_of_mark(s, m.0).is_some()) => {
                     let Some((old, new)) = &own_mark else { continue };
                     let at = place_of_mark(s, old).unwrap_or(0);
@@ -368,6 +373,7 @@ impl Engine<'_> {
                     };
                     self.text(&s, &t.prop, source, &mut v)
                 }
+                RunContent::Gone(_) => {}
             }
             for a in &mut v[from..] {
                 if source.fixed {
@@ -384,7 +390,7 @@ impl Engine<'_> {
         self.bidi = outer;
         // A place for the cursor in a list with no text or after a final line break.
         let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
-        if complete && (brk || p.chunks.is_empty() && !v.is_empty()) {
+        if complete && (brk || pos == 0 && !v.is_empty()) {
             let c = self.face_of(&p.end);
             let mut a = loose(Kind::Anchor, &p.end, c, false);
             a.source = SourcePos { p: p.id, begin: pos, ..Default::default() };
@@ -676,7 +682,7 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
             // What is not text also takes a place, for the cursor and for copying.
-            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
+            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
             match &a.kind {
                 Kind::Text(f) | Kind::Space(f) => {
                     if matches!(a.kind, Kind::Text(_)) {
@@ -684,41 +690,47 @@ impl Engine<'_> {
                             x,
                             y: base - a.rise,
                             size: a.size,
-                            color: self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background))),
+                            color: self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over))),
                             shape: f.clone(),
                             rotation: 0.,
                         });
                     }
-                    l.d.texts.push(PageText { turn: 0, x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
+                    l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
                 Kind::Object(o) if o.anchor.is_none() => {
-                    let d = self.object(&o.drawing, o.width, o.height);
+                    let mut d = self.object(&o.drawing, o.width, o.height);
+                    self.cross_out(&mut d, o, &a.prop);
                     // The line keeps the place of what is turned; its box is still the one before turning.
                     let [_, _, below, before] = o.room();
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
-                    areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [left + x, top + y, w, h], target }));
-                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn() });
+                    areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { turn: 0., bbox: [left + x, top + y, w, h], target }));
+                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false });
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Equation(e) => {
                     crate::formula::draw(&mut l.d, e, x, base);
+                    if let Some(color) = self.change_color(a) {
+                        let gone = a.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
+                        let y = if gone { base - (e.height - e.depth) / 2. } else { base + e.depth };
+                        l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + e.width, y1: y, thickness: (a.prop.size / 20.).max(0.5), color, dash: Dash::Solid });
+                    }
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Object(o) => {
-                    l.floats.push((o.clone(), a.prop.link.clone()));
+                    l.floats.push((o.clone(), a.prop.clone(), a.source));
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),
                 Kind::Hyphen(f, soft) => {
                     if k + 1 == at.len() {
-                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over)));
                         l.d.cmds.push(Command::Text { x, y: base - a.rise, size: a.size, color, shape: f.clone(), rotation: 0. });
                     }
                     if *soft {
                         // Two bytes of the text with no width: the cursor can stand after it.
                         let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0., rtl: false, look: Default::default() });
-                        l.d.texts.push(PageText { turn: 0, x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
+                        l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }
                 Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),
@@ -728,7 +740,7 @@ impl Engine<'_> {
             }
             let rev = self.change_color(a);
             changed |= a.prop.change.is_some() && self.doc.show_changes;
-            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over)));
             let g = (a.prop.size / 16.).max(0.5);
             let line = |o: &mut Vec<Command>, y: f32, thickness, color, dash| {
                 if w > 0. {
@@ -785,14 +797,14 @@ impl Engine<'_> {
             if let Some(d) = a.prop.link.as_ref().filter(|_| w > 0.) {
                 match l.d.links.last_mut() {
                     Some(e) if e.target == *d && (e.bbox[0] + e.bbox[2] - x).abs() < 1. => e.bbox[2] = x + w - e.bbox[0],
-                    _ => l.d.links.push(PageLink { bbox: [x, 0., w, height], target: d.clone() }),
+                    _ => l.d.links.push(PageLink { turn: 0., bbox: [x, 0., w, height], target: d.clone() }),
                 }
             }
             if let Some(d) = a.prop.comment.as_ref().filter(|_| w > 0.) {
                 match l.d.comments.last_mut() {
                     Some(e) if e.target == *d && (e.bbox[0] + e.bbox[2] - x).abs() < 1. => e.bbox[2] = x + w - e.bbox[0],
                     _ => {
-                        l.d.comments.push(PageLink { bbox: [x, 0., w, height], target: d.clone() });
+                        l.d.comments.push(PageLink { turn: 0., bbox: [x, 0., w, height], target: d.clone() });
                         self.balloons(&mut l.d.balloons, d, x, height);
                     }
                 }
@@ -869,6 +881,16 @@ impl Engine<'_> {
         Some(author_color(&c.author))
     }
 
+    /// An object that was deleted has a cross over it, like in LibreOffice: a line through it, as
+    /// that of the text, is not seen on a picture.
+    pub(crate) fn cross_out(&self, d: &mut DrawList, o: &Object, prop: &PropC) {
+        let Some(c) = prop.change.as_ref().filter(|c| c.kind == RevisionKind::Deleted && self.doc.show_changes) else { return };
+        let (w, h, color) = (o.width, o.height, author_color(&c.author));
+        for (y0, y1) in [(0., h), (h, 0.)] {
+            d.cmds.push(Command::Line { x0: 0., y0, x1: w, y1, thickness: 1.5, color, dash: Dash::Solid });
+        }
+    }
+
     fn tab_stop(&self, p: &PropP, v: &[Atom], j: usize, x: f32, right: f32) -> (f32, Option<char>) {
         let french = (p.first_line < 0. && x < p.left - 0.5).then_some(p.left);
         let t = p.tabs.iter().find(|t| t.pos > x + 0.5);
@@ -934,7 +956,8 @@ pub(crate) fn kerned(c: &PropC) -> bool {
     c.kern > 0. && c.size >= c.kern
 }
 
-/// Automatic colour: white on dark backgrounds.
+/// Automatic colour: white on dark backgrounds, whether of the letters, their paragraph, or the
+/// cell, the shape or the page they are in.
 fn auto(background: Option<Color>) -> Color {
     match background {
         Some(c) if (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000 => 0xFFFFFF,

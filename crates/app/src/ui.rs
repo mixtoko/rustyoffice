@@ -44,6 +44,7 @@ mod group;
 mod import;
 mod goal;
 mod filter;
+mod ring;
 mod writer;
 mod formulas;
 mod area;
@@ -55,7 +56,9 @@ mod sheet;
 mod rich_text;
 mod csv_band;
 mod object_clip;
+mod writer_clip;
 mod shape_clip;
+mod shape_letters;
 mod sheet_group;
 mod sheet_tabs;
 mod filling;
@@ -67,6 +70,7 @@ pub(crate) use slides::sound::allow as allow_show_sounds;
 pub(crate) use impress::wrap::wrap as wrap_text;
 mod autocorrect;
 mod writer_layout;
+pub(crate) use writer_layout::angle_to;
 pub(crate) mod shared;
 mod spelling;
 #[cfg(any(test, feature = "typing"))]
@@ -601,7 +605,7 @@ enum Drag {
     /// The selected cells, held by one of them.
     Cells { from: ::spreadsheet::Range, cell: (u32, u32) },
     /// What is chosen of the objects over the cells, held by one of them or by a handle.
-    Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copy: bool, keep: bool },
+    Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copies: bool },
     /// A box drawn around some of them.
     Marquee { add: bool },
     /// A range is being pointed at for a formula.
@@ -647,6 +651,8 @@ pub struct App {
     pressed: (f32, f32),
     /// With Ctrl: in spreadsheets, this is the only way to open a link.
     ctrl_pressed: bool,
+    /// Those pressed now, also in the middle of a drag.
+    mods: Mods,
     /// A notice that does not fit in the bar (`note`).
     note_over: Option<String>,
     query: Option<TextField>,
@@ -676,6 +682,11 @@ pub struct App {
     prompt: Option<file::Prompt>,
     /// The button the keyboard went to in the question with this text.
     prompt_at: Option<(String, usize)>,
+    /// The names there are, if a script asked for an order that is not one (`Screen::unknown_order`).
+    pub(crate) no_such_order: Option<Vec<String>>,
+    /// What has the keyboard in a panel without controls of its own, and whether it had it when painting began.
+    ring: Option<ring::Ring>,
+    ring_shown: bool,
     /// It has been said that some change is not recorded: once is enough.
     told_unrecorded: bool,
     following: After,
@@ -698,6 +709,9 @@ pub struct App {
     /// The picture of a sheet that waits for another one.
     old_picture: Option<dialog::image::Old>,
     copy: Option<word::CopiedDoc>,
+    writer_copy: Option<writer_clip::Copied>,
+    /// What is being pasted is not whole: it did not fit in the clipboard.
+    paste_lacks: bool,
     /// Formats of the last copy besides text, made when another program asks (`clip_io`).
     outgoing: Option<Arc<dyn crate::clip::Render>>,
     /// Where the last menu was opened.
@@ -883,7 +897,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
+            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -924,6 +938,7 @@ impl App {
             dnd: Drag::No,
             pressed: (0., 0.),
             ctrl_pressed: false,
+            mods: Mods::default(),
             note_over: None,
             query: None,
             replacement: None,
@@ -946,6 +961,9 @@ impl App {
             calc: Default::default(),
             prompt: None,
             prompt_at: None,
+            no_such_order: None,
+            ring: None,
+            ring_shown: false,
             told_unrecorded: false,
             following: After::Nothing,
             help: None,
@@ -960,6 +978,8 @@ impl App {
             chart_copy: None,
             old_picture: None,
             copy: None,
+            writer_copy: None,
+            paste_lacks: false,
             outgoing: None,
             menu_pos: (0., 0.),
             menu_levels: vec![],
@@ -1381,6 +1401,7 @@ impl App {
         let area = self.content;
         // A drawing failure only affects its own tab.
         self.tell_locked();
+        self.straighten();
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
             Some(View::Word(v)) => {
@@ -1457,6 +1478,7 @@ impl App {
         self.paint_note_over(&mut o, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
+        self.ring_shown = self.ring_is_on();
         self.paint_filter(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);
         self.paint_writer_dialog(&mut o, aw, ah, t);
@@ -1473,6 +1495,7 @@ impl App {
         self.paint_help(&mut o, aw, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_picker(&mut o, aw, ah, t);
+        self.paint_ring(&mut o, t);
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
         self.paint_composition(&mut o, aw, t);
@@ -2414,7 +2437,7 @@ impl App {
                 self.drag_cells(from, cell, x, y);
                 return (true, Cursor::Hand);
             }
-            Drag::Object { grip, keep, .. } => return self.objects_drag(grip, keep, x, y),
+            Drag::Object { grip, .. } => return self.objects_drag(grip, x, y),
             Drag::Marquee { .. } => return self.marquee_drag(x, y),
             Drag::Border { rows, .. } => return (true, if rows { Cursor::RowResize } else { Cursor::ColResize }),
             Drag::Split { rows } => {
@@ -2475,7 +2498,7 @@ impl App {
         });
         let note = match self.view() {
             _ if now.is_some() || !inside(self.content, x, y) => None,
-            Some(View::Sheet(v)) => v.comment_at(x, y),
+            Some(View::Sheet(v)) => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
             Some(View::Word(v)) => v.comment_at(x, y),
             _ => None,
         };
@@ -2511,6 +2534,7 @@ impl App {
     }
     pub fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
         self.calc.press_ctrl = m.ctrl;
+        self.ring = None;
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
@@ -2518,6 +2542,7 @@ impl App {
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
+        self.mods = m;
         let a = self.area(x, y);
         let a = self.under_list(a, x, y);
         self.picker_press(a);
@@ -2659,7 +2684,7 @@ impl App {
                     return None;
                 }
             }
-            if self.press_layout(x, y, times, m.shift) {
+            if self.press_layout(x, y, times, m) {
                 return None;
             }
             if times == 1 && !m.shift && !m.alt && self.hold_text(x, y) {
@@ -2730,7 +2755,7 @@ impl App {
                 }
                 a = Drag::Selection;
             }
-            Drag::Object { grip, item, then, copy, keep } => self.objects_release(grip, (item, then), (copy, keep), x, y),
+            Drag::Object { grip, item, then, copies } => self.objects_release(grip, (item, then), copies, x, y),
             Drag::Marquee { add } => self.marquee_release(add, x, y),
             Drag::Fill(de) => {
                 let r = self.fill_target(de, x, y);
@@ -2955,6 +2980,9 @@ impl App {
             };
             self.prompt_at = Some((p.text.clone(), to));
             return None;
+        }
+        if let Some(r) = self.ring_key(k, m) {
+            return r;
         }
         if let Some(r) = self.picker_key(k, m, text) {
             return r;
@@ -3276,6 +3304,8 @@ mod calc_more_tests;
 #[cfg(test)]
 mod closing_tests;
 #[cfg(test)]
+mod cut_paste_tests;
+#[cfg(test)]
 mod file_tests;
 #[cfg(test)]
 mod word_tests;
@@ -3486,8 +3516,8 @@ mod tests {
         for (d, allowed) in [("https://example.com/a", true), ("mailto:a@b.c", true), ("file:///etc/passwd", false), ("javascript:alert(1)", false), ("../otro.docx", false), ("HTTP://x", true)] {
             let mut b = Bench::new();
             b.open("a.csv", b"x");
-            let text = layout::PageText { turn: 0, x: 0., y: 0., w: 300., h: 300., size: 10., shape: f.shape_text(&face, "x"), following: layout::After::Paragraph, source: Default::default() };
-            let p = Page { width: 300., height: 300., texts: vec![text], links: vec![layout::PageLink { bbox: [0., 0., 300., 300.], target: d.into() }], ..Default::default() };
+            let text = layout::PageText { turn: 0, angle: 0., x: 0., y: 0., w: 300., h: 300., size: 10., shape: f.shape_text(&face, "x"), following: layout::After::Paragraph, source: Default::default() };
+            let p = Page { width: 300., height: 300., texts: vec![text], links: vec![layout::PageLink { turn: 0., bbox: [0., 0., 300., 300.], target: d.into() }], ..Default::default() };
             b.app.tabs[0].view = View::Word(Box::new(WordView::fresh(vec![p])));
             b.paint();
             b.app.move_to(440., 200.);

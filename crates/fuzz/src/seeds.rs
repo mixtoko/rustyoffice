@@ -801,8 +801,43 @@ pub fn charts() -> Vec<Vec<u8>> {
     for kind in 0..ooxml::chart::preset::COUNT {
         let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind);
     }
+    if let Some(spreadsheet::Content::Chart(g)) = l.sheets[0].objects.first().map(|o| o.content.clone()) {
+        // The first one with everything that is less common.
+        use ooxml::chart::{Bit, Labels, Step, Trend, TrendKind, Units};
+        let mut g = (*g).clone();
+        ooxml::chart::preset::set_kind(&mut g, ooxml::chart::preset::LINES);
+        g.table = Some(Default::default());
+        g.y.units = Some(Units { by: 1000., shown: true, text: Some("k".into()) });
+        for q in &mut g.groups {
+            (q.drops, q.spans, q.candles, q.step) = (true, true, true, Step::CenterX);
+            for s in &mut q.series {
+                s.levels = vec![vec!["T1".into(), String::new(), "T2".into()]];
+                s.refs[1] = Some("Datos!$A$2:$B$4".into());
+                s.trends.push(Trend::new(TrendKind::Mean));
+                (s.labels.cells, s.label_ref) = (true, Some("Datos!$C$2:$C$4".into()));
+                s.point_labels = vec![(1, Some(Labels { text: vec![Bit::Text("a\nb ".into()), Bit::Value, Bit::Percent, Bit::Cell], value: true, ..Default::default() }))];
+            }
+        }
+        let _ = e.set_chart(&mut l, 0, 0, &g);
+        // The other pies, and dates.
+        use ooxml::chart::{Apart, How, Split};
+        for (k, apart) in [Apart::Percent(30.), Apart::Points(vec![0, 2])].into_iter().enumerate() {
+            let mut g = g.clone();
+            ooxml::chart::preset::set_kind(&mut g, ooxml::chart::preset::PIE);
+            g.groups.iter_mut().for_each(|q| q.split = Some(Split { bar: k == 1, apart: apart.clone(), ..Default::default() }));
+            let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }, 0).map(|n| e.set_chart(&mut l, 0, n, &g));
+        }
+        let mut g = g.clone();
+        (g.x.time.how, g.x.step) = (How::Dates, Some(2.));
+        for s in g.series_mut() {
+            (s.levels, s.refs[1]) = (vec![], Some("Datos!$B$2:$B$4".into()));
+        }
+        let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }, 0).map(|n| e.set_chart(&mut l, 0, n, &g));
+    }
     let Ok(xlsx) = e.bytes(&l) else { return v };
     let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };
+    v.extend(greedy_charts(&xlsx));
+    v.extend(modern_charts().expect("the seeds of the charts of Office 2016"));
     let object = ooxml::Package::from_bytes(ods.bytes.clone()).ok().and_then(|mut q| q.part("Chart 1/content.xml").ok()).and_then(|b| String::from_utf8(b.to_vec()).ok()).unwrap_or_default();
     v.extend([xlsx, ods.bytes]);
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
@@ -835,6 +870,111 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(odf::text::from_docx(&boxes).map(|c| c.bytes));
     v.push(boxes);
     v.push(object_that_lacks_another());
+    v
+}
+/// The charts of Office 2016: a sheet with one of each kind, a text and a slide with one, and all of them in ODF.
+pub fn modern_charts() -> Option<Vec<Vec<u8>>> {
+    use ooxml::chart::{carry, modern, preset};
+    use spreadsheet::{edit::Editor, objects::CHARTS, Range, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
+    let mut e = Editor::from_package(q).ok()?;
+    let t = [["Rama", "Hoja", "Luz", "Agua"], ["a", "a1", "3", "1"], ["", "a2", "-5", "2"], ["b", "b1", "4", "6"], ["", "b2", "40", "7"]];
+    e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).ok()?;
+    for k in 0..modern::COUNT {
+        e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 4, c1: 2 + k as u32 % 2 }, CHARTS.len() + k).ok()?;
+    }
+    let xlsx = e.bytes(&l).ok()?;
+    // As Excel leaves them, with hidden names in place of the ranges and no copy of the data, and two
+    // frames that show the same one.
+    let mut z = crate::mutate::unzip(&xlsx)?;
+    testdir::charts::like_excel(&mut z);
+    let d = z.iter_mut().find(|p| p.0 == "xl/drawings/drawing1.xml")?;
+    let s = String::from_utf8(std::mem::take(&mut d.1)).ok()?;
+    let (i, j) = (s.find("<xdr:oneCellAnchor")?, s.find("</xdr:oneCellAnchor>")? + "</xdr:oneCellAnchor>".len());
+    d.1 = format!("{}{}{}", &s[..j], &s[i..j], &s[j..]).into_bytes();
+    let excel = rezip(&z, true);
+    let mut v = vec![odf::sheets::from_xlsx(&xlsx).ok()?.bytes, xlsx, excel];
+    // In a text and in a slide, where nobody inserts them here: the usual one that they have is changed.
+    let mut g = preset::sample(0, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let (_, book) = carry::detached(None, &g, &Default::default()).ok()?;
+    let mut text = document::edit::Editor::blank();
+    let at = text.start();
+    text.insert_chart((at, at), &g, book.clone()).ok()?;
+    let mut slide = presentation::edit::Editor::blank();
+    slide.insert_chart(0, &g, book, &mut Default::default()).ok()?;
+    preset::set_kind(&mut g, preset::COUNT);
+    let (kind, part) = (g.modern.clone()?, modern::write(&g));
+    for (b, frame, around) in [(text.bytes().ok()?, "w:drawing", true), (slide.bytes().ok()?, "p:graphicFrame", false)] {
+        let mut z = crate::mutate::unzip(&b)?;
+        let old = z.iter().map(|p| p.0.clone()).find(|n| n.contains("/charts/chart") && n.ends_with(".xml"))?;
+        let name = old.replace("charts/chart", "charts/chartex");
+        for (n, b) in &mut z {
+            if *n == old {
+                (*n, *b) = (name.clone(), part.clone().into_bytes());
+                continue;
+            } else if n.contains("charts/_rels/") {
+                *n = n.replace("_rels/chart", "_rels/chartex");
+                continue;
+            } else if !(n.ends_with(".xml") || n.ends_with(".rels")) {
+                continue;
+            }
+            let mut s = String::from_utf8(std::mem::take(b)).ok()?;
+            s = s.replace("charts/chart", "charts/chartex").replace("application/vnd.openxmlformats-officedocument.drawingml.chart+xml", modern::CONTENT_TYPE);
+            if n.ends_with(".rels") {
+                s = s.replace("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\"", &format!("{}\"", modern::RELATIONSHIP));
+            } else if let Some((i, j)) = s.find("<c:chart ").and_then(|c| Some((s[..c].rfind(&format!("<{frame}"))?, c + s[c..].find(&format!("</{frame}>"))? + frame.len() + 3))) {
+                let own = s[i..j].replace("<c:chart ", "<cx:chart ").replace("xmlns:c=", "xmlns:cx=").replace(ooxml::chart::write::NAMESPACE, modern::NAMESPACE);
+                let new = if around {
+                    format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:cx1=\"{}\" Requires=\"cx1\">{own}</mc:Choice><mc:Fallback><w:t>no</w:t></mc:Fallback></mc:AlternateContent>", modern::needs(&kind).1)
+                } else {
+                    modern::alternate(&kind, "p", &own, (100, 100))
+                };
+                s.replace_range(i..j, &new);
+            }
+            *b = s.into_bytes();
+        }
+        // And one that is not known, a map, with a picture for whoever cannot draw it.
+        let mut map = z.clone();
+        for (_, b) in map.iter_mut().filter(|p| p.0 == name) {
+            *b = part.replacen("layoutId=\"waterfall\"", "layoutId=\"regionMap\"", 1).into_bytes();
+        }
+        v.push(rezip(&map, true));
+        let b = rezip(&z, true);
+        v.push(if around { odf::text::from_docx(&b) } else { odf::slides::from_pptx(&b) }.ok()?.bytes);
+        v.push(b);
+    }
+    Some(v)
+}
+/// Charts of a few KB that ask for much more: long names in many labels, caches that say to be long,
+/// and rows with several levels repeated. Not so much that each round takes seconds: the limits have
+/// tests of their own. `book`: an XLSX with charts, of which the first is changed.
+fn greedy_charts(book: &[u8]) -> Vec<Vec<u8>> {
+    let c = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+    let c15 = "http://schemas.microsoft.com/office/drawing/2012/chart";
+    let part = |body: String| format!("{X}<c:chartSpace xmlns:c=\"{c}\" xmlns:c15=\"{c15}\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><c:chart><c:plotArea><c:barChart>{body}</c:barChart></c:plotArea></c:chart></c:chartSpace>");
+    let fields = "<a:fld id=\"{0}\" type=\"SERIESNAME\"><a:t>x</a:t></a:fld>".repeat(50);
+    let labels: String = (0..200).map(|i| format!("<c:dLbl><c:idx val=\"{i}\"/><c:tx><c:rich><a:p>{fields}</a:p></c:rich></c:tx><c:showVal val=\"1\"/></c:dLbl>")).collect();
+    let points: String = (0..200).map(|i| format!("<c:pt idx=\"{i}\"><c:v>1</c:v></c:pt>")).collect();
+    let names = part(format!("<c:ser><c:tx><c:v>{}</c:v></c:tx><c:dLbls>{labels}</c:dLbls><c:val><c:numLit><c:ptCount val=\"200\"/>{points}</c:numLit></c:val></c:ser>", "N".repeat(20_000)));
+    let level = "<c:lvl><c:pt idx=\"9999\"><c:v>a</c:v></c:pt></c:lvl>".repeat(6);
+    let long = part(format!("<c:ser><c:cat><c:multiLvlStrRef><c:f>Datos!$A$1:$F$2</c:f><c:multiLvlStrCache><c:ptCount val=\"10000\"/>{level}</c:multiLvlStrCache></c:multiLvlStrRef></c:cat><c:val><c:numLit><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numLit></c:val><c:extLst><c:ext uri=\"{{02D57815-91ED-43cb-92C2-25804820EDAC}}\"><c15:datalabelsRange><c15:f>Datos!$A$1</c15:f><c15:dlblRangeCache><c:ptCount val=\"10000\"/></c15:dlblRangeCache></c15:datalabelsRange></c:ext></c:extLst></c:ser>").repeat(10));
+    let mut v = vec![];
+    for x in [names, long] {
+        let mut z = crate::mutate::unzip(book).unwrap_or_default();
+        if let Some(p) = z.iter_mut().find(|p| p.0.starts_with("xl/charts/chart")) {
+            p.1 = x.into_bytes();
+            v.push(rezip(&z, true));
+        }
+    }
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
+    let levels = "<text:list-item><text:p>g</text:p></text:list-item>".repeat(6);
+    let series = "<chart:series chart:values-cell-range-address=\"local-table.$B$1:.$B$600\"/>".repeat(10);
+    v.push(z(&[
+        ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()),
+        ("content.xml", format!("{X}<office:document-content {ns}><office:body><office:spreadsheet><table:table table:name=\"H\"><table:table-row><table:table-cell><draw:frame svg:width=\"8cm\" svg:height=\"5cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>")),
+        ("Object 1/content.xml", format!("{X}<office:document-content {ns}><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"local-table.$A$1:.$A$600\"/></chart:axis><chart:axis chart:dimension=\"y\"/>{series}</chart:plot-area><table:table table:name=\"local-table\"><table:table-rows><table:table-row table:number-rows-repeated=\"600\"><table:table-cell office:value-type=\"string\"><text:p>g</text:p><text:list>{levels}</text:list></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>")),
+    ]));
     v
 }
 /// An ODP with an object that calls another, which is not there: it is kept as it is.
@@ -1483,6 +1623,17 @@ mod tests {
         assert_eq!(o.len(), 2);
         assert!(has(&o[1], "409") && has(&o[1], "textRotation") && has(&o[1], "Dos"));
         assert!(has(&pivot_chart().unwrap(), "pivotSource"));
+        let m = modern_charts().unwrap();
+        assert_eq!(m.len(), 9);
+        // Everybody reads them: ODF as the chart that they look like, the rest as what they are.
+        assert!(has(&m[0], "ro:modern") && has(&m[1], "layoutId=\"waterfall\""));
+        assert!(has(&m[2], "_xlchart.v1.0") && [&m[3], &m[6]].iter().all(|b| has(b, "regionMap")));
+        assert!(["odt", "odp"].iter().zip([&m[4], &m[7]]).all(|(_, b)| has(b, "chart:series") && has(b, "Aumento")));
+        assert!(m.iter().all(|b| testdir::package::problems(b).is_empty()), "{:?}", m.iter().map(|b| testdir::package::problems(b)).collect::<Vec<_>>());
+        let open = |k: usize| ooxml::Package::from_bytes(m[k].clone()).unwrap();
+        let (mut text, mut slide) = (document::edit::Editor::from_package(open(5)).unwrap(), presentation::edit::Editor::from_package(open(8)).unwrap());
+        let kinds = [(0..60).find_map(|i| text.chart(i)).unwrap().0.modern, (0..60).find_map(|i| slide.chart(0, i, &mut Default::default())).unwrap().0.modern];
+        assert!(kinds.iter().all(|k| matches!(k, Some(ooxml::chart::Modern::Waterfall { .. }))), "{kinds:?}");
         let [text, sheet] = &macros()[..] else { panic!("two files with macros") };
         let text = odf::macros::carry(std::io::Cursor::new(text), &odf::text::from_docx(&odf::text::to_docx(text).unwrap().bytes).unwrap().bytes).unwrap().bytes;
         let sheet = odf::macros::carry(std::io::Cursor::new(sheet), &odf::sheets::from_xlsx(&odf::sheets::to_xlsx(sheet).unwrap().bytes).unwrap().bytes).unwrap().bytes;

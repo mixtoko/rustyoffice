@@ -18,10 +18,12 @@ pub mod catalog;
 mod help;
 pub mod wizard;
 pub mod autoinput;
+pub mod place;
 pub mod split;
 pub mod fill;
 pub mod sort_options;
 mod sheet_copy;
+mod sheet_dots;
 mod sheet_span;
 pub mod shape_copy;
 mod sheet_import;
@@ -29,15 +31,17 @@ pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
-mod report_labels;
 pub mod sparklines;
 pub mod validation;
 mod chart_caches;
+mod chart_names;
 pub mod edit_chart;
 pub mod rich;
 pub mod records;
 pub mod calculation;
 pub mod books;
+#[cfg(test)]
+mod modern_charts_tests;
 #[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;
@@ -110,6 +114,7 @@ mod structure;
 pub mod filter;
 pub mod filter_more;
 pub mod standard_filter;
+mod shape_text;
 pub mod shapes;
 pub mod sparklines_edit;
 mod tail;
@@ -338,6 +343,8 @@ pub(crate) enum Formula {
 pub struct Link {
     pub range: Range,
     pub target: String,
+    /// What is read with the pointer over it; empty if nothing was written for it.
+    pub tip: String,
 }
 
 #[derive(Clone, Debug)]
@@ -359,6 +366,9 @@ pub struct Picture {
     pub look: ooxml::picture::Look,
     /// For who cannot see it.
     pub description: String,
+    /// Turned over, in its box, and then turned that many degrees about its centre, clockwise.
+    pub flip: (bool, bool),
+    pub turn: f32,
 }
 impl Picture {
     pub fn new(data: Arc<Vec<u8>>) -> Picture {
@@ -474,6 +484,8 @@ pub struct Sheet {
     /// Split window: height of the top panes and width of the left ones, in sheet pixels.
     pub division: (f32, f32),
     pub origin: (u32, u32),
+    /// The cell that was active when it was saved, if the file says it.
+    pub cursor: Option<(u32, u32)>,
     pub gridlines: bool,
     /// The view shows the letters and numbers of columns and rows.
     pub headers: bool,
@@ -551,6 +563,7 @@ impl Default for Sheet {
             frozen: (0, 0),
             division: (0., 0.),
             origin: (0, 0),
+            cursor: None,
             gridlines: true,
             headers: true,
             zeros: true,
@@ -680,7 +693,11 @@ impl Sheet {
         self.merged.iter().find(|r| r.contains(f, c)).copied()
     }
     pub fn link(&self, f: u32, c: u32) -> Option<&str> {
-        self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
+        self.link_at(f, c).map(|e| e.target.as_str())
+    }
+    /// The link of a cell with all it has.
+    pub fn link_at(&self, f: u32, c: u32) -> Option<&Link> {
+        self.links.iter().find(|e| e.range.contains(f, c))
     }
     /// The bytes it takes, more or less.
     pub(crate) fn weight(&self) -> usize {
@@ -809,6 +826,8 @@ pub struct Workbook {
     pub sheets: Vec<Arc<Sheet>>,
     pub names: Arc<names::Names>,
     pub active: usize,
+    /// Where one is in each sheet, for saving it; empty if nobody is.
+    pub places: Vec<place::Place>,
     pub texts: Arc<SharedStrings>,
     pub styles: Arc<Styles>,
     pub f1904: bool,
@@ -906,11 +925,22 @@ pub(crate) fn logical(b: bool) -> &'static str {
 
 pub mod chart_visible;
 
+/// Categories in several columns (or rows, if the values go along one) are levels: the nearest to
+/// the axis is the last one. In that order.
+fn levels((h, r): (usize, Range), (_, values): (usize, Range)) -> Option<Vec<(usize, Range)>> {
+    let down = values.c0 == values.c1 && values.f1 > values.f0;
+    if r.c0 == r.c1 || r.f0 == r.f1 {
+        return None;
+    }
+    Some(if down { (r.c0..=r.c1).rev().take(6).map(|c| (h, Range { c0: c, c1: c, ..r })).collect() } else { (r.f0..=r.f1).rev().take(6).map(|f| (h, Range { f0: f, f1: f, ..r })).collect() })
+}
+
 impl Workbook {
     /// The chart with the values its cells have now.
     /// Some programs save charts without a copy of their data, and others an old one.
     pub fn refreshed_chart(&self, g: &Chart, sheet: usize) -> Chart {
-        let read = |r: &Option<String>| {
+        let most = if g.modern.is_some() { chart_caches::MOST_MODERN } else { 20_000 };
+        let place = |r: &Option<String>| {
             let r = r.as_deref()?;
             let h = match r.rsplit_once('!') {
                 Some((n, _)) => self.sheet_index(&parse::sheet_name(&format!("{n}!")))?,
@@ -918,11 +948,15 @@ impl Workbook {
             };
             let r = Range::read(r)?;
             let n = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
-            (n <= 20_000).then(|| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (h, f, c))).collect::<Vec<_>>())
+            (n <= most).then_some((h, r))
         };
+        let cells = |(h, r): (usize, Range)| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (h, f, c))).collect::<Vec<_>>();
+        let read = |r: &Option<String>| place(r).map(cells);
         let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.sheets[h].cell(f, c).and_then(|x| self.number(x)));
         let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.sheets[h], f, c)).collect::<Vec<_>>();
         let mut g = g.clone();
+        let how = g.x.time.how;
+        let by_date = g.modern.is_none() && how != ooxml::chart::How::Texts;
         if let Some(v) = read(&g.title_ref) {
             g.title = Some(txt(v).join(" "));
         }
@@ -933,10 +967,17 @@ impl Workbook {
             if let Some(v) = read(&s.refs[0]) {
                 s.name = txt(v).join(" ");
             }
-            if let Some(v) = read(&s.refs[1]) {
+            if let Some(v) = place(&s.refs[1]).and_then(|c| levels(c, place(&s.refs[2])?)) {
+                s.dates.clear();
+                let mut v = v.into_iter().map(|c| txt(cells(c)));
+                s.categories = v.next().unwrap_or_default();
+                s.levels = v.collect();
+            } else if let Some(v) = read(&s.refs[1]) {
+                s.levels.clear();
                 if points || !s.xs.is_empty() {
                     s.xs = num(v.clone()).enumerate().map(|(i, x)| x.unwrap_or(i as f64 + 1.)).collect();
                 }
+                (s.dates, s.date_format) = if by_date && !points { self.dates(&v, how, &s.dates) } else { Default::default() };
                 s.categories = txt(v);
             }
             if let Some(v) = read(&s.refs[2]) {
@@ -945,8 +986,32 @@ impl Workbook {
             if let Some(v) = read(&s.size_ref) {
                 s.sizes = num(v).map(|x| x.unwrap_or(0.)).collect();
             }
+            if let Some(v) = read(&s.label_ref) {
+                s.label_cells = txt(v);
+            }
         }
         g
+    }
+    /// The dates of some cells that are categories, and how they are written, if all are dates and the
+    /// axis does not say another thing. `was` are those that the chart had.
+    pub(crate) fn dates(&self, v: &[(usize, u32, u32)], how: ooxml::chart::How, was: &[Option<f64>]) -> (Vec<Option<f64>>, String) {
+        let cell = |x: &(usize, u32, u32)| self.sheets[x.0].cell(x.1, x.2).filter(|c| c.kind != Kind::Blank);
+        let Some(first) = v.iter().find_map(cell) else { return Default::default() };
+        let code = self.styles.format(first.style).code().to_string();
+        // Of numbers without the looks of dates it is only known if the file, or somebody, said so.
+        if how != ooxml::chart::How::Dates && was.is_empty() && !ooxml::chart::dates::of_days(&code) {
+            return Default::default();
+        }
+        let mut days = Vec::with_capacity(v.len());
+        for x in v {
+            let c = cell(x);
+            let d = c.and_then(|c| self.number(c)).filter(|d| (0. ..=2_958_465.).contains(d));
+            if c.is_some() && d.is_none() {
+                return Default::default();
+            }
+            days.push(d);
+        }
+        (days, code)
     }
     /// The chart as it is drawn: the axes that say nothing write their numbers as their cells do.
     pub fn drawn_chart(&self, g: &Chart, sheet: usize) -> Chart {
@@ -973,6 +1038,7 @@ impl Workbook {
             is_linked(axis).then(|| self.source_format(refs, sheet)).flatten()
         };
         let y = |second: bool| move |q: &ooxml::chart::Group| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct;
+        // That of the dates goes with them.
         [of(&g.x, &|_| g.groups.iter().any(|q| q.kind.is_xy()), 1), of(&g.y, &y(false), 2), of(&g.y2, &y(true), 2)]
     }
     /// The first cell there is that begins one of those references, and its format.

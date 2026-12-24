@@ -57,7 +57,7 @@ const JUSTIFY: Action = Action::HAlign(3);
 const REPLACE: Action = Action::Keys(Do::Replace);
 const SUPER: Action = Action::Letters(letters::Op::Position(1));
 const SUB: Action = Action::Letters(letters::Op::Position(-1));
-const DOUBLE: Action = Action::Letters(letters::Op::DoubleUnderline);
+pub(super) const DOUBLE: Action = Action::Letters(letters::Op::DoubleUnderline);
 const SMALL_CAPS: Action = Action::Letters(letters::Op::SmallCaps);
 const fn heading(n: u8) -> Action {
     Action::Keys(Do::Heading(n))
@@ -164,6 +164,8 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl++", ELSEWHERE, "Ampliar"),
     Entry(All, "Ctrl+-", ELSEWHERE, "Reducir"),
     Entry(All, "Ctrl+0", ELSEWHERE, "Tamaño real"),
+    Entry(Slides, "Ctrl+Mayús+G", Action::Impress(Im::Group), "Agrupar"),
+    Entry(Slides, "Ctrl+Mayús+Alt+G", Action::Impress(Im::Ungroup), "Desagrupar"),
     Entry(All, "Ctrl+Mayús+J", Action::Shared(shared::Cmd::FullScreen), "Pantalla completa"),
     Entry(All, "F7", ELSEWHERE, "Revisar la ortografía"),
     Entry(All, "F10", ELSEWHERE, "Abrir los menús"),

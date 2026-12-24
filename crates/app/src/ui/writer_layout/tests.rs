@@ -433,7 +433,7 @@ fn a_shape_dropped_in_another_column_stays_there() {
         let (pw, ph) = (v.pages[0].width, v.pages[0].height);
         let to = (pw * fx, ph * fy);
         let mouse = (to.0 + o.bbox[2] / 2., to.1 + o.bbox[3] / 2.);
-        b.app.drop_object(o.id, (0, mouse.0, mouse.1), (0, to.0, to.1));
+        b.app.drop_object(o.id, false, (0, mouse.0, mouse.1), (0, to.0, to.1));
         let n = vw(&mut b).find_object(o.id, 0).unwrap();
         if n.page_idx != 0 || (n.bbox[0] - to.0).abs() > 2. || (n.bbox[1] - to.1).abs() > 2. {
             wrong.push(format!("to {to:?}: {:?}", n.bbox));
@@ -442,4 +442,30 @@ fn a_shape_dropped_in_another_column_stays_there() {
         assert_eq!(vw(&mut b).find_object(o.id, 0).map(|n| n.bbox), Some(o.bbox));
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+/// A line has no height: it is taken from nearby, and does not get one when it is made longer.
+#[test]
+fn a_straight_line_is_taken_and_made_longer() {
+    use document::edit::{NewShape, ShapeKind};
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    let f = NewShape { kind: ShapeKind::Line, fill: None, shape_outline: Some((1.5, 0xFF0000)), text: String::new(), width: 100., height: 0., x: Some(150.), y: 100. };
+    b.app.edit_word(|e, s| e.insert_shape(s, &f));
+    b.paint();
+    let c = vw(&mut b).object_places()[0];
+    let press = |b: &mut Bench, (x, y): (f32, f32), by: f32| {
+        b.app.press(x, y, Mods::default(), 1);
+        b.app.move_to(x + by, y);
+        b.app.release(x + by, y);
+        b.paint();
+    };
+    press(&mut b, (c[0] + 40., c[1] + 2.), 0.);
+    assert!(b.app.object_selected());
+    press(&mut b, (c[0] + c[2], c[1]), 30.);
+    let n = vw(&mut b).object_places()[0];
+    assert!((n[2] - c[2] - 30.).abs() < 1. && n[3] < 0.1, "{c:?} {n:?}");
+    press(&mut b, (n[0], n[1]), -20.);
+    let n = vw(&mut b).object_places()[0];
+    assert!((n[0] - c[0] + 20.).abs() < 1. && (n[2] - c[2] - 50.).abs() < 1. && n[3] < 0.1, "{c:?} {n:?}");
 }

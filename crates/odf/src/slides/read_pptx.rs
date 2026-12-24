@@ -38,6 +38,7 @@ struct Reader<'z, 'b> {
     default: Option<Node>,
     shapes: usize,
     charts: crate::chart::Budget,
+    known_charts: ooxml::chart::modern::Known,
     objects: crate::objects::Objects,
     diagrams: ooxml::smartart::Budget,
     /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
@@ -55,7 +56,7 @@ struct Reader<'z, 'b> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), known_charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -66,7 +67,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.scale = super::extras::read_scale(&pres.node);
+    l.p.margins = super::extras::read_margins(&pres.node);
     l.p.font_lines = super::extras::read_lines(&pres.node);
+    l.p.greatest_gap = super::extras::read_gaps(&pres.node);
+    l.p.from_odf = super::extras::was_odf(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
     super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
@@ -121,14 +125,18 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let all: Vec<String> = pres.node.child("sldMasterIdLst").into_iter().flat_map(|x| x.all_items("sldMasterId")).filter_map(|s| pres.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(200).collect();
     // The one a presentation without slides or with damaged ones would get is made below.
     let some = !l.p.masters.is_empty();
+    // With only a title slide, the next one has to be of another layout: it goes too, as LibreOffice
+    // does with all of them. One that was an ODP is not given what nobody asked for.
+    let content = |l: &mut Reader, d: &str| l.part(d).is_some_and(|p| p.node.attr("type") == Some("obj"));
+    let lacks = !l.p.from_odf && all.len() == 1 && !layouts.iter().any(|d| content(&mut l, d));
     for m in all.into_iter().filter(|_| some) {
-        if masters.contains(&m) {
+        if masters.contains(&m) && !lacks {
             continue;
         }
         // Its layout with a title and a text, as a page of LibreOffice has.
         let Some(part) = l.part(&m) else { continue };
         let own: Vec<String> = part.node.child("sldLayoutIdLst").into_iter().flat_map(|x| x.all_items("sldLayoutId")).filter_map(|s| part.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(100).collect();
-        let plain = own.iter().find(|d| l.part(d).is_some_and(|p| p.node.attr("type") == Some("obj"))).or(own.first()).cloned();
+        let plain = own.iter().find(|d| l.part(d).is_some_and(|p| p.node.attr("type") == Some("obj"))).or(own.first().filter(|_| !masters.contains(&m))).cloned();
         let Some(layout) = plain else { continue };
         let c = l.layers(None, &layout);
         let master_def = l.master(&c, l.p.masters.len() + 1);
@@ -136,6 +144,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         layouts.push(layout);
         masters.push(m);
     }
+    join_equal(&mut l.p, &mut layouts, &mut masters);
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
         l.p.masters.push(Master { name: ooxml::word("Predeterminado").into(), body: vec![Level::default(); 9], ..Default::default() });
@@ -161,8 +170,47 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     Ok(l.p)
 }
 
+/// Layouts of a master that differ only in the placeholders they do without are one ODP master:
+/// a slide says which ones it has.
+fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>) {
+    // Each one is compared with those before it: thousands of layouts would take minutes.
+    if !(2..=200).contains(&p.masters.len()) {
+        return;
+    }
+    // The layouts of an ODP are made up: only one of them says how the subtitle is, and the rest cannot
+    // make other masters.
+    let from_odf = p.from_odf;
+    let subtitle = |f: &Shape| f.placeholder.is_some_and(|m| m.class == Class::Subtitle);
+    // The placeholders, by their kind, and the rest in their order.
+    let look = |m: &Master| {
+        let mut v: Vec<Shape> = m.shapes.iter().filter(|f| !from_odf || !subtitle(f)).map(|f| Shape { id: None, name: Default::default(), ..f.clone() }).collect();
+        v.sort_by_key(|f| f.placeholder.map(|m| m.class as u8));
+        Master { name: String::new(), shapes: v, subtitle: if from_odf { Level::default() } else { m.subtitle.clone() }, ..m.clone() }
+    };
+    let mut looks: Vec<Master> = p.masters.iter().map(look).collect();
+    let mut k = 1;
+    while k < looks.len().min(masters.len()) {
+        let Some(j) = (0..k).find(|j| masters[*j] == masters[k] && looks[*j] == looks[k]) else {
+            k += 1;
+            continue;
+        };
+        looks.remove(k);
+        let gone = p.masters.remove(k);
+        if let Some(f) = gone.shapes.iter().find(|f| from_odf && subtitle(f)).filter(|_| !p.masters[j].shapes.iter().any(subtitle)) {
+            p.masters[j].shapes.push(f.clone());
+            p.masters[j].subtitle = gone.subtitle.clone();
+        }
+        layouts.remove(k);
+        masters.remove(k);
+        for s in &mut p.slides {
+            s.master = if s.master == k { j } else { s.master - (s.master > k) as usize };
+        }
+    }
+}
+
 /// The alternative text and the title of a shape or group, from its `cNvPr`.
 fn labels(c: Option<&Node>, f: &mut Shape) {
+    f.look.decorative = c.is_some_and(ooxml::decorative::of);
     f.description = c.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
     if let Some(t) = c.and_then(|c| c.attr("title")).filter(|t| !t.trim().is_empty()) {
         f.extras.push(("title".into(), t.to_string()));
@@ -184,7 +232,7 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
 }
 
 fn color(t: &Theme, n: &Node, ph: Option<u32>) -> Option<Color> {
-    t.color_alpha(n, ph).map(|(c, a)| Color { rgb: c, alpha: a as f32 })
+    t.color_alpha(n, ph).map(|(c, a)| Color { rgb: c, alpha: a as f32, auto: false })
 }
 
 fn num<T: std::str::FromStr>(n: Option<&Node>, k: &str) -> Option<T> {
@@ -370,10 +418,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             return Some(Line::default());
         }
         let col = ln.child("solidFill").and_then(|f| color(&c.theme, f, ph)).or_else(|| ln.path(&["gradFill", "gsLst", "gs"]).and_then(|g| color(&c.theme, g, ph)));
-        let dash = match ln.child("prstDash").and_then(|d| d.attr("val")) {
-            Some(n) => DASHES.iter().find(|d| d.1 == n).map_or(DashStyle::Solid, |d| d.0),
-            None => ln.child("custDash").map_or(DashStyle::Solid, custom_dash),
-        };
+        let dash = ooxml::dash::of(ln).map_or(DashStyle::Solid, dash_called);
         let size = |k: &str| {
             let one = |a: &str| match ln.child(k).and_then(|e| e.attr(a)) {
                 Some("sm") => -1,
@@ -382,8 +427,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             };
             [one("w"), one("len")]
         };
-        let cap = ln.attr("cap").and_then(|c| CAPS.iter().position(|x| x.0 == c)).map(|c| c as u8);
-        let join = JOINS.iter().position(|j| ln.child(j).is_some()).map(|j| j as u8);
+        let (cap, join) = finish(ln);
         let arrowhead = |k: &str| {
             Some(match ln.child(k)?.attr("type")? {
                 "triangle" => ArrowHead::Triangle,
@@ -397,7 +441,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         if col.is_none() && ln.attr("w").is_none() && arrowhead("headEnd").is_none() && arrowhead("tailEnd").is_none() && ln.child("prstDash").or(ln.child("custDash")).is_none() {
             return None;
         }
-        Some(Line { color: Some(col.unwrap_or(Color::from_rgb(0))), width: ln.num::<i64>("w").unwrap_or(9525).clamp(0, 20_116_800), dash, begin: arrowhead("headEnd"), end: arrowhead("tailEnd"), heads: [size("headEnd"), size("tailEnd")], cap, join })
+        Some(Line { color: Some(col.unwrap_or(Color::from_rgb(0))), width: ln.num::<i64>("w").unwrap_or(9525).clamp(0, 20_116_800), dash, begin: arrowhead("headEnd"), end: arrowhead("tailEnd"), heads: [size("headEnd"), size("tailEnd")], cap, join, double: ln.attr("cmpd") == Some("dbl") })
     }
 
     /// Theme fill or line by its index (`fillRef`, `lnRef`, `bgRef`).
@@ -428,13 +472,13 @@ impl<'z, 'b> Reader<'z, 'b> {
         self.part(layout)?.rels.values().find(|r| r.kind == "slideMaster").map(|r| r.target.clone())
     }
     /// Each ODP master is called as its master in the file, or as its layout when several of
-    /// the same master are used; never two the same.
+    /// the same master are used; never two the same. In one that was an ODP, the first keeps its name.
     fn name_masters(&mut self, layouts: &[String], masters: &[String]) {
         let mut used: Vec<String> = vec![];
         for (k, (layout, master)) in layouts.iter().zip(masters).enumerate() {
             let mut name = |d: &str| self.part(d).and_then(|p| p.node.child("cSld")?.attr("name").map(|n| n.trim().to_string())).filter(|n| !n.is_empty());
             let (m, l) = (name(master), name(layout));
-            let alone = masters.iter().filter(|x| *x == master).count() == 1;
+            let alone = masters.iter().filter(|x| *x == master).count() == 1 || self.p.from_odf && !masters[..k].contains(master);
             let base = match (m, l) {
                 (Some(m), None) => m,
                 (Some(m), _) if alone => m,
@@ -469,6 +513,17 @@ impl<'z, 'b> Reader<'z, 'b> {
             if let Some(a) = layer.node.path(&["cSld", "spTree"]) {
                 let only = Layers { slide: Some(layer.clone()), layout: if Rc::ptr_eq(&layer, c.layout.as_ref().unwrap_or(&layer)) && c.layout.is_some() { c.layout.clone() } else { None }, master: c.master.clone(), theme: c.theme.clone(), format: c.format.clone() };
                 self.tree(a, &layer, &only, &mut shapes, Step::default(), 0, true);
+            }
+        }
+        if self.p.from_odf {
+            let of = |v: &[Shape], c: &[Class]| v.iter().position(|f| f.placeholder.is_some_and(|m| c.contains(&m.class)));
+            let last = |v: &[Shape], c: &[Class]| v.iter().rposition(|f| f.placeholder.is_some_and(|m| c.contains(&m.class)));
+            const TITLE: [Class; 2] = [Class::Title, Class::CenteredTitle];
+            if let (Some(a), Some(b)) = (of(&shapes, &TITLE), last(&shapes, &TITLE)) {
+                let place = |k: Option<usize>| k.map(|k| shapes[k].bbox);
+                if a != b && super::write_pptx::placed_by_us(shapes[b].bbox, shapes[a].bbox, place(last(&shapes, &[Class::Subtitle])), place(last(&shapes, &[Class::Body, Class::Object])), &self.p) {
+                    shapes[b].bbox = shapes[a].bbox;
+                }
             }
         }
         // One placeholder per type: the layout's wins over the master's.
@@ -535,7 +590,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             n.end.font.get_or_insert_with(|| c.theme.minor.clone());
             n.end.size.get_or_insert(18.);
             if n.end.color.is_none() {
-                n.end.color = c.theme.by_name("tx1").map(Color::from_rgb);
+                n.end.color = c.theme.by_name("tx1").map(|rgb| Color { auto: self.p.from_odf && rgb == 0, ..Color::from_rgb(rgb) });
             }
         }
         master_def
@@ -647,11 +702,15 @@ impl<'z, 'b> Reader<'z, 'b> {
                         continue;
                     }
                     super::groups::turn(&mut children, &all);
+                    if super::groups::any(&children, &|f| f.bbox.rot != 0. && matches!(f.kind, Kind::Chart(_) | Kind::Table(_))) {
+                        self.p.warnings.insert(super::UPRIGHT.into());
+                    }
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
                     f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
                     labels(s.path(&["nvGrpSpPr", "cNvPr"]), &mut f);
                     f.look.held = s.child("nvGrpSpPr").map(super::look::locks_of).unwrap_or_default();
+                    f.look.ratio = s.child("nvGrpSpPr").is_some_and(super::look::ratio_of).then_some(true);
                     f.hidden = is_hidden(s.path(&["nvGrpSpPr", "cNvPr"]));
                     f.click = s.path(&["nvGrpSpPr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
                     f.bbox = super::read_odp::box_of(&children);
@@ -659,7 +718,13 @@ impl<'z, 'b> Reader<'z, 'b> {
                     o.push(f);
                 }
                 "AlternateContent" => {
-                    if let Some(x) = s.child("Fallback").or(s.child("Choice")) {
+                    // In place of a chart of Office 2016 there is only a picture, or a text.
+                    let modern = |c: &&Node| {
+                        let g = c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "chart"]));
+                        let r = g.and_then(|g| part.rels.get(g.rel("id")?)).filter(|r| !r.external);
+                        r.is_some_and(|r| self.known_charts.shows(&r.target, || self.z.read(&r.target)))
+                    };
+                    if let Some(x) = s.child("Choice").filter(modern).or(s.child("Fallback")).or(s.child("Choice")) {
                         self.tree(x, part, c, o, step, depth + 1, from_master);
                     }
                 }
@@ -836,14 +901,24 @@ impl<'z, 'b> Reader<'z, 'b> {
             let from_style = if i == 0 { None } else { self.from_theme(c, "lnStyleLst", i - 1).and_then(|n| self.line(&n, c, ph)) };
             match (&mut f.line, from_style) {
                 (None, d) => f.line = d,
-                // An `a:ln` without a colour takes the style's.
-                (Some(l), Some(d)) if lns.iter().all(|x| x.child("solidFill").is_none() && x.child("noFill").is_none()) => {
-                    l.color = d.color;
+                // What an `a:ln` does not say is that of the style; without a line there is nothing to say.
+                (Some(l), Some(d)) if lns.iter().all(|x| x.child("noFill").is_none()) => {
+                    if lns.iter().all(|x| x.child("solidFill").is_none()) {
+                        l.color = d.color;
+                    }
                     if lns.iter().all(|x| x.attr("w").is_none()) {
                         l.width = d.width;
                     }
+                    if lns.iter().all(|x| x.child("prstDash").or(x.child("custDash")).is_none()) {
+                        l.dash = d.dash;
+                    }
                 }
                 _ => {}
+            }
+            // One that only says how its corners or its ends go.
+            if let Some(l) = f.line.as_mut().filter(|l| l.color.is_some()) {
+                let (cap, join) = lns.iter().map(|x| finish(x)).fold((None, None), |a, b| (a.0.or(b.0), a.1.or(b.1)));
+                (l.cap, l.join) = (cap.or(l.cap), join.or(l.join));
             }
         }
         if f.line.is_none() && f.placeholder.is_none() {
@@ -868,6 +943,13 @@ impl<'z, 'b> Reader<'z, 'b> {
             if f.placeholder.is_none() && cu.paragraphs.iter().all(|p| p.runs.is_empty()) {
                 cu.paragraphs.clear();
             }
+            if cu.paragraphs.is_empty() {
+                // Letters with nothing in them are not seen: the shape would be, filled with their colour.
+                cu.warp = None;
+            }
+            if let (Some(w), Some(v)) = (&mut cu.warp, super::extras::get(&f.extras, super::extras::WARPED)) {
+                super::fontwork::tell(w, v);
+            }
             if cu.warp.is_some() {
                 // Its shadow and its outline are those of the shape.
                 super::table_style::each_letter(&mut cu, |l| (l.shadow, l.outline) = (None, None));
@@ -875,13 +957,27 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let rpr = tx.all_items("p").flat_map(|p| p.children.iter()).filter(|r| r.is("r")).filter_map(|r| r.child("rPr"));
                 let color = cu.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { l.color } else { None });
                 let painted: Vec<&Node> = rpr.collect();
+                let boxed = f.fill.as_ref().is_some_and(|r| *r != Fill::Nothing) || f.line.as_ref().is_some_and(|l| l.color.is_some());
+                let mut paints = vec![];
+                for (r, t) in painted.iter().zip(cu.paragraphs.iter().flat_map(|p| &p.runs).filter_map(|r| if let Run::Text(_, l) = r { Some(l.color) } else { None })) {
+                    let v = (self.fill(r, c, &part.rels, None), t);
+                    if !paints.contains(&v) {
+                        paints.push(v);
+                        if paints.len() > 1 {
+                            break;
+                        }
+                    }
+                }
+                if boxed || paints.len() > 1 {
+                    self.p.warnings.insert(super::ONE_PAINT.into());
+                }
                 f.fill = painted.iter().find_map(|r| self.fill(r, c, &part.rels, None)).or(Some(Fill::Solid(color.unwrap_or(Color::from_rgb(0)))));
                 f.line = painted.iter().find_map(|r| r.child("ln")).and_then(|l| self.line(l, c, None)).or(Some(Line::default()));
                 if let Some(d) = painted.iter().find_map(|r| super::look::shadow_of(r, &c.theme)) {
                     f.look.shadow = Some(d);
                 }
             }
-            if !cu.paragraphs.is_empty() || f.placeholder.is_some() {
+            if !cu.paragraphs.is_empty() || f.placeholder.is_some() || matches!(f.kind, Kind::Geom { .. } | Kind::Custom(_)) && cu.places() {
                 f.text = Some(Box::new(cu));
             }
         } else if f.placeholder.is_some() {
@@ -895,13 +991,18 @@ impl<'z, 'b> Reader<'z, 'b> {
         let mut f = Shape::fresh(Kind::Group(vec![]));
         f.bbox = step.carries(bbox(x));
         f.name = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
+        f.id = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
         f.click = s.path(&["nvGraphicFramePr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
         f.hidden = is_hidden(s.path(&["nvGraphicFramePr", "cNvPr"]));
         labels(s.path(&["nvGraphicFramePr", "cNvPr"]), &mut f);
         f.look.held = s.child("nvGraphicFramePr").map(super::look::locks_of).unwrap_or_default();
+        f.look.ratio = s.child("nvGraphicFramePr").is_some_and(super::look::ratio_of).then_some(true);
+        f.extras = s.child("nvGraphicFramePr").map(super::extras::read_shape).unwrap_or_default();
         let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
-            f.kind = Kind::Table(self.table(t, c, &part.rels));
+            let tb = self.table(t, c, &part.rels);
+            f.look.shadow = t.child("tblPr").and_then(|p| super::look::shadow_of(p, &c.theme));
+            f.kind = Kind::Table(tb);
             return Some(f);
         }
         // Embedded objects with their preview image.
@@ -918,6 +1019,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             match object {
                 Some(o) => {
                     g.name = std::mem::take(&mut f.name);
+                    g.id = f.id;
                     g.description = f.description.take();
                     self.p.set_object(&mut g, o);
                 }
@@ -992,6 +1094,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     }
                 }
                 if let Some(p) = tc.child("tcPr") {
+                    self.hatch_actual = super::extras::cell_hatch(p);
                     ce.fill = self.fill(p, c, rels, None);
                     let m = |k: &str, d: i64| p.num::<i64>(k).unwrap_or(d);
                     ce.body.margins = Some([m("marL", 91_440), m("marT", 45_720), m("marR", 91_440), m("marB", 45_720)]);
@@ -1024,7 +1127,8 @@ impl<'z, 'b> Reader<'z, 'b> {
         tb
     }
 
-    /// `lstStyle`s inherited from the placeholders; `loose`: shape without a placeholder (inherits `otherStyle`).
+    /// `lstStyle`s inherited from the placeholders; `loose`: shape without a placeholder, which inherits what the
+    /// presentation says and then `otherStyle`.
     fn body(&mut self, tx: &Node, c: &Layers, shape_color: Option<Color>, loose: bool, class: Option<Class>, inherited: &[Node]) -> Body {
         let mut cu = Body::default();
         if let Some(b) = tx.child("bodyPr") {
@@ -1035,8 +1139,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         lists.extend(inherited.iter().cloned());
         let mut general: Vec<Node> = vec![];
         if loose {
-            general.extend(c.master.as_ref().and_then(|p| p.node.path(&["txStyles", "otherStyle"])).cloned());
+            // In this order: a master whose slides were resized says another size.
             general.extend(self.default.clone());
+            general.extend(c.master.as_ref().and_then(|p| p.node.path(&["txStyles", "otherStyle"])).cloned());
         }
         for p in tx.all_items("p").take(10_000) {
             let ppr = p.child("pPr");
@@ -1166,7 +1271,11 @@ impl<'z, 'b> Reader<'z, 'b> {
             margin_left: p.num("marL"),
             indent: p.num("indent"),
             margin_right: p.num("marR"),
-            line_spacing: spacing("lnSpc"),
+            line_spacing: spacing("lnSpc").map(|s| match ooxml::odf_lines::OdfLines::read(p) {
+                Some(ooxml::odf_lines::OdfLines::Least(v)) => Space::Least(v),
+                Some(ooxml::odf_lines::OdfLines::Added(v)) => Space::Added(v),
+                None => s,
+            }),
             before: spacing("spcBef"),
             after: spacing("spcAft"),
             rtl: p.attr("rtl").map(|v| matches!(v, "1" | "true")),
@@ -1217,7 +1326,10 @@ impl<'z, 'b> Reader<'z, 'b> {
             }),
             spacing: r.num::<f32>("spc").filter(|s| s.is_finite()).map(|s| (s / 100.).clamp(-200., 200.)),
             fill: r.child("highlight").and_then(|h| color(&c.theme, h, None)).map(|c| c.rgb),
-            color: paint.and_then(|f| color(&c.theme, f, None)),
+            color: paint.and_then(|f| {
+                let auto = self.p.from_odf && f.children.iter().any(|x| x.is("sysClr"));
+                Some(Color { auto, ..color(&c.theme, f, None)? })
+            }),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,
             lang: r.attr("lang").and_then(Lang::new),
@@ -1295,12 +1407,10 @@ fn turned(b: &Node, cu: &mut Body) {
 fn is_hidden(cnv: Option<&Node>) -> bool {
     cnv.is_some_and(|c| matches!(c.attr("hidden"), Some("1" | "true")))
 }
-/// The nearest to a dash of its own (`a:custDash`): lengths are thousandths of a percent of the width.
-fn custom_dash(d: &Node) -> DashStyle {
-    let v: Vec<(f64, f64)> = d.all_items("ds").take(8).map(|s| ["d", "sp"].map(|k| s.num::<f64>(k).unwrap_or(0.) / 100_000.)).map(|[d, s]| (d, s)).collect();
-    let long = v.iter().map(|x| x.0).fold(0., f64::max);
-    let dots = v.iter().filter(|x| x.0 < long * 0.5).count() as u32;
-    v.first().map_or(DashStyle::Solid, |f| nearest_dash(dots, long, f.1))
+/// How the ends and the corners of an `a:ln` go, if it says so (`CAPS`, `JOINS`).
+fn finish(ln: &Node) -> (Option<u8>, Option<u8>) {
+    let cap = ln.attr("cap").and_then(|c| CAPS.iter().position(|x| x.0 == c));
+    (cap.map(|c| c as u8), JOINS.iter().position(|j| ln.child(j).is_some()).map(|j| j as u8))
 }
 
 fn bbox(x: &Node) -> Rect {

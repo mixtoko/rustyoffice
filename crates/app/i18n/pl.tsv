@@ -361,7 +361,8 @@ Incremento  	Przyrost
 Juntar los separadores seguidos	Łącz kolejne separatory
 La primera fila es el encabezado	Pierwszy wiersz jest nagłówkiem
 Lineal	Liniowy
-Lo de la derecha de la columna se sobrescribe.	Zawartość po prawej stronie kolumny zostanie zastąpiona.
+¿Sobrescribir lo que hay a la derecha?	Zastąpić to, co jest po prawej?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Po rozdzieleniu tekstu przepadnie to, co jest już wpisane w tych kolumnach.
 Luego por      	Następnie wg 
 Límite          	Wart. końcowa 
 Mes	Miesiąc
@@ -4805,3 +4806,124 @@ hay algo en el documento que no se puede guardar	w dokumencie jest coś, czego n
 Guardando…	Zapisywanie…
 Guardar sin el registro	Zapisz bez rejestru
 Copia de recuperación: {}	Kopia odzyskiwania: {}
+El formato va con el contenido	Format przenosi się z zawartością
+Barras de la primera a la última serie	Słupki od pierwszej do ostatniej serii
+Billones	Biliony
+Cientos	Setki
+Cientos de miles	Setki tysięcy
+Cientos de millones	Setki milionów
+Con el texto de	Z tekstem z
+Con sus colores	Z ich kolorami
+Decenas de miles	Dziesiątki tysięcy
+Decenas de millones	Dziesiątki milionów
+En escalones	Schodkowe
+Escribirlas	Pokaż je
+Línea nueva	Nowy wiersz
+Líneas de máximo a mínimo	Linie maksimum-minimum
+Líneas hasta el eje	Linie rzutu
+Microsoft Office las dibuja rectas.	Microsoft Office rysuje je jako proste.
+Miles	Tysiące
+Miles de millones	Miliardy
+Millones	Miliony
+Mostrar los datos debajo	Pokaż dane poniżej
+Puede llevar {}	Może zawierać {}
+Un rango de celdas, una para cada punto.	Zakres komórek, po jednej na każdy punkt.
+categoría	kategoria
+dato::Etiqueta	Etykieta
+Algunos objetos no se han podido traer	Nie udało się przenieść niektórych obiektów
+No se ha copiado: {}	Nie skopiowano: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Zbyt duże, aby przenieść w całości do innego okna
+Ocupa demasiado: solo se puede pegar entero en este documento	Zbyt duże: w całości można to wkleić tylko w tym dokumencie
+Como el texto	Jak tekst
+Escribe un solo carácter para la viñeta	Wpisz jeden znak dla punktora
+Otro carácter	Inny znak
+Un párrafo no lleva más de {} tabulaciones	Akapit ma najwyżej {} tabulatorów
+Viñetas y números	Punktory i numery
+Ayuda al pasar el ratón	Podpowiedź pod wskaźnikiem
+Puntos altos ······	Kropki w połowie ······
+También en las demás celdas que tienen esta validación	Także w pozostałych komórkach z tą walidacją
+A la derecha	Po prawej
+A la izquierda	Po lewej
+A una distancia	W odległości
+Centrado	Wyśrodkowane
+Colocación horizontal	Położenie w poziomie
+Colocación vertical	Położenie w pionie
+Dejar el degradado, la imagen o la trama que tiene	Zachowaj gradient, obraz lub deseń
+El borde de la hoja	Krawędzi kartki
+El texto	Tekstu
+Medida desde	Mierzona od
+no se ha podido hacer la copia de seguridad: {}	nie udało się utworzyć kopii zapasowej: {}
+Escala a lo alto (%)	Skala wysokości (%)
+Escala a lo ancho (%)	Skala szerokości (%)
+Tamaño original	Rozmiar oryginalny
+Formato de los nuevos	Format nowych plików
+Copia de seguridad (.bak) al guardar	Kopia zapasowa (.bak) przy zapisie
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Tytuł dokumentu w oknie
+Notas del orador como notas del PDF	Notatki prelegenta jako notatki PDF
+Ocultar el menú del visor	Ukryj menu przeglądarki PDF
+Ocultar las herramientas del visor	Ukryj pasek narzędzi przeglądarki PDF
+No caben más propiedades	Nie ma miejsca na więcej właściwości
+Personalizadas	Własne
+Sí o no	Tak lub nie
+«{}» no es una fecha	„{}” nie jest datą
+ficha::General	Ogólne
+El tamaño de letra va de 1 a 400	Rozmiar czcionki: od 1 do 400
+Papel y márgenes	Papier i marginesy
+Ancho de las columnas	Szerokości kolumn
+Todo menos los bordes	Wszystko oprócz obramowań
+Cada grupo en una página nueva	Każda grupa na nowej stronie
+En todos los párrafos que dicen lo seleccionado	We wszystkich akapitach z zaznaczonym tekstem
+Marcado en {} párrafos	Oznaczono akapity: {}
+Ya estaba marcado en todos	Było już oznaczone we wszystkich
+Escala (% del original)	Skala (% oryginału)
+Giro (grados)	Obrót (stopnie)
+Desde el cursor	Od kursora
+Esta sección	Ta sekcja
+Todo el documento	Cały dokument
+Añadir un estilo	Dodaj styl
+El nivel va de 1 a 9	Poziom: od 1 do 9
+También los estilos (nombre: nivel)	Także style (nazwa: poziom)
+Cada rama toma un color del tema.	Każda gałąź ma kolor motywu.
+Contar por intervalos	Licz według przedziałów
+Cuartiles con la mediana incluida	Kwartyle z medianą
+El último punto es un total	Ostatni punkt to suma
+Es un total	To jest suma
+Este número de intervalos	Tyle przedziałów
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Ten rodzaj wykresu można zmieniać tylko w RustyCalc. Tutaj jest widoczny i zapisywany bez zmian.
+Intervalos automáticos	Przedziały automatyczne
+Intervalos de este ancho	Przedziały tej szerokości
+Juntar desde	Połącz od
+Juntar hasta	Połącz do
+Líneas de unión	Linie łączące
+Marcar la media	Oznacz średnią
+Mostrar los valores atípicos	Pokaż wartości odstające
+Mostrar todos los puntos	Pokaż wszystkie punkty
+Otros totales, en Series, eligiendo el punto.	Inne sumy: w Seriach, po wybraniu punktu.
+Unir las medias	Połącz średnie
+Aumento	Wzrost
+Disminución	Spadek
+Este gráfico no está disponible en esta versión de Excel.	Ten wykres nie jest dostępny w tej wersji programu Excel.
+En cascada	Kaskadowy
+Cajas y bigotes	Skrzynka i wąsy
+Embudo	Lejkowy
+Pareto	Pareto
+Proyección solar	Pierścieniowy wielopoziomowy
+Rectángulos	Mapa drzewa
+Para un gráfico de columnas y líneas hacen falta dos series o más	Wykres kolumnowo-liniowy wymaga dwóch lub więcej serii
+A la derecha (cm)	W prawo (cm)
+Hacia abajo (cm)	W dół (cm)
+Ancho (%)	Szerokość (%)
+Alto (%)	Wysokość (%)
+Es solo un adorno: el lector de pantalla se lo salta	Tylko ozdoba: czytnik ekranu ją pomija
+Lo elegido no tiene texto	Zaznaczenie nie zawiera tekstu
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Wybrano obiekt: naciśnij Esc, aby sformatować komórki
+Circular en 3D	Kołowy 3D
+Con un segundo círculo	Z drugim kołem
+Con una barra al lado	Ze słupkiem obok
+Porciones aparte	Wydzielone wycinki
+Tamaño del segundo (%)	Rozmiar drugiego (%)
+Unidad base	Jednostka podstawowa
+Van aparte las últimas de la tabla.	Wydzielane są ostatnie z tabeli.
+Otros	Inne

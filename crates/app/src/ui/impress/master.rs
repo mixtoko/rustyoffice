@@ -287,12 +287,12 @@ impl App {
     }
     /// The Transition menu's timings: on click, or by itself after some seconds.
     pub(super) fn advance_options(&mut self) -> Vec<bar::Choice> {
-        let current = self.slides().and_then(|v| {
-            let i = v.current;
-            v.editor.as_mut()?.advance(i)
-        });
+        let (current, click) = self.slides().and_then(|v| {
+            let (i, e) = (v.current, v.editor.as_mut()?);
+            Some((e.advance(i), e.by_click(i)))
+        }).unwrap_or((None, true));
         let mark = |on: bool| if on { "✓ " } else { "     " };
-        let mut v = vec![rule(), op(format!("{}{}", mark(current.is_none()), crate::lang::tr("Pasar al hacer clic")), "", Action::Impress(Op::Master(OpP::Progress(0))))];
+        let mut v = vec![rule(), op(format!("{}{}", mark(current.is_none() && click), crate::lang::tr("Pasar al hacer clic")), "", Action::Impress(Op::Master(OpP::Progress(0))))];
         for s in ADVANCES {
             v.push(op(format!("{}{}", mark(current == Some(s as u32 * 1000)), trf!("Pasar sola a los {} s", s)), "", Action::Impress(Op::Master(OpP::Progress(s)))));
         }
@@ -375,7 +375,14 @@ impl App {
             OpP::Footer => self.open_footer(),
             OpP::Progress(s) => {
                 let ms = (s > 0).then_some(s as u32 * 1000);
-                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_advance(&[v.current], ms));
+                self.with_slides(|v, _| {
+                    let i = v.current;
+                    v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                        e.set_advance(&[i], ms)?;
+                        // «Al hacer clic» is what it says.
+                        if ms.is_none() { e.set_by_click(&[i], true) } else { Ok(()) }
+                    })
+                });
             }
             OpP::AdvanceAll => {
                 self.with_slides(|v, _| {

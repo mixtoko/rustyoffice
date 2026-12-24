@@ -313,3 +313,275 @@ fn the_menu_says_what_can_be_done() {
     b.app.right_click(p.0, p.1);
     assert_eq!(b.app.picks(), [O(2)]);
 }
+/// Lines that go straight across or down, in both senses and as arrows: they are seen on the screen and
+/// on paper, taken with the mouse from nearby, and are still straight when they are moved or made longer.
+#[test]
+fn straight_lines() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.paint();
+    let mut want = vec![];
+    b.app.edit(|e, v| {
+        let mut k = 0.;
+        for preset in ["line", "straightConnector1"] {
+            for (w, h) in [(120., 0.), (0., 70.)] {
+                for flip in [(false, false), (w > 0., h > 0.)] {
+                    let color = 0xC00000 + want.len() as u32;
+                    let s = Shape { flip, border: Some(color), heads: (false, preset != "line"), ..Shape::new(preset) };
+                    want.push((color, w, h));
+                    e.insert_shape(&mut v.workbook, 0, [30. + 55. * k, 30. + 30. * k, w, h], &s)?;
+                    k += 1.;
+                }
+            }
+        }
+        Ok(())
+    });
+    b.paint();
+    let drawn = |c: &[Command]| -> Vec<u32> {
+        let mut v: Vec<u32> = c.iter().filter_map(|c| if let Command::Figure(f) = c { f.stroke.as_ref().map(|s| s.color) } else { None }).filter(|c| c >> 16 == 0xC0).collect();
+        v.sort();
+        v.dedup();
+        v
+    };
+    let all: Vec<u32> = want.iter().map(|w| w.0).collect();
+    // In the PDF and in what is printed.
+    let l = view(&mut b).workbook.clone();
+    let (pages, ..) = crate::sheet_view::SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+    assert_eq!(drawn(&pages.iter().flat_map(|p| p.commands.clone()).collect::<Vec<_>>()), all);
+    for (k, (_, w, h)) in want.iter().enumerate() {
+        let i = O(k);
+        let p = middle(&mut b, i);
+        assert!(b.pixel(p.0 as usize, p.1 as usize) != 0xFFFFFF, "{k} is not seen");
+        // Two pixels away from it.
+        let aside = if *h == 0. { (p.0, p.1 + 2.) } else { (p.0 + 2., p.1) };
+        drag(&mut b, aside, aside, NO);
+        assert_eq!(b.app.picks(), [i], "{k}");
+        let was = boxes(&mut b)[k];
+        drag(&mut b, aside, (aside.0 + 14., aside.1 + 9.), NO);
+        assert_eq!(boxes(&mut b)[k], [was[0] + 14, was[1] + 9, *w as i32, *h as i32], "{k}");
+        // Longer, by the handle at its end.
+        let end = at(&mut b, f64::from(was[0] + 14) + w, f64::from(was[1] + 9) + h);
+        let by = if *h == 0. { (25., 0.) } else { (0., 25.) };
+        drag(&mut b, end, (end.0 + by.0, end.1 + by.1), NO);
+        assert_eq!(boxes(&mut b)[k], [was[0] + 14, was[1] + 9, *w as i32 + by.0 as i32, *h as i32 + by.1 as i32], "{k}");
+    }
+    // One whose row is hidden is not seen.
+    key(&mut b, Key::Esc, NO);
+    b.cell_at("A2");
+    assert!(view(&mut b).object_box(0).is_some());
+    b.app.make(Action::Hide(true, true));
+    b.paint();
+    assert!(view(&mut b).object_box(0).is_none());
+}
+const ALT: Mods = Mods { alt: true, ..NO };
+
+/// Drags, and presses the keys once it is held.
+fn late(b: &mut Bench, from: (f32, f32), to: (f32, f32), m: Mods) {
+    b.paint();
+    b.app.move_to(from.0, from.1);
+    b.app.press(from.0, from.1, NO, 1);
+    b.app.move_to(to.0, to.1);
+    b.app.modifiers(m);
+    b.paint();
+    b.app.release(to.0, to.1);
+    b.app.modifiers(NO);
+    b.paint();
+}
+#[test]
+fn the_keys_count_while_it_is_dragged() {
+    let mut b = sheet();
+    click(&mut b, O(0), NO);
+    let p = middle(&mut b, O(0));
+    // Straight, with Shift.
+    late(&mut b, p, (p.0 + 40., p.1 + 12.), SHIFT);
+    assert_eq!(boxes(&mut b)[0], [140, 40, 80, 40]);
+    // A corner keeps the proportion; Alt, the centre.
+    let (from, to) = (at(&mut b, 220., 80.), at(&mut b, 260., 85.));
+    late(&mut b, from, to, SHIFT);
+    assert_eq!(boxes(&mut b)[0], [140, 40, 120, 60]);
+    let (from, to) = (at(&mut b, 260., 100.), at(&mut b, 270., 105.));
+    late(&mut b, from, to, ALT);
+    assert_eq!(boxes(&mut b)[0], [130, 35, 140, 70]);
+    // From a side, Shift takes the others along.
+    let (from, to) = (at(&mut b, 270., 70.), at(&mut b, 340., 70.));
+    late(&mut b, from, to, SHIFT);
+    assert_eq!(boxes(&mut b)[0], [130, 18, 210, 105]);
+    // And Ctrl leaves a copy.
+    let p = middle(&mut b, O(1));
+    key(&mut b, Key::Esc, NO);
+    late(&mut b, p, (p.0, p.1 + 150.), CTRL);
+    assert_eq!((names(&mut b).as_str(), b.app.picks()), ("A B C B", vec![O(3)]));
+}
+#[test]
+fn the_one_behind() {
+    let mut b = sheet();
+    b.app.edit(|e, v| e.place_items(&mut v.workbook, 0, &[(O(1), [110., 50., 80., 40.]), (O(2), [120., 60., 80., 40.])]));
+    b.paint();
+    let p = at(&mut b, 150., 70.);
+    drag(&mut b, p, p, NO);
+    for k in [2, 1, 0, 2] {
+        assert_eq!(b.app.picks(), [O(k)]);
+        drag(&mut b, p, p, ALT);
+    }
+}
+#[test]
+fn let_go_with_esc() {
+    let mut b = sheet();
+    let was = boxes(&mut b);
+    click(&mut b, O(0), NO);
+    let p = middle(&mut b, O(0));
+    b.app.press(p.0, p.1, NO, 1);
+    b.app.move_to(p.0 + 60., p.1 + 60.);
+    key(&mut b, Key::Esc, NO);
+    b.app.move_to(p.0 + 80., p.1 + 60.);
+    b.app.release(p.0 + 80., p.1 + 60.);
+    b.paint();
+    assert_eq!((boxes(&mut b), b.app.picks()), (was, vec![O(0)]));
+    assert!(view(&mut b).picked.ghosts.is_empty());
+    key(&mut b, Key::Esc, NO);
+    assert!(b.app.picks().is_empty());
+}
+/// A shape is turned by the handle over it or with a number, and stays so in both formats.
+#[test]
+fn turned() {
+    let mut b = sheet();
+    let turn = |b: &mut Bench, k: usize| match &view(b).sheet().unwrap().objects[k].content {
+        Content::Shape(s) => s.rotation,
+        _ => panic!(),
+    };
+    let was = boxes(&mut b);
+    click(&mut b, O(1), NO);
+    let c = middle(&mut b, O(1));
+    // 40 high, and the handle 20 above.
+    let from = (c.0, c.1 - 40.);
+    let towards = |a: f32| (c.0 + 90. * a.to_radians().sin(), c.1 - 90. * a.to_radians().cos());
+    drag(&mut b, from, towards(50.), NO);
+    assert_eq!(turn(&mut b, 1), 50.);
+    assert_eq!((boxes(&mut b), b.app.picks()), (was.clone(), vec![O(1)]));
+    // The handle has gone with it.
+    let from = (c.0 + 40. * 50f32.to_radians().sin(), c.1 - 40. * 50f32.to_radians().cos());
+    late(&mut b, from, towards(97.), SHIFT);
+    assert_eq!(turn(&mut b, 1), 90.);
+    // It is taken where it is seen.
+    b.app.make(Action::Undo);
+    assert_eq!(turn(&mut b, 1), 50.);
+    b.app.make(Action::Redo);
+    view(&mut b).pick(vec![]);
+    b.paint();
+    drag(&mut b, (c.0, c.1 + 35.), (c.0, c.1 + 35.), NO);
+    assert_eq!(b.app.picks(), [O(1)]);
+    view(&mut b).pick(vec![]);
+    b.paint();
+    assert_eq!(view(&mut b).object_at(c.0 + 35., c.1), None);
+    // With a number, and its place at once.
+    view(&mut b).pick(vec![O(1)]);
+    key(&mut b, Key::F4, NO);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(7), "90");
+    b.app.dialog.as_mut().unwrap().set(7, "-30");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    assert_eq!((turn(&mut b, 1), boxes(&mut b)), (330., was));
+    // Several, or a line, cannot.
+    view(&mut b).pick(vec![O(0), O(1)]);
+    assert!(view(&mut b).turnable().is_none());
+}
+/// The frame and the handles of what is turned are turned with it: held by one, it grows along its
+/// own side, and what is in front stays. The same for a shape and for a picture.
+#[test]
+fn sized_when_turned() {
+    let png = crate::clip::encode_png(&image::RgbaImage::from_pixel(40, 20, image::Rgba([1, 2, 3, 255]))).unwrap();
+    let mut b = sheet();
+    b.app.edit(|e, v| {
+        let k = e.insert_image(&mut v.workbook, 0, (12, 2), png, "png", (120, 60))?;
+        e.place_items(&mut v.workbook, 0, &[(O(0), [100., 60., 120., 60.])])?;
+        e.turn_shape(&mut v.workbook, 0, k, 90.)?;
+        e.turn_shape(&mut v.workbook, 0, 0, 90.)
+    });
+    b.paint();
+    for k in [0, 3] {
+        let i = O(k);
+        click(&mut b, i, NO);
+        let was = view(&mut b).sheet().unwrap().item_box(i).unwrap();
+        let (cx, cy) = (was[0] + 60., was[1] + 30.);
+        // Its right side is below, and its lower one on the left.
+        let from = at(&mut b, cx, cy + 60.);
+        assert_eq!(view(&mut b).grip_at(from.0, from.1), Some((1, 0)));
+        let gone = at(&mut b, cx + 60., cy);
+        assert_eq!(view(&mut b).grip_at(gone.0, gone.1), None);
+        drag(&mut b, from, (from.0 + 5., from.1 + 30.), NO);
+        let now = view(&mut b).sheet().unwrap().item_box(i).unwrap().map(|x| x.round());
+        // Its top, which is its left side, stays.
+        assert_eq!(now, [cx - 75., cy + 15. - 30., 150., 60.].map(|x: f64| x.round()), "{k}");
+        // From the corner, and with the keys.
+        b.app.make(Action::Undo);
+        view(&mut b).pick(vec![i]);
+        b.paint();
+        let from = at(&mut b, cx - 30., cy + 60.);
+        assert_eq!(view(&mut b).grip_at(from.0, from.1), Some((1, 1)));
+        drag(&mut b, from, (from.0 - 10., from.1 + 20.), if k == 0 { NO } else { SHIFT });
+        let now = view(&mut b).sheet().unwrap().item_box(i).unwrap().map(|x| x.round());
+        assert_eq!(now, [cx - 5. - 70., cy + 10. - 35., 140., 70.].map(|x: f64| x.round()), "{k}");
+        b.app.make(Action::Undo);
+        view(&mut b).pick(vec![i]);
+        key(&mut b, Key::Right, SHIFT);
+        let now = view(&mut b).sheet().unwrap().item_box(i).unwrap().map(|x| x.round());
+        assert_eq!(now, [cx - 64., cy + 4. - 30., 128., 60.].map(|x: f64| x.round()), "{k}");
+        b.app.make(Action::Undo);
+    }
+    // A picture is turned with the same handle and the same box.
+    view(&mut b).pick(vec![O(3)]);
+    b.paint();
+    let c = middle(&mut b, O(3));
+    drag(&mut b, (c.0 + 50., c.1), (c.0, c.1 + 90.), NO);
+    assert_eq!(view(&mut b).turnable(), Some((3, 180.)));
+    key(&mut b, Key::F4, NO);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(7), "180");
+    b.app.dialog.as_mut().unwrap().set(7, "45");
+    b.key(Key::Enter, false);
+    assert_eq!(view(&mut b).turnable(), Some((3, 45.)));
+    // It is painted turned.
+    let v = view(&mut b).commands_of_object(3);
+    let Command::Figure(f) = &v[0] else { panic!("{v:?}") };
+    let Some(render::figure::Paint::Image { m, .. }) = &f.fill else { panic!() };
+    assert!((m[0] - m[1]).abs() < 0.01 && m[0] > 0., "{m:?}");
+}
+/// From right to left what is turned is seen as it is, with its handle over it.
+#[test]
+fn turned_from_right_to_left() {
+    let mut b = sheet();
+    b.app.edit(|e, v| e.turn_shape(&mut v.workbook, 0, 0, 30.));
+    std::sync::Arc::make_mut(&mut view(&mut b).workbook.sheets[0]).rtl = true;
+    view(&mut b).pick(vec![O(0)]);
+    b.paint();
+    let c = middle(&mut b, O(0));
+    let v = view(&mut b);
+    let mid = v.mirror_x(c.0);
+    let far = |a: f32| (mid + 40. * a.to_radians().sin(), c.1 - 40. * a.to_radians().cos());
+    let p = far(30.);
+    assert_eq!(v.grip_at(v.mirror_x(p.0), p.1), Some(TURNS));
+    let to = far(60.);
+    drag(&mut b, p, to, NO);
+    assert_eq!(view(&mut b).turnable(), Some((0, 60.)));
+}
+/// A format is not for a cell that nobody is looking at.
+#[test]
+fn cells_are_not_formatted_with_an_object_chosen() {
+    let mut b = sheet();
+    let bold = |b: &mut Bench| {
+        let (_, _, (f, c)) = b.app.active().unwrap();
+        let v = view(b);
+        let h = v.sheet().unwrap();
+        v.workbook.styles.font(v.workbook.styles.style(h.style(f, c))).bold
+    };
+    let first = Item::Object(0);
+    click(&mut b, first, Mods::default());
+    assert_eq!(b.app.picks(), [first]);
+    b.app.make(Action::Bold);
+    b.app.make(Action::Borders(0));
+    assert!(!bold(&mut b) && b.app.tabs[0].note.is_some());
+    assert_eq!(b.app.picks(), [first]);
+    key(&mut b, Key::Esc, Mods::default());
+    b.app.make(Action::Bold);
+    assert!(bold(&mut b));
+}

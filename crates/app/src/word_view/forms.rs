@@ -34,7 +34,7 @@ impl WordView {
                 let (a, b) = ((*a).max(t.source.begin), (*b).min(t.until()));
                 if a < b {
                     let x = |i: u32| edit::x_of(t, t.byte_of(i));
-                    o.push(Command::Overlay { x: t.x + x(a), y: t.y, w: x(b) - x(a), h: t.h, color: SHADE, alpha: 0.16 });
+                    o.push(t.over(Command::Overlay { x: t.x + x(a), y: t.y, w: x(b) - x(a), h: t.h, color: SHADE, alpha: 0.16 }));
                 }
             }
         }
@@ -44,6 +44,7 @@ impl WordView {
         let (_, b) = self.sel?;
         let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
         let (x, y) = self.origin(b.page_idx);
-        Some((x + (t.x + edit::x_of(t, b.byte)) * self.k(), y + (t.y + t.h / 2.) * self.k()))
+        let at = t.at(edit::x_of(t, b.byte));
+        Some((x + at.0 * self.k(), y + at.1 * self.k()))
     }
 }

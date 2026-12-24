@@ -1,7 +1,8 @@
 //! Editing of a presentation on top of its original XML: each slide is a tree changed in
 //! place; saving rewrites only the parts touched and copies the rest.
 use crate::text_edit::{self, with_body};
-pub use crate::text_edit::{whole, ParaFormat, TextFormat, BodyPos, NUMBERS, SIGNS};
+pub use crate::text::number_sample;
+pub use crate::text_edit::{number_kind, whole, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
 use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
@@ -57,7 +58,7 @@ pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
 pub use transfer::ClippedChart;
 mod transfer_sheet;
-pub use transfer_sheet::SheetShape;
+pub use transfer_sheet::{shapes_of_a_text, SheetShape};
 mod image_map;
 mod ink;
 mod resize;
@@ -221,6 +222,13 @@ pub struct Clip {
     rels: Relationships,
     pub text: String,
 }
+impl Clip {
+    /// How many shapes there are.
+    #[allow(clippy::len_without_is_empty)]
+    pub fn len(&self) -> usize {
+        self.shapes.len()
+    }
+}
 
 pub struct Editor {
     q: Package,
@@ -269,6 +277,8 @@ pub struct Editor {
     used: HashSet<String>,
     /// The first number that may be free for each kind of part.
     free: crate::HashMap<String, usize>,
+    /// Names of the parts that are only made when saving, by what they are for: the same in each save.
+    named: crate::HashMap<String, String>,
     /// Parts the save rewrites, which have to be cleaned up before saving again.
     written: Vec<String>,
     /// Parts that only lived in memory when it was opened (a new document): cleaning up after a
@@ -445,9 +455,10 @@ fn prefix(root: &mut Elem, uri: &str, proposed: &str) -> String {
 /// The prefixes that something inside `e` can name relationships with: `own`, that of the slide,
 /// and those declared on the way.
 fn reference_prefixes(e: &Elem, own: &str) -> Vec<String> {
+    use ooxml::light_sort::LightSort as _;
     let mut v = vec![own.to_string()];
     e.walk(&mut |x| v.extend(x.namespace(RNS)));
-    v.sort_unstable();
+    v.light_sort();
     v.dedup();
     v
 }
@@ -547,6 +558,7 @@ impl Editor {
             charts: vec![],
             used,
             free: crate::HashMap::new(),
+            named: crate::HashMap::new(),
             written: vec![],
             en_memoria: Default::default(),
             originals,
@@ -693,6 +705,25 @@ impl Editor {
                     transition::set_advance(&mut e.touch(i)?.0, ms);
                     Ok(())
                 })?;
+            }
+            Ok(())
+        })
+    }
+    /// Whether a click goes on from a slide.
+    pub fn by_click(&mut self, i: usize) -> bool {
+        self.xml(i).map_or(true, |x| transition::by_click(&x.0.root.to_node()))
+    }
+    pub fn set_by_click(&mut self, slides: &[usize], on: bool) -> R<()> {
+        let n = self.num();
+        let v: Vec<usize> = slides.iter().copied().filter(|i| *i < n).collect();
+        self.group(|e| {
+            for i in v {
+                if e.by_click(i) != on {
+                    e.make(None, |e| {
+                        transition::set_by_click(&mut e.touch(i)?.0, on);
+                        Ok(())
+                    })?;
+                }
             }
             Ok(())
         })
@@ -1011,6 +1042,18 @@ impl Editor {
                 return n;
             }
         }
+    }
+    /// A name for a part that is made when saving, the same one each time for `owner`.
+    fn saved_part(&mut self, owner: &str, dir: &str, base: &str, ext: &str) -> String {
+        let k = format!("{owner} {base}");
+        if let Some(n) = self.named.get(&k) {
+            return n.clone();
+        }
+        // There is one of those in `ppt`, and it has no number.
+        let one = format!("{dir}/{base}.{ext}");
+        let n = if dir == "ppt" && self.used.insert(key(&one)) { one } else { self.free_part(dir, base, ext) };
+        self.named.insert(k, n.clone());
+        n
     }
     fn new_rid(&mut self) -> String {
         loop {
@@ -1434,16 +1477,17 @@ impl Editor {
                 t.children.insert(k, Child::E(c));
             }
             arrange::step_aside(&mut x.0, &new_ones);
-            // Connectors copied with what they join, join the copies.
+            // Connectors copied with what they join, join the copies. What was not copied may not be here, or
+            // be something else with its number.
             for id in &new_ones {
                 Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
-                    if matches!(el.local(), "stCxn" | "endCxn") {
-                        if let Some(n) = numbers.iter().find(|n| el.attr("id").as_ref() == Some(&n.0)) {
-                            el.set_attr("id", &n.1);
-                        }
-                    }
+                    let new = |id: &Option<String>| numbers.iter().find(|n| id.as_ref() == Some(&n.0)).map(|n| n.1.clone());
+                    el.children.retain_mut(|h| match h {
+                        Child::E(u) if matches!(u.local(), "stCxn" | "endCxn") => new(&u.attr("id")).map(|n| u.set_attr("id", &n)).is_some(),
+                        _ => true,
+                    });
                     if let Some(v) = Some(&*el).filter(|e| e.is("odf")).and_then(|e| e.attr("ends")) {
-                        let new = v.split(',').map(|e| e.split_once(':').and_then(|(id, k)| Some(format!("{}:{k}", numbers.iter().find(|n| n.0 == id)?.1))).unwrap_or_else(|| e.to_string()));
+                        let new = v.split(',').map(|e| e.split_once(':').and_then(|(id, k)| Some(format!("{}:{k}", new(&Some(id.to_string()))?))).unwrap_or_default());
                         el.set_attr("ends", &new.collect::<Vec<_>>().join(","));
                     }
                 });
@@ -1609,10 +1653,18 @@ impl Editor {
     }
     /// Changes the case of some letters. Returns the body and where they end now.
     pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
-        self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, case))
+        self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, &|t, a, b| case.apply(t, a, b)))
     }
     /// `current`: level and bullet shown now in each paragraph of the range.
     pub fn paragraphs(&mut self, i: usize, shape: u32, body: u32, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)]) -> R<u32> {
+        // A title has no levels: those of its style are for nothing, and its text would lose its look.
+        if matches!(f, ParaFormat::Level(_)) {
+            self.load(i)?;
+            let title = |e: &Elem| placeholder_of(e).is_some_and(|p| matches!(p.0.as_str(), "title" | "ctrTitle"));
+            if self.xml(i)?.0.root.find(shape).is_some_and(title) {
+                return Ok(body);
+            }
+        }
         self.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f, current, p)).map(|r| r.0)
     }
     /// Text between two positions of a body.
@@ -1683,6 +1735,7 @@ impl Editor {
             charts: self.charts.clone(),
             used: self.used.clone(),
             free: self.free.clone(),
+            named: self.named.clone(),
             written: self.written.clone(),
             en_memoria: self.en_memoria.clone(),
             originals: self.originals.clone(),
@@ -1773,8 +1826,8 @@ impl Editor {
         let new_notes = self.state.slides.iter().any(|d| d.notes.is_some()) || self.state.notes_master.is_some();
         let mut notes_master = rels_p.values().find(|r| r.kind == "notesMaster").map(|r| r.target.clone());
         if new_notes && notes_master.is_none() {
-            let pn = self.free_part("ppt/notesMasters", "notesMaster", "xml");
-            let tn = self.free_part("ppt/theme", "theme", "xml");
+            let pn = self.saved_part("", "ppt/notesMasters", "notesMaster", "xml");
+            let tn = self.saved_part("", "ppt/theme", "theme", "xml");
             put(&mut self.q, &mut written, &pn, template::notes_master().into_bytes());
             put(&mut self.q, &mut written, &tn, template::notes_theme().into_bytes());
             put(&mut self.q, &mut written, &rels_path(&pn), template::rels(&[("rId1", "theme", &relative(dir_of(&pn), &tn))]).into_bytes());
@@ -1811,7 +1864,7 @@ impl Editor {
                 match existing {
                     Some(n) => put(&mut self.q, &mut written, &n, tree.write()),
                     None => {
-                        let n = self.free_part("ppt/notesSlides", "notesSlide", "xml");
+                        let n = self.saved_part(&d.part, "ppt/notesSlides", "notesSlide", "xml");
                         put(&mut self.q, &mut written, &n, tree.write());
                         let pn = notes_master.clone().ok_or("falta el patrón de notas")?;
                         let nd = dir_of(&n).to_string();

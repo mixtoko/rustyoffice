@@ -361,7 +361,8 @@ Incremento  	Gehikuntza
 Juntar los separadores seguidos	Batu ondoz ondoko bereizleak
 La primera fila es el encabezado	Lehen errenkada goiburua da
 Lineal	Lineala
-Lo de la derecha de la columna se sobrescribe.	Zutabearen eskuinean dagoena gainidatzi egingo da.
+¿Sobrescribir lo que hay a la derecha?	Eskuinean dagoena gainidatzi?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Testua bereiztean, zutabe horietan idatzita dagoena galduko da.
 Luego por      	Gero honen arabera 
 Límite          	Muga            
 Mes	Hilabetea
@@ -4805,3 +4806,124 @@ hay algo en el documento que no se puede guardar	dokumentuan bada gorde ezin den
 Guardando…	Gordetzen…
 Guardar sin el registro	Gorde erregistrorik gabe
 Copia de recuperación: {}	Berreskuratze-kopia: {}
+El formato va con el contenido	Formatua edukiarekin doa
+Barras de la primera a la última serie	Lehen seriotik azkenera doazen barrak
+Billones	Bilioiak
+Cientos	Ehunekoak
+Cientos de miles	Ehunka milakoak
+Cientos de millones	Ehunka milioikoak
+Con el texto de	Hemengo testuarekin
+Con sus colores	Beren koloreekin
+Decenas de miles	Hamarka milakoak
+Decenas de millones	Hamarka milioikoak
+En escalones	Mailaka
+Escribirlas	Idatzi
+Línea nueva	Lerro berria
+Líneas de máximo a mínimo	Maximotik minimora doazen marrak
+Líneas hasta el eje	Ardatzerainoko marrak
+Microsoft Office las dibuja rectas.	Microsoft Officek zuzen marrazten ditu.
+Miles	Milakoak
+Miles de millones	Milaka milioikoak
+Millones	Milioikoak
+Mostrar los datos debajo	Erakutsi datuak azpian
+Puede llevar {}	{} eraman ditzake
+Un rango de celdas, una para cada punto.	Gelaxka-barruti bat, puntu bakoitzeko bat.
+categoría	kategoria
+dato::Etiqueta	Etiketa
+Algunos objetos no se han podido traer	Objektu batzuk ezin izan dira ekarri
+No se ha copiado: {}	Ez da kopiatu: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Handiegia da osorik beste leiho batera eramateko
+Ocupa demasiado: solo se puede pegar entero en este documento	Handiegia: dokumentu honetan bakarrik itsats daiteke osorik
+Como el texto	Testua bezala
+Escribe un solo carácter para la viñeta	Idatzi karaktere bakarra buletarako
+Otro carácter	Beste karaktere bat
+Un párrafo no lleva más de {} tabulaciones	Paragrafo batek gehienez {} tabulazio ditu
+Viñetas y números	Buletak eta zenbakiak
+Ayuda al pasar el ratón	Laguntza sagua gainetik pasatzean
+Puntos altos ······	Puntu altuak ······
+También en las demás celdas que tienen esta validación	Baita balidazio hau duten gainerako gelaxketan ere
+A la derecha	Eskuinean
+A la izquierda	Ezkerrean
+A una distancia	Distantzia batera
+Centrado	Zentratuta
+Colocación horizontal	Kokapen horizontala
+Colocación vertical	Kokapen bertikala
+Dejar el degradado, la imagen o la trama que tiene	Utzi duen gradientea, irudia edo eredua
+El borde de la hoja	Orriaren ertza
+El texto	Testua
+Medida desde	Hemendik neurtuta
+no se ha podido hacer la copia de seguridad: {}	ezin izan da babeskopia egin: {}
+Escala a lo alto (%)	Altueraren eskala (%)
+Escala a lo ancho (%)	Zabaleraren eskala (%)
+Tamaño original	Jatorrizko tamaina
+Formato de los nuevos	Berrien formatua
+Copia de seguridad (.bak) al guardar	Babeskopia (.bak) gordetzean
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Dokumentuaren titulua leihoan
+Notas del orador como notas del PDF	Hizlariaren oharrak PDFaren ohar gisa
+Ocultar el menú del visor	Ezkutatu ikustailearen menua
+Ocultar las herramientas del visor	Ezkutatu ikustailearen tresna-barra
+No caben más propiedades	Ez da propietate gehiago sartzen
+Personalizadas	Pertsonalizatuak
+Sí o no	Bai ala ez
+«{}» no es una fecha	«{}» ez da data bat
+ficha::General	Orokorra
+El tamaño de letra va de 1 a 400	Letra-tamaina 1etik 400era doa
+Papel y márgenes	Papera eta marjinak
+Ancho de las columnas	Zutabeen zabalera
+Todo menos los bordes	Dena, ertzak izan ezik
+Cada grupo en una página nueva	Talde bakoitza orri berri batean
+En todos los párrafos que dicen lo seleccionado	Hautatutakoa duten paragrafo guztietan
+Marcado en {} párrafos	{} paragrafotan markatuta
+Ya estaba marcado en todos	Lehendik ere guztietan markatuta zegoen
+Escala (% del original)	Eskala (jatorrizkoaren %)
+Giro (grados)	Biraketa (graduak)
+Desde el cursor	Kurtsoretik aurrera
+Esta sección	Sekzio hau
+Todo el documento	Dokumentu osoa
+Añadir un estilo	Gehitu estilo bat
+El nivel va de 1 a 9	Maila 1etik 9ra doa
+También los estilos (nombre: nivel)	Estiloak ere bai (izena: maila)
+Cada rama toma un color del tema.	Adar bakoitzak gaiaren kolore bat hartzen du.
+Contar por intervalos	Zenbatu tarteka
+Cuartiles con la mediana incluida	Kuartilak mediana barne
+El último punto es un total	Azken puntua guztira bat da
+Es un total	Guztira bat da
+Este número de intervalos	Tarte kopuru hau
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Grafiko mota hau RustyCalc-en bakarrik alda daiteke. Hemen ikusi eta dagoen bezala gordetzen da.
+Intervalos automáticos	Tarte automatikoak
+Intervalos de este ancho	Zabalera honetako tarteak
+Juntar desde	Bildu hemendik
+Juntar hasta	Bildu honaino
+Líneas de unión	Lotura-marrak
+Marcar la media	Markatu batezbestekoa
+Mostrar los valores atípicos	Erakutsi balio atipikoak
+Mostrar todos los puntos	Erakutsi puntu guztiak
+Otros totales, en Series, eligiendo el punto.	Beste guztirakoak, Serieak atalean, puntua hautatuta.
+Unir las medias	Lotu batezbestekoak
+Aumento	Igoera
+Disminución	Jaitsiera
+Este gráfico no está disponible en esta versión de Excel.	Grafiko hau ez dago erabilgarri Excel-en bertsio honetan.
+En cascada	Ur-jauzia
+Cajas y bigotes	Kutxak eta biboteak
+Embudo	Inbutua
+Pareto	Pareto
+Proyección solar	Eguzki-proiekzioa
+Rectángulos	Zuhaitz-mapa
+Para un gráfico de columnas y líneas hacen falta dos series o más	Zutabe eta lerroen diagrama baterako bi serie edo gehiago behar dira
+A la derecha (cm)	Eskuinera (cm)
+Hacia abajo (cm)	Beherantz (cm)
+Ancho (%)	Zabalera (%)
+Alto (%)	Altuera (%)
+Es solo un adorno: el lector de pantalla se lo salta	Apaingarria baino ez da: pantaila-irakurleak saltatu egiten du
+Lo elegido no tiene texto	Hautatutakoak ez du testurik
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Objektu bat dago hautatuta: sakatu Esc gelaxkei formatua emateko
+Circular en 3D	Sektore-diagrama 3Dn
+Con un segundo círculo	Bigarren zirkulu batekin
+Con una barra al lado	Barra batekin alboan
+Porciones aparte	Aparteko zatiak
+Tamaño del segundo (%)	Bigarrenaren tamaina (%)
+Unidad base	Oinarrizko unitatea
+Van aparte las últimas de la tabla.	Taulako azkenak doaz aparte.
+Otros	Besteak

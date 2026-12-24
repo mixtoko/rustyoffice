@@ -1,6 +1,7 @@
 //! What copying hands the clipboard besides text (HTML tables, PNG images, shapes), made only
 //! when another program asks, and pasting that takes the best format the place understands:
 //! tables into RustyCalc cells, shapes and images onto slides, images into documents.
+use super::writer_clip::for_others;
 use super::*;
 use crate::clip::{self, Render, Source};
 use render::{Canvas, Command, Painter};
@@ -132,6 +133,9 @@ impl App {
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.paste_from_unguarded(c))).is_err() {
             self.notify(crate::lang::tr("No se ha podido hacer"));
         }
+        if std::mem::take(&mut self.paste_lacks) {
+            self.notify("Ocupa demasiado para llevarlo entero a otra ventana");
+        }
         // What goes in a cell scrolled out of sight is seen when it is pasted.
         if objects(self) > before {
             if let Some(v) = self.sheet_view() {
@@ -175,13 +179,18 @@ impl App {
     }
     /// An image where the text is only its address, or no text at all.
     fn paste_picture_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+        // What a document gave goes whole in another one.
+        if matches!(self.view(), Some(View::Word(_))) && (text.is_none() || !self.values_only) && c.has(clip::SHAPES) && c.read(clip::SHAPES).is_some_and(|b| self.paste_writer(&b, text.is_some())) {
+            self.values_only = false;
+            return true;
+        }
         // Shapes of ours go as they look, not as the text in them (which "without format" gives).
         let shapes = !self.values_only && c.has(clip::SHAPES);
         if !shapes && !text.is_none_or(just_a_link) {
             return false;
         }
         let here = matches!(self.view(), Some(View::Word(_) | View::Sheet(_)));
-        if shapes && here && c.read(clip::SHAPES).is_some_and(|b| self.paste_object(&b) || self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
+        if shapes && here && c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_object(&b) || self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
             return true;
         }
         match c.image() {
@@ -224,7 +233,7 @@ impl App {
         if !c.has(clip::HTML) {
             // Copied from a slide, a chart has some text to tell it apart.
             if text.is_some() && !self.values_only && c.has(clip::SHAPES) {
-                return c.read(clip::SHAPES).is_some_and(|b| self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b));
+                return c.read(clip::SHAPES).and_then(for_others).is_some_and(|b| self.paste_picks(&b) || self.paste_chart(&b) || self.paste_sheet_drawing(&b));
             }
             return text.is_none() && self.paste_picture_from(None, c);
         }
@@ -263,7 +272,7 @@ impl App {
             }
         }
         if c.has(clip::SHAPES) {
-            if let Some(b) = c.read(clip::SHAPES) {
+            if let Some(b) = c.read(clip::SHAPES).and_then(for_others) {
                 if self.paste_object(&b) || self.paste_foreign_shapes(&b) {
                     return true;
                 }
@@ -330,26 +339,13 @@ impl App {
         match picture {
             Some(d) => self.offer(Image(d)),
             None if self.copy_sheet_shape(i, cut) => {}
-            None => return Some(None),
+            None => {
+                self.notify("Este objeto no se puede copiar");
+                return Some(None);
+            }
         }
         if cut {
             self.sheet_cmd(Action::RemoveObject);
-        }
-        Some(Some(WindowCommand::Copy(String::new())))
-    }
-}
-
-impl App {
-    /// Ctrl+C on a picture chosen in RustyWriter: the picture, not the (empty) text selection.
-    pub(super) fn copy_writer_object(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
-        if let Some(o) = self.copy_word_object() {
-            self.outgoing = Some(o);
-        } else if !self.copy_writer_chart() {
-            let (b, _) = self.selected_image()?;
-            self.outgoing = Some(Arc::new(Image(Arc::new(b))));
-        }
-        if cut {
-            self.make(Action::WriterLayout(super::writer_layout::Am::DeleteObject));
         }
         Some(Some(WindowCommand::Copy(String::new())))
     }

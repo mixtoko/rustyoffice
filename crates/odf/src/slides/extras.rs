@@ -12,13 +12,23 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 22] = [LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 27] = [FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+/// A curved connector that LibreOffice draws as PowerPoint does, and not in its own way.
+pub(super) const ROUNDED: &str = "rounded";
+/// What ODF says of a fontwork and its warp does not (`fontwork::told`).
+pub(super) const WARPED: &str = "warped";
+/// How its text goes along its outline (`curved`).
+pub(super) const CURVED: &str = "curved";
 /// A `draw:rect`, a `draw:ellipse` or a path, instead of a custom shape.
 pub(super) const PLAIN: &str = "plain";
+/// The template of LibreOffice a table was made with, while it has no style of PowerPoint.
+pub(super) const TEMPLATE: &str = "template";
 /// How much a picture leans to the right for each unit down, around its middle.
 pub(super) const LEANS: &str = "leans";
 /// What a dimension line says and is not drawn (`measured`).
 pub(super) const MEASURED: &str = "measured";
+/// The letters of its length (`measured`).
+pub(super) const FIGURES: &str = "figures";
 /// What the line of a caption is made from (`caption`).
 pub(super) const CAPTION: &str = "caption";
 /// How big its arrowheads are, exactly (`tips`).
@@ -63,6 +73,15 @@ pub fn shape_ext(extras: &[(String, String)]) -> String {
 pub fn ext(attrs: &str) -> String {
     format!("<p:extLst><p:ext uri=\"{URI}\"><ro:odf xmlns:ro=\"{URI}\"{attrs}/></p:ext></p:extLst>")
 }
+/// `a:extLst` of a cell with its exact hatch.
+pub fn cell_ext(hatch: &str) -> String {
+    ext(&format!(" hatch=\"{}\"", xml_escape(hatch))).replace("p:ext", "a:ext")
+}
+/// That hatch, from `a:tcPr`.
+pub fn cell_hatch(pr: &Node) -> Option<String> {
+    let e = pr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(URI))?.child("odf")?;
+    Some(e.attr("hatch")?.chars().take(1000).collect())
+}
 
 /// The carried attributes of a shape, from its non-visual properties (`p:nvSpPr`...).
 pub fn read_shape(nv: &Node) -> Vec<(String, String)> {
@@ -88,16 +107,44 @@ pub fn layers_ext(layers: &[Layer], scale: Scale) -> String {
 
 /// Extension that says that lines are as tall as the font shown.
 const LINES: &str = "urn:rustyoffice:lines";
-/// Adds it to the `p:extLst` of `p:presentation`.
-pub fn with_lines(ext: String, font_lines: bool) -> String {
-    if !font_lines {
+/// Extension that says that the spaces of two paragraphs are not added up.
+const GAPS: &str = "urn:rustyoffice:gaps";
+/// Extension that says that it was an ODP or an ODG.
+const WAS_ODF: &str = "urn:rustyoffice:was-odf";
+/// Adds them to the `p:extLst` of `p:presentation`.
+pub fn with_marks(mut ext: String, [font_lines, greatest_gap, from_odf]: [bool; 3]) -> String {
+    for (uri, name) in [(LINES, "lines"), (GAPS, "gaps"), (WAS_ODF, "was-odf")].into_iter().zip([font_lines, greatest_gap, from_odf]).filter(|x| x.1).map(|x| x.0) {
+        let own = format!("<p:ext uri=\"{uri}\"><ro:{name} xmlns:ro=\"{URI}\"/></p:ext></p:extLst>");
+        ext = ext.strip_suffix("</p:extLst>").unwrap_or("<p:extLst>").to_string() + &own;
+    }
+    ext
+}
+/// Extension with the margins of the pages: left, top, right and bottom. OOXML has none.
+const MARGINS: &str = "urn:rustyoffice:margins";
+pub fn with_margins(ext: String, m: [i64; 4]) -> String {
+    if m == [0; 4] {
         return ext;
     }
-    let own = format!("<p:ext uri=\"{LINES}\"><ro:lines xmlns:ro=\"{URI}\"/></p:ext></p:extLst>");
+    let own = format!("<p:ext uri=\"{MARGINS}\"><ro:margins xmlns:ro=\"{URI}\" of=\"{} {} {} {}\"/></p:ext></p:extLst>", m[0], m[1], m[2], m[3]);
     ext.strip_suffix("</p:extLst>").unwrap_or("<p:extLst>").to_string() + &own
 }
+pub fn read_margins(pres: &Node) -> [i64; 4] {
+    let said = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(MARGINS))?.child("margins")?.attr("of"));
+    let mut m = [0; 4];
+    said.into_iter().flat_map(str::split_whitespace).zip(&mut m).for_each(|(v, m)| *m = v.parse().unwrap_or(0).clamp(0, 100_000_000));
+    m
+}
+fn marked(pres: &Node, uri: &str) -> bool {
+    pres.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(uri)))
+}
 pub fn read_lines(pres: &Node) -> bool {
-    pres.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(LINES)))
+    marked(pres, LINES)
+}
+pub fn read_gaps(pres: &Node) -> bool {
+    marked(pres, GAPS)
+}
+pub fn was_odf(pres: &Node) -> bool {
+    marked(pres, WAS_ODF)
 }
 
 fn own_ext(pres: &Node) -> Option<&Node> {

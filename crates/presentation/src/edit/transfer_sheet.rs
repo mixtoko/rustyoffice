@@ -23,6 +23,31 @@ fn with_slide_properties(e: &mut Elem, new: &mut dyn FnMut() -> Elem) {
         }
     });
 }
+/// Copied shapes with what they name.
+fn packed(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, String)], theme: Option<&[u8]>) -> Option<Vec<u8>> {
+    let mut o = MAGIC.to_vec();
+    record(&mut o, 1, xml.as_bytes());
+    let mut relationship = |id: &str, kind: &str, target: &str, external: bool, b: &[u8]| {
+        let mut r = format!("{id}\0{kind}\0{target}\0{}\0\0", external as u8).into_bytes();
+        r.extend_from_slice(b);
+        record(&mut o, 3, &r);
+    };
+    for (id, ext, b) in pictures {
+        relationship(id, "image", &format!("image.{ext}"), false, b);
+    }
+    for (id, to) in links {
+        relationship(id, "hyperlink", to, true, &[]);
+    }
+    if let Some(t) = theme {
+        record(&mut o, 4, t);
+    }
+    Some(o).filter(|o| o.len() <= MAX_TOTAL)
+}
+/// Shapes of a text document as copied shapes, which in a slide go to the middle all together. Their
+/// XML has the prefixes `p`, `a` and `r`, and does not declare them. For the rest, as [`SheetShape`].
+pub fn shapes_of_a_text(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, String)], theme: Option<&[u8]>) -> Option<Vec<u8>> {
+    packed(&format!("<clip xmlns:p=\"{SLIDE}\" xmlns:a=\"{A}\" xmlns:r=\"{RNS}\" prefixes=\"p a r\" centred=\"together\">{xml}</clip>"), pictures, links, theme)
+}
 impl SheetShape {
     /// As copied shapes. In a slide it goes to the middle. `theme` is the part with its colours.
     pub fn bytes(&self, theme: Option<&[u8]>) -> Option<Vec<u8>> {
@@ -34,23 +59,7 @@ impl SheetShape {
         with_slide_properties(&mut root, &mut || t.new("p:nvPr"));
         let mut xml = String::new();
         root.write(&mut xml);
-        let mut o = MAGIC.to_vec();
-        record(&mut o, 1, xml.as_bytes());
-        let mut relationship = |id: &str, kind: &str, target: &str, external: bool, b: &[u8]| {
-            let mut r = format!("{id}\0{kind}\0{target}\0{}\0\0", external as u8).into_bytes();
-            r.extend_from_slice(b);
-            record(&mut o, 3, &r);
-        };
-        for (id, ext, b) in &self.pictures {
-            relationship(id, "image", &format!("image.{ext}"), false, b);
-        }
-        for (id, to) in &self.links {
-            relationship(id, "hyperlink", to, true, &[]);
-        }
-        if let Some(t) = theme {
-            record(&mut o, 4, t);
-        }
-        Some(o).filter(|o| o.len() <= MAX_TOTAL)
+        packed(&xml, &self.pictures, &self.links, theme)
     }
     /// If that is what some copied shapes are.
     pub fn read(b: &[u8]) -> Option<SheetShape> {

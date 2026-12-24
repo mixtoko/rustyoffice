@@ -8,4 +8,8 @@ fn main() {
             std::fs::write(dir.join(format!("made-{}.{ext}", s.name)), s.ooxml).expect("a file");
         }
     }
+    for s in interop::slides::drawings() {
+        let odg = odf::slides::from_pptx_drawing(&s.ooxml).expect("a drawing");
+        std::fs::write(dir.join(format!("made-{}.odg", s.name)), odg.bytes).expect("a file");
+    }
 }

@@ -73,7 +73,7 @@ impl LaidTable {
                 let last = i + c.spans.max(1) >= self.rows.len();
                 [c.borders[0].is_none() && !over(), j + 1 == f.cells.len() && !ruled(c.x + c.w), last && c.borders[2].is_none(), !ruled(c.x)]
             };
-            crate::PageCell { bbox: [self.x + c.x, 0., c.w, height], bare }
+            crate::PageCell { bbox: [self.x + c.x, 0., c.w, height], bare, inset: c.margin[3] }
         };
         f.cells.iter().enumerate().map(cell).collect()
     }
@@ -198,11 +198,14 @@ impl Engine<'_> {
             for k in &f.cells {
                 let margin = [k.margin[0] + above, k.margin[1], k.margin[2] + below, k.margin[3]];
                 let w: f32 = an.iter().skip(c).take(k.columns).sum();
+                let outside = self.over;
+                self.over = k.background.or(outside);
                 let pieces = if k.union == UnionV::Continue || k.turn != 0 {
                     VecDeque::new()
                 } else {
                     self.cell_pieces(k, f.texts.get(m.cells.len()), (w - k.margin[1] - k.margin[3]).max(4.)).into()
                 };
+                self.over = outside;
                 let height = pieces.iter().map(|p| p.height).sum::<f32>() + margin[0] + margin[2];
                 if !m.exact && k.union == UnionV::No {
                     m.height = m.height.max(height);
@@ -229,7 +232,10 @@ impl Engine<'_> {
                 let c = &mut m.cells[j];
                 let room = m.height + below - c.margin[0] - c.margin[2];
                 let across = (c.w - k.margin[1] - k.margin[3]).max(4.);
+                let outside = self.over;
+                self.over = k.background.or(outside);
                 let p = self.turned_cell(k, room, (f.height + below > 0., f.height > 0. && f.exact), across);
+                self.over = outside;
                 c.height = p.height + c.margin[0] + c.margin[2];
                 (c.pieces, c.vertical) = (VecDeque::from([p]), Vertical::Top);
                 if !m.exact && k.union == UnionV::No {

@@ -198,7 +198,7 @@ fn books_in(f: &str) -> Vec<usize> {
             let n = sheet_name(t);
             v.extend(n.strip_prefix('[').and_then(|r| r.split_once(']')?.0.parse::<usize>().ok()?.checked_sub(1)));
         }
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
     }
     v

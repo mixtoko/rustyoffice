@@ -6,7 +6,7 @@ use super::data_tools::{Group, Tool};
 use super::dialog::form::{Form, Item as Field, Values};
 use super::*;
 use crate::clip::{self, Render};
-use crate::sheet_view::picked::Grip;
+use crate::sheet_view::picked::{Grip, TURNS};
 use ::spreadsheet::objects_copy::Copied;
 use ::spreadsheet::objects_many::{Hold, Item, Order};
 
@@ -68,9 +68,15 @@ fn of_an_object(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Data(data::DataAction::Tool(Tool::Control(_) | Tool::Slicer(..) | Tool::ClearSlicer(_) | Tool::Period(..) | Tool::TimeLevels(_) | Tool::ScrollSlicer(..) | Tool::PivotField(..)))))
 }
 
-/// Duplicating has the keys that fill cells down when no object is chosen.
+/// Duplicating has the keys that fill cells down, or underline twice, when no object is chosen.
 pub(super) fn shares_key(a: Action) -> Action {
-    if a == ask(Ask::Duplicate) { calc_cells::order(calc_cells::CellsOp::Fill(::spreadsheet::cells::Side::Down)) } else { a }
+    if a == ask(Ask::Duplicate) {
+        calc_cells::order(calc_cells::CellsOp::Fill(::spreadsheet::cells::Side::Down))
+    } else if a == Action::WriterLayout(writer_layout::Am::Duplicate) {
+        keys::DOUBLE
+    } else {
+        a
+    }
 }
 
 impl App {
@@ -100,7 +106,9 @@ impl App {
         let picks = v.picks();
         let grip = v.grip_at(sx, y);
         // A control and the buttons of a slicer are used, unless they are being arranged.
-        let item = v.item_at(sx, y).filter(|i| match i {
+        // With Alt, the one behind the chosen one; after the last, the first again.
+        let behind = picks.first().copied().filter(|_| m.alt && picks.len() == 1).filter(|i| v.holds(*i, sx, y)).and_then(|i| v.item_below(sx, y, Some(i)));
+        let item = behind.or_else(|| v.item_at(sx, y)).filter(|i| match i {
             _ if arrow => true,
             Item::Control(k) => v.is_picture(*k) || m.ctrl || m.shift && !picks.is_empty() || picks.contains(i),
             Item::Object(_) => !over,
@@ -114,7 +122,7 @@ impl App {
         self.focus = None;
         self.pressed = (sx, y);
         if let Some(grip) = grip {
-            self.dnd = Drag::Object { grip, item: picks[picks.len() - 1], then: Then::Nothing, copy: false, keep: m.shift };
+            self.dnd = Drag::Object { grip, item: picks[picks.len() - 1], then: Then::Nothing, copies: false };
             return true;
         }
         let Some(item) = item else {
@@ -140,8 +148,8 @@ impl App {
         v.push(item);
         self.choose_items(v);
         // Ctrl is what takes a control that is used with a click: only once chosen it copies it.
-        let copy = m.ctrl && (had || item.object().is_some());
-        self.dnd = Drag::Object { grip: (0, 0), item, then, copy, keep: m.shift };
+        let copies = !m.ctrl || had || item.object().is_some();
+        self.dnd = Drag::Object { grip: (0, 0), item, then, copies };
         true
     }
     fn double_click_item(&mut self, item: Item, x: f32, y: f32) -> bool {
@@ -175,28 +183,71 @@ impl App {
         });
         pictures != shift
     }
-    fn dragged(&self, grip: Grip, keep: bool, x: f32, y: f32) -> Vec<(Item, [f64; 4])> {
+    fn dragged(&self, grip: Grip, x: f32, y: f32) -> Vec<(Item, [f64; 4])> {
         let mut d = (x - self.pressed.0, y - self.pressed.1);
+        if grip == TURNS {
+            return vec![];
+        }
         if d.0.abs() < 4. && d.1.abs() < 4. {
             return vec![];
         }
-        let still = grip == (0, 0);
+        let (still, keep) = (grip == (0, 0), self.mods.shift);
         // Moved with Shift, only across or only down.
         if still && keep {
             if d.0.abs() > d.1.abs() { d.1 = 0. } else { d.0 = 0. }
         }
-        let keep = !still && self.keeps(keep);
-        if let Some(View::Sheet(v)) = self.view() { v.drag_items(grip, d, keep) } else { vec![] }
+        let corner = grip.0 != 0 && grip.1 != 0;
+        let keep = !still && if corner { self.keeps(keep) } else { keep };
+        if let Some(View::Sheet(v)) = self.view() { v.drag_from(grip, d, keep, self.mods.alt) } else { vec![] }
     }
-    pub(super) fn objects_drag(&mut self, grip: Grip, keep: bool, x: f32, y: f32) -> (bool, Cursor) {
-        let to = self.dragged(grip, keep, x, y);
-        if let Some(v) = self.sheet_view() {
-            v.picked.ghosts = to.into_iter().map(|t| t.1).collect();
+    /// How much what is chosen is turned with the mouse there.
+    fn turned_to(&self, x: f32, y: f32) -> Option<(usize, f32)> {
+        let Some(View::Sheet(v)) = self.view() else { return None };
+        let moved = (x - self.pressed.0).abs().max((y - self.pressed.1).abs()) >= 4.;
+        Some((v.turnable()?.0, v.angle_to(x, y, self.mods.shift)?)).filter(|_| moved)
+    }
+    /// Esc with the mouse still down: everything stays where it was, and chosen.
+    fn drop_drag(&mut self) -> bool {
+        let dragging = matches!(self.dnd, Drag::Object { .. });
+        if dragging {
+            self.dnd = Drag::No;
+            if let Some(v) = self.sheet_view() {
+                v.picked.ghosts.clear();
+            }
         }
-        (true, if grip == (0, 0) { Cursor::Hand } else { grip_cursor(grip) })
+        dragging
     }
-    pub(super) fn objects_release(&mut self, grip: Grip, (item, then): (Item, Then), (copy, keep): (bool, bool), x: f32, y: f32) {
-        let to = self.dragged(grip, keep, x, y);
+    pub(super) fn objects_drag(&mut self, grip: Grip, x: f32, y: f32) -> (bool, Cursor) {
+        if grip == TURNS {
+            let to = self.turned_to(x, y);
+            if let Some(v) = self.sheet_view() {
+                let side = if v.rtl() { -1. } else { 1. };
+                v.picked.ghosts = to.and_then(|t| Some((v.box_of(&v.picks())?, t.1 * side))).into_iter().collect();
+            }
+            return (true, Cursor::Hand);
+        }
+        let to = self.dragged(grip, x, y);
+        let mut lean = 0.;
+        if let Some(v) = self.sheet_view() {
+            v.picked.ghosts = to.into_iter().map(|t| (t.1, v.leans(t.0))).collect();
+            lean = v.lean();
+        }
+        (true, if grip == (0, 0) { Cursor::Hand } else { grip_cursor(grip, lean) })
+    }
+    pub(super) fn objects_release(&mut self, grip: Grip, (item, then): (Item, Then), copies: bool, x: f32, y: f32) {
+        if grip == TURNS {
+            let (to, picks) = (self.turned_to(x, y), self.picks());
+            if let Some(v) = self.sheet_view() {
+                v.picked.ghosts.clear();
+            }
+            if let Some((k, turn)) = to {
+                self.edit(|e, v| e.turn_shape(&mut v.workbook, v.idx, k, turn));
+                self.choose_items(picks);
+            }
+            return;
+        }
+        let to = self.dragged(grip, x, y);
+        let copy = copies && self.mods.ctrl;
         let Some(v) = self.sheet_view() else { return };
         v.picked.ghosts.clear();
         let mut picks = v.picks();
@@ -238,7 +289,7 @@ impl App {
     }
     /// The cursor over an object or a handle.
     pub(super) fn objects_cursor(v: &crate::sheet_view::SheetView, x: f32, y: f32) -> Option<Cursor> {
-        v.grip_at(x, y).map(grip_cursor).or_else(|| v.object_at(x, y).map(|_| Cursor::Arrow))
+        v.grip_at(x, y).map(|g| grip_cursor(g, v.lean())).or_else(|| v.object_at(x, y).map(|_| Cursor::Arrow))
     }
 
     // ---------- Changes ----------
@@ -428,7 +479,13 @@ impl App {
             }
             items.push(Field::Choice(6, "Al cambiar las celdas", names, was.unwrap_or(3)));
         }
-        let texts: Vec<(u8, String)> = (1..).zip(shown.clone()).collect();
+        let mut texts: Vec<(u8, String)> = (1..).zip(shown.clone()).collect();
+        let turn = self.sheet_view().and_then(|v| v.turnable());
+        let angle = |v: f32| crate::regional::decimal(((v * 10.).round() / 10.).to_string());
+        if let Some((_, t)) = turn {
+            items.insert(5, Field::Text(7, "Giro (°)", 90., ""));
+            texts.push((7, angle(t)));
+        }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut to = b;
             for (k, x) in to.iter_mut().enumerate() {
@@ -447,10 +504,14 @@ impl App {
             }
             let hold = HOLDS.get(v.choice(6)).map(|x| x.1).filter(|_| !k.is_empty() && was != Some(v.choice(6)));
             let place = if to == b { vec![] } else { app.sheet_view().map(|s| s.fit_items(&picks, to)).unwrap_or_default() };
-            if place.is_empty() && hold.is_none() {
+            let turn = match turn.filter(|t| v.text(7) != angle(t.1)) {
+                Some((k, _)) => Some((k, v.number(7)? as f32)),
+                None => None,
+            };
+            if place.is_empty() && hold.is_none() && turn.is_none() {
                 return Ok(());
             }
-            let done = app.dialog_edit(|e, v| e.settle_items(&mut v.workbook, v.idx, &place, &k, hold));
+            let done = app.dialog_edit(|e, v| e.settle_items(&mut v.workbook, v.idx, &place, &k, hold, turn));
             app.choose_items(picks.clone());
             done
         };
@@ -490,7 +551,9 @@ impl App {
                 return true;
             }
             Key::Esc => {
-                self.choose_items(vec![]);
+                if !self.drop_drag() {
+                    self.choose_items(vec![]);
+                }
                 return true;
             }
             Key::Left => (-1., 0.),
@@ -520,7 +583,9 @@ impl App {
     /// Copies what is chosen when it is several, or a control. `None` if it is not.
     pub(super) fn copy_picks(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
         let picks = self.picks();
-        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() {
+        // A picture alone, as it is: its size, its name, its crop…
+        let image = self.lone_picture(&picks);
+        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() && image.is_none() {
             return None;
         }
         if cut && !self.can_edit() {
@@ -533,11 +598,18 @@ impl App {
         let View::Sheet(v) = &mut p.view else { return None };
         let (what, group) = match p.editor.as_mut() {
             Some(e) => {
-                let group = e.loose_group(&v.workbook, v.idx, &picks);
+                let group = match picks[0].object().filter(|_| image.is_some()) {
+                    Some(k) => e.loose_shape(&v.workbook, v.idx, k),
+                    None => e.loose_group(&v.workbook, v.idx, &picks),
+                };
                 (e.copy_items(&v.workbook, v.idx, &picks), group.and_then(|s| super::shape_clip::shared(s).bytes(e.theme_part().as_deref())))
             }
             None => (Copied::default(), None),
         };
+        if let Some(d) = image.as_ref().filter(|_| what.is_empty() && !cut) {
+            self.offer(super::clip_io::Image(d.clone()));
+            return Some(Some(WindowCommand::Copy(String::new())));
+        }
         if what.is_empty() || cut && what.left_out > 0 {
             self.notify("Algunos objetos no se pueden copiar");
             return Some(None);
@@ -554,13 +626,24 @@ impl App {
         });
         let left_out = what.left_out > 0;
         self.calc.several = Some(Several { tab, mark: mark.clone(), what });
-        self.offer(Out { mark, picture });
+        match image {
+            Some(d) => self.offer(clip::Both(Arc::new(clip::Ready(clip::SHAPES, Arc::new(mark))), Arc::new(super::clip_io::Image(d)))),
+            None => self.offer(Out { mark, picture }),
+        }
         if cut {
             self.remove_picks();
         } else if left_out {
             self.notify("Algunos objetos no se pueden copiar");
         }
         Some(Some(WindowCommand::Copy(String::new())))
+    }
+    /// The data of a picture, if it is all that is chosen.
+    fn lone_picture(&mut self, picks: &[Item]) -> Option<Arc<Vec<u8>>> {
+        let [one] = picks else { return None };
+        match &self.sheet_view()?.sheet()?.objects.get(one.object()?)?.content {
+            ::spreadsheet::Content::Image(d) => Some(d.data.clone()),
+            _ => None,
+        }
     }
     /// Whether these are the last ones copied in this window.
     pub(super) fn copied_here(&self, b: &[u8]) -> bool {
@@ -589,8 +672,15 @@ impl App {
         true
     }
 }
-fn grip_cursor(g: Grip) -> Cursor {
-    match g {
+/// `lean`: how much what is held is turned.
+fn grip_cursor(g: Grip, lean: f32) -> Cursor {
+    if g == TURNS {
+        return Cursor::Hand;
+    }
+    // The way it goes on the screen, to the nearest eighth of a turn.
+    let way = f32::from(g.1).atan2(f32::from(g.0)) + lean.to_radians();
+    let near = |v: f32| (v * 1.3).round() as i8;
+    match (near(way.cos()), near(way.sin())) {
         (_, 0) => Cursor::ColResize,
         (0, _) => Cursor::RowResize,
         _ => Cursor::Crosshair,

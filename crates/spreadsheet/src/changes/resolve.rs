@@ -1,4 +1,5 @@
 //! Accepting changes, which only forgets them, and rejecting them, which puts back what there was.
+use ooxml::light_sort::LightSort as _;
 use super::record::MOST_WORK;
 use super::follow::{Act, Cut, Space};
 use super::*;
@@ -115,7 +116,7 @@ fn whole_arrays(h: &Sheet, v: &mut Vec<Item>) -> R<()> {
         }
     }
     v.extend(more.into_values());
-    v.sort_unstable_by_key(|x| (x.0, x.1));
+    v.light_sort_by_key(|x| (x.0, x.1));
     Ok(())
 }
 
@@ -223,8 +224,11 @@ impl Editor {
         self.whole(l, focus, |s, l| {
             if accept {
                 let done = all.len();
-                if let Some(t) = &mut l.changes {
-                    Arc::make_mut(t).forget(all.into_iter().collect());
+                if let Some(mut t) = l.changes.take() {
+                    let x = Arc::make_mut(&mut t);
+                    x.settle_areas(l, &all);
+                    x.forget(all.into_iter().collect());
+                    l.changes = Some(t);
                 }
                 s.left_idle(l);
                 return Ok(Decided { done, ..Default::default() });
@@ -278,6 +282,12 @@ impl Editor {
         })
     }
     fn left_idle(&self, l: &mut Workbook) {
+        // With no changes left there is nothing else to reject.
+        if let Some(t) = l.changes.as_mut().filter(|t| t.list.is_empty() && !t.areas.is_empty()) {
+            let t = Arc::make_mut(t);
+            t.areas = Default::default();
+            t.weigh();
+        }
         if l.changes.as_ref().is_some_and(|t| t.is_idle()) {
             l.changes = None;
         }
@@ -308,7 +318,7 @@ impl Editor {
                 let n = some.len();
                 // All the others are gone over, copied and put in order each time: there may be as many times
                 // as cells, with other changes in between.
-                work += EACH_TIME * l.changes.as_ref().map_or(0, |t| t.items()) + cost(l, &c);
+                work += EACH_TIME * l.changes.as_ref().map_or(0, |t| t.gone_over()) + cost(l, &c);
                 if work > MOST_WORK {
                     stuck.extend(some.iter().filter_map(|x| l.changes.as_ref()?.get(*x)).cloned());
                     o.left += n;
@@ -328,7 +338,7 @@ impl Editor {
             let held = !stuck.is_empty() && matches!(c.what, What::Insert { .. } | What::Move(_)) && (stuck.len() > MANY_STUCK || stuck.iter().any(|x| leans(&c, x)));
             // Each one goes over all of them, and changes the sheet or the workbook.
             let its = cost(l, &c);
-            work += l.changes.as_ref().map_or(0, |t| t.items()) + its;
+            work += l.changes.as_ref().map_or(0, |t| t.gone_over()) + its;
             if work > MOST_WORK {
                 stuck.push(c);
                 o.left += 1;
@@ -410,11 +420,14 @@ impl Editor {
                 _ => {}
             }
         }
-        rows.sort_unstable();
+        rows.light_sort();
         if inserted && rows.windows(2).any(|w| w[0] == w[1]) {
             return Err(TOUCHED.into());
         }
         let op = if inserted { Op::Gone(rows.clone()) } else { Op::Rows(rows.clone()) };
+        if inserted {
+            self.something_left(l, i, Axis::Rows, &|n| rows.binary_search(&n).is_ok())?;
+        }
         if inserted { self.remove_rows_at(l, i, rows)? } else { self.insert_rows_at(l, i, rows)? }
         self.with_track(l, |t, l| -> R<()> {
             let name = &l.sheets[i].name;
@@ -443,7 +456,7 @@ impl Editor {
     /// Changes of contents, from the last one.
     fn reject_cells(&mut self, l: &mut Workbook, ids: &[u32]) -> R<()> {
         type Now = (Was, bool, Option<u32>);
-        let (live, kept) = self.with_track(l, |t, l| {
+        let (mut live, kept) = self.with_track(l, |t, l| {
             let ghosts: HashMap<Spot, usize> = t.ghosts.iter().enumerate().map(|(k, g)| (g.at, k)).collect();
             let mut now: HashMap<Spot, Now> = HashMap::new();
             let mut order = vec![];
@@ -507,6 +520,8 @@ impl Editor {
             let live = live.into_iter().map(|(i, mut v)| whole_arrays(&l.sheets[i], &mut v).map(|_| (i, v))).collect::<R<Vec<_>>>()?;
             R::Ok((live, !t.kept.is_empty()))
         })??;
+        live.iter_mut().for_each(|x| x.1.light_sort_by_key(|x| (x.0, x.1)));
+        self.right_areas(l, &mut live);
         if !live.is_empty() {
             self.cells_back(l, live)?;
         }
@@ -523,7 +538,7 @@ impl Editor {
     fn reject_insertion(&mut self, l: &mut Workbook, axis: Axis, sheet: Line, spans: &[Span]) -> R<()> {
         // From the last one, so that the others stay where they are; those that a deletion took, on their own.
         let mut spans = spans.to_vec();
-        spans.sort_unstable_by_key(|s| s.line);
+        spans.light_sort_by_key(|s| s.line);
         for s in spans.iter().rev() {
             let at = Space { axis, sheet, gone: s.line.gone };
             let cut = Cut::one(at, Act::Drop, s.line.n, s.n, 0);
@@ -551,6 +566,7 @@ impl Editor {
             }
             let en = if axis == Axis::Rows { Axis2::Rows } else { Axis2::Columns };
             let i = sheet.n as usize;
+            self.something_left(l, i, axis, &|n| n >= s.line.n && n - s.line.n < s.n)?;
             let mut left = s.n;
             while left > 0 {
                 let n = left.min(100_000);
@@ -648,6 +664,16 @@ impl Editor {
             if titles.is_empty() {
                 continue;
             }
+            // Before the table takes them.
+            for x in v.iter() {
+                if let Some(t) = l.sheets[*i].tables.iter().find(|t| t.header && x.0 == t.range.f0 && t.range.contains(x.0, x.1)) {
+                    let (id, bare) = (t.id, x.2.as_ref().is_none_or(|x| named(x).is_empty()));
+                    // One made up for a column that had none says the same as the table.
+                    if bare || x.2.as_ref().is_some_and(|y| named(y) != t.columns[(x.1 - t.range.c0) as usize]) {
+                        self.bare_title(l, *i, id, x.1, bare);
+                    }
+                }
+            }
             self.write_headers(l, *i, &titles)?;
             // One that cannot be the name of a column, or is taken, stays as the table has it.
             for x in v.iter_mut() {
@@ -695,16 +721,18 @@ impl Editor {
         for x in looks {
             self.give_look(l, x);
         }
-        let cells: Vec<_> = cells.into_iter().map(|(i, mut v)| {
-            v.sort_unstable_by_key(|x| (x.0, x.1));
+        let mut cells: Vec<_> = cells.into_iter().map(|(i, mut v)| {
+            v.light_sort_by_key(|x| (x.0, x.1));
             (i, v)
         }).collect();
         for x in cells.iter().flat_map(|x| &x.1) {
             array_at(x)?;
         }
+        let titles = self.right_areas(l, &mut cells);
         if !cells.is_empty() {
             self.cells_back(l, cells)?;
         }
+        self.hide_again(l, titles);
         // The last ones may be what was left of others.
         for ((i, r), alone) in merged.into_iter().rev() {
             let h = Arc::make_mut(&mut l.sheets[i]);
@@ -731,7 +759,7 @@ impl Editor {
             if h.column_style(n) != x.style {
                 let mut v: Vec<(u32, u32, u16)> = h.col_styles.iter().flat_map(|e| [(e.0, e.1.min(n.wrapping_sub(1)), e.2), (e.0.max(n + 1), e.1, e.2)]).filter(|e| e.0 <= e.1 && !(n == 0 && e.0 == 0)).collect();
                 v.extend(x.style.map(|s| (n, n, s)));
-                v.sort_unstable();
+                v.light_sort();
                 h.col_styles = v;
                 self.k[i].cols.push((n, n, None, Some(x.style.unwrap_or(0))));
             }
@@ -824,7 +852,7 @@ impl Editor {
             t.tidy();
             t.touched();
             (live.into_iter().map(|(i, mut v)| {
-                v.sort_unstable_by_key(|x| (x.0, x.1));
+                v.light_sort_by_key(|x| (x.0, x.1));
                 (i, v)
             }).collect::<Vec<_>>(), names)
         })?;

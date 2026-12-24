@@ -253,7 +253,7 @@ fn borders_of_a_thick_and_a_thin_line() {
 #[test]
 fn frame_side_and_position_both_ways() {
     use document::edit::{FramePosition, NewShape, ShapeKind};
-    use document::{RelativeTo, WrapSide};
+    use document::{Place, RelativeTo, WrapSide};
     let mut e = Editor::blank();
     let a = e.start();
     e.write((a, a), "texto", &[]).unwrap();
@@ -261,7 +261,7 @@ fn frame_side_and_position_both_ways() {
     let c = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
     let s = e.insert_shape(s, &c).unwrap();
     let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
-    e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 72.), v: (RelativeTo::Text, 10.), side: WrapSide::Right, distance: [9., 18., 0., 27.] }).unwrap();
+    e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, Place::Offset(72.)), v: (RelativeTo::Text, Place::Offset(10.)), side: WrapSide::Right, distance: [9., 18., 0., 27.] }).unwrap();
     let o = from_docx(&e.bytes().unwrap()).unwrap();
     well_formed(&o.bytes);
     let c = part(&o.bytes, "content.xml");
@@ -272,7 +272,7 @@ fn frame_side_and_position_both_ways() {
     let id = f.object_at(TextPos { p: f.start().p, i: 5 }).or_else(|| f.object_at(TextPos { p: f.start().p, i: 0 })).unwrap();
     let p = f.frame_position(id).unwrap();
     assert_eq!((p.h.0, p.side), (RelativeTo::Page, WrapSide::Right));
-    assert!((p.h.1 - 72.).abs() < 0.5, "{p:?}");
+    assert!(matches!(p.h.1, Place::Offset(v) if (v - 72.).abs() < 0.5), "{p:?}");
     assert!(p.distance.iter().zip([9., 18., 0., 27.]).all(|(a, b)| (a - b).abs() < 0.1), "{p:?}");
 }
 
@@ -477,4 +477,24 @@ fn thousands_of_marked_notes_and_inserted_tables() {
     let tables = with(&(one + &row).repeat(N));
     assert!(to_rtf(&tables, &mut |_, _| None).is_ok());
     assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+}
+
+/// In an ODT opened again, the text of a new note was larger than that of the others.
+#[test]
+fn a_new_note_is_like_the_others() {
+    for final_ in [false, true] {
+        let mut b = Editor::blank().bytes().unwrap();
+        for text in ["uno", "dos"] {
+            let mut e = Editor::new(b).unwrap();
+            let at = e.start();
+            let s = e.insert_note((at, at), final_).unwrap();
+            e.write(s, text, &[]).unwrap();
+            b = super::to_docx(&super::from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+        }
+        let x = part(&b, if final_ { "word/endnotes.xml" } else { "word/footnotes.xml" });
+        for text in ["uno", "dos"] {
+            let r = &x[x[..x.find(text).unwrap()].rfind("<w:r>").unwrap()..x.find(text).unwrap()];
+            assert!(r.contains("<w:sz w:val=\"20\"/>"), "{text}: {x}");
+        }
+    }
 }

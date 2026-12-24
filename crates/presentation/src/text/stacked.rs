@@ -50,7 +50,7 @@ impl Slide<'_, '_> {
             let size = |l: Option<&Char>| l.map_or((21.6, 18.), |l| ((l.face.line(as_it_is).0 + l.face.line(as_it_is).1) * l.size, l.size));
             let first = size(p.letters.first().or(p.is_blank.as_ref()));
             let new = |before: f32| Column { wide: first.0, before, para: k, ..Default::default() };
-            columns.push(new(if k == 0 { 0. } else { p.before + ps[k - 1].after }));
+            columns.push(new(if k == 0 { 0. } else { self.m.gap(&ps[k - 1], p) }));
             for piece in &p.pieces {
                 match piece {
                     Piece::Break => columns.push(new(0.)),
@@ -133,13 +133,13 @@ impl Slide<'_, '_> {
                     o.cmds.push(Command::Text { x: px, y: base - e.rise, size: e.size, color: e.color, shape: shape.clone(), rotation: 0. });
                 }
                 if let Some(u) = &e.link {
-                    o.links.push(PageLink { bbox: [px, top, wide, l.high], target: u.clone() });
+                    o.links.push(PageLink { turn: 0., bbox: [px, top, wide, l.high], target: u.clone() });
                 }
                 if edit {
                     o.checkpoints.push(place(line, l.begin, l.end, px, top, l.high, e, shape.clone()));
                     line += 1;
                 }
-                o.texts.push(PageText { turn: 0, x: px, y: top, w: wide, h: l.high, size: e.size, shape, following: After::Nothing, source: Default::default() });
+                o.texts.push(PageText { turn: 0, angle: 0., x: px, y: top, w: wide, h: l.high, size: e.size, shape, following: After::Nothing, source: e.source() });
                 top += l.high;
             }
             if let Some(t) = o.texts.last_mut() {

@@ -370,7 +370,8 @@ Incremento  	Increment
 Juntar los separadores seguidos	Fusiona els delimitadors
 La primera fila es el encabezado	L'interval conté etiquetes de columna
 Lineal	Lineal
-Lo de la derecha de la columna se sobrescribe.	El que hi hagi a la dreta de la columna se sobreescriu.
+¿Sobrescribir lo que hay a la derecha?	Voleu sobreescriure el que hi ha a la dreta?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	En separar el text es perd el que ja hi ha escrit en aquestes columnes.
 Luego por      	Després per   
 Límite          	Valor final 
 Mes	Mes
@@ -864,7 +865,7 @@ Blanco	Blanc
 Color del contorno	Color de la línia
 Cuadro de texto	Quadre de text
 Diapositiva nueva	Diapositiva nova
-Duplicar	Duplica la diapositiva
+Duplicar	Duplica
 Enviar al fondo	Envia al fons
 Gris	Gris
 Insertar cuadro de texto, imagen, forma o tabla	Insereix un quadre de text, una imatge, una forma o una taula
@@ -4869,3 +4870,124 @@ hay algo en el documento que no se puede guardar	hi ha alguna cosa en el documen
 Guardando…	S'està desant…
 Guardar sin el registro	Desa sense el registre
 Copia de recuperación: {}	Còpia de recuperació: {}
+El formato va con el contenido	El format va amb el contingut
+Barras de la primera a la última serie	Barres de la primera a l'última sèrie
+Billones	Bilions
+Cientos	Centenars
+Cientos de miles	Centenars de milers
+Cientos de millones	Centenars de milions
+Con el texto de	Amb el text de
+Con sus colores	Amb els seus colors
+Decenas de miles	Desenes de milers
+Decenas de millones	Desenes de milions
+En escalones	En esglaons
+Escribirlas	Mostra-les
+Línea nueva	Línia nova
+Líneas de máximo a mínimo	Línies de màxim a mínim
+Líneas hasta el eje	Línies fins a l'eix
+Microsoft Office las dibuja rectas.	El Microsoft Office les dibuixa rectes.
+Miles	Milers
+Miles de millones	Milers de milions
+Millones	Milions
+Mostrar los datos debajo	Mostra les dades a sota
+Puede llevar {}	Pot portar {}
+Un rango de celdas, una para cada punto.	Un interval de cel·les, una per a cada punt.
+categoría	categoria
+dato::Etiqueta	Etiqueta
+Algunos objetos no se han podido traer	Alguns objectes no s'han pogut portar
+No se ha copiado: {}	No s'ha copiat: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Ocupa massa per a portar-ho sencer a una altra finestra
+Ocupa demasiado: solo se puede pegar entero en este documento	Ocupa massa: només es pot enganxar sencer en aquest document
+Como el texto	Com el text
+Escribe un solo carácter para la viñeta	Escriviu un sol caràcter per al pic
+Otro carácter	Un altre caràcter
+Un párrafo no lleva más de {} tabulaciones	Un paràgraf no té més de {} tabulacions
+Viñetas y números	Pics i números
+Ayuda al pasar el ratón	Ajuda en passar el ratolí
+Puntos altos ······	Punts alts ······
+También en las demás celdas que tienen esta validación	També a la resta de cel·les que tenen aquesta validació
+A la derecha	A la dreta
+A la izquierda	A l'esquerra
+A una distancia	A una distància
+Centrado	Centrat
+Colocación horizontal	Col·locació horitzontal
+Colocación vertical	Col·locació vertical
+Dejar el degradado, la imagen o la trama que tiene	Deixa el degradat, la imatge o la trama que té
+El borde de la hoja	La vora del full
+El texto	El text
+Medida desde	Mesurada des de
+no se ha podido hacer la copia de seguridad: {}	no s’ha pogut fer la còpia de seguretat: {}
+Escala a lo alto (%)	Escala d’alçada (%)
+Escala a lo ancho (%)	Escala d’amplada (%)
+Tamaño original	Mida original
+Formato de los nuevos	Format dels nous
+Copia de seguridad (.bak) al guardar	Còpia de seguretat (.bak) en desar
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	El títol del document a la finestra
+Notas del orador como notas del PDF	Notes de l’orador com a notes del PDF
+Ocultar el menú del visor	Amaga el menú del visor
+Ocultar las herramientas del visor	Amaga les eines del visor
+No caben más propiedades	No hi caben més propietats
+Personalizadas	Personalitzades
+Sí o no	Sí o no
+«{}» no es una fecha	«{}» no és una data
+ficha::General	General
+El tamaño de letra va de 1 a 400	La mida de lletra va d'1 a 400
+Papel y márgenes	Paper i marges
+Ancho de las columnas	Amplada de les columnes
+Todo menos los bordes	Tot menys les vores
+Cada grupo en una página nueva	Cada grup en una pàgina nova
+En todos los párrafos que dicen lo seleccionado	En tots els paràgrafs que diuen el que hi ha seleccionat
+Marcado en {} párrafos	Marcat en {} paràgrafs
+Ya estaba marcado en todos	Ja estava marcat en tots
+Escala (% del original)	Escala (% de l'original)
+Giro (grados)	Gir (graus)
+Desde el cursor	Des del cursor
+Esta sección	Aquesta secció
+Todo el documento	Tot el document
+Añadir un estilo	Afegeix un estil
+El nivel va de 1 a 9	El nivell va d'1 a 9
+También los estilos (nombre: nivel)	També els estils (nom: nivell)
+Cada rama toma un color del tema.	Cada branca pren un color del tema.
+Contar por intervalos	Compta per intervals
+Cuartiles con la mediana incluida	Quartils amb la mediana inclosa
+El último punto es un total	L'últim punt és un total
+Es un total	És un total
+Este número de intervalos	Aquest nombre d'intervals
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Aquest tipus de gràfic només es pot canviar al RustyCalc. Aquí es veu i es desa tal com és.
+Intervalos automáticos	Intervals automàtics
+Intervalos de este ancho	Intervals d'aquesta amplada
+Juntar desde	Ajunta des de
+Juntar hasta	Ajunta fins a
+Líneas de unión	Línies d'unió
+Marcar la media	Marca la mitjana
+Mostrar los valores atípicos	Mostra els valors atípics
+Mostrar todos los puntos	Mostra tots els punts
+Otros totales, en Series, eligiendo el punto.	Altres totals, a Sèries, triant el punt.
+Unir las medias	Uneix les mitjanes
+Aumento	Augment
+Disminución	Disminució
+Este gráfico no está disponible en esta versión de Excel.	Aquest gràfic no està disponible en aquesta versió de l'Excel.
+En cascada	En cascada
+Cajas y bigotes	Caixes i bigotis
+Embudo	Embut
+Pareto	Pareto
+Proyección solar	Projecció solar
+Rectángulos	Mapa d'arbre
+Para un gráfico de columnas y líneas hacen falta dos series o más	Un diagrama de columnes i línies necessita dues sèries o més
+A la derecha (cm)	Cap a la dreta (cm)
+Hacia abajo (cm)	Cap avall (cm)
+Ancho (%)	Amplada (%)
+Alto (%)	Alçada (%)
+Es solo un adorno: el lector de pantalla se lo salta	És només un adorn: el lector de pantalla se’l salta
+Lo elegido no tiene texto	El que has triat no té text
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Hi ha un objecte triat: prem Esc per donar format a les cel·les
+Circular en 3D	Circular en 3D
+Con un segundo círculo	Amb un segon cercle
+Con una barra al lado	Amb una barra al costat
+Porciones aparte	Porcions a part
+Tamaño del segundo (%)	Mida del segon (%)
+Unidad base	Unitat base
+Van aparte las últimas de la tabla.	Van a part les últimes de la taula.
+Otros	Altres

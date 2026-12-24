@@ -31,6 +31,8 @@ pub enum Restyle {
     Borders([Option<bool>; 4]),
     /// A side with its line style and its color, or no border.
     Border(BorderSide, Option<(Stroke, u32)>),
+    /// All the borders of another style, at that position of `cellXfs`.
+    BordersOf(u16),
     Indent(u32),
     /// Degrees from -90 to 90, or 255 for stacked text.
     Rotation(i16),
@@ -422,6 +424,13 @@ impl Sheets {
                 let i = self.put("borders", b)?;
                 x.set_attr("borderId", &i.to_string());
                 x.set_attr("applyBorder", "1");
+            }
+            BordersOf(k) => {
+                let of = self.elem("cellXfs", *k as usize).map_or(0, |o| num(&o, "borderId"));
+                if num(&x, "borderId") != of {
+                    x.set_attr("borderId", &of.to_string());
+                    x.set_attr("applyBorder", "1");
+                }
             }
             Locked(_) | HideFormula(_) => {
                 if x.child("protection").is_none() {

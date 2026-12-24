@@ -1,4 +1,5 @@
 //! Spreadsheet editing: keyboard, mouse and commands.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use super::calc_cells::CellsOp;
 use ::spreadsheet::edit::{Editor, Axis2};
@@ -80,6 +81,8 @@ impl App {
         if v.workbook.is_recording() && !e.is_signed() {
             e.sign_as(&crate::settings::user_name());
         }
+        // Some changes write first those that there were.
+        v.tell_place();
         let r = f(e, v);
         // Whatever it takes, it is undone at once.
         e.join_since(version);
@@ -541,6 +544,10 @@ impl App {
     }
     /// Changes the format of all the ranges; `what` also gets which one it is.
     pub(super) fn stylize(&mut self, what: &dyn Fn(usize, u32, u32) -> Vec<Restyle>) {
+        if !self.picks().is_empty() {
+            // It would go to a cell that nobody is looking at.
+            return self.notify("Hay un objeto elegido: pulsa Esc para dar formato a las celdas");
+        }
         let v = self.ranges();
         if self.edit_group(|e, l, i| e.style_many(l, i, &v, what)).is_some() {
             self.grow_columns(&v);
@@ -570,7 +577,7 @@ impl App {
     }
     /// Commands from the format bar and the context menu.
     pub(super) fn sheet_cmd(&mut self, a: Action) -> Option<WindowCommand> {
-        if self.letters_cmd(a) || !self.confirm_cell(0, 0) {
+        if self.letters_cmd(a) || self.shape_letters_cmd(a) || !self.confirm_cell(0, 0) {
             return None;
         }
         if a == Action::Image {
@@ -893,6 +900,7 @@ impl App {
             rtl: None,
         };
         self.show_letters(&mut a);
+        self.show_shape_letters(&mut a);
         Some(a)
     }
     pub(super) fn content_menu(&mut self, x: f32, y: f32) {
@@ -1124,7 +1132,7 @@ fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Range)> {
     let (end, at) = if r.f0 < r.f1 && blank(r.f1) { (r.f1 - 1, Some(r.f1)) } else { (r.f1, (r.f1 + 1..MAX_ROWS).find(|f| blank(*f))) };
     let Some(at) = at else { return vec![] };
     let mut with: Vec<u32> = h.in_range(Range { f1: end, ..r }).filter(|x| x.1.kind == Kind::Num).map(|x| x.1.col as u32).collect();
-    with.sort_unstable();
+    with.light_sort();
     with.dedup();
     with.into_iter().map(|c| (at, c, Range { f0: r.f0, c0: c, f1: end, c1: c })).collect()
 }

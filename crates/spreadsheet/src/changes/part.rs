@@ -4,6 +4,7 @@
 //! Places go in short: `3` is the line there is now and `3@12` one that change 12 deleted; a cell is
 //! `sheet.row.column`, and `sheet.row.column^7` one that move 7 covered. The numbers of formats are
 //! always in the attributes `s` and `d`, for whoever has to give them others.
+use ooxml::light_sort::LightSort as _;
 use super::refs::{Piece, Ref, DEAD};
 use super::*;
 use crate::{MAX_COLS, MAX_ROWS};
@@ -47,7 +48,7 @@ impl std::fmt::Display for Spot {
         if self.under == 0 { Ok(()) } else { write!(f, "^{}", self.under) }
     }
 }
-fn spans(v: &[Span]) -> String {
+pub(super) fn spans(v: &[Span]) -> String {
     v.iter().map(|s| format!("{}+{}", s.line, s.n)).collect::<Vec<_>>().join(" ")
 }
 fn rect(r: &Rect) -> String {
@@ -106,7 +107,12 @@ impl Track {
     /// `sum`: what the rest of the file is, to know whether it is still the same.
     pub(crate) fn write(&self, sum: u64, l: &Workbook, plain: bool) -> String {
         let was = |w: &Was| was(w, &l.texts, plain);
-        let mut o = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<track xmlns=\"{NS}\" v=\"1\" on=\"{}\" next=\"{}\" sum=\"{sum:016x}\">", self.recording as u8, self.next);
+        let mut o = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<track xmlns=\"{NS}\" v=\"1\" on=\"{}\" next=\"{}\" sum=\"{sum:016x}\"", self.recording as u8, self.next);
+        let areas = self.write_areas(l);
+        if !areas.is_empty() {
+            let _ = write!(o, " areas=\"{}\"", escape(&areas));
+        }
+        o.push('>');
         self.names.iter().for_each(|n| text(&mut o, "sheet", n));
         // Not those with nothing left.
         let mut used = vec![u16::MAX; self.authors.len()];
@@ -246,6 +252,9 @@ impl Track {
         let (mut names, mut authors, mut ghosts, mut looks, mut merged, mut kept) = (vec![], vec![], vec![], vec![], vec![], vec![]);
         // Everything counts, also the pieces of the places.
         let mut room = 2 * MAX_PIECES + MAX_CHANGES;
+        if let Some(s) = r.attr("areas") {
+            t.areas = Arc::new(Self::read_areas(&s, l, &mut room)?);
+        }
         let mut texts = 0usize;
         loop {
             match r.next().ok()? {
@@ -417,11 +426,15 @@ impl Track {
         // Each line once.
         let apart = |v: &[Span]| {
             let mut v: Vec<(Line, u32)> = v.iter().map(|s| (s.line, s.n)).collect();
-            v.sort_unstable();
+            v.light_sort();
             v.windows(2).all(|w| w[0].0.gone != w[1].0.gone || w[1].0.n - w[0].0.n >= w[0].1)
         };
         let some = |axis: Axis, v: &[Span]| !v.is_empty() && v.iter().all(|s| s.n > 0 && good(axis, s.line, s.n)) && (v.len() == 1 || apart(v));
         let rect = |r: &Rect| good(Axis::Sheets, r.sheet, 1) && some(Axis::Rows, &r.rows) && some(Axis::Columns, &r.cols) && r.rows.iter().chain(&r.cols).all(|s| own(r.sheet, s.line));
+        let lines = |axis: Axis, sheet: Line, v: &[Span]| v.is_empty() || some(axis, v) && v.iter().all(|s| own(sheet, s.line));
+        let areas = self.areas.iter().all(|a| {
+            a.sheet.gone == 0 && good(Axis::Sheets, a.sheet, 1) && [&a.gone, &a.new].iter().all(|v| lines(Axis::Rows, a.sheet, &v[0]) && lines(Axis::Columns, a.sheet, &v[1])) && lines(Axis::Columns, a.sheet, &a.bare)
+        });
         let fits = |w: &Was| match w.array {
             Fills::Fixed(r, c) => w.formula.is_some() && r > 0 && c > 0 && w.filled() <= MAX_ARRAY,
             Fills::Dynamic => w.formula.is_some(),
@@ -458,7 +471,7 @@ impl Track {
             })
         });
         let sizes = self.looks.iter().flat_map(|x| x.size.into_iter().chain(x.shown)).all(|z| (0. ..=MAX_SIZE).contains(&z));
-        [(list, "changes"), (ghosts, "cells"), (looks, "lines"), (merged, "merged"), (kept, "formulas"), (sizes, "sizes")].iter().find(|x| !x.0).map(|x| x.1)
+        [(list, "changes"), (ghosts, "cells"), (looks, "lines"), (merged, "merged"), (kept, "formulas"), (sizes, "sizes"), (areas, "areas")].iter().find(|x| !x.0).map(|x| x.1)
     }
     /// A format that is not there is none.
     fn right_formats(&mut self, l: &Workbook) {
@@ -513,7 +526,7 @@ fn inside(r: &mut Reader, texts: &mut usize, mut letters: Option<Letters>, mut f
         }
     }
 }
-fn to_line(s: &str) -> Option<Line> {
+pub(super) fn to_line(s: &str) -> Option<Line> {
     Some(match s.split_once('@') {
         None => Line::at(s.parse().ok()?),
         Some((n, g)) => Line { gone: g.parse().ok().filter(|g| *g != 0)?, n: n.parse().ok()? },
@@ -525,7 +538,7 @@ fn to_spot(s: &str) -> Option<Spot> {
     let at = Spot { sheet: v.next()??, row: v.next()??, col: v.next()??, under };
     v.next().is_none().then_some(at)
 }
-fn to_spans(s: &str, room: &mut usize) -> Option<Vec<Span>> {
+pub(super) fn to_spans(s: &str, room: &mut usize) -> Option<Vec<Span>> {
     s.split(' ').filter(|x| !x.is_empty()).map(|x| {
         *room = room.checked_sub(1)?;
         let (a, n) = x.split_once('+')?;

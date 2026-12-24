@@ -361,7 +361,8 @@ Incremento  	Toename
 Juntar los separadores seguidos	Scheidingstekens samenvoegen
 La primera fila es el encabezado	Bereik bevat kolomkoppen
 Lineal	Lineair
-Lo de la derecha de la columna se sobrescribe.	Wat rechts van de kolom staat, wordt overschreven.
+¿Sobrescribir lo que hay a la derecha?	Overschrijven wat rechts staat?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Bij het splitsen van de tekst gaat verloren wat al in die kolommen staat.
 Luego por      	Vervolgens op 
 Límite          	Eindwaarde   
 Mes	Maand
@@ -4805,3 +4806,124 @@ hay algo en el documento que no se puede guardar	iets in het document kan niet w
 Guardando…	Opslaan…
 Guardar sin el registro	Opslaan zonder het overzicht
 Copia de recuperación: {}	Herstelkopie: {}
+El formato va con el contenido	De opmaak gaat mee met de inhoud
+Barras de la primera a la última serie	Balken van de eerste naar de laatste reeks
+Billones	Biljoenen
+Cientos	Honderden
+Cientos de miles	Honderdduizenden
+Cientos de millones	Honderd miljoen
+Con el texto de	Met de tekst van
+Con sus colores	Met hun kleuren
+Decenas de miles	Tienduizenden
+Decenas de millones	Tien miljoen
+En escalones	In stappen
+Escribirlas	Tonen
+Línea nueva	Nieuwe regel
+Líneas de máximo a mínimo	Hoog-laag-lijnen
+Líneas hasta el eje	Neerwaartse lijnen
+Microsoft Office las dibuja rectas.	Microsoft Office tekent ze recht.
+Miles	Duizenden
+Miles de millones	Miljarden
+Millones	Miljoenen
+Mostrar los datos debajo	Gegevens eronder tonen
+Puede llevar {}	Kan {} bevatten
+Un rango de celdas, una para cada punto.	Een celbereik, één cel per punt.
+categoría	categorie
+dato::Etiqueta	Label
+Algunos objetos no se han podido traer	Sommige objecten konden niet worden overgenomen
+No se ha copiado: {}	Niet gekopieerd: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Te groot om volledig naar een ander venster over te nemen
+Ocupa demasiado: solo se puede pegar entero en este documento	Te groot: het kan alleen in dit document volledig worden geplakt
+Como el texto	Zoals de tekst
+Escribe un solo carácter para la viñeta	Typ één teken voor het opsommingsteken
+Otro carácter	Ander teken
+Un párrafo no lleva más de {} tabulaciones	Een alinea heeft hoogstens {} tabstops
+Viñetas y números	Opsommingstekens en nummers
+Ayuda al pasar el ratón	Tip onder de muisaanwijzer
+Puntos altos ······	Punten halverwege ······
+También en las demás celdas que tienen esta validación	Ook in de andere cellen met deze validatie
+A la derecha	Rechts
+A la izquierda	Links
+A una distancia	Op een afstand
+Centrado	Gecentreerd
+Colocación horizontal	Horizontale plaats
+Colocación vertical	Verticale plaats
+Dejar el degradado, la imagen o la trama que tiene	Kleurverloop, afbeelding of patroon behouden
+El borde de la hoja	De rand van het papier
+El texto	De tekst
+Medida desde	Gemeten vanaf
+no se ha podido hacer la copia de seguridad: {}	de reservekopie kon niet worden gemaakt: {}
+Escala a lo alto (%)	Schaal hoogte (%)
+Escala a lo ancho (%)	Schaal breedte (%)
+Tamaño original	Oorspronkelijke grootte
+Formato de los nuevos	Indeling van nieuwe
+Copia de seguridad (.bak) al guardar	Reservekopie (.bak) bij opslaan
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Documenttitel in het venster
+Notas del orador como notas del PDF	Sprekersnotities als pdf-notities
+Ocultar el menú del visor	Menubalk van de viewer verbergen
+Ocultar las herramientas del visor	Werkbalk van de viewer verbergen
+No caben más propiedades	Er is geen ruimte voor meer eigenschappen
+Personalizadas	Aangepast
+Sí o no	Ja of nee
+«{}» no es una fecha	‘{}’ is geen datum
+ficha::General	Algemeen
+El tamaño de letra va de 1 a 400	De tekengrootte gaat van 1 tot 400
+Papel y márgenes	Papier en marges
+Ancho de las columnas	Kolombreedten
+Todo menos los bordes	Alles behalve de randen
+Cada grupo en una página nueva	Elke groep op een nieuwe pagina
+En todos los párrafos que dicen lo seleccionado	In alle alinea's met de geselecteerde tekst
+Marcado en {} párrafos	Gemarkeerd in {} alinea's
+Ya estaba marcado en todos	Was al in alle gemarkeerd
+Escala (% del original)	Schaal (% van het origineel)
+Giro (grados)	Draaiing (graden)
+Desde el cursor	Vanaf de cursor
+Esta sección	Deze sectie
+Todo el documento	Het hele document
+Añadir un estilo	Een stijl toevoegen
+El nivel va de 1 a 9	Het niveau gaat van 1 tot 9
+También los estilos (nombre: nivel)	Ook de stijlen (naam: niveau)
+Cada rama toma un color del tema.	Elke tak krijgt een kleur van het thema.
+Contar por intervalos	Tellen per interval
+Cuartiles con la mediana incluida	Kwartielen inclusief mediaan
+El último punto es un total	Het laatste punt is een totaal
+Es un total	Is een totaal
+Este número de intervalos	Dit aantal intervallen
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Dit soort diagram kan alleen in RustyCalc worden gewijzigd. Hier wordt het getoond en opgeslagen zoals het is.
+Intervalos automáticos	Automatische intervallen
+Intervalos de este ancho	Intervallen van deze breedte
+Juntar desde	Samenvoegen vanaf
+Juntar hasta	Samenvoegen tot
+Líneas de unión	Verbindingslijnen
+Marcar la media	Gemiddelde markeren
+Mostrar los valores atípicos	Uitschieters tonen
+Mostrar todos los puntos	Alle punten tonen
+Otros totales, en Series, eligiendo el punto.	Andere totalen, bij Reeksen, door het punt te kiezen.
+Unir las medias	Gemiddelden verbinden
+Aumento	Toename
+Disminución	Afname
+Este gráfico no está disponible en esta versión de Excel.	Dit diagram is niet beschikbaar in deze versie van Excel.
+En cascada	Waterval
+Cajas y bigotes	Box-and-whisker
+Embudo	Trechter
+Pareto	Pareto
+Proyección solar	Zonnestraal
+Rectángulos	Treemap
+Para un gráfico de columnas y líneas hacen falta dos series o más	Een diagram met kolommen en lijnen heeft twee of meer reeksen nodig
+A la derecha (cm)	Naar rechts (cm)
+Hacia abajo (cm)	Omlaag (cm)
+Ancho (%)	Breedte (%)
+Alto (%)	Hoogte (%)
+Es solo un adorno: el lector de pantalla se lo salta	Alleen decoratief: de schermlezer slaat het over
+Lo elegido no tiene texto	De selectie bevat geen tekst
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Er is een object geselecteerd: druk op Esc om de cellen op te maken
+Circular en 3D	3D-cirkel
+Con un segundo círculo	Met een tweede cirkel
+Con una barra al lado	Met een staaf ernaast
+Porciones aparte	Aparte punten
+Tamaño del segundo (%)	Grootte van de tweede (%)
+Unidad base	Basiseenheid
+Van aparte las últimas de la tabla.	De laatste van de tabel staan apart.
+Otros	Overige

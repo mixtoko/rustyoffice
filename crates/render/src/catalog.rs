@@ -5,6 +5,7 @@
 //! that are new since the last time (`font_cache.rs`).
 // On Linux it is only compiled for its tests: not everything is used there.
 #![cfg_attr(all(test, unix, not(target_os = "macos")), allow(dead_code))]
+use ooxml::light_sort::LightSort as _;
 use crate::font_cache::{self, Fresh, MAX_FONTS};
 use std::ffi::CStr;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -73,7 +74,7 @@ impl Fontconfig {
         for d in c {
             walk(d, 0, &mut files);
         }
-        files.sort_unstable();
+        files.light_sort();
         files.dedup();
         let old = cache.and_then(font_cache::load).unwrap_or_default();
         let mut known = font_cache::parse(&old).unwrap_or_default();

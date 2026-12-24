@@ -31,6 +31,11 @@ pub fn without(g: &mut Chart, gone: &Gone) {
     if gone.is_empty() {
         return;
     }
+    if let (Some(ooxml::chart::Modern::Waterfall { totals, .. }), Some(Some(gone))) = (&mut g.modern, gone.first()) {
+        let out = |i: usize| gone.get(i).copied().unwrap_or(false);
+        totals.retain(|t| !out(*t));
+        totals.iter_mut().for_each(|t| *t -= gone.iter().take(*t).filter(|x| **x).count());
+    }
     // The colours go by place: those that stay keep theirs.
     let mut i = 0;
     let palette = Chart { colors: g.colors.clone(), ..Default::default() };
@@ -88,6 +93,17 @@ fn leave_out(s: &mut Series, gone: &[bool]) {
     }
     keep(&mut s.values, &out);
     keep(&mut s.categories, &out);
+    keep(&mut s.dates, &out);
+    keep(&mut s.label_cells, &out);
+    for l in &mut s.levels {
+        // The name of a group goes on to the first of it that is seen.
+        for i in 0..l.len().saturating_sub(1) {
+            if out(i) && l[i + 1].is_empty() {
+                l[i + 1] = std::mem::take(&mut l[i]);
+            }
+        }
+        keep(l, &out);
+    }
     keep(&mut s.xs, &out);
     keep(&mut s.sizes, &out);
     // The new number of each point.
@@ -96,6 +112,7 @@ fn leave_out(s: &mut Series, gone: &[bool]) {
     let past = gone.len() - n;
     let place = |i: usize| places.get(i).copied().unwrap_or(Some(i.saturating_sub(past)));
     s.point_colors = s.point_colors.iter().filter_map(|p| Some((place(p.0)?, p.1))).collect();
+    s.hollow_points = s.hollow_points.iter().filter_map(|p| place(*p)).collect();
     s.point_explosion = s.point_explosion.iter().filter_map(|p| Some((place(p.0)?, p.1))).collect();
     s.point_labels = std::mem::take(&mut s.point_labels).into_iter().filter_map(|p| Some((place(p.0)?, p.1))).collect();
     for e in &mut s.errors {

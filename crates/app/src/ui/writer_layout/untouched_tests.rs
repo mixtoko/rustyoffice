@@ -1,0 +1,300 @@
+//! Every dialog opened over a document with values it does not offer: accepting it as it is
+//! changes nothing, and changing one thing leaves the rest.
+use super::dialog::Value;
+use super::tools_tests::{set, vw};
+use super::*;
+use crate::ui::dialog::{Act, Open};
+use crate::ui::tests::Bench;
+
+const DRAWING: &str = r#"<w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="2" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:align>center</wp:align></wp:positionH><wp:positionV relativeFrom="page"><wp:align>bottom</wp:align></wp:positionV><wp:extent cx="1800000" cy="900000"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapSquare wrapText="bothSides"/><wp:docPr id="7" name="Box"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1800000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs></a:gsLst><a:lin ang="0"/></a:gradFill><a:ln w="38100" cmpd="dbl"><a:solidFill><a:srgbClr val="00AA00"/></a:solidFill><a:prstDash val="lgDash"/></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>"#;
+
+const PARAGRAPH: &str = r#"<w:p><w:pPr><w:pBdr><w:top w:val="wave" w:sz="6" w:space="1" w:color="FF0000"/><w:bottom w:val="triple" w:sz="18" w:space="4" w:color="0000FF"/></w:pBdr><w:shd w:val="pct25" w:color="FF0000" w:fill="FFFF00"/><w:tabs><w:tab w:val="left" w:leader="middleDot" w:pos="1440"/><w:tab w:val="num" w:pos="2000"/><w:tab w:val="right" w:leader="heavy" w:pos="5000"/></w:tabs><w:spacing w:before="123" w:beforeAutospacing="1" w:line="333" w:lineRule="exact"/><w:ind w:leftChars="100" w:left="211" w:hanging="117"/><w:jc w:val="distribute"/><w:textAlignment w:val="top"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Carlito" w:hAnsi="Carlito" w:cs="Arial"/><w:b/><w:strike/><w:color w:val="FF0000" w:themeColor="accent1"/><w:spacing w:val="13"/><w:w w:val="77"/><w:sz w:val="23"/><w:highlight w:val="darkCyan"/><w:u w:val="wavyDouble" w:color="00FF00"/><w:effect w:val="shimmer"/><w:em w:val="dot"/><w:vertAlign w:val="superscript"/></w:rPr><w:t>Texto con todo</w:t></w:r></w:p>"#;
+
+const TABLE: &str = r#"<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="4321" w:type="dxa"/><w:jc w:val="end"/><w:tblInd w:w="77" w:type="dxa"/><w:tblBorders><w:top w:val="triple" w:sz="8" w:space="0" w:color="FF0000"/></w:tblBorders><w:tblCellMar><w:left w:w="33" w:type="dxa"/><w:right w:w="99" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2321"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="701" w:hRule="exact"/><w:tblHeader/></w:trPr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/><w:shd w:val="pct25" w:color="FF0000" w:fill="FFFF00"/><w:tcMar><w:top w:w="41" w:type="dxa"/></w:tcMar><w:vAlign w:val="both"/></w:tcPr><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="2321" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl><w:p/>"#;
+
+const SECTION: &str = r#"<w:sectPr><w:footnotePr><w:numFmt w:val="chicago"/></w:footnotePr><w:pgSz w:w="11907" w:h="16839" w:code="9"/><w:pgMar w:top="-1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="709" w:footer="708" w:gutter="13"/><w:pgBorders w:offsetFrom="page" w:display="firstPage" w:zOrder="back"><w:top w:val="apples" w:sz="24" w:space="24" w:color="FF0000"/><w:bottom w:val="thinThickSmallGap" w:sz="12" w:space="10" w:color="0000FF"/></w:pgBorders><w:lnNumType w:countBy="5" w:start="3" w:distance="133" w:restart="newSection"/><w:pgNumType w:fmt="numberInDash" w:start="7" w:chapStyle="1"/><w:cols w:num="2" w:sep="1" w:space="333" w:equalWidth="0"><w:col w:w="3000" w:space="333"/><w:col w:w="5172"/></w:cols><w:vAlign w:val="both"/><w:docGrid w:linePitch="360"/></w:sectPr>"#;
+
+fn opened(body: &str) -> Bench {
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/styles.xml").unwrap().to_vec()).unwrap();
+    q.set("word/styles.xml", x.replace("</w:styles>", "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"Annex\"><w:name w:val=\"annex 1\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/></w:style></w:styles>").into_bytes());
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let (a, z) = (x.find("<w:body>").unwrap() + 8, x.find("</w:body>").unwrap());
+    q.set("word/document.xml", format!("{}{body}{SECTION}{}", &x[..a], &x[z..]).into_bytes());
+    let mut b = Bench::new();
+    b.open("odd.docx", &q.write().unwrap());
+    let r = b.app.prepare_word();
+    assert!(r.is_ok(), "{r:?}");
+    b.paint();
+    b
+}
+fn xml(b: &mut Bench) -> String {
+    let v = vw(b).with_editor_mut(|e| e.bytes().unwrap()).unwrap();
+    String::from_utf8(ooxml::Package::from_bytes(v).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap()
+}
+fn choose_object(b: &mut Bench) {
+    let r = vw(b).pages[0].objects[0].bbox;
+    let r = vw(b).to_screen(0, r);
+    assert!(b.app.object_menu(r[0] + r[2] / 2., r[1] + r[3] / 2.));
+    b.app.menu = None;
+}
+/// The tags of one that are not in the other, whatever the order of their attributes.
+fn only(a: &str, b: &str) -> Vec<String> {
+    let tags = |s: &str| {
+        let one = |t: &str| {
+            let v: Vec<&str> = t.trim_end_matches(['>', '/']).split('"').collect();
+            let mut v: Vec<String> = v.chunks(2).map(|c| c.join("\"").trim().to_string()).collect();
+            v.sort();
+            v.join(" ")
+        };
+        s.split_inclusive('>').map(one).collect::<Vec<_>>()
+    };
+    let mut there = tags(b);
+    tags(a).into_iter().filter(|t| there.iter().position(|x| x == t).map(|i| there.remove(i)).is_none()).collect()
+}
+fn accept(b: &mut Bench) {
+    if b.app.dialog.is_some() {
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+    } else {
+        b.app.writer_layout_cmd(Am::Accept);
+        assert!(b.app.writer_layout.dialog.is_none(), "{:?}", b.app.writer_layout.dialog.as_ref().and_then(|d| d.error.clone()));
+    }
+    b.wait();
+}
+fn with_object() -> Bench {
+    let mut b = opened(&format!("<w:p><w:r>{DRAWING}</w:r></w:p>"));
+    choose_object(&mut b);
+    b
+}
+/// Opens a form, changes it and says what the document loses and gains.
+fn changed(b: &mut Bench, am: Am, f: impl FnOnce(&mut Bench)) -> (String, String) {
+    let was = xml(b);
+    b.app.writer_layout_cmd(am);
+    b.paint();
+    f(b);
+    accept(b);
+    let now = xml(b);
+    (only(&was, &now).concat(), only(&now, &was).concat())
+}
+fn pick(b: &mut Bench, i: u8, k: u16) {
+    b.app.form_act(Act::Choose(i, k));
+}
+
+#[test]
+fn accepting_as_it_is_changes_nothing() {
+    let page = [Am::PageFormat, Am::PageBorders, Am::ColumnsDialog, Am::NotesDialog, Am::NoteLineDialog, Am::LineNumbering, Am::HyphenOptions];
+    let table = [Am::TableProps, Am::TableSize];
+    let object = [Am::FramePosition, Am::Size, Am::Border, Am::Fill, Am::AltText, Am::ObjectLink];
+    let all = page.iter().map(|a| (PARAGRAPH, *a)).chain(table.iter().map(|a| (TABLE, *a))).chain(object.iter().map(|a| ("", *a)));
+    for (body, am) in all {
+        let mut b = if body.is_empty() { with_object() } else { opened(body) };
+        let r = changed(&mut b, am, |b| assert!(b.app.writer_layout.dialog.is_some(), "{am:?}: {:?}", b.app.tabs[0].note));
+        assert_eq!(r, Default::default(), "{am:?}");
+    }
+    for page in 0..4 {
+        let mut b = opened(PARAGRAPH);
+        let was = xml(&mut b);
+        b.app.open_para_form(page);
+        b.paint();
+        accept(&mut b);
+        assert_eq!(xml(&mut b), was, "{page}");
+    }
+    let mut b = opened(PARAGRAPH);
+    b.key(Key::Char('a'), true);
+    let was = xml(&mut b);
+    b.app.make(Action::Dialog(Act::Open(Open::Letters)));
+    b.paint();
+    accept(&mut b);
+    assert_eq!(only(&was, &xml(&mut b)), Vec::<String>::new());
+}
+
+#[test]
+fn a_change_of_the_page_leaves_the_rest() {
+    let mut b = opened(PARAGRAPH);
+    let (lost, new) = changed(&mut b, Am::PageFormat, |b| {
+        // The format of its numbers is not one of the usual ones, and it is shown.
+        let d = b.app.writer_layout.dialog.as_ref().unwrap();
+        assert!(matches!(&d.fields[10].1, Value::Choose(k, v) if v[*k] == "- 1 -, - 2 -, - 3 -"));
+        set(b, 6, "2");
+    });
+    assert!(lost.contains("w:left=\"1701") && !lost.contains("pgSz") && !lost.contains("pgNumType") && !lost.contains("vAlign"), "{lost}");
+    assert!(new.contains("w:left=\"1134") && new.contains("w:top=\"-1417"), "{new}");
+    // An exact margin goes on being one.
+    let (_, new) = changed(&mut b, Am::PageFormat, |b| set(b, 4, "2"));
+    assert!(new.contains("w:top=\"-1134"), "{new}");
+    let (lost, new) = changed(&mut b, Am::PageFormat, |b| pick(b, 10, 1));
+    assert!(lost.contains("numberInDash") && new.contains("lowerRoman") && new.contains("chapStyle"), "{lost} {new}");
+}
+
+#[test]
+fn page_borders_side_by_side() {
+    let mut b = opened(PARAGRAPH);
+    // Only the colour: each side keeps its line, its width and how far it is.
+    let (lost, new) = changed(&mut b, Am::PageBorders, |b| drop(b.app.writer_layout_cmd(Am::Color(2, Some(0x00AA00)))));
+    assert!(!lost.contains("pgBorders") && new.contains("sz=\"24") && new.contains("sz=\"12") && new.contains("space=\"10") && new.matches("00AA00").count() == 2 && new.contains("apples") && new.contains("thinThickSmallGap"), "{lost} {new}");
+    // One more side and one less.
+    let (lost, new) = changed(&mut b, Am::PageBorders, |b| {
+        b.app.form_act(Act::Toggle(9));
+        b.app.form_act(Act::Toggle(8));
+    });
+    assert!(lost.contains("w:bottom") && !lost.contains("w:top") && new.contains("w:left") && !new.contains("w:right"), "{lost} {new}");
+    assert!(xml(&mut b).contains("offsetFrom=\"page\""));
+    let (_, new) = changed(&mut b, Am::PageBorders, |b| pick(b, 5, 0));
+    assert!(new.contains("offsetFrom=\"text"), "{new}");
+    let (lost, _) = changed(&mut b, Am::PageBorders, |b| assert!(b.app.form_act(Act::Toggle(0))));
+    assert!(lost.contains("pgBorders") && !xml(&mut b).contains("pgBorders"));
+}
+
+#[test]
+fn line_and_fill_of_a_shape() {
+    let mut b = with_object();
+    let (lost, new) = changed(&mut b, Am::Border, |b| {
+        assert!(matches!(b.app.writer_layout.dialog.as_ref().unwrap().fields[2].1, Value::Choose(4, _)));
+        set(b, 1, "2");
+    });
+    // The same dashes and the same double line.
+    assert!(lost.contains("w=\"38100") && new.contains("w=\"25400") && new.contains("cmpd=\"dbl") && !lost.contains("Dash") && !lost.contains("00AA00"), "{lost} {new}");
+    let (lost, new) = changed(&mut b, Am::Border, |b| pick(b, 2, 3));
+    assert!(lost.contains("lgDash") && new.contains("\"dashDot") && !lost.contains("a:ln"), "{lost} {new}");
+    // The gradient is there until a colour is chosen.
+    let (lost, new) = changed(&mut b, Am::Fill, |b| {
+        assert!(b.app.writer_layout.dialog.as_ref().unwrap().is_checked(1));
+        b.app.writer_layout_cmd(Am::Color(0, Some(0x123456)));
+        assert!(!b.app.writer_layout.dialog.as_ref().unwrap().is_checked(1));
+    });
+    assert!(lost.contains("gradFill") && new.contains("123456"), "{lost} {new}");
+}
+
+#[test]
+fn a_frame_to_one_side_or_at_a_distance() {
+    let mut b = with_object();
+    let (lost, new) = changed(&mut b, Am::FramePosition, |b| pick(b, 9, 3));
+    assert!(lost.contains("center") && new.contains("right<") && !lost.contains("bottom"), "{lost} {new}");
+    // Typing a distance is enough.
+    let (lost, new) = changed(&mut b, Am::FramePosition, |b| {
+        b.app.focus_form(1);
+        b.app.layout_dialog_key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+        b.app.layout_dialog_key(Key::Char('2'), Mods::default(), Some("2"));
+        assert_eq!(b.app.writer_layout.dialog.as_ref().unwrap().selected(9), 0);
+    });
+    assert!(lost.contains("wp:align") && new.contains("posOffset") && new.contains("720000"), "{lost} {new}");
+}
+
+#[test]
+fn paragraph_lines_and_leaders_that_are_not_all_the_same() {
+    use crate::ui::dialog::paragraph as pa;
+    let mut b = opened(PARAGRAPH);
+    let act = |b: &mut Bench, a: Act| {
+        b.app.dialog_action(a);
+        b.paint();
+    };
+    let was = xml(&mut b);
+    b.app.open_para_form(3);
+    b.paint();
+    act(&mut b, Act::Color(pa::COLOR, Some(0x00AA00)));
+    accept(&mut b);
+    let now = xml(&mut b);
+    let new = only(&now, &was).concat();
+    assert!(new.contains("sz=\"18") && new.contains("sz=\"6") && new.contains("w:val=\"triple") && new.contains("w:val=\"wave"), "{new}");
+    // The first stop is given another alignment: its high dots stay.
+    b.app.open_para_form(2);
+    b.paint();
+    act(&mut b, Act::Choose(pa::KIND, 2));
+    act(&mut b, Act::Button(pa::ADD));
+    accept(&mut b);
+    let new = only(&xml(&mut b), &now).concat();
+    assert!(new.contains("middleDot") && new.contains("w:val=\"right") && new.contains("1440"), "{new}");
+}
+
+#[test]
+fn table_borders_start_from_those_of_the_cell() {
+    let mut b = opened(TABLE);
+    b.app.writer_layout_cmd(Am::TableBorders);
+    b.paint();
+    let d = b.app.writer_layout.dialog.as_ref().unwrap();
+    assert!(matches!(d.fields[3].1, Value::Color(Some(0xFF0000))));
+    assert!(matches!(&d.fields[1].1, Value::Choose(1, _)));
+}
+
+#[test]
+fn the_size_in_percent_and_its_turn() {
+    let mut b = with_object();
+    let (_, new) = changed(&mut b, Am::Size, |b| {
+        let d = b.app.writer_layout.dialog.as_ref().unwrap();
+        // A shape has no size of its own to compare with.
+        assert_eq!((d.fields.len(), d.text(3)), (4, "0".into()));
+        set(b, 3, "30");
+    });
+    assert!(new.contains("rot=\"1800000") && !new.contains("<wp:extent "), "{new}");
+    let (_, new) = changed(&mut b, Am::Size, |b| assert_eq!(b.app.writer_layout.dialog.as_ref().unwrap().text(3), "30"));
+    assert_eq!(new, "");
+}
+
+#[test]
+fn the_page_of_all_the_sections_or_from_here() {
+    let section = |w: u32, h: u32, top: u32| format!("<w:sectPr><w:pgSz w:w=\"{w}\" w:h=\"{h}\"/><w:pgMar w:top=\"{top}\" w:right=\"1000\" w:bottom=\"1000\" w:left=\"1000\" w:header=\"700\" w:footer=\"700\" w:gutter=\"0\"/></w:sectPr>");
+    let one = |t: &str, s: String| format!("<w:p><w:pPr>{s}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let body = format!("{}{}<w:p><w:r><w:t>last</w:t></w:r></w:p>", one("first", section(11906, 16838, 1100)), one("lying", section(16838, 11906, 1200)));
+    let mut b = opened(&body);
+    // Only the margin that is changed, in all.
+    let (_, new) = changed(&mut b, Am::PageFormat, |b| {
+        set(b, 6, "3");
+        pick(b, 15, 1);
+    });
+    assert_eq!(new.matches("w:left=\"1701 ").count(), 2, "{new}");
+    assert!(new.contains("w:top=\"1100 ") && new.contains("w:top=\"1200 ") && !new.contains("pgSz"), "{new}");
+    // From the cursor on: a section starts there.
+    let sections = |b: &mut Bench| vw(b).with_editor(|e| e.doc.sections.iter().map(|s| (s.width.round(), s.height.round())).collect::<Vec<_>>()).unwrap();
+    let was = sections(&mut b);
+    b.app.key(Key::Right, Mods::default(), None);
+    b.app.key(Key::Right, Mods::default(), None);
+    changed(&mut b, Am::PageFormat, |b| {
+        pick(b, 0, 2);
+        pick(b, 15, 2);
+    });
+    let now = sections(&mut b);
+    assert_eq!((now.len(), now[0], now[1], &now[2..]), (4, was[0], (420., 595.), &was[1..]));
+    b.app.make(Action::Undo);
+    assert_eq!(sections(&mut b), was);
+    // As this one, all of them.
+    changed(&mut b, Am::PageFormat, |b| pick(b, 15, 1));
+    assert!(sections(&mut b).iter().all(|s| *s == was[0]));
+}
+
+#[test]
+fn a_contents_with_other_styles() {
+    let body = "<w:p><w:pPr><w:pStyle w:val=\"Annex\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p><w:p><w:r><w:t>dos</w:t></w:r></w:p>";
+    let mut b = opened(body);
+    let names = vw(&mut b).with_editor_mut(|e| e.styles_to_list()).unwrap();
+    let k = names.iter().position(|n| n.0.eq_ignore_ascii_case("annex 1")).unwrap_or_else(|| panic!("{names:?}"));
+    let (_, new) = changed(&mut b, Am::Contents, |b| {
+        pick(b, 6, k as u16 + 1);
+        let t = b.app.writer_layout.dialog.as_ref().unwrap().text(5);
+        assert_eq!(t, format!("{}: 1", names[k].1));
+        set(b, 5, &t.replace(": 1", ": 2"));
+    });
+    assert!(new.contains(&format!("{},2", names[k].0)) || xml(&mut b).contains(&format!("{},2", names[k].0)), "{new}");
+    b.app.writer_layout_cmd(Am::Contents);
+    set(&mut b, 5, "nada: 1");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+}
+
+/// What is out of what can be typed does not keep the rest from being changed.
+#[test]
+fn a_value_out_of_its_range_stays() {
+    const WILD: &str = "<w:sectPr><w:footnotePr><w:numStart w:val=\"0\"/></w:footnotePr><w:pgSz w:w=\"11907\" w:h=\"16839\"/><w:pgMar w:top=\"1000\" w:right=\"1000\" w:bottom=\"1000\" w:left=\"1000\" w:header=\"709\" w:footer=\"40000\" w:gutter=\"0\"/><w:pgBorders w:offsetFrom=\"page\"><w:top w:val=\"apples\" w:sz=\"160\" w:space=\"24\" w:color=\"FF0000\"/></w:pgBorders></w:sectPr>";
+    let picture = DRAWING.replace("<a:ln w=\"", "<a:ln w=\"9");
+    let mut b = opened(&format!("<w:p><w:pPr><w:spacing w:line=\"4800\" w:lineRule=\"auto\"/>{WILD}</w:pPr><w:r><w:rPr><w:spacing w:val=\"6000\"/></w:rPr><w:t>uno</w:t></w:r></w:p><w:p><w:r>{picture}</w:r></w:p>"));
+    let (gone, new) = changed(&mut b, Am::PageBorders, |b| drop(b.app.writer_layout_cmd(Am::Color(2, Some(0x00FF00)))));
+    assert!(new.contains("00FF00") && new.contains("w:sz=\"160"), "{gone} / {new}");
+    let (_, new) = changed(&mut b, Am::PageFormat, |b| set(b, 11, "4"));
+    assert!(new.contains("w:start=\"4") && !new.contains("pgMar"), "{new}");
+    let was = xml(&mut b);
+    b.app.open_para_form(0);
+    b.app.dialog.as_mut().unwrap().set(2, "1");
+    accept(&mut b);
+    let new = only(&xml(&mut b), &was).join(" ");
+    assert!(!new.contains("w:line="), "{new}");
+}

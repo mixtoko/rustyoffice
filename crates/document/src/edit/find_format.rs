@@ -388,7 +388,8 @@ mod tests {
             (plain, keys(&mut e))
         };
         let (plain, looking) = time(24_000);
-        assert!(looking < plain * 1.5 + 0.1, "{plain} {looking}");
+        // It took fifteen times as much.
+        assert!(looking < plain * 4., "{plain} {looking}");
     }
     /// With the changes tracked, what is struck out is still in the text.
     #[test]

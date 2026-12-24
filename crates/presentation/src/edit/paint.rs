@@ -33,8 +33,9 @@ pub enum PicturePlace {
     Stretched,
     /// In proportion, without what does not fit.
     Covering,
-    /// Repeated from one of `CORNERS`, at that percentage of its size.
-    Tiled { size: f32, corner: u8 },
+    /// Repeated from one of `CORNERS` and so many points from there, at those percentages of its
+    /// width and of its height.
+    Tiled { size: [f32; 2], corner: u8, moved: [f32; 2] },
     /// Only one, at its size, in the middle.
     Once,
 }
@@ -71,7 +72,7 @@ impl Editor {
         let known = |t: &[(&'static str, &'static str)], v: Option<String>| t.iter().find(|x| Some(x.1) == v.as_deref()).map(|x| x.1);
         let end = |k: &str| known(&ARROWHEADS, ln.and_then(|l| l.child(k)).and_then(|e| e.attr("type"))).unwrap_or("none");
         // The dashes not offered are shown as the nearest one.
-        let dash = ln.and_then(|l| l.child("prstDash")).and_then(|e| e.attr("val"));
+        let dash = ln.and_then(ooxml::dash::of_elem);
         let dash = known(&DASHES, dash.clone()).unwrap_or(match dash.as_deref() {
             None => "solid",
             Some("dot") => "sysDot",
@@ -209,8 +210,8 @@ impl Editor {
         let n = |e: &Elem, k: &str| e.attr(k).and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.);
         if let Some(t) = b.child("tile") {
             let corner = t.attr("algn").unwrap_or_default();
-            let size = t.attr("sx").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map_or(100., |v| v / 1000.);
-            return Some(PicturePlace::Tiled { size, corner: CORNERS.iter().position(|c| *c == corner).unwrap_or(0) as u8 });
+            let size = ["sx", "sy"].map(|k| if t.attr(k).is_some() { n(t, k) / 1000. } else { 100. });
+            return Some(PicturePlace::Tiled { size, moved: ["tx", "ty"].map(|k| n(t, k) / 12_700.), corner: CORNERS.iter().position(|c| *c == corner).unwrap_or(0) as u8 });
         }
         let some = |e: Option<&Elem>| e.is_some_and(|e| ["l", "t", "r", "b"].iter().any(|k| n(e, k).abs() > 1.));
         Some(if some(b.child("stretch").and_then(|e| e.child("fillRect"))) {
@@ -250,11 +251,12 @@ impl Editor {
                     let rid = b.child("blip").and_then(|b| b.attr(&format!("{rp}:embed"))).unwrap_or_default();
                     let own = sizes.get(&rid).copied();
                     let way = match place {
-                        PicturePlace::Tiled { size, corner } => {
-                            let k = (size.clamp(1., 1000.) * 1000.).round() as i64;
+                        PicturePlace::Tiled { size, corner, moved } => {
+                            let [w, h] = size.map(|k| ((k.clamp(1., 1000.) * 1000.).round() as i64).to_string());
+                            let [x0, y0] = moved.map(|v| ((v.clamp(-4000., 4000.) as f64 * 12_700.).round() as i64).to_string());
                             // The rest of what it says of the tiles stays.
-                            let mut t = b.child("tile").cloned().unwrap_or_else(|| x.0.from_text(&format!("<{pa}:tile tx=\"0\" ty=\"0\" flip=\"none\"/>")));
-                            for (n, v) in [("sx", k.to_string()), ("sy", k.to_string()), ("algn", CORNERS[corner as usize % CORNERS.len()].to_string())] {
+                            let mut t = b.child("tile").cloned().unwrap_or_else(|| x.0.from_text(&format!("<{pa}:tile flip=\"none\"/>")));
+                            for (n, v) in [("tx", x0), ("ty", y0), ("sx", w), ("sy", h), ("algn", CORNERS[corner as usize % CORNERS.len()].to_string())] {
                                 t.set_attr(n, &v);
                             }
                             t
@@ -359,6 +361,23 @@ mod tests {
             assert!(e.undo(false) && xml(&mut e).contains("useBgFill"), "{way}");
         }
     }
+    /// As LibreOffice writes them if the ends of the line are not flat: they were seen as a continuous line.
+    #[test]
+    fn dashes_with_lengths_of_their_own() {
+        let ln = r#"<a:ln w="36000" cap="rnd"><a:solidFill><a:srgbClr val="112233"/></a:solidFill><a:custDash><a:ds d="899000" sp="201000"/></a:custDash></a:ln>"#;
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_shape(0, 0, [10., 10., 100., 50.]).unwrap();
+        e.set_color(0, &[a], true, Some(0x112233)).unwrap();
+        let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        let (i, j) = (x.find("<a:ln").unwrap(), x.find("</a:ln>").unwrap() + 7);
+        q.set("ppt/slides/slide1.xml", format!("{}{ln}{}", &x[..i], &x[j..]).into_bytes());
+        let mut e = Editor::new(q.write().unwrap()).unwrap();
+        let (p, shapes) = e.draw(0, &mut render::Fonts::default()).unwrap();
+        let a = shapes[0].id;
+        assert_eq!(e.line_marks(0, a).unwrap().0, "lgDash");
+        assert!(format!("{:?}", p.commands).contains("dash: Pattern([8, 3])"), "{:?}", p.commands);
+    }
     #[test]
     fn a_line_changes_only_in_what_is_asked() {
         let mut e = Editor::blank_drawing();
@@ -429,7 +448,7 @@ mod tests {
         const PNG: [u8; 67] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
         e.set_picture_fill(0, &[a], PNG.to_vec(), "png").unwrap();
         assert_eq!(look(&mut e, a).fill, FillLook::Picture);
-        for p in [PicturePlace::Tiled { size: 50., corner: 4 }, PicturePlace::Covering, PicturePlace::Once, PicturePlace::Stretched] {
+        for p in [PicturePlace::Tiled { size: [50., 75.], corner: 4, moved: [10., -5.] }, PicturePlace::Covering, PicturePlace::Once, PicturePlace::Stretched] {
             e.set_picture_place(0, &[(a, [100., 100., 100., 50.])], p).unwrap();
             assert_eq!(e.picture_place(0, a), Some(p));
             assert_eq!(look(&mut e, a).fill, FillLook::Picture);

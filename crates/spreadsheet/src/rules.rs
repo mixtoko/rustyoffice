@@ -814,6 +814,31 @@ mod tests {
         assert_eq!(l.sheets[0].conditional[0].def.kind, "iconSet");
     }
 
+    /// A circular formula shows itself, and that is not a text to compare.
+    #[test]
+    fn cells_without_a_result_meet_nothing() {
+        let (mut e, mut l) = workbook("");
+        e.write(&mut l, 0, vec![(0, 1, "=B1+1".into()), (1, 1, "9".into()), (0, 2, "=DESREF(B1;0;0)".into())]).unwrap();
+        assert!(l.sheets[0].no_value.contains(&(0, 1)));
+        let is = |op: &str, f: &str| Definition { operator: op.into(), formulas: vec![f.into()], ..Definition { kind: "cellIs".into(), ..Default::default() } };
+        let own = |f: &str| Definition { formulas: vec![f.into()], ..Definition { kind: "expression".into(), ..Default::default() } };
+        let mut met = |at: &str, d: Definition| {
+            let r = NewRule { ranges: vec![Range::read(at).unwrap()], source: RuleSource::New(d, Some(Format { bold: true, ..Default::default() })) };
+            e.conditional(&mut l, 0, vec![r]).unwrap();
+            let p = Range::read(at).unwrap();
+            conditional::effect(&l, &l.sheets[0], p.f0, p.c0).is_some()
+        };
+        // What it reads has a result, or it has not.
+        for (d, yes) in [(own("$B$2>5"), true), (own("$B$1>5"), false), (own("$B$1<>5"), false), (own("ISTEXT($B$1)"), false), (own("COUNTA($B$1:$B$2)>0"), false), (own("IF($B$2=9,TRUE,$B$1)"), true), (is("notEqual", "$B$2"), true), (is("notEqual", "$B$1"), false), (is("lessThan", "$B$1"), false)] {
+            assert_eq!(met("A1", d.clone()), yes, "{:?}", d.formulas);
+        }
+        assert!(!met("B1", is("greaterThan", "5")) && met("B2", is("greaterThan", "5")));
+        assert!(!met("B1", Definition { text: "B".into(), kind: "containsText".into(), ..Default::default() }));
+        let v = |f: &str| crate::validation::Validation { ranges: vec![Range::read("A1:B2").unwrap()], class: crate::validation::Class::Own, f1: f.into(), ..Default::default() };
+        let ok = |f: &str| v(f).matches(&l, &l.sheets[0], (0, 0), &crate::eval::Value::Num(1.));
+        assert!(ok("$B$2>5") && !ok("$B$1>5"));
+    }
+
     #[test]
     fn every_kind_writes_and_reads() {
         let (mut e, mut l) = workbook("");

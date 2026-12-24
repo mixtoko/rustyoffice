@@ -305,6 +305,7 @@ impl App {
             protected,
             sign: None,
             show_it: false,
+            speech: false,
             notes_page: Default::default(),
             redacted: Some(Redaction::Made(covered, seen)),
         };
@@ -524,7 +525,7 @@ pub(in crate::ui) mod tests {
     #[test]
     fn pages_are_looked_at_again() {
         let s = Secrets::new(["zoraida"]);
-        let link = |t: &str| Page { links: vec![layout::PageLink { bbox: [0.; 4], target: t.into() }], ..Default::default() };
+        let link = |t: &str| Page { links: vec![layout::PageLink { turn: 0., bbox: [0.; 4], target: t.into() }], ..Default::default() };
         let mut f = None;
         assert!(says(&link("https://a.es/zor%61ida"), &s, &mut f) && !says(&link("https://a.es/"), &s, &mut f));
         let svg = |t: &str| Command::Image { x: 0., y: 0., w: 50., h: 50., data: Arc::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"50\" height=\"50\"><text x=\"5\" y=\"20\">{t}</text></svg>").into_bytes()), clip: [0.; 4] };

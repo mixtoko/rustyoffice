@@ -255,7 +255,7 @@ def extraer():
 def extraer_motores():
     """Spanish sentences of the crates without interface, holes as `{}` → first place."""
     crates = os.path.join(RAIZ, 'crates')
-    fuera = {'spreadsheet/src/catalog.rs', 'spreadsheet/src/labels.rs', 'spreadsheet/src/report_labels.rs', 'ooxml/src/regional.rs', 'ooxml/src/paper.rs', 'ooxml/src/format.rs',
+    fuera = {'spreadsheet/src/catalog.rs', 'spreadsheet/src/labels.rs', 'ooxml/src/regional.rs', 'ooxml/src/paper.rs', 'ooxml/src/format.rs',
              'ooxml/src/table_styles.rs'}
     r = {}
     for c in sorted(os.listdir(crates)):

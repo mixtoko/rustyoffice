@@ -3,7 +3,7 @@ use super::*;
 use ::spreadsheet::edit::{Axis2, Clipboard};
 use ::spreadsheet::paste::{Special, Operation, Paste};
 
-const PASTE_WHAT: [(&str, Paste); 7] = [("Todo", Paste::All), ("Solo valores", Paste::Values), ("Valores y formatos", Paste::ValuesFormats), ("Fórmulas, sin formatos", Paste::Formulas), ("Solo formatos", Paste::Formats), ("Solo comentarios", Paste::Comments), ("Solo validación", Paste::Validation)];
+const PASTE_WHAT: [(&str, Paste); 9] = [("Todo", Paste::All), ("Solo valores", Paste::Values), ("Valores y formatos", Paste::ValuesFormats), ("Fórmulas, sin formatos", Paste::Formulas), ("Solo formatos", Paste::Formats), ("Solo comentarios", Paste::Comments), ("Solo validación", Paste::Validation), ("Todo menos los bordes", Paste::AllButBorders), ("Ancho de las columnas", Paste::Widths)];
 const ROOM: [&str; 3] = ["No desplazar", "Hacia abajo", "Hacia la derecha"];
 const OPERATIONS: [(&str, Operation); 5] = [("Ninguna", Operation::Nothing), ("Sumar", Operation::Add), ("Restar", Operation::Subtract), ("Multiplicar", Operation::Multiply), ("Dividir", Operation::Divide)];
 
@@ -37,7 +37,7 @@ impl Content for PasteSpecial {
         440.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let list = |id, v: &[&str], e| Control::List { id, width: 190., rows: 7, options: v.iter().map(|s| s.to_string()).collect(), selected: e };
+        let list = |id, v: &[&str], e| Control::List { id, width: 190., rows: 9, options: v.iter().map(|s| s.to_string()).collect(), selected: e };
         vec![
             vec![Control::Label("Pegar".into()), Control::Label(" ".repeat(34)), Control::Label("Operación".into())],
             vec![list(10, &PASTE_WHAT.map(|x| x.0), self.what), list(11, &OPERATIONS.map(|x| x.0), self.operation)],

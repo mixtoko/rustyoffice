@@ -100,6 +100,8 @@ Un estilo no puede basarse en sí mismo	Een stijl kan niet op zichzelf gebaseerd
 Solo se borran los estilos creados a mano	Alleen aangepaste stijlen kunnen worden verwijderd
 no se puede poner la ecuación aquí	de formule kan hier niet worden geplaatst
 no se encuentra la ecuación	de formule is niet gevonden
+esa ecuación está eliminada	die formule is verwijderd
+ese objeto está eliminado	dat object is verwijderd
 dibujo no válido	ongeldige tekening
 el objeto está en línea con el texto: elige antes otro ajuste	het object staat in de tekstregel: kies eerst een andere omloop
 el cursor no está en el documento	de cursor staat niet in het document
@@ -252,7 +254,6 @@ Algún gráfico no se pudo guardar en ODS.	Een diagram kon niet in ODS worden op
 un dibujo no tiene páginas ocultas: se ven todas	een tekening heeft geen verborgen pagina's: ze worden allemaal weergegeven
 las transiciones no se guardan en un dibujo	overgangen worden niet in een tekening opgeslagen
 las notas del orador no se guardan en un dibujo	sprekernotities worden niet in een tekening opgeslagen
-los pies, fechas y números de página no se guardan en un dibujo	voetteksten, datums en paginanummers worden niet in een tekening opgeslagen
 El archivo es demasiado grande.	Het bestand is te groot.
 No es un dibujo ni una presentación de ODF.	Het is geen ODF-tekening of ODF-presentatie.
 El archivo tiene demasiadas imágenes incrustadas.	Het bestand heeft te veel ingesloten afbeeldingen.
@@ -967,6 +968,8 @@ ese título no puede cambiar más de nivel	die kop kan niet verder van niveau ve
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	samengevoegde cellen, validatieregels en voorwaardelijke opmaak worden niet opgeslagen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het niet: sla het op om het te herstellen
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het misschien niet: sla het op om het te herstellen
+los gráficos y las tablas de un grupo girado se quedan derechos	de grafieken en tabellen van een gedraaide groep blijven rechtop
+los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork-teksten houden één kleur over en verliezen de achtergrond en de rand van hun kader
 el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
 algunas anotaciones del PDF no se entienden y no se muestran	sommige aantekeningen van de PDF worden niet begrepen en niet getoond
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	sommige ingevulde velden van de PDF zeggen niet hoe ze getekend worden en worden niet getoond
@@ -1216,3 +1219,11 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Het bestand is beschadigd en een deel van de inhoud ontbreekt: alleen wat kon worden gelezen, wordt weergegeven.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	De kolommen van de bron van een draaitabel zijn niet meer dezelfde: in ODS wordt ze als gewone gegevens opgeslagen.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Deze draaitabel komt niet overeen met de titels van de bron: ze kan hier niet opnieuw worden opgebouwd
+lo copiado no se puede leer	wat is gekopieerd kan niet worden gelezen
+falta una parte del documento	een deel van het document ontbreekt
+las secciones de este documento no se pueden cambiar todas a la vez	de secties van dit document kunnen niet allemaal tegelijk worden gewijzigd
+Ese tamaño de papel no es válido	Dat papierformaat is ongeldig
+Los márgenes no dejan sitio para las celdas	De marges laten geen ruimte over voor de cellen
+Este gráfico no está disponible en esta versión de Excel.	Dit diagram is niet beschikbaar in deze versie van Excel.
+Proyección solar	Zonnestraal
+Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Een diagram is te groot voor ODS en wordt opgeslagen als een van de gewone typen.

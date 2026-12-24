@@ -202,6 +202,21 @@ fn the_room_around_what_goes_in_the_line() {
     }
 }
 
+/// LibreOffice puts what a group has inside from the place that the RTF says of it in the text: without one, that of
+/// the group outside.
+#[test]
+fn a_group_inside_another_says_its_place_in_rtf() {
+    let at = |x: u32, y: u32, w: u32, h: u32, own: &str| format!("<a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/>{own}</a:xfrm>");
+    let shape = |x: u32| format!("<wps:wsp><wps:cNvSpPr/><wps:spPr>{}<a:prstGeom prst=\"rect\"/></wps:spPr><wps:bodyPr/></wps:wsp>", at(x, 0, 635_000, 635_000, ""));
+    // The one inside is half as large as its units, and only goes round what it has.
+    let inner = format!("<wpg:grpSp><wpg:cNvGrpSpPr/><wpg:grpSpPr>{}</wpg:grpSpPr>{}</wpg:grpSp>", at(1_270_000, 635_000, 635_000, 317_500, "<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"1270000\" cy=\"635000\"/>"), shape(635_000));
+    let all = format!("<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr>{}</wpg:grpSpPr>{}{inner}</wpg:wgp>", at(0, 0, 1_905_000, 952_500, "<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"1905000\" cy=\"952500\"/>"), shape(0));
+    let x = format!("<w:p><w:r><w:drawing><wp:anchor simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"column\"><wp:posOffset>63500</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>127000</wp:posOffset></wp:positionV><wp:extent cx=\"1905000\" cy=\"952500\"/><wp:wrapNone/><wp:docPr id=\"1\" name=\"G\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">{all}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>");
+    let rtf = String::from_utf8(to_rtf(&docx(&x, "", "", "", ""), &mut |_, _| None).unwrap().bytes).unwrap();
+    let groups: Vec<&str> = rtf.split("{\\shpgrp{\\*\\shpinst").skip(1).map(|g| g.split('{').next().unwrap().split("\\shpfhdr").next().unwrap()).collect();
+    assert_eq!(groups, ["\\shpleft100\\shptop200\\shpright3100\\shpbottom1700", "\\shpleft2600\\shptop1200\\shpright3100\\shpbottom1700"], "{rtf}");
+}
+
 #[test]
 fn a_turned_picture_with_its_line_and_an_old_box() {
     let autos = r##"<style:style style:name="f" style:family="graphic"><style:graphic-properties fo:border="2pt solid #c00000" style:mirror="horizontal"/></style:style>"##;
@@ -210,6 +225,40 @@ fn a_turned_picture_with_its_line_and_an_old_box() {
     has(&part(&d, "word/document.xml"), &["rot=\"1800000\" flipH=\"1\"", "<a:ln w=\"25400\"", "C00000"]);
     let old = r##"<w:p><w:r><w:pict><v:rect style="width:120pt;height:40pt" fillcolor="#fc0" strokecolor="#003366 [1]"><v:textbox><w:txbxContent><w:p><w:r><w:t>Old</w:t></w:r></w:p></w:txbxContent></v:textbox></v:rect></w:pict></w:r></w:p>"##;
     has(&body(old).0, &["#FFCC00", "#003366", "Old"]);
+}
+
+/// As a picture of the text LibreOffice cuts it by the box it had before turning.
+#[test]
+fn a_picture_turned_in_a_line_goes_as_a_drawing() {
+    let saved = |anchor: &str, look: &str, turn: &str| {
+        let auto = format!(r##"<style:style style:name="f" style:family="graphic" style:parent-style-name="Graphics"><style:graphic-properties {look}/></style:style>"##);
+        let b = format!(r#"<text:p>a<draw:frame text:anchor-type="{anchor}" draw:style-name="f" svg:width="4cm" svg:height="2cm" draw:transform="{turn}"><draw:image xlink:href="Pictures/a.png"/></draw:frame></text:p>"#);
+        let d = to_docx(&super::tests::odt("", &auto, &b, "")).unwrap().bytes;
+        let o = from_docx(&d).unwrap().bytes;
+        // And read again it is as it was.
+        let xfrm = |d: &[u8]| {
+            let x = part(d, "word/document.xml").split("<a:xfrm").nth(1).unwrap().split("</a:xfrm>").next().unwrap().to_string();
+            let size = ["cx", "cy"].map(|k| (x.split(&format!("{k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap() / 1270.).round());
+            (x.split('>').next().unwrap().replace("1800001", "1800000"), size)
+        };
+        (part(&o, "content.xml"), xfrm(&d), xfrm(&to_docx(&o).unwrap().bytes))
+    };
+    let (look, turn) = (r##"fo:border="2pt solid #c00000""##, "rotate (-0.5235987755982988) translate (1cm -3.7320508cm)");
+    let (c, before, after) = saved("as-char", look, turn);
+    assert_eq!(before, after);
+    // 2 cm of height by the sine of 30 degrees, and the turned box on the line: 4 x sin 30 + 2 x cos 30.
+    has(&c, &["draw:transform=\"rotate (-0.52359", ") translate (28.35pt -105.79pt)\"", "draw:stroke=\"solid\" svg:stroke-width=\"2pt\" svg:stroke-color=\"#c00000\""]);
+    assert!(!c.contains("Graphics") && !c.contains("fo:border=\"2pt"), "{c}");
+    // A drawing is not flipped upside down: flipped to the side and turned by half more it is the same.
+    let (c, before, after) = saved("as-char", r#"style:mirror="vertical""#, turn);
+    has(&c, &["style:mirror=\"horizontal\"", "rotate (-3.66519"]);
+    assert!(before.0.contains("rot=\"1800000\" flipV=\"1\"") && after.0.contains("rot=\"12600000\" flipH=\"1\"") && before.1 == after.1, "{before:?} {after:?}");
+    // Turned upside down and flipped so it is not turned: it can be a picture.
+    let (c, ..) = saved("as-char", r#"style:mirror="vertical""#, "rotate (3.14159265358979) translate (4cm 0cm)");
+    assert!(c.contains("Graphics") && !c.contains("draw:transform"), "{c}");
+    // One with its place is not cut, and as a drawing LibreOffice would move it.
+    let (c, before, after) = saved("paragraph", look, turn);
+    assert!(c.contains("Graphics") && c.contains("fo:border=\"2pt solid #c00000\"") && before == after, "{c}");
 }
 
 /// With a style that hangs from nothing LibreOffice reads it as a drawing.
@@ -405,8 +454,45 @@ fn a_change_of_format_in_deleted_text_is_said() {
     let two = |a: &str, b: &str| format!("<w:p><w:pPr><w:jc w:val=\"center\"/>{a}</w:pPr><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val=\"center\"/>{b}</w:pPr><w:r><w:t>two</w:t></w:r></w:p>");
     assert_eq!(said(&two(&before, &before)), (2, false));
     assert_eq!(said(&two(&(deleted.clone() + &before), "")), (1, false));
-    assert_eq!(said(&two(&deleted, &before)), (1, false));
+    // It is one paragraph there: the change of the first one is the one that is told.
+    assert_eq!(said(&two(&deleted, &before)), (0, true));
+    assert_eq!(said(&two(&(deleted.clone() + &before), &before)), (1, false));
     let table = |row: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr>{row}<w:tc>{}</w:tc></w:tr></w:tbl><w:p/>", format_args!("<w:p><w:r>{format}<w:t>one</w:t></w:r></w:p>"));
     assert_eq!(said(&table("")), (1, false));
     assert!(said(&table(&format!("<w:trPr><w:del {who}/></w:trPr>"))).1);
+}
+
+/// The list a paragraph had before a tracked change, also when the rest of it comes later.
+#[test]
+fn a_tracked_change_of_list() {
+    let num = |n: u32, l: u32| format!("<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>");
+    let was = |p: &str| format!("<w:pPrChange w:id=\"2\" {ANA}><w:pPr>{p}</w:pPr></w:pPrChange>");
+    let p = |pr: &str| format!("<w:p><w:pPr>{pr}</w:pPr><w:r><w:t>a</w:t></w:r></w:p>");
+    for (now, before) in [(num(1, 0), String::new()), (String::new(), num(1, 0)), (num(1, 0), num(2, 0)), (num(1, 1), num(1, 0)), (num(1, 0), num(1, 0))] {
+        for around in [(String::new(), num(1, 0)), (num(1, 0), String::new()), (num(1, 0), num(1, 0)), (String::new(), String::new())] {
+            let b = p(&around.0) + &p(&(now.clone() + &was(&before))) + &p(&around.1);
+            let two = LIST.replace("<w:num ", &(LIST[..LIST.find("<w:num ").unwrap()].replace("Id=\"0\"", "Id=\"5\"") + "<w:num w:numId=\"2\"><w:abstractNumId w:val=\"5\"/></w:num><w:num "));
+            let (_, d, w) = round(&docx(&b, "", "", &two, ""));
+            let d = part(&d, "word/document.xml");
+            assert!(w.is_empty(), "{w:?}");
+            // What the list of each one is, by order.
+            let ids = |d: &str| {
+                let mut seen = vec![];
+                let end = d.find("<w:sectPr").unwrap_or(d.len());
+                let of = |x: &str, seen: &mut Vec<String>| match x.split_once("<w:ilvl w:val=\"") {
+                    Some((_, l)) => {
+                        let n = l.split("w:numId w:val=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+                        let k = seen.iter().position(|s| *s == n).unwrap_or_else(|| {
+                            seen.push(n);
+                            seen.len() - 1
+                        });
+                        format!("{}/{k}", &l[..1])
+                    }
+                    None => "-".into(),
+                };
+                d[..end].split("<w:p>").skip(1).map(|x| { let (a, b) = x.split_once("<w:pPrChange").unwrap_or((x, "")); (of(a, &mut seen), of(b, &mut seen)) }).collect::<Vec<_>>()
+            };
+            assert_eq!(ids(&d), ids(&b), "{now} {before} {around:?}\n{d}");
+        }
+    }
 }

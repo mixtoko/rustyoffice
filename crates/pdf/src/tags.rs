@@ -335,10 +335,10 @@ impl Tagger {
     }
     /// The text of the page a text command draws: the same shape (repeated words share it) at
     /// the same place, looked for near the last one found.
-    fn text_of(p: &Page, t: &mut PageTags, shape: &std::sync::Arc<render::Shape>, x: f32) -> Option<(u32, u32)> {
+    fn text_of(p: &Page, t: &mut PageTags, shape: &std::sync::Arc<render::Shape>, (x, y): (f32, f32)) -> Option<(u32, u32)> {
         const NEAR: usize = 256;
         let n = p.texts.len();
-        let is = |i: usize| std::sync::Arc::ptr_eq(&p.texts[i].shape, shape) && (p.texts[i].x - x).abs() < 0.05;
+        let is = |i: usize| std::sync::Arc::ptr_eq(&p.texts[i].shape, shape) && p.texts[i].along(x, y).abs() < 0.05;
         let ahead = t.cursor..n.min(t.cursor + NEAR);
         let found = ahead.clone().find(|i| is(*i)).or_else(|| (t.cursor.saturating_sub(NEAR)..t.cursor).rev().find(|i| is(*i))).or_else(|| (0..n).find(|i| !ahead.contains(i) && is(*i)))?;
         t.cursor = found + 1;
@@ -346,15 +346,19 @@ impl Tagger {
     }
     /// The figure an object of the page is, if a point falls inside it.
     fn figure_at(&self, p: &Page, x: f32, y: f32) -> Option<u32> {
-        p.objects.iter().rev().filter(|o| x >= o.bbox[0] - 0.5 && y >= o.bbox[1] - 0.5 && x <= o.bbox[0] + o.bbox[2] + 0.5 && y <= o.bbox[1] + o.bbox[3] + 0.5).find_map(|o| self.s.figures.get(&(o.source.p, o.source.begin)).copied())
+        let within = |o: &&layout::PageObject| {
+            let (x, y) = o.flat(x, y);
+            x >= o.bbox[0] - 0.5 && y >= o.bbox[1] - 0.5 && x <= o.bbox[0] + o.bbox[2] + 0.5 && y <= o.bbox[1] + o.bbox[3] + 0.5
+        };
+        p.objects.iter().rev().filter(within).find_map(|o| self.s.figures.get(&(o.source.p, o.source.begin)).copied())
     }
     /// What a command belongs to.
     pub(crate) fn tag_of(&mut self, o: &render::Command, p: &Page, t: &mut PageTags, links: bool) -> Option<Tag> {
         use render::Command as C;
         let (x, y) = match o {
             C::Clip { .. } | C::EndClip | C::ScreenOnly(_) => return None,
-            C::Text { shape, x, y, size, .. } => {
-                if let Some((para, k)) = Self::text_of(p, t, shape, *x) {
+            C::Text { shape, x, y, size, rotation, .. } => {
+                if let Some((para, k)) = Self::text_of(p, t, shape, (*x, *y)) {
                     if self.s.artifacts.contains(&para) {
                         return Some(Tag::Artifact);
                     }
@@ -372,9 +376,10 @@ impl Tagger {
                         None => return Some(Tag::Artifact),
                     };
                     // A link inside the paragraph.
-                    let (cx, cy) = (*x + size * 0.3, *y - size * 0.3);
+                    let (sin, cos) = rotation.to_radians().sin_cos();
+                    let (cx, cy) = (*x + size * 0.3 * (cos - sin), *y - size * 0.3 * (cos + sin));
                     if links {
-                        if let Some(i) = p.links.iter().position(|l| cx >= l.bbox[0] && cx <= l.bbox[0] + l.bbox[2] && cy >= l.bbox[1] && cy <= l.bbox[1] + l.bbox[3]) {
+                        if let Some(i) = p.links.iter().position(|l| l.holds(cx, cy)) {
                             return Some(Tag::Node(self.link(t.page, i, node)));
                         }
                     }

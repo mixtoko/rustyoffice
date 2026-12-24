@@ -9,6 +9,7 @@ const LENGTH: u8 = 12;
 const ALL: u8 = 13;
 const ALONE: u8 = 14;
 const AFTER: u8 = 15;
+const CLICK: u8 = 16;
 const SPOKES: [(u8, &str); 5] = [(1, "1 radio"), (2, "2 radios"), (3, "3 radios"), (4, "4 radios"), (8, "8 radios")];
 /// Longest transition, in seconds.
 const MAX: f64 = 60.;
@@ -20,6 +21,8 @@ struct TransitionOptions {
     /// Goes on by itself after some time, now and at first (in milliseconds).
     alone: bool,
     after: Option<u32>,
+    /// A click goes on, now and at first.
+    click: [bool; 2],
 }
 /// Longest time a slide stays before going on by itself, in seconds.
 const STAY: f64 = 86_400.;
@@ -38,7 +41,8 @@ impl App {
         }
         let length = animation_pane::seconds(t.ms);
         let after = v.editor.as_mut().and_then(|e| e.advance(i));
-        self.open_dialog(Box::new(TransitionOptions { t, sound: Sound::of(sound), all: false, alone: after.is_some(), after }), vec![(LENGTH, length), (AFTER, animation_pane::seconds(after.unwrap_or(5000)))], KIND);
+        let click = v.editor.as_mut().map_or(true, |e| e.by_click(i));
+        self.open_dialog(Box::new(TransitionOptions { t, sound: Sound::of(sound), all: false, alone: after.is_some(), after, click: [click; 2] }), vec![(LENGTH, length), (AFTER, animation_pane::seconds(after.unwrap_or(5000)))], KIND);
     }
 }
 impl Content for TransitionOptions {
@@ -61,7 +65,12 @@ impl Content for TransitionOptions {
             v.push(vec![Control::Label("Duración (s)".into()), Control::TextField { id: LENGTH, width: 70. }]);
         }
         v.push(self.sound.row());
-        v.push(vec![Control::Checkbox { id: ALONE, text: "Pasar sola a los segundos:".into(), on: self.alone }, Control::TextField { id: AFTER, width: 70. }]);
+        v.push(vec![Control::Checkbox { id: CLICK, text: "Pasar al hacer clic".into(), on: self.click[0] }]);
+        let mut alone = vec![Control::Checkbox { id: ALONE, text: "Pasar sola a los segundos:".into(), on: self.alone }];
+        if self.alone {
+            alone.push(Control::TextField { id: AFTER, width: 70. });
+        }
+        v.push(alone);
         v.push(vec![Control::Checkbox { id: ALL, text: "Aplicar a todas".into(), on: self.all }]);
         v
     }
@@ -82,6 +91,7 @@ impl Content for TransitionOptions {
                 k => self.t.dir = k.directions().get(c as usize).map_or(self.t.dir, |w| w.0),
             },
             Act::Toggle(ALL) => self.all = !self.all,
+            Act::Toggle(CLICK) => self.click[0] = !self.click[0],
             Act::Toggle(ALONE) => self.alone = !self.alone,
             a => self.sound.touch(app, a),
         }
@@ -96,10 +106,12 @@ impl Content for TransitionOptions {
         }
         let after = if self.alone { Some(number(d.text(AFTER)).filter(|x| (0.0..=STAY).contains(x)).map(|x| (x * 1000.).round() as u32).ok_or("el tiempo tiene que ser un número de segundos")?) } else { None };
         let timed = after != self.after;
-        let (sound, all) = (self.sound.change(), self.all);
+        let (sound, all, click) = (self.sound.change(), self.all, self.click);
         app.with_slides(|v, _| {
             let i = v.current;
-            let changed = v.transition(i) != t;
+            let now = v.transition(i);
+            // Without one there is no length to compare.
+            let changed = now != t && !(now.kind == Kind::Nothing && t.kind == Kind::Nothing);
             v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
                 // A transition that is not known stays as it is if nothing else was chosen.
                 if changed {
@@ -110,6 +122,9 @@ impl Content for TransitionOptions {
                 }
                 if timed || all {
                     e.set_advance(&if all { (0..e.num()).collect() } else { vec![i] }, after)?;
+                }
+                if click[0] != click[1] || all {
+                    e.set_by_click(&if all { (0..e.num()).collect() } else { vec![i] }, click[0])?;
                 }
                 if all { e.transition_to_all(i) } else { Ok(()) }
             })
@@ -142,6 +157,7 @@ mod tests {
         b.app.dialog.as_mut().unwrap().set(LENGTH, "1,25");
         b.app.dialog_action(Act::Toggle(ALL));
         b.app.dialog_action(Act::Toggle(ALONE));
+        b.app.dialog_action(Act::Toggle(CLICK));
         b.app.dialog.as_mut().unwrap().set(AFTER, "-1");
         b.app.dialog_action(Act::Accept);
         assert!(b.app.dialog.is_some());
@@ -152,6 +168,7 @@ mod tests {
         let v = b.app.slides().unwrap();
         assert_eq!((v.transition(0), v.transition(1)), (want, want));
         assert_eq!([0, 1].map(|i| v.editor.as_mut().unwrap().advance(i)), [Some(2500); 2]);
+        assert_eq!([0, 1].map(|i| v.editor.as_mut().unwrap().by_click(i)), [false; 2]);
         // Everything is one step to undo.
         b.app.make(Action::Undo);
         let v = b.app.slides().unwrap();

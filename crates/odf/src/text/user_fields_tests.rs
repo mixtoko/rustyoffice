@@ -44,7 +44,7 @@ fn end(e: &Editor) -> Selection {
 #[test]
 fn user_fields_and_properties_of_libreoffice() {
     let body = r#"<text:user-field-decls><text:user-field-decl office:value-type="string" office:string-value="E-12 &amp; «x»" text:name="Expediente"/><text:user-field-decl office:value-type="float" office:value="7" text:name="Copias"/><text:user-field-decl office:value-type="string" office:string-value="sin usar" text:name="Otro"/></text:user-field-decls><text:p>A <text:user-field-get text:name="Expediente">viejo</text:user-field-get>, <text:user-field-get text:name="Copias">7</text:user-field-get>, <text:user-defined text:name="Cliente">Acme</text:user-defined>, <text:user-defined text:name="Falta">nada</text:user-defined></text:p>"#;
-    let meta = r#"<meta:user-defined meta:name="Cliente">Ñandú</meta:user-defined><meta:user-defined meta:name="Vence" meta:value-type="date">2026-12-22</meta:user-defined><meta:user-defined meta:name="Pagado" meta:value-type="boolean">true</meta:user-defined>"#;
+    let meta = r#"<meta:user-defined meta:name="Cliente">Ñandú</meta:user-defined><meta:user-defined meta:name="Vence" meta:value-type="date">2026-12-22</meta:user-defined><meta:user-defined meta:name="Pagado" meta:value-type="boolean">true</meta:user-defined><meta:user-defined meta:name="Category" meta:value-type="float">3.5</meta:user-defined>"#;
     let mut e = open(&odt(body, meta));
     let text = "A E-12 & «x», 7, Ñandú, nada";
     assert_eq!(shown(&e)[0], text);
@@ -58,11 +58,28 @@ fn user_fields_and_properties_of_libreoffice() {
         assert!(x.contains("<text:user-defined text:name=\"Cliente\">") && x.contains("<text:user-defined text:name=\"Falta\" text:fixed=\"true\">nada<"), "{x}");
         let m = part(&b, "meta.xml");
         assert!(m.contains("<meta:user-defined meta:name=\"Cliente\">Ñandú<") && m.contains("meta:value-type=\"date\">2026-12-22") && m.contains("meta:value-type=\"boolean\">true"), "{m}");
+        assert!(m.contains("<meta:user-defined meta:name=\"Category\" meta:value-type=\"float\">3.5<"), "{m}");
         e = open(&b);
         assert_eq!(shown(&e)[0], "A E-13, 7, Ñandú, nada");
     }
 }
 
+/// In workbooks and presentations too, and beside the category.
+#[test]
+fn a_property_called_category_is_not_the_category() {
+    use super::properties::Data;
+    let own = "<meta:user-defined meta:name=\"Category\" meta:value-type=\"date\">2026-12-24</meta:user-defined>";
+    let text = "<meta:user-defined meta:name=\"Category\">Actas</meta:user-defined>";
+    let meta = |x: &str| format!("<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\"><office:meta>{x}</office:meta></office:document-meta>");
+    for (x, n) in [(own.to_string(), 1), (format!("{text}{own}"), 2)] {
+        let parts = Data::of_meta(meta(&x).as_bytes()).parts();
+        let of = |n: &str| parts.iter().find(|p| p.0 == n).map(|p| p.3.as_bytes());
+        let (core, custom) = (of("docProps/core.xml"), of("docProps/custom.xml"));
+        assert_eq!(core.is_some_and(|c| String::from_utf8_lossy(c).contains("<cp:category>Actas<")), n == 2);
+        let back = Data::of_parts(core, custom).odf();
+        assert!(back.contains(own) && back.matches("\"Category\"").count() == n, "{back}");
+    }
+}
 #[test]
 fn conditions_go_and_come_back() {
     let field = |n: &str| vec![Part::Field { instr: ooxml::word_fields::merge_instruction(n), text: format!("«{n}»") }];

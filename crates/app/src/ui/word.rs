@@ -25,6 +25,11 @@ pub(super) fn table_options() -> Vec<bar::Choice> {
     .collect()
 }
 
+/// A format of the letters or of their paragraphs.
+pub(super) enum Format {
+    Letters(CharFormat),
+    Paragraph(ParaFormat),
+}
 impl App {
     pub fn new_document(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Documento {}", n))).unwrap_or(1);
@@ -88,7 +93,7 @@ impl App {
         if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
-        if p.warnings.iter().any(|a| a == odf::text::UNREAD) {
+        if p.warnings.iter().any(|a| a == odf::text::UNREAD || a == odf::CUT) {
             return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
         }
         let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
@@ -152,37 +157,8 @@ impl App {
             self.notify("Este cambio no queda registrado: no se podrá rechazar");
         }
     }
-    pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
-        if matches!(a, Action::Copy | Action::Cut) {
-            if let Some(r) = self.copy_writer_object(a == Action::Cut) {
-                return r;
-            }
-            // Just opened, only its pages are known: not its tables nor its format.
-            let _ = self.load_word();
-            let id = self.tabs.get(self.current)?.id;
-            let Some(View::Word(v)) = self.view() else { return None };
-            let s = v.copy();
-            let r = v.crop();
-            if s.is_empty() {
-                return None;
-            }
-            self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
-            self.copy_html();
-            if a == Action::Cut {
-                self.edit_word(|e, s| e.delete_onwards(s));
-            }
-            return Some(WindowCommand::Copy(s));
-        }
-        if a == Action::Image {
-            self.prepare_word().map_err(|e| self.notify(e)).ok()?;
-            self.forget_replacing();
-            return Some(WindowCommand::Image(self.tabs[self.current].id));
-        }
-        // Needed to know the state of the selection.
-        if let Err(e) = self.prepare_word() {
-            self.notify(e);
-            return None;
-        }
+    /// What an order asks of the text, seen how the selected one is.
+    pub(super) fn format_of(&mut self, a: Action) -> Option<Format> {
         let Some(View::Word(v)) = self.view() else { return None };
         let x = v.appearance();
         let character = match a {
@@ -199,8 +175,7 @@ impl App {
             _ => None,
         };
         if let Some(c) = character {
-            self.in_word(|v, f| v.format_value(f, c));
-            return None;
+            return Some(Format::Letters(c));
         }
         let paragraph = match a {
             // Left and right as they are seen: in a right-to-left paragraph they are the end and the start.
@@ -211,16 +186,59 @@ impl App {
             Action::LineRule(i) => Some(ParaFormat::LineSpacing(LINE_SPACINGS[i as usize % LINE_SPACINGS.len()])),
             _ => None,
         };
-        if let Some(p) = paragraph {
-            let style = matches!(p, ParaFormat::Style(_));
-            self.in_word(|v, f| {
-                v.edit(f, |e, s| e.paragraphs_with(s, &p))?;
-                if style {
-                    v.refresh_styles();
-                }
-                Ok(())
-            });
+        paragraph.map(Format::Paragraph)
+    }
+    pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
+        if matches!(a, Action::Copy | Action::Cut) {
+            if let Some(r) = self.copy_writer_object(a == Action::Cut) {
+                return r;
+            }
+            // Just opened, only its pages are known: not its tables nor its format.
+            let _ = self.load_word();
+            let id = self.tabs.get(self.current)?.id;
+            let Some(View::Word(v)) = self.view() else { return None };
+            let s = v.copy();
+            let r = v.crop();
+            if s.is_empty() {
+                return None;
+            }
+            self.copy_html();
+            // Not cut if it could not be pasted.
+            let whole = r.as_ref().is_none_or(|r| self.copy_text_with_drawings(r));
+            self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
+            if a == Action::Cut && whole {
+                self.edit_word(|e, s| e.delete_onwards(s));
+            }
+            return Some(WindowCommand::Copy(s));
+        }
+        if a == Action::Image {
+            self.prepare_word().map_err(|e| self.notify(e)).ok()?;
+            self.forget_replacing();
+            return Some(WindowCommand::Image(self.tabs[self.current].id));
+        }
+        // Needed to know the state of the selection.
+        if let Err(e) = self.prepare_word() {
+            self.notify(e);
             return None;
+        }
+        match self.format_of(a) {
+            Some(_) if self.format_chosen(a).is_some() => return None,
+            Some(Format::Letters(c)) => {
+                self.in_word(|v, f| v.format_value(f, c));
+                return None;
+            }
+            Some(Format::Paragraph(p)) => {
+                let style = matches!(p, ParaFormat::Style(_));
+                self.in_word(|v, f| {
+                    v.edit(f, |e, s| e.paragraphs_with(s, &p))?;
+                    if style {
+                        v.refresh_styles();
+                    }
+                    Ok(())
+                });
+                return None;
+            }
+            None => {}
         }
         match a {
             Action::Undo | Action::Redo => {
@@ -250,6 +268,15 @@ impl App {
                     return self.replace_picture(old, p);
                 }
                 self.edit_word(|e, s| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1));
+                // It stays chosen, to give it its size or its caption; typing goes on after it.
+                let new = self.vw_layout().and_then(|v| {
+                    let mut at = v.current_selection()?.1;
+                    at.i = at.i.checked_sub(1)?;
+                    v.with_editor(|e| e.object_at(at)).flatten()
+                });
+                if let Some(id) = new {
+                    self.choose_object(id);
+                }
                 if let Some(n) = p.note {
                     self.notify(n);
                 }

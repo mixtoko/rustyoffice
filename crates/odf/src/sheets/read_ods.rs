@@ -306,6 +306,8 @@ struct Ods {
     /// Height that the file gives to the rows that say none, in points. LibreOffice never writes it
     /// and fits them to their letters; this program does, for the sheet to keep its measures.
     row_default: Option<f64>,
+    /// What the shapes have when no style says it.
+    shape_default: Option<Node>,
     fonts: HashMap<String, String>,
     views: HashMap<String, View>,
     active: Option<String>,
@@ -344,6 +346,8 @@ struct Ods {
     xf_cache: Map<u32>,
     /// A cell style that has each format.
     xf_names: HashMap<u32, String>,
+    /// Of what merged ranges cover: the format of the first cell and the own one.
+    covered_cache: HashMap<(u32, u32), u32>,
     dxf_cache: HashMap<String, u32>,
     /// Format of the cell being read, and the letters of each part seen: style of the part and of its cell.
     cell_xf: u32,
@@ -380,7 +384,10 @@ enum Chart {
     Pending(String, Option<String>),
     /// Inline, in a flat ODS.
     Inline(Node),
-    Done(String),
+    /// Its part, and whether it is one of those of Office 2016.
+    Done(String, Option<ooxml::chart::Modern>),
+    /// Another frame shows the same object: its place.
+    Same(usize),
     /// It was not a chart, but a document.
     Object(Box<super::objects::Inside>),
     /// It could not be read: its picture, if there is one that can be shown.
@@ -570,8 +577,11 @@ struct Floating {
     h: f64,
     /// Cell where it ends, if it resizes with the cells, and the position inside it.
     end: Option<(u32, u32, f64, f64)>,
-    /// How much it is turned, in degrees, and whether the file said where it ends.
+    /// How much it is turned, in degrees, and whether the file said where it ends. A line that did
+    /// has it too, with no turn.
     turn: Option<(f64, bool)>,
+    /// A picture turned over, before turning it.
+    flip: (bool, bool),
     name: String,
     description: String,
     /// Of a picture: its brightness and colours, and its `fo:clip`.
@@ -967,6 +977,14 @@ struct Props {
     data: Option<String>,
 }
 impl Props {
+    /// With the borders of another, but the diagonals.
+    fn borders_of(&mut self, mut o: Props) {
+        let border = |k: &str| k.starts_with("border") || k == "ro:slanted";
+        self.p.retain(|k, _| !border(k));
+        o.p.retain(|k, _| border(k));
+        self.p.extend(o.p);
+        self.raw.borders_of(o.raw);
+    }
     fn apply(&mut self, n: &Node) {
         for (e, ks) in KEYS {
             if let Some(x) = n.child(e) {
@@ -1121,6 +1139,8 @@ impl Ods {
             if n == "default-style" {
                 if h.attr("family") == Some("table-cell") {
                     self.default = Some(h);
+                } else if h.attr("family") == Some("graphic") {
+                    self.shape_default = Some(h);
                 } else if h.attr("family") == Some("table-row") {
                     self.row_default = h.child("table-row-properties").and_then(|p| p.attr("row-height")).and_then(points).filter(|a| *a > 0. && *a < 410.);
                 }
@@ -1478,6 +1498,28 @@ impl Ods {
             let calibri = p.get("font-name").or(p.get("font-family")).is_some_and(|n| ["Calibri", "Carlito"].contains(&n.trim_matches(['\'', '"'])));
             self.row_height = self.row_default.unwrap_or(size.max(1.) * if calibri { 1.2524 } else { 1.28 });
         }
+        let i = self.xf_of(name, p);
+        self.xf_cache.insert(name.to_string(), i);
+        i
+    }
+    /// The one of a cell that a merged range covers: its own, with the border of the first one of the range.
+    fn covered_xf(&mut self, first: u32, own: u32) -> u32 {
+        if let Some(i) = self.covered_cache.get(&(first, own)) {
+            return *i;
+        }
+        let name = |i: u32| self.xf_names.get(&i).cloned().unwrap_or_else(|| "Default".into());
+        let (a, b) = (self.props(&name(first), true), name(own));
+        let i = if Self::border_xml(&a).is_none() {
+            own
+        } else {
+            let mut p = self.props(&b, true);
+            p.borders_of(a);
+            self.xf_of(&b, p)
+        };
+        self.covered_cache.insert((first, own), i);
+        i
+    }
+    fn xf_of(&mut self, name: &str, p: Props) -> u32 {
         let style_id = self.style_id(name);
         let font = self.font_xml(&p, false);
         let border = Self::border_xml(&p);
@@ -1531,7 +1573,6 @@ impl Ods {
         }
         let i = self.x.intern(b'x', xf);
         self.xf_names.entry(i).or_insert_with(|| name.to_string());
-        self.xf_cache.insert(name.to_string(), i);
         i
     }
 
@@ -1902,8 +1943,21 @@ impl Ods {
                                 self.frame(h, &m, Some((st.row, col)));
                             }
                             // The border of a merged range is that of its first cell, all around.
-                            if let Some(x) = st.spans.iter().find(|x| st.row <= x.0.2 && (x.0.1..=x.0.3).contains(&col)).map(|x| x.1) {
-                                st.gaps.push((col, n, x));
+                            let first = st.spans.iter().find(|x| st.row <= x.0.2 && (x.0.1..=x.0.3).contains(&col)).map(|x| x.1);
+                            let own = if st.attr.style.is_empty() { None } else { Some(self.xf(&st.attr.style)) };
+                            if first.is_some() || own.is_some() {
+                                // By runs of columns with the same format, not one by one.
+                                let mut c = col;
+                                while c < col + n {
+                                    let (below, end) = row_xf.map_or_else(|| Self::column_run(h, c), |x| (x, u32::MAX));
+                                    let end = end.min(col + n);
+                                    let own = own.unwrap_or(below);
+                                    let x = first.map_or(own, |f| self.covered_xf(f, own));
+                                    if x != below {
+                                        st.gap(c, end - c, x);
+                                    }
+                                    c = end;
+                                }
                             }
                         }
                         let a = &st.attr;
@@ -2500,7 +2554,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, turn: None, name, description, seen: Default::default(), clip: None, content: Placed::Group(v), z });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z });
             }
             return;
         }
@@ -2568,14 +2622,20 @@ impl Ods {
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
         let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
+        let picture = matches!(content, Placed::Image(_));
+        let over = |k: &str| prop("style:mirror").is_some_and(|v| v.split_whitespace().any(|w| w == k));
+        let size = (pt("width").max(0.), pt("height").max(0.));
+        let (at, turn) = m.attr("transform").filter(|_| picture).map_or(((pt("x"), pt("y")), 0.), |t| super::shapes::turned(t, (pt("x"), pt("y")), size));
         h.floating.push(Floating {
             cell,
-            x: pt("x"),
-            y: pt("y"),
-            w: pt("width").max(0.),
-            h: pt("height").max(0.),
-            end,
-            turn: None,
+            x: at.0,
+            y: at.1,
+            w: size.0,
+            h: size.1,
+            // Turned, it is as big as it says, and not up to a cell.
+            end: end.filter(|_| turn == 0.),
+            turn: (turn != 0.).then_some((turn, end.is_some())),
+            flip: (picture && over("horizontal"), picture && over("vertical")),
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen,
@@ -2593,7 +2653,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) }
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2623,22 +2683,41 @@ impl Ods {
         if h.floating.len() + h.grouped > 5000 {
             return;
         }
+        // It is asked for each thing of each paragraph. No style has as many parts as this.
+        const PARTS: usize = 64;
         let find = |family: &str, name: &str, element: &str, k: &str| {
             if family == "gradient" {
                 return self.common.get(&format!("/{name}")).filter(|n| n.is("gradient"))?.attr(k).map(String::from);
             }
+            if family == "font" {
+                return self.fonts.get(name).cloned();
+            }
+            if family == "list" {
+                // `element` is the level. With no attribute, what kind it is.
+                let level = self.data.get(name).filter(|n| n.is("list-style"))?.children.iter().take(PARTS).find(|l| l.attr("level") == Some(element))?;
+                if k.is_empty() {
+                    return Some(level.name.to_string());
+                }
+                let inside = |n: &Node| n.attr(k).map(String::from);
+                return inside(level).or_else(|| level.children.iter().take(PARTS).find_map(|c| inside(c).or_else(|| c.children.iter().take(PARTS).find_map(inside))));
+            }
             let mut n = self.style(family, name);
+            if element.is_empty() {
+                return n?.attr("parent-style-name").filter(|p| self.common.contains_key(&format!("{family}/{p}"))).map(String::from);
+            }
             for _ in 0..20 {
-                if let Some(v) = n?.child(element).and_then(|e| e.attr(k)) {
+                let Some(x) = n else { break };
+                if let Some(v) = x.children.iter().take(PARTS).find(|e| e.is(element)).and_then(|e| e.attr(k)) {
                     return Some(v.to_string());
                 }
-                n = n?.attr("parent-style-name").and_then(|p| self.style(family, p));
+                n = x.attr("parent-style-name").and_then(|p| self.style(family, p));
             }
-            None
+            self.shape_default.as_ref().filter(|_| family == "graphic")?.children.iter().take(PARTS).find(|e| e.is(element))?.attr(k).map(String::from)
         };
         let Some(r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");
         };
+        let sized = m.attr("end-cell-address").is_some();
         // A turned shape or a line ends where its box says, not in the cell of the file.
         let end = m.attr("end-cell-address").filter(|_| cell.is_some() && m.attr("x").is_some() && m.attr("transform").is_none()).and_then(|d| formulas::read_ref_odf(d).ok());
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.).max(0.);
@@ -2651,10 +2730,11 @@ impl Ods {
             w: r.size.0,
             h: r.size.1,
             end,
-            turn: (r.turn != 0.).then(|| (r.turn, m.attr("end-cell-address").is_some())),
+            turn: (r.turn != 0. || sized && (m.is("line") || m.is("connector"))).then_some((r.turn, sized)),
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen: Default::default(),
+            flip: Default::default(),
             clip: None,
             content: Placed::Shape(r.xml),
             z: m.num("z-index").unwrap_or(0),
@@ -2674,6 +2754,20 @@ impl Ods {
         target
     }
 
+    /// The kind of a chart, if it is one of those of Office 2016.
+    fn modern_at(&self, m: &Floating) -> Option<&ooxml::chart::Modern> {
+        match m.content {
+            Placed::Chart(i) => match self.charts.get(i)? {
+                Chart::Done(_, k) => k.as_ref(),
+                Chart::Same(k) => match self.charts.get(*k)? {
+                    Chart::Done(_, k) => k.as_ref(),
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        }
+    }
     /// What an anchor has inside: a picture, a chart, a shape or a group. `rel` is how its part is
     /// called in the drawing; the pictures are noted with theirs. `next`: the numbers given.
     fn inside(&self, m: &Floating, rel: &str, next: &mut usize, pictures: &mut Vec<(String, String)>) -> String {
@@ -2690,6 +2784,10 @@ impl Ods {
         }
         if let Placed::Shape(x) = &m.content {
             x.replacen("{who}", &who, 1)
+        } else if let Some(k) = self.modern_at(m) {
+            let space = ooxml::chart::modern::NAMESPACE;
+            let f = format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{space}\"><cx:chart xmlns:cx=\"{space}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>");
+            ooxml::chart::modern::alternate(k, "xdr", &f, (e(m.w), e(m.h)))
         } else if chart {
             format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
         } else {
@@ -2699,8 +2797,12 @@ impl Ods {
             let natural = m.clip.as_ref().and_then(|c| Some((c, pictures.last()?.1.as_str()))).and_then(|(c, p)| Some((c, super::natural(&self.read_images.iter().find(|i| i.0 == p)?.1)?)));
             let crop = natural.and_then(|(c, n)| crate::text::clip_of(c, n)).unwrap_or_default();
             let v = crop.map(|v| (v * 100_000.).round() as i64);
+            let mut turn = m.turn.map_or(String::new(), |t| format!(" rot=\"{}\"", (t.0 * 60_000.).round() as i64));
+            for (k, on) in [("flipH", m.flip.0), ("flipV", m.flip.1)] {
+                turn += &if on { format!(" {k}=\"1\"") } else { String::new() };
+            }
             let cut = if v == [0; 4] { String::new() } else { format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]) };
-            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h))
+            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm{turn}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h))
         }
     }
 
@@ -2717,7 +2819,9 @@ impl Ods {
         let point = |tag: &str, (f, c, x, y): (u32, u32, f64, f64)| {
             format!("<xdr:{tag}><xdr:col>{c}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{f}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{tag}>", e(x), e(y))
         };
-        if let (Some((f, c)), Some((turn, sized))) = (m.cell, m.turn) {
+        if let Some((turn, sized)) = m.turn {
+            // One that is in the sheet and not in a cell may begin out of it, when it stands up.
+            let (f, c) = m.cell.unwrap_or((0, 0));
             // As Excel says it: on its side, the box is that of the shape turned a quarter.
             let (mut x, mut y, mut w, mut t) = (Self::column_x(h, c) + m.x, Self::row_y(h, f) + m.y, m.w, m.h);
             if ooxml::on_its_side(turn) {
@@ -2727,9 +2831,18 @@ impl Ods {
                 let ((c, x), (f, y)) = (Self::column_at(h, x), Self::row_at(h, y));
                 (f, c, x, y)
             };
-            let hold = if sized { "" } else { " editAs=\"oneCell\"" };
+            let hold = if m.cell.is_none() { " editAs=\"absolute\"" } else if sized { "" } else { " editAs=\"oneCell\"" };
+            // Its own box, that of before turning it, from the corner of the sheet and not of the cell.
+            let (left, top) = (Self::column_x(h, c) + m.x, Self::row_y(h, f) + m.y);
+            let off = body.find("<a:off ").and_then(|k| Some((k, k + body[k..].find("/>")? + 2)));
+            let body = off.map_or(body.into(), |(a, b)| format!("{}<a:off x=\"{}\" y=\"{}\"/>{}", &body[..a], e(left), e(top), &body[b..]));
             return format!("<xdr:twoCellAnchor{hold}>{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>", point("from", at(x, y)), point("to", at(x + w, y + t)));
         }
+        // Over hidden rows or columns it would begin after where it ends: it is left where it says.
+        let from = match (from, m.end, m.cell) {
+            (Some(a), Some(b), Some((f, c))) if (b.0 < a.0 || b.1 < a.1) && b.0 >= f && b.1 >= c => Some((f, c, m.x.max(0.), m.y.max(0.))),
+            _ => from,
+        };
         let (open, close) = match (from, m.end.filter(|e| from.is_some_and(|f| (e.0, e.1) >= (f.0, 0) && e.1 >= f.1))) {
             (Some(a), Some(b)) => (format!("<xdr:twoCellAnchor>{}{}", point("from", a), point("to", b)), "</xdr:twoCellAnchor>"),
             (Some(a), None) => (format!("<xdr:oneCellAnchor>{}<xdr:ext cx=\"{}\" cy=\"{}\"/>", point("from", a), e(m.w), e(m.h)), "</xdr:oneCellAnchor>"),
@@ -2827,7 +2940,15 @@ impl Ods {
         let mut budget = crate::chart::Budget::default();
         let mut objects = crate::objects::Objects::default();
         let mut seen: HashMap<String, Option<(usize, Arc<Vec<u8>>)>> = HashMap::new();
+        // A small file may show one big chart in hundreds of frames: it is there once.
+        let mut done: HashMap<String, usize> = HashMap::new();
         for i in 0..self.charts.len() {
+            if let Chart::Pending(p, _) = &self.charts[i] {
+                if let Some(k) = done.get(p) {
+                    self.charts[i] = Chart::Same(*k);
+                    continue;
+                }
+            }
             let (mut path, mut was) = (None, None);
             let (node, picture) = match std::mem::replace(&mut self.charts[i], Chart::Lost) {
                 Chart::Inline(n) => (Some(n), None),
@@ -2843,10 +2964,14 @@ impl Ods {
                 }
             };
             if let Some(mut part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
+                // The part is read again: the two of a big one do not have to be in memory.
+                drop(node);
                 if let Some(w) = was {
                     crate::chart::keep(&mut part.xml, &w, crate::chart::Data::Sheets(""));
                 }
-                self.charts[i] = Chart::Done(part.xml);
+                let kind = crate::chart::modern(&part.xml);
+                self.charts[i] = Chart::Done(part.xml, kind);
+                done.extend(path.map(|p| (p, i)));
                 continue;
             }
             // The size of a chart with something else is that of its content, already in memory.
@@ -2893,13 +3018,14 @@ impl Ods {
         let shared = super::tables::by_number(&self.sst.mapping);
         let mut starts = std::collections::HashMap::new();
         let mut on: Vec<(usize, u32, u32)> = vec![];
-        for b in std::mem::take(&mut self.bases) {
+        let bases = std::mem::take(&mut self.bases);
+        for b in &bases {
             let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
             let buttons = b.attr("display-filter-buttons") == Some("true");
             let footer = b.attr("contains-footer") == Some("true");
-            let named = b.attr("name").is_some_and(|n| super::tables::valid_name(n) && !n.starts_with("__Anonymous") && !n.starts_with("Excel_BuiltIn"));
-            let kept = super::tables_kept::Kept::read(&b);
-            if !buttons && !(named && (footer || kept.look.is_some())) {
+            let kept = super::tables_kept::Kept::read(b);
+            let name = b.attr("name").filter(|n| super::tables::well_written(n) && !n.starts_with("__Anonymous") && !n.starts_with("Excel_BuiltIn"));
+            if !buttons && !(name.is_some() && (footer || kept.look.is_some())) {
                 continue;
             }
             let Some(h) = r.sheet.as_ref().and_then(|n| self.sheets.iter().position(|h| &h.name == n)) else { continue };
@@ -2911,7 +3037,15 @@ impl Ods {
                 on.push((h, f0, f1));
             }
             let fits = (c1 - c0) < columns_left;
-            if named && fits && self.sheets[h].tables.len() < 1000 {
+            if let Some(name) = name.filter(|_| fits && self.sheets[h].tables.len() < 1000) {
+                // A table made as one goes on as it came. A range called as a cell takes the name Excel gives those.
+                let mut name = name.to_string();
+                if kept.look.is_none() && !super::tables::valid_name(&name) {
+                    name.insert(0, '_');
+                    while bases.iter().any(|b| b.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(&name))) {
+                        name.insert(0, '_');
+                    }
+                }
                 columns_left -= c1 - c0 + 1;
                 let end = if footer && f1 > f0 { f1 - 1 } else { f1 };
                 let (criteria, any) = b.child("filter").map(|f| filter_xml(f, (f0, c0, end, c1), &mut |c| self.x.filter_dxf(c), &mut filters_left)).unwrap_or_else(|| Some(Default::default())).unwrap_or_else(|| { cut = true; Default::default() });
@@ -2927,11 +3061,11 @@ impl Ods {
                 } else {
                     vec![]
                 };
-                let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some((criteria.as_str(), any.as_str())), &names, &kept, self.structured);
+                let t = super::tables::part(&name, (f0, c0, f1, c1), header, footer, buttons.then_some((criteria.as_str(), any.as_str())), &names, &kept, self.structured);
                 if self.structured {
                     self.tables_named.extend(kept.formulas().filter_map(super::tables_kept::named).flatten().map(str::to_lowercase));
                 }
-                self.table_names.insert(b.attr("name").unwrap_or_default().to_lowercase());
+                self.table_names.insert(name.to_lowercase());
                 self.sheets[h].tables.push(t);
                 continue;
             }
@@ -3007,7 +3141,8 @@ impl Ods {
         let mut drawings = 0;
         let mut tables = 0;
         let mut notes = 0;
-        let mut charts = 0;
+        // The part of each chart, by its place in `self.charts`.
+        let (mut charts, mut chart_parts) = (0usize, HashMap::<usize, usize>::new());
         let mut embedded = HashMap::new();
         let mut object_pictures = super::objects::Pictures::default();
         let sheets = std::mem::take(&mut self.sheets);
@@ -3071,7 +3206,7 @@ impl Ods {
             for mut m in std::mem::take(&mut h.floating) {
                 if let Placed::Chart(i) = m.content {
                     match &self.charts[i] {
-                        Chart::Done(_) => {}
+                        Chart::Done(..) | Chart::Same(_) => {}
                         Chart::Image(p) => m.content = Placed::Image(p.clone()),
                         Chart::Object(o) => {
                             let c = o.control();
@@ -3098,12 +3233,19 @@ impl Ods {
                     let body = self.inside(m, &rel, &mut next, &mut pictures);
                     d.push_str(&Self::anchor(&h, m, &body));
                     if let Placed::Chart(i) = &m.content {
-                        charts += 1;
-                        if let Chart::Done(x) = &self.charts[*i] {
-                            set(&mut z, &format!("xl/charts/chart{charts}.xml"), x.as_bytes(), true)?;
+                        let i = if let Chart::Same(k) = &self.charts[*i] { *k } else { *i };
+                        let new = !chart_parts.contains_key(&i);
+                        charts += new as usize;
+                        let number = *chart_parts.entry(i).or_insert(charts);
+                        let (part, content, kind) = match self.modern_at(m) {
+                            Some(_) => (format!("chartEx{number}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
+                            None => (format!("chart{number}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
+                        };
+                        if let (true, Chart::Done(x, _)) = (new, &self.charts[i]) {
+                            set(&mut z, &format!("xl/charts/{part}.xml"), x.as_bytes(), true)?;
+                            kinds.push_str(&format!("<Override PartName=\"/xl/charts/{part}.xml\" ContentType=\"{content}\"/>"));
                         }
-                        kinds.push_str(&format!("<Override PartName=\"/xl/charts/chart{charts}.xml\" ContentType=\"{}\"/>", crate::chart::CONTENT_TYPE));
-                        dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{R}/chart\" Target=\"../charts/chart{charts}.xml\"/>"));
+                        dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{kind}\" Target=\"../charts/{part}.xml\"/>"));
                     }
                 }
                 for (rel, p) in pictures {
@@ -3542,7 +3684,7 @@ impl Ods {
                 cell(&mut o, *f, *c);
                 o.push('"');
                 if let Some(t) = tip.as_ref().filter(|t| !t.is_empty()) {
-                    o.push_str(&format!(" tooltip=\"{}\"", escaped(t)));
+                    o.push_str(&format!(" tooltip=\"{}\"", escaped(&in_attribute(t))));
                 }
                 if let Some(d) = e.strip_prefix('#') {
                     // `#Sheet2.A1` or `#Sheet2!A1`.
@@ -3895,9 +4037,11 @@ impl Default for Page {
     }
 }
 
+/// The widest column there is: 255 characters and the margins, as Excel writes it.
+const MAX_WIDTH: f64 = 1790. / 7.;
 /// Excel column width (in 7 px characters) for a width in points.
 fn excel_width(pt: f64) -> f64 {
-    (pt * 96. / 72. / 7.).clamp(0., 255.)
+    (pt * 96. / 72. / 7.).clamp(0., MAX_WIDTH)
 }
 
 fn threshold(e: &Node) -> String {
@@ -4363,11 +4507,11 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
             o.push_str(" showInputMessage=\"1\"");
         }
         if let Some(t) = a.attr("title") {
-            o.push_str(&format!(" promptTitle=\"{}\"", escaped(t)));
+            o.push_str(&format!(" promptTitle=\"{}\"", escaped(&in_attribute(t))));
         }
         let t = paragraphs(a);
         if !t.is_empty() {
-            o.push_str(&format!(" prompt=\"{}\"", escaped(&t)));
+            o.push_str(&format!(" prompt=\"{}\"", escaped(&in_attribute(&t))));
         }
     }
     if let Some(e) = v.child("error-message") {
@@ -4380,11 +4524,11 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
             _ => {}
         }
         if let Some(t) = e.attr("title") {
-            o.push_str(&format!(" errorTitle=\"{}\"", escaped(t)));
+            o.push_str(&format!(" errorTitle=\"{}\"", escaped(&in_attribute(t))));
         }
         let t = paragraphs(e);
         if !t.is_empty() {
-            o.push_str(&format!(" error=\"{}\"", escaped(&t)));
+            o.push_str(&format!(" error=\"{}\"", escaped(&in_attribute(&t))));
         }
     }
     o.push_str(&format!(" sqref=\"{sqref}\">"));
@@ -4460,4 +4604,8 @@ mod tests {
         assert_eq!(border("2.5pt dashed #ff0000").map(|b| b.0), Some("mediumDashed"));
         assert_eq!(border("none"), None);
     }
+}
+/// A text in an attribute, with its line breaks as Excel writes them: plain ones are read as spaces.
+fn in_attribute(t: &str) -> String {
+    ooxml::escape_x(t).replace('\n', "_x000a_")
 }

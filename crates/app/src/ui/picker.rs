@@ -190,6 +190,9 @@ fn spectrum(column: usize, row: usize) -> u32 {
 }
 
 impl Picker {
+    pub(super) fn is_of_colors(&self) -> bool {
+        matches!(self.kind, Kind::Color(_))
+    }
     fn fill_rows(&mut self, recent: &[&'static str]) {
         self.rows.clear();
         self.recent = 0;
@@ -491,7 +494,7 @@ impl App {
     }
     fn picker_field(&mut self, o: &mut Vec<Command>, p: &Picker, c: Rect, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-        o.extend(render::frame(c[0], c[1], c[2], c[3], if p.wrong { 2. } else { 1. }, if p.wrong { self.wrong_color() } else { t.accent }));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], if p.wrong { 2. } else { 1. }, if p.wrong { self.wrong_color() } else { self.field_edge(t) }));
         let face = self.fonts.find("Carlito", false, false);
         let e = self.paint_field(o, &p.field, [c[0] + 7., c[1] + 1., c[2] - 14., c[3] - 2.], &face, SIZE, t.text, t);
         self.drawn_fields.push((FieldId::Picker, e));

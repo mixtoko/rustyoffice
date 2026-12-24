@@ -68,6 +68,7 @@ impl Fit {
     /// Letters, spaces, lines, tables and motion paths.
     fn metrics(&self, e: &mut Elem) {
         let s = self.s as f64;
+        let lines = text_edit::odf_lines(e).is_some();
         let by = |e: &mut Elem, k: &str, k2: f64, min: f64| {
             if let Some(v) = e.attr(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| *v != 0.) {
                 e.set_attr(k, &format!("{}", if v > 0. { (v * k2).max(min) } else { v * k2 }.round() as i64));
@@ -76,6 +77,7 @@ impl Fit {
         match e.local() {
             "rPr" | "defRPr" | "endParaRPr" => by(e, "sz", s, 100.),
             "spcPts" => by(e, "val", s, 0.),
+            "odf" => ["least", "added"].iter().for_each(|k| by(e, k, s, 0.)),
             "pPr" => ["marL", "indent", "defTabSz"].iter().for_each(|k| by(e, k, s, 0.)),
             n if n.starts_with("lvl") && n.ends_with("pPr") => ["marL", "indent", "defTabSz"].iter().for_each(|k| by(e, k, s, 0.)),
             "tab" => by(e, "pos", s, 0.),
@@ -92,6 +94,9 @@ impl Fit {
             _ => {}
         }
         e.elems_mut().for_each(|h| self.metrics(h));
+        if lines {
+            text_edit::stamp_lines(e);
+        }
     }
 }
 /// The numbers of a motion path go in pairs; one with formulas stays as it is.

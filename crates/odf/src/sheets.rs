@@ -32,6 +32,7 @@ mod protection;
 mod print_options;
 mod header_footer;
 mod color_filter;
+mod shape_letters;
 mod shapes;
 mod data_bars;
 mod sparklines;
@@ -43,8 +44,7 @@ pub(crate) mod numbers;
 /// Said when a filter has more than what is read or written.
 /// It was written wrong, and all of it could be read.
 pub const MENDED: &str = "este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo";
-/// Not all of it could be read.
-pub const CUT: &str = "El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.";
+pub use crate::CUT;
 const TOO_MANY_CONDITIONS: &str = "Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.";
 #[cfg(test)]
 pub(crate) mod tests;
@@ -68,6 +68,10 @@ mod tests_roundtrip;
 mod tests_cells;
 #[cfg(test)]
 mod tests_pages;
+#[cfg(test)]
+mod tests_modern_charts;
+#[cfg(test)]
+mod tests_steady;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

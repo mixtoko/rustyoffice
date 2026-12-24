@@ -184,7 +184,7 @@ impl App {
             e.close_group();
             match &f {
                 F::Letters(f) => e.format_notes(i, from..until, f)?,
-                F::Lines(f) => e.format_note_lines(i, from..until, *f)?,
+                F::Lines(f) => e.format_note_lines(i, from..until, f.clone())?,
             }
             v.shown_notes = None;
             v.rich_notes_of(i);

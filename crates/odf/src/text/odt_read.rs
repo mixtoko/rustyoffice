@@ -45,7 +45,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         s.trim_start_matches('\u{feff}').trim_start().starts_with('<')
     };
     if plain {
-        let root = dom::read(b)?;
+        let (root, cut) = dom::read_whole(b)?;
         if !root.n.ends_with(":document") && root.n != "office:document" {
             return Err("No es un documento de texto ODF.".into());
         }
@@ -57,6 +57,9 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         l.read_all(&root)?;
         // LibreOffice opens flat files over a new document of its own, which kerns its letters.
         l.doc.default_rp.kern.get_or_insert(true);
+        if cut {
+            l.doc.warn(crate::CUT);
+        }
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
@@ -74,11 +77,11 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
             let read = |b: Option<Vec<u8>>| b.and_then(|b| dom::read(&b).ok()).unwrap_or_default();
             (read(bs), read(bm))
         });
-        let c = dom::read(&bc);
+        let c = dom::read_whole(&bc);
         let (s, m) = other_ones.join().unwrap_or_default();
         (c, s, m)
     });
-    let mut content = content?;
+    let (mut content, cut) = content?;
     change(&mut content);
     let settings = if q.exists("settings.xml") { q.part("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
@@ -94,6 +97,9 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     }
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
+    if cut {
+        l.doc.warn(crate::CUT);
+    }
     if macros {
         l.doc.warn(crate::macros::NOTICE);
     }
@@ -210,7 +216,7 @@ struct Reader<'a> {
     changes: HashMap<String, &'a E>,
     /// The tracked change of format that is open, and that of the paragraph being read.
     formatted: Option<(String, Box<FormatChange>)>,
-    before: Option<Box<ParagraphChange>>,
+    before: Option<(Box<ParagraphChange>, Option<Option<ListRef>>)>,
     /// Tables with text around them found in the paragraph being read.
     floating: Vec<Table>,
     /// The columns of the last section with them are filled one by one.
@@ -499,7 +505,7 @@ impl<'a> Reader<'a> {
                 self.doc.default_rp.kept.without(super::kept::NO_BREAKS);
             }
             if let Some(p) = d.child("style:paragraph-properties") {
-                self.doc.default_pp = self.para_props_of(p, None);
+                self.doc.default_pp = self.para_props_of(p, None, self.doc.default_rp.size);
                 self.doc.default_pp.kept.without(super::kept::LADDER);
                 self.doc.default_pp.breaks = self.breaks_of(d);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
@@ -548,7 +554,7 @@ impl<'a> Reader<'a> {
             if pc.size.is_some() {
                 pc.size = Some(size);
             }
-            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"))).unwrap_or_default();
+            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"), Some(size))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(e.child("style:text-properties"));
             pp.breaks = self.breaks_of(e);
             if kind == StyleKind::Paragraph {
@@ -782,7 +788,7 @@ impl<'a> Reader<'a> {
     }
 
     /// `parent` is the style it inherits from; its indent moves the tabs to the page margin.
-    fn para_props_of(&self, p: &E, parent: Option<&str>) -> PropP {
+    fn para_props_of(&self, p: &E, parent: Option<&str>, letters: Option<f32>) -> PropP {
         let a = |k: &str| p.attr(k);
         let mut r = PropP::default();
         r.align = a("fo:text-align").map(|v| match v {
@@ -810,7 +816,9 @@ impl<'a> Reader<'a> {
         } else if let Some(m) = a("style:line-height-at-least").and_then(length) {
             Some(LineRule::AtLeast(m))
         } else {
-            a("style:line-spacing").and_then(length).map(|e| LineRule::Prop(1. + e / 14.))
+            // There is nothing here that adds to each line: as much of the letters of the style as it comes to.
+            let tall = ooxml::odf_lines::tall(letters.filter(|v| *v > 0.).unwrap_or(12.), None);
+            a("style:line-spacing").and_then(length).map(|e| LineRule::Prop(1. + (e / tall).clamp(0., 12.)))
         };
         if let Some(t) = p.child("style:tab-stops") {
             let base = if self.absolute_tabs { 0. } else { r.left.unwrap_or_else(|| self.left_of(parent, 0)) };
@@ -1322,6 +1330,13 @@ impl<'a> Reader<'a> {
                 if matches!(x.kind, IndexKind::Other(_)) {
                     self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 }
+                if let Some(m) = super::deletions::of_index(&x) {
+                    for b in x.title.iter_mut().chain(&mut x.blocks) {
+                        if let Block::P(p) = b {
+                            p.mark.get_or_insert_with(|| Box::new(m.clone()));
+                        }
+                    }
+                }
                 vec![Block::Index(x)]
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
@@ -1395,7 +1410,8 @@ impl<'a> Reader<'a> {
         let inst = match inst.filter(|x| x.0 == idx) {
             Some((_, i)) => i,
             None => {
-                let i = if let Some(i) = e.attr("text:continue-list").and_then(|id| self.list_ids.get(id)) {
+                let named = |a: &str| e.attr(a).and_then(|id| self.list_ids.get(id));
+                let i = if let Some(i) = named("text:continue-list").or_else(|| named("xml:id")) {
                     let i = *i;
                     self.last.insert(idx, i);
                     i
@@ -1447,7 +1463,8 @@ impl<'a> Reader<'a> {
         if let Some(a) = self.auto("paragraph", n) {
             let parent = a.attr("style:parent-style-name").map(String::from);
             let size = parent.as_deref().map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
-            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref())).unwrap_or_default();
+            let letters = a.child("style:text-properties").and_then(|t| t.attr("fo:font-size")).and_then(|s| self::size(s, size)).unwrap_or(size);
+            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref(), Some(letters))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(a.child("style:text-properties"));
             pp.breaks = self.breaks_of(a);
             let mut pc = a.child("style:text-properties").map(|t| self.rp_of(t, size)).unwrap_or_default();
@@ -1470,7 +1487,21 @@ impl<'a> Reader<'a> {
         let (author, date) = who(d);
         if let Some(n) = d.attr("ro:paragraph-style") {
             let (style, pp, _, _) = self.para_style(Some(n));
-            self.before = Some(Box::new(ParagraphChange { author, date, style, pp }));
+            // Without anything said of a list, it was in the one where it is.
+            let list = d.attr("ro:list").map(|id| {
+                let list = self.list_idx(d.attr("ro:list-style").filter(|_| !id.is_empty())?)?;
+                let instance = match self.list_ids.get(id) {
+                    Some(i) => *i,
+                    None => {
+                        let i = self.instance(list, false);
+                        self.list_ids.insert(id.to_string(), i);
+                        i
+                    }
+                };
+                let level = d.attr("ro:list-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 10) - 1;
+                Some(ListRef { list, instance, level, restart: None, unnumbered: false })
+            });
+            self.before = Some((Box::new(ParagraphChange { author, date, style, pp, list: None }), list));
             return;
         }
         // One inside another cannot be told apart in Word.
@@ -1510,24 +1541,28 @@ impl<'a> Reader<'a> {
         let open: Vec<(usize, Mark)> = self.insertion().zip(self.open.last()).map(|(m, o)| (o.1, *m)).into_iter().collect();
         self.inline(e, &ctx, &mut ins, &mut spacing);
         ins = super::changes::flat(ins, &open);
+        super::changes::free_floating(&mut ins, !open.is_empty());
         self.here = around;
         ins.extend(self.formatted.as_ref().map(|_| Ins::FormatEnd));
-        let mut before = std::mem::replace(&mut self.before, was);
+        let mut before = std::mem::replace(&mut self.before, was).map(|(mut b, was)| {
+            b.list = was.unwrap_or_else(|| list.clone().map(|l| ListRef { restart: None, ..l }));
+            b
+        });
         if let (Some(b), Some(i)) = (&mut before, &self.indents) {
-            let pad = i.paragraph(&self.doc, &mut b.pp, b.style.as_deref(), list.as_ref());
+            let pad = i.paragraph(&self.doc, &mut b.pp, b.style.as_deref(), b.list.as_ref());
             if !self.absolute_tabs {
                 move_tabs(&mut b.pp, pad);
             }
         }
         if let Some(s) = auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-after")) {
             match s {
-                "page" => ins.push(Ins::Break(Break::Page)),
-                "column" => ins.push(Ins::Break(Break::Column)),
+                "page" => ins.push(Ins::Break(Break::Page, None)),
+                "column" => ins.push(Ins::Break(Break::Column, None)),
                 _ => {}
             }
         }
         if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
-            ins.insert(0, Ins::Break(Break::Column));
+            ins.insert(0, Ins::Break(Break::Column, None));
         }
         self.pointed.caption_marks(&mut ins);
         // The number of a list looks as the text, if a single span covers it all, and as the mark.
@@ -1683,7 +1718,7 @@ impl<'a> Reader<'a> {
                 *spacing = false;
             }
             "text:line-break" => {
-                o.push(Ins::Break(Break::Line));
+                o.push(Ins::Break(Break::Line, Some(Box::new((ctx.style.clone(), ctx.pc.clone())))));
                 *spacing = false;
             }
             "text:soft-page-break" | "office:binary-data" | "text:bookmark-ref-start" => {}
@@ -1730,10 +1765,15 @@ impl<'a> Reader<'a> {
             }
             "text:bookmark" | "text:reference-mark" => {
                 let n = x.attr("text:name").unwrap_or("").to_string();
+                self.doc.mark_kind(&n, x.n == "text:reference-mark");
                 o.push(Ins::BookmarkStart(n.clone()));
                 o.push(Ins::BookmarkEnd(n));
             }
-            "text:bookmark-start" | "text:reference-mark-start" => o.push(Ins::BookmarkStart(x.attr("text:name").unwrap_or("").to_string())),
+            "text:bookmark-start" | "text:reference-mark-start" => {
+                let n = x.attr("text:name").unwrap_or("").to_string();
+                self.doc.mark_kind(&n, x.n == "text:reference-mark-start");
+                o.push(Ins::BookmarkStart(n));
+            }
             "text:bookmark-end" | "text:reference-mark-end" => o.push(Ins::BookmarkEnd(x.attr("text:name").unwrap_or("").to_string())),
             "text:note" => {
                 let final_ = x.attr("text:note-class") == Some("endnote");
@@ -2327,7 +2367,7 @@ impl<'a> Reader<'a> {
             let clip = clip.unwrap_or_default();
             let emu = |v: f32| (v as f64 * 12_700.) as i64;
             let bbox = Rect { w: emu(width), h: emu(height), rot: turned.map_or(0., |t| t.0), fh: flipped[0], fv: flipped[1], ..Default::default() };
-            let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1. }), width: emu(w), ..Default::default() }));
+            let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1., auto: false }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
             let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, map, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor, room: [0.; 4], kept: Default::default() })));
@@ -2599,7 +2639,7 @@ impl<'a> Reader<'a> {
                     if let Some(Block::P(p)) = cell.blocks.first_mut() {
                         let pc = p.ins.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                         let text = p.text();
-                        p.ins.retain(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(_)));
+                        p.ins.retain(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(..)));
                         p.ins.insert(0, Ins::Field { field: Field::Formula(f), text, pc });
                     }
                 }

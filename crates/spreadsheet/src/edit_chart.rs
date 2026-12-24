@@ -68,15 +68,33 @@ impl Cells<'_> {
         let (f, c) = self.at(s, p);
         self.l.number(self.h.cell(f, c)?).filter(|v| v.is_finite())
     }
+    /// Those of the first series.
+    fn dates(&self, a: u32, b: u32) -> (Vec<Option<f64>>, String) {
+        let Some(i) = self.l.sheets.iter().position(|h| std::ptr::eq(&**h, self.h)) else { return Default::default() };
+        let v: Vec<_> = (a..b).map(|p| self.at(0, p)).map(|(f, c)| (i, f, c)).collect();
+        self.l.dates(&v, Default::default(), &[])
+    }
     fn text(&self, s: u32, p: u32) -> String {
         let (f, c) = self.at(s, p);
         self.l.visible(self.h, f, c).chars().filter(|c| !c.is_control()).collect()
     }
+    /// Nothing but texts and dates in what is looked at of it.
+    fn only_names(&self, s: u32, points: std::ops::Range<u32>) -> bool {
+        let mut some = false;
+        points.take(200).all(|p| {
+            let name = self.is_text(s, p) || self.is_date(s, p);
+            some |= name;
+            name || self.number(s, p).is_none()
+        }) && some
+    }
     fn reference(&self, s: u32, a: u32, b: u32) -> String {
-        let ((f0, c0), (f1, c1)) = (self.at(s, a), self.at(s, b));
+        self.block(s, s, a, b)
+    }
+    fn block(&self, s: u32, last: u32, a: u32, b: u32) -> String {
+        let ((f0, c0), (f1, c1)) = (self.at(s, a), self.at(last, b));
         let sheet = self.h.name.replace('\'', "''");
         let single = format!("'{sheet}'!${}${}", letters(c0), f0 + 1);
-        if a == b { single } else { format!("{single}:${}${}", letters(c1), f1 + 1) }
+        if (f0, c0) == (f1, c1) { single } else { format!("{single}:${}${}", letters(c1), f1 + 1) }
     }
 }
 
@@ -113,6 +131,9 @@ pub(crate) fn chart_of_many(l: &Workbook, h: &Sheet, v: &[Range], kind: usize) -
 }
 fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: Option<bool>, named: bool) -> R<Chart> {
     let sideways = rows.unwrap_or_else(|| by_rows(r, kind));
+    // Those of Office 2016 start as columns; only the one with boxes has several series.
+    let modern = kind.checked_sub(preset::COUNT);
+    let kind = if modern.is_some() { preset::COLUMNS } else { kind };
     let v = Cells { l, h, r, sideways, only };
     let xy = matches!(kind, preset::SCATTER | preset::BUBBLES);
     // Everything in terms of series (s) and points (p).
@@ -132,12 +153,15 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
     // Names before X and Y, as a table of places would have.
     let skip = (kind == preset::BUBBLES && ns > 3 && first(0)) as u32;
     let cat = ns > 1 && (named || xy || header && corner || first(0));
-    let s0 = skip + cat as u32;
+    // More names after the first ones (a year and its months) are levels of the same categories.
+    let deep = if cat && !xy && !named && only.is_empty() { (1..(ns - 1).min(6)).take_while(|s| v.only_names(*s, p0..np)).count() as u32 } else { 0 };
+    let s0 = skip + cat as u32 + deep;
     let numbers = (s0..ns).any(|s| (p0..np).any(|p| v.number(s, p).is_some()));
     if !numbers {
         return Err("No hay números que dibujar en lo seleccionado".into());
     }
     let until = match kind {
+        _ if modern.is_some_and(|k| k != ooxml::chart::modern::BOXES) => (s0 + 1).min(ns),
         preset::PIE => (s0 + 1).min(ns),
         preset::STOCK if ns - s0 < 3 => return Err("Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)".into()),
         preset::STOCK => (s0 + 4).min(ns),
@@ -150,15 +174,19 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         .step_by(step)
         .map(|s| {
             let size = Some(s + 1).filter(|s| step == 2 && *s < until);
+            let (dates, date_format) = if cat && !xy && deep == 0 && modern.is_none() && kind != preset::RADAR && !shape_is_round(kind) { v.dates(p0, np) } else { Default::default() };
             Series {
+                dates,
+                date_format,
                 name: if header { v.text(s, 0) } else { String::new() },
-                categories: if cat && !xy { (p0..np).map(|p| v.text(0, p)).collect() } else { vec![] },
+                categories: if cat && !xy { (p0..np).map(|p| v.text(deep, p)).collect() } else { vec![] },
+                levels: (0..deep).rev().map(|s| (p0..np).map(|p| v.text(s, p)).collect()).collect(),
                 xs: if xy { (p0..np).map(|p| v.number(skip, p).unwrap_or((p - p0 + 1) as f64)).collect() } else { vec![] },
                 values: (p0..np).map(|p| v.number(s, p)).collect(),
                 sizes: size.map(|s| (p0..np).map(|p| v.number(s, p).unwrap_or(0.)).collect()).unwrap_or_default(),
                 size_ref: size.map(points),
                 line: kind != preset::SCATTER && kind != preset::STOCK,
-                refs: [header.then(|| v.reference(s, 0, 0)), cat.then(|| points(skip)), Some(points(s))],
+                refs: [header.then(|| v.reference(s, 0, 0)), cat.then(|| if deep > 0 { v.block(0, deep, p0, np - 1) } else { points(skip) }), Some(points(s))],
                 ..Default::default()
             }
         })
@@ -178,8 +206,14 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         g.groups = vec![Group { series, ..shape }];
         g.groups[0].candles = kind == preset::STOCK && g.groups[0].series.len() == 4;
     }
+    if let Some(k) = modern {
+        let total = g.series().next().and_then(|s| ooxml::chart::modern::closing(&s.values));
+        ooxml::chart::modern::set(&mut g, ooxml::chart::modern::nth(k, total));
+    }
     let count = g.series().count();
-    g.legend = (shape_is_round(kind) || count > 1).then_some(Pos::Bottom);
+    if g.modern.is_none() {
+        g.legend = (shape_is_round(kind) || count > 1).then_some(Pos::Bottom);
+    }
     // With a single named series, the name is the title.
     if header && count == 1 {
         g.title = Some(v.text(s0, 0));
@@ -217,7 +251,7 @@ pub(crate) fn with_series(g: &Chart, new: Chart) -> Chart {
             .map(|s| {
                 let looks = had.next().or_else(|| model.as_ref().map(|m| Series { origin: None, color: None, point_colors: vec![], point_labels: vec![], point_explosion: vec![], marker: m.marker.map(|k| ooxml::chart::Marker { color: None, ..k }), trends: vec![], errors: vec![], ..m.clone() }));
                 match looks {
-                    Some(k) => Series { name: s.name, categories: s.categories, xs: s.xs, values: s.values, sizes: s.sizes, refs: s.refs, size_ref: s.size_ref, ..k },
+                    Some(k) => Series { name: s.name, categories: s.categories, dates: s.dates, date_format: s.date_format, levels: s.levels, xs: s.xs, values: s.values, sizes: s.sizes, refs: s.refs, size_ref: s.size_ref, ..k },
                     None => s,
                 }
             })
@@ -289,11 +323,17 @@ impl Editor {
             return Err("La hoja está protegida".into());
         }
         let part = self.chart_part(l, i, k)?;
-        let theme = l.styles.theme.clone();
+        if matches!(&l.sheets[i].objects[k].content, Content::Chart(o) if o.modern.is_some() != g.modern.is_some()) {
+            return self.swap_chart(l, i, k, &part, g);
+        }
+        // Its categories are other ones if they are taken for dates, or no longer are.
+        let again = matches!(&l.sheets[i].objects[k].content, Content::Chart(o) if o.x.time.how != g.x.time.how).then(|| l.refreshed_chart(g, i));
+        let g = again.as_ref().unwrap_or(g);
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
-            let b = update(&s.package.part(&part).map_err(err)?, g, &theme).map_err(err)?;
-            let new = ooxml::chart::read(&Node::read(&b).map_err(err)?, &theme);
+            // Other frames may show the same part: they stay as they are.
+            let part = s.own_chart(l, i, k)?;
+            let (b, new) = l.update_chart(&s.package.part(&part).map_err(err)?, g)?;
             s.package.set(&part, b);
             Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
             Ok(())
@@ -345,6 +385,47 @@ mod tests {
         assert_eq!(of(&l, k), before);
         e.undo(&mut l, true).unwrap();
         assert_eq!(of(&l, k).title.as_deref(), Some("Resumen"));
+    }
+    /// Two columns of names are two levels, and labels take the text of cells.
+    #[test]
+    fn categories_with_levels_and_labels_from_cells() {
+        let (mut l, mut e) = book();
+        let rows = [["Trimestre", "Mes", "Ventas", "Nota"], ["T1", "ene", "20", "bien"], ["", "feb", "30", ""], ["T2", "mar", "40", "récord"]];
+        e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32 + 10, c as u32, t.to_string()))).collect()).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range::read("A11:C14").unwrap(), preset::COLUMNS).unwrap();
+        let mut g = of(&l, k);
+        assert_eq!(g.series().count(), 1);
+        {
+            let s = g.series().next().unwrap();
+            assert_eq!((&s.categories[..], &s.levels[..]), (&["ene", "feb", "mar"].map(String::from)[..], &[vec!["T1".to_string(), String::new(), "T2".into()]][..]));
+            assert_eq!(s.refs[1].as_deref(), Some("'Datos'!$A$12:$B$14"));
+        }
+        let s = g.series_mut().next().unwrap();
+        (s.labels.cells, s.label_ref) = (true, Some("'Datos'!$D$12:$D$14".into()));
+        let g = l.refreshed_chart(&g, 0);
+        e.set_chart(&mut l, 0, k, &g).unwrap();
+        // The cells change: so does what is drawn, and what the file remembers.
+        e.write(&mut l, 0, vec![(12, 3, "regular".into()), (12, 1, "febrero".into()), (13, 0, "T3".into())]).unwrap();
+        let now = |g: &Chart| {
+            let s = g.series().next().unwrap();
+            (s.categories.clone(), s.levels[0].clone(), s.label_cells.clone())
+        };
+        let v = |x: [&str; 3]| x.map(String::from).to_vec();
+        let right = (v(["ene", "febrero", "mar"]), v(["T1", "", "T3"]), v(["bien", "regular", "récord"]));
+        assert_eq!(now(&l.refreshed_chart(&of(&l, k), 0)), right);
+        let m = saved(&l, &mut e);
+        assert_eq!(now(&of(&m, k)), right);
+        assert_eq!((of(&m, k).series().next().unwrap().labels.cells, of(&m, k).series().next().unwrap().point_labels.len()), (true, 0));
+        // A row before them moves both references.
+        e.insert(&mut l, 0, crate::edit::Axis2::Rows, 0, 1).unwrap();
+        let g = of(&saved(&l, &mut e), k);
+        let s = g.series().next().unwrap();
+        assert_eq!((s.refs[1].as_deref(), s.label_ref.as_deref()), (Some("'Datos'!$A$13:$B$15"), Some("'Datos'!$D$13:$D$15")));
+        // Without the row that names its group, the next one does it.
+        let mut g = l.refreshed_chart(&g, 0);
+        let gone = l.hidden_points(&g, 0);
+        crate::chart_visible::without(&mut g, &gone);
+        assert_eq!(now(&g), right);
     }
     #[test]
     fn columns_that_are_not_together() {

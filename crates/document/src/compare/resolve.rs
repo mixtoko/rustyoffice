@@ -34,12 +34,12 @@ pub(crate) fn undelete(e: &mut Elem) {
     }
     e.elems_mut().for_each(undelete);
 }
-/// The text becomes deleted. That of a text box is not: the box is deleted whole.
+/// The text becomes deleted. That of a text box or an equation is not: they are deleted whole.
 pub(crate) fn mark_deleted(e: &mut Elem) {
     match e.local() {
         "t" => rename(e, "delText"),
         "instrText" => rename(e, "delInstrText"),
-        "txbxContent" => return,
+        "txbxContent" | "oMath" | "oMathPara" => return,
         _ => {}
     }
     e.elems_mut().for_each(mark_deleted);
@@ -175,6 +175,17 @@ pub(crate) fn resolve(e: &mut Elem, accept: bool) {
     if !has_changes(e) {
         return;
     }
+    if e.is("sdt") {
+        let s = super::controls::swap(e);
+        resolve_inside(e, accept);
+        if let Some(s) = s {
+            super::controls::settle(e, &s);
+        }
+        return;
+    }
+    resolve_inside(e, accept);
+}
+fn resolve_inside(e: &mut Elem, accept: bool) {
     if e.local().ends_with("Pr") || matches!(e.local(), "tblGrid" | "tblPrEx") {
         return properties(e, accept);
     }

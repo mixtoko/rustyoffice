@@ -304,7 +304,7 @@ fn step(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
             if d.roll(3) == 0 {
                 ("remove subtotals".into(), e.remove_subtotals(l, i, x).map(drop))
             } else {
-                (format!("subtotals of {}", x.a1()), e.subtotals(l, i, &Subtotals { range: x, by: x.c0 + 1, function: 9, columns: vec![x.c1], sort: true }).map(drop))
+                (format!("subtotals of {}", x.a1()), e.subtotals(l, i, &Subtotals { range: x, by: x.c0 + 1, function: 9, columns: vec![x.c1], sort: true, breaks: false }).map(drop))
             }
         }
         52 => (format!("group rows from {}", f + 1), e.group(l, i, true, f, f + n as u32, d.roll(4) > 0)),
@@ -408,7 +408,11 @@ fn seen(l: &Workbook, kept: Kept) -> Seen {
         for (f, c) in (0..70).flat_map(|f| (0..18).map(move |c| (f, c))) {
             let a = Range::single(f, c).a1();
             if !h.no_value.contains(&(f, c)) {
-                let v = cell_value(l, h, f, c);
+                // Minus nothing is nothing.
+                let v = match cell_value(l, h, f, c) {
+                    crate::eval::Value::Num(x) => crate::eval::Value::Num(x + 0.),
+                    v => v,
+                };
                 if !matches!(v, crate::eval::Value::Empty) {
                     put(format!("value {a}"), format!("{v:?}"));
                     put(format!("text {a}"), l.visible(h, f, c));
@@ -453,7 +457,9 @@ fn seen(l: &Workbook, kept: Kept) -> Seen {
         }
         for (n, x) in h.conditional.iter().enumerate() {
             let look = x.dxf.map(|k| format!("{:?}", l.styles.dxf[k]));
-            put(format!("rule {n:02}"), format!("{} {:?} {look:?}", ranges(&x.ranges), x.def));
+            // In OpenDocument the first one that is met is the only one, and it is said so.
+            let def = crate::rules::Definition { stop: x.def.stop && kept == Kept::Xlsx, ..x.def.clone() };
+            put(format!("rule {n:02}"), format!("{} {def:?} {look:?}", ranges(&x.ranges)));
         }
         for x in &h.validations {
             put(format!("validation {}", ranges(&x.ranges)), format!("{:?}", Validation { ranges: vec![], order: None, ..x.clone() }));
@@ -741,4 +747,64 @@ fn a_sum_with_fewer_cells_than_its_criteria_follows_them() {
     assert_eq!(shown(&l), ["4", "4", "2"]);
     e.write(&mut l, 0, vec![(2, 1, "9".into()), (3, 1, "5".into())]).unwrap();
     assert_eq!(shown(&l), ["10", "10", "7"]);
+}
+
+/// cargo test -p spreadsheet libreoffice_computes_the_same -- --ignored
+/// What comes out of some chains, saved as ODS and computed again by LibreOffice.
+#[test]
+#[ignore]
+fn libreoffice_computes_the_same() {
+    use std::process::{Command, Stdio};
+    let d = testdir::TempDir::new("any-edits-lo");
+    std::fs::create_dir_all(d.join("profile/user")).unwrap();
+    let always = ["OOXMLRecalcMode", "ODFRecalcMode"].map(|n| format!("<item oor:path=\"/org.openoffice.Office.Calc/Formula/Load\"><prop oor:name=\"{n}\" oor:op=\"fuse\"><value>0</value></prop></item>")).concat();
+    std::fs::write(d.join("profile/user/registrymodifications.xcu"), format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">{always}</oor:items>")).unwrap();
+    let (from, until) = (of("FROM", 0), of("UNTIL", 40));
+    let mut ours = vec![];
+    let mut files = vec![];
+    for seed in from..until {
+        let (l, mut e) = Chain::new(seed, of("STEPS", 12) as usize).play(&mut vec![]);
+        let b = e.bytes(&l).unwrap();
+        let (x, _) = crate::for_ods_and(&b).unwrap();
+        let f = d.join(format!("{seed}.ods"));
+        std::fs::write(&f, odf::sheets::from_xlsx(x.as_ref().unwrap_or(&b)).unwrap().bytes).unwrap();
+        ours.push((seed, l));
+        files.push(f);
+    }
+    let done = Command::new("timeout")
+        .args(["-k", "5", "240", "soffice", &format!("-env:UserInstallation=file://{}", d.join("profile").display()), "--headless", "--norestore", "--convert-to", "xlsx", "--outdir"])
+        .arg(d.join("out"))
+        .args(&files)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(done.success());
+    let mut bad = vec![];
+    let mut looked = 0;
+    for (seed, l) in &ours {
+        let (its, _) = open(&std::fs::read(d.join(format!("out/{seed}.xlsx"))).unwrap());
+        for (h, g) in l.sheets.iter().zip(&its.sheets) {
+            for (f, c) in (0..70).flat_map(|f| (0..18).map(move |c| (f, c))) {
+                let Some(t) = h.formula(f, c).filter(|_| !h.no_value.contains(&(f, c))) else { continue };
+                let (x, y) = (cell_value(l, h, f, c), cell_value(&its, g, f, c));
+                use crate::eval::Value::*;
+                let same = match (&x, &y) {
+                    (Num(x), Num(y)) => (x - y).abs() <= 1e-9 * x.abs().max(1.),
+                    (Error(_), Error(_)) => true,
+                    (Empty, Txt(t)) | (Txt(t), Empty) => t.is_empty(),
+                    // An empty cell inside an array is a zero to be found, as in Excel. There, it is not.
+                    (_, Error(6)) | (Num(_), Txt(_)) if t.contains("CHOOSE({1,2}") => true,
+                    // There, an array without room takes the place of what is in its way.
+                    (Error(crate::eval::SPILL), _) => true,
+                    _ => x == y,
+                };
+                looked += 1;
+                if !same {
+                    bad.push(format!("{seed} {}!{} ={t}: {x:?}, and there {y:?}", h.name, Range::single(f, c).a1()));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty() && looked > 100, "{} of {looked}\n{}", bad.len(), bad.join("\n"));
 }

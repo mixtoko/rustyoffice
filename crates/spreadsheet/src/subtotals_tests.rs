@@ -6,7 +6,7 @@ fn column(l: &Workbook, c: u32) -> Vec<String> {
     (0..l.sheets[0].used.0).map(|f| l.visible(&l.sheets[0], f, c)).collect()
 }
 fn sums(range: &str, by: u32) -> Subtotals {
-    Subtotals { range: Range::read(range).unwrap(), by, function: 9, columns: vec![2], sort: true }
+    Subtotals { range: Range::read(range).unwrap(), by, function: 9, columns: vec![2], sort: true, breaks: false }
 }
 
 #[test]
@@ -57,6 +57,29 @@ fn totals_look_like_their_data() {
     assert_eq!((at(&l, "A4"), at(&l, "C4")), ("Cuenta Norte".into(), "2".into()));
 }
 
+#[test]
+fn each_group_on_its_page() {
+    let (mut l, mut e) = workbook(&["Zona;Tipo;Ventas", "Norte;a;1", "Norte;b;2", "Sur;a;4", "Este;b;8", ";;", "x;;"]);
+    e.page_break(&mut l, 0, true, 6, true).unwrap();
+    let r = e.subtotals(&mut l, 0, &Subtotals { sort: false, breaks: true, ..sums("A1:C5", 0) }).unwrap();
+    let breaks = |l: &Workbook| l.sheets[0].print.breaks.0.clone();
+    // After the totals of Norte and Sur; not after the last one. The one below goes on with its row.
+    assert_eq!((column(&l, 0)[3].as_str(), column(&l, 0)[5].as_str(), breaks(&l)), ("Total Norte", "Total Sur", vec![4, 6, 10]));
+    assert!(paged(&l.sheets[0], r));
+    let b = e.bytes(&l).unwrap();
+    let l2 = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    assert!(breaks(&l2) == breaks(&l) && paged(&l2.sheets[0], r));
+    // Without them, only the other one is left; and in one step.
+    let r = e.subtotals(&mut l, 0, &Subtotals { range: r, sort: false, ..sums("A1:A1", 0) }).unwrap();
+    assert_eq!((breaks(&l), paged(&l.sheets[0], r)), (vec![10], false));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(breaks(&l), [4, 6, 10]);
+    // A file may say one before the first row, which breaks nothing.
+    std::sync::Arc::make_mut(&mut l.sheets[0]).print.breaks.0.insert(0, 0);
+    e.remove_subtotals(&mut l, 0, r).unwrap();
+    assert_eq!(breaks(&l).last(), Some(&6));
+}
+
 /// cargo test --release -p spreadsheet time_replacing -- --ignored --nocapture
 #[test]
 #[ignore]
@@ -91,4 +114,19 @@ fn scattered_rows_go_in_one_step() {
     assert_eq!((column(&l, 3)[0].as_str(), column(&l, 0).len(), &l.sheets[0].merged), ("6633", 67, &l2.sheets[0].merged));
     e.undo(&mut l, false).unwrap();
     assert_eq!((column(&l, 0).len(), column(&l, 3)[0].as_str()), (201, "20100"));
+}
+
+/// A formula that spilled and has no longer room gave cells to others, and they are computed again.
+#[test]
+fn a_spill_that_the_totals_block() {
+    let (mut l, mut e) = workbook(&["Zona;Tipo;Ventas", "Norte;a;1", "Norte;b;2", "Sur;a;4", "Sur;b;8"]);
+    e.write(&mut l, 0, (1..5).map(|f| (f, 2, String::new())).collect()).unwrap();
+    e.write(&mut l, 0, vec![(1, 2, "=ORDENAR(B2:B5)".into())]).unwrap();
+    e.write(&mut l, 0, (1..5).map(|f| (f, 3, format!("=LARGO(C{})", f + 1))).collect()).unwrap();
+    assert_eq!(column(&l, 3)[1..], ["1", "1", "1", "1"]);
+    e.subtotals(&mut l, 0, &sums("A1:C5", 0)).unwrap();
+    assert_eq!(column(&l, 2)[1], "#¡DESBORDAMIENTO!");
+    assert_eq!(column(&l, 3), ["", "#¡DESBORDAMIENTO!", "0", "", "0", "0", "", ""]);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(column(&l, 3)[1..], ["1", "1", "1", "1"]);
 }

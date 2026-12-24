@@ -4,25 +4,74 @@ use ooxml::light_sort::LightSort as _;
 use super::*;
 
 impl App {
-    /// Shift and a click on another floating object of the same page: it is also chosen, or no
-    /// longer. `false` if the click is one like any other.
+    /// Shift and a click on another floating object of the same page: it is also chosen. `false` if the click is one like any other.
     pub(super) fn choose_also(&mut self, ov: ObjectView) -> bool {
         let Some(first) = self.refreshed_selection() else { return false };
         if !first.floating || !ov.floating || ov.page_idx != first.page_idx {
             return false;
         }
         let Some(s) = &mut self.writer_layout.object else { return false };
-        if first.id == ov.id {
-            // The next one takes its place.
-            if !s.more.is_empty() {
-                s.ov = s.more.remove(0);
-            }
-        } else if let Some(i) = s.more.iter().position(|o| o.id == ov.id) {
-            s.more.remove(i);
-        } else {
-            s.more.push(ov);
-        }
+        s.more.push(ov);
         true
+    }
+    /// All that is chosen, the first one before, where it is now.
+    pub(in crate::ui) fn all_chosen(&mut self) -> Vec<ObjectView> {
+        let Some(ov) = self.refreshed_selection() else { return vec![] };
+        let mut all = self.more_chosen();
+        all.insert(0, ov);
+        all
+    }
+    /// All that is written in what is chosen.
+    fn chosen_texts(&mut self) -> Vec<document::edit::Selection> {
+        let ids: Vec<u32> = self.all_chosen().iter().map(|o| o.id).collect();
+        self.vw_layout().and_then(|v| v.with_editor(|e| ids.iter().flat_map(|id| e.texts_in(*id)).collect())).unwrap_or_default()
+    }
+    /// A format of the text goes to that of the shapes that are chosen, which stay so. `None`, as
+    /// always: there are none, or it is a picture in the line, which is one more letter.
+    pub(in crate::ui) fn format_chosen(&mut self, a: Action) -> Option<()> {
+        let all = self.all_chosen();
+        if all.is_empty() {
+            return None;
+        }
+        let texts = self.chosen_texts();
+        if texts.is_empty() {
+            return all[0].floating.then(|| self.notify("Lo elegido no tiene texto"));
+        }
+        let was = self.vw_layout()?.current_selection()?;
+        self.writer_layout.object = None;
+        // It is on or off for all of them as it is in the first.
+        self.vw_layout()?.go_to_pos(texts[0]);
+        if let Some(f) = self.format_of(a) {
+            self.edit_word(|e, _| {
+                e.as_one(|e| {
+                    for s in texts {
+                        match &f {
+                            word::Format::Letters(c) => e.format_value(s, std::slice::from_ref(c))?,
+                            word::Format::Paragraph(p) => e.paragraphs_with(s, p)?,
+                        };
+                    }
+                    Ok(was)
+                })
+            });
+        }
+        if let Some(v) = self.vw_layout() {
+            v.go_to_pos(was);
+        }
+        self.leave_chosen(all);
+        Some(())
+    }
+    /// With shapes chosen, a dialog about the text is for that of the first: it is selected.
+    pub(in crate::ui) fn into_chosen_text(&mut self) {
+        let Some(s) = self.chosen_texts().first().copied() else { return };
+        self.writer_layout.object = None;
+        if let Some(v) = self.vw_layout() {
+            v.go_to_pos(s);
+        }
+    }
+    /// Leaves these chosen, or none.
+    pub(in crate::ui) fn leave_chosen(&mut self, mut all: Vec<ObjectView>) {
+        let tab = self.layout_tab();
+        self.writer_layout.object = (!all.is_empty()).then(|| super::objects::Selected { tab, ov: all.remove(0), more: all });
     }
     /// The others that are chosen, with their places brought up to date.
     pub(super) fn more_chosen(&mut self) -> Vec<ObjectView> {
@@ -50,9 +99,8 @@ impl App {
         v
     }
     pub(super) fn group_cmd(&mut self, group: bool) {
-        let Some(ov) = self.refreshed_selection() else { return };
-        let mut all = self.more_chosen();
-        all.insert(0, ov);
+        let mut all = self.all_chosen();
+        let Some(ov) = all.first().copied() else { return };
         if !group {
             all.truncate(1);
         }
@@ -69,11 +117,11 @@ impl App {
         let (x, y) = (corner(0), corner(1));
         // It hangs from the paragraph next to it, like when it is moved.
         let at = v.to_screen(page, [x.clamp(0., g.width - 1.), y.clamp(0., g.height - 1.), 0., 0.]);
-        let own = || g.texts.iter().filter(|t| t.source.p == ov.position.p).map(|t| t.y).reduce(f32::min).map(|top| (ov.position.p, top));
-        let Some((target, top)) = v.paragraph_at(at[0], at[1]).map(|(s, top)| (s.p, top)).or_else(own) else {
+        let own = || g.texts.iter().filter(|t| t.source.p == ov.position.p).map(|t| t.y).reduce(f32::min).map(|top| (ov.position.p, [0., top]));
+        let Some((target, [left, top])) = v.paragraph_at(at[0], at[1]).map(|(s, from)| (s.p, from)).or_else(own) else {
             return self.notify(crate::lang::tr("No hay ningún párrafo en esa página del que colgarlos").to_string());
         };
-        let items: Vec<(u32, [f32; 4])> = all.iter().map(|o| (o.id, o.bbox)).collect();
+        let items: Vec<(u32, [f32; 4])> = all.iter().map(|o| (o.id, [o.bbox[0] - left, o.bbox[1], o.bbox[2], o.bbox[3]])).collect();
         let mut ids = vec![];
         self.edit_word(|e, s| {
             if group {
@@ -81,7 +129,7 @@ impl App {
                 ids.push(id);
                 return Ok(s);
             }
-            let (s, v) = e.ungroup_object(s, ov.id, (x, y), target, top)?;
+            let (s, v) = e.ungroup_object(s, ov.id, (x - left, y), target, top)?;
             ids = v;
             Ok(s)
         });

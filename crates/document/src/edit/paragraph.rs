@@ -99,6 +99,38 @@ impl Editor {
         q.remove(n);
         e.unwrap_or_else(|| self.e(n, &[]))
     }
+    /// A side of a border. Of the one there was (`old`, seen as `was`), what does not change stays as
+    /// it is written: it may be a line that this program does not know.
+    pub(super) fn border(&mut self, name: &str, old: Option<&Elem>, was: Option<Side>, now: Side) -> Elem {
+        let pre = self.pre.clone();
+        let (mut x, was) = match (old, was) {
+            (Some(o), Some(w)) => (self.tree.copy(o), Some(w)),
+            _ => (self.e(name, &[]), None),
+        };
+        let set = |x: &mut Elem, k: &str, v: &str| x.set_attr(&format!("{pre}:{k}"), v);
+        if was.is_none_or(|w| w.style != now.style) {
+            set(&mut x, "val", match now.style {
+                BorderStyle::Simple => "single",
+                BorderStyle::Double => "double",
+                BorderStyle::Points => "dotted",
+                BorderStyle::Dashed => "dashed",
+            });
+        }
+        // Another line with the same `sz` may be thicker: its width is written again.
+        if was.is_none_or(|w| w.style != now.style || w.thickness != now.thickness) {
+            set(&mut x, "sz", &((now.thickness * 8.).round() as i32).clamp(2, 96).to_string());
+        }
+        if was.is_none_or(|w| w.space != now.space) {
+            set(&mut x, "space", &(now.space.round() as i32).clamp(0, 31).to_string());
+        }
+        if was.is_none_or(|w| w.color != now.color) {
+            ["themeColor", "themeTint", "themeShade"].iter().for_each(|k| {
+                x.remove_attr(k);
+            });
+            set(&mut x, "color", &format!("{:06X}", now.color & 0xFFFFFF));
+        }
+        x
+    }
     /// Writes a change in the properties of a paragraph (`pPr`); `now` is how it is seen.
     pub(super) fn change_ppr(&mut self, q: &mut Elem, d: &ParaChange, now: &PropP) {
         let pre = self.pre.clone();
@@ -188,20 +220,11 @@ impl Editor {
                 if new == was && (b.child(n).is_some() || new.is_none()) && (shadow == now.border_shadow || new.is_none() || n == "between") {
                     continue;
                 }
-                b.remove(n);
                 let mut x = match new {
                     None => self.e(n, &[("val", "nil")]),
-                    Some(s) => {
-                        let style = match s.style {
-                            BorderStyle::Simple => "single",
-                            BorderStyle::Double => "double",
-                            BorderStyle::Points => "dotted",
-                            BorderStyle::Dashed => "dashed",
-                        };
-                        let size = ((s.thickness * 8.).round() as i32).clamp(2, 96).to_string();
-                        self.e(n, &[("val", style), ("sz", &size), ("space", &(s.space.round() as i32).clamp(0, 31).to_string()), ("color", &format!("{:06X}", s.color))])
-                    }
+                    Some(s) => self.border(n, b.child(n), was, s),
                 };
+                b.remove(n);
                 // Without it, said so: the style may have it.
                 if (shadow || now.border_shadow) && new.is_some() && n != "between" {
                     x.set_attr(&format!("{}:shadow", self.pre), if shadow { "1" } else { "0" });
@@ -274,7 +297,14 @@ impl Editor {
                 Some('.') => Some("dot"),
                 Some('-') => Some("hyphen"),
                 Some('_') => Some("underscore"),
-                _ => None,
+                Some('·') => Some("middleDot"),
+                Some(c) => {
+                    // Any other sign, for OpenDocument; declared here, so that it can go to any document.
+                    x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                    x.set_attr("ro:leader", &c.to_string());
+                    None
+                }
+                None => None,
             };
             if let Some(l) = leader {
                 x.set_attr(&format!("{}:leader", self.pre), l);
@@ -327,7 +357,16 @@ impl Editor {
         if self.named_section_at(sel.1.p).is_some() {
             return Err("dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después".into());
         }
-        let s = self.split(sel)?;
+        self.as_one(|e| e.split_section(sel))
+    }
+    fn split_section(&mut self, sel: Selection) -> R<Selection> {
+        let n = self.ids.len();
+        let mut s = self.split(sel)?;
+        // In an empty item of a list that only ends the list: with no new paragraph, the section would
+        // end in one that was there.
+        if sel.0 == sel.1 && self.ids.len() == n {
+            s = self.split(s)?;
+        }
         // The paragraph before the split closes a section with the properties of the current one.
         let before = self.story_neighbor(s.1.p, -1).ok_or("no se puede partir aquí")?;
         let sect_pr = self.section_xml(before)?;
@@ -349,9 +388,7 @@ impl Editor {
             }
             e.set_paragraph(pp, i, x);
             Ok(s)
-        })?;
-        self.merge_undo_steps();
-        Ok(s)
+        })
     }
     /// The section definition of a paragraph.
     fn section_xml(&self, p: u32) -> R<Elem> {

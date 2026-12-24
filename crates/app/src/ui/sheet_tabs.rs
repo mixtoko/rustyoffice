@@ -1,4 +1,5 @@
 //! The tabs of the sheets taken elsewhere with the mouse: they move, or with Ctrl a copy goes.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 
 /// Further than this from where it was pressed, the tab is being taken.
@@ -18,7 +19,7 @@ impl App {
     fn sheet_tab_gap(&self) -> Option<(usize, f32)> {
         let (x, y) = self.mouse;
         let mut v: Vec<([f32; 4], usize)> = self.areas.iter().filter_map(|a| if let Action::Sheet(i) = a.1 { Some((a.0, i)) } else { None }).collect();
-        v.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        v.light_sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
         let last = v.last()?;
         if (y - last.0[1]).abs() > 3. * FOOTER_HEIGHT || (x - self.pressed.0).abs() < MOVED {
             return None;

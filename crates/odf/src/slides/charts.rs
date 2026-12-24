@@ -27,25 +27,26 @@ fn xml(e: &El, o: &mut String) {
 /// flat file.
 pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<ChartPart> {
     let o = e.child("draw:object")?;
-    let mut was = None;
-    let doc = match o.child("office:document") {
+    let p = match o.child("office:document") {
         Some(d) => {
             let mut s = String::new();
             xml(d, &mut s);
-            budget.read(s.as_bytes())?
+            chart::to_ooxml(&budget.read(s.as_bytes())?, Data::Own)?
         }
         None => {
             let path = chart::content_path(o.attr("xlink:href")?, |p| z.exists(p))?;
-            let b = z.read(&path)?;
-            let doc = budget.read(&b)?;
-            was = budget.original(&doc, &b, &path, &mut |p, most| z.start(p, most));
-            doc
+            budget.part(&path, |budget| {
+                let b = z.read(&path)?;
+                let doc = budget.read(&b)?;
+                let was = budget.original(&doc, &b, &path, &mut |p, most| z.start(p, most));
+                let mut p = chart::to_ooxml(&doc, Data::Own)?;
+                if let Some(w) = was {
+                    chart::keep(&mut p.xml, &w, Data::Own);
+                }
+                Some(p)
+            })?
         }
     };
-    let mut p = chart::to_ooxml(&doc, Data::Own)?;
-    if let Some(w) = was {
-        chart::keep(&mut p.xml, &w, Data::Own);
-    }
     Some(ChartPart { xml: p.xml, styles: String::new(), book: p.book })
 }
 
@@ -53,12 +54,15 @@ const NO_FILL: &str = r#"<c:spPr xmlns:c="c" xmlns:a="a"><a:noFill/><a:ln><a:noF
 
 /// The object for ODF of the chart part `path`, drawn at that size in EMU.
 pub(super) fn from_part(z: &mut Zip, path: &str, theme: &Theme, budget: &mut Budget, size: (i64, i64)) -> Option<ChartPart> {
-    let mut n: Node = budget.read(&z.read(path)?)?;
-    if n.child("spPr").is_none() {
-        // On a slide, one that says nothing lets see what is behind; in a sheet it is white.
-        n.children.extend(Node::read(NO_FILL.as_bytes()).ok());
-    }
-    let o = chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, (size.0 as f64 / 12_700., size.1 as f64 / 12_700.))?);
+    let size = (size.0 as f64 / 12_700., size.1 as f64 / 12_700.);
+    let o = budget.drawn(path, size, |budget| {
+        let mut n: Node = budget.read(&z.read(path)?)?;
+        if n.child("spPr").is_none() {
+            // On a slide, one that says nothing lets see what is behind; in a sheet it is white.
+            n.children.extend(Node::read(NO_FILL.as_bytes()).ok());
+        }
+        Some(chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, size)?))
+    })?;
     Some(ChartPart { xml: o.xml, styles: o.styles, book: None })
 }
 

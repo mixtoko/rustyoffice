@@ -2,6 +2,7 @@
 //! own format, and the dot of an object that comes without one. Each carries behind it which
 //! content it is of and how big it is seen, and is painted from there when it is going to be
 //! shown, not when the document is opened. The file is left as it was.
+use crate::light_sort::LightSort as _;
 use crate::Package;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -322,7 +323,7 @@ fn with_painted(b: &Bytes, paint: Paint, unseen: &mut bool) -> Option<Vec<u8>> {
         return None;
     }
     let mut names: Vec<String> = q.names().filter(|n| n.contains("/media/") && (n.ends_with(".svm") || n.ends_with(".png"))).map(String::from).collect();
-    names.sort();
+    names.light_sort();
     let mut pictures: Vec<(String, Key)> = vec![];
     for p in names {
         if !q.head(&p, NO_PICTURE.len() as u64).is_ok_and(|b| is(&b)) {

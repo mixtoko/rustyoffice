@@ -64,6 +64,8 @@ mod linked;
 mod join;
 pub use linked::BoxLinks;
 mod fontwork;
+mod for_slides;
+pub use for_slides::SlideShapes;
 pub use fontwork::NewFontwork;
 mod charts;
 mod page_layout;
@@ -85,6 +87,8 @@ mod frames;
 mod find_format;
 mod cell_block;
 mod tracked_blocks;
+mod tracked_drawings;
+mod tracked_tables;
 mod table_changes;
 mod whole_text;
 #[cfg(test)]
@@ -92,14 +96,22 @@ mod tracked_tests;
 #[cfg(test)]
 mod tracked_wide_tests;
 #[cfg(test)]
+mod tracked_many_tests;
+#[cfg(test)]
+mod tracked_silent_tests;
+#[cfg(test)]
 mod tracked_chain_tests;
 #[cfg(test)]
 mod tracked_more_tests;
+#[cfg(test)]
+mod tracked_objects_tests;
 #[cfg(test)]
 mod many_tests;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
+mod object_clip;
+pub use object_clip::{Carried, Parts};
 mod mend;
 mod near;
 mod many;
@@ -116,14 +128,14 @@ pub use user_fields::Named;
 pub use table_tools::TableProps;
 mod table_styles;
 mod new_table;
-pub use new_table::MAX_TABLE;
+pub use new_table::{NewLook, MAX_TABLE};
 pub use table_styles::{LookInfo, LookKind, TableLook, LOOK_COLORS, LOOK_KINDS};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
 pub use doc_styles::{display_name, shown_names, StyleInfo, StyleName, StyleProps};
-pub use objects::{Wrapper, NewGraphic, NewShape, ObjectInfo, ShapeKind};
+pub use objects::{Wrapper, NewGraphic, NewShape, ObjectInfo, ObjectPaint, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
 pub use paragraph::ParaChange;
@@ -222,6 +234,12 @@ fn weight(v: &[Subst]) -> usize {
 /// not what was copied then, and the text goes into the paragraph where it is pasted.
 #[derive(Clone, Debug)]
 pub struct Clip(pub(crate) Vec<Elem>, pub(crate) String, pub(crate) bool);
+impl Clip {
+    /// It stops inside its last paragraph.
+    pub fn is_partial(&self) -> bool {
+        self.2
+    }
+}
 
 /// Another part edited together with the document: notes, comments, headers and footers.
 /// Its elements carry identifiers from the same main tree, so they are not repeated.
@@ -296,6 +314,8 @@ pub struct Editor {
     /// State the document is left in when everything is undone.
     base: u64,
     saved: u64,
+    /// Whether the file says that changes are tracked: turning it on is something to save.
+    tracking_saved: bool,
     touched: HashSet<u32>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
@@ -659,6 +679,12 @@ fn set_t(e: &mut Elem, s: &str) {
 }
 /// With nothing inside but its properties.
 fn stub(e: &Elem) -> bool {
+    if e.is("sdt") {
+        return e.child("sdtContent").is_some_and(|c| c.elems().next().is_none());
+    }
+    if e.is("oMathPara") {
+        return e.elems().all(|h| h.is("oMathParaPr"));
+    }
     matches!(e.local(), "r" | "hyperlink" | "smartTag" | "ins" | "moveTo" | "del" | "moveFrom" | "Choice" | "AlternateContent" | "fldSimple")
         && e.elems().all(|h| matches!(h.local(), "rPr" | "smartTagPr" | "Fallback" | "bookmarkStart" | "bookmarkEnd" | "proofErr"))
         && e.elems().all(|h| !h.local().starts_with("bookmark"))
@@ -962,6 +988,20 @@ fn path(p: &Elem, id: u32) -> Option<Vec<usize>> {
     c.truncate(short + 1);
     Some(c)
 }
+/// An equation, which is in no run, or the paragraph of equations it is in.
+fn equation_path(p: &Elem, id: u32) -> Option<Vec<usize>> {
+    let mut c = p.path(id)?;
+    let n = (1..=c.len()).find(|n| p.at_path(&c[..*n]).is_some_and(|e| matches!(e.local(), "oMath" | "oMathPara")))?;
+    c.truncate(n);
+    Some(c)
+}
+/// The run an element is in, or the equation it is.
+fn unit(p: &Elem, id: u32) -> Option<Vec<usize>> {
+    path(p, id).map(|mut c| {
+        c.pop();
+        c
+    }).or_else(|| equation_path(p, id))
+}
 fn in_link(p: &Elem, id: u32) -> bool {
     p.path(id).is_some_and(|c| (0..c.len()).any(|n| p.at_path(&c[..n]).is_some_and(|e| e.is("hyperlink"))))
 }
@@ -1106,16 +1146,23 @@ fn point(p: &Elem, f: &[Font], i: u32) -> Option<(Vec<usize>, Cut)> {
     }
     let left = runs(f).filter(|(a, x)| x.id != 0 && a + x.len == i).last();
     if let Some((_, x)) = left {
-        return Some((path(p, x.id)?, Cut::After));
+        return Some((path(p, x.id).or_else(|| equation_path(p, x.id))?, Cut::After));
     }
     let right = runs(f).find(|(a, x)| x.id != 0 && *a >= i);
     // What stands for a field in the text is its end: before it is before where it begins.
-    right.and_then(|(_, x)| Some((path(p, shown_field(p, x.id).first().copied().filter(|_| !x.text).unwrap_or(x.id))?, Cut::Before)))
+    right.and_then(|(_, x)| {
+        let first = shown_field(p, x.id).first().copied().filter(|_| !x.text).unwrap_or(x.id);
+        Some((path(p, first).or_else(|| equation_path(p, first))?, Cut::Before))
+    })
 }
 /// Separates the runs so that a position falls exactly between two.
 fn isolate(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32) {
     open_at(p, f, i);
     let Some((c, m)) = point(p, f, i) else { return };
+    // An equation is in no run: it begins and ends by itself.
+    if p.at_path(&c).is_some_and(|e| matches!(e.local(), "oMath" | "oMathPara")) {
+        return;
+    }
     if let Cut::Inside(b) = m {
         let k = runs(f).position(|(x, y)| i > x && i < x + y.len).unwrap_or(0);
         let t = f[k];
@@ -1198,6 +1245,7 @@ impl Editor {
         e.load_parts();
         e.marks_to_their_place();
         e.reread()?;
+        e.tracking_saved = e.doc.track_changes;
         if e.ids.is_empty() {
             return Err("no hay texto que editar".into());
         }
@@ -1258,6 +1306,7 @@ impl Editor {
             next: 1,
             base: 0,
             saved: 0,
+            tracking_saved: false,
             touched: HashSet::new(),
             charts: vec![],
             embedded: vec![],
@@ -2087,7 +2136,7 @@ impl Editor {
         let before = std::mem::replace(&mut self.change, Change::All);
         let n = self.tree.root.to_node();
         let x = self.parsed_parts();
-        let (show, track_changes) = (self.doc.show_changes, self.doc.track_changes);
+        let (show, track_changes, straight) = (self.doc.show_changes, self.doc.track_changes, self.doc.straight);
         let first_line = self.doc.sections.is_empty();
         #[cfg(debug_assertions)]
         let sections = std::mem::take(&mut self.doc.sections);
@@ -2095,6 +2144,7 @@ impl Editor {
         let told = std::mem::take(&mut self.doc.field_data);
         self.doc = Document::read_with(&mut self.q, &self.part, &n, &mut self.images, &x).map_err(err)?;
         self.doc.field_data = crate::fields::FieldData { custom: self.doc.field_data.custom.clone(), ..told };
+        self.doc.straight = straight;
         if !first_line {
             (self.doc.show_changes, self.doc.track_changes) = (show, track_changes);
         }
@@ -2236,15 +2286,15 @@ impl Editor {
         if k(s.0) <= k(s.1) { s } else { (s.1, s.0) }
     }
     pub fn is_modified(&self) -> bool {
-        self.done.last().map_or(self.base, |p| p.id) != self.saved
+        self.done.last().map_or(self.base, |p| p.id) != self.saved || self.doc.track_changes != self.tracking_saved && !self.forms_only
     }
     /// What is in the file is that version, and something may have changed since.
     pub fn mark_saved_at(&mut self, version: u64) {
-        self.saved = version;
+        (self.saved, self.tracking_saved) = (version, self.doc.track_changes);
     }
     pub fn mark_saved(&mut self) {
         self.close_group();
-        self.saved = self.done.last().map_or(self.base, |p| p.id);
+        self.mark_saved_at(self.version());
     }
     /// Number of the current state: changes with each edit, also when typing continuously.
     pub fn version(&self) -> u64 {
@@ -2317,14 +2367,22 @@ impl Editor {
             v.iter().for_each(|h| if let Child::E(e) = h { texts(e, &mut o) });
             o
         };
-        let old = |id: u32| c.new_ones.iter().find_map(|h| if let Child::E(e) = h { e.find(id) } else { None });
+        // How each control was.
+        let mut old: HashMap<u32, &Elem> = HashMap::new();
+        for h in &c.new_ones {
+            if let Child::E(e) = h {
+                e.walk(&mut |x| if x.is("sdt") { old.insert(x.id, x); });
+            }
+        }
         let Some(p) = self.elem_mut(c.parent) else { return vec![] };
         let now = &mut p.children[c.i..c.i + c.n];
         if together(&c.new_ones) == together(now) {
             return vec![];
         }
+        let mut released = vec![];
         for h in now {
             let Child::E(e) = h else { continue };
+            let mut any = false;
             e.walk_mut(&mut |x| {
                 if x.is("sdt") && x.child("sdtPr").is_some_and(loose) {
                     let t = |x: &Elem| {
@@ -2332,13 +2390,30 @@ impl Editor {
                         texts(x, &mut o);
                         o
                     };
-                    if old(x.id).is_none_or(|v| t(v) != t(x)) {
+                    let was = old.get(&x.id).copied();
+                    // Its hint has just been put back.
+                    let hint = |x: &Elem| x.child("sdtPr").is_some_and(|q| q.child("showingPlcHdr").is_some());
+                    if was.is_some_and(|v| !hint(v)) && hint(x) {
+                        return;
+                    }
+                    if was.is_none_or(|v| t(v) != t(x)) {
                         if let Some(pr) = x.child_mut("sdtPr") {
                             release(pr);
+                            any = true;
                         }
                     }
                 }
             });
+            if any {
+                released.push(e.clone());
+            }
+        }
+        // What is going to be read is how they are now.
+        for e in released {
+            match self.pending.paragraphs.last_mut().filter(|x| x.1.id == e.id) {
+                Some(x) => x.1 = e,
+                None => self.pending.all = true,
+            }
         }
         let root = self.root(c.parent);
         let Some(path) = root.path(c.parent) else { return vec![] };
@@ -2550,13 +2625,13 @@ impl Editor {
         let mut f = f.to_vec();
         isolate(&mut self.tree, p, &mut f, i);
         // After the run on the left, or before the one on the right.
-        let left = runs(&f).filter(|(a, x)| x.id != 0 && a + x.len == i).last().and_then(|(_, x)| path(p, x.id));
-        let right = runs(&f).find(|(a, x)| x.id != 0 && *a == i).and_then(|(_, x)| path(p, x.id));
+        let left = runs(&f).filter(|(a, x)| x.id != 0 && a + x.len == i).last().and_then(|(_, x)| unit(p, x.id));
+        let right = runs(&f).find(|(a, x)| x.id != 0 && *a == i).and_then(|(_, x)| unit(p, x.id));
         match (left, right) {
-            (Some(c), _) => insert_after(p, &c[..c.len() - 1], fresh),
+            (Some(c), _) => insert_after(p, &c, fresh),
             (_, Some(c)) => {
-                let k = if i == 0 { c[0] } else { c[c.len() - 2] };
-                let d = if i == 0 { &c[..0] } else { &c[..c.len() - 2] };
+                let k = if i == 0 { c[0] } else { c[c.len() - 1] };
+                let d = if i == 0 { &c[..0] } else { &c[..c.len() - 1] };
                 if let Some(x) = p.at_path_mut(d) {
                     x.children.insert(k, Child::E(fresh));
                 }
@@ -3713,6 +3788,7 @@ impl Editor {
     /// Changes the properties of the section at the cursor.
     fn in_section(&mut self, sel: Selection, f: impl FnOnce(&mut Self, &mut Elem) -> R<()>) -> R<Selection> {
         self.step(sel, false, |e| {
+            e.not_recorded();
             let c = e.tree.root.path(e.of_body(sel.1.p)).ok_or("no se encuentra el párrafo")?;
             let body = e.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
             let (id, from) = (body.id, c.get(1).copied().unwrap_or(0));
@@ -3988,10 +4064,11 @@ impl Editor {
         if self.in_table(p) { room_in_cell(&s.blocks, p, w) } else { w }
     }
     pub fn insert_table(&mut self, sel: Selection, rows: usize, cols: usize) -> R<Selection> {
-        self.insert_grid(sel, rows, cols, false)
+        self.insert_grid(sel, rows, cols, false, true)
     }
-    /// The same, with its first row repeated on every page if it is a `header`.
-    fn insert_grid(&mut self, sel: Selection, rows: usize, cols: usize, header: bool) -> R<Selection> {
+    /// The same, with its first row repeated on every page if it is a `header`, and without `lines`
+    /// if it is only to put things side by side.
+    fn insert_grid(&mut self, sel: Selection, rows: usize, cols: usize, header: bool, lines: bool) -> R<Selection> {
         let cur = self.at_the_start(sel.1);
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
@@ -4008,8 +4085,9 @@ impl Editor {
             let (visual, bidi) = if rtl { ("<w:bidiVisual/>", "<w:bidi/>") } else { ("", "") };
             let cell = format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr>{bidi}<w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>");
             let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
+            let sides = if lines { format!("<w:tblBorders>{sides}</w:tblBorders>") } else { String::new() };
             let t = format!(
-                "<w:tbl><w:tblPr>{visual}<w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
+                "<w:tbl><w:tblPr>{visual}<w:tblW w:w=\"5000\" w:type=\"pct\"/>{sides}<w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
                 format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols),
                 (0..rows).map(|r| format!("<w:tr>{}{}</w:tr>", if header && r == 0 { "<w:trPr><w:tblHeader/></w:trPr>" } else { "" }, cell.repeat(cols))).collect::<String>()
             );
@@ -4282,6 +4360,7 @@ impl Editor {
             next: _,
             base: _,
             saved: _,
+            tracking_saved: _,
             pending: _,
             change: _,
             ranges: _,

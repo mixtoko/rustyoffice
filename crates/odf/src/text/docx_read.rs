@@ -70,6 +70,7 @@ struct L<'b, 'p> {
     media: HashMap<String, usize>,
     clearing: render::look::Clearing,
     charts: crate::chart::Budget,
+    known_charts: ooxml::chart::modern::Known,
     objects: crate::objects::Objects,
     signatures: ooxml::signature_line::Pictures<usize>,
     diagrams: ooxml::smartart::Budget,
@@ -137,6 +138,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         media: HashMap::new(),
         clearing: Default::default(),
         charts: Default::default(),
+        known_charts: Default::default(),
         objects: Default::default(),
         signatures: Default::default(),
         diagrams: Default::default(),
@@ -589,7 +591,7 @@ impl L<'_, '_> {
                 let lv = a.children("w:lvl").find(|x| x.attr("w:ilvl").and_then(|v| v.parse::<u8>().ok()) == Some(k));
                 levels.push(self.level(lv, k));
             }
-            self.doc.lists.push(List { name: None, levels });
+            self.doc.lists.push(List { name: val(a, "w:name").filter(|n| n.len() <= 200).map(String::from), levels });
             self.abstract_nums.insert(id.to_string(), self.doc.lists.len() - 1);
         }
         let mut copies = 0;
@@ -935,10 +937,7 @@ impl L<'_, '_> {
                 }
             }
             if let Some(x) = pr.child("w:pPrChange") {
-                r.before = self.paragraph_change(pr, x);
-                if r.before.is_none() {
-                    self.doc.warn(FORMAT_CHANGES);
-                }
+                r.before = Some(self.paragraph_change(x));
             }
         }
         self.last_format = None;
@@ -1010,6 +1009,7 @@ impl L<'_, '_> {
                     let n = x.attr("w:name").unwrap_or("");
                     if n != "_GoBack" && !n.is_empty() {
                         self.marks.insert(x.attr("w:id").unwrap_or("").to_string(), n.to_string());
+                        self.doc.mark_kind(n, x.attr("ro:mark").is_some());
                         o.push(Ins::BookmarkStart(n.to_string()));
                     }
                 }
@@ -1051,7 +1051,7 @@ impl L<'_, '_> {
                     }
                 }
                 "mc:AlternateContent" => {
-                    if let Some(c) = choose(x) {
+                    if let Some(c) = self.choose(x) {
                         self.inline(c, o);
                     }
                 }
@@ -1070,12 +1070,23 @@ impl L<'_, '_> {
     }
 
     /// What a paragraph was like before a tracked change, if it is only its format.
-    fn paragraph_change(&mut self, now: &E, x: &E) -> Option<Box<ParagraphChange>> {
+    fn paragraph_change(&mut self, x: &E) -> Box<ParagraphChange> {
         let was = x.child("w:pPr");
-        let list = |p: Option<&E>| p.and_then(|p| p.child("w:numPr")).map(|n| (val(n, "w:numId").map(String::from), val(n, "w:ilvl").unwrap_or("0").to_string()));
-        if list(Some(now)) != list(was) {
-            return None;
-        }
+        let list = was.and_then(|p| p.child("w:numPr")).and_then(|n| {
+            let level = val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8);
+            match val(n, "w:numId")? {
+                "0" => Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }),
+                // It does not count: it goes in the numbering that there is, or in the one that will come.
+                num => {
+                    let list = self.nums.get(num)?.0;
+                    let instance = *self.last_inst.entry(list).or_insert_with(|| {
+                        self.next_inst += 1;
+                        self.next_inst
+                    });
+                    Some(ListRef { list, instance, level, restart: None, unnumbered: false })
+                }
+            }
+        });
         let style = was.and_then(|p| val(p, "w:pStyle")).map(String::from).or_else(|| self.default_style.clone());
         let mut pp = was.map(para_props_of).unwrap_or_default();
         if pp.tabs.is_some() {
@@ -1083,7 +1094,7 @@ impl L<'_, '_> {
             add_tabs(&mut pp.tabs, of_style.map_or(&[], |t| t));
         }
         let (author, date) = who(x);
-        Some(Box::new(ParagraphChange { author, date, style, pp }))
+        Box::new(ParagraphChange { author, date, style, pp, list })
     }
     fn run(&mut self, r: &E, o: &mut Vec<Ins>) {
         let Some(x) = r.child("w:rPr").and_then(|x| x.child("w:rPrChange")) else { return self.run_inside(r, o) };
@@ -1197,7 +1208,7 @@ impl L<'_, '_> {
                     Some("page") => Break::Page,
                     Some("column") => Break::Column,
                     _ => Break::Line,
-                })),
+                }, Some(Box::new((style.clone(), pc.clone()))))),
                 "w:noBreakHyphen" => set_text(o, "\u{2011}".into(), style.clone(), pc.clone()),
                 "w:softHyphen" => set_text(o, "\u{AD}".into(), style.clone(), pc.clone()),
                 "w:sym" => {
@@ -1341,7 +1352,7 @@ impl L<'_, '_> {
                     }
                 }
                 "mc:AlternateContent" => {
-                    if let Some(c) = choose(x) {
+                    if let Some(c) = self.choose(x) {
                         let r2 = E { n: "w:r".into(), a: vec![], h: r.h.iter().filter(|h| matches!(h, H::E(e) if e.n == "w:rPr")).cloned().chain(c.h.iter().cloned()).collect() };
                         self.run(&r2, o);
                     }
@@ -1591,8 +1602,14 @@ impl L<'_, '_> {
         }
         f
     }
+    fn choose<'x>(&mut self, x: &'x E) -> Option<&'x E> {
+        choose(x, |c| {
+            let Some(r) = c.attr("r:id").and_then(|i| self.rels.get(i)).filter(|r| !r.external) else { return false };
+            self.known_charts.shows(&r.target, || self.q.part(&r.target).ok())
+        })
+    }
     fn painted_chart(&mut self, gd: &E, size: (f32, f32)) -> Option<usize> {
-        let path = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?.target.clone();
+        let path = self.rels.get(gd.find("c:chart").or_else(|| gd.find("cx:chart"))?.attr("r:id")?).filter(|r| !r.external)?.target.clone();
         self.read_theme();
         let c = ooxml::chart::parts::chart_of(&mut self.q, &path, self.theme.as_ref()?)?;
         let png = self.paint.as_mut()?(&c, size)?;
@@ -1600,7 +1617,7 @@ impl L<'_, '_> {
         Some(self.doc.media.len() - 1)
     }
     fn chart(&mut self, gd: &E, size: (f32, f32)) -> Option<Chart> {
-        let r = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?;
+        let r = self.rels.get(gd.find("c:chart").or_else(|| gd.find("cx:chart"))?.attr("r:id")?).filter(|r| !r.external)?;
         let path = r.target.clone();
         self.read_theme();
         super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
@@ -1958,9 +1975,10 @@ fn after_mark(body: &mut [Block]) {
         p.ins.remove(0);
     }
 }
-/// The branch of `mc:AlternateContent` that we understand.
-fn choose(x: &E) -> Option<&E> {
-    let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14"))));
+/// The branch of `mc:AlternateContent` that we understand; `chart` says if a chart of Office 2016 can be drawn.
+fn choose(x: &E, chart: impl FnOnce(&E) -> bool) -> Option<&E> {
+    let choice = x.children("mc:Choice").find(|c| c.attr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14" | "cx1" | "cx2" | "cx3" | "cx4" | "cx5" | "cx6" | "cx7" | "cx8"))));
+    let choice = choice.filter(|c| c.find("cx:chart").is_none_or(chart) || x.child("mc:Fallback").is_none());
     choice.or(x.child("mc:Fallback"))
 }
 

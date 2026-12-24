@@ -46,7 +46,10 @@ pub trait Screen {
     fn right_click(&mut self, x: f32, y: f32);
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods);
     /// Ctrl, Shift or Alt went down or up.
-    fn modifiers(&mut self, _: Mods) {}
+    /// Whether what is seen changes with them.
+    fn modifiers(&mut self, _: Mods) -> bool {
+        false
+    }
     fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
     fn paste(&mut self, s: &str);
     fn decimal_comma(&self) -> bool;
@@ -98,6 +101,10 @@ pub trait Screen {
     /// A named command from `--script` (`o:templates`…).
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
+    }
+    /// If the last one is not among those there are here, the names of these.
+    fn unknown_order(&mut self) -> Option<Vec<String>> {
+        Some(vec![])
     }
     /// Pastes from the clipboard, choosing among the formats it has.
     fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
@@ -207,7 +214,10 @@ impl Screen for App {
         if self.compare_cmd(s) {
             return None;
         }
-        self.common_cmd(s).or_else(|| self.calc_cmd(s))
+        self.common_cmd(s).unwrap_or_else(|| self.calc_cmd(s))
+    }
+    fn unknown_order(&mut self) -> Option<Vec<String>> {
+        self.no_such_order.take()
     }
     fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         App::paint(self, px, w, h, e)
@@ -243,7 +253,7 @@ impl Screen for App {
     fn right_click(&mut self, x: f32, y: f32) {
         App::right_click(self, x, y)
     }
-    fn modifiers(&mut self, m: Mods) {
+    fn modifiers(&mut self, m: Mods) -> bool {
         App::modifiers(self, m)
     }
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
@@ -876,7 +886,9 @@ impl<P: Screen> Frame<P> {
                 let s = m.state();
                 self.native.held = s;
                 self.mods = Mods { ctrl: crate::platform::ctrl(s), shift: s.shift_key(), alt: s.alt_key() };
-                self.app.modifiers(self.mods);
+                if self.app.modifiers(self.mods) {
+                    self.redraw();
+                }
             }
             WindowEvent::CursorMoved { position: p, .. } => {
                 self.mouse = (p.x as f32 / scale, p.y as f32 / scale);

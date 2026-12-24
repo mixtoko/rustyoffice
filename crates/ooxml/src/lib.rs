@@ -6,6 +6,7 @@ mod linked;
 pub mod image_map;
 pub mod named_section;
 pub mod note_signs;
+pub mod odf_lines;
 pub mod tree;
 pub mod parts;
 pub mod format;
@@ -30,11 +31,15 @@ pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
 pub mod custom;
+pub mod dash;
+pub mod decorative;
 pub mod table_styles;
 mod pack;
 /// Apart, so that it is built for speed; the rest of this is built for size.
 pub use ::xml;
 pub use xml::Error;
+pub mod text_changes;
+pub mod text_edit;
 mod text_language;
 mod words;
 pub mod dos;
@@ -151,6 +156,9 @@ impl Repeats {
     }
 }
 
+/// Not all of it could be read: what closes more than it opens ends before its end.
+pub const CUT: &str = "El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.";
+
 pub struct Package {
     zip: Option<Archive<'static>>,
     /// The file, if it is in memory: another package can be made on it.
@@ -168,6 +176,8 @@ pub struct Package {
     /// The last relationships read, by their file and what it had been changed to: those of a
     /// document are asked for with every letter typed.
     last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
+    /// A part read with `xml` closes more than it opens: what follows has not been read.
+    pub cut: bool,
 }
 
 impl Package {
@@ -214,7 +224,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None, cut: false };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -243,7 +253,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None, cut: false })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -254,6 +264,10 @@ impl Package {
     }
     pub fn set(&mut self, n: &str, b: Vec<u8>) {
         self.changes.insert(normal(n), (n.trim_start_matches('/').into(), Some(Arc::new(b))));
+    }
+    /// The same without a copy.
+    pub fn set_shared(&mut self, n: &str, b: Arc<Vec<u8>>) {
+        self.changes.insert(normal(n), (n.trim_start_matches('/').into(), Some(b)));
     }
     pub fn delete(&mut self, n: &str) {
         self.changes.insert(normal(n), (n.into(), None));
@@ -267,7 +281,11 @@ impl Package {
         let bad = |e: &dyn fmt::Display| Error::Io(e.to_string());
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(false);
-        let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op| -> Result<(), zip::result::ZipError> {
+        let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op: zip::write::SimpleFileOptions| -> Result<(), zip::result::ZipError> {
+            if pack::is_compressed(b) {
+                z.start_file(n, op.compression_method(zip::CompressionMethod::Stored))?;
+                return Ok(z.write_all(b)?);
+            }
             // Big parts are compressed by several threads and copied in.
             if let Some(a) = Some(b).filter(|b| b.len() >= pack::LARGE).and_then(|b| pack::single(n, b)) {
                 return z.raw_copy_file(archive(&a)?.by_index_raw(0)?);
@@ -397,16 +415,23 @@ impl Package {
     }
 
     pub fn xml(&mut self, n: &str) -> Result<Node, Error> {
-        self.with_part(n, |r| {
+        let (n, whole) = self.with_part(n, |r| {
             let mut l = Reader::new(r)?;
             loop {
                 match l.next()? {
-                    xml::Ev::Open => return l.node(),
+                    xml::Ev::Open => {
+                        let n = l.node()?;
+                        // The lists of a package are read as far as they go.
+                        let whole = n.is("Relationships") || n.is("Types") || !matches!(l.next(), Ok(xml::Ev::Open | xml::Ev::Close) | Err(Error::Corrupt(_)));
+                        return Ok((n, whole));
+                    }
                     xml::Ev::End => return Err(Error::Corrupt("XML vacío".into())),
                     _ => {}
                 }
             }
-        })
+        })?;
+        self.cut |= !whole;
+        Ok(n)
     }
 
     /// Relationships of a part; empty if it has none. `""` gives the package's own.
@@ -626,6 +651,29 @@ pub fn is_file_link(u: &str) -> bool {
 pub fn on_its_side(degrees: f64) -> bool {
     (45. ..135.).contains(&degrees.rem_euclid(180.))
 }
+/// Whether the cells of something turned that lies on its side are those of before turning it, as our
+/// versions before 0.5.1 said them: then they are as wide and as tall as `own`, the size it keeps. It
+/// is not enough that both are wide: with more columns under it, what stands up gets wide.
+pub fn as_not_turned(seen: (f64, f64), own: (f64, f64)) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() <= 2. + b.abs() * 0.05;
+    near(seen.0, own.0) && near(seen.1, own.1) && (own.0 - own.1) * (seen.0 - seen.1) > 0.
+}
+/// The whole box of something turned whose cells begin at the edge of the sheet because it goes over
+/// it: they say only what is inside. `seen` is the box of those cells and `own` the one that it keeps
+/// from before turning, both as left, top, width and height. If they have nothing to do with each
+/// other, as after changing the size of the cells, it is what the cells say.
+pub fn past_the_edge(mut seen: [f64; 4], own: [f64; 4], degrees: f64) -> [f64; 4] {
+    let [x, y, w, t] = own;
+    let own = if on_its_side(degrees) { [x + (w - t) / 2., y + (t - w) / 2., t, w] } else { own };
+    for k in 0..2 {
+        let end = seen[k] + seen[k + 2];
+        // The columns of other programs are a little wider or narrower.
+        if seen[k].abs() < 0.5 && own[k] < -0.5 && (own[k] + own[k + 2] - end).abs() <= 2. + end * 0.03 {
+            (seen[k], seen[k + 2]) = (own[k], end - own[k]);
+        }
+    }
+    seen
+}
 
 /// The other way round: what XML does not allow goes as `_x0001_`, and a text that already looks like
 /// that as `_x005F_x0001_`, so that it is not taken for an escape. It still has to be escaped as XML.
@@ -679,6 +727,15 @@ pub fn unescape(s: &mut String) {
 mod tests {
     use super::*;
     use std::io::Write;
+    #[test]
+    fn what_closes_too_much_is_cut_and_padding_is_not() {
+        for (x, cut) in [("<a><b/></a>\n", false), ("<a/><!-- <c/> -->\r\n<?y z?>", false), ("<a/>\0\0\0", false), ("<a/>", false), ("<a/><b/>", true), ("<a><b/></a></a>", true), ("<Types/></Types>", false)] {
+            let mut q = Package::from_bytes(zip1()).unwrap();
+            q.set("x.xml", x.as_bytes().to_vec());
+            assert!(q.xml("x.xml").is_ok(), "{x:?}");
+            assert_eq!(q.cut, cut, "{x:?}");
+        }
+    }
     /// The one that is there, and always the same one, whatever the file says first.
     #[test]
     fn several_main_parts() {

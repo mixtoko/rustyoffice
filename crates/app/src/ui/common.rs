@@ -19,6 +19,9 @@ pub(crate) enum Op {
     /// Light, dark or the system one.
     PrefsTheme(u8),
     PrefsContrast,
+    PrefsBackup,
+    MenuFormat,
+    PrefFormat(u8),
     PrefsKeys,
     /// The lists of the user that the fill handle continues.
     PrefsLists,
@@ -84,8 +87,8 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
-            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits => self.drop_down_preference(o),
+            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsBackup | Op::PrefFormat(_) | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits | Op::MenuFormat => self.drop_down_preference(o),
             Op::Templates => self.open_templates(None),
             Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
             Op::MenuStart => self.menu_start(),
@@ -122,11 +125,6 @@ impl App {
         let r = match k {
             Key::Esc => self.common_op(Op::Close),
             Key::Enter => accept.and_then(|o| self.common_op(o)),
-            Key::Tab if matches!(d, Dialog::Templates(_)) => {
-                self.menu_start();
-                self.first_entry();
-                None
-            }
             Key::Char('v') if m.ctrl => self.common_field().map(|_| WindowCommand::Paste),
             Key::Char('c' | 'x') if m.ctrl => {
                 let c = self.common_field()?;
@@ -181,22 +179,23 @@ impl App {
         }
     }
     /// A command from `--script` (`o:templates`, `o:preferences`, `o:save-template`).
-    pub fn common_cmd(&mut self, s: &str) -> Option<WindowCommand> {
+    /// `None` if the name is not one of them.
+    pub fn common_cmd(&mut self, s: &str) -> Option<Option<WindowCommand>> {
         let o = match s.trim() {
             "templates" | "plantillas" => Op::Templates,
             "preferences" | "preferencias" => Op::Preferences,
             "save-template" | "guardar-plantilla" => Op::SaveTemplate,
             "envelope" | "labels" | "cards" => {
                 self.open_mailing(s.trim());
-                return None;
+                return Some(None);
             }
             "dictionaries" => {
                 self.open_dictionaries();
-                return None;
+                return Some(None);
             }
             _ => return None,
         };
-        self.common_op(o)
+        Some(self.common_op(o))
     }
 
     // ---------- Dialog parts ----------
@@ -253,7 +252,7 @@ impl App {
     /// Single-line text field of a dialog.
     pub(super) fn paint_common_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, t: &Theme) {
         o.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: t.field });
-        o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., t.accent));
+        o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., self.field_edge(t)));
         let face = self.fonts.find("Carlito", false, false);
         let e = self.paint_field(o, c, [bbox[0] + 6., bbox[1] + 1., bbox[2] - 12., bbox[3] - 2.], &face, SIZE, t.text, t);
         self.drawn_fields.push((FieldId::Common, e));

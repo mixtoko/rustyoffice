@@ -251,11 +251,13 @@ fn line_and_area_dialogs() {
     b.app.slides_image(tab, file.clone());
     b.app.dialog_action(Act::Choose(31, 2));
     b.app.dialog.as_mut().unwrap().set(32, "150");
+    b.app.dialog.as_mut().unwrap().set(90, "80");
+    b.app.dialog.as_mut().unwrap().set(91, "1");
     b.paint();
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none());
     let place = |b: &mut Bench| vd(b).editor.as_mut().unwrap().picture_place(0, r);
-    assert_eq!(place(&mut b), Some(presentation::edit::PicturePlace::Tiled { size: 150., corner: 0 }));
+    assert_eq!(place(&mut b), Some(presentation::edit::PicturePlace::Tiled { size: [150., 80.], corner: 0, moved: [360_000. / 12_700., 0.] }));
     run(&mut b, T::AreaDialog);
     b.app.dialog_action(Act::Choose(31, 1));
     b.app.dialog_action(Act::Accept);
@@ -603,6 +605,19 @@ fn the_right_button_ungroups_only_a_group() {
     assert_eq!(groups(&mut b, g), ["Desagrupar"]);
 }
 
+#[test]
+fn shapes_are_grouped_with_the_keyboard() {
+    let mut b = drawing();
+    draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    draw_stroke(&mut b, 5, (320., 100.), (400., 200.));
+    let mut press = |alt, n| {
+        b.key(Key::Char('a'), true);
+        b.app.key(Key::Char('G'), Mods { ctrl: true, shift: true, alt }, None);
+        assert_eq!(vd(&mut b).sel.len(), n);
+    };
+    press(false, 1);
+    press(true, 2);
+}
 #[test]
 fn a_tooltip_says_its_shortcut_once() {
     let mut b = drawing();

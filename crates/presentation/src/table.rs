@@ -1,4 +1,5 @@
 //! Tables on a slide, with their styles.
+use ooxml::light_sort::LightSort as _;
 use crate::text::Inheritance;
 use crate::{emu, hatch, is_true, Slide, Batch};
 use render::{Command, Figure, Paint, Stroke};
@@ -25,6 +26,12 @@ struct Edge {
     double: bool,
 }
 impl Edge {
+    /// The rectangle it covers.
+    fn outline(&self) -> Vec<(f32, f32)> {
+        let (t, ((x0, y0), (x1, y1))) = (self.stroke.thickness, (self.from, self.to));
+        let (dx, dy) = if x0 == x1 { (t, 0.) } else { (0., t) };
+        corners([x0 - dx / 2., y0 - dy / 2., x1 - x0 + dx, y1 - y0 + dy])
+    }
     fn draw(&self, o: &mut Vec<Command>) {
         let (t, (a, b)) = (self.stroke, (self.from, self.to));
         let mut one = |a: (f32, f32), b: (f32, f32), thickness: f32| {
@@ -46,8 +53,57 @@ impl Edge {
     }
 }
 
+/// What the text of a table made by LibreOffice needs, whose rows do not grow as those of PowerPoint.
+struct Needs {
+    /// Of each row, by its cells of one row.
+    least: Vec<f32>,
+    /// The cells of more rows: the first one, the one after the last one, and their height.
+    merged: Vec<(usize, usize, f32)>,
+}
+impl Needs {
+    fn add(&mut self, from: usize, to: usize, uses: f32) {
+        if to == from + 1 {
+            self.least[from] = self.least[from].max(uses);
+        } else {
+            self.merged.push((from, to, uses));
+        }
+    }
+    /// Makes room for all of it. The last row of a merged cell takes what is left, or all of it when the cell begins
+    /// in the first row; for that, the other rows give what they do not need until the table is as high as its frame.
+    fn fit(&mut self, rows: &mut [f32], frame: f32) {
+        for (h, least) in rows.iter_mut().zip(&self.least) {
+            *h = h.max(*least);
+        }
+        let before: f32 = rows.iter().sum();
+        self.merged.sort_by_key(|c| c.1);
+        for again in [false, true] {
+            for &(from, to, uses) in &self.merged {
+                let others: f32 = if from == 0 { 0. } else { rows[from..to - 1].iter().sum() };
+                let least = &mut self.least[to - 1];
+                *least = least.max(uses - others);
+                rows[to - 1] = rows[to - 1].max(*least);
+            }
+            let all: f32 = rows.iter().sum();
+            let mut left = (all - before).min(all - frame);
+            // Each one in proportion to its height; what one cannot give, the others do.
+            for _ in 0..if again { 0 } else { 100 } {
+                let all: f32 = rows.iter().zip(&self.least).filter(|(h, least)| h > least).map(|(h, _)| *h).sum();
+                if left < 0.01 || all <= 0. {
+                    break;
+                }
+                let part = left / all;
+                for (h, least) in rows.iter_mut().zip(&self.least).filter(|(h, least)| **h > **least) {
+                    let less = (*h * part).min(*h - least);
+                    *h -= less;
+                    left -= less;
+                }
+            }
+        }
+    }
+}
+
 impl Slide<'_, '_> {
-    pub(crate) fn table(&mut self, t: &Node, rels: &Arc<Relationships>, [x, y, width, _]: [f32; 4], o: &mut Batch) {
+    pub(crate) fn table(&mut self, t: &Node, rels: &Arc<Relationships>, [x, y, width, height]: [f32; 4], o: &mut Batch) {
         let pr = t.child("tblPr");
         let op = |k: &str| is_true(pr.and_then(|p| p.attr(k)));
         let tables = self.m.tables.clone();
@@ -94,20 +150,31 @@ impl Slide<'_, '_> {
         let def = self.m.default.clone();
         let empty = Node::default();
         // First measure, and the rows grow with what they hold; then paint.
+        let mut needs = Needs { least: vec![0.; nf], merged: vec![] };
+        let mut fills = vec![None; if self.m.edit { cells.len() } else { 0 }];
         for paints in [false, true] {
+            if paints && self.m.font_lines {
+                needs.fit(&mut heights, height);
+            }
             let ys: Vec<f32> = std::iter::once(y).chain(heights.iter().scan(y, |a, h| { *a += h; Some(*a) })).collect();
             if paints {
-                self.table_back(pr, style, [xs[0], ys[0], xs[nc] - xs[0], ys[nf] - ys[0]], rels, o);
-                for k in &cells {
+                let backed = self.table_back(pr, style, [xs[0], ys[0], xs[nc] - xs[0], ys[nf] - ys[0]], rels, o);
+                let under = o.cmds.len();
+                let mut shaded = vec![];
+                for (i, k) in cells.iter().enumerate() {
                     let bbox = [xs[k.c], ys[k.f], xs[k.cf] - xs[k.c], ys[k.ff] - ys[k.f]];
                     let own = k.n.child("tcPr").and_then(|p| self.fill(p, None, bbox, rels));
                     // The strongest that says something, even that there is none.
                     let fill = own.or_else(|| k.parts.iter().find_map(|(_, p)| self.fill_or_theme(p.child("tcStyle")?, bbox, rels))).flatten();
+                    if let (Some(f), Some(Paint::Solid(c, _))) = (fills.get_mut(i), &fill) {
+                        *f = Some(*c);
+                    }
                     if let Some(r) = fill {
+                        shaded.push((corners(bbox), true));
                         o.cmds.push(filled(bbox, r));
                     }
                     let pattern = k.n.child("tcPr").and_then(|p| p.child("pattFill"));
-                    if let Some(h) = pattern.and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, k.n)) {
+                    if let Some(h) = pattern.and_then(|f| hatch::exactly(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, k.n.child("tcPr").and_then(crate::layers::own_ext))) {
                         hatch::lines(&[(corners(bbox), true)], &h, &mut o.cmds);
                     }
                 }
@@ -131,18 +198,33 @@ impl Slide<'_, '_> {
                     }
                 }
                 // The two cells beside a line may each say one: that of the stronger part is seen.
-                edges.sort_by_key(|e| e.strong);
+                edges.light_sort_by_key(|e| e.strong);
                 edges.iter().for_each(|e| e.draw(&mut o.cmds));
+                // Without a background of its own, the shadow is that of its cells and its lines.
+                if let Some(s) = pr.and_then(|p| p.child("effectLst")).filter(|_| !backed).and_then(|l| self.shadow_in(l, None, 0.)) {
+                    shaded.extend(edges.iter().map(|e| (e.outline(), true)));
+                    let mut v = vec![];
+                    s.draw(&[GeomPath { contours: shaded, fill: true, ..Default::default() }], true, None, 0., &mut self.m.effects, &mut v);
+                    o.cmds.splice(under..under, v);
+                }
             }
-            for k in &cells {
+            for (i, k) in cells.iter().enumerate() {
                 let Some(tx) = k.n.child("txBody") else { continue };
                 let pr = k.n.child("tcPr").unwrap_or(&empty);
                 // The margins of a cell have different names.
                 let m = |a: &str, d: u32| pr.attr(a).map_or(d.to_string(), |v| v.chars().filter(|c| c.is_ascii_digit() || *c == '-').collect());
+                // LibreOffice leaves what is turned at the left of its cell, wherever it is told to be.
+                let anchor = match (pr.attr("vert").filter(|_| self.m.font_lines), pr.attr("anchor")) {
+                    (Some("vert"), _) => "b",
+                    (Some("vert270"), _) => "t",
+                    (_, Some("ctr")) => "ctr",
+                    (_, Some("b")) => "b",
+                    _ => "t",
+                };
                 let body = format!(
                     "<bodyPr lIns='{}' rIns='{}' tIns='{}' bIns='{}' anchor='{}' vert='{}'/>",
                     m("marL", 91440), m("marR", 91440), m("marT", 45720), m("marB", 45720),
-                    match pr.attr("anchor") { Some("ctr") => "ctr", Some("b") => "b", _ => "t" },
+                    anchor,
                     match pr.attr("vert") { Some("vert") => "vert", Some("vert270") => "vert270", _ => "horz" }
                 );
                 let Ok(body) = Node::read(body.as_bytes()) else { continue };
@@ -159,9 +241,11 @@ impl Slide<'_, '_> {
                 self.rels = before;
                 if paints && self.m.edit {
                     let text = crate::TextView { body: tx.id, bbox, checkpoints: o.checkpoints.drain(h0..).collect(), paragraphs: o.pars.drain(p0..).collect(), frame: crate::text::frame(&h.bodies), ..Default::default() };
-                    self.cells.push(crate::CellView { row: k.f, col: k.c, rows: k.ff - k.f, cols: k.cf - k.c, bbox, text });
+                    self.cells.push(crate::CellView { row: k.f, col: k.c, rows: k.ff - k.f, cols: k.cf - k.c, bbox, text, fill: fills[i] });
                 }
-                if !paints {
+                if !paints && self.m.font_lines {
+                    needs.add(k.f, k.ff, uses);
+                } else if !paints {
                     let any: f32 = heights[k.f..k.ff].iter().sum();
                     heights[k.ff - 1] += (uses - any).max(0.);
                 }
@@ -192,10 +276,11 @@ impl Slide<'_, '_> {
         Some(f.flatten().or(c.map(|c| Paint::Solid(c, 1.))))
     }
     /// What is behind all the cells, with its shadow: that of the table, or that of its style.
-    fn table_back(&mut self, pr: Option<&Node>, style: Option<&Node>, bbox: [f32; 4], rels: &Relationships, o: &mut Batch) {
+    /// Whether there is something.
+    fn table_back(&mut self, pr: Option<&Node>, style: Option<&Node>, bbox: [f32; 4], rels: &Relationships, o: &mut Batch) -> bool {
         let back = style.and_then(|s| s.child("tblBg"));
         let own = pr.and_then(|p| self.fill(p, None, bbox, rels));
-        let Some(fill) = own.or_else(|| self.fill_or_theme(back?, bbox, rels)).flatten() else { return };
+        let Some(fill) = own.or_else(|| self.fill_or_theme(back?, bbox, rels)).flatten() else { return false };
         let shadow = match pr.and_then(|p| p.child("effectLst")).or_else(|| back?.path(&["effect", "effectLst"])) {
             Some(l) => self.shadow_in(l, None, 0.),
             None => back.and_then(|b| b.child("effectRef")).and_then(|r| self.effects_of_theme(r)).and_then(|(l, c)| self.shadow_in(l, c, 0.)),
@@ -204,6 +289,7 @@ impl Slide<'_, '_> {
             s.draw(&[GeomPath { contours: vec![(corners(bbox), true)], fill: true, ..Default::default() }], true, None, 0., &mut self.m.effects, &mut o.cmds);
         }
         o.cmds.push(filled(bbox, fill));
+        true
     }
 }
 fn corners([x, y, w, h]: [f32; 4]) -> Vec<(f32, f32)> {
@@ -218,4 +304,27 @@ fn filled(bbox: [f32; 4], r: Paint) -> Command {
 }
 fn is_double(ln: &Node) -> bool {
     ln.attr("cmpd") == Some("dbl")
+}
+
+#[test]
+fn the_rows_of_a_merged_cell() {
+    let fit = |least: &[f32], merged: &[(usize, usize, f32)], rows: &[f32], frame: f32| {
+        let mut n = Needs { least: vec![0.; rows.len()], merged: vec![] };
+        least.iter().enumerate().for_each(|(i, v)| n.add(i, i + 1, *v));
+        merged.iter().for_each(|m| n.add(m.0, m.1, m.2));
+        let mut v = rows.to_vec();
+        n.fit(&mut v, frame);
+        v.iter().map(|h| h.round()).collect::<Vec<_>>()
+    };
+    let least = [16.; 3];
+    // With room for it, nothing moves; nor do the others when a cell of one row grows.
+    assert_eq!(fit(&least, &[(0, 2, 28.)], &[28.; 3], 84.), [28., 28., 28.]);
+    assert_eq!(fit(&[16., 50., 16.], &[], &[28.; 3], 84.), [28., 50., 28.]);
+    // From the first row, the last one takes it all, and the others give what they can.
+    assert_eq!(fit(&least, &[(0, 2, 52.)], &[28.; 3], 84.), [16., 52., 16.]);
+    assert_eq!(fit(&least, &[(0, 2, 75.)], &[28.; 3], 84.), [16., 75., 16.]);
+    // From another one, what is left; also of what the others have given.
+    assert_eq!(fit(&least, &[(1, 3, 75.)], &[28.; 3], 84.), [19., 19., 57.]);
+    // The frame has room.
+    assert_eq!(fit(&least, &[(0, 2, 52.)], &[28.; 3], 200.), [28., 52., 28.]);
 }

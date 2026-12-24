@@ -370,7 +370,8 @@ Incremento  	Incremento
 Juntar los separadores seguidos	Unir delimitadores
 La primera fila es el encabezado	O intervalo contém etiquetas de colunas
 Lineal	Linear
-Lo de la derecha de la columna se sobrescribe.	O que estiver à direita da coluna é substituído.
+¿Sobrescribir lo que hay a la derecha?	Substituir o que está à direita?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Ao separar o texto, perde-se o que já está escrito nessas colunas.
 Luego por      	Depois por      
 Límite          	Valor final   
 Mes	Mês
@@ -864,7 +865,7 @@ Blanco	Branco
 Color del contorno	Cor da linha
 Cuadro de texto	Caixa de texto
 Diapositiva nueva	Novo diapositivo
-Duplicar	Duplicar diapositivo
+Duplicar	Duplicar
 Enviar al fondo	Enviar para trás
 Gris	Cinzento
 Insertar cuadro de texto, imagen, forma o tabla	Inserir caixa de texto, imagem, forma ou tabela
@@ -4869,3 +4870,124 @@ hay algo en el documento que no se puede guardar	há algo no documento que não 
 Guardando…	A guardar…
 Guardar sin el registro	Guardar sem o registo
 Copia de recuperación: {}	Cópia de recuperação: {}
+El formato va con el contenido	O formato acompanha o conteúdo
+Barras de la primera a la última serie	Barras da primeira à última série
+Billones	Biliões
+Cientos	Centenas
+Cientos de miles	Centenas de milhares
+Cientos de millones	Centenas de milhões
+Con el texto de	Com o texto de
+Con sus colores	Com as suas cores
+Decenas de miles	Dezenas de milhares
+Decenas de millones	Dezenas de milhões
+En escalones	Em degraus
+Escribirlas	Mostrá-las
+Línea nueva	Nova linha
+Líneas de máximo a mínimo	Linhas de máximo a mínimo
+Líneas hasta el eje	Linhas até ao eixo
+Microsoft Office las dibuja rectas.	O Microsoft Office desenha-as retas.
+Miles	Milhares
+Miles de millones	Milhares de milhões
+Millones	Milhões
+Mostrar los datos debajo	Mostrar os dados por baixo
+Puede llevar {}	Pode levar {}
+Un rango de celdas, una para cada punto.	Um intervalo de células, uma para cada ponto.
+categoría	categoria
+dato::Etiqueta	Etiqueta
+Algunos objetos no se han podido traer	Não foi possível trazer alguns objetos
+No se ha copiado: {}	Não copiado: {}
+Ocupa demasiado para llevarlo entero a otra ventana	É demasiado grande para levar inteiro para outra janela
+Ocupa demasiado: solo se puede pegar entero en este documento	Demasiado grande: só pode ser colado inteiro neste documento
+Como el texto	Como o texto
+Escribe un solo carácter para la viñeta	Escreva um só carácter para a marca
+Otro carácter	Outro carácter
+Un párrafo no lleva más de {} tabulaciones	Um parágrafo tem no máximo {} tabulações
+Viñetas y números	Marcas e números
+Ayuda al pasar el ratón	Dica ao passar o rato
+Puntos altos ······	Pontos altos ······
+También en las demás celdas que tienen esta validación	Também nas outras células com esta validação
+A la derecha	À direita
+A la izquierda	À esquerda
+A una distancia	A uma distância
+Centrado	Centrado
+Colocación horizontal	Colocação horizontal
+Colocación vertical	Colocação vertical
+Dejar el degradado, la imagen o la trama que tiene	Manter o gradiente, a imagem ou o padrão que tem
+El borde de la hoja	A margem da folha
+El texto	O texto
+Medida desde	Medida a partir de
+no se ha podido hacer la copia de seguridad: {}	não foi possível fazer a cópia de segurança: {}
+Escala a lo alto (%)	Escala da altura (%)
+Escala a lo ancho (%)	Escala da largura (%)
+Tamaño original	Tamanho original
+Formato de los nuevos	Formato dos novos
+Copia de seguridad (.bak) al guardar	Cópia de segurança (.bak) ao guardar
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	O título do documento na janela
+Notas del orador como notas del PDF	Notas do orador como notas do PDF
+Ocultar el menú del visor	Ocultar o menu do visualizador
+Ocultar las herramientas del visor	Ocultar as ferramentas do visualizador
+No caben más propiedades	Não cabem mais propriedades
+Personalizadas	Personalizadas
+Sí o no	Sim ou não
+«{}» no es una fecha	«{}» não é uma data
+ficha::General	Geral
+El tamaño de letra va de 1 a 400	O tamanho da letra vai de 1 a 400
+Papel y márgenes	Papel e margens
+Ancho de las columnas	Largura das colunas
+Todo menos los bordes	Tudo menos os contornos
+Cada grupo en una página nueva	Cada grupo numa página nova
+En todos los párrafos que dicen lo seleccionado	Em todos os parágrafos com o texto selecionado
+Marcado en {} párrafos	Marcado em {} parágrafos
+Ya estaba marcado en todos	Já estava marcado em todos
+Escala (% del original)	Escala (% do original)
+Giro (grados)	Rotação (graus)
+Desde el cursor	A partir do cursor
+Esta sección	Esta secção
+Todo el documento	Todo o documento
+Añadir un estilo	Adicionar um estilo
+El nivel va de 1 a 9	O nível vai de 1 a 9
+También los estilos (nombre: nivel)	Também os estilos (nome: nível)
+Cada rama toma un color del tema.	Cada ramo toma uma cor do tema.
+Contar por intervalos	Contar por intervalos
+Cuartiles con la mediana incluida	Quartis com a mediana incluída
+El último punto es un total	O último ponto é um total
+Es un total	É um total
+Este número de intervalos	Este número de intervalos
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Este tipo de gráfico só pode ser alterado no RustyCalc. Aqui é mostrado e guardado como está.
+Intervalos automáticos	Intervalos automáticos
+Intervalos de este ancho	Intervalos desta largura
+Juntar desde	Juntar desde
+Juntar hasta	Juntar até
+Líneas de unión	Linhas de ligação
+Marcar la media	Marcar a média
+Mostrar los valores atípicos	Mostrar os valores atípicos
+Mostrar todos los puntos	Mostrar todos os pontos
+Otros totales, en Series, eligiendo el punto.	Outros totais, em Séries, escolhendo o ponto.
+Unir las medias	Unir as médias
+Aumento	Aumento
+Disminución	Diminuição
+Este gráfico no está disponible en esta versión de Excel.	Este gráfico não está disponível nesta versão do Excel.
+En cascada	Cascata
+Cajas y bigotes	Caixa e bigodes
+Embudo	Funil
+Pareto	Pareto
+Proyección solar	Explosão solar
+Rectángulos	Mapa de árvore
+Para un gráfico de columnas y líneas hacen falta dos series o más	Um gráfico de colunas e linhas precisa de duas séries ou mais
+A la derecha (cm)	Para a direita (cm)
+Hacia abajo (cm)	Para baixo (cm)
+Ancho (%)	Largura (%)
+Alto (%)	Altura (%)
+Es solo un adorno: el lector de pantalla se lo salta	Só decorativo: o leitor de ecrã ignora-o
+Lo elegido no tiene texto	O que está selecionado não tem texto
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Há um objeto selecionado: prima Esc para formatar as células
+Circular en 3D	Circular em 3D
+Con un segundo círculo	Com um segundo círculo
+Con una barra al lado	Com uma barra ao lado
+Porciones aparte	Fatias à parte
+Tamaño del segundo (%)	Tamanho do segundo (%)
+Unidad base	Unidade base
+Van aparte las últimas de la tabla.	Vão à parte as últimas da tabela.
+Otros	Outros

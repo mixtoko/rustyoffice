@@ -100,6 +100,8 @@ Un estilo no puede basarse en sí mismo	Styl nie może być oparty na sobie samy
 Solo se borran los estilos creados a mano	Usuwać można tylko style użytkownika
 no se puede poner la ecuación aquí	nie można tutaj wstawić formuły
 no se encuentra la ecuación	nie znaleziono formuły
+esa ecuación está eliminada	ta formuła jest usunięta
+ese objeto está eliminado	ten obiekt jest usunięty
 dibujo no válido	nieprawidłowy rysunek
 el objeto está en línea con el texto: elige antes otro ajuste	obiekt jest w linii z tekstem: najpierw wybierz inne zawijanie
 el cursor no está en el documento	kursor nie znajduje się w dokumencie
@@ -252,7 +254,6 @@ Algún gráfico no se pudo guardar en ODS.	Nie udało się zapisać w ODS jedneg
 un dibujo no tiene páginas ocultas: se ven todas	rysunek nie ma ukrytych stron: widoczne są wszystkie
 las transiciones no se guardan en un dibujo	przejścia nie są zapisywane w rysunku
 las notas del orador no se guardan en un dibujo	notatki prelegenta nie są zapisywane w rysunku
-los pies, fechas y números de página no se guardan en un dibujo	stopki, daty i numery stron nie są zapisywane w rysunku
 El archivo es demasiado grande.	Plik jest za duży.
 No es un dibujo ni una presentación de ODF.	To nie jest rysunek ani prezentacja ODF.
 El archivo tiene demasiadas imágenes incrustadas.	Plik zawiera za dużo osadzonych obrazów.
@@ -967,6 +968,8 @@ ese título no puede cambiar más de nivel	ten nagłówek nie może już zmieni�
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	scalone komórki, reguły poprawności i formaty warunkowe nie są zapisywane
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	ten plik zapisała wcześniejsza wersja i inne programy go nie otwierają: zapisz go, aby go naprawić
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	ten plik zapisała wcześniejsza wersja i inne programy mogą go nie otworzyć: zapisz go, aby go naprawić
+los gráficos y las tablas de un grupo girado se quedan derechos	wykresy i tabele obróconej grupy pozostają proste
+los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	napisy Fontwork zachowują tylko jeden kolor i tracą tło oraz krawędź swojej ramki
 el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu
 algunas anotaciones del PDF no se entienden y no se muestran	niektóre adnotacje w pliku PDF są niezrozumiałe i nie są wyświetlane
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	niektóre wypełnione pola w pliku PDF nie mówią, jak je narysować, i nie są wyświetlane
@@ -1216,3 +1219,11 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Plik jest uszkodzony i brakuje w nim części zawartości: wyświetlane jest tylko to, co udało się odczytać.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Kolumny źródła tabeli przestawnej nie są już takie same: w ODS zostanie zapisana jako zwykłe dane.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Ta tabela przestawna nie zgadza się z tytułami swojego źródła: nie można jej tutaj odtworzyć
+lo copiado no se puede leer	nie można odczytać skopiowanych danych
+falta una parte del documento	brakuje części dokumentu
+las secciones de este documento no se pueden cambiar todas a la vez	sekcji tego dokumentu nie można zmienić wszystkich naraz
+Ese tamaño de papel no es válido	Ten rozmiar papieru jest nieprawidłowy
+Los márgenes no dejan sitio para las celdas	Marginesy nie zostawiają miejsca na komórki
+Este gráfico no está disponible en esta versión de Excel.	Ten wykres nie jest dostępny w tej wersji programu Excel.
+Proyección solar	Pierścieniowy wielopoziomowy
+Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Jeden z wykresów jest zbyt duży dla ODS i zostanie zapisany jako jeden ze zwykłych typów.

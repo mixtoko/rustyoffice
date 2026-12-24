@@ -44,6 +44,52 @@ fn twips(v: i64) -> i64 {
     (v as f64 / 635.).round() as i64
 }
 
+/// The order in which what a paragraph has is written. With a text box after a floating picture,
+/// LibreOffice reads one line more than there is, and what hangs from the paragraph goes down with
+/// it: those boxes go before the picture. Which one is on top is said apart.
+pub fn order(ins: &[Ins]) -> Vec<usize> {
+    let mut o: Vec<usize> = (0..ins.len()).collect();
+    let floats = |i: &Ins| match i {
+        Ins::Image(m) => m.anchor.is_some(),
+        Ins::Figure(f) => f.anchor.is_some() && matches!(f.shape.kind, Kind::Image { .. }),
+        _ => false,
+    };
+    // Those placed from the letter where they are stay with it, and those whose depth is their order.
+    let moves = |a: &Option<Anchor>| a.as_ref().is_some_and(|a| a.rel_h != RelH::Character && a.rel_v != RelV::Line && a.depth.is_some());
+    let boxed = |i: &Ins| match i {
+        Ins::TextBox(b) => moves(&b.anchor),
+        Ins::Figure(f) => !f.texts.is_empty() && moves(&f.anchor),
+        _ => false,
+    };
+    // Links, fields of forms and changes that are open, and where the outermost began.
+    let (mut open, mut began) = (0usize, 0);
+    let mut before: Option<usize> = None;
+    for (k, i) in ins.iter().enumerate() {
+        match i {
+            Ins::LinkStart(_) | Ins::FormStart(_) | Ins::ChangeStart { .. } => {
+                if open == 0 {
+                    began = k;
+                }
+                open += 1;
+            }
+            Ins::LinkEnd | Ins::FormEnd | Ins::ChangeEnd(_) => open = open.saturating_sub(1),
+            // It would be on another page.
+            Ins::Break(Break::Page | Break::Column, _) => before = None,
+            i if before.is_none() && floats(i) => before = Some(if open > 0 { began } else { k }),
+            i if open == 0 && boxed(i) => {
+                if let Some(b) = &mut before {
+                    // Nothing before `b` has moved: it is still in its place.
+                    let x = o.remove(k);
+                    o.insert(*b, x);
+                    *b += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    o
+}
+
 impl RtfWriter<'_> {
     /// Something anchored: its size in points, its name, its alternative text, the properties of
     /// what it is and its text.
@@ -79,6 +125,7 @@ impl RtfWriter<'_> {
         let x = a.h_align.map_or(x, |k| part(match k { HAlign::Left => 0, HAlign::Center => 1, HAlign::Right => 2 }, across, w));
         let y = a.v_align.map_or(y, |k| if down > 0. { part(match k { VAlign::Top => 0, VAlign::Center => 1, VAlign::Bottom => 2 }, down, h) } else { 0. });
         let (l, t) = (tw(x), tw(y));
+        self.corner = (l, t);
         let z = a.depth.and_then(|d| self.depths.get(&d)).copied().unwrap_or(self.shapes);
         let mut o = format!("\\shpleft{l}\\shptop{t}\\shpright{}\\shpbottom{}\\shpfhdr0", l + tw(w), t + tw(h));
         let (bh, ph) = match a.rel_h {
@@ -176,7 +223,8 @@ impl RtfWriter<'_> {
         let changed = self.changed();
         let _ = match &s.kind {
             Kind::Group(v) => {
-                let inside: String = v.iter().map(|c| self.child(c, &f.texts, 1)).collect();
+                let from = (self.corner.0 - twips(s.bbox.x), self.corner.1 - twips(s.bbox.y));
+                let inside: String = v.iter().map(|c| self.child(c, &f.texts, 1, from)).collect();
                 write!(self.o, "{{{changed}{{\\shpgrp{{\\*\\shpinst{x}{inside}}}}}}}")
             }
             _ => {
@@ -185,8 +233,8 @@ impl RtfWriter<'_> {
             }
         };
     }
-    /// A shape of a group, in twips from the corner of what holds the group.
-    fn child(&mut self, s: &Shape, texts: &[(u32, Vec<Block>)], level: usize) -> String {
+    /// A shape of a group, in twips from the corner of what holds the group, which is at `from`.
+    fn child(&mut self, s: &Shape, texts: &[(u32, Vec<Block>)], level: usize, from: (i64, i64)) -> String {
         if level > 15 {
             return String::new();
         }
@@ -196,11 +244,18 @@ impl RtfWriter<'_> {
         for (k, v) in [("relLeft", x), ("relTop", y), ("relRight", x + w), ("relBottom", y + h)] {
             o += &property(k, twips(v));
         }
-        o += &property("fRelFlipH", 0);
+        for (k, v) in [("wzName", s.name.as_str()), ("wzDescription", s.description.as_deref().unwrap_or(""))] {
+            if !v.is_empty() {
+                o += &words(k, v);
+            }
+        }
         o += &self.what(s, texts);
         if let Kind::Group(v) = &s.kind {
-            v.iter().for_each(|c| o += &self.child(c, texts, level + 1));
-            return format!("{{\\shpgrp{{\\*\\shpinst{o}}}}}");
+            v.iter().for_each(|c| o += &self.child(c, texts, level + 1, from));
+            // LibreOffice takes that of the group outside if a group does not say its place in the text.
+            let [l, t, w, h] = [x, y, w, h].map(twips);
+            let (l, t) = (l + from.0, t + from.1);
+            return format!("{{\\shpgrp{{\\*\\shpinst\\shpleft{l}\\shptop{t}\\shpright{}\\shpbottom{}{o}}}}}", l + w, t + h);
         }
         let t = self.text_of(s, texts);
         format!("{{\\shp{{\\*\\shpinst{o}{t}}}}}")

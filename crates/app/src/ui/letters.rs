@@ -223,6 +223,7 @@ impl App {
             Op::Menu => return self.letters_menu(),
             _ => {}
         }
+        self.into_chosen_text();
         let Some(now) = self.letters_now() else { return };
         match a {
             Op::Position(p) => self.change_letters(&[Change::Position(if now.position == p { 0 } else { p })]),

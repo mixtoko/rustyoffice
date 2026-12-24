@@ -105,6 +105,16 @@ impl Editor {
         };
         s.ok_or_else(|| "celda no válida".into())
     }
+    /// What selecting everything takes in a table: first the text of the cell, then the table.
+    /// `None` if it is all chosen already, or some of it is outside.
+    pub fn select_wider(&self, (a, b): Selection) -> Option<Selection> {
+        if !self.same_table(a.p, b.p) {
+            return None;
+        }
+        let covers = |n: &Selection| (*n == (a, b) || *n == (b, a)) || n.0 == n.1;
+        let cell = self.select_cells(b.p, TablePart::Cell).ok().filter(|n| self.same_cell(a.p, b.p) && !covers(n));
+        cell.or_else(|| self.select_cells(b.p, TablePart::Table).ok().filter(|n| !covers(n)))
+    }
     /// The last paragraph of each cell with another at its right: a tab goes after it, not a line.
     pub fn cell_ends(&self) -> std::collections::HashSet<u32> {
         let mut v = std::collections::HashSet::new();
@@ -312,7 +322,7 @@ impl Editor {
         if !square {
             return Err("las celdas elegidas no forman un rectángulo".into());
         }
-        self.as_one(|e| {
+        let merge = |e: &mut Self| {
             for (a, b) in ends.iter().filter(|x| x.0 != x.1) {
                 e.merge_cells((TextPos { p: *a, i: 0 }, TextPos { p: *b, i: 0 }))?;
             }
@@ -321,6 +331,24 @@ impl Editor {
                 return Err("las filas no tienen esa celda".into());
             }
             e.merge_cells((TextPos { p: a, i: 0 }, TextPos { p: b, i: 0 }))
+        };
+        if !self.doc.track_changes {
+            return self.as_one(merge);
+        }
+        // All of it is a single change.
+        let was = t.clone();
+        self.as_one(|e| {
+            e.doc.track_changes = false;
+            let s = merge(e);
+            e.doc.track_changes = true;
+            let s = s?;
+            e.step(s, false, |e| {
+                let (parent, i, table) = e.table_at(s.1.p)?;
+                let (table, ids) = e.note_rows(was, table, s.1.p)?;
+                let s = e.in_copy(s.1, &ids);
+                e.subst(parent, i, 1, vec![Child::E(table)]);
+                Ok((s, s))
+            })
         })
     }
     /// Several rows or columns at once, after the cursor or before it.

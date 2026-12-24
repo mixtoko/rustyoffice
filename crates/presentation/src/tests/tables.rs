@@ -129,3 +129,105 @@ fn a_cell_has_the_lines_of_its_hatch() {
     assert_eq!(red(&of("")), 0);
     assert!(red(&of(hatch)) >= 12, "{}", red(&of(hatch)));
 }
+
+/// Without a background, the shadow of a table is that of its cells and its lines, under all of them.
+#[test]
+fn a_table_without_background_has_a_shadow() {
+    let shadow = "<a:effectLst><a:outerShdw blurRad='0' dist='63500' dir='0'><a:srgbClr val='808080'/></a:outerShdw></a:effectLst>";
+    let line = "<a:lnB w='12700'><a:solidFill><a:srgbClr val='000000'/></a:solidFill></a:lnB>";
+    let of = |pr: &str, tc: &str| table("{2D5ABB26-0587-4C30-8999-92F81FD0307C}", "", pr, tc);
+    let shades = |v: &[Command]| v.iter().filter_map(|c| if let Command::Figure(f) = c { Some(f.contours.len()).filter(|_| matches!(f.fill, Some(Paint::Solid(0x808080, _)))) } else { None }).collect::<Vec<_>>();
+    assert_eq!(shades(&of(shadow, line)), [12]);
+    let v = of(shadow, &format!("{line}<a:solidFill><a:srgbClr val='FF0000'/></a:solidFill>"));
+    assert_eq!(shades(&v), [24]);
+    let place = |k: &dyn Fn(&Command) -> bool| v.iter().position(k).unwrap();
+    assert!(place(&|c| matches!(c, Command::Figure(_))) < place(&|c| matches!(c, Command::Rect { color: 0xFF0000, .. })));
+    assert!(shades(&of("", line)).is_empty());
+    // That of the background, if it has one.
+    assert_eq!(shades(&of(&format!("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill>{shadow}"), line)), [1]);
+}
+/// The hatch of a cell is the one it carries, not the nearest of PowerPoint.
+#[test]
+fn the_exact_hatch_of_a_cell() {
+    let lines = |ext: &str| {
+        let v = table("{2D5ABB26-0587-4C30-8999-92F81FD0307C}", "", "", &format!("<a:pattFill prst='horz'><a:fgClr><a:srgbClr val='0000AA'/></a:fgClr><a:bgClr><a:srgbClr val='FFFFFF'/></a:bgClr></a:pattFill>{ext}"));
+        v.iter().filter(|c| matches!(c, Command::Line { color: 0x0000AA, .. })).count()
+    };
+    let exact = "<a:extLst><a:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' hatch='0 127000 1'/></a:ext></a:extLst>";
+    // Every 10 points in cells of 20, or every 3.
+    assert!(lines(exact) <= 12 * 3 && lines("") >= 12 * 5, "{} {}", lines(exact), lines(""));
+}
+/// A table with a merged cell of three lines in its first column, and a turned one: LibreOffice's or not.
+#[test]
+fn a_table_of_libreoffice_makes_room_as_there() {
+    let cell = |attr: &str, text: &str, pr: &str| format!("<a:tc {attr}><a:txBody><a:bodyPr/>{text}</a:txBody><a:tcPr {pr}/></a:tc>");
+    let p = |t: &str| format!("<a:p><a:r><a:rPr sz='1000'/><a:t>{t}</a:t></a:r></a:p>");
+    let row = |a: String, b: String| format!("<a:tr h='381000'>{a}{b}</a:tr>");
+    let of = |ours: bool, turned: &str| {
+        let rows = row(cell("rowSpan='2'", &p("a").repeat(3), ""), cell("", &p("b"), turned)) + &row(cell("vMerge='1'", "", ""), cell("", &p("c"), "")) + &row(cell("", &p("d"), ""), cell("", &p("e"), ""));
+        let s = format!("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id='4' name='t'/></p:nvGraphicFramePr><p:xfrm><a:off x='0' y='0'/><a:ext cx='1524000' cy='1143000'/></p:xfrm><a:graphic><a:graphicData><a:tbl><a:tblPr/><a:tblGrid><a:gridCol w='762000'/><a:gridCol w='762000'/></a:tblGrid>{rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>");
+        let mut q = package(&s, "");
+        if ours {
+            q.set("ppt/presentation.xml", b"<p:presentation xmlns:p='p' xmlns:r='r'><p:sldIdLst><p:sldId id='1' r:id='r0'/></p:sldIdLst><p:sldSz cx='6350000' cy='3810000'/><p:extLst><p:ext uri='urn:rustyoffice:lines'/></p:extLst></p:presentation>".to_vec());
+        }
+        let v = read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        v.iter().filter_map(|c| if let Command::Text { x, y, .. } = c { Some((*x, *y)) } else { None }).collect::<Vec<_>>()
+    };
+    // Three letters of the merged cell, and `b`, `c`, `d` and `e`: `c` is in the second row, and `d` in the third.
+    let (there, here) = (of(false, ""), of(true, ""));
+    assert!((there[4].1 - there[3].1 - 30.).abs() < 0.1 && (there[5].1 - there[3].1 - 60.).abs() < 0.1, "{there:?}");
+    let rows = (here[4].1 - here[3].1, here[5].1 - here[4].1);
+    let whole = here[2].1 - here[0].1 + 12.2 + 7.2;
+    assert!((rows.1 - whole).abs() < 0.5 && (rows.0 + rows.1 - (90. - (90. - whole) / 2.)).abs() < 0.5, "{here:?}");
+    // What is turned stays at the left in LibreOffice, and where it is told to in PowerPoint.
+    for (turned, wanted) in [("vert='vert'", [false, true]), ("vert='vert270' anchor='b'", [false, true]), ("vert='vert270'", [true, true]), ("vert='vert' anchor='b'", [true, true])] {
+        assert_eq!([false, true].map(|o| of(o, turned)[3].0 < 90.), wanted, "{turned}");
+    }
+}
+/// A word wider than its cell is broken by letters, however short it is, and each line is filled.
+#[test]
+fn a_short_word_in_a_narrow_cell() {
+    let mut f = Fonts::default();
+    let s = |w: u32| format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='a'/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='{}' cy='1270000'/></a:xfrm></p:spPr><p:txBody><a:bodyPr lIns='0' rIns='0'/><a:p><a:r><a:rPr sz='2000'/><a:t>iiiiiiiiii mm</a:t></a:r></a:p></p:txBody></p:sp>", w * 12_700);
+    let mut rows = |w: u32| {
+        let mut q = package(&s(w), "");
+        let v = read(&mut q, &mut f, &mut |_| {}).unwrap().pages.remove(0).commands;
+        let mut o: Vec<(f32, usize)> = vec![];
+        for c in &v {
+            if let Command::Text { y, shape, .. } = c {
+                match o.last_mut() {
+                    Some(l) if l.0 == *y => l.1 += shape.glyphs.len(),
+                    _ => o.push((*y, shape.glyphs.len())),
+                }
+            }
+        }
+        o.iter().map(|l| l.1).collect::<Vec<_>>()
+    };
+    let narrow = rows(30);
+    assert!(narrow.len() >= 3 && narrow[0] >= 5 && narrow[0] < 10, "{narrow:?}");
+    let wide = rows(300);
+    assert_eq!(wide.len(), 1, "{wide:?}");
+}
+/// But not for a rounding, nor when what does not fit is the font that takes the place of another.
+#[test]
+fn a_word_that_fills_its_box() {
+    let mut f = Fonts::default();
+    // The narrowest box, in tenths of a point, that keeps the word in a line.
+    let mut least = |face: &str| {
+        let mut lines = |w: u32| {
+            let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='a'/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='{}' cy='1270000'/></a:xfrm></p:spPr><p:txBody><a:bodyPr lIns='0' rIns='0'/><a:p><a:r><a:rPr sz='2000'><a:latin typeface='{face}'/></a:rPr><a:t>Resultado</a:t></a:r></a:p></p:txBody></p:sp>", w * 1_270);
+            let v = read(&mut package(&s, ""), &mut f, &mut |_| {}).unwrap().pages.remove(0).commands;
+            v.iter().filter_map(|c| if let Command::Text { y, .. } = c { Some(y.to_bits()) } else { None }).collect::<std::collections::HashSet<_>>().len()
+        };
+        let v: Vec<u32> = (400..1400).collect();
+        let k = v.partition_point(|w| lines(*w) > 1);
+        v[k] as f32 / 10.
+    };
+    let l = Fonts::default().find("Carlito", false, false);
+    let real = Fonts::default().width(&l, "Resultado") * 20.;
+    assert!((least("Carlito") - real).abs() < 0.25, "{real}");
+    let l = Fonts::default().find("Una Fuente Que No Hay", false, false);
+    let real = Fonts::default().width(&l, "Resultado") * 20.;
+    let got = least("Una Fuente Que No Hay");
+    assert!(got < real * 0.9 && got > real * 0.8, "{got} {real}");
+}

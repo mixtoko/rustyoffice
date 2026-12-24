@@ -1212,6 +1212,9 @@ impl Editor {
             }
             let mut a = Tree::read(&b).map_err(err)?;
             fix_tree(&mut a.root, own, name, op)?;
+            if own && a.root.is("table") {
+                crate::tables::fit_filter(&mut a.root);
+            }
             a.root.walk_mut(&mut |e| {
                 if e.is("worksheetSource") && e.attr("sheet").is_some_and(|s| s.eq_ignore_ascii_case(name)) {
                     match op {
@@ -1230,7 +1233,11 @@ impl Editor {
                     }
                 }
             });
-            q.set(&p, a.write());
+            // Those that stay as they are do not have to be read again.
+            let n = a.write();
+            if n != b {
+                q.set(&p, n);
+            }
         }
         if op.areas() {
             self.carry_dangling(i, name, op)?;
@@ -1258,12 +1265,34 @@ impl Editor {
             };
             for p in dangling(q, &self.parts[i], "drawing") {
                 let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;
+                let (cell, inside) = if rows { ("row", "rowOff") } else { ("col", "colOff") };
+                let gone = |x: u32| if let Op::Gone(v) = op { v.binary_search(&x).is_ok() } else { move_to(x).is_none() };
                 a.root.walk_mut(&mut |e| {
-                    if e.is("from") || e.is("to") {
-                        if let Some(x) = e.child_mut(if rows { "row" } else { "col" }) {
-                            let v: u32 = x.text().trim().parse().unwrap_or(0);
-                            x.set_text(&move_to(v).unwrap_or(*en).to_string());
+                    let at = |k: &str| Some(e.child(k)?.child(cell)?.text().trim().parse::<u32>().unwrap_or(0));
+                    let (first, last) = (at("from"), at("to"));
+                    let mut put = |k: &str, to: u32, cut: bool| {
+                        let Some(e) = e.child_mut(k) else { return };
+                        if let Some(x) = e.child_mut(cell) {
+                            x.set_text(&to.to_string());
                         }
+                        // Of a cell that goes away there is nothing left: it begins or ends at the next one.
+                        if let Some(x) = e.child_mut(inside).filter(|_| cut) {
+                            x.set_text("0");
+                        }
+                    };
+                    let to = |x: u32| move_to(x).unwrap_or(*en);
+                    match (first, last) {
+                        // When all its cells go away, it stays as big as it was.
+                        (Some(a), Some(b)) if gone(a) && gone(b) => {
+                            put("from", to(a), false);
+                            put("to", to(a).saturating_add(b.saturating_sub(a)).min(if rows { crate::MAX_ROWS } else { crate::MAX_COLS } - 1), false);
+                        }
+                        (Some(a), Some(b)) => {
+                            put("from", to(a), gone(a));
+                            put("to", to(b), gone(b));
+                        }
+                        (Some(a), None) => put("from", to(a), false),
+                        _ => {}
                     }
                 });
                 q.set(&p, a.write());
@@ -1299,9 +1328,11 @@ impl Editor {
     pub(crate) fn reread(&mut self, l: &mut Workbook) -> R<()> {
         self.package.refresh();
         let warnings = std::mem::take(&mut l.warnings);
-        let kept = self.kept(l);
+        let mut charts = std::mem::take(&mut self.charts);
+        let kept = crate::in_place::Kept { charts: Some(&mut charts), ..self.kept(l) };
         let unknown: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
         let mut n = Workbook::read_again(&mut self.package, &mut |_| {}, kept).map_err(err)?;
+        self.charts = charts;
         let mut waiting: HashMap<String, Changes> = self.parts.drain(..).zip(self.k.drain(..)).filter(|x| x.1.moved.is_some()).collect();
         n.warnings = warnings;
         n.active = l.active;
@@ -1390,6 +1421,7 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            s.show_new_titles(l, i, &h, &op);
             Ok(())
         })
     }
@@ -1482,12 +1514,25 @@ impl Editor {
                 .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
                 .collect();
             s.recompute(l, &what, &mut vec![]);
+            s.show_new_titles(l, i, &h, &op);
             // Without its titles the list of a filter begins in another row.
             if rows && n < 0 && h.has_filtered(0, MAX_ROWS - 1) {
                 s.count_shown(l);
             }
             Ok(())
         })
+    }
+    /// The first row that is left of a filtered list takes the place of the titles that `op` deleted
+    /// from `before`. It has the buttons, and nobody would show it again if it stayed hidden.
+    fn show_new_titles(&mut self, l: &mut Workbook, i: usize, before: &crate::Sheet, op: &Op) {
+        for r in before.filtering() {
+            if move_range(Range { f1: r.f0, ..r }, op).is_some() {
+                continue;
+            }
+            if let Some(f) = move_range(r, op).map(|r| r.f0).filter(|f| l.sheets[i].height.size(*f) == 0.) {
+                self.shown_or_hidden(l, i, (f, f), &|_| true);
+            }
+        }
     }
     /// Inserts one row before each row of `pos` (sorted) in a single pass over the book:
     /// the same result as one insertion per position, from the bottom up. For callers that
@@ -1597,12 +1642,17 @@ impl Editor {
     }
     /// New sheet after the given one. Returns its position.
     pub fn add_sheet(&mut self, l: &mut Workbook, following: usize) -> R<usize> {
+        self.add_named_sheet(l, following, None)
+    }
+    /// With that name, if it is free: giving it later means looking for the old one in every part.
+    pub(crate) fn add_named_sheet(&mut self, l: &mut Workbook, following: usize, name: Option<String>) -> R<usize> {
         if self.is_csv() {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
         }
         self.structure_unlocked(l)?;
         let base = crate::labels::label("Hoja");
-        let name = (1..).map(|i| format!("{base}{i}")).find(|n| self.is_valid_name(l, None, n).is_ok()).unwrap_or_default();
+        let own = name.filter(|n| self.is_valid_name(l, None, n).is_ok());
+        let name = own.or_else(|| (1..).map(|i| format!("{base}{i}")).find(|n| self.is_valid_name(l, None, n).is_ok())).unwrap_or_default();
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
             s.dump(l)?;
             let part = free_sheet(&s.package);
@@ -1642,7 +1692,7 @@ impl Editor {
         let p = self.workbook_part.clone();
         edit(&mut self.package, &p, |a| {
             let move_to = |e: &mut Elem, k: &str| {
-                if let Some(i) = e.attr(k).and_then(|i| i.parse::<i64>().ok()).filter(|i| *i >= en as i64) {
+                if let Some(i) = e.attr(k).and_then(|i| i.parse::<u32>().ok()).map(i64::from).filter(|i| *i >= en as i64) {
                     e.set_attr(k, &(i + d).max(0).to_string());
                 }
             };

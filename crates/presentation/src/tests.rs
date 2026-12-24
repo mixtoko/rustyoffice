@@ -111,6 +111,18 @@ fn text_ends_or_is_centred_at_its_tab_stop() {
     assert!(((word.0 + word.1) / 2. - a.0 - 100.).abs() < 0.5 && (price.1 - a.0 - 180.).abs() < 0.5, "{v:?}");
 }
 #[test]
+fn numbers_have_their_separator_at_a_decimal_stop() {
+    let at = |t: &str| {
+        let t = format!("<a:p><a:pPr><a:tabLst><a:tab pos='1270000' algn='dec'/></a:tabLst></a:pPr><a:r><a:rPr lang='es-ES'/><a:t>a\t{t}</a:t></a:r></a:p>");
+        let p = make(&shape("", &xf(""), &t), "");
+        let v: Vec<_> = p.pages[0].commands.iter().filter_map(|o| if let Command::Text { x, size, shape, .. } = o { Some((*x, x + shape.width * size)) } else { None }).collect();
+        (v[1].0 - v[0].0, v[1].1 - v[0].0)
+    };
+    // The whole part ends at the stop, whatever goes after; without a separator, all of it does.
+    let (long, short, whole) = (at("12,345 m"), at("12,3"), at("12"));
+    assert!((whole.1 - 100.).abs() < 0.5 && (long.0 - whole.0).abs() < 0.5 && (short.0 - whole.0).abs() < 0.5 && short.1 > 101., "{long:?} {short:?} {whole:?}");
+}
+#[test]
 fn rotations_and_groups() {
     let t = "<a:p><a:r><a:t>Giro</a:t></a:r></a:p>";
     let p = make(&shape("", &xf("rot='5400000'"), t), "");
@@ -155,6 +167,13 @@ fn a_free_form_of_four_points_is_not_its_box() {
     assert_eq!(red.unwrap()[0], (140., 100.));
 }
 
+/// The text of a field was not written there: it is not spell checked.
+#[test]
+fn fields_are_not_spell_checked() {
+    let p = make(&format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:cNvSpPr txBox='1'/><p:nvPr/></p:nvSpPr><p:spPr>{}<a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>Hola </a:t></a:r><a:fld id='x' type='other'><a:t>zzyx</a:t></a:fld></a:p></p:txBody></p:sp>", xf("")), "");
+    let v: Vec<_> = p.pages[0].texts.iter().map(|t| (t.shape.text.trim().to_string(), t.source.lang == document::lang::NO_PROOFING)).filter(|t| !t.0.is_empty()).collect();
+    assert_eq!(v, [("Hola".to_string(), false), ("zzyx".to_string(), true)]);
+}
 #[test]
 fn fontwork_is_drawn_bent_with_its_run_paint() {
     let warp = |prst: &str, rpr: &str| format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:cNvSpPr txBox='1'/><p:nvPr/></p:nvSpPr><p:spPr>{}<a:prstGeom prst='rect'/><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap='none'><a:prstTxWarp prst='{prst}'><a:avLst/></a:prstTxWarp></a:bodyPr><a:p><a:r>{rpr}<a:t>Hola</a:t></a:r></a:p></p:txBody></p:sp>", xf(""));

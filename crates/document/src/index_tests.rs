@@ -28,6 +28,38 @@ fn at(p: u32, i: u32) -> Selection {
 }
 
 #[test]
+fn an_entry_in_every_paragraph_that_says_it() {
+    let mut e = editor_with(&format!("{}{}{}{}", p("la pera y otra pera"), p("peral"), p("Pera"), p("una (pera)")));
+    let a = e.start().p;
+    let (s, n) = e.insert_index_entries(at(a, 0), "pera", "Fruta: pera", "").unwrap();
+    assert_eq!((n, e.index_entries().len()), (2, 2));
+    assert_eq!(texts(&e), ["la pera y otra pera", "peral", "Pera", "una (pera)"]);
+    // Again, nothing is repeated; and it is one step.
+    assert_eq!(e.insert_index_entries(s, "pera", "Fruta: pera", "").unwrap().1, 0);
+    e.undo(false);
+    assert!(e.index_entries().is_empty());
+}
+
+/// An index of two columns or of only some letters, as Word writes them.
+#[test]
+fn an_index_keeps_what_its_field_says() {
+    let run = |x: &str| format!("<w:r>{x}</w:r>");
+    let mark = |k: &str| run(&format!("<w:fldChar w:fldCharType=\"{k}\"/>"));
+    let field = format!("<w:p>{}{}{}{}{}</w:p>", mark("begin"), run("<w:instrText xml:space=\"preserve\"> INDEX \\c \"2\" \\p a-m \\z \"3082\" </w:instrText>"), mark("separate"), run("<w:t>old</w:t>"), mark("end"));
+    let mut e = editor_with(&format!("{}{field}", p("pera")));
+    let a = e.start().p;
+    e.insert_index_entry(at(a, 2), "pera", "").unwrap();
+    assert_eq!(e.alphabetical_index_letters(), Some(false));
+    let page = |_: u32| Some(1);
+    e.insert_alphabetical_index(at(a, 0), "", true, &page).unwrap();
+    let x = part(&mut e, "word/document.xml").replace("&quot;", "\"");
+    assert!(x.contains(r#"INDEX \c "2" \p "a-m" \z "3082" \h "A""#), "{x}");
+    e.insert_alphabetical_index(at(a, 0), "", false, &page).unwrap();
+    let x = part(&mut e, "word/document.xml").replace("&quot;", "\"");
+    assert!(x.contains(r#"INDEX \c "2" \p "a-m" \z "3082""#) && !x.contains("\\h"), "{x}");
+}
+
+#[test]
 fn index_entries_and_index() {
     let mut e = editor_with(&format!("{}{}{}", p("Intro"), p("Las manzanas son rojas"), p("Las peras")));
     let intro = e.start().p;
@@ -226,7 +258,7 @@ fn table_properties_styles_split_and_join() {
 #[test]
 fn frame_position_and_wrap_side() {
     use crate::edit::{FramePosition, NewShape, ShapeKind};
-    use crate::{RelativeTo, WrapSide};
+    use crate::{Place, RelativeTo, WrapSide};
     let mut e = editor_with(&p("texto"));
     let a = e.start();
     let s = (TextPos { i: 5, ..a }, TextPos { i: 5, ..a });
@@ -235,18 +267,26 @@ fn frame_position_and_wrap_side() {
     let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
     let f = e.frame_position(id).unwrap();
     assert_eq!(f.side, WrapSide::Both);
-    let new = FramePosition { h: (RelativeTo::Margin, 72.), v: (RelativeTo::Page, 144.), side: WrapSide::Left, distance: [9., 18., 0., 27.] };
+    let new = FramePosition { h: (RelativeTo::Margin, Place::Offset(72.)), v: (RelativeTo::Page, Place::Offset(144.)), side: WrapSide::Left, distance: [9., 18., 0., 27.] };
     e.set_frame_position(s, id, &new).unwrap();
     let f = e.frame_position(id).unwrap();
     assert_eq!(f.h.0, RelativeTo::Margin);
     assert_eq!(f.v.0, RelativeTo::Page);
-    assert!((f.h.1 - 72.).abs() < 0.01 && (f.v.1 - 144.).abs() < 0.01 && f.side == WrapSide::Left);
+    assert_eq!((f.h.1, f.v.1, f.side), (Place::Offset(72.), Place::Offset(144.), WrapSide::Left));
     // The model sees it as the layout will.
     let crate::Block::Paragraph(q) = &e.doc.sections[0].blocks[0] else { panic!() };
     let an = q.chunks.iter().find_map(|r| if let crate::RunContent::Object(o) = &r.content { o.anchor.clone() } else { None }).unwrap();
     assert_eq!((an.h.0, an.v.0, an.side), (RelativeTo::Margin, RelativeTo::Page, WrapSide::Left));
     let x = part(&mut e, "word/document.xml");
     assert!(x.contains("wrapText=\"left\"") && x.contains("relativeFrom=\"margin\""), "{x}");
+    // To one side instead of at a distance, and back.
+    let aligned = FramePosition { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Page, Place::Aligned(1.)), ..new };
+    e.set_frame_position(s, id, &aligned).unwrap();
+    assert_eq!(e.frame_position(id), Some(aligned));
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("align>center<") && x.contains("align>bottom<") && !x.contains("posOffset"), "{x}");
+    e.set_frame_position(s, id, &new).unwrap();
+    assert_eq!(e.frame_position(id), Some(new));
 }
 
 /// The page numbers end where the text of the section of the index does.
@@ -396,4 +436,21 @@ fn the_text_before_an_index_in_a_control_stays() {
         e.insert_alphabetical_index(s, title, false, &|_| Some(1)).unwrap();
         assert_eq!(texts(&e), ["Uno", "Dos", title, "uva, 1", "Fin"]);
     }
+}
+
+/// Marking an entry everywhere does not go over the whole document for each place.
+#[test]
+fn an_entry_in_many_places() {
+    let took = |n: usize| {
+        let mut e = editor_with(&p("the red fox").repeat(n));
+        let s = (e.start(), e.start());
+        let time = testdir::CpuTimer::start();
+        assert_eq!(e.insert_index_entries(s, "fox", "fox", "").unwrap().1, n);
+        let t = time.elapsed().as_secs_f64();
+        e.undo(false).unwrap();
+        println!("{n}: {t:.2} s");
+        t
+    };
+    let (few, many) = (took(1500), took(12_000));
+    assert!(many < few.max(0.05) * 30., "{few} {many}");
 }

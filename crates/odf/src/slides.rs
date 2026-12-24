@@ -3,7 +3,7 @@
 //! Each format is read into a common model (`model`) and written from it. Images are not
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
-mod auto_color;
+pub(crate) mod auto_color;
 mod connectors;
 mod comments;
 mod charts;
@@ -24,6 +24,7 @@ mod hatch;
 mod native;
 pub(crate) mod language;
 mod links;
+mod curved;
 mod frame;
 mod letters;
 mod caption;
@@ -56,6 +57,8 @@ mod fidelity_tests;
 mod look_tests;
 #[cfg(test)]
 mod round_trip_tests;
+#[cfg(test)]
+mod turns_tests;
 #[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]
@@ -95,6 +98,12 @@ pub fn is_shaped_picture(w: &str) -> bool {
     w.trim_end_matches('.').eq_ignore_ascii_case(SHAPED_PICTURE)
 }
 
+/// In ODF the letters of a fontwork are painted with the fill of its shape.
+const ONE_PAINT: &str = "los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro";
+
+/// In ODF neither turns.
+const UPRIGHT: &str = "los gráficos y las tablas de un grupo girado se quedan derechos";
+
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
@@ -118,16 +127,14 @@ pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
 
 /// What a drawing lacks and is lost when going from slides to pages.
 fn drawing_warnings(p: &mut model::Pres) {
-    use model::Class;
     let mut warns = |s: &str| {
         p.warnings.insert(s.into());
     };
-    let (mut hidden_items, mut trans, mut notes, mut footers) = (false, false, false, false);
+    let (mut hidden_items, mut trans, mut notes) = (false, false, false);
     for l in &p.slides {
         hidden_items |= l.hidden;
         trans |= l.transition.is_some();
         notes |= l.notes.iter().any(|n| !n.runs.is_empty());
-        footers |= l.shapes.iter().any(|f| f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::Header)));
     }
     if hidden_items {
         warns("un dibujo no tiene páginas ocultas: se ven todas");
@@ -137,9 +144,6 @@ fn drawing_warnings(p: &mut model::Pres) {
     }
     if notes {
         warns("las notas del orador no se guardan en un dibujo");
-    }
-    if footers {
-        warns("los pies, fechas y números de página no se guardan en un dibujo");
     }
 }
 
@@ -159,7 +163,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     if odf.len() > MAX_FLAT {
         return Err("El archivo es demasiado grande.".into());
     }
-    let mut root = dom::read(odf)?;
+    let (mut root, cut) = dom::read_whole(odf)?;
     if !root.is("office:document") {
         return Err("No es un dibujo ni una presentación de ODF.".into());
     }
@@ -175,6 +179,9 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(&package)?;
     let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
     p.about = crate::text::properties::Data::of_flat(odf);
+    if cut {
+        p.warnings.insert(crate::CUT.trim_end_matches('.').into());
+    }
     let bytes = write_pptx::write(&p, &mut z)?;
     Ok(Converted { bytes, warnings: told(p) })
 }
@@ -271,6 +278,13 @@ impl<'b> Zip<'b> {
             self.made.insert(name.clone(), Made::Whole(b.to_vec()));
         }
         Some(name)
+    }
+    /// The name of the pattern that a picture of the file is, made here or by another program.
+    pub fn as_pattern(&mut self, part: &str, own: Option<(i64, i64)>) -> Option<String> {
+        let side = (render::pattern::SIDE * 2. * 12_700.) as i64;
+        own.filter(|o| (o.0 - side).abs() < 12_700 && (o.1 - side).abs() < 12_700)?;
+        let (prst, front, behind) = render::pattern::of_picture(&self.read(part)?)?;
+        self.pattern(prst, front, behind)
     }
     /// A picture without its transparent colour, and the name it goes by from here on.
     pub fn cleared(&mut self, part: &str, colour: [u8; 3]) -> Option<String> {

@@ -272,6 +272,9 @@ struct Xlsx {
     /// Sheets with controls.
     controls: usize,
     diagrams: ooxml::smartart::Budget,
+    chart_budget: crate::chart::Budget,
+    /// The hidden names with the data of the charts, in small letters.
+    chart_names: HashMap<String, String>,
 }
 
 fn color_of(n: &Node, theme: &Theme, palette: &[Color]) -> Option<Color> {
@@ -656,6 +659,11 @@ impl Xlsx {
                     continue;
                 }
                 _ if slicers && f == "#N/A" => continue,
+                // The charts say it themselves here.
+                _ if ooxml::chart::modern::is_own_name(n) => {
+                    self.chart_names.insert(n.to_lowercase(), f.trim_start_matches('=').to_string());
+                    continue;
+                }
                 _ if n.starts_with("_xlnm.") || n.starts_with("_xlfn.") => continue,
                 _ => {}
             }
@@ -1221,13 +1229,16 @@ impl Xlsx {
             let Some(p) = h.attr("ref").and_then(pos) else { continue };
             let outside = h.rel("id").and_then(|i| rels.get(i)).map(|r| r.target.clone());
             let target = match (outside, h.attr("location")) {
-                (Some(u), _) => u,
+                (Some(u), Some(l)) => format!("{u}#{l}"),
+                (Some(u), None) => u,
                 (None, Some(l)) => format!("#{}", formulas::address_to_odf(l).map(|x| x.trim_start_matches('$').replace(":.", ":")).unwrap_or_else(|| l.to_string())),
                 _ => continue,
             };
             let mut link = format!(" xlink:href=\"{}\"", escaped(&target));
             if let Some(t) = h.attr("tooltip") {
-                link.push_str(&format!(" office:title=\"{}\"", escaped(t)));
+                let mut t = t.to_string();
+                ooxml::unescape(&mut t);
+                link.push_str(&format!(" office:title=\"{}\"", escaped(&t)));
             }
             d.links.insert(p, link);
         }
@@ -1337,7 +1348,7 @@ impl Xlsx {
             }
             let width = r.3 - r.1 + 1;
             let mut inside = String::new();
-            if width <= self.table_columns && super::tables::valid_name(n) {
+            if width <= self.table_columns && super::tables::well_written(n) {
                 self.table_columns -= width;
                 let (a, x) = super::tables_kept::odf(&t);
                 extra.push_str(&a);
@@ -2360,9 +2371,15 @@ impl Xlsx {
             o.push_str(if si("showDropDown") { " table:display-list=\"no\"" } else { " table:display-list=\"unsorted\"" });
         }
         o.push_str(&format!(" table:base-cell-address=\"{}\">", escaped(&dir(sheet, r.0, r.1))));
+        // The line breaks come as `_x000a_`.
+        let said = |k: &str| {
+            let mut t = v.attr(k).unwrap_or("").to_string();
+            ooxml::unescape(&mut t);
+            t
+        };
         if v.attr("prompt").is_some() || v.attr("promptTitle").is_some() {
-            o.push_str(&format!("<table:help-message table:title=\"{}\" table:display=\"{}\">", escaped(v.attr("promptTitle").unwrap_or("")), si("showInputMessage")));
-            paragraphs(&mut o, v.attr("prompt").unwrap_or(""), None);
+            o.push_str(&format!("<table:help-message table:title=\"{}\" table:display=\"{}\">", escaped(&said("promptTitle")), si("showInputMessage")));
+            paragraphs(&mut o, &said("prompt"), None);
             o.push_str("</table:help-message>");
         }
         let error_style = match v.attr("errorStyle") {
@@ -2370,9 +2387,9 @@ impl Xlsx {
             Some("information") => "information",
             _ => "stop",
         };
-        o.push_str(&format!("<table:error-message table:message-type=\"{error_style}\" table:title=\"{}\" table:display=\"{}\">", escaped(v.attr("errorTitle").unwrap_or("")), si("showErrorMessage")));
-        if let Some(x) = v.attr("error") {
-            paragraphs(&mut o, x, None);
+        o.push_str(&format!("<table:error-message table:message-type=\"{error_style}\" table:title=\"{}\" table:display=\"{}\">", escaped(&said("errorTitle")), si("showErrorMessage")));
+        if v.attr("error").is_some() {
+            paragraphs(&mut o, &said("error"), None);
         }
         o.push_str("</table:error-message></table:content-validation>");
         self.validations.push_str(&o);
@@ -2612,7 +2629,9 @@ impl Xlsx {
                 "twoCellAnchor" => {
                     let (from, to) = (point(a.child("from")), point(a.child("to")));
                     let ((x0, y0), (x1, y1)) = (place(from), place(to));
-                    let size = ((x1 - x0).max(1.), (y1 - y0).max(1.));
+                    // A line that goes straight across or down has to go on being straight.
+                    let least = if a.child("cxnSp").is_some() || a.child("sp").is_some_and(super::shapes::is_line) { 0. } else { 1. };
+                    let size = ((x1 - x0).max(least), (y1 - y0).max(least));
                     match a.attr("editAs") {
                         Some("absolute") => (None, (x0, y0), size, None),
                         Some("oneCell") => (Some((from.0, from.1)), (from.2, from.3), size, None),
@@ -2630,10 +2649,21 @@ impl Xlsx {
                 }
                 _ => continue,
             };
-            let ((x, y), (w, h), end) = match turn_of(a) {
+            let turned = turn_of(a);
+            let own = turned.filter(|_| &*a.name == "twoCellAnchor").and_then(|t| Some((t, own_box(a)?)));
+            let ((x, y), (w, h)) = match own {
+                // One that goes over the edge of the sheet has only the cells of what is inside.
+                Some((turn, own)) => {
+                    let (left, top) = cell.map_or((0., 0.), |c| place((c.0, c.1, 0., 0.)));
+                    let [x, y, w, h] = ooxml::past_the_edge([left + x, top + y, w, h], own, turn);
+                    ((x - left, y - top), (w, h))
+                }
+                None => ((x, y), (w, h)),
+            };
+            let ((x, y), (w, h), end) = match turned {
                 // Excel says the cells of what lies on its side as if it had been turned a quarter. And
                 // where it ends is not said: LibreOffice fits the rows again, and would deform it.
-                Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !as_it_is(a, w - h) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
+                Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !own.is_some_and(|(_, b)| ooxml::as_not_turned((w, h), (b[2], b[3]))) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
                 Some(_) => ((x, y), (w, h), None),
                 None => ((x, y), (w, h), end),
             };
@@ -2674,18 +2704,30 @@ impl Xlsx {
                     None => ((x, y), (w, h), end),
                 };
                 let mut style = "grFrame".to_string();
+                let mut turn = 0.;
                 let (content, kind) = if let Some(g) = a.find("graphicFrame") {
                     // The buttons of a slicer: whoever saves says that they are lost.
                     if g.find("slicer").or_else(|| g.find("timeslicer")).is_some() {
                         continue;
                     }
                     let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
-                    let part = chart.and_then(|r| q.xml(&r.target).ok());
-                    let object = part.filter(|_| self.charts.len() < crate::chart::MAX_CHARTS).and_then(|p| Some(crate::chart::give_back(&p, crate::chart::Data::Sheets(sheet), crate::chart::from_ooxml(&p, &self.theme, crate::chart::Data::Sheets(sheet), (w, h))?)));
+                    let object = chart.and_then(|r| {
+                        let (theme, names) = (&self.theme, &self.chart_names);
+                        self.chart_budget.drawn(&format!("{}\n{sheet}", r.target), (w, h), |budget| {
+                            let b = q.part(&r.target).ok()?;
+                            let plain = ooxml::chart::modern::without_names(&b, &|n| names.get(&n.to_lowercase()).cloned());
+                            let p = budget.read(plain.as_ref().map_or(&b, |p| &p.0))?;
+                            let data = crate::chart::Data::Sheets(sheet);
+                            Some(crate::chart::give_back(&p, data, crate::chart::from_ooxml(&p, theme, data, (w, h))?))
+                        })
+                    });
                     let Some(c) = object else {
                         self.warning("Algún gráfico no se pudo guardar en ODS.");
                         continue;
                     };
+                    if c.lessened {
+                        self.warning("Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.");
+                    }
                     let name = format!("Chart {}", self.charts.len() + 1);
                     let ranges = if c.ranges.is_empty() { String::new() } else { format!(" draw:notify-on-update-of-ranges=\"{}\"", escaped(&c.ranges.join(" "))) };
                     let x = format!("<draw:object{ranges} xlink:href=\"./{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
@@ -2726,6 +2768,18 @@ impl Xlsx {
                         let v = |i: usize, all: f64| cm(crop[i] as f64 * all);
                         seen.push_str(&format!(" fo:clip=\"rect({}, {}, {}, {})\"", v(1, h), v(2, w), v(3, h), v(0, w)));
                     }
+                    let frame = pic.path(&["spPr", "xfrm"]);
+                    let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
+                    let mut mirrored = over("flipH");
+                    turn = frame.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.));
+                    // LibreOffice does not see "vertical": upside down is half a turn more, and the
+                    // other side.
+                    if over("flipV") {
+                        (mirrored, turn) = (!mirrored, (turn + 180.).rem_euclid(360.));
+                    }
+                    if mirrored {
+                        seen.push_str(" style:mirror=\"horizontal\"");
+                    }
                     if !seen.is_empty() {
                         style = format!("grPicture{}", self.placed);
                         self.auto.push_str(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"{seen}/></style:style>"));
@@ -2750,14 +2804,13 @@ impl Xlsx {
                 let who = a.find("cNvPr");
                 let name = who.and_then(|w| w.attr("name")).filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| format!("{kind} {count}"));
                 let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
-                let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
+                let end = end.filter(|_| turn == 0.).map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let frame = format!(
-                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\">{content}{description}</draw:frame>",
+                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" {}>{content}{description}</draw:frame>",
                     escaped(&name),
                     cm(w),
                     cm(h),
-                    cm(x),
-                    cm(y)
+                    super::shapes::spot((x, y), (w, h), turn)
                 );
                 match (&mut together, cell) {
                     (Some(g), _) => g.push_str(&frame),
@@ -3086,18 +3139,16 @@ fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f
     }
     x + (c.saturating_sub(done)) as f64 * default
 }
-/// Whether the cells of a shape are those of before turning it, as our versions before 0.5.1 said
-/// them: then they are wide when it is wide. `wider` is how much wider than tall they are.
-fn as_it_is(a: &Node, wider: f64) -> bool {
-    let size = || {
-        let e = a.child("sp").or(a.child("cxnSp"))?.child("spPr")?.child("xfrm")?.child("ext")?;
-        Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)
-    };
-    size().is_some_and(|d| d * wider > 0.)
+/// The box, in points, that a shape or a picture keeps from before turning it.
+fn own_box(a: &Node) -> Option<[f64; 4]> {
+    let f = a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?.child("spPr")?.child("xfrm")?;
+    let v = |e: &Node, k: &str| e.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.) / 12700.;
+    let (off, ext) = f.child("off").zip(f.child("ext"))?;
+    Some([v(off, "x"), v(off, "y"), v(ext, "cx"), v(ext, "cy")])
 }
-/// How much a shape of a drawing is turned, in degrees, if it is.
+/// How much a shape or a picture of a drawing is turned, in degrees, if it is.
 fn turn_of(a: &Node) -> Option<f64> {
-    let x = a.child("sp").or(a.child("cxnSp"))?;
+    let x = a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?;
     Some(x.child("spPr")?.child("xfrm")?.num::<f64>("rot")? / 60_000.).filter(|r| r.is_finite() && *r != 0.)
 }
 /// Rows with a height of their own, to know where what floats falls.

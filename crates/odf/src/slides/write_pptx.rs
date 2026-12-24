@@ -70,6 +70,11 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let mut exts = std::collections::BTreeSet::new();
     for (i, m) in p.media.iter().enumerate() {
         let target = format!("ppt/media/imagen{}.{}", i + 1, m.ext);
+        // A pattern is said by its name, which is what is kept of it.
+        if Medium::pattern(&m.origin).is_some() {
+            media.push(m.origin.clone());
+            continue;
+        }
         if z.copy(&m.origin, &target, &mut s.w) {
             exts.insert(m.ext.clone());
         }
@@ -182,7 +187,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_lines(super::extras::layers_ext(&p.layers, p.scale), p.font_lines), &p.guides))
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::with_margins(super::extras::with_marks(super::extras::layers_ext(&p.layers, p.scale), [p.font_lines, p.greatest_gap, p.from_odf]), p.margins), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -399,6 +404,24 @@ fn new_placeholder(c: Class, bbox: Rect) -> Shape {
     f
 }
 
+/// Where the title of the master goes in a title slide with that subtitle.
+fn title_over(title: Rect, sub: Rect) -> Rect {
+    Rect { y: (sub.y - title.h).max(0), ..title }
+}
+/// And over a text. The master of a title slide has its title in the middle of the page, where the text goes.
+fn title_above(title: Rect, body: Rect, p: &Pres) -> Rect {
+    let middle = title.y + title.h / 2;
+    if middle > body.y && middle < body.y + body.h {
+        let h = default_pos(Class::Title, p).h;
+        return Rect { y: (body.y - h).max(0), h: h.min(body.y), ..title };
+    }
+    title
+}
+/// Whether the title of a layout is where `layout` puts it, which the master of an ODP does not say.
+pub fn placed_by_us(title: Rect, of_master: Rect, sub: Option<Rect>, body: Option<Rect>, p: &Pres) -> bool {
+    sub.is_some_and(|s| title == title_over(of_master, s)) || body.is_some_and(|b| title == title_above(of_master, b, p))
+}
+
 fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> String {
     let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{}\">", ooxml::word(name)), p.lang, None);
     tree_start(&mut x);
@@ -409,7 +432,7 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
         "title" => {
             // Title slide: title somewhat lower and centred subtitle, without bullets.
             let sub = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == Class::Subtitle)).map(|f| f.bbox).unwrap_or_else(|| default_pos(Class::Subtitle, p));
-            let mut t = new_placeholder(Class::CenteredTitle, Rect { y: (sub.y - title.h).max(0), ..title });
+            let mut t = new_placeholder(Class::CenteredTitle, title_over(title, sub));
             t.empty = true;
             shape(&mut x, &t, &mut ctx, Role::Layout);
             // No bullets and centred, unless the master says otherwise.
@@ -428,8 +451,8 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
             x.raw("</p:txBody></p:sp>");
         }
         "obj" => {
-            shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout);
             let c = from_master(Class::Body).unwrap_or_else(|| default_pos(Class::Body, p));
+            shape(&mut x, &new_placeholder(Class::Title, title_above(title, c, p)), &mut ctx, Role::Layout);
             shape(&mut x, &new_placeholder(Class::Body, c), &mut ctx, Role::Layout);
         }
         "titleOnly" => shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout),
@@ -602,7 +625,9 @@ fn xfrm(x: &mut Xml, c: &Rect, tag: &str) {
 }
 
 fn srgb(x: &mut Xml, c: &Color) {
-    if c.alpha < 1. {
+    if c.auto {
+        let _ = write!(x.0, "<a:sysClr val=\"{}\" lastClr=\"{:06X}\"/>", if c.rgb == 0 { "windowText" } else { "window" }, c.rgb & 0xFFFFFF);
+    } else if c.alpha < 1. {
         let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr>", c.rgb & 0xFFFFFF, (c.alpha * 100_000.).round() as i64);
     } else {
         let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"/>", c.rgb & 0xFFFFFF);
@@ -643,7 +668,16 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             let _ = write!(x.0, "<a:pattFill prst=\"{}\"><a:fgClr>", super::hatch::preset(h));
             srgb(x, &h.color);
             x.raw("</a:fgClr><a:bgClr>");
-            srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0. }));
+            srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0., auto: false }));
+            x.raw("</a:bgClr></a:pattFill>");
+        }
+        Fill::Image { middle, alpha, .. } if ctx.media.get(*middle).is_some_and(|m| m.starts_with('\0')) => {
+            let Some((prst, front, behind)) = Medium::pattern(&ctx.media[*middle]) else { return };
+            let c = |rgb, alpha| Color { rgb, alpha, auto: false };
+            let _ = write!(x.0, "<a:pattFill prst=\"{prst}\"><a:fgClr>");
+            srgb(x, &c(front, *alpha));
+            x.raw("</a:fgClr><a:bgClr>");
+            srgb(x, &behind.map_or(c(0xFF_FFFF, 0.), |b| c(b, *alpha)));
             x.raw("</a:bgClr></a:pattFill>");
         }
         Fill::Image { middle, tile, alpha } => {
@@ -659,7 +693,8 @@ fn line(x: &mut Xml, l: &Line, tag: &str) {
         return;
     };
     let cap = l.cap.map_or(String::new(), |c| format!(" cap=\"{}\"", CAPS[c as usize % 3].0));
-    let _ = write!(x.0, "<{tag} w=\"{}\"{cap}><a:solidFill>", l.width.max(0));
+    let double = if l.double { " cmpd=\"dbl\"" } else { "" };
+    let _ = write!(x.0, "<{tag} w=\"{}\"{cap}{double}><a:solidFill>", l.width.max(0));
     srgb(x, c);
     x.raw("</a:solidFill>");
     if let Some(d) = DASHES.iter().find(|d| d.0 == l.dash) {
@@ -764,7 +799,7 @@ fn cxn(f: &Shape, ctx: &Ctx) -> String {
             }
         }
     }
-    let held = super::look::pptx_locks(&f.look);
+    let held = super::look::pptx_ratio(&f.look).to_string() + &super::look::pptx_locks(&f.look);
     if !held.is_empty() {
         o.insert_str(0, &format!("<a:cxnSpLocks{held}/>"));
     }
@@ -779,7 +814,9 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let slides = ctx.slides;
     let click = f.click.as_ref().filter(|_| f.clip.is_none()).and_then(|c| super::links::to_pptx(c, slides, |k, t, e| ctx.rels.set(k, t, e)));
     let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}{}", super::dom::xml_escape(&name), if f.hidden { " hidden=\"1\"" } else { "" }, {
-        let inside = click.unwrap_or_default() + &f.map.as_ref().filter(|_| f.clip.is_none()).map_or(String::new(), |m| m.ext_list());
+        let map = f.map.as_ref().filter(|_| f.clip.is_none());
+        let list = if f.look.decorative { ooxml::decorative::ext_list(&map.map_or(String::new(), |m| m.one())) } else { map.map_or(String::new(), |m| m.ext_list()) };
+        let inside = click.unwrap_or_default() + &list;
         if inside.is_empty() { "/>".into() } else { format!(">{inside}</p:cNvPr>") }
     });
     let mut extras = super::glue::to_extras(f);
@@ -807,7 +844,11 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
         // One extLst: the carried ODF attributes go next to the media's own extension.
         let carried = ext.strip_prefix("<p:extLst>").and_then(|e| e.strip_suffix("</p:extLst>")).unwrap_or("");
         nvpr = format!("<p:nvPr>{}</p:nvPr>", super::media::pptx_nvpr(c, &link, &media).replacen("</p:extLst>", &format!("{carried}</p:extLst>"), 1));
-        cnv = cnv.replacen("/>", &format!(">{}</p:cNvPr>", super::media::PPTX_CLICK), 1);
+        cnv = match cnv.strip_suffix("</p:cNvPr>").and_then(|c| c.split_once('>')) {
+            // Before the extensions.
+            Some((tag, inside)) => format!("{tag}>{}{inside}</p:cNvPr>", super::media::PPTX_CLICK),
+            None => cnv.replacen("/>", &format!(">{}</p:cNvPr>", super::media::PPTX_CLICK), 1),
+        };
     }
     let position = |x: &mut Xml| {
         if role != Role::Layout || f.bbox.w > 0 {
@@ -856,10 +897,11 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw("</p:spPr></p:pic>");
         }
         Kind::Table(t) => {
-            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
+            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{}{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>", super::look::pptx_ratio(&f.look));
             xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
             x.raw("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">");
-            table(x, t, ctx);
+            let shadow = super::look::Look { shadow: f.look.shadow.clone(), ..Default::default() };
+            table(x, t, &super::look::pptx_effects(&shadow), ctx);
             x.raw("</a:graphicData></a:graphic></p:graphicFrame>");
         }
         Kind::Chart(i) => {
@@ -870,7 +912,8 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw("</p:graphicFrame>");
         }
         Kind::Group(v) => {
-            let locks = if held.is_empty() { "<p:cNvGrpSpPr/>".into() } else { format!("<p:cNvGrpSpPr><a:grpSpLocks{held}/></p:cNvGrpSpPr>") };
+            let ratio = super::look::pptx_ratio(&f.look);
+            let locks = if held.is_empty() && ratio.is_empty() { "<p:cNvGrpSpPr/>".into() } else { format!("<p:cNvGrpSpPr><a:grpSpLocks{ratio}{held}/></p:cNvGrpSpPr>") };
             let _ = write!(x.0, "<p:grpSp><p:nvGrpSpPr>{cnv}{locks}{nvpr}</p:nvGrpSpPr><p:grpSpPr>");
             let c = &f.bbox;
             let _ = write!(x.0, "<a:xfrm><a:off x=\"{0}\" y=\"{1}\"/><a:ext cx=\"{2}\" cy=\"{3}\"/><a:chOff x=\"{0}\" y=\"{1}\"/><a:chExt cx=\"{2}\" cy=\"{3}\"/></a:xfrm></p:grpSpPr>", c.x, c.y, c.w.max(0), c.h.max(0));
@@ -1037,14 +1080,18 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
 }
 
 fn space(x: &mut Xml, k: &str, e: &Space) {
-    let _ = match e {
-        Space::Pct(p) => write!(x.0, "<{k}><a:spcPct val=\"{}\"/></{k}>", (p * 100_000.).round().clamp(0., 13_200_000.) as i64),
-        Space::Pt(p) => write!(x.0, "<{k}><a:spcPts val=\"{}\"/></{k}>", (p * 100.).round().clamp(0., 158_400.) as i64),
-    };
+    let (kind, v) = space_value(e);
+    let _ = write!(x.0, "<{k}><a:{kind} val=\"{v}\"/></{k}>");
+}
+fn space_value(e: &Space) -> (&'static str, i64) {
+    match e {
+        Space::Pct(p) => ("spcPct", (p * 100_000.).round().clamp(0., 13_200_000.) as i64),
+        Space::Pt(p) | Space::Least(p) | Space::Added(p) => ("spcPts", (p * 100.).round().clamp(0., 158_400.) as i64),
+    }
 }
 
-/// Paragraph properties (`a:pPr` or `a:lvlNpPr`) with their default font.
-fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Option<f32>, mut ctx: Option<&mut Ctx>) {
+/// Paragraph properties (`a:pPr` or `a:lvlNpPr`) with their default font. `of` has the letters of its lines.
+fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>, letters: Option<f32>, mut ctx: Option<&mut Ctx>) {
     let mut a = String::new();
     if p.level > 0 && tag == "a:pPr" {
         let _ = write!(a, " lvl=\"{}\"", p.level.min(8));
@@ -1071,7 +1118,7 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Optio
     }
     let _ = write!(x.0, "<{tag}{a}>");
     if let Some(e) = &p.line_spacing {
-        space(x, "a:lnSpc", e);
+        space(x, "a:lnSpc", &e.plain(of));
     }
     if let Some(e) = &p.before {
         space(x, "a:spcBef", e);
@@ -1133,6 +1180,16 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Optio
     if let Some(d) = def {
         rpr(x, "a:defRPr", d, ctx);
     }
+    // Hundredths of a point, as the rest of them.
+    if let Some((k, v)) = match p.line_spacing {
+        Some(Space::Least(v)) => Some(("least", v)),
+        Some(Space::Added(v)) => Some(("added", v)),
+        _ => None,
+    } {
+        let (kind, with) = p.line_spacing.map_or(("", 0), |s| space_value(&s.plain(of)));
+        let with = ooxml::odf_lines::stamp(kind, &with.to_string());
+        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" {k}=\"{1}\" with=\"{with}\"/></a:ext></a:extLst>", super::extras::URI, (v * 100.).round().clamp(0., 158_400.) as i64);
+    }
     let _ = write!(x.0, "</{tag}>");
 }
 
@@ -1151,7 +1208,7 @@ fn office_char(c: &str) -> String {
 }
 
 fn level_style(x: &mut Xml, tag: &str, n: &Level, ctx: &mut Ctx) {
-    ppr(x, tag, n, Some(&n.end), n.end.size, Some(ctx));
+    ppr(x, tag, n, n, Some(&n.end), n.end.size, Some(ctx));
 }
 
 fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
@@ -1236,7 +1293,7 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
     let pp = Paragraph { runs: vec![], end: Char::default(), ..p.clone() };
     if pp != empty || p.level > 0 {
         let letters = p.runs.iter().find_map(|r| if let Run::Text(_, c) = r { c.size } else { None }).or(p.end.size);
-        ppr(x, "a:pPr", &pp, None, letters, Some(ctx));
+        ppr(x, "a:pPr", &pp, p, None, letters, Some(ctx));
     }
     for t in &p.runs {
         match t {
@@ -1287,8 +1344,8 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
     x.raw("</a:p>");
 }
 
-fn table(x: &mut Xml, t: &Table, ctx: &mut Ctx) {
-    let _ = write!(x.0, "<a:tbl><a:tblPr{}>{}</a:tblPr><a:tblGrid>", super::table_style::FLAGS.iter().zip(t.parts).filter(|f| f.1).map(|f| format!(" {}=\"1\"", f.0 .0)).collect::<String>(), format_args!("<a:tableStyleId>{}</a:tableStyleId>", super::dom::xml_escape(t.style.as_deref().unwrap_or(ooxml::table_styles::PLAIN))));
+fn table(x: &mut Xml, t: &Table, shadow: &str, ctx: &mut Ctx) {
+    let _ = write!(x.0, "<a:tbl><a:tblPr{}>{}</a:tblPr><a:tblGrid>", super::table_style::FLAGS.iter().zip(t.parts).filter(|f| f.1).map(|f| format!(" {}=\"1\"", f.0 .0)).collect::<String>(), format_args!("{shadow}<a:tableStyleId>{}</a:tableStyleId>", super::dom::xml_escape(t.style.as_deref().unwrap_or(ooxml::table_styles::PLAIN))));
     // The cells say only what the style does not give.
     let style = t.style.as_ref().and_then(|s| super::table_style::definition(s, None));
     let ncols = t.cols.len();
@@ -1362,6 +1419,7 @@ fn table(x: &mut Xml, t: &Table, ctx: &mut Ctx) {
             if let Some(r) = &ce.fill {
                 fill(x, r, ctx);
             }
+            x.raw(&ce.hatch().map(|h| super::extras::cell_ext(&h)).unwrap_or_default());
             x.raw("</a:tcPr></a:tc>");
         }
         x.raw("</a:tr>");

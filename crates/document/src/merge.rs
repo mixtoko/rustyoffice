@@ -505,7 +505,7 @@ pub fn replace_blocks(b: &mut [Block], changes: &std::collections::HashMap<u32, 
                 }
                 for t in &mut p.chunks {
                     if let RunContent::Object(o) = &mut t.content {
-                        if matches!(o.drawing, Drawing::Rect { .. } | Drawing::Turned(..) | Drawing::Grows(_) | Drawing::Group(_)) {
+                        if matches!(o.drawing, Drawing::Rect { .. } | Drawing::Turned(..) | Drawing::Grows(_) | Drawing::Group(_) | Drawing::Placed(..)) {
                             drawing(&mut Arc::make_mut(o).drawing, changes);
                         }
                     }

@@ -1,5 +1,6 @@
 //! Several objects of a sheet copied at once, to put them in the same sheet, in another one or in
 //! another workbook.
+use ooxml::light_sort::LightSort as _;
 use crate::controls::{corners, Control, Kind};
 use crate::edit::{Editor, R};
 use crate::objects_many::{around, emu, frame_of, set_frame, Hold, Item, DML};
@@ -52,7 +53,7 @@ impl Editor {
         let mut out = Copied::default();
         let Some(h) = l.sheets.get(i) else { return out };
         let mut v = items.to_vec();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         self.package.refresh();
         let part = self.drawing(i);
@@ -73,7 +74,7 @@ impl Editor {
                     let what = match &o.content {
                         Content::Chart(g) => self.chart_source(l, i, k).and_then(|(name, part)| {
                             let (alone, _) = ooxml::chart::carry::detached(Some(&part), &l.drawn_chart(g, i), &l.styles.theme).ok()?;
-                            let named = tree.as_ref().and_then(|t| t.root.elems().nth(o.n)).and_then(|e| e.child("graphicFrame")?.child("nvGraphicFramePr")?.child("cNvPr")?.attr("descr"));
+                            let named = tree.as_ref().and_then(|t| t.root.elems().nth(o.n)).and_then(|e| crate::accessibility::labels(e)?.attr("descr"));
                             Some(What::Chart { part, name: Some(name), alone, description: named })
                         }),
                         Content::Slicer(_) | Content::Other(_) => None,

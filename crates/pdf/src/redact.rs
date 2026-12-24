@@ -106,6 +106,8 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
         let areas = tidy(p, of(i));
         o.covered += of(i).len();
         let mut links = std::mem::take(&mut p.links);
+        // Those that are turned, by the box they are in.
+        links.iter_mut().for_each(|l| (l.bbox, l.turn) = (l.around(), 0.));
         links.retain(|l| {
             let b = bbox(l);
             b.iter().all(|v| v.is_finite()) && !areas.iter().any(|a| meets(b, *a)) && !targets.contains(&l.target) && !o.secrets.touch_link(&l.target)
@@ -203,7 +205,8 @@ fn tidy(p: &Page, v: &[Area]) -> Vec<Area> {
     o
 }
 fn bbox(l: &layout::PageLink) -> Area {
-    [l.bbox[0], l.bbox[1], l.bbox[0] + l.bbox[2], l.bbox[1] + l.bbox[3]]
+    let [x, y, w, h] = l.around();
+    [x, y, x + w, y + h]
 }
 fn meets(a: Area, b: Area) -> bool {
     a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
@@ -331,6 +334,7 @@ fn sane(c: &Command) -> bool {
                     Some(Paint::Image { m, clip, alpha, .. }) => ok(m) && ok(clip) && ok(&[*alpha]),
                     Some(Paint::Linear { a, b, stops }) => ok(&[a.0, a.1, b.0, b.1]) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     Some(Paint::Radial { center, radio, stops }) => ok(&[center.0, center.1, *radio]) && stops.iter().all(|s| ok(&[s.0, s.2])),
+                    Some(Paint::Oval { m, stops }) => ok(m) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     Some(Paint::Rectangular { m, focus, stops }) => ok(m) && ok(focus) && stops.iter().all(|s| ok(&[s.0, s.2])),
                     None | Some(Paint::Solid(..)) => true,
                     // They were set apart before.
@@ -387,7 +391,7 @@ fn figure(g: &mut Figure, page: Area, areas: &[Area], cut_at: &[Area], fonts: &m
     if let Some(mut fill) = g.fill.take() {
         let opaque = match &fill {
             Paint::Solid(_, a) => *a >= 1.,
-            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter().all(|s| s.2 >= 1.),
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Oval { stops, .. } | Paint::Rectangular { stops, .. } => stops.iter().all(|s| s.2 >= 1.),
             Paint::Image { .. } | Paint::Tiled(_) => false,
         };
         let pieces = if filled { cut::fills(&g.contours, cut_at, if opaque { OVERLAP } else { 0. }) } else { vec![g.contours.clone()] };
@@ -431,6 +435,10 @@ fn gradient(fill: &Paint, pieces: &[cut::Contours], page: Area, areas: &[Area]) 
             if l > 0. { ((x - a.0) * dx + (y - a.1) * dy) / l } else { 0. }
         }
         Paint::Radial { center, radio, .. } => (x - center.0).hypot(y - center.1) / radio.max(1e-3),
+        Paint::Oval { m, .. } => {
+            // One for each point: only the pixels of a small picture.
+            render::figure::oval_way(m).map_or(0., |way| way(x, y))
+        }
         // As it is painted: on the way to each side, and nothing towards one the rectangle is at.
         Paint::Rectangular { m, focus: [l, t, r, b], .. } => {
             let det = m[0] * m[3] - m[1] * m[2];
@@ -442,7 +450,7 @@ fn gradient(fill: &Paint, pieces: &[cut::Contours], page: Area, areas: &[Area]) 
         Paint::Solid(..) | Paint::Image { .. } | Paint::Tiled(_) => 0.,
     };
     let stops = fill.stops()?;
-    if stops.is_empty() || matches!(fill, Paint::Rectangular { m, .. } if m[0] * m[3] == m[1] * m[2]) {
+    if stops.is_empty() || matches!(fill, Paint::Oval { m, .. } | Paint::Rectangular { m, .. } if m[0] * m[3] == m[1] * m[2]) {
         return None;
     }
     let im = image::RgbaImage::from_fn(iw, ih, |i, j| {

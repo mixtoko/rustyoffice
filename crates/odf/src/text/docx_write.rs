@@ -523,6 +523,9 @@ impl DocxWriter<'_> {
         let mut o = format!("{X}<w:numbering {NAMESPACES}>");
         for (i, l) in self.d.lists.iter().enumerate() {
             let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{i}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() > 1 { "multilevel" } else { "singleLevel" });
+            if let Some(n) = l.name.as_deref().filter(|n| !n.is_empty()) {
+                let _ = write!(o, "<w:name w:val=\"{}\"/>", xml_escape(n));
+            }
             for (k, n) in l.levels.iter().take(9).enumerate() {
                 let fmt = n.format.word();
                 let fmt = match ooxml::word_fields::zeros(fmt) {
@@ -610,6 +613,18 @@ impl DocxWriter<'_> {
         // Another numbering of the same style starts over; the first one does not need to.
         let used = last.is_some() || self.instances.contains_key(&(en.list, u32::MAX));
         let n = self.new_num(en.list, restart.map(|r| (en.level, r)), used && restart.is_none());
+        self.instances.insert(k, n);
+        n
+    }
+
+    /// That of a paragraph that was there, and now is not counted.
+    fn num_uncounted(&mut self, en: &ListRef) -> u32 {
+        let k = (en.list, en.instance);
+        if let Some(n) = self.instances.get(&k) {
+            return *n;
+        }
+        let used = self.last_list.contains_key(&en.list) || self.instances.contains_key(&(en.list, u32::MAX));
+        let n = self.new_num(en.list, None, used);
         self.instances.insert(k, n);
         n
     }
@@ -831,11 +846,16 @@ impl DocxWriter<'_> {
         }
         self.then = true;
         self.blocks(&x.title, o, rels);
-        self.prefix = Some(format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(&instr)));
+        // Its field is of who inserted all that it shows.
+        let (open, close) = match super::deletions::of_index(x) {
+            Some(m) => (format!("<w:ins {}>", self.who(&m.author, &m.date)), "</w:ins>"),
+            None => (String::new(), ""),
+        };
+        self.prefix = Some(format!("{open}<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{close}", xml_escape(&instr)));
         let mut b = String::new();
         self.then = followed;
         self.blocks(&x.blocks, &mut b, rels);
-        let end = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        let end = &format!("{open}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>{close}");
         match self.prefix.take() {
             // With nothing inside, the whole field goes in one paragraph.
             Some(p) => {
@@ -900,6 +920,13 @@ impl DocxWriter<'_> {
             if pp.tabs.is_some() {
                 super::marks::clear_tabs(&mut pp.tabs, &self.tabs_of(b.style.as_deref()));
             }
+            // The indents of a list are those of its level.
+            let (num, ind) = match &b.list {
+                l if *l == p.list => (num, ind),
+                Some(l) if l.unnumbered => (b.style.as_ref().filter(|s| self.in_lists.contains(*s)).map(|_| (0, 0)), None),
+                Some(l) if (l.level as usize) < 9 && l.list < self.d.lists.len() => (Some((self.num_uncounted(l), l.level)), None),
+                _ => (None, None),
+            };
             let was = self.ppr(&pp, b.style.as_deref(), num, ind, None, None);
             let who = self.who(&b.author, &b.date);
             let _ = write!(ppr, "<w:pPrChange {who}><w:pPr>{was}</w:pPr></w:pPrChange>");
@@ -923,13 +950,14 @@ impl DocxWriter<'_> {
                     let r = rpr(pc, None);
                     self.run(o, &r, "<w:tab/>");
                 }
-                Ins::Break(s) => {
+                Ins::Break(s, letters) => {
                     let x = match s {
                         Break::Line => "<w:br/>",
                         Break::Page => "<w:br w:type=\"page\"/>",
                         Break::Column => "<w:br w:type=\"column\"/>",
                     };
-                    self.run(o, "", x);
+                    let r = letters.as_ref().filter(|_| *s == Break::Line).map_or_else(String::new, |l| rpr(&l.1, l.0.as_deref().map(|s| self.id(s)).as_deref()));
+                    self.run(o, &r, x);
                 }
                 Ins::Field { field: f @ (Field::IndexEntry { .. } | Field::TocEntry { .. }), pc, .. } => {
                     let r = rpr(pc, None);
@@ -1063,7 +1091,7 @@ impl DocxWriter<'_> {
                     let id = self.next_bookmark;
                     self.next_bookmark += 1;
                     self.marks.insert(n.clone(), id);
-                    let _ = write!(o, "<w:bookmarkStart w:id=\"{id}\" w:name=\"{}\"/>", xml_escape(n));
+                    let _ = write!(o, "<w:bookmarkStart w:id=\"{id}\" w:name=\"{}\"{}/>", xml_escape(n), if self.d.is_reference_mark(n) { " ro:mark=\"1\"" } else { "" });
                 }
                 Ins::BookmarkEnd(n) => {
                     if let Some(id) = self.marks.remove(n) {
@@ -1137,7 +1165,10 @@ impl DocxWriter<'_> {
                     let x = self.label(r);
                     self.run(o, "", &x);
                 }
-                Ins::Formula(e) => o.push_str(&super::formulas::to_omml(e)),
+                Ins::Formula(e) => {
+                    let (begin, end) = self.around();
+                    o.extend([begin, super::formulas::to_omml(e), end]);
+                }
                 Ins::CommentStart(i) => {
                     self.anywhere |= self.inside == Inside::Apart;
                     let _ = write!(o, "<w:commentRangeStart w:id=\"{i}\"/>");
@@ -1180,9 +1211,9 @@ impl DocxWriter<'_> {
         }
         o
     }
-    /// A run of text, inside its tracked change if there is one.
-    fn run(&self, o: &mut String, rpr: &str, x: &str) {
-        let (begin, end) = match &self.change {
+    /// What opens and closes the tracked change there is, if there is one.
+    fn around(&self) -> (String, String) {
+        match &self.change {
             Some((id, m)) => {
                 let e = if m.kind == ChangeKind::Insertion { "w:ins" } else { "w:del" };
                 let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\">", xml_escape(author), xml_escape(&date(f)));
@@ -1194,7 +1225,11 @@ impl DocxWriter<'_> {
                 (a, z)
             }
             None => (String::new(), String::new()),
-        };
+        }
+    }
+    /// A run of text, inside its tracked change if there is one.
+    fn run(&self, o: &mut String, rpr: &str, x: &str) {
+        let (begin, end) = self.around();
         o.push_str(&begin);
         o.push_str("<w:r>");
         if let Some((who, was)) = &self.format {

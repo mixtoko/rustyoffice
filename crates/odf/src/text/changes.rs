@@ -9,8 +9,64 @@ pub const NOTHING: &str = "\u{200D}";
 /// Said when what was saved would not be the same.
 pub const NOT_THE_SAME: &str = "Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.";
 
+/// What LibreOffice puts before and after a floating object that was inserted or deleted.
+const HOLDER: char = '\u{200B}';
+/// The floating object written from there on, inserted or deleted, as LibreOffice writes it: at a
+/// character and between two that are not seen. It loses it otherwise when the deletion is rejected,
+/// and keeps it when the insertion is.
+pub fn hold_floating(o: &mut String, from: usize) {
+    const PLACE: &str = "text:anchor-type=\"";
+    let Some(k) = o[from..].find(PLACE).map(|k| from + k + PLACE.len()) else { return };
+    let Some(end) = o[k..].find('"').map(|e| k + e) else { return };
+    match &o[k..end] {
+        "paragraph" => o.replace_range(k..end, "char"),
+        "char" => {}
+        _ => return,
+    }
+    o.insert(from, HOLDER);
+    o.push(HOLDER);
+}
+/// Without what `hold_floating` puts. `open`: the paragraph begins inside a change.
+pub fn free_floating(ins: &mut Vec<Ins>, open: bool) {
+    let floats = |i: &Ins| match i {
+        Ins::Image(x) => x.anchor.is_some(),
+        Ins::Chart(x) => x.anchor.is_some(),
+        Ins::TextBox(x) => x.anchor.is_some(),
+        Ins::Label(x) => x.anchor.is_some(),
+        Ins::Figure(x) => x.anchor.is_some(),
+        _ => false,
+    };
+    let mut depth = usize::from(open);
+    let mut any = false;
+    for k in 0..ins.len() {
+        match &ins[k] {
+            Ins::ChangeStart { .. } => depth += 1,
+            Ins::ChangeEnd(_) => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 || !floats(&ins[k]) {
+            continue;
+        }
+        // What an embedded object has inside goes just before its picture.
+        let before = k.checked_sub(1).map(|j| if matches!(ins[j], Ins::Object(_)) { j.saturating_sub(1) } else { j });
+        let Some(j) = before.filter(|j| matches!(&ins[*j], Ins::Text { t, .. } if t.ends_with(HOLDER))) else { continue };
+        if !matches!(ins.get(k + 1), Some(Ins::Text { t, .. }) if t.starts_with(HOLDER)) {
+            continue;
+        }
+        any = true;
+        if let Ins::Text { t, .. } = &mut ins[j] {
+            t.pop();
+        }
+        if let Ins::Text { t, .. } = &mut ins[k + 1] {
+            t.remove(0);
+        }
+    }
+    if any {
+        ins.retain(|i| !matches!(i, Ins::Text { t, .. } if t.is_empty()));
+    }
+}
 fn is_cut(i: &Ins) -> bool {
-    matches!(i, Ins::Break(Break::Page | Break::Column))
+    matches!(i, Ins::Break(Break::Page | Break::Column, _))
 }
 /// What is in a change that is in another: something inserted that was deleted later is both things.
 fn within(around: &Mark, m: Mark) -> Mark {
@@ -169,7 +225,7 @@ impl Doc {
             match i {
                 Ins::ChangeStart { .. } => changed = true,
                 Ins::ChangeEnd(_) => changed = false,
-                Ins::Break(Break::Line) => return changed,
+                Ins::Break(Break::Line, _) => return changed,
                 Ins::FormatStart(_) | Ins::FormatEnd => {}
                 _ => return false,
             }
@@ -279,8 +335,8 @@ impl Decided {
                 _ if self.gone => {}
                 Ins::Text { t, .. } => self.now.push_str(t),
                 Ins::Tab { .. } => self.now.push('\t'),
-                Ins::Break(Break::Line) => self.now.push('\n'),
-                Ins::Break(_) => self.end(),
+                Ins::Break(Break::Line, _) => self.now.push('\n'),
+                Ins::Break(..) => self.end(),
                 Ins::Note { body, .. } => self.apart(body),
                 Ins::TextBox(b) => self.apart(&b.blocks),
                 Ins::Figure(b) => b.texts.iter().for_each(|t| self.apart(&t.1)),
@@ -299,7 +355,8 @@ pub fn told(r: &Row) -> Option<Row> {
     let mut r = r.clone();
     let p = r.cells.iter_mut().filter(|c| c.vmerge != VMerge::Continue).flat_map(|c| &mut c.blocks).find_map(|b| if let Block::P(p) = b { Some(p) } else { None })?;
     p.ins.splice(0..0, [m.start(0), Ins::Text { t: NOTHING.into(), style: None, pc: Default::default() }, Ins::ChangeEnd(0)]);
-    Some(r)
+    // With something in it that is not in that change, nothing says it.
+    super::deletions::of_row(&r).is_some().then_some(r)
 }
 /// And without it, once it has been read.
 pub fn untold(r: &mut Row) {
@@ -346,7 +403,7 @@ mod tests {
     #[test]
     fn changes_one_inside_another() {
         let (ana, luis) = (mark(ChangeKind::Insertion, "Ana"), mark(ChangeKind::Deleted, "Luis"));
-        let v = vec![ana.start(1), text("a"), luis.start(2), text("b"), Ins::Break(Break::Page), text("c"), Ins::ChangeEnd(2), text("d"), Ins::ChangeEnd(1), text("e")];
+        let v = vec![ana.start(1), text("a"), luis.start(2), text("b"), Ins::Break(Break::Page, None), text("c"), Ins::ChangeEnd(2), text("d"), Ins::ChangeEnd(1), text("e")];
         assert_eq!(told(&flat(v, &[])), "a+Ana b+Ana-Luis /+Ana-Luis c+Ana-Luis d+Ana e ");
         // One that began in another paragraph is still open at the end.
         let mut v = flat(vec![text("a"), luis.start(2), text("b"), Ins::ChangeEnd(2), text("c")], &[(1, ana.clone())]);

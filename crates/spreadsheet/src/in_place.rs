@@ -16,10 +16,12 @@ use std::sync::Arc;
 
 /// What does not need to be read again.
 #[derive(Default)]
-pub(crate) struct Kept {
+pub(crate) struct Kept<'a> {
     pub(crate) texts: Option<Arc<SharedStrings>>,
     /// Sheets with their cells as they are in the part, by its name.
     pub(crate) sheets: HashMap<String, Arc<Sheet>>,
+    /// The charts of the last time, that give way to those of this one.
+    pub(crate) charts: Option<&'a mut crate::reader::Charts>,
 }
 
 /// The XML of a sheet without its rows. `None`: better to read it whole.
@@ -49,7 +51,7 @@ impl Sheet {
 
 impl Editor {
     /// What can be kept to read the package again, now that everything is written in it.
-    pub(crate) fn kept(&mut self, l: &Workbook) -> Kept {
+    pub(crate) fn kept(&mut self, l: &Workbook) -> Kept<'static> {
         let (unknown, copied) = (std::mem::take(&mut self.unknown), self.copied.take());
         if l.sheets.len() != self.parts.len() {
             return Kept::default();
@@ -64,7 +66,7 @@ impl Editor {
         if let Some((h, new)) = copied.and_then(|(p, new)| Some((sheets.get(&p)?.clone(), new))) {
             sheets.insert(new, h);
         }
-        Kept { texts: Some(l.texts.clone()), sheets }
+        Kept { texts: Some(l.texts.clone()), sheets, charts: None }
     }
 }
 
@@ -429,6 +431,10 @@ pub(crate) fn check(a: &Workbook, b: &Workbook, results: bool) {
             let (p, q) = (x.height.size(f), y.height.size(f));
             // Nor do they follow the lines of a result, or of what is sorted.
             if p > 0. && q > 0. && x.fixed_heights.binary_search(&f).is_err() && y.row(f).iter().any(|c| c.kind != Kind::Blank && (b.styles.style(c.style).wrap_text || b.styles.style(c.style).rotation != 0)) {
+                continue;
+            }
+            // Nor the size of what an array has reached.
+            if p > 0. && q > p && y.row(f).iter().any(|c| y.arrays.covering(f, c.col as u32).is_some_and(|a| a.is_dynamic())) {
                 continue;
             }
             // Rows are never made shorter while the workbook is open.

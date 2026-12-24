@@ -125,6 +125,17 @@ impl Editor {
         false
     }
 
+    /// Whether some box of the chain that has this paragraph is turned.
+    pub(super) fn chain_turns(&self, p: u32) -> bool {
+        let first = self.box_of(p);
+        let all = self.shapes();
+        let has = |s: &&Shape| s.link.is_some_and(|l| l.seq == 0) && self.root(s.id).find(s.id).and_then(|w| w.child("txbx")?.child("txbxContent")).is_some_and(|c| c.id == first);
+        let Some(id) = all.iter().find(has).and_then(|s| s.link).map(|l| l.id) else { return false };
+        all.iter().filter(|s| s.link.is_some_and(|l| l.id == id)).any(|s| {
+            let at = self.root(s.id).find(s.id).and_then(|w| w.child("spPr")?.child("xfrm"));
+            at.is_some_and(|x| ["rot", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| !matches!(&*v, "0" | "false"))))
+        })
+    }
     /// Whether two paragraphs are in the text of the same box, and not in its tables.
     pub fn same_box(&self, p: u32, q: u32) -> bool {
         match (self.root(p).path(p), self.root(q).path(q)) {

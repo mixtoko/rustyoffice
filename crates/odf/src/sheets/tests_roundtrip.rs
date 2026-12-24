@@ -194,6 +194,17 @@ fn links_protection_and_totals() {
     assert_eq!(w, ["Los rangos con permiso de una hoja protegida no se guardan en ODS."]);
 }
 
+/// What Excel writes as `_x000a_` in a message is a line break, there and back.
+#[test]
+fn messages_of_several_lines_and_a_link_with_its_place() {
+    let (o, x, _) = sheet(
+        "<sheetData/><dataValidations count=\"1\"><dataValidation type=\"whole\" showInputMessage=\"1\" showErrorMessage=\"1\" promptTitle=\"One\" prompt=\"first_x000a_second\" error=\"a_x000a_b\" sqref=\"A1\"><formula1>1</formula1><formula2>5</formula2></dataValidation></dataValidations>\
+         <hyperlinks><hyperlink ref=\"A1\" location=\"S!B2\" tooltip=\"up_x000a_down\"/></hyperlinks>",
+    );
+    has(&part(&o, "content.xml"), &["<text:p>first</text:p><text:p>second</text:p>", "<text:p>a</text:p><text:p>b</text:p>"]);
+    has(&x, &["prompt=\"first_x000a_second\"", "error=\"a_x000a_b\""]);
+}
+
 #[test]
 fn an_average_with_deviations_is_a_formula_only_in_odf() {
     let rule = |r: &str| sheet(&format!("<sheetData/><conditionalFormatting sqref=\"{r}\"><cfRule type=\"aboveAverage\" priority=\"1\" aboveAverage=\"0\" stdDev=\"2\"/></conditionalFormatting>"));
@@ -502,5 +513,186 @@ fn fontwork_of_a_sheet() {
         assert_eq!((&v.preset, v.fill, v.outline.map(|o| (o.0, o.1.round())), s.fill, s.border), (&w.preset, w.fill, w.outline, None, None));
         assert_eq!(v.shadow.map(|s| (s.color, (s.alpha * 100.).round(), s.offset.0.round())), w.shadow.map(|s| (s.color, 40., 4.)));
         assert!(s.text.starts_with("Arco") && s.size == 36.);
+    }
+}
+
+/// A line that goes straight across or down is as straight after going from one format to the other
+/// many times, with its place, its length, its sense and its arrows.
+#[test]
+fn straight_lines_stay_straight() {
+    use super::tests::workbook;
+    use spreadsheet::Workbook;
+    use spreadsheet::shapes::Shape;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "x".to_string())]).unwrap();
+    let mut k = 0.;
+    for preset in ["line", "straightConnector1", "bentConnector3"] {
+        for (w, h) in [(210., 0.), (0., 130.)] {
+            for flip in [(false, false), (w > 0., h > 0.)] {
+                let mut s = Shape { flip, ..Shape::new(preset) };
+                s.heads = (false, preset != "line");
+                e.insert_shape(&mut l, 0, [33. + 20. * k, 47. + 11. * k, w, h], &s).unwrap();
+                k += 1.;
+            }
+        }
+    }
+    let told = |l: &Workbook| {
+        let h = &l.sheets[0];
+        h.objects.iter().map(|o| match &o.content {
+            spreadsheet::Content::Shape(s) => (spreadsheet::objects::bbox(h, &o.anchor), s.line, s.flip, s.heads),
+            x => panic!("{x:?}"),
+        }).collect::<Vec<_>>()
+    };
+    let was = told(&l);
+    assert_eq!(was.len(), 12);
+    let mut b = e.bytes(&l).unwrap();
+    for n in 0..5 {
+        b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let now = told(&workbook(&b));
+        assert_eq!(now.len(), 12);
+        for (a, z) in was.iter().zip(&now) {
+            assert_eq!((a.1, a.2, a.3), (z.1, z.2, z.3), "{n}");
+            assert_eq!((a.0[2] == 0., a.0[3] == 0.), (z.0[2] == 0., z.0[3] == 0.), "{n} {a:?} {z:?}");
+            assert!(a.0.iter().zip(&z.0).all(|(a, z)| (a - z).abs() < 0.6), "{n} {a:?} {z:?}");
+        }
+    }
+}
+/// A shape turned here is as turned, and in the same place, in both formats.
+#[test]
+fn a_shape_turned_here() {
+    use super::tests::workbook;
+    use spreadsheet::{shapes::Shape, Workbook};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    for turn in [30., 90., 200., 310.] {
+        let k = e.insert_shape(&mut l, 0, [200., 100., 160., 40.], &Shape::new("rect")).unwrap();
+        e.turn_shape(&mut l, 0, k, turn).unwrap();
+    }
+    let mut b = e.bytes(&l).unwrap();
+    for _ in 0..3 {
+        b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let now = workbook(&b);
+        for (o, turn) in now.sheets[0].objects.iter().zip([30f32, 90., 200., 310.]) {
+            let at = spreadsheet::objects::bbox(&now.sheets[0], &o.anchor);
+            let spreadsheet::Content::Shape(s) = &o.content else { panic!("{:?}", o.content) };
+            assert!((s.rotation - turn).abs() < 0.1 && at.iter().zip([200., 100., 160., 40.]).all(|(a, b)| (a - b).abs() < 1.), "{turn}: {} {at:?}", s.rotation);
+        }
+    }
+}
+/// A picture that is turned, or turned over, went back to standing level in an ODS, and somewhere else.
+#[test]
+fn turned_over_the_edge_of_the_sheet() {
+    use super::tests::workbook;
+    use spreadsheet::Workbook;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    e.insert_image(&mut l, 0, (0, 0), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (160, 80)).unwrap();
+    e.insert_shape(&mut l, 0, [100., 0., 40., 120.], &spreadsheet::shapes::Shape::new("rightArrow")).unwrap();
+    // A line follows the cells, and goes on doing it.
+    e.insert_shape(&mut l, 0, [20., 200., 90., 40.], &spreadsheet::shapes::Shape::new("line")).unwrap();
+    let at = |l: &Workbook| l.sheets[0].objects.iter().map(|o| (spreadsheet::objects::bbox(&l.sheets[0], &o.anchor), o.anchor.hold())).collect::<Vec<_>>();
+    let was = at(&l);
+    for turn in [90f32, 60., 270., 30.] {
+        (0..2).for_each(|k| e.turn_shape(&mut l, 0, k, turn).unwrap());
+        let mut b = e.bytes(&l).unwrap();
+        for _ in 0..3 {
+            b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+            let now = at(&workbook(&b));
+            assert_eq!((now.len(), now[2].1), (3, was[2].1));
+            for (a, b) in now.iter().zip(&was) {
+                assert!(a.0.iter().zip(b.0).all(|(a, b)| (a - b).abs() < 1.), "{turn}: {now:?} {was:?}");
+            }
+        }
+    }
+}
+/// Over hidden columns there is nothing of it to see, and all of it when they are shown again.
+#[test]
+fn over_hidden_columns() {
+    use super::tests::workbook;
+    use spreadsheet::{edit::Editor, objects::bbox, shapes::Shape};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.insert_shape(&mut l, 0, [6., 6., 150., 80.], &Shape::new("rightArrow")).unwrap();
+    let was = bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+    e.show_rows(&mut l, 0, false, &[(0, 3)], false).unwrap();
+    let mut b = e.bytes(&l).unwrap();
+    for _ in 0..3 {
+        b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let mut l = workbook(&b);
+        let mut e = Editor::from_package(ooxml::Package::from_bytes(b.clone()).unwrap()).unwrap();
+        e.show_rows(&mut l, 0, false, &[(0, 3)], true).unwrap();
+        let now = bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+        assert!(now.iter().zip(was).all(|(a, b)| (a - b).abs() < 8.), "{now:?} {was:?}");
+    }
+}
+/// More columns under a wide shape that stands up make it wide there, and it goes on being what it was.
+#[test]
+fn turned_and_stretched_by_its_cells() {
+    use super::tests::workbook;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    for (y, turn) in [(6., 45.), (200., 90.)] {
+        e.insert_shape(&mut l, 0, [6., y, 150., 80.], &spreadsheet::shapes::Shape { rotation: turn, ..spreadsheet::shapes::Shape::new("rightArrow") }).unwrap();
+    }
+    e.insert(&mut l, 0, spreadsheet::edit::Axis2::Columns, 1, 3).unwrap();
+    let mut b = e.bytes(&l).unwrap();
+    let at = |b: &[u8]| {
+        let l = workbook(b);
+        l.sheets[0].objects.iter().map(|o| spreadsheet::objects::bbox(&l.sheets[0], &o.anchor)).collect::<Vec<_>>()
+    };
+    let was = at(&b);
+    assert!(was.iter().all(|b| b[3] > b[2] + 40.), "{was:?}");
+    // With more rows, one that was at the left edge is partly out by its own box.
+    e.insert_shape(&mut l, 0, [6., 400., 150., 80.], &spreadsheet::shapes::Shape { rotation: 45., ..spreadsheet::shapes::Shape::new("rightArrow") }).unwrap();
+    e.insert(&mut l, 0, spreadsheet::edit::Axis2::Rows, 24, 7).unwrap();
+    b = e.bytes(&l).unwrap();
+    let was = at(&b);
+    assert!(was[2][0] < -5. && was[0][1] < -5., "{was:?}");
+    for _ in 0..3 {
+        b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+        let now = at(&b);
+        assert!(now.iter().flatten().zip(was.iter().flatten()).all(|(a, b)| (a - b).abs() < 1.5), "{now:?} {was:?}");
+    }
+}
+#[test]
+fn a_picture_turned_here() {
+    use super::tests::workbook;
+    use spreadsheet::{Content, Workbook};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let turns = [30f32, 90., 200., 310., 0.];
+    for turn in turns {
+        let k = e.insert_image(&mut l, 0, (10, 3), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (160, 40)).unwrap();
+        e.turn_shape(&mut l, 0, k, turn).unwrap();
+    }
+    let was = spreadsheet::objects::bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+    let plain = e.bytes(&l).unwrap();
+    for over in ["", " flipH=\"1\"", " flipV=\"1\"", " flipH=\"1\" flipV=\"1\""] {
+        let mut q = ooxml::Package::from_bytes(plain.clone()).unwrap();
+        let part = "xl/drawings/drawing1.xml";
+        let x = String::from_utf8(q.part(part).unwrap().to_vec()).unwrap().replace("<a:xfrm", &format!("<a:xfrm{over}"));
+        q.set(part, x.into_bytes());
+        let mut b = q.write().unwrap();
+        for _ in 0..3 {
+            b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+            let now = workbook(&b);
+            assert_eq!(now.sheets[0].objects.len(), turns.len());
+            for (o, turn) in now.sheets[0].objects.iter().zip(turns) {
+                let at = spreadsheet::objects::bbox(&now.sheets[0], &o.anchor);
+                let Content::Image(p) = &o.content else { panic!("{:?}", o.content) };
+                // Turned over both ways is half a turn, and upside down is one with the other side.
+                let (h, v) = (over.contains("flipH"), over.contains("flipV"));
+                let turn = if v { (turn + 180.) % 360. } else { turn };
+                assert_eq!(p.flip, (h != v, false), "{over}");
+                assert!((p.turn - turn).abs() < 0.1 && at.iter().zip(was).all(|(a, b)| (a - b).abs() < 1.), "{over} {turn}: {} {at:?} {was:?}", p.turn);
+            }
+        }
     }
 }

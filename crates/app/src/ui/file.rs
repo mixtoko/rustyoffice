@@ -28,22 +28,72 @@ pub(super) struct Prompt {
 
 /// Suggested name and folder for the save dialog.
 pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
+    suggested(p, crate::settings::opendocument())
+}
+pub(super) fn suggested(p: &Tab, opendocument: bool) -> (String, Option<PathBuf>) {
     let dir = p.path.parent().filter(|d| d.is_absolute() && !crate::embedded::is_child(&p.path)).map(Path::to_path_buf);
     let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
     let ext = p.path.extension().map(|e| e.to_string_lossy().to_lowercase());
+    // One that was not in any file.
+    let opendocument = opendocument && ext.is_none();
     let ext = match (&p.view, ext.as_deref()) {
         (View::Sheet(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv" | "tsv" | "tab"))) | (View::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
         (View::Word(_), Some(e)) if crate::formats::plain(&p.path).is_some() => e.to_string(),
         (View::Word(_), Some("odt" | "ott")) => "odt".into(),
+        (View::Word(_), _) if opendocument => "odt".into(),
         (View::Sheet(_), Some("ods" | "ots")) => "ods".into(),
+        (View::Sheet(_), _) if opendocument => "ods".into(),
         (View::Word(_), _) => "docx".into(),
         (View::Slides(v), _) if v.is_drawing() => "odg".into(),
         (View::Slides(_), Some(e @ ("pptm" | "potx" | "potm" | "ppsx" | "ppsm"))) => e.to_string(),
         (View::Slides(_), Some("odp" | "otp")) => "odp".into(),
+        (View::Slides(_), _) if opendocument => "odp".into(),
         (View::Slides(_), _) => "pptx".into(),
         _ => "xlsx".into(),
     };
     (format!("{base}.{ext}"), dir)
+}
+
+/// What becomes of the file that there was, when it is written over.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Keep {
+    No,
+    /// Beside it, called the same and `.bak`.
+    Always,
+    /// Only the first: what is saved on its own every few minutes would leave the copy with nothing to go back to.
+    Once,
+}
+impl Keep {
+    pub(super) fn now(can: bool, alone: bool) -> Keep {
+        match (can && crate::settings::backup(), alone) {
+            (false, _) => Keep::No,
+            (_, true) => Keep::Once,
+            _ => Keep::Always,
+        }
+    }
+}
+/// Writes the file whole, or leaves the one there was.
+pub(super) fn write_over(path: &Path, b: &[u8], keep: Keep) -> Result<(), String> {
+    if keep != Keep::No {
+        keep_previous(path, keep == Keep::Once).map_err(|e| trf!("no se ha podido hacer la copia de seguridad: {}", e))?;
+    }
+    ooxml::save_atomic(path, b).map_err(|e| e.to_string())
+}
+fn keep_previous(path: &Path, once: bool) -> std::io::Result<()> {
+    // Beside the file itself, not beside a link to it.
+    let Ok(path) = path.canonicalize() else { return Ok(()) };
+    let beside = |end: String| path.with_file_name(format!("{}{end}", path.file_name().unwrap_or_default().to_string_lossy()));
+    let copy = beside(".bak".into());
+    if !path.is_file() || once && copy.symlink_metadata().is_ok() {
+        return Ok(());
+    }
+    // The file is replaced and not changed: another name for it is a copy that takes no time.
+    let new = beside(format!(".{}.bak~", std::process::id()));
+    let _ = std::fs::remove_file(&new);
+    let r = std::fs::hard_link(&path, &new).or_else(|_| std::fs::copy(&path, &new).map(|_| ())).and_then(|_| std::fs::rename(&new, &copy));
+    // It is still there if it could not be put, or if both were already the same one.
+    let _ = std::fs::remove_file(&new);
+    r
 }
 
 /// What is lost, each thing in its line. In the bar they go after others, without a capital.
@@ -414,7 +464,11 @@ impl App {
         let mut path = path;
         let legacy = custom == "rtf" || crate::formats::read_only(Path::new(&format!("x.{custom}")));
         if ext.is_empty() || crate::formats::legacy(&path) || ext != custom && !valid.contains(&ext.as_str()) {
-            let e = if custom.is_empty() || legacy { valid[0].to_string() } else { custom.clone() };
+            let first = || match crate::settings::opendocument().then(|| crate::formats::odf_of(valid[0])) {
+                Some(Some(e)) if custom.is_empty() => e,
+                _ => valid[0],
+            };
+            let e = if custom.is_empty() || legacy { first().to_string() } else { custom.clone() };
             // The extension of another kind of document goes; anything else is part of the name.
             if [crate::formats::DRAWING_EXTS, crate::formats::SLIDES_EXTS, crate::formats::SHEET_EXTS, crate::formats::TEXT_EXTS].concat().contains(&ext.as_str()) {
                 path.set_extension(e);
@@ -490,6 +544,9 @@ impl App {
         let p = self.tabs.get_mut(self.current)?;
         let mut wanted = p.modify.for_save(chosen);
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
+        // Not of what is only a part of another document, nor in the clear beside one that gets a password.
+        let keep = !self.shared.files.unasked && !crate::embedded::is_child(&path) && !(key.is_some() && p.password.is_none());
+        let keep = Keep::now(keep, self.shared.files.alone);
         let mut lost = vec![];
         // The links to other workbooks, which start from the folder of the file.
         let mut was_in = None;
@@ -500,7 +557,7 @@ impl App {
             if let Some(c) = version.as_ref().filter(|_| p.path == path && !p.is_modified()) {
                 let b = odf::versions::change(&crate::formats::opendocument(&path)?, c)?;
                 let b = super::modify::write(b, &mut wanted, &mut lost)?;
-                ooxml::save_atomic(&path, &crate::encrypted::seal(key.as_ref(), b)?).map_err(|e| e.to_string())?;
+                write_over(&path, &crate::encrypted::seal(key.as_ref(), b)?, keep)?;
                 return Ok(true);
             }
             let ooxml = match &mut p.view {
@@ -516,20 +573,26 @@ impl App {
                         }
                         let b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
                         lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.has(&path, x)).map(|t| crate::lang::tr(t).to_string()).collect();
-                        ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
+                        write_over(&path, &b, keep)?;
                         return Ok(true);
                     }
                     if tabs || ext == "csv" {
                         // A copy: the open workbook stays the one it was.
                         let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
-                        let mut b = super::import::export(&v.workbook, v.idx, &output);
+                        let mut b = vec![];
+                        // Read from a file with other options, it goes on as that one was.
+                        if !(becomes && e.goes_on_as_csv(tabs) && output == Default::default()) {
+                            b = super::import::export(&v.workbook, v.idx, &output);
+                            if becomes {
+                                e.set_csv(std::mem::take(&mut b), tabs);
+                            }
+                        }
                         if becomes {
                             // A copy has what is seen. This is all there will be: a number goes with all its decimals.
-                            e.set_csv(b, tabs);
                             b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
                             lost = e.csv_losses(&v.workbook).iter().filter(|x| !p.told.has(&path, x)).map(|t| crate::lang::tr(t).to_string()).collect();
                         }
-                        ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
+                        write_over(&path, &b, keep)?;
                         return Ok(becomes);
                     }
                     let (own, props) = (&p.path, p.props.as_ref().map(|x| &x.0));
@@ -539,7 +602,7 @@ impl App {
                         e.place_books(&mut v.workbook, d);
                     }
                     was_in = Some(books);
-                    v.workbook.active = v.idx;
+                    v.tell_place();
                     let make = |b: &[u8]| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec()));
                     let (b, r);
                     (b, r, left_out) = if without { e.bytes_or_without(&v.workbook, make)? } else { e.bytes_and(&v.workbook, make).map(|x| (x.0, x.1, false))? };
@@ -553,7 +616,7 @@ impl App {
                             Some(r) => r.1,
                             None => in_rtf(v.bytes()?, &p.props)?,
                         };
-                        ooxml::save_atomic(&path, &r.bytes).map_err(|e| e.to_string())?;
+                        write_over(&path, &r.bytes, keep)?;
                         lost = r.warnings;
                         if crate::formats::with_macros(&p.path).is_some() && !lost.iter().any(|w| w == odf::macros::NOTICE) {
                             lost.push(odf::macros::NOTICE.into());
@@ -564,7 +627,7 @@ impl App {
                     let same = own.is_some() && own == document::plain::Format::from_extension(&ext);
                     if let Some(b) = (!same).then(|| v.export(&ext, &p.title)).flatten() {
                         let (b, left) = b?;
-                        ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
+                        write_over(&path, &b, keep)?;
                         lost = left;
                         return Ok(becomes);
                     }
@@ -593,7 +656,7 @@ impl App {
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = super::signing::strip(b)?;
             let b = crate::encrypted::seal(key.as_ref(), b)?;
-            ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
+            write_over(&path, &b, keep)?;
             Ok(true)
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -888,7 +951,7 @@ impl Tab {
     /// A workbook; `true` if its tracked changes could not be read again and it goes `without` them.
     pub(super) fn bytes_or_without(&mut self, without: bool) -> Result<(Vec<u8>, bool), String> {
         let (View::Sheet(v), Some(e)) = (&mut self.view, &mut self.editor) else { return Err("no hay cambios".into()) };
-        v.workbook.active = v.idx;
+        v.tell_place();
         if without { e.bytes_or_without(&v.workbook, |_| ()).map(|x| (x.0, x.2)) } else { e.bytes(&v.workbook).map(|b| (b, false)) }
     }
     /// What is on screen, with the unsaved changes, for another program.

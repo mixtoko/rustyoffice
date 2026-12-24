@@ -105,6 +105,8 @@ Un estilo no puede basarse en sí mismo	A style cannot be based on itself
 Solo se borran los estilos creados a mano	Only custom styles can be deleted
 no se puede poner la ecuación aquí	the equation cannot go here
 no se encuentra la ecuación	the equation was not found
+esa ecuación está eliminada	that equation is deleted
+ese objeto está eliminado	that object is deleted
 dibujo no válido	invalid drawing
 el objeto está en línea con el texto: elige antes otro ajuste	the object is in line with the text: choose another wrapping first
 el cursor no está en el documento	the cursor is not in the document
@@ -259,7 +261,6 @@ Algún gráfico no se pudo guardar en ODS.	A chart could not be saved in ODS.
 un dibujo no tiene páginas ocultas: se ven todas	a drawing has no hidden pages: all are shown
 las transiciones no se guardan en un dibujo	transitions are not saved in a drawing
 las notas del orador no se guardan en un dibujo	speaker notes are not saved in a drawing
-los pies, fechas y números de página no se guardan en un dibujo	footers, dates and page numbers are not saved in a drawing
 El archivo es demasiado grande.	The file is too large.
 No es un dibujo ni una presentación de ODF.	Not an ODF drawing or presentation.
 El archivo tiene demasiadas imágenes incrustadas.	The file has too many embedded pictures.
@@ -988,6 +989,8 @@ ese título no puede cambiar más de nivel	that heading cannot change level any 
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	this file was written by an earlier version and other programs do not open it: save it to repair it
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	this file was written by an earlier version and other programs may not open it: save it to repair it
+los gráficos y las tablas de un grupo girado se quedan derechos	the charts and tables of a rotated group stay upright
+los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	Fontwork texts keep a single colour, and lose the background and the border of their box
 el gráfico copiado no se entiende	the copied chart cannot be read
 algunas anotaciones del PDF no se entienden y no se muestran	some annotations of the PDF are not understood and are not shown
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	some filled-in fields of the PDF do not say how they are drawn and are not shown
@@ -1237,3 +1240,11 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	The file is damaged and some of its content is missing: only what could be read is shown.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	The columns of the source of a pivot table are no longer what they were: it is saved as plain data in ODS.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	This pivot table does not match the titles of its source: it cannot be rebuilt here
+lo copiado no se puede leer	what was copied cannot be read
+falta una parte del documento	a part of the document is missing
+las secciones de este documento no se pueden cambiar todas a la vez	the sections of this document cannot all be changed at once
+Ese tamaño de papel no es válido	That paper size is not valid
+Los márgenes no dejan sitio para las celdas	The margins leave no room for the cells
+Este gráfico no está disponible en esta versión de Excel.	This chart isn't available in this version of Excel.
+Proyección solar	Sunburst
+Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	A chart is too big for ODS and is saved as one of the usual types.

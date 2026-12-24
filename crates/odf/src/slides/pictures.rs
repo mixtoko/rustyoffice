@@ -101,9 +101,10 @@ pub(super) fn to_odf(t: Option<&Tile>, kept: Option<&str>, b: &Rect) -> String {
             _ => format!("{:.3}cm", s[k] as f64 / 360_000.),
         };
         let _ = write!(o, " draw:fill-image-width=\"{}\" draw:fill-image-height=\"{}\"", side(0), side(1));
+        // One that is repeated is the same a whole picture further.
         for (k, axis) in ["x", "y"].iter().enumerate() {
             if t.offset[k] != 0 && s[k] > 0 {
-                let _ = write!(o, " draw:fill-image-ref-point-{axis}=\"{}%\"", (t.offset[k] as f64 / s[k] as f64 * 100.).round().clamp(-100., 100.));
+                let _ = write!(o, " draw:fill-image-ref-point-{axis}=\"{}%\"", (if t.once { t.offset[k] } else { t.offset[k] % s[k] } as f64 / s[k] as f64 * 100.).round().clamp(-100., 100.));
             }
         }
     }
@@ -116,6 +117,12 @@ pub(super) fn from_pptx(tile: &Node, own: Option<(Emu, Emu)>) -> Tile {
     let corner = tile.attr("algn").and_then(|a| CORNERS.iter().position(|c| c.0 == a)).unwrap_or(0) as u8;
     let moved = |k: &str| tile.num::<Emu>(k).unwrap_or(0).clamp(-100_000_000, 100_000_000);
     Tile { size: own.map(|(w, h)| [(w as f64 * part("sx").abs()) as Emu, (h as f64 * part("sy").abs()) as Emu]), own: own.map(|o| [o.0, o.1]), corner, offset: [moved("tx"), moved("ty")], flip: ["x", "y"].map(|k| tile.attr("flip").is_some_and(|f| f.contains(k))), once: false }
+}
+
+/// Whether it is repeated as a pattern is (`render::pattern::TILE`).
+pub(super) fn of_pattern(t: &Tile) -> bool {
+    let half = |k: usize| t.size.zip(t.own).is_some_and(|(s, o)| (s[k] - o[k] / 2).abs() < 2_000);
+    !t.once && t.corner == 0 && t.offset == [0; 2] && t.flip == [false; 2] && half(0) && half(1)
 }
 
 /// A picture that does not fill all of its shape, by the room left at each side (`a:fillRect`).

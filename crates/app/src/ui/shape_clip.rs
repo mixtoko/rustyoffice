@@ -198,6 +198,71 @@ mod tests {
         b.app.make(Action::Undo);
         assert!(shapes(&mut b).is_empty());
     }
+    /// The letters are the same in a slide, and back in a sheet.
+    #[test]
+    fn with_the_look_of_its_text() {
+        use ooxml::text_edit::TextFormat;
+        let mut b = sheet();
+        let looks = [TextFormat::Bold(true), TextFormat::Size(21.), TextFormat::Font("Lato".into()), TextFormat::Strike(true), TextFormat::Baseline(30), TextFormat::UnderlineKind(Some(document::Underline::Wave), Some(0x00B050)), TextFormat::Color(Some(0xC00000)), TextFormat::Caps(2)];
+        b.app.edit(|e, v| e.format_shapes(&mut v.workbook, 0, &[0], &looks, Some(3), None));
+        b.paint();
+        let look = |b: &mut Bench| {
+            let v = b.app.sheet_view().unwrap();
+            v.pick(vec![::spreadsheet::objects_many::Item::Object(0)]);
+            let across = v.sheet().unwrap().objects[0].content.with_text().and_then(|s| Some(s.written.as_ref()?.body.find("pPr")?.attr("algn")?.to_string()));
+            let l = b.app.chosen_shape_letters().unwrap();
+            (l.font, l.size, l.bold, l.underline, l.underline_color, l.strike, l.position, l.color, l.caps, across)
+        };
+        let was = look(&mut b);
+        assert_eq!((was.0.as_str(), was.3, was.9.as_deref()), ("Lato", Some(document::Underline::Wave), Some("just")));
+        let mut m = copy(&mut b, Action::Copy);
+        b.app.new_presentation();
+        b.paint();
+        b.app.paste_from(&mut m);
+        b.paint();
+        let mut m = copy(&mut b, Action::Copy);
+        b.action(Action::New);
+        b.paint();
+        b.app.paste_from(&mut m);
+        assert_eq!(look(&mut b), was);
+    }
+    /// It is as big and as turned as in the sheet, and it is said to be a picture.
+    #[test]
+    fn a_turned_picture() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.paint();
+        let png = clip::encode_png(&image::RgbaImage::from_fn(40, 20, |x, y| image::Rgba(if x < 10 && y < 10 { [255, 0, 0, 255] } else { [250, 200, 90, 255] }))).unwrap();
+        b.app.edit(|e, v| {
+            let k = e.insert_image(&mut v.workbook, 0, (12, 2), png, "png", (160, 80))?;
+            e.turn_shape(&mut v.workbook, 0, k, 90.)
+        });
+        b.paint();
+        b.app.sheet_view().unwrap().selected = Some(0);
+        let mut m = copy(&mut b, Action::Copy);
+        b.app.new_presentation();
+        b.paint();
+        let n = b.app.slides().unwrap().shapes().len();
+        b.app.paste_from(&mut m);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let f = v.shapes().last().unwrap();
+        assert_eq!((v.shapes().len(), f.rotation, f.bbox[2].round(), f.bbox[3].round()), (n + 1, 90., 120., 60.));
+        let mut from_slide = copy(&mut b, Action::Copy);
+        for m in [&mut m, &mut from_slide] {
+            b.app.make(Action::NewDocument);
+            b.paint();
+            b.app.paste_from(m);
+            b.paint();
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            let o = &v.pages[0].objects[0];
+            assert_eq!((o.turn, o.bbox[2].round(), o.bbox[3].round()), (90., 120., 60.));
+            let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+            testdir::package::check("a picture of a sheet in a text", &bytes);
+            let x = ooxml::Package::from_bytes(bytes).unwrap().part("word/document.xml").unwrap();
+            assert!(String::from_utf8_lossy(&x).contains("<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic"));
+        }
+    }
     #[test]
     fn a_line_too() {
         let mut b = sheet();

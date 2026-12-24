@@ -3,6 +3,7 @@
 //!
 //! What a format says and a document has no place for (an image of a page, a formula, the front
 //! matter) is kept as visible source text (`Kind::Raw`, `Run::raw`) and written back untouched.
+use ooxml::light_sort::LightSort as _;
 use crate::carried::{self, Lost, Piece};
 use crate::export::escape;
 use crate::{Align, Block, Document, Paragraph, RevisionKind, RunContent, UnionV};
@@ -521,7 +522,7 @@ fn package(d: Docx, defaults: &str) -> Result<Vec<u8>, String> {
     );
     let mut q = Package::new(&[]);
     let mut kinds: Vec<&str> = d.pictures.iter().map(|p| p.kind).collect();
-    kinds.sort_unstable();
+    kinds.light_sort();
     kinds.dedup();
     let kinds: String = kinds.iter().map(|k| format!("<Default Extension=\"{k}\" ContentType=\"image/{k}\"/>")).collect();
     let types = format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>{kinds}<Override PartName=\"/word/document.xml\" ContentType=\"{T}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{T}.styles+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"{T}.settings+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{T}.numbering+xml\"/></Types>");
@@ -651,6 +652,7 @@ impl Reader<'_> {
                     }
                     continue;
                 }
+                RunContent::Gone(_) => continue,
                 RunContent::PageNum | RunContent::PageCount | RunContent::Field(_) => {
                     self.lost.layout = true;
                     continue;

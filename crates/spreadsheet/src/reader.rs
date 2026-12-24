@@ -722,6 +722,7 @@ impl ReadState<'_> {
                                     }
                                 }
                                 h.division = v.child("pane").and_then(crate::split::read_pane).unwrap_or_default();
+                                h.cursor = crate::place::read(v);
                                 h.rtl = matches!(v.attr("rightToLeft"), Some("1" | "true"));
                             }
                             b"sheetFormatPr" => {
@@ -781,7 +782,9 @@ impl ReadState<'_> {
                                         (None, Some(loc)) => format!("#{loc}"),
                                         _ => continue,
                                     };
-                                    h.links.push(Link { range, target });
+                                    let mut tip = x.attr("tooltip").unwrap_or("").to_string();
+                                    ooxml::unescape(&mut tip);
+                                    h.links.push(Link { range, target, tip });
                                 }
                             }
                             b"conditionalFormatting" => {
@@ -845,7 +848,7 @@ impl ReadState<'_> {
             h.controls = Arc::new(ooxml::form_controls::read(p, &r.target, &self.rels, controls.as_ref()).unwrap_or_default());
         }
         if let Some(n) = objects {
-            let found = ooxml::sheet_objects::read(p, drawn.map(|r| &*r.target), &self.rels, &n, &mut self.pictures.borrow_mut());
+            let found = ooxml::sheet_objects::read(p, drawn.map(|r| &*r.target), &self.rels, &n, &mut self.pictures.borrow_mut().files);
             let v = found.objects;
             if found.missed {
                 h.warnings.push("controles u objetos incrustados no visibles".into());
@@ -895,14 +898,8 @@ impl ReadState<'_> {
             }
         }
         for o in &h.objects {
-            let q = match &o.anchor {
-                Anchor::TwoCell(_, b) => *b,
-                a => {
-                    let [x, y, w, al] = crate::objects::bbox(h, a);
-                    crate::objects::point(h, x + w, y + al)
-                }
-            };
-            h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
+            let end = crate::objects::end(h, &o.anchor);
+            h.used = (h.used.0.max(end.0), h.used.1.max(end.1));
         }
         h.warnings.light_sort();
         h.warnings.dedup();
@@ -1014,20 +1011,87 @@ fn reorder(h: &mut Sheet) {
     h.formulas.light_sort_by_key(|x| (x.0, x.1));
 }
 
-use ooxml::shared_parts::SharedParts as Pictures;
+/// A chart of Office 2016: older programs have a text in its place.
+fn modern_chart(a: &Node) -> Option<&Node> {
+    let f = a.child("AlternateContent")?.child("Choice")?.child("graphicFrame")?;
+    f.path(&["graphic", "graphicData", "chart"]).map(|_| f)
+}
+
+/// What a part was when a chart was read from it: what it had been changed to, or how it is in the file.
+#[derive(Clone)]
+enum Mark {
+    Changed(Arc<Vec<u8>>),
+    File(u64),
+}
+impl Mark {
+    fn of(p: &mut Package, part: &str) -> Option<Mark> {
+        p.changed(part).map(Mark::Changed).or_else(|| p.fingerprint(part).map(Mark::File))
+    }
+    fn is(&self, other: &Mark) -> bool {
+        match (self, other) {
+            (Mark::Changed(a), Mark::Changed(b)) => Arc::ptr_eq(a, b),
+            (Mark::File(a), Mark::File(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+/// The charts of a workbook as their parts say, with the theme they were read with. The workbook is
+/// read again after many edits, and few of them touch its charts.
+#[derive(Clone, Default)]
+pub(crate) struct Charts {
+    theme: ooxml::theme::Theme,
+    known: std::collections::HashMap<String, (Mark, Arc<ooxml::chart::Chart>)>,
+}
+/// The parts that several objects may show: they are read once.
+pub(crate) struct Pictures {
+    files: ooxml::shared_parts::SharedParts,
+    charts: std::collections::HashMap<String, (Option<Mark>, Arc<ooxml::chart::Chart>)>,
+    /// Those of the last time.
+    before: Charts,
+}
+impl Pictures {
+    fn new(max: usize) -> Pictures {
+        Pictures { files: ooxml::shared_parts::SharedParts::new(max), charts: Default::default(), before: Default::default() }
+    }
+    fn chart(&mut self, p: &mut Package, part: &str, theme: &ooxml::theme::Theme) -> Option<Arc<ooxml::chart::Chart>> {
+        if let Some(g) = self.charts.get(part) {
+            return Some(g.1.clone());
+        }
+        let mark = Mark::of(p, part);
+        if let Some(g) = self.before.known.get(part).filter(|x| mark.as_ref().is_some_and(|m| m.is(&x.0)) && self.before.theme == *theme).map(|x| x.1.clone()) {
+            // In the tests, it is the same as reading it.
+            #[cfg(test)]
+            assert_eq!(*g, ooxml::chart::read(&p.xml(part).unwrap(), theme), "{part}");
+            self.charts.insert(part.into(), (mark, g.clone()));
+            return Some(g);
+        }
+        let n = p.xml(part).ok()?;
+        let g = Arc::new(ooxml::chart::read(&n, theme));
+        // A map, or one that came later: it cannot be drawn, nor changed.
+        if g.modern.is_none() && ooxml::chart::modern::is_modern(&n) {
+            return None;
+        }
+        self.charts.insert(part.into(), (mark, g.clone()));
+        Some(g)
+    }
+}
 /// Bytes of all the pictures of a workbook, each one once.
 const MAX_PICTURES: usize = 1 << 30;
 fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures) -> Content {
     // Without its PNG, the SVG it was made from.
     match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
         Some(r) if !r.external => {
-            let Some(data) = cache.get(p, &r.target) else { return Content::Other("Imagen dañada".into()) };
+            let Some(data) = cache.files.get(p, &r.target) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
+            let frame = x.path(&["spPr", "xfrm"]);
+            let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
             Content::Image(crate::Picture {
                 data,
                 crop: fill.map(ooxml::picture::crop_of).unwrap_or_default(),
                 look: fill.and_then(|f| f.child("blip")).map(ooxml::picture::Look::of).unwrap_or_default(),
                 description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
+                flip: (over("flipH"), over("flipV")),
+                turn: frame.and_then(|f| f.num::<f32>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.)),
             })
         }
         _ => Content::Other(ooxml::word("Imagen externa").into()),
@@ -1059,12 +1123,24 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                 let drawn = a.children.iter().find(|e| ["sp", "cxnSp", "pic", "grpSp"].iter().any(|n| e.is(n)));
                 let frame = drawn.and_then(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm"));
                 let turn = frame.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
+                let cut = seen;
+                if let Some((off, ext)) = frame.filter(|_| turn != 0.).and_then(|f| f.child("off").zip(f.child("ext"))) {
+                    let v = |e: &ooxml::xml::Node, k: &str| e.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.) / EMU;
+                    seen = ooxml::past_the_edge(seen, [v(off, "x"), v(off, "y"), v(ext, "cx"), v(ext, "cy")], turn);
+                }
                 // Our versions before 0.5.1 said the cells of the shape as if it was not turned: then
-                // they are wide when it is wide, and tall when it is tall.
-                let as_it_is = frame.and_then(|f| f.child("ext")).and_then(|e| Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)).is_some_and(|d| d * (seen[2] - seen[3]) > 0.);
-                if ooxml::on_its_side(turn) && !as_it_is {
-                    seen = crate::objects_many::on_its_side(seen);
+                // they are of its size.
+                let as_it_is = frame.and_then(|f| f.child("ext")).and_then(|e| Some((e.num::<f64>("cx")? / EMU, e.num::<f64>("cy")? / EMU))).is_some_and(|own| ooxml::as_not_turned((seen[2], seen[3]), own));
+                let lies = ooxml::on_its_side(turn) && !as_it_is;
+                if lies || seen != cut {
+                    if lies {
+                        seen = crate::objects_many::on_its_side(seen);
+                    }
+                    // At the very edge, what is lost rounding does not take it out.
                     let [x, y, w, t] = seen;
+                    let edge = |v: f64| if v > -0.5 { v.max(0.) } else { v };
+                    let (x, y) = (edge(x), edge(y));
+                    seen = [x, y, w, t];
                     // Tall and near an edge, its box is partly out of the sheet.
                     both = if x < 0. || y < 0. { Anchor::Absolute(x, y, w, t) } else { Anchor::TwoCell(crate::objects::point(h, x, y), crate::objects::point(h, x + w, y + t)) };
                 }
@@ -1084,7 +1160,12 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
             Some(x) => Anchor::OneCell(x, length("ext", "cx"), length("ext", "cy")),
             None => return,
         },
-        "absoluteAnchor" => Anchor::Absolute(length("pos", "x"), length("pos", "y"), length("ext", "cx"), length("ext", "cy")),
+        "absoluteAnchor" => {
+            // The box is that of before turning it, and that of what stands up may begin out of the sheet.
+            let turned = a.children.iter().find_map(|x| x.child("spPr")?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
+            let pos = |k: &str| a.child("pos").and_then(|e| e.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(if turned { -1e9 } else { 0. }, 1e9) / EMU;
+            Anchor::Absolute(pos("x"), pos("y"), length("ext", "cx"), length("ext", "cy"))
+        }
         _ => return,
     };
     // A slicer; its parts say the rest.
@@ -1101,13 +1182,15 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     }
     let content = if let Some(x) = a.child("pic") {
         picture(x, p, rels, cache)
-    } else if let Some(x) = a.child("graphicFrame") {
+    } else if let Some(x) = a.child("graphicFrame").or_else(|| modern_chart(a)) {
         let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
-        match g.and_then(|r| p.xml(&r.target).ok()) {
+        match g.and_then(|r| cache.chart(p, &r.target, theme)) {
             Some(g) => {
-                let g = ooxml::chart::read(&g, theme);
-                h.warnings.extend(g.warnings.iter().cloned());
-                Content::Chart(g.into())
+                // Those of 2016 seldom keep their data, that is in the cells.
+                if g.modern.is_none() || !g.series().any(|s| s.refs[2].is_some()) {
+                    h.warnings.extend(g.warnings.iter().cloned());
+                }
+                Content::Chart(g)
             }
             None => {
                 let [_, _, w, al] = crate::objects::bbox(h, &anchor);
@@ -1162,7 +1245,7 @@ impl Workbook {
         Ok(l)
     }
     /// The same when the cells of some sheets are already known.
-    pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept) -> Result<Workbook, Error> {
+    pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept<'_>) -> Result<Workbook, Error> {
         let part = q.primary()?;
         let n = q.xml(&part)?;
         if !n.is("workbook") {
@@ -1232,7 +1315,7 @@ impl Workbook {
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
         let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
-        let pictures = std::cell::RefCell::new(Pictures::new(MAX_PICTURES));
+        let pictures = std::cell::RefCell::new(Pictures { before: kept.charts.as_deref_mut().map(std::mem::take).unwrap_or_default(), ..Pictures::new(MAX_PICTURES) });
         let pivots = Default::default();
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
@@ -1273,7 +1356,7 @@ impl Workbook {
                 advance(&l);
             }
         }
-        if pictures.borrow().full || logos.borrow().full() {
+        if pictures.borrow().files.full || logos.borrow().full() {
             l.warnings.push("hay imágenes que no se muestran: entre todas ocupan demasiado".into());
         }
         crate::slicers::resolve(q, &part, &mut l, &parts);
@@ -1314,6 +1397,11 @@ impl Workbook {
                 }
             }
         }
+        if let Some(c) = kept.charts {
+            let known = pictures.into_inner().charts.into_iter().filter_map(|(p, (mark, g))| Some((p, (mark?, g)))).collect();
+            *c = Charts { theme: l.styles.theme.clone(), known };
+        }
+        l.resolve_charts();
         Ok(l)
     }
 }

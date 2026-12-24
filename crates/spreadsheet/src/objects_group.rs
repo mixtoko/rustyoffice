@@ -1,4 +1,5 @@
 //! Groups of shapes and pictures of a sheet: making them and taking them apart, one level at a time.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::objects::{anchor, bbox};
 use crate::objects_many::{around, emu, frame_of, is_drawn, prefix, put_anchor, set_frame, take_out, DML, EMU};
@@ -34,7 +35,7 @@ impl Editor {
     /// Makes a group of several objects, in the place of the one in front. Returns its number.
     pub fn group_items(&mut self, l: &mut Workbook, i: usize, items: &[usize]) -> R<usize> {
         let mut v = items.to_vec();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         if v.len() < 2 {
             return Err("Elige antes dos objetos o más".into());
@@ -116,7 +117,7 @@ impl Editor {
     /// The same with the groups that there are among several. Returns what all of them are now.
     pub fn ungroup_items(&mut self, l: &mut Workbook, i: usize, items: &[usize]) -> R<Vec<usize>> {
         let mut v = items.to_vec();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         if !v.iter().any(|k| l.is_group(i, *k)) {
             return Err("Elige antes un grupo pulsando en él".into());
@@ -135,6 +136,10 @@ impl Editor {
     }
     /// Reads from the drawing what some objects are now.
     pub(crate) fn read_again(&mut self, l: &mut Workbook, i: usize, k: usize, count: usize) -> R<()> {
+        self.read_those_again(l, i, &(k..k + count).collect::<Vec<_>>())
+    }
+    /// The same with any of them, in order: the drawing is read once for all.
+    pub(crate) fn read_those_again(&mut self, l: &mut Workbook, i: usize, items: &[usize]) -> R<()> {
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.package.refresh();
         let n = self.package.xml(&d).map_err(crate::edit::err)?;
@@ -143,13 +148,14 @@ impl Editor {
         {
             let h = &l.sheets[i];
             (out.width, out.height) = (h.width.clone(), h.height.clone());
-            let v: Vec<(usize, &ooxml::xml::Node)> = h.objects.iter().skip(k).take(count).filter_map(|o| Some((o.n, n.children.get(o.n)?))).collect();
+            let v: Vec<(usize, &ooxml::xml::Node)> = items.iter().filter_map(|k| h.objects.get(*k)).filter_map(|o| Some((o.n, n.children.get(o.n)?))).collect();
             crate::reader::some_objects(&v, &mut self.package, &d, &theme, &mut out);
         }
-        if out.objects.len() != count {
+        if out.objects.len() != items.len() {
             return Err("este objeto no se puede cambiar".into());
         }
-        std::sync::Arc::make_mut(&mut l.sheets[i]).objects.splice(k..k + count, out.objects);
+        let h = std::sync::Arc::make_mut(&mut l.sheets[i]);
+        items.iter().zip(out.objects).for_each(|(k, o)| h.objects[*k] = o);
         Ok(())
     }
 }

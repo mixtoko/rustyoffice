@@ -370,7 +370,8 @@ Incremento  	Incrément
 Juntar los separadores seguidos	Fusionner les séparateurs
 La primera fila es el encabezado	La plage contient des étiquettes de colonne
 Lineal	Linéaire
-Lo de la derecha de la columna se sobrescribe.	Ce qui se trouve à droite de la colonne est écrasé.
+¿Sobrescribir lo que hay a la derecha?	Écraser ce qui se trouve à droite ?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	En séparant le texte, on perd ce qui est déjà écrit dans ces colonnes.
 Luego por      	Puis par       
 Límite          	Valeur finale   
 Mes	Mois
@@ -864,7 +865,7 @@ Blanco	Blanc
 Color del contorno	Couleur de ligne
 Cuadro de texto	Zone de texte
 Diapositiva nueva	Nouvelle diapo
-Duplicar	Dupliquer la diapo
+Duplicar	Dupliquer
 Enviar al fondo	Envoyer à l'arrière
 Gris	Gris
 Insertar cuadro de texto, imagen, forma o tabla	Insérer une zone de texte, une image, une forme ou un tableau
@@ -4869,3 +4870,124 @@ hay algo en el documento que no se puede guardar	quelque chose dans le document 
 Guardando…	Enregistrement…
 Guardar sin el registro	Enregistrer sans le registre
 Copia de recuperación: {}	Copie de récupération : {}
+El formato va con el contenido	Le format suit le contenu
+Barras de la primera a la última serie	Barres de la première à la dernière série
+Billones	Billions
+Cientos	Centaines
+Cientos de miles	Centaines de milliers
+Cientos de millones	Centaines de millions
+Con el texto de	Avec le texte de
+Con sus colores	Avec leurs couleurs
+Decenas de miles	Dizaines de milliers
+Decenas de millones	Dizaines de millions
+En escalones	En escalier
+Escribirlas	Les afficher
+Línea nueva	Nouvelle ligne
+Líneas de máximo a mínimo	Lignes haut/bas
+Líneas hasta el eje	Lignes de projection
+Microsoft Office las dibuja rectas.	Microsoft Office les dessine droites.
+Miles	Milliers
+Miles de millones	Milliards
+Millones	Millions
+Mostrar los datos debajo	Afficher les données en dessous
+Puede llevar {}	Peut contenir {}
+Un rango de celdas, una para cada punto.	Une plage de cellules, une par point.
+categoría	catégorie
+dato::Etiqueta	Étiquette
+Algunos objetos no se han podido traer	Certains objets n'ont pas pu être repris
+No se ha copiado: {}	Non copié : {}
+Ocupa demasiado para llevarlo entero a otra ventana	Trop volumineux pour passer entier dans une autre fenêtre
+Ocupa demasiado: solo se puede pegar entero en este documento	Trop volumineux : il ne peut être collé entier que dans ce document
+Como el texto	Comme le texte
+Escribe un solo carácter para la viñeta	Saisissez un seul caractère pour la puce
+Otro carácter	Autre caractère
+Un párrafo no lleva más de {} tabulaciones	Un paragraphe a au plus {} taquets de tabulation
+Viñetas y números	Puces et numéros
+Ayuda al pasar el ratón	Info-bulle
+Puntos altos ······	Points médians ······
+También en las demás celdas que tienen esta validación	Aussi dans les autres cellules avec cette validation
+A la derecha	À droite
+A la izquierda	À gauche
+A una distancia	À une distance
+Centrado	Centré
+Colocación horizontal	Placement horizontal
+Colocación vertical	Placement vertical
+Dejar el degradado, la imagen o la trama que tiene	Garder son dégradé, son image ou son motif
+El borde de la hoja	Le bord de la feuille
+El texto	Le texte
+Medida desde	Mesurée depuis
+no se ha podido hacer la copia de seguridad: {}	impossible de faire la copie de sauvegarde : {}
+Escala a lo alto (%)	Échelle en hauteur (%)
+Escala a lo ancho (%)	Échelle en largeur (%)
+Tamaño original	Taille d’origine
+Formato de los nuevos	Format des nouveaux
+Copia de seguridad (.bak) al guardar	Copie de sauvegarde (.bak) à l’enregistrement
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Le titre du document dans la fenêtre
+Notas del orador como notas del PDF	Notes de l’orateur en notes du PDF
+Ocultar el menú del visor	Masquer le menu du lecteur
+Ocultar las herramientas del visor	Masquer la barre d’outils du lecteur
+No caben más propiedades	Il n’y a plus de place pour d’autres propriétés
+Personalizadas	Personnalisées
+Sí o no	Oui ou non
+«{}» no es una fecha	« {} » n’est pas une date
+ficha::General	Général
+El tamaño de letra va de 1 a 400	La taille de police va de 1 à 400
+Papel y márgenes	Papier et marges
+Ancho de las columnas	Largeur des colonnes
+Todo menos los bordes	Tout sauf les bordures
+Cada grupo en una página nueva	Chaque groupe sur une nouvelle page
+En todos los párrafos que dicen lo seleccionado	Dans tous les paragraphes contenant le texte sélectionné
+Marcado en {} párrafos	Marqué dans {} paragraphes
+Ya estaba marcado en todos	C'était déjà marqué partout
+Escala (% del original)	Échelle (% de l'original)
+Giro (grados)	Rotation (degrés)
+Desde el cursor	À partir du curseur
+Esta sección	Cette section
+Todo el documento	Tout le document
+Añadir un estilo	Ajouter un style
+El nivel va de 1 a 9	Le niveau va de 1 à 9
+También los estilos (nombre: nivel)	Aussi les styles (nom : niveau)
+Cada rama toma un color del tema.	Chaque branche prend une couleur du thème.
+Contar por intervalos	Compter par intervalles
+Cuartiles con la mediana incluida	Quartiles avec la médiane incluse
+El último punto es un total	Le dernier point est un total
+Es un total	C'est un total
+Este número de intervalos	Ce nombre d'intervalles
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Ce type de graphique ne peut être modifié que dans RustyCalc. Ici, il est affiché et enregistré tel quel.
+Intervalos automáticos	Intervalles automatiques
+Intervalos de este ancho	Intervalles de cette largeur
+Juntar desde	Regrouper à partir de
+Juntar hasta	Regrouper jusqu'à
+Líneas de unión	Lignes de connexion
+Marcar la media	Marquer la moyenne
+Mostrar los valores atípicos	Afficher les valeurs aberrantes
+Mostrar todos los puntos	Afficher tous les points
+Otros totales, en Series, eligiendo el punto.	Autres totaux, dans Séries, en choisissant le point.
+Unir las medias	Relier les moyennes
+Aumento	Augmentation
+Disminución	Diminution
+Este gráfico no está disponible en esta versión de Excel.	Ce graphique n'est pas disponible dans cette version d'Excel.
+En cascada	Cascade
+Cajas y bigotes	Boîte à moustaches
+Embudo	Entonnoir
+Pareto	Pareto
+Proyección solar	Rayons de soleil
+Rectángulos	Compartimentage
+Para un gráfico de columnas y líneas hacen falta dos series o más	Un diagramme en colonnes et lignes a besoin de deux séries ou plus
+A la derecha (cm)	Vers la droite (cm)
+Hacia abajo (cm)	Vers le bas (cm)
+Ancho (%)	Largeur (%)
+Alto (%)	Hauteur (%)
+Es solo un adorno: el lector de pantalla se lo salta	Purement décoratif : le lecteur d’écran l’ignore
+Lo elegido no tiene texto	La sélection ne contient pas de texte
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Un objet est sélectionné : appuyez sur Échap pour mettre en forme les cellules
+Circular en 3D	Secteurs en 3D
+Con un segundo círculo	Avec un second secteur
+Con una barra al lado	Avec une barre à côté
+Porciones aparte	Parts séparées
+Tamaño del segundo (%)	Taille du second (%)
+Unidad base	Unité de base
+Van aparte las últimas de la tabla.	Les dernières du tableau sont séparées.
+Otros	Autres

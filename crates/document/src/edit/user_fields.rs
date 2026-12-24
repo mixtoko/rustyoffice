@@ -89,6 +89,26 @@ impl Editor {
             e.insert_field_xml(sel, &instr, &shown)
         })
     }
+    /// Changes the properties of the document, of any kind, and the fields that show them.
+    pub fn change_properties(&mut self, sel: Selection, changes: &[custom::Change]) -> R<Selection> {
+        if changes.is_empty() {
+            return Ok(sel);
+        }
+        let k = self.properties_part()?;
+        self.as_one(|e| {
+            e.step(sel, false, |e| {
+                for c in changes {
+                    e.put_property(k, &c.name, c.to.as_ref());
+                }
+                e.pending.all = true;
+                Ok(sel)
+            })?;
+            for c in changes.iter().filter(|c| c.to.is_some()) {
+                e.show_named(sel, Named::Property, &c.name)?;
+            }
+            Ok(sel)
+        })
+    }
     fn properties_part(&mut self) -> R<usize> {
         self.q.refresh();
         let p = match custom::path(&mut self.q) {

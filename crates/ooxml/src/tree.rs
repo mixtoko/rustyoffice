@@ -424,6 +424,16 @@ impl Elem {
     }
 }
 
+/// Whether there are more elements after what should be a whole document.
+pub fn goes_on(mut rest: &str) -> bool {
+    loop {
+        rest = rest.trim_start();
+        let end = if rest.starts_with("<!--") { "-->" } else if rest.starts_with("<?") { "?>" } else { return rest.contains('<') };
+        let Some(i) = rest.find(end) else { return true };
+        rest = &rest[i + end.len()..];
+    }
+}
+
 impl Tree {
     pub fn read(b: &[u8]) -> Result<Tree, Error> {
         let damaged = |s: &str| Error::Corrupt(s.into());
@@ -498,6 +508,9 @@ impl Tree {
                             }
                             p.children.push(Child::E(e));
                         }
+                        // What goes on after its end would be lost on writing it. The lists of a
+                        // package are read as far as they go, as everywhere else.
+                        None if !e.is("Relationships") && !e.is("Types") && goes_on(&s[i..]) => return Err(damaged("XML mal cerrado")),
                         None => return Ok(Tree { before: before.into(), root: e, next, scope: vec![] }),
                     }
                 }
@@ -520,6 +533,15 @@ impl Tree {
             good = good && is_name(&e.name) && good_attributes(&e.attrs) && e.children.iter().all(|c| !matches!(c, Child::T(t) if !good_text(t)));
         });
         good && self.root.undeclared().is_empty()
+    }
+    /// Whether it can also be put inside another file: with what would be around it, it cannot be so
+    /// deep that the file is refused when it is read again.
+    pub fn can_go_inside(&self) -> bool {
+        fn depth(e: &Elem) -> usize {
+            1 + e.elems().map(depth).max().unwrap_or(0)
+        }
+        const AROUND: usize = 48;
+        depth(&self.root) + AROUND <= MAX_DEPTH && self.is_well_formed()
     }
     pub fn new_id(&mut self) -> u32 {
         self.next += 1;
@@ -635,6 +657,14 @@ mod tests {
     thread_local! {
         /// Elements looked at one after another.
         pub(super) static SEARCHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    #[test]
+    fn what_goes_on_after_its_end_is_not_dropped() {
+        assert!(Tree::read(b"<a><b/></a>\n<!-- x --><?y z?>\n").is_ok());
+        for x in ["<a><b/></a><b/>", "<a></b></a>", "<a/></a>", "<a/><!-- <c/>"] {
+            assert!(Tree::read(x.as_bytes()).is_err(), "{x}");
+        }
+        assert!(Tree::read(b"<Relationships/></Relationships>").is_ok());
     }
     /// The transition of a slide, or the controls of a sheet: the alternative is where they would be.
     #[test]

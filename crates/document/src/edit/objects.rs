@@ -39,6 +39,16 @@ pub struct ObjectInfo {
     pub alt_text: String,
     pub name: String,
 }
+/// The line and the fill of an object, as they are seen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ObjectPaint {
+    pub line: Option<(f32, u32)>,
+    /// DrawingML name of the dash.
+    pub dash: String,
+    pub fill: Option<u32>,
+    /// It has a gradient, a picture or a pattern.
+    pub other_fill: bool,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShapeKind {
     Rectangle,
@@ -154,6 +164,8 @@ fn color_of(x: Option<&Elem>) -> Option<u32> {
     s.child("srgbClr").and_then(|c| u32::from_str_radix(&c.attr("val")?, 16).ok())
 }
 pub(super) const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
+const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
+const LINE_ORDER: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 
 /// A drawing made elsewhere, to put in the line.
@@ -228,6 +240,10 @@ impl Editor {
         if self.drawing(id).is_none() {
             return Err("ese objeto no se puede cambiar aquí".into());
         }
+        // It waits for the change to be accepted.
+        if self.paragraph_of(id).is_some_and(|p| self.drawing_is_struck(p, id)) {
+            return Err("ese objeto está eliminado".into());
+        }
         // The closest paragraph that contains it.
         let root = self.root(id);
         let c = root.path(id).ok_or("no se encuentra el objeto")?;
@@ -235,6 +251,8 @@ impl Editor {
         let p = root.at_path(&c[..k]).ok_or("no se encuentra el párrafo del objeto")?.id;
         self.step(sel, false, |e| {
             let (pp, i, mut x) = e.place(p)?;
+            // How a drawing is cannot be in a tracked change, but for one that is new.
+            e.unrecorded |= e.doc.track_changes && super::changes::rev_of(&x, id).is_none_or(|r| !r.is("ins"));
             open_alternate(&mut x, id);
             let d = x.find_mut(id).ok_or("no se encuentra el objeto")?;
             e.change_drawing(d, f)?;
@@ -265,9 +283,11 @@ impl Editor {
     }
 
     pub fn object_size(&mut self, sel: Selection, id: u32, width: f32, height: f32) -> R<Selection> {
-        let (w, h) = (width.clamp(2., 4000.), height.clamp(2., 4000.));
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
+            // A line may have no height, or no width.
+            let least = |k: &str| m.child("extent").map_or(2., |x| from_emu(x, k).clamp(0., 2.));
+            let (w, h) = (width.clamp(least("cx"), 4000.), height.clamp(least("cy"), 4000.));
             // What a group holds is measured with the size it had, even if it did not say it.
             let had = m.child("extent").map(|x| (from_emu(x, "cx"), from_emu(x, "cy")));
             let group = figure_mut(m).filter(|f| f.is("wgp")).and_then(sppr_mut).and_then(|s| s.child_mut("xfrm"));
@@ -291,8 +311,12 @@ impl Editor {
             Ok(())
         })
     }
-    /// Moves a floating object to another position: `x` from the edge of the page and `y` from the
-    /// start of paragraph `target`, which becomes its anchor.
+    /// What the place across of what hangs from a paragraph is said from.
+    pub(super) fn placed_from(&self, p: u32) -> &'static str {
+        if self.in_cell(p) { "column" } else { "page" }
+    }
+    /// Moves a floating object to another position: `x` from the edge of the page, or from that
+    /// of the text of its cell, and `y` from the start of paragraph `target`, which becomes its anchor.
     pub fn move_object(&mut self, sel: Selection, id: u32, x: f32, target: u32, y: f32) -> R<Selection> {
         let (x, y) = (x.clamp(-2000., 4000.), y.clamp(-4000., 4000.));
         let current = {
@@ -301,12 +325,16 @@ impl Editor {
             let k = (0..c.len()).rev().find(|k| root.at_path(&c[..*k]).is_some_and(|x| x.is("p"))).ok_or("no se encuentra el párrafo")?;
             root.at_path(&c[..k]).map(|p| p.id).unwrap_or(0)
         };
+        if self.drawing_is_struck(current, id) {
+            return Err("ese objeto está eliminado".into());
+        }
+        let across = self.placed_from(if target == 0 { current } else { target });
         let fit = |e: &mut Editor, m: &mut Elem| -> R<()> {
             if !m.is("anchor") {
                 return Err("los objetos en línea se mueven con el texto".into());
             }
             let pre = m.prefix().to_string();
-            for (k, rel, v) in [("positionH", "page", x), ("positionV", "paragraph", y)] {
+            for (k, rel, v) in [("positionH", across, x), ("positionV", "paragraph", y)] {
                 let mut n = m.child(k).cloned().ok_or("dibujo no válido")?;
                 n.set_attr("relativeFrom", rel);
                 n.children.retain(|h| !matches!(h, Child::E(e) if e.is("align") || e.is("posOffset")));
@@ -321,6 +349,10 @@ impl Editor {
             return self.with_drawing(sel, id, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?));
         }
         // To another paragraph: the drawing's run goes to the start of that one.
+        if self.doc.track_changes {
+            self.move_drawing_tracked(sel, id, current, TextPos { p: target, i: 0 }, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?))?;
+            return self.near(sel.1, None);
+        }
         self.step(sel, false, |e| {
             let (pa, ia, mut xa) = e.place(current)?;
             open_alternate(&mut xa, id);
@@ -440,21 +472,66 @@ impl Editor {
             Ok(())
         })
     }
+    /// How the line and the fill of an object are seen, with the colours of the theme and those of
+    /// its style.
+    pub fn object_paint(&mut self, id: u32) -> Option<ObjectPaint> {
+        let theme = self.theme();
+        let d = self.drawing(id)?;
+        let f = figure(frame(&d)?)?;
+        let sp = f.elems().find(|x| x.is("spPr") || x.is("grpSpPr"));
+        let of_style = |k: &str| f.child("style").and_then(|s| s.child(k)).filter(|r| r.attr("idx").is_some_and(|i| i != "0"));
+        let color = |x: Option<&Elem>, k: &str| match x.and_then(|x| x.elems().find(|c| FILLS.contains(&c.local()))) {
+            Some(c) if c.is("solidFill") => theme.color_dml(&c.to_node()),
+            Some(_) => None,
+            None => of_style(k).and_then(|r| theme.color_dml(&r.to_node())),
+        };
+        let ln = sp.and_then(|s| s.child("ln"));
+        let width = ln.filter(|l| l.attr("w").is_some()).map(|l| from_emu(l, "w").max(0.25));
+        let width = width.or_else(|| theme.line_width(of_style("lnRef").map(Elem::to_node).as_ref())).unwrap_or(0.75);
+        Some(ObjectPaint {
+            line: color(ln, "lnRef").map(|c| (width, c)),
+            dash: ln.and_then(ooxml::dash::of_elem).unwrap_or_else(|| "solid".into()),
+            fill: color(sp, "fillRef"),
+            other_fill: sp.is_some_and(|s| ["gradFill", "blipFill", "pattFill", "grpFill"].iter().any(|k| s.child(k).is_some())),
+        })
+    }
     /// Border of an image or outline of a shape; `None` removes it.
     pub fn object_border(&mut self, sel: Selection, id: u32, border: Option<(f32, u32)>) -> R<Selection> {
+        self.object_line(sel, id, border, None)
+    }
+    /// The same with its dash, by its DrawingML name; without it, it keeps the one it has. Heads,
+    /// joins and double lines stay.
+    pub fn object_line(&mut self, sel: Selection, id: u32, border: Option<(f32, u32)>, dash: Option<&str>) -> R<Selection> {
         if self.is_embedded(id) {
             return Err("este objeto no tiene borde".into());
         }
+        let now = self.object_paint(id).and_then(|p| p.line);
         self.with_drawing(sel, id, |e, d| {
             let s = frame_mut(d).and_then(figure_mut).and_then(sppr_mut).ok_or("este objeto no tiene borde")?;
             let a = s.elems().find(|x| x.is("xfrm") || x.is("prstGeom")).map_or("a".to_string(), |x| x.prefix().to_string());
-            s.remove("ln");
-            let x = match border {
-                Some((g, c)) => format!("<{a}:ln w=\"{}\"><{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill></{a}:ln>", emu(g.clamp(0.25, 20.))),
-                None => format!("<{a}:ln><{a}:noFill/></{a}:ln>"),
+            let Some((g, c)) = border else {
+                s.remove("ln");
+                let x = e.tree.from_text(&format!("<{a}:ln><{a}:noFill/></{a}:ln>"));
+                insert(s, x, SPPR_ORDER);
+                return Ok(());
             };
-            let x = e.tree.from_text(&x);
-            insert(s, x, SPPR_ORDER);
+            let mut ln = s.child("ln").cloned().unwrap_or_else(|| e.tree.from_text(&format!("<{a}:ln/>")));
+            s.remove("ln");
+            if now.is_none_or(|n| (n.0 - g).abs() > 0.01) || ln.attr("w").is_none() {
+                ln.set_attr("w", &emu(g.clamp(0.25, 20.)));
+            }
+            if now.is_none_or(|n| n.1 != c) {
+                ln.children.retain(|h| !matches!(h, Child::E(x) if FILLS.contains(&x.local())));
+                let x = e.tree.from_text(&format!("<{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill>"));
+                ln.children.insert(0, Child::E(x));
+            }
+            if let Some(dash) = dash {
+                ln.remove("prstDash");
+                ln.remove("custDash");
+                let x = e.tree.from_text(&format!("<{a}:prstDash val=\"{dash}\"/>"));
+                insert(&mut ln, x, LINE_ORDER);
+            }
+            insert(s, ln, SPPR_ORDER);
             Ok(())
         })
     }
@@ -464,7 +541,7 @@ impl Editor {
             let f = frame_mut(d).and_then(figure_mut).filter(|f| f.is("wsp")).ok_or("solo las formas tienen relleno")?;
             let s = sppr_mut(f).ok_or("forma no válida")?;
             let a = s.elems().find(|x| x.is("xfrm") || x.is("prstGeom")).map_or("a".to_string(), |x| x.prefix().to_string());
-            for k in ["noFill", "solidFill", "gradFill", "pattFill", "blipFill"] {
+            for k in FILLS {
                 s.remove(k);
             }
             let x = match color {
@@ -478,7 +555,9 @@ impl Editor {
     }
     /// Crops an image on its sides (fractions). What is shown keeps its scale.
     pub fn crop_object(&mut self, sel: Selection, id: u32, r: [f32; 4]) -> R<Selection> {
-        let r = r.map(|v| if v.is_finite() { v.clamp(0., 0.9) } else { 0. });
+        let was = self.object_info(id).map_or([0.; 4], |i| i.clip);
+        // A side may have more, or some room added: it stays if it is not changed.
+        let r: [f32; 4] = std::array::from_fn(|k| if r[k] == was[k] { r[k] } else if r[k].is_finite() { r[k].clamp(0., 0.9) } else { 0. });
         if r[0] + r[2] > 0.95 || r[1] + r[3] > 0.95 {
             return Err("no puede quedar sin nada que ver".into());
         }
@@ -504,7 +583,7 @@ impl Editor {
             let b = f.child_mut("blipFill").ok_or("imagen no válida")?;
             let pre = b.elems().find(|x| x.is("blip")).map_or("a".to_string(), |x| x.prefix().to_string());
             b.remove("srcRect");
-            if r.iter().any(|v| *v > 0.) {
+            if r.iter().any(|v| *v != 0.) {
                 let v: Vec<String> = r.iter().map(|x| ((x * 100_000.).round() as i64).to_string()).collect();
                 let x = e.tree.from_text(&format!("<{pre}:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]));
                 let k = b.children.iter().position(|h| matches!(h, Child::E(y) if y.is("blip"))).map_or(0, |k| k + 1);
@@ -599,7 +678,7 @@ impl Editor {
             if f.kind == ShapeKind::Line { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" },
             cx = emu(w),
             cy = emu(h),
-            rel_x = if f.x.is_some() { "page" } else { "column" },
+            rel_x = if f.x.is_some() { self.placed_from(sel.1.p) } else { "column" },
             pos_x = emu(f.x.unwrap_or(0.).clamp(-2000., 4000.)),
             pos_y = emu(f.y.clamp(-4000., 4000.)),
         );
@@ -693,6 +772,9 @@ impl Editor {
             return Err("ese objeto no se puede borrar aquí".into());
         }
         let p = self.paragraph_of(id).ok_or("no se encuentra el párrafo del objeto")?;
+        if self.doc.track_changes {
+            return self.delete_drawing_tracked(sel, id, p);
+        }
         self.step(sel, false, |e| {
             e.hand_over(id)?;
             let (pp, i, mut x) = e.place(p)?;
@@ -708,6 +790,9 @@ impl Editor {
             return Err("solo se llevan así los objetos en línea".into());
         }
         let p = self.paragraph_of(id).ok_or("no se encuentra el párrafo del objeto")?;
+        if self.doc.track_changes {
+            return self.move_drawing_tracked(sel, id, p, target, |_, _| Ok(()));
+        }
         let f = self.fonts(p);
         let old = runs(&f).find(|(_, y)| y.id == id).map(|x| x.0);
         self.step(sel, false, |e| {
@@ -765,6 +850,10 @@ impl Editor {
                     s.push_str(&x.text());
                 }
             });
+            // One that is struck out whole is no longer a line of it.
+            if s.is_empty() && crate::compare::resolve::mark_change(p).is_some_and(crate::compare::resolve::deletes) {
+                continue;
+            }
             v.push(s);
         }
         Some(v.join("\n"))
@@ -773,7 +862,12 @@ impl Editor {
     pub fn set_shape_text(&mut self, sel: Selection, id: u32, text: &str) -> R<Selection> {
         let t: String = text.chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
         let id = self.text_owner(id);
-        self.with_drawing(sel, id, |e, d| {
+        if self.doc.track_changes && self.shape_text(id).as_ref() == Some(&t) {
+            return Ok(sel);
+        }
+        let mut recorded = false;
+        let said = self.unrecorded;
+        let r = self.with_drawing(sel, id, |e, d| {
             let f = frame_mut(d).and_then(figure_mut).filter(|f| f.is("wsp")).ok_or("solo las formas llevan texto")?;
             if f.child("txbx").is_none() {
                 let pre = f.prefix().to_string();
@@ -784,7 +878,12 @@ impl Editor {
             let c = f.child_mut("txbx").and_then(|x| x.child_mut("txbxContent")).ok_or("forma no válida")?;
             let ppr = c.elems().find(|x| x.is("p")).and_then(|p| p.child("pPr")).cloned();
             let rpr = c.elems().find(|x| x.is("p")).and_then(|p| p.elems().find(|r| r.is("r"))).and_then(|r| r.child("rPr")).cloned();
-            c.children.retain(|h| !matches!(h, Child::E(y) if y.is("p")));
+            // With what is not on the page, there is nothing to strike out.
+            recorded = e.doc.track_changes && c.elems().all(|x| x.is("p") && e.order.contains_key(&x.id));
+            if !recorded {
+                c.children.retain(|h| !matches!(h, Child::E(y) if y.is("p")));
+            }
+            let mut new = vec![];
             for l in t.split('\n') {
                 let mut p = e.e("p", &[]);
                 if let Some(x) = &ppr {
@@ -801,9 +900,18 @@ impl Editor {
                     r.children.push(Child::E(w));
                     p.children.push(Child::E(r));
                 }
-                c.children.push(Child::E(p));
+                new.push(Child::E(p));
+            }
+            if recorded {
+                e.put_in_cell(c, new);
+            } else {
+                c.children.append(&mut new);
             }
             Ok(())
-        })
+        });
+        if recorded && r.is_ok() {
+            self.unrecorded = said;
+        }
+        r
     }
 }

@@ -140,7 +140,7 @@ impl App {
         self.areas.push(([x, y, width, HEIGHT], Action::TextField(FieldId::Equation)));
         let c = [x + 12., y + 40., width - 24., 28.];
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
-        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., self.field_edge(t)));
         let face = self.fonts.find("DejaVu Sans Mono", false, false);
         let es = self.paint_field(o, &field, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, 13., t.text, t);
         self.drawn_fields.push((FieldId::Equation, es));

@@ -9,6 +9,7 @@ fn written_data() {
     assert_eq!(data_text(&Some((Some("Mis datos".into()), Range::read("A1:B9").unwrap()))), "'Mis datos'!A1:B9");
 }
 
+#[track_caller]
 fn dialog(b: &Bench) -> &Dialog {
     b.app.dialog.as_ref().expect("the dialog is open")
 }
@@ -27,6 +28,13 @@ fn types(b: &mut Bench, s: &str) {
         b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
     }
 }
+/// The context of a word is for its translation, not to be read.
+fn no_context(b: &mut Bench) {
+    let t = b.app.access_tree();
+    let v: Vec<&str> = t.nodes.iter().filter_map(|n| n.1.label().or(n.1.value())).filter(|s| s.contains("::")).collect();
+    assert!(v.is_empty(), "{v:?}");
+}
+#[track_caller]
 fn no_note(b: &Bench) {
     assert_eq!(dialog(b).note, None);
 }
@@ -60,28 +68,125 @@ fn every_page_of_every_kind() {
     let mut b = Bench::new();
     b.app.make(Action::NewDocument);
     b.paint();
-    for k in 0..preset::COUNT {
-        act(&mut b, Act::Open(Open::NewChart));
-        act(&mut b, Act::Choose(KIND, k as u16));
-        no_note(&b);
+    every_page(&mut b, 0..preset::COUNT);
+    assert!(b.app.dialog.is_none() && doc_chart(&mut b).is_none());
+}
+/// Those of Office 2016 are only in the sheets.
+#[test]
+fn every_page_of_the_modern_ones() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t-2\t6\nmar\t-1\t3\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    every_page(&mut b, preset::COUNT..preset::COUNT + MODERN.len());
+    assert!(b.app.dialog.is_none() && drawings(&mut b)[0].modern.is_none());
+    // One in the menu, that ends in a total, changed to another one and back.
+    b.app.make(Action::Chart(preset::COUNT as u8));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Toggle(LINKS));
+    act(&mut b, Act::Toggle(LAST_TOTAL));
+    act(&mut b, Act::Choose(TAB, 2));
+    write(&mut b, TITLE, "Caja");
+    act(&mut b, Act::Accept);
+    let last = |b: &mut Bench| drawings(b).pop().unwrap();
+    let g = last(&mut b);
+    assert_eq!((g.modern.clone(), g.title.as_deref()), (Some(Modern::Waterfall { totals: vec![], links: false }), Some("Caja")));
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(KIND, (preset::COUNT + 2) as u16));
+    act(&mut b, Act::Choose(BINS, 1));
+    write(&mut b, BIN_SIZE, "-1");
+    act(&mut b, Act::Accept);
+    assert!(dialog(&b).note.is_some());
+    write(&mut b, BIN_SIZE, "2,5");
+    write(&mut b, OVER, "4");
+    act(&mut b, Act::Accept);
+    let Some(Modern::Histogram(n)) = last(&mut b).modern else { panic!() };
+    assert_eq!((n.width, n.count, n.under, n.over), (Some(2.5), None, None, Some(4.)));
+    b.key(Key::Char('z'), true);
+    assert_eq!(last(&mut b), g);
+    // Undoing leaves nothing chosen.
+    let Some(View::Sheet(v)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
+    v.selected = Some(v.sheet().unwrap().objects.len() - 1);
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(KIND, preset::LINES as u16));
+    act(&mut b, Act::Accept);
+    let n = last(&mut b);
+    assert_eq!((n.modern.clone(), preset::kind_of(&n), &n.title), (None, preset::LINES, &g.title));
+    assert_eq!(n.series().next().unwrap().values, g.series().next().unwrap().values);
+}
+/// With the mouse and with the arrows, past the one that these data cannot have.
+#[test]
+fn all_the_kinds_are_within_reach() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\nene\t1\nfeb\t-2\nmar\t4\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().focus = KIND;
+    b.paint();
+    let seen = |b: &Bench, k: usize| b.app.areas.iter().any(|a| a.1 == Action::Dialog(Act::Choose(KIND, k as u16)));
+    assert!(seen(&b, 0));
+    let c = dialog(&b).place_of(KIND).unwrap();
+    b.app.mouse = (c[0] + 9., c[1] + 9.);
+    for _ in 0..2 {
+        b.app.dialog_wheel(1.);
+        b.paint();
+    }
+    assert!(seen(&b, CHARTS.len() + MODERN.len() - 1) && !seen(&b, 0));
+    let mut way = vec![];
+    for _ in 0..CHARTS.len() + MODERN.len() {
+        b.key(Key::Down, false);
+        b.paint();
+        way.push(dialog(&b).choice(KIND));
+    }
+    let end = CHARTS.len() + MODERN.len() - 1;
+    assert!(way.windows(2).all(|w| w[1] > w[0] || w[0] == end) && way.ends_with(&[end]), "{way:?}");
+    assert!(!way.contains(&preset::STOCK) && !way.contains(&preset::COMBINED));
+    for _ in 0..end {
+        b.key(Key::Up, false);
+        b.paint();
+    }
+    assert_eq!(dialog(&b).choice(KIND), 0);
+}
+fn every_page(b: &mut Bench, kinds: std::ops::Range<usize>) {
+    for k in kinds {
+        b.app.dialog = None;
+        act(b, Act::Open(if k < preset::COUNT { Open::NewChart } else { Open::Chart }));
+        act(b, Act::Choose(KIND, k as u16));
+        no_note(b);
         for t in 0..TABS.len() as u16 {
-            act(&mut b, Act::Choose(TAB, t));
+            act(b, Act::Choose(TAB, t));
             // Everything that can be touched, twice: as it was.
-            let v: Vec<(u8, Kind, usize, usize)> = dialog(&b).order.iter().filter(|x| ![TAB, KIND, SWAP, DELETE_COLUMN, DELETE_ROW].contains(&x.0)).copied().collect();
+            for more in [G_MORE, A_MORE] {
+                if dialog(b).order.iter().any(|x| x.0 == more) {
+                    act(b, Act::Button(more));
+                    no_context(b);
+                    act(b, Act::Button(more));
+                }
+            }
+            no_context(b);
+            let v: Vec<(u8, Kind, usize, usize)> = dialog(b).order.iter().filter(|x| ![TAB, KIND, SWAP, DELETE_COLUMN, DELETE_ROW].contains(&x.0)).copied().collect();
             for (id, kind, now, n) in v {
                 match kind {
-                    Kind::Checkbox => (0..2).for_each(|_| act(&mut b, Act::Toggle(id))),
-                    Kind::Options => (0..n).chain([now]).for_each(|i| act(&mut b, Act::Choose(id, i as u16))),
+                    Kind::Checkbox => (0..2).for_each(|_| act(b, Act::Toggle(id))),
+                    Kind::Options => (0..n).chain([now]).for_each(|i| act(b, Act::Choose(id, i as u16))),
                     _ => {}
                 }
                 // Asked to leave the main axis without series, it says so.
                 b.app.dialog.as_mut().unwrap().note = None;
             }
-            assert!(dialog(&b).bboxes.values().all(|c| c[0] + c[2] < 875. && c[1] + c[3] < 560.), "kind {k} page {t}: {:?}", dialog(&b).bboxes);
+            assert!(dialog(b).bboxes.values().all(|c| c[0] + c[2] < 875. && c[1] + c[3] < 560.), "kind {k} page {t}: {:?}", dialog(b).bboxes);
         }
     }
-    act(&mut b, Act::Cancel);
-    assert!(b.app.dialog.is_none() && doc_chart(&mut b).is_none());
+    act(b, Act::Cancel);
 }
 
 #[test]
@@ -452,4 +557,147 @@ fn a_minor_step_that_was_not_touched_does_not_stop_anybody() {
     write(&mut b, A_MINOR_STEP, "3");
     act(&mut b, Act::Accept);
     assert!(dialog(&b).note.is_some());
+}
+
+#[test]
+fn a_label_as_it_is_typed() {
+    let v = vec![Bit::Text("Pico\n".into()), Bit::Value, Bit::Text(" y ".into()), Bit::Cell];
+    assert_eq!(typed_label(&v), "Pico¶[valor] y [celda]");
+    assert_eq!(read_label(&typed_label(&v)), v);
+    assert_eq!(read_label(" [nada] ["), [Bit::Text("[nada] [".into())]);
+    assert!(read_label("  ").is_empty());
+}
+/// The table, the units, labels from cells and by hand, what joins the points and the mean.
+#[test]
+fn the_less_common_options() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\tnota\nene\t1\t5\tuno\nfeb\t2\t6\tdos\nmar\t4\t3\ttres\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    write(&mut b, RANGE, "A1:C4");
+    act(&mut b, Act::Choose(TAB, 0));
+    act(&mut b, Act::Choose(KIND, preset::LINES as u16));
+    for id in [DROPS, SPANS, BODIES, STEPPED] {
+        act(&mut b, Act::Toggle(id));
+    }
+    act(&mut b, Act::Choose(TAB, 2));
+    act(&mut b, Act::Button(G_MORE));
+    act(&mut b, Act::Toggle(TABLE));
+    act(&mut b, Act::Toggle(TABLE_KEYS));
+    act(&mut b, Act::Choose(OF_LABELS, 1));
+    write(&mut b, L_CELLS, "D2:D4");
+    act(&mut b, Act::Choose(TAB, 3));
+    act(&mut b, Act::Choose(AXIS, 1));
+    act(&mut b, Act::Button(A_MORE));
+    act(&mut b, Act::Choose(A_UNITS, 2));
+    act(&mut b, Act::Toggle(A_UNITS_SHOWN));
+    act(&mut b, Act::Choose(TAB, 4));
+    act(&mut b, Act::Choose(SERIES, 1));
+    act(&mut b, Act::Choose(TREND, 7));
+    act(&mut b, Act::Choose(POINT, 2));
+    write(&mut b, P_LABEL, "Máximo: [valor]");
+    no_note(&b);
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let g = drawings(&mut b).remove(0);
+    let q = &g.groups[0];
+    assert_eq!((q.drops, q.spans, q.candles, q.step), (true, true, true, Step::Start));
+    assert_eq!(g.table.as_ref().map(|t| (t.outline, t.keys)), Some((true, false)));
+    assert_eq!(g.y.units, Some(Units { by: 1000., shown: false, text: None }));
+    assert!(q.series[0].labels.cells && q.series[0].label_cells == ["uno", "dos", "tres"] && !q.series[1].labels.any());
+    assert_eq!(q.series[1].trends.iter().map(|t| t.kind).collect::<Vec<_>>(), [TrendKind::Mean]);
+    assert_eq!(q.series[1].point_labels.iter().map(|p| (p.0, p.1.as_ref().map(|l| typed_label(&l.text)))).collect::<Vec<_>>(), [(1, Some("Máximo: [valor]".to_string()))]);
+    // Opened again it says the same, and all of it can be taken away.
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 2));
+    act(&mut b, Act::Button(G_MORE));
+    act(&mut b, Act::Choose(OF_LABELS, 1));
+    assert_eq!(dialog(&b).text(L_CELLS), "D2:D4");
+    write(&mut b, L_CELLS, "");
+    act(&mut b, Act::Toggle(TABLE));
+    act(&mut b, Act::Choose(TAB, 4));
+    act(&mut b, Act::Choose(SERIES, 1));
+    act(&mut b, Act::Choose(POINT, 2));
+    assert_eq!(dialog(&b).text(P_LABEL), "Máximo: [valor]");
+    write(&mut b, P_LABEL, "");
+    act(&mut b, Act::Accept);
+    let g = drawings(&mut b).remove(0);
+    assert!(g.table.is_none() && g.series().all(|s| !s.labels.any() && s.point_labels.is_empty()));
+}
+/// Dates go on an axis of dates, which can be told how to count them or that they are texts.
+#[test]
+fn an_axis_of_dates() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("día\tventas\n2025-01-01\t1\n2025-01-03\t5\n2025-02-10\t4\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    write(&mut b, RANGE, "A1:B4");
+    act(&mut b, Act::Choose(TAB, 3));
+    act(&mut b, Act::Choose(AXIS, 0));
+    no_note(&b);
+    act(&mut b, Act::Choose(A_BASE, 2));
+    act(&mut b, Act::Choose(A_STEP_UNIT, 1));
+    write(&mut b, A_MIN, "mañana");
+    act(&mut b, Act::Choose(TAB, 2));
+    assert!(dialog(&b).note.is_some());
+    write(&mut b, A_MIN, "2024-12-01");
+    act(&mut b, Act::Choose(TAB, 3));
+    no_note(&b);
+    assert_eq!(dialog(&b).text(A_MIN), forms::date_text(20_058));
+    act(&mut b, Act::Accept);
+    let g = drawings(&mut b).remove(0);
+    let s = g.series().next().unwrap();
+    assert_eq!(s.dates, [Some(45_658.), Some(45_660.), Some(45_698.)]);
+    assert_eq!((g.x.time.how, g.x.time.base, g.x.time.step, g.x.step, g.x.min), (How::Automatic, Some(Span::Months), Some(Span::Months), Some(1.), Some(45_627.)));
+    // Texts, and dates once more.
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 3));
+    act(&mut b, Act::Choose(AXIS, 0));
+    act(&mut b, Act::Choose(A_KIND, 1));
+    act(&mut b, Act::Accept);
+    assert!(drawings(&mut b)[0].dates().is_none());
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 3));
+    act(&mut b, Act::Choose(AXIS, 0));
+    act(&mut b, Act::Choose(A_KIND, 2));
+    act(&mut b, Act::Accept);
+    assert!(drawings(&mut b)[0].dates().is_some());
+}
+/// A pie in 3D, and one with its last slices in a bar.
+#[test]
+fn the_other_pies() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\nene\t10\nfeb\t20\nmar\t4\nabr\t2\nmay\t1\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    write(&mut b, RANGE, "A1:B6");
+    act(&mut b, Act::Choose(TAB, 0));
+    act(&mut b, Act::Choose(KIND, preset::PIE as u16));
+    act(&mut b, Act::Choose(PIE_AS, 1));
+    act(&mut b, Act::Accept);
+    assert!(drawings(&mut b)[0].groups[0].is_cake());
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(PIE_AS, 3));
+    assert_eq!(dialog(&b).text(SPLIT_N), "2");
+    write(&mut b, SPLIT_N, "3");
+    write(&mut b, SPLIT_SIZE, "60");
+    no_note(&b);
+    act(&mut b, Act::Accept);
+    let g = drawings(&mut b).remove(0);
+    assert_eq!((g.groups[0].split.clone(), g.groups[0].is_cake()), (Some(Split { bar: true, apart: Apart::Last(3), size: 60, lines: true }), false));
 }

@@ -426,3 +426,27 @@ fn fontwork_round_trip() {
     assert!(x.contains("draw:text-path=\"true\"") && x.contains("draw:type=\"fontwork-arch-up-curve\"") && x.contains("draw:modifiers=\"200\""), "{x}");
     assert!(!x.contains("<draw:text-box><text:p>Arco"));
 }
+
+/// What the warp of OOXML does not say of a fontwork goes with it, and one of ours is told apart.
+#[test]
+fn a_fontwork_of_libreoffice_is_the_same_when_it_comes_back() {
+    let of = |geometry: &str| {
+        let shape = format!(r#"<draw:custom-shape svg:x="1cm" svg:y="3cm" svg:width="6cm" svg:height="3cm"><text:p>Arco</text:p><draw:enhanced-geometry draw:text-path="true" {geometry}/></draw:custom-shape>"#);
+        let pptx = to_pptx(&draw_tests::odg("", "", "", &shape)).unwrap().bytes;
+        let slide = draw_tests::part(&pptx, "ppt/slides/slide1.xml");
+        (slide, draw_tests::part(&from_pptx_drawing(&pptx).unwrap().bytes, "content.xml"))
+    };
+    for g in [r#"draw:text-path-mode="shape" draw:text-path-scale="path" draw:text-path-same-letter-heights="true" draw:type="fontwork-arch-up-curve""#, r#"draw:text-path-mode="normal" draw:text-path-scale="shape" draw:text-path-same-letter-heights="false" draw:type="fontwork-arch-left-curve""#] {
+        let (slide, back) = of(g);
+        assert!(slide.contains(" warped=\"") && back.contains(g) && !back.contains("ro:own"), "{g}: {slide} {back}");
+    }
+    // Where the shape puts its text goes with it, for who draws it.
+    let side = r#"<style:style style:name="s" style:family="graphic"><style:graphic-properties draw:textarea-horizontal-align="right"/></style:style>"#;
+    let shape = r#"<draw:custom-shape draw:style-name="s" svg:width="6cm" svg:height="3cm"><text:p>Arco</text:p><draw:enhanced-geometry draw:text-path="true" draw:text-path-scale="shape" draw:type="fontwork-wave"/></draw:custom-shape>"#;
+    let pptx = to_pptx(&draw_tests::odg("", "", side, shape)).unwrap().bytes;
+    assert!(draw_tests::part(&pptx, "ppt/slides/slide1.xml").contains("warped=\"scale=shape;side=right\""));
+    let (slide, back) = of(r#"draw:type="fontwork-arch-up-curve""#);
+    assert!(!slide.contains(" warped=") && back.contains(" ro:own=\"true\"") && back.contains("text-path-scale=\"shape\""), "{back}");
+    let (slide, back) = of(r#"draw:type="fontwork-arch-up-curve" draw:text-path-mode="path" draw:text-path-scale="shape" ro:own="true""#);
+    assert!(!slide.contains(" warped=") && back.contains(" ro:own=\"true\""), "{slide} {back}");
+}

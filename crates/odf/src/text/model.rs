@@ -606,7 +606,8 @@ impl Link {
 pub enum Ins {
     Text { t: String, style: Option<String>, pc: PropC },
     Tab { pc: PropC },
-    Break(Break),
+    /// With the letters it has, if they are known: a line without anything else is as tall as they are.
+    Break(Break, Option<Box<(Option<String>, PropC)>>),
     Field { field: Field, text: String, pc: PropC },
     /// Target: address or `#bookmark`.
     LinkStart(Link),
@@ -652,13 +653,15 @@ pub struct FormatChange {
     pub date: String,
     pub before: Option<(Option<String>, PropC)>,
 }
-/// The same of a paragraph, which was in the same list.
+/// The same of a paragraph.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParagraphChange {
     pub author: String,
     pub date: String,
     pub style: Option<String>,
     pub pp: PropP,
+    /// The list it was in.
+    pub list: Option<ListRef>,
 }
 
 /// The style of a paragraph, what was set by hand and its list.
@@ -702,7 +705,7 @@ impl Paragraph {
             match i {
                 Ins::Text { t, .. } => o.push_str(t),
                 Ins::Tab { .. } => o.push('\t'),
-                Ins::Break(Break::Line) => o.push('\n'),
+                Ins::Break(Break::Line, _) => o.push('\n'),
                 _ => {}
             }
         }
@@ -714,7 +717,7 @@ impl Paragraph {
     /// The paragraph split at its page and column breaks, which in ODF go between paragraphs:
     /// break before, content and break after. Empty pieces are removed.
     pub fn chunks(&self) -> Vec<(Option<Break>, &[Ins], Option<Break>)> {
-        let es = |i: &Ins| matches!(i, Ins::Break(Break::Page | Break::Column));
+        let es = |i: &Ins| matches!(i, Ins::Break(Break::Page | Break::Column, _));
         if !self.ins.iter().any(es) {
             return vec![(None, &self.ins[..], None)];
         }
@@ -722,7 +725,7 @@ impl Paragraph {
         let mut before = None;
         let mut begin = 0;
         for (k, i) in self.ins.iter().enumerate() {
-            if let Ins::Break(s @ (Break::Page | Break::Column)) = i {
+            if let Ins::Break(s @ (Break::Page | Break::Column), _) = i {
                 // The break is of the paragraph that comes: its change cannot be said.
                 let own = k > begin && matches!((&self.ins[k - 1], self.ins.get(k + 1)), (Ins::ChangeStart { .. }, Some(Ins::ChangeEnd(_))));
                 if k - own as usize > begin {
@@ -955,6 +958,8 @@ pub struct Comment {
 
 #[derive(Clone, Debug, Default)]
 pub struct Doc {
+    /// The names of the bookmarks, and whether ODF has them as a mark of the references. Word has one kind.
+    pub reference_marks: std::collections::HashMap<String, bool>,
     pub styles: Vec<Style>,
     pub default_pp: PropP,
     pub default_rp: PropC,
@@ -1010,6 +1015,18 @@ pub struct Doc {
     pub citation_style: ooxml::bibliography::Style,
     /// Name and style sheet of a style of Word that is not written here.
     pub foreign_citations: Option<(String, String)>,
+}
+impl Doc {
+    /// Notes what a bookmark is. If two share their name, both are bookmarks.
+    pub fn mark_kind(&mut self, name: &str, reference: bool) {
+        self.reference_marks.entry(name.to_string()).and_modify(|r| *r &= reference).or_insert(reference);
+    }
+    pub fn is_reference_mark(&self, name: &str) -> bool {
+        self.reference_marks.get(name) == Some(&true)
+    }
+    pub fn mark_tag(&self, name: &str) -> &'static str {
+        if self.is_reference_mark(name) { "reference-mark" } else { "bookmark" }
+    }
 }
 /// Data file of the mail merge.
 #[derive(Clone, Debug, Default, PartialEq)]

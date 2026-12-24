@@ -45,6 +45,62 @@ impl PageSetup {
     }
 }
 
+impl PageSetup {
+    /// Whether the pages may be so. What is as it was may, whatever it is.
+    fn check(&self, was: Option<&PageSetup>) -> R<()> {
+        let d = self;
+        let paper = |p: &PageSetup| (p.width, p.height);
+        let sides = |p: &PageSetup| (p.margin, p.header_dist, p.footer_dist, p.gutter);
+        if was.is_some_and(|w| paper(w) == paper(d) && sides(w) == sides(d)) {
+            return Ok(());
+        }
+        if !(36. ..=3000.).contains(&d.width) || !(36. ..=3000.).contains(&d.height) {
+            return Err("ese tamaño de papel no es válido".into());
+        }
+        if d.margin.iter().chain([&d.header_dist, &d.footer_dist, &d.gutter]).any(|m| !(0. ..=1500.).contains(m)) || d.margin[1] + d.margin[3] + d.gutter > d.width - 20. || d.margin[0] + d.margin[2] > d.height - 20. {
+            return Err("los márgenes no dejan sitio para el texto".into());
+        }
+        Ok(())
+    }
+    /// What changes from `was` to `to`, in this one.
+    fn with(self, to: &PageSetup, was: &PageSetup) -> PageSetup {
+        if to == was {
+            return PageSetup { page_num_format: self.page_num_format, page_num_start: self.page_num_start, ..to.clone() };
+        }
+        let mut o = self;
+        // The paper is one thing; what only turns it leaves the size of the others.
+        if (to.width, to.height) == (was.height, was.width) && to.width != to.height {
+            if (o.width > o.height) != (to.width > to.height) {
+                (o.width, o.height) = (o.height, o.width);
+            }
+        } else if (to.width, to.height) != (was.width, was.height) {
+            let lies = o.width > o.height;
+            (o.width, o.height) = (to.width, to.height);
+            // Those that lie on their side go on so, unless that changes too.
+            if (to.width > to.height) == (was.width > was.height) && lies != (to.width > to.height) {
+                (o.width, o.height) = (o.height, o.width);
+            }
+        }
+        let pick = |now: f32, to: f32, was: f32| if to != was { to } else { now };
+        for k in 0..4 {
+            o.margin[k] = pick(o.margin[k], to.margin[k], was.margin[k]);
+        }
+        o.gutter = pick(o.gutter, to.gutter, was.gutter);
+        o.header_dist = pick(o.header_dist, to.header_dist, was.header_dist);
+        o.footer_dist = pick(o.footer_dist, to.footer_dist, was.footer_dist);
+        if to.page_num_format != was.page_num_format {
+            o.page_num_format = to.page_num_format.clone();
+        }
+        if to.page_num_start != was.page_num_start {
+            o.page_num_start = to.page_num_start;
+        }
+        if to.vertical != was.vertical {
+            o.vertical = to.vertical;
+        }
+        o
+    }
+}
+
 /// A text watermark on every page.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Watermark {
@@ -64,16 +120,70 @@ fn tw(v: f32) -> String {
 impl Editor {
     /// Paper, margins, page numbers and vertical alignment of the cursor's section.
     pub fn page_format(&mut self, sel: Selection, d: &PageSetup) -> R<Selection> {
-        if !(36. ..=3000.).contains(&d.width) || !(36. ..=3000.).contains(&d.height) {
-            return Err("ese tamaño de papel no es válido".into());
-        }
-        if d.margin.iter().chain([&d.header_dist, &d.footer_dist, &d.gutter]).any(|m| !(0. ..=1500.).contains(m)) || d.margin[1] + d.margin[3] + d.gutter > d.width - 20. || d.margin[0] + d.margin[2] > d.height - 20. {
-            return Err("los márgenes no dejan sitio para el texto".into());
-        }
+        d.check(self.page_of(sel).as_ref())?;
         let d = d.clone();
-        self.in_section(sel, |e, s| {
-            let p = e.pre.clone();
-            if s.child("pgSz").is_none() {
+        self.in_section(sel, |e, s| e.write_page(s, &d))
+    }
+    fn page_of(&self, sel: Selection) -> Option<PageSetup> {
+        self.doc.sections.get(self.section_of(sel.1.p)).map(PageSetup::from_section)
+    }
+    /// The same from the cursor on: what goes after it starts a section, up to the next one there is.
+    pub fn page_format_from(&mut self, sel: Selection, d: &PageSetup) -> R<Selection> {
+        d.check(self.page_of(sel).as_ref())?;
+        let first = sel.1.i == 0 && self.place(self.of_body(sel.1.p)).is_ok_and(|(pp, k, _)| {
+            let before = self.tree.root.find(pp).and_then(|b| b.children[..k].iter().rev().find_map(|h| if let Child::E(x) = h { Some(super::sections::ends_section(x)) } else { None }));
+            self.tree.root.child("body").is_some_and(|b| b.id == pp) && before.unwrap_or(true)
+        });
+        if first {
+            return self.page_format(sel, d);
+        }
+        self.as_one(|e| {
+            let s = e.section_break((sel.1, sel.1))?;
+            e.page_format(s, d)
+        })
+    }
+    /// The same in all the sections. Only what differs from `was`, which is how the page of the cursor
+    /// was, goes to them; if nothing does, all of it but the numbers of the pages.
+    pub fn page_format_everywhere(&mut self, sel: Selection, d: &PageSetup, was: &PageSetup) -> R<Selection> {
+        let body = self.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
+        let own = |x: &Elem| x.is("sectPr") || x.is("p") && super::sections::ends_section(x);
+        let mut at: Vec<(usize, usize)> = body.children.iter().enumerate().filter(|h| matches!(h.1, Child::E(x) if own(x))).map(|h| (h.0, 1)).collect();
+        if !body.elems().any(|x| x.is("sectPr")) {
+            at.push((body.children.len(), 0));
+        }
+        let id = body.id;
+        if at.len() != self.doc.sections.len() {
+            return Err("las secciones de este documento no se pueden cambiar todas a la vez".into());
+        }
+        // One that does not fit says so before anything is changed.
+        let to = self.doc.sections.iter().map(|s| {
+            let now = PageSetup::from_section(s);
+            let to = now.clone().with(d, was);
+            to.check(Some(&now)).map(|_| to)
+        });
+        let to = to.collect::<R<Vec<PageSetup>>>()?;
+        self.step(sel, false, |e| {
+            e.not_recorded();
+            for ((i, n), d) in at.iter().zip(&to) {
+                let mut x = match e.tree.root.find(id).and_then(|b| b.children.get(*i)) {
+                    Some(Child::E(x)) if *n == 1 => x.clone(),
+                    _ => e.e("sectPr", &[]),
+                };
+                let s = if x.is("sectPr") { Some(&mut x) } else { x.child_mut("pPr").and_then(|q| q.child_mut("sectPr")) }.ok_or("sección no válida")?;
+                e.write_page(s, d)?;
+                e.subst(id, *i, *n, vec![Child::E(x)]);
+            }
+            Ok(sel)
+        })
+    }
+    fn write_page(&mut self, s: &mut Elem, d: &PageSetup) -> R<()> {
+        let e = self;
+        let p = e.pre.clone();
+        // Only what changes is written: what is not known here stays as it was.
+        let same = |m: Option<&Elem>, k: &str, v: f32| m.and_then(|m| styles::twips(&m.to_node(), k)).is_some_and(|n| tw(n.abs()) == tw(v));
+        let t = s.child("pgSz");
+        if !same(t, "w", d.width) || !same(t, "h", d.height) {
+            if t.is_none() {
                 let t = e.e("pgSz", &[]);
                 insert(s, t, SECTPR_ORDER);
             }
@@ -85,28 +195,44 @@ impl Editor {
             if d.width > d.height {
                 t.set_attr(&format!("{p}:orient"), "landscape");
             }
-            if s.child("pgMar").is_none() {
-                let m = e.e("pgMar", &[]);
-                insert(s, m, SECTPR_ORDER);
+        }
+        if s.child("pgMar").is_none() {
+            let m = e.e("pgMar", &[]);
+            insert(s, m, SECTPR_ORDER);
+        }
+        let m = s.child_mut("pgMar").ok_or("sección no válida")?;
+        for (k, v) in [("top", d.margin[0]), ("right", d.margin[1]), ("bottom", d.margin[2]), ("left", d.margin[3]), ("header", d.header_dist), ("footer", d.footer_dist), ("gutter", d.gutter)] {
+            if same(Some(m), k, v) {
+                continue;
             }
-            let m = s.child_mut("pgMar").ok_or("sección no válida")?;
-            for (k, v) in [("top", d.margin[0]), ("right", d.margin[1]), ("bottom", d.margin[2]), ("left", d.margin[3]), ("header", d.header_dist), ("footer", d.footer_dist), ("gutter", d.gutter)] {
-                m.set_attr(&format!("{p}:{k}"), &tw(v));
-            }
-            // Page numbers: the attributes this dialog does not know stay.
-            let mut n = s.child("pgNumType").cloned().unwrap_or_else(|| e.e("pgNumType", &[]));
+            // Below zero, the text does not make room for a tall header: it goes on so.
+            let exact = m.attr(k).is_some_and(|a| a.trim().starts_with('-')) && matches!(k, "top" | "bottom");
+            m.set_attr(&format!("{p}:{k}"), &tw(if exact { -v } else { v }));
+        }
+        // Page numbers: the attributes this dialog does not know stay.
+        let mut n = s.child("pgNumType").cloned().unwrap_or_else(|| e.e("pgNumType", &[]));
+        if n.attr("fmt").as_deref().unwrap_or("decimal") != d.page_num_format {
             n.remove_attr("fmt");
-            n.remove_attr("start");
             if d.page_num_format != "decimal" && !d.page_num_format.is_empty() {
                 n.set_attr(&format!("{p}:fmt"), &d.page_num_format);
             }
+        }
+        if n.attr("start").and_then(|v| v.trim().parse().ok()) != d.page_num_start {
+            n.remove_attr("start");
             if let Some(i) = d.page_num_start {
                 n.set_attr(&format!("{p}:start"), &i.clamp(0, 99_999).to_string());
             }
-            s.remove("pgNumType");
-            if ["fmt", "start", "chapStyle", "chapSep"].iter().any(|k| n.attr(k).is_some()) {
-                insert(s, n, SECTPR_ORDER);
-            }
+        }
+        s.remove("pgNumType");
+        if ["fmt", "start", "chapStyle", "chapSep"].iter().any(|k| n.attr(k).is_some()) {
+            insert(s, n, SECTPR_ORDER);
+        }
+        let now = match s.child("vAlign").and_then(|v| v.attr("val")).as_deref() {
+            Some("center") => Vertical::Center,
+            Some("bottom") => Vertical::Bottom,
+            _ => Vertical::Top,
+        };
+        if now != d.vertical {
             s.remove("vAlign");
             let v = match d.vertical {
                 Vertical::Top => None,
@@ -117,29 +243,38 @@ impl Editor {
                 let x = e.e("vAlign", &[("val", v)]);
                 insert(s, x, SECTPR_ORDER);
             }
-            Ok(())
-        })
+        }
+        Ok(())
     }
 
     /// Borders round the pages of the cursor's section, at `space` points from the text;
     /// `None` takes them away.
     pub fn page_borders(&mut self, sel: Selection, l: Option<Side>) -> R<Selection> {
+        self.page_borders_of(sel, &[l; 4], true)
+    }
+    /// The border of each side: top, right, bottom and left. `from_text`: how far they are is
+    /// measured from the text, not from the edge of the paper.
+    pub fn page_borders_of(&mut self, sel: Selection, l: &[Option<Side>; 4], from_text: bool) -> R<Selection> {
+        let now = self.doc.sections.get(self.section_of(sel.1.p)).map(|s| (s.borders, s.text_borders)).unwrap_or(([None; 4], true));
         self.in_section(sel, |e, s| {
+            let mut b = s.child("pgBorders").cloned().unwrap_or_else(|| e.e("pgBorders", &[]));
             s.remove("pgBorders");
-            let Some(l) = l else { return Ok(()) };
-            let style = match l.style {
-                BorderStyle::Simple => "single",
-                BorderStyle::Double => "double",
-                BorderStyle::Points => "dotted",
-                BorderStyle::Dashed => "dashed",
-            };
-            let mut b = e.e("pgBorders", &[("offsetFrom", "text")]);
-            let sz = ((l.thickness * 8.).round() as i64).clamp(2, 96).to_string();
-            let spacing = (l.space.round() as i64).clamp(0, 31).to_string();
-            let color = format!("{:06X}", l.color & 0xFFFFFF);
-            for k in ["top", "left", "bottom", "right"] {
-                let x = e.e(k, &[("val", style), ("sz", &sz), ("space", &spacing), ("color", &color)]);
-                b.children.push(Child::E(x));
+            if l.iter().all(Option::is_none) {
+                return Ok(());
+            }
+            let p = e.pre.clone();
+            if b.attr("offsetFrom").is_none() || now.1 != from_text {
+                b.set_attr(&format!("{p}:offsetFrom"), if from_text { "text" } else { "page" });
+            }
+            for (i, k) in [(0, "top"), (3, "left"), (2, "bottom"), (1, "right")] {
+                // One that does not change keeps whatever this program does not know of it.
+                if now.0[i] == l[i] && (l[i].is_none() || b.child(k).is_some()) {
+                    continue;
+                }
+                let x = l[i].map(|side| e.border(k, b.child(k), now.0[i], side));
+                b.remove(k);
+                let Some(x) = x else { continue };
+                insert(&mut b, x, &["top", "left", "bottom", "right"]);
             }
             insert(s, b, SECTPR_ORDER);
             Ok(())
@@ -165,6 +300,7 @@ impl Editor {
 
     /// Puts or takes away a setting that is on just by being there; `before` says which ones go before it.
     fn switch_setting(&mut self, part: usize, name: &str, on: bool, before: fn(&str) -> bool) {
+        self.not_recorded();
         let r = &self.others[part].tree.root;
         let id = r.id;
         if let Some(i) = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is(name))) {
@@ -268,6 +404,7 @@ impl Editor {
                     let k = e.e("pPr", &[]);
                     x.children.insert(0, Child::E(k));
                 }
+                let old = x.child("pPr").cloned();
                 let mut k = e.e("numPr", &[]);
                 let il = e.e("ilvl", &[("val", &l.to_string())]);
                 let m = e.e("numId", &[("val", &new.to_string())]);
@@ -275,6 +412,11 @@ impl Editor {
                 let Some(pr) = x.child_mut("pPr") else { continue };
                 pr.remove("numPr");
                 insert(pr, k, PPR_ORDER);
+                if e.doc.track_changes && !e.is_new(&x) {
+                    if let (Some(pr), Some(old)) = (x.child_mut("pPr"), old) {
+                        e.note_format(pr, old);
+                    }
+                }
                 e.set_paragraph(pp, i, x);
             }
             e.pending.all = true;
@@ -305,6 +447,7 @@ impl Editor {
         let parts = self.header_parts();
         let mut n = 0;
         self.step(sel, false, |e| {
+            e.not_recorded();
             for k in parts {
                 // Out with the old one.
                 let mut remove = vec![];

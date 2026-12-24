@@ -1,6 +1,7 @@
 //! Conditional formats and validations go with the cells that are copied, filled or put in, as
 //! their other formats do. In the same sheet the rule takes in the new cells; in another one it
 //! gets a copy.
+use ooxml::light_sort::LightSort as _;
 use crate::areas::{bounds, intersect, subtract};
 use crate::conditional::CfRule;
 use crate::edit::{Clipboard, Editor, R};
@@ -61,7 +62,7 @@ fn joined(v: Vec<Range>) -> Vec<Range> {
     let (mut down, mut idle) = (true, 0);
     while idle < 2 && v.len() > 1 {
         let side = |r: &Range| if down { ((r.c0, r.c1), (r.f0, r.f1)) } else { ((r.f0, r.f1), (r.c0, r.c1)) };
-        v.sort_unstable_by_key(|x| (side(&x.1), x.0));
+        v.light_sort_by_key(|x| (side(&x.1), x.0));
         let before = v.len();
         did(before);
         v.dedup_by(|b, a| {
@@ -76,7 +77,7 @@ fn joined(v: Vec<Range>) -> Vec<Range> {
         idle = if v.len() == before { idle + 1 } else { 0 };
         down = !down;
     }
-    v.sort_unstable_by_key(|x| x.0);
+    v.light_sort_by_key(|x| x.0);
     v.into_iter().map(|x| x.1).collect()
 }
 impl Spread {

@@ -208,29 +208,22 @@ pub fn with_resolution(mut png: Vec<u8>, ppi: f32) -> Vec<u8> {
     png
 }
 
-/// Size in pixels of 1/96 inch at which to paste an image of `size`, from the resolution a PNG
-/// gives; without it, its own size.
-pub fn pasted_size(b: &[u8], size: (u32, u32)) -> (u32, u32) {
-    let be32 = |i: usize| Some(u32::from_be_bytes(b.get(i..i.checked_add(4)?)?.try_into().ok()?));
-    let find = || {
-        if !b.starts_with(b"\x89PNG") {
-            return None;
-        }
-        let mut i = 8usize;
-        loop {
-            match b.get(i.checked_add(4)?..i.checked_add(8)?)? {
-                b"pHYs" if b.get(i + 16) == Some(&1) => return Some((be32(i + 8)?, be32(i + 12)?)),
-                b"IDAT" => return None,
-                _ => i = i.checked_add(12)?.checked_add(be32(i)? as usize)?,
-            }
-        }
-    };
-    let side = |n: u32, per_metre: u32| ((n as f64 * 96. / (per_metre as f64 * 0.0254)).round() as u32).max(1);
-    match find() {
-        // From 20 to 5000 pixels an inch: anything else is a mistake.
-        Some((x, y)) if (800..200_000).contains(&x) && (800..200_000).contains(&y) => (side(size.0, x), side(size.1, y)),
-        _ => size,
+/// Size in pixels of 1/96 inch that an image of `size` has by itself, from the resolution a PNG, a
+/// JPEG or a BMP gives; without it, its own size.
+pub fn own_size(b: &[u8], size: (u32, u32)) -> (u32, u32) {
+    let Some((.., x, y)) = guarded(|| ooxml::picture::dimensions(b)) else { return size };
+    // From 20 to 5000 pixels an inch: anything else is a mistake.
+    if !(20. ..5000.).contains(&x) || !(20. ..5000.).contains(&y) {
+        return size;
     }
+    let side = |n: u32, per_inch: f64| ((n as f64 * 96. / per_inch).round() as u32).max(1);
+    (side(size.0, x), side(size.1, y))
+}
+/// The same in points, for a picture that is already in a document.
+pub fn own_points(b: &[u8]) -> Option<(f32, f32)> {
+    let (w, h, _) = render::image_size(b)?;
+    let (w, h) = own_size(b, (w, h));
+    Some((w as f32 * 0.75, h as f32 * 0.75))
 }
 
 /// Text another program left: UTF-8 or UTF-16 with its byte order mark (some browsers), without
@@ -446,12 +439,17 @@ mod tests {
     #[test]
     fn a_png_with_its_resolution_keeps_its_real_size() {
         let png = encode_png(&image::RgbaImage::new(150, 75)).unwrap();
-        assert_eq!(pasted_size(&png, (150, 75)), (150, 75));
+        assert_eq!(own_size(&png, (150, 75)), (150, 75));
         let b = with_resolution(png, 144.);
-        assert_eq!(pasted_size(&b, (150, 75)), (100, 50));
+        assert_eq!(own_size(&b, (150, 75)), (100, 50));
         // Still a good PNG for everyone (its checksum included).
         assert_eq!(image::load_from_memory(&b).unwrap().width(), 150);
-        assert_eq!(pasted_size(&b[..40], (150, 75)), (150, 75));
+        assert_eq!(own_size(&b[..40], (150, 75)), (150, 75));
+        // The same in a JPEG, by inch and by centimetre; one that says nothing true is as many pixels.
+        let jpeg = |unit: u8, n: u16| [&b"\xFF\xD8\xFF\xE0\0\x10JFIF\0\x01\x01"[..], &[unit], &n.to_be_bytes(), &n.to_be_bytes(), b"\0\0\xFF\xC0\0\x0B\x08\0\x4B\0\x96\x01\x01\x11\0\xFF\xD9\0\0\0\0\0\0\0\0"].concat();
+        for (b, want) in [(jpeg(1, 144), (100, 50)), (jpeg(2, 100), (57, 28)), (jpeg(0, 1), (150, 75)), (jpeg(1, 2), (150, 75))] {
+            assert_eq!(own_size(&b, (150, 75)), want);
+        }
     }
 
     #[test]

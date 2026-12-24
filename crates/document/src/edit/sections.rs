@@ -69,6 +69,7 @@ impl Editor {
             return Err("esto va en el texto del documento".into());
         }
         self.step(sel, false, |e| {
+            e.not_recorded();
             let blank = e.e("sectPr", &[]);
             let body = e.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
             let place = |p: u32| e.tree.root.path(p).and_then(|c| c.get(1).copied()).ok_or("no se encuentra el párrafo");
@@ -249,6 +250,7 @@ impl Editor {
         let k = self.setup_settings_part()?;
         let name = if endnotes { "endnotePr" } else { "footnotePr" };
         self.step(sel, false, |e| {
+            e.not_recorded();
             let r = &e.others[k].tree.root;
             let id = r.id;
             let old = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is(name)));

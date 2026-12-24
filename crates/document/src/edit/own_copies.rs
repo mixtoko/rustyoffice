@@ -198,7 +198,7 @@ fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
     let part = q.primary().map_err(err)?;
     let mut main = Tree::read(&q.part(&part).map_err(err)?).map_err(err)?;
     let mut names: Vec<String> = q.relationships(&part).into_values().filter(|r| !r.external && matches!(r.kind.as_str(), "footnotes" | "endnotes" | "header" | "footer")).map(|r| r.target.clone()).collect();
-    names.sort();
+    names.light_sort();
     names.dedup();
     let mut parts = vec![];
     for name in names {

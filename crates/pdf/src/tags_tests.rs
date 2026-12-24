@@ -147,7 +147,7 @@ fn slides_are_grouped_by_paragraph() {
         let shape = f.shape_text(&c, w);
         p.commands.push(Command::Text { x: 10. + 40. * i as f32, y: 30., size: 12., color: 0, shape: shape.clone(), rotation: 0. });
         let following = if i == 1 { layout::After::Paragraph } else { layout::After::Nothing };
-        p.texts.push(layout::PageText { x: 10. + 40. * i as f32, y: 20., w: 30., h: 14., size: 12., shape, following, source: Default::default(), turn: 0 });
+        p.texts.push(layout::PageText { x: 10. + 40. * i as f32, y: 20., w: 30., h: 14., size: 12., shape, following, source: Default::default(), turn: 0, angle: 0. });
     }
     p.commands.push(Command::Rect { x: 0., y: 0., w: 5., h: 5., color: 1 });
     let op = Options { tags: Some(Arc::new(Structure::plain("en-GB"))), ..Default::default() };
@@ -210,6 +210,29 @@ fn fillable_form_fields() {
     let op = Options { forms: Arc::new(f), archive: true, ..Default::default() };
     let (t, _) = read(&create_with(&p, &op, &AtomicBool::new(false)).unwrap());
     assert!(!t.contains("/AcroForm") && !t.contains("/Widget"));
+}
+
+/// A field without a name is called what is written for who fills it in.
+#[test]
+fn fields_named_after_what_is_beside_them() {
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"";
+    let run = |t: &str| format!("<w:r><w:t xml:space=\"preserve\">{t}</w:t></w:r>");
+    let sdt = |pr: &str, t: &str| format!("<w:sdt><w:sdtPr>{pr}</w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", run(t));
+    let (text, tick) = (|| sdt("<w:text/>", "aquí"), || sdt("<w14:checkbox><w14:checked w14:val=\"0\"/></w14:checkbox>", "☐"));
+    let cell = |x: String| format!("<w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr><w:p>{x}</w:p></w:tc>");
+    let body = [
+        format!("<w:p>{}{}{}{}</w:p>", run("Nombre: "), text(), run("  Primer  apellido: "), text()),
+        format!("<w:p>{}{}{}{}</w:p>", tick(), run(" Acepto las normas."), tick(), run(" Quiero avisos")),
+        format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr>{}{}</w:tr></w:tbl>", cell(run("Tel. móvil")), cell(text())),
+        format!("<w:p>{}</w:p>", text()),
+    ]
+    .concat();
+    let mut q = document::blank::template();
+    q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    let e = document::edit::Editor::from_package(q).unwrap();
+    let f = forms::from_fields(&e.all_forms(), &laid_out(&e.doc));
+    let names: Vec<&str> = f.iter().map(|x| x.name.as_str()).collect();
+    assert_eq!(names, ["Nombre", "Primer apellido", "Acepto las normas", "Quiero avisos", "Tel_ móvil", "Campo"]);
 }
 
 #[test]

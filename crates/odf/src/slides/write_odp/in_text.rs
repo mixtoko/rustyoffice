@@ -36,7 +36,7 @@ pub struct Media {
 /// Writes a shape whose position is already that of the page; `attrs` are those of its anchor.
 pub fn shape(o: &mut String, f: &Shape, attrs: &str, definitions: &mut Definitions, media: &Media, h: &mut dyn Host) {
     let p = Pres::default();
-    let mut ctx = Ctx { p: &p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
+    let mut ctx = Ctx { p: &p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None };
     write_shape(o, f, Some(attrs), &mut ctx, h);
 }
 
@@ -90,7 +90,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
             let warp = body.warp.is_some();
             g += if warp { " draw:textarea-horizontal-align=\"center\"" } else { " draw:textarea-horizontal-align=\"justify\"" };
-            g += &body_attrs(&body, false);
+            g += &(body_attrs(&body, false) + &super::margins(&body));
             g += &super::super::look::odf_style(&f.look, false);
             // Without it LibreOffice shrinks the shape to the text.
             if !matches!(body.fitting, Some(Wrap::Shape)) {

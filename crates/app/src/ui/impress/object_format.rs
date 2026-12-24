@@ -44,6 +44,9 @@ const SOFT_SIZE: u8 = 53;
 const MIRROR: u8 = 54;
 const BASE: u8 = 55;
 const PIVOT: u8 = 56;
+/// Of the whole picture, in % of what it measures by itself.
+const PERCENT: u8 = 58;
+const ORIGINAL: u8 = 60;
 const LEG: u8 = 57;
 
 /// The points of a box a place or a turn can be counted from, by rows.
@@ -96,6 +99,8 @@ struct ObjectFormat {
     boxes: Vec<[f32; 4]>,
     /// The leg across of the connector chosen.
     leg: Option<Leg>,
+    /// What the picture chosen measures by itself.
+    own: Option<(f32, f32)>,
 }
 /// What all of them have, if it is the same.
 fn common(mut v: impl Iterator<Item = f32>) -> Option<f32> {
@@ -133,8 +138,16 @@ impl App {
             field(GAP, Some(cm(t.gap)));
         }
         let picture = (shapes.len() == 1).then(|| shapes[0].look.crop.map(|c| (c, shapes[0].bbox))).flatten();
+        let mut own = None;
         if let Some((c, b)) = picture {
             let full = super::crop::full_size(b, c);
+            // As when it is put.
+            let data = v.editor.as_mut().and_then(|e| e.image_data(v.current, shapes[0].id));
+            own = data.and_then(|(b, _)| crate::clip::own_points(&b)).filter(|s| s.0 > 0. && s.1 > 0.);
+            if let Some(s) = own {
+                field(PERCENT, Some(trim(full.0 / s.0 * 100.)));
+                field(PERCENT + 1, Some(trim(full.1 / s.1 * 100.)));
+            }
             for k in 0..4 {
                 field(CROP + k as u8, Some(cm(c[k] * if k % 2 == 0 { full.0 } else { full.1 })));
             }
@@ -164,7 +177,7 @@ impl App {
         pages.extend(picture.map(|_| PICTURE));
         pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
         let page = if pages.contains(&page) { page } else { PLACE };
-        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg };
+        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg, own };
         let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
         self.open_dialog(Box::new(what), was, focus);
     }
@@ -257,8 +270,13 @@ impl Content for ObjectFormat {
             PICTURE => {
                 v.push(pair("Izquierda (cm)", CROP, "Derecha (cm)", CROP + 2));
                 v.push(pair("Arriba (cm)", CROP + 1, "Abajo (cm)", CROP + 3));
-                v.push(vec![Control::Button { id: WHOLE, text: "Ver la imagen entera".into() }]);
                 v.push(vec![Control::Muted("Lo que se oculta de la imagen por cada lado".into())]);
+                let mut buttons = vec![Control::Button { id: WHOLE, text: "Ver la imagen entera".into() }];
+                if self.own.is_some() {
+                    v.push(pair("Escala a lo ancho (%)", PERCENT, "Escala a lo alto (%)", PERCENT + 1));
+                    buttons.push(Control::Button { id: ORIGINAL, text: "Tamaño original".into() });
+                }
+                v.push(buttons);
             }
             EFFECTS => {
                 v.push(vec![Control::Checkbox { id: WITH_SHADOW, text: "Sombra".into(), on: self.shadow }]);
@@ -315,6 +333,7 @@ impl Content for ObjectFormat {
             Act::Toggle(SOFT) => self.shine.2 = !self.shine.2,
             Act::Toggle(MIRROR) => self.shine.3 = !self.shine.3,
             Act::Button(WHOLE) => (0..4).for_each(|k| d.set(CROP + k, "0")),
+            Act::Button(ORIGINAL) => (0..2).for_each(|k| d.set(PERCENT + k, "100")),
             a => {
                 let Some(t) = &mut self.frame else { return };
                 match a {
@@ -360,6 +379,11 @@ impl Content for ObjectFormat {
                 *c = self.changed_length(d, CROP + k as u8, -far..=far)?;
             }
         }
+        let percent = match self.own {
+            Some(_) => [self.changed(d, PERCENT, 1.0..=10_000.)?, self.changed(d, PERCENT + 1, 1.0..=10_000.)?],
+            None => [None; 2],
+        };
+        let own = self.own.unwrap_or_default();
         let s = [self.changed(d, SEE, 0.0..=100.)?, self.changed(d, BLUR, 0.0..=100.)?, self.changed(d, DISTANCE, 0.0..=1000.)?, self.changed(d, ANGLE, -360.0..=360.)?];
         let shadow_changed = self.shadow != self.shadow0 || self.shadow && (self.shade != self.shade0 || s.iter().any(|x| x.is_some()));
         let of = |id: u8| number(d.text(id)).unwrap_or(0.) as f32;
@@ -433,7 +457,18 @@ impl Content for ObjectFormat {
                     let full = super::crop::full_size(f.bbox, old);
                     let c = std::array::from_fn(|k| crop[k].map_or(old[k], |v| v / if k % 2 == 0 { full.0 } else { full.1 }.max(0.01)));
                     let c = presentation::edit::fit_crop(c);
-                    e.set_crop(i, f.id, c, super::crop::cropped_box(f, c))?;
+                    let b = super::crop::cropped_box(f, c);
+                    e.set_crop(i, f.id, c, b)?;
+                    (shapes[0].bbox, shapes[0].look.crop) = (b, Some(c));
+                }
+                if let (Some(f), true) = (shapes.first_mut(), percent != [None; 2]) {
+                    let c = f.look.crop.unwrap_or_default();
+                    for (k, whole) in [own.0, own.1].into_iter().enumerate() {
+                        if let Some(p) = percent[k] {
+                            f.bbox[k + 2] = whole * p as f32 / 100. * (1. - c[k] - c[k + 2]);
+                        }
+                    }
+                    e.set_boxes(i, &[(f.id, f.bbox)])?;
                 }
                 if shadow_changed {
                     e.set_shadow(i, &ids, shadow)?;

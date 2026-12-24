@@ -59,3 +59,36 @@ impl Dialog {
         (v, self.focus)
     }
 }
+#[cfg(test)]
+impl Dialog {
+    /// Every control that has a value, with the one it shows and what it can have.
+    pub(in crate::ui) fn values(&self) -> Vec<Value> {
+        fn all(d: &Dialog, v: &[Vec<Control>], to: &mut Vec<Value>) {
+            for c in v.iter().flatten() {
+                let (id, kind, now, options) = match c {
+                    Control::Checkbox { id, on, .. } => (*id, Ctl::Check, on.to_string(), 2),
+                    Control::Dropdown { id, options, selected, .. } => (*id, Ctl::Combo, options.get(*selected).cloned().unwrap_or_default(), options.len()),
+                    Control::Color { id, color } => (*id, Ctl::Color, format!("{color:06x?}"), 0),
+                    Control::TextField { id, .. } | Control::Lines { id, .. } | Control::Combo { id, .. } => (*id, Ctl::Text, d.text(*id).to_string(), 0),
+                    Control::Column(_, r) => {
+                        all(d, r, to);
+                        continue;
+                    }
+                    _ => continue,
+                };
+                to.push(Value { id, kind, now, options });
+            }
+        }
+        let mut to = vec![];
+        all(self, &self.what.rows(self), &mut to);
+        to
+    }
+}
+#[cfg(test)]
+#[derive(Clone, PartialEq, Debug)]
+pub(in crate::ui) struct Value {
+    pub id: u8,
+    pub kind: Ctl,
+    pub now: String,
+    pub options: usize,
+}

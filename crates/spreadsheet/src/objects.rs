@@ -14,6 +14,29 @@ const SIZE: (f64, f64) = (480., 290.);
 
 /// As `ooxml::chart::preset` numbers them.
 pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas"];
+/// The ones Office added in 2016, that go after those: `CHARTS.len()` and on.
+pub const MODERN: [&str; ooxml::chart::modern::COUNT] = ["En cascada", "Embudo", "Histograma", "Pareto", "Cajas y bigotes", "Rectángulos", "Proyección solar"];
+fn new_part(g: &ooxml::chart::Chart) -> String {
+    if g.modern.is_some() { ooxml::chart::modern::write(g) } else { ooxml::chart::write::write(g, None) }
+}
+/// The part of a chart, what it is, and how the drawing says that it is there.
+fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>, modern: bool) -> Result<String, ooxml::Error> {
+    let n = if modern { "chartEx" } else { "chart" };
+    let part = (1..).map(|k| format!("xl/charts/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
+    match modern {
+        true => add_part(q, drawing, &part, xml, ooxml::chart::modern::RELATIONSHIP, ooxml::chart::modern::CONTENT_TYPE),
+        false => add_part(q, drawing, &part, xml, "chart", ooxml::chart::write::CONTENT_TYPE),
+    }
+}
+/// The frame with a chart; `named` is its `cNvPr`.
+fn frame(g: &ooxml::chart::Chart, named: &str, rel: &str, size: (f64, f64)) -> String {
+    let (uri, tag, space) = if g.modern.is_some() { (ooxml::chart::modern::NAMESPACE.to_string(), "cx", ooxml::chart::modern::NAMESPACE.to_string()) } else { (format!("{DML}/chart"), "c", format!("{DML}/chart")) };
+    let f = format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{named}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{uri}\"><{tag}:chart xmlns:{tag}=\"{space}\" xmlns:r=\"{REL}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>");
+    match &g.modern {
+        Some(m) => ooxml::chart::modern::alternate(m, "xdr", &f, ((size.0 * EMU) as i64, (size.1 * EMU) as i64)),
+        None => f,
+    }
+}
 
 fn err(e: ooxml::Error) -> String {
     e.to_string()
@@ -40,6 +63,17 @@ pub fn bbox(h: &Sheet, a: &Anchor) -> [f64; 4] {
         }
         Anchor::Absolute(x, y, w, al) => [*x, *y, *w, *al],
     }
+}
+/// How many rows and columns there are up to the end of something over the cells.
+pub(crate) fn end(h: &Sheet, a: &Anchor) -> (u32, u32) {
+    let q = match a {
+        Anchor::TwoCell(_, b) => *b,
+        a => {
+            let [x, y, w, al] = bbox(h, a);
+            point(h, x + w, y + al)
+        }
+    };
+    (q.row + 1, q.col + 1)
 }
 
 fn picture_type(ext: &str) -> R<&'static str> {
@@ -97,7 +131,7 @@ impl Editor {
     /// Puts a chart beside the data it is of.
     pub(crate) fn add_chart(&mut self, l: &mut Workbook, i: usize, r: Range, g: &ooxml::chart::Chart) -> R<usize> {
         let h = l.sheets[i].clone();
-        let xml = ooxml::chart::write::write(g, None);
+        let xml = new_part(g);
         // To the right of the data, and of the columns that go on from them, without covering another one.
         let used = |c: u32| h.in_range(Range { f0: r.f0, f1: r.f0 + 14, c0: c, c1: c }).any(|x| x.1.kind != crate::Kind::Blank);
         let c = (r.c1 + 1..r.c1 + 9).find(|c| !used(*c)).unwrap_or(r.c1 + 1);
@@ -116,21 +150,20 @@ impl Editor {
             s.package.refresh();
             let drawing = s.drawing_part(i)?;
             let q = &mut s.package;
-            let free = |q: &ooxml::Package, n: &str| (1..).map(|k| format!("xl/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
-            let part = free(q, "charts/chart");
-            let rel = add_part(q, &drawing, &part, xml, "chart", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml").map_err(err)?;
+            let rel = add_chart_part(q, &drawing, xml, g.modern.is_some()).map_err(err)?;
             let n = edit(q, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let called = ooxml::word("Gráfico");
                 let e = a.from_text(&format!(
-                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"{called} {id}\"{descr}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{DML}/chart\"><c:chart xmlns:c=\"{DML}/chart\" xmlns:r=\"{REL}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>",
+                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/>{}<xdr:clientData/></xdr:oneCellAnchor>",
                     p.col,
                     (p.dx * EMU) as i64,
                     p.row,
                     (p.dy * EMU) as i64,
                     (size.0 * EMU) as i64,
-                    (size.1 * EMU) as i64
+                    (size.1 * EMU) as i64,
+                    frame(&g, &format!("<xdr:cNvPr id=\"{id}\" name=\"{called} {id}\"{descr}/>"), &rel, size)
                 ));
                 a.root.children.push(ooxml::tree::Child::E(e));
                 Ok(a.root.elems().count() - 1)
@@ -141,11 +174,64 @@ impl Editor {
             Ok(h.objects.len() - 1)
         })
     }
+    /// The chart as one of the other family: those of Office 2016 are another kind of part, and
+    /// their place in the drawing says so.
+    pub(crate) fn swap_chart(&mut self, l: &mut Workbook, i: usize, k: usize, old: &str, g: &ooxml::chart::Chart) -> R<()> {
+        let theme = l.styles.theme.clone();
+        let xml = new_part(g).into_bytes();
+        let new = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &theme);
+        let old = old.to_string();
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            s.package.refresh();
+            let drawing = s.drawing(i).ok_or("no se encuentra el dibujo")?;
+            let q = &mut s.package;
+            let rel = add_chart_part(q, &drawing, xml, new.modern.is_some()).map_err(err)?;
+            let o = &l.sheets[i].objects[k];
+            let c = bbox(&l.sheets[i], &o.anchor);
+            let was = edit(q, &drawing, |a| {
+                let mut id = 0;
+                a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0)) });
+                let Some(e) = anchor(a, o.n) else { return Ok(None) };
+                // Its name and what it says stay.
+                let (mut called, mut descr, mut was) = (format!("{} {}", ooxml::word("Gráfico"), id.saturating_add(1)), String::new(), None);
+                e.walk(&mut |x| {
+                    if x.is("cNvPr") && x.attr("id").is_some_and(|v| v != "0") {
+                        id = x.attr("id").and_then(|v| v.parse().ok()).unwrap_or(id);
+                        called = x.attr("name").map(|n| n.to_string()).unwrap_or_default();
+                        descr = x.attr("descr").map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(&d))).unwrap_or_default();
+                    } else if x.is("chart") && was.is_none() {
+                        was = x.attr("r:id").or_else(|| x.attr("id")).map(|r| r.to_string());
+                    }
+                });
+                let Some(at) = e.children.iter().position(|x| matches!(x, ooxml::tree::Child::E(x) if x.is("graphicFrame") || x.is("AlternateContent"))) else { return Ok(None) };
+                let named = format!("<xdr:cNvPr id=\"{id}\" name=\"{}\"{descr}/>", ooxml::tree::escape(&called));
+                let x = a.from_text(&format!("<xdr:x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}</xdr:x>", frame(&new, &named, &rel, (c[2], c[3]))));
+                let Some(e) = anchor(a, o.n) else { return Ok(None) };
+                e.set_attr("xmlns:xdr", &format!("{DML}/spreadsheetDrawing"));
+                e.set_attr("xmlns:a", &format!("{DML}/main"));
+                e.children.splice(at..=at, x.children);
+                Ok(was)
+            })
+            .map_err(err)?
+            .ok_or("este gráfico no se puede cambiar")?;
+            // Unless something else shows it, in this drawing or in another one.
+            let left = s.users(&old)?;
+            let q = &mut s.package;
+            if left.is_empty() {
+                crate::structure::remove_whole(q, &drawing, &old).map_err(err)?;
+            } else if !left.contains(&(drawing.to_lowercase(), was.clone())) {
+                crate::chart_names::unlink(q, &drawing, &was)?;
+            }
+            Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
+            Ok(())
+        })
+    }
     /// The part of the chart that is object `k`, to copy it.
     pub fn chart_source(&mut self, l: &Workbook, i: usize, k: usize) -> Option<(String, Vec<u8>)> {
         let part = self.chart_part(l, i, k).ok()?;
         self.package.refresh();
         let b = self.package.part(&part).ok()?;
+        let b = l.chart_cells(&b).0.into_owned();
         Some((part, b))
     }
     /// Where a chart that was copied is now, by its part.
@@ -166,7 +252,7 @@ impl Editor {
     /// `None` if they are not here. `size` is in pixels.
     pub fn copy_of_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], description: Option<&str>) -> R<Option<usize>> {
         self.takes_charts(l, i)?;
-        let Some(xml) = ooxml::chart::carry::clean(part) else { return Ok(None) };
+        let Some(xml) = ooxml::chart::carry::clean_any(part) else { return Ok(None) };
         let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
         let here = |r: &String| r.rsplit_once('!').is_some_and(|(n, _)| l.sheet_index(&crate::parse::sheet_name(&format!("{n}!"))).is_some());
         let mut refs = g.series().flat_map(|s| s.refs.iter().chain([&s.size_ref]).flatten()).chain(&g.title_ref).peekable();
@@ -185,7 +271,7 @@ impl Editor {
         if part.len() > carry::MAX_XML {
             return Err(bad());
         }
-        let g = ooxml::chart::read(&Node::read(part).map_err(|_| bad())?, &l.styles.theme);
+        let g = ooxml::chart::read(&Node::read(part).map_err(|_| bad())?, &l.styles.theme).plain().into_owned();
         let t = data::table(&g);
         let cells: Vec<(u32, u32, Option<Content2>, Option<u16>)> = t
             .rows
@@ -209,11 +295,8 @@ impl Editor {
         self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
             s.unrecorded(|s| {
                 let last = l.sheets.len() - 1;
-                let n = s.add_sheet(l, last)?;
-                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, Some(n), x).is_ok());
-                if let Some(x) = free {
-                    s.rename(l, n, &x)?;
-                }
+                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, None, x).is_ok());
+                let n = s.add_named_sheet(l, last, free)?;
                 let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
                 s.change(l, n, cells, whole)?;
                 let name = l.sheets[n].name.clone();
@@ -290,7 +373,12 @@ impl Editor {
         let r = c.map(f64::from);
         let [x, y, w, h] = bbox(&l.sheets[i], &l.sheets[i].objects[k].anchor);
         let (fw, fh) = (w / (1. - a[0] - a[2]).max(0.05), h / (1. - a[1] - a[3]).max(0.05));
-        let to = [x + (r[0] - a[0]) * fw, y + (r[1] - a[1]) * fh, fw * (1. - r[0] - r[2]), fh * (1. - r[1] - r[3])];
+        let (nw, nh) = (fw * (1. - r[0] - r[2]), fh * (1. - r[1] - r[3]));
+        // How far its centre goes, seen as the picture is turned.
+        let (dx, dy) = ((r[0] - a[0]) * fw + (nw - w) / 2., (r[1] - a[1]) * fh + (nh - h) / 2.);
+        let (dx, dy) = (if old.flip.0 { -dx } else { dx }, if old.flip.1 { -dy } else { dy });
+        let (sin, cos) = f64::from(old.turn).to_radians().sin_cos();
+        let to = [x + w / 2. + dx * cos - dy * sin - nw / 2., y + h / 2. + dx * sin + dy * cos - nh / 2., nw, nh];
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 s.touch_object(l, i, k, |t, n, h| {
@@ -309,7 +397,7 @@ impl Editor {
                     });
                     t.root = root;
                     done?;
-                    h.objects[k].content = Content::Image(crate::Picture { data: old.data.clone(), crop: c, look, description: descr });
+                    h.objects[k].content = Content::Image(crate::Picture { crop: c, look, description: descr, ..old.clone() });
                     Some(())
                 })?;
                 if c != old.crop { s.move_object(l, i, k, to) } else { Ok(()) }
@@ -517,6 +605,84 @@ mod image_tests {
         let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
         let m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         (q, m)
+    }
+    /// A picture turned here, or turned over in the file: it stays where it was, and cropped too.
+    #[test]
+    fn a_turned_picture() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.insert_image(&mut l, 0, (10, 3), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (200, 100)).unwrap();
+        let at = |l: &Workbook| bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor).map(|v| v.round());
+        let (was, hold) = (at(&l), l.sheets[0].objects[0].anchor.hold());
+        for turn in [30., 90., 200., 300., 0.] {
+            e.turn_shape(&mut l, 0, 0, turn).unwrap();
+            for l in [saved(&mut e, &l).1, l.clone()] {
+                assert_eq!((at(&l), l.sheets[0].objects[0].anchor.hold()), (was, hold), "{turn}");
+                assert!((Editor::picture(&l, 0, 0).unwrap().turn - turn).abs() < 0.001);
+            }
+        }
+        // On its side, its left half is what is seen above.
+        e.turn_shape(&mut l, 0, 0, 90.).unwrap();
+        let p = Editor::picture(&l, 0, 0).unwrap().clone();
+        e.set_picture(&mut l, 0, 0, &crate::Picture { crop: [0., 0., 0.5, 0.], ..p }).unwrap();
+        let [x, y, w, h] = was;
+        let (cx, cy) = (x + w / 2., y + h / 2.);
+        assert_eq!(at(&l), [cx - 50., cy - 50. - 50., 100., 100.]);
+        assert_eq!(Editor::picture(&l, 0, 0).unwrap().turn, 90.);
+        // Turned over, it is the other half.
+        let (mut q, _) = saved(&mut e, &l);
+        let part = "xl/drawings/drawing1.xml";
+        let x = String::from_utf8(q.part(part).unwrap().to_vec()).unwrap().replace(" rot=\"5400000\"", " rot=\"5400000\" flipH=\"1\"").replace("<a:srcRect r=\"50000\"/>", "");
+        q.set(part, x.into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let p = Editor::picture(&l, 0, 0).unwrap().clone();
+        assert_eq!((p.flip, p.turn, p.crop), ((true, false), 90., [0.; 4]));
+        let was = at(&l);
+        e.set_picture(&mut l, 0, 0, &crate::Picture { crop: [0., 0., 0.5, 0.], ..p }).unwrap();
+        assert_eq!(at(&l), [was[0] + 25., was[1] + 25., 50., 100.]);
+        assert_eq!(Editor::picture(&saved(&mut e, &l).1, 0, 0).unwrap().flip, (true, false));
+    }
+    #[test]
+    fn where_it_begins_goes_away() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        // The columns have 64 pixels: from almost the end of the first to almost the beginning of the third.
+        e.insert_shape(&mut l, 0, [50., 15., 90., 40.], &crate::shapes::Shape::new("ellipse")).unwrap();
+        e.insert_shape(&mut l, 0, [10., 100., 40., 40.], &crate::shapes::Shape::new("ellipse")).unwrap();
+        e.hold_items(&mut l, 0, &[0, 1], crate::objects_many::Hold::Cells).unwrap();
+        let at = |l: &Workbook| l.sheets[0].objects.iter().map(|o| bbox(&l.sheets[0], &o.anchor).map(|v| v.round() as i32)).collect::<Vec<_>>();
+        let was = at(&l);
+        assert_eq!(was, [[50, 15, 90, 40], [10, 100, 40, 40]]);
+        e.insert(&mut l, 0, crate::edit::Axis2::Columns, 0, -1).unwrap();
+        assert_eq!([at(&l), at(&saved(&mut e, &l).1)], [[[0, 15, 76, 40], [10, 100, 40, 40]]; 2]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(at(&l), was);
+        // And where it ends.
+        e.insert(&mut l, 0, crate::edit::Axis2::Columns, 2, -1).unwrap();
+        assert_eq!(at(&l)[0], [50, 15, 78, 40]);
+    }
+    #[test]
+    fn turned_over_the_edge() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        // Wide and tall, in the corner of the sheet: on their side they go out of it.
+        e.insert_image(&mut l, 0, (0, 0), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (200, 100)).unwrap();
+        e.insert_image(&mut l, 0, (0, 0), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (60, 180)).unwrap();
+        e.insert_shape(&mut l, 0, [0., 0., 150., 70.], &crate::shapes::Shape::new("rightArrow")).unwrap();
+        let at = |l: &Workbook| l.sheets[0].objects.iter().map(|o| (bbox(&l.sheets[0], &o.anchor).map(|v| v.round()), o.anchor.hold())).collect::<Vec<_>>();
+        let was = at(&l);
+        for turn in [90., 60., 270., 30.] {
+            (0..3).for_each(|k| e.turn_shape(&mut l, 0, k, turn).unwrap());
+            assert_eq!([at(&l), at(&saved(&mut e, &l).1)], [was.clone(), was.clone()], "{turn}");
+        }
+        // Smaller cells make smaller what follows them, and it is not taken for something cut.
+        e.turn_shape(&mut l, 0, 2, 90.).unwrap();
+        e.height(&mut l, 0, 0, 1, 5.).unwrap();
+        assert!(at(&saved(&mut e, &l).1)[2].0[2] < 140.);
     }
     #[test]
     fn crop_look_and_replace() {

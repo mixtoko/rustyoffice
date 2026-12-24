@@ -361,7 +361,8 @@ Incremento  	Incremento
 Juntar los separadores seguidos	Xuntar os separadores seguidos
 La primera fila es el encabezado	A primeira fila é a cabeceira
 Lineal	Linear
-Lo de la derecha de la columna se sobrescribe.	O que hai á dereita da columna sobrescríbese.
+¿Sobrescribir lo que hay a la derecha?	Sobrescribir o que hai á dereita?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Ao separar o texto pérdese o que xa está escrito nesas columnas.
 Luego por      	Logo por       
 Límite          	Límite          
 Mes	Mes
@@ -4805,3 +4806,124 @@ hay algo en el documento que no se puede guardar	hai algo no documento que non s
 Guardando…	Gardando…
 Guardar sin el registro	Gardar sen o rexistro
 Copia de recuperación: {}	Copia de recuperación: {}
+El formato va con el contenido	O formato vai co contido
+Barras de la primera a la última serie	Barras da primeira á última serie
+Billones	Billóns
+Cientos	Centos
+Cientos de miles	Centos de miles
+Cientos de millones	Centos de millóns
+Con el texto de	Co texto de
+Con sus colores	Coas súas cores
+Decenas de miles	Decenas de miles
+Decenas de millones	Decenas de millóns
+En escalones	En chanzos
+Escribirlas	Escribilas
+Línea nueva	Liña nova
+Líneas de máximo a mínimo	Liñas de máximo a mínimo
+Líneas hasta el eje	Liñas ata o eixe
+Microsoft Office las dibuja rectas.	Microsoft Office debúxaas rectas.
+Miles	Miles
+Miles de millones	Miles de millóns
+Millones	Millóns
+Mostrar los datos debajo	Amosar os datos debaixo
+Puede llevar {}	Pode levar {}
+Un rango de celdas, una para cada punto.	Un intervalo de celas, unha para cada punto.
+categoría	categoría
+dato::Etiqueta	Etiqueta
+Algunos objetos no se han podido traer	Algúns obxectos non se puideron traer
+No se ha copiado: {}	Non se copiou: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Ocupa demasiado para levalo enteiro a outra xanela
+Ocupa demasiado: solo se puede pegar entero en este documento	Ocupa demasiado: só se pode pegar enteiro neste documento
+Como el texto	Como o texto
+Escribe un solo carácter para la viñeta	Escribe un só carácter para a viñeta
+Otro carácter	Outro carácter
+Un párrafo no lleva más de {} tabulaciones	Un parágrafo non leva máis de {} tabulacións
+Viñetas y números	Viñetas e números
+Ayuda al pasar el ratón	Axuda ao pasar o rato
+Puntos altos ······	Puntos altos ······
+También en las demás celdas que tienen esta validación	Tamén nas demais celas que teñen esta validación
+A la derecha	Á dereita
+A la izquierda	Á esquerda
+A una distancia	A unha distancia
+Centrado	Centrado
+Colocación horizontal	Colocación horizontal
+Colocación vertical	Colocación vertical
+Dejar el degradado, la imagen o la trama que tiene	Deixar o degradado, a imaxe ou a trama que ten
+El borde de la hoja	O bordo da folla
+El texto	O texto
+Medida desde	Medida desde
+no se ha podido hacer la copia de seguridad: {}	non se puido facer a copia de seguranza: {}
+Escala a lo alto (%)	Escala de altura (%)
+Escala a lo ancho (%)	Escala de largura (%)
+Tamaño original	Tamaño orixinal
+Formato de los nuevos	Formato dos novos
+Copia de seguridad (.bak) al guardar	Copia de seguranza (.bak) ao gardar
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	O título do documento na xanela
+Notas del orador como notas del PDF	Notas do orador como notas do PDF
+Ocultar el menú del visor	Agochar o menú do visor
+Ocultar las herramientas del visor	Agochar as ferramentas do visor
+No caben más propiedades	Non caben máis propiedades
+Personalizadas	Personalizadas
+Sí o no	Si ou non
+«{}» no es una fecha	«{}» non é unha data
+ficha::General	Xeral
+El tamaño de letra va de 1 a 400	O tamaño de letra vai de 1 a 400
+Papel y márgenes	Papel e marxes
+Ancho de las columnas	Largura das columnas
+Todo menos los bordes	Todo menos os bordos
+Cada grupo en una página nueva	Cada grupo nunha páxina nova
+En todos los párrafos que dicen lo seleccionado	En todos os parágrafos que din o seleccionado
+Marcado en {} párrafos	Marcado en {} parágrafos
+Ya estaba marcado en todos	Xa estaba marcado en todos
+Escala (% del original)	Escala (% do orixinal)
+Giro (grados)	Xiro (graos)
+Desde el cursor	Desde o cursor
+Esta sección	Esta sección
+Todo el documento	Todo o documento
+Añadir un estilo	Engadir un estilo
+El nivel va de 1 a 9	O nivel vai de 1 a 9
+También los estilos (nombre: nivel)	Tamén os estilos (nome: nivel)
+Cada rama toma un color del tema.	Cada rama toma unha cor do tema.
+Contar por intervalos	Contar por intervalos
+Cuartiles con la mediana incluida	Cuartís coa mediana incluída
+El último punto es un total	O último punto é un total
+Es un total	É un total
+Este número de intervalos	Este número de intervalos
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Este tipo de gráfica só se pode cambiar en RustyCalc. Aquí vese e gárdase como está.
+Intervalos automáticos	Intervalos automáticos
+Intervalos de este ancho	Intervalos deste ancho
+Juntar desde	Xuntar desde
+Juntar hasta	Xuntar ata
+Líneas de unión	Liñas de unión
+Marcar la media	Marcar a media
+Mostrar los valores atípicos	Amosar os valores atípicos
+Mostrar todos los puntos	Amosar todos os puntos
+Otros totales, en Series, eligiendo el punto.	Outros totais, en Series, escollendo o punto.
+Unir las medias	Unir as medias
+Aumento	Aumento
+Disminución	Diminución
+Este gráfico no está disponible en esta versión de Excel.	Esta gráfica non está dispoñible nesta versión de Excel.
+En cascada	En fervenza
+Cajas y bigotes	Caixas e bigotes
+Embudo	Funil
+Pareto	Pareto
+Proyección solar	Proxección solar
+Rectángulos	Mapa de árbore
+Para un gráfico de columnas y líneas hacen falta dos series o más	Para unha gráfica de columnas e liñas cómpren dúas series ou máis
+A la derecha (cm)	Cara á dereita (cm)
+Hacia abajo (cm)	Cara abaixo (cm)
+Ancho (%)	Largura (%)
+Alto (%)	Altura (%)
+Es solo un adorno: el lector de pantalla se lo salta	É só un adorno: o lector de pantalla sáltao
+Lo elegido no tiene texto	O elixido non ten texto
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Hai un obxecto elixido: preme Esc para dar formato ás celas
+Circular en 3D	Circular en 3D
+Con un segundo círculo	Cun segundo círculo
+Con una barra al lado	Cunha barra ao lado
+Porciones aparte	Porcións á parte
+Tamaño del segundo (%)	Tamaño do segundo (%)
+Unidad base	Unidade base
+Van aparte las últimas de la tabla.	Van á parte as últimas da táboa.
+Otros	Outros

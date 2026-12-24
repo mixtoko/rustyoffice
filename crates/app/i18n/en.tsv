@@ -372,7 +372,8 @@ Incremento  	Increment
 Juntar los separadores seguidos	Merge delimiters
 La primera fila es el encabezado	Range contains column labels
 Lineal	Linear
-Lo de la derecha de la columna se sobrescribe.	Whatever is to the right of the column is overwritten.
+¿Sobrescribir lo que hay a la derecha?	Overwrite what is on the right?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Splitting the text loses what is already written in those columns.
 Luego por      	Then by       
 Límite          	End value   
 Mes	Month
@@ -866,7 +867,7 @@ Blanco	White
 Color del contorno	Line Color
 Cuadro de texto	Text Box
 Diapositiva nueva	New Slide
-Duplicar	Duplicate Slide
+Duplicar	Duplicate
 Enviar al fondo	Send to Back
 Gris	Gray
 Insertar cuadro de texto, imagen, forma o tabla	Insert text box, image, shape or table
@@ -4870,3 +4871,124 @@ hay algo en el documento que no se puede guardar	there is something in the docum
 Guardando…	Saving…
 Guardar sin el registro	Save Without the Record
 Copia de recuperación: {}	Recovery copy: {}
+El formato va con el contenido	The format goes with the content
+Barras de la primera a la última serie	Bars from the first to the last series
+Billones	Trillions
+Cientos	Hundreds
+Cientos de miles	Hundred thousands
+Cientos de millones	Hundred millions
+Con el texto de	With the text of
+Con sus colores	With their colours
+Decenas de miles	Ten thousands
+Decenas de millones	Ten millions
+En escalones	In steps
+Escribirlas	Show them
+Línea nueva	New line
+Líneas de máximo a mínimo	High-low lines
+Líneas hasta el eje	Drop lines
+Microsoft Office las dibuja rectas.	Microsoft Office draws them straight.
+Miles	Thousands
+Miles de millones	Billions
+Millones	Millions
+Mostrar los datos debajo	Show the data below
+Puede llevar {}	It can have {}
+Un rango de celdas, una para cada punto.	A range of cells, one for each point.
+categoría	category
+dato::Etiqueta	Label
+Algunos objetos no se han podido traer	Some objects could not be brought
+No se ha copiado: {}	Not copied: {}
+Ocupa demasiado para llevarlo entero a otra ventana	It is too large to take whole to another window
+Ocupa demasiado: solo se puede pegar entero en este documento	Too large: it can only be pasted whole in this document
+Como el texto	Same as the text
+Escribe un solo carácter para la viñeta	Type a single character for the bullet
+Otro carácter	Another character
+Un párrafo no lleva más de {} tabulaciones	A paragraph has at most {} tab stops
+Viñetas y números	Bullets and Numbers
+Ayuda al pasar el ratón	Tip under the pointer
+Puntos altos ······	Raised dots ······
+También en las demás celdas que tienen esta validación	Also in the other cells with this validation
+A la derecha	To the right
+A la izquierda	To the left
+A una distancia	At a distance
+Centrado	Centred
+Colocación horizontal	Horizontal placement
+Colocación vertical	Vertical placement
+Dejar el degradado, la imagen o la trama que tiene	Keep its gradient, picture or pattern
+El borde de la hoja	The edge of the paper
+El texto	The text
+Medida desde	Measured from
+no se ha podido hacer la copia de seguridad: {}	the backup copy could not be made: {}
+Escala a lo alto (%)	Height scale (%)
+Escala a lo ancho (%)	Width scale (%)
+Tamaño original	Original Size
+Formato de los nuevos	Format of new files
+Copia de seguridad (.bak) al guardar	Backup copy (.bak) when saving
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Document title in the window
+Notas del orador como notas del PDF	Speaker notes as PDF notes
+Ocultar el menú del visor	Hide the viewer’s menu bar
+Ocultar las herramientas del visor	Hide the viewer’s toolbar
+No caben más propiedades	There is no room for more properties
+Personalizadas	Custom
+Sí o no	Yes or no
+«{}» no es una fecha	“{}” is not a date
+ficha::General	General
+El tamaño de letra va de 1 a 400	The font size goes from 1 to 400
+Papel y márgenes	Paper and margins
+Ancho de las columnas	Column widths
+Todo menos los bordes	Everything except borders
+Cada grupo en una página nueva	Each group on a new page
+En todos los párrafos que dicen lo seleccionado	In every paragraph that has the selected text
+Marcado en {} párrafos	Marked in {} paragraphs
+Ya estaba marcado en todos	It was already marked in all of them
+Escala (% del original)	Scale (% of the original)
+Giro (grados)	Rotation (degrees)
+Desde el cursor	From the cursor on
+Esta sección	This section
+Todo el documento	The whole document
+Añadir un estilo	Add a style
+El nivel va de 1 a 9	The level goes from 1 to 9
+También los estilos (nombre: nivel)	Also the styles (name: level)
+Cada rama toma un color del tema.	Each branch takes a colour of the theme.
+Contar por intervalos	Count by intervals
+Cuartiles con la mediana incluida	Quartiles with the median included
+El último punto es un total	The last point is a total
+Es un total	It is a total
+Este número de intervalos	This many intervals
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	This kind of chart can only be changed in RustyCalc. Here it is shown and saved as it is.
+Intervalos automáticos	Automatic intervals
+Intervalos de este ancho	Intervals this wide
+Juntar desde	Together from
+Juntar hasta	Together up to
+Líneas de unión	Connector lines
+Marcar la media	Mark the mean
+Mostrar los valores atípicos	Show outliers
+Mostrar todos los puntos	Show all the points
+Otros totales, en Series, eligiendo el punto.	Other totals, in Series, choosing the point.
+Unir las medias	Join the means
+Aumento	Increase
+Disminución	Decrease
+Este gráfico no está disponible en esta versión de Excel.	This chart isn't available in this version of Excel.
+En cascada	Waterfall
+Cajas y bigotes	Box and whisker
+Embudo	Funnel
+Pareto	Pareto
+Proyección solar	Sunburst
+Rectángulos	Treemap
+Para un gráfico de columnas y líneas hacen falta dos series o más	A chart of columns and lines needs two series or more
+A la derecha (cm)	To the right (cm)
+Hacia abajo (cm)	Down (cm)
+Ancho (%)	Width (%)
+Alto (%)	Height (%)
+Es solo un adorno: el lector de pantalla se lo salta	Decorative only: screen readers skip it
+Lo elegido no tiene texto	What is chosen has no text
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	An object is chosen: press Esc to format the cells
+Circular en 3D	3D Pie
+Con un segundo círculo	With a second pie
+Con una barra al lado	With a bar beside it
+Porciones aparte	Slices apart
+Tamaño del segundo (%)	Size of the second (%)
+Unidad base	Base unit
+Van aparte las últimas de la tabla.	The last ones of the table go apart.
+Otros	Other

@@ -174,7 +174,7 @@ use super::super::menus::{named_orders, Kind};
 fn named(k: Kind) -> Vec<(String, Action)> {
     named_orders(k).into_iter().map(|(s, _, a)| (s.to_string(), a)).collect()
 }
-const STARTS: [Start; 12] = [
+pub(super) const STARTS: [Start; 12] = [
     ("nothing", slides),
     ("cursor", cursor),
     ("chosen text", chosen_text),

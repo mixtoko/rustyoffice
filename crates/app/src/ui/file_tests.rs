@@ -484,6 +484,51 @@ fn a_broken_ods_is_mended_or_left_alone() {
     assert_eq!(std::fs::read(&p).unwrap(), cut);
 }
 
+/// A text or some slides that end too soon say so and are left alone, packed or flat.
+#[test]
+fn a_text_or_slides_cut_short_are_left_alone() {
+    let d = testdir::TempDir::new("cut-short");
+    let docx = {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        e.write((s, s), "one\ntwo", &[]).unwrap();
+        e.bytes().unwrap()
+    };
+    let text = odf::text::from_docx(&docx).unwrap().bytes;
+    let slides = presentation::edit::Editor::blank().bytes().unwrap();
+    let (deck, drawing) = (odf::slides::from_pptx(&slides).unwrap().bytes, odf::slides::from_pptx_drawing(&slides).unwrap().bytes);
+    for (n, whole, part, end) in [
+        ("a.odt", text, "content.xml", "</text:p>"),
+        ("a.odp", deck, "content.xml", "</draw:page>"),
+        ("a.odg", drawing, "content.xml", "</draw:page>"),
+        ("a.docx", docx, "word/document.xml", "</w:p>"),
+        ("a.pptx", slides, "ppt/slides/slide1.xml", "</p:sp>"),
+    ] {
+        let mut q = ooxml::Package::from_bytes(whole).unwrap();
+        let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+        assert!(x.contains(end), "{n}");
+        // Those of the formats of Office are read by the names of what they close.
+        let closes = match n {
+            "a.docx" => "</w:body></w:document>".into(),
+            "a.pptx" => "</p:spTree></p:cSld></p:sld>".into(),
+            _ => "</office:text>".repeat(3),
+        };
+        let x = x.replacen(end, &format!("{end}{closes}"), 1).into_bytes();
+        q.set(part, x);
+        let cut = q.write().unwrap();
+        let p = d.join(n);
+        std::fs::write(&p, &cut).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        assert!(b.app.tabs[0].warnings.iter().any(|w| w == odf::CUT), "{n}: {:?}", b.app.tabs[0].warnings);
+        assert!(!b.app.can_edit(), "{n}");
+        b.app.make(Action::Save);
+        b.wait();
+        assert_eq!(std::fs::read(&p).unwrap(), cut, "{n}");
+    }
+}
+
 /// What was said of a format is not known of another one that loses the same.
 #[test]
 fn what_is_lost_is_said_again_in_another_format() {
@@ -544,4 +589,33 @@ fn saving_mends_a_presentation_with_the_animations_out_of_order() {
     assert_eq!(text(&mut ooxml::Package::from_bytes(saved).unwrap()), x);
     b.app.make(Action::Save);
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
+}
+
+/// The copy of what there was: the last one, or the first if it is saved on its own.
+#[test]
+fn what_there_was_is_kept_beside() {
+    let d = testdir::TempDir::new("kept-beside");
+    let (p, bak) = (d.join("a.odt"), d.join("a.odt.bak"));
+    let read = |p: &Path| std::fs::read(p).unwrap();
+    // There is nothing to keep yet.
+    file::write_over(&p, b"1", file::Keep::Always).unwrap();
+    assert!(!bak.exists());
+    for (what, keep, kept) in [("2", file::Keep::Once, "1"), ("3", file::Keep::Once, "1"), ("4", file::Keep::Always, "3"), ("5", file::Keep::No, "3"), ("6", file::Keep::Always, "5")] {
+        file::write_over(&p, what.as_bytes(), keep).unwrap();
+        assert_eq!((read(&p), read(&bak)), (what.into(), kept.into()));
+    }
+    assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 2, "nothing else is left");
+}
+#[test]
+fn new_ones_in_the_format_that_was_chosen() {
+    for (new, office, open) in [(App::new_document as fn(&mut App), "docx", "odt"), (App::new_workbook, "xlsx", "ods"), (App::new_presentation, "pptx", "odp"), (App::new_drawing, "odg", "odg")] {
+        let mut b = Bench::new();
+        new(&mut b.app);
+        b.wait();
+        let p = b.app.tabs.last_mut().unwrap();
+        assert!(file::suggested(p, false).0.ends_with(&format!(".{office}")) && file::suggested(p, true).0.ends_with(&format!(".{open}")));
+        // Those that have a file go on as they are.
+        p.path = format!("/x/a.{office}").into();
+        assert!(file::suggested(p, true).0.ends_with(&format!(".{office}")));
+    }
 }

@@ -360,3 +360,42 @@ fn what_lies_on_its_side_in_an_older_file() {
     let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     assert_eq!(boxes(&l), [[200, 100, 160, 40]]);
 }
+/// A chart that many frames show is read once.
+#[test]
+fn frames_of_the_same_chart_share_it() {
+    let (mut l, mut e) = workbook(&["1;2", "3;4"]);
+    e.insert_chart(&mut l, 0, crate::Range { f0: 0, c0: 0, f1: 1, c1: 1 }, 0).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let part = "xl/drawings/drawing1.xml";
+    let x = String::from_utf8(q.part(part).unwrap().to_vec()).unwrap();
+    let (i, j) = (x[..x.find("Anchor").unwrap()].rfind('<').unwrap(), x.rfind("</").unwrap());
+    q.set(part, format!("{}{}", &x[..i], x[i..j].repeat(300) + &x[j..]).into_bytes());
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let charts: Vec<_> = l.sheets[0].objects.iter().filter_map(|o| if let Content::Chart(g) = &o.content { Some(g) } else { None }).collect();
+    assert!(charts.len() == 300 && charts.iter().all(|g| std::sync::Arc::ptr_eq(g, charts[0])));
+}
+/// Turning one leaves it where it was, and says its cells as when it is born turned.
+#[test]
+fn turned_afterwards() {
+    let drawing = |e: &mut Editor, l: &Workbook| {
+        let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap()
+    };
+    let cells = |x: &str| x[x.find("<xdr:from>").unwrap()..x.find("</xdr:to>").unwrap()].to_string();
+    for turn in [30., 90., 200., 300., 0.] {
+        let (mut l, mut e) = workbook(&["1"]);
+        e.insert_shape(&mut l, 0, [200., 100., 160., 40.], &named("A")).unwrap();
+        e.turn_shape(&mut l, 0, 0, 45.).unwrap();
+        e.turn_shape(&mut l, 0, 0, turn - 360.).unwrap();
+        let (mut m, mut d) = workbook(&["1"]);
+        d.insert_shape(&mut m, 0, [200., 100., 160., 40.], &Shape { rotation: turn, ..named("A") }).unwrap();
+        assert_eq!(cells(&drawing(&mut e, &l)), cells(&drawing(&mut d, &m)), "{turn}");
+        for l in [reread(&mut e, &l), l] {
+            assert_eq!(boxes(&l), [[200, 100, 160, 40]]);
+            assert!(matches!(&l.sheets[0].objects[0].content, Content::Shape(s) if (s.rotation - turn).abs() < 0.001), "{turn}");
+        }
+    }
+    let (mut l, mut e) = workbook(&["1"]);
+    e.insert_shape(&mut l, 0, [200., 100., 160., 0.], &Shape::new("line")).unwrap();
+    assert!(e.turn_shape(&mut l, 0, 0, 30.).is_err());
+}

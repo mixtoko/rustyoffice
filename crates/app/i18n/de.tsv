@@ -370,7 +370,8 @@ Incremento  	Schrittweite
 Juntar los separadores seguidos	Feldtrennzeichen zusammenfassen
 La primera fila es el encabezado	Bereich enthält Spaltenbeschriftungen
 Lineal	Linear
-Lo de la derecha de la columna se sobrescribe.	Was rechts von der Spalte steht, wird überschrieben.
+¿Sobrescribir lo que hay a la derecha?	Überschreiben, was rechts steht?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Beim Aufteilen des Textes geht verloren, was in diesen Spalten schon steht.
 Luego por      	Dann nach       
 Límite          	Endwert   
 Mes	Monat
@@ -864,7 +865,7 @@ Blanco	Weiß
 Color del contorno	Linienfarbe
 Cuadro de texto	Textfeld
 Diapositiva nueva	Neue Folie
-Duplicar	Folie doppeln
+Duplicar	Duplizieren
 Enviar al fondo	Ganz nach hinten
 Gris	Grau
 Insertar cuadro de texto, imagen, forma o tabla	Textfeld, Bild, Form oder Tabelle einfügen
@@ -4869,3 +4870,124 @@ hay algo en el documento que no se puede guardar	etwas im Dokument lässt sich n
 Guardando…	Wird gespeichert…
 Guardar sin el registro	Ohne die Aufzeichnung speichern
 Copia de recuperación: {}	Wiederherstellungskopie: {}
+El formato va con el contenido	Das Format folgt dem Inhalt
+Barras de la primera a la última serie	Balken von der ersten zur letzten Datenreihe
+Billones	Billionen
+Cientos	Hunderte
+Cientos de miles	Hunderttausende
+Cientos de millones	Hundert Millionen
+Con el texto de	Mit dem Text aus
+Con sus colores	Mit ihren Farben
+Decenas de miles	Zehntausende
+Decenas de millones	Zehn Millionen
+En escalones	In Stufen
+Escribirlas	Anzeigen
+Línea nueva	Neue Zeile
+Líneas de máximo a mínimo	Spannweitenlinien
+Líneas hasta el eje	Bezugslinien
+Microsoft Office las dibuja rectas.	Microsoft Office zeichnet sie gerade.
+Miles	Tausende
+Miles de millones	Milliarden
+Millones	Millionen
+Mostrar los datos debajo	Daten darunter anzeigen
+Puede llevar {}	Möglich sind {}
+Un rango de celdas, una para cada punto.	Ein Zellbereich, eine Zelle pro Punkt.
+categoría	Kategorie
+dato::Etiqueta	Beschriftung
+Algunos objetos no se han podido traer	Einige Objekte konnten nicht übernommen werden
+No se ha copiado: {}	Nicht kopiert: {}
+Ocupa demasiado para llevarlo entero a otra ventana	Zu groß, um es vollständig in ein anderes Fenster zu übernehmen
+Ocupa demasiado: solo se puede pegar entero en este documento	Zu groß: vollständig lässt es sich nur in diesem Dokument einfügen
+Como el texto	Wie der Text
+Escribe un solo carácter para la viñeta	Geben Sie ein einzelnes Zeichen für das Aufzählungszeichen ein
+Otro carácter	Anderes Zeichen
+Un párrafo no lleva más de {} tabulaciones	Ein Absatz hat höchstens {} Tabstopps
+Viñetas y números	Aufzählung und Nummern
+Ayuda al pasar el ratón	Hinweis unter dem Mauszeiger
+Puntos altos ······	Punkte in der Mitte ······
+También en las demás celdas que tienen esta validación	Auch in den anderen Zellen mit dieser Gültigkeit
+A la derecha	Rechts
+A la izquierda	Links
+A una distancia	In einem Abstand
+Centrado	Zentriert
+Colocación horizontal	Horizontale Lage
+Colocación vertical	Vertikale Lage
+Dejar el degradado, la imagen o la trama que tiene	Vorhandenen Verlauf, Bild oder Muster behalten
+El borde de la hoja	Vom Papierrand
+El texto	Vom Text
+Medida desde	Gemessen
+no se ha podido hacer la copia de seguridad: {}	die Sicherungskopie konnte nicht erstellt werden: {}
+Escala a lo alto (%)	Skalierung Höhe (%)
+Escala a lo ancho (%)	Skalierung Breite (%)
+Tamaño original	Originalgröße
+Formato de los nuevos	Format neuer Dateien
+Copia de seguridad (.bak) al guardar	Sicherungskopie (.bak) beim Speichern
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Dokumenttitel im Fenster
+Notas del orador como notas del PDF	Vortragsnotizen als PDF-Notizen
+Ocultar el menú del visor	Menüleiste des Betrachters ausblenden
+Ocultar las herramientas del visor	Symbolleiste des Betrachters ausblenden
+No caben más propiedades	Es ist kein Platz für weitere Eigenschaften
+Personalizadas	Benutzerdefiniert
+Sí o no	Ja oder nein
+«{}» no es una fecha	„{}“ ist kein Datum
+ficha::General	Allgemein
+El tamaño de letra va de 1 a 400	Die Schriftgröße geht von 1 bis 400
+Papel y márgenes	Papier und Ränder
+Ancho de las columnas	Spaltenbreiten
+Todo menos los bordes	Alles außer den Rahmen
+Cada grupo en una página nueva	Jede Gruppe auf einer neuen Seite
+En todos los párrafos que dicen lo seleccionado	In allen Absätzen mit dem ausgewählten Text
+Marcado en {} párrafos	In {} Absätzen markiert
+Ya estaba marcado en todos	War bereits in allen markiert
+Escala (% del original)	Skalierung (% des Originals)
+Giro (grados)	Drehung (Grad)
+Desde el cursor	Ab dem Cursor
+Esta sección	Dieser Abschnitt
+Todo el documento	Das ganze Dokument
+Añadir un estilo	Eine Vorlage hinzufügen
+El nivel va de 1 a 9	Die Ebene geht von 1 bis 9
+También los estilos (nombre: nivel)	Auch die Vorlagen (Name: Ebene)
+Cada rama toma un color del tema.	Jeder Zweig erhält eine Farbe des Designs.
+Contar por intervalos	Nach Intervallen zählen
+Cuartiles con la mediana incluida	Quartile einschließlich Median
+El último punto es un total	Der letzte Punkt ist eine Summe
+Es un total	Ist eine Summe
+Este número de intervalos	So viele Intervalle
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Diese Diagrammart lässt sich nur in RustyCalc ändern. Hier wird sie angezeigt und unverändert gespeichert.
+Intervalos automáticos	Automatische Intervalle
+Intervalos de este ancho	Intervalle dieser Breite
+Juntar desde	Zusammenfassen ab
+Juntar hasta	Zusammenfassen bis
+Líneas de unión	Verbindungslinien
+Marcar la media	Mittelwert markieren
+Mostrar los valores atípicos	Ausreißer anzeigen
+Mostrar todos los puntos	Alle Punkte anzeigen
+Otros totales, en Series, eligiendo el punto.	Weitere Summen unter Datenreihen, mit Auswahl des Punkts.
+Unir las medias	Mittelwerte verbinden
+Aumento	Zunahme
+Disminución	Abnahme
+Este gráfico no está disponible en esta versión de Excel.	Dieses Diagramm ist in dieser Excel-Version nicht verfügbar.
+En cascada	Wasserfall
+Cajas y bigotes	Kastengrafik
+Embudo	Trichter
+Pareto	Pareto
+Proyección solar	Sunburst
+Rectángulos	Treemap
+Para un gráfico de columnas y líneas hacen falta dos series o más	Ein Diagramm mit Säulen und Linien braucht mindestens zwei Reihen
+A la derecha (cm)	Nach rechts (cm)
+Hacia abajo (cm)	Nach unten (cm)
+Ancho (%)	Breite (%)
+Alto (%)	Höhe (%)
+Es solo un adorno: el lector de pantalla se lo salta	Nur dekorativ: Der Screenreader überspringt es
+Lo elegido no tiene texto	Das Ausgewählte enthält keinen Text
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Ein Objekt ist ausgewählt: Drücken Sie Esc, um die Zellen zu formatieren
+Circular en 3D	3D-Kreis
+Con un segundo círculo	Mit einem zweiten Kreis
+Con una barra al lado	Mit einem Balken daneben
+Porciones aparte	Ausgelagerte Stücke
+Tamaño del segundo (%)	Größe des zweiten (%)
+Unidad base	Basiseinheit
+Van aparte las últimas de la tabla.	Ausgelagert werden die letzten der Tabelle.
+Otros	Sonstige

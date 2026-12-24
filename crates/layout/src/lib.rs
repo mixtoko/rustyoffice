@@ -10,6 +10,7 @@ mod paragraph;
 pub use paragraph::{letter_space, look_of, wave};
 mod table;
 mod turned;
+pub use turned::turned_box;
 
 use render::{Shape, Fonts, Command};
 use document::Document;
@@ -36,6 +37,8 @@ pub struct PageText {
     pub source: SourcePos,
     /// Turned a quarter, clockwise (1) or anticlockwise (-1): it reads down or up its box.
     pub turn: i8,
+    /// Degrees its box is turned besides over its own centre, clockwise: the text of a turned shape.
+    pub angle: f32,
 }
 /// `PageText::turn` of a text drawn as figures: its box is that of all of them, and not its own. Only
 /// for what looks for where a text is seen to cover it.
@@ -76,6 +79,8 @@ impl PageText {
 #[derive(Clone, Debug)]
 pub struct PageLink {
     pub bbox: [f32; 4],
+    /// Degrees it is turned over its centre, clockwise.
+    pub turn: f32,
     /// In comments, their positions in `Document::comments` separated by spaces.
     pub target: Arc<str>,
 }
@@ -98,15 +103,25 @@ pub struct PageObject {
     pub floating: bool,
     /// The degrees what is seen is turned over the centre of its box, clockwise.
     pub turn: f32,
+    /// It floats in a header or a footer: it is for who is editing them.
+    pub of_story: bool,
 }
 impl PageObject {
+    /// A point of the page as its box would have it if it were not turned.
+    pub fn flat(&self, x: f32, y: f32) -> (f32, f32) {
+        if self.turn == 0. { (x, y) } else { turned::over(self.bbox, -self.turn, (x, y)) }
+    }
     /// Whether a point of the page is on it, turned as it is seen.
     pub fn holds(&self, x: f32, y: f32) -> bool {
+        self.near(x, y, 0.)
+    }
+    /// Whether it is on it, or that near across what is thinner: a line may have no height. Beside something
+    /// larger the cursor goes to the text.
+    pub fn near(&self, x: f32, y: f32, tol: f32) -> bool {
         let [a, b, w, h] = self.bbox;
-        let (dx, dy) = (x - a - w / 2., y - b - h / 2.);
-        let (sin, cos) = self.turn.to_radians().sin_cos();
-        let (px, py) = if self.turn == 0. { (dx, dy) } else { (dx * cos + dy * sin, dy * cos - dx * sin) };
-        px.abs() <= w / 2. && py.abs() <= h / 2.
+        let (x, y) = self.flat(x, y);
+        let (px, py) = (x - a - w / 2., y - b - h / 2.);
+        px.abs() <= (w / 2.).max(tol) && py.abs() <= (h / 2.).max(tol)
     }
 }
 #[derive(Clone, Debug, Default)]
@@ -214,6 +229,8 @@ pub struct PageTable {
 pub struct PageCell {
     pub bbox: [f32; 4],
     pub bare: [bool; 4],
+    /// How far from its left side its text begins, without the indents.
+    pub inset: f32,
 }
 /// Content with coordinates relative to its corner.
 #[derive(Clone, Debug, Default)]
@@ -451,6 +468,8 @@ fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(V
     let mut round = 0;
     loop {
         let mut m = pages::Engine::new(d, &mut f, total);
+        // Only on the screen while it is edited.
+        m.straight = if editable { d.straight } else { 0 };
         m.marks = marks.clone();
         m.stop = stop;
         if editable {
@@ -566,3 +585,5 @@ mod tests_notes;
 mod tests_rtl;
 #[cfg(test)]
 mod tests_linked;
+#[cfg(test)]
+mod tests_turned;

@@ -293,6 +293,10 @@ fn key(cmds: &[Command], o: (f32, f32), radius: f32, kind: Kind, from: &mut Vec<
                         at(s, center.0, center.1);
                         len(s, *radio);
                     }
+                    Some(Paint::Oval { m, .. }) => {
+                        m[..4].iter().for_each(|v| len(s, *v));
+                        at(s, m[4], m[5]);
+                    }
                     Some(Paint::Rectangular { m, focus, .. }) => {
                         m[..4].iter().for_each(|v| len(s, *v));
                         at(s, m[4], m[5]);

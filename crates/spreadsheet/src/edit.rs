@@ -176,6 +176,8 @@ pub struct Editor {
     /// Parts of the sheets whose cells have to be read again: the workbook does not have them as
     /// they are in the package.
     pub(crate) unknown: std::collections::BTreeSet<String>,
+    /// The charts as they were read the last time.
+    pub(crate) charts: crate::reader::Charts,
     /// Part of a sheet, and that of another just made with the same cells.
     pub(crate) copied: Option<(String, String)>,
     /// Some conditional format or validation did not go with its cells, for being in too many
@@ -311,7 +313,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -660,6 +662,12 @@ impl Editor {
             }
         }
     }
+    /// The last step changed more of the record than its list of changes: `areas`, as they were.
+    pub(crate) fn areas_before(&mut self, areas: &Arc<Vec<crate::changes::Area>>) {
+        if let Some(g) = self.done.last_mut().and_then(|p| p.grown.as_mut()) {
+            g.areas = Some(areas.clone());
+        }
+    }
     /// A step with only the tables of a sheet, as they were.
     pub(crate) fn record_tables(&mut self, i: usize, old: Vec<crate::Table>, focus: Range) {
         self.record(What::Tables(vec![], i, old), (i, focus));
@@ -876,7 +884,7 @@ impl Editor {
             return txt(r);
         }
         if t.starts_with('=') && t.len() > 1 {
-            let near = l.books.typed(t, &mut |_| Err("No existe ese libro".into()))?;
+            let near = l.typed(t, &mut |_| Err("No existe ese libro".into()))?;
             let x = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
             let x = crate::tables_edit::qualify(l, i, (f, c), x);
             if crate::tables_edit::no_table(l, &x) {
@@ -937,7 +945,8 @@ impl Editor {
         if !t.starts_with(['+', '-']) || l.csv || l.styles.format(l.sheets[i].style(f, c)).is_text() || input::number(t, crate::eval::today(l.f1904), l.f1904).is_some() || input::fraction(t).is_some() {
             return false;
         }
-        let Ok(x) = functions::from_local_with(t, &|n| l.defined(n)) else { return false };
+        let near = l.typed(t, &mut |_| Err(String::new())).ok().flatten();
+        let Ok(x) = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n)) else { return false };
         let v = functions::tokens(&x);
         v.iter().enumerate().all(|(k, x)| match x {
             functions::Token::Ident(n) => n.ends_with('!') || functions::ref_a1(n).is_some() || matches!(n.as_ref(), "TRUE" | "FALSE") || l.defined(n) || v.get(k + 1) == Some(&functions::Token::Op("(".into())),
@@ -1087,7 +1096,11 @@ impl Editor {
         let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
         // It takes the place of all that the row had there.
         let used = l.sheets[i].used;
-        let more = (if whole.0 { al.max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(used.1.saturating_sub(en.c0)) } else { an });
+        let cells = what.all_cells();
+        // The empty cells with a look of their own, below what is written, go too if they fit.
+        let own = cells.iter().fold((0, 0), |a, c| (a.0.max(c.0 + 1), a.1.max(c.1 + 1)));
+        let own = (own.0.min(MAX_ROWS.saturating_sub(en.f0)), own.1.min(MAX_COLS.saturating_sub(en.c0)));
+        let more = (if whole.0 { al.max(own.0).max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(own.1).max(used.1.saturating_sub(en.c0)) } else { an });
         if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
             (al, an) = more;
         }
@@ -1100,7 +1113,6 @@ impl Editor {
             return Err("No cabe en la hoja".into());
         }
         let dest = Range { f0: en.f0, c0: en.c0, f1: end.0 as u32, c1: end.1 as u32 };
-        let cells = what.all_cells();
         let de: HashMap<(u32, u32), (u16, &Content, &Value)> = cells.iter().map(|c| ((c.0, c.1), (c.2, &c.3, &c.4))).collect();
         let mut v = Vec::with_capacity(cells.len());
         for f in dest.f0..=dest.f1 {
@@ -1735,13 +1747,24 @@ impl Editor {
             let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
             let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
             // All at once: one by one, each would be looked for.
-            let new = l.sheets[i].in_range(all).map(|(f, c)| ((f, c.col as u32), CONTENT | STYLE)).collect();
+            let new = l.sheets[i].in_range(all).map(|(f, c)| ((f, c.col as u32), CONTENT | STYLE)).collect::<Vec<_>>().into_iter().collect();
             for (p, q) in std::mem::replace(&mut self.k[i].cells, new) {
                 *self.k[i].cells.entry(p).or_default() |= q;
             }
         }
         self.sync_axes(l);
         Ok(())
+    }
+    /// The text of a big sheet, that is not read whole. `None` if it is not one, or cannot be so.
+    fn in_pieces(&mut self, l: &Workbook, i: usize) -> Option<Result<String, ooxml::Error>> {
+        // In the tests, any of them goes this way.
+        const BIG: u64 = if cfg!(test) { 0 } else { 8 << 20 };
+        const SIZE: usize = if cfg!(test) { 3000 } else { 1 << 20 };
+        let p = &self.parts[i];
+        if self.k[i].moved.is_some() || self.package.changed(p).is_some() || self.package.fingerprint(p)? & 0xFFFF_FFFF < BIG {
+            return None;
+        }
+        self.package.with_part(p, |r| Ok(dump::sheet_from(r, SIZE, l, &l.sheets[i], &self.k[i]))).ok()?
     }
     /// Moves into its part what has been recorded of a sheet.
     pub(crate) fn write_sheet(&mut self, l: &Workbook, i: usize) -> R<()> {
@@ -1757,8 +1780,14 @@ impl Editor {
         if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
             self.free_objects(l, i, None, |_| true)?;
         }
-        let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
-        let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
+        let n = match self.in_pieces(l, i) {
+            Some(n) => n,
+            None => {
+                let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
+                dump::sheet(&s, l, &l.sheets[i], &self.k[i])
+            }
+        }
+        .map_err(err)?;
         self.package.set(&self.parts[i].clone(), n.into_bytes());
         self.stale.touch(&self.parts[i], &self.k[i]);
         self.k[i] = Changes::default();
@@ -1786,6 +1815,7 @@ impl Editor {
             stale: self.stale.clone(),
             unknown: self.unknown.clone(),
             copied: self.copied.clone(),
+            charts: Default::default(),
             rules_left: self.rules_left,
             id: self.id,
             next: self.next,
@@ -1844,7 +1874,7 @@ impl Editor {
         Self::check(b, l, then)
     }
     /// The file as it is written, still to be checked.
-    fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
+    pub(crate) fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
         self.dump(l)?;
         self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
@@ -1855,6 +1885,8 @@ impl Editor {
         if let Ok(Some((part, texts))) = self.without_old_texts(l) {
             self.package.set(&part, texts);
         }
+        // The same with these: without the list right, the file is as good as it was.
+        let _ = self.without_chart_names(l);
         // The last thing: they say what the other parts are.
         let changes = crate::changes::save(&mut self.package, &self.workbook_part, &self.parts, l);
         let b = changes.and_then(|_| self.package.write_linked());
@@ -1906,7 +1938,7 @@ impl Editor {
         let t = Self::verify(&b, l, then)?;
         Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
     }
-    fn verify<T>(b: &Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<T> {
+    pub(crate) fn verify<T>(b: &Arc<Vec<u8>>, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<T> {
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {
             let mut q = Package::from_shared(b.clone()).map_err(err)?;
@@ -1947,6 +1979,14 @@ impl Editor {
     }
     pub fn was_csv(&self) -> bool {
         self.from_csv.is_some()
+    }
+    /// It has been made from this one.
+    pub(crate) fn read_from(&mut self, o: Option<csv::Origin>) {
+        self.from_csv = o;
+    }
+    /// Whether it was one, and a file with tabs or without them may go on as it.
+    pub fn goes_on_as_csv(&self, tabs: bool) -> bool {
+        self.from_csv.as_ref().is_some_and(|o| o.has_tabs() == tabs)
     }
     /// What a CSV of this workbook does not keep.
     pub fn csv_losses(&self, l: &Workbook) -> Vec<&'static str> {
@@ -2089,12 +2129,44 @@ impl Sheet {
     }
     /// Sets, changes or removes many cells at once.
     #[allow(clippy::type_complexity)]
-    pub(crate) fn set_many(&mut self, mut v: Vec<(u32, u32, Option<Cell>, Option<Formula>)>) {
+    pub(crate) fn set_many(&mut self, v: Vec<(u32, u32, Option<Cell>, Option<Formula>)>) {
+        let (rows, cols) = self.used;
+        // Whether something may have gone from the last row and from the last column.
+        let (mut last_row, mut last_col) = (false, false);
         for x in &v {
             if x.2.is_some_and(|c| c.kind != Kind::Blank) {
                 self.used = (self.used.0.max(x.0 + 1), self.used.1.max(x.1 + 1));
+            } else {
+                last_row |= x.0 + 1 == rows;
+                last_col |= x.1 + 1 == cols;
             }
         }
+        self.put_many(v);
+        if last_row && self.used.0 == rows || last_col && self.used.1 == cols {
+            self.tighten(last_row, last_col);
+        }
+    }
+    /// The last row and the last column with something, when what was there may have gone.
+    fn tighten(&mut self, rows: bool, cols: bool) {
+        let something = |c: &Cell| c.kind != Kind::Blank || c.formula;
+        // What is over the cells counts too, as when they are read.
+        let (mut f, mut c) = self.objects.iter().map(|o| crate::objects::end(self, &o.anchor)).fold((0, 0), |a, b| (a.0.max(b.0), a.1.max(b.1)));
+        if rows {
+            f = f.max(self.rows.iter().rev().find(|r| self.cells[r.range()].iter().any(something)).map_or(0, |r| r.num + 1));
+            self.used.0 = self.used.0.min(f);
+        }
+        if cols {
+            for r in &self.rows {
+                if c >= self.used.1 {
+                    return;
+                }
+                c = c.max(self.cells[r.range()].iter().rfind(|c| something(c)).map_or(0, |x| x.col as u32 + 1));
+            }
+            self.used.1 = self.used.1.min(c);
+        }
+    }
+    #[allow(clippy::type_complexity)]
+    fn put_many(&mut self, mut v: Vec<(u32, u32, Option<Cell>, Option<Formula>)>) {
         v.light_sort_by_key(|x| (x.0, x.1));
         let any = |h: &Sheet, f: u32, c: u32| h.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
         // Both are in order: each one is looked for from where the last one was.

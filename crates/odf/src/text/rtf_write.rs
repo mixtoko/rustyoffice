@@ -178,6 +178,8 @@ struct RtfWriter<'a> {
     pictures: HashMap<usize, Option<pictures::Picture>>,
     depths: HashMap<u32, usize>,
     shapes: usize,
+    /// Where the last one was put, in twips.
+    corner: (i64, i64),
     in_note: bool,
     /// The next properties are of a character style.
     alone: bool,
@@ -208,7 +210,7 @@ pub fn write(d: &Doc) -> (String, Vec<&'static str>) {
         prefix: String::new(),
         pictures: HashMap::new(),
         depths: d.depths.iter().enumerate().map(|(i, k)| (*k, i)).collect(),
-        shapes: 0,
+        shapes: 0, corner: (0, 0),
         in_note: false,
         alone: false,
         page: Page::default(),
@@ -726,7 +728,9 @@ impl<'a> RtfWriter<'a> {
         };
         let mut i = String::new();
         escape(&super::references::index_instruction(x).0, &mut i);
-        self.prefix = format!("{{\\field{{\\*\\fldinst{{{i}}}}}{{\\fldrslt ");
+        // Of who inserted all that it shows.
+        let c = super::deletions::of_index(x).map_or(String::new(), |m| self.told(&m) + " ");
+        self.prefix = format!("{{\\field{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt ");
         let n = x.blocks.len();
         if n > 1 {
             self.blocks(&x.blocks[..n - 1], End::Par);
@@ -865,7 +869,8 @@ impl<'a> RtfWriter<'a> {
         // What is open, and what closes it.
         let mut open: Vec<bool> = vec![];
         let none = PropC::default();
-        for (at, i) in ins.iter().enumerate() {
+        for at in shapes::order(ins) {
+            let i = &ins[at];
             if self.drawn && !matches!(i, Ins::FormEnd) {
                 continue;
             }
@@ -878,7 +883,7 @@ impl<'a> RtfWriter<'a> {
                     }
                 }
                 Ins::Tab { pc } => self.run(base, None, pc, "\\tab "),
-                Ins::Break(b) => match b {
+                Ins::Break(b, _) => match b {
                     Break::Line => self.run(base, None, &none, "\\line "),
                     Break::Page | Break::Column if self.depth == 0 => {
                         let word = if *b == Break::Page { "\\page " } else { "\\column " };
@@ -899,7 +904,9 @@ impl<'a> RtfWriter<'a> {
                 Ins::Field { field: Field::IndexEntry { main, sub, .. }, .. } => {
                     let mut t = String::new();
                     escape(&if sub.is_empty() { main.replace(':', "\\:") } else { format!("{}:{}", main.replace(':', "\\:"), sub.replace(':', "\\:")) }, &mut t);
-                    let _ = write!(self.o, "{{\\xe{{\\v {t}}}}}");
+                    let c = self.changed();
+                    // Outside, on rejecting it LibreOffice takes all that comes next.
+                    let _ = write!(self.o, "{{\\xe{{{c}\\v {t}}}}}");
                 }
                 Ins::Field { field, text, pc } => {
                     let instr = instruction(field);
@@ -923,7 +930,11 @@ impl<'a> RtfWriter<'a> {
                         Some(m) => format!(" HYPERLINK \\l \"{m}\" "),
                         None => format!(" HYPERLINK \"{}\" ", clean.replace('\\', "\\\\")),
                     }, &mut i);
-                    let _ = write!(self.o, "{{\\field{{\\*\\fldinst{{{i}}}}}{{\\fldrslt ");
+                    let c = match &self.change {
+                        Some(c) => c.clone() + " ",
+                        None => super::deletions::of_link(&ins[at + 1..]).map_or(String::new(), |m| self.told(&m) + " "),
+                    };
+                    let _ = write!(self.o, "{{\\field{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt ");
                 }
                 Ins::LinkEnd => {
                     if open.last() == Some(&true) {
@@ -933,7 +944,8 @@ impl<'a> RtfWriter<'a> {
                 }
                 Ins::FormStart(f) => {
                     let shown: String = ins[at + 1..].iter().take_while(|i| !matches!(i, Ins::FormEnd)).take(50).filter_map(|i| if let Ins::Text { t, .. } = i { Some(&**t) } else { None }).collect();
-                    let x = self.form(f, &shown);
+                    let c = self.change.clone().or_else(|| super::deletions::of_link(&ins[at + 1..]).map(|m| self.told(&m)));
+                    let x = self.form(f, &shown, c.as_deref().unwrap_or(""));
                     self.o.push_str(&x);
                     self.drawn = matches!(f.kind, FormKind::Check(_));
                     open.push(false);
@@ -996,7 +1008,10 @@ impl<'a> RtfWriter<'a> {
                 Ins::Label(l) => self.label(l),
                 Ins::Formula(e) => {
                     let x = math::write(&super::formulas::to_omml(e));
-                    self.o.push_str(&x);
+                    let _ = match self.changed() {
+                        c if c.is_empty() => write!(self.o, "{x}"),
+                        c => write!(self.o, "{{{c}{x}}}"),
+                    };
                 }
                 Ins::CommentStart(i) => {
                     let _ = write!(self.o, "{{\\*\\atrfstart {i}}}");
@@ -1028,8 +1043,8 @@ impl<'a> RtfWriter<'a> {
         let _ = write!(self.o, "{{\\*\\atrfend {i}}}{{\\*\\atnid {}}}{{\\*\\atnauthor {}}}{{\\chatn{{\\*\\annotation{{\\*\\atnref {i}}}{date}{text}}}}}", name(&initials), name(&c.author));
     }
 
-    /// The beginning of a form field, whose result goes on: `shown` is its text.
-    fn form(&mut self, f: &Form, shown: &str) -> String {
+    /// The beginning of a form field, whose result goes on: `shown` is its text and `change` who inserted or deleted it.
+    fn form(&mut self, f: &Form, shown: &str, change: &str) -> String {
         if !f.old {
             self.warn("Los controles de contenido se guardan en RTF como campos de formulario.");
         }
@@ -1057,7 +1072,7 @@ impl<'a> RtfWriter<'a> {
                 ("FORMTEXT", format!("\\fftype0\\ffres0\\ffownhelp{}\\fftypetxt{}{v}", !f.help.is_empty() as u8, ooxml::word_fields::FORM_TEXTS.iter().position(|t| *t == f.format[0]).unwrap_or(0)))
             }
         };
-        format!("{{\\field{{\\*\\fldinst{{ {kind} }}{{\\*\\formfield{{{data}}}}}}}{{\\fldrslt ")
+        format!("{{\\field{{\\*\\fldinst{{{change} {kind} }}{{\\*\\formfield{{{data}}}}}}}{{\\fldrslt ")
     }
 
     // ---------- Sections and the file ----------

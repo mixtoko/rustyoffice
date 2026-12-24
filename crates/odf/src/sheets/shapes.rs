@@ -1,6 +1,6 @@
 //! Shapes over the cells: from `xdr:sp` and `xdr:cxnSp` to `draw:custom-shape` and `draw:line`,
 //! and back.
-use super::{color_hex, escaped, points, short};
+use super::{color_hex, escaped, points, shape_letters, short};
 use crate::slides::model::TextWarp;
 use crate::slides::{fontwork, outlines};
 use ooxml::theme::{Color, Theme};
@@ -10,17 +10,17 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
-const EMU: f64 = 12_700.;
+pub const EMU: f64 = 12_700.;
 /// The tip of the lines with an arrow.
 pub const MARKER: &str = "<draw:marker draw:name=\"Arrow\" svg:viewBox=\"0 0 20 30\" svg:d=\"M10 0l-10 30h20z\"/>";
 
-fn cm(pt: f64) -> String {
+pub fn cm(pt: f64) -> String {
     format!("{}cm", short(pt / 72. * 2.54))
 }
-fn hex(c: Color) -> String {
+pub fn hex(c: Color) -> String {
     format!("#{:06x}", c & 0xFFFFFF)
 }
-fn yes(n: Option<&Node>, k: &str) -> bool {
+pub fn yes(n: Option<&Node>, k: &str) -> bool {
     n.and_then(|n| n.attr(k)).is_some_and(|v| v == "1" || v == "true")
 }
 
@@ -33,6 +33,10 @@ pub struct Spot {
     pub index: usize,
 }
 
+/// Whether a shape is a line with no bends, that may have no height or no width.
+pub fn is_line(x: &Node) -> bool {
+    matches!(x.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")), Some("line" | "straightConnector1"))
+}
 /// The shape in ODF, and the automatic styles it needs, whose names start with `sh` and its index.
 /// `gradients`: those of the letters, by name, for the common styles.
 pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeMap<String, String>) -> (String, String) {
@@ -42,8 +46,8 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     let none = |n: Option<&Node>| n.is_some_and(|s| s.child("noFill").is_some());
     let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f));
     let gradient = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| theme.color_dml(f));
-    let prst = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst"));
-    let straight = matches!(prst, Some("line" | "straightConnector1"));
+    // One with bends whose ends are level has none.
+    let straight = is_line(x) || x.is("cxnSp") && (p.size.0 == 0. || p.size.1 == 0.);
     let line = x.is("cxnSp") || straight;
     let fill = if none(sp) || line { None } else { solid(sp).or(gradient).or_else(|| of_style("fillRef")) };
     let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) };
@@ -89,62 +93,75 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
         (None, _) => g += " draw:fill=\"none\"",
     }
     let body = x.child("txBody");
-    let place = match body.and_then(|b| b.child("bodyPr")).and_then(|b| b.attr("anchor")) {
+    let inside = body.and_then(|b| b.child("bodyPr"));
+    let place = match inside.and_then(|b| b.attr("anchor")) {
         Some("ctr") => "middle",
         Some("b") => "bottom",
         _ => "top",
     };
-    let _ = write!(g, " draw:textarea-horizontal-align=\"justify\" draw:textarea-vertical-align=\"{place}\" draw:auto-grow-height=\"false\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\" fo:wrap-option=\"wrap\"");
+    let _ = write!(g, " draw:textarea-horizontal-align=\"justify\" draw:textarea-vertical-align=\"{place}\" draw:auto-grow-height=\"{}\" fo:wrap-option=\"{}\"", inside.is_some_and(|b| b.child("spAutoFit").is_some()), if inside.and_then(|b| b.attr("wrap")) == Some("none") { "no-wrap" } else { "wrap" });
+    for (k, side, usual) in [("tIns", "top", "0.125cm"), ("bIns", "bottom", "0.125cm"), ("lIns", "left", "0.25cm"), ("rIns", "right", "0.25cm")] {
+        let own = inside.and_then(|b| b.num::<f64>(k)).filter(|v| v.is_finite()).map(|v| cm((v / EMU).clamp(0., 1000.)));
+        let _ = write!(g, " fo:padding-{side}=\"{}\"", own.as_deref().unwrap_or(usual));
+    }
+    // LibreOffice cuts the text of a turned one by its box before turning.
+    let level = sp.and_then(|s| s.path(&["xfrm"])).and_then(|f| f.attr("rot")).is_none_or(|r| r == "0");
+    if level && inside.and_then(|b| b.attr("vertOverflow")) == Some("clip") {
+        g += " style:overflow-behavior=\"clip\"";
+    }
+    g += match inside.and_then(|b| b.attr("vert")) {
+        Some("vert270") => " loext:writing-mode=\"bt-lr\"",
+        Some("vert" | "eaVert" | "wordArtVert" | "wordArtVertRtl" | "mongolianVert") => " loext:writing-mode=\"tb-rl90\"",
+        _ => "",
+    };
     let mut styles = format!("<style:style style:name=\"sh{id}\" style:family=\"graphic\"><style:graphic-properties{g}/>");
     // LibreOffice bends the letters with the look of the shape, not with that of their runs.
     let whole = styles.len();
     let mut letters = None;
     styles += "</style:style>";
 
-    let font_color = x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f));
+    let font_ref = x.path(&["style", "fontRef"]);
+    let (usual, major) = (font_ref.and_then(|f| theme.color_dml(f)), font_ref.is_some_and(|f| f.attr("idx") == Some("major")));
     let mut text = String::new();
     let mut last = String::new();
     let mut n = 0;
+    // The list that is open: how its level is, and its style.
+    let mut list: Option<(String, usize)> = None;
     for para in body.into_iter().flat_map(|b| b.all_items("p")).take(2000) {
-        let align = match para.child("pPr").and_then(|p| p.attr("algn")) {
-            Some("ctr") => "center",
-            Some("r") => "end",
-            Some("just") => "justify",
-            _ => "start",
-        };
+        let props = para.child("pPr");
+        // One without text is seen without its bullet.
+        let level = shape_letters::list(props, theme).filter(|_| para.children.iter().any(|r| r.child("t").is_some()));
+        if list.as_ref().map(|l| &l.0) != level.as_ref() {
+            if list.take().is_some() {
+                text += "</text:list>";
+            }
+            if let Some(l) = level {
+                n += 1;
+                let _ = write!(styles, "<text:list-style style:name=\"sh{id}p{n}\">{l}</text:list-style>");
+                let _ = write!(text, "<text:list text:style-name=\"sh{id}p{n}\">");
+                list = Some((l, n));
+            }
+        }
+        if list.is_some() {
+            text += "<text:list-item>";
+        }
+        let first = para.children.iter().find_map(|r| r.child("rPr")).or(para.child("endParaRPr"));
+        let size = first.and_then(|f| f.num::<f64>("sz")).map_or(11., |s| s / 100.);
+        let look = shape_letters::paragraph(props, size, list.is_some());
+        // One without text is as tall as its end says. What its letters do not say would come from here.
+        let empty = !para.children.iter().any(|r| r.child("t").is_some());
+        let end = para.child("endParaRPr").or(first).filter(|_| empty).map_or(String::new(), |f| format!("<style:text-properties{}/>", shape_letters::letters(Some(f), usual, major, theme)));
         n += 1;
-        let _ = write!(styles, "<style:style style:name=\"sh{id}p{n}\" style:family=\"paragraph\"><style:paragraph-properties fo:text-align=\"{align}\"/></style:style>");
+        let _ = write!(styles, "<style:style style:name=\"sh{id}p{n}\" style:family=\"paragraph\"><style:paragraph-properties{look}/>{end}</style:style>");
         let _ = write!(text, "<text:p text:style-name=\"sh{id}p{n}\">");
         for r in para.children.iter().take(2000) {
-            if r.is("br") {
-                text += "<text:line-break/>";
+            let t = r.child("t").map(|t| &t.text);
+            if t.is_none() && !r.is("br") {
                 continue;
             }
-            let Some(t) = r.child("t").map(|t| &t.text) else { continue };
-            let f = r.child("rPr");
-            let mut a = String::new();
-            let _ = write!(a, " fo:font-size=\"{}pt\"", short(f.and_then(|f| f.num::<f64>("sz")).map_or(11., |s| s / 100.).clamp(1., 400.)));
-            let _ = write!(a, " fo:color=\"{}\"", hex(solid(f).or(font_color).unwrap_or(0)));
-            if yes(f, "b") {
-                a += " fo:font-weight=\"bold\"";
-            }
-            if yes(f, "i") {
-                a += " fo:font-style=\"italic\"";
-            }
-            if f.and_then(|f| f.attr("u")).is_some_and(|u| u != "none") {
-                a += " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"";
-            }
-            // Without a font, it has that of the theme: LibreOffice would give it one of its own.
-            let face = match f.and_then(|f| f.child("latin")).and_then(|l| l.attr("typeface")) {
-                Some(t) if t.starts_with("+mj") => &theme.major,
-                Some(t) if !t.starts_with('+') => t,
-                _ => &*theme.minor,
-            };
-            if !face.is_empty() {
-                let _ = write!(a, " fo:font-family=\"{}\"", escaped(face));
-            }
-            if bent.is_some() && letters.is_none() {
-                letters = Some(format!("<style:paragraph-properties fo:text-align=\"{align}\"/><style:text-properties{a}/>"));
+            let a = shape_letters::letters(r.child("rPr"), usual, major, theme);
+            if bent.is_some() && letters.is_none() && t.is_some() {
+                letters = Some(format!("<style:paragraph-properties{look}/><style:text-properties{a}/>"));
             }
             // Runs that look the same share a style.
             if a != last {
@@ -153,11 +170,20 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
                 last = a;
             }
             let _ = write!(text, "<text:span text:style-name=\"sh{id}p{n}\">");
-            super::write_ods::odf_text(&mut text, t);
+            match t {
+                Some(t) => super::write_ods::odf_text(&mut text, t),
+                None => text += "<text:line-break/>",
+            }
             text += "</text:span>";
         }
         last.clear();
         text += "</text:p>";
+        if list.is_some() {
+            text += "</text:list-item>";
+        }
+    }
+    if list.is_some() {
+        text += "</text:list>";
     }
     styles.insert_str(whole, letters.as_deref().unwrap_or(""));
     let xfrm = sp.and_then(|s| s.child("xfrm"));
@@ -176,22 +202,43 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
         return (format!("<draw:line {who} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\"><text:p/></draw:line>", cm(xa), cm(ya), cm(xb), cm(yb)), styles);
     }
     let turn = crate::slides::mirrored_turn(rot, fh != fv);
-    let spot = if turn == 0. {
-        format!("svg:x=\"{}\" svg:y=\"{}\"", cm(x0), cm(y0))
-    } else {
-        // Turned around its corner and then moved, so that the centre stays.
-        let a = -turn.to_radians();
-        let (s, c) = a.sin_cos();
-        let (cx, cy) = (w / 2., h / 2.);
-        let (tx, ty) = (x0 + cx - (cx * c + cy * s), y0 + cy - (-cx * s + cy * c));
-        format!("draw:transform=\"rotate ({a}) translate ({} {})\"", cm(tx), cm(ty))
-    };
+    let spot = spot((x0, y0), (w, h), turn);
     let empty = Node::default();
     let geometry = match bent {
         Some(k) => fontwork::write(&TextWarp { preset: k.preset, adj: k.adjust.into_iter().map(|(n, v)| (n, v.round() as i64)).collect(), odf_type: None, mode: None, scale: None, same_heights: false }, ""),
-        None => outlines::to_odf(sp.unwrap_or(&empty), (w, h), (fh, fv)),
+        None => {
+            let mut geometry = outlines::to_odf(sp.unwrap_or(&empty), (w, h), (fh, fv));
+            // Letters that turn on their own, or that stay level when the shape turns.
+            let own = if yes(inside, "upright") { turn } else { -inside.and_then(|b| b.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.) };
+            if own != 0. {
+                geometry = geometry.replacen("<draw:enhanced-geometry", &format!("<draw:enhanced-geometry draw:text-rotate-angle=\"{}\"", short(own)), 1);
+            }
+            geometry
+        }
     };
     (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
+}
+
+/// Where a box goes, turned that many degrees about its centre.
+pub fn spot((x, y): (f64, f64), (w, h): (f64, f64), turn: f64) -> String {
+    if turn == 0. {
+        return format!("svg:x=\"{}\" svg:y=\"{}\"", cm(x), cm(y));
+    }
+    // Turned around its corner and then moved, so that the centre stays.
+    let a = -turn.to_radians();
+    let (s, c) = a.sin_cos();
+    let (cx, cy) = (w / 2., h / 2.);
+    let (tx, ty) = (x + cx - (cx * c + cy * s), y + cy - (-cx * s + cy * c));
+    format!("draw:transform=\"rotate ({a}) translate ({} {})\"", cm(tx), cm(ty))
+}
+/// What a `draw:transform` does to a box: where its corner would be without turning it, and how many
+/// degrees it is turned about its centre.
+pub fn turned(t: &str, at: (f64, f64), size: (f64, f64)) -> ((f64, f64), f64) {
+    let (a, x, y) = transform(t);
+    let (s, c) = a.sin_cos();
+    let (cx, cy) = (at.0 + size.0 / 2., at.1 + size.1 / 2.);
+    let turn = (-a.to_degrees()).rem_euclid(360.);
+    ((cx * c + cy * s + x - size.0 / 2., -cx * s + cy * c + y - size.1 / 2.), if (0.01..359.99).contains(&turn) { turn } else { 0. })
 }
 
 /// A shape read from ODF: its place in points, and its XML with `{who}` where the name goes.
@@ -202,7 +249,8 @@ pub struct Read {
     pub turn: f64,
     pub xml: String,
 }
-/// Finds a property of a style and its parents: family, name, element and attribute.
+/// Finds a property of a style and its parents: family, name, element and attribute. With no element, whether it
+/// comes from a named style. Of a `font`, its family.
 pub type Find<'a> = dyn Fn(&str, &str, &str, &str) -> Option<String> + 'a;
 
 /// `text`: with the pieces of text in order, as `mixed_node` leaves them.
@@ -251,15 +299,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         _ => return None,
     };
     if let Some(t) = m.attr("transform") {
-        let (a, x, y) = transform(t);
-        // The centre, turned and moved.
-        let (s, c) = a.sin_cos();
-        let (cx, cy) = (at.0 + size.0 / 2., at.1 + size.1 / 2.);
-        at = (cx * c + cy * s + x - size.0 / 2., -cx * s + cy * c + y - size.1 / 2.);
-        turn = (-a.to_degrees()).rem_euclid(360.);
-        if !(0.01..359.99).contains(&turn) {
-            turn = 0.;
-        }
+        (at, turn) = turned(t, at, size);
         turn = crate::slides::mirrored_turn(turn, flip.0 != flip.1);
     }
     let on = |c: Option<String>| c.as_deref().and_then(color_hex);
@@ -304,6 +344,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         }
         o
     });
+    let usual = if fill.as_deref().and_then(|c| u32::from_str_radix(c, 16).ok()).is_some_and(crate::slides::auto_color::is_dark) { "FFFFFF" } else { "000000" };
     let (fill, ln) = if bent.is_some() { (None, "<a:ln><a:noFill/></a:ln>".into()) } else { (fill, ln) };
     let flag = |on: bool, k: &str| if on { format!(" {k}=\"1\"") } else { String::new() };
     let rot = if turn == 0. { String::new() } else { format!(" rot=\"{}\"", (turn * 60_000.).round() as i64) };
@@ -312,8 +353,8 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         "<xdr:spPr xmlns:a=\"{DML}\"><a:xfrm{rot}{}{}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>{geometry}{}{ln}</xdr:spPr>",
         flag(flip.0, "flipH"),
         flag(flip.1, "flipV"),
-        e(at.0.max(0.)),
-        e(at.1.max(0.)),
+        e(at.0),
+        e(at.1),
         e(size.0),
         e(size.1),
         if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }
@@ -322,49 +363,44 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         return Some(Read { at, size, turn, xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
     }
     let inner = m.child("text-box").unwrap_or(m);
+    let no_wrap = m.is("custom-shape") && g("wrap-option").as_deref() == Some("no-wrap");
     let mut body = String::new();
-    for p in inner.children.iter().filter(|p| p.is("p") || p.is("h")).take(2000) {
+    let mut found = vec![];
+    shape_letters::paragraphs(inner, None, &mut found);
+    for (p, list) in found {
         let ps = p.attr("style-name").unwrap_or("");
-        let align = find("paragraph", ps, "paragraph-properties", "text-align").or_else(|| find("graphic", style, "paragraph-properties", "text-align"));
-        // Without anything said, the text of a shape is centered and that of a box is not.
-        let align = match align.as_deref() {
+        let said = |k: &str| find("paragraph", ps, "paragraph-properties", k).or_else(|| find("graphic", style, "paragraph-properties", k));
+        // Without anything said, the text of a shape is centered and that of a box is not. LibreOffice says
+        // it when it is not so.
+        let align = match said("text-align").as_deref() {
             Some("center") => "ctr",
             Some("end" | "right") => "r",
             Some("justify") => "just",
             None if !boxed => "ctr",
             _ => "l",
         };
-        let _ = write!(body, "<a:p><a:pPr algn=\"{align}\"/>");
-        let run = |o: &mut String, span: Option<&str>, t: &str| {
-            if t.is_empty() {
-                return;
-            }
+        body += "<a:p>";
+        body += &shape_letters::read_paragraph(&said, align, list.as_ref(), find);
+        let look = |tag: &str, span: Option<&str>| {
             let of = |k: &str| span.and_then(|s| find("text", s, "text-properties", k)).or_else(|| find("paragraph", ps, "text-properties", k)).or_else(|| find("graphic", style, "text-properties", k));
-            let size = of("font-size").and_then(|s| points(&s)).filter(|s| *s > 0.).unwrap_or(18.).clamp(1., 400.);
-            let _ = write!(o, "<a:r><a:rPr sz=\"{}\"", (size * 100.).round() as i64);
-            if of("font-weight").is_some_and(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)) {
-                *o += " b=\"1\"";
-            }
-            if of("font-style").is_some_and(|w| w == "italic" || w == "oblique") {
-                *o += " i=\"1\"";
-            }
-            if of("text-underline-style").is_some_and(|w| w != "none") {
-                *o += " u=\"sng\"";
-            }
-            let _ = write!(o, ">{}", paint.clone().unwrap_or_else(|| solid(&of("color").as_deref().and_then(color_hex).unwrap_or_else(|| "000000".into()))));
-            if let Some(f) = of("font-family") {
-                let _ = write!(o, "<a:latin typeface=\"{}\"/>", escaped(f.trim_matches('\'')));
-            }
-            let _ = write!(o, "</a:rPr><a:t>{}</a:t></a:r>", escaped(t));
+            shape_letters::read_letters(tag, &of, paint.as_deref(), usual, find)
         };
+        let mut some = false;
         runs(p, None, &mut |span, t| {
             for (i, part) in t.split('\n').enumerate() {
                 if i > 0 {
-                    body += "<a:br/>";
+                    let _ = write!(body, "<a:br>{}</a:rPr></a:br>", look("rPr", span));
                 }
-                run(&mut body, span, part);
+                if !part.is_empty() {
+                    let _ = write!(body, "<a:r>{}</a:rPr><a:t>{}</a:t></a:r>", look("rPr", span), escaped(part));
+                    some = true;
+                }
             }
         });
+        // How tall one without text is.
+        if !some && !ps.is_empty() {
+            let _ = write!(body, "{}</a:endParaRPr>", look("endParaRPr", None));
+        }
         body += "</a:p>";
     }
     if body.is_empty() {
@@ -378,7 +414,28 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
     };
     let inside = match &bent {
         Some(w) => format!("<a:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"{anchor}\">{}<a:noAutofit/></a:bodyPr>", fontwork::pptx(w)),
-        None => format!("<a:bodyPr wrap=\"square\" anchor=\"{anchor}\"/>"),
+        None => {
+            // A named style that says nothing of the space around the text leaves none.
+            let unsaid = if find("graphic", style, "", "").is_some() { 0. } else { -1. };
+            let side = |k: &str, k2: &str| {
+                let v = g(k2).or_else(|| g("padding")).and_then(|v| points(&v)).unwrap_or(unsaid);
+                if v < 0. { String::new() } else { format!(" {k}=\"{}\"", (v.min(1000.) * EMU).round() as i64) }
+            };
+            let sides = side("lIns", "padding-left") + &side("tIns", "padding-top") + &side("rIns", "padding-right") + &side("bIns", "padding-bottom");
+            let vert = match g("writing-mode").as_deref() {
+                Some("bt-lr") => " vert=\"vert270\"",
+                Some("tb-rl90" | "tb-rl" | "tb") => " vert=\"vert\"",
+                _ => "",
+            };
+            let own = m.child("enhanced-geometry").and_then(|g| g.attr("text-rotate-angle")).and_then(|a| a.trim().trim_end_matches("deg").trim().parse::<f64>().ok()).filter(|a| a.is_finite() && a % 360. != 0.);
+            let own = own.map_or(String::new(), |a| {
+                // Turned back as much as the shape, they stay level.
+                if ((a - turn + 180.).rem_euclid(360.) - 180.).abs() < 0.5 { " upright=\"1\"".into() } else { format!(" rot=\"{}\"", (-a % 360. * 60_000.).round() as i64) }
+            });
+            let cut = if g("overflow-behavior").as_deref() == Some("clip") { " vertOverflow=\"clip\" horzOverflow=\"clip\"" } else { "" };
+            let grows = m.is("custom-shape") && g("auto-grow-height").as_deref() == Some("true");
+            format!("<a:bodyPr{own}{cut}{vert} wrap=\"{}\"{sides} anchor=\"{anchor}\"{}", if no_wrap { "none" } else { "square" }, if grows { "><a:spAutoFit/></a:bodyPr>" } else { "/>" })
+        }
     };
     let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody>{inside}<a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
     Some(Read { at, size, turn, xml })

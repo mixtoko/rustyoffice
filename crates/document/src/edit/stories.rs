@@ -3,10 +3,73 @@ use super::*;
 
 impl Editor {
     /// The box a paragraph is in, the closest one, or zero.
-    fn box_of(&self, p: u32) -> u32 {
+    pub fn box_of(&self, p: u32) -> u32 {
         let Some(c) = self.path(p) else { return 0 };
         let r = self.root(p);
         (0..c.len()).rev().find_map(|k| r.at_path(&c[..k]).filter(|x| x.is("txbxContent"))).map_or(0, |x| x.id)
+    }
+    /// Whether a paragraph is written in an object.
+    pub fn is_in(&self, p: u32, object: u32) -> bool {
+        self.root(p).find(object).is_some_and(|x| x.find(p).is_some())
+    }
+    /// The blocks where a paragraph is, however deep, and the change that lays them out again.
+    fn place_of_text(&self, p: u32) -> Option<(&[Block], Change)> {
+        let group = *self.groups.get(&p)? as usize;
+        let has = |b: &Block| {
+            let mut has = false;
+            paragraphs(std::slice::from_ref(b), &mut |q| has |= q.id == p);
+            has
+        };
+        if let Some(n) = group.checked_sub(1) {
+            if let Some(n) = self.doc.notes.get(n) {
+                return Some((&n.blocks, Change::All));
+            }
+            let stories = self.doc.sections.iter().flat_map(|s| s.headers.iter().chain(&s.footers)).flatten();
+            return stories.map(|z| &z[..]).find(|z| z.iter().any(has)).map(|z| (z, Change::Story));
+        }
+        self.doc.sections.iter().enumerate().find_map(|(s, x)| {
+            let k = x.blocks.iter().position(has)?;
+            Some((&x.blocks[k..=k], Change::Paragraph(s, k)))
+        })
+    }
+    /// Whether the text of a paragraph is seen turned, with the shape it is in.
+    pub fn is_turned(&self, p: u32) -> bool {
+        // Of a chain, any of its boxes.
+        self.box_of(p) != 0 && if self.in_linked_box(p) { self.chain_turns(p) } else { self.place_of_text(p).is_some_and(|x| crate::turned_text(x.0, p)) }
+    }
+    /// The shapes that have this paragraph are seen straight, and those that were go back to their
+    /// turn: with 0, only that. It is how the document is seen, and not a change to undo or to save.
+    pub fn straighten(&mut self, p: u32) {
+        let old = std::mem::replace(&mut self.doc.straight, p);
+        for q in [old, p].into_iter().filter(|_| old != p) {
+            // What is gone has nothing to lay out.
+            if let Some((_, mut c)) = self.place_of_text(q) {
+                if self.in_linked_box(q) {
+                    c = Change::All;
+                }
+                self.change = if self.change == Change::Nothing || self.change == c { c } else { Change::All };
+            }
+        }
+    }
+    /// All the text of a shape, or of those of a group: from the beginning of each box to its end.
+    /// None of those without a letter.
+    pub fn texts_in(&self, id: u32) -> Vec<Selection> {
+        let owner = self.text_owner(id);
+        let Some(d) = self.root(owner).find(owner) else { return vec![] };
+        let mut v = vec![];
+        fn boxes<'a>(e: &'a Elem, v: &mut Vec<&'a Elem>) {
+            for x in e.elems().filter(|x| !x.is("Fallback")) {
+                if x.is("txbxContent") { v.push(x) } else { boxes(x, v) }
+            }
+        }
+        boxes(d, &mut v);
+        let texts = v.into_iter().filter_map(|b| {
+            let mut ps = vec![];
+            b.walk(&mut |x| if x.is("p") && self.paragraph(x.id).is_some() { ps.push(x.id) });
+            let (a, z) = (*ps.first()?, *ps.last()?);
+            ps.iter().any(|p| self.len(*p) > 0).then(|| (TextPos { p: a, i: 0 }, TextPos { p: z, i: self.len(z) }))
+        });
+        texts.collect()
     }
     /// Without those of a box that hangs from another of them.
     pub(super) fn not_boxed(&self, ps: Vec<u32>) -> Vec<u32> {

@@ -104,6 +104,8 @@ Un estilo no puede basarse en sí mismo	Uno stile non può basarsi su sé stesso
 Solo se borran los estilos creados a mano	Si possono eliminare solo gli stili personalizzati
 no se puede poner la ecuación aquí	l'equazione non può essere inserita qui
 no se encuentra la ecuación	l'equazione non è stata trovata
+esa ecuación está eliminada	quell'equazione è eliminata
+ese objeto está eliminado	quell'oggetto è eliminato
 dibujo no válido	disegno non valido
 el objeto está en línea con el texto: elige antes otro ajuste	l'oggetto è sulla stessa riga del testo: scegli prima un altro adattamento
 el cursor no está en el documento	il cursore non è nel documento
@@ -258,7 +260,6 @@ Algún gráfico no se pudo guardar en ODS.	Non è stato possibile salvare un gra
 un dibujo no tiene páginas ocultas: se ven todas	un disegno non ha pagine nascoste: vengono mostrate tutte
 las transiciones no se guardan en un dibujo	le transizioni non vengono salvate in un disegno
 las notas del orador no se guardan en un dibujo	le note del relatore non vengono salvate in un disegno
-los pies, fechas y números de página no se guardan en un dibujo	i piè di pagina, le date e i numeri di pagina non vengono salvati in un disegno
 El archivo es demasiado grande.	Il file è troppo grande.
 No es un dibujo ni una presentación de ODF.	Non è un disegno né una presentazione ODF.
 El archivo tiene demasiadas imágenes incrustadas.	Il file ha troppe immagini incorporate.
@@ -987,6 +988,8 @@ ese título no puede cambiar más de nivel	quel titolo non può cambiare ulterio
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	le celle unite, le regole di convalida e i formati condizionali non vengono salvati
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	questo file è stato scritto da una versione precedente e altri programmi non lo aprono: salvalo per ripararlo
 este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	questo file è stato scritto da una versione precedente e altri programmi potrebbero non aprirlo: salvalo per ripararlo
+los gráficos y las tablas de un grupo girado se quedan derechos	i grafici e le tabelle di un gruppo ruotato restano dritti
+los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro	i testi Fontwork restano con un solo colore e senza lo sfondo né il bordo del loro riquadro
 el gráfico copiado no se entiende	il grafico copiato non è leggibile
 algunas anotaciones del PDF no se entienden y no se muestran	alcune annotazioni del PDF non sono comprese e non vengono mostrate
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alcuni campi compilati del PDF non indicano come vanno disegnati e non vengono mostrati
@@ -1236,3 +1239,11 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Il file è danneggiato e manca parte del contenuto: viene mostrato solo ciò che è stato possibile leggere.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Le colonne dell'origine di una tabella pivot non sono più quelle di prima: in ODS viene salvata come dati normali.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Questa tabella pivot non corrisponde ai titoli della sua origine: non può essere ricreata qui
+lo copiado no se puede leer	ciò che è stato copiato non si può leggere
+falta una parte del documento	manca una parte del documento
+las secciones de este documento no se pueden cambiar todas a la vez	le sezioni di questo documento non si possono cambiare tutte insieme
+Ese tamaño de papel no es válido	Questo formato di carta non è valido
+Los márgenes no dejan sitio para las celdas	I margini non lasciano spazio per le celle
+Este gráfico no está disponible en esta versión de Excel.	Questo grafico non è disponibile in questa versione di Excel.
+Proyección solar	Radiale
+Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Un grafico è troppo grande per ODS e viene salvato come uno dei tipi comuni.

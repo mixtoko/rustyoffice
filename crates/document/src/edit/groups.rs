@@ -11,7 +11,7 @@ fn is_group(f: &Elem) -> bool {
     f.is("wgp") || f.is("grpSp")
 }
 /// The namespaces declared from an element down to the one with an identifier.
-fn namespaces(from: &Elem, id: u32) -> Vec<(String, String)> {
+pub(super) fn namespaces(from: &Elem, id: u32) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = vec![];
     let mut at = Some(from);
     for k in std::iter::once(None).chain(from.path(id).unwrap_or_default().into_iter().map(Some)) {
@@ -87,11 +87,16 @@ impl Editor {
     fn put_drawings(&mut self, target: u32, v: Vec<Elem>) -> R<()> {
         let (p, i, mut x) = self.place(target)?;
         let k = after_ppr(&x);
-        for (n, d) in v.into_iter().enumerate() {
+        let mut runs = vec![];
+        for d in v {
             let mut r = self.e("r", &[]);
             r.children.push(Child::E(d));
-            x.children.insert(k + n, Child::E(r));
+            runs.push(r);
         }
+        if self.doc.track_changes {
+            runs = vec![self.as_inserted(runs)];
+        }
+        x.children.splice(k..k, runs.into_iter().map(Child::E));
         self.set_paragraph(p, i, x);
         Ok(())
     }
@@ -153,15 +158,15 @@ impl Editor {
                 e.set_transform(&mut f, [b[0] - x, b[1] - y, b[2], b[3]])?;
                 e.inside_group(&mut f, doc_pr.as_ref());
                 figures.push(Child::E(f));
-                Self::take_drawing(&mut xp, *id).ok_or("no se encuentra el objeto")?;
+                e.out_of_its_place(p, &mut xp, *id)?;
                 e.set_paragraph(pp, i, xp);
             }
             let mut anchor = anchor.ok_or("dibujo no válido")?;
             let pre = anchor.prefix().to_string();
-            let (cx, cy) = (emu(w), emu(h));
+            let (cx, cy, across) = (emu(w), emu(h), e.placed_from(target));
             let called = ooxml::word("Grupo");
             let mut d = e.xml(&format!(
-                "<w:drawing><{pre}:anchor xmlns:{pre}=\"{WP}\"><{pre}:simplePos x=\"0\" y=\"0\"/><{pre}:positionH relativeFrom=\"page\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionH><{pre}:positionV relativeFrom=\"paragraph\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionV><{pre}:extent cx=\"{cx}\" cy=\"{cy}\"/><{pre}:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><{pre}:docPr id=\"{n}\" name=\"{called} {n}\"/><{pre}:cNvGraphicFramePr/><a:graphic xmlns:a=\"{A}\"><a:graphicData uri=\"{WPG}\"><wpg:wgp xmlns:wpg=\"{WPG}\"><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></wpg:grpSpPr></wpg:wgp></a:graphicData></a:graphic></{pre}:anchor></w:drawing>",
+                "<w:drawing><{pre}:anchor xmlns:{pre}=\"{WP}\"><{pre}:simplePos x=\"0\" y=\"0\"/><{pre}:positionH relativeFrom=\"{across}\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionH><{pre}:positionV relativeFrom=\"paragraph\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionV><{pre}:extent cx=\"{cx}\" cy=\"{cy}\"/><{pre}:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><{pre}:docPr id=\"{n}\" name=\"{called} {n}\"/><{pre}:cNvGraphicFramePr/><a:graphic xmlns:a=\"{A}\"><a:graphicData uri=\"{WPG}\"><wpg:wgp xmlns:wpg=\"{WPG}\"><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></wpg:grpSpPr></wpg:wgp></a:graphicData></a:graphic></{pre}:anchor></w:drawing>",
                 emu(x.clamp(-2000., 4000.)),
                 emu((y - top).clamp(-4000., 4000.)),
             ));
@@ -261,14 +266,15 @@ impl Editor {
                         WPG
                     }
                 };
-                drawings.push(e.floating(&m, &ns, f, name.as_ref(), n, uri, [x + (at.0 - off.0) * k.0, y + (at.1 - off.1) * k.1 - top, w, h]));
+                let across = e.placed_from(target);
+                drawings.push(e.floating(&m, &ns, f, name.as_ref(), n, uri, across, [x + (at.0 - off.0) * k.0, y + (at.1 - off.1) * k.1 - top, w, h]));
                 n += 1;
             }
             if drawings.is_empty() {
                 return Err("el grupo está vacío".into());
             }
             ids = drawings.iter().map(|d| d.id).collect();
-            Self::take_drawing(&mut xp, id).ok_or("no se encuentra el objeto")?;
+            e.out_of_its_place(p, &mut xp, id)?;
             e.set_paragraph(pp, i, xp);
             e.put_drawings(target, drawings)?;
             e.near(sel.1, None)
@@ -277,7 +283,7 @@ impl Editor {
     }
     /// A drawing with a figure alone, wrapped like the group it was in.
     #[allow(clippy::too_many_arguments)]
-    fn floating(&mut self, group: &Elem, ns: &[(String, String)], f: Elem, name: Option<&Elem>, n: u32, uri: &str, [x, y, w, h]: [f32; 4]) -> Elem {
+    fn floating(&mut self, group: &Elem, ns: &[(String, String)], f: Elem, name: Option<&Elem>, n: u32, uri: &str, across: &str, [x, y, w, h]: [f32; 4]) -> Elem {
         let pre = group.prefix().to_string();
         let mut anchor = if group.is("anchor") {
             let mut a = group.childless();
@@ -289,7 +295,7 @@ impl Editor {
         declare(&mut anchor, ns);
         let called = ooxml::word("Objeto");
         let mut d = self.xml(&format!(
-            "<w:drawing><{pre}:anchor xmlns:{pre}=\"{WP}\"><{pre}:simplePos x=\"0\" y=\"0\"/><{pre}:positionH relativeFrom=\"page\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionH><{pre}:positionV relativeFrom=\"paragraph\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionV><{pre}:extent cx=\"{}\" cy=\"{}\"/><{pre}:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><{pre}:docPr id=\"{n}\" name=\"{called} {n}\"/><{pre}:cNvGraphicFramePr/><a:graphic xmlns:a=\"{A}\"><a:graphicData uri=\"{uri}\"/></a:graphic></{pre}:anchor></w:drawing>",
+            "<w:drawing><{pre}:anchor xmlns:{pre}=\"{WP}\"><{pre}:simplePos x=\"0\" y=\"0\"/><{pre}:positionH relativeFrom=\"{across}\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionH><{pre}:positionV relativeFrom=\"paragraph\"><{pre}:posOffset>{}</{pre}:posOffset></{pre}:positionV><{pre}:extent cx=\"{}\" cy=\"{}\"/><{pre}:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><{pre}:docPr id=\"{n}\" name=\"{called} {n}\"/><{pre}:cNvGraphicFramePr/><a:graphic xmlns:a=\"{A}\"><a:graphicData uri=\"{uri}\"/></a:graphic></{pre}:anchor></w:drawing>",
             emu(x.clamp(-2000., 4000.)),
             emu(y.clamp(-4000., 4000.)),
             emu(w),

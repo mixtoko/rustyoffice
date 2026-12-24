@@ -60,11 +60,15 @@ impl WordView {
         }
         let Some((page_idx, px, py)) = self.in_page(x, y) else { return false };
         let Some(g) = self.pages.get(page_idx) else { return false };
-        let Some(o) = g.objects.iter().rev().find(|o| o.source.p != 0 && holds(o.bbox, px, py)) else { return false };
+        let on = |o: &layout::PageObject, x: f32, y: f32| {
+            let (x, y) = o.flat(x, y);
+            holds(o.bbox, x, y).then_some((x, y))
+        };
+        let Some((o, (ox, oy))) = g.objects.iter().rev().filter(|o| self.reachable(o)).find_map(|o| Some((o, on(o, px, py)?))) else { return false };
         let [bx, by, bw, bh] = o.bbox;
         let edge = EDGE / self.k().max(0.01);
-        holds([bx + edge, by + edge, bw - 2. * edge, bh - 2. * edge], px, py)
-            && g.texts.iter().any(|t| t.source.p != 0 && self.accepts(t.source.p) && py >= t.y && py <= t.y + t.h && holds(o.bbox, t.x, t.y + t.h / 2.) && self.in_linked_box(t.source.p))
+        holds([bx + edge, by + edge, bw - 2. * edge, bh - 2. * edge], ox, oy)
+            && g.texts.iter().any(|t| t.source.p != 0 && self.accepts(t.source.p) && (t.y..=t.y + t.h).contains(&t.flat(px, py).1) && { let c = t.at(0.); on(o, c.0, c.1).is_some() } && self.in_linked_box(t.source.p))
     }
     /// The cursor on its page.
     #[cfg(test)]

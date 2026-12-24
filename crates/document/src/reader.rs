@@ -143,7 +143,10 @@ struct DocReader<'a> {
     warnings: BTreeSet<String>,
     linked_boxes: bool,
     depth: usize,
+    /// Degrees that the groups being read are turned.
+    around: f32,
     diagrams: ooxml::smartart::Budget,
+    known_charts: ooxml::chart::modern::Known,
     signatures: ooxml::signature_line::Pictures<Arc<Vec<u8>>>,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
@@ -154,6 +157,8 @@ struct DocReader<'a> {
     form: u32,
     /// Inside a placeholder that is not filled in.
     placeholder: bool,
+    /// Inside something that nobody wrote: a hint, or what a field says.
+    hint: bool,
     forms: bool,
     sections: Vec<SectionPart>,
     /// Sections of pages that end after so many blocks of the body, with their properties.
@@ -165,13 +170,14 @@ struct DocReader<'a> {
 }
 
 /// The comments that begin before a paragraph and go on in it: all of them, and those that already
-/// have some text.
+/// have some text. Also whether it is inside what a field says.
 #[derive(Debug, Default, PartialEq)]
 pub struct Span {
     open: Vec<String>,
     covering: std::collections::HashSet<String>,
     /// There are more than are kept: the paragraph is not read alone.
     pub(crate) many: bool,
+    computed: bool,
 }
 impl Span {
     pub fn is_empty(&self) -> bool {
@@ -320,12 +326,13 @@ impl DocReader<'_> {
         let before = std::mem::take(&mut self.fonts);
         if self.alone {
             if let Some(s) = self.spans.get(&n.id) {
-                (self.open, self.covering) = (s.open.clone(), s.covering.clone());
+                (self.open, self.covering, self.hint) = (s.open.clone(), s.covering.clone(), s.computed);
             }
-        } else if n.id != 0 && !self.open.is_empty() {
+        } else if n.id != 0 && (!self.open.is_empty() || self.in_result()) {
+            let computed = self.in_result();
             // Many in a row are inside the same ones.
             let many = self.open.len() > MAX_OPEN;
-            let s = if many { Span { many, ..Default::default() } } else { Span { open: self.open.clone(), covering: self.covering.clone(), many } };
+            let s = if many { Span { many, computed, ..Default::default() } } else { Span { open: self.open.clone(), covering: self.covering.clone(), many, computed } };
             let s = self.last_span.take().filter(|x| **x == s).unwrap_or_else(|| Arc::new(s));
             self.last_span = Some(s.clone());
             self.spans.insert(n.id, s);
@@ -460,20 +467,39 @@ impl DocReader<'_> {
                 }
                 "sdt" => {
                     if let Some(c) = x.child("sdtContent") {
-                        let outer = (self.form, self.placeholder);
+                        let outer = (self.form, self.placeholder, self.hint);
                         self.enter_form(x);
                         self.placeholder |= placeholder(x);
+                        self.hint |= x.child("sdtPr").is_some_and(|p| p.child("showingPlcHdr").is_some());
                         self.content(c, base, link, v);
-                        (self.form, self.placeholder) = outer;
+                        (self.form, self.placeholder, self.hint) = outer;
                     }
                 }
                 "smartTag" | "customXml" | "dir" | "bdo" => self.content(x, base, link, v),
                 "fldSimple" => {
                     let i = x.attr("instr").unwrap_or("").to_string();
                     match field_kind(&i) {
-                        FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
+                        FieldKind::Other => {
+                            let outer = self.hint;
+                            self.hint |= !written(&i);
+                            self.content(x, base, field_link(&i).as_ref().or(link), v);
+                            self.hint = outer;
+                        }
                         // Struck out whole, as the ones with marks.
-                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => self.has_changes = true,
+                        t if x.child("del").is_some() && x.all_items("r").next().is_none() => {
+                            self.has_changes = true;
+                            let mut c = base.clone();
+                            if let Some(r) = x.find("rPr") {
+                                self.e.apply_char(&mut c, r);
+                            }
+                            c.change = x.child("del").map(|m| Arc::new(revision(m, RevisionKind::Deleted)));
+                            let what = match t {
+                                FieldKind::Page => RunContent::PageNum,
+                                FieldKind::Live => live_field(&i, x.children.iter().flat_map(|m| m.all_items("r")).flat_map(|r| r.all_items("delText")).map(|t| t.text.as_str()).collect()),
+                                _ => RunContent::PageCount,
+                            };
+                            self.put(v, &c.into(), RunContent::Gone(what.into()), 0, false);
+                        }
                         t => {
                             let mut c = base.clone();
                             if let Some(r) = x.find("rPr") {
@@ -501,9 +527,14 @@ impl DocReader<'_> {
         self.depth -= 1;
     }
 
+    /// In what a field that somebody did not write says.
+    fn in_result(&self) -> bool {
+        self.fields.iter().any(|k| k.result && !written(&k.instr))
+    }
     fn run(&mut self, n: &Node, base: &PropC, link: Option<&Arc<str>>, v: &mut Vec<Run>) {
         let mut c = base.clone();
         c.screen_only = self.placeholder;
+        c.computed = self.hint || self.in_result();
         if let Some(r) = n.child("rPr") {
             if let Some(s) = r.child("rStyle").and_then(|s| s.attr("val")) {
                 self.e.character(&mut c, s);
@@ -562,7 +593,18 @@ impl DocReader<'_> {
                         if let Some(k) = self.fields.pop() {
                             let inside = self.fields.iter().all(|k| k.result && k.kind == FieldKind::Other);
                             match field_kind(&k.instr) {
-                                _ if self.deleted || c.hidden => {}
+                                _ if c.hidden => {}
+                                k_of if self.deleted => {
+                                    let what = match k_of {
+                                        FieldKind::Page => RunContent::PageNum,
+                                        FieldKind::Pages => RunContent::PageCount,
+                                        FieldKind::Live => live_field(&k.instr, k.cache),
+                                        FieldKind::Other => continue,
+                                    };
+                                    if inside {
+                                        self.put(v, c, RunContent::Gone(what.into()), 0, false);
+                                    }
+                                }
                                 // Its end stands for all of it (`shown_field`).
                                 FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, x.id, false),
                                 FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, x.id, false),
@@ -587,7 +629,7 @@ impl DocReader<'_> {
                         k.instr.push_str(&x.text);
                     }
                 }
-                "t" if matches!(self.fields.last(), Some(k) if k.result && k.kind == FieldKind::Live) => {
+                "t" | "delText" if matches!(self.fields.last(), Some(k) if k.result && k.kind == FieldKind::Live) => {
                     if let Some(k) = self.fields.last_mut().filter(|k| k.cache.len() < 2000) {
                         k.cache.push_str(&x.text);
                     }
@@ -596,13 +638,23 @@ impl DocReader<'_> {
                 _ if self.fields.iter().any(|k| !k.result || k.kind != FieldKind::Other) => {}
                 "delText" if self.deleted && !c.hidden => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" if self.deleted && !c.hidden => self.put(v, c, RunContent::Tab, x.id, false),
-                "drawing" if self.deleted && !c.hidden => {
+                "drawing" | "pict" | "object" if self.deleted && !c.hidden => {
                     // It is seen until the change is accepted, and so is the text it holds.
                     self.deleted = false;
-                    let o: Vec<Object> = x.children.iter().filter_map(|a| self.drawing(a)).collect();
+                    let o: Vec<Object> = if x.is("drawing") { x.children.iter().filter_map(|a| self.drawing(a)).collect() } else { self.vml(x).into_iter().collect() };
                     self.deleted = true;
                     for o in o {
                         self.put(v, c, RunContent::Object(o.into()), x.id, false);
+                    }
+                }
+                "br" | "cr" if self.deleted && !c.hidden => self.put(v, c, RunContent::Gone(RunContent::Text("\u{21b5}".into()).into()), 0, false),
+                "footnoteReference" | "endnoteReference" if self.deleted && !c.hidden && !self.in_note => {
+                    // The number it would have.
+                    let k = x.is("endnoteReference") as usize;
+                    if !matches!(x.attr("customMarkFollows"), Some("1" | "true" | "on")) {
+                        let mark = number(self.note_count[k] + 1, &self.notes_format[k]);
+                        let raised = Arc::new(PropC { position: 1, ..(**c).clone() });
+                        self.put(v, &raised, RunContent::Gone(RunContent::Text(mark).into()), 0, false);
                     }
                 }
                 _ if c.hidden || self.deleted => {}
@@ -645,7 +697,16 @@ impl DocReader<'_> {
                     }
                 }
                 "AlternateContent" => {
-                    let o = x.child("Choice").filter(|o| o.find("drawing").is_some()).or(x.child("Fallback")).or(x.child("Choice"));
+                    // Of a chart that is not known there is a picture.
+                    let drawn = |o: &&Node| {
+                        let chart = o.find("graphicData").and_then(|g| g.child("chart"));
+                        o.find("drawing").is_some()
+                            && chart.is_none_or(|c| {
+                                let r = c.rel("id").and_then(|i| self.rels.get(i)).filter(|r| !r.external);
+                                r.is_some_and(|r| self.known_charts.shows(&r.target, || self.q.part(&r.target).ok()))
+                            })
+                    };
+                    let o = x.child("Choice").filter(drawn).or(x.child("Fallback")).or(x.child("Choice"));
                     if let Some(o) = o {
                         self.pieces(o, c, v);
                     }
@@ -787,7 +848,10 @@ impl DocReader<'_> {
         let own = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map(|w| w / EMU);
         let thickness = own.or_else(|| t.line_width(n.path(&["style", "lnRef"]))).map_or(0.75, |w| w.clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
-        let art = sp.filter(|s| crate::art::needed(s, &t, style("lnRef").is_some()));
+        let body = n.child("bodyPr");
+        let (rotation, flip) = crate::art::placed(sp);
+        let letters = crate::art::Letters::of(body, rotation, flip, self.around);
+        let art = sp.filter(|s| letters.turn != 0. || crate::art::needed(s, &t, style("lnRef").is_some()));
         let is_line = ooxml::shapes::is_line(geo);
         if is_line && art.is_none() {
             let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
@@ -796,10 +860,9 @@ impl DocReader<'_> {
             });
             return Drawing::Line { thickness, color: color.unwrap_or(0), rise };
         }
-        let body = n.child("bodyPr");
         let m = |k: &str, d: f32| body.filter(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(0., 200.);
         let margin = [m("tIns", 3.6), m("rIns", 7.2), m("bIns", 3.6), m("lIns", 7.2)];
-        let margin = sp.map_or(margin, |s| crate::art::text_margin(geo, margin, s));
+        let margin = sp.map_or(margin, |s| crate::art::text_margin(geo, margin, s, letters));
         // The margins are those of the shape: here, of the text already turned.
         let [mt, mr, mb, ml] = margin;
         let (turn, margin) = match body.and_then(|b| b.attr("vert")) {
@@ -826,7 +889,7 @@ impl DocReader<'_> {
         if let (Some(sp), false) = (sp, is_line) {
             if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
                 let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
-                let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)));
+                let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)), letters);
                 a.warp = Some(Arc::new(w));
                 return Drawing::Art(Box::new(a));
             }
@@ -841,7 +904,7 @@ impl DocReader<'_> {
             let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)), style("lnRef").is_some());
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
-            return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));
+            return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside, letters)));
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
@@ -865,6 +928,9 @@ impl DocReader<'_> {
         self.depth += 1;
         let mut v = vec![];
         let x = n.child("grpSpPr").and_then(|g| g.child("xfrm"));
+        let (turn, flip) = crate::art::placed(n.child("grpSpPr"));
+        let around = self.around;
+        self.around += turn;
         let para = |x: Option<&Node>, k: &str, a: &str, b: &str| {
             x.and_then(|x| x.child(k)).map_or((0., 0.), |q| (emu(q, a), emu(q, b)))
         };
@@ -883,7 +949,20 @@ impl DocReader<'_> {
                 };
                 let (a, b) = para(xf, "off", "x", "y");
                 let (pw, ph) = para(xf, "ext", "cx", "cy");
-                let bbox = [(a - ox) * ex, (b - oy) * ey, pw * ex, ph * ey];
+                let mut bbox = [(a - ox) * ex, (b - oy) * ey, pw * ex, ph * ey];
+                let other;
+                let s = if flip == (false, false) {
+                    s
+                } else {
+                    if flip.0 {
+                        bbox[0] = w - bbox[0] - bbox[2];
+                    }
+                    if flip.1 {
+                        bbox[1] = h - bbox[1] - bbox[3];
+                    }
+                    other = crate::art::mirrored(s, flip);
+                    &other
+                };
                 let d = match &*s.name {
                     "wsp" | "sp" => self.shape(s),
                     "pic" => self.pic(s),
@@ -894,7 +973,9 @@ impl DocReader<'_> {
             }
         }
         self.depth -= 1;
-        Drawing::Group(v)
+        self.around = around;
+        let d = Drawing::Group(v);
+        if turn == 0. { d } else { Drawing::Placed(Box::new(d), turn, (false, false)) }
     }
 
     fn smartart(&mut self, ids: &Node, (w, h): (f32, f32)) -> Option<Drawing> {
@@ -1637,6 +1718,11 @@ fn live_field(instr: &str, cache: String) -> RunContent {
         None => RunContent::Text(cache),
     }
 }
+/// Whether what a field shows was written by somebody in it, and not worked out from something else.
+fn written(i: &str) -> bool {
+    let k = i.split_whitespace().next().unwrap_or("");
+    ["HYPERLINK", "FORMTEXT", "FORMDROPDOWN", "FORMCHECKBOX", "INCLUDETEXT", "QUOTE", "FILLIN", "ASK"].iter().any(|x| k.eq_ignore_ascii_case(x))
+}
 fn field_link(i: &str) -> Option<Arc<str>> {
     let r = i.trim().strip_prefix("HYPERLINK")?.trim();
     let local = r.starts_with("\\l");
@@ -1761,13 +1847,16 @@ impl Document {
             warnings,
             linked_boxes: false,
             depth: 0,
+            around: 0.,
             diagrams: Default::default(),
+            known_charts: Default::default(),
             signatures: Default::default(),
             in_note: false,
             deleted: false,
             fonts: vec![],
             form: 0,
             placeholder: false,
+            hint: false,
             forms: false,
             sections: vec![],
             section_ends: vec![],
@@ -1870,6 +1959,9 @@ impl Document {
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
         };
         d.warnings = l.warnings.into_iter().collect();
+        if l.q.cut {
+            d.warnings.insert(0, ooxml::CUT.into());
+        }
         d.lists = l.n.into();
         Ok(d)
     }
@@ -2039,6 +2131,26 @@ mod tests {
         assert!(d.has_changes);
         assert!(matches!(p.chunks.last().unwrap().content, RunContent::PageNum));
         assert!(d.warnings.is_empty());
+    }
+    /// What nobody wrote is not spell checked: the results of the fields and the hints.
+    #[test]
+    fn what_nobody_wrote() {
+        let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType='{t}'/></w:r>");
+        let r = |t: &str| format!("<w:r><w:t>{t}</w:t></w:r>");
+        let field = |i: &str, t: &str| format!("{}<w:r><w:instrText> {i} </w:instrText></w:r>{}{}{}", fc("begin"), fc("separate"), r(t), fc("end"));
+        let hint = |p: &str, t: &str| format!("<w:sdt><w:sdtPr>{p}</w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", r(t));
+        let d = doc(
+            &format!(
+                "<w:p>{}{}{}{}<w:fldSimple w:instr=' MERGEFIELD Direccion '>{}</w:fldSimple>{}{}{}{}</w:p><w:p>{}<w:r><w:instrText>TOC</w:instrText></w:r>{}{}</w:p><w:p>{}{}{}</w:p>",
+                r("a"), field("MERGEFIELD Direccion", "B"), field("SEQ Figura", "C"), field("HYPERLINK \"https://x.org\"", "d"), r("E"), field("FORMTEXT", "f"), hint("<w:showingPlcHdr/>", "G"), hint("", "h"), r("i"),
+                fc("begin"), fc("separate"), r("J"), r("K"), fc("end"), r("l")
+            ),
+            &[],
+        );
+        let v: Vec<_> = (0..3).flat_map(|i| para(&d, i).chunks.iter().map(|c| (c.prop.computed, format!("{:?}", c.content))).collect::<Vec<_>>()).collect();
+        assert_eq!(v.len(), 10, "{v:?}");
+        // In capitals here, what nobody wrote.
+        assert!(v.iter().all(|(c, t)| *c == t.trim_start_matches("Text(\"").starts_with(char::is_uppercase)), "{v:?}");
     }
     #[test]
     fn unclosed_field_does_not_hide() {

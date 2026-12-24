@@ -81,3 +81,29 @@ fn in_a_note_and_in_a_header_only_them() {
         assert_eq!(texts(&v), before);
     }
 }
+
+#[test]
+fn in_a_table_the_cell_then_the_table_then_the_text() {
+    let mut f = Fonts::default();
+    let mut v = WordView::fresh(vec![]);
+    v.area = [0., 0., 600., 400.];
+    v.set_editor(Editor::blank(), &mut f);
+    v.edit(&mut f, |e, s| e.write(s, "fuera", &[])).unwrap();
+    v.edit(&mut f, |e, s| e.insert_table(s, 2, 2)).unwrap();
+    v.edit(&mut f, |e, s| e.write(s, "uno", &[])).unwrap();
+    v.edit(&mut f, |e, s| e.adjacent_cell(s.1, 1)).unwrap();
+    v.edit(&mut f, |e, s| e.write(s, "dos", &[])).unwrap();
+    let here = v.current_selection().unwrap();
+    v.all();
+    assert_eq!(v.copy().trim(), "dos");
+    v.all();
+    let t = v.copy();
+    assert!(t.contains("uno") && t.contains("dos") && !t.contains("fuera") && v.in_table(), "{t}");
+    v.all();
+    assert!(v.copy().contains("fuera") && v.copy().contains("dos"));
+    // An empty cell has nothing to choose: the table at once.
+    v.set_sel(here);
+    v.edit(&mut f, |e, s| e.adjacent_cell(s.1, 1)).unwrap();
+    v.all();
+    assert!(v.copy().contains("uno") && v.in_table());
+}

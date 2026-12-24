@@ -41,23 +41,55 @@ fn what_is_not_recorded_is_said_once() {
     let start = ed(&b).start();
     let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) else { panic!() };
     v.go_to_pos((start, start));
-    b.app.edit_word(|e, s| e.insert_table(s, 3, 1));
+    b.app.edit_word(|e, s| {
+        let shape = document::edit::NewShape { kind: document::edit::ShapeKind::TextBox, fill: None, shape_outline: None, text: String::new(), width: 40., height: 30., x: Some(200.), y: 0. };
+        e.insert_shape(s, &shape)
+    });
     let say = |b: &mut Bench| b.app.tabs[0].note.take();
-    let split = Action::WriterLayout(super::writer_layout::Am::SplitTable);
-    let down = |b: &mut Bench| b.app.edit_word(|e, s| e.adjacent_cell(s.1, 1));
-    down(&mut b);
+    // How the text goes round a shape.
+    let change = |b: &mut Bench| {
+        b.app.edit_word(|e, s| {
+            let id = (0..3).find_map(|i| e.object_at(document::edit::TextPos { p: s.0.p, i })).unwrap();
+            e.wrap(s, id, document::edit::Wrapper::TopAndBottom)
+        })
+    };
     say(&mut b);
-    b.app.make(split.clone());
+    change(&mut b);
     assert_eq!(say(&mut b), None);
     b.app.make(Action::Undo);
     b.app.make(Action::Writer(Extra::Track));
     say(&mut b);
-    b.app.make(split.clone());
+    change(&mut b);
     assert!(say(&mut b).is_some());
     b.app.make(Action::Undo);
     say(&mut b);
-    b.app.make(split);
+    change(&mut b);
     assert_eq!(say(&mut b), None);
+}
+/// Sent to be reviewed with nothing else changed, it was not saved.
+#[test]
+fn turning_the_tracking_on_is_saved() {
+    let mut b = doc("Hola");
+    let tmp = testdir::TempDir::new("tracking");
+    let path = tmp.join("a.docx");
+    std::fs::write(&path, b.app.tabs[0].bytes().unwrap()).unwrap();
+    for on in [true, false] {
+        let mut b = Bench::new();
+        b.app.open(path.clone());
+        b.wait();
+        b.app.make(Action::Writer(Extra::Track));
+        assert!(b.app.unsaved());
+        b.app.make(Action::Writer(Extra::Track));
+        assert!(!b.app.unsaved());
+        b.app.make(Action::Writer(Extra::Track));
+        b.app.make(Action::Save);
+        assert!(!b.app.unsaved());
+        let mut c = Bench::new();
+        c.app.open(path.clone());
+        c.wait();
+        c.app.prepare_word().unwrap();
+        assert!(ed(&c).doc.track_changes == on && !c.app.unsaved());
+    }
 }
 #[test]
 fn track_changes_with_shortcut_and_accept_all() {

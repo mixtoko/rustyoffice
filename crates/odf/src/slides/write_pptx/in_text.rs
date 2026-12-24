@@ -12,6 +12,7 @@ pub trait Host {
 }
 
 pub const SHAPE: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+const PICTURE: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
 pub const GROUP: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
 
 /// The `a:graphic` of the shape; its place on the page is that of the drawing that holds it.
@@ -22,7 +23,8 @@ pub fn graphic(f: &Shape, h: &mut dyn Host) -> String {
         Kind::Group(_) => GROUP,
         _ => {
             (f.bbox.x, f.bbox.y) = (0, 0);
-            SHAPE
+            // What is inside has to be what the name says.
+            if matches!(f.kind, Kind::Image { .. }) { PICTURE } else { SHAPE }
         }
     };
     let _ = write!(x.0, "<a:graphic><a:graphicData uri=\"{uri}\">");

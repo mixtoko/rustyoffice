@@ -1,19 +1,25 @@
 //! The automatic colour of the text of ODF: black, or white over something dark. OOXML has nothing
-//! like it, so what lies over a dark fill or a dark page takes white here.
+//! like it, so what lies over a dark fill or a dark page takes white here. It goes to PPTX as the colours of the
+//! system for a window and its text, which nobody else writes there, to be automatic again in ODF.
 use super::model::*;
 use std::collections::HashMap;
 
-const WHITE: Color = Color { rgb: 0xFFFFFF, alpha: 1. };
 /// Pictures bigger than this are not looked at, and their text stays black.
 const MAX_PIXELS: u64 = 24_000_000;
 /// And of all the pictures of a presentation, this many pixels.
 const ALL_PIXELS: u64 = 48_000_000;
 
-/// The same measure as LibreOffice.
-fn is_dark(rgb: u32) -> bool {
-    let c = |n: u32| rgb >> n & 0xFF;
-    let light = (c(0) * 29 + c(8) * 151 + c(16) * 76) >> 8;
-    light <= if rgb == 0x729FCF { 62 } else { 156 }
+/// The same measure as LibreOffice: how much light it gives, except for the blue its shapes are born with.
+pub(crate) fn is_dark(rgb: u32) -> bool {
+    is_dark_through(rgb, 1.)
+}
+/// What is seen through is as if it were over white, whatever there is behind.
+fn is_dark_through(rgb: u32, alpha: f32) -> bool {
+    let light = |n: u32| {
+        let c = 1. - (1. - (rgb >> n & 0xFF) as f32 / 255.) * alpha;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    rgb != 0x729FCF && 0.2126 * light(16) + 0.7152 * light(8) + 0.0722 * light(0) < 0.3455
 }
 
 fn middle(v: impl Iterator<Item = u32>) -> Option<u32> {
@@ -37,7 +43,7 @@ impl Ground<'_> {
     fn of(&mut self, f: Option<&Fill>) -> Option<bool> {
         Some(is_dark(match f? {
             Fill::Nothing => return None,
-            Fill::Solid(c) => c.rgb,
+            Fill::Solid(c) => return Some(is_dark_through(c.rgb, c.alpha)),
             // As LibreOffice, only the two ends.
             Fill::Gradient(g) => middle([g.stops.first(), g.stops.last()].into_iter().flatten().map(|s| s.1.rgb))?,
             Fill::Trama(h) => h.background.map_or(0xFFFFFF, |c| c.rgb),
@@ -78,7 +84,7 @@ fn paint(b: &mut Body, dark: bool, own: &dyn Fn(u8) -> Option<(bool, Option<u32>
             // What is right behind the letters counts before anything else. A link has its own colour.
             let white = c.fill.or(behind).map_or(dark, is_dark);
             if c.link.is_none() && white != is_white {
-                c.color.get_or_insert(if white { WHITE } else { Color::from_rgb(0) });
+                c.color.get_or_insert(Color::automatic(white));
             }
         };
         for r in &mut p.runs {
@@ -119,7 +125,7 @@ fn shapes(v: &mut [Shape], back: &[Option<Fill>], levels: Option<&Levels>, g: &m
         if slot.is_some() && levels.is_none() {
             continue;
         }
-        let dark = g.of(f.fill.as_ref()).or_else(|| back.iter().find_map(|b| g.of(b.as_ref()))).unwrap_or(false);
+        let dark = g.of(f.fill.as_ref().filter(|_| super::extras::get(&f.extras, super::extras::CURVED).is_none())).or_else(|| back.iter().find_map(|b| g.of(b.as_ref()))).unwrap_or(false);
         match (slot, levels) {
             // It takes the colour of the master, unless here it is over something else.
             (Some(c), Some(l)) => paint(t, dark, &|level| match c {
@@ -159,7 +165,7 @@ pub fn settle(p: &mut Pres, picture: &mut dyn FnMut(&str) -> Option<Vec<u8>>) {
             let own = slots.iter().find(|s| c.contains(&s.0)).and_then(|s| g.of(s.1.as_ref()));
             let dark = l.end.fill.map(is_dark).or(own).or_else(|| g.of(back[0].as_ref())).unwrap_or(false);
             if dark || usual {
-                l.end.color = Some(if dark { WHITE } else { Color::from_rgb(0) });
+                l.end.color = Some(Color::automatic(dark));
             }
             Some((dark, l.end.fill))
         };

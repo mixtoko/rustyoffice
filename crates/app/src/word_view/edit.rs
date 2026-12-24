@@ -98,6 +98,10 @@ pub(super) struct EditState {
     every: std::cell::Cell<Option<(u64, Selection, Every)>>,
     /// Page of the cursor, to start looking there for the text that has it now.
     near: usize,
+    /// For which paragraph, object chosen and version it was last looked at whether a shape is seen straight.
+    looked: (u32, u32, u64),
+    /// The shape has turned under the mouse since it was pressed.
+    slipped: bool,
 }
 
 /// Distance from the start of the text to a byte.
@@ -181,7 +185,7 @@ impl WordView {
         }
         let styles = ed.style_names();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0 }));
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false }));
         if self.sel.is_none() && at_start {
             // Without showing it: who has scrolled away and clicks goes on seeing the same.
             let s = self.editing.as_ref().map(|e| e.ed.start());
@@ -295,7 +299,7 @@ impl WordView {
             return Some(TextPos { p: t.source.p, i: t.position(p.byte) });
         }
         // A list's marker counts as the start of its text.
-        v[p.txt..].iter().take_while(|x| (x.y - t.y).abs() < 1.).find(|x| x.source.p != 0).map(|x| TextPos { p: x.source.p, i: x.source.begin })
+        v[p.txt..].iter().take_while(|x| (t.corner_of(x).1 - t.y).abs() < 1.).find(|x| x.source.p != 0).map(|x| TextPos { p: x.source.p, i: x.source.begin })
     }
     /// The nearest editable text forwards or backwards.
     pub(super) fn pos_near(&self, p: Pos, back: bool) -> Option<TextPos> {
@@ -553,6 +557,69 @@ impl WordView {
             self.set_sel(s);
         }
     }
+    /// The turned shape with the cursor is seen straight while it is written in, and goes back to its
+    /// turn when the cursor leaves, or if it is the one that is `chosen`, to move or turn it.
+    pub fn straighten(&mut self, f: &mut Fonts, chosen: Option<u32>) {
+        let p = self.sel.and_then(|s| self.pages.get(s.1.page_idx)?.texts.get(s.1.txt)).map_or(0, |t| t.source.p);
+        let Some(e) = &mut self.editing else { return };
+        let look = (p, chosen.unwrap_or(0), e.ed.version());
+        if e.looked == look {
+            return;
+        }
+        e.looked = look;
+        let old = e.ed.doc.straight;
+        let has = p != 0 && e.ed.is_turned(p) && !chosen.is_some_and(|o| e.ed.is_in(p, o));
+        if old == 0 && !has || has && old != 0 && e.ed.box_of(old) == e.ed.box_of(p) {
+            return;
+        }
+        // One at a time: only what has them is laid out again.
+        if old != 0 {
+            self.see_straight(f, 0);
+        }
+        if has {
+            self.see_straight(f, p);
+        }
+    }
+    /// As it is printed and exported, without a shape seen straight. The next time it is painted
+    /// it is so again.
+    pub fn as_printed(&mut self, f: &mut Fonts) {
+        if self.editing.as_ref().is_some_and(|e| e.ed.doc.straight != 0) {
+            self.see_straight(f, 0);
+            if let Some(e) = &mut self.editing {
+                e.looked = Default::default();
+            }
+        }
+    }
+    fn see_straight(&mut self, f: &mut Fonts, p: u32) {
+        let s = self.ends();
+        let more = self.more_texts();
+        let texts = |v: &[layout::Page]| v.iter().map(|g| g.texts.len()).collect::<Vec<_>>();
+        let (before, matches) = (texts(&self.pages), std::mem::take(&mut self.matches));
+        let Some(e) = &mut self.editing else { return };
+        e.ed.straighten(p);
+        e.slipped = true;
+        match s {
+            Ok(s) => self.redo(f, s),
+            Err(_) => {
+                let at = e.ed.start();
+                self.redo(f, (at, at));
+                self.sel = None;
+            }
+        }
+        // The same texts, in the same order.
+        if texts(&self.pages) == before {
+            self.matches = matches;
+        }
+        self.keep_ranges(more);
+    }
+    /// A second click is on what the first one was, though the shape has turned under the mouse.
+    pub(super) fn slipped(&mut self, times: u32) -> Option<Pos> {
+        let e = self.editing.as_mut()?;
+        if times < 2 {
+            e.slipped = false;
+        }
+        self.sel.filter(|_| e.slipped).map(|s| s.1)
+    }
     pub fn write(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
         self.edit(f, |e, sel| e.write(sel, s, &v))
@@ -733,7 +800,7 @@ impl WordView {
         let v = &self.pages[p.page_idx].texts;
         let t = &v[p.txt];
         let m = t.y + t.h / 2.;
-        (0..v.len()).filter(|i| v[*i].source.p == t.source.p && t.source.p != 0 && (v[*i].y + v[*i].h / 2. - m).abs() < t.h.min(v[*i].h) / 2.).collect()
+        (0..v.len()).filter(|i| v[*i].source.p == t.source.p && t.source.p != 0 && (t.corner_of(&v[*i]).1 + v[*i].h / 2. - m).abs() < t.h.min(v[*i].h) / 2.).collect()
     }
     /// Position closest to a column, on the line above or below.
     fn vertical(&self, p: Pos, x: f32, d: i32) -> Option<Pos> {
@@ -875,9 +942,11 @@ impl WordView {
                 let v = &self.pages[b.page_idx].texts;
                 let l = self.line(b);
                 // Without the space or the break the line ends with.
-                let useful = l.iter().rev().find(|i| !(v[**i].shape.text.chars().all(char::is_whitespace) && v[**i].following != After::Tab));
+                // A picture or an equation has no text, but it takes room.
+                let inline = |i: usize| v[i].source.fixed && !v[i].source.brk && v[i].shape.text.is_empty() && v[i].w > 0.;
+                let useful = l.iter().rev().find(|i| inline(**i) || !(v[**i].shape.text.chars().all(char::is_whitespace) && v[**i].following != After::Tab));
                 let last = l.last().copied();
-                let para_end = last.is_some_and(|i| v[i].following == After::Paragraph && !(v[i].source.fixed && v[i].shape.text.is_empty()));
+                let para_end = last.is_some_and(|i| v[i].following == After::Paragraph && (inline(i) || !(v[i].source.fixed && v[i].shape.text.is_empty())));
                 (if para_end { last } else { useful.copied().or(last.filter(|i| !v[*i].source.fixed)).or(Some(b.txt)) }).map(|i| Pos { txt: i, byte: v[i].byte_of(v[i].until()), ..b })
             }
             _ => return false,

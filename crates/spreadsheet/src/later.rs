@@ -284,7 +284,7 @@ impl Editor {
 impl Changes {
     /// The cells and rows that wait go where `op` takes them.
     fn follow(&mut self, op: &Op) {
-        self.cells = std::mem::take(&mut self.cells).into_iter().filter_map(|(p, q)| Some((place(op, p.0, p.1)?, q))).collect();
+        self.cells = std::mem::take(&mut self.cells).into_iter().filter_map(|(p, q)| Some((place(op, p.0, p.1)?, q))).collect::<Vec<_>>().into_iter().collect();
         if !matches!(op, Op::Shift { axis: Axis2::Columns, .. }) {
             self.rows = std::mem::take(&mut self.rows).into_iter().filter_map(|(f, x)| Some((place(op, f, 0)?.0, x))).collect();
         }

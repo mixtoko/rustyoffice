@@ -22,10 +22,19 @@ mod mirror;
 
 /// Something over the cells: its box on the screen, which one it is, and the part of the sheet that
 /// shows it, frozen or not. Out of that part it is not seen.
-struct Placed(Rect, usize, Rect);
+struct Placed(Rect, usize, Rect, f32);
 impl Placed {
     fn holds(&self, x: f32, y: f32) -> bool {
-        inside(self.0, x, y) && inside(self.2, x, y)
+        // A line may have no height, or no width: it is held from nearby.
+        let [a, b, w, h] = self.0;
+        let (e, f) = ((4. - w / 2.).max(0.), (4. - h / 2.).max(0.));
+        // Where that point would be if it was not turned.
+        let p = turned((x, y), (a + w / 2., b + h / 2.), -self.3);
+        inside([a - e, b - f, w + 2. * e, h + 2. * f], p.0, p.1) && inside(self.2, x, y)
+    }
+    /// The box that it is seen in, turned as it is.
+    fn seen(&self) -> Rect {
+        around_turned(self.0, self.3)
     }
 }
 
@@ -63,7 +72,9 @@ pub struct SheetView {
     area: Rect,
     e: f32,
     /// Charts already prepared, by sheet, number and size.
-    charts: HashMap<(usize, usize), (f32, f32, Vec<Command>)>,
+    /// What was drawn of each object: its size, the commands and the chart, that others may show too.
+    charts: HashMap<(usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
+    letters: shapes::Letters,
     slicers: slicers::Slicers,
     pub timelines: timelines::Timelines,
     /// Conditional formatting already computed for the current sheet.
@@ -204,7 +215,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -226,10 +237,22 @@ impl SheetView {
         s.x = x.max(0.);
         s.y = y.max(0.);
         s.zoom = h.zoom.clamp(0.25, 4.);
-        let cur = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
+        let first = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
+        // What is typed goes where one was, unless that is not shown.
+        let away = (f > h.used.0 || c > h.used.1) && h.origin != h.frozen;
+        let cur = h.cursor.filter(|_| !away).unwrap_or(first);
         s.anchor = cur;
         s.cur = cur;
         s.others.clear();
+    }
+    /// Tells the workbook where one is, for saving it.
+    pub fn tell_place(&mut self) {
+        self.workbook.active = self.idx;
+        let places = self.workbook.sheets.iter().zip(&self.est).map(|(h, s)| spreadsheet::place::Place {
+            cursor: s.cur,
+            origin: (h.height.index(s.y + h.height.pos(h.frozen.0), spreadsheet::MAX_ROWS), h.width.index(s.x + h.width.pos(h.frozen.1), spreadsheet::MAX_COLS)),
+        });
+        self.workbook.places = places.collect();
     }
     /// Switches to a more complete version of the same workbook.
     pub fn update(&mut self, l: Workbook) {
@@ -251,6 +274,7 @@ impl SheetView {
             }
         }
         self.charts.clear();
+        self.letters.clear();
         self.slicers.changed();
         self.timelines.changed();
     }
@@ -271,6 +295,7 @@ impl SheetView {
         self.overlay.arrows.clear();
         self.forget_effects();
         self.charts.clear();
+        self.letters.clear();
         self.slicers.changed();
         self.timelines.changed();
         let now = self.names();
@@ -439,6 +464,7 @@ impl SheetView {
             self.overlay.invalidate();
             self.forget_effects();
             self.charts.clear();
+            self.letters.clear();
             self.slicers.changed();
         self.timelines.changed();
         }
@@ -851,7 +877,10 @@ impl SheetView {
             let ((a, b), (c, d)) = (ends(ob.anchor, h, false, self.wider), ends(ob.anchor, h, true, 1.));
             let (x, y) = (xd(a), yd(c));
             let (w, hh) = (xd(b) - x, yd(d) - y);
-            if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 1. || hh < 1. {
+            // As the sheet has it: from right to left it leans to the other side there.
+            let turn = ob.content.turn().unwrap_or(0.) * if h.rtl { -1. } else { 1. };
+            let s = around_turned([x, y, w, hh], turn);
+            if s[0] > x1 || s[1] > y1 || s[0] + s[2] < x0 || s[1] + s[3] < y0 || (w < 1. || hh < 1.) && !is_flat_line(ob, h) {
                 continue;
             }
             let k0 = o.len();
@@ -860,7 +889,7 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.bboxes.push(Placed([x, y, w, hh], i, pane));
+                self.bboxes.push(Placed([x, y, w, hh], i, pane, turn));
             }
         }
         for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
@@ -877,7 +906,7 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.control_boxes.push(Placed([x, y, w, hh], k, pane));
+                self.control_boxes.push(Placed([x, y, w, hh], k, pane, 0.));
                 self.paint_held(k, [x, y, w, hh], o, t);
             }
         }
@@ -1319,17 +1348,21 @@ impl SheetView {
     fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let [x, y, w, h] = b;
         match c {
-            Content::Image(d) => o.push(render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look))),
+            Content::Image(d) => {
+                let c = render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look));
+                o.push(if d.turn == 0. && d.flip == (false, false) { c } else { leaning(c, b, d.turn, d.flip) });
+            }
             Content::Chart(g) => {
                 // Kept while it measures the same.
                 let k = (self.idx, i);
                 if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
                     // With what the cells say: the copy in the file may be older.
-                    let v = render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f);
+                    let same = self.charts.iter().find(|(q, e)| q.0 == k.0 && (e.0, e.1) == (w, h) && std::sync::Arc::ptr_eq(&e.3, g)).map(|(_, e)| e.2.clone());
+                    let v = same.unwrap_or_else(|| render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f));
                     if self.charts.len() > 60 {
                         self.charts.clear();
                     }
-                    self.charts.insert(k, (w, h, v));
+                    self.charts.insert(k, (w, h, v, g.clone()));
                 }
                 if let Some(g) = self.charts.get(&k) {
                     let mut v = g.2.clone();
@@ -1337,7 +1370,7 @@ impl SheetView {
                     o.extend(v);
                 }
             }
-            Content::Shape(s) => shapes::draw(s, b, z, f, o),
+            Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
             Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, &crate::lang::message(n)),
@@ -1438,6 +1471,13 @@ impl SheetView {
         self.with_changes(h.comments.get(&p).cloned(), p.0, p.1)
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
+        self.whole_link_at(x, y).map(|k| k.target)
+    }
+    /// What was written to be read with the pointer over the link there.
+    pub fn link_tip_at(&self, x: f32, y: f32) -> Option<String> {
+        self.whole_link_at(x, y).map(|k| k.tip).filter(|t| !t.trim().is_empty())
+    }
+    fn whole_link_at(&self, x: f32, y: f32) -> Option<spreadsheet::Link> {
         if !inside(self.area, x, y) {
             return None;
         }
@@ -1447,7 +1487,7 @@ impl SheetView {
         if let Some(r) = h.merged_at(f, c) {
             (f, c) = (r.f0, r.c0);
         }
-        h.link(f, c).map(str::to_string)
+        h.link_at(f, c).cloned()
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
         self.leave_entry((f, c));
@@ -1738,10 +1778,49 @@ fn text_lines(o: &mut Vec<Command>, f: &spreadsheet::styles::Font, t: &Run, ends
     }
 }
 
+/// The box around one that is turned about its centre.
+fn around_turned([x, y, w, h]: Rect, degrees: f32) -> Rect {
+    if degrees == 0. {
+        return [x, y, w, h];
+    }
+    let (s, k) = degrees.to_radians().sin_cos();
+    let (nw, nh) = ((w * k).abs() + (h * s).abs(), (w * s).abs() + (h * k).abs());
+    [x + (w - nw) / 2., y + (h - nh) / 2., nw, nh]
+}
+/// A picture that fills a box, turned over in it and then about its centre.
+fn leaning(c: Command, [x, y, w, h]: Rect, degrees: f32, flip: (bool, bool)) -> Command {
+    use render::figure::{Figure, Paint};
+    let mut f = match c {
+        Command::Figure(f) => f,
+        Command::Image { data, clip, .. } => {
+            let fill = Paint::Image { data, clip, m: [w, 0., 0., h, x, y], alpha: 1., look: Default::default() };
+            Box::new(Figure { contours: vec![(vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)], true)], fill: Some(fill), stroke: None })
+        }
+        c => return c,
+    };
+    let over = |p: f32, a: f32, len: f32, on: bool| if on { 2. * a + len - p } else { p };
+    f.transform(&|(a, b)| turned((over(a, x, w, flip.0), over(b, y, h, flip.1)), (x + w / 2., y + h / 2.), degrees));
+    Command::Figure(f)
+}
+/// A point turned about another, clockwise.
+fn turned((x, y): (f32, f32), (cx, cy): (f32, f32), degrees: f32) -> (f32, f32) {
+    let (s, k) = degrees.to_radians().sin_cos();
+    (cx + (x - cx) * k - (y - cy) * s, cy + (x - cx) * s + (y - cy) * k)
+}
 fn range(s: &State) -> Range {
     Range { f0: s.anchor.0.min(s.cur.0), c0: s.anchor.1.min(s.cur.1), f1: s.anchor.0.max(s.cur.0), c1: s.anchor.1.max(s.cur.1) }
 }
 
+/// Whether an object is a line that goes straight across or down, and not something whose cells are hidden.
+fn is_flat_line(o: &spreadsheet::Object, h: &Sheet) -> bool {
+    matches!(&o.content, Content::Shape(s) if s.line) && match &o.anchor {
+        Anchor::TwoCell(p, q) => {
+            let seen = |x: &spreadsheet::Axis, a: u32, b: u32| if a == b { x.size(a) > 0. } else { x.pos(b) - x.pos(a) >= 1. };
+            seen(&h.width, p.col, q.col) && seen(&h.height, p.row, q.row)
+        }
+        _ => true,
+    }
+}
 /// Start and end of an object on an axis, in sheet pixels. The columns are `wider` times what they
 /// are there: one that has its own size, and not that of its cells, does not grow with them.
 fn ends(a: Anchor, h: &Sheet, vertical: bool, wider: f64) -> (f64, f64) {
@@ -1878,5 +1957,39 @@ mod frame_tests {
         // One in the middle of the pane, and a selection that goes on in another one.
         assert_eq!(whole_frame([139., 104., 81., 10.], pane, 1.), [139., 104., 81., 10.]);
         assert_eq!(whole_frame([139., 99., 81., 200.], pane, 1.), [139., 101., 81., 198.]);
+    }
+}
+
+#[cfg(test)]
+mod chart_tests {
+    use super::*;
+
+    /// Many frames of one chart are drawn once, and as each of them alone.
+    #[test]
+    fn a_chart_in_many_frames_is_drawn_once() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..40u32).map(|i| (i, 0, (i * i).to_string())).collect()).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 39, c1: 0 }, 0).unwrap();
+        let one = l.sheets[0].objects[k].clone();
+        let spreadsheet::Content::Chart(g) = &one.content else { panic!() };
+        // The same one, one that says the same and one of another size.
+        let mut apart = one.clone();
+        apart.content = spreadsheet::Content::Chart(Arc::new((**g).clone()));
+        let mut wide = one.clone();
+        if let Anchor::OneCell(_, w, _) = &mut wide.anchor {
+            *w += 90.;
+        }
+        Arc::make_mut(&mut l.sheets[0]).objects.extend([one, apart, wide]);
+        let mut v = SheetView::fresh(l);
+        let h = v.sheet().unwrap();
+        v.on_paper(&h, Range { f0: 0, c0: 0, f1: 60, c1: 20 }, (None, None), 1., &mut Fonts::default());
+        let text = |k: usize| format!("{:?}", v.charts[&(0, k)].2);
+        assert_eq!(v.charts.len(), 4);
+        assert_eq!(text(0), text(1));
+        assert_eq!(text(0), text(2));
+        assert_ne!((v.charts[&(0, 0)].0, text(0)), (v.charts[&(0, 3)].0, text(3)));
+        assert!(Arc::ptr_eq(&v.charts[&(0, 0)].3, &v.charts[&(0, 1)].3));
     }
 }

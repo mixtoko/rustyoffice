@@ -469,6 +469,62 @@ fn where_libreoffice_puts_a_text_is_kept() {
     }
 }
 
+/// LibreOffice puts a text wider than its shape on the side the shape itself says, not its paragraphs.
+#[test]
+fn a_text_wider_than_its_shape_stays_on_its_side() {
+    let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    let geometry = "<draw:enhanced-geometry draw:type=\"rectangle\"/>";
+    let shapes = [("rect", "", ""), ("ellipse", "", ""), ("polygon", r#" svg:viewBox="0 0 400 200" draw:points="0,0 400,0 400,200 0,200""#, ""), ("custom-shape", "", geometry)];
+    for (tag, more, inside) in shapes {
+        // What the shape says of its text, its paragraphs and the shape as if it was one; and what is saved in it.
+        for (side, align, own, saved) in [
+            ("justify", "center", "center", "center"),
+            ("justify", "right", "right", "right"),
+            ("justify", "start", "start", ""),
+            // It is not a side for LibreOffice, which draws them from the left edge.
+            ("justify", "end", "end", ""),
+            ("justify", "center", "", ""),
+            ("justify", "right", "end", ""),
+            ("justify", "end", "right", "right"),
+            ("justify", "center", "right", "right"),
+            ("center", "center", "center", ""),
+            ("center", "end", "end", ""),
+            ("right", "center", "center", ""),
+        ] {
+            let paragraph = |n: &str, v: &str| format!(r#"<style:style style:name="{n}" style:family="paragraph"><style:paragraph-properties fo:text-align="{v}"/></style:style>"#);
+            let styles = format!(
+                r##"<style:style style:name="k" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#eeeeee" draw:textarea-horizontal-align="{side}" draw:textarea-vertical-align="middle" fo:wrap-option="no-wrap"/></style:style>{}{}"##,
+                paragraph("q", align),
+                if own.is_empty() { String::new() } else { paragraph("own", own) }
+            );
+            let whole = if own.is_empty() { "" } else { r#" draw:text-style-name="own""# };
+            let body = format!(r#"<draw:{tag} draw:style-name="k"{whole} {place}{more}><text:p text:style-name="q">One two three four</text:p><text:p text:style-name="q">Ab</text:p>{inside}</draw:{tag}>"#);
+            let mid = super::to_pptx(&super::fidelity_tests::with_picture(&styles, &body)).unwrap().bytes;
+            // What is written in the style of the shape: its side, and that of its text.
+            let written = |mid: &[u8]| {
+                let content = part(&super::from_pptx(mid).unwrap().bytes, "content.xml");
+                let name = content.split_once(&format!("<draw:{tag}")).and_then(|c| c.1.split_once("draw:style-name=\"")).and_then(|c| c.1.split_once('"')).unwrap_or_else(|| panic!("{tag}: {content}")).0;
+                let style = content.split_once(&format!("<style:style style:name=\"{name}\"")).unwrap().1.split_once("</style:style>").unwrap().0;
+                ["draw:textarea-horizontal-align", "fo:text-align"].map(|n| style.split_once(&format!("{n}=\"")).map_or("", |v| v.1.split_once('"').unwrap().0).to_string())
+            };
+            let [said, align_said] = written(&mid);
+            // Nothing said is as "justify".
+            assert!(said == side || side == "justify" && said.is_empty(), "{tag} {side} {align} {own}: {said}");
+            assert_eq!(align_said, saved, "{tag} {side} {align} {own}");
+            // Without what it was in ODF, as one of a PPTX, a path has the side of its paragraphs.
+            if tag == "polygon" && side == "justify" && align != "start" {
+                let mut q = ooxml::Package::from_bytes(mid).unwrap();
+                let n = "ppt/slides/slide1.xml";
+                let x = String::from_utf8(q.part(n).unwrap()).unwrap();
+                let (before, after) = x.split_once(" frame=\"").unwrap_or((&x, "\""));
+                q.set(n, format!("{before}{}", after.split_once('"').unwrap().1).into_bytes());
+                let expected = if align == "center" { ["center", ""] } else { ["", "right"] };
+                assert_eq!(written(&q.write().unwrap()), expected, "{align} {own}");
+            }
+        }
+    }
+}
+
 /// The default style of LibreOffice says that nothing wraps, and its text boxes do. With a background, that they
 /// had or that is given here, they are written as shapes, whose text would be in one line.
 #[test]
@@ -486,6 +542,20 @@ fn a_text_box_with_a_background_wraps() {
         assert!(content.contains("<draw:custom-shape") && content.contains("fo:wrap-option=\"wrap\"") && !content.contains("no-wrap"), "{content}");
         assert!(content.contains("fo:min-height=\"1.5cm\""), "{content}");
     }
+}
+
+/// A text box that gets wider with its text does not stretch it in LibreOffice.
+#[test]
+fn a_stretched_text_stays_so_without_a_background() {
+    let default = r#"<style:default-style style:family="graphic"><style:graphic-properties fo:wrap-option="no-wrap"/></style:default-style>"#;
+    let auto = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="solid" draw:fill-color="#ddffdd" draw:fit-to-size="true" draw:auto-grow-height="false"/></style:style>"##;
+    let page = r#"<draw:custom-shape draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><text:p>Ab</text:p><draw:enhanced-geometry draw:type="rectangle"/></draw:custom-shape>"#;
+    let mid = super::to_pptx(&odg(default, "", auto, page)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    let mut q = ooxml::Package::from_bytes(mid).unwrap();
+    q.set("ppt/slides/slide1.xml", slide.replace("<a:solidFill><a:srgbClr val=\"DDFFDD\"/></a:solidFill>", "<a:noFill/>").into_bytes());
+    let content = part(&super::from_pptx_drawing(&q.write().unwrap()).unwrap().bytes, "content.xml");
+    assert!(content.contains("<draw:text-box>") && content.contains("draw:fit-to-size=\"true\"") && !content.contains("draw:auto-grow-width=\"true\""), "{content}");
 }
 
 /// Those raised here are written as big as they are drawn (`presentation::text`), and the others as they were.
@@ -600,6 +670,26 @@ fn a_caption_has_the_line_that_libreoffice_traces() {
     assert!(o.contains("<draw:custom-shape ") && !o.contains("draw:caption") && o.contains("draw:marker-start=\"Arrow\""), "{o}");
 }
 
+/// LibreOffice says the family of the font in the styles with a name, and only its font in what is changed by hand.
+#[test]
+fn a_text_has_the_font_of_its_nearest_style() {
+    let text = |p: &str| format!("<style:text-properties {p}/>");
+    let auto = format!(
+        r#"<style:style style:name="g" style:family="graphic" style:parent-style-name="named"/><style:style style:name="P" style:family="paragraph">{}</style:style><style:style style:name="T" style:family="text">{}</style:style>"#,
+        text(r#"style:font-name="Gentium 1""#), text(r#"style:font-name="Cousine""#)
+    );
+    let named = format!(r#"<style:style style:name="named" style:family="graphic">{}</style:style>"#, text(r#"style:font-name="Arimo" fo:font-family="Arimo""#));
+    let faces = r#"<office:font-face-decls><style:font-face style:name="Gentium 1" svg:font-family="'Gentium Plus'"/></office:font-face-decls>"#;
+    let rect = r#"<draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="9cm" svg:height="3cm"><text:p>one</text:p><text:p text:style-name="P">two<text:span text:style-name="T">three</text:span></text:p></draw:rect>"#;
+    let b = super::draw_tests::saved_by(&odg(&named, "", &auto, rect), "LibreOffice/26.8.3.1$Linux_X86_64", "<office:automatic-styles>", &format!("{faces}<office:automatic-styles>"));
+    let mid = super::to_pptx(&b).unwrap().bytes;
+    let fonts = |s: &str| s.split("<a:latin typeface=\"").skip(1).map(|v| v.split('"').next().unwrap().to_string()).collect::<Vec<_>>();
+    let seen = fonts(part(&mid, "ppt/slides/slide1.xml").split("<p:txBody>").nth(1).unwrap());
+    assert_eq!(seen.iter().filter(|f| *f != "Arimo").collect::<Vec<_>>(), ["Gentium Plus", "Cousine", "Gentium Plus"], "with the end of the paragraph: {seen:?}");
+    let back = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    assert!(back.contains("Gentium Plus") && back.contains("Cousine"), "{back}");
+}
+
 /// A dimension line below its points, and what it says that is not drawn here.
 #[test]
 fn what_a_dimension_line_says_is_kept() {
@@ -627,6 +717,104 @@ fn what_a_dimension_line_says_is_kept() {
     q.set("ppt/slides/slide1.xml", slide(&mid).replace(" measure=\"2 ", " measure=\"3 ").into_bytes());
     let o = back(&q.write().unwrap());
     assert!(o.contains("draw:line-distance=\"-1cm\"") && o.contains("draw:decimal-places=\"3\"") && !o.contains("draw:placing") && !o.contains("guide"), "{o}");
+}
+
+/// Each line is as tall as its letters if they need more than the least height, and what is added is not over the first one.
+#[test]
+fn lines_have_their_least_height_and_what_is_added() {
+    use presentation::{edit::ParaFormat, Spacing};
+    let run = |style: &str, t: &str| format!("<text:span text:style-name=\"{style}\">{t}</text:span>");
+    let of = |says: &str| {
+        let size = |n: &str, pt: u8| format!("<style:style style:name=\"{n}\" style:family=\"text\"><style:text-properties fo:font-size=\"{pt}pt\"/></style:style>");
+        // Its parent says another height, which is not that of this one.
+        let auto = format!("{}{}<style:style style:name=\"Q\" style:family=\"paragraph\"><style:paragraph-properties fo:line-height=\"300%\"/></style:style><style:style style:name=\"P\" style:family=\"paragraph\" style:parent-style-name=\"Q\"><style:paragraph-properties {says}/></style:style>", size("s", 10), size("b", 30));
+        let br = "<text:line-break/>";
+        let page = format!("<draw:rect draw:name=\"R\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\">{}{br}{}{br}{}</text:p><text:p text:style-name=\"P\">{}</text:p></draw:rect>", run("s", "one"), run("b", "two"), run("s", "three"), run("s", "four"));
+        super::to_pptx(&odg("", "", &auto, &page)).unwrap().bytes
+    };
+    let rows = |b: &[u8]| -> Vec<f32> { drawn(b.to_vec()).iter().filter_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).collect() };
+    let steps = |b: &[u8]| rows(b).windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>();
+    let near = |a: &[f32], b: &[f32]| assert!(a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.05), "{a:?} {b:?}");
+    let (plain, exact) = (of("fo:line-height=\"100%\""), of("fo:line-height=\"20pt\""));
+    let (least, added) = (of("style:line-height-at-least=\"20pt\""), of("style:line-spacing=\"6pt\""));
+    let (p, x) = (steps(&plain), steps(&exact));
+    // The big line needs more, and the small ones less.
+    near(&steps(&least), &[p[0], x[1], x[2]]);
+    near(&steps(&added), &[p[0] + 6., p[1] + 6., p[2] + 6.]);
+    near(&rows(&added)[..1], &rows(&plain)[..1]);
+    near(&rows(&least)[..1], &rows(&exact)[..1]);
+    near(&steps(&of("style:line-height-at-least=\"2pt\"")), &p);
+    let (x_steps, steps_of) = (x.clone(), |b: &[u8]| steps(b));
+    // PowerPoint has the closest thing to it.
+    let slide = |b: &[u8]| part(b, "ppt/slides/slide1.xml");
+    assert!(slide(&least).contains("<a:lnSpc><a:spcPct val=\"100000\"/>") && slide(&of("style:line-height-at-least=\"50pt\"")).contains("<a:lnSpc><a:spcPts val=\"5000\"/>"));
+    assert!(slide(&added).contains("<a:lnSpc><a:spcPct val=\"1173"), "{}", slide(&added));
+    let mut said = [(&least, "style:line-height-at-least=\"20pt\""), (&added, "style:line-spacing=\"6pt\"")];
+    for (b, says) in &mut said {
+        let b_was: &[u8] = b;
+        for back in [super::from_pptx_drawing(b), super::from_pptx(b)] {
+            let c = part(&back.unwrap().bytes, "content.xml");
+            assert!(c.contains(&*says) && !c.contains("fo:line-height"), "{c}");
+        }
+        // Changed by another program that keeps the extension, it is what it says.
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+        let x = slide(b);
+        let mut v = x.split("<a:lnSpc>");
+        let start = v.next().unwrap().to_string();
+        let y = v.fold(start, |y, t| y + "<a:lnSpc><a:spcPts val=\"2000\"/></a:lnSpc>" + t.split_once("</a:lnSpc>").unwrap().1);
+        q.set("ppt/slides/slide1.xml", y.into_bytes());
+        let other = q.write().unwrap();
+        near(&steps(&other), &x_steps);
+        assert!(part(&super::from_pptx(&other).unwrap().bytes, "content.xml").contains("fo:line-height=\"20pt\""));
+        // Changed here, it is what was chosen.
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        let (id, body) = e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().find_map(|s| Some((s.id, s.text.as_ref()?.body))).unwrap();
+        e.paragraphs(0, id, body, 0, 1, ParaFormat::Spacing { line: Some(Spacing::Lines(1.)), before: None, after: None }, &[(0, 0); 2]).unwrap();
+        near(&steps(&e.bytes().unwrap()), &p);
+        // Made to fit another size, all is scaled.
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        let (w, h) = e.sizes();
+        e.set_slide_size(w * 2., h * 2., true).unwrap();
+        let b = e.bytes().unwrap();
+        near(&steps(&b), &steps_of(b_was).iter().map(|v| v * 2.).collect::<Vec<_>>());
+        assert!(!slide(&b).contains("with=\"spcPts 2000\""), "{}", slide(&b));
+        assert!(slide(&b).contains("least=\"4000\"") || slide(&b).contains("added=\"1200\""), "{}", slide(&b));
+    }
+}
+
+/// A dimension line has the letters LibreOffice gave it, and the unit it chooses by itself.
+#[test]
+fn the_length_of_a_dimension_line_has_its_letters() {
+    let of = |unit: &str, letters: &str| {
+        let auto = format!("<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" svg:stroke-color=\"#0000ff\" draw:show-unit=\"true\"{unit}/></style:style><style:style style:name=\"P\" style:family=\"paragraph\"><style:text-properties {letters}/></style:style>");
+        super::to_pptx(&odg("", "", &auto, "<draw:measure draw:style-name=\"g\" svg:x1=\"1cm\" svg:y1=\"3cm\" svg:x2=\"9cm\" svg:y2=\"3cm\"><text:p text:style-name=\"P\"><text:measure text:kind=\"value\">8</text:measure></text:p></draw:measure>")).unwrap().bytes
+    };
+    let seen = |b: &[u8]| {
+        drawn(b.to_vec())
+            .into_iter()
+            .find_map(|c| if let render::Command::Text { size, color, shape, .. } = c { Some((size, color, shape.text.to_string(), shape.width)) } else { None })
+            .unwrap()
+    };
+    let back = |b: &[u8]| part(&super::from_pptx_drawing(b).unwrap().bytes, "content.xml");
+    let big = of("", "fo:font-size=\"18pt\" fo:font-weight=\"bold\" fo:color=\"#cc0000\" fo:text-transform=\"uppercase\" style:text-underline-style=\"solid\" fo:background-color=\"#ffff66\" fo:font-family=\"Carlito\"");
+    let thin = of("", "fo:font-size=\"18pt\" fo:text-transform=\"uppercase\" fo:font-family=\"Carlito\"");
+    assert_eq!((seen(&big).0, seen(&big).1, &*seen(&big).2), (18., 0xcc0000, "8 CM"));
+    assert!(seen(&big).3 != seen(&thin).3, "bold");
+    let c = back(&big);
+    for t in ["fo:font-size=\"18pt\"", "fo:font-weight=\"bold\"", "fo:color=\"#cc0000\"", "fo:text-transform=\"uppercase\"", "text-underline-style=\"solid\"", "fo:background-color=\"#ffff66\"", "fo:font-family=\"Carlito\"", "draw:unit=\"automatic\""] {
+        assert!(c.contains(t), "{t}: {c}");
+    }
+    assert!(back(&of(" draw:unit=\"cm\"", "fo:font-size=\"9pt\"")).contains("draw:unit=\"cm\""));
+    // One that says no colour is black, and one of here has that of its line, there too.
+    assert_eq!(seen(&of("", "fo:font-size=\"9pt\"")).1, 0);
+    let mut e = presentation::edit::Editor::new(big.clone()).unwrap();
+    e.set_scale(ooxml::drawing_scale::Scale::new(1, 1, ooxml::drawing_scale::Unit::Mm).unwrap()).unwrap();
+    assert!(back(&e.bytes().unwrap()).contains("draw:unit=\"mm\""), "chosen here");
+    let ours = super::to_pptx(&odg("", "", "<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" svg:stroke-color=\"#0000ff\"/></style:style>", "<draw:measure draw:style-name=\"g\" svg:x1=\"1cm\" svg:y1=\"3cm\" svg:x2=\"9cm\" svg:y2=\"3cm\"/>")).unwrap().bytes;
+    let first = seen(&ours);
+    let b = super::from_pptx_drawing(&ours).unwrap().bytes;
+    let again = super::to_pptx(&b).unwrap().bytes;
+    assert!((first.0, first.1, &*first.2) == (10., 0x0000ff, "8") && seen(&again) == first && !part(&again, "ppt/slides/slide1.xml").contains("figures="), "{first:?}");
 }
 
 /// A slanted picture is drawn slanted, and written back as it was, turned or not.
@@ -683,4 +871,219 @@ fn a_connector_of_lines_is_drawn_with_its_bits() {
     };
     assert_eq!(points("lines"), [[10, 10], [10, 15], [50, 35], [50, 40]]);
     assert_eq!(points("line"), [[10, 10], [50, 40]]);
+}
+
+/// What a table of LibreOffice has besides its cells goes and comes back.
+#[test]
+fn a_table_keeps_template_shadow_hatch_and_borders() {
+    let common = r##"<draw:hatch draw:name="H" draw:style="double" draw:color="#0000aa" draw:distance="0.3cm" draw:rotation="0"/>"##;
+    let cell = |n: &str, body: &str| format!(r#"<style:style style:name="{n}" style:family="table-cell">{body}</style:style>"#);
+    let border = |n: &str, b: &str| cell(n, &format!(r##"<style:paragraph-properties fo:border="3pt {b} #cc0000"/>"##));
+    let auto = [
+        r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:shadow="visible" draw:shadow-offset-x="0.2cm" draw:shadow-offset-y="0.2cm" draw:shadow-color="#808080"/></style:style>"##.to_string(),
+        cell("c0", r#"<loext:graphic-properties draw:fill="hatch" draw:fill-hatch-name="H"/>"#),
+        border("c1", "double"),
+        border("c2", "dash-dot"),
+        border("c3", "dash-dot-dot"),
+        border("c4", "fine-dashed"),
+        cell("c5", ""),
+    ].concat();
+    let cells: String = (0..6).map(|k| format!(r#"<table:table-cell table:style-name="c{k}"><text:p>a</text:p></table:table-cell>"#)).collect();
+    let page = |template: &str| format!(r#"<draw:frame draw:name="F" draw:style-name="g" draw:layer="Mine" svg:x="1cm" svg:y="1cm" svg:width="12cm" svg:height="1cm"><table:table table:template-name="{template}">{}<table:table-row>{cells}</table:table-row></table:table></draw:frame>"#, "<table:table-column/>".repeat(6));
+    let (pptx, back) = round_trip(&odg(common, "", &auto, &page("blue-dark")));
+    let (content, styles) = (part(&back, "content.xml"), part(&back, "styles.xml"));
+    for t in ["table:template-name=\"blue-dark\"", "draw:shadow=\"visible\"", "draw:shadow-offset-x=\"0.2cm\"", "draw:layer=\"Mine\"", "3pt double #cc0000", "3pt dash-dot #cc0000", "3pt dash-dot-dot #cc0000", "3pt fine-dashed #cc0000", "style:border-line-width-left=\"0.0353cm 0.0353cm 0.0353cm\""] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+    assert!(styles.contains("draw:distance=\"0.300cm\""), "{styles}");
+    // What the last cell does not say, it must not take from the template.
+    let last = content.split("<table:table-cell").nth(6).unwrap().split('"').nth(1).unwrap().to_string();
+    let last = content.split(&format!("style:name=\"{last}\"")).nth(1).unwrap().split("</style:style>").next().unwrap();
+    assert!(last.contains("draw:fill=\"none\"") && last.contains("fo:border-right=\"none\""), "{last}");
+    // With a style chosen here, it has no template.
+    let slide = part(&pptx, "ppt/slides/slide1.xml").replace(ooxml::table_styles::PLAIN, "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}");
+    let other = super::tests::relayout(&pptx, &|n, t| if n == "ppt/slides/slide1.xml" { slide.clone() } else { t });
+    let content = part(&super::from_pptx(&other).unwrap().bytes, "content.xml");
+    assert!(!content.contains("blue-dark") && content.contains("{5C22544A"), "{content}");
+    // A name nobody knows is of no use.
+    let (_, back) = round_trip(&odg(common, "", &auto, &page("Mine")));
+    assert!(!part(&back, "content.xml").contains("template-name=\"Mine\""));
+}
+
+const FONTWORK: [&str; 12] = ["style=\"slant-x\"", "adjust=\"right\"", "distance=\"0.4cm\"", "start=\"1cm\"", "mirror=\"true\"", "outline=\"true\"", "hide-form=\"true\"", "shadow=\"slant\"", "shadow-color=\"#c0c0c0\"", "shadow-transparence=\"30%\"", "shadow-offset-x=\"-0.1cm\"", "shadow-offset-y=\"0.3cm\""];
+
+/// The slide and what is written back of a shape whose text goes along it.
+fn curved(says: &str, tag: &str, at: &str) -> (String, String) {
+    let text = "<text:p>Along</text:p>";
+    plain(says, &format!("<draw:{tag} xmlns:drawooo=\"http://openoffice.org/2010/draw\" draw:name=\"F\" draw:style-name=\"g\" {at}>{text}</draw:{tag}>"))
+}
+#[test]
+fn a_text_along_a_shape_is_the_same_when_it_comes_back() {
+    let all = FONTWORK.map(|v| format!(" drawooo:fontwork-{v}")).concat();
+    let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    for (tag, at) in [("ellipse", place.to_string()), ("rect", place.to_string()), ("path", format!(r#"{place} svg:viewBox="0 0 4000 2000" svg:d="M0 0c1000 0 2000 2000 4000 2000""#)), ("line", r#"svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="3cm""#.into())] {
+        let (_, back) = curved(&all, tag, &at);
+        for v in FONTWORK {
+            assert!(back.contains(&format!(" drawooo:fontwork-{v}")), "{tag} {v}: {back}");
+        }
+    }
+    // What none of them can say is not written, nor is any without the first.
+    for says in [r#" drawooo:fontwork-style="none" drawooo:fontwork-start="1cm""#, r#" drawooo:fontwork-start="1cm""#] {
+        assert!(!curved(says, "rect", place).1.contains("fontwork-"), "{says}");
+    }
+    let (_, back) = curved(r#" drawooo:fontwork-style="rotate" drawooo:fontwork-adjust="odd" drawooo:fontwork-shadow-color="a;b=c""#, "rect", place);
+    assert!(back.contains("fontwork-style=\"rotate\"") && !back.contains("fontwork-adjust") && !back.contains("fontwork-shadow"), "{back}");
+}
+/// It is over the page, not over the fill of its shape: so is its automatic colour.
+#[test]
+fn the_automatic_colour_of_a_text_along_a_shape_is_that_of_the_page() {
+    let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    assert!(curved("", "rect", place).0.contains("FFFFFF"));
+    assert!(!curved(r#" drawooo:fontwork-style="rotate""#, "rect", place).0.contains("FFFFFF"));
+}
+
+/// Between two paragraphs LibreOffice puts the greatest of their spaces, and PowerPoint both.
+#[test]
+fn the_spaces_of_two_paragraphs_are_added_up_only_where_they_are() {
+    let of = |says: &str| {
+        let auto = format!("<style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties {says}/></style:style>");
+        odg("", "", &auto, "<draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\">one</text:p><text:p text:style-name=\"P\">two</text:p></draw:rect>")
+    };
+    let with = |b: &[u8], n: &str, f: &dyn Fn(String) -> String| {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+        let x = f(q.part(n).map_or(String::new(), |b| String::from_utf8(b.to_vec()).unwrap()));
+        q.set(n, x.into_bytes());
+        q.write().unwrap()
+    };
+    let says = |b: &[u8], sum: bool| {
+        with(b, "settings.xml", &|_| format!("<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"ParagraphSummation\" config:type=\"boolean\">{sum}</config:config-item></config:config-item-set></office:settings></office:document-settings>"))
+    };
+    let step = |pptx: &[u8]| {
+        let y: Vec<f32> = drawn(pptx.to_vec()).iter().filter_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).collect();
+        assert_eq!(y.len(), 2);
+        y[1] - y[0]
+    };
+    let mid = |b: &[u8]| super::to_pptx(b).unwrap().bytes;
+    let near = |a: f32, b: f32| assert!((a - b).abs() < 0.05, "{a} {b}");
+    let line = step(&mid(&of("")));
+    let spaced = of("fo:margin-top=\"8pt\" fo:margin-bottom=\"12pt\"");
+    near(step(&mid(&spaced)), line + 12.);
+    near(step(&mid(&of("fo:margin-top=\"12pt\" fo:margin-bottom=\"8pt\""))), line + 12.);
+    near(step(&mid(&says(&spaced, false))), line + 12.);
+    near(step(&mid(&says(&spaced, true))), line + 20.);
+    // What is added between lines is one more of them, and where they are added up it is not there.
+    let added = |v: u8| of(&format!("fo:margin-top=\"8pt\" fo:margin-bottom=\"12pt\" style:line-spacing=\"{v}pt\""));
+    near(step(&mid(&added(5))), line + 12.);
+    near(step(&mid(&added(15))), line + 15.);
+    near(step(&mid(&says(&added(15), true))), line + 20.);
+    // What we wrote before saying it was seen with both.
+    let old = with(&spaced, "content.xml", &|x| x.replacen("<office:drawing>", "<office:drawing xmlns:ro=\"urn:rustyoffice:odf\" ro:lines=\"even\">", 1));
+    let sum = |b: &[u8]| ooxml::Package::from_bytes(b.to_vec()).unwrap().part("settings.xml").is_ok_and(|b| String::from_utf8_lossy(&b).contains("\"ParagraphSummation\" config:type=\"boolean\">true<"));
+    let (old, both) = (mid(&old), mid(&says(&spaced, true)));
+    assert!(step(&old) > step(&mid(&spaced)) + 5.);
+    // It comes back as it was, and a presentation of PowerPoint says it, or LibreOffice would not add them up.
+    for save in [super::from_pptx, super::from_pptx_drawing] {
+        assert!(!sum(&save(&mid(&spaced)).unwrap().bytes));
+        assert!(sum(&save(&both).unwrap().bytes) && sum(&save(&old).unwrap().bytes));
+        assert!(sum(&save(&presentation::edit::Editor::blank().bytes().unwrap()).unwrap().bytes));
+    }
+}
+
+/// Measured with 1600 fills of LibreOffice, with and without transparency: how much light the colour gives over white.
+#[test]
+fn the_automatic_colour_depends_on_the_light_and_on_what_is_seen_through() {
+    let white = |fill: &str, opacity: u8| {
+        let auto = format!("<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"solid\" draw:fill-color=\"#{fill}\" draw:opacity=\"{opacity}%\"/></style:style>");
+        let b = super::to_pptx(&odg("", "", &auto, "<draw:rect draw:style-name=\"g\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p>one</text:p></draw:rect>")).unwrap().bytes;
+        drawn(b).iter().any(|c| matches!(c, render::Command::Text { color: 0xFFFFFF, .. }))
+    };
+    for (fill, opacity, is) in [
+        ("9d9d9d", 100, true), ("a0a0a0", 100, false), ("79c701", 100, false), ("01bb6e", 100, false), ("cc0000", 100, true),
+        ("cc0000", 50, true), ("cc0000", 40, false), ("000000", 40, true), ("000000", 25, false), ("18a303", 90, true), ("18a303", 75, false),
+        // The blue that shapes are born with, and the one next to it.
+        ("729fcf", 100, false), ("729fce", 100, true), ("729fce", 90, false),
+    ] {
+        assert_eq!(white(fill, opacity), is, "{fill} {opacity}");
+    }
+}
+
+/// In PowerPoint an exact height that was enough for the letters is not when they grow.
+#[test]
+fn what_powerpoint_has_for_a_least_height_follows_the_letters() {
+    use presentation::{edit::BodyPos, edit::TextFormat};
+    let of = |says: &str| {
+        let auto = format!("<style:style style:name=\"s\" style:family=\"text\"><style:text-properties fo:font-size=\"10pt\"/></style:style><style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties {says}/></style:style>");
+        let page = "<draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\"><text:span text:style-name=\"s\">one two</text:span></text:p></draw:rect>";
+        super::to_pptx(&odg("", "", &auto, page)).unwrap().bytes
+    };
+    let sized = |b: &[u8], sizes: &[(usize, f32)]| {
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        let (id, body) = e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().find_map(|s| Some((s.id, s.text.as_ref()?.body))).unwrap();
+        for (to, size) in sizes {
+            e.format_value(0, id, body, BodyPos::default(), BodyPos { p: 0, i: *to }, &TextFormat::Size(*size)).unwrap();
+        }
+        part(&e.bytes().unwrap(), "ppt/slides/slide1.xml")
+    };
+    let least = of("style:line-height-at-least=\"20pt\"");
+    let exact = "<a:spcPts val=\"2000\"/>";
+    assert!(part(&least, "ppt/slides/slide1.xml").contains(exact));
+    for (sizes, is) in [(&[(7, 12.)][..], true), (&[(3, 40.)], false), (&[(7, 40.)], false), (&[(7, 40.), (7, 12.)], true)] {
+        let x = sized(&least, sizes);
+        assert!(x.contains(exact) == is && x.contains("<a:spcPct val=\"100000\"/>") != is && x.contains("least=\"2000\""), "{sizes:?} {x}");
+        assert!(x.contains(if is { "with=\"spcPts 2000\"" } else { "with=\"spcPct 100000\"" }), "{x}");
+    }
+    // 6 points are less of a bigger letter.
+    let x = sized(&of("style:line-spacing=\"6pt\""), &[(7, 40.)]);
+    assert!(x.contains("<a:spcPct val=\"113043\"/>") && x.contains("added=\"600\" with=\"spcPct 113043\""), "{x}");
+    // Those of the rest are not known: it stays as it was.
+    let added = of("style:line-spacing=\"6pt\"");
+    let mut q = ooxml::Package::from_bytes(added.clone()).unwrap();
+    q.set("ppt/slides/slide1.xml", part(&added, "ppt/slides/slide1.xml").replace(" sz=\"1000\"", "").into_bytes());
+    let x = sized(&q.write().unwrap(), &[(3, 40.)]);
+    assert!(x.contains("sz=\"4000\"") && x.contains("<a:spcPct val=\"152174\"/>"), "{x}");
+}
+
+/// Taken to RustyWriter: it has a least height too, and of what is added, the closest.
+#[test]
+fn the_lines_of_a_shape_go_to_a_text() {
+    let of = |says: &str| {
+        let auto = format!("<style:style style:name=\"s\" style:family=\"text\"><style:text-properties fo:font-size=\"10pt\"/></style:style><style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties {says}/></style:style>");
+        let page = "<draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\"><text:span text:style-name=\"s\">one</text:span></text:p></draw:rect>";
+        let r = super::to_writer::for_writer(&super::to_pptx(&odg("", "", &auto, page)).unwrap().bytes, 9_000_000, 9_000_000).unwrap();
+        let i = r.graphic.find("w:line=").unwrap();
+        r.graphic[i..i + r.graphic[i..].find("/>").unwrap()].to_string()
+    };
+    assert_eq!(of("style:line-height-at-least=\"20pt\""), "w:line=\"400\" w:lineRule=\"atLeast\"");
+    assert_eq!(of("fo:line-height=\"20pt\""), "w:line=\"400\" w:lineRule=\"exact\"");
+    // 6 points for a line of 11.5.
+    assert_eq!(of("style:line-spacing=\"6pt\""), "w:line=\"365\" w:lineRule=\"auto\"");
+}
+
+/// A word longer than what the margins of its paragraph leave is broken, as one longer than its box.
+#[test]
+fn a_long_word_is_broken_where_the_margins_say() {
+    let of = |margins: &str, word: &str| {
+        let auto = format!("<style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties {margins}/><style:text-properties fo:font-size=\"20pt\"/></style:style><style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties fo:wrap-option=\"wrap\" fo:padding=\"0cm\"/></style:style>");
+        let page = format!("<draw:custom-shape draw:style-name=\"g\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"4cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\">{word}</text:p><draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:type=\"rectangle\" draw:enhanced-path=\"M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N\"/></draw:custom-shape>");
+        let mut rows: Vec<f32> = drawn(super::to_pptx(&odg("", "", &auto, &page)).unwrap().bytes).iter().filter_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).collect();
+        rows.dedup();
+        rows.len()
+    };
+    // 100 points wide, in a box of 113.
+    let word = "mmmmmm";
+    assert_eq!(of("", word), 1);
+    assert_eq!(of("fo:margin-left=\"1cm\"", word), 2);
+    assert_eq!(of("fo:margin-right=\"1cm\"", word), 2);
+    assert_eq!(of("fo:margin-left=\"3.9cm\" fo:margin-right=\"3.9cm\"", "mmm"), 3);
+}
+
+/// Without wrapping, the margin on the right is part of the block that LibreOffice puts in the middle.
+#[test]
+fn the_margin_on_the_right_counts_in_a_text_that_is_not_broken() {
+    let x = |margin: &str| {
+        let auto = format!("<style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties fo:text-align=\"left\" {margin}/></style:style><style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties fo:wrap-option=\"no-wrap\" draw:textarea-horizontal-align=\"center\"/></style:style>");
+        let page = "<draw:rect draw:style-name=\"g\" svg:x=\"5cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\">one two</text:p></draw:rect>";
+        drawn(super::to_pptx(&odg("", "", &auto, page)).unwrap().bytes).iter().find_map(|c| if let render::Command::Text { x, .. } = c { Some(*x) } else { None }).unwrap()
+    };
+    assert!((x("") - x("fo:margin-right=\"20pt\"") - 10.).abs() < 0.1, "{} {}", x(""), x("fo:margin-right=\"20pt\""));
 }

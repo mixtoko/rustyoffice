@@ -1,4 +1,5 @@
 //! Cell hyperlinks: to a web page, to an email address or to another place in the workbook.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::areas::{intersect, subtract};
 use crate::dump::{around, insert, ORDER};
@@ -39,7 +40,7 @@ struct Holes {
 impl Holes {
     fn new(cells: &[Range]) -> Holes {
         let mut cells = cells.to_vec();
-        cells.sort_unstable_by_key(|g| (g.f0, g.c0));
+        cells.light_sort_by_key(|g| (g.f0, g.c0));
         let mut last = 0;
         let reach = cells.iter().map(|g| {
             last = g.f1.max(last);
@@ -150,6 +151,9 @@ impl Editor {
                         (None, Some(position)) => e.set_attr("location", position),
                         _ => {}
                     }
+                    if !x.tip.is_empty() {
+                        e.set_attr("tooltip", &ooxml::escape_x(&x.tip).replace('\n', "_x000a_"));
+                    }
                     if !text.is_empty() {
                         e.set_attr("display", text);
                     }
@@ -194,7 +198,7 @@ impl Editor {
         h.links = old
             .into_iter()
             .flat_map(|x| match left(x.range) {
-                Some(v) => v.into_iter().map(|range| Link { range, target: x.target.clone() }).collect(),
+                Some(v) => v.into_iter().map(|range| Link { range, target: x.target.clone(), tip: x.tip.clone() }).collect(),
                 None => vec![x],
             })
             .chain(new.into_iter().map(|x| x.0))
@@ -202,7 +206,13 @@ impl Editor {
         Ok(())
     }
     /// Sets (`Some`) or removes (`None`) the link of a cell; with text, writes it into the cell.
-    pub fn link(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), target: Option<String>, text: Option<String>) -> R<()> {
+    /// What is read with the pointer over it stays.
+    pub fn link(&mut self, l: &mut Workbook, i: usize, cell: (u32, u32), target: Option<String>, text: Option<String>) -> R<()> {
+        let tip = l.sheets.get(i).and_then(|h| h.link_at(cell.0, cell.1)).map(|x| x.tip.clone()).unwrap_or_default();
+        self.link_with_tip(l, i, cell, target, text, tip)
+    }
+    /// The same, with what is read with the pointer over it.
+    pub fn link_with_tip(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), target: Option<String>, text: Option<String>, tip: String) -> R<()> {
         if self.is_csv() {
             return Err("Un CSV no guarda enlaces: guárdalo como Excel".into());
         }
@@ -215,7 +225,7 @@ impl Editor {
         let existing = h.link(f, c).is_some();
         let cell = Range::single(f, c);
         self.whole(l, (i, cell), |s, l| {
-            let new = target.iter().map(|t| (Link { range: cell, target: t.clone() }, text.clone().unwrap_or_default())).collect();
+            let new = target.iter().map(|t| (Link { range: cell, target: t.clone(), tip: tip.clone() }, text.clone().unwrap_or_default())).collect();
             s.put_links(l, i, &[cell], new)?;
             if let Some(t) = text.filter(|t| !t.is_empty()) {
                 s.unrecorded(|s| s.write(l, i, vec![(f, c, t)]))?;
@@ -242,7 +252,7 @@ pub(crate) fn copied_rows(h: &Sheet, r: Range, rows: &dyn Fn(u32, u32) -> Option
     let own = |x: &Link| {
         let p = intersect(x.range, r)?;
         let (f0, f1) = rows(p.f0, p.f1)?;
-        Some(Link { range: Range { f0, f1, c0: p.c0 - r.c0, c1: p.c1 - r.c0 }, target: x.target.clone() })
+        Some(Link { range: Range { f0, f1, c0: p.c0 - r.c0, c1: p.c1 - r.c0 }, target: x.target.clone(), tip: x.tip.clone() })
     };
     h.links.iter().filter_map(own).collect()
 }
@@ -257,7 +267,7 @@ pub(crate) fn of_columns(v: Vec<Link>, cols: &[u32]) -> R<Vec<Link>> {
             }
             match o.last_mut().filter(|_| last.is_some_and(|n: u32| n + 1 == m)) {
                 Some(y) => y.range.c1 = m,
-                None => o.push(Link { range: Range { c0: m, c1: m, ..x.range }, target: x.target.clone() }),
+                None => o.push(Link { range: Range { c0: m, c1: m, ..x.range }, target: x.target.clone(), tip: x.tip.clone() }),
             }
             last = Some(m);
         }
@@ -304,7 +314,7 @@ impl Editor {
                         return Err(TOO_MANY.into());
                     }
                     let r = Range { f0: g.f0 + f, f1: g.f1.saturating_add(f), c0: g.c0 + c, c1: g.c1.saturating_add(c) };
-                    v.extend(intersect(r, dest).map(|range| (Link { range, target: target.clone() }, String::new())));
+                    v.extend(intersect(r, dest).map(|range| (Link { range, target: target.clone(), tip: x.tip.clone() }, String::new())));
                 }
             }
         }
@@ -338,6 +348,16 @@ mod tests {
         assert_eq!((l.sheets[0].link(1, 0).is_some(), l.visible(&l.sheets[0], 1, 0)), (true, "web".into()));
         e.delete_many(&mut l, 0, &[Range::single(0, 0), Range::single(2, 0)]).unwrap();
         assert_eq!([0, 1, 2].map(|f| l.sheets[0].link(f, 0).is_some()), [false, true, false]);
+    }
+    /// What is read over a link is the same once it is saved, with its line breaks.
+    #[test]
+    fn a_tip_of_several_lines() {
+        let mut q = crate::blank::template("Hoja1");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let tip = "one\ntwo \"_x000a_\" & three";
+        e.link_with_tip(&mut l, 0, (0, 0), Some("https://example.org/".into()), None, tip.into()).unwrap();
+        assert_eq!(reread(&mut e, &l).sheets[0].link_at(0, 0).unwrap().tip, tip);
     }
     #[test]
     fn targets() {

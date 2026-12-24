@@ -57,43 +57,11 @@ mod mailings_tests;
 
 pub use equations;
 pub use ooxml::chart::Chart;
+pub use ooxml::text_edit::Underline;
 pub use ooxml::theme::Color;
 pub use ooxml::Error;
 use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Underline {
-    Simple,
-    Double,
-    Points,
-    Dashed,
-    Thick,
-    Wave,
-}
-impl Underline {
-    /// From the names DrawingML uses in slides; the ones without a match look like the closest.
-    pub fn from_drawing(s: &str) -> Option<Underline> {
-        Some(match s {
-            "none" => return None,
-            "dbl" | "wavyDbl" => Underline::Double,
-            "heavy" => Underline::Thick,
-            "dotted" | "dottedHeavy" => Underline::Points,
-            s if s.starts_with("dash") || s.starts_with("dot") => Underline::Dashed,
-            s if s.starts_with("wavy") => Underline::Wave,
-            _ => Underline::Simple,
-        })
-    }
-    pub fn drawing_name(self) -> &'static str {
-        match self {
-            Underline::Simple => "sng",
-            Underline::Double => "dbl",
-            Underline::Points => "dotted",
-            Underline::Dashed => "dash",
-            Underline::Thick => "heavy",
-            Underline::Wave => "wavy",
-        }
-    }
-}
 /// What the letters have that their font does not.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LetterFx {
@@ -146,6 +114,8 @@ pub struct PropC {
     pub lang: u16,
     /// Seen on screen and not on paper, where it leaves its gap: the text of a placeholder.
     pub screen_only: bool,
+    /// What a field says, or a hint: nobody wrote it here, and it is not spell checked.
+    pub computed: bool,
     /// `w:rtl`: the run is right to left, and it takes the complex-script formatting.
     pub rtl: bool,
     /// Formatting of complex scripts (Arabic, Hebrew...): `w:rFonts w:cs`, `w:szCs`, `w:bCs`
@@ -228,6 +198,7 @@ impl Default for PropC {
             change: None,
             lang: lang::UNSPECIFIED,
             screen_only: false,
+            computed: false,
             rtl: false,
             cs_font: None,
             cs_size: None,
@@ -360,6 +331,9 @@ pub enum RunContent {
     Equation(Arc<equations::Equation>),
     /// Date, time, author, title… worked out when it is laid out.
     Field(Arc<fields::Field>),
+    /// Something deleted with tracking that is no text: a page number, a date, the mark of a note, a
+    /// break. It is only drawn, struck out: it takes no place in `Paragraph::logical`.
+    Gone(Box<RunContent>),
 }
 #[derive(Clone, Debug)]
 pub struct Run {
@@ -407,7 +381,11 @@ pub struct Font {
 impl RunContent {
     /// What it takes in `Paragraph::logical`.
     pub fn len(&self) -> usize {
-        if let RunContent::Text(s) = self { s.len() } else { 1 }
+        match self {
+            RunContent::Text(s) => s.len(),
+            RunContent::Gone(_) => 0,
+            _ => 1,
+        }
     }
 }
 impl Paragraph {
@@ -421,6 +399,9 @@ impl Paragraph {
     pub fn whole_letters(&self, i: usize) -> usize {
         let mut begin = 0;
         for t in &self.chunks {
+            if t.content.len() == 0 {
+                continue;
+            }
             let RunContent::Text(s) = &t.content else {
                 if i <= begin {
                     return i;
@@ -449,6 +430,7 @@ impl Paragraph {
                 RunContent::LineBreak => "\n",
                 RunContent::PageBreak => "\u{c}",
                 RunContent::ColumnBreak => "\u{b}",
+                RunContent::Gone(_) => "",
                 _ => "\u{1}",
             })
             .collect()
@@ -698,6 +680,41 @@ impl Drawing {
             _ => 0.,
         }
     }
+    /// Walks the paragraphs written in it.
+    pub fn paragraphs<'a>(&'a self, f: &mut dyn FnMut(&'a Paragraph)) {
+        match self {
+            Drawing::Rect { blocks, .. } => paragraphs(blocks, f),
+            Drawing::Group(v) => v.iter().for_each(|x| x.1.paragraphs(f)),
+            Drawing::Figure { inside: Some(d), .. } => d.paragraphs(f),
+            Drawing::Art(a) => a.inside.iter().for_each(|d| d.paragraphs(f)),
+            Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => d.paragraphs(f),
+            _ => {}
+        }
+    }
+    /// Whether a paragraph is written in it.
+    pub fn holds(&self, p: u32) -> bool {
+        let mut has = false;
+        self.paragraphs(&mut |q| has |= q.id == p);
+        has
+    }
+    /// Whether that paragraph, written in it, is seen turned.
+    fn turns(&self, p: u32) -> bool {
+        match self {
+            Drawing::Rect { blocks, .. } => turned_text(blocks, p),
+            Drawing::Group(v) => v.iter().any(|x| x.1.turns(p)),
+            Drawing::Figure { inside: Some(d), .. } | Drawing::Turned(d, _) | Drawing::Grows(d) => d.turns(p),
+            Drawing::Placed(d, turn, _) => if *turn != 0. { d.holds(p) } else { d.turns(p) },
+            Drawing::Art(a) => a.inside.as_ref().is_some_and(|d| if a.letters.turn != 0. { d.holds(p) } else { d.turns(p) }),
+            _ => false,
+        }
+    }
+}
+/// Whether a paragraph of some blocks is in a shape that turns it.
+pub(crate) fn turned_text(b: &[Block], p: u32) -> bool {
+    b.iter().any(|x| match x {
+        Block::Paragraph(q) => q.chunks.iter().any(|t| matches!(&t.content, RunContent::Object(o) if o.drawing.turns(p))),
+        Block::Table(t) => t.rows.iter().flat_map(|f| &f.cells).any(|c| turned_text(&c.blocks, p)),
+    })
 }
 /// The place of a text box among those whose text goes on from one to the next. The first one has
 /// all the text.
@@ -729,7 +746,8 @@ pub enum Drawing {
     Turned(Box<Drawing>, i8),
     /// A box that is made taller if its text does not fit.
     Grows(Box<Drawing>),
-    /// A picture turned these degrees, clockwise, and mirrored from side to side or upside down.
+    /// A picture turned these degrees, clockwise, and mirrored from side to side or upside down; or a
+    /// group, only turned.
     Placed(Box<Drawing>, f32, (bool, bool)),
 }
 /// The bytes of a picture, told from others without writing them all: what is read is compared at
@@ -925,6 +943,9 @@ pub struct Document {
     pub linked_boxes: bool,
     /// Where the cursor is when the document is opened.
     pub opening: Opening,
+    /// While it is edited, the paragraph with the cursor in a turned shape, which is then seen
+    /// straight; 0, none.
+    pub straight: u32,
     /// The fonts it carries, and what to use for those that are missing.
     pub fonts: Option<Arc<ooxml::font_table::FontTable>>,
 }
@@ -1086,23 +1107,13 @@ pub fn all_paragraphs<'a>(d: &'a Document, f: &mut dyn FnMut(&'a Paragraph)) {
 
 /// Walks all the paragraphs of some blocks, also inside tables and boxes.
 pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
-    fn drawing<'a>(d: &'a Drawing, f: &mut dyn FnMut(&'a Paragraph)) {
-        match d {
-            Drawing::Rect { blocks, .. } => paragraphs(blocks, f),
-            Drawing::Group(v) => v.iter().for_each(|x| drawing(&x.1, f)),
-            Drawing::Figure { inside: Some(d), .. } => drawing(d, f),
-            Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, f)),
-            Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => drawing(d, f),
-            _ => {}
-        }
-    }
     for x in b {
         match x {
             Block::Paragraph(p) => {
                 f(p);
                 for t in &p.chunks {
                     if let RunContent::Object(o) = &t.content {
-                        drawing(&o.drawing, f);
+                        o.drawing.paragraphs(f);
                     }
                 }
             }

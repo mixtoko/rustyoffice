@@ -125,6 +125,7 @@ impl App {
         if area {
             v.push(op("Quitar área de impresión", "", cmd(SheetOp::Area(false))));
         }
+        v.push(op("Formato de página…", "", opener(Open::SheetPaper)));
         v.push(op("Impresión de la hoja…", "", opener(Open::SheetPrint)));
         let active = self.sheet_view().map(|v| v.idx);
         v.push(rule());
@@ -412,23 +413,43 @@ impl Content for TextToColumns {
             vec![bbox(10, "Tabulación", self.seps[0]), bbox(11, "Punto y coma", self.seps[1]), bbox(12, "Coma", self.seps[2]), bbox(13, "Espacio", self.seps[3])],
             vec![Control::Label("Otro ".into()), Control::TextField { id: 1, width: 60. }],
             vec![bbox(14, "Juntar los separadores seguidos", self.join)],
-            vec![Control::Muted("Lo de la derecha de la columna se sobrescribe.".into())],
         ]
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
+            // The answer to what `accept` asks.
+            Act::Button(OVERWRITE) => match self.split(app, d, true) {
+                Ok(()) => d.close = true,
+                Err(e) => d.note = Some(e),
+            },
             Act::Toggle(k @ 10..=13) => self.seps[(k - 10) as usize] = !self.seps[(k - 10) as usize],
             Act::Toggle(14) => self.join = !self.join,
             _ => {}
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        self.split(app, d, false)
+    }
+}
+const OVERWRITE: u8 = 20;
+impl TextToColumns {
+    /// Splits it; if something would be written over, it asks before (`sure`: it already did).
+    fn split(&mut self, app: &mut App, d: &mut Dialog, sure: bool) -> Result<(), String> {
         let mut seps: Vec<char> = ['\t', ';', ',', ' '].iter().zip(self.seps).filter(|x| x.1).map(|x| *x.0).collect();
         seps.extend(d.text(1).chars().filter(|c| !c.is_control()).take(4));
         if seps.is_empty() {
             return Err("Elige un separador".into());
         }
         let (sheet, r, join) = (self.sheet, self.range, self.join);
+        if !sure && app.sheet_view().is_some_and(|v| ::spreadsheet::edit::Editor::columns_taken(&v.workbook, sheet, r, &seps, join)) {
+            app.prompt = Some(super::super::file::Prompt {
+                de: Some(d.tab),
+                text: "¿Sobrescribir lo que hay a la derecha?".into(),
+                detail: "Al separar el texto se pierde lo que ya está escrito en esas columnas.".into(),
+                buttons: vec![("Sobrescribir", Action::Dialog(Act::Button(OVERWRITE))), ("Cancelar", Action::Cancelled)],
+            });
+            return Err(String::new());
+        }
         let done = app.edit(|e, v| e.text_to_columns(&mut v.workbook, sheet, r, &seps, join)).ok_or_else(|| conditional::note(app))?;
         if let Some(v) = app.sheet_view() {
             v.choose(done);
