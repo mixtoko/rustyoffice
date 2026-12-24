@@ -919,16 +919,20 @@ impl Section {
 
     fn date(&self, v: f64, f1904: bool, o: &mut Formatted, symbol: bool) {
         let total = self.p.iter().any(|p| matches!(p, P::TotH(_) | P::TotM(_) | P::TotS(_)));
-        if !(0. ..2958466.).contains(&v) && !total || v.abs() > 1e9 {
+        // Excel has no days before 1900. With their year they are seen as LibreOffice does.
+        let before = v < 0. && v > -657_435. && !f1904 && !total && self.p.iter().any(|p| matches!(p, P::Year(_)));
+        if !(0. ..2958466.).contains(&v) && !total && !before || v.abs() > 1e9 {
             o.text = "########".into();
             return;
         }
-        if symbol && v < 0. {
+        if symbol && v < 0. && !before {
             o.text.push('-');
         }
         let sub = self.p.iter().find_map(|p| if let P::SubSec(n) = p { Some((*n).min(3)) } else { None });
         let unit = 10i64.pow(3 - sub.unwrap_or(0) as u32);
-        let mut ms = (v.abs() * 86_400_000.).round() as i64;
+        // The days before are counted from the first one that is seen well.
+        const EARLY: i64 = 700_000;
+        let mut ms = ((if before { v + EARLY as f64 } else { v.abs() }) * 86_400_000.).round() as i64;
         if self.p.iter().any(|p| matches!(p, P::Sec(_) | P::TotS(_))) {
             ms = (ms + unit / 2) / unit * unit;
         } else {
@@ -937,7 +941,14 @@ impl Section {
         let day = ms / 86_400_000;
         let secs = ms / 1000;
         let (h, mi, s) = (secs / 3600 % 24, secs / 60 % 60, secs % 60);
-        let (a, me, d, weekday) = calendar(day, f1904);
+        let (a, me, d, weekday) = match day - EARLY {
+            // Nobody counted 29 February 1900 here, neither in the days of the week.
+            n if before && n < 0 => {
+                let (a, me, d, weekday) = date(n - 1, false);
+                (a, me, d, (weekday + 1) % 7)
+            }
+            n => calendar(if before { n } else { day }, f1904),
+        };
         let ap = self.p.contains(&P::AmPm);
         let w = |o: &mut Formatted, x: i64, n: usize| match u64::try_from(x) {
             Ok(x) => put_figures(&mut o.text, x, n.max(1)),
@@ -1097,7 +1108,14 @@ mod tests {
         assert_eq!(t(1.5, "[h]:mm:ss"), "36:00:00");
         assert_eq!(t(0.999999999, "h:mm:ss"), "0:00:00");
         assert_eq!(t(0.0000144, "mm:ss.0"), "00:01,2");
-        assert_eq!(t(-1., "dd/mm/yyyy"), "########");
+        assert_eq!(t(-1., "dd/mm"), "########");
+        assert_eq!(t(-1., "h:mm"), "########");
+        // As LibreOffice counts them.
+        assert_eq!(t(-1., "ddd dd/mm/yyyy"), "vie 29/12/1899");
+        assert_eq!(t(-1234.567, "dd/mm/yyyy hh:mm"), "12/08/1896 10:23");
+        assert_eq!(t(-1234.567, "yyyy-mm-dd;-0"), "-1235");
+        assert_eq!(t(-600_000., "yyyy"), "0257");
+        assert_eq!(t(-700_000., "yyyy"), "########");
     }
     #[test]
     fn fractions_and_scientific() {
