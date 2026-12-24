@@ -2118,6 +2118,12 @@ fn space(s: &str) -> Option<Space> {
     length(s).map(|m| Space::Pt(m as f32 / PT as f32))
 }
 
+/// What one style says of the height of the lines, in one of three ways.
+fn line_space(p: &El) -> Option<Space> {
+    let points = |k: &str| p.attr(k).and_then(length).filter(|m| *m >= 0).map(|m| m as f32 / PT as f32);
+    p.attr("fo:line-height").and_then(space).filter(|e| *e != Space::Pct(0.)).or_else(|| points("style:line-height-at-least").map(Space::Least)).or_else(|| points("style:line-spacing").map(Space::Added))
+}
+
 fn para_props(c: &[&El]) -> Paragraph {
     let t = "style:paragraph-properties";
     let a = |k: &str| prop(c, t, k);
@@ -2136,7 +2142,7 @@ fn para_props(c: &[&El]) -> Paragraph {
         margin_left: a("fo:margin-left").and_then(length),
         margin_right: a("fo:margin-right").and_then(length).filter(|m| *m != 0),
         indent: a("fo:text-indent").and_then(length),
-        line_spacing: a("fo:line-height").and_then(space).filter(|e| *e != Space::Pct(0.)).or_else(|| a("style:line-height-at-least").and_then(space)),
+        line_spacing: c.iter().filter_map(|e| e.child(t)).find_map(line_space),
         before: a("fo:margin-top").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         after: a("fo:margin-bottom").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         rtl,

@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: lines with a least height, or with space added between them, are as in LibreOffice**, also with letters of several sizes in a
+  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were.
 - ODG and ODP: the length of a dimension line has the size, the font and the colour that LibreOffice gave it, and keeps its unit automatic. They were
   always small letters in the colour of the line, also in what was saved.
 - **ODG and ODP: a paragraph or a shape with a font of its own had that of its style** when LibreOffice had written the file: a paragraph or a whole

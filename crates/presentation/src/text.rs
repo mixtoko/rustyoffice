@@ -120,6 +120,8 @@ struct Line {
     width: f32,
     asc: f32,
     desc: f32,
+    /// What it has over it so as to be as tall as it is asked.
+    over: f32,
     /// Ends with a break or is the last one of the paragraph.
     end: bool,
 }
@@ -138,6 +140,8 @@ struct Paragraph {
     align: u8,
     /// Proportion or fixed measurement.
     inter: Result<f32, f32>,
+    /// Its lines have something added over them, instead of the least height.
+    adds: bool,
     /// Only when editing: its number, the logical text and what has to be shown in the toolbar.
     para: usize,
     logical: String,
@@ -165,6 +169,12 @@ pub(crate) struct Inheritance<'a> {
 fn level(l: &Node, n: usize) -> Option<&Node> {
     const N: [&str; 9] = ["lvl1pPr", "lvl2pPr", "lvl3pPr", "lvl4pPr", "lvl5pPr", "lvl6pPr", "lvl7pPr", "lvl8pPr", "lvl9pPr"];
     l.child(N[n.min(8)]).or_else(|| l.child("defPPr"))
+}
+/// The least height of the lines, or what is added to theirs, with the `lnSpc` that has the closest thing to it.
+fn odf_lines(ppr: &Node) -> Option<Result<f32, f32>> {
+    let o = ppr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")?;
+    let points = |k: &str| o.num::<f32>(k).map(|v| (v / 100.).clamp(0., 2000.));
+    points("least").map(Ok).or_else(|| points("added").map(Err))
 }
 fn ratio(n: &Node) -> Option<Result<f32, f32>> {
     if let Some(p) = n.child("spcPct").and_then(|p| percent(p.attr("val")?)) {
@@ -522,6 +532,8 @@ impl Slide<'_, '_> {
             Ok(p) => Ok((p - scale.1).max(0.1)),
             x => x,
         };
+        let own = all_items.iter().find(|d| d.child("lnSpc").is_some()).and_then(|d| odf_lines(d));
+        let inter = if own.is_some() { Ok((1. - scale.1).max(0.1)) } else { inter };
         // Where each stops, and which part of the text up to the next one goes before it.
         let tabs: Vec<(f32, f32)> = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), match t.attr("algn") { Some("r" | "dec") => 1., Some("ctr") => 0.5, _ => 0. })).collect()).unwrap_or_default();
         let tab = Some(length("defTabSz")).filter(|t| *t > 1.).unwrap_or(72.);
@@ -542,7 +554,7 @@ impl Slide<'_, '_> {
             ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
         });
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
-        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi, levels: Default::default() };
+        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, adds: matches!(own, Some(Err(_))), para: 0, logical, info, is_blank: None, rtl, bidi, levels: Default::default() };
         if bidi {
             q.levels = q.directions();
         }
@@ -564,6 +576,7 @@ impl Slide<'_, '_> {
             if !any {
                 measure(q.letters.first().unwrap_or(&final_));
             }
+            l.over = own.map_or(0., |v| v.map_or_else(|added| added, |least| (least - l.asc - l.desc).max(0.)));
         }
         if edit && q.letters.is_empty() {
             q.is_blank = Some(final_);
@@ -664,7 +677,7 @@ impl Slide<'_, '_> {
         let stub = if cols > 1 { margin("spcCol", 0.).max(0.) } else { 0. };
         let wc = ((w - stub * (cols - 1) as f32) / cols as f32).max(1.);
         let height_of = |p: &Paragraph, l: &Line| match p.inter {
-            Ok(k) => (l.asc + l.desc) * k,
+            Ok(k) => (l.asc + l.desc) * k + l.over,
             Err(v) => v,
         };
         let mut sizes = SCALES[1..].iter();
@@ -679,6 +692,10 @@ impl Slide<'_, '_> {
                 }
                 let mut q = self.paragraph(p, h, &mut counts, scale, if free { 1e5 } else { wc });
                 q.para = k;
+                // Nothing is added over the first line of all.
+                if let Some(l) = q.lines.first_mut().filter(|_| k == 0 && q.adds) {
+                    l.over = 0.;
+                }
                 self.m.letters = self.m.letters.saturating_sub(1 + q.pieces.len());
                 ps.push(q);
             }

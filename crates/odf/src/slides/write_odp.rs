@@ -908,13 +908,6 @@ fn level_props(n: &Level, ctx: &mut Ctx, full: bool) -> String {
     o
 }
 
-fn spacing_attr(e: &Space) -> String {
-    match e {
-        Space::Pct(p) => format!("{}%", (p * 100.).round()),
-        Space::Pt(p) => pt(*p),
-    }
-}
-
 fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
     let mut s = String::new();
     if let Some(a) = p.align {
@@ -943,12 +936,18 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
         let _ = write!(s, " fo:margin-right=\"{}\"", cm(m));
     }
     if let Some(e) = &p.line_spacing {
-        let _ = write!(s, " fo:line-height=\"{}\"", spacing_attr(e));
+        let (k, v) = match e {
+            Space::Pct(p) => ("fo:line-height", format!("{}%", (p * 100.).round())),
+            Space::Pt(p) => ("fo:line-height", pt(*p)),
+            Space::Least(p) => ("style:line-height-at-least", pt(*p)),
+            Space::Added(p) => ("style:line-spacing", pt(*p)),
+        };
+        let _ = write!(s, " {k}=\"{v}\"");
     }
     // Percentage spacing before and after does not exist in ODF: it is taken relative to 18 points.
     let dist = |e: &Space| match e {
-        Space::Pt(p) => pt(*p),
         Space::Pct(p) => pt(p * 18.),
+        Space::Pt(p) | Space::Least(p) | Space::Added(p) => pt(*p),
     };
     if let Some(e) = &p.before {
         let _ = write!(s, " fo:margin-top=\"{}\"", dist(e));
