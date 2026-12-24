@@ -3,6 +3,18 @@
 use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
 use document::edit::{Wrapper, NewShape, ShapeKind};
+use presentation::edit::DASHES;
+
+/// The line of the list for a dash; those not offered, as the nearest one.
+fn dash_of(name: &str) -> usize {
+    let near = match name {
+        "dot" => "sysDot",
+        "lgDashDot" | "lgDashDotDot" | "sysDashDot" | "sysDashDotDot" => "dashDot",
+        x if DASHES.iter().any(|d| d.1 == x) => x,
+        _ => "dash",
+    };
+    DASHES.iter().position(|d| d.1 == near).unwrap_or(0)
+}
 
 pub(super) struct Selected {
     pub tab: u64,
@@ -114,7 +126,8 @@ fn stretch(c: Rect, t: u8, dx: f32, dy: f32, proportional: bool) -> Rect {
     if bottom {
         h += dy;
     }
-    let (w, h) = (w.max(4.), h.max(4.));
+    // What was thinner, as a line, may stay so.
+    let (w, h) = (w.max(c[2].min(4.)), h.max(c[3].min(4.)));
     if proportional && matches!(t, 0 | 2 | 4 | 6) && c[2] > 0. && c[3] > 0. {
         // The larger change decides.
         let k = (w / c[2]).max(h / c[3]);
@@ -123,7 +136,7 @@ fn stretch(c: Rect, t: u8, dx: f32, dy: f32, proportional: bool) -> Rect {
         let ny = if up { c[1] + c[3] - nh } else { c[1] };
         return [nx, ny, nw, nh];
     }
-    [if left { x.min(c[0] + c[2] - 4.) } else { x }, if up { y.min(c[1] + c[3] - 4.) } else { y }, w, h]
+    [if left { c[0] + c[2] - w } else { x }, if up { c[1] + c[3] - h } else { y }, w, h]
 }
 
 impl App {
@@ -623,12 +636,20 @@ impl App {
                 self.open_layout_dialog(d);
             }
             Am::Border => {
-                let (g, c) = i.border.map_or((0.75, None), |b| (b.0, Some(b.1)));
-                let d = Dialog::new(if i.shape { "Contorno" } else { "Borde" }, Target::Border(id), vec![("Color", pick_color(c)), ("Grosor (pt)", Value::Text(TextField::new(&crate::regional::decimal(format!("{g}")))))], tab);
+                let p = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.object_paint(id))).flatten();
+                let (g, c) = p.as_ref().and_then(|p| p.line).map_or((0.75, None), |b| ((b.0 * 100.).round() / 100., Some(b.1)));
+                let dash = p.map_or(0, |p| dash_of(&p.dash));
+                let kinds = Value::Choose(dash, DASHES.iter().map(|x| crate::lang::tr(x.0).to_string()).collect());
+                let d = Dialog::new(if i.shape { "Contorno" } else { "Borde" }, Target::Border(id), vec![("Color", pick_color(c)), ("Grosor (pt)", Value::Text(TextField::new(&crate::regional::decimal(format!("{g}"))))), ("Trazo", kinds)], tab);
                 self.open_layout_dialog(d);
             }
             Am::Fill => {
-                let d = Dialog::new("Relleno", Target::Fill(id), vec![("Color", pick_color(i.fill))], tab);
+                let p = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.object_paint(id))).flatten();
+                let mut fields = vec![("Color", pick_color(p.as_ref().and_then(|p| p.fill)))];
+                if p.is_some_and(|p| p.other_fill) {
+                    fields.push(("Dejar el degradado, la imagen o la trama que tiene", Value::Check(true)));
+                }
+                let d = Dialog::new("Relleno", Target::Fill(id), fields, tab);
                 self.open_layout_dialog(d);
             }
             Am::AltText => {
@@ -689,7 +710,8 @@ impl App {
                     return Err("El grosor va de 0,25 a 20 puntos".into());
                 }
                 let b = chosen_color(&d.fields[0].1, None).map(|c| (g, c));
-                self.edit_word(|e, s| e.object_border(s, id, b));
+                let dash = (!d.is_same(2)).then(|| DASHES[d.selected(2).min(DASHES.len() - 1)].1);
+                self.edit_word(|e, s| e.object_line(s, id, b, dash));
             }
             Target::Fill(id) => {
                 let c = chosen_color(&d.fields[0].1, None);

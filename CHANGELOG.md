@@ -10,10 +10,26 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost
   white, and some light greens had it white too.
 - RustyImpress and RustyDraw: the colour of a page that is seen through is as light as it should be. It was painted whole.
+- **RustyWriter: accepting a dialog as it is changes nothing.** Page format lost the page numbers of a kind that is not in its list (`- 1 -`, first, second…);
+  Page borders replaced sides that differ, art and borders measured from the edge of the paper with four equal lines; the outline of a shape lost its
+  dashes and its double line, and its fill lost a gradient, a picture or a pattern, shown as "no colour". Changing one thing now leaves the others too.
+- **RustyCalc: Data validation keeps what it shows with less detail**: a date with its time, an exact time and a list with semicolons in its values were cut
+  just by accepting. Dates are shown in the order of the locale, as they are read. The line breaks of the messages from Excel are line breaks,
+  not `_x000a_`, in ODS too. Without the error alert, anything can be typed in the cells: that box did nothing. And a formula seen or changed from
+  a cell that is not the first of its rule is the one for that cell.
+- **RustyCalc: editing a hyperlink lost its screen tip.** It is shown with the pointer over the link, and it can be written in the dialog. In ODS, a link
+  to a place inside a web page keeps the place.
+- RustyCalc: accepting the print dialog of a sheet as it is does not lose the scale that is there for when it does not fit pages.
+- RustyWriter: in the paragraph dialog, the colour, line or width of the borders is changed without making the sides that differ all the same, and
+  tab stops with raised dots, or with any other sign in ODT, keep them. A dashed line of a shape is seen with its own dashes.
+- RustyWriter: the borders dialog of a table starts from the line that the cell has.
 - **ODG and ODP: lines with a least height, or with space added between them, are as in LibreOffice**, also with letters of several sizes in a
   paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were.
 - ODG and ODP: the length of a dimension line has the size, the font and the colour that LibreOffice gave it, and keeps its unit automatic. They were
   always small letters in the colour of the line, also in what was saved.
+- **RustyCalc: the lines that go straight across or down are seen**, on the screen, on paper and in PDF, as arrows and connectors too. Only slanted ones
+  were. They can be chosen with the mouse, and no longer slant a little when they are saved from XLSX to ODS.
+- RustyWriter: a line that goes straight across or down can be chosen with a click, and stays straight when it is made longer.
 - **ODG and ODP: a paragraph or a shape with a font of its own had that of its style** when LibreOffice had written the file: a paragraph or a whole
   shape changed to another font was seen, and saved, in the usual one. Words chosen inside a text did keep theirs.
 - RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
@@ -135,6 +151,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- RustyWriter: page borders side by side and measured from the text or from the edge of the paper; objects placed to the left, centred, to the right, at the top or
+  at the bottom of the page, the margins or the text; dashes for the outline of shapes and pictures; raised dots before a tab stop, and 1.15
+  line spacing in the paragraph dialog.
+- RustyCalc: a change of a data validation can go to all the cells that have it.
 - **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
   data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
   lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down

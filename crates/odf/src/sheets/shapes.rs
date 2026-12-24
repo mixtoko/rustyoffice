@@ -33,6 +33,10 @@ pub struct Spot {
     pub index: usize,
 }
 
+/// Whether a shape is a line with no bends, that may have no height or no width.
+pub fn is_line(x: &Node) -> bool {
+    matches!(x.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")), Some("line" | "straightConnector1"))
+}
 /// The shape in ODF, and the automatic styles it needs, whose names start with `sh` and its index.
 /// `gradients`: those of the letters, by name, for the common styles.
 pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeMap<String, String>) -> (String, String) {
@@ -42,8 +46,8 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     let none = |n: Option<&Node>| n.is_some_and(|s| s.child("noFill").is_some());
     let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f));
     let gradient = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| theme.color_dml(f));
-    let prst = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst"));
-    let straight = matches!(prst, Some("line" | "straightConnector1"));
+    // One with bends whose ends are level has none.
+    let straight = is_line(x) || x.is("cxnSp") && (p.size.0 == 0. || p.size.1 == 0.);
     let line = x.is("cxnSp") || straight;
     let fill = if none(sp) || line { None } else { solid(sp).or(gradient).or_else(|| of_style("fillRef")) };
     let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) };

@@ -496,3 +496,35 @@ fn totals_over_hidden_rows() {
         }
     }
 }
+/// A line that goes straight across or down is still straight after LibreOffice, three times over.
+#[test]
+#[ignore = "needs LibreOffice"]
+fn straight_lines() {
+    use spreadsheet::shapes::Shape;
+    let boxes = [[60., 150., 200., 0.], [300., 40., 0., 160.], [60., 180., 200., 0.], [340., 40., 0., 160.]];
+    let mut b = edited(|e, l| {
+        for (k, at) in boxes.into_iter().enumerate() {
+            let s = Shape { flip: (k == 2, k == 3), heads: (false, k > 1), ..Shape::new(if k > 1 { "straightConnector1" } else { "line" }) };
+            e.insert_shape(l, 0, at, &s).unwrap();
+        }
+    });
+    let lo = Lo::new("straight");
+    let check = |l: &Workbook, what: &str| {
+        let h = &l.sheets[0];
+        assert_eq!(h.objects.len(), 4, "{what}");
+        for (k, o) in h.objects.iter().enumerate() {
+            let b = spreadsheet::objects::bbox(h, &o.anchor);
+            // LibreOffice measures in hundredths of a millimetre, and its columns are not as wide.
+            assert!(b[3 - k % 2].abs() < 0.2 && b[2 + k % 2] > 150., "{what}: {b:?}");
+            let spreadsheet::Content::Shape(s) = &o.content else { panic!("{what}: {:?}", o.content) };
+            assert!(s.line && s.flip == (k == 2, k == 3) && s.heads == (false, k > 1), "{what}: {k} {s:?}");
+        }
+    };
+    for n in 0..3 {
+        for (what, l) in lo.trips(&b) {
+            check(&l, &format!("{n} {what}"));
+        }
+        let ods = lo.convert(&odf::sheets::from_xlsx(&b).unwrap().bytes, "ods", "ods");
+        b = odf::sheets::to_xlsx(&ods).unwrap().bytes;
+    }
+}

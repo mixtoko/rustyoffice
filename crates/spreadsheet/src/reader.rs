@@ -782,7 +782,9 @@ impl ReadState<'_> {
                                         (None, Some(loc)) => format!("#{loc}"),
                                         _ => continue,
                                     };
-                                    h.links.push(Link { range, target });
+                                    let mut tip = x.attr("tooltip").unwrap_or("").to_string();
+                                    ooxml::unescape(&mut tip);
+                                    h.links.push(Link { range, target, tip });
                                 }
                             }
                             b"conditionalFormatting" => {

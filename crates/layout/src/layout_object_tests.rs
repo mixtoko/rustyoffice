@@ -104,6 +104,10 @@ fn a_point_is_on_a_turned_object_where_it_is_seen() {
         assert_eq!((o(turn).holds(101., 101.), o(turn).holds(120., 92.), o(turn).holds(120., 110.)), (corner, above, true), "{turn}");
     }
     assert!(o(45.).holds(132., 122.) && !o(45.).holds(108., 122.) && !o(f32::NAN).holds(120., 110.));
+    // A line is taken from nearby, and beside something larger is not on it.
+    let line = crate::PageObject { bbox: [100., 100., 40., 0.], ..o(0.) };
+    assert!(line.near(120., 102., 3.) && !line.near(120., 104., 3.) && !line.near(142., 100., 3.) && !line.holds(120., 102.));
+    assert!(o(0.).near(120., 119., 3.) && !o(0.).near(120., 122., 3.) && !o(f32::NAN).near(120., 110., 3.));
 }
 /// Two lines around an object of 40 × 30, in the line or floating: where they are, and the object.
 fn between_lines(turn: f32, anchor: Option<Anchor>) -> (f32, f32, [f32; 4], f32) {

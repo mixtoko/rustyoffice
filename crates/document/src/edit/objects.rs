@@ -39,6 +39,16 @@ pub struct ObjectInfo {
     pub alt_text: String,
     pub name: String,
 }
+/// The line and the fill of an object, as they are seen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ObjectPaint {
+    pub line: Option<(f32, u32)>,
+    /// DrawingML name of the dash.
+    pub dash: String,
+    pub fill: Option<u32>,
+    /// It has a gradient, a picture or a pattern.
+    pub other_fill: bool,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShapeKind {
     Rectangle,
@@ -154,6 +164,8 @@ fn color_of(x: Option<&Elem>) -> Option<u32> {
     s.child("srgbClr").and_then(|c| u32::from_str_radix(&c.attr("val")?, 16).ok())
 }
 pub(super) const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
+const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
+const LINE_ORDER: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 
 /// A drawing made elsewhere, to put in the line.
@@ -267,9 +279,11 @@ impl Editor {
     }
 
     pub fn object_size(&mut self, sel: Selection, id: u32, width: f32, height: f32) -> R<Selection> {
-        let (w, h) = (width.clamp(2., 4000.), height.clamp(2., 4000.));
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
+            // A line that goes straight stays so.
+            let least = |k: &str| m.child("extent").map_or(2., |x| from_emu(x, k).clamp(0., 2.));
+            let (w, h) = (width.clamp(least("cx"), 4000.), height.clamp(least("cy"), 4000.));
             // What a group holds is measured with the size it had, even if it did not say it.
             let had = m.child("extent").map(|x| (from_emu(x, "cx"), from_emu(x, "cy")));
             let group = figure_mut(m).filter(|f| f.is("wgp")).and_then(sppr_mut).and_then(|s| s.child_mut("xfrm"));
@@ -446,21 +460,66 @@ impl Editor {
             Ok(())
         })
     }
+    /// How the line and the fill of an object are seen, with the colours of the theme and those of
+    /// its style.
+    pub fn object_paint(&mut self, id: u32) -> Option<ObjectPaint> {
+        let theme = self.theme();
+        let d = self.drawing(id)?;
+        let f = figure(frame(&d)?)?;
+        let sp = f.elems().find(|x| x.is("spPr") || x.is("grpSpPr"));
+        let of_style = |k: &str| f.child("style").and_then(|s| s.child(k)).filter(|r| r.attr("idx").is_some_and(|i| i != "0"));
+        let color = |x: Option<&Elem>, k: &str| match x.and_then(|x| x.elems().find(|c| FILLS.contains(&c.local()))) {
+            Some(c) if c.is("solidFill") => theme.color_dml(&c.to_node()),
+            Some(_) => None,
+            None => of_style(k).and_then(|r| theme.color_dml(&r.to_node())),
+        };
+        let ln = sp.and_then(|s| s.child("ln"));
+        let width = ln.filter(|l| l.attr("w").is_some()).map(|l| from_emu(l, "w").max(0.25));
+        let width = width.or_else(|| theme.line_width(of_style("lnRef").map(Elem::to_node).as_ref())).unwrap_or(0.75);
+        Some(ObjectPaint {
+            line: color(ln, "lnRef").map(|c| (width, c)),
+            dash: ln.and_then(|l| l.child("prstDash")).and_then(|d| d.attr("val")).unwrap_or_else(|| "solid".into()),
+            fill: color(sp, "fillRef"),
+            other_fill: sp.is_some_and(|s| ["gradFill", "blipFill", "pattFill", "grpFill"].iter().any(|k| s.child(k).is_some())),
+        })
+    }
     /// Border of an image or outline of a shape; `None` removes it.
     pub fn object_border(&mut self, sel: Selection, id: u32, border: Option<(f32, u32)>) -> R<Selection> {
+        self.object_line(sel, id, border, None)
+    }
+    /// The same with its dash, by its DrawingML name; without it, it keeps the one it has. Heads,
+    /// joins and double lines stay.
+    pub fn object_line(&mut self, sel: Selection, id: u32, border: Option<(f32, u32)>, dash: Option<&str>) -> R<Selection> {
         if self.is_embedded(id) {
             return Err("este objeto no tiene borde".into());
         }
+        let now = self.object_paint(id).and_then(|p| p.line);
         self.with_drawing(sel, id, |e, d| {
             let s = frame_mut(d).and_then(figure_mut).and_then(sppr_mut).ok_or("este objeto no tiene borde")?;
             let a = s.elems().find(|x| x.is("xfrm") || x.is("prstGeom")).map_or("a".to_string(), |x| x.prefix().to_string());
-            s.remove("ln");
-            let x = match border {
-                Some((g, c)) => format!("<{a}:ln w=\"{}\"><{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill></{a}:ln>", emu(g.clamp(0.25, 20.))),
-                None => format!("<{a}:ln><{a}:noFill/></{a}:ln>"),
+            let Some((g, c)) = border else {
+                s.remove("ln");
+                let x = e.tree.from_text(&format!("<{a}:ln><{a}:noFill/></{a}:ln>"));
+                insert(s, x, SPPR_ORDER);
+                return Ok(());
             };
-            let x = e.tree.from_text(&x);
-            insert(s, x, SPPR_ORDER);
+            let mut ln = s.child("ln").cloned().unwrap_or_else(|| e.tree.from_text(&format!("<{a}:ln/>")));
+            s.remove("ln");
+            if now.is_none_or(|n| (n.0 - g).abs() > 0.01) || ln.attr("w").is_none() {
+                ln.set_attr("w", &emu(g.clamp(0.25, 20.)));
+            }
+            if now.is_none_or(|n| n.1 != c) {
+                ln.children.retain(|h| !matches!(h, Child::E(x) if FILLS.contains(&x.local())));
+                let x = e.tree.from_text(&format!("<{a}:solidFill><{a}:srgbClr val=\"{c:06X}\"/></{a}:solidFill>"));
+                ln.children.insert(0, Child::E(x));
+            }
+            if let Some(dash) = dash {
+                ln.remove("prstDash");
+                ln.remove("custDash");
+                let x = e.tree.from_text(&format!("<{a}:prstDash val=\"{dash}\"/>"));
+                insert(&mut ln, x, LINE_ORDER);
+            }
+            insert(s, ln, SPPR_ORDER);
             Ok(())
         })
     }
@@ -470,7 +529,7 @@ impl Editor {
             let f = frame_mut(d).and_then(figure_mut).filter(|f| f.is("wsp")).ok_or("solo las formas tienen relleno")?;
             let s = sppr_mut(f).ok_or("forma no válida")?;
             let a = s.elems().find(|x| x.is("xfrm") || x.is("prstGeom")).map_or("a".to_string(), |x| x.prefix().to_string());
-            for k in ["noFill", "solidFill", "gradFill", "pattFill", "blipFill"] {
+            for k in FILLS {
                 s.remove(k);
             }
             let x = match color {

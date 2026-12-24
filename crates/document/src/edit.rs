@@ -133,7 +133,7 @@ pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
 pub use doc_styles::{display_name, shown_names, StyleInfo, StyleName, StyleProps};
-pub use objects::{Wrapper, NewGraphic, NewShape, ObjectInfo, ShapeKind};
+pub use objects::{Wrapper, NewGraphic, NewShape, ObjectInfo, ObjectPaint, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
 pub use paragraph::ParaChange;

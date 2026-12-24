@@ -443,3 +443,29 @@ fn a_shape_dropped_in_another_column_stays_there() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+/// A line has no height: it is taken from nearby, and does not get one when it is made longer.
+#[test]
+fn a_straight_line_is_taken_and_made_longer() {
+    use document::edit::{NewShape, ShapeKind};
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    let f = NewShape { kind: ShapeKind::Line, fill: None, shape_outline: Some((1.5, 0xFF0000)), text: String::new(), width: 100., height: 0., x: Some(150.), y: 100. };
+    b.app.edit_word(|e, s| e.insert_shape(s, &f));
+    b.paint();
+    let c = vw(&mut b).object_places()[0];
+    let press = |b: &mut Bench, (x, y): (f32, f32), by: f32| {
+        b.app.press(x, y, Mods::default(), 1);
+        b.app.move_to(x + by, y);
+        b.app.release(x + by, y);
+        b.paint();
+    };
+    press(&mut b, (c[0] + 40., c[1] + 2.), 0.);
+    assert!(b.app.object_selected());
+    press(&mut b, (c[0] + c[2], c[1]), 30.);
+    let n = vw(&mut b).object_places()[0];
+    assert!((n[2] - c[2] - 30.).abs() < 1. && n[3] < 0.1, "{c:?} {n:?}");
+    press(&mut b, (n[0], n[1]), -20.);
+    let n = vw(&mut b).object_places()[0];
+    assert!((n[0] - c[0] + 20.).abs() < 1. && (n[2] - c[2] - 50.).abs() < 1. && n[3] < 0.1, "{c:?} {n:?}");
+}

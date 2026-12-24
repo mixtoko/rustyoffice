@@ -69,16 +69,11 @@ pub struct Line {
     pub thickness: f32,
     pub color: Color,
     pub alpha: f32,
-    pub dash: Dash,
+    /// By its DrawingML name.
+    pub dash: String,
     pub join: LineJoin,
     /// At the start and at the end.
     pub heads: [Option<Head>; 2],
-}
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Dash {
-    Solid,
-    Points,
-    Dashed,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HeadShape {
@@ -151,11 +146,7 @@ pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl
 
 pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Option<Color>, styled: bool) -> Option<Line> {
     let (color, alpha) = ln.and_then(|l| l.child("solidFill")).and_then(|f| theme.color_alpha(f, None)).or(color.map(|c| (c, 1.)))?;
-    let dash = match ln.and_then(|l| l.child("prstDash")).and_then(|d| d.attr("val")) {
-        None | Some("solid") => Dash::Solid,
-        Some("dot" | "sysDot") => Dash::Points,
-        _ => Dash::Dashed,
-    };
+    let dash = ln.and_then(|l| l.child("prstDash")).and_then(|d| d.attr("val")).unwrap_or("solid").to_string();
     let head = |k: &str| {
         let e = ln?.child(k)?;
         let shape = match e.attr("type")? {
