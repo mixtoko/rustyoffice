@@ -338,3 +338,69 @@ fn the_end_of_a_line_that_goes_on() {
     b.press_key(Key::End, false, false);
     assert_eq!(cur(&mut b), 64);
 }
+
+/// What is done with any object without thinking, in a drawing and in a presentation.
+#[test]
+fn dragged_copied_and_let_go() {
+    const CTRL: Mods = Mods { shift: false, ctrl: true, alt: false };
+    const ALT: Mods = Mods { shift: false, ctrl: false, alt: true };
+    for slides in [false, true] {
+        let mut b = if slides { Bench::new() } else { bench() };
+        if slides {
+            b.app.new_presentation();
+            b.app.prepare_slides().unwrap();
+            b.paint();
+        }
+        let id = put(&mut b, 0, [100., 100., 80., 40.]);
+        let n = v(&mut b).shapes().len();
+        // The keys are pressed once it is held.
+        let late = |b: &mut Bench, a: (f32, f32), z: (f32, f32), m: Mods, end: Option<Key>| {
+            let (a, z) = (screen(b, a), screen(b, z));
+            b.app.move_to(a.0, a.1);
+            b.app.press(a.0, a.1, NONE, 1);
+            b.app.move_to((a.0 + z.0) / 2., (a.1 + z.1) / 2.);
+            b.app.move_to(z.0, z.1);
+            b.app.modifiers(m);
+            b.paint();
+            if let Some(k) = end {
+                b.app.key(k, NONE, None);
+                b.app.move_to(z.0 + 5., z.1);
+            }
+            b.app.release(z.0, z.1);
+            b.app.modifiers(NONE);
+            b.paint();
+        };
+        late(&mut b, (140., 120.), (240., 220.), NONE, Some(Key::Esc));
+        assert!(near(boxed(&mut b, id), [100., 100., 80., 40.]) && v(&mut b).sel == [id], "{slides} {:?}", boxed(&mut b, id));
+        late(&mut b, (180., 140.), (240., 220.), NONE, Some(Key::Esc));
+        assert!(near(boxed(&mut b, id), [100., 100., 80., 40.]) && v(&mut b).sel == [id], "{slides} {:?}", boxed(&mut b, id));
+        late(&mut b, (140., 120.), (240., 130.), SHIFT, None);
+        assert!(near(boxed(&mut b, id), [200., 100., 80., 40.]), "{slides} {:?}", boxed(&mut b, id));
+        late(&mut b, (280., 140.), (320., 145.), SHIFT, None);
+        assert!(near(boxed(&mut b, id), [200., 100., 120., 60.]), "{slides} {:?}", boxed(&mut b, id));
+        late(&mut b, (320., 160.), (330., 165.), ALT, None);
+        assert!(near(boxed(&mut b, id), [190., 95., 140., 70.]), "{slides} {:?}", boxed(&mut b, id));
+        late(&mut b, (260., 130.), (260., 230.), CTRL, None);
+        assert_eq!(v(&mut b).shapes().len(), n + 1, "{slides}");
+        let copy = v(&mut b).sel[0];
+        assert!(copy != id && near(boxed(&mut b, copy), [190., 195., 140., 70.]), "{slides}");
+        b.app.key(Key::Char('d'), CTRL, None);
+        b.paint();
+        assert_eq!((v(&mut b).shapes().len(), v(&mut b).sel.len()), (n + 2, 1), "{slides}");
+        let now = v(&mut b).sel[0];
+        b.app.key(Key::Tab, NONE, None);
+        assert!(v(&mut b).sel.len() == 1 && v(&mut b).sel[0] != now, "{slides}");
+    }
+}
+/// A line that goes straight is taken from nearby.
+#[test]
+fn a_straight_line_is_taken() {
+    let mut b = bench();
+    for (a, z, p) in [((100., 300.), (300., 300.), (200., 302.)), ((400., 100.), (400., 300.), (402., 200.))] {
+        let id = v(&mut b).editor.as_mut().unwrap().insert_line(0, a, z, ["none"; 2], [None, None]).unwrap();
+        b.paint();
+        click(&mut b, p, NONE);
+        assert_eq!(v(&mut b).sel, [id]);
+        assert!(boxed(&mut b, id)[2..].contains(&0.));
+    }
+}

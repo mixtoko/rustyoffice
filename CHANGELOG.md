@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress and RustyDraw: Esc in the middle of a resize or a turn did not cancel it, and what was chosen was let go.
+- RustyWriter: a click on text over an object that is behind it goes to the text, and not to the object.
+- RustyCalc: a turned shape is chosen where it is seen, and not where it would be without turning.
 - **RustyCalc: the lines that go straight across or down are seen**, on the screen, on paper and in PDF, as arrows and connectors too. Only slanted ones
   were. They can be chosen with the mouse, and no longer slant a little when they are saved from XLSX to ODS.
 - RustyWriter: a line that goes straight across or down can be chosen with a click, and stays straight when it is made longer.
@@ -129,6 +132,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **What is done with any object without thinking, in the four applications.** RustyWriter: Tab goes to the next picture, box or shape; Ctrl+D or the menu
+  duplicates the chosen ones; dragging with Shift goes straight or keeps the proportion, with Ctrl leaves a copy and with Alt sizes from the centre;
+  several are dragged together, also to another page; Alt+click takes the one behind, and Ctrl+click one that is behind the text. RustyCalc: shapes are
+  turned by a handle or with a number (F4), Alt+click takes the one behind, and Alt sizes from the centre. In all of them the keys count when they are
+  pressed with the mouse already down, and Esc leaves the object where it was.
 - **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
   data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
   lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down

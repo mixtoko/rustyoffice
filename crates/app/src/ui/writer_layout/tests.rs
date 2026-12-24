@@ -433,7 +433,7 @@ fn a_shape_dropped_in_another_column_stays_there() {
         let (pw, ph) = (v.pages[0].width, v.pages[0].height);
         let to = (pw * fx, ph * fy);
         let mouse = (to.0 + o.bbox[2] / 2., to.1 + o.bbox[3] / 2.);
-        b.app.drop_object(o.id, (0, mouse.0, mouse.1), (0, to.0, to.1));
+        b.app.drop_object(o.id, false, (0, mouse.0, mouse.1), (0, to.0, to.1));
         let n = vw(&mut b).find_object(o.id, 0).unwrap();
         if n.page_idx != 0 || (n.bbox[0] - to.0).abs() > 2. || (n.bbox[1] - to.1).abs() > 2. {
             wrong.push(format!("to {to:?}: {:?}", n.bbox));

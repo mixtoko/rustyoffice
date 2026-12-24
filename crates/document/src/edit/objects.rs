@@ -269,7 +269,7 @@ impl Editor {
     pub fn object_size(&mut self, sel: Selection, id: u32, width: f32, height: f32) -> R<Selection> {
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
-            // A line that goes straight stays so.
+            // A line may have no height, or no width.
             let least = |k: &str| m.child("extent").map_or(2., |x| from_emu(x, k).clamp(0., 2.));
             let (w, h) = (width.clamp(least("cx"), 4000.), height.clamp(least("cy"), 4000.));
             // What a group holds is measured with the size it had, even if it did not say it.

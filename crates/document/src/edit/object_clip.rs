@@ -144,6 +144,23 @@ impl Editor {
         clear_changes(&mut p);
         Ok(Clip(vec![p], part, true))
     }
+    /// A copy of each of these drawings, over it and hanging from the same place, and which are new.
+    pub fn duplicate_objects(&mut self, sel: Selection, ids: &[u32]) -> R<(Selection, Vec<u32>)> {
+        let mut new = vec![];
+        self.as_one(|e| {
+            let mut s = sel;
+            for id in ids {
+                let c = e.copy_objects(&[(*id, [0.; 4])])?;
+                let p = e.paragraph_of(*id).ok_or(NOT_FOUND)?;
+                let i = super::runs(&e.fonts(p)).find(|(_, f)| f.id == *id).ok_or(NOT_FOUND)?.0;
+                let at = TextPos { p, i: i + 1 };
+                let (after, v) = e.paste_objects((at, at), &c)?;
+                s = after;
+                new.extend(v);
+            }
+            Ok((s, new))
+        })
+    }
     /// Moves floating drawings by that much, in points. Each hangs from where it did. One that is
     /// aligned with something stops being so: its box on the page says where it was.
     pub fn nudge_objects(&mut self, sel: Selection, v: &[(u32, [f32; 4])], by: [f32; 2]) -> R<Selection> {

@@ -262,7 +262,7 @@ impl App {
         true
     }
     /// Leaves them chosen, where they are now.
-    fn choose_objects(&mut self, ids: &[u32]) {
+    pub(super) fn choose_objects(&mut self, ids: &[u32]) {
         let Some(View::Word(v)) = self.view() else { return };
         let near = v.cursor().map_or(0, |c| c.0);
         let mut all: Vec<ObjectView> = vec![];
