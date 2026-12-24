@@ -174,6 +174,26 @@ pub fn for_word(b: Vec<u8>) -> R<(Vec<u8>, bool)> {
     }
     Ok((std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), false))
 }
+/// Takes out what the fields of the sender say and nobody sees. Whether there was something.
+pub(super) fn leave_out_unseen(root: &mut Elem) -> bool {
+    use ooxml::word_fields::{without_unseen, ODF_FIELD};
+    let mut any = false;
+    root.walk_mut(&mut |x| {
+        if x.is("fldSimple") {
+            if let Some(i) = x.attr("instr").filter(|i| i.contains(ODF_FIELD)).and_then(|i| without_unseen(&i)) {
+                let name = format!("{}:instr", x.prefix());
+                x.set_attr(name.trim_start_matches(':'), &i);
+                any = true;
+            }
+        } else if x.is("instrText") {
+            if let Some(i) = Some(x.text()).filter(|t| t.contains(ODF_FIELD)).and_then(|t| without_unseen(&t)) {
+                x.children = vec![Child::T(ooxml::tree::escape(&i).into())];
+                any = true;
+            }
+        }
+    });
+    any
+}
 fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
     let part = q.primary().map_err(err)?;
     let mut main = Tree::read(&q.part(&part).map_err(err)?).map_err(err)?;
@@ -193,6 +213,14 @@ fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
         for p in parts.iter_mut().filter(|p| p.dirty) {
             say_ours(&mut p.tree.root);
             q.set(&p.name, p.tree.write());
+        }
+    }
+    let texts: Vec<String> = q.names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).map(String::from).collect();
+    for n in texts {
+        let Some(b) = q.part(&n).ok().filter(|b| b.windows(12).any(|w| w == b"text:sender-")) else { continue };
+        let mut t = Tree::read(&b).map_err(err)?;
+        if leave_out_unseen(&mut t.root) {
+            q.set(&n, t.write());
         }
     }
     if let Some((name, b)) = anywhere(&mut q) {
@@ -243,6 +271,10 @@ impl Editor {
         if anywhere(&mut self.q).is_none() {
             self.moved_marks = settle(&mut self.tree, &mut self.others, false);
         }
+    }
+    /// Whether the document is only for this program.
+    pub(super) fn is_held(&mut self) -> bool {
+        anywhere(&mut self.q).is_some()
     }
     /// The document as a DOCX that other programs open.
     pub fn bytes(&mut self) -> R<Vec<u8>> {

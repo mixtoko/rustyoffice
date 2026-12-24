@@ -3811,6 +3811,11 @@ impl Editor {
         if ours {
             ignorable(&mut self.tree.root, "ro", ooxml::chart::ODF_URI);
         }
+        // In a document that is not only for this program, whatever is pasted from one that is.
+        if !self.is_held() {
+            own_copies::leave_out_unseen(&mut self.tree.root);
+            self.others.iter_mut().for_each(|p| p.dirty |= own_copies::leave_out_unseen(&mut p.tree.root));
+        }
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();

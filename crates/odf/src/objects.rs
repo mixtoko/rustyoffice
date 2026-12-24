@@ -449,7 +449,7 @@ fn translated(kind: Kind, b: &[u8], office: bool) -> Option<Arc<Vec<u8>>> {
         return r;
     }
     let r = match (kind, office) {
-        (Kind::Text, true) => crate::text::to_docx(b),
+        (Kind::Text, true) => crate::text::to_docx_for_others(b),
         (Kind::Sheet, true) => crate::sheets::to_xlsx(b),
         (Kind::Slides, true) => crate::slides::to_pptx(b),
         // Office has nothing like a drawing.

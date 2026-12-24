@@ -101,6 +101,7 @@ struct DocxWriter<'a> {
     in_lists: std::collections::HashSet<String>,
     ids: HashMap<String, String>,
     nums: String,
+    others: bool,
     instances: HashMap<(usize, u32), u32>,
     used: std::collections::HashSet<usize>,
     next_num: u32,
@@ -143,8 +144,13 @@ struct DocxWriter<'a> {
 }
 
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
+    write_for(d, false)
+}
+/// The same; `others` if it goes as it is to other programs.
+pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
     let mut e = DocxWriter {
         d,
+        others,
         inside: Inside::Text,
         anywhere: false,
         in_lists: d.styles_in_lists(),
@@ -956,7 +962,15 @@ impl DocxWriter<'_> {
                         Field::File => " FILENAME ",
                         Field::Words => " NUMWORDS ",
                         Field::Property(..) | Field::Variable(..) | Field::OdfCondition(_) | Field::Odf(_) => {
-                            seq = xml_escape(&super::user_fields::instruction(field).unwrap_or_default());
+                            let mut i = super::user_fields::instruction(field).unwrap_or_default();
+                            if matches!(field, Field::Odf(f) if f.is_private()) {
+                                if self.others {
+                                    i = ooxml::word_fields::without_unseen(&i).unwrap_or(i);
+                                } else {
+                                    self.anywhere = true;
+                                }
+                            }
+                            seq = xml_escape(&i);
                             seq.as_str()
                         }
                         Field::IndexEntry { .. } | Field::Formula(_) | Field::If(_) => unreachable!(),

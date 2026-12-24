@@ -76,6 +76,13 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
     Ok(Converted { bytes, warnings: doc.warnings })
 }
 
+/// The same for a DOCX that goes as it is to other programs, inside another file.
+pub(crate) fn to_docx_for_others(odf: &[u8]) -> ConvResult {
+    let doc = odt_read::read(odf)?;
+    let bytes = docx_write::write_for(&doc, true)?;
+    Ok(Converted { bytes, warnings: doc.warnings })
+}
+
 /// Said of a file with something in it that was not read: saving it would lose that.
 pub const UNREAD: &str = "Hay texto eliminado que no se ha podido leer.";
 

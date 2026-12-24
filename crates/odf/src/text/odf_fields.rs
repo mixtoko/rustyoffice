@@ -1,13 +1,11 @@
 //! Fields of OpenDocument that Word does not have (a date some days from now, the variables of a
 //! text, details of the sender…): kept in one that Word does not touch, with the text they show.
 use super::dom::{xml_escape, E};
-use ooxml::word_fields::words;
+use ooxml::word_fields::{odf_field, words_up_to, ODF_FIELD as KEPT, ODF_UNSEEN as INSIDE, ODF_WORDS as MAX_WORDS};
 use std::fmt::Write;
 
-const KEPT: &str = "RustyOffice.OdfField";
 /// Longest instruction read, and how many things it says.
 const MAX: usize = 16 << 10;
-const MAX_WORDS: usize = 300;
 
 /// The elements, and whether the text inside is not what is seen.
 const ELEMENTS: [(&str, bool); 45] = [
@@ -69,7 +67,6 @@ const ATTRIBUTES: [&str; 38] = [
 pub const FORMAT: &str = "ro:format";
 pub const PICTURE: &str = "ro:picture";
 /// The text inside, when it is not seen.
-const INSIDE: &str = "ro:text";
 /// One of its choices; the one after `*` is the chosen one.
 const LABEL: &str = "ro:label";
 
@@ -112,21 +109,19 @@ impl OdfField {
     pub fn told(&self, k: &str) -> Option<&str> {
         self.attrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str())
     }
+    /// Whether it has something of the sender that is not seen: a file for others goes without it.
+    pub fn is_private(&self) -> bool {
+        self.element.starts_with("text:sender-") && self.told(INSIDE).is_some()
+    }
     /// The instruction of the Word field.
     pub fn word(&self) -> String {
-        let mut o = format!(" ADDIN {KEPT} \"{}\"", self.element);
-        for (k, v) in &self.attrs {
-            // The marks of a field inside another are not to be found here.
-            let v: String = v.chars().filter(|c| !c.is_control()).collect();
-            let _ = write!(o, " \"{k}={}\"", v.replace('\\', "\\\\").replace('"', "\\\""));
-        }
-        o + " "
+        odf_field(self.element, self.attrs.iter().map(|(k, v)| (k.to_string(), v.clone())))
     }
     pub fn from_word(instr: &str) -> Option<OdfField> {
         if instr.len() > 2 * MAX || !instr.contains(KEPT) {
             return None;
         }
-        let w = words(instr);
+        let w = words_up_to(instr, MAX_WORDS);
         if !w.first()?.eq_ignore_ascii_case("ADDIN") || w.get(1)? != KEPT {
             return None;
         }
