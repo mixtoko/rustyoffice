@@ -1,6 +1,7 @@
 //! The macros of an OpenDocument file: its `Basic/`, `Dialogs/` and `Scripts/` folders and what in
 //! `content.xml` ties them to the document. They are never run nor understood: when a file is saved in
 //! its own kind they are copied as they were, byte by byte.
+use ooxml::light_sort::LightSort as _;
 use crate::{ConvResult, Converted};
 use ooxml::xml::{escape, unescape};
 use std::borrow::Cow;
@@ -127,7 +128,7 @@ fn entries(old: &str, names: &HashSet<String>) -> String {
         }
     }
     let mut rest: Vec<&String> = names.iter().filter(|n| !n.ends_with('/') && !seen.contains(*n)).collect();
-    rest.sort();
+    rest.light_sort();
     types.extend(rest.into_iter().map(|n| (n.clone(), String::new())));
     types.iter().map(|(p, t)| format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{}\"/>", escape(p), escape(t))).collect()
 }

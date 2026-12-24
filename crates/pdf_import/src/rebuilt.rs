@@ -2,6 +2,7 @@
 //! of a file look for every `N G obj` in it and keep the last of each number: an object that
 //! no cross-reference lists is then shown, although nothing pointed at it when the file was
 //! signed. A signed revision is only what it seems if both ways of reading it agree.
+use ooxml::light_sort::LightSort as _;
 use crate::file::{Entry, File};
 use crate::object::{is_white, Dict, Lexer, Obj, Tok};
 use crate::update::{Budget, Why};
@@ -126,7 +127,7 @@ impl Places {
                 v.push(Place { start: i, end: i + 7, kind: Kind::Trailer(w) });
             }
         }
-        v.sort_unstable_by_key(|p| p.start);
+        v.light_sort_by_key(|p| p.start);
         Ok(Places(v))
     }
 

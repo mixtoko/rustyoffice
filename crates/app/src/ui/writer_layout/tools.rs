@@ -1,5 +1,6 @@
 //! Everyday tools of RustyWriter: whole cells, several rows at once, paragraphs moved and sorted,
 //! the language of a text, the order of the objects, pictures replaced and saved, word count.
+use ooxml::light_sort::LightSort as _;
 use super::dialog::{Dialog, Target, Value};
 use super::*;
 use crate::ui::dialog::{Content, Control, Dialog as Window};
@@ -250,7 +251,7 @@ impl App {
                         // In the order of the text; after the last one, the first.
                         let at = |p: document::edit::TextPos| (e.order_of(p.p), p.i);
                         let mut all: Vec<_> = e.outline().into_iter().filter(|x| matches!(x.kind, document::edit::EntryKind::Comment)).map(|x| x.position).collect();
-                        all.sort_by_key(|p| at(*p));
+                        all.light_sort_by_key(|p| at(*p));
                         let now = now.map(at);
                         let beyond = |p: &&document::edit::TextPos| now.is_none_or(|n| if forward { at(**p) > n } else { at(**p) < n });
                         if forward { all.iter().find(beyond).or(all.first()) } else { all.iter().rev().find(beyond).or(all.last()) }.copied()

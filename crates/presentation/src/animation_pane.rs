@@ -629,6 +629,10 @@ fn scale(ef: &mut Elem, ms: u32) {
 /// and groups around them, and the trigger sequences. The build list follows; empty sequences
 /// go, and the timing with them when nothing is left.
 fn edit(a: &mut Tree, f: impl FnOnce(&mut Vec<Item>, &mut Tree, &mut u32) -> R<()>) -> R<()> {
+    edit_boxed(a, Box::new(f))
+}
+/// Once for every change, not a copy for each.
+fn edit_boxed(a: &mut Tree, f: Box<dyn FnOnce(&mut Vec<Item>, &mut Tree, &mut u32) -> R<()> + '_>) -> R<()> {
     let p = a.root.prefix().to_string();
     if !editable(&a.root) {
         return Err(CANNOT.into());

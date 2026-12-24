@@ -1,4 +1,5 @@
 //! Notes and links that go with their rows when these are sorted, or away with the repeated ones.
+use ooxml::light_sort::LightSort as _;
 use crate::areas::{intersect, subtract};
 use crate::dump::around;
 use crate::edit::{err, Editor, R};
@@ -56,7 +57,7 @@ fn gathered(mut cells: Vec<(u32, u32)>) -> Vec<Range> {
         }
     }
     // The same rows in the next column.
-    runs.sort_unstable_by_key(|r| (r.f0, r.f1, r.c0));
+    runs.light_sort_by_key(|r| (r.f0, r.f1, r.c0));
     let mut v: Vec<Range> = vec![];
     for r in runs {
         match v.last_mut() {
@@ -128,7 +129,7 @@ impl Editor {
                 }
             }
             // In order of rows and columns, as Excel leaves them; those of a thread, as they were.
-            list.children.sort_by_key(|x| if let Child::E(e) = x { at(e).unwrap_or_default() } else { (0, 0) });
+            list.children.light_sort_by_key(|x| if let Child::E(e) = x { at(e).unwrap_or_default() } else { (0, 0) });
             q.set(&p, a.write());
         }
         for p in dangling(q, &part, "vmlDrawing") {

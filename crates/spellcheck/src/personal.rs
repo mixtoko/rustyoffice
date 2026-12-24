@@ -1,4 +1,5 @@
 //! Personal dictionary: one word per line, valid in every language.
+use ooxml::light_sort::LightSort as _;
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::PathBuf;
@@ -72,7 +73,7 @@ impl Personal {
     /// All of them, in alphabetical order.
     pub fn words(&self) -> Vec<String> {
         let mut v: Vec<(String, &String)> = self.words.iter().map(|w| (w.to_lowercase(), w)).collect();
-        v.sort_unstable();
+        v.light_sort();
         v.into_iter().map(|x| x.1.clone()).collect()
     }
     /// Changes the file as it is now: another window may have added or taken out words, and

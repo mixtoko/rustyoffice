@@ -405,7 +405,7 @@ pub fn installed_in(folders: &[PathBuf], user: Option<&Path>, system: &[String])
     for dir in folders {
         let Ok(l) = std::fs::read_dir(dir) else { continue };
         let mut names: Vec<String> = l.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).take(5000).collect();
-        names.sort_unstable();
+        names.light_sort();
         for n in &names {
             let (kind, stem) = if let Some(s) = n.strip_prefix("hyph_").and_then(|s| s.strip_suffix(".dic")) {
                 (Kind::Hyphenation, s)
@@ -428,7 +428,7 @@ pub fn installed_in(folders: &[PathBuf], user: Option<&Path>, system: &[String])
     };
     let mut codes: Vec<String> = found.iter().map(|f| f.1.clone()).collect();
     codes.extend(system.iter().map(|t| normalize(t)));
-    codes.sort_unstable();
+    codes.light_sort();
     codes.dedup();
     // A bare language (`hyph_es`) serves its variants: listed only when it has none.
     let all = codes.clone();

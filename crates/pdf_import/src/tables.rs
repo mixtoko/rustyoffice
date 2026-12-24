@@ -62,8 +62,24 @@ pub static MAC_ROMAN: [u16; 256] = [
     63743, 210, 218, 219, 217, 305, 710, 732, 175, 728, 729, 730, 184, 733, 731, 711,
 ];
 
-/// Glyph names to Unicode, sorted by name.
-pub static GLYPHS: [(&str, u16); 602] = [
+/// Glyph names to Unicode, sorted by name: each name with zeros behind, up to the longest one.
+pub static GLYPHS: [([u8; 20], u16); GLYPH_NAMES.len()] = {
+    let mut o = [([0; 20], 0); GLYPH_NAMES.len()];
+    let mut i = 0;
+    while i < o.len() {
+        let (name, n) = (GLYPH_NAMES[i].0.as_bytes(), GLYPH_NAMES[i].1);
+        let mut k = 0;
+        while k < name.len() {
+            o[i].0[k] = name[k];
+            k += 1;
+        }
+        o[i].1 = n;
+        i += 1;
+    }
+    o
+};
+/// Only to make the other when compiling: in the program each text here would take 32 bytes more.
+const GLYPH_NAMES: [(&str, u16); 602] = [
     ("A", 65), ("AE", 198), ("AEacute", 508), ("Aacute", 193), ("Abreve", 258), ("Acircumflex", 194),
     ("Adieresis", 196), ("Agrave", 192), ("Alpha", 913), ("Alphatonos", 902), ("Amacron", 256),
     ("Aogonek", 260), ("Aring", 197), ("Aringacute", 506), ("Atilde", 195), ("B", 66), ("Beta", 914),

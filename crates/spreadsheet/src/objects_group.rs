@@ -1,4 +1,5 @@
 //! Groups of shapes and pictures of a sheet: making them and taking them apart, one level at a time.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::objects::{anchor, bbox};
 use crate::objects_many::{around, emu, frame_of, is_drawn, prefix, put_anchor, set_frame, take_out, DML, EMU};
@@ -34,7 +35,7 @@ impl Editor {
     /// Makes a group of several objects, in the place of the one in front. Returns its number.
     pub fn group_items(&mut self, l: &mut Workbook, i: usize, items: &[usize]) -> R<usize> {
         let mut v = items.to_vec();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         if v.len() < 2 {
             return Err("Elige antes dos objetos o más".into());
@@ -116,7 +117,7 @@ impl Editor {
     /// The same with the groups that there are among several. Returns what all of them are now.
     pub fn ungroup_items(&mut self, l: &mut Workbook, i: usize, items: &[usize]) -> R<Vec<usize>> {
         let mut v = items.to_vec();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         if !v.iter().any(|k| l.is_group(i, *k)) {
             return Err("Elige antes un grupo pulsando en él".into());

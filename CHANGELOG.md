@@ -40,6 +40,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Faster
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
 
+### Smaller
+- The program takes 0.5 MB less: some tables are kept compressed and code that was repeated is there once.
+
 ## [0.8.0-alpha] - 2026-12-24
 
 ### Fixed first

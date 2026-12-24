@@ -389,7 +389,7 @@ struct Columns {
 }
 impl Columns {
     fn read(l: &Workbook, d: &Definition, mut which: Vec<usize>) -> Columns {
-        which.sort_unstable();
+        which.light_sort();
         which.dedup();
         let h = &l.sheets[d.sheet];
         let (a, b) = data_rows(h, d.origin);
@@ -487,12 +487,12 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     // Fields that have to be read as items: those on the axes and those with hidden items; and
     // the ones of the groups, which are of the file even if they are nowhere.
     let mut used: Vec<usize> = d.on_axes().chain(d.hidden.iter().filter(|x| !x.1.is_empty() && *x.0 < d.len()).map(|x| *x.0)).chain(d.grouped.keys().copied()).chain((d.width()..d.len()).filter(|c| d.calculated(*c).is_none())).collect();
-    used.sort_unstable();
+    used.light_sort();
     used.dedup();
     let used_pos = |c: usize| used.binary_search(&c).unwrap_or(0);
     // The columns they are of.
     let mut which: Vec<usize> = used.iter().map(|c| d.column(*c)).collect();
-    which.sort_unstable();
+    which.light_sort();
     which.dedup();
     let (fa, fb) = data_rows(h, o);
     let total = (fb + 1).saturating_sub(fa) as usize;
@@ -602,7 +602,7 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     // The leaves, in order.
     let sort = |m: HashMap<Box<[u32]>, u32>, axis: &[usize], pages: &mut HashMap<(u32, u32), usize>, of: fn(&(u32, u32)) -> u32| {
         let mut v: Vec<(Box<[u32]>, u32)> = m.into_iter().collect();
-        v.sort_unstable();
+        v.light_sort();
         let all = v.len();
         // Numbers may be missing, of the leaves already taken away.
         let ids = v.iter().map(|x| x.1 as usize + 1).max().unwrap_or(0);

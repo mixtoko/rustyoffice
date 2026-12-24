@@ -1,4 +1,5 @@
 //! Spreadsheet editing: keyboard, mouse and commands.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use super::calc_cells::CellsOp;
 use ::spreadsheet::edit::{Editor, Axis2};
@@ -1124,7 +1125,7 @@ fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Range)> {
     let (end, at) = if r.f0 < r.f1 && blank(r.f1) { (r.f1 - 1, Some(r.f1)) } else { (r.f1, (r.f1 + 1..MAX_ROWS).find(|f| blank(*f))) };
     let Some(at) = at else { return vec![] };
     let mut with: Vec<u32> = h.in_range(Range { f1: end, ..r }).filter(|x| x.1.kind == Kind::Num).map(|x| x.1.col as u32).collect();
-    with.sort_unstable();
+    with.light_sort();
     with.dedup();
     with.into_iter().map(|c| (at, c, Range { f0: r.f0, c0: c, f1: end, c1: c })).collect()
 }

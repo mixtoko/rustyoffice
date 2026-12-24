@@ -1,4 +1,5 @@
 //! Cell hyperlinks: to a web page, to an email address or to another place in the workbook.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::areas::{intersect, subtract};
 use crate::dump::{around, insert, ORDER};
@@ -39,7 +40,7 @@ struct Holes {
 impl Holes {
     fn new(cells: &[Range]) -> Holes {
         let mut cells = cells.to_vec();
-        cells.sort_unstable_by_key(|g| (g.f0, g.c0));
+        cells.light_sort_by_key(|g| (g.f0, g.c0));
         let mut last = 0;
         let reach = cells.iter().map(|g| {
             last = g.f1.max(last);
