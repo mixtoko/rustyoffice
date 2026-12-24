@@ -14,19 +14,30 @@ const NOTES: &str = "rustyoffice/structured.xml";
 /// whole sheet; the rest of it has its style anyway, that only this program reads.
 const MAX_LOOK: u64 = 2 * MAX_CELLS;
 
-/// The workbook ready for OpenDocument. `None` if it has no tables nor pivot tables with a style.
+/// The workbook ready for OpenDocument. `None` if it has no tables nor pivot tables with a style, nor tracked changes.
 ///
 /// The formats that come from the style of a table say in `roBase` the one the cell had, and the
 /// part `NOTES` has the formulas as they were: `s` for each sheet with an `f` for each cell, and an
 /// `n` for each defined name.
 pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
+    for_ods_and(b).map(|x| x.0)
+}
+/// The same, and what is left of its tracked changes on the way.
+pub fn for_ods_and(b: &[u8]) -> R<(Option<Vec<u8>>, Vec<String>)> {
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
-    if !q.names().any(|n| n.starts_with("xl/tables/") || n.starts_with("xl/pivottables/")) {
-        return Ok(None);
+    let tracked = crate::changes::any(&mut q);
+    if !tracked && !q.names().any(|n| n.starts_with("xl/tables/") || n.starts_with("xl/pivottables/")) {
+        return Ok((None, vec![]));
     }
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
+    let mut lost: Vec<String> = l.warnings.iter().filter(|w| crate::changes::is_notice(w)).cloned().collect();
+    crate::changes::before_ods(&mut l);
+    if l.changes.is_some() && l.sheets.iter().all(|h| h.tables.is_empty() && h.pivot_looks.iter().all(Option::is_none)) {
+        crate::changes::for_ods(&mut q, &l);
+        return q.write().map(|b| (Some(b), lost)).map_err(err);
+    }
     if l.sheets.iter().all(|h| h.tables.is_empty() && h.pivot_looks.iter().all(Option::is_none)) {
-        return Ok(None);
+        return Ok((None, lost));
     }
     let mut e = Editor::from_package(q).map_err(err)?;
     // Nobody is editing a protected sheet here.
@@ -65,14 +76,20 @@ pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
             }
         }
     }
-    let notes = e.to_cells(&mut l)?;
+    let notes = e.untracked(|e| e.to_cells(&mut l))?;
     for (h, p) in l.sheets.iter_mut().zip(locked).filter(|x| x.1) {
         Arc::make_mut(h).protected = p;
     }
     // Nothing leads to that part, so it is not saved with the others.
-    let mut q = ooxml::Package::from_bytes(e.bytes(&l)?).map_err(err)?;
+    let (b, _, without) = e.bytes_or_without(&l, |_| ())?;
+    if without {
+        l.changes = None;
+        lost.push(crate::changes::LEFT_OUT.into());
+    }
+    let mut q = ooxml::Package::from_bytes(b).map_err(err)?;
     q.set(NOTES, notes.into_bytes());
-    q.write().map(Some).map_err(err)
+    crate::changes::for_ods(&mut q, &l);
+    q.write().map(|b| (Some(b), lost)).map_err(err)
 }
 
 impl Editor {

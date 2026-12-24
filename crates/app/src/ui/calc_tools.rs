@@ -27,6 +27,8 @@ pub(super) enum CalcAct {
     Cells(super::calc_cells::CellsOp),
     /// Many cells at once, and what the view shows: see `calc_more`.
     More(super::calc_more::More),
+    /// Tracked changes: see `calc_changes`.
+    Changes(super::calc_changes::Op),
 }
 
 /// State of these tools that lives with the window.
@@ -45,6 +47,9 @@ pub(super) struct CalcState {
     /// Several objects copied, and how many times that was done.
     pub several: Option<super::objects::Several>,
     pub copies: u32,
+    /// The list of tracked changes, and the last one gone to.
+    pub changes: Option<super::calc_changes::Panel>,
+    pub change_here: Option<u32>,
 }
 
 impl CalcState {
@@ -78,6 +83,7 @@ impl App {
             CalcAct::Split => self.split_window(),
             CalcAct::Cells(a) => self.cells_op(a),
             CalcAct::More(a) => self.more_cells(a),
+            CalcAct::Changes(o) => self.changes_op(o),
             CalcAct::ApplyStyle(_) | CalcAct::UpdateStyle | CalcAct::DeleteStyle => self.cell_style_act(a),
         }
     }

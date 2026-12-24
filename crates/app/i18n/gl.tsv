@@ -4674,6 +4674,29 @@ Cerrar de todos modos	Pechar de todos os xeitos
 Elige una opción	Escolla unha opción
 Elige una fecha	Escolla unha data
 Tabla {}	Táboa {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	nun XLSX os cambios rexistrados só os ve RustyCalc: noutros programas as celas están como agora, sen o seu historial
+1 columna	1 columna
+1 fila	1 fila
+Antes: {}	Antes: {}
+Aquí no hay ningún cambio registrado	Aquí non hai ningún cambio rexistrado
+Ese cambio está en algo que ya no está	Ese cambio está en algo que xa non está
+Los últimos 30 días	Os últimos 30 días
+Los últimos 7 días	Os últimos 7 días
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Rexístranse os cambios. Nun XLSX só os verá RustyCalc; nun ODS, tamén LibreOffice
+Todas las fechas	Todas as datas
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Volven as celas eliminadas, cos seus formatos e fórmulas; os obxectos, comentarios, validacións e formatos condicionais que tivesen non están no rexistro
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Xa non se rexistran os cambios. Os rexistrados seguen no libro ata que os aceptes ou os rexeites
+columna {}	columna {}
+columnas {}	columnas {}
+en algo que ya no está	en algo que xa non está
+fila {}	fila {}
+filas {}	filas {}
+hoja {}	folla {}
+{} antes de {}	{} antes de {}
+{} cambios siguen sin rechazar: {}	{} cambios seguen sen rexeitar: {}
+{} filas	{} filas
+{} (ya no se puede rechazar)	{} (xa non se pode rexeitar)
+Cambios registrados, con su autor y lo que había antes: {}	Cambios rexistrados, co seu autor e o que había antes: {}
 Diapositivas sin título	Diapositivas sen título
 Orden de lectura distinto	Orde de lectura distinta
 ese texto ya no está	ese texto xa non está
@@ -4758,6 +4781,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Non se po
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Só gardan versións os documentos de OpenDocument: garda antes este como .odt, .ods, .odp ou .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Só se amosan as {} primeiras; as demais seguen no ficheiro
 ¿Borrar la versión del {}?	Borrar a versión do {}?
+Comentario del cambio	Comentario do cambio
+Comentario del cambio…	Comentario do cambio…
 Plegar la sección	Pregar a sección
 Desplegar la sección	Despregar a sección
 Plegar todas las secciones	Pregar todas as seccións
@@ -4772,5 +4797,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	P
 En un DOCX solo la pide este programa.	Nun DOCX só o pide este programa.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX non ten onde poñer o contrasinal dunha sección protexida: só o pide este programa
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	o contrasinal dunha folla ou da estrutura do libro é dun tipo que Excel non entende: nel a protección quítase sen el
+Quitarlos del libro	Quitalos do libro
+Solo los {} con más cambios	Só os {} con máis cambios
+Ya no queda en el libro nada de los cambios decididos antes	Xa non queda no libro nada dos cambios decididos antes
+{} más, ya decididos en otro programa	{} máis, xa decididos noutro programa
 hay algo en el documento que no se puede guardar	hai algo no documento que non se pode gardar
 Guardando…	Gardando…
+Guardar sin el registro	Gardar sen o rexistro
+Copia de recuperación: {}	Copia de recuperación: {}

@@ -1297,6 +1297,8 @@ impl Editor {
         let mut waiting: HashMap<String, Changes> = self.parts.drain(..).zip(self.k.drain(..)).filter(|x| x.1.moved.is_some()).collect();
         n.warnings = warnings;
         n.active = l.active;
+        n.changes = l.changes.take();
+        crate::changes::rebind(&mut n, &l.texts);
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
         self.k = self.parts.iter().map(|p| waiting.remove(p).unwrap_or_default()).collect();
         // The part of these does not have their cells: they can only be the ones there were.
@@ -1371,6 +1373,7 @@ impl Editor {
                 what.insert(p);
             }
             what.extend(g.affected(l, &start));
+            s.track_op(l, i, &op)?;
             s.perform(l, i, &op)?;
             let what: Vec<Pos> = what
                 .into_iter()
@@ -1453,7 +1456,10 @@ impl Editor {
                 what.insert(p);
             }
             what.extend(g.affected(l, &start));
-            let run = |s: &mut Editor, l: &mut Workbook| s.perform(l, i, &op);
+            let run = |s: &mut Editor, l: &mut Workbook| {
+                s.track_op(l, i, &op)?;
+                s.perform(l, i, &op)
+            };
             if !rows && h.tables.iter().any(|t| crate::tables_edit::cuts(t.range, en, n)) {
                 s.cutting_tables(l, i, en, n, run)?;
                 s.tidy_slicers(l)?;
@@ -1503,6 +1509,7 @@ impl Editor {
             let g = self.take_graph(l);
             what.extend(g.affected(l, &start));
         }
+        self.track_op(l, i, &op)?;
         self.perform(l, i, &op)?;
         let what: Vec<Pos> = what
             .into_iter()
@@ -1546,12 +1553,16 @@ impl Editor {
     /// Changes the workbook's list of sheets.
     pub(crate) fn sheet_xml(&mut self, f: impl FnOnce(&mut Vec<Elem>, &mut Tree)) -> R<()> {
         let p = self.workbook_part.clone();
+        let rels = self.package.relationships(&p);
         edit(&mut self.package, &p, |a| {
             let Some(s) = a.root.child("sheets").cloned() else { return Err(Error::Corrupt("el libro no tiene hojas".into())) };
-            let mut v: Vec<Elem> = s.elems().cloned().collect();
+            // In a broken file, there may be something else among them, and they are counted without it:
+            // a sheet is what was read as one.
+            let read = |e: &Elem| e.attributes().iter().any(|(n, v)| n.ends_with(":id") && rels.contains_key(v));
+            let (mut v, others): (Vec<Elem>, Vec<Elem>) = s.elems().cloned().partition(read);
             f(&mut v, a);
             if let Some(s) = a.root.child_mut("sheets") {
-                s.children = v.into_iter().map(Child::E).collect();
+                s.children = v.into_iter().chain(others).map(Child::E).collect();
             }
             Ok(())
         })
@@ -1637,6 +1648,7 @@ impl Editor {
             return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
         }
         self.whole(l, (i.saturating_sub(1), Range::single(0, 0)), |s, l| {
+            s.track_sheet_gone(l, i)?;
             let name = l.sheets[i].name.clone();
             let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
             // Formulas that used the sheet: they will give #¡REF!.
@@ -1654,13 +1666,14 @@ impl Editor {
             for r in s.package.relationships(&part).into_values().filter(|r| matches!(r.kind.as_str(), "slicer" | "timeline") && !r.external) {
                 remove_part(&mut s.package, &part, &r.target).map_err(err)?;
             }
+            // While its relationship is still there.
+            s.sheet_xml(|v, _| {
+                v.remove(i);
+            })?;
             // A broken file may have it for another sheet too.
             if s.parts.iter().filter(|p| p.eq_ignore_ascii_case(&part)).count() == 1 {
                 remove_whole(&mut s.package, &workbook, &part).map_err(err)?;
             }
-            s.sheet_xml(|v, _| {
-                v.remove(i);
-            })?;
             s.renumber(i, -1)?;
             l.active = l.active.saturating_sub((l.active >= i) as usize);
             s.drop_caches(l, &caches)?;

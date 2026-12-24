@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: alpha.** v0.6.3-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: alpha.** v0.7.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## The suite
 | App | For | Opens and saves |
@@ -60,10 +60,10 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 | 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.07 s** | **48 MB** | 0 |
 | | LibreOffice | 1.27 s | 1.47 s | 555 MB | 1 |
 
-| Size | RustyOffice 0.6.3-alpha | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice 0.7.0-alpha | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 17.4 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 35.4 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 17.5 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 35.7 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>

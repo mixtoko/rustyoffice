@@ -168,14 +168,14 @@ fn formulas_never_computed() {
 /// The errors that only the engine has are the same after saving.
 #[test]
 fn the_newer_errors_come_back() {
-    for e in ["#CALC!", "#SPILL!"] {
+    for (e, said) in ["#CALC!", "#SPILL!", "#GETTING_DATA", "#BUSY!", "#CONNECT!", "#PYTHON!", "#OF_TOMORROW!"].map(|e| (e, e)).into_iter().chain([("1+1", "#VALUE!")]) {
         let mut q = Package::from_bytes(to_xlsx(&sheet(&row(1, &number(1)), "")).unwrap().bytes).unwrap();
         let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
         let a = s[..s.find("<v>").unwrap()].rfind("<c").unwrap();
         let b = a + s[a..].find("</c>").unwrap();
         q.set("xl/worksheets/sheet1.xml", format!("{}<c r=\"A1\" t=\"e\"><v>{e}</v>{}", &s[..a], &s[b..]).into_bytes());
         let x = to_xlsx(&from_xlsx(&q.write().unwrap()).unwrap().bytes).unwrap().bytes;
-        assert!(part(&x, "xl/worksheets/sheet1.xml").contains(&format!("<v>{e}</v>")), "{}", part(&x, "xl/worksheets/sheet1.xml"));
+        assert!(part(&x, "xl/worksheets/sheet1.xml").contains(&format!("<v>{said}</v>")), "{}", part(&x, "xl/worksheets/sheet1.xml"));
     }
 }
 

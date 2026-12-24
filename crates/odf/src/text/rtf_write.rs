@@ -717,6 +717,9 @@ impl<'a> RtfWriter<'a> {
     /// The field of an index, around its last result.
     fn index(&mut self, x: &Index, end: End) {
         self.blocks(&x.title, End::Par);
+        if matches!(x.kind, IndexKind::Other(_)) {
+            return self.blocks(&x.blocks, end);
+        }
         let (Some(Block::P(_)), Some(Block::P(last))) = (x.blocks.first(), x.blocks.last()) else {
             return self.blocks(&x.blocks, end);
         };
@@ -853,7 +856,12 @@ impl<'a> RtfWriter<'a> {
                     Break::Column if self.depth == 0 => self.o.push_str("\\column "),
                     _ => {}
                 },
-                Ins::Field { field: Field::IndexEntry { main, sub }, .. } => {
+                Ins::Field { field: Field::TocEntry { text, level, .. }, .. } => {
+                    let mut t = String::new();
+                    escape(text, &mut t);
+                    let _ = write!(self.o, "{{\\tc\\tcl{level}{{\\v {t}}}}}");
+                }
+                Ins::Field { field: Field::IndexEntry { main, sub, .. }, .. } => {
                     let mut t = String::new();
                     escape(&if sub.is_empty() { main.replace(':', "\\:") } else { format!("{}:{}", main.replace(':', "\\:"), sub.replace(':', "\\:")) }, &mut t);
                     let _ = write!(self.o, "{{\\xe{{\\v {t}}}}}");
@@ -1246,7 +1254,8 @@ fn instruction(f: &Field) -> String {
         Field::Merge(n) => ooxml::word_fields::merge_instruction(n),
         Field::Next => " NEXT ".into(),
         Field::Formula(f) => format!(" ={f} "),
-        Field::IndexEntry { main, sub } => ooxml::word_fields::xe_instruction(main, sub),
+        Field::IndexEntry { main, sub, .. } => ooxml::word_fields::xe_instruction(main, sub),
+        Field::TocEntry { text, level, index } => ooxml::word_fields::tc_instruction(text, *level, index.as_deref()),
         Field::Property(..) | Field::Variable(..) => super::user_fields::instruction(f).unwrap_or_default(),
         // With fields inside its instruction, or without any program that knows it.
         Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => String::new(),

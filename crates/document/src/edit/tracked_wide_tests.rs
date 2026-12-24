@@ -1459,3 +1459,22 @@ fn what_replaces_a_word_in_several_runs_goes_in_its_place() {
         assert_eq!(tracked, plain, "{v:?} {from}..{to}");
     }
 }
+/// A long table with a column inserted by somebody: going to the next change looks once at all of it.
+#[test]
+fn long_table_with_a_column() {
+    let n = 4_000;
+    let mark = "<w:cellIns w:id=\"5\" w:author=\"Ana\"/>";
+    let row = [cell("", &p(&r("a"))), cell(mark, &p(&by("ins", "Ana", &r("x")))), cell("", &p(&r("b")))].concat();
+    let body = format!("{}{}{}", table(3, &vec![row; n]), p(&by("ins", "Ana", &r("end"))), p(&r("c")));
+    let mut e = open(&bytes_of(&body));
+    let t = testdir::CpuTimer::start();
+    assert_eq!(e.list_changes().len(), 2);
+    let s = e.start();
+    let first = e.next_change(s, 1).unwrap();
+    let last = e.next_change(first.1, 1).unwrap();
+    assert_eq!((last.0.p, last), (at(&e, 3 * n, 0).p, e.next_change(s, -1).unwrap()));
+    let k = at(&e, 3 * n / 2 + 1, 0);
+    e.decide((k, k), true).unwrap();
+    assert_eq!(e.list_changes().len(), 1);
+    assert!(t.elapsed().as_secs() < 3, "{:?}", t.elapsed());
+}

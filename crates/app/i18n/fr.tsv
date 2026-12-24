@@ -4738,6 +4738,29 @@ Cerrar de todos modos	Fermer quand même
 Elige una opción	Choisissez une option
 Elige una fecha	Choisissez une date
 Tabla {}	Tableau {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	dans un fichier XLSX, seul RustyCalc voit les modifications suivies : dans les autres programmes, les cellules sont telles qu’elles sont maintenant, sans leur historique
+1 columna	1 colonne
+1 fila	1 ligne
+Antes: {}	Avant : {}
+Aquí no hay ningún cambio registrado	Il n’y a aucune modification suivie ici
+Ese cambio está en algo que ya no está	Cette modification se trouve dans quelque chose qui n’existe plus
+Los últimos 30 días	Les 30 derniers jours
+Los últimos 7 días	Les 7 derniers jours
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Les modifications sont enregistrées. Dans un fichier XLSX, seul RustyCalc les verra ; dans un fichier ODS, LibreOffice aussi
+Todas las fechas	Toutes les dates
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Les cellules supprimées reviennent, avec leurs formats et leurs formules ; les objets, commentaires, validations et formats conditionnels qu’elles avaient ne sont pas dans le suivi
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Les modifications ne sont plus enregistrées. Celles déjà suivies restent dans le classeur jusqu’à ce que vous les acceptiez ou les rejetiez
+columna {}	colonne {}
+columnas {}	colonnes {}
+en algo que ya no está	dans quelque chose qui n’existe plus
+fila {}	ligne {}
+filas {}	lignes {}
+hoja {}	feuille {}
+{} antes de {}	{} avant {}
+{} cambios siguen sin rechazar: {}	{} modifications n’ont pas été rejetées : {}
+{} filas	{} lignes
+{} (ya no se puede rechazar)	{} (ne peut plus être rejeté)
+Cambios registrados, con su autor y lo que había antes: {}	Modifications suivies, avec leur auteur et ce qu’il y avait avant : {}
 Diapositivas sin título	Diapositives sans titre
 Orden de lectura distinto	Autre ordre de lecture
 ese texto ya no está	ce texte n'est plus là
@@ -4822,6 +4845,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Elle ne p
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Seuls les documents OpenDocument gardent des versions : enregistrez d'abord celui-ci en .odt, .ods, .odp ou .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Seules les {} premières sont affichées ; les autres restent dans le fichier
 ¿Borrar la versión del {}?	Supprimer la version du {} ?
+Comentario del cambio	Commentaire de la modification
+Comentario del cambio…	Commentaire de la modification…
 Plegar la sección	Réduire la section
 Desplegar la sección	Développer la section
 Plegar todas las secciones	Réduire toutes les sections
@@ -4836,5 +4861,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	I
 En un DOCX solo la pide este programa.	Dans un DOCX, seul ce programme le demande.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX n'a pas de place pour le mot de passe d'une section protégée : seul ce programme le demande
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	le mot de passe d'une feuille ou de la structure du classeur est d'un type qu'Excel ne comprend pas : la protection s'y retire sans lui
+Quitarlos del libro	Les retirer du classeur
+Solo los {} con más cambios	Seulement les {} ayant le plus de modifications
+Ya no queda en el libro nada de los cambios decididos antes	Il ne reste rien dans le classeur des modifications déjà traitées
+{} más, ya decididos en otro programa	{} de plus, déjà traitées dans un autre programme
 hay algo en el documento que no se puede guardar	quelque chose dans le document ne peut pas être enregistré
 Guardando…	Enregistrement…
+Guardar sin el registro	Enregistrer sans le registre
+Copia de recuperación: {}	Copie de récupération : {}

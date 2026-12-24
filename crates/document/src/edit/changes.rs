@@ -813,13 +813,7 @@ impl Editor {
         };
         (TextPos { p, i: a }, TextPos { p, i: b })
     }
-    /// Changes of a paragraph, in order.
-    fn changes_of(&self, p: u32) -> Vec<(Selection, Blank)> {
-        let Some(para) = self.paragraph(p) else { return vec![] };
-        let Some(e) = self.root(p).find(p) else { return vec![] };
-        Self::changes_in(para, e, self.changed_around(p))
-    }
-    /// The same, knowing already the paragraph and what of a table it is in.
+    /// The changes of a paragraph, in the order of its text, knowing what of a table it is in.
     pub(super) fn changes_in(para: &Paragraph, e: &Elem, around: table_changes::Around) -> Vec<(Selection, Blank)> {
         let all = |b: Blank| vec![(Self::scope_in(e, &para.fonts, b), b)];
         let mut v = around.table.map_or(vec![], |t| all(Blank::Table(t)));
@@ -859,15 +853,17 @@ impl Editor {
         let k = *self.order.get(&from.p).unwrap_or(&0);
         let n = self.ids.len();
         // Looking closely at every paragraph of a long document would take seconds.
-        let mut changed = HashSet::new();
-        std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)).for_each(|r| paragraphs_with_changes(r, false, &mut changed));
+        let mut changed = HashMap::new();
+        for r in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
+            change_list::each_changed(r, &mut |e, around| {
+                changed.insert(e.id, (e, around));
+            });
+        }
         for step in 0..=n {
             let j = if d >= 0 { (k + step) % n } else { (k + n * 2 - step) % n };
             let p = self.ids[j];
-            if !changed.contains(&p) {
-                continue;
-            }
-            let mut v = self.changes_of(p);
+            let (Some((e, around)), Some(para)) = (changed.get(&p), self.paragraph(p)) else { continue };
+            let mut v = Self::changes_in(para, e, *around);
             if d < 0 {
                 v.reverse();
             }
@@ -1052,14 +1048,6 @@ fn take_mark(a: &mut Elem, b: &Elem) {
     if let Some(m) = m {
         insert(pp, m, PPR_ORDER);
     }
-}
-/// Paragraphs with some change, or in a row that has one.
-fn paragraphs_with_changes(e: &Elem, inside: bool, v: &mut HashSet<u32>) {
-    let inside = inside || e.is("tr") && e.child("trPr").is_some_and(resolve::has_changes) || e.is("tc") && e.child("tcPr").is_some_and(resolve::has_changes) || table_changes::changed_table(e).is_some();
-    if e.is("p") && (inside || resolve::has_changes(e)) {
-        v.insert(e.id);
-    }
-    e.elems().for_each(|x| paragraphs_with_changes(x, inside, v));
 }
 /// Removes the wrapper of a change, keeping or removing what it holds.
 fn resolve_wrapper(p: &mut Elem, id: u32, accept: bool) {

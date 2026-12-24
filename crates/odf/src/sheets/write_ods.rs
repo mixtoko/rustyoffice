@@ -201,6 +201,7 @@ struct Xlsx {
     current: String,
     /// Formulas that name tables, and how many columns of them may still be written.
     structured: super::tables_kept::Formulas,
+    changes: super::changes::Written,
     table_columns: u32,
     arrays: HashMap<String, super::arrays::Ranges>,
     /// How much of `MAX_LINKS` is taken.
@@ -616,6 +617,7 @@ impl Xlsx {
         self.active = self.sheets.get(active).cloned().unwrap_or_else(|| self.sheets[0].clone());
         self.books = super::books::Targets::read(q, &w, &rels);
         self.structured = super::tables_kept::Formulas::read(q);
+        self.changes = super::changes::Written::read(q);
         self.table_columns = super::tables_kept::MAX_COLUMNS;
         // Names: print ranges and print titles per sheet, the rest to `named-expressions`.
         // An XLS says two ranges between parentheses.
@@ -2156,7 +2158,8 @@ impl Xlsx {
                 }
             }
             b'e' => {
-                let v = c.v.trim().to_string();
+                // What is no error would be a formula of any kind.
+                let v = Some(c.v.trim()).filter(|v| v.starts_with('#')).unwrap_or("#VALUE!").to_string();
                 if c.f.is_none() {
                     // An error typed by hand: in ODF it can only be a formula.
                     t.push_str(" table:formula=\"");
@@ -2809,9 +2812,23 @@ impl Xlsx {
         name
     }
 
+    /// The formats and the formulas of the tracked changes, as the file has them.
+    fn write_changes(&mut self) {
+        if !self.changes.are_some() {
+            return;
+        }
+        let mut c = std::mem::take(&mut self.changes);
+        c.name_formats(&mut |s| self.cell_style(s).map_or_else(|| "Default".into(), |i| format!("ce{i}")));
+        if c.standard.is_empty() {
+            self.warning(super::changes::TOO_MANY);
+        }
+        c.translate(&|i, f, c| Some(dir(self.sheets.get(i)?, f, c)), &|f| formulas::to_odf_with(f, 0, 0, &|r| self.books.reference(r)).ok());
+        self.changes = c;
+    }
     fn write(mut self) -> ConvResult {
         const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:css3t=\"http://www.w3.org/TR/css3-text/\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\"";
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+        self.write_changes();
         let cells = self.cell_styles_xml();
         let font0 = self.fonts.first().cloned().unwrap_or_default();
         let mut fonts: Vec<String> = self.fonts.iter().filter_map(|f| f.name.clone()).collect();
@@ -2833,6 +2850,7 @@ impl Xlsx {
         content.push_str("</office:automatic-styles><office:body><office:spreadsheet");
         content.push_str(self.structure.as_deref().unwrap_or(""));
         content.push('>');
+        content.push_str(&self.changes.standard);
         // Criteria and searches as in Excel: `*` and `?`, without minding the case.
         content.push_str("<table:calculation-settings");
         content.push_str(&self.settings);
@@ -2963,6 +2981,9 @@ impl Xlsx {
             manifest.push_str(&crate::chart::manifest(n, !styles.is_empty()));
         }
         self.inside.all().for_each(|o| manifest.push_str(&o.manifest));
+        if self.changes.are_some() {
+            manifest.push_str(&format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"text/xml\"/>", super::changes::FILE));
+        }
         manifest.push_str("</manifest:manifest>");
         let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice/{}</meta:generator>{}</office:meta></office:document-meta>", env!("CARGO_PKG_VERSION"), self.data.odf());
 
@@ -2980,6 +3001,12 @@ impl Xlsx {
         for (n, b) in [("styles.xml", styles.as_bytes()), ("settings.xml", settings.as_bytes()), ("meta.xml", meta.as_bytes()), ("META-INF/manifest.xml", manifest.as_bytes())] {
             z.start_file(n, compressed).map_err(|e| bad(&e))?;
             z.write_all(b).map_err(|e| bad(&e))?;
+        }
+        if self.changes.are_some() {
+            if let Some(x) = self.changes.file(ooxml::fingerprint_of(&[content.as_bytes(), tables.as_bytes(), end.as_bytes()])) {
+                z.start_file(super::changes::FILE, compressed).map_err(|e| bad(&e))?;
+                z.write_all(x.as_bytes()).map_err(|e| bad(&e))?;
+            }
         }
         for (n, x, styles) in &self.charts {
             z.start_file(format!("{n}/content.xml"), compressed).map_err(|e| bad(&e))?;
