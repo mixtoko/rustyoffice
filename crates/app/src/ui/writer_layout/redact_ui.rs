@@ -305,6 +305,7 @@ impl App {
             protected,
             sign: None,
             show_it: false,
+            speech: false,
             notes_page: Default::default(),
             redacted: Some(Redaction::Made(covered, seen)),
         };

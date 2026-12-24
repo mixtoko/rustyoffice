@@ -428,9 +428,9 @@ mod tests {
         b.app.dialog_action(Act::Choose(PAGE, 2));
         b.app.dialog.as_mut().unwrap().set(STOP, "4");
         b.app.dialog_action(Act::Button(ADD));
-        b.app.dialog_action(Act::Choose(KIND, 3));
         // This one is not put, only typed.
         b.app.dialog.as_mut().unwrap().set(STOP, "2");
+        b.app.dialog_action(Act::Choose(KIND, 3));
         b.app.dialog_action(Act::Accept);
         assert!(b.app.dialog.is_none());
         for k in 0..2 {

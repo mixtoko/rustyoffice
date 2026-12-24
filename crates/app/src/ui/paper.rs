@@ -62,6 +62,8 @@ pub(super) struct Job {
     pub protected: bool,
     /// It is opened in the PDF viewer once it is written.
     pub show_it: bool,
+    /// The notes of the speaker, as notes of the PDF.
+    pub speech: bool,
     /// Signs the PDF before it is written (`signing`).
     pub sign: Option<Signer>,
 }
@@ -117,7 +119,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op, sheets: None, target, protected: p.password.is_some(), sign: None, show_it: false })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op, sheets: None, target, protected: p.password.is_some(), sign: None, show_it: false, speech: false })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {
@@ -279,6 +281,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         return Err("no hay nada que imprimir".into());
     }
     let mut f = Fonts::default();
+    let speech = t.notes.clone();
     let mut out = Source::new(font.clone(), t.notes, t.notes_page, &t.topics, selected.clone(), t.content, t.comments, &mut f);
     // Output page of each source page (its first appearance).
     let mut source: HashMap<usize, usize> = HashMap::new();
@@ -333,6 +336,13 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
             let text = if c.author.trim().is_empty() { c.text.clone() } else { format!("{}: {}", c.author.trim(), c.text) };
             pdf::Note { page: k, bbox: [g.x, g.y, 14., g.h.max(14.)], text }
         })).collect();
+    }
+    if t.speech && t.content == Content::Pages {
+        // In the corner, where they hide nothing.
+        op.notes.extend(selected.iter().enumerate().filter_map(|(k, i)| {
+            let text = speech.get(*i)?.text.trim();
+            (!text.is_empty()).then(|| pdf::Note { page: k, bbox: [4., 4., 14., 14.], text: text.into() })
+        }));
     }
     if let Some(s) = &t.sheets {
         out.for_paper(s);

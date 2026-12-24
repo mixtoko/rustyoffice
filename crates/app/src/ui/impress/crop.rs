@@ -270,4 +270,27 @@ mod tests {
         let f = b.app.slides().unwrap().shape(id).unwrap().clone();
         assert!(near(&f.bbox, &[350., 150., 200., 200.], 0.5), "{:?}", f.bbox);
     }
+    /// The picture is 40 by 20 pixels, that is 30 by 15 points.
+    #[test]
+    fn scale_of_the_whole_picture() {
+        let (mut b, id) = bench();
+        b.app.make(obj(OpO::Format(PICTURE)));
+        b.paint();
+        let d = b.app.dialog.as_mut().unwrap();
+        assert_eq!((d.text(58), d.text(59)), ("1333,33", "1333,33"));
+        d.set(30, &super::super::objects::cm(100.));
+        d.set(58, "200");
+        b.app.dialog_action(Act::Accept);
+        b.paint();
+        // A quarter of it is hidden.
+        let f = b.app.slides().unwrap().shape(id).unwrap().clone();
+        assert!(near(&f.bbox, &[300., 100., 45., 200.], 0.5) && near(&f.look.crop.unwrap(), &[0.25, 0., 0., 0.], 0.01), "{:?}", f.bbox);
+        b.app.make(obj(OpO::Format(PICTURE)));
+        b.app.dialog_action(Act::Button(34));
+        b.app.dialog_action(Act::Button(60));
+        b.app.dialog_action(Act::Accept);
+        b.paint();
+        let f = b.app.slides().unwrap().shape(id).unwrap().clone();
+        assert!(near(&f.bbox[2..], &[30., 15.], 0.1) && near(&f.look.crop.unwrap(), &[0.; 4], 0.01), "{:?}", f.bbox);
+    }
 }
