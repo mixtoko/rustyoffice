@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: a field deleted with the changes tracked, such as the author or the title, stayed in the text when the deletion was accepted in
+  LibreOffice.** The same with one in a paragraph moved or sorted.
+- **RustyWriter: a text whose format had been changed and that was then deleted, with the changes tracked, stayed there when the deletion was accepted
+  in LibreOffice.** The same when replacing with a format, or changing the format of what was already struck out.
+- RustyWriter: a link inserted right after text that is marked as inserted, with tracking off, is no longer saved inside it, where LibreOffice loses
+  it when accepting.
+- RustyWriter: accepting or rejecting in LibreOffice a paragraph moved to the end of a cell, or text made into a table, no longer leaves an empty
+  paragraph.
 - RustyWriter: the colour behind the header or the footer of an ODT is still that when saving, and not a rectangle.
 - **RustyCalc: the icons of stars, triangles and boxes of the conditional formats are seen**, and so are those chosen one by one in Excel;
   they can also be chosen for a new rule.

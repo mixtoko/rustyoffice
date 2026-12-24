@@ -167,6 +167,19 @@ impl Editor {
         let w = self.as_inserted(v);
         self.put_outside(p, f, i, w, false)
     }
+    /// The field struck out whole that an element is in the result of: where its end is, and up to
+    /// where it takes in the text.
+    fn struck_field(&self, p: &Elem, f: &[Font], e: &Elem) -> Option<(Vec<usize>, u32)> {
+        let v = fields(p);
+        let c = v.iter().find(|c| !c.simple && c.begin.is_some() && Some(e.id) != c.end && (c.inside.contains(&e.id) || e.elems().any(|y| c.inside.contains(&y.id))))?;
+        let struck = |id: u32| p.path(id).is_some_and(|t| (1..t.len()).any(|k| p.at_path(&t[..k]).is_some_and(|e| e.is("del"))));
+        let end = c.end.filter(|id| struck(*id)).and_then(|id| p.path(id))?;
+        if !struck(c.begin?) {
+            return None;
+        }
+        let after = runs(f).filter(|(_, x)| c.inside.contains(&x.id)).map(|(a, x)| a + x.len).max().unwrap_or(0);
+        Some((end, after))
+    }
     pub(super) fn as_inserted(&mut self, v: Vec<Elem>) -> Elem {
         let mut w = self.rev_mark("ins");
         w.children = v.into_iter().map(Child::E).collect();
@@ -201,6 +214,13 @@ impl Editor {
                     ids.insert(x.id);
                 });
                 at = runs(f).filter(|(_, x)| ids.contains(&x.id)).map(|(a, x)| a + x.len).fold(at, u32::max);
+            }
+        }
+        // Nor inside one that is struck out whole: rejecting would leave it in its result.
+        if (1..c.len()).any(|k| p.at_path(&c[..k]).is_some_and(|e| e.is("del"))) {
+            if let Some((end, after)) = p.at_path(&c).and_then(|e| self.struck_field(p, f, e)) {
+                (c, m) = (end, Cut::After);
+                at = at.max(after);
             }
         }
         // Between two elements, and in no change: there it goes.
@@ -258,7 +278,18 @@ impl Editor {
             }
         }
         // A field of which nothing stays goes whole, with its instruction.
-        let v = fields(p);
+        let mut v = fields(p);
+        if v.iter().any(|c| c.simple) {
+            let whole = |c: &&Field| {
+                let mut left = runs(f).filter(|(_, x)| x.len > 0 && !x.deleted && c.inside.contains(&x.id)).map(|(i, x)| i >= a && i + x.len <= b).peekable();
+                c.simple && left.peek().is_some() && left.all(|x| x)
+            };
+            let which: HashSet<u32> = v.iter().filter(whole).filter_map(|c| c.begin).collect();
+            if !which.is_empty() {
+                self.open_fields(p, Some(&which));
+                v = fields(p);
+            }
+        }
         if v.iter().any(|c| !c.simple) {
             // Of each piece not deleted before, if it goes now.
             let goes: HashMap<u32, bool> = runs(f).filter(|(_, x)| x.len > 0 && !x.deleted).map(|(i, x)| (x.id, i >= a && i + x.len <= b)).fold(HashMap::new(), |mut m, (id, goes)| {
@@ -321,6 +352,14 @@ impl Editor {
             let Some(x) = p.at_path_mut(rest) else { continue };
             let Child::E(mut t) = x.children.remove(k) else { continue };
             mark_deleted(&mut t);
+            // The format of what goes does not matter any more, and LibreOffice does not delete what
+            // has its format changed too.
+            if t.child("rPr").and_then(|q| q.child("rPrChange")).is_some_and(|m| self.is_own(m)) {
+                resolve_format(&mut t, "rPr", false);
+                if t.child("rPr").is_some_and(|q| q.children.is_empty()) {
+                    t.remove("rPr");
+                }
+            }
             // The text it is joined to, if it is.
             let mut joined = None;
             match (before, after, w) {
@@ -470,10 +509,15 @@ impl Editor {
     }
     /// The simple fields, with their instruction in runs of its own: a change can only hold runs, and
     /// around the result alone the field would be left there without it.
-    fn open_fields(&mut self, x: &mut Elem) {
+    fn open_fields(&mut self, x: &mut Elem, which: Option<&HashSet<u32>>) {
         let mut k = 0;
         while k < x.children.len() {
-            let simple = matches!(&x.children[k], Child::E(f) if f.is("fldSimple") && f.elems().all(|r| r.is("r")));
+            if let Child::E(h) = &mut x.children[k] {
+                if which.is_some() && matches!(h.local(), "hyperlink" | "smartTag" | "sdt" | "sdtContent" | "customXml") {
+                    self.open_fields(h, which);
+                }
+            }
+            let simple = matches!(&x.children[k], Child::E(f) if f.is("fldSimple") && which.is_none_or(|v| v.contains(&f.id)) && f.elems().all(|r| r.is("r")));
             let instr = if let (true, Child::E(f)) = (simple, &x.children[k]) { f.attr("instr") } else { None };
             let Some(instr) = instr else {
                 k += 1;
@@ -503,7 +547,7 @@ impl Editor {
     /// Each group of runs of a paragraph, or of a link of it, inside a change.
     pub(super) fn wrap_inserted(&mut self, x: &mut Elem) {
         let mut v: Vec<Child> = vec![];
-        self.open_fields(x);
+        self.open_fields(x, None);
         for mut h in std::mem::take(&mut x.children) {
             match &mut h {
                 Child::E(e) if e.is("r") => {

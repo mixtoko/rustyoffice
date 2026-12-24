@@ -636,7 +636,19 @@ impl Editor {
             if last {
                 v.push(Child::E(e.e("p", &[])));
             }
-            e.replace_blocks(id, i0, i1 - i0 + 1, v, a.p)?;
+            // The table before what is struck out: a paragraph just before a table cannot go. But not
+            // next to another table, which it would join, nor before an empty one, which would take
+            // the format of what is struck out.
+            let joins = i0.checked_sub(1).and_then(|k| e.tree.root.child("body")?.children.get(k)).is_some_and(|h| matches!(h, Child::E(x) if x.is("tbl")))
+                || e.tree.root.child("body").and_then(|c| c.children[i1 + 1..].iter().find_map(|h| if let Child::E(x) = h { Some(x) } else { None })).is_some_and(|x| x.is("p") && resolve::is_empty(x));
+            if e.doc.track_changes && !joins {
+                let rest = v.split_off(1);
+                e.replace_blocks(id, i1 + 1, 0, rest, a.p)?;
+                e.replace_blocks(id, i0, i1 - i0 + 1, vec![], a.p)?;
+                e.replace_blocks(id, i0, 0, v, a.p)?;
+            } else {
+                e.replace_blocks(id, i0, i1 - i0 + 1, v, a.p)?;
+            }
             e.near(a, target)
         })
     }
