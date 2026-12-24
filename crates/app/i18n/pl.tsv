@@ -4792,3 +4792,7 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	T
 En un DOCX solo la pide este programa.	W pliku DOCX pyta o nie tylko ten program.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	plik DOCX nie ma miejsca na hasło chronionej sekcji: pyta o nie tylko ten program
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	hasło arkusza lub struktury skoroszytu jest rodzaju, którego Excel nie rozumie: tam ochronę można zdjąć bez niego
+Quitarlos del libro	Usuń je ze skoroszytu
+Solo los {} con más cambios	Tylko {} z największą liczbą zmian
+Ya no queda en el libro nada de los cambios decididos antes	W skoroszycie nie ma już nic ze zmian rozstrzygniętych wcześniej
+{} más, ya decididos en otro programa	Jeszcze {}, już rozstrzygnięte w innym programie

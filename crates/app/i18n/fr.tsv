@@ -4856,3 +4856,7 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	I
 En un DOCX solo la pide este programa.	Dans un DOCX, seul ce programme le demande.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX n'a pas de place pour le mot de passe d'une section protégée : seul ce programme le demande
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	le mot de passe d'une feuille ou de la structure du classeur est d'un type qu'Excel ne comprend pas : la protection s'y retire sans lui
+Quitarlos del libro	Les retirer du classeur
+Solo los {} con más cambios	Seulement les {} ayant le plus de modifications
+Ya no queda en el libro nada de los cambios decididos antes	Il ne reste rien dans le classeur des modifications déjà traitées
+{} más, ya decididos en otro programa	{} de plus, déjà traitées dans un autre programme

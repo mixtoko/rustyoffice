@@ -61,6 +61,7 @@ fn recorded_from_the_keyboard_seen_and_decided() {
     assert!(b.app.sheet_view().unwrap().comment_at(place[0] + 5., place[1] + 5.).is_none());
     run(&mut b, Op::Show);
     // By author; then only what is seen is decided on.
+    run(&mut b, Op::AuthorMenu);
     run(&mut b, Op::Author(1));
     assert_eq!(texts(&b), ["B4: 3 → =1+1"]);
     run(&mut b, Op::Kind(2));
@@ -195,4 +196,84 @@ fn one_panel_at_a_time() {
     b.app.make(Action::WriterLayout(Am::Check(CheckOp::Toggle)));
     run(&mut b, Op::Record);
     assert!(b.app.has_changes_panel());
+}
+/// The workbook of `book` with the changes that another program wrote in its ODS.
+fn with_track(changes: &str) -> Bench {
+    let mut b = book();
+    let l = b.app.sheet_view().unwrap().workbook.clone();
+    let x = b.app.tabs[0].editor.as_mut().unwrap().bytes(&l).unwrap();
+    let path = std::path::Path::new;
+    let (o, _) = crate::formats::for_saving(path("a.ods"), path("a.xlsx"), x).unwrap();
+    let mut q = ooxml::Package::from_bytes(o).unwrap();
+    let s = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    assert!(s.contains("<office:spreadsheet>"));
+    let s = s.replace("<office:spreadsheet>", &format!("<office:spreadsheet><table:tracked-changes>{changes}</table:tracked-changes>"));
+    q.set("content.xml", s.into_bytes());
+    b.open("b.ods", &q.write().unwrap());
+    b.wait();
+    b.paint();
+    if b.app.calc.changes.is_none() {
+        run(&mut b, Op::List);
+    }
+    b
+}
+fn info(author: usize) -> String {
+    format!("<office:change-info><dc:creator>A{author:03}</dc:creator><dc:date>2026-05-04T10:00:00</dc:date></office:change-info>")
+}
+/// Those that another program had decided still say who did what: they can be taken out.
+#[test]
+fn decided_in_another_program() {
+    let one = |k: usize, state: &str| format!("<table:cell-content-change table:id=\"ct{k}\"{state}><table:cell-address table:column=\"0\" table:row=\"{k}\" table:table=\"0\"/>{}<table:previous><table:change-track-table-cell office:value-type=\"float\" office:value=\"{k}\"/></table:previous></table:cell-content-change>", info(k));
+    let old = " table:acceptance-state=\"accepted\"";
+    let mut b = with_track(&(one(1, old) + &one(2, old)));
+    let p = b.app.calc.changes.as_ref().unwrap();
+    assert_eq!((p.pending, p.decided), (0, 2));
+    let on: Vec<String> = b.app.changes_menu().iter().filter(|c| !c.off).filter_map(|c| c.order.as_ref().map(|_| c.text.clone())).collect();
+    assert!(on.iter().any(|s| s == "Aceptar todos") && !on.iter().any(|s| s == "Rechazar todos"), "{on:?}");
+    run(&mut b, Op::All(true));
+    assert!(b.app.track().is_none_or(|t| t.list().is_empty()));
+    assert!(b.app.tabs[b.app.current].note.as_ref().unwrap().starts_with("Ya no queda"));
+    // Deciding on all those shown is on all of them, also from the list.
+    for accept in [true, false] {
+        let mut b = with_track(&(one(1, old) + &one(2, "")));
+        run(&mut b, Op::Decide(accept));
+        assert!(b.app.track().is_none_or(|t| t.list().is_empty()));
+    }
+}
+/// With many changes at the same place, one line; and nothing goes over all of them in each frame.
+#[test]
+fn many_changes() {
+    let deleted = |k: usize| format!("<table:deletion table:id=\"ct{k}\" table:type=\"row\" table:position=\"3\" table:table=\"0\">{}</table:deletion>", info(k % 900));
+    let typed = |k: usize| format!("<table:cell-content-change table:id=\"ct{k}\"><table:cell-address table:column=\"0\" table:row=\"{}\" table:table=\"0\"/>{}<table:previous><table:change-track-table-cell office:value-type=\"float\" office:value=\"{k}\"/></table:previous></table:cell-content-change>", k % 5000, info(k % 900));
+    let n = 60_000;
+    let x: String = (1..=n).map(|k| if k <= n / 2 { deleted(k) } else { typed(k) }).collect();
+    let mut b = with_track(&x);
+    let said = b.app.sheet_view().unwrap().workbook.warnings.clone();
+    assert_eq!(b.app.calc.changes.as_ref().unwrap().pending, n, "{said:?}");
+    run(&mut b, Op::MarkAll);
+    let frames = |b: &mut Bench, from: Option<usize>| {
+        let t = testdir::CpuTimer::start();
+        for k in 0..20 {
+            if let Some(f) = from {
+                b.app.calc.changes.as_mut().unwrap().from = f + k * 3;
+            }
+            b.paint();
+        }
+        t.elapsed().as_secs_f64() * 50.
+    };
+    let (still, wheel) = (frames(&mut b, None), frames(&mut b, Some(n / 2)));
+    let sheet = b.app.sheet_view().unwrap();
+    let (l, i) = (sheet.workbook.clone(), sheet.idx as u32);
+    let all = Range { f0: 0, c0: 0, f1: 60, c1: 30 };
+    let m = &mut sheet.changes.marks;
+    m.update(l.changes.as_ref().unwrap());
+    assert_eq!(m.drawn(l.changes.as_ref().unwrap(), i, &all).len(), 1);
+    println!("a frame {still:.2} ms, and with the wheel {wheel:.2} ms");
+    // The menu has those with more changes, and says so.
+    run(&mut b, Op::AuthorMenu);
+    let Some(bar::List::Options(v)) = b.app.menu.as_ref().map(|m| &m.what) else { panic!() };
+    let last = v.last().unwrap();
+    assert!(v.len() == MOST_AUTHORS + 2 && last.off && last.text == "Solo los 300 con más cambios", "{}", last.text);
+    run(&mut b, Op::Author(1));
+    assert!(b.app.calc.changes.as_ref().unwrap().author.is_some());
 }

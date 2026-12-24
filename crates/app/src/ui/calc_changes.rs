@@ -5,7 +5,7 @@ use super::dialog::{Act, Content, Control, Dialog};
 use super::writer::short_date;
 use super::writer_layout::PANEL_WIDTH;
 use super::*;
-use ::spreadsheet::changes::{day, ends, Axis, Change, Decided, Span, State, Track, What};
+use ::spreadsheet::changes::{day, ends, Axis, Change, Decided, Span, State, Track, Was, What};
 use ::spreadsheet::{letters, Range, Workbook};
 use ooxml::light_sort::LightSort as _;
 use std::collections::{HashMap, HashSet};
@@ -13,6 +13,10 @@ use std::collections::{HashMap, HashSet};
 /// Height of a change: who and when, and what below.
 const HEIGHT: f32 = 44.;
 const KINDS: [&str; 4] = ["Contenido", "Insertado", "Eliminado", "Movido"];
+/// Authors in the menu, at most: those with more changes.
+const MOST_AUTHORS: usize = 300;
+/// Texts of changes that are kept, more or less.
+const MOST_TEXTS: usize = 2000;
 /// How many days back, and its name.
 const DATES: [(i64, &str); 4] = [(-1, "Todas las fechas"), (0, "Hoy"), (6, "Los últimos 7 días"), (29, "Los últimos 30 días")];
 
@@ -57,6 +61,8 @@ pub(super) struct Panel {
     /// a longer one, that there are more at the end.
     seen: (u64, usize),
     pending: usize,
+    /// Those that another program had already decided, and only say who did what.
+    decided: usize,
     /// Which ones pass the filters, by their number.
     shown: Vec<u32>,
     marked: HashSet<u32>,
@@ -66,6 +72,10 @@ pub(super) struct Panel {
     /// The one gone to last.
     here: Option<u32>,
     texts: HashMap<u32, String>,
+    /// How many of those shown are marked, once they are counted.
+    counted: Option<usize>,
+    /// Those of the menu, as it was opened.
+    authors: Vec<String>,
 }
 
 fn kind_of(c: &Change) -> u8 {
@@ -111,13 +121,14 @@ fn line(s: String) -> String {
     if s.is_empty() { crate::lang::tr("(vacía)").to_string() } else { s }
 }
 /// What a change did, in a line.
-fn what_said(l: &Workbook, t: &Track, k: usize) -> String {
+/// `left` is what it left in its cell, if it is of one.
+fn what_said(l: &Workbook, t: &Track, k: usize, left: Option<Was>) -> String {
     let Some(c) = t.list().get(k) else { return String::new() };
     let lost = || crate::lang::tr("en algo que ya no está").to_string();
     match &c.what {
         What::Cell { at, was, .. } => {
             let place = at.now().map_or_else(lost, |(i, f, c)| on_sheet(l, i, &Range::single(f, c).a1()));
-            let now = t.left(l, k).map(|w| w.said(l)).unwrap_or_default();
+            let now = left.map(|w| w.said(l)).unwrap_or_default();
             format!("{place}: {} → {}", line(was.said(l)), line(now))
         }
         What::Insert { axis: Axis::Sheets, spans, .. } => ends(spans).and_then(|(a, _)| l.sheets.get(a as usize)).map_or_else(lost, |h| trf!("hoja {}", h.name)),
@@ -156,7 +167,7 @@ pub(crate) fn change_said(l: &Workbook, t: &Track, k: usize) -> Option<String> {
     let c = t.list().get(k)?;
     let what = match &c.what {
         What::Cell { was, .. } => trf!("Antes: {}", line(was.said(l))),
-        _ => format!("{}: {}", crate::lang::tr(KINDS[kind_of(c) as usize]), what_said(l, t, k)),
+        _ => format!("{}: {}", crate::lang::tr(KINDS[kind_of(c) as usize]), what_said(l, t, k, None)),
     };
     let note = c.note.as_ref().map_or(String::new(), |n| format!("\n«{n}»"));
     Some(format!("{}\n{what}{note}", signed(t, c)))
@@ -175,6 +186,29 @@ impl Panel {
         let new = t.list()[from.min(t.list().len())..].iter().filter(|c| self.passes(t, c, since.as_deref())).map(|c| c.id);
         let new: Vec<u32> = new.collect();
         self.shown.extend(new);
+        self.counted = None;
+    }
+    fn count(&mut self) -> usize {
+        let n = self.counted.unwrap_or_else(|| if self.marked.is_empty() { 0 } else { self.shown.iter().filter(|id| self.marked.contains(id)).count() });
+        self.counted = Some(n);
+        n
+    }
+    /// The texts of those that are seen now, all at once.
+    fn say(&mut self, l: &Workbook, t: &Track, which: &[(u32, usize)]) {
+        let new: Vec<(u32, usize)> = which.iter().filter(|x| !self.texts.contains_key(&x.0)).copied().collect();
+        if new.is_empty() {
+            return;
+        }
+        if self.texts.len() > MOST_TEXTS {
+            self.texts.clear();
+            return self.say(l, t, which);
+        }
+        let left = t.left(l, &new.iter().map(|x| x.1).collect::<Vec<_>>());
+        for ((id, k), left) in new.into_iter().zip(left) {
+            let Some(c) = t.list().get(k) else { continue };
+            let said = what_said(l, t, k, left);
+            self.texts.insert(id, if matches!(c.what, What::Cell { .. }) { said } else { format!("{}: {said}", crate::lang::tr(KINDS[kind_of(c) as usize])) });
+        }
     }
     fn refresh(&mut self, t: Option<&Track>) {
         let now = t.map_or((0, 0), |t| (t.generation(), t.list().len()));
@@ -187,6 +221,7 @@ impl Panel {
         let list = t.map_or(&[][..], |t| &t.list()[from..]);
         let more = list.iter().filter(|c| c.state == State::Pending && !matches!(c.what, What::Rejection)).count();
         self.pending = if from == 0 { more } else { self.pending + more };
+        self.decided = t.map_or(0, |t| t.list().len()) - self.pending;
         if from == 0 {
             self.marked.retain(|id| t.is_some_and(|t| t.get(*id).is_some()));
             // Nobody would know why the list is empty.
@@ -196,10 +231,19 @@ impl Panel {
         }
         self.filter(t, from);
     }
-    fn authors(t: &Track) -> Vec<String> {
-        let mut v: Vec<String> = t.list().iter().map(|c| t.author(c)).collect::<HashSet<_>>().into_iter().map(String::from).collect();
+    /// Those with more changes, in order, and whether there are more.
+    fn authors(t: &Track) -> (Vec<String>, bool) {
+        let mut n: HashMap<&str, usize> = HashMap::new();
+        t.list().iter().for_each(|c| *n.entry(t.author(c)).or_default() += 1);
+        let mut v: Vec<(usize, &str)> = n.into_iter().map(|(a, n)| (usize::MAX - n, a)).collect();
         v.light_sort();
-        v
+        let more = v.len() > MOST_AUTHORS;
+        let mut v: Vec<String> = v.into_iter().take(MOST_AUTHORS).map(|x| x.1.to_string()).collect();
+        v.light_sort();
+        (v, more)
+    }
+    fn hides_none(&self) -> bool {
+        self.author.is_none() && self.kind.is_none() && self.date == 0
     }
     /// Marked and seen: what a filter hides is never decided on.
     fn chosen(&self) -> Vec<u32> {
@@ -247,7 +291,7 @@ impl App {
     }
     fn changes_menu(&mut self) -> Vec<bar::Choice> {
         let t = self.track();
-        let (on, any) = (t.as_ref().is_some_and(|t| t.recording()), t.as_ref().is_some_and(|t| !t.list().is_empty()));
+        let (on, some, any) = (t.as_ref().is_some_and(|t| t.recording()), t.as_ref().is_some_and(|t| !t.list().is_empty()), t.as_ref().is_some_and(|t| t.pending() > 0));
         let list = self.has_changes_panel();
         let Some(v) = self.sheet_view() else { return vec![] };
         let here = any && !Self::chosen_changes(v).is_empty();
@@ -263,7 +307,7 @@ impl App {
             op("Siguiente cambio", "", order(Op::Next(1))).only_if(any),
             op("Cambio anterior", "", order(Op::Next(-1))).only_if(any),
             rule(),
-            op("Aceptar todos", "", order(Op::All(true))).only_if(any),
+            op("Aceptar todos", "", order(Op::All(true))).only_if(some),
             op("Rechazar todos", "", order(Op::All(false))).only_if(any),
         ]
     }
@@ -281,16 +325,34 @@ impl App {
         }
         v.into_iter().filter_map(|k| t.list().get(k as usize)).map(|c| c.id).collect()
     }
+    /// All there are, and nothing is left of them in the file, not even of those decided before in another
+    /// program.
+    fn decide_all(&mut self, accept: bool) {
+        let Some(t) = self.track().filter(|t| !t.list().is_empty()) else { return self.notify("No hay cambios registrados") };
+        let ids: Vec<u32> = t.list().iter().filter(|c| c.state == State::Pending && !matches!(c.what, What::Rejection)).map(|c| c.id).collect();
+        self.decide_some(if ids.is_empty() { None } else { Some(&ids) }, accept, true);
+    }
     fn decide(&mut self, ids: &[u32], accept: bool) {
-        if ids.is_empty() || !self.can_edit() || !self.confirm_cell(0, 0) {
+        self.decide_some(Some(ids), accept, false);
+    }
+    /// Without `ids`, there are only those decided before.
+    fn decide_some(&mut self, ids: Option<&[u32]>, accept: bool, all: bool) {
+        let ids = match ids {
+            Some([]) => return,
+            Some(v) => v,
+            None => &[],
+        };
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
         let back = !accept && self.track().is_some_and(|t| ids.iter().any(|id| t.get(*id).is_some_and(|c| matches!(c.what, What::Delete(_)))));
-        let Some(Decided { left, why, .. }) = self.edit(|e, v| e.decide(&mut v.workbook, ids, accept)) else { return };
+        let Some(Decided { left, why, .. }) = self.edit(|e, v| if all { e.decide_all(&mut v.workbook, accept) } else { e.decide(&mut v.workbook, ids, accept) }) else { return };
         if left > 0 {
             self.notify(trf!("{} cambios siguen sin rechazar: {}", left, crate::lang::message(&why.unwrap_or_default())));
         } else if back {
             self.notify("Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro");
+        } else if ids.is_empty() {
+            self.notify("Ya no queda en el libro nada de los cambios decididos antes");
         }
     }
     fn open_change_note(&mut self) {
@@ -398,13 +460,7 @@ impl App {
             }
             Op::Next(d) => self.next_change(d),
             Op::Note => self.open_change_note(),
-            Op::All(accept) => {
-                let ids: Vec<u32> = track.iter().flat_map(|t| t.list()).filter(|c| c.state == State::Pending).map(|c| c.id).collect();
-                if ids.is_empty() {
-                    return self.notify("No hay cambios registrados");
-                }
-                self.decide(&ids, accept);
-            }
+            Op::All(accept) => self.decide_all(accept),
             _ => {
                 let Some(p) = self.calc.changes.as_mut().filter(|p| p.tab == id) else { return };
                 match o {
@@ -414,11 +470,13 @@ impl App {
                         self.go_to_change(id);
                     }
                     Op::Mark(id) => {
+                        p.counted = None;
                         if !p.marked.remove(&id) {
                             p.marked.insert(id);
                         }
                     }
                     Op::MarkAll => {
+                        p.counted = None;
                         if p.shown.iter().all(|id| p.marked.contains(id)) {
                             p.marked.clear();
                         } else {
@@ -428,12 +486,16 @@ impl App {
                     Op::One(id, accept) => self.decide(&[id], accept),
                     Op::Decide(accept) => {
                         let v = p.chosen();
-                        self.decide(&v, accept);
+                        if p.hides_none() && v.len() == p.pending { self.decide_all(accept) } else { self.decide(&v, accept) }
                     }
                     Op::AuthorMenu => {
                         let mut v = vec![op(menu(p.author.is_none(), crate::lang::tr("Todos los autores")), "", order(Op::Author(0)))];
-                        let all = track.map(|t| Panel::authors(&t)).unwrap_or_default();
-                        v.extend(all.iter().enumerate().map(|(i, a)| op(menu(p.author.as_ref() == Some(a), &author_name(a)), "", order(Op::Author(i as u16 + 1)))));
+                        let (all, more) = track.map(|t| Panel::authors(&t)).unwrap_or_default();
+                        p.authors = all;
+                        v.extend(p.authors.iter().enumerate().map(|(i, a)| op(menu(p.author.as_ref() == Some(a), &author_name(a)), "", order(Op::Author(i as u16 + 1)))));
+                        if more {
+                            v.push(bar::Choice { off: true, ..op(trf!("Solo los {} con más cambios", MOST_AUTHORS), "", order(Op::Nothing)) });
+                        }
                         self.open_menu(self.mouse.0, self.mouse.1, v);
                     }
                     Op::KindMenu => {
@@ -447,7 +509,7 @@ impl App {
                     }
                     Op::Author(_) | Op::Kind(_) | Op::Date(_) => {
                         match o {
-                            Op::Author(i) => p.author = (i as usize).checked_sub(1).and_then(|i| Panel::authors(track.as_ref()?).get(i).cloned()),
+                            Op::Author(i) => p.author = (i as usize).checked_sub(1).and_then(|i| p.authors.get(i).cloned()),
                             Op::Kind(i) => p.kind = i.checked_sub(1).filter(|i| (*i as usize) < KINDS.len()),
                             Op::Date(i) => p.date = (i as usize).min(DATES.len() - 1),
                             _ => {}
@@ -522,7 +584,7 @@ impl App {
             self.areas.push((r, order(a)));
             y += 25.;
         }
-        let marked = if p.marked.is_empty() { 0 } else { p.shown.iter().filter(|id| p.marked.contains(id)).count() };
+        let marked = p.count();
         if !p.shown.is_empty() {
             let (yes, no) = if marked > 0 { (trf!("Aceptar {}", marked), trf!("Rechazar {}", marked)) } else { (crate::lang::tr("Aceptar todos").to_string(), crate::lang::tr("Rechazar todos").to_string()) };
             let w = self.button(o, &yes, x, y, 26., order(Op::Decide(true)), t);
@@ -536,19 +598,26 @@ impl App {
             self.label(o, if p.pending == 0 { "No hay cambios registrados" } else { "Ningún cambio es de esos" }, x + 10., y + 14., 12., t.muted, false);
             y += 28.;
         }
+        if p.decided > 0 {
+            self.raw_clipped(o, &trf!("{} más, ya decididos en otro programa", p.decided), x + 10., y + 10., c[2] - 32., 12., t.muted);
+            y += 22.;
+            if p.pending == 0 {
+                self.button(o, "Quitarlos del libro", x, y, 26., order(Op::All(true)), t);
+                y += 30.;
+            }
+        }
         o.push(Command::Rect { x: c[0], y, w: c[2], h: 1. / self.e, color: t.line });
         y += 1.;
         let fit = ((c[1] + c[3] - y) / HEIGHT).floor().max(1.) as usize;
         p.from = p.from.min(p.shown.len().saturating_sub(fit));
-        let workbook = match (&track, self.view()) {
-            (Some(_), Some(View::Sheet(v))) => Some(v.workbook.clone()),
-            _ => None,
-        };
-        for i in p.shown.iter().skip(p.from).take(fit).copied() {
-            let (Some(track), Some(l)) = (&track, &workbook) else { break };
-            let list = track.list();
-            let k = list.partition_point(|c| c.id < i);
-            let Some(ch) = list.get(k).filter(|c| c.id == i) else { continue };
+        let place = |t: &Track, i: u32| Some(t.list().partition_point(|c| c.id < i)).filter(|k| t.list().get(*k).is_some_and(|c| c.id == i));
+        let seen: Vec<(u32, usize)> = track.iter().flat_map(|t| p.shown.iter().skip(p.from).take(fit).filter_map(|i| Some((*i, place(t, *i)?)))).collect();
+        if let (Some(t), Some(View::Sheet(v))) = (&track, self.view()) {
+            p.say(&v.workbook, t, &seen);
+        }
+        for (i, k) in seen {
+            let Some(track) = &track else { break };
+            let Some(ch) = track.list().get(k) else { continue };
             let r = [c[0] + 2., y, c[2] - 4., HEIGHT];
             let over = inside(r, self.mouse.0, self.mouse.1);
             if p.here == Some(i) || over {
@@ -559,11 +628,11 @@ impl App {
             self.change_box(o, [x, y + 2., 24., 20.], p.marked.contains(&i), order(Op::Mark(i)), t);
             let buttons = if over { 50. } else { 0. };
             self.raw_clipped(o, &signed(track, ch), x + 26., y + 12., c[2] - 42. - buttons, 12., t.muted);
-            let text = p.texts.entry(i).or_insert_with(|| if matches!(ch.what, What::Cell { .. }) { what_said(l, track, k) } else { format!("{}: {}", crate::lang::tr(KINDS[kind_of(ch) as usize]), what_said(l, track, k)) });
+            let text = p.texts.get(&i).map_or("", |s| s);
             // With what somebody said of it.
             let text = match &ch.note {
                 Some(n) => &format!("{text}  «{}»", n.lines().next().unwrap_or_default()),
-                None => &*text,
+                None => text,
             };
             self.raw_clipped(o, text, x + 26., y + 30., c[2] - 42., 13., t.text);
             if over {

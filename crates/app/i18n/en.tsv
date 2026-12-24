@@ -4857,3 +4857,7 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	I
 En un DOCX solo la pide este programa.	In a DOCX only this program asks for it.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	a DOCX has no place for the password of a protected section: only this program asks for it
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	the password of a sheet or of the workbook structure is of a kind that Excel does not understand: there, the protection is removed without it
+Quitarlos del libro	Take them out of the workbook
+Solo los {} con más cambios	Only the {} with most changes
+Ya no queda en el libro nada de los cambios decididos antes	Nothing is left in the workbook of the changes decided before
+{} más, ya decididos en otro programa	{} more, already decided in another program

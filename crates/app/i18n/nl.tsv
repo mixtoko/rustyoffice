@@ -4792,3 +4792,7 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	H
 En un DOCX solo la pide este programa.	In een DOCX vraagt alleen dit programma erom.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	een DOCX heeft geen plaats voor het wachtwoord van een beveiligde sectie: alleen dit programma vraagt erom
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	het wachtwoord van een blad of van de werkmapstructuur is van een soort die Excel niet begrijpt: daar gaat de beveiliging er zonder af
+Quitarlos del libro	Uit de werkmap verwijderen
+Solo los {} con más cambios	Alleen de {} met de meeste wijzigingen
+Ya no queda en el libro nada de los cambios decididos antes	Er staat niets meer in de werkmap van de eerder afgehandelde wijzigingen
+{} más, ya decididos en otro programa	Nog {}, al afgehandeld in een ander programma

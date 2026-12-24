@@ -4792,3 +4792,7 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	A
 En un DOCX solo la pide este programa.	DOCX batean programa honek bakarrik eskatzen du.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	DOCX batek ez du babestutako atal baten pasahitzarentzako lekurik: programa honek bakarrik eskatzen du
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	orri baten edo liburuaren egituraren pasahitza Excel-ek ulertzen ez duen motakoa da: han babesa pasahitzik gabe kentzen da
+Quitarlos del libro	Kendu liburutik
+Solo los {} con más cambios	Aldaketa gehien dituzten {}ak bakarrik
+Ya no queda en el libro nada de los cambios decididos antes	Lehenago erabakitako aldaketetatik ez da ezer geratzen liburuan
+{} más, ya decididos en otro programa	Beste {}, beste programa batean erabakita

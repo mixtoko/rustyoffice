@@ -4856,3 +4856,7 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	E
 En un DOCX solo la pide este programa.	En un DOCX només la demana aquest programa.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	un DOCX no té on posar la contrasenya d'una secció protegida: només la demana aquest programa
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	la contrasenya d'un full o de l'estructura del llibre és d'un tipus que l'Excel no entén: allà la protecció es treu sense
+Quitarlos del libro	Treu-los del llibre
+Solo los {} con más cambios	Només els {} amb més canvis
+Ya no queda en el libro nada de los cambios decididos antes	Ja no queda res al llibre dels canvis decidits abans
+{} más, ya decididos en otro programa	{} més, ja decidits en un altre programa

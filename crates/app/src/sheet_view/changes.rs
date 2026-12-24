@@ -37,11 +37,11 @@ impl SheetView {
         }
         let Some(t) = self.workbook.changes.clone() else { return };
         let i = self.idx as u32;
-        let Some(marks) = self.change_marks() else { return };
+        self.changes.marks.update(&t);
         let color = |k: u32| t.list().get(k as usize).map_or(0, |c| layout::author_color(t.author(c)));
         let [x0, y0, x1, y1] = p.edges;
         let line = p.px.max(1.);
-        for (_, r, k) in marks.others.iter().filter(|m| m.0 == i && m.1.f0 <= vis.f1 && m.1.f1 >= vis.f0 && m.1.c0 <= vis.c1 && m.1.c1 >= vis.c0) {
+        for (r, k) in self.changes.marks.drawn(&t, i, vis) {
             let c = color(*k);
             let place = |rows: bool, n: u32| if rows { (p.y)(h.height.pos(n)).clamp(y0, y1) } else { (p.x)(h.width.pos(n)).clamp(x0, x1) };
             match t.list().get(*k as usize).map(|c| &c.what) {
@@ -67,6 +67,7 @@ impl SheetView {
                 }
             }
         }
+        let marks = &self.changes.marks;
         let mut one = |f: u32, c: u32, k: u32| {
             // Of a merged one, what is seen is its first cell.
             let b = (p.bbox)(&h.merged_at(f, c).unwrap_or(Range::single(f, c)));
