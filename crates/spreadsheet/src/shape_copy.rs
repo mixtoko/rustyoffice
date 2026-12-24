@@ -156,7 +156,7 @@ impl Editor {
                 return Err(bad());
             }
             let open = format!("<x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\">");
-            let t = Tree::read(format!("{open}{}</x>", s.xml).as_bytes()).ok().filter(Tree::is_well_formed).ok_or_else(bad)?;
+            let t = Tree::read(format!("{open}{}</x>", s.xml).as_bytes()).ok().filter(Tree::can_go_inside).ok_or_else(bad)?;
             let mut all = t.root.elems();
             let x = all.next().filter(|e| is_shape(e) && (!e.is("pic") || e.child("blipFill").is_some())).cloned().ok_or_else(bad)?;
             let there: HashSet<&str> = s.references.iter().map(|r| r.0.as_str()).collect();

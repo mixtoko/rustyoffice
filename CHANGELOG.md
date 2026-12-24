@@ -222,6 +222,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: a table made with LibreOffice keeps its design, its shadow, its layer, and the double and dash-dot lines and the
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
+- Pasting something made with hundreds of elements one inside another no longer leaves a presentation that cannot be saved: it is refused, and said.
 ### Added
 - **RustyCalc: bold, the font, the size, the colour, the alignment and the rest of the format of the letters go to the text of the shapes that are
   chosen**, one or several, also in groups, from the bar, the keys and the Character dialog. The bar shows how their text is.

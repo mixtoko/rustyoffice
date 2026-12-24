@@ -388,7 +388,7 @@ impl Editor {
     pub fn paste_carried(&mut self, sel: Selection, mut q: Package, partial: bool) -> R<(Selection, Vec<u32>, bool)> {
         let main = q.primary().map_err(err)?;
         // It comes from outside, and is going to be written.
-        if !Tree::read(&q.part(&main).map_err(err)?).map_err(err)?.is_well_formed() {
+        if !Tree::read(&q.part(&main).map_err(err)?).map_err(err)?.can_go_inside() {
             return Err("lo copiado no se puede leer".into());
         }
         let p = compare::run(self.snapshot(), q, Task::Insert)?;
