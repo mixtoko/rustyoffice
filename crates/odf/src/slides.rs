@@ -95,6 +95,12 @@ pub fn is_shaped_picture(w: &str) -> bool {
     w.trim_end_matches('.').eq_ignore_ascii_case(SHAPED_PICTURE)
 }
 
+/// In ODF the letters of a fontwork are painted with the fill of its shape.
+const ONE_PAINT: &str = "los rótulos de Fontwork se quedan con un solo color y sin el fondo ni el borde de su recuadro";
+
+/// In ODF neither turns.
+const UPRIGHT: &str = "los gráficos y las tablas de un grupo girado se quedan derechos";
+
 /// PPTX to ODP, in memory.
 pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();

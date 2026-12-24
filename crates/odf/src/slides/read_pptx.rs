@@ -647,6 +647,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                         continue;
                     }
                     super::groups::turn(&mut children, &all);
+                    if super::groups::any(&children, &|f| f.bbox.rot != 0. && matches!(f.kind, Kind::Chart(_) | Kind::Table(_))) {
+                        self.p.warnings.insert(super::UPRIGHT.into());
+                    }
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
                     f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
@@ -868,6 +871,10 @@ impl<'z, 'b> Reader<'z, 'b> {
             if f.placeholder.is_none() && cu.paragraphs.iter().all(|p| p.runs.is_empty()) {
                 cu.paragraphs.clear();
             }
+            if cu.paragraphs.is_empty() {
+                // Letters with nothing in them are not seen: the shape would be, filled with their colour.
+                cu.warp = None;
+            }
             if cu.warp.is_some() {
                 // Its shadow and its outline are those of the shape.
                 super::table_style::each_letter(&mut cu, |l| (l.shadow, l.outline) = (None, None));
@@ -875,6 +882,17 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let rpr = tx.all_items("p").flat_map(|p| p.children.iter()).filter(|r| r.is("r")).filter_map(|r| r.child("rPr"));
                 let color = cu.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { l.color } else { None });
                 let painted: Vec<&Node> = rpr.collect();
+                let boxed = f.fill.as_ref().is_some_and(|r| *r != Fill::Nothing) || f.line.as_ref().is_some_and(|l| l.color.is_some());
+                let mut paints = vec![];
+                for (r, t) in painted.iter().zip(cu.paragraphs.iter().flat_map(|p| &p.runs).filter_map(|r| if let Run::Text(_, l) = r { Some(l.color) } else { None })) {
+                    let v = (self.fill(r, c, &part.rels, None), t);
+                    if !paints.contains(&v) {
+                        paints.push(v);
+                    }
+                }
+                if boxed || paints.len() > 1 {
+                    self.p.warnings.insert(super::ONE_PAINT.into());
+                }
                 f.fill = painted.iter().find_map(|r| self.fill(r, c, &part.rels, None)).or(Some(Fill::Solid(color.unwrap_or(Color::from_rgb(0)))));
                 f.line = painted.iter().find_map(|r| r.child("ln")).and_then(|l| self.line(l, c, None)).or(Some(Line::default()));
                 if let Some(d) = painted.iter().find_map(|r| super::look::shadow_of(r, &c.theme)) {
@@ -895,6 +913,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         let mut f = Shape::fresh(Kind::Group(vec![]));
         f.bbox = step.carries(bbox(x));
         f.name = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
+        f.id = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
         f.click = s.path(&["nvGraphicFramePr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
         f.hidden = is_hidden(s.path(&["nvGraphicFramePr", "cNvPr"]));
         labels(s.path(&["nvGraphicFramePr", "cNvPr"]), &mut f);
@@ -921,6 +940,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             match object {
                 Some(o) => {
                     g.name = std::mem::take(&mut f.name);
+                    g.id = f.id;
                     g.description = f.description.take();
                     self.p.set_object(&mut g, o);
                 }
@@ -1028,7 +1048,8 @@ impl<'z, 'b> Reader<'z, 'b> {
         tb
     }
 
-    /// `lstStyle`s inherited from the placeholders; `loose`: shape without a placeholder (inherits `otherStyle`).
+    /// `lstStyle`s inherited from the placeholders; `loose`: shape without a placeholder, which inherits what the
+    /// presentation says and then `otherStyle`.
     fn body(&mut self, tx: &Node, c: &Layers, shape_color: Option<Color>, loose: bool, class: Option<Class>, inherited: &[Node]) -> Body {
         let mut cu = Body::default();
         if let Some(b) = tx.child("bodyPr") {
@@ -1039,8 +1060,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         lists.extend(inherited.iter().cloned());
         let mut general: Vec<Node> = vec![];
         if loose {
-            general.extend(c.master.as_ref().and_then(|p| p.node.path(&["txStyles", "otherStyle"])).cloned());
+            // In this order: a master whose slides were resized says another size.
             general.extend(self.default.clone());
+            general.extend(c.master.as_ref().and_then(|p| p.node.path(&["txStyles", "otherStyle"])).cloned());
         }
         for p in tx.all_items("p").take(10_000) {
             let ppr = p.child("pPr");

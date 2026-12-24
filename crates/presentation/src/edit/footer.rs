@@ -101,7 +101,21 @@ impl Editor {
                     let pp = x.0.root.prefix().to_string();
                     let pa = prefix(&mut x.0.root, A, "a");
                     let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
-                    t.children.retain(|h| !matches!(h, Child::E(f) if ph_type(f).is_some_and(|t| FOOTER_TYPES.contains(&t.as_str()))));
+                    // Those that stay are the same ones, with their look, their place and their effects.
+                    let wanted = [("dt", footer.date.is_some()), ("ftr", footer.text.as_deref().is_some_and(|s| !s.is_empty())), ("sldNum", footer.number)];
+                    let mut there: Vec<(String, u32)> = vec![];
+                    let mut gone = vec![];
+                    for f in t.elems() {
+                        let Some(k) = ph_type(f).filter(|k| FOOTER_TYPES.contains(&k.as_str())) else { continue };
+                        if wanted.iter().any(|w| w.0 == k && w.1) && !there.iter().any(|x| x.0 == k) {
+                            there.push((k, f.id));
+                        } else {
+                            gone.push(f.id);
+                        }
+                    }
+                    let names = crate::animation::ids_of(t, &gone);
+                    t.children.retain(|h| !matches!(h, Child::E(f) if gone.contains(&f.id)));
+                    crate::animation::prune(&mut x.0.root, &names);
                     let mut n = next_cnv(&x.0.root);
                     let mut new_items = vec![];
                     let ph = |kind: &str, name: &str, n: u32, body: String| {
@@ -131,6 +145,11 @@ impl Editor {
                     }
                     for s in new_items {
                         let f = x.0.from_text(&s);
+                        let was = ph_type(&f).and_then(|k| there.iter().find(|x| x.0 == k)).and_then(|w| x.0.root.find_mut(w.1));
+                        if let Some(was) = was {
+                            say(was, f);
+                            continue;
+                        }
                         let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
                         let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
                         t.children.insert(k, Child::E(f));
@@ -157,6 +176,31 @@ impl Editor {
         }
         v
     }
+}
+
+/// Gives a footer the text of another one, with the letters and the alignment it had.
+fn say(was: &mut Elem, mut new: Elem) {
+    let first = |e: &Elem, k: &str| {
+        let mut o = None;
+        e.walk(&mut |e| if o.is_none() && e.is(k) { o = Some(e.clone()) });
+        o
+    };
+    let (Some(mut tx), Some(old)) = (new.child_mut("txBody").map(|t| std::mem::replace(t, Elem::new(0, ""))), was.child_mut("txBody")) else { return };
+    let same = |e: &Elem| (with_tokens(e), first(e, "fld").and_then(|f| f.attr("type")));
+    if same(&tx) == same(old) {
+        return;
+    }
+    let (letters, line) = (first(old, "rPr"), first(old, "pPr"));
+    for p in tx.elems_mut().filter(|e| e.is("p")) {
+        if let Some(l) = &letters {
+            p.walk_mut(&mut |e| if e.is("rPr") { *e = l.clone() });
+        }
+        if let Some(l) = &line {
+            p.children.insert(0, Child::E(l.clone()));
+        }
+    }
+    old.children.retain(|h| !matches!(h, Child::E(e) if e.is("p")));
+    old.children.extend(tx.children.into_iter().filter(|h| matches!(h, Child::E(e) if e.is("p"))));
 }
 
 /// Identifiers of the fields of `TOKENS`.

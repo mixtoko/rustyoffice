@@ -5,6 +5,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyImpress: saving a PPTX as ODP lost the animations of tables and charts, and the look and the place that a footer, a date or a number had of
+  its own in a slide; and they were not seen at all if its design had no place for them.** It happened up to 0.8.0, without a warning. What was
+  only saved in ODP cannot be recovered: if you still have the PPTX, save it again from there.
+- RustyDraw and RustyImpress: a box of turned text that grows with it is seen whole in LibreOffice in an ODP or an ODG, where its words were broken.
+- RustyDraw and RustyImpress: in ODP and ODG, superscripts have their size, a freehand shape keeps how its text wraps or turns, and the gradient of
+  a turned shape is seen as it was. Charts and tables in a turned group stay straight there, and it says so.
+- RustyDraw and RustyImpress: the texts of a group that is flipped are read as in PowerPoint, and its pictures are flipped with it.
+- **RustyImpress: changing the footers of the slides keeps the look, the place and the animations** of those that they had.
+- RustyDraw and RustyImpress: a connector pasted alone in another slide is not joined to a shape there that had nothing to do with it.
+- RustyImpress: ungrouping, changing the layout or removing footers leaves no animations of what is gone.
+- RustyImpress: the second and further levels of a subtitle are centred and without bullets, as the first.
 - **An ODT, ODP, ODG, DOCX or PPTX that is damaged and missing something says so, and is not written over**, as an ODS and an XLSX. If its contents
   closed before their end, it was opened as if that was all, and saving it lost the rest.
 - **RustyCalc: `=Sheet1.A1`, as LibreOffice writes the cells of other sheets, works when typed** and is written `=Sheet1!A1`; so do `$Sheet1.A1:B3`
