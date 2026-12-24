@@ -622,9 +622,12 @@ impl Around {
 // ---------- Numbers of the notes ----------
 
 /// The run that shows the number of a note in it, with its signs around.
-pub fn docx_note_mark(d: &Doc, endnote: bool) -> String {
+pub fn docx_note_mark(d: &Doc, endnote: bool, own: Option<&str>) -> String {
     let t = |s: &str| if s.is_empty() { String::new() } else { format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(s)) };
     let [a, b] = &d.note_numbers[usize::from(endnote)].signs;
+    if let Some(m) = own {
+        return format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>{}</w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>", t(m));
+    }
     format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>{}<w:{}Ref/>{}</w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>", t(a), if endnote { "endnote" } else { "footnote" }, t(b))
 }
 /// The run of a note with its number, and where in it that is.

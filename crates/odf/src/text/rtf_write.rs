@@ -916,7 +916,7 @@ impl<'a> RtfWriter<'a> {
                 Ins::BookmarkEnd(n) => {
                     let _ = write!(self.o, "{{\\*\\bkmkend {}}}", name(n));
                 }
-                Ins::Note { final_, body, pc } => {
+                Ins::Note { final_, body, pc, mark: own } => {
                     if self.in_note {
                         continue;
                     }
@@ -926,6 +926,12 @@ impl<'a> RtfWriter<'a> {
                         escape(s, &mut o);
                         o
                     });
+                    let shown = own.as_ref().map(|m| {
+                        let mut o = String::new();
+                        escape(m, &mut o);
+                        o
+                    });
+                    let number = shown.clone().unwrap_or_else(|| format!("{}\\chftn {}", signs[0], signs[1]));
                     let text = self.story(|w| {
                         w.in_note = true;
                         // With a hanging indent, the text goes where it says.
@@ -933,11 +939,11 @@ impl<'a> RtfWriter<'a> {
                             Some(Block::P(p)) => p.pp.first_line.or_else(|| w.full(p.style.as_deref().unwrap_or("")).pp.first_line).unwrap_or(0.) < 0.,
                             _ => false,
                         };
-                        w.prefix = format!("{{\\super {}\\chftn {}}}{}", signs[0], signs[1], if hanging { "\\tab " } else { "{ }" });
+                        w.prefix = format!("{{\\super {number}}}{}", if hanging { "\\tab " } else { "{ }" });
                         w.blocks(body, End::Nothing);
                         w.in_note = false;
                     });
-                    self.run(base, None, &mark, "\\chftn ");
+                    self.run(base, None, &mark, shown.as_deref().unwrap_or("\\chftn "));
                     let _ = write!(self.o, "{{\\footnote{} {text}}}", if *final_ { "\\ftnalt" } else { "" });
                 }
                 // Its picture comes next, and is what goes.

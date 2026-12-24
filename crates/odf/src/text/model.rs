@@ -615,7 +615,13 @@ pub enum Ins {
     FormEnd,
     BookmarkStart(String),
     BookmarkEnd(String),
-    Note { final_: bool, body: Vec<Block>, pc: PropC },
+    Note {
+        final_: bool,
+        body: Vec<Block>,
+        pc: PropC,
+        /// What is seen instead of its number: then it does not count.
+        mark: Option<String>,
+    },
     Image(Image),
     /// What an embedded object has inside; its picture comes next.
     Object(Box<crate::objects::Object>),

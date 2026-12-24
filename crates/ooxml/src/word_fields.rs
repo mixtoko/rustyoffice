@@ -357,6 +357,28 @@ fn pieces(s: &str) -> Option<Vec<Piece>> {
     Some(v)
 }
 
+/// How many figures the numbers of these formats have at least. Word has no name for them, only
+/// this text, in a format of its own that older versions do not have.
+pub fn zeros(format: &str) -> Option<usize> {
+    ["001, 002, 003, ...", "0001, 0002, 0003, ...", "00001, 00002, 00003, ..."].iter().position(|f| *f == format).map(|i| i + 3)
+}
+/// The two lines and the space of a border of several, from the width that Word gives of it.
+/// `None` if its name is not one of them.
+pub fn compound_border(kind: &str, width: f32) -> Option<f32> {
+    // The thin line and the space next to it: of fixed width, or as wide as half the thick one.
+    let whole = match kind {
+        "double" | "triple" | "doubleWave" => return Some(width),
+        "thinThickSmallGap" | "thickThinSmallGap" => width + 1.5,
+        "thinThickThinSmallGap" => width + 3.,
+        "thinThickMediumGap" | "thickThinMediumGap" => 2. * width,
+        "thinThickThinMediumGap" => 3. * width,
+        "thinThickLargeGap" | "thickThinLargeGap" => width + 2.25,
+        "thinThickThinLargeGap" => width + 4.5,
+        _ => return None,
+    };
+    Some(whole / 3.)
+}
+
 /// LibreOffice Writer's table formula (`ooow:sum <A1:A3>`, `<A1>*<B2>`) as Word's, without
 /// `=`. `None` if it uses something Word's formulas do not have.
 pub fn lo_to_word(f: &str) -> Option<String> {

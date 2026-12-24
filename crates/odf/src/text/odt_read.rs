@@ -1736,10 +1736,11 @@ impl<'a> Reader<'a> {
             "text:note" => {
                 let final_ = x.attr("text:note-class") == Some("endnote");
                 let body = x.child("text:note-body").map(|b| self.blocks(b)).unwrap_or_default();
-                let mark = self.pointed.note_mark(x);
-                o.extend(mark.clone().map(Ins::BookmarkStart));
-                o.push(Ins::Note { final_, body, pc: ctx.pc.clone() });
-                o.extend(mark.map(Ins::BookmarkEnd));
+                let bookmark = self.pointed.note_mark(x);
+                let mark = x.child("text:note-citation").and_then(|c| c.attr("text:label")).filter(|l| !l.is_empty()).map(Into::into);
+                o.extend(bookmark.clone().map(Ins::BookmarkStart));
+                o.push(Ins::Note { final_, body, pc: ctx.pc.clone(), mark });
+                o.extend(bookmark.map(Ins::BookmarkEnd));
                 *spacing = false;
             }
             "draw:frame" => {
