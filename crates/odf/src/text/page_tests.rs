@@ -321,13 +321,13 @@ fn colour_behind_headers_goes_back() {
 #[test]
 fn a_style_for_the_first_page_stays_apart() {
     let layout = |n: &str, margin: &str, more: &str| format!(r#"<style:page-layout style:name="{n}"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" style:print-orientation="portrait" fo:margin-top="{margin}" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"{more}/><style:header-style><style:header-footer-properties fo:min-height="1cm" fo:margin-bottom="0.5cm"/></style:header-style><style:footer-style/></style:page-layout>"#);
-    let doc = |more: &str, first: &str, rest: &str| {
+    let doc = |more: &str, first: &str, rest: &str, [one, two]: [&str; 2]| {
         let masters = format!(r#"<style:master-page style:name="First_20_Page" style:display-name="First Page" style:page-layout-name="pmA" style:next-style-name="Standard">{first}</style:master-page><style:master-page style:name="Standard" style:page-layout-name="pmB">{rest}</style:master-page>"#);
         let autos = r#"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="First_20_Page"/><style:style style:name="P2" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="Standard"/>"#;
         let b = odt("", autos, r#"<text:p text:style-name="P1">cover</text:p><text:p text:style-name="P2">other</text:p>"#, &masters);
         let mut q = ooxml::Package::from_bytes(b).unwrap();
         let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
-        q.set("styles.xml", s.replacen("</office:automatic-styles>", &(layout("pmA", "5cm", more) + &layout("pmB", "2cm", "") + "</office:automatic-styles>"), 1).into_bytes());
+        q.set("styles.xml", s.replacen("</office:automatic-styles>", &(layout("pmA", one, more) + &layout("pmB", two, "") + "</office:automatic-styles>"), 1).into_bytes());
         to_docx(&q.write().unwrap()).unwrap().bytes
     };
     let header = |t: &str| format!("<style:header><text:p>{t}</text:p></style:header>");
@@ -345,7 +345,7 @@ fn a_style_for_the_first_page_stays_apart() {
     let page = |n: &str, next: &str, top: &str, texts: [bool; 2]| (n.to_string(), next.to_string(), top.to_string(), texts, texts.iter().filter(|t| **t).count());
     for (a, b) in [(true, true), (true, false), (false, true), (false, false)] {
         let of = |on: bool, t: &str| if on { header(t) } else { String::new() };
-        let d = doc("", &of(a, "one"), &of(b, "two"));
+        let d = doc("", &of(a, "one"), &of(b, "two"), ["5cm", "2cm"]);
         let expected = [page("Standard", "", "2cm", [false, b]), page("First_20_Page", "Standard", "5cm", [a, false])];
         assert_eq!(masters(&d), expected, "{a} {b}");
         let mut e = Editor::new(d).unwrap();
@@ -354,13 +354,26 @@ fn a_style_for_the_first_page_stays_apart() {
         assert_eq!(masters(&e.bytes().unwrap()), expected, "{a} {b}, edited");
     }
     // With other margins it is one page, as Word has it.
-    let mut e = Editor::new(doc("", &header("one"), &header("two"))).unwrap();
+    let mut e = Editor::new(doc("", &header("one"), &header("two"), ["5cm", "2cm"])).unwrap();
     let s = (e.start(), e.start());
     let mut p = PageSetup::from_section(&e.doc.sections[0]);
     p.margin[3] = 100.;
     e.page_format(s, &p).unwrap();
     let v = masters(&e.bytes().unwrap());
     assert!(v.iter().all(|m| m.1.is_empty()) && v.iter().any(|m| m.3 == [true, true]), "{v:?}");
+    // With something in the empty line that makes the room of the others, too.
+    let mut q = ooxml::Package::from_bytes(doc("", &header("one"), &header("two"), ["2cm", "5cm"])).unwrap();
+    let mut done = 0;
+    for n in q.names().filter(|n| n.contains("header")).map(String::from).collect::<Vec<_>>() {
+        let s = String::from_utf8(q.part(&n).unwrap().to_vec()).unwrap();
+        let v: Vec<&str> = s.split_inclusive("</w:p>").collect();
+        let room = |p: &&str| p.contains("w:lineRule=\"exact\"") && !p.contains("<w:t");
+        done += v.iter().filter(|p| room(p)).count();
+        let s: String = v.iter().map(|p| if room(p) { p.replace("</w:p>", "<w:r><w:t>typed</w:t></w:r></w:p>") } else { p.to_string() }).collect();
+        q.set(&n, s.into_bytes());
+    }
+    let v = masters(&q.write().unwrap());
+    assert!(done > 0 && v.iter().all(|m| m.1.is_empty()) && v[0].2 != "5cm" && v[0].3 == [true, true], "{v:?}");
     // Only one colour is seen here, so they are not told apart if each one has its own.
-    assert!(masters(&doc(r##" fo:background-color="#ffeedd""##, &header("one"), &header("two"))).iter().all(|m| m.1.is_empty()));
+    assert!(masters(&doc(r##" fo:background-color="#ffeedd""##, &header("one"), &header("two"), ["5cm", "2cm"])).iter().all(|m| m.1.is_empty()));
 }

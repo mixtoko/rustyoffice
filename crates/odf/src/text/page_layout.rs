@@ -77,10 +77,6 @@ impl First {
                         return None;
                     }
                     v.remove(i);
-                    // It was all that there was.
-                    if v.is_empty() {
-                        set.normal = None;
-                    }
                 }
             }
         }
