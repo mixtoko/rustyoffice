@@ -6,6 +6,8 @@ use std::collections::HashMap;
 
 mod access;
 pub(super) use access::Ctl;
+#[cfg(test)]
+pub(super) use access::Value;
 mod cell;
 mod cells;
 mod conditional;

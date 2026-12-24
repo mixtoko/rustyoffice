@@ -5,6 +5,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODP and ODG: the outline of a shape became thinner when it was saved with only its colour, its transparency or its corners changed**, and the round and
+  bevelled corners were lost. It keeps the width that its style gives it.
+- **ODP and ODG: a shape without text keeps the margins, place, direction, columns and wrapping chosen for its text**, which were lost when saving.
+- **RustyDraw: Insert > Header and footer puts the date, the text and the number at the foot of the page**, and an ODG keeps them. They were added
+  without a place: nobody saw them, and they were gone when the file was opened again.
+- RustyImpress and RustyDraw: in ODP and ODG a pattern is still one when the file is opened again, and its two colours can be changed. It became a picture.
+- RustyDraw: an ODG keeps the unit of the dimension lines also when it has none yet. In ODP and ODG a reflection comes back, and so do the gap between
+  columns, «Keep proportions» of lines and groups, and the angle of a shadow that is very near.
+- RustyImpress: «Keep proportions» works in tables and groups; the dialog of a table shows the fill and the vertical place that its cells have; and
+  the seconds after which a slide goes on are only there when it does.
+- File > Properties: the category is also there in OpenDocument files, where LibreOffice shows it among the custom properties.
 - **RustyWriter: accepting a dialog as it is changes nothing.** Page format lost the page numbers of a kind that is not in its list (`- 1 -`, first, second…);
   Page borders replaced sides that differ, art and borders measured from the edge of the paper with four equal lines; the outline of a shape lost its
   dashes and its double line, and its fill lost a gradient, a picture or a pattern, shown as "no colour". Changing one thing now leaves the others too.

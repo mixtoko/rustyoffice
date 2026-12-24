@@ -24,6 +24,8 @@ pub struct Properties {
 const MAX_FIELD: usize = 4000;
 const CORE: &str = "docProps/core.xml";
 const CORE_CONTENT_TYPE: &str = "application/vnd.openxmlformats-package.core-properties+xml";
+/// The category in ODF, among the properties of the user.
+const CATEGORY: &str = "Category";
 const CORE_REL: &str = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
 const NS: &[(&str, &str)] = &[
     ("cp", "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"),
@@ -58,6 +60,7 @@ pub fn from_core(b: &[u8]) -> Properties {
 pub fn from_meta(b: &[u8]) -> Properties {
     let Ok(n) = Node::read(b) else { return Properties::default() };
     let Some(m) = n.child("meta") else { return Properties::default() };
+    let category = m.all_items("user-defined").find(|p| p.attr("name") == Some(CATEGORY)).map(|p| short(&p.text)).unwrap_or_default();
     let words: Vec<String> = m.all_items("keyword").map(|k| short(&k.text)).filter(|k| !k.is_empty()).take(200).collect();
     Properties {
         title: child(m, "title"),
@@ -65,7 +68,8 @@ pub fn from_meta(b: &[u8]) -> Properties {
         author: child(m, "initial-creator"),
         words: short(&words.join(", ")),
         comments: child(m, "description"),
-        category: String::new(),
+        // ODF has none: LibreOffice and we keep it as one of the user.
+        category,
         created: child(m, "creation-date"),
         modified: child(m, "date"),
         last: child(m, "creator"),
@@ -152,6 +156,20 @@ pub fn set_in_odf(b: Vec<u8>, p: &Properties) -> Result<Vec<u8>, String> {
     }
     for (local, name, v) in [("title", "dc:title", &p.title), ("subject", "dc:subject", &p.subject), ("initial-creator", "meta:initial-creator", &p.author), ("description", "dc:description", &p.comments)] {
         x = set(&x, Some("meta"), local, name, v)?;
+    }
+    let mut i = 0;
+    let own = loop {
+        let Some((a, end, empty, q)) = element(&x, "user-defined", i) else { break None };
+        if attribute(&x[a..end], "meta:name") == Some(CATEGORY) {
+            break Some(if empty { (a, end) } else { (a, x[end..].find(&format!("</{q}>")).map(|k| end + k + q.len() + 3).ok_or("meta.xml dañado")?) });
+        }
+        i = end;
+    };
+    if let Some((a, b)) = own {
+        x.replace_range(a..b, "");
+    }
+    if !p.category.trim().is_empty() {
+        x = declare(&inside_of(&x, "meta", &format!("<meta:user-defined meta:name=\"{CATEGORY}\">{}</meta:user-defined>", xml_escape(p.category.trim())))?, "meta");
     }
     // One element per keyword.
     while let Some((a, end, empty, q)) = element(&x, "keyword", 0) {

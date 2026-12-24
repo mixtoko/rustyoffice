@@ -75,6 +75,43 @@ pub fn picture(prst: &str, front: Color, behind: Option<Color>) -> Option<Arc<Ve
     crate::metafile::png_of(side, side, px.collect(), behind.is_none()).map(Arc::new)
 }
 
+/// The pattern of a picture made by [`picture`], with its colours, even if another program wrote it again.
+pub fn of_picture(b: &[u8]) -> Option<(&'static str, Color, Option<Color>)> {
+    let side = 8 * TIMES * SCALE;
+    if crate::image_read::dimensions(b)? != (side, side) {
+        return None;
+    }
+    let px = crate::image_read::decode(b)?.to_rgba8();
+    let at = |x: u32, y: u32| px.get_pixel(x, y).0;
+    let color = |[r, g, b, _]: [u8; 4]| Color::from(r) << 16 | Color::from(g) << 8 | Color::from(b);
+    let one = |x: u32, y: u32| at(x * SCALE, y * SCALE);
+    // The picture is one square and its copies, and in it there are two colours.
+    let first = one(0, 0);
+    let other = (0..64).map(|i| one(i % 8, i / 8)).find(|c| *c != first)?;
+    let clear = |c: [u8; 4]| c[3] == 0;
+    if (0..side * side).any(|i| at(i % side, i / side) != one(i % side / SCALE % 8, i / side / SCALE % 8)) || [first, other].iter().any(|c| !matches!(c[3], 0 | 255)) {
+        return None;
+    }
+    let rows = |front: [u8; 4]| -> Option<[u8; 8]> {
+        let mut v = [0; 8];
+        for (y, row) in v.iter_mut().enumerate() {
+            for x in 0..8 {
+                let c = one(x, y as u32);
+                if c != first && c != other {
+                    return None;
+                }
+                *row = *row << 1 | (c == front) as u8;
+            }
+        }
+        Some(v)
+    };
+    [(first, other), (other, first)].into_iter().filter(|(front, _)| !clear(*front)).find_map(|(front, behind)| {
+        let r = rows(front)?;
+        let prst = PATTERNS.into_iter().find(|p| points(p) == Some(r))?;
+        Some((prst, color(front), (!clear(behind)).then(|| color(behind))))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,5 +134,18 @@ mod tests {
         assert_eq!(crate::canvas::image_size(&b).map(|s| (s.0, s.1)), Some((128, 128)));
         assert!(PATTERNS.into_iter().all(|p| points(p).is_some()));
         assert!(picture("lgCheck", 0, None).is_some() && picture("none", 0, None).is_none());
+    }
+
+    #[test]
+    fn a_picture_of_a_pattern_says_which_one_it_is() {
+        for p in PATTERNS {
+            for behind in [Some(0x0000FF), None] {
+                let b = picture(p, 0xFF0000, behind).unwrap();
+                let (q, front, back) = of_picture(&b).unwrap();
+                // Two of them may be the same points.
+                assert_eq!((points(q), front, back), (points(p), 0xFF0000, behind), "{p}");
+            }
+        }
+        assert!(of_picture(b"not a picture").is_none());
     }
 }

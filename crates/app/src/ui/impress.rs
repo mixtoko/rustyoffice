@@ -1556,3 +1556,6 @@ mod first_gesture_tests;
 #[cfg(test)]
 #[path = "impress/find_tests.rs"]
 mod find_tests;
+#[cfg(test)]
+#[path = "impress/dialog_values_tests.rs"]
+mod dialog_values_tests;
