@@ -104,13 +104,14 @@ impl PageObject {
     pub fn holds(&self, x: f32, y: f32) -> bool {
         self.near(x, y, 0.)
     }
-    /// Whether it is on it, or that near: a line may have no height.
+    /// Whether it is on it, or that near across what is thinner: a line may have no height. Beside something
+    /// larger the cursor goes to the text.
     pub fn near(&self, x: f32, y: f32, tol: f32) -> bool {
         let [a, b, w, h] = self.bbox;
         let (dx, dy) = (x - a - w / 2., y - b - h / 2.);
         let (sin, cos) = self.turn.to_radians().sin_cos();
         let (px, py) = if self.turn == 0. { (dx, dy) } else { (dx * cos + dy * sin, dy * cos - dx * sin) };
-        px.abs() <= w / 2. + tol && py.abs() <= h / 2. + tol
+        px.abs() <= (w / 2.).max(tol) && py.abs() <= (h / 2.).max(tol)
     }
 }
 #[derive(Clone, Debug, Default)]
