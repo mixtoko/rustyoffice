@@ -586,7 +586,8 @@ impl App {
             for (t, x) in [("Tamaño real", None), ("Ajustar las columnas a una página", Some((1, 0))), ("Ajustar la hoja a una página", Some((1, 1)))] {
                 v.push(o(a == x && (x.is_some() || e == 1.), t, Page::Fit(x)));
             }
-            v.extend([rule(), o(c, "Imprimir las líneas de la cuadrícula", Page::Gridlines(!c))]);
+            v.extend([rule(), o(c, "Imprimir las líneas de la cuadrícula", Page::Gridlines(!c)), rule()]);
+            v.push(op("     Formato de página…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::SheetPaper))));
         }
         v
     }

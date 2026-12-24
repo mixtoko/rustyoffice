@@ -1,7 +1,9 @@
-//! How a sheet is printed: scale or fit to pages, rows and columns repeated on every page,
-//! and manual page breaks.
+//! How a sheet is printed: scale or fit to pages, rows and columns repeated on every page, its
+//! paper and its margins, and manual page breaks.
 use super::*;
-use ::spreadsheet::pages::{PageLook, PageSize};
+use super::super::measures;
+use ::spreadsheet::pages::{PageLook, PageSize, PaperSetup, MAX_MARGIN, PAPER_SIDES};
+use ooxml::paper::{paper, PAPERS};
 
 const MODE: u8 = 1;
 const SCALE: u8 = 2;
@@ -16,6 +18,14 @@ const DOWN_CENTER: u8 = 10;
 const ORDER: u8 = 11;
 const FIRST: u8 = 12;
 const COMMENTS: u8 = 13;
+const TABS: u8 = 0;
+const PAPER: u8 = 14;
+const TURN: u8 = 15;
+const PAPER_WIDTH: u8 = 16;
+const PAPER_HEIGHT: u8 = 17;
+/// The margins, from here on: left, right, top, bottom, header and footer.
+const MARGIN: u8 = 18;
+const PAGES: [&str; 2] = ["Hoja", "Papel y márgenes"];
 
 /// `1:2`, `$3` or empty: rows, from 0.
 fn read_rows(s: &str) -> Result<Option<(u32, u32)>, String> {
@@ -52,15 +62,57 @@ struct Print {
     look: PageLook,
     /// How everything was when it was opened.
     was: (usize, PageLook, Vec<(u8, String)>),
+    /// The tab shown.
+    page: usize,
+    /// The paper and the margins there were.
+    on: PaperSetup,
+}
+impl Print {
+    /// The paper typed; what is not a size is as it was.
+    fn typed(&self, d: &Dialog) -> (f32, f32) {
+        let side = |id, was| measures::kept(d.text(id), was).filter(|v| *v > 0.).unwrap_or(was);
+        (side(PAPER_WIDTH, self.on.paper.0), side(PAPER_HEIGHT, self.on.paper.1))
+    }
+    fn paper_rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let tr = |s: &str| crate::lang::tr(s).to_string();
+        let (w, h) = self.typed(d);
+        let mut papers: Vec<String> = PAPERS.iter().map(|p| tr(p.0)).collect();
+        papers.push(tr("Personalizado"));
+        let now = paper(w, h).map_or(PAPERS.len(), |i| i as usize);
+        let turns = vec![crate::lang::trc("papel", "Vertical").to_string(), crate::lang::trc("papel", "Horizontal").to_string()];
+        let rot = |s: &str| vec![Control::Label(s.into())];
+        let field = |id: u8| vec![Control::TextField { id, width: 110. }];
+        let four = |a: [&str; 2], b: [Vec<Control>; 2], c: [&str; 2], e: [Vec<Control>; 2]| vec![Control::Column(190., a.map(rot).into()), Control::Column(126., b.into()), Control::Column(150., c.map(rot).into()), Control::Column(116., e.into())];
+        let side = |k: u8| field(MARGIN + k);
+        vec![
+            vec![Control::Heading("Papel")],
+            four(
+                ["Papel", "Ancho (cm)"],
+                [vec![Control::Dropdown { id: PAPER, width: 110., options: papers, selected: now }], field(PAPER_WIDTH)],
+                ["Orientación", "Alto (cm)"],
+                [vec![Control::Dropdown { id: TURN, width: 110., options: turns, selected: (w > h) as usize }], field(PAPER_HEIGHT)],
+            ),
+            vec![Control::Heading("Márgenes")],
+            four(["Margen superior (cm)", "Margen izquierdo (cm)"], [side(2), side(0)], ["Margen inferior (cm)", "Margen derecho (cm)"], [side(3), side(1)]),
+            vec![Control::Heading("Encabezado y pie")],
+            vec![Control::Column(190., vec![rot("Encabezado desde el borde (cm)")]), Control::Column(126., vec![side(4)]), Control::Column(150., vec![rot("Pie desde el borde (cm)")]), Control::Column(116., vec![side(5)])],
+            vec![Control::Checkbox { id: ACROSS_CENTER, text: "Centrar en la página a lo ancho".into(), on: self.look.centered.0 }],
+            vec![Control::Checkbox { id: DOWN_CENTER, text: "Centrar en la página a lo alto".into(), on: self.look.centered.1 }],
+        ]
+    }
 }
 impl Content for Print {
     fn title(&self) -> String {
         trf!("Impresión de «{}»", self.name)
     }
     fn width(&self) -> f32 {
-        500.
+        620.
     }
-    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let tabs = vec![Control::Tabs { id: TABS, options: PAGES.to_vec(), selected: self.page }];
+        if self.page == 1 {
+            return std::iter::once(tabs).chain(self.paper_rows(d)).collect();
+        }
         let tr = |s: &str| crate::lang::tr(s).to_string();
         let rot = |s: &str| vec![Control::Label(s.into())];
         let mut left = vec![rot("Tamaño")];
@@ -89,17 +141,32 @@ impl Content for Print {
         let k = &self.look;
         let check = |id: u8, s: &str, on: bool| vec![Control::Checkbox { id, text: s.into(), on }];
         vec![
-            vec![Control::Column(180., left), Control::Column(290., right)],
+            tabs,
+            vec![Control::Column(200., left), Control::Column(390., right)],
             check(GRID, "Imprimir las líneas de la cuadrícula", k.gridlines),
             check(HEADINGS, "Imprimir los encabezados de filas y columnas", k.headings),
-            check(ACROSS_CENTER, "Centrar en la página a lo ancho", k.centered.0),
-            check(DOWN_CENTER, "Centrar en la página a lo alto", k.centered.1),
             check(COMMENTS, "Imprimir los comentarios al final", k.comments),
         ]
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
-        if let Act::Choose(MODE, i) = a {
-            self.mode = (i as usize).min(2);
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
+        let (w, h) = self.typed(d);
+        let to = match a {
+            // The paper chosen lies as the one there was.
+            Act::Choose(PAPER, i) => PAPERS.get(i as usize).map(|p| (p.1 as f32 / 20., p.2 as f32 / 20.)).map(|(a, b)| if w > h { (b, a) } else { (a, b) }),
+            Act::Choose(TURN, i) => ((i == 1) != (w > h)).then_some((h, w)),
+            _ => None,
+        };
+        if let Some((w, h)) = to {
+            d.set(PAPER_WIDTH, &measures::show(w));
+            d.set(PAPER_HEIGHT, &measures::show(h));
+        }
+        match a {
+            Act::Choose(MODE, i) => self.mode = (i as usize).min(2),
+            Act::Choose(TABS, i) => {
+                self.page = (i as usize).min(1);
+                d.focus = [ROWS, PAPER_WIDTH][self.page];
+            }
+            _ => {}
         }
         let k = &mut self.look;
         match a {
@@ -134,14 +201,26 @@ impl Content for Print {
         let (rows, cols) = (read_rows(d.text(ROWS))?, read_columns(d.text(COLUMNS))?);
         let i = self.sheet;
         let look = PageLook { first_page: num(FIRST)?.map(|n| n.round().max(0.) as u32), ..self.look };
-        app.edit(|e, v| e.set_pages(&mut v.workbook, i, PageSize { fit, scale, rows, cols }, look))
+        let side = |id: u8, was: f32, range| if measures::kept(d.text(id), was) == Some(was) { Ok(was) } else { measures::between(d.text(id), range) };
+        let mut on = PaperSetup { paper: (side(PAPER_WIDTH, self.on.paper.0, PAPER_SIDES)?, side(PAPER_HEIGHT, self.on.paper.1, PAPER_SIDES)?), ..self.on };
+        // One of the list is exactly of its size, if it was chosen now.
+        if let Some(p) = paper(on.paper.0, on.paper.1).filter(|p| Some(*p) != paper(self.on.paper.0, self.on.paper.1)).and_then(|p| PAPERS.get(p as usize)) {
+            let (a, b) = (p.1 as f32 / 20., p.2 as f32 / 20.);
+            on.paper = if on.paper.0 > on.paper.1 { (b, a) } else { (a, b) };
+        }
+        for (k, m) in on.margin.iter_mut().enumerate() {
+            *m = side(MARGIN + k as u8, *m, 0. ..=MAX_MARGIN)?;
+        }
+        let on = Some(on).filter(|p| *p != self.on);
+        app.edit(|e, v| e.set_pages_on(&mut v.workbook, i, PageSize { fit, scale, rows, cols }, look, on))
         .ok_or_else(|| conditional::note(app))?;
         Ok(())
     }
 }
 
 impl App {
-    pub(in super::super) fn open_sheet_print(&mut self) {
+    /// How the sheet is printed, on its paper and margins with `paper`.
+    pub(in super::super) fn open_sheet_print(&mut self, paper: bool) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
@@ -155,9 +234,13 @@ impl App {
         let scale = format!("{}", (im.scale * 100.).round());
         let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page, comments: im.comments };
         let first = im.first_page.map_or(String::new(), |n| n.to_string());
+        let on = PaperSetup { paper: im.paper, margin: im.margin };
+        let sides = [(PAPER_WIDTH, on.paper.0), (PAPER_HEIGHT, on.paper.1)].into_iter().chain(on.margin.iter().enumerate().map(|(k, m)| (MARGIN + k as u8, *m)));
+        let sides: Vec<(u8, String)> = sides.map(|(id, v)| (id, measures::show(v))).collect();
         let fields = vec![(SCALE, scale), (WIDTH, an), (HEIGHT, al), (ROWS, rows), (COLUMNS, cols), (FIRST, first)];
-        let d = Print { sheet: i, name: h.name.clone(), mode, look, was: (mode, look, fields.clone()) };
-        self.open_dialog(Box::new(d), fields, ROWS);
+        let fields = [fields, sides].concat();
+        let d = Print { sheet: i, name: h.name.clone(), mode, look, was: (mode, look, fields.clone()), page: paper as usize, on };
+        self.open_dialog(Box::new(d), fields, if paper { PAPER_WIDTH } else { ROWS });
     }
     /// Data menu entries for the page breaks at the cursor.
     pub(in super::super) fn break_options(&mut self) -> Vec<bar::Choice> {

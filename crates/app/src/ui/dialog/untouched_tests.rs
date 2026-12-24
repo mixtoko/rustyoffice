@@ -76,7 +76,7 @@ fn accepting_as_it_is_changes_nothing() {
         ("validation", "C1", |a| a.open_validation()),
         ("validation", "D1", |a| a.open_validation()),
         ("link", "B1", |a| a.open_link_at(2)),
-        ("print", "A1", |a| a.open_sheet_print()),
+        ("print", "A1", |a| a.open_sheet_print(false)),
         ("header", "A1", |a| a.open_sheet_header(false)),
         ("rule", "C1", |a| a.open_conditional(false)),
     ];
@@ -167,4 +167,54 @@ fn a_link_keeps_its_help_and_it_can_be_changed() {
     });
     assert!(new.contains("tooltip=\"ver más"), "{new}");
     assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().link_at(0, 1).unwrap().tip, "ver más");
+}
+
+#[test]
+fn paper_and_margins_in_figures() {
+    let mut b = book();
+    let was = b.app.sheet_view().unwrap().sheet().unwrap().print.clone();
+    b.app.open_sheet_print(true);
+    b.paint();
+    // A6, lying: another paper goes on lying.
+    b.app.dialog_action(Act::Choose(14, 1));
+    assert_eq!((text(&b, 16), text(&b, 17)), ("42".into(), "29,7".into()));
+    b.app.dialog_action(Act::Choose(15, 0));
+    assert_eq!((text(&b, 16), text(&b, 17)), ("29,7".into(), "42".into()));
+    // One of its own.
+    set(&mut b, 16, "20 cm");
+    set(&mut b, 17, "50");
+    set(&mut b, 19, "40");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()), "the margins leave no room");
+    set(&mut b, 19, "1,5");
+    set(&mut b, 22, "0,8");
+    accept(&mut b);
+    let now = b.app.sheet_view().unwrap().sheet().unwrap().print.clone();
+    let cm = 72. / 2.54;
+    let near = |a: f32, b: f32| (a - b * cm).abs() < 0.1;
+    assert!(near(now.paper.0, 20.) && near(now.paper.1, 50.) && near(now.margin[1], 1.5) && near(now.margin[4], 0.8), "{now:?}");
+    // What was not touched is exact, and so are the other options.
+    assert_eq!((now.margin[0], now.margin[2], now.margin[5], now.fit, now.first_page), (was.margin[0], was.margin[2], was.margin[5], was.fit, was.first_page));
+    let x = &parts(&mut b)[0].1;
+    assert!(x.contains("paperWidth=") && x.contains("left=\"0.1100\"") && x.contains("orientation=\"portrait\""), "{x}");
+    b.app.make(Action::Undo);
+    assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().print, was);
+}
+
+#[test]
+fn letters_of_the_header() {
+    let mut b = book();
+    let (gone, new) = changed(&mut b, |b| {
+        b.app.open_sheet_header(false);
+        b.paint();
+        // The zone of the centre: twelve points, in italics and blue.
+        assert_eq!((text(b, 70), text(b, 71), text(b, 72)), ("Arial".into(), "14".into(), String::new()));
+        set(b, 73, "12");
+        b.app.dialog_action(Act::Toggle(21));
+        b.app.dialog_action(Act::Color(23, Some(0x0000FF)));
+        b.paint();
+    });
+    assert!(gone.contains("oddHeader") || new.contains("&K0000FF"), "{gone} / {new}");
+    let h = b.app.sheet_view().unwrap().sheet().unwrap().print.header.clone();
+    assert_eq!(h, "&L&\"Arial,Bold\"&14&KFF0000Uno&C&12&K0000FF&\"-,Italic\"&P de &N&R&D &T");
 }

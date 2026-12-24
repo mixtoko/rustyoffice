@@ -122,6 +122,8 @@ pub(super) enum Open {
     Standard(u32),
     /// Scale, fit to pages and print titles of the sheet.
     SheetPrint,
+    /// The paper of the sheet and its margins.
+    SheetPaper,
     FunctionWizard,
     NewCellStyle,
     /// How the chosen picture is seen, and another one in its place.
@@ -663,7 +665,8 @@ impl App {
                 Open::Names => self.open_names(),
                 Open::Books => self.open_books(),
                 Open::Standard(c) => self.open_standard_filter(c),
-                Open::SheetPrint => self.open_sheet_print(),
+                Open::SheetPrint => self.open_sheet_print(false),
+                Open::SheetPaper => self.open_sheet_print(true),
                 Open::FunctionWizard => self.open_function_wizard(),
                 Open::NewCellStyle => self.open_new_cell_style(),
                 Open::Picture => self.open_picture_form(),

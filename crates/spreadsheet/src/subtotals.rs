@@ -3,6 +3,7 @@ use crate::edit::{Editor, R};
 use crate::outline::Levels;
 use crate::stylize::Restyle;
 use crate::{Kind, Range, Sheet, Workbook};
+use ooxml::light_sort::LightSort as _;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -25,6 +26,15 @@ pub fn subtotal_rows(h: &Sheet, r: Range) -> Vec<u32> {
     v.into_iter().filter(|t| t.1 > 0 && t.2 < 2 && !t.3).map(|t| t.0).collect()
 }
 
+/// Whether each group of a table with subtotals starts a page: a manual break after each total but
+/// the last ones, that of the last group and the grand total.
+pub fn paged(h: &Sheet, r: Range) -> bool {
+    paged_after(h, &subtotal_rows(h, r))
+}
+fn paged_after(h: &Sheet, rows: &[u32]) -> bool {
+    rows.len() > 2 && rows[..rows.len() - 2].iter().all(|f| h.print.breaks.0.contains(&(f + 1)))
+}
+
 /// Data > Subtotals: a total row after each change in one column, and an outline.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Subtotals {
@@ -37,6 +47,8 @@ pub struct Subtotals {
     pub columns: Vec<u32>,
     /// Sorts the table by `by` first when a value would come out in several groups.
     pub sort: bool,
+    /// Each group starts a page.
+    pub breaks: bool,
 }
 /// Functions offered, by SUBTOTAL code.
 pub const FUNCTIONS: [(u8, &str); 6] = [(9, "Suma"), (3, "Cuenta"), (1, "Promedio"), (4, "Máx."), (5, "Mín."), (6, "Producto")];
@@ -86,6 +98,10 @@ impl Editor {
             // What was folded is seen again.
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.outline.rows.change(r.f0 + 1, r.f1, -2);
+            if paged_after(h, &rows) {
+                h.print.breaks.0.retain(|b| !rows.contains(&(b - 1)));
+                e.k[i].print = true;
+            }
             e.show(l, i, true, r.f0 + 1, r.f1, true);
             e.mark(i, true, r.f0, r.f1);
             let n = rows.len() as u32;
@@ -163,6 +179,17 @@ impl Editor {
             h.outline.rows.change(r.f0 + 1, end, 1);
             for t in level.runs() {
                 h.outline.rows.change(t.0, t.1 - 1, 1);
+            }
+            if s.breaks {
+                if h.print.breaks.0.len() + groups.len() > crate::pages::MAX_BREAKS {
+                    return Err("Son demasiados saltos de página".into());
+                }
+                let ends = groups.iter().enumerate().map(|(j, g)| g.1 + j as u32 + 2);
+                let b = &mut h.print.breaks.0;
+                b.extend(ends.take(groups.len() - 1));
+                b.light_sort();
+                b.dedup();
+                e.k[i].print = true;
             }
             e.mark(i, true, r.f0, end + 1);
             Ok(focus)

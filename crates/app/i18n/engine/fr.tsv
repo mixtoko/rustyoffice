@@ -1242,3 +1242,6 @@ Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Ce tableau croisé dynamique ne correspond pas aux titres de sa source : il ne peut pas être refait ici
 lo copiado no se puede leer	ce qui a été copié est illisible
 falta una parte del documento	il manque une partie du document
+las secciones de este documento no se pueden cambiar todas a la vez	les sections de ce document ne peuvent pas être modifiées toutes à la fois
+Ese tamaño de papel no es válido	Ce format de papier n'est pas valide
+Los márgenes no dejan sitio para las celdas	Les marges ne laissent pas de place aux cellules

@@ -644,7 +644,7 @@ mod tests {
     #[test]
     fn subtotals_with_outline() {
         let (mut l, mut e) = workbook(&["Zona;Ventas;Uds", "Norte;10;1", "norte;5;2", "Sur;20;3", "Este;7;4", "Este;1;5", "fin;;"]);
-        let s = Subtotals { range: Range::read("A1:C6").unwrap(), by: 0, function: 9, columns: vec![1, 2], sort: false };
+        let s = Subtotals { range: Range::read("A1:C6").unwrap(), by: 0, function: 9, columns: vec![1, 2], sort: false, breaks: false };
         let r = e.subtotals(&mut l, 0, &s).unwrap();
         assert_eq!(r, Range::read("A1:C10").unwrap());
         let ve = |l: &Workbook, a: &str| {
@@ -687,7 +687,7 @@ mod tests {
         let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
         let mut e = Editor::new(b, false).unwrap();
         let t = std::time::Instant::now();
-        let s = Subtotals { range: Range { f0: 0, c0: 0, f1: 20_000, c1: 1 }, by: 0, function: 9, columns: vec![1], sort: false };
+        let s = Subtotals { range: Range { f0: 0, c0: 0, f1: 20_000, c1: 1 }, by: 0, function: 9, columns: vec![1], sort: false, breaks: false };
         e.subtotals(&mut l, 0, &s).unwrap();
         eprintln!("subtotales de 20.000 filas en 50 grupos: {:?}", t.elapsed());
     }
