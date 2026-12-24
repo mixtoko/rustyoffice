@@ -200,7 +200,7 @@ fn begin(seed: u64) -> (Dice, Vec<u8>) {
     let b = e.bytes(&l).unwrap();
     (d, b)
 }
-fn of(n: &str, usual: u64) -> u64 {
+pub(super) fn of(n: &str, usual: u64) -> u64 {
     std::env::var(n).map_or(usual, |n| n.parse().unwrap())
 }
 /// Rejecting everything leaves the workbook as it was, and accepting everything, as it would be

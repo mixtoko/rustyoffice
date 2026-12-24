@@ -108,6 +108,8 @@ mod many_tests;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
 mod object_tools;
+mod object_clip;
+pub use object_clip::{Carried, MAX_COPY};
 mod mend;
 mod near;
 mod many;
@@ -230,6 +232,12 @@ fn weight(v: &[Subst]) -> usize {
 /// not what was copied then, and the text goes into the paragraph where it is pasted.
 #[derive(Clone, Debug)]
 pub struct Clip(pub(crate) Vec<Elem>, pub(crate) String, pub(crate) bool);
+impl Clip {
+    /// It stops inside its last paragraph.
+    pub fn is_partial(&self) -> bool {
+        self.2
+    }
+}
 
 /// Another part edited together with the document: notes, comments, headers and footers.
 /// Its elements carry identifiers from the same main tree, so they are not repeated.

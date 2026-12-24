@@ -24,6 +24,18 @@ impl App {
         }
         true
     }
+    /// All that is chosen, the first one before, where it is now.
+    pub(in crate::ui) fn all_chosen(&mut self) -> Vec<ObjectView> {
+        let Some(ov) = self.refreshed_selection() else { return vec![] };
+        let mut all = self.more_chosen();
+        all.insert(0, ov);
+        all
+    }
+    /// Leaves these chosen, or none.
+    pub(in crate::ui) fn leave_chosen(&mut self, mut all: Vec<ObjectView>) {
+        let tab = self.layout_tab();
+        self.writer_layout.object = (!all.is_empty()).then(|| super::objects::Selected { tab, ov: all.remove(0), more: all });
+    }
     /// The others that are chosen, with their places brought up to date.
     pub(super) fn more_chosen(&mut self) -> Vec<ObjectView> {
         let v = match &self.writer_layout.object {
@@ -50,9 +62,8 @@ impl App {
         v
     }
     pub(super) fn group_cmd(&mut self, group: bool) {
-        let Some(ov) = self.refreshed_selection() else { return };
-        let mut all = self.more_chosen();
-        all.insert(0, ov);
+        let mut all = self.all_chosen();
+        let Some(ov) = all.first().copied() else { return };
         if !group {
             all.truncate(1);
         }

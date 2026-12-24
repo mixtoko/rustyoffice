@@ -528,10 +528,17 @@ impl OdtWriter<'_> {
             }
             self.names.insert(s.id.clone(), n2);
         }
+        let mut taken = HashSet::new();
         for (i, l) in self.d.lists.iter().enumerate() {
             let n = l.name.clone().filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).unwrap_or_else(|| format!("Lista{}", i + 1));
-            let n = if self.lists.contains(&n) { format!("Lista{}", i + 1) } else { n };
-            self.lists.push(n);
+            // Another one may have it already: two with the same name would be a single list.
+            let mut own = n;
+            let mut k = i + 1;
+            while !taken.insert(own.clone()) {
+                own = format!("Lista{k}");
+                k += 1;
+            }
+            self.lists.push(own);
         }
     }
     fn name(&self, id: &str) -> String {
