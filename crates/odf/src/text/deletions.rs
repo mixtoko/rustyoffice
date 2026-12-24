@@ -185,15 +185,25 @@ pub fn of_link(ins: &[Ins]) -> Option<Mark> {
 /// If something of it is not in a change of that kind.
 pub fn outside(ins: &[Ins], of: ChangeKind) -> bool {
     let mut open = vec![];
+    // A control is as what is in it, and one with nothing is not in the change.
+    let mut bare = false;
     ins.iter().any(|i| {
         match i {
             Ins::ChangeStart { kind, inserted, .. } => open.push(*kind == of || of == ChangeKind::Insertion && inserted.is_some()),
             Ins::ChangeEnd(_) => {
                 open.pop();
             }
-            Ins::Text { t, .. } => return !t.is_empty() && !open.contains(&true),
+            Ins::Text { t, .. } => {
+                bare &= t.is_empty();
+                return !t.is_empty() && !open.contains(&true);
+            }
+            Ins::FormStart(_) => bare = !open.contains(&true),
+            Ins::FormEnd => return std::mem::take(&mut bare),
             Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::CommentStart(_) | Ins::CommentEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd | Ins::LinkStart(_) | Ins::LinkEnd | Ins::DeletedBreak(_) => {}
-            _ => return !open.contains(&true),
+            _ => {
+                bare = false;
+                return !open.contains(&true);
+            }
         }
         false
     })

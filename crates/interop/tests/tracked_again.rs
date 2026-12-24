@@ -130,6 +130,7 @@ fn what_people_do_comes_back() {
         ("empty rows", table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&my_ins, &empty) + &row(&my_del, &empty))) + &p("", &t("c"))),
         ("a row of hers with my text deleted", table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&her_ins, &[p("", &ins(ANA, &del(YO, &t("c")))), p("", &ins(YO, &t("d")))]))) + &p("", &t("e"))),
         ("a table I delete with a row of hers", p("", &t("x")) + &table(&(row(&my_del, &[p("", &del(YO, &t("a"))), p("", &del(YO, &t("b")))]) + &row(&(her_ins.clone() + &my_del), &[p("", &ins(ANA, &del(YO, &t("c")))), p("", &ins(ANA, &del(YO, &t("d"))))]))) + &p("", &t("y"))),
+        ("a control of mine in a row of hers", p("", &t("x")) + &table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&her_ins, &[p("", &(ins(ANA, &t("c")) + &format!("<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", ins(YO, &t("d"))))), p("", &ins(ANA, &t("e")))]))) + &p("", &t("y"))),
         ("a table at the end", p("", &t("a")) + &table(&row(&my_ins, &[p("", &ins(YO, &t("b"))), p("", "")])) + &p(&my_ins, "")),
         ("a field inserted", p("", &(t("a") + &ins(YO, field) + &t("b")))),
         ("a field deleted", p("", &(t("a") + &del(YO, field) + &t("b")))),
