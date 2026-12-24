@@ -64,19 +64,30 @@ impl Sheet {
     }
 }
 
-/// The element of an anchor that says which chart is there. In a group, the members are the same that
-/// were read: those of one of that size.
-pub(crate) fn chart_elem(e: &Elem, h: &Sheet, o: &Object, member: Option<usize>) -> Option<u32> {
-    let e = match member {
-        None => e,
-        Some(k) => {
-            let [_, _, w, t] = crate::objects::bbox(h, &o.anchor);
-            let g = e.child("grpSp")?;
-            let id = ooxml::smartart::members(&g.to_node(), (w as f32, t as f32), false).get(k).filter(|m| m.1.is("graphicFrame"))?.1.id;
-            g.find(id)?
-        }
+/// The elements of an anchor that say which charts are there, in the order of `members`. In a group,
+/// the members are the same that were read: those of one of that size.
+pub(crate) fn chart_elems(e: &Elem, h: &Sheet, o: &Object, members: &[Option<usize>]) -> Vec<Option<u32>> {
+    let first = |e: &Elem| {
+        let mut found = None;
+        e.walk(&mut |x| if x.is("chart") && found.is_none() { found = Some(x.id) });
+        found
     };
-    let mut found = None;
-    e.walk(&mut |x| if x.is("chart") && found.is_none() { found = Some(x.id) });
-    found
+    if members.iter().all(Option::is_none) {
+        return vec![first(e); members.len()];
+    }
+    let Some(g) = e.child("grpSp") else { return vec![None; members.len()] };
+    let [_, _, w, t] = crate::objects::bbox(h, &o.anchor);
+    let node = g.to_node();
+    let all = ooxml::smartart::members(&node, (w as f32, t as f32), false);
+    let mut charts = std::collections::HashMap::new();
+    g.walk(&mut |x| {
+        if x.is("graphicFrame") {
+            charts.extend(first(x).map(|c| (x.id, c)));
+        }
+    });
+    members.iter().map(|k| all.get((*k)?).filter(|m| m.1.is("graphicFrame")).and_then(|m| charts.get(&m.1.id).copied())).collect()
+}
+/// The same of only one.
+pub(crate) fn chart_elem(e: &Elem, h: &Sheet, o: &Object, member: Option<usize>) -> Option<u32> {
+    chart_elems(e, h, o, &[member]).pop().flatten()
 }

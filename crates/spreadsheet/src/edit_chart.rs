@@ -2,7 +2,7 @@
 use crate::dump::STYLE;
 use crate::edit::{err, Editor, R};
 use crate::objects::anchor;
-use crate::chart_place::{chart_elem, ChartAt};
+use crate::chart_place::{chart_elems, ChartAt};
 use crate::{areas, letters, Kind as Cell, Range, Sheet, Workbook};
 use ooxml::chart::{edit::update, preset, Axis, Chart, Group, Pos, Series};
 use ooxml::tree::Tree;
@@ -269,22 +269,40 @@ pub(crate) fn with_series(g: &Chart, new: Chart) -> Chart {
 impl Editor {
     /// Part of the chart that is there in the sheet.
     pub(crate) fn chart_part(&mut self, l: &Workbook, i: usize, k: impl Into<ChartAt>) -> R<String> {
-        self.part_of_chart(l, i, k.into())
+        self.chart_parts(l, i, &[k.into()])?.pop().flatten().ok_or_else(|| "este gráfico no se puede cambiar".into())
     }
-    fn part_of_chart(&mut self, l: &Workbook, i: usize, k: ChartAt) -> R<String> {
+    /// The parts of several, reading the drawing once; `None` for the ones that cannot be changed.
+    fn chart_parts(&mut self, l: &Workbook, i: usize, all: &[ChartAt]) -> R<Vec<Option<String>>> {
         let h = &l.sheets[i];
-        let o = h.chart(k).and_then(|_| h.objects.get(k.object)).ok_or("Eso no es un gráfico")?;
+        if all.iter().any(|k| h.chart(*k).is_none()) {
+            return Err("Eso no es un gráfico".into());
+        }
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         let mut a = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
-        let x = anchor(&mut a, o.n).and_then(|e| e.find(chart_elem(e, h, o, k.member)?));
-        let id = x.and_then(|x| x.attr("r:id").or_else(|| x.attr("id"))).ok_or("este gráfico no se puede cambiar")?;
         let r = self.package.relationships(&d);
-        r.get(&id).filter(|r| !r.external).map(|r| r.target.clone()).ok_or_else(|| "no se encuentra el gráfico".into())
+        let mut parts = vec![];
+        for v in all.chunk_by(|a, b| a.object == b.object) {
+            let o = &h.objects[v[0].object];
+            let Some(e) = anchor(&mut a, o.n) else {
+                parts.extend(v.iter().map(|_| None));
+                continue;
+            };
+            let members: Vec<_> = v.iter().map(|k| k.member).collect();
+            let mut ids: std::collections::HashMap<u32, String> = Default::default();
+            e.walk(&mut |x| {
+                if x.is("chart") {
+                    ids.extend(x.attr("r:id").or_else(|| x.attr("id")).map(|r| (x.id, r)));
+                }
+            });
+            parts.extend(chart_elems(e, h, o, &members).into_iter().map(|x| r.get(ids.get(&x?)?).filter(|r| !r.external).map(|r| r.target.clone())));
+        }
+        Ok(parts)
     }
     /// Writes in the axes that take their format from their cells the one these have: LibreOffice
     /// shows what the file says. What another program wrote stays, unless its cell has changed.
     pub(crate) fn sync_axes(&mut self, l: &Workbook) {
         for (i, h) in l.sheets.iter().enumerate() {
+            let mut changes = vec![];
             for (k, g) in h.charts() {
                 let old = [&g.x, &g.y, &g.y2];
                 let mut new = l.axis_formats(g, i);
@@ -293,11 +311,18 @@ impl Editor {
                     // Without code in the file, or with one that is no longer that of the cell.
                     *x = x.take().filter(|x| restyled(&x.0) || !old.linked && x.1 != "General");
                 }
-                if new.iter().all(Option::is_none) {
-                    continue;
+                if new.iter().any(Option::is_some) {
+                    changes.push((k, new));
                 }
-                // A chart that cannot be written keeps what it had.
-                let Ok(part) = self.chart_part(l, i, k) else { continue };
+            }
+            if changes.is_empty() {
+                continue;
+            }
+            // A chart that cannot be written keeps what it had.
+            let all: Vec<ChartAt> = changes.iter().map(|c| c.0).collect();
+            let Ok(parts) = self.chart_parts(l, i, &all) else { continue };
+            for ((_, new), part) in changes.into_iter().zip(parts) {
+                let Some(part) = part else { continue };
                 let theme = &l.styles.theme;
                 let Ok(b) = self.package.part(&part) else { continue };
                 let Ok(mut m) = Node::read(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };

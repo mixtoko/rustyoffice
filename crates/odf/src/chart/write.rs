@@ -367,10 +367,14 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     if groups.iter().any(|g| g.1.name.contains("3D")) {
         p += " chart:three-dimensional=\"true\"";
     }
+    let volume = matches!(&*first.name, "bar3DChart" | "line3DChart" | "area3DChart").then(|| ooxml::chart::read(part, theme)).and_then(|g| g.groups.into_iter().find(|q| q.solid.is_some())).and_then(|q| Some((q.tilt.unwrap_or(15.) as f64, q.angle as f64, q.solid?)));
+    if let Some((_, _, s)) = &volume {
+        let _ = write!(p, " chart:deep=\"{}\" chart:right-angled-axes=\"{}\" chart:solid-type=\"{}\"", s.deep, s.square, super::solid::type_of(s.body));
+    }
     if base == Kind::Stock && first.child("upDownBars").is_some() {
         p += " chart:japanese-candle-stick=\"true\"";
     }
-    if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(part.child("roundedCorners").is_some())) {
+    if series.iter().any(|s| s.kind.is_line() && !s.group.is("line3DChart") && flag(s.n, "smooth").unwrap_or(part.child("roundedCorners").is_some())) {
         p += " chart:interpolation=\"cubic-spline\"";
     } else if let Some(s) = extras::steps(groups.iter().map(|g| g.1)) {
         let _ = write!(p, " chart:interpolation=\"{s}\"");
@@ -399,9 +403,13 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         let (s, c) = ch.path(&["view3D", "rotX"]).and_then(|r| r.num::<f64>("val")).filter(|r| r.is_finite()).unwrap_or(30.).clamp(10., 90.).to_radians().sin_cos();
         format!(" dr3d:transform=\"matrix (1 0 0 0 {} {} 0 {} {} 0cm 0cm 0cm)\"", number(s), number(-c), number(c), number(s))
     } else {
-        String::new()
+        volume.as_ref().map(|(tilt, turn, s)| super::solid::scene(*tilt, *turn, s) + &super::solid::said(s)).unwrap_or_default()
     };
     let _ = write!(x, "<chart:plot-area chart:style-name=\"{style}\"{seen}>");
+    if volume.is_some() {
+        // The light of LibreOffice, that is another one if nobody says it.
+        x += "<dr3d:light dr3d:diffuse-color=\"#808080\" dr3d:direction=\"(0 0 1)\" dr3d:enabled=\"false\" dr3d:specular=\"true\"/><dr3d:light dr3d:diffuse-color=\"#666666\" dr3d:direction=\"(0.2 0.4 1)\" dr3d:enabled=\"true\" dr3d:specular=\"false\"/>";
+    }
 
     // Categories: those of the first series that has them. Texts for the X of some points too.
     let cat = series.iter().find_map(|s| if base.is_xy() { s.n.child("xVal").filter(|x| only_texts(x)) } else { s.n.child("cat") });
@@ -427,9 +435,16 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     for (i, s) in series.iter().enumerate() {
         w.series(&mut x, i, s, base, series.len());
     }
-    let wall = w.looks(area.child("spPr"));
+    let of_wall = ["backWall", "sideWall"].iter().filter(|_| volume.is_some()).find_map(|k| ch.path(&[k, "spPr"]));
+    let wall = w.looks(of_wall.or(area.child("spPr")));
     let style = w.st.name("", &wall, "", None);
-    let _ = write!(x, "<chart:wall chart:style-name=\"{style}\"/></chart:plot-area>");
+    let _ = write!(x, "<chart:wall chart:style-name=\"{style}\"/>");
+    if volume.is_some() {
+        let look = w.looks(ch.path(&["floor", "spPr"]));
+        let style = w.st.name("", &look, "", None);
+        let _ = write!(x, "<chart:floor chart:style-name=\"{style}\"/>");
+    }
+    x += "</chart:plot-area>";
     w.local_table(&mut x);
     x += "</chart:chart>";
     let mut ranges: Vec<String> = vec![];
@@ -723,7 +738,12 @@ impl W<'_> {
         let mut p = String::new();
         let mut g;
         let mut has_marker = false;
-        if s.kind.is_line() {
+        if s.group.is("line3DChart") {
+            // What is seen of a ribbon is its fill, and there it is its line.
+            let ln = sp.and_then(|s| s.path(&["ln", "solidFill"]));
+            let c = sp.and_then(|s| s.child("solidFill")).or(ln).and_then(|f| self.color(f)).map_or(color, |c| c.0);
+            g = format!(" draw:stroke=\"solid\" svg:stroke-color=\"{0}\" draw:fill-color=\"{0}\"", hex(c));
+        } else if s.kind.is_line() {
             let own = sp.and_then(|s| s.path(&["ln", "solidFill"])).and_then(|f| self.color(f)).map(|c| c.0);
             let m = n.child("marker");
             let marker = m.and_then(|m| m.path(&["spPr", "solidFill"])).and_then(|f| self.color(f)).map(|c| c.0);
@@ -766,6 +786,9 @@ impl W<'_> {
         p += &lp;
         if !s.kind.is_round() && ooxml::chart::extras::mean(n, self.theme).is_some() {
             p += " chart:mean-value=\"true\"";
+        }
+        if let Some(b) = val(n, "shape").or(val(s.group, "shape")).and_then(ooxml::chart::Body::named).filter(|_| s.group.is("bar3DChart")) {
+            let _ = write!(p, " chart:solid-type=\"{}\"", super::solid::type_of(b));
         }
         let own = labels.and_then(|l| l.child("txPr"));
         let text = self.font(own, 10.);

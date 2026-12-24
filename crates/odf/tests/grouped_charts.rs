@@ -21,7 +21,7 @@ fn in_a_sheet() {
     e.group_items(&mut l, 0, &[0, 1, 2]).unwrap();
     let boxes = |l: &Workbook| {
         let h = &l.sheets[0];
-        let Content::Group(g) = &h.objects[0].content else { panic!() };
+        let Content::Group(g) = &h.objects[0].content else { panic!("not a group") };
         let to = spreadsheet::objects::bbox(h, &h.objects[0].anchor).map(|v| v as f32);
         g.placed(to).map(|(b, c)| (b.map(|v| v.round() as i32), matches!(&*c, Content::Chart(_)))).collect::<Vec<_>>()
     };

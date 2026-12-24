@@ -90,3 +90,27 @@ fn out_of_the_group() {
     assert_eq!(kinds(&l), [0, 1, 2]);
     assert_eq!(kinds(&read(e.bytes(&l).unwrap())), [0, 1, 2]);
 }
+/// A group with ten times as many charts does not take a hundred times more to be saved.
+#[test]
+fn many_in_a_group() {
+    let b = crate::blank::template("H").write().unwrap();
+    let read = |b: &[u8]| crate::Workbook::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap();
+    let (mut l, mut e) = (read(&b), crate::edit::Editor::new(b, false).unwrap());
+    e.write(&mut l, 0, vec![(0, 0, "x".into()), (0, 1, "y".into()), (1, 0, "a".into()), (1, 1, "3".into())]).unwrap();
+    for _ in 0..2 {
+        e.insert_chart(&mut l, 0, crate::Range::read("A1:B2").unwrap(), 0).unwrap();
+    }
+    e.group_items(&mut l, 0, &[0, 1]).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let d = String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+    let (a, z) = (d.find("<xdr:graphicFrame").unwrap(), d.find("</xdr:graphicFrame>").unwrap() + "</xdr:graphicFrame>".len());
+    q.set("xl/drawings/drawing1.xml", format!("{}{}{}", &d[..a], d[a..z].repeat(1_900), &d[z..]).into_bytes());
+    let b = q.write().unwrap();
+    let (mut l, mut e) = (read(&b), crate::edit::Editor::new(b, false).unwrap());
+    assert_eq!(l.sheets[0].charts().count(), 1_901);
+    let t = testdir::CpuTimer::start();
+    e.write(&mut l, 0, vec![(1, 1, "4".into())]).unwrap();
+    let new = e.bytes(&l).unwrap();
+    assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+    assert_eq!(read(&new).sheets[0].charts().count(), 1_901);
+}

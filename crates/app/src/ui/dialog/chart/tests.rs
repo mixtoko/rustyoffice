@@ -784,3 +784,54 @@ fn inside_a_group() {
     b.app.make(Action::Undo);
     assert_eq!(titles(&mut b), before);
 }
+
+/// With volume, from where it is seen and with other bodies; and undone in one step.
+#[test]
+fn with_volume() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t10\t3\nfeb\t20\t5\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    let flat = drawings(&mut b).remove(0);
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    write(&mut b, RANGE, "A1:C3");
+    act(&mut b, Act::Choose(TAB, 0));
+    act(&mut b, Act::Toggle(SOLID));
+    b.paint();
+    act(&mut b, Act::Choose(BODY, 1));
+    act(&mut b, Act::Toggle(DEEP));
+    act(&mut b, Act::Toggle(SQUARE));
+    write(&mut b, TILT, "35");
+    write(&mut b, ANGLE, "40");
+    write(&mut b, PERSPECTIVE, "20");
+    no_note(&b);
+    // Another kind keeps it all.
+    act(&mut b, Act::Choose(KIND, preset::BARS as u16));
+    for tab in 0..6 {
+        act(&mut b, Act::Choose(TAB, tab));
+        b.paint();
+    }
+    act(&mut b, Act::Accept);
+    let g = drawings(&mut b).remove(0);
+    let q = &g.groups[0];
+    let s = q.solid.clone().unwrap();
+    assert_eq!((q.kind, q.tilt, q.angle), (ChartKind::Bars { horizontal: true }, Some(35.), 40.));
+    assert_eq!((s.body, s.deep, s.square, s.perspective), (Body::Cylinder, true, false, 40));
+    b.app.make(Action::Undo);
+    assert_eq!(drawings(&mut b).remove(0).groups[0].solid, flat.groups[0].solid);
+    b.app.make(Action::Redo);
+    // Flat again.
+    b.app.sheet_view().unwrap().reveal_object(0);
+    b.paint();
+    let c = b.app.sheet_view().unwrap().object_box(0).unwrap();
+    b.click(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+    act(&mut b, Act::Open(Open::Chart));
+    assert_eq!((dialog(&b).text(TILT).to_string(), dialog(&b).text(PERSPECTIVE).to_string()), ("35".into(), "20".into()));
+    act(&mut b, Act::Toggle(SOLID));
+    act(&mut b, Act::Accept);
+    assert!(!drawings(&mut b)[0].is_solid());
+}

@@ -26,6 +26,8 @@ pub struct LooseText<'a> {
     /// Its text stays level when it turns, or is upside down because it was turned over.
     pub upright: bool,
     pub over: bool,
+    /// Turned over sideways: the letters are the same, on the other side.
+    pub across: bool,
 }
 
 impl LooseText<'_> {
@@ -68,6 +70,8 @@ impl LooseText<'_> {
             Some([l, t, r, b]) => [l, t, r - l, b - t],
             None => text_box(self.geometry, whole),
         };
+        // `over` turns it all, which takes it to the other side as well.
+        let place = if self.across != self.over { [w - place[0] - place[2], place[1], place[2], place[3]] } else { place };
         let upright = self.upright && self.rotation != 0.;
         let place = if upright { level_box(place, TextPos { w, h, rotation: self.rotation, ..Default::default() }) } else { place };
         let mut o = Batch::default();
@@ -114,7 +118,7 @@ mod tests {
 
     fn draw(body: &str, rotation: f32) -> Vec<Command> {
         let n = Node::read(format!("<xdr:txBody>{body}</xdr:txBody>").as_bytes()).unwrap();
-        let t = LooseText { body: &n, geometry: None, color: Some(0x123456), major: false, size: 11., theme: &Theme::default(), background: 0xFFFFFF, rotation, upright: false, over: false };
+        let t = LooseText { body: &n, geometry: None, color: Some(0x123456), major: false, size: 11., theme: &Theme::default(), background: 0xFFFFFF, rotation, upright: false, over: false, across: false };
         t.draw((200., 60.), &mut Fonts::default())
     }
     fn letters(v: &[Command]) -> Vec<(String, f32, u32, f32)> {
@@ -134,6 +138,19 @@ mod tests {
         assert!(find("End").3 > 150.);
         assert_eq!(v.iter().filter(|c| matches!(c, Command::Line { .. })).count(), 2);
     }
+    /// The text of a right triangle is on the side where it is wide, also turned over.
+    #[test]
+    fn on_the_side_of_its_shape() {
+        let n = Node::read(b"<a:txBody><a:bodyPr lIns='0' tIns='0' rIns='0' bIns='0'/><a:p><a:r><a:t>Ab</a:t></a:r></a:p></a:txBody>").unwrap();
+        let g = Node::read(b"<a:prstGeom prst='rtTriangle'><a:avLst/></a:prstGeom>").unwrap();
+        let at = |across, over| {
+            let t = LooseText { body: &n, geometry: Some(&g), color: None, major: false, size: 11., theme: &Theme::default(), background: 0xFFFFFF, rotation: 0., upright: false, over, across };
+            letters(&t.draw((120., 120.), &mut Fonts::default()))[0].3
+        };
+        assert!((at(false, false) - 10.).abs() < 1. && (at(true, false) - 50.).abs() < 1., "{} {}", at(false, false), at(true, false));
+        // Upside down it begins at the right of the same place.
+        assert!((at(false, true) - 70.).abs() < 1. && (at(true, true) - 110.).abs() < 1., "{} {}", at(false, true), at(true, true));
+    }
     #[test]
     fn turned_with_its_lines() {
         let body = "<a:bodyPr/><a:p><a:r><a:rPr u='sng'/><a:t>Down</a:t></a:r></a:p>";
@@ -146,7 +163,7 @@ mod tests {
         for b in ["", "<a:p/>", "<a:bodyPr numCol='99999' lIns='1e99' vert='x' rot='nan'/><a:p><a:pPr marL='-1e30' lvl='77'/><a:r/></a:p>", "<a:bodyPr><a:normAutofit fontScale='0'/></a:bodyPr><a:p><a:r><a:rPr sz='-5'/><a:t>x</a:t></a:r></a:p>"] {
             draw(b, 33.);
         }
-        let t = LooseText { body: &Node::default(), geometry: None, color: None, major: true, size: 11., theme: &Theme::default(), background: 0, rotation: 0., upright: true, over: true };
+        let t = LooseText { body: &Node::default(), geometry: None, color: None, major: true, size: 11., theme: &Theme::default(), background: 0, rotation: 0., upright: true, over: true, across: true };
         t.draw((0., 0.), &mut Fonts::default());
     }
 }

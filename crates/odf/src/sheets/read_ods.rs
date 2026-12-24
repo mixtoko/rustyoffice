@@ -2542,8 +2542,7 @@ impl Ods {
             for x in m.children.iter().filter(|x| !x.is("#")).take(500) {
                 self.frame(h, x, cell);
             }
-            // With a chart it stays apart: here they do not go in a group.
-            if h.floating.get(from..).is_some_and(|v| !v.is_empty() && v.iter().all(|f| !matches!(f.content, Placed::Chart(_)))) {
+            if h.floating.len() > from {
                 let v = h.floating.split_off(from);
                 h.grouped += v.len();
                 let ends = v.iter().map(|f| [f.x, f.y, f.x + f.w, f.y + f.h]).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).unwrap_or_default();
@@ -2756,30 +2755,61 @@ impl Ods {
 
     /// The kind of a chart, if it is one of those of Office 2016.
     fn modern_at(&self, m: &Floating) -> Option<&ooxml::chart::Modern> {
-        match m.content {
-            Placed::Chart(i) => match self.charts.get(i)? {
+        if let Placed::Chart(i) = m.content { self.modern_of(i) } else { None }
+    }
+    fn modern_of(&self, i: usize) -> Option<&ooxml::chart::Modern> {
+        match self.charts.get(i)? {
+            Chart::Done(_, k) => k.as_ref(),
+            Chart::Same(k) => match self.charts.get(*k)? {
                 Chart::Done(_, k) => k.as_ref(),
-                Chart::Same(k) => match self.charts.get(*k)? {
-                    Chart::Done(_, k) => k.as_ref(),
-                    _ => None,
-                },
                 _ => None,
             },
             _ => None,
         }
     }
+    /// The objects with what came of their charts: the ones that could not be read go, and the
+    /// embedded objects are apart, also those of a group, because Excel has them outside.
+    fn settled(&self, v: Vec<Floating>, controls: &mut Vec<(Floating, fc::Control)>) -> Vec<Floating> {
+        let mut out = Vec::with_capacity(v.len());
+        for mut m in v {
+            match &mut m.content {
+                Placed::Chart(i) => match &self.charts[*i] {
+                    Chart::Done(..) | Chart::Same(_) => {}
+                    Chart::Image(p) => m.content = Placed::Image(p.clone()),
+                    Chart::Object(o) => {
+                        let c = o.control();
+                        controls.push((m, c));
+                        continue;
+                    }
+                    _ => continue,
+                },
+                Placed::Group(inside) => {
+                    *inside = self.settled(std::mem::take(inside), controls);
+                    if inside.is_empty() {
+                        continue;
+                    }
+                }
+                _ => {}
+            }
+            out.push(m);
+        }
+        out
+    }
     /// What an anchor has inside: a picture, a chart, a shape or a group. `rel` is how its part is
-    /// called in the drawing; the pictures are noted with theirs. `next`: the numbers given.
+    /// called in the drawing; the pictures and the charts are noted with theirs. `next`: the numbers given.
     /// In a group, a chart says where it is; on its own, its anchor does.
-    fn inside(&self, m: &Floating, rel: &str, next: &mut usize, pictures: &mut Vec<(String, String)>, grouped: bool) -> String {
+    fn inside(&self, m: &Floating, rel: &str, next: &mut usize, pictures: &mut Vec<(String, String)>, charts: &mut Vec<(String, usize)>, grouped: bool) -> String {
         *next += 1;
         let (id, e) = (*next, emu);
         let chart = matches!(m.content, Placed::Chart(_));
+        if let Placed::Chart(i) = m.content {
+            charts.push((rel.to_string(), i));
+        }
         let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
         let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
         let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
         if let Placed::Group(v) = &m.content {
-            let inside: String = v.iter().enumerate().map(|(k, x)| self.inside(x, &format!("{rel}g{k}"), next, pictures, true)).collect();
+            let inside: String = v.iter().enumerate().map(|(k, x)| self.inside(x, &format!("{rel}g{k}"), next, pictures, charts, true)).collect();
             let [x, y, w, h] = [m.x, m.y, m.w, m.h].map(e);
             return format!("<xdr:grpSp><xdr:nvGrpSpPr>{who}<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/><a:chOff x=\"{x}\" y=\"{y}\"/><a:chExt cx=\"{w}\" cy=\"{h}\"/></a:xfrm></xdr:grpSpPr>{inside}</xdr:grpSp>");
         }
@@ -3206,22 +3236,7 @@ impl Ods {
             let mut xml = self.sheet_head(&h, i == active);
             let queue = self.sheet_tail(&h, &mut rels, &mut nrel);
             let mut extra = String::new();
-            let mut floating: Vec<Floating> = vec![];
-            for mut m in std::mem::take(&mut h.floating) {
-                if let Placed::Chart(i) = m.content {
-                    match &self.charts[i] {
-                        Chart::Done(..) | Chart::Same(_) => {}
-                        Chart::Image(p) => m.content = Placed::Image(p.clone()),
-                        Chart::Object(o) => {
-                            let c = o.control();
-                            h.controls.push((m, c));
-                            continue;
-                        }
-                        _ => continue,
-                    }
-                }
-                floating.push(m);
-            }
+            let mut floating = self.settled(std::mem::take(&mut h.floating), &mut h.controls);
             floating.light_sort_by_key(|m| m.z);
             if !floating.is_empty() {
                 drawings += 1;
@@ -3231,19 +3246,20 @@ impl Ods {
                 kinds.push_str(&format!("<Override PartName=\"/xl/drawings/drawing{drawings}.xml\" ContentType=\"{T}.drawing+xml\"/>"));
                 let mut d = format!("{X}<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{R}\">");
                 let mut dr = format!("{X}<Relationships xmlns=\"{P}\">");
-                let (mut next, mut pictures) = (0, vec![]);
+                let (mut next, mut pictures, mut inner) = (0, vec![], vec![]);
                 for (j, m) in floating.iter().enumerate() {
                     let rel = format!("rId{}", j + 1);
-                    let body = self.inside(m, &rel, &mut next, &mut pictures, false);
+                    let body = self.inside(m, &rel, &mut next, &mut pictures, &mut inner, false);
                     d.push_str(&Self::anchor(&h, m, &body));
-                    if let Placed::Chart(i) = &m.content {
-                        let i = if let Chart::Same(k) = &self.charts[*i] { *k } else { *i };
+                    for (rel, i) in inner.drain(..) {
+                        let modern = self.modern_of(i).is_some();
+                        let i = if let Chart::Same(k) = &self.charts[i] { *k } else { i };
                         let new = !chart_parts.contains_key(&i);
                         charts += new as usize;
                         let number = *chart_parts.entry(i).or_insert(charts);
-                        let (part, content, kind) = match self.modern_at(m) {
-                            Some(_) => (format!("chartEx{number}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
-                            None => (format!("chart{number}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
+                        let (part, content, kind) = match modern {
+                            true => (format!("chartEx{number}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
+                            false => (format!("chart{number}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
                         };
                         if let (true, Chart::Done(x, _)) = (new, &self.charts[i]) {
                             set(&mut z, &format!("xl/charts/{part}.xml"), x.as_bytes(), true)?;
