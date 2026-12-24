@@ -39,6 +39,11 @@ pub struct View {
     pub zoom: Zoom,
     pub arrangement: Arrangement,
     pub full_screen: bool,
+    /// The window of the reader without its menu or its tools.
+    pub no_menu: bool,
+    pub no_tools: bool,
+    /// It is called as its file, not by the title of the document.
+    pub file_name: bool,
 }
 
 /// How a page comes in when the document is shown in full screen. The angles are the way it moves:
@@ -95,7 +100,7 @@ impl PageShow {
 
 impl View {
     /// What goes in the catalogue. `pages`: object and height of each one.
-    pub(crate) fn catalog(&self, bookmarks: bool, pages: &[(usize, f32)]) -> String {
+    pub(crate) fn catalog(&self, bookmarks: bool, tagged: bool, pages: &[(usize, f32)]) -> String {
         let panel = match self.panel {
             Panel::Automatic | Panel::Bookmarks if bookmarks => Some("UseOutlines"),
             Panel::Automatic => None,
@@ -124,7 +129,10 @@ impl View {
         }
         // The panel seen on leaving the full screen.
         let after = panel.filter(|_| self.full_screen).map_or(String::new(), |p| format!("/NonFullScreenPageMode/{p}"));
-        let _ = write!(s, "/ViewerPreferences<</DisplayDocTitle true{after}>>");
+        // An accessible one has to show its title.
+        let title = !self.file_name || tagged;
+        let bars = [(self.no_menu, "/HideMenubar true"), (self.no_tools, "/HideToolbar true")].map(|(on, t)| if on { t } else { "" }).concat();
+        let _ = write!(s, "/ViewerPreferences<</DisplayDocTitle {title}{bars}{after}>>");
         s
     }
 }

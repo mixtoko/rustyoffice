@@ -194,6 +194,11 @@ fn percent(s: &str) -> Option<f32> {
     };
     v.is_finite().then(|| v.clamp(0., 20.))
 }
+/// A bullet as it is seen: in symbol fonts the ordinary letter is a drawing too.
+fn shown_sign(c: &str, font: Option<&str>) -> String {
+    let symbols = font.is_some_and(|f| f.contains("ngdings") || f == "Symbol");
+    c.chars().map(|c| if symbols && (c as u32) < 0x100 { document::symbol(char::from_u32(0xF000 + c as u32).unwrap_or(c)) } else { document::symbol(c) }).collect()
+}
 pub(crate) fn numeral(n: i64, kind: &str) -> String {
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"
@@ -489,9 +494,7 @@ impl Slide<'_, '_> {
                 }
                 if with_text && k != "buNone" {
                     let c = v.attr("char").unwrap_or("•");
-                    let symbol_font = child("buFont").and_then(|f| f.attr("typeface")).is_some_and(|f| f.contains("ngdings") || f == "Symbol");
-                    // In symbol fonts the ordinary letter is a drawing too.
-                    text = Some(c.chars().map(|c| if symbol_font && (c as u32) < 0x100 { document::symbol(char::from_u32(0xF000 + c as u32).unwrap_or(c)) } else { document::symbol(c) }).collect());
+                    text = Some(shown_sign(c, child("buFont").and_then(|f| f.attr("typeface"))));
                 }
             }
             None => {}
@@ -500,13 +503,16 @@ impl Slide<'_, '_> {
             counts[n + 1..].fill(0);
         }
         let rtl = crate::is_true(all_items.iter().find_map(|d| d.attr("rtl")));
+        // The first that says it: `buClrTx` is that of the text, whatever its style has.
+        let own_color = all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buClr"))).filter(|c| c.is("buClr")).and_then(|c| self.theme.color_dml(c));
+        let own_size = all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buSz")));
         let bullet = text.map(|t| {
             let mut l = letters.first().unwrap_or(&final_).clone();
             (l.underline, l.strike, l.link, l.background, l.rise) = (None, 0, None, None, 0.);
-            if let Some(c) = child("buClr").and_then(|c| self.theme.color_dml(c)) {
+            if let Some(c) = own_color {
                 l.color = c;
             }
-            match all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buSz"))) {
+            match own_size {
                 Some(s) if s.is("buSzPct") => l.size *= s.attr("val").and_then(percent).unwrap_or(1.),
                 Some(s) if s.is("buSzPts") => l.size = s.num::<f32>("val").map_or(l.size, |v| (v / 100.).clamp(1., 400.) * scale.0),
                 _ => {}
@@ -557,9 +563,20 @@ impl Slide<'_, '_> {
                 Some(Err(v)) => Spacing::Points(v),
                 None => Spacing::Lines(d),
             };
-            let sign = bullet_node.and_then(|b| b.attr(if bullet_kind == 2 { "type" } else { "char" })).unwrap_or("").to_string();
+            let size = letters.first().unwrap_or(&final_).size.max(0.1);
+            let sign_size = match own_size {
+                Some(s) if s.is("buSzPct") => s.attr("val").and_then(percent).unwrap_or(1.),
+                Some(s) if s.is("buSzPts") => s.num::<f32>("val").map_or(1., |v| (v / 100.).clamp(1., 400.) * scale.0 / size),
+                _ => 1.,
+            };
+            let stops = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), crate::text_edit::STOP_KINDS.iter().position(|k| t.attr("algn") == Some(k)).unwrap_or(0) as u8)).collect()).unwrap_or_default();
+            let sign = match bullet_node {
+                Some(b) if bullet_kind == 2 => b.attr("type").unwrap_or("arabicPeriod").to_string(),
+                Some(b) => b.attr("char").map_or(String::new(), |c| shown_sign(c, child("buFont").and_then(|f| f.attr("typeface")))),
+                None => String::new(),
+            };
             let start = bullet_node.and_then(|b| b.num::<u32>("startAt")).unwrap_or(1);
-            ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
+            ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start, sign_color: own_color, sign_size, right, tabs: stops }
         });
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
         let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, adds: matches!(own, Some(OdfLines::Added(_))), para: 0, logical, info, is_blank: None, rtl, bidi, levels: Default::default() };

@@ -62,7 +62,9 @@ fn read_odt(meta: &E, d: &mut Doc) {
         let v: Vec<String> = meta.children(odf).take(200).map(|x| x.text()).filter(|t| !t.trim().is_empty()).collect();
         put(d, k, &v.join(", "));
     }
-    if let Some(i) = d.properties.iter().position(|p| p.name == "Category") {
+    // A number or a date called like that is a property of the user.
+    let text = meta.children("meta:user-defined").any(|p| p.attr("meta:name") == Some("Category") && matches!(p.attr("meta:value-type"), None | Some("string")));
+    if let Some(i) = d.properties.iter().position(|p| text && p.name == "Category" && p.kind == ooxml::custom::Kind::Text) {
         let v = d.properties.remove(i).value;
         put(d, CATEGORY, &v);
     }

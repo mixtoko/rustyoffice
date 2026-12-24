@@ -223,8 +223,11 @@ pub const DASHES: [(DashStyle, &str, u32, f64, f64); 10] = [
 
 /// The nearest kind to a dash `long` widths of the line, `dots` dots after it and gaps of `gap`.
 pub fn nearest_dash(dots: u32, long: f64, gap: f64) -> DashStyle {
-    let far = |d: &(DashStyle, &str, u32, f64, f64)| (d.2 as f64 - dots.min(2) as f64).abs() * 100. + (d.3 - long.min(12.)).abs() * 2. + (d.4 - gap.min(4.)).abs();
-    DASHES.iter().min_by(|a, b| far(a).total_cmp(&far(b))).map_or(DashStyle::Dash, |d| d.0)
+    dash_called(ooxml::dash::nearest(dots, long, gap))
+}
+/// That of an `a:prstDash`.
+pub fn dash_called(name: &str) -> DashStyle {
+    DASHES.iter().find(|d| d.1 == name).map_or(DashStyle::Solid, |d| d.0)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

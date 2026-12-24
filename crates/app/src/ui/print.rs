@@ -86,6 +86,12 @@ enum Row {
     Zoom,
     Arrangement,
     FullScreen,
+    /// The window of the reader: without its menu, without its tools, with the title.
+    NoMenu,
+    NoTools,
+    ShowTitle,
+    /// What the speaker says, as a note on each page.
+    Speech,
     Transitions,
     /// The PDF is opened once it is made.
     ShowIt,
@@ -218,6 +224,9 @@ pub(super) struct Dialog {
     zoom: usize,
     arrangement: usize,
     full_screen: bool,
+    /// Without the menu, without the tools, with the title.
+    window: [bool; 3],
+    speech: bool,
     /// The slides come in as in the presentation, and leave by themselves.
     transitions: bool,
     show_it: bool,
@@ -299,6 +308,9 @@ struct Kept {
     /// Beside the pages, their size and how they are arranged.
     view: [usize; 3],
     full_screen: bool,
+    /// Without the menu, without the tools, with the title.
+    window: [bool; 3],
+    speech: bool,
     /// The slides come in as in the presentation, and leave by themselves.
     transitions: bool,
     show_it: bool,
@@ -308,7 +320,7 @@ pub(super) const KEYS: u8 = 7;
 const KEPT_KEY: &str = "pdf_opciones";
 impl Default for Kept {
     fn default() -> Self {
-        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false, hidden: false, view: [0; 3], full_screen: false, show_it: false, transitions: true }
+        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false, hidden: false, view: [0; 3], full_screen: false, window: [false, false, true], speech: false, show_it: false, transitions: true }
     }
 }
 impl Kept {
@@ -319,11 +331,13 @@ impl Kept {
         v.extend([self.tagged as u32, self.hidden as u32]);
         v.extend(self.view.map(|x| x as u32));
         v.extend([self.full_screen as u32, self.show_it as u32, self.transitions as u32]);
+        v.extend(self.window.map(u32::from));
+        v.push(self.speech as u32);
         v.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")
     }
     /// What cannot be understood stays as from the factory.
     fn read(s: &str) -> Kept {
-        let v: Vec<Option<u32>> = s.split(' ').take(18).map(|x| x.parse().ok()).collect();
+        let v: Vec<Option<u32>> = s.split(' ').take(22).map(|x| x.parse().ok()).collect();
         let n = |i: usize, max: u32| v.get(i).copied().flatten().filter(|x| *x <= max);
         let d = Kept::default();
         Kept {
@@ -340,6 +354,8 @@ impl Kept {
             full_screen: n(15, 1) == Some(1),
             show_it: n(16, 1) == Some(1),
             transitions: n(17, 1) != Some(0),
+            window: std::array::from_fn(|i| n(18 + i, 1).map_or(d.window[i], |x| x == 1)),
+            speech: n(21, 1) == Some(1),
         }
     }
 }
@@ -365,9 +381,14 @@ impl Dialog {
             hidden: self.hidden,
             view: [self.panel, self.zoom, self.arrangement],
             full_screen: self.full_screen,
+            window: self.window,
+            speech: self.speech,
             show_it: self.show_it,
             transitions: self.transitions,
         }
+    }
+    fn rows_have(&self, f: Row) -> bool {
+        self.panes.iter().any(|p| p.1.contains(&f))
     }
     fn printer_name(&self) -> Option<&str> {
         self.printers.as_ref()?.list.get(self.printer).map(|p| p.name.as_str())
@@ -650,6 +671,10 @@ impl Dialog {
             Row::Hidden => Some(&mut self.hidden),
             Row::Caption => Some(&mut self.caption),
             Row::FullScreen => Some(&mut self.full_screen),
+            Row::NoMenu => Some(&mut self.window[0]),
+            Row::NoTools => Some(&mut self.window[1]),
+            Row::ShowTitle => Some(&mut self.window[2]),
+            Row::Speech => Some(&mut self.speech),
             Row::Transitions => Some(&mut self.transitions),
             Row::ShowIt => Some(&mut self.show_it),
             Row::MayModify => Some(&mut self.may_modify),
@@ -837,7 +862,7 @@ fn tag(d: &Dialog, f: Row) -> &'static str {
         Row::Resolution => "Resolución",
         Row::Subset => "Incluir",
         Row::Comments => "Comentarios",
-        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::Transitions | Row::ShowIt => "",
+        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::NoMenu | Row::NoTools | Row::ShowTitle | Row::Speech | Row::FullScreen | Row::Transitions | Row::ShowIt => "",
         Row::Watermark => "Marca de agua",
         Row::Panel => "Al abrirlo",
         Row::OpenAt => "En la página",
@@ -892,6 +917,7 @@ impl App {
             }
             _ => return,
         };
+        let has_speech = class == Class::Slides && !drawing && notes.iter().any(|n: &presentation::Notes| !n.text.trim().is_empty());
         let has_forms = mode == Mode::Pdf && class == Class::Text && extras::has_forms(&self.tabs[self.current]);
         let p = &self.tabs[self.current];
         let title = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
@@ -938,6 +964,9 @@ impl App {
             if class != Class::Slides || has_comments {
                 rows.push(Row::Comments);
             }
+            if has_speech {
+                rows.push(Row::Speech);
+            }
             rows.extend([Row::Bookmarks, Row::Links, Row::Archive, Row::Tagged]);
             if has_forms {
                 rows.push(Row::Forms);
@@ -946,12 +975,13 @@ impl App {
                 extras::look_for_forms(path.clone(), self.sender.clone(), stamp);
             }
             rows.push(Row::Watermark);
-            let mut view = vec![Row::Panel, Row::OpenAt, Row::Zoom, Row::Arrangement, Row::FullScreen, Row::ShowIt];
+            let general = crate::lang::trc("ficha", "General");
+            let mut view = vec![Row::Panel, Row::OpenAt, Row::Zoom, Row::Arrangement, Row::ShowTitle, Row::NoMenu, Row::NoTools, Row::FullScreen, Row::ShowIt];
             if !shows.is_empty() {
-                view.insert(5, Row::Transitions);
+                view.insert(view.len() - 1, Row::Transitions);
             }
             vec![
-                ("General", rows),
+                (general, rows),
                 ("Vista", view),
                 ("Metadatos", vec![Row::Title, Row::Author, Row::Subject, Row::Keywords]),
                 ("Seguridad", vec![Row::OpenKey, Row::OpenAgain, Row::OwnerKey, Row::OwnerAgain, Row::MayPrint, Row::MayModify, Row::MayAnnotate, Row::MayCopy]),
@@ -1021,6 +1051,8 @@ impl App {
             zoom: kept.view[1],
             arrangement: kept.view[2],
             full_screen: kept.full_screen,
+            window: kept.window,
+            speech: kept.speech,
             show_it: kept.show_it,
             transitions: kept.transitions,
             shows,
@@ -1444,13 +1476,13 @@ impl App {
             op.created = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|t| t.as_secs());
             op.archive = d.archive;
             op.links = d.links;
-            op.view = pdf::View { panel: PANELS[d.panel].0, page: d.open_page().unwrap_or(0), zoom: ZOOMS[d.zoom], arrangement: ARRANGEMENTS[d.arrangement].0, full_screen: d.full_screen };
+            op.view = pdf::View { panel: PANELS[d.panel].0, page: d.open_page().unwrap_or(0), zoom: ZOOMS[d.zoom], arrangement: ARRANGEMENTS[d.arrangement].0, full_screen: d.full_screen, no_menu: d.window[0], no_tools: d.window[1], file_name: !d.window[2] };
             op.show = if d.transitions { d.shows.clone() } else { vec![] };
             op.images = pdf::Images { quality: QUALITIES[d.quality].map_or(pdf::Quality::Lossless, pdf::Quality::Jpeg), dpi: d.dpi };
         }
         op.grey = d.grey;
         let sheets = (!pdf_).then(|| d.paper_layout());
-        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None, show_it: pdf_ && d.show_it })
+        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None, show_it: pdf_ && d.show_it, speech: pdf_ && d.speech && d.rows_have(Row::Speech) })
     }
 
     /// It is not known yet which printers there are: the buttons change with that.
@@ -1701,7 +1733,7 @@ impl App {
                     self.label(o, "Intercaladas", xx + 20., oy + 12., 13., if d.copies > 1 { t.text } else { t.muted }, false);
                     self.areas.push(([xx - 4., oy, 120., 24.], Action::PrintDialog(Press::Interleaved)));
                 }
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::FullScreen | Row::Transitions | Row::ShowIt => {
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::Caption | Row::MayModify | Row::MayAnnotate | Row::MayCopy | Row::NoMenu | Row::NoTools | Row::ShowTitle | Row::Speech | Row::FullScreen | Row::Transitions | Row::ShowIt => {
                     let s = match (f, d.class) {
                         (Row::Bookmarks, _) if d.drawing => "Marcadores con las páginas",
                         (Row::Bookmarks, Class::Text) => "Marcadores con los títulos",
@@ -1716,6 +1748,10 @@ impl App {
                         (Row::Hidden, _) => "Diapositivas ocultas",
                         (Row::Caption, _) => "Nombre, fecha y hora al pie",
                         (Row::FullScreen, _) => "A pantalla completa",
+                        (Row::ShowTitle, _) => "El título del documento en la ventana",
+                        (Row::NoMenu, _) => "Ocultar el menú del visor",
+                        (Row::NoTools, _) => "Ocultar las herramientas del visor",
+                        (Row::Speech, _) => "Notas del orador como notas del PDF",
                         (Row::Transitions, _) => "Transiciones y tiempos de las diapositivas",
                         (Row::ShowIt, _) => "Ver el PDF al terminar",
                         (Row::MayModify, _) => "Permitir cambiar el documento",

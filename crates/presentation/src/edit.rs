@@ -1,7 +1,7 @@
 //! Editing of a presentation on top of its original XML: each slide is a tree changed in
 //! place; saving rewrites only the parts touched and copies the rest.
 use crate::text_edit::{self, with_body};
-pub use crate::text_edit::{whole, ParaFormat, TextFormat, BodyPos, NUMBERS, SIGNS};
+pub use crate::text_edit::{number_kind, number_sample, whole, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
 use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};

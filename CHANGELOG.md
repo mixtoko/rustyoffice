@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- PPTX: dashed lines written with lengths of their own, as LibreOffice does when their ends are round or square, are seen dashed and not continuous. They
+  were continuous in documents too.
+- **ODT and ODS: a custom property called "Category" was lost when the file was saved** after changing something in File > Properties, and in ODT after
+  any change. Text is shown as the category; a number or a date stays among the custom ones as it is.
 - **RustyCalc: a turned or mirrored picture is seen as it is, and an ODS keeps it so.** It was shown level, and saving as ODS, or opening one, lost
   the turn and the mirroring, and left the picture in another place and with another size. Cropping one leaves what is still seen where it was.
 - RustyCalc: the frame and the handles of what is turned are turned with it, and it grows along its own sides. One that leans out of its box is still
@@ -178,6 +182,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- File > Properties > Custom: properties of your own (text, number, date, yes or no) in the documents, sheets, presentations and drawings of Office and
+  OpenDocument.
+- RustyImpress and RustyDraw: the paragraph dialog has the alignment, the right indent, the tab stops, and the colour and size of bullets and numbers.
+- RustyImpress and RustyDraw: the size of a picture in % of the original, and a button to give it back its original size.
+- Export as PDF: speaker notes as notes of the PDF, and the window of the reader without its menu or its toolbar, or with the name of the file instead of
+  the title.
+- Preferences: keep a backup copy (.bak) of the previous file when saving, and save new files as OpenDocument.
 - **RustyWriter: page format for the whole document or from the cursor on**, and not only for the section where it is. In the whole document only what is
   changed goes to every section, so those that lie on their side go on so.
 - RustyWriter: the size of a picture in percent of its original, and the exact turn of any shape or picture, in the size dialog.

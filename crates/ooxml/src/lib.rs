@@ -31,6 +31,7 @@ pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
 pub mod custom;
+pub mod dash;
 pub mod table_styles;
 mod pack;
 /// Apart, so that it is built for speed; the rest of this is built for size.

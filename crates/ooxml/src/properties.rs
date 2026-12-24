@@ -14,6 +14,8 @@ pub struct Properties {
     pub words: String,
     pub comments: String,
     pub category: String,
+    /// Changes in the properties that the document makes up, for when it is saved.
+    pub own: Vec<crate::custom::Change>,
     /// Read only: ISO 8601 dates, and who saved it last.
     pub created: String,
     pub modified: String,
@@ -54,13 +56,16 @@ pub fn from_core(b: &[u8]) -> Properties {
         created: child(&n, "created"),
         modified: child(&n, "modified"),
         last: child(&n, "lastModifiedBy"),
+        ..Default::default()
     }
 }
 /// From the text of an OpenDocument `meta.xml`.
 pub fn from_meta(b: &[u8]) -> Properties {
     let Ok(n) = Node::read(b) else { return Properties::default() };
     let Some(m) = n.child("meta") else { return Properties::default() };
-    let category = m.all_items("user-defined").find(|p| p.attr("name") == Some(CATEGORY)).map(|p| short(&p.text)).unwrap_or_default();
+    // A number or a date with that name is a property of the user, and stays one.
+    let own = m.all_items("user-defined").find(|p| p.attr("name") == Some(CATEGORY) && matches!(p.attr("value-type"), None | Some("string")));
+    let category = own.map(|p| short(&p.text)).unwrap_or_default();
     let words: Vec<String> = m.all_items("keyword").map(|k| short(&k.text)).filter(|k| !k.is_empty()).take(200).collect();
     Properties {
         title: child(m, "title"),
@@ -73,6 +78,7 @@ pub fn from_meta(b: &[u8]) -> Properties {
         created: child(m, "creation-date"),
         modified: child(m, "date"),
         last: child(m, "creator"),
+        ..Default::default()
     }
 }
 /// From a package of either kind.
@@ -88,6 +94,13 @@ pub fn read(q: &mut Package) -> Properties {
     }
 }
 
+/// Those that the document makes up, from a package of either kind.
+pub fn own(q: &mut Package) -> Vec<crate::custom::Property> {
+    match q.part("meta.xml") {
+        Ok(b) if core_path(q).is_none() => crate::custom::from_meta(&b),
+        _ => crate::custom::read(q),
+    }
+}
 /// Where the package keeps its core properties, by its relationships.
 fn core_path(q: &mut Package) -> Option<String> {
     let rels = String::from_utf8(q.part("_rels/.rels").ok()?).ok()?;
@@ -121,6 +134,9 @@ pub fn set_in_ooxml(b: Vec<u8>, p: &Properties) -> Result<Vec<u8>, String> {
         x = set(&x, None, local, name, v)?;
     }
     q.set(&path, x.into_bytes());
+    if !p.own.is_empty() {
+        crate::custom::change(&mut q, &p.own).map_err(|e| e.to_string())?;
+    }
     q.write().map_err(|e| e.to_string())
 }
 fn add_relationship(q: &mut Package) -> Result<(), String> {
@@ -157,25 +173,23 @@ pub fn set_in_odf(b: Vec<u8>, p: &Properties) -> Result<Vec<u8>, String> {
     for (local, name, v) in [("title", "dc:title", &p.title), ("subject", "dc:subject", &p.subject), ("initial-creator", "meta:initial-creator", &p.author), ("description", "dc:description", &p.comments)] {
         x = set(&x, Some("meta"), local, name, v)?;
     }
-    let mut i = 0;
-    let own = loop {
-        let Some((a, end, empty, q)) = element(&x, "user-defined", i) else { break None };
-        if attribute(&x[a..end], "meta:name") == Some(CATEGORY) {
-            break Some(if empty { (a, end) } else { (a, x[end..].find(&format!("</{q}>")).map(|k| end + k + q.len() + 3).ok_or("meta.xml dañado")?) });
+    // One that is not touched stays as the file has it, whatever its kind.
+    let category = p.category.trim();
+    if from_meta(x.as_bytes()).category.trim() != category {
+        x = without(x, "user-defined", &|t| attribute(t, "meta:name") == Some(CATEGORY) && matches!(attribute(t, "meta:value-type"), None | Some("string")))?;
+        if !category.is_empty() {
+            x = declare(&inside_of(&x, "meta", &format!("<meta:user-defined meta:name=\"{CATEGORY}\">{}</meta:user-defined>", xml_escape(category)))?, "meta");
         }
-        i = end;
-    };
-    if let Some((a, b)) = own {
-        x.replace_range(a..b, "");
     }
-    if !p.category.trim().is_empty() {
-        x = declare(&inside_of(&x, "meta", &format!("<meta:user-defined meta:name=\"{CATEGORY}\">{}</meta:user-defined>", xml_escape(p.category.trim())))?, "meta");
+    for c in &p.own {
+        let named = |t: &str| Node::read(format!("{}/>", t.trim_end_matches(['>', '/'])).as_bytes()).is_ok_and(|n| n.attr("name").is_some_and(|n| crate::custom::same(n, &c.name)));
+        x = without(x, "user-defined", &named)?;
+        if let Some(n) = &c.to {
+            x = declare(&inside_of(&x, "meta", &n.to_meta())?, "meta");
+        }
     }
     // One element per keyword.
-    while let Some((a, end, empty, q)) = element(&x, "keyword", 0) {
-        let b = if empty { end } else { x[end..].find(&format!("</{q}>")).map(|k| end + k + q.len() + 3).ok_or("meta.xml dañado")? };
-        x.replace_range(a..b, "");
-    }
+    x = without(x, "keyword", &|_| true)?;
     let words: String = p.words.split([',', ';']).map(str::trim).filter(|k| !k.is_empty()).map(|k| format!("<meta:keyword>{}</meta:keyword>", xml_escape(k))).collect();
     if !words.is_empty() {
         x = inside_of(&x, "meta", &words)?;
@@ -240,6 +254,20 @@ fn inside_of(x: &str, parent: &str, s: &str) -> Result<String, String> {
     }
     let k = end + x[end..].find(&format!("</{q}>")).ok_or("XML dañado")?;
     Ok(format!("{}{s}{}", &x[..k], &x[k..]))
+}
+/// Without the elements called `local` whose start tag is one of those.
+fn without(mut x: String, local: &str, which: &dyn Fn(&str) -> bool) -> Result<String, String> {
+    let mut i = 0;
+    while let Some((a, end, empty, q)) = element(&x, local, i) {
+        if !which(&x[a..end]) {
+            i = end;
+            continue;
+        }
+        let b = if empty { end } else { x[end..].find(&format!("</{q}>")).map(|k| end + k + q.len() + 3).ok_or("meta.xml dañado")? };
+        x.replace_range(a..b, "");
+        i = a;
+    }
+    Ok(x)
 }
 /// Declares the namespace of `prefix` on the root element if it is not there.
 fn declare(x: &str, prefix: &str) -> String {
@@ -360,6 +388,43 @@ mod tests {
         assert_eq!(read(&mut Package::from_bytes(b2).unwrap()).title, "Después");
     }
 
+    /// A number, a date or a yes or no called as the category is a property of the user.
+    #[test]
+    fn a_category_that_is_not_text_is_left_alone() {
+        let of = |inside: &str| {
+            let meta = format!("<office:document-meta xmlns:office=\"o\" xmlns:meta=\"m\" xmlns:dc=\"d\"><office:meta>{inside}</office:meta></office:document-meta>");
+            package(&[("mimetype", "application/vnd.oasis.opendocument.text"), ("meta.xml", &meta), ("META-INF/manifest.xml", "<manifest:manifest></manifest:manifest>")])
+        };
+        for (kind, v) in [("float", "3.5"), ("date", "2026-12-24"), ("boolean", "true"), ("time", "PT1H")] {
+            let own = format!("<meta:user-defined meta:name=\"Category\" meta:value-type=\"{kind}\">{v}</meta:user-defined>");
+            let b = of(&own);
+            let p = read(&mut Package::from_bytes(b.clone()).unwrap());
+            assert_eq!(p.category, "");
+            let b = set_in_odf(b, &Properties { title: "T".into(), ..p.clone() }).unwrap();
+            assert!(part(&b, "meta.xml").contains(&own), "{kind}");
+            // One that is written goes beside it.
+            let b = set_in_odf(b, &Properties { category: "C".into(), ..p }).unwrap();
+            assert!(part(&b, "meta.xml").contains(&own) && read(&mut Package::from_bytes(b).unwrap()).category == "C", "{kind}");
+        }
+        // A text that is not touched stays as it is, with its type.
+        let own = "<meta:user-defined meta:name=\"Category\" meta:value-type=\"string\">C</meta:user-defined>";
+        let b = set_in_odf(of(own), &Properties { title: "T".into(), category: "C".into(), ..Default::default() }).unwrap();
+        assert!(part(&b, "meta.xml").contains(own));
+    }
+    #[test]
+    fn those_of_the_user_in_opendocument() {
+        use crate::custom::{Change, Kind, Property};
+        let meta = "<office:document-meta xmlns:office=\"o\" xmlns:meta=\"m\"><office:meta><meta:user-defined meta:name=\"A &amp; B\">x</meta:user-defined><meta:user-defined meta:name=\"Dura\" meta:value-type=\"time\">PT1H</meta:user-defined><meta:user-defined meta:name=\"Category\">C</meta:user-defined></office:meta></office:document-meta>";
+        let b = package(&[("mimetype", "application/vnd.oasis.opendocument.spreadsheet"), ("meta.xml", meta), ("META-INF/manifest.xml", "<manifest:manifest></manifest:manifest>")]);
+        let mut p = read(&mut Package::from_bytes(b.clone()).unwrap());
+        assert_eq!(own(&mut Package::from_bytes(b.clone()).unwrap()).iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["A & B"]);
+        p.own = vec![Change { name: "a & b".into(), to: None }, Change { name: "Total".into(), to: Property::new("Total", Kind::Number, "2.5") }];
+        // Twice is the same as once.
+        let b = set_in_odf(set_in_odf(b, &p).unwrap(), &p).unwrap();
+        let x = part(&b, "meta.xml");
+        assert!(!x.contains("A &amp; B") && x.contains("PT1H") && x.contains(">C<") && x.matches("meta:value-type=\"float\">2.5<").count() == 1, "{x}");
+        assert_eq!(own(&mut Package::from_bytes(b).unwrap()), [Property::new("Total", Kind::Number, "2.5").unwrap()]);
+    }
     #[test]
     fn broken_data_does_not_fail() {
         assert_eq!(from_core(b"<no"), Properties::default());

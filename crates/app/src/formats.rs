@@ -601,6 +601,10 @@ pub fn joined(warnings: &[String]) -> String {
     warnings.iter().map(|w| w.trim_end_matches('.')).collect::<Vec<_>>().join("; ")
 }
 
+/// The extension of OpenDocument for what one of Office has.
+pub fn odf_of(ext: &str) -> Option<&'static str> {
+    [("docx", "odt"), ("xlsx", "ods"), ("pptx", "odp")].iter().find(|x| x.0 == ext).map(|x| x.1)
+}
 /// Formats each kind of tab can be saved in with Save As.
 pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf", "epub"];
 pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv", "tsv", "tab"];

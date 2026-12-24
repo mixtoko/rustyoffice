@@ -88,13 +88,17 @@ fn how_it_opens() {
     let cat = |view: View, with: bool| create_now(&pages(3), &Options { view, bookmarks: if with { bookmarks.clone() } else { vec![] }, ..Default::default() }).catalog();
     let plain = cat(View::default(), false);
     assert!(!plain.contains("/PageMode") && !plain.contains("/OpenAction") && !plain.contains("/PageLayout"), "{plain}");
-    let v = View { panel: Panel::Thumbnails, page: 2, zoom: Zoom::Percent(150), arrangement: Arrangement::Book, full_screen: false };
+    let v = View { panel: Panel::Thumbnails, page: 2, zoom: Zoom::Percent(150), arrangement: Arrangement::Book, ..Default::default() };
     let c = cat(v, true);
     assert!(c.contains("/PageMode/UseThumbs") && c.contains("/PageLayout/TwoColumnRight") && c.contains(" 1.5]") && c.contains("/OpenAction["), "{c}");
     // On leaving the full screen, the bookmarks; without any, nothing beside the pages.
     let full = View { panel: Panel::Bookmarks, full_screen: true, zoom: Zoom::Page, ..Default::default() };
     assert!(cat(full, true).contains("/NonFullScreenPageMode/UseOutlines") && cat(full, true).contains("/PageMode/FullScreen"));
     assert!(cat(full, false).contains("/NonFullScreenPageMode/UseNone") && cat(full, false).contains("/Fit]"));
+    // The window of the reader.
+    assert!(plain.contains("/DisplayDocTitle true>>"), "{plain}");
+    let c = cat(View { no_menu: true, no_tools: true, file_name: true, ..Default::default() }, false);
+    assert!(c.contains("/DisplayDocTitle false/HideMenubar true/HideToolbar true>>"), "{c}");
     // A page that is not there is the last one.
     assert!(cat(View { page: 99, ..Default::default() }, false).contains("/OpenAction["));
 }

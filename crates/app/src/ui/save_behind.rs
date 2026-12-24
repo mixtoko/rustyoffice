@@ -85,6 +85,7 @@ impl App {
         }
         let (at, mut wanted, props) = (Moment::of(p), p.modify.for_save(None), p.props.as_ref().map(|x| x.0.clone()));
         let (to, seal) = (path.clone(), key.clone());
+        let keep = super::file::Keep::now(!(key.is_some() && p.password.is_none()), alone);
         let write = move || -> Result<Written, String> {
             let (ooxml, without) = work()?;
             let (b, mut lost) = super::tools::properties::for_saving(&to, &to, props.as_ref(), ooxml)?;
@@ -97,7 +98,7 @@ impl App {
             if stamp(&to) != was {
                 return Err("Otro programa ha cambiado el archivo".into());
             }
-            ooxml::save_atomic(&to, &b).map_err(|e| e.to_string())?;
+            super::file::write_over(&to, &b, keep)?;
             Ok(Written { stamp: stamp(&to), wanted, lost })
         };
         let (tx, result) = channel();

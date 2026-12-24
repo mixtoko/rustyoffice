@@ -340,7 +340,7 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
         Some(i) => format!("/Outlines {i} 0 R"),
         None => String::new(),
     };
-    let view = op.view.catalog(!index.is_empty(), &pages);
+    let view = op.view.catalog(!index.is_empty(), op.tags.is_some(), &pages);
     let tagged = tagger.is_some();
     let mut lang = "es-ES".to_string();
     let mut more = String::new();

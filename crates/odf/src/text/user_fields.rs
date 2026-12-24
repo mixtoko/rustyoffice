@@ -297,16 +297,5 @@ impl Used {
 }
 /// `meta:user-defined` of the properties.
 pub(super) fn odf_properties(d: &Doc) -> String {
-    d.properties
-        .iter()
-        .map(|p| {
-            let kind = match p.kind {
-                Kind::Text => "",
-                Kind::Number => " meta:value-type=\"float\"",
-                Kind::YesNo => " meta:value-type=\"boolean\"",
-                Kind::Date => " meta:value-type=\"date\"",
-            };
-            format!("<meta:user-defined meta:name=\"{}\"{kind}>{}</meta:user-defined>", xml_escape(&p.name), xml_escape(p.value.trim_end_matches('Z')))
-        })
-        .collect()
+    d.properties.iter().map(Property::to_meta).collect()
 }
