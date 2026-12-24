@@ -1,0 +1,79 @@
+//! What a presentation of LibreOffice keeps however many times it goes from one program to the other.
+use super::drawing_tests::part;
+use super::tests::relayout;
+
+/// A presentation as LibreOffice writes it: a master with its styles, and what a test puts in it.
+fn deck(styles: &str, automatic: &str, master: &str, pages: &str) -> Vec<u8> {
+    let b = super::tests::native_odp();
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:presentation=\"urn:oasis:names:tc:opendocument:xmlns:presentation:1.0\"";
+    relayout(&b, &|n, x| match n {
+        "styles.xml" => format!(
+            r##"<office:document-styles {ns} office:version="1.3"><office:styles><style:default-style style:family="graphic"><style:text-properties fo:font-family="Liberation Serif" fo:font-size="18pt"/></style:default-style><style:style style:name="standard" style:family="graphic"><style:graphic-properties draw:fill-color="#112233"/></style:style>{styles}</office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/></style:page-layout>{automatic}</office:automatic-styles><office:master-styles><style:master-page style:name="Home" style:page-layout-name="PM1">{master}</style:master-page></office:master-styles></office:document-styles>"##
+        ),
+        "content.xml" => format!(r#"<office:document-content {ns} office:version="1.3"><office:body><office:presentation>{pages}</office:presentation></office:body></office:document-content>"#),
+        _ => x,
+    })
+}
+/// Open, save and open again, twice.
+fn turns(b: &[u8]) -> [String; 2] {
+    let one = super::from_pptx(&super::to_pptx(b).unwrap().bytes).unwrap().bytes;
+    let two = super::from_pptx(&super::to_pptx(&one).unwrap().bytes).unwrap().bytes;
+    [one, two].map(|b| part(&b, "styles.xml") + &part(&b, "content.xml"))
+}
+fn frame(class: &str, style: &str, at: &str, text: &str) -> String {
+    format!(r#"<draw:frame presentation:style-name="{style}" {at} presentation:class="{class}"><draw:text-box>{text}</draw:text-box></draw:frame>"#)
+}
+const TITLE: &str = r#"svg:x="1.4cm" svg:y="0.6cm" svg:width="25cm" svg:height="2.6cm""#;
+const BELOW: &str = r#"svg:x="1.4cm" svg:y="3.6cm" svg:width="25cm" svg:height="9cm""#;
+
+#[test]
+fn the_footer_of_a_master_keeps_its_letter() {
+    let styles = r#"<style:style style:name="Home-backgroundobjects" style:family="presentation"/>"#;
+    let foot = r#"svg:x="9cm" svg:y="14cm" svg:width="8cm" svg:height="1cm""#;
+    let by_paragraph = r#"<style:style style:name="MP1" style:family="paragraph"><style:text-properties fo:font-size="13pt"/></style:style>"#;
+    let by_span = r#"<style:style style:name="MT1" style:family="text"><style:text-properties fo:font-size="13pt"/></style:style>"#;
+    for (style, text) in [(by_paragraph, r#"<text:p text:style-name="MP1"><presentation:footer/></text:p>"#), (by_span, r#"<text:p><text:span text:style-name="MT1"><presentation:footer/></text:span></text:p>"#)] {
+        let b = deck(styles, style, &frame("footer", "Home-backgroundobjects", foot, text), r#"<draw:page draw:name="One" draw:master-page-name="Home"/>"#);
+        for x in turns(&b) {
+            let name = x.split("<presentation:footer/></text:span>").next().unwrap().rsplit("text:style-name=\"").next().unwrap().split('"').next().unwrap();
+            let own = x.split(&format!("style:name=\"{name}\"")).nth(1).unwrap().split("</style:style>").next().unwrap();
+            assert!(own.contains("fo:font-size=\"13pt\"") && own.contains("Liberation Serif"), "{own}");
+        }
+    }
+}
+
+#[test]
+fn a_subtitle_is_where_its_master_says() {
+    let styles = r#"<style:style style:name="Home-subtitle" style:family="presentation"><style:graphic-properties draw:textarea-vertical-align="middle"/></style:style>"#;
+    let page = format!(r#"<draw:page draw:name="One" draw:master-page-name="Home">{}{}</draw:page>"#, frame("title", "Home-title", TITLE, "<text:p>Welcome</text:p>"), frame("subtitle", "Home-subtitle", BELOW, "<text:p>To all</text:p>"));
+    for x in turns(&deck(styles, "", "", &page)) {
+        let frame = x.split("To all").next().unwrap().rsplit("<draw:frame").next().unwrap();
+        let name = frame.split("presentation:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(x.split(&format!("style:name=\"{name}\"")).nth(1).unwrap().split("</style:style>").next().unwrap().contains("vertical-align=\"middle\""), "{frame}");
+    }
+}
+
+#[test]
+fn slides_say_their_layout_and_make_no_masters() {
+    let (title, body) = (frame("title", "Home-title", TITLE, ""), frame("outline", "Home-outline1", BELOW, ""));
+    let say = |class: &str, at: &str| frame(class, &format!("Home-{class}"), at, "<text:p>Words</text:p>");
+    let page = |v: &str| format!(r#"<draw:page draw:master-page-name="Home">{v}</draw:page>"#);
+    let pages = page(&(say("title", TITLE) + &say("outline", BELOW))) + &page(&(say("title", TITLE) + &say("subtitle", BELOW))) + &page(&say("title", TITLE)) + &page("");
+    let styles = r##"<style:style style:name="Home-subtitle" style:family="presentation"><style:text-properties fo:color="#abcdef"/></style:style>"##;
+    for x in turns(&deck(styles, "", &(title + &body), &pages)) {
+        assert_eq!(x.matches("<style:master-page ").count(), 1, "{x}");
+        let given: Vec<&str> = x.split("<draw:page ").skip(1).map(|p| p.split('>').next().unwrap().split("page-layout-name=\"").nth(1).map_or("", |n| n.split('"').next().unwrap())).collect();
+        assert_eq!(given, ["AL2T1", "AL1T0", "AL4T19", ""]);
+        assert!(given.iter().filter(|n| !n.is_empty()).all(|n| x.contains(&format!("<style:presentation-page-layout style:name=\"{n}\">"))));
+        assert!(x.split("style:name=\"Patron1-subtitle\"").nth(1).unwrap().split("</style:style>").next().unwrap().contains("#abcdef"));
+    }
+}
+
+#[test]
+fn a_table_with_no_design_looks_as_the_shapes() {
+    let cell = |t: &str| format!("<table:table-cell><text:p>{t}</text:p></table:table-cell>");
+    let table = |name: &str| format!(r#"<draw:page draw:master-page-name="Home"><draw:frame {BELOW}><table:table{name}><table:table-column/><table:table-row table:default-cell-style-name="standard">{}</table:table-row></table:table></draw:frame></draw:page>"#, cell("Plan"));
+    for x in turns(&deck("", "", "", &table(""))) {
+        assert!(x.split("<table:table-cell").count() > 1 && x.contains("draw:fill-color=\"#112233\""), "{x}");
+    }
+}

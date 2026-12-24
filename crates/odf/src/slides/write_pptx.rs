@@ -399,6 +399,24 @@ fn new_placeholder(c: Class, bbox: Rect) -> Shape {
     f
 }
 
+/// Where the title of the master goes in a title slide with that subtitle.
+fn title_over(title: Rect, sub: Rect) -> Rect {
+    Rect { y: (sub.y - title.h).max(0), ..title }
+}
+/// And over a text. The master of a title slide has its title in the middle of the page, where the text goes.
+fn title_above(title: Rect, body: Rect, p: &Pres) -> Rect {
+    let middle = title.y + title.h / 2;
+    if middle > body.y && middle < body.y + body.h {
+        let h = default_pos(Class::Title, p).h;
+        return Rect { y: (body.y - h).max(0), h: h.min(body.y), ..title };
+    }
+    title
+}
+/// Whether the title of a layout is where `layout` puts it, which the master of an ODP does not say.
+pub fn placed_by_us(title: Rect, of_master: Rect, sub: Option<Rect>, body: Option<Rect>, p: &Pres) -> bool {
+    sub.is_some_and(|s| title == title_over(of_master, s)) || body.is_some_and(|b| title == title_above(of_master, b, p))
+}
+
 fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> String {
     let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{}\">", ooxml::word(name)), p.lang, None);
     tree_start(&mut x);
@@ -409,7 +427,7 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
         "title" => {
             // Title slide: title somewhat lower and centred subtitle, without bullets.
             let sub = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == Class::Subtitle)).map(|f| f.bbox).unwrap_or_else(|| default_pos(Class::Subtitle, p));
-            let mut t = new_placeholder(Class::CenteredTitle, Rect { y: (sub.y - title.h).max(0), ..title });
+            let mut t = new_placeholder(Class::CenteredTitle, title_over(title, sub));
             t.empty = true;
             shape(&mut x, &t, &mut ctx, Role::Layout);
             // No bullets and centred, unless the master says otherwise.
@@ -429,10 +447,7 @@ fn layout(master_def: &Master, kind: &str, name: &'static str, p: &Pres) -> Stri
         }
         "obj" => {
             let c = from_master(Class::Body).unwrap_or_else(|| default_pos(Class::Body, p));
-            // The master of a title slide has its title in the middle of the page, where the text goes.
-            let middle = title.y + title.h / 2;
-            let title = if middle > c.y && middle < c.y + c.h { Rect { y: (c.y - default_pos(Class::Title, p).h).max(0), h: default_pos(Class::Title, p).h.min(c.y), ..title } } else { title };
-            shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout);
+            shape(&mut x, &new_placeholder(Class::Title, title_above(title, c, p)), &mut ctx, Role::Layout);
             shape(&mut x, &new_placeholder(Class::Body, c), &mut ctx, Role::Layout);
         }
         "titleOnly" => shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout),

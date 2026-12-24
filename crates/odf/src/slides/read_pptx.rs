@@ -174,11 +174,15 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
     if !(2..=200).contains(&p.masters.len()) {
         return;
     }
+    // The layouts of an ODP are made up: only one of them says how the subtitle is, and the rest cannot
+    // make other masters.
+    let from_odf = p.from_odf;
+    let subtitle = |f: &Shape| f.placeholder.is_some_and(|m| m.class == Class::Subtitle);
     // The placeholders, by their kind, and the rest in their order.
     let look = |m: &Master| {
-        let mut v: Vec<Shape> = m.shapes.iter().map(|f| Shape { id: None, name: Default::default(), ..f.clone() }).collect();
+        let mut v: Vec<Shape> = m.shapes.iter().filter(|f| !from_odf || !subtitle(f)).map(|f| Shape { id: None, name: Default::default(), ..f.clone() }).collect();
         v.sort_by_key(|f| f.placeholder.map(|m| m.class as u8));
-        Master { name: String::new(), shapes: v, ..m.clone() }
+        Master { name: String::new(), shapes: v, subtitle: if from_odf { Level::default() } else { m.subtitle.clone() }, ..m.clone() }
     };
     let mut looks: Vec<Master> = p.masters.iter().map(look).collect();
     let mut k = 1;
@@ -188,7 +192,11 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
             continue;
         };
         looks.remove(k);
-        p.masters.remove(k);
+        let gone = p.masters.remove(k);
+        if let Some(f) = gone.shapes.iter().find(|f| from_odf && subtitle(f)).filter(|_| !p.masters[j].shapes.iter().any(subtitle)) {
+            p.masters[j].shapes.push(f.clone());
+            p.masters[j].subtitle = gone.subtitle.clone();
+        }
         layouts.remove(k);
         masters.remove(k);
         for s in &mut p.slides {
@@ -505,6 +513,17 @@ impl<'z, 'b> Reader<'z, 'b> {
             if let Some(a) = layer.node.path(&["cSld", "spTree"]) {
                 let only = Layers { slide: Some(layer.clone()), layout: if Rc::ptr_eq(&layer, c.layout.as_ref().unwrap_or(&layer)) && c.layout.is_some() { c.layout.clone() } else { None }, master: c.master.clone(), theme: c.theme.clone(), format: c.format.clone() };
                 self.tree(a, &layer, &only, &mut shapes, Step::default(), 0, true);
+            }
+        }
+        if self.p.from_odf {
+            let of = |v: &[Shape], c: &[Class]| v.iter().position(|f| f.placeholder.is_some_and(|m| c.contains(&m.class)));
+            let last = |v: &[Shape], c: &[Class]| v.iter().rposition(|f| f.placeholder.is_some_and(|m| c.contains(&m.class)));
+            const TITLE: [Class; 2] = [Class::Title, Class::CenteredTitle];
+            if let (Some(a), Some(b)) = (of(&shapes, &TITLE), last(&shapes, &TITLE)) {
+                let place = |k: Option<usize>| k.map(|k| shapes[k].bbox);
+                if a != b && super::write_pptx::placed_by_us(shapes[b].bbox, shapes[a].bbox, place(last(&shapes, &[Class::Subtitle])), place(last(&shapes, &[Class::Body, Class::Object])), &self.p) {
+                    shapes[b].bbox = shapes[a].bbox;
+                }
             }
         }
         // One placeholder per type: the layout's wins over the master's.
