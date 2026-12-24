@@ -240,7 +240,7 @@ fn dimension_line_tool() {
     b.paint();
     let mut f = render::Fonts::default();
     let p = vd(&mut b).page(0, &mut f).unwrap();
-    assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if &*shape.text == "5,00 cm")));
+    assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if &*shape.text == "5 cm")));
     // One per pick, like the other tools; then the line tool draws plain lines again.
     assert!(vd(&mut b).tool().is_none());
     tool(&mut b, 1);

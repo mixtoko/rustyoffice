@@ -5,8 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
-- **RustyWriter: with the changes tracked, replacing a word written in several runs put the new one at the end of the paragraph**, and
-  left the old one struck out in its place. Word divides words like that all the time. It happened in every version until now.
+- **RustyWriter: with the changes tracked, replacing a word written in several runs, or typing over it, could put the new text at the end
+  of the paragraph.** Word divides words like that all the time. It happened in every version until now.
 - **ODT: a table of more than 8,192 rows was cut when opened**, and the rest was lost when saving.
 - **RustyImpress: bold, size, color or a replacement in a slide with thousands of shapes, or a table with thousands of cells, could take
   all the memory.** The slide was kept once for each shape. Now once, and it takes less than a second.
@@ -17,10 +17,25 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Books with thousands of defined names open and calculate sooner.
 - RustyImpress: the comments panel, duplicating many slides and pasting many pictures or links no longer slow down with how many there are.
 - RustyImpress: ungrouping with a shape that is not a group also selected ungroups the others, and leaves that one as it is.
+- RustyWriter: in a protected form, the number and date fields of the old kind give their format to what is written when leaving them, as Word
+  does, and keep it in DOCX, ODT and RTF.
+- RustyWriter: with the changes hidden, a deleted drop cap was still painted, and replacing or deleting all the text of its paragraph left an
+  empty box.
+- **RustyWriter: a sheet inside a DOCX is seen whole in LibreOffice.** It hid its last row and column.
+- **RustyCalc: Ctrl+Shift+L inside a table puts and takes away the filter buttons of the table.** It said that it could not be done.
+- RustyCalc: "Remove duplicates" and the other data tools know the header of a list that has a column without a title, and the columns are
+  lined up in its dialog.
+- RustyCalc: after typing in a range or along a row and going to another cell, coming back to the cell where it stopped went on with the old
+  range on Tab or Enter.
+- RustyCalc: charts and pictures of an XLSX of LibreOffice were narrower there after inserting or deleting rows above them.
+- RustyDraw, RustyImpress: dimension lines say their length without zeros at the end ("10 cm", not "10.00 cm"), as LibreOffice, and their half
+  goes up.
+- The English menus had two ways of using capitals ("Slide Sorter" and "Notes page"); now all are as the first one. RustyDraw says "Master",
+  and not "Slide Master".
 - **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
   with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
   The number of the next page, or of one some pages away, is the one LibreOffice shows.
-  What those of the sender have and is not seen is not written in a DOCX.
+  What those of the sender have and is not seen, or a hidden text, is not written in a DOCX.
 - **RustyCalc: ODS files keep the parts of a second.** A lap of 1:23.45 was saved as 1:23, and a date with a time lost what was below the second.
 - ODT files with a very long page layout used by thousands of pages, or with thousands of attributes in a frame, open without delay.
 - **RustyWriter: searching finds a word whose first letter is a drop cap**, and replaces and copies it whole.

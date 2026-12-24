@@ -5,7 +5,7 @@
 use super::Engine;
 use crate::{SourcePos, PageText, After};
 use render::{Shape, Command};
-use document::{RunContent, Paragraph};
+use document::{Paragraph, RevisionKind, RunContent};
 use std::sync::Arc;
 
 /// Height of capital letters, in ems: close enough for the usual fonts.
@@ -32,7 +32,11 @@ impl Engine<'_> {
     /// the frame itself is not laid out.
     pub(crate) fn prepare_drop_cap(&mut self, p: &Paragraph, next: &Paragraph) -> bool {
         let Some(d) = p.prop.drop_cap else { return false };
-        let text: String = p.text().trim().chars().filter(|c| !c.is_control()).take(12).collect();
+        // A deleted letter is there only while the changes are shown.
+        let shown = |t: &&document::Run| self.doc.show_changes || t.prop.change.as_ref().is_none_or(|c| c.kind != RevisionKind::Deleted);
+        let before: usize = p.chunks.iter().take_while(|t| !shown(t)).map(|t| t.content.len()).sum();
+        let text: String = p.chunks.iter().filter(shown).filter_map(|t| if let RunContent::Text(s) = &t.content { Some(s.as_str()) } else { None }).collect();
+        let text: String = text.trim().chars().filter(|c| !c.is_control()).take(12).collect();
         if text.is_empty() || next.prop.drop_cap.is_some() {
             return false;
         }
@@ -47,7 +51,7 @@ impl Engine<'_> {
         let w = shape.width * size;
         let indent = if d.margin { 0. } else { w + d.distance };
         let color = prop.color.unwrap_or(0);
-        self.drop = Some(Pending { shape, size, color, indent, lines, margin: d.margin, distance: d.distance, line, source: SourcePos { p: p.id, begin: 0, fixed: false, brk: false, lang: prop.lang } });
+        self.drop = Some(Pending { shape, size, color, indent, lines, margin: d.margin, distance: d.distance, line, source: SourcePos { p: p.id, begin: before as u32, fixed: false, brk: false, lang: prop.lang } });
         true
     }
 

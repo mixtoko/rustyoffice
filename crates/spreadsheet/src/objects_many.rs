@@ -2,6 +2,8 @@
 //! how they follow the cells. Each is one step to undo.
 use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
+use crate::edit::Axis2;
+use crate::structure::Op;
 use crate::objects::{anchor, bbox, point};
 use crate::{Anchor, Content, Object, Point, Range, Sheet, Workbook};
 use ooxml::parts::edit;
@@ -344,8 +346,9 @@ impl Editor {
         })
     }
     /// Before the cells of a sheet move, or after they change their size: the objects that keep
-    /// theirs stop saying in which cell they end.
-    pub(crate) fn free_objects(&mut self, l: &Workbook, i: usize, only: impl Fn(&Object) -> bool) -> R<()> {
+    /// theirs stop saying in which cell they end. If `op` moves all their cells together, or none,
+    /// they go on saying it: other programs have columns a little wider, and would show them smaller.
+    pub(crate) fn free_objects(&mut self, l: &Workbook, i: usize, op: Option<&Op>, only: impl Fn(&Object) -> bool) -> R<()> {
         let h = &l.sheets[i];
         if !h.objects.iter().any(|o| o.anchor.hold() != Hold::Cells && only(o)) {
             return Ok(());
@@ -360,6 +363,13 @@ impl Editor {
                 Hold::Nothing => true,
             };
             let Some(pre) = anchor(&mut t, o.n).filter(|e| e.is("twoCellAnchor")).map(|e| prefix(e)) else { continue };
+            if let (Some(Op::Shift { axis, en, n }), Some(e)) = (op, anchor(&mut t, o.n)) {
+                let place = |k: &str| e.child(k)?.child(if *axis == Axis2::Rows { "row" } else { "col" })?.text().trim().parse::<u32>().ok();
+                let first = i64::from(*en) + (-n).max(0);
+                if place("from").zip(place("to")).is_some_and(|(a, b)| b < *en || i64::from(a) >= first) && !absolute {
+                    continue;
+                }
+            }
             let [x, y, w, al] = bbox(h, &o.anchor);
             let (mut size, mut at) = (t.new(&format!("{pre}ext")), t.new(&format!("{pre}pos")));
             set_size(&mut size, w, al);

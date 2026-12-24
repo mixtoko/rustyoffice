@@ -1688,7 +1688,7 @@ impl Editor {
             }
         }
         if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
-            self.free_objects(l, i, |_| true)?;
+            self.free_objects(l, i, None, |_| true)?;
         }
         let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
         let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
