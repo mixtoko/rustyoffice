@@ -1658,8 +1658,7 @@ impl<'a> Reader<'a> {
                 if c.style.is_none() {
                     c.style = x.attr("text:style-name").filter(|s| self.common.contains_key(&("text", *s))).map(String::from);
                 }
-                let target = x.attr("xlink:href").unwrap_or("").to_string();
-                o.push(Ins::LinkStart(target));
+                o.push(Ins::LinkStart(link_of(x)));
                 self.inline(x, &c, o, spacing);
                 o.push(Ins::LinkEnd);
             }
@@ -1729,12 +1728,13 @@ impl<'a> Reader<'a> {
                 }
             }
             "draw:a" => {
-                let to = x.attr("xlink:href").filter(|h| !h.is_empty());
-                o.extend(to.map(|h| Ins::LinkStart(h.into())));
+                let to = Some(link_of(x)).filter(|l| !l.to.is_empty());
+                let linked = to.is_some();
+                o.extend(to.map(Ins::LinkStart));
                 for y in x.elems() {
                     self.element(y, ctx, o, spacing);
                 }
-                o.extend(to.map(|_| Ins::LinkEnd));
+                o.extend(linked.then_some(Ins::LinkEnd));
             }
             "draw:custom-shape" if is_watermark(x) => o.push(Ins::Label(Box::new(self.label(x)))),
             n if is_shape(n) => {
@@ -2841,4 +2841,8 @@ pub(crate) fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
 /// width, as it writes for the documents of Word.
 fn has_separator(c: &E) -> bool {
     c.child("style:column-sep").is_some_and(|l| l.attr("style:width").and_then(length).map_or(l.attr("style:style") != Some("none"), |w| w > 0.))
+}
+
+fn link_of(x: &E) -> Link {
+    Link::new(x.attr("xlink:href").unwrap_or(""), x.attr("office:title"), x.attr("office:target-frame-name"))
 }

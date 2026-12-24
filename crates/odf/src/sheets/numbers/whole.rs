@@ -21,8 +21,8 @@ fn write(n: &Node, name: Option<&str>, links: &str, depth: usize, o: &mut String
     if let Some(x) = name {
         let _ = write!(o, " style:name=\"{}\"", escape(x));
     }
-    let known = |a: &str| (a.starts_with("number:") || a.starts_with("loext:") || matches!(a, "fo:color" | "style:condition" | "style:volatile")) && a.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-'));
-    let mut all: Vec<_> = n.attributes().filter(|a| known(a.0)).collect();
+    let known = |a: &str| a.starts_with("number:") || a.starts_with("loext:") || matches!(a, "fo:color" | "style:condition" | "style:volatile");
+    let mut all = crate::sound::attributes(n.attributes().filter(|a| known(a.0)));
     all.sort_unstable();
     for (a, v) in all {
         let _ = write!(o, " {a}=\"{}\"", escape(v));
@@ -121,5 +121,8 @@ mod tests {
         let y = back("N", "<number:date-style onclick=\"a\" number:language=\"x&quot; y=&quot;\"><office:event/><number:day xlink:href=\"b\"><number:day><number:day/></number:day></number:day></number:date-style>").unwrap();
         assert!(!y.contains("onclick") && !y.contains("office") && !y.contains("href") && !y.contains(" y=\"") && y.matches("<number:day").count() == 2, "{y}");
         assert_eq!(back("N", &DATE.repeat(100)), None);
+        // Nor names that no attribute can have.
+        let y = back("N", "<number:date-style number:-a=\"1\" number:a:b=\"2\" number:language=\"nl\"><number:day/></number:date-style>").unwrap();
+        assert!(y.contains("number:language=\"nl\"") && !y.contains("number:-a") && !y.contains("a:b"), "{y}");
     }
 }

@@ -31,11 +31,11 @@ fn usage(u: Option<&str>) -> Option<&'static str> {
 fn copy(e: &E, deep: u8, o: &mut String) -> bool {
     for x in e.elems().filter(|x| deep < 4 && ELEMENTS.contains(&x.n.as_str())) {
         let _ = write!(o, "<{}", x.n);
-        for (n, v) in x.a.iter().filter(|(n, _)| ["fo:", "style:", "loext:", "svg:"].iter().any(|p| n.starts_with(p)) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b':' || b == b'-')) {
+        for (n, v) in crate::sound::attributes(x.a.iter().map(|(n, v)| (n.as_str(), v.as_str())).filter(|(n, _)| ["fo:", "style:", "loext:", "svg:"].iter().any(|p| n.starts_with(p)))) {
             if o.len() + n.len() + v.len() > MAX {
                 return false;
             }
-            if n.as_str() != "fo:background-color" {
+            if n != "fo:background-color" {
                 let _ = write!(o, " {n}=\"{}\"", xml_escape(v));
             }
         }

@@ -86,7 +86,7 @@ struct L<'b, 'p> {
     even_pages: bool,
     gutter_top: bool,
     /// The link of the text being read.
-    in_link: Option<String>,
+    in_link: Option<Link>,
     /// The alphabetical index being read: whether it has letter headings, and its blocks.
     index: Option<Index>,
     /// An index closed in the paragraph being read.
@@ -922,6 +922,7 @@ impl L<'_, '_> {
                     if let Some(a) = x.attr("w:anchor").filter(|a| !a.is_empty() && !d.contains('#')) {
                         d = format!("{d}#{a}");
                     }
+                    let d = Link::new(d, x.attr("w:tooltip"), x.attr("w:tgtFrame"));
                     o.push(Ins::LinkStart(d.clone()));
                     let outside = self.in_link.replace(d);
                     self.inline(x, o);
@@ -1116,7 +1117,7 @@ impl L<'_, '_> {
                             } else if c.kind.is_none() {
                                 if let Some(u) = field_link(&c.instr) {
                                     c.link = true;
-                                    o.push(Ins::LinkStart(u));
+                                    o.push(Ins::LinkStart(Link::new(u, None, None)));
                                 }
                             }
                         }
@@ -1211,7 +1212,7 @@ impl L<'_, '_> {
                             _ => {}
                         }
                         // Its own link, instead of that of the text around it.
-                        let own = x.elems().find_map(|f| f.path(&["wp:docPr", "a:hlinkClick"])).and_then(|h| h.attr("r:id")).and_then(|r| self.rels.get(r)).map(|r| r.target.clone()).filter(|t| !t.is_empty());
+                        let own = x.elems().find_map(|f| f.path(&["wp:docPr", "a:hlinkClick"])).and_then(|h| Some((h, h.attr("r:id").and_then(|r| self.rels.get(r))?))).filter(|(_, r)| !r.target.is_empty()).map(|(h, r)| Link::new(r.target.clone(), h.attr("tooltip"), h.attr("tgtFrame")));
                         let around = own.as_ref().and(self.in_link.clone());
                         if around.is_some() {
                             end_link(o);

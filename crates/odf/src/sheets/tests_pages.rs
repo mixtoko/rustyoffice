@@ -158,3 +158,39 @@ fn a_chart_keeps_what_only_libreoffice_has() {
     assert_eq!((part(&o, "Chart 1/content.xml"), part(&o, "Chart 1/styles.xml")), (object, crate::chart::SAMPLE_STYLES.to_string()));
     has(&part(&o, "META-INF/manifest.xml"), &["Chart 1/styles.xml"]);
 }
+
+/// LibreOffice goes on counting pages while the page style is the same, and begins again with another one.
+#[test]
+fn pages_are_numbered_as_there() {
+    let first = |x: &[u8], n: usize| {
+        let s = part(x, &format!("xl/worksheets/sheet{n}.xml"));
+        s.split_once(" firstPageNumber=\"").map(|(_, r)| r.split('"').next().unwrap().to_string())
+    };
+    // From an ODS: with another style it begins at one, at the number that is said or not at all.
+    for (said, one, two) in [("", None, Some("1")), ("style:first-page-number=\"5\"", Some("5"), Some("5")), ("style:first-page-number=\"continue\"", None, None)] {
+        let (x, o) = round(&pages("", said, ""));
+        assert_eq!((first(&x, 1).as_deref(), first(&x, 2).as_deref()), (one, two), "{said}");
+        let again = to_xlsx(&o).unwrap().bytes;
+        assert_eq!((first(&again, 1).as_deref(), first(&again, 2).as_deref()), (one, two), "{said}");
+    }
+    // With the same style it goes on, whatever it says, and it is still a single style.
+    let mut q = Package::from_bytes(pages("", "style:first-page-number=\"5\"", "")).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    q.set("content.xml", c.replace("P_20_B", "P_20_A").into_bytes());
+    let (x, o) = round(&q.write().unwrap());
+    assert_eq!((first(&x, 1).as_deref(), first(&x, 2)), (Some("5"), None));
+    assert_eq!(part(&o, "styles.xml").matches("<style:master-page ").count(), 1);
+    // From Excel, whose sheets go on by themselves: with other margins, with the same ones and beginning again.
+    let mut q = Package::from_bytes(x).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet2.xml").unwrap()).unwrap();
+    let mut with = |s: String| {
+        q.set("xl/worksheets/sheet2.xml", s.into_bytes());
+        from_xlsx(&q.write().unwrap()).unwrap().bytes
+    };
+    let o = with(s.replace("<pageMargins left=\"", "<pageMargins left=\"1"));
+    has(&part(&o, "styles.xml"), &["style:first-page-number=\"5\"", "style:first-page-number=\"continue\""]);
+    assert_eq!(first(&to_xlsx(&o).unwrap().bytes, 2), None);
+    let o = with(s.replace("<pageSetup", "<pageSetup firstPageNumber=\"5\" useFirstPageNumber=\"1\""));
+    assert_eq!(part(&o, "styles.xml").matches("<style:master-page ").count(), 2);
+    assert_eq!(first(&to_xlsx(&o).unwrap().bytes, 2).as_deref(), Some("5"));
+}

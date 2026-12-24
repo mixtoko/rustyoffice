@@ -1115,7 +1115,9 @@ fn odf(b: &[u8]) -> bool {
             if v.iter().any(|p| p.starts_with("Chart ")) {
                 let said = |p: &str| p.split_once(": ").map(|x| x.1.to_string()).filter(|t| t.contains(" style"));
                 let before: Vec<String> = testdir::package::problems(b).iter().filter_map(|p| said(p)).collect();
-                v.retain(|p| !p.starts_with("Chart ") || said(p).is_none_or(|t| !before.contains(&t)));
+                // Of a file with a part that cannot be read, only that one is known.
+                let known = testdir::package::parts(b).is_ok();
+                v.retain(|p| !p.starts_with("Chart ") || said(p).is_none_or(|t| known && !before.contains(&t)));
             }
             assert!(v.is_empty(), "OOXML of an ODF to ODF: other programs may not open it\n  {}", v.join("\n  "));
         }

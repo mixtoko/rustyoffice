@@ -1382,15 +1382,15 @@ impl OdtWriter<'_> {
                 Ins::LinkStart(d) if matches!(ins.get(i..i + 2), Some([Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_), Ins::LinkEnd])) => {
                     open.close(o, "</text:a>");
                     open.add("</draw:a>");
-                    let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                    let _ = write!(o, "<draw:a xlink:type=\"simple\" {}>", link_attrs(d));
                 }
                 Ins::LinkEnd if i >= 3 && matches!(ins[i - 2], Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_)) && matches!(ins[i - 3], Ins::LinkStart(_)) => open.close(o, "</draw:a>"),
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");
                     // The entries of an index, which LibreOffice would paint blue.
-                    let entry = if d.starts_with("#_Toc") || d.starts_with("#__RefHeading") { INDEX_LINK } else { "" };
-                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\"{entry}>", xml_escape(d));
+                    let entry = if d.to.starts_with("#_Toc") || d.to.starts_with("#__RefHeading") { INDEX_LINK } else { "" };
+                    let _ = write!(o, "<text:a xlink:type=\"simple\" {}{entry}>", link_attrs(d));
                 }
                 Ins::LinkEnd => {
                     open.close(o, "</text:a>");
@@ -2424,4 +2424,15 @@ pub(super) fn border(x: &Border) -> String {
     };
     let width = if x.style == BorderStyle::Double { 3. * x.width } else { x.width };
     format!("{} {e} #{}", pt(width), x.color)
+}
+
+fn link_attrs(l: &Link) -> String {
+    let mut o = format!("xlink:href=\"{}\"", xml_escape(&l.to));
+    if let Some(w) = &l.window {
+        let _ = write!(o, " office:target-frame-name=\"{}\" xlink:show=\"{}\"", xml_escape(w), if w == "_blank" { "new" } else { "replace" });
+    }
+    if let Some(t) = &l.tip {
+        let _ = write!(o, " office:title=\"{}\"", xml_escape(t));
+    }
+    o
 }

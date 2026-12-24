@@ -14,6 +14,17 @@ fn good_name(n: &str) -> bool {
     let ok = |p: &str| p.starts_with(|c: char| c.is_alphabetic() || c == '_') && p.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '·'));
     n.split_once(':').map_or_else(|| ok(n), |(a, b)| ok(a) && ok(b))
 }
+/// Some attributes of an element that are to be written as they came: once each, and with a name that
+/// can be one.
+pub(crate) fn attributes<'a>(a: impl Iterator<Item = (&'a str, &'a str)>) -> Vec<(&'a str, &'a str)> {
+    let mut v: Vec<(&str, &str)> = vec![];
+    for x in a.take(MOST) {
+        if x.0.is_ascii() && good_name(x.0) && v.iter().all(|y| y.0 != x.0) {
+            v.push(x);
+        }
+    }
+    v
+}
 /// Each `&` begins a reference to a character.
 fn good_references(t: &str) -> bool {
     t.split('&').skip(1).all(|r| {
@@ -153,6 +164,8 @@ mod tests {
         ] {
             assert!(!is_sound(x), "{x}");
         }
+        let v = [("style:-a", "1"), ("style:a", "2"), ("style:a", "3"), ("a:b:c", "4"), ("ñ", "5"), ("b", "6"), ("", "7")];
+        assert_eq!(super::attributes(v.into_iter()), [("style:a", "2"), ("b", "6")]);
         // Nor what would take long.
         let many: String = (0..500).map(|i| format!(" a{i}=\"\"")).collect();
         assert!(!is_sound(&format!("<a{many}/>")));
