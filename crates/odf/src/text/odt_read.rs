@@ -1328,6 +1328,13 @@ impl<'a> Reader<'a> {
                 if matches!(x.kind, IndexKind::Other(_)) {
                     self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 }
+                if let Some(m) = super::deletions::of_index(&x) {
+                    for b in x.title.iter_mut().chain(&mut x.blocks) {
+                        if let Block::P(p) = b {
+                            p.mark.get_or_insert_with(|| Box::new(m.clone()));
+                        }
+                    }
+                }
                 vec![Block::Index(x)]
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {

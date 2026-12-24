@@ -726,7 +726,9 @@ impl<'a> RtfWriter<'a> {
         };
         let mut i = String::new();
         escape(&super::references::index_instruction(x).0, &mut i);
-        self.prefix = format!("{{\\field{{\\*\\fldinst{{{i}}}}}{{\\fldrslt ");
+        // Of who inserted all that it shows.
+        let c = super::deletions::of_index(x).map_or(String::new(), |m| self.told(&m) + " ");
+        self.prefix = format!("{{\\field{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt ");
         let n = x.blocks.len();
         if n > 1 {
             self.blocks(&x.blocks[..n - 1], End::Par);

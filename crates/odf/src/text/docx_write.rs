@@ -831,11 +831,16 @@ impl DocxWriter<'_> {
         }
         self.then = true;
         self.blocks(&x.title, o, rels);
-        self.prefix = Some(format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(&instr)));
+        // Its field is of who inserted all that it shows.
+        let (open, close) = match super::deletions::of_index(x) {
+            Some(m) => (format!("<w:ins {}>", self.who(&m.author, &m.date)), "</w:ins>"),
+            None => (String::new(), ""),
+        };
+        self.prefix = Some(format!("{open}<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{close}", xml_escape(&instr)));
         let mut b = String::new();
         self.then = followed;
         self.blocks(&x.blocks, &mut b, rels);
-        let end = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        let end = &format!("{open}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>{close}");
         match self.prefix.take() {
             // With nothing inside, the whole field goes in one paragraph.
             Some(p) => {
