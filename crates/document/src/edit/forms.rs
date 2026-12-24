@@ -3,6 +3,7 @@
 use super::comments::put_at;
 use super::*;
 use crate::fields::format_date;
+use crate::merge::Case;
 
 pub(super) const PROTECTED: &str = "el documento está protegido: solo se pueden rellenar sus campos";
 const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
@@ -420,6 +421,42 @@ impl Editor {
         self.touched.insert(p);
         self.subst(parent, k, 1, vec![Child::E(new)]);
         Ok(())
+    }
+    /// The field at a position, if it is an old one, and what was written in it with its format (a
+    /// number, a date, capitals), which Word gives it when leaving it. Nothing if it is so already,
+    /// or if it is not what the field asks for.
+    pub fn form_with_format(&self, sel: Selection) -> Option<(FormField, String)> {
+        if !self.forms_only {
+            return None;
+        }
+        let f = self.typing_form(sel.0, sel.0 == sel.1).filter(|f| f.legacy && f.kind == FormKind::Text && !f.hint && !f.locked)?;
+        let t = self.root(f.id).find(f.id)?.child("ffData")?.child("textInput")?;
+        let format = val(t, "format").filter(|p| !p.is_empty() && p.len() <= 60)?;
+        let kind = val(t, "type").unwrap_or_default();
+        let text = self.logical(f.start.p).get(f.start.i as usize..f.end.i as usize)?.to_string();
+        let new = match kind.as_str() {
+            "number" => {
+                let decimal = ooxml::regional::current().decimal;
+                let v = ooxml::word_fields::parse_number_in(&text, decimal)?;
+                // A percentage is written as it is read: `21` in `0%` is 21 %.
+                let v = if text.contains('%') { v * 100. } else { v };
+                crate::table_formula::format_number(v, Some(&format), decimal == ',')
+            }
+            "date" => {
+                let picture = ooxml::word_fields::date_picture(&format);
+                crate::fields::format_date(crate::merge::date_in(&text)?, &picture, ooxml::regional::current().code)
+            }
+            "" | "regular" => match format.to_lowercase().as_str() {
+                "uppercase" => Case::Upper,
+                "lowercase" => Case::Lowercase,
+                "first capital" => Case::First,
+                "title case" => Case::Words,
+                _ => return None,
+            }
+            .of(&text),
+            _ => return None,
+        };
+        (new != text).then_some((f, new))
     }
     fn set_legacy(&mut self, f: &FormField, value: &FormValue, text: &str) -> R<Selection> {
         let (pp, i, mut x) = self.place(f.start.p)?;

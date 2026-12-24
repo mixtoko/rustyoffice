@@ -406,6 +406,9 @@ pub fn parse_number_in(s: &str, decimal: char) -> Option<f64> {
     parse_number(s)
 }
 
+/// What an old form field for text asks for, in the order of the numbers of RTF.
+pub const FORM_TEXTS: [&str; 6] = ["regular", "number", "date", "currentDate", "currentTime", "calculated"];
+
 /// A number picture (`\#`) with the dot for decimals and the comma for thousands. Word writes and
 /// reads them as the system does: `#.##0,00` in Spanish is `#,##0.00`.
 pub fn us_picture(p: &str) -> String {

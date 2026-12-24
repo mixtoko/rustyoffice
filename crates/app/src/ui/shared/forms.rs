@@ -149,10 +149,21 @@ impl App {
             _ => self.mouse,
         }
     }
+    /// The cursor goes out of the field it is in, which gets its format.
+    pub(in crate::ui) fn leave_form(&mut self) {
+        let new = match self.view() {
+            Some(View::Word(v)) => v.editor().zip(v.current_selection()).and_then(|(e, s)| e.form_with_format(e.normalized(s))),
+            _ => None,
+        };
+        if let Some((f, t)) = new {
+            self.set_field(&f, FormValue::Text(t));
+        }
+    }
     fn next_form(&mut self, back: bool) {
         if self.prepare_word().is_err() {
             return;
         }
+        self.leave_form();
         let next = match self.view() {
             Some(View::Word(v)) => v.editor().and_then(|e| e.next_form(v.current_selection().unwrap_or((e.start(), e.start())), back)),
             _ => None,
@@ -392,5 +403,44 @@ mod tests {
         b.paint();
         b.action(Action::Shared(Cmd::Form(Op::Pick(1))));
         assert!(text(&b).starts_with('b') && !text(&b).contains('d'), "{}", text(&b));
+    }
+    /// Going out of an old field that asks for a number, with the keyboard or with the mouse.
+    #[test]
+    fn leaving_a_field_gives_it_its_format() {
+        let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+        let field = "<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"n\"/><w:enabled/><w:textInput><w:type w:val=\"number\"/><w:format w:val=\"0.00\"/></w:textInput></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        let mut q = document::blank::template();
+        q.set("word/document.xml", format!("<w:document {ns}><w:body><w:p>{field}<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>{field}<w:r><w:t xml:space=\"preserve\"> fin</w:t></w:r></w:p><w:sectPr/></w:body></w:document>").into_bytes());
+        q.set("word/settings.xml", format!("<w:settings {ns}><w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/></w:settings>").into_bytes());
+        let r = String::from_utf8(q.part("word/_rels/document.xml.rels").unwrap()).unwrap();
+        q.set("word/_rels/document.xml.rels", r.replace("</Relationships>", "<Relationship Id=\"rId9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/></Relationships>").into_bytes());
+        let d = testdir::shared_file("form-formats");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let file = d.join("f.docx");
+        std::fs::write(&file, q.write().unwrap()).unwrap();
+        let mut b = Bench::new();
+        b.app.open(file);
+        b.wait();
+        b.paint();
+        let decimal = ooxml::regional::current().decimal;
+        let seen = |s: &str| s.replace(',', &decimal.to_string());
+        // From one to the other, writing over what each had.
+        let first = |b: &Bench| text(b).split(' ').next().unwrap().to_string();
+        b.app.prepare_word().unwrap();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let f = v.editor().and_then(|e| e.form_at(e.start())).unwrap();
+        b.app.select_form(&f);
+        write(&mut b, "7");
+        assert_eq!(first(&b), "7", "not while it is being written");
+        b.key(Key::Tab, false);
+        assert_eq!(first(&b), seen("7,00"));
+        write(&mut b, "25");
+        assert_eq!(text(&b), seen("7,00 25 fin"));
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let (x, y) = v.cursor_screen().unwrap();
+        b.click(x + 60., y + 60.);
+        assert_eq!(text(&b), seen("7,00 25,00 fin"));
+        let _ = std::fs::remove_dir_all(d);
     }
 }

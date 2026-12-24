@@ -224,10 +224,10 @@ fn a_picture_is_a_picture_for_libreoffice() {
 
 #[test]
 fn old_form_fields_keep_what_they_ask() {
-    let b = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="F"/><w:helpText w:type="text" w:val="Your &quot;name&quot;"/><w:textInput><w:default w:val="Ana"/><w:maxLength w:val="10"/></w:textInput></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Eva</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
+    let b = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="F"/><w:helpText w:type="text" w:val="Your &quot;name&quot;"/><w:textInput><w:type w:val="number"/><w:default w:val="Ana"/><w:maxLength w:val="10"/><w:format w:val="0.00"/></w:textInput></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Eva</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
     let (c, d, _) = body(b);
-    has(&c, &["field:name=\"Content\" field:value=\"Ana\"", "field:name=\"MaxLength\" field:value=\"10\""]);
-    has(&d, &["<w:default w:val=\"Ana\"/><w:maxLength w:val=\"10\"/>", "Your &quot;name&quot;", "Eva"]);
+    has(&c, &["field:name=\"Content\" field:value=\"Ana\"", "field:name=\"MaxLength\" field:value=\"10\"", "field:name=\"Type\" field:value=\"number\"", "field:name=\"Format\" field:value=\"0.00\""]);
+    has(&d, &["<w:type w:val=\"number\"/><w:default w:val=\"Ana\"/><w:maxLength w:val=\"10\"/><w:format w:val=\"0.00\"/>", "Your &quot;name&quot;", "Eva"]);
 }
 
 #[test]

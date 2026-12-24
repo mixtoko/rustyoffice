@@ -575,6 +575,8 @@ pub struct Form {
     /// Of the old text ones: what it starts with and its most letters.
     pub first: String,
     pub max: Option<u32>,
+    /// What it asks for (`number`, `date`…) and how it is written once filled in.
+    pub format: [String; 2],
     pub help: String,
 }
 
