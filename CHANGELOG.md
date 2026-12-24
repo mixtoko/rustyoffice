@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: rejecting changes over the titles of a table left `#REF!` in the formulas that name its columns**, as after a paste over the table. They
+  have their column again, also when two titles changed places, and a row that a filter hid is hidden again when its value comes back later.
+- RustyCalc: a data validation whose help or error message is switched off keeps their texts when its dialog is accepted. They were lost.
+- **RustyWriter: charts, embedded objects, pictures and shapes that float in a footnote or a merged cell go where they are left.** In a note they
+  went a whole margin further to the right, and in a cell they could end up in another one or lower down.
+- RustyWriter: the edge of a column that a merged cell covers is no longer dragged by mistake when choosing what is over it.
 - ODS: a shape over hidden rows or columns has its size again when they are shown, after saving and opening the file. It was left as a sliver beside them.
 - **RustyCalc: deleting the column or the row where a picture, a chart or a shape that sizes with the cells begins no longer makes it disappear.** It
   begins now at the next one, as in Excel.
