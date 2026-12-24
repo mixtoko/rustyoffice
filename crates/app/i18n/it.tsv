@@ -4898,6 +4898,11 @@ Algunos objetos no se han podido traer	Non è stato possibile portare alcuni ogg
 No se ha copiado: {}	Non copiato: {}
 Ocupa demasiado para llevarlo entero a otra ventana	È troppo grande per portarlo intero in un'altra finestra
 Ocupa demasiado: solo se puede pegar entero en este documento	Troppo grande: si può incollare intero solo in questo documento
+Como el texto	Come il testo
+Escribe un solo carácter para la viñeta	Scrivi un solo carattere per il punto elenco
+Otro carácter	Altro carattere
+Un párrafo no lleva más de {} tabulaciones	Un paragrafo ha al massimo {} tabulazioni
+Viñetas y números	Punti elenco e numeri
 Ayuda al pasar el ratón	Suggerimento al passaggio del mouse
 Puntos altos ······	Punti alti ······
 También en las demás celdas que tienen esta validación	Anche nelle altre celle con questa convalida
@@ -4911,6 +4916,23 @@ Dejar el degradado, la imagen o la trama que tiene	Mantieni la sfumatura, l'imma
 El borde de la hoja	Il bordo del foglio
 El texto	Il testo
 Medida desde	Misurata da
+no se ha podido hacer la copia de seguridad: {}	impossibile creare la copia di backup: {}
+Escala a lo alto (%)	Scala in altezza (%)
+Escala a lo ancho (%)	Scala in larghezza (%)
+Tamaño original	Dimensione originale
+Formato de los nuevos	Formato dei nuovi
+Copia de seguridad (.bak) al guardar	Copia di backup (.bak) al salvataggio
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Il titolo del documento nella finestra
+Notas del orador como notas del PDF	Note del relatore come note del PDF
+Ocultar el menú del visor	Nascondi il menu del visualizzatore
+Ocultar las herramientas del visor	Nascondi gli strumenti del visualizzatore
+No caben más propiedades	Non c’è spazio per altre proprietà
+Personalizadas	Personalizzate
+Sí o no	Sì o no
+«{}» no es una fecha	«{}» non è una data
+ficha::General	Generale
 El tamaño de letra va de 1 a 400	La dimensione del carattere va da 1 a 400
 Papel y márgenes	Carta e margini
 Ancho de las columnas	Larghezza delle colonne

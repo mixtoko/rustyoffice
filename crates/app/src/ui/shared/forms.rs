@@ -26,7 +26,7 @@ pub(in crate::ui) enum New {
 }
 
 /// Days since 1970 of a date written as people write it here (`21/12/2026`) or as `2026-12-21`.
-fn read_date(s: &str) -> Option<i64> {
+pub(in crate::ui) fn read_date(s: &str) -> Option<i64> {
     let v: Vec<i64> = s.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).map(|p| p.parse().ok()).collect::<Option<_>>()?;
     let [a, b, c] = v[..] else { return None };
     let month_first = picture().starts_with('M');
@@ -43,7 +43,7 @@ fn today() -> i64 {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_secs()) as i64;
     (s + ooxml::local_utc_offset(s)).div_euclid(86_400)
 }
-fn date_text(days: i64) -> String {
+pub(in crate::ui) fn date_text(days: i64) -> String {
     document::fields::format_date(days * 86_400, &picture(), "es")
 }
 

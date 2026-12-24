@@ -72,6 +72,7 @@ mod tests {
         let mut b = Bench::table();
         b.app.open_preferences();
         b.action(Action::Common(Op::PrefsContrast));
+        b.app.pref().unwrap().scroll = 1e4;
         b.paint();
         b.action(Action::Common(Op::PrefsLists));
         b.paint();

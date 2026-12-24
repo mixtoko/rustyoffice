@@ -590,3 +590,32 @@ fn saving_mends_a_presentation_with_the_animations_out_of_order() {
     b.app.make(Action::Save);
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
 }
+
+/// The copy of what there was: the last one, or the first if it is saved on its own.
+#[test]
+fn what_there_was_is_kept_beside() {
+    let d = testdir::TempDir::new("kept-beside");
+    let (p, bak) = (d.join("a.odt"), d.join("a.odt.bak"));
+    let read = |p: &Path| std::fs::read(p).unwrap();
+    // There is nothing to keep yet.
+    file::write_over(&p, b"1", file::Keep::Always).unwrap();
+    assert!(!bak.exists());
+    for (what, keep, kept) in [("2", file::Keep::Once, "1"), ("3", file::Keep::Once, "1"), ("4", file::Keep::Always, "3"), ("5", file::Keep::No, "3"), ("6", file::Keep::Always, "5")] {
+        file::write_over(&p, what.as_bytes(), keep).unwrap();
+        assert_eq!((read(&p), read(&bak)), (what.into(), kept.into()));
+    }
+    assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 2, "nothing else is left");
+}
+#[test]
+fn new_ones_in_the_format_that_was_chosen() {
+    for (new, office, open) in [(App::new_document as fn(&mut App), "docx", "odt"), (App::new_workbook, "xlsx", "ods"), (App::new_presentation, "pptx", "odp"), (App::new_drawing, "odg", "odg")] {
+        let mut b = Bench::new();
+        new(&mut b.app);
+        b.wait();
+        let p = b.app.tabs.last_mut().unwrap();
+        assert!(file::suggested(p, false).0.ends_with(&format!(".{office}")) && file::suggested(p, true).0.ends_with(&format!(".{open}")));
+        // Those that have a file go on as they are.
+        p.path = format!("/x/a.{office}").into();
+        assert!(file::suggested(p, true).0.ends_with(&format!(".{office}")));
+    }
+}

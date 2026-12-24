@@ -4834,6 +4834,11 @@ Algunos objetos no se han podido traer	Nie udało się przenieść niektórych o
 No se ha copiado: {}	Nie skopiowano: {}
 Ocupa demasiado para llevarlo entero a otra ventana	Zbyt duże, aby przenieść w całości do innego okna
 Ocupa demasiado: solo se puede pegar entero en este documento	Zbyt duże: w całości można to wkleić tylko w tym dokumencie
+Como el texto	Jak tekst
+Escribe un solo carácter para la viñeta	Wpisz jeden znak dla punktora
+Otro carácter	Inny znak
+Un párrafo no lleva más de {} tabulaciones	Akapit ma najwyżej {} tabulatorów
+Viñetas y números	Punktory i numery
 Ayuda al pasar el ratón	Podpowiedź pod wskaźnikiem
 Puntos altos ······	Kropki w połowie ······
 También en las demás celdas que tienen esta validación	Także w pozostałych komórkach z tą walidacją
@@ -4847,6 +4852,23 @@ Dejar el degradado, la imagen o la trama que tiene	Zachowaj gradient, obraz lub 
 El borde de la hoja	Krawędzi kartki
 El texto	Tekstu
 Medida desde	Mierzona od
+no se ha podido hacer la copia de seguridad: {}	nie udało się utworzyć kopii zapasowej: {}
+Escala a lo alto (%)	Skala wysokości (%)
+Escala a lo ancho (%)	Skala szerokości (%)
+Tamaño original	Rozmiar oryginalny
+Formato de los nuevos	Format nowych plików
+Copia de seguridad (.bak) al guardar	Kopia zapasowa (.bak) przy zapisie
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Tytuł dokumentu w oknie
+Notas del orador como notas del PDF	Notatki prelegenta jako notatki PDF
+Ocultar el menú del visor	Ukryj menu przeglądarki PDF
+Ocultar las herramientas del visor	Ukryj pasek narzędzi przeglądarki PDF
+No caben más propiedades	Nie ma miejsca na więcej właściwości
+Personalizadas	Własne
+Sí o no	Tak lub nie
+«{}» no es una fecha	„{}” nie jest datą
+ficha::General	Ogólne
 El tamaño de letra va de 1 a 400	Rozmiar czcionki: od 1 do 400
 Papel y márgenes	Papier i marginesy
 Ancho de las columnas	Szerokości kolumn

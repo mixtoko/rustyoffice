@@ -4899,6 +4899,11 @@ Algunos objetos no se han podido traer	Some objects could not be brought
 No se ha copiado: {}	Not copied: {}
 Ocupa demasiado para llevarlo entero a otra ventana	It is too large to take whole to another window
 Ocupa demasiado: solo se puede pegar entero en este documento	Too large: it can only be pasted whole in this document
+Como el texto	Same as the text
+Escribe un solo carácter para la viñeta	Type a single character for the bullet
+Otro carácter	Another character
+Un párrafo no lleva más de {} tabulaciones	A paragraph has at most {} tab stops
+Viñetas y números	Bullets and Numbers
 Ayuda al pasar el ratón	Tip under the pointer
 Puntos altos ······	Raised dots ······
 También en las demás celdas que tienen esta validación	Also in the other cells with this validation
@@ -4912,6 +4917,23 @@ Dejar el degradado, la imagen o la trama que tiene	Keep its gradient, picture or
 El borde de la hoja	The edge of the paper
 El texto	The text
 Medida desde	Measured from
+no se ha podido hacer la copia de seguridad: {}	the backup copy could not be made: {}
+Escala a lo alto (%)	Height scale (%)
+Escala a lo ancho (%)	Width scale (%)
+Tamaño original	Original Size
+Formato de los nuevos	Format of new files
+Copia de seguridad (.bak) al guardar	Backup copy (.bak) when saving
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Document title in the window
+Notas del orador como notas del PDF	Speaker notes as PDF notes
+Ocultar el menú del visor	Hide the viewer’s menu bar
+Ocultar las herramientas del visor	Hide the viewer’s toolbar
+No caben más propiedades	There is no room for more properties
+Personalizadas	Custom
+Sí o no	Yes or no
+«{}» no es una fecha	“{}” is not a date
+ficha::General	General
 El tamaño de letra va de 1 a 400	The font size goes from 1 to 400
 Papel y márgenes	Paper and margins
 Ancho de las columnas	Column widths

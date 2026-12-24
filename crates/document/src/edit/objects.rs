@@ -490,7 +490,7 @@ impl Editor {
         let width = width.or_else(|| theme.line_width(of_style("lnRef").map(Elem::to_node).as_ref())).unwrap_or(0.75);
         Some(ObjectPaint {
             line: color(ln, "lnRef").map(|c| (width, c)),
-            dash: ln.and_then(|l| l.child("prstDash")).and_then(|d| d.attr("val")).unwrap_or_else(|| "solid".into()),
+            dash: ln.and_then(ooxml::dash::of_elem).unwrap_or_else(|| "solid".into()),
             fill: color(sp, "fillRef"),
             other_fill: sp.is_some_and(|s| ["gradFill", "blipFill", "pattFill", "grpFill"].iter().any(|k| s.child(k).is_some())),
         })

@@ -216,7 +216,7 @@ pub fn change(i: &Ins) -> Option<Mark> {
     }
 }
 fn cut(p: &Paragraph) -> bool {
-    p.ins.iter().any(|i| matches!(i, Ins::Break(Break::Page | Break::Column)))
+    p.ins.iter().any(|i| matches!(i, Ins::Break(Break::Page | Break::Column, _)))
 }
 
 /// The last paragraph that is one with what starts at `from`, once what is deleted goes away, if
@@ -451,7 +451,7 @@ pub fn told_apart(ins: &[Ins]) -> Option<Vec<Ins>> {
         let mut out = vec![];
         for (i, whole) in own.iter().zip(whole) {
             match i {
-                Ins::ChangeStart { .. } | Ins::ChangeEnd(_) | Ins::FormatStart(_) | Ins::Break(Break::Page | Break::Column) => {}
+                Ins::ChangeStart { .. } | Ins::ChangeEnd(_) | Ins::FormatStart(_) | Ins::Break(Break::Page | Break::Column, _) => {}
                 Ins::FormStart(_) | Ins::FormEnd | Ins::FormatEnd => out.push(i.clone()),
                 Ins::LinkStart(_) | Ins::LinkEnd | Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::CommentStart(_) | Ins::CommentEnd(_) if !whole => {
                     match i {

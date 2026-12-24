@@ -4898,6 +4898,11 @@ Algunos objetos no se han podido traer	Einige Objekte konnten nicht übernommen 
 No se ha copiado: {}	Nicht kopiert: {}
 Ocupa demasiado para llevarlo entero a otra ventana	Zu groß, um es vollständig in ein anderes Fenster zu übernehmen
 Ocupa demasiado: solo se puede pegar entero en este documento	Zu groß: vollständig lässt es sich nur in diesem Dokument einfügen
+Como el texto	Wie der Text
+Escribe un solo carácter para la viñeta	Geben Sie ein einzelnes Zeichen für das Aufzählungszeichen ein
+Otro carácter	Anderes Zeichen
+Un párrafo no lleva más de {} tabulaciones	Ein Absatz hat höchstens {} Tabstopps
+Viñetas y números	Aufzählung und Nummern
 Ayuda al pasar el ratón	Hinweis unter dem Mauszeiger
 Puntos altos ······	Punkte in der Mitte ······
 También en las demás celdas que tienen esta validación	Auch in den anderen Zellen mit dieser Gültigkeit
@@ -4911,6 +4916,23 @@ Dejar el degradado, la imagen o la trama que tiene	Vorhandenen Verlauf, Bild ode
 El borde de la hoja	Vom Papierrand
 El texto	Vom Text
 Medida desde	Gemessen
+no se ha podido hacer la copia de seguridad: {}	die Sicherungskopie konnte nicht erstellt werden: {}
+Escala a lo alto (%)	Skalierung Höhe (%)
+Escala a lo ancho (%)	Skalierung Breite (%)
+Tamaño original	Originalgröße
+Formato de los nuevos	Format neuer Dateien
+Copia de seguridad (.bak) al guardar	Sicherungskopie (.bak) beim Speichern
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Dokumenttitel im Fenster
+Notas del orador como notas del PDF	Vortragsnotizen als PDF-Notizen
+Ocultar el menú del visor	Menüleiste des Betrachters ausblenden
+Ocultar las herramientas del visor	Symbolleiste des Betrachters ausblenden
+No caben más propiedades	Es ist kein Platz für weitere Eigenschaften
+Personalizadas	Benutzerdefiniert
+Sí o no	Ja oder nein
+«{}» no es una fecha	„{}“ ist kein Datum
+ficha::General	Allgemein
 El tamaño de letra va de 1 a 400	Die Schriftgröße geht von 1 bis 400
 Papel y márgenes	Papier und Ränder
 Ancho de las columnas	Spaltenbreiten

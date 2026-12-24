@@ -1,6 +1,6 @@
 //! The properties a document makes up for itself (`docProps/custom.xml`, `meta:user-defined`) and
 //! its variables (`w:docVars`, the user fields of OpenDocument), which fields show in the text.
-use crate::tree::escape;
+use crate::tree::{escape, Child, Elem};
 use crate::xml::Node;
 use crate::Package;
 
@@ -134,6 +134,71 @@ impl Property {
         format!("<property xmlns=\"{NS}\" fmtid=\"{FMTID}\" pid=\"{pid}\" name=\"{}\"><vt:{t} xmlns:vt=\"{VT}\">{}</vt:{t}></property>", escape(&self.name), escape(&v))
     }
 }
+/// A property that gets another value, or goes (`None`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pub name: String,
+    pub to: Option<Property>,
+}
+/// Makes the changes in a package of OOXML. What it has of kinds that are not known stays.
+pub fn change(q: &mut Package, changes: &[Change]) -> Result<(), crate::Error> {
+    let part = match path(q) {
+        Some(p) => p,
+        None if changes.iter().all(|c| c.to.is_none()) => return Ok(()),
+        None => {
+            q.set(PART, empty_xml().into_bytes());
+            crate::parts::add_type(q, PART, CONTENT_TYPE)?;
+            crate::parts::add_relationship(q, "", PART, REL)?;
+            PART.into()
+        }
+    };
+    crate::parts::edit(q, &part, |t| {
+        let number = |x: &Elem| x.attr("pid").and_then(|p| p.parse::<usize>().ok());
+        for c in changes {
+            let at = t.root.children.iter().position(|h| matches!(h, Child::E(x) if x.is("property") && x.attr("name").is_some_and(|n| same(&n, &c.name))));
+            let old = at.and_then(|i| if let Child::E(x) = &t.root.children[i] { number(x) } else { None });
+            let pid = old.unwrap_or_else(|| t.root.elems().filter_map(number).max().unwrap_or(1).min(1_000_000) + 1);
+            let new = c.to.as_ref().map(|p| Child::E(t.from_text(&p.to_xml(pid))));
+            let k = at.unwrap_or(t.root.children.len());
+            t.root.children.splice(k..k + at.is_some() as usize, new);
+        }
+        Ok(())
+    })
+}
+/// Those of a `meta.xml`: a text called as the category is the category (`properties`).
+pub fn from_meta(b: &[u8]) -> Vec<Property> {
+    let Ok(n) = Node::read(b) else { return vec![] };
+    let Some(m) = n.child("meta") else { return vec![] };
+    m.all_items("user-defined")
+        .filter_map(|p| {
+            let kind = match p.attr("value-type") {
+                None | Some("string") => Kind::Text,
+                Some("float") => Kind::Number,
+                Some("boolean") => Kind::YesNo,
+                Some("date") => Kind::Date,
+                _ => return None,
+            };
+            let name = p.attr("name")?;
+            (kind != Kind::Text || name != "Category").then(|| Property::new(name, kind, &p.text))?
+        })
+        .take(MAX)
+        .collect()
+}
+impl Property {
+    /// As one of the user in OpenDocument.
+    pub fn to_meta(&self) -> String {
+        let kind = match self.kind {
+            Kind::Text => "",
+            Kind::Number => " meta:value-type=\"float\"",
+            Kind::YesNo => " meta:value-type=\"boolean\"",
+            Kind::Date => " meta:value-type=\"date\"",
+        };
+        // Word writes the time of all of them.
+        let v = self.value.trim_end_matches('Z');
+        let v = if self.kind == Kind::Date { v.trim_end_matches("T00:00:00") } else { v };
+        format!("<meta:user-defined meta:name=\"{}\"{kind}>{}</meta:user-defined>", escape(&self.name), escape(v))
+    }
+}
 /// Year, month and day of an ISO 8601 date.
 pub fn date(s: &str) -> Option<(i64, i64, i64)> {
     let d = s.trim().get(..10)?;
@@ -202,6 +267,26 @@ mod tests {
         assert_eq!(v[3].with("quizá").kind, Kind::Text);
     }
 
+    #[test]
+    fn changes_in_a_package() {
+        let types = "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>";
+        let rels = "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>";
+        let mut q = Package::new(&[("[Content_Types].xml", types), ("_rels/.rels", rels)]);
+        let to = |n: &str, k, v: &str| Change { name: n.into(), to: Property::new(n, k, v) };
+        // Taking away what is not there makes no part.
+        change(&mut q, &[Change { name: "x".into(), to: None }]).unwrap();
+        assert!(path(&mut q).is_none());
+        change(&mut q, &[to("Cliente", Kind::Text, "A & B"), to("Total", Kind::Number, "2.5")]).unwrap();
+        let odd = "<property fmtid=\"x\" pid=\"9\" name=\"Rara\"><vt:vector xmlns:vt=\"v\"/></property></Properties>";
+        let x = String::from_utf8(q.part(PART).unwrap()).unwrap().replace("</Properties>", odd);
+        q.set(PART, x.into_bytes());
+        change(&mut q, &[to("CLIENTE", Kind::YesNo, "true"), Change { name: "Total".into(), to: None }, to("Vence", Kind::Date, "2026-12-24")]).unwrap();
+        let mut q = Package::from_bytes(q.write().unwrap()).unwrap();
+        let v = read(&mut q);
+        assert_eq!(v.iter().map(|p| (p.name.as_str(), p.kind)).collect::<Vec<_>>(), [("CLIENTE", Kind::YesNo), ("Vence", Kind::Date)]);
+        let x = String::from_utf8(q.part(PART).unwrap()).unwrap();
+        assert!(x.contains("Rara") && x.contains("pid=\"10\"") && !x.contains("Total"), "{x}");
+    }
     #[test]
     fn hostile_properties() {
         let many: String = (0..3 * MAX).map(|i| format!("<property name=\"p{i}\"><vt:lpwstr>x</vt:lpwstr></property>")).collect();

@@ -66,7 +66,7 @@ pub fn free_floating(ins: &mut Vec<Ins>, open: bool) {
     }
 }
 fn is_cut(i: &Ins) -> bool {
-    matches!(i, Ins::Break(Break::Page | Break::Column))
+    matches!(i, Ins::Break(Break::Page | Break::Column, _))
 }
 /// What is in a change that is in another: something inserted that was deleted later is both things.
 fn within(around: &Mark, m: Mark) -> Mark {
@@ -225,7 +225,7 @@ impl Doc {
             match i {
                 Ins::ChangeStart { .. } => changed = true,
                 Ins::ChangeEnd(_) => changed = false,
-                Ins::Break(Break::Line) => return changed,
+                Ins::Break(Break::Line, _) => return changed,
                 Ins::FormatStart(_) | Ins::FormatEnd => {}
                 _ => return false,
             }
@@ -335,8 +335,8 @@ impl Decided {
                 _ if self.gone => {}
                 Ins::Text { t, .. } => self.now.push_str(t),
                 Ins::Tab { .. } => self.now.push('\t'),
-                Ins::Break(Break::Line) => self.now.push('\n'),
-                Ins::Break(_) => self.end(),
+                Ins::Break(Break::Line, _) => self.now.push('\n'),
+                Ins::Break(..) => self.end(),
                 Ins::Note { body, .. } => self.apart(body),
                 Ins::TextBox(b) => self.apart(&b.blocks),
                 Ins::Figure(b) => b.texts.iter().for_each(|t| self.apart(&t.1)),
@@ -403,7 +403,7 @@ mod tests {
     #[test]
     fn changes_one_inside_another() {
         let (ana, luis) = (mark(ChangeKind::Insertion, "Ana"), mark(ChangeKind::Deleted, "Luis"));
-        let v = vec![ana.start(1), text("a"), luis.start(2), text("b"), Ins::Break(Break::Page), text("c"), Ins::ChangeEnd(2), text("d"), Ins::ChangeEnd(1), text("e")];
+        let v = vec![ana.start(1), text("a"), luis.start(2), text("b"), Ins::Break(Break::Page, None), text("c"), Ins::ChangeEnd(2), text("d"), Ins::ChangeEnd(1), text("e")];
         assert_eq!(told(&flat(v, &[])), "a+Ana b+Ana-Luis /+Ana-Luis c+Ana-Luis d+Ana e ");
         // One that began in another paragraph is still open at the end.
         let mut v = flat(vec![text("a"), luis.start(2), text("b"), Ins::ChangeEnd(2), text("c")], &[(1, ana.clone())]);

@@ -505,7 +505,7 @@ impl<'a> Reader<'a> {
                 self.doc.default_rp.kept.without(super::kept::NO_BREAKS);
             }
             if let Some(p) = d.child("style:paragraph-properties") {
-                self.doc.default_pp = self.para_props_of(p, None);
+                self.doc.default_pp = self.para_props_of(p, None, self.doc.default_rp.size);
                 self.doc.default_pp.kept.without(super::kept::LADDER);
                 self.doc.default_pp.breaks = self.breaks_of(d);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
@@ -554,7 +554,7 @@ impl<'a> Reader<'a> {
             if pc.size.is_some() {
                 pc.size = Some(size);
             }
-            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"))).unwrap_or_default();
+            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"), Some(size))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(e.child("style:text-properties"));
             pp.breaks = self.breaks_of(e);
             if kind == StyleKind::Paragraph {
@@ -788,7 +788,7 @@ impl<'a> Reader<'a> {
     }
 
     /// `parent` is the style it inherits from; its indent moves the tabs to the page margin.
-    fn para_props_of(&self, p: &E, parent: Option<&str>) -> PropP {
+    fn para_props_of(&self, p: &E, parent: Option<&str>, letters: Option<f32>) -> PropP {
         let a = |k: &str| p.attr(k);
         let mut r = PropP::default();
         r.align = a("fo:text-align").map(|v| match v {
@@ -816,7 +816,9 @@ impl<'a> Reader<'a> {
         } else if let Some(m) = a("style:line-height-at-least").and_then(length) {
             Some(LineRule::AtLeast(m))
         } else {
-            a("style:line-spacing").and_then(length).map(|e| LineRule::Prop(1. + e / 14.))
+            // There is nothing here that adds to each line: as much of the letters of the style as it comes to.
+            let tall = ooxml::odf_lines::tall(letters.filter(|v| *v > 0.).unwrap_or(12.), None);
+            a("style:line-spacing").and_then(length).map(|e| LineRule::Prop(1. + (e / tall).clamp(0., 12.)))
         };
         if let Some(t) = p.child("style:tab-stops") {
             let base = if self.absolute_tabs { 0. } else { r.left.unwrap_or_else(|| self.left_of(parent, 0)) };
@@ -1461,7 +1463,8 @@ impl<'a> Reader<'a> {
         if let Some(a) = self.auto("paragraph", n) {
             let parent = a.attr("style:parent-style-name").map(String::from);
             let size = parent.as_deref().map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
-            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref())).unwrap_or_default();
+            let letters = a.child("style:text-properties").and_then(|t| t.attr("fo:font-size")).and_then(|s| self::size(s, size)).unwrap_or(size);
+            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref(), Some(letters))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(a.child("style:text-properties"));
             pp.breaks = self.breaks_of(a);
             let mut pc = a.child("style:text-properties").map(|t| self.rp_of(t, size)).unwrap_or_default();
@@ -1553,13 +1556,13 @@ impl<'a> Reader<'a> {
         }
         if let Some(s) = auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-after")) {
             match s {
-                "page" => ins.push(Ins::Break(Break::Page)),
-                "column" => ins.push(Ins::Break(Break::Column)),
+                "page" => ins.push(Ins::Break(Break::Page, None)),
+                "column" => ins.push(Ins::Break(Break::Column, None)),
                 _ => {}
             }
         }
         if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
-            ins.insert(0, Ins::Break(Break::Column));
+            ins.insert(0, Ins::Break(Break::Column, None));
         }
         self.pointed.caption_marks(&mut ins);
         // The number of a list looks as the text, if a single span covers it all, and as the mark.
@@ -1715,7 +1718,7 @@ impl<'a> Reader<'a> {
                 *spacing = false;
             }
             "text:line-break" => {
-                o.push(Ins::Break(Break::Line));
+                o.push(Ins::Break(Break::Line, Some(Box::new((ctx.style.clone(), ctx.pc.clone())))));
                 *spacing = false;
             }
             "text:soft-page-break" | "office:binary-data" | "text:bookmark-ref-start" => {}
@@ -2636,7 +2639,7 @@ impl<'a> Reader<'a> {
                     if let Some(Block::P(p)) = cell.blocks.first_mut() {
                         let pc = p.ins.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                         let text = p.text();
-                        p.ins.retain(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(_)));
+                        p.ins.retain(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(..)));
                         p.ins.insert(0, Ins::Field { field: Field::Formula(f), text, pc });
                     }
                 }

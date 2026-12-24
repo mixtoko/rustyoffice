@@ -417,7 +417,7 @@ pub fn days(y: i64, m: i64, d: i64) -> Option<i64> {
     (civil(n) == (y, m, d)).then_some(n)
 }
 /// Days since 1970 to year, month and day (Howard Hinnant's algorithm).
-fn civil(d: i64) -> (i64, i64, i64) {
+pub fn civil(d: i64) -> (i64, i64, i64) {
     let z = d + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;

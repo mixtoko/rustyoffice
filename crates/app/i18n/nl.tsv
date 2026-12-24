@@ -4834,6 +4834,11 @@ Algunos objetos no se han podido traer	Sommige objecten konden niet worden overg
 No se ha copiado: {}	Niet gekopieerd: {}
 Ocupa demasiado para llevarlo entero a otra ventana	Te groot om volledig naar een ander venster over te nemen
 Ocupa demasiado: solo se puede pegar entero en este documento	Te groot: het kan alleen in dit document volledig worden geplakt
+Como el texto	Zoals de tekst
+Escribe un solo carácter para la viñeta	Typ één teken voor het opsommingsteken
+Otro carácter	Ander teken
+Un párrafo no lleva más de {} tabulaciones	Een alinea heeft hoogstens {} tabstops
+Viñetas y números	Opsommingstekens en nummers
 Ayuda al pasar el ratón	Tip onder de muisaanwijzer
 Puntos altos ······	Punten halverwege ······
 También en las demás celdas que tienen esta validación	Ook in de andere cellen met deze validatie
@@ -4847,6 +4852,23 @@ Dejar el degradado, la imagen o la trama que tiene	Kleurverloop, afbeelding of p
 El borde de la hoja	De rand van het papier
 El texto	De tekst
 Medida desde	Gemeten vanaf
+no se ha podido hacer la copia de seguridad: {}	de reservekopie kon niet worden gemaakt: {}
+Escala a lo alto (%)	Schaal hoogte (%)
+Escala a lo ancho (%)	Schaal breedte (%)
+Tamaño original	Oorspronkelijke grootte
+Formato de los nuevos	Indeling van nieuwe
+Copia de seguridad (.bak) al guardar	Reservekopie (.bak) bij opslaan
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Documenttitel in het venster
+Notas del orador como notas del PDF	Sprekersnotities als pdf-notities
+Ocultar el menú del visor	Menubalk van de viewer verbergen
+Ocultar las herramientas del visor	Werkbalk van de viewer verbergen
+No caben más propiedades	Er is geen ruimte voor meer eigenschappen
+Personalizadas	Aangepast
+Sí o no	Ja of nee
+«{}» no es una fecha	‘{}’ is geen datum
+ficha::General	Algemeen
 El tamaño de letra va de 1 a 400	De tekengrootte gaat van 1 tot 400
 Papel y márgenes	Papier en marges
 Ancho de las columnas	Kolombreedten

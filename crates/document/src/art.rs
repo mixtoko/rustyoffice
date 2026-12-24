@@ -106,7 +106,7 @@ pub(crate) fn needed(sp: &Node, theme: &Theme, styled: bool) -> bool {
     let adjusted = sp.path(&["prstGeom", "avLst"]).is_some_and(|a| !a.children.is_empty());
     let clear = |f: Option<&Node>| f.and_then(|f| f.child("solidFill")).and_then(|f| theme.color_alpha(f, None)).is_some_and(|c| c.1 < 1.);
     let ln = sp.child("ln");
-    let dashed = ln.is_some_and(|l| l.child("prstDash").is_some_and(|d| d.attr("val") != Some("solid")) || ["headEnd", "tailEnd"].iter().any(|k| l.child(k).is_some_and(|e| e.attr("type").is_some_and(|t| t != "none"))));
+    let dashed = ln.is_some_and(|l| ooxml::dash::of(l).is_some_and(|d| d != "solid") || ["headEnd", "tailEnd"].iter().any(|k| l.child(k).is_some_and(|e| e.attr("type").is_some_and(|t| t != "none"))));
     // Only connectors that are drawn with corners or curves.
     let routed = line && sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(|p| !matches!(p, "line" | "straightConnector1"));
     // Corners that are not pointed, where that can be seen; but text boxes are not only a drawing.
@@ -146,7 +146,7 @@ pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl
 
 pub(crate) fn line(ln: Option<&Node>, theme: &Theme, thickness: f32, color: Option<Color>, styled: bool) -> Option<Line> {
     let (color, alpha) = ln.and_then(|l| l.child("solidFill")).and_then(|f| theme.color_alpha(f, None)).or(color.map(|c| (c, 1.)))?;
-    let dash = ln.and_then(|l| l.child("prstDash")).and_then(|d| d.attr("val")).unwrap_or("solid").to_string();
+    let dash = ln.and_then(ooxml::dash::of).unwrap_or("solid").to_string();
     let head = |k: &str| {
         let e = ln?.child(k)?;
         let shape = match e.attr("type")? {

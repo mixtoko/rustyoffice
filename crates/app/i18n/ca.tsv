@@ -4898,6 +4898,11 @@ Algunos objetos no se han podido traer	Alguns objectes no s'han pogut portar
 No se ha copiado: {}	No s'ha copiat: {}
 Ocupa demasiado para llevarlo entero a otra ventana	Ocupa massa per a portar-ho sencer a una altra finestra
 Ocupa demasiado: solo se puede pegar entero en este documento	Ocupa massa: només es pot enganxar sencer en aquest document
+Como el texto	Com el text
+Escribe un solo carácter para la viñeta	Escriviu un sol caràcter per al pic
+Otro carácter	Un altre caràcter
+Un párrafo no lleva más de {} tabulaciones	Un paràgraf no té més de {} tabulacions
+Viñetas y números	Pics i números
 Ayuda al pasar el ratón	Ajuda en passar el ratolí
 Puntos altos ······	Punts alts ······
 También en las demás celdas que tienen esta validación	També a la resta de cel·les que tenen aquesta validació
@@ -4911,6 +4916,23 @@ Dejar el degradado, la imagen o la trama que tiene	Deixa el degradat, la imatge 
 El borde de la hoja	La vora del full
 El texto	El text
 Medida desde	Mesurada des de
+no se ha podido hacer la copia de seguridad: {}	no s’ha pogut fer la còpia de seguretat: {}
+Escala a lo alto (%)	Escala d’alçada (%)
+Escala a lo ancho (%)	Escala d’amplada (%)
+Tamaño original	Mida original
+Formato de los nuevos	Format dels nous
+Copia de seguridad (.bak) al guardar	Còpia de seguretat (.bak) en desar
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	El títol del document a la finestra
+Notas del orador como notas del PDF	Notes de l’orador com a notes del PDF
+Ocultar el menú del visor	Amaga el menú del visor
+Ocultar las herramientas del visor	Amaga les eines del visor
+No caben más propiedades	No hi caben més propietats
+Personalizadas	Personalitzades
+Sí o no	Sí o no
+«{}» no es una fecha	«{}» no és una data
+ficha::General	General
 El tamaño de letra va de 1 a 400	La mida de lletra va d'1 a 400
 Papel y márgenes	Paper i marges
 Ancho de las columnas	Amplada de les columnes

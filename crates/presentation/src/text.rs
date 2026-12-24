@@ -194,6 +194,11 @@ fn percent(s: &str) -> Option<f32> {
     };
     v.is_finite().then(|| v.clamp(0., 20.))
 }
+/// A bullet as it is seen: in symbol fonts the ordinary letter is a drawing too.
+fn shown_sign(c: &str, font: Option<&str>) -> String {
+    let symbols = font.is_some_and(|f| f.contains("ngdings") || f == "Symbol");
+    c.chars().map(|c| if symbols && (c as u32) < 0x100 { document::symbol(char::from_u32(0xF000 + c as u32).unwrap_or(c)) } else { document::symbol(c) }).collect()
+}
 pub(crate) fn numeral(n: i64, kind: &str) -> String {
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"
@@ -353,6 +358,8 @@ impl Slide<'_, '_> {
         let mut letters = vec![];
         let mut pieces = vec![];
         let edit = self.m.edit;
+        // What a line has for a word that has to be broken: the margins of the paragraph are not for it.
+        let room = (width - length("marL").max(0.) - length("marR").max(0.)).max(1.);
         let mut logical = String::new();
         for (ri, r) in p.children.iter().enumerate() {
             let rpr = r.child("rPr");
@@ -432,7 +439,7 @@ impl Slide<'_, '_> {
                     }
                     let n0 = pieces.len();
                     match &small {
-                        None => chop(q, k, &l, width, &mut self.m.fonts, &mut pieces),
+                        None => chop(q, k, &l, room, &mut self.m.fonts, &mut pieces),
                         Some(s) => {
                             // Stretches of the same size.
                             let is_low = |n: usize| low.get(c + n).copied().unwrap_or(false);
@@ -441,7 +448,7 @@ impl Slide<'_, '_> {
                                 if b == q.len() || is_low(n) != now {
                                     if a < b {
                                         let (k, l) = if now { (k + 1, s) } else { (k, &l) };
-                                        chop(&q[a..b], k, l, width, &mut self.m.fonts, &mut pieces);
+                                        chop(&q[a..b], k, l, room, &mut self.m.fonts, &mut pieces);
                                     }
                                     (a, now) = (b, !now);
                                 }
@@ -489,9 +496,7 @@ impl Slide<'_, '_> {
                 }
                 if with_text && k != "buNone" {
                     let c = v.attr("char").unwrap_or("•");
-                    let symbol_font = child("buFont").and_then(|f| f.attr("typeface")).is_some_and(|f| f.contains("ngdings") || f == "Symbol");
-                    // In symbol fonts the ordinary letter is a drawing too.
-                    text = Some(c.chars().map(|c| if symbol_font && (c as u32) < 0x100 { document::symbol(char::from_u32(0xF000 + c as u32).unwrap_or(c)) } else { document::symbol(c) }).collect());
+                    text = Some(shown_sign(c, child("buFont").and_then(|f| f.attr("typeface"))));
                 }
             }
             None => {}
@@ -500,13 +505,16 @@ impl Slide<'_, '_> {
             counts[n + 1..].fill(0);
         }
         let rtl = crate::is_true(all_items.iter().find_map(|d| d.attr("rtl")));
+        // The first that says it: `buClrTx` is that of the text, whatever its style has.
+        let own_color = all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buClr"))).filter(|c| c.is("buClr")).and_then(|c| self.theme.color_dml(c));
+        let own_size = all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buSz")));
         let bullet = text.map(|t| {
             let mut l = letters.first().unwrap_or(&final_).clone();
             (l.underline, l.strike, l.link, l.background, l.rise) = (None, 0, None, None, 0.);
-            if let Some(c) = child("buClr").and_then(|c| self.theme.color_dml(c)) {
+            if let Some(c) = own_color {
                 l.color = c;
             }
-            match all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buSz"))) {
+            match own_size {
                 Some(s) if s.is("buSzPct") => l.size *= s.attr("val").and_then(percent).unwrap_or(1.),
                 Some(s) if s.is("buSzPts") => l.size = s.num::<f32>("val").map_or(l.size, |v| (v / 100.).clamp(1., 400.) * scale.0),
                 _ => {}
@@ -557,9 +565,20 @@ impl Slide<'_, '_> {
                 Some(Err(v)) => Spacing::Points(v),
                 None => Spacing::Lines(d),
             };
-            let sign = bullet_node.and_then(|b| b.attr(if bullet_kind == 2 { "type" } else { "char" })).unwrap_or("").to_string();
+            let size = letters.first().unwrap_or(&final_).size.max(0.1);
+            let sign_size = match own_size {
+                Some(s) if s.is("buSzPct") => s.attr("val").and_then(percent).unwrap_or(1.),
+                Some(s) if s.is("buSzPts") => s.num::<f32>("val").map_or(1., |v| (v / 100.).clamp(1., 400.) * scale.0 / size),
+                _ => 1.,
+            };
+            let stops = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), crate::text_edit::STOP_KINDS.iter().position(|k| t.attr("algn") == Some(k)).unwrap_or(0) as u8)).collect()).unwrap_or_default();
+            let sign = match bullet_node {
+                Some(b) if bullet_kind == 2 => b.attr("type").unwrap_or("arabicPeriod").to_string(),
+                Some(b) => b.attr("char").map_or(String::new(), |c| shown_sign(c, child("buFont").and_then(|f| f.attr("typeface")))),
+                None => String::new(),
+            };
             let start = bullet_node.and_then(|b| b.num::<u32>("startAt")).unwrap_or(1);
-            ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
+            ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start, sign_color: own_color, sign_size, right, tabs: stops }
         });
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
         let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, adds: matches!(own, Some(OdfLines::Added(_))), para: 0, logical, info, is_blank: None, rtl, bidi, levels: Default::default() };
@@ -740,6 +759,7 @@ impl Slide<'_, '_> {
         };
         // Without wrapping, LibreOffice does not measure the first line of a paragraph as it is: it takes
         // its indent out once more (a hanging one makes it wider), unless it goes further in than the margin.
+        // Its margin on the right counts too.
         // Measured with margins and indents of both signs; what counts is that the block falls where there.
         let extra = |p: &Paragraph, j: usize| match (free, j == 0 && p.bullet.is_none()) {
             (false, _) => p.left,
@@ -747,7 +767,7 @@ impl Slide<'_, '_> {
             (true, true) => -2. * p.indent,
             (true, false) => 0.,
         };
-        let more = ps.iter().flat_map(|p| p.lines.iter().enumerate().map(|(j, l)| l.width + extra(p, j))).fold(0f32, f32::max);
+        let more = ps.iter().flat_map(|p| p.lines.iter().enumerate().map(|(j, l)| l.width + extra(p, j) + if free { p.right } else { 0. })).fold(0f32, f32::max);
         // Centred in its box even if the text is not: all together, as wide as its longest line.
         let side = if is_true(body("anchorCtr")) && (more < w || free) { (w - more) / 2. } else { 0. };
         // One that is not centred keeps its margin, also in the box of a vertical line, that has no width.
