@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 type R<T> = Result<T, String>;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Op {
     /// Inserts (positive `n`) or removes rows or columns starting at one.
     Shift { axis: Axis2, en: u32, n: i64 },
@@ -985,6 +985,7 @@ pub(crate) fn dangling(q: &mut Package, part: &str, kind: &str) -> Vec<String> {
 impl Editor {
     /// Inserts or removes rows or columns, and leaves the workbook as it would be read afterwards.
     fn perform(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
+        self.note_moved(i, op);
         if self.only_cells(l, i) {
             self.move_cells(l, op);
             return Ok(());
