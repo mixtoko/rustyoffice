@@ -24,6 +24,8 @@ struct Hyperlink {
     cell: (u32, u32),
     existing: bool,
     text: String,
+    target: String,
+    tip: String,
 }
 
 fn name(c: (u32, u32)) -> String {
@@ -107,10 +109,10 @@ impl App {
         if h.forbids(::spreadsheet::protection::Permission::InsertHyperlinks) {
             return self.warn("La hoja está protegida");
         }
-        let target = h.link(p.0, p.1).map(String::from);
+        let (target, tip) = h.link_at(p.0, p.1).map_or((None, String::new()), |x| (Some(x.target.clone()), x.tip.clone()));
         let text = v.workbook.visible(&h, p.0, p.1);
-        let d = Hyperlink { sheet, cell: p, existing: target.is_some(), text: text.clone() };
-        self.open_dialog(Box::new(d), vec![(1, text), (2, target.unwrap_or_default())], field);
+        let d = Hyperlink { sheet, cell: p, existing: target.is_some(), text: text.clone(), target: target.clone().unwrap_or_default(), tip: tip.clone() };
+        self.open_dialog(Box::new(d), vec![(1, text), (2, target.unwrap_or_default()), (3, tip)], field);
     }
     /// Notes that are always shown, next to their cell.
     pub(in super::super) fn paint_pinned_comments(&mut self, o: &mut Vec<Command>, t: &Theme) {
@@ -183,8 +185,9 @@ impl Content for Hyperlink {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let rot = |s: &str| Control::Label(s.into());
         let mut f = vec![
-            vec![rot("Texto       "), Control::TextField { id: 1, width: 360. }],
-            vec![rot("Dirección "), Control::TextField { id: 2, width: 360. }],
+            vec![rot("Texto"), Control::TextField { id: 1, width: 360. }],
+            vec![rot("Dirección"), Control::TextField { id: 2, width: 360. }],
+            vec![rot("Ayuda al pasar el ratón"), Control::TextField { id: 3, width: 360. }],
             vec![Control::Muted("Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).".into())],
             vec![Control::Muted("En la hoja se abre con Ctrl+clic.".into())],
         ];
@@ -204,6 +207,10 @@ impl Content for Hyperlink {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let tip: String = d.text(3).trim().chars().take(255).collect();
+        if self.existing && d.text(2) == self.target && d.text(1) == self.text && tip == self.tip.trim() {
+            return Ok(());
+        }
         let target = ::spreadsheet::links::is_valid_target(d.text(2))?;
         let t = d.text(1).trim().to_string();
         // With no text, the cell shows the address.
@@ -213,6 +220,6 @@ impl Content for Hyperlink {
             _ => None,
         };
         let (sheet, p) = (self.sheet, self.cell);
-        app.edit(|e, w| e.link(&mut w.workbook, sheet, p, Some(target), text)).ok_or_else(|| conditional::note(app))
+        app.edit(|e, w| e.link_with_tip(&mut w.workbook, sheet, p, Some(target), text, tip)).ok_or_else(|| conditional::note(app))
     }
 }

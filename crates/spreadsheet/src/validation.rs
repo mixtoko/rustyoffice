@@ -3,6 +3,7 @@ use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::eval::{compare, compile, Ctx, Value};
 use crate::dump::{around, insert, ORDER};
+use crate::functions::shift;
 use crate::{Sheet, Workbook, Range, Kind};
 use ooxml::tree::{escape, Elem, Child};
 use ooxml::xml::Node;
@@ -80,6 +81,11 @@ pub struct Validation {
 
 const MAX_LIST: usize = 10_000;
 
+/// A message in an attribute, where a line break is written as Excel does.
+fn said(t: &str) -> String {
+    escape(&ooxml::escape_x(t).replace('\n', "_x000a_")).to_string()
+}
+
 /// Reads a `dataValidations` block.
 pub fn read(n: &Node) -> Vec<Validation> {
     let mut v = vec![];
@@ -89,7 +95,12 @@ pub fn read(n: &Node) -> Vec<Validation> {
             continue;
         }
         let on = |a: &str| d.attr(a).is_some_and(|x| x == "1" || x == "true");
-        let t = |a: &str| d.attr(a).unwrap_or("").to_string();
+        // The line breaks come as `_x000a_`.
+        let t = |a: &str| {
+            let mut t = d.attr(a).unwrap_or("").to_string();
+            ooxml::unescape(&mut t);
+            t
+        };
         let f = |a: &str| d.child(a).map(|x| crate::arrays::known_names(x.text.trim().into())).unwrap_or_default();
         v.push(Validation {
             ranges,
@@ -129,13 +140,13 @@ impl Validation {
             a += " showDropDown=\"1\"";
         }
         if let Some((t, m)) = &self.input {
-            a += &format!(" showInputMessage=\"1\" promptTitle=\"{}\" prompt=\"{}\"", escape(t), escape(m));
-        }
-        if self.class != Class::Any {
-            a += " showErrorMessage=\"1\"";
+            a += &format!(" showInputMessage=\"1\" promptTitle=\"{}\" prompt=\"{}\"", said(t), said(m));
         }
         if let Some((t, m)) = &self.error {
-            a += &format!(" errorTitle=\"{}\" error=\"{}\"", escape(t), escape(m));
+            if self.class != Class::Any {
+                a += " showErrorMessage=\"1\"";
+            }
+            a += &format!(" errorTitle=\"{}\" error=\"{}\"", said(t), said(m));
         }
         a += &format!(" sqref=\"{}\"", self.ranges.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
         let mut inside = String::new();
@@ -150,6 +161,17 @@ impl Validation {
         } else {
             format!("<{pre}dataValidation{a}>{inside}</{pre}dataValidation>")
         }
+    }
+    /// What it says for another cell: its formulas are written for the first one it is in.
+    pub fn at(&self, (f, c): (u32, u32)) -> Validation {
+        let a = self.anchor();
+        self.moved(f as i64 - a.0 as i64, c as i64 - a.1 as i64)
+    }
+    fn moved(&self, df: i64, dc: i64) -> Validation {
+        if (df, dc) == (0, 0) {
+            return self.clone();
+        }
+        Validation { f1: shift(&self.f1, df, dc), f2: shift(&self.f2, df, dc), ..self.clone() }
     }
     fn anchor(&self) -> (u32, u32) {
         (self.ranges.iter().map(|g| g.f0).min().unwrap_or(0), self.ranges.iter().map(|g| g.c0).min().unwrap_or(0))
@@ -300,6 +322,10 @@ impl Workbook {
 impl Editor {
     /// Sets (or removes, without `v`) the validation of a range, taking the range away from the existing ones.
     pub fn validate(&mut self, l: &mut Workbook, i: usize, r: Range, v: Option<Validation>) -> R<()> {
+        self.validate_all(l, i, r, &[], v)
+    }
+    /// The same, also in `others`. The formulas are written for the first cell of `r`.
+    pub fn validate_all(&mut self, l: &mut Workbook, i: usize, r: Range, others: &[Range], v: Option<Validation>) -> R<()> {
         if i >= l.sheets.len() {
             return Err("No existe esa hoja".into());
         }
@@ -308,11 +334,19 @@ impl Editor {
         }
         let mut list: Vec<Validation> = vec![];
         for x in &l.sheets[i].validations {
-            let ranges: Vec<Range> = x.ranges.iter().flat_map(|g| subtract(*g, r)).collect();
+            let mut ranges: Vec<Range> = x.ranges.iter().flat_map(|g| subtract(*g, r)).collect();
+            for o in others {
+                ranges = ranges.into_iter().flat_map(|g| subtract(g, *o)).collect();
+            }
             if ranges.is_empty() {
                 continue;
             }
-            let mut y = x.clone();
+            // Its first cell may be another one now.
+            let first = Validation { ranges: ranges.clone(), ..Default::default() }.anchor();
+            let mut y = x.at(first);
+            if y.f1 != x.f1 || y.f2 != x.f2 {
+                y.order = None;
+            }
             y.ranges = ranges;
             list.push(y);
         }
@@ -320,7 +354,9 @@ impl Editor {
             return Err("Son demasiados trozos de validación".into());
         }
         if let Some(mut v) = v {
-            v.ranges = vec![r];
+            v.ranges = std::iter::once(r).chain(others.iter().flat_map(|o| subtract(*o, r))).collect();
+            let a = v.anchor();
+            v = v.moved(a.0 as i64 - r.f0 as i64, a.1 as i64 - r.c0 as i64);
             v.order = None;
             list.push(v);
         }

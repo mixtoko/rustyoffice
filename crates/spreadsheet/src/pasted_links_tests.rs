@@ -21,7 +21,7 @@ fn new() -> (Workbook, Editor) {
     for (p, t) in [((1, 0), WEB), ((2, 1), "#A1")] {
         e.link(&mut l, 0, p, Some(t.into()), None).unwrap();
     }
-    e.put_links(&mut l, 0, &[], vec![(crate::Link { range: r("C2:C3"), target: "https://example.org/c".into() }, String::new())]).unwrap();
+    e.put_links(&mut l, 0, &[], vec![(crate::Link { range: r("C2:C3"), target: "https://example.org/c".into(), tip: String::new() }, String::new())]).unwrap();
     (l, e)
 }
 fn links(l: &Workbook, i: usize) -> Vec<String> {
@@ -119,7 +119,7 @@ fn a_long_list_of_links_is_pasted_at_once() {
     const N: u32 = 20_000;
     let (mut l, mut e) = new();
     e.write(&mut l, 0, (0..N).map(|f| (f, 5, "x".into())).collect()).unwrap();
-    let v = (0..N).map(|f| (crate::Link { range: Range::single(f, 5), target: format!("https://example.org/{f}") }, String::new())).collect();
+    let v = (0..N).map(|f| (crate::Link { range: Range::single(f, 5), target: format!("https://example.org/{f}"), tip: String::new() }, String::new())).collect();
     e.put_links(&mut l, 0, &[], v).unwrap();
     let c = Editor::copy(&l, 0, Range { f0: 0, c0: 5, f1: N - 1, c1: 5 }, String::new(), false);
     let t = testdir::CpuTimer::start();
@@ -180,7 +180,7 @@ fn links_of_many_cells_stay_whole() {
     let with = |n: usize| {
         let (mut l, mut e) = new();
         e.write(&mut l, 0, (0..N).flat_map(|f| [(f, 0, (f % 2).to_string()), (f, 3, "x".into())]).collect()).unwrap();
-        let v = (0..n).map(|k| (crate::Link { range: Range { f0: 1 + k as u32 % 3, ..list }, target: format!("https://example.org/{k}") }, String::new())).collect();
+        let v = (0..n).map(|k| (crate::Link { range: Range { f0: 1 + k as u32 % 3, ..list }, target: format!("https://example.org/{k}"), tip: String::new() }, String::new())).collect();
         e.put_links(&mut l, 0, &[list], v).unwrap();
         (l, e)
     };
@@ -205,7 +205,7 @@ fn links_of_many_cells_stay_whole() {
     assert_eq!(l.sheets[1].links.len(), 4000);
     // Without the empty ones, each cell with a link makes its hole in all of them: too many.
     e.add_sheet(&mut l, 1).unwrap();
-    let v = (0..N / 2).map(|f| (crate::Link { range: Range::single(f * 2, 0), target: WEB.into() }, String::new())).collect();
+    let v = (0..N / 2).map(|f| (crate::Link { range: Range::single(f * 2, 0), target: WEB.into(), tip: String::new() }, String::new())).collect();
     e.put_links(&mut l, 2, &[], v).unwrap();
     let c = Editor::copy(&l, 2, list, String::new(), false);
     let steps = e.done.len();
@@ -214,7 +214,7 @@ fn links_of_many_cells_stay_whole() {
     // In one it is well.
     let (mut l, mut e) = with(1);
     e.add_sheet(&mut l, 1).unwrap();
-    e.put_links(&mut l, 2, &[], (0..N / 2).map(|f| (crate::Link { range: Range::single(f * 2, 0), target: WEB.into() }, String::new())).collect()).unwrap();
+    e.put_links(&mut l, 2, &[], (0..N / 2).map(|f| (crate::Link { range: Range::single(f * 2, 0), target: WEB.into(), tip: String::new() }, String::new())).collect()).unwrap();
     e.paste_special(&mut l, 0, r("A1"), &c, Special { skip_blanks: true, ..Default::default() }).unwrap();
     for f in 1..N {
         assert_eq!((l.sheets[0].link(f, 0), l.sheets[0].link(f, 1)), (Some(if f % 2 == 0 { WEB } else { "https://example.org/0" }), Some("https://example.org/0")), "{f}");

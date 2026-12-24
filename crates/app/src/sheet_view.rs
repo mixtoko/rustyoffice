@@ -1450,6 +1450,13 @@ impl SheetView {
         self.with_changes(h.comments.get(&p).cloned(), p.0, p.1)
     }
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
+        self.whole_link_at(x, y).map(|k| k.target)
+    }
+    /// What was written to be read with the pointer over the link there.
+    pub fn link_tip_at(&self, x: f32, y: f32) -> Option<String> {
+        self.whole_link_at(x, y).map(|k| k.tip).filter(|t| !t.trim().is_empty())
+    }
+    fn whole_link_at(&self, x: f32, y: f32) -> Option<spreadsheet::Link> {
         if !inside(self.area, x, y) {
             return None;
         }
@@ -1459,7 +1466,7 @@ impl SheetView {
         if let Some(r) = h.merged_at(f, c) {
             (f, c) = (r.f0, r.c0);
         }
-        h.link(f, c).map(str::to_string)
+        h.link_at(f, c).cloned()
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
         self.leave_entry((f, c));
