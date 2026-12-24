@@ -882,3 +882,20 @@ fn what_dresses_too_many_words_goes_anyway() {
     super::dress::take_off(&mut v, &[[-FAR, -FAR, FAR, FAR]], [0., 0., 400., 300.], &mut Ink::default());
     assert!(matches!(v[n..], [.., Command::Rect { h, .. }] if h == 300.) && !v.iter().any(|c| matches!(c, Command::Polygon { .. })));
 }
+
+/// What is left of a gradient of ellipses goes from the line in its middle to its edge, as before.
+#[test]
+fn the_rest_of_an_ellipse_keeps_its_colours() {
+    let fill = Paint::Oval { m: [60., 0., 0., 30., 150., 115.], stops: vec![(0., 0xFF0000, 1.), (1., 0xFF, 1.)] };
+    let c = vec![(90., 85.), (210., 85.), (210., 145.), (90., 145.)];
+    let (page, ..) = done(vec![Command::Figure(Box::new(Figure { contours: vec![(c, true)], fill: Some(fill), stroke: None }))], &[[90., 85., 130., 145.]], false);
+    let (data, m) = page.commands.iter().find_map(|c| match c {
+        Command::Figure(g) => if let Some(Paint::Image { data, m, .. }) = &g.fill { Some((data.clone(), *m)) } else { None },
+        _ => None,
+    }).unwrap();
+    let i = render::image_read::decode(&data).unwrap().into_rgba8();
+    let at = |x: f32, y: f32| i.get_pixel(((x - m[4]) / m[0] * i.width() as f32) as u32, ((y - m[5]) / m[3] * i.height() as f32) as u32).0;
+    // The line gets to 180.
+    let (line, half, edge) = (at(170., 115.), at(150., 100.), at(208., 87.));
+    assert!(line[0] > 240 && line[2] < 15 && (half[0] as i32 - 127).abs() < 12 && edge[0] == 0 && edge[2] == 255, "{line:?} {half:?} {edge:?}");
+}

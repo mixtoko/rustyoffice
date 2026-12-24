@@ -1691,7 +1691,7 @@ fn table_height(t: &Table) -> Emu {
 }
 fn table(o: &mut String, t: &Table, extras: &[(String, String)], ctx: &mut Ctx) {
     let parts: String = super::table_style::FLAGS.iter().zip(t.parts).filter(|x| x.1).map(|x| format!(" table:{}=\"true\"", x.0 .1)).collect();
-    // With a template, what a cell does not say has to be said: it would take it from there.
+    // That of LibreOffice, unless another was chosen here. Its cells say all they have.
     let template = super::extras::get(extras, super::extras::TEMPLATE).filter(|_| t.style.as_deref().is_none_or(|s| s == ooxml::table_styles::PLAIN));
     let style = template.or(t.style.as_deref()).map(|s| format!(" table:template-name=\"{}\"", xml_escape(s))).unwrap_or_default();
     let _ = write!(o, "<table:table{style}{parts}>");
@@ -1711,8 +1711,6 @@ fn table(o: &mut String, t: &Table, extras: &[(String, String)], ctx: &mut Ctx) 
             let mut g = String::new();
             if let Some(r) = &ce.fill {
                 g += &fill_attrs(r, ctx);
-            } else if template.is_some() {
-                g += " draw:fill=\"none\"";
             }
             if let Some(a) = ce.body.anchor {
                 g += match a {
@@ -1747,8 +1745,6 @@ fn table(o: &mut String, t: &Table, extras: &[(String, String)], ctx: &mut Ctx) 
                         None => "none".into(),
                     };
                     let _ = write!(borders, " fo:border-{k}=\"{v}\"");
-                } else if template.is_some() {
-                    let _ = write!(borders, " fo:border-{k}=\"none\"");
                 }
             }
             let mut body = String::new();

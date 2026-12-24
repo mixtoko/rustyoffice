@@ -755,32 +755,39 @@ fn percent_sign(s: &str) -> Option<f32> {
 
 fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piece>) {
     let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size * l.kept.wide + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
-    let mut put = |t: &str, short: bool, f: &mut Fonts| {
+    let piece = |f: &mut Fonts, t: &str, short: bool| {
         let a = measure(f, t);
         let u = t.trim_end_matches(' ');
         let useful = if u.len() < t.len() { measure(f, u) } else { a };
-        o.push(Piece::Word { letter: k, text: t.into(), useful, width: a, short, begin: 0, end: 0 });
+        Piece::Word { letter: k, text: t.into(), useful, width: a, short, begin: 0, end: 0 }
     };
     let oriental = |c: char| matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
     for word in s.split_inclusive([' ', '-', '\u{200b}']) {
         let short = word.ends_with([' ', '-', '\u{200b}']);
+        let endless = word.len() > 2000;
+        if !endless {
+            // Nearly all fit.
+            let p = piece(f, word, short);
+            if matches!(p, Piece::Word { useful, .. } if useful <= width) && (word.is_ascii() || !word.chars().any(oriental)) {
+                o.push(p);
+                continue;
+            }
+        }
+        // Longer than a line, or written without spaces: broken by letters.
+        let long = endless || measure(f, word.trim_end()) > width;
         let mut begin = 0;
-        // Longer than a line, or written without spaces: broken by letters. Few letters take more
-        // than their size, so most words need no measuring.
-        let bare = word.trim_end();
-        let long = word.len() > 2000 || bare.len() as f32 * (l.size * l.kept.wide * 1.2 + l.spacing.max(0.)) > width && measure(f, bare) > width;
         // What it takes up to here.
         let mut acc = 0.;
         for (i, c) in word.char_indices() {
             let takes = if long && c != ' ' { f.width(&l.face, c.encode_utf8(&mut [0; 4])) * l.size * l.kept.wide + l.spacing } else { 0. };
             // What takes no space goes with its letter, but thousands of accents in a row are broken too.
             if i > begin && (oriental(c) || long && (takes > 0. && acc + takes > width || i - begin > 2000)) {
-                put(&word[begin..i], true, f);
+                o.push(piece(f, &word[begin..i], true));
                 (begin, acc) = (i, 0.);
             }
             acc += takes;
         }
-        put(&word[begin..], short, f);
+        o.push(piece(f, &word[begin..], short));
     }
 }
 

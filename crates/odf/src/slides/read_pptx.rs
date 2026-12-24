@@ -903,10 +903,6 @@ impl<'z, 'b> Reader<'z, 'b> {
         let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
             let tb = self.table(t, c, &part.rels);
-            // Another style was chosen for it.
-            if tb.style.as_deref().is_some_and(|s| s != ooxml::table_styles::PLAIN) {
-                f.extras.retain(|e| e.0 != super::extras::TEMPLATE);
-            }
             f.look.shadow = t.child("tblPr").and_then(|p| super::look::shadow_of(p, &c.theme));
             f.kind = Kind::Table(tb);
             return Some(f);
