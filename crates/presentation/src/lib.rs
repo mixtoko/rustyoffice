@@ -922,6 +922,8 @@ impl Slide<'_, '_> {
         let bbox = match &*s.name {
             "graphicFrame" => s.child("xfrm").and_then(position).map(|g| step.carries(g)),
             "grpSp" => s.path(&["grpSpPr", "xfrm"]).and_then(position).map(|g| step.carries(g)),
+            // A frame or a group in it leaves nothing said of where it is: both have the same place.
+            "AlternateContent" => s.children.iter().flat_map(|c| &c.children).find_map(|f| f.child("xfrm").or_else(|| f.path(&["grpSpPr", "xfrm"]))).and_then(position).map(|g| step.carries(g)).or(site_),
             _ => site_,
         };
         let Some(g) = bbox else { return };

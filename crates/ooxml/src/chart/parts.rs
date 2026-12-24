@@ -1,7 +1,7 @@
 //! Charts of documents and presentations inside their package: each one is a part, with its
 //! workbook and its styles in others.
 use super::write::CONTENT_TYPE;
-use super::{data, edit, read, write, Chart};
+use super::{data, edit, modern, read, write, Chart};
 use crate::parts::rels_path;
 use crate::theme::Theme;
 use crate::tree::{escape, Tree};
@@ -15,6 +15,8 @@ const MAX_BOOK: usize = 32 << 20;
 /// A chart that has been put in a package, with the content types of its parts.
 pub struct Placed {
     pub part: String,
+    /// The kind of the relationship that leads to it.
+    pub kind: &'static str,
     pub types: Vec<(String, String)>,
 }
 
@@ -24,7 +26,8 @@ pub fn book_of(q: &mut Package, part: &str) -> Option<Vec<u8>> {
     q.part(&r.target).ok().filter(|b| !r.external && b.len() <= MAX_BOOK)
 }
 fn book_rel(q: &mut Package, part: &str) -> Option<(String, Relationship)> {
-    let id = q.xml(part).ok()?.child("externalData")?.rel("id")?.to_string();
+    let n = q.xml(part).ok()?;
+    let id = n.child("externalData").or_else(|| n.child("chartData")?.child("externalData"))?.rel("id")?.to_string();
     let r = q.relationships(part).remove(&id)?;
     Some((id, r))
 }
@@ -32,21 +35,28 @@ fn book_rel(q: &mut Package, part: &str) -> Option<(String, Relationship)> {
 /// Writes the chart in new parts of `folder` (`word` or `ppt`). `old` is the part it changes: what
 /// it had and is not known goes along. `free` gives an unused name for folder, base and extension.
 pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
-    if g.modern.is_some() {
-        return Err(Error::Corrupt("este gráfico no se puede cambiar".into()));
-    }
-    let xml = match old {
+    // One of Office 2016 is another kind of part: from one to the other, only its data goes along.
+    let same = match old {
+        Some(o) => modern::is_modern(&q.xml(o)?) == g.modern.is_some(),
+        None => false,
+    };
+    let xml = match old.filter(|_| same) {
         Some(o) => edit::update(&q.part(o)?, g, theme)?,
-        // Without a theme there is nothing to take them from: other programs draw them black.
-        None if !q.names().any(|n| n.contains("/theme/")) => write::write(g, None).into_bytes(),
-        None => in_theme(write::write(g, None), theme).into_bytes(),
+        None => {
+            let new = if g.modern.is_some() { modern::write(g) } else { write::write(g, None) };
+            // Without a theme there is nothing to take them from: other programs draw them black.
+            if q.names().any(|n| n.contains("/theme/")) { in_theme(new, theme).into_bytes() } else { new.into_bytes() }
+        }
     };
     put_xml(q, folder, old, xml, book, free)
 }
 /// The same with the part already made.
 pub fn put_xml(q: &mut Package, folder: &str, old: Option<&str>, mut xml: Vec<u8>, book: Option<Vec<u8>>, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
-    let part = free(q, &format!("{folder}/charts"), "chart", "xml");
-    let mut types = vec![(part.clone(), CONTENT_TYPE.to_string())];
+    let is_modern = |b: &[u8]| memchr::memmem::find(b, modern::NAMESPACE.as_bytes()).is_some();
+    let new = is_modern(&xml);
+    let (base, kind, content) = if new { ("chartEx", modern::RELATIONSHIP, modern::CONTENT_TYPE) } else { ("chart", "chart", CONTENT_TYPE) };
+    let part = free(q, &format!("{folder}/charts"), base, "xml");
+    let mut types = vec![(part.clone(), content.to_string())];
     let had = old.map(|o| book_rel(q, o));
     // Its other relationships (styles, colours, drawings on top) are the same.
     let mut rels: Vec<(String, Relationship, String)> = vec![];
@@ -57,6 +67,19 @@ pub fn put_xml(q: &mut Package, folder: &str, old: Option<&str>, mut xml: Vec<u8
                 let id = e.attr("Id")?;
                 Some((id.to_string(), r.get(id)?.clone(), e.attr("Type")?.to_string()))
             }));
+        }
+    }
+    if let Some(o) = old {
+        // Their styles are not the same, nor what may be over them.
+        if q.part(o).is_ok_and(|b| is_modern(&b) != new) {
+            rels.retain(|r| had.iter().flatten().any(|h| h.0 == r.0));
+        }
+    }
+    let linked = had.iter().flatten().next().filter(|h| rels.iter().any(|r| r.0 == h.0)).map(|h| h.0.clone());
+    if let (Some(id), None, true) = (linked, &book, old.is_some()) {
+        // The workbook that it had, also in a part that is written again.
+        if !Tree::read(&xml)?.root.elems().any(|e| e.is("externalData") || e.child("externalData").is_some()) {
+            xml = edit::link(&xml, &id)?;
         }
     }
     if let Some(b) = book {
@@ -80,7 +103,7 @@ pub fn put_xml(q: &mut Package, folder: &str, old: Option<&str>, mut xml: Vec<u8
         q.set(&rels_path(&part), format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">{v}</Relationships>").into_bytes());
     }
     q.set(&part, xml);
-    Ok(Placed { part, types })
+    Ok(Placed { part, kind, types })
 }
 
 /// The accents of the theme by their name, so that a new chart follows a change of colours.
@@ -94,6 +117,14 @@ fn in_theme(mut xml: String, theme: &Theme) -> String {
 /// `c:chart` as it goes inside a `graphicData`.
 pub fn reference(rel: &str) -> String {
     format!("<c:chart xmlns:c=\"{}\" xmlns:r=\"{REL}\" r:id=\"{}\"/>", write::NAMESPACE, escape(rel))
+}
+/// What goes in the `graphicData` of a chart, with the `uri` it is under.
+pub fn data_of(g: &Chart, rel: &str) -> String {
+    let (uri, inside) = match g.modern {
+        Some(_) => (modern::NAMESPACE, format!("<cx:chart xmlns:cx=\"{}\" xmlns:r=\"{REL}\" r:id=\"{}\"/>", modern::NAMESPACE, escape(rel))),
+        None => (write::NAMESPACE, reference(rel)),
+    };
+    format!("<a:graphicData xmlns:a=\"{}\" uri=\"{uri}\">{inside}</a:graphicData>", write::DML)
 }
 /// What the part says.
 pub fn chart_of(q: &mut Package, part: &str, theme: &Theme) -> Option<Chart> {

@@ -50,6 +50,9 @@ pub enum Kind {
     Radar { filled: bool },
     /// Three series (high, low, close) or four (open, high, low, close).
     Stock,
+    /// A sheet over the points of the categories and the series, coloured by its height.
+    /// With `wire`, only its lines.
+    Surface { wire: bool },
 }
 impl Kind {
     /// With numbers on both axes.
@@ -269,7 +272,9 @@ pub struct Group {
     pub hole: u32,
     /// The pie has a second one, or a bar, with some of its slices.
     pub split: Option<Split>,
-    /// The pie is a cake seen from that many degrees over the table.
+    /// The colours chosen for the bands of a surface, by their place from the lowest one.
+    pub bands: Vec<(usize, Color)>,
+    /// The pie is a cake, or the surface is seen, from that many degrees over the table.
     pub tilt: Option<f32>,
     /// Lines with marks unless a series says otherwise.
     pub markers: bool,
@@ -286,7 +291,7 @@ pub struct Group {
 }
 impl Default for Group {
     fn default() -> Self {
-        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, split: None, tilt: None, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No, links: vec![] }
+        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, split: None, bands: vec![], tilt: None, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No, links: vec![] }
     }
 }
 impl Group {
@@ -721,7 +726,7 @@ fn axes_of<'a>(area: &'a Node, group: &Node, xy: bool) -> (Option<&'a Node>, Opt
         // One value axis alone is the vertical one.
         mine.iter().find(flat).or(mine.first().filter(|_| mine.len() > 1))
     } else {
-        mine.iter().find(|a| !a.is("valAx"))
+        mine.iter().find(|a| !a.is("valAx") && !a.is("serAx"))
     };
     let x = x.copied();
     let y = mine.iter().rev().copied().find(|a| a.is("valAx") && x.is_none_or(|x| !std::ptr::eq(x, *a)));
@@ -779,13 +784,15 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             "bubbleChart" => Kind::Bubbles,
             "radarChart" => Kind::Radar { filled: val("radarStyle") == Some("filled") },
             "stockChart" => Kind::Stock,
+            "surfaceChart" | "surface3DChart" => Kind::Surface { wire: on(h, "wireframe") },
             x if x.ends_with("Chart") => {
                 g.warnings.push("gráfico de un tipo no compatible".into());
                 continue;
             }
             _ => continue,
         };
-        let cake = h.is("pie3DChart");
+        let surface = matches!(kind, Kind::Surface { .. });
+        let cake = h.is("pie3DChart") || surface;
         if h.name.contains("3D") && !cake {
             g.warnings.push("gráfico 3D mostrado en plano".into());
         }
@@ -802,7 +809,8 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             // A cake turns as a whole.
             angle: num(h, "firstSliceAng").or_else(|| c.child("view3D").filter(|_| cake).and_then(|v| num(v, "rotY"))).unwrap_or(0.).rem_euclid(360.) as f32,
             split: h.is("ofPieChart").then(|| Split::read(h)),
-            tilt: cake.then(|| c.child("view3D").and_then(|v| num(v, "rotX")).unwrap_or(30.).clamp(10., 90.) as f32),
+            tilt: cake.then(|| c.child("view3D").and_then(|v| num(v, "rotX")).unwrap_or(if h.is("surfaceChart") { 90. } else if surface { 15. } else { 30. }).clamp(if surface { 0. } else { 10. }, 90.) as f32),
+            bands: h.child("bandFmts").filter(|_| surface).into_iter().flat_map(|b| b.all_items("bandFmt")).filter_map(|b| Some((num(b, "idx").filter(|i| (0. ..1000.).contains(i))? as usize, color_of(b.child("spPr"), theme)?))).take(200).collect(),
             hole: num(h, "holeSize").unwrap_or(50.).clamp(1., 90.) as u32,
             counterclockwise: mark("counterclockwise"),
             inwards: mark("inwards"),

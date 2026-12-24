@@ -39,7 +39,7 @@ fn plotted(h: &Sheet, at: Range, d: &Definition, data: (u32, u32)) -> (Range, Ve
 /// Whether that kind of chart can plot a pivot table: all but those of points (scatter,
 /// bubbles) and stock.
 pub fn suits(kind: usize) -> bool {
-    kind < crate::objects::CHARTS.len() && !matches!(kind, 5 | 8 | 9)
+    kind < crate::objects::CHARTS.len() && !matches!(kind, 5 | 8 | 9 | 11)
 }
 
 /// The name of the pivot table in what `pivotSource` says: `[Book]Sheet!Name`, `Sheet!Name` or `Name`.

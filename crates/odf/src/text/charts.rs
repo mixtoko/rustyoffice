@@ -23,7 +23,7 @@ pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>, budget: &mut Bud
             })?
         }
     };
-    Some(Chart { xml: p.xml, book: p.book, ..Default::default() })
+    Some(Chart { xml: p.xml, book: p.book, modern: p.modern, ..Default::default() })
 }
 
 /// The object for ODF of the chart part `path` of a DOCX, drawn at that size in points.
@@ -43,21 +43,16 @@ impl Chart {
     }
 }
 
-/// `a:graphic` of a chart of a DOCX.
-pub(super) fn graphic(rid: &str) -> String {
-    format!("<a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rid}\"/></a:graphicData></a:graphic>", chart::NAMESPACE)
-}
 /// Parts of the charts of a DOCX, with their content types. True if any has a workbook inside.
 pub(super) fn docx_parts(charts: Vec<Chart>, kinds: &mut String, parts: &mut Vec<(String, Vec<u8>)>) -> bool {
     let mut any = false;
     for (i, c) in charts.into_iter().enumerate() {
-        let n = i + 1;
-        let _ = write!(kinds, "<Override PartName=\"/word/charts/chart{n}.xml\" ContentType=\"{}\"/>", chart::CONTENT_TYPE);
-        parts.push((format!("word/charts/chart{n}.xml"), c.xml.into_bytes()));
-        if let Some(b) = c.book {
-            parts.push((format!("word/charts/_rels/chart{n}.xml.rels"), chart::book_rels(n).into_bytes()));
-            parts.push((format!("word/embeddings/{}", chart::book_name(n)), b));
-            any = true;
+        any |= c.book.is_some() || c.modern.is_some();
+        for (n, kind, b) in chart::written(i + 1, c.xml, c.book, c.modern) {
+            if let Some(k) = kind {
+                let _ = write!(kinds, "<Override PartName=\"/word/{n}\" ContentType=\"{k}\"/>");
+            }
+            parts.push((format!("word/{n}"), b));
         }
     }
     any

@@ -81,11 +81,11 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         media.push(format!("../media/imagen{}.{}", i + 1, m.ext));
     }
     for (i, c) in p.charts.iter().enumerate() {
-        let n = i + 1;
-        s.part(&format!("ppt/charts/chart{n}.xml"), Some(crate::chart::CONTENT_TYPE), &c.xml)?;
-        if let Some(b) = &c.book {
-            s.part(&format!("ppt/charts/_rels/chart{n}.xml.rels"), None, &crate::chart::book_rels(n))?;
-            s.binary(&format!("ppt/embeddings/{}", crate::chart::book_name(n)), b)?;
+        for (n, kind, b) in crate::chart::written(i + 1, c.xml.clone(), c.book.clone(), c.modern.clone()) {
+            match std::str::from_utf8(&b) {
+                Ok(x) if n.starts_with("charts/") => s.part(&format!("ppt/{n}"), kind, x)?,
+                _ => s.binary(&format!("ppt/{n}"), &b)?,
+            }
         }
     }
     for (i, o) in p.objects.iter().enumerate() {
@@ -111,6 +111,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         }
         rels.set("theme", &format!("../theme/theme{k}.xml"), false);
         let mut ctx = Ctx::new(rels, &media);
+        ctx.charts = &p.charts;
         ctx.slides = p.slides.len();
         let x = master(master_def, &list, &mut ctx, p);
         s.part(&format!("ppt/slideMasters/slideMaster{k}.xml"), Some(&format!("{CT}.slideMaster+xml")), &x)?;
@@ -145,6 +146,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let master_def = l.master.min(n_master - 1);
         let d = pick_layout(l);
         let mut ctx = Ctx::new(Rels::default(), &media);
+        ctx.charts = &p.charts;
         ctx.slides = p.slides.len();
         ctx.theme.colors = p.masters.get(master_def).and_then(|m| m.colors).unwrap_or(THEME.map(|t| t.2));
         ctx.rels.set("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", master_def * LAYOUTS.len() + d + 1), false);
@@ -199,7 +201,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     s.part("docProps/app.xml", Some("application/vnd.openxmlformats-officedocument.extended-properties+xml"), &format!("{HEADER}<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>RustyOffice</Application><Slides>{}</Slides></Properties>", p.slides.len()))?;
     s.part("_rels/.rels", None, &format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"ppt/presentation.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/extended-properties\" Target=\"docProps/app.xml\"/>{own_rels}</Relationships>"))?;
     let mut ct = format!("{HEADER}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
-    if p.charts.iter().any(|c| c.book.is_some()) {
+    if p.charts.iter().any(|c| c.book.is_some() || c.modern.is_some()) {
         ct += crate::chart::BOOK_TYPE;
     }
     if !p.fonts.is_empty() {
@@ -237,6 +239,7 @@ pub fn image_kind(e: &str) -> &'static str {
 struct Ctx<'m> {
     rels: Rels,
     media: &'m [String],
+    charts: &'m [super::model::ChartPart],
     id: u32,
     /// Model id of the slide's shapes (`Shape::id`) to their id in the file.
     ids: HashMap<u32, u32>,
@@ -256,7 +259,7 @@ struct Ctx<'m> {
 }
 impl Ctx<'_> {
     fn new<'m>(rels: Rels, media: &'m [String]) -> Ctx<'m> {
-        Ctx { rels, media, id: 1, ids: HashMap::new(), clips: vec![], texts: HashSet::new(), sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
+        Ctx { rels, media, charts: &[], id: 1, ids: HashMap::new(), clips: vec![], texts: HashSet::new(), sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
     }
     fn next(&mut self) -> String {
         self.id += 1;
@@ -905,11 +908,11 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw("</a:graphicData></a:graphic></p:graphicFrame>");
         }
         Kind::Chart(i) => {
-            let r = ctx.rels.set("chart", &format!("../charts/chart{}.xml", i + 1), false);
-            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
-            xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
-            x.raw(&super::charts::graphic(&r));
-            x.raw("</p:graphicFrame>");
+            let mut at = Xml::default();
+            xfrm(&mut at, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
+            let frame = |g: &str| format!("<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>{}{g}</p:graphicFrame>", at.0);
+            let modern = ctx.charts.get(*i).and_then(|c| c.modern.as_deref());
+            x.raw(&crate::chart::drawn(i + 1, modern, |k, t| ctx.rels.set(k, &format!("../{t}"), false), frame));
         }
         Kind::Group(v) => {
             let ratio = super::look::pptx_ratio(&f.look);

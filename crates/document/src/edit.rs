@@ -4419,6 +4419,7 @@ impl Editor {
             own_copies::leave_out_unseen(&mut self.tree.root);
             self.others.iter_mut().for_each(|p| p.dirty |= own_copies::leave_out_unseen(&mut p.tree.root));
         }
+        self.dress_modern_charts();
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
