@@ -708,6 +708,25 @@ impl Editor {
             Ok(())
         })
     }
+    /// Whether a click goes on from a slide.
+    pub fn by_click(&mut self, i: usize) -> bool {
+        self.xml(i).map_or(true, |x| transition::by_click(&x.0.root.to_node()))
+    }
+    pub fn set_by_click(&mut self, slides: &[usize], on: bool) -> R<()> {
+        let n = self.num();
+        let v: Vec<usize> = slides.iter().copied().filter(|i| *i < n).collect();
+        self.group(|e| {
+            for i in v {
+                if e.by_click(i) != on {
+                    e.make(None, |e| {
+                        transition::set_by_click(&mut e.touch(i)?.0, on);
+                        Ok(())
+                    })?;
+                }
+            }
+            Ok(())
+        })
+    }
     pub fn transition(&mut self, i: usize) -> Transition {
         self.xml(i).map(|x| transition::read(&x.0.root.to_node())).unwrap_or_default()
     }

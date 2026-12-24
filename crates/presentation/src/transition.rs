@@ -267,6 +267,22 @@ pub fn advance(sld: &Node) -> Option<u32> {
     let t = sld.child("transition").or_else(|| sld.all_items("AlternateContent").find_map(|a| a.child("Fallback").and_then(|c| c.child("transition")).or_else(|| a.child("Choice").and_then(|c| c.child("transition")))))?;
     t.num::<u32>("advTm").map(|m| m.min(24 * 3600 * 1000))
 }
+/// Whether a click goes on from this slide.
+pub fn by_click(sld: &Node) -> bool {
+    let t = sld.child("transition").or_else(|| sld.all_items("AlternateContent").find_map(|a| ["Choice", "Fallback"].iter().find_map(|k| a.child(k)?.child("transition"))));
+    !t.is_some_and(|t| matches!(t.attr("advClick"), Some("0" | "false")))
+}
+pub fn set_by_click(a: &mut Tree, on: bool) {
+    if by_click(&a.root.to_node()) == on {
+        return;
+    }
+    with_all(a, &mut |_, e| if on { e.remove_attr("advClick") } else { e.set_attr("advClick", "0") });
+    a.root.children.retain(|h| !matches!(h, Child::E(e) if says_nothing(e)));
+}
+/// A transition left with nothing at all.
+fn says_nothing(e: &Elem) -> bool {
+    e.is("transition") && e.children.is_empty() && ["spd", "advTm", "advClick"].iter().all(|k| e.attr(k).is_none())
+}
 /// Sets or removes the automatic advance, keeping the transition as it is.
 pub fn set_advance(a: &mut Tree, ms: Option<u32>) {
     let pre = a.root.prefix().to_string();
@@ -287,7 +303,7 @@ pub fn set_advance(a: &mut Tree, ms: Option<u32>) {
     }
     // A transition left with nothing at all goes.
     if ms.is_none() {
-        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("transition") && e.children.is_empty() && e.attr("spd").is_none()));
+        a.root.children.retain(|h| !matches!(h, Child::E(e) if says_nothing(e)));
     }
 }
 /// Whether a child of the slide is its transition, on its own or as an alternative.
@@ -430,6 +446,20 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_slide_that_a_click_does_not_leave() {
+        let mut a = Tree::read(b"<p:sld xmlns:p='p'><p:cSld/><p:transition advClick='0' advTm='2000'/></p:sld>").unwrap();
+        assert!(!by_click(&a.root.to_node()));
+        // It was gone with the time, and when there was no transition to set.
+        set_advance(&mut a, None);
+        assert!(!by_click(&a.root.to_node()) && advance(&a.root.to_node()).is_none());
+        set(&mut a, Transition { ms: 700, ..Default::default() });
+        assert!(!by_click(&a.root.to_node()));
+        set_by_click(&mut a, true);
+        assert_eq!(String::from_utf8(a.write()).unwrap(), "<p:sld xmlns:p='p'><p:cSld/></p:sld>");
+        set_by_click(&mut a, false);
+        assert!(!by_click(&a.root.to_node()));
+    }
     #[test]
     fn sound_and_unknown_kinds_stay() {
         // A transition not known here keeps what it is when only its length changes.
