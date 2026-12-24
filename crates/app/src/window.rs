@@ -586,23 +586,11 @@ impl<P: Screen> Frame<P> {
                 std::thread::spawn(move || {
                     let mut d = crate::outside::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
-                    d = match ext.as_str() {
-                        "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
-                        "odm" => d.add_filter(crate::lang::tr("Documento maestro ODF"), &["odm"]),
-                        "epub" => d.add_filter(crate::lang::tr("Libro electrónico EPUB"), &["epub"]),
-                        "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
-                        "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
-                        "pptx" => d.add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]).add_filter(crate::lang::tr("Presentación ODF"), &["odp"]),
-                        "odp" => d.add_filter(crate::lang::tr("Presentación ODF"), &["odp"]).add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]),
-                        "xlsx" => d.add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
-                        "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
-                        "csv" => d.add_filter(crate::lang::tr("CSV"), &["csv"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]),
-                        "odg" => d.add_filter(crate::lang::tr("Dibujo ODF"), &["odg"]).add_filter(crate::lang::tr("PDF"), &["pdf"]).add_filter(crate::lang::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::lang::tr("Imagen SVG (esta página)"), &["svg"]),
-                        "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen JPG"), &["jpg", "jpeg"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
-                        "jpg" => d.add_filter(crate::lang::tr("Imagen JPG"), &["jpg", "jpeg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
-                        "svg" => d.add_filter(crate::lang::tr("Imagen SVG"), &["svg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
-                        e => d.add_filter(crate::lang::tr("Mismo formato"), &[e]),
-                    };
+                    let filters = crate::save_filters::of(&ext);
+                    if !filters.iter().any(|f| f.1.contains(&ext.as_str())) {
+                        d = d.add_filter(crate::lang::tr("Mismo formato"), &[ext]);
+                    }
+                    d = filters.into_iter().fold(d, |d, (name, exts)| d.add_filter(crate::lang::tr(name), exts));
                     if let Some(c) = folder {
                         d = d.set_directory(c);
                     }

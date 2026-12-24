@@ -619,3 +619,55 @@ fn new_ones_in_the_format_that_was_chosen() {
         assert!(file::suggested(p, true).0.ends_with(&format!(".{office}")));
     }
 }
+
+/// Every extension that can be asked for gives a file that is what it says, and the document goes on in it.
+#[test]
+fn each_extension_is_what_it_says() {
+    let d = testdir::TempDir::new("save-as-each");
+    let cases: [(fn(&mut App), &[&str], &str); 4] = [
+        (App::new_document, crate::formats::TEXT_EXTS, "docx"),
+        (App::new_workbook, crate::formats::SHEET_EXTS, "xlsx"),
+        (|a| a.new_presentation(), crate::formats::SLIDES_EXTS, "pptx"),
+        (|a| a.new_drawing(), crate::formats::DRAWING_EXTS, "odg"),
+    ];
+    for (new, exts, first) in cases {
+        for e in exts.iter().filter(|e| **e != "epub") {
+            let mut b = Bench::new();
+            new(&mut b.app);
+            let id = b.app.tabs[0].id;
+            let f = d.join(format!("{first}-acta.{e}"));
+            b.app.save_to(id, f.clone());
+            assert!(b.app.tabs[0].path == f && !b.app.tabs[0].is_modified(), "{e}: {:?}", b.app.tabs[0].note);
+            let bytes = std::fs::read(&f).unwrap();
+            let mut lost = vec![];
+            assert_eq!(crate::said_kind::as_named(&f, bytes.clone(), &mut lost).unwrap().len(), bytes.len(), "{e}");
+            // A template makes a new document; the others are the file itself.
+            let mut b = Bench::new();
+            b.app.open(f.clone());
+            assert_eq!(b.app.tabs[0].path.as_os_str().is_empty(), crate::templates::is_template(&f), "{e}");
+            assert!(!matches!(b.app.tabs[0].view, View::Error(_)), "{e}");
+        }
+        // One that is not written is changed for one that is, and what is there is asked about.
+        let mut b = Bench::new();
+        new(&mut b.app);
+        let id = b.app.tabs[0].id;
+        let (typed, real) = (d.join("nota.wps.doc"), d.join(format!("nota.wps.{first}")));
+        b.app.handle_event(Event::Save(id, Some(typed.clone())));
+        assert_eq!(b.app.tabs[0].path, real);
+        assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains(".doc")));
+        std::fs::write(&real, "de otro").unwrap();
+        let mut b = Bench::new();
+        new(&mut b.app);
+        let id = b.app.tabs[0].id;
+        b.app.handle_event(Event::Save(id, Some(typed.clone())));
+        assert_eq!(std::fs::read(&real).unwrap(), b"de otro");
+        let q = b.app.prompt.as_ref().unwrap();
+        assert_eq!(q.buttons[0].1, Action::Cancelled);
+        let yes = q.buttons[1].1.clone();
+        b.app.reply(Action::Cancelled);
+        assert!(b.app.tabs[0].path.as_os_str().is_empty() && std::fs::read(&real).unwrap() == b"de otro");
+        b.app.handle_event(Event::Save(id, Some(typed)));
+        b.app.reply(yes);
+        assert!(b.app.tabs[0].path == real && std::fs::read(&real).unwrap().starts_with(b"PK"));
+    }
+}

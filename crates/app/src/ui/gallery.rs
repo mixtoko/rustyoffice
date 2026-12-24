@@ -128,17 +128,7 @@ impl App {
                 self.close_common();
                 let b = templates::builtin(p.sketch, &crate::settings::current());
                 if self.is_other_kind(p.kind) {
-                    // Handed over as a template file: the other window makes an untitled document of it.
-                    let r = (|| {
-                        let (b, ext) = templates::to_template(b, p.kind.ext())?;
-                        let r = libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.{ext}", crate::lang::tr(p.name)));
-                        crate::settings::write_atomic(&r, &b).map_err(|e| e.to_string())?;
-                        Ok::<_, String>(r)
-                    })();
-                    match r {
-                        Ok(r) => self.open(r),
-                        Err(e) => self.notify(trf!("No se ha creado el documento: {}", e)),
-                    }
+                    self.hand_over(Ok((b, p.kind.ext())), crate::lang::tr(p.name));
                     return None;
                 }
                 let title = self.free_title(crate::lang::tr(p.name));
@@ -152,14 +142,62 @@ impl App {
                 }
             }
             Op::Own(i) => {
-                let r = g.own_templates.get(i as usize)?.path.clone();
+                let own = g.own_templates.get(i as usize)?;
+                let (r, kind, name) = (own.path.clone(), own.kind, own.name.clone());
                 self.close_common();
-                // Through `open`: one of another component goes to its window.
-                self.open(r);
+                if !self.is_other_kind(kind) {
+                    self.from_template(&r);
+                } else if templates::is_template(&r) {
+                    // Through `open`: it goes to the window of its component.
+                    self.open(r);
+                } else {
+                    // A document that serves as a base is not to be written over.
+                    self.hand_over(templates::read(&r), &name);
+                }
             }
             _ => {}
         }
         None
+    }
+    /// Gives a new document to the window of another component, as a template file: it makes an untitled document of it.
+    fn hand_over(&mut self, made: Result<(Vec<u8>, &'static str), String>, name: &str) {
+        let r = made.and_then(|(b, ext)| {
+            let (b, ext) = templates::to_template(b, ext)?;
+            let r = libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{name}.{ext}"));
+            crate::settings::write_atomic(&r, &b).map_err(|e| e.to_string())?;
+            Ok(r)
+        });
+        match r {
+            Ok(r) => self.open(r),
+            Err(e) => self.notify(trf!("No se ha creado el documento: {}", e)),
+        }
+    }
+    fn own_template(&self, i: u16) -> Option<&Own> {
+        let Some(Dialog::Templates(g)) = &self.common.dialog else { return None };
+        g.own_templates.get(i as usize)
+    }
+    /// The right button on one of the user's.
+    pub(super) fn own_template_menu(&mut self, i: u16, x: f32, y: f32) {
+        let Some(own) = self.own_template(i) else { return };
+        let (kind, now) = (own.kind, self.start_now(own.kind) == Some(Start::Own(own.path.clone())));
+        let mut v = vec![op("Nuevo documento con ella", "", Action::Common(Op::Own(i)))];
+        // The window of another component would make a new document of it.
+        if !self.is_other_kind(kind) {
+            v.push(op("Modificar la plantilla", "", Action::Common(Op::EditOwn(i))));
+        }
+        v.push(op(if now { "✓ Los nuevos empiezan con ella" } else { "Que los nuevos empiecen con ella" }, "", Action::Common(Op::StartOwn(i))));
+        self.open_menu(x, y, v);
+    }
+    pub(super) fn edit_own_template(&mut self, i: u16) {
+        let Some(path) = self.own_template(i).map(|p| p.path.clone()) else { return };
+        self.close_common();
+        self.open_itself(path);
+    }
+    /// The new documents of its kind start with it; if they did already, blank.
+    pub(super) fn start_with_own(&mut self, i: u16) {
+        let Some((kind, s)) = self.own_template(i).map(|p| (p.kind, Start::Own(p.path.clone()))) else { return };
+        let s = (self.start_now(kind).as_ref() != Some(&s)).then_some(s);
+        self.set_start_with(kind, s.as_ref());
     }
     pub(super) fn templates_folder(&mut self) -> Option<WindowCommand> {
         let d = templates::folder()?;
@@ -227,8 +265,11 @@ impl App {
         let Some((_, s)) = self.starts().into_iter().nth(i as usize) else { return };
         let Some(Dialog::Templates(g)) = &self.common.dialog else { return };
         let kind = g.group;
+        self.set_start_with(kind, s.as_ref());
+    }
+    fn set_start_with(&mut self, kind: Kind, s: Option<&Start>) {
         let mut kept = Ok(());
-        let saved = crate::settings::change(|a| kept = templates::set_start(a, kind, s.as_ref()));
+        let saved = crate::settings::change(|a| kept = templates::set_start(a, kind, s));
         if let Err(e) = kept.and(saved) {
             self.notify(e);
         }
@@ -754,6 +795,36 @@ mod tests {
         b.app.open(broken);
         assert!(matches!(b.app.tabs[1].view, View::Error(_)));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// The right button on one of the user's: a new document of it, or itself to change it.
+    #[test]
+    fn a_template_of_the_user_is_changed_or_used() {
+        let d = testdir::TempDir::new("gallery-own");
+        let (pl, ext) = templates::to_template(templates::builtin(Sketch::Letter, &Default::default()), "docx").unwrap();
+        let template = d.path().join(format!("Membrete.{ext}"));
+        let base = d.path().join("Base.docx");
+        std::fs::write(&template, &pl).unwrap();
+        std::fs::write(&base, templates::builtin(Sketch::Letter, &Default::default())).unwrap();
+        let mut b = Bench::new();
+        let show = |b: &mut Bench| {
+            b.app.open_templates(Some(Kind::Writer));
+            let Some(Dialog::Templates(g)) = &mut b.app.common.dialog else { panic!() };
+            g.own_templates = [("Membrete", &template), ("Base", &base)].map(|(n, p)| Own { path: p.clone(), name: n.into(), kind: Kind::Writer }).into();
+            b.paint();
+        };
+        show(&mut b);
+        b.app.own_template_menu(0, 300., 300.);
+        let bar::List::Options(v) = &b.app.menu.as_ref().unwrap().what else { panic!() };
+        assert_eq!(v.len(), 3);
+        b.action(Action::Common(Op::EditOwn(0)));
+        b.wait();
+        assert!(b.app.common.dialog.is_none() && b.app.tabs[0].path == template);
+        // A plain document of the folder serves as a base, and is not opened itself.
+        show(&mut b);
+        b.action(Action::Common(Op::Own(1)));
+        let t = b.app.tabs.last().unwrap();
+        assert!(t.path.as_os_str().is_empty() && t.title.starts_with("Base"), "{}", t.title);
     }
 
     #[test]

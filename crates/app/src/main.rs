@@ -35,6 +35,8 @@ mod recent;
 mod recovery;
 mod regional;
 mod rtf;
+mod said_kind;
+mod save_filters;
 mod dispatch;
 #[cfg(test)]
 mod ui_symbols;
