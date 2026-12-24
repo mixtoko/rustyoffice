@@ -584,9 +584,14 @@ impl Editor {
         if ps.iter().any(|x| !x.is("p") || x.child("pPr").is_some_and(|q| q.child("sectPr").is_some())) {
             return Err("en lo elegido hay algo que no es un párrafo de texto".into());
         }
-        let ps: Vec<Elem> = ps.into_iter().filter(|p| !self.doc.track_changes || !self.is_gone(p)).collect();
+        let mut ps: Vec<Elem> = ps.into_iter().filter(|p| !self.doc.track_changes || !self.is_gone(p)).collect();
         if ps.is_empty() {
             return Err("en lo elegido no hay ningún texto".into());
+        }
+        if self.doc.track_changes {
+            // The table has a copy of what is seen, with the tabs somebody inserted and not those deleted.
+            ps = tracked_blocks::joined(ps);
+            ps.iter_mut().for_each(clear_changes);
         }
         // Each paragraph, cut at its tabs.
         let parts = ps.iter().map(|p| split_at(p, between)).collect::<Option<Vec<Vec<Vec<Child>>>>>();

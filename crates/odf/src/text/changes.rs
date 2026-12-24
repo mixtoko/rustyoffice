@@ -157,7 +157,25 @@ fn end_before(b: &mut [Block], k: usize, without: &mut Option<(usize, Mark)>) {
 }
 /// Said of the breaks that go in what comes after them, where there is no place for a change.
 pub const BREAKS: &str = "Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.";
+/// Said of an RTF that begins with a line break with a tracked change: it is well written, but
+/// LibreOffice reads nothing of what follows it.
+pub const FIRST_BREAK: &str = "Otros programas pueden no leer un RTF que empieza por un salto de línea insertado o eliminado con el control de cambios.";
 impl Doc {
+    /// If the first thing of the text is a line break with a tracked change.
+    pub fn begins_with_changed_break(&self) -> bool {
+        let Some(Block::P(p)) = self.sections.first().and_then(|s| s.blocks.first()) else { return false };
+        let mut changed = false;
+        for i in &p.ins {
+            match i {
+                Ins::ChangeStart { .. } => changed = true,
+                Ins::ChangeEnd(_) => changed = false,
+                Ins::Break(Break::Line) => return changed,
+                Ins::FormatStart(_) | Ins::FormatEnd => {}
+                _ => return false,
+            }
+        }
+        false
+    }
     /// If some section break has a tracked change or, with `pages`, some page or column break.
     pub fn changed_breaks(&self, pages: bool) -> bool {
         let n = self.sections.len().saturating_sub(1);

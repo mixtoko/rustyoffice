@@ -315,7 +315,7 @@ impl Editor {
         }
         // It opens a paragraph: at the end of one, its mark would be an empty line on the next column.
         self.as_one(|e| {
-            let s = if e.normalized(sel).0.i > 0 { e.split(sel)? } else { sel };
+            let s = if e.at_the_start(e.normalized(sel).0).i > 0 { e.split(sel)? } else { sel };
             e.write(s, "\u{b}", &[])
         })
     }

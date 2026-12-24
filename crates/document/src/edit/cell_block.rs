@@ -194,6 +194,7 @@ impl Editor {
             return self.step(sel, false, |e| {
                 let a = e.delete_for_blocks(sel)?;
                 e.reread()?;
+                let a = e.at_the_start(a);
                 let mut n = e.tree.copy(clip);
                 e.make_own(std::slice::from_mut(&mut n), a.p)?;
                 if e.doc.track_changes {

@@ -122,6 +122,10 @@ pub(super) struct Marked {
     changes: HashMap<u32, (u32, bool)>,
     /// From where to where the text of a change goes.
     extents: HashMap<u32, (u32, u32)>,
+    /// Changes of what has no place in the text, as a deleted break or note, and where they are.
+    pub unseen: Vec<(u32, u32)>,
+    /// How far the text goes, going through it.
+    far: u32,
 }
 impl Marked {
     pub fn of(p: &Elem, f: &[Font]) -> Marked {
@@ -135,13 +139,19 @@ impl Marked {
         fn go(e: &Elem, wrapper: Option<u32>, run: Option<u32>, own: &HashMap<u32, (u32, u32)>, m: &mut Marked) -> Extent {
             let mut all = own.get(&e.id).copied();
             if all.is_some() {
+                m.far = all.map_or(m.far, |x| x.1.max(m.far));
                 m.changes.extend(wrapper.map(|w| (w, true)).or(run.map(|r| (r, false))).map(|c| (e.id, c)));
             }
             let is = changes::is_rev(e);
+            let unseen = m.unseen.len();
             let wrapper = if is { Some(e.id) } else { wrapper };
             let run = if e.is("r") { e.child("rPr").and_then(|y| y.child("rPrChange")).map(|_| e.id) } else { run };
-            for x in e.elems() {
+            // What is written in a box has changes of its own.
+            for x in e.elems().filter(|x| !x.is("txbxContent")) {
                 all = both(all, go(x, wrapper, run, own, m));
+            }
+            if is && all.is_none() && m.unseen.len() == unseen && !resolve::is_empty(e) {
+                m.unseen.push((e.id, m.far));
             }
             if let Some(x) = all.filter(|_| is || run == Some(e.id)) {
                 m.extents.insert(e.id, x);
