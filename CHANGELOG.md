@@ -29,7 +29,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   date (Edit > Track changes, Ctrl+Shift+C). They are seen with a frame of the colour of their author and, under the mouse, who, when and what
   there was before.
 - **A side panel lists them**, filtered by author, kind and date, to accept or reject one, several or all, and each one can have a comment.
-  Rejecting a deletion brings back the cells with their formats, sizes and formulas.
+  Rejecting a deletion brings back the cells with their formats, sizes and formulas. What could not come back as it was, such as the last column
+  of a table or one that a formula names, is not deleted while changes are recorded, and it says so.
 - **ODS: the tracked changes of LibreOffice are read and written**, so they go from one program to the other. In XLSX only RustyCalc sees
   them, and saving says so: other programs open the cells as they are now.
 

@@ -23,7 +23,7 @@ pub(super) fn few(r: Range) -> bool {
     (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 <= MAX_CHANGES as u64
 }
 /// Every sheet with the places of its lines, from the ones that go with an operation.
-fn runs(op: &Op) -> Vec<(Axis, u32, i64)> {
+pub(super) fn runs(op: &Op) -> Vec<(Axis, u32, i64)> {
     match op {
         Op::Shift { axis, en, n } => vec![(if *axis == Axis2::Rows { Axis::Rows } else { Axis::Columns }, *en, *n)],
         Op::Rows(v) => {
@@ -53,7 +53,7 @@ fn runs(op: &Op) -> Vec<(Axis, u32, i64)> {
 }
 
 impl Editor {
-    fn tracks(&self, l: &Workbook) -> bool {
+    pub(super) fn tracks(&self, l: &Workbook) -> bool {
         l.is_recording() && !self.untracked && !self.moving && !self.in_tables
     }
     /// Who makes the changes from now on.

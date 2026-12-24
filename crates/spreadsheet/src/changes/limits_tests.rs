@@ -528,3 +528,112 @@ fn redone_without_recording() {
     let t = l.changes.as_ref().unwrap();
     assert_eq!((t.list.len(), t.author(&t.list[0])), (1, "Eva Autora"));
 }
+
+/// What would not be as it was after rejecting it is not deleted while changes are recorded, and
+/// what is deleted comes back whole.
+#[test]
+fn deletions_that_could_not_come_back() {
+    // Cells to write before, on sheet and cell; what is deleted, and whether it can be.
+    type Cells = &'static [(usize, u32, u32, &'static str)];
+    enum Gone {
+        Cols(u32, i64),
+        Rows(u32, i64),
+        Some(&'static [u32]),
+        Sheet,
+    }
+    use Gone::*;
+    let some: [(&str, Cells, Gone, bool); 23] = [
+        ("nobody names it", &[(0, 0, 6, "=SUM(T[Day])"), (0, 1, 6, "=SUM(B2:B5)+SUM(A:A)")], Cols(1, 1), true),
+        ("a column", &[(0, 0, 6, "=SUM(T[Qty])")], Cols(1, 1), false),
+        ("from another sheet", &[(1, 0, 0, "=SUM(T[Qty])")], Cols(1, 1), false),
+        ("the first of several", &[(1, 0, 0, "=SUM(T[[Qty]:[Day]])")], Cols(1, 1), false),
+        ("one between others", &[(1, 0, 0, "=COUNTA(T[[Name]:[Day]])")], Cols(1, 1), true),
+        ("this row", &[(0, 2, 6, "=T[@Qty]*2")], Cols(1, 1), false),
+        ("its title", &[(0, 0, 6, "=T[[#Headers],[Qty]]")], Cols(1, 1), false),
+        ("another column", &[(0, 0, 6, "=SUM(T[Qty])")], Cols(2, 1), true),
+        ("the last column", &[], Cols(3, 1), false),
+        ("the first column", &[], Cols(0, 1), false),
+        ("the whole table", &[(1, 0, 0, "=ROWS(T)")], Cols(0, 4), false),
+        ("columns out of it", &[(1, 0, 0, "=SUM(T[Qty])")], Cols(5, 1), true),
+        ("rows in the middle", &[(1, 0, 0, "=SUM(T[Qty])")], Rows(2, 2), true),
+        ("the first row of data", &[(1, 0, 0, "=SUM(T[Qty])")], Rows(1, 1), true),
+        ("the last row", &[], Rows(4, 1), false),
+        ("rows up to the last one", &[], Rows(3, 2), false),
+        ("rows apart", &[(1, 0, 0, "=SUM(T[Qty])")], Some(&[1, 3]), true),
+        ("rows apart with the last one", &[], Some(&[1, 4]), false),
+        ("rows below", &[(1, 0, 0, "=SUM(T[Qty])")], Rows(7, 3), true),
+        ("the sheet, named from another", &[(1, 0, 0, "=SUM(T[Qty])")], Sheet, false),
+        ("the sheet, named as a whole", &[(1, 0, 0, "=ROWS(T)")], Sheet, false),
+        ("the sheet, named from itself", &[(0, 0, 6, "=SUM(T[Qty])")], Sheet, false),
+        ("the sheet, that nobody names", &[(1, 0, 0, "=SUM(Uno!B2:B5)")], Sheet, true),
+    ];
+    for (what, cells, gone, can) in some {
+        let (mut l, mut e) = open(&crate::blank::template("Uno").write().unwrap());
+        e.add_sheet(&mut l, 0).unwrap();
+        let v = [["Name", "Qty", "Day", "Of"], ["a", "1", "4", "x"], ["b", "2", "5", "y"], ["c", "3", "6", "z"], ["d", "4", "7", "w"]];
+        e.write(&mut l, 0, v.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+        let t = e.create_table(&mut l, 0, Range { f0: 0, f1: 4, c0: 0, c1: 3 }, true, None).unwrap();
+        let x = crate::tables_edit::Settings { name: "T".into(), ..crate::tables_edit::Settings::of(l.table_named(&t).map(|(i, k)| &l.sheets[i].tables[k]).unwrap()) };
+        e.set_table(&mut l, 0, 0, &x).unwrap();
+        for (i, f, c, x) in cells {
+            e.write(&mut l, *i, vec![(*f, *c, x.to_string())]).unwrap();
+        }
+        let table = |l: &Workbook| l.sheets[0].tables.first().map(|t| (t.range, t.columns.clone()));
+        let (before, was) = (seen_with(&l, true), table(&l));
+        e.record_changes(&mut l, true).unwrap();
+        let r = match gone {
+            Cols(c, n) => e.insert(&mut l, 0, Axis2::Columns, c, -n),
+            Rows(f, n) => e.insert(&mut l, 0, Axis2::Rows, f, -n),
+            Some(v) => e.remove_rows_at(&mut l, 0, v.to_vec()),
+            Sheet => e.remove_sheet(&mut l, 0),
+        };
+        if !can {
+            assert_eq!(r.unwrap_err(), NOT_NOW, "{what}");
+            assert_eq!((seen_with(&l, true), table(&l)), (before, was), "{what}");
+            continue;
+        }
+        r.expect(what);
+        let done = e.decide_all(&mut l, false).unwrap();
+        assert_eq!((done.left, done.why), (0, None), "{what}");
+        assert_eq!(seen_with(&l, true), before, "{what}");
+        if !matches!(gone, Sheet) {
+            assert_eq!(table(&l), was, "{what}");
+        }
+    }
+}
+/// The same with names, lists of validations and conditional formats that look at what is deleted.
+#[test]
+fn deletions_of_what_names_and_rules_look_at() {
+    use crate::rules::{Definition, NewRule};
+    let list = |f: &str, r: Range| crate::validation::Validation { ranges: vec![r], class: crate::validation::Class::List, f1: f.into(), dropdown: true, blank: true, ..Default::default() };
+    let rule = |f: &str, r: Range| NewRule { ranges: vec![r], source: crate::rules::RuleSource::New(Definition { kind: "expression".into(), formulas: vec![f.into()], ..Default::default() }, None) };
+    let on = |s: &str| Range::read(s).unwrap();
+    // What there is on sheet 1 of the two there are, what is deleted from the first one, and whether it can be.
+    type Do<'a> = Box<dyn Fn(&mut Editor, &mut Workbook) + 'a>;
+    let some: Vec<(&str, Do, (Axis2, u32, i64), bool)> = vec![
+        ("list", Box::new(|e, l| e.validate(l, 1, on("A1:A9"), Some(list("Hoja1!$C$2:$C$5", on("A1:A9")))).unwrap()), (Axis2::Columns, 2, 1), false),
+        ("end of a list", Box::new(|e, l| e.validate(l, 1, on("A1:A9"), Some(list("Hoja1!$C$2:$C$5", on("A1:A9")))).unwrap()), (Axis2::Rows, 4, 1), false),
+        ("middle of a list", Box::new(|e, l| e.validate(l, 1, on("A1:A9"), Some(list("Hoja1!$C$2:$C$5", on("A1:A9")))).unwrap()), (Axis2::Rows, 2, 1), true),
+        ("list of the same sheet", Box::new(|e, l| e.validate(l, 0, on("F1:F9"), Some(list("$C$2:$C$5", on("F1:F9")))).unwrap()), (Axis2::Columns, 2, 1), false),
+        ("format", Box::new(|e, l| e.conditional(l, 1, vec![rule("A1>Hoja1!$C$2", on("A1:A9"))]).unwrap()), (Axis2::Columns, 2, 1), false),
+        ("format of the same row", Box::new(|e, l| e.conditional(l, 0, vec![rule("$C1>2", on("A1:A9"))]).unwrap()), (Axis2::Rows, 3, 1), true),
+        ("name", Box::new(|e, l| e.define_name(l, None, "mine", None, "=Hoja1!$C$2:$C$5").unwrap()), (Axis2::Columns, 2, 1), true),
+    ];
+    for (what, f, (axis, at, n), can) in some {
+        let (mut l, mut e) = open(&crate::blank::template("Hoja1").write().unwrap());
+        e.add_sheet(&mut l, 0).unwrap();
+        e.write(&mut l, 0, (0..9).map(|f| (f, 2, format!("{f}"))).collect()).unwrap();
+        f(&mut e, &mut l);
+        let looks = |l: &Workbook| l.sheets.iter().map(|h| format!("{:?} {:?}", h.validations.iter().map(|v| (&v.ranges, &v.f1)).collect::<Vec<_>>(), h.conditional.iter().map(|c| (&c.ranges, &c.def.formulas)).collect::<Vec<_>>())).collect::<Vec<_>>();
+        let before = (seen_with(&l, true), looks(&l));
+        e.record_changes(&mut l, true).unwrap();
+        let r = e.insert(&mut l, 0, axis, at, -n);
+        if can {
+            r.expect(what);
+            assert_eq!(e.decide_all(&mut l, false).unwrap().left, 0, "{what}");
+        } else {
+            assert_eq!(r.unwrap_err(), NOT_NOW, "{what}");
+        }
+        assert_eq!((seen_with(&l, true), looks(&l)), before, "{what}");
+    }
+}
