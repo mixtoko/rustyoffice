@@ -478,7 +478,7 @@ fn caches_do_not_make_room_for_what_is_not_there() {
     let g = chart(99_999);
     assert_eq!(g.series().count(), 200);
     assert!(places(&g) <= extras::MAX_TEXTS, "{}", places(&g));
-    assert!(g.series().map(|s| s.categories.len()).sum::<usize>() <= 400_000);
+    assert!(g.series().map(|s| s.categories.capacity()).sum::<usize>() <= 400_000);
     // What is really there is read.
     let g = chart(1);
     assert!(g.series().take(1).all(|s| s.label_cells == ["", "b"] && s.levels.len() == 5));

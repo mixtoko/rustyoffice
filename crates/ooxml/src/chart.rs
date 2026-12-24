@@ -477,6 +477,15 @@ pub fn points(n: &Node) -> Vec<Option<String>> {
     v
 }
 
+/// The first ones, up to those that are left, without the room of the rest.
+fn within<T>(mut v: Vec<T>, left: &mut usize) -> Vec<T> {
+    if v.len() > *left {
+        v.truncate(*left);
+        v.shrink_to_fit();
+    }
+    *left -= v.len();
+    v
+}
 /// Numbers stored for a reference (or written as literals), by position.
 pub fn numbers(n: &Node) -> Vec<Option<f64>> {
     let Some(c) = n.find("numCache").or_else(|| n.find("numLit")) else { return vec![] };
@@ -803,14 +812,8 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             };
             let points_of = |k: &'static str| s.all_items("dPt").filter_map(move |d| Some((index(d)?, d.child(k)?)));
             let mut values = s.child("val").or(s.child("yVal")).map(numbers).unwrap_or_default();
-            values.truncate(left);
-            left -= values.len();
+            values = within(values, &mut left);
             let ln = sp.and_then(|p| p.child("ln"));
-            fn within<T>(mut v: Vec<T>, left: &mut usize) -> Vec<T> {
-                v.truncate(*left);
-                *left -= v.len();
-                v
-            }
             let (label_ref, mut label_cells) = extras::label_cells(s, &mut texts);
             extras::pad(&mut label_cells, values.len(), &mut texts);
             let categories: Vec<String> = within(s.child("cat").map(points).unwrap_or_default(), &mut others[0]).into_iter().map(Option::unwrap_or_default).collect();
