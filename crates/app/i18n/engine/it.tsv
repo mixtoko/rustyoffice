@@ -986,6 +986,7 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	quel titolo non può cambiare ulteriormente livello
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	le celle unite, le regole di convalida e i formati condizionali non vengono salvati
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	questo file è stato scritto da una versione precedente e altri programmi non lo aprono: salvalo per ripararlo
+este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	questo file è stato scritto da una versione precedente e altri programmi potrebbero non aprirlo: salvalo per ripararlo
 el gráfico copiado no se entiende	il grafico copiato non è leggibile
 algunas anotaciones del PDF no se entienden y no se muestran	alcune annotazioni del PDF non sono comprese e non vengono mostrate
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alcuni campi compilati del PDF non indicano come vanno disegnati e non vengono mostrati

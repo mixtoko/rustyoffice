@@ -1578,6 +1578,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let sids: Vec<Option<&str>> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter(|s| s.rel("id").is_some_and(|i| rels.contains_key(i))).take(5000).map(|s| s.attr("id")).collect();
     r.sections = edit::sections::starts(&x, &sids);
     let mut repeats = ooxml::Repeats::default();
+    let mut damaged = false;
     for (i, (d, (width, height))) in ids.iter().enumerate() {
         let (width, height) = (*width, *height);
         let mut page_idx = Page { width, height, ..Default::default() };
@@ -1597,6 +1598,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         r.notes.push(notes(&mut m, &p));
         r.comments.push(if p.rels.values().any(|r| r.kind == "comments") { Arc::new(edit::comments::read(m.q, &p.rels, &rels)) } else { Default::default() });
         r.transitions.push(transition::read(&p.node));
+        damaged |= edit::mend::out_of_order(&p.node);
         r.advances.push(transition::advance(&p.node));
         single(&mut m, &p, l.first + i as i64, &mut page_idx);
         r.pages.push(page_idx);
@@ -1606,6 +1608,9 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         }
     }
     r.warnings = m.save(&mut l.cache).into_iter().collect();
+    if damaged {
+        r.warnings.insert(0, edit::mend::DAMAGED.into());
+    }
     if r.notes.iter().any(|n| !n.text.is_empty()) {
         r.notes_page = notes_page::of_package(q);
     }

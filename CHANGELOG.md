@@ -8,6 +8,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **RustyImpress: animating a slide that already had a transition wrote both in the wrong order in the PPTX**, which the format does not allow and
+  PowerPoint may refuse. Since 0.3.0, with any transition chosen from the menu and an animation added after it. A presentation saved so says it on
+  opening, and saving it again mends it.
+- RustyCalc: a table added to an XLSX sheet that has form controls of Excel is written after the controls, as the format asks.
 - **RustyCalc: a workbook with nested groups of rows could be saved as an ODS that did not open, or opened with everything under them missing.**
   Since 0.5.0, when two groups started in rows one after the other that were equal, such as empty ones. Now they are written well, and those
   files, which have all their data inside, are read whole: saving them again mends them.
