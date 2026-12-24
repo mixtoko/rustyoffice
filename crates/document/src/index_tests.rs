@@ -28,6 +28,38 @@ fn at(p: u32, i: u32) -> Selection {
 }
 
 #[test]
+fn an_entry_in_every_paragraph_that_says_it() {
+    let mut e = editor_with(&format!("{}{}{}{}", p("la pera y otra pera"), p("peral"), p("Pera"), p("una (pera)")));
+    let a = e.start().p;
+    let (s, n) = e.insert_index_entries(at(a, 0), "pera", "Fruta: pera", "").unwrap();
+    assert_eq!((n, e.index_entries().len()), (2, 2));
+    assert_eq!(texts(&e), ["la pera y otra pera", "peral", "Pera", "una (pera)"]);
+    // Again, nothing is repeated; and it is one step.
+    assert_eq!(e.insert_index_entries(s, "pera", "Fruta: pera", "").unwrap().1, 0);
+    e.undo(false);
+    assert!(e.index_entries().is_empty());
+}
+
+/// An index of two columns or of only some letters, as Word writes them.
+#[test]
+fn an_index_keeps_what_its_field_says() {
+    let run = |x: &str| format!("<w:r>{x}</w:r>");
+    let mark = |k: &str| run(&format!("<w:fldChar w:fldCharType=\"{k}\"/>"));
+    let field = format!("<w:p>{}{}{}{}{}</w:p>", mark("begin"), run("<w:instrText xml:space=\"preserve\"> INDEX \\c \"2\" \\p a-m \\z \"3082\" </w:instrText>"), mark("separate"), run("<w:t>old</w:t>"), mark("end"));
+    let mut e = editor_with(&format!("{}{field}", p("pera")));
+    let a = e.start().p;
+    e.insert_index_entry(at(a, 2), "pera", "").unwrap();
+    assert_eq!(e.alphabetical_index_letters(), Some(false));
+    let page = |_: u32| Some(1);
+    e.insert_alphabetical_index(at(a, 0), "", true, &page).unwrap();
+    let x = part(&mut e, "word/document.xml").replace("&quot;", "\"");
+    assert!(x.contains(r#"INDEX \c "2" \p "a-m" \z "3082" \h "A""#), "{x}");
+    e.insert_alphabetical_index(at(a, 0), "", false, &page).unwrap();
+    let x = part(&mut e, "word/document.xml").replace("&quot;", "\"");
+    assert!(x.contains(r#"INDEX \c "2" \p "a-m" \z "3082""#) && !x.contains("\\h"), "{x}");
+}
+
+#[test]
 fn index_entries_and_index() {
     let mut e = editor_with(&format!("{}{}{}", p("Intro"), p("Las manzanas son rojas"), p("Las peras")));
     let intro = e.start().p;

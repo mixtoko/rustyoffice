@@ -173,10 +173,10 @@ impl App {
                 let s = if d.is_checked(0) {
                     let lines = num(1, crate::lang::trc("texto", "Líneas"))?;
                     let letters = num(2, "Letras")?;
-                    if !(2. ..=10.).contains(&lines) {
+                    if !d.is_same(1) && !(2. ..=10.).contains(&lines) {
                         return Err("La letra capital ocupa de 2 a 10 líneas".into());
                     }
-                    if !(1. ..=20.).contains(&letters) {
+                    if !d.is_same(2) && !(1. ..=20.).contains(&letters) {
                         return Err("La letra capital tiene de 1 a 20 letras".into());
                     }
                     let distance = d.length(3, 0. ..=200.)?;
@@ -190,7 +190,7 @@ impl App {
                 let l = if d.is_checked(0) {
                     let count_by = num(1, "Mostrar cada")?;
                     let start = num(2, "Empezar en")?;
-                    if !(1. ..=100.).contains(&count_by) || !(1. ..=100_000.).contains(&start) {
+                    if !d.is_same(1) && !(1. ..=100.).contains(&count_by) || !d.is_same(2) && !(1. ..=100_000.).contains(&start) {
                         return Err("Escribe un número de 1 a 100 y un comienzo de 1 a 100000".into());
                     }
                     let restart = [LineRestart::Page, LineRestart::Section, LineRestart::Continuous][d.selected(4).min(2)];

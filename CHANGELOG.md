@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a value of a dialog that is more than what can be typed in it, as a page border with art of 20 points or a line spacing of 20 lines, no
+  longer keeps the rest from being changed, nor is it cut. And cropping one side of a picture leaves the other ones exactly as they were.
+- RustyWriter: updating an alphabetical index keeps its columns and what else its field says, instead of leaving it in only one.
 - RustyImpress and RustyDraw: Esc in the middle of a resize or a turn did not cancel it, and what was chosen was let go.
 - RustyWriter: a click on text over an object that is behind it goes to the text, and not to the object.
 - RustyCalc: a turned shape is chosen where it is seen, and not where it would be without turning.
@@ -160,6 +163,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **RustyWriter: page format for the whole document or from the cursor on**, and not only for the section where it is. In the whole document only what is
+  changed goes to every section, so those that lie on their side go on so.
+- RustyWriter: the size of a picture in percent of its original, and the exact turn of any shape or picture, in the size dialog.
+- RustyWriter: a table of contents may list other styles, each at the level that is said, and an index entry can be marked at once in every paragraph that has the
+  selected text.
+- **RustyCalc: the paper and the margins of a sheet, in figures**, with those of the header and the footer (Format > Page Format).
+- RustyCalc: font, size, bold, italic, underline and colour for each zone of the headers and footers.
+- RustyCalc: paste special of everything except borders, or only of the column widths; and subtotals with each group on a new page.
 - **What is done with any object without thinking, in the four applications.** RustyWriter: Tab goes to the next picture, box or shape; Ctrl+D or the menu
   duplicates the chosen ones; dragging with Shift goes straight or keeps the proportion, with Ctrl leaves a copy and with Alt sizes from the centre;
   several are dragged together, also to another page; Alt+click takes the one behind, and Ctrl+click one that is behind the text. RustyCalc: shapes are

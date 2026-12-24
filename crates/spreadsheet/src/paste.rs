@@ -18,6 +18,16 @@ pub enum Paste {
     Comments,
     /// Only what the cells accept.
     Validation,
+    /// Everything, with the borders that there were.
+    AllButBorders,
+    /// Only how wide the columns are.
+    Widths,
+}
+impl Paste {
+    /// What is copied goes whole, with all that its cells have.
+    fn whole(self) -> bool {
+        matches!(self, Paste::All | Paste::AllButBorders)
+    }
 }
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Operation {
@@ -110,27 +120,30 @@ fn transpose_formula(t: &str, o: Range, begin: (u32, u32), de: (u32, u32), a: (u
 
 impl Editor {
     pub fn paste_special(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, p: Special) -> R<Range> {
+        if p.what == Paste::Widths {
+            return self.paste_widths(l, i, en, what);
+        }
         let extras = match p.what {
-            Paste::All => !p.link && !self.is_csv(),
+            Paste::All | Paste::AllButBorders => !p.link && !self.is_csv(),
             Paste::Comments | Paste::Validation => true,
             _ => false,
         };
         let kinds = (p.what != Paste::Validation, p.what != Paste::Comments);
-        let any = extras && (kinds.0 && !what.notes.is_empty() || p.what == Paste::Validation && !what.rules.is_empty() || p.what == Paste::All && !what.merged.is_empty());
-        if extras && !any && p.what != Paste::All {
+        let any = extras && (kinds.0 && !what.notes.is_empty() || p.what == Paste::Validation && !what.rules.is_empty() || p.what.whole() && !what.merged.is_empty());
+        if extras && !any && !p.what.whole() {
             return Err(if p.what == Paste::Comments { "Lo copiado no tiene comentarios" } else { "Lo copiado no tiene validación" }.into());
         }
         // Conditional formats go with the formats, and with all of it what the cells accept too.
-        let ruled = matches!(p.what, Paste::All | Paste::Formats) && !p.link && !what.cut && !l.sheets.is_empty();
+        let ruled = (p.what.whole() || p.what == Paste::Formats) && !p.link && !what.cut && !l.sheets.is_empty();
         let rules = |s: &Editor, l: &Workbook| -> R<crate::carried_rules::Carried> {
             if !ruled {
                 return Ok(Default::default());
             }
             let c = s.pasted_rules(l, i, what, Self::target(l, en, what, p.transpose)?.0, p.transpose);
-            Ok(if p.what == Paste::All { c } else { c.only_formats() })
+            Ok(if p.what.whole() { c } else { c.only_formats() })
         };
         // Operating with what is there leaves its links alone.
-        let linked = p.what == Paste::All && !p.link && p.operation == Operation::Nothing && self.links_change(l, i, Self::target(l, en, what, p.transpose)?.0, !what.links.is_empty());
+        let linked = p.what.whole() && !p.link && p.operation == Operation::Nothing && self.links_change(l, i, Self::target(l, en, what, p.transpose)?.0, !what.links.is_empty());
         if !any && !linked && p.shift.is_none() && rules(self, l)?.is_empty() {
             return self.special_cells(l, i, en, what, p);
         }
@@ -147,7 +160,7 @@ impl Editor {
                     s.special_cells(l, i, en, what, p)?;
                 }
                 if any {
-                    if p.what == Paste::All {
+                    if p.what.whole() {
                         let merged = Self::repeated(dest, what, p.transpose, &what.merged)?;
                         if !merged.is_empty() {
                             s.merge_pasted(l, i, dest, merged)?;
@@ -163,6 +176,14 @@ impl Editor {
                 Ok(dest)
             })
         })
+    }
+    /// The columns where it would be pasted, as wide as those that were copied.
+    fn paste_widths(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard) -> R<Range> {
+        let (dest, _, an) = Self::target(l, en, what, false)?;
+        let from = &l.sheets.get(what.sheet).ok_or("No hay hojas")?.width;
+        let v: Vec<(u32, u32, f32)> = (dest.c0..=dest.c1).map(|c| (c, c, from.size(what.source((0, (c - dest.c0) % an)).1) as f32)).collect();
+        self.widths_of(l, i, &v)?;
+        Ok(dest)
     }
     /// Pieces of what was copied, counted from its corner, in each repetition of the target.
     fn repeated(dest: Range, what: &Clipboard, transpose: bool, v: &[Range]) -> R<Vec<Range>> {
@@ -273,7 +294,7 @@ impl Editor {
                 if is_blank && p.skip_blanks {
                     continue;
                 }
-                let styled = matches!(p.what, Paste::All | Paste::Formats | Paste::ValuesFormats);
+                let styled = p.what.whole() || matches!(p.what, Paste::Formats | Paste::ValuesFormats);
                 let style = match x {
                     Some(x) => x.2,
                     None if p.link || p.operation != Operation::Nothing => what.style_under(ko),
@@ -283,7 +304,8 @@ impl Editor {
                     },
                 };
                 let style = match p.what {
-                    Paste::All | Paste::Formats | Paste::ValuesFormats => Some(style),
+                    Paste::AllButBorders => Some((style, target.style(f, c))),
+                    _ if styled => Some((style, style)),
                     _ => None,
                 };
                 if p.what == Paste::Formats {
@@ -368,7 +390,24 @@ impl Editor {
                 v.push((f, c, Some(new), style));
             }
         }
-        self.change(l, i, v, dest)?;
+        // Few styles for many cells.
+        let mut made: HashMap<(u16, u16), u16> = HashMap::new();
+        let mut done = Vec::with_capacity(v.len());
+        for (f, c, new, style) in v {
+            let style = match style {
+                Some((a, b)) if a != b => Some(match made.get(&(a, b)) {
+                    Some(k) => *k,
+                    None => {
+                        let k = self.derive(l, a, &crate::Restyle::BordersOf(b))?;
+                        made.insert((a, b), k);
+                        k
+                    }
+                }),
+                s => s.map(|s| s.0),
+            };
+            done.push((f, c, new, style));
+        }
+        self.change(l, i, done, dest)?;
         self.heights(l, i, (dest.f0..=dest.f1).collect());
         Ok(dest)
     }
@@ -431,6 +470,37 @@ mod tests {
         e.paste_special(&mut l, 0, Range::single(10, 3), &c, Special { transpose: true, ..Default::default() }).unwrap();
         assert_eq!((show(&l, "D11"), show(&l, "E11"), show(&l, "D12"), show(&l, "E12")), ("1".into(), "3".into(), "2".into(), "x".into()));
         assert_eq!(l.sheets[0].formula(10, 4).as_deref(), Some("D11+D12"));
+    }
+
+    #[test]
+    fn all_but_borders_and_widths() {
+        let (mut l, mut e) = workbook();
+        let r = |s: &str| Range::read(s).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "7".into()), (0, 1, "=A1*2".into())]).unwrap();
+        e.set_comment(&mut l, 0, (0, 0), Some("ojo".into())).unwrap();
+        let (on, off) = (vec![Restyle::Bold(true), Restyle::Borders([Some(true); 4])], vec![Restyle::Borders([None, None, None, Some(true)])]);
+        e.style(&mut l, 0, r("A1:B1"), &|_, _| on.clone()).unwrap();
+        e.style(&mut l, 0, r("D4"), &|_, _| off.clone()).unwrap();
+        e.width(&mut l, 0, 0, 0, 200.).unwrap();
+        e.width(&mut l, 0, 1, 1, 30.).unwrap();
+        let c = Editor::copy(&l, 0, r("A1:B1"), String::new(), false);
+        e.paste_special(&mut l, 0, r("D4"), &c, Special { what: Paste::AllButBorders, ..Default::default() }).unwrap();
+        assert_eq!((show(&l, "E4"), l.sheets[0].formula(3, 4)), ("14".into(), Some("D4*2".into())));
+        let look = |l: &Workbook, a: &str| {
+            let p = crate::cell_ref(a).unwrap();
+            let x = l.styles.style(l.sheets[0].style(p.0, p.1)).clone();
+            let b = l.styles.border(&x).clone();
+            (l.styles.font(&x).bold, b.left.is_some(), b.bottom.is_some())
+        };
+        // The borders are those that were there.
+        assert_eq!((look(&l, "D4"), look(&l, "E4"), look(&l, "A1")), ((true, false, true), (true, false, false), (true, true, true)));
+        assert!(l.sheets[0].comments.contains_key(&(3, 3)));
+        // Only the widths.
+        let was = l.sheets[0].style(6, 6);
+        e.paste_special(&mut l, 0, r("G7"), &c, Special { what: Paste::Widths, ..Default::default() }).unwrap();
+        assert_eq!((l.sheets[0].width.size(6), l.sheets[0].width.size(7), l.sheets[0].width.size(3), show(&l, "G7"), l.sheets[0].style(6, 6)), (200., 30., 64., String::new(), was));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[0].width.size(6), 64.);
     }
 
     #[test]

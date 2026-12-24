@@ -124,6 +124,8 @@ pub(super) enum Open {
     Standard(u32),
     /// Scale, fit to pages and print titles of the sheet.
     SheetPrint,
+    /// The paper of the sheet and its margins.
+    SheetPaper,
     FunctionWizard,
     NewCellStyle,
     /// How the chosen picture is seen, and another one in its place.
@@ -275,6 +277,8 @@ pub(super) trait Content {
     fn close_button(&self) -> &'static str {
         "Cerrar"
     }
+    /// Before its rows are asked for to be seen: what depends on where the keyboard is.
+    fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
@@ -665,7 +669,8 @@ impl App {
                 Open::Names => self.open_names(),
                 Open::Books => self.open_books(),
                 Open::Standard(c) => self.open_standard_filter(c),
-                Open::SheetPrint => self.open_sheet_print(),
+                Open::SheetPrint => self.open_sheet_print(false),
+                Open::SheetPaper => self.open_sheet_print(true),
                 Open::FunctionWizard => self.open_function_wizard(),
                 Open::NewCellStyle => self.open_new_cell_style(),
                 Open::Picture => self.open_picture_form(),
@@ -937,6 +942,7 @@ impl App {
     }
     pub(super) fn paint_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.dialog.take() else { return };
+        d.with_content(|q, d| q.before(d));
         let rows = d.what.rows(&d);
         self.dialog_box(o, &mut d, rows, aw, ah, t);
         self.dialog = Some(d);

@@ -177,6 +177,90 @@ pub struct Run {
     pub picture: bool,
 }
 
+impl Run {
+    /// A code of the look, without its `&`.
+    fn code(&mut self, c: &str) {
+        match c.as_bytes()[0] {
+            b'B' => self.bold = !self.bold,
+            b'I' => self.italic = !self.italic,
+            b'U' | b'E' => self.underline = !self.underline,
+            b'0'..=b'9' => self.size = c.parse::<f32>().ok().filter(|x| (1. ..=400.).contains(x)),
+            b'K' => self.color = c.get(1..7).and_then(|x| u32::from_str_radix(x, 16).ok()).filter(|x| *x != 0),
+            b'"' => {
+                let (name, style) = c.trim_matches('"').split_once(',').unwrap_or((c.trim_matches('"'), ""));
+                self.font = (!matches!(name, "" | "-")).then(|| name.to_string());
+                let style = style.to_lowercase();
+                self.bold = ["bold", "negrita"].iter().any(|x| style.contains(x));
+                self.italic = ["italic", "oblique", "cursiva"].iter().any(|x| style.contains(x));
+            }
+            _ => {}
+        }
+    }
+}
+/// The codes of the look that a zone starts with, and what goes after them.
+fn front(zone: &str) -> (Vec<&str>, &str) {
+    let (mut v, mut rest) = (vec![], zone);
+    for p in pieces(zone) {
+        match p {
+            Piece::Code(c) if !FIELDS.iter().any(|f| c.len() == 1 && c.starts_with(f.0)) => {
+                v.push(c);
+                rest = &rest[c.len() + 1..];
+            }
+            _ => break,
+        }
+    }
+    (v, rest)
+}
+/// The look that a zone starts with; its text is empty.
+pub fn look(zone: &str) -> Run {
+    let mut r = Run::default();
+    front(zone).0.iter().for_each(|c| r.code(c));
+    r
+}
+/// A zone starting with another look. The codes of what does not change stay as they are.
+pub fn with_look(zone: &str, to: &Run) -> String {
+    let was = look(zone);
+    let to = Run { text: String::new(), picture: false, ..to.clone() };
+    if was == to {
+        return zone.to_string();
+    }
+    let (codes, rest) = front(zone);
+    let font = (&was.font, was.bold, was.italic) != (&to.font, to.bold, to.italic);
+    let (size, underline, color) = (was.size != to.size, was.underline != to.underline, was.color != to.color);
+    let mut o = String::new();
+    for c in codes {
+        let goes = match c.as_bytes()[0] {
+            b'"' | b'B' | b'I' => font,
+            b'0'..=b'9' => size,
+            b'U' | b'E' => underline,
+            b'K' => color,
+            _ => false,
+        };
+        if !goes {
+            o.push('&');
+            o += c;
+        }
+    }
+    // A size goes first: a digit after it would be another size.
+    let mut first = String::new();
+    if let Some(s) = to.size.filter(|_| size) {
+        first += &format!("&{}", s.round().clamp(1., 400.));
+    }
+    if let Some(c) = to.color.filter(|_| color) {
+        first += &format!("&K{:06X}", c & 0xFFFFFF);
+    }
+    if underline && to.underline {
+        first += "&U";
+    }
+    if font && (to.font.is_some() || to.bold || to.italic) {
+        let style = ["Regular", "Bold", "Italic", "Bold Italic"][to.bold as usize + 2 * to.italic as usize];
+        let name: String = to.font.as_deref().unwrap_or("-").chars().filter(|c| !matches!(c, '"' | ',' | '&') && !c.is_control()).collect();
+        first += &format!("&\"{name},{style}\"");
+    }
+    let space = if rest.starts_with(|c: char| c.is_ascii_digit()) && ends_in_size(&format!("{first}{o}")) { " " } else { "" };
+    format!("{first}{o}{space}{rest}")
+}
+
 /// The three parts as they are printed, each with the looks its codes ask for.
 pub fn printed_runs(s: &str, f: &Fields) -> [Vec<Run>; 3] {
     let mut v: [Vec<Run>; 3] = Default::default();
@@ -204,21 +288,7 @@ pub fn printed_runs(s: &str, f: &Fields) -> [Vec<Run>; 3] {
                 continue;
             }
             Piece::Code(c) => {
-                match c.as_bytes()[0] {
-                    b'B' => look.bold = !look.bold,
-                    b'I' => look.italic = !look.italic,
-                    b'U' | b'E' => look.underline = !look.underline,
-                    b'0'..=b'9' => look.size = c.parse::<f32>().ok().filter(|x| (1. ..=400.).contains(x)),
-                    b'K' => look.color = c.get(1..7).and_then(|x| u32::from_str_radix(x, 16).ok()).filter(|x| *x != 0),
-                    b'"' => {
-                        let (name, style) = c.trim_matches('"').split_once(',').unwrap_or((c.trim_matches('"'), ""));
-                        look.font = (!matches!(name, "" | "-")).then(|| name.to_string());
-                        let style = style.to_lowercase();
-                        look.bold = ["bold", "negrita"].iter().any(|x| style.contains(x));
-                        look.italic = ["italic", "oblique", "cursiva"].iter().any(|x| style.contains(x));
-                    }
-                    _ => {}
-                }
+                look.code(c);
                 continue;
             }
             Piece::Text(t) => t,
@@ -347,6 +417,24 @@ mod tests {
             zones(s);
             to_text(s, &es);
             from_text(s, s, &es);
+        }
+    }
+
+    #[test]
+    fn letters_of_a_zone() {
+        let z = "&\"Arial,Bold\"&14&KFF0000&SUno &P";
+        let l = look(z);
+        assert_eq!((l.font.as_deref(), l.size, l.bold, l.italic, l.color), (Some("Arial"), Some(14.), true, false, Some(0xFF0000)));
+        assert_eq!(with_look(z, &l), z);
+        // Only what changes is written again, and what is not known stays.
+        assert_eq!(with_look(z, &Run { size: Some(9.), ..l.clone() }), "&9&\"Arial,Bold\"&KFF0000&SUno &P");
+        assert_eq!(with_look(z, &Run { bold: false, italic: true, font: None, ..l.clone() }), "&\"-,Italic\"&14&KFF0000&SUno &P");
+        assert_eq!(with_look(z, &Run::default()), "&SUno &P");
+        for to in [Run { size: Some(8.), ..Default::default() }, Run { size: Some(20.), underline: true, color: Some(0x123456), font: Some("Liberation Sans".into()), italic: true, bold: true, ..Default::default() }] {
+            for z in ["", "2026", "&P", "&12 2026", "&E&Bx"] {
+                let n = with_look(z, &to);
+                assert_eq!((look(&n), to_text(&n, &str::to_string).trim().to_string()), (to.clone(), to_text(z, &str::to_string).trim().to_string()), "{z} {n}");
+            }
         }
     }
 

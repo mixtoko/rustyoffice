@@ -107,7 +107,7 @@ impl Form {
         } else {
             let n = parts(&self.levels[self.level], self.level).1;
             l.text = format!("{}{}{}", d.text(BEFORE), if n > 0 { numbers(n, self.level) } else { String::new() }, d.text(AFTER)).chars().take(60).collect();
-            l.start = d.text(START).trim().parse().ok().filter(|n| *n <= 99_999).ok_or("El número va de 0 a 99999")?;
+            l.start = d.text(START).trim().parse().ok().filter(|n| *n <= 99_999 || *n == self.levels[self.level].start).ok_or("El número va de 0 a 99999")?;
         }
         // As shown they have fewer decimals: what was not touched stays as it was.
         let measure = |id: u8, was: f32, least: f32| if d.text(id).trim() == cm(was) { Ok(was) } else { measures::between(d.text(id), least * CM..=50. * CM) };
