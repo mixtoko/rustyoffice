@@ -264,13 +264,11 @@ impl Editor {
             let Some(e) = root.at_path(&x.1) else { return };
             x.2 = Self::changes_in(p, e, x.3).into_iter().map(|c| c.1).collect();
         });
-        let mut chosen: HashMap<u32, Vec<Blank>> = HashMap::new();
+        let mut chosen: HashMap<u32, HashSet<Blank>> = HashMap::new();
         for c in which {
-            if places.get(&c.paragraph()).is_some_and(|x| x.2.contains(&c.blank)) {
-                chosen.entry(c.paragraph()).or_default().push(c.blank);
-            }
+            chosen.entry(c.paragraph()).or_default().insert(c.blank);
         }
-        if chosen.is_empty() {
+        if !chosen.iter().any(|(p, v)| places.get(p).is_some_and(|x| x.2.iter().any(|b| v.contains(b)))) {
             return Err("ese cambio ya no está".into());
         }
         let near = which.first().map(|c| c.sel.0);
@@ -279,7 +277,12 @@ impl Editor {
                 // Last to first: the places of the ones before stay as they are.
                 for p in order.iter().rev() {
                     let (Some((k, path, all, _)), Some(mine)) = (places.get(p), chosen.get(p)) else { continue };
-                    for b in all.iter().rev().filter(|b| mine.contains(b)) {
+                    let these: Vec<Blank> = all.iter().rev().filter(|b| mine.contains(b)).copied().collect();
+                    // Those of its text and format go together: with thousands of them, the paragraph
+                    // is not gone through for each one.
+                    let inside = |b: &Blank| matches!(b, Blank::Wrapper(_) | Blank::Format(_) | Blank::Paragraph);
+                    for v in these.chunk_by(|a, b| inside(a) && inside(b)) {
+                        let b = &v[0];
                         if let Blank::Row(id) | Blank::Column(id) | Blank::Table(id) = b {
                             // It went away with its last row or its last column.
                             if e.path(*id).is_some() {
@@ -295,7 +298,7 @@ impl Editor {
                             continue;
                         }
                         let at = (parent, *i, x.clone());
-                        e.resolve_at(at, *b, accept)?;
+                        e.resolve_at(at, v, accept)?;
                     }
                 }
                 Ok(())

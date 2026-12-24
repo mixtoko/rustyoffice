@@ -165,6 +165,7 @@ impl Editor {
 
     /// Puts or takes away a setting that is on just by being there; `before` says which ones go before it.
     fn switch_setting(&mut self, part: usize, name: &str, on: bool, before: fn(&str) -> bool) {
+        self.not_recorded();
         let r = &self.others[part].tree.root;
         let id = r.id;
         if let Some(i) = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is(name))) {
@@ -268,6 +269,7 @@ impl Editor {
                     let k = e.e("pPr", &[]);
                     x.children.insert(0, Child::E(k));
                 }
+                let old = x.child("pPr").cloned();
                 let mut k = e.e("numPr", &[]);
                 let il = e.e("ilvl", &[("val", &l.to_string())]);
                 let m = e.e("numId", &[("val", &new.to_string())]);
@@ -275,6 +277,11 @@ impl Editor {
                 let Some(pr) = x.child_mut("pPr") else { continue };
                 pr.remove("numPr");
                 insert(pr, k, PPR_ORDER);
+                if e.doc.track_changes && !e.is_new(&x) {
+                    if let (Some(pr), Some(old)) = (x.child_mut("pPr"), old) {
+                        e.note_format(pr, old);
+                    }
+                }
                 e.set_paragraph(pp, i, x);
             }
             e.pending.all = true;
@@ -305,6 +312,7 @@ impl Editor {
         let parts = self.header_parts();
         let mut n = 0;
         self.step(sel, false, |e| {
+            e.not_recorded();
             for k in parts {
                 // Out with the old one.
                 let mut remove = vec![];

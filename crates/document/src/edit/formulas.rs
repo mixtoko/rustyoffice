@@ -85,7 +85,7 @@ impl Editor {
     pub fn change_equation(&mut self, sel: Selection, id: u32, f: &Row) -> R<Selection> {
         let p = sel.0.p;
         let size = self.equation_at(TextPos { p, i: self.normalized(sel).0.i }).filter(|x| x.0 == id).and_then(|x| x.1.half_points);
-        if self.doc.track_changes && !self.root(p).find(p).and_then(|x| super::changes::rev_of(x, id)).is_some_and(|r| r.is("ins")) {
+        if self.doc.track_changes && !self.root(p).find(p).and_then(|x| super::changes::rev_of(x, id)).is_some_and(|r| r.is("ins") && self.is_own(r)) {
             return self.change_equation_tracked(sel, id, f, size);
         }
         self.step(sel, false, |e| {

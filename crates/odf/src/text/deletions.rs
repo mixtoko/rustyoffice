@@ -79,8 +79,11 @@ fn is_deleted(p: &Paragraph) -> bool {
 fn gone(b: &Block) -> Option<Mark> {
     match b {
         Block::T(t) => {
-            let all = t.float.is_none() && t.rows.iter().all(|r| r.mark.as_ref().is_some_and(|m| m.kind == ChangeKind::Deleted));
-            t.rows.first().filter(|_| all)?.mark.as_deref().cloned()
+            let first = t.rows.first().and_then(|r| r.mark.as_deref())?;
+            // If only some of its rows had been inserted, it is told in the text of each one: in one
+            // piece, rejecting would leave them as if they had always been there.
+            let all = t.float.is_none() && t.rows.iter().all(|r| r.mark.as_ref().is_some_and(|m| m.kind == ChangeKind::Deleted && m.inserted == first.inserted));
+            all.then(|| first.clone())
         }
         Block::Index(x) => {
             // Word does not have the mark of the last end of the index: there is nothing to join.
@@ -165,18 +168,42 @@ pub fn of_row(r: &Row) -> Option<Box<Mark>> {
     r.cells.iter().for_each(|c| look(&c.blocks, &mut |p| all &= !outside(&p.ins, m.kind)));
     all.then(|| Box::new(m))
 }
+/// Who inserted a whole index: ODF only says it of the text of each paragraph.
+pub fn of_index(x: &Index) -> Option<Mark> {
+    let all = || x.title.iter().chain(&x.blocks);
+    let first = all().find_map(|b| if let Block::P(p) = b { p.ins.iter().find_map(change) } else { None }).filter(|m| m.kind == ChangeKind::Insertion)?;
+    let of_it = |p: &Paragraph| p.ins.iter().filter_map(change).all(|m| m == first) && p.ins.iter().any(|i| change(i).is_some()) && !outside(&p.ins, ChangeKind::Insertion);
+    all().all(|b| matches!(b, Block::P(p) if of_it(p))).then_some(first)
+}
+/// Who inserted or deleted all that is in a link, or in a form field, that begins outside of any change.
+pub fn of_link(ins: &[Ins]) -> Option<Mark> {
+    let end = ins.iter().position(|i| matches!(i, Ins::LinkEnd | Ins::LinkStart(_) | Ins::FormEnd)).unwrap_or(ins.len());
+    let first = ins[..end].iter().find_map(change)?;
+    let one = ins[..end].iter().filter_map(change).all(|m| m == first) && !outside(&ins[..end], first.kind);
+    one.then_some(first)
+}
 /// If something of it is not in a change of that kind.
 pub fn outside(ins: &[Ins], of: ChangeKind) -> bool {
     let mut open = vec![];
+    // A control is as what is in it, and one with nothing is not in the change.
+    let mut bare = false;
     ins.iter().any(|i| {
         match i {
             Ins::ChangeStart { kind, inserted, .. } => open.push(*kind == of || of == ChangeKind::Insertion && inserted.is_some()),
             Ins::ChangeEnd(_) => {
                 open.pop();
             }
-            Ins::Text { t, .. } => return !t.is_empty() && !open.contains(&true),
+            Ins::Text { t, .. } => {
+                bare &= t.is_empty();
+                return !t.is_empty() && !open.contains(&true);
+            }
+            Ins::FormStart(_) => bare = !open.contains(&true),
+            Ins::FormEnd => return std::mem::take(&mut bare),
             Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::CommentStart(_) | Ins::CommentEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd | Ins::LinkStart(_) | Ins::LinkEnd | Ins::DeletedBreak(_) => {}
-            _ => return !open.contains(&true),
+            _ => {
+                bare = false;
+                return !open.contains(&true);
+            }
         }
         false
     })

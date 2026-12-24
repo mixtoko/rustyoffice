@@ -364,10 +364,12 @@ impl Editor {
     }
     /// The rest of the rows struck out, and new ones in their place, at the end of the table.
     pub(super) fn put_rows(&mut self, table: &mut Elem, old: &[usize], new: Vec<Elem>) {
-        let mut end = old.last().map_or(table.children.len(), |k| k + 1);
-        for k in old.iter().rev() {
-            end -= !self.strike_row(table, *k) as usize;
+        // From the first one on: each paragraph is looked for from the one before it.
+        let mut gone = 0;
+        for k in old {
+            gone += !self.strike_row(table, *k - gone) as usize;
         }
+        let end = old.last().map_or(table.children.len(), |k| k + 1 - gone);
         let new: Vec<Child> = new
             .into_iter()
             .map(|mut r| {

@@ -620,7 +620,9 @@ fn xfrm(x: &mut Xml, c: &Rect, tag: &str) {
 }
 
 fn srgb(x: &mut Xml, c: &Color) {
-    if c.alpha < 1. {
+    if c.auto {
+        let _ = write!(x.0, "<a:sysClr val=\"{}\" lastClr=\"{:06X}\"/>", if c.rgb == 0 { "windowText" } else { "window" }, c.rgb & 0xFFFFFF);
+    } else if c.alpha < 1. {
         let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr>", c.rgb & 0xFFFFFF, (c.alpha * 100_000.).round() as i64);
     } else {
         let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"/>", c.rgb & 0xFFFFFF);
@@ -661,7 +663,7 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             let _ = write!(x.0, "<a:pattFill prst=\"{}\"><a:fgClr>", super::hatch::preset(h));
             srgb(x, &h.color);
             x.raw("</a:fgClr><a:bgClr>");
-            srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0. }));
+            srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0., auto: false }));
             x.raw("</a:bgClr></a:pattFill>");
         }
         Fill::Image { middle, tile, alpha } => {

@@ -14,10 +14,15 @@ pub struct Color {
     pub rgb: u32,
     /// From 0 (transparent) to 1.
     pub alpha: f32,
+    /// That of the text of ODF that says none, and depends on what is behind it: black or white.
+    pub auto: bool,
 }
 impl Color {
+    pub fn automatic(white: bool) -> Color {
+        Color { rgb: if white { 0xFFFFFF } else { 0 }, alpha: 1., auto: true }
+    }
     pub fn from_rgb(rgb: u32) -> Color {
-        Color { rgb, alpha: 1. }
+        Color { rgb, alpha: 1., auto: false }
     }
 }
 
@@ -154,7 +159,7 @@ impl Gradient {
             let (x, y) = ((p.1.rgb >> n & 0xFF) as f32, (q.1.rgb >> n & 0xFF) as f32);
             ((x + (y - x) * f).round() as u32) << n
         };
-        Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f }
+        Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f, auto: false }
     }
     /// The part that falls on `part` of a straight one that goes across all of `all`.
     pub fn section(&self, all: &Rect, part: &Rect) -> Gradient {
@@ -894,6 +899,26 @@ pub fn shrink(f: &mut Shape, master_def: &Master) {
         for tr in &mut p.runs {
             let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = tr;
             q!(l, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow, asian, complex);
+        }
+    }
+}
+
+/// In ODF a link looks as the text around it, and in PPTX as the theme says: it has to say how it is.
+pub fn links_as_text(f: &mut Shape, master_def: &Master) {
+    let class = f.placeholder.map(|m| m.class);
+    for p in f.text.iter_mut().flat_map(|t| &mut t.paragraphs) {
+        let n = match class {
+            Some(Class::Title | Class::CenteredTitle) => &master_def.title,
+            Some(Class::Subtitle) => &master_def.subtitle,
+            Some(Class::Body | Class::Object) => master_def.body.get(p.level as usize).unwrap_or(&master_def.other),
+            _ => &master_def.other,
+        };
+        for r in &mut p.runs {
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = r;
+            if l.link.is_some() {
+                l.color = l.color.or(n.end.color);
+                l.underline = l.underline.or(n.end.underline).or(Some(Under::default()));
+            }
         }
     }
 }

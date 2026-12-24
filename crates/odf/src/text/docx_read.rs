@@ -935,10 +935,7 @@ impl L<'_, '_> {
                 }
             }
             if let Some(x) = pr.child("w:pPrChange") {
-                r.before = self.paragraph_change(pr, x);
-                if r.before.is_none() {
-                    self.doc.warn(FORMAT_CHANGES);
-                }
+                r.before = Some(self.paragraph_change(x));
             }
         }
         self.last_format = None;
@@ -1010,6 +1007,7 @@ impl L<'_, '_> {
                     let n = x.attr("w:name").unwrap_or("");
                     if n != "_GoBack" && !n.is_empty() {
                         self.marks.insert(x.attr("w:id").unwrap_or("").to_string(), n.to_string());
+                        self.doc.mark_kind(n, x.attr("ro:mark").is_some());
                         o.push(Ins::BookmarkStart(n.to_string()));
                     }
                 }
@@ -1070,12 +1068,23 @@ impl L<'_, '_> {
     }
 
     /// What a paragraph was like before a tracked change, if it is only its format.
-    fn paragraph_change(&mut self, now: &E, x: &E) -> Option<Box<ParagraphChange>> {
+    fn paragraph_change(&mut self, x: &E) -> Box<ParagraphChange> {
         let was = x.child("w:pPr");
-        let list = |p: Option<&E>| p.and_then(|p| p.child("w:numPr")).map(|n| (val(n, "w:numId").map(String::from), val(n, "w:ilvl").unwrap_or("0").to_string()));
-        if list(Some(now)) != list(was) {
-            return None;
-        }
+        let list = was.and_then(|p| p.child("w:numPr")).and_then(|n| {
+            let level = val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8);
+            match val(n, "w:numId")? {
+                "0" => Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }),
+                // It does not count: it goes in the numbering that there is, or in the one that will come.
+                num => {
+                    let list = self.nums.get(num)?.0;
+                    let instance = *self.last_inst.entry(list).or_insert_with(|| {
+                        self.next_inst += 1;
+                        self.next_inst
+                    });
+                    Some(ListRef { list, instance, level, restart: None, unnumbered: false })
+                }
+            }
+        });
         let style = was.and_then(|p| val(p, "w:pStyle")).map(String::from).or_else(|| self.default_style.clone());
         let mut pp = was.map(para_props_of).unwrap_or_default();
         if pp.tabs.is_some() {
@@ -1083,7 +1092,7 @@ impl L<'_, '_> {
             add_tabs(&mut pp.tabs, of_style.map_or(&[], |t| t));
         }
         let (author, date) = who(x);
-        Some(Box::new(ParagraphChange { author, date, style, pp }))
+        Box::new(ParagraphChange { author, date, style, pp, list })
     }
     fn run(&mut self, r: &E, o: &mut Vec<Ins>) {
         let Some(x) = r.child("w:rPr").and_then(|x| x.child("w:rPrChange")) else { return self.run_inside(r, o) };

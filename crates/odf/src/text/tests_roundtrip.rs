@@ -410,3 +410,38 @@ fn a_change_of_format_in_deleted_text_is_said() {
     assert_eq!(said(&table("")), (1, false));
     assert!(said(&table(&format!("<w:trPr><w:del {who}/></w:trPr>"))).1);
 }
+
+/// The list a paragraph had before a tracked change, also when the rest of it comes later.
+#[test]
+fn a_tracked_change_of_list() {
+    let num = |n: u32, l: u32| format!("<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>");
+    let was = |p: &str| format!("<w:pPrChange w:id=\"2\" {ANA}><w:pPr>{p}</w:pPr></w:pPrChange>");
+    let p = |pr: &str| format!("<w:p><w:pPr>{pr}</w:pPr><w:r><w:t>a</w:t></w:r></w:p>");
+    for (now, before) in [(num(1, 0), String::new()), (String::new(), num(1, 0)), (num(1, 0), num(2, 0)), (num(1, 1), num(1, 0)), (num(1, 0), num(1, 0))] {
+        for around in [(String::new(), num(1, 0)), (num(1, 0), String::new()), (num(1, 0), num(1, 0)), (String::new(), String::new())] {
+            let b = p(&around.0) + &p(&(now.clone() + &was(&before))) + &p(&around.1);
+            let two = LIST.replace("<w:num ", &(LIST[..LIST.find("<w:num ").unwrap()].replace("Id=\"0\"", "Id=\"5\"") + "<w:num w:numId=\"2\"><w:abstractNumId w:val=\"5\"/></w:num><w:num "));
+            let (_, d, w) = round(&docx(&b, "", "", &two, ""));
+            let d = part(&d, "word/document.xml");
+            assert!(w.is_empty(), "{w:?}");
+            // What the list of each one is, by order.
+            let ids = |d: &str| {
+                let mut seen = vec![];
+                let end = d.find("<w:sectPr").unwrap_or(d.len());
+                let of = |x: &str, seen: &mut Vec<String>| match x.split_once("<w:ilvl w:val=\"") {
+                    Some((_, l)) => {
+                        let n = l.split("w:numId w:val=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+                        let k = seen.iter().position(|s| *s == n).unwrap_or_else(|| {
+                            seen.push(n);
+                            seen.len() - 1
+                        });
+                        format!("{}/{k}", &l[..1])
+                    }
+                    None => "-".into(),
+                };
+                d[..end].split("<w:p>").skip(1).map(|x| { let (a, b) = x.split_once("<w:pPrChange").unwrap_or((x, "")); (of(a, &mut seen), of(b, &mut seen)) }).collect::<Vec<_>>()
+            };
+            assert_eq!(ids(&d), ids(&b), "{now} {before} {around:?}\n{d}");
+        }
+    }
+}
