@@ -47,6 +47,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   has a color for its inside is seen at once, and not only when the file is opened again.
 - RustyImpress: an ODP is not given another master page equal to the one it has when a slide is left without its text; and one with only its title
   slide keeps its master page alone and with its name, unless a slide with contents is added.
+- RustyDraw: the pages added from the menus to an ODG that was opened are blank, instead of having the places of a title and a text.
 ### Added
 - **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
   typed first replaced what was there.
