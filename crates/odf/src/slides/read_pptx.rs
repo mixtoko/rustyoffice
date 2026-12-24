@@ -68,6 +68,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.p.scale = super::extras::read_scale(&pres.node);
     l.p.margins = super::extras::read_margins(&pres.node);
     l.p.font_lines = super::extras::read_lines(&pres.node);
+    l.p.greatest_gap = super::extras::read_gaps(&pres.node);
     l.p.from_odf = super::extras::was_odf(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
     super::embedded::Fonts { list: l.p.fonts, told: l.p.fonts_told, .. } = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
@@ -1265,10 +1266,10 @@ impl<'z, 'b> Reader<'z, 'b> {
             margin_left: p.num("marL"),
             indent: p.num("indent"),
             margin_right: p.num("marR"),
-            line_spacing: spacing("lnSpc").map(|s| {
-                let ours = p.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))).and_then(|e| e.child("odf"));
-                let points = |k: &str| ours?.num::<f32>(k).map(|v| (v / 100.).clamp(0., 1584.));
-                points("least").map(Space::Least).or_else(|| points("added").map(Space::Added)).unwrap_or(s)
+            line_spacing: spacing("lnSpc").map(|s| match ooxml::odf_lines::OdfLines::read(p) {
+                Some(ooxml::odf_lines::OdfLines::Least(v)) => Space::Least(v),
+                Some(ooxml::odf_lines::OdfLines::Added(v)) => Space::Added(v),
+                None => s,
             }),
             before: spacing("spcBef"),
             after: spacing("spcAft"),

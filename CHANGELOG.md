@@ -10,6 +10,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the frame and the handles of what is turned are turned with it, and it grows along its own sides. One that leans out of its box is still
   drawn when only that part is in view. In sheets from right to left, the handle that turns is over the shape.
 - RustyWriter: a click on an empty part of the page puts the cursor in the text. It went into a text box or a shape nearby, and what was typed too.
+- **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
+  added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.
+- **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost
+  white, and some light greens had it white too.
+- RustyImpress and RustyDraw: the colour of a page that is seen through is as light as it should be. It was painted whole.
+- RustyWriter: a value of a dialog that is more than what can be typed in it, as a page border with art of 20 points or a line spacing of 20 lines, no
+  longer keeps the rest from being changed, nor is it cut. And cropping one side of a picture leaves the other ones exactly as they were.
+- RustyWriter: updating an alphabetical index keeps its columns and what else its field says, instead of leaving it in only one.
 - RustyImpress and RustyDraw: Esc in the middle of a resize or a turn did not cancel it, and what was chosen was let go.
 - RustyWriter: a click on text over an object that is behind it goes to the text, and not to the object.
 - RustyCalc: a turned shape or picture is chosen where it is seen, and not where it would be without turning.
@@ -38,7 +46,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tab stops with raised dots, or with any other sign in ODT, keep them. A dashed line of a shape is seen with its own dashes.
 - RustyWriter: the borders dialog of a table starts from the line that the cell has.
 - **ODG and ODP: lines with a least height, or with space added between them, are as in LibreOffice**, also with letters of several sizes in a
-  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were.
+  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were,
+  and in a PPTX the lines are not one over another either when the letters are made bigger.
 - ODG and ODP: the length of a dimension line has the size, the font and the colour that LibreOffice gave it, and keeps its unit automatic. They were
   always small letters in the colour of the line, also in what was saved.
 - **RustyCalc: the lines that go straight across or down are seen**, on the screen, on paper and in PDF, as arrows and connectors too. Only slanted ones
@@ -165,6 +174,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **RustyWriter: page format for the whole document or from the cursor on**, and not only for the section where it is. In the whole document only what is
+  changed goes to every section, so those that lie on their side go on so.
+- RustyWriter: the size of a picture in percent of its original, and the exact turn of any shape or picture, in the size dialog.
+- RustyWriter: a table of contents may list other styles, each at the level that is said, and an index entry can be marked at once in every paragraph that has the
+  selected text.
+- **RustyCalc: the paper and the margins of a sheet, in figures**, with those of the header and the footer (Format > Page Format).
+- RustyCalc: font, size, bold, italic, underline and colour for each zone of the headers and footers.
+- RustyCalc: paste special of everything except borders, or only of the column widths; and subtotals with each group on a new page.
 - **What is done with any object without thinking, in the four applications.** RustyWriter: Tab goes to the next picture, box or shape; Ctrl+D or the menu
   duplicates the chosen ones; dragging with Shift goes straight or keeps the proportion, with Ctrl leaves a copy and with Alt sizes from the centre;
   several are dragged together, also to another page; Alt+click takes the one behind, and Ctrl+click one that is behind the text. RustyCalc: shapes are

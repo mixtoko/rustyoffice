@@ -17,6 +17,47 @@ fn dash_of(name: &str) -> usize {
     DASHES.iter().position(|d| d.1 == near).unwrap_or(0)
 }
 
+const SCALE: &str = "Escala (% del original)";
+const TURN: &str = "Giro (grados)";
+/// How big a picture is by itself, in points, without what is cropped.
+fn natural_size(b: &[u8], clip: [f32; 4]) -> Option<(f32, f32)> {
+    let (w, h, _) = render::canvas::image_size(b)?;
+    let side = |px: u32, a: f32, b: f32| px as f32 * 0.75 * (1. - a - b);
+    Some((side(w, clip[0], clip[2]), side(h, clip[1], clip[3]))).filter(|s| s.0 >= 0.5 && s.1 >= 0.5)
+}
+fn percent(v: f32) -> String {
+    crate::regional::decimal(format!("{}", (v * 1000.).round() / 10.))
+}
+/// The width, the height and the percentage go together while they are typed.
+pub(super) fn follow_size(d: &mut Dialog) {
+    let Target::Size(_, prop, of_file) = d.para else { return };
+    let to = |d: &Dialog, i: usize| d.length(i, 1. ..=4000.).ok();
+    match (d.focus, of_file) {
+        (3, Some((w, h))) if !d.is_same(3) => {
+            if let Some(p) = number(&d.text(3)).map(|p| p / 100.).filter(|p| *p > 0.) {
+                (d.fields[0].1, d.fields[1].1) = (length(w * p), length(h * p));
+            }
+        }
+        (0, _) if !d.is_same(0) => {
+            let Some(w) = to(d, 0) else { return };
+            if d.is_checked(2) {
+                d.fields[1].1 = length(w / prop.max(0.01));
+            }
+            if let Some((n, _)) = of_file {
+                d.fields[3].1 = Value::Text(TextField::new(&percent(w / n)));
+            }
+        }
+        (1, _) if !d.is_same(1) && d.is_checked(2) => {
+            let Some(h) = to(d, 1) else { return };
+            d.fields[0].1 = length(h * prop);
+            if let Some((n, _)) = of_file {
+                d.fields[3].1 = Value::Text(TextField::new(&percent(h * prop / n)));
+            }
+        }
+        _ => {}
+    }
+}
+
 pub(super) struct Selected {
     pub tab: u64,
     pub ov: ObjectView,
@@ -782,12 +823,20 @@ impl App {
                 self.copy_chosen(&all, None, if ov.floating { [APART; 2] } else { [0.; 2] });
             }
             Am::Size => {
-                let d = Dialog::new("Tamaño", Target::Size(id, i.width / i.height.max(0.01)), vec![("Ancho (cm)", length(i.width)), ("Alto (cm)", length(i.height)), ("Mantener la proporción", Value::Check(i.image))], tab);
+                let mut fields = vec![("Ancho (cm)", length(i.width)), ("Alto (cm)", length(i.height)), ("Mantener la proporción", Value::Check(i.image))];
+                let of_file = if i.image { self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.image_data(id))).flatten().and_then(|d| natural_size(&d.0, i.clip)) } else { None };
+                if let Some((w, _)) = of_file {
+                    fields.push((SCALE, Value::Text(TextField::new(&percent(i.width / w)))));
+                }
+                if self.vw_layout().and_then(|v| v.with_editor(|e| e.can_turn(id))) == Some(true) {
+                    fields.push((TURN, Value::Text(TextField::new(&crate::regional::decimal(format!("{}", (ov.turn * 100.).round() / 100.))))));
+                }
+                let d = Dialog::new("Tamaño", Target::Size(id, i.width / i.height.max(0.01), of_file), fields, tab);
                 self.open_layout_dialog(d);
             }
             Am::Crop => {
-                let p = |v: f32| format!("{}", (v * 100.).round());
-                let d = Dialog::new("Recortar (en % de la imagen)", Target::Clip(id), vec![("Izquierda", Value::Text(TextField::new(&p(i.clip[0])))), ("Arriba", Value::Text(TextField::new(&p(i.clip[1])))), ("Derecha", Value::Text(TextField::new(&p(i.clip[2])))), ("Abajo", Value::Text(TextField::new(&p(i.clip[3]))))], tab);
+                let p = percent;
+                let d = Dialog::new("Recortar (en % de la imagen)", Target::Clip(id, i.clip), vec![("Izquierda", Value::Text(TextField::new(&p(i.clip[0])))), ("Arriba", Value::Text(TextField::new(&p(i.clip[1])))), ("Derecha", Value::Text(TextField::new(&p(i.clip[2])))), ("Abajo", Value::Text(TextField::new(&p(i.clip[3]))))], tab);
                 self.open_layout_dialog(d);
             }
             Am::Border => {
@@ -833,9 +882,11 @@ impl App {
     pub(super) fn accept_object(&mut self, d: &Dialog) -> Result<(), String> {
         let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
         match d.para {
-            Target::Size(id, prop) => {
+            Target::Size(id, prop, of_file) => {
                 let (mut w, mut h) = (d.length(0, 1. ..=4000.)?, d.length(1, 1. ..=4000.)?);
-                if d.is_checked(2) {
+                // A percentage gives it the proportion of its file.
+                let scaled = of_file.zip(number(&d.text(3))).is_some_and(|((a, b), p)| !d.is_same(3) && (a * p / 100. - w).abs() < 0.5 && (b * p / 100. - h).abs() < 0.5);
+                if d.is_checked(2) && !scaled {
                     // The one that was changed decides.
                     let before = self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten();
                     if before.is_some_and(|a| (a.width - w).abs() < 0.5) {
@@ -847,21 +898,31 @@ impl App {
                 if !(1. ..=4000.).contains(&w) || !(1. ..=4000.).contains(&h) {
                     return Err("Ese tamaño no cabe en una página".into());
                 }
-                self.edit_word(|e, s| e.object_size(s, id, w, h));
+                let sized = !d.is_same(0) || !d.is_same(1);
+                let turn = 3 + of_file.is_some() as usize;
+                let degrees = if d.fields.len() > turn && !d.is_same(turn) { Some(num(turn, TURN)?) } else { None };
+                self.edit_word(|e, s| {
+                    e.as_one(|e| {
+                        let s = if sized { e.object_size(s, id, w, h)? } else { s };
+                        degrees.map_or(Ok(s), |g| e.turn_object(s, id, g))
+                    })
+                });
             }
-            Target::Clip(id) => {
-                let mut r = [0.; 4];
+            Target::Clip(id, was) => {
+                let mut r = was;
                 for (k, what) in ["Izquierda", "Arriba", "Derecha", "Abajo"].iter().enumerate() {
-                    r[k] = num(k, what)? / 100.;
+                    if !d.is_same(k) {
+                        r[k] = num(k, what)? / 100.;
+                    }
                 }
-                if r.iter().any(|v| !(0. ..=0.9).contains(v)) || r[0] + r[2] > 0.95 || r[1] + r[3] > 0.95 {
+                if r.iter().enumerate().any(|(k, v)| !d.is_same(k) && !(0. ..=0.9).contains(v)) || r[0] + r[2] > 0.95 || r[1] + r[3] > 0.95 {
                     return Err("Cada lado va de 0 a 90 y tiene que quedar algo que ver".into());
                 }
                 self.edit_word(|e, s| e.crop_object(s, id, r));
             }
             Target::Border(id) => {
                 let g = num(1, "Grosor")?;
-                if !(0.25..=20.).contains(&g) {
+                if !d.is_same(1) && !(0.25..=20.).contains(&g) {
                     return Err("El grosor va de 0,25 a 20 puntos".into());
                 }
                 let b = chosen_color(&d.fields[0].1, None).map(|c| (g, c));
