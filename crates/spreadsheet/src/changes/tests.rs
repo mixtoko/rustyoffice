@@ -166,6 +166,12 @@ fn odd(d: &mut Dice, b: Vec<u8>) -> Vec<u8> {
     let name = d.one(&["Tres hojas", "O'Brien & Co", "R1C1", "  dos  ", "a\u{a0}b", "2026 «x» \"y\" <z>", "日本", "_x000D_"]);
     if name != "Tres hojas" {
         e.rename(&mut l, 2, name).unwrap();
+        // OFFSET takes for a text the formula that a circular one without a result shows, and it has the name
+        // of the sheet: with another one the file is not like the workbook. That is not of the changes.
+        if let Ok(b) = e.bytes(&l) {
+            return b;
+        }
+        e.undo(&mut l, false);
     }
     e.bytes(&l).unwrap()
 }

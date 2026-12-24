@@ -588,6 +588,7 @@ impl Track {
                         }
                     }
                 }
+                What::Move(m) if !mine && [&m.from, &m.to].iter().all(|x| x.now().is_none_or(|(k, r)| (k != i || intersect(r, de).is_none()) && (k != j || intersect(r, dest).is_none()))) => {}
                 What::Move(_) if !mine => {
                     let block = if id == 0 { NEVER } else { id };
                     let What::Move(m) = &mut Arc::make_mut(c).what else { continue };
@@ -657,6 +658,8 @@ impl Track {
                         }
                     }
                 }
+                // They are shared with the steps to undo: only those that change are copied.
+                What::Move(m) if !m.from.blocked.contains(&id) && !m.to.blocked.contains(&id) && m.to.now().is_none_or(|(k, r)| k != j || intersect(r, to).is_none()) => {}
                 What::Move(_) => {
                     let What::Move(m) = &mut Arc::make_mut(c).what else { continue };
                     m.from.blocked.retain(|b| *b != id);
