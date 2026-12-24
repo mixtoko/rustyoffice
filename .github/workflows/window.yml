@@ -55,6 +55,8 @@ jobs:
           - os: macos-15
             package: macos-universal
     runs-on: ${{ matrix.os }}
+    # GitHub has not given a machine of this kind yet, so the test has never run on it.
+    continue-on-error: ${{ matrix.os == 'macos-15' }}
     timeout-minutes: 75
     defaults:
       run:
