@@ -360,6 +360,9 @@ pub enum RunContent {
     Equation(Arc<equations::Equation>),
     /// Date, time, author, title… worked out when it is laid out.
     Field(Arc<fields::Field>),
+    /// Something deleted with tracking that is no text: a page number, a date, the mark of a note, a
+    /// break. It is only drawn, struck out: it takes no place in `Paragraph::logical`.
+    Gone(Box<RunContent>),
 }
 #[derive(Clone, Debug)]
 pub struct Run {
@@ -407,7 +410,11 @@ pub struct Font {
 impl RunContent {
     /// What it takes in `Paragraph::logical`.
     pub fn len(&self) -> usize {
-        if let RunContent::Text(s) = self { s.len() } else { 1 }
+        match self {
+            RunContent::Text(s) => s.len(),
+            RunContent::Gone(_) => 0,
+            _ => 1,
+        }
     }
 }
 impl Paragraph {
@@ -421,6 +428,9 @@ impl Paragraph {
     pub fn whole_letters(&self, i: usize) -> usize {
         let mut begin = 0;
         for t in &self.chunks {
+            if t.content.len() == 0 {
+                continue;
+            }
             let RunContent::Text(s) = &t.content else {
                 if i <= begin {
                     return i;
@@ -449,6 +459,7 @@ impl Paragraph {
                 RunContent::LineBreak => "\n",
                 RunContent::PageBreak => "\u{c}",
                 RunContent::ColumnBreak => "\u{b}",
+                RunContent::Gone(_) => "",
                 _ => "\u{1}",
             })
             .collect()

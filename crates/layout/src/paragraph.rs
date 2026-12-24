@@ -268,7 +268,12 @@ impl Engine<'_> {
             }
             let from = v.len();
             let face = |s: &mut Self| s.face_of(&t.prop);
-            match &t.content {
+            // What is struck out and takes no place in the text: the cursor does not go through it.
+            let (content, source) = match &t.content {
+                RunContent::Gone(x) => (&**x, SourcePos { p: 0, begin: 0, fixed: false, brk: false, lang: lang::NO_PROOFING }),
+                x => (x, source),
+            };
+            match content {
                 RunContent::Text(s) if source.begin == 0 && own_mark.as_ref().is_some_and(|m| place_of_mark(s, m.0).is_some()) => {
                     let Some((old, new)) = &own_mark else { continue };
                     let at = place_of_mark(s, old).unwrap_or(0);
@@ -368,6 +373,7 @@ impl Engine<'_> {
                     };
                     self.text(&s, &t.prop, source, &mut v)
                 }
+                RunContent::Gone(_) => {}
             }
             for a in &mut v[from..] {
                 if source.fixed {
@@ -384,7 +390,7 @@ impl Engine<'_> {
         self.bidi = outer;
         // A place for the cursor in a list with no text or after a final line break.
         let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
-        if complete && (brk || p.chunks.is_empty() && !v.is_empty()) {
+        if complete && (brk || pos == 0 && !v.is_empty()) {
             let c = self.face_of(&p.end);
             let mut a = loose(Kind::Anchor, &p.end, c, false);
             a.source = SourcePos { p: p.id, begin: pos, ..Default::default() };
