@@ -175,3 +175,32 @@ fn some_that_fail_among_many_leave_nothing_of_theirs() {
     let s = slide(&mut e);
     assert_eq!((s.matches("b=\"1\"").count(), s.contains("i=\"1\""), e.undo_steps()), (2, false, steps + 1));
 }
+/// With nothing glued, moving shapes does not look for what might be.
+#[test]
+fn groups_without_connectors_are_undone_without_looking_for_them() {
+    let (mut e, v) = boxes(40);
+    let shapes: Vec<_> = v.iter().map(|x| (x.0, [10., 10., 100., 50.])).collect();
+    let groups: Vec<u32> = shapes.chunks(2).map(|g| e.group_shapes(0, g).unwrap()).collect();
+    let n = COPIES.get();
+    e.at_once(|e| groups.iter().try_for_each(|g| e.ungroup(0, *g).map(|_| ()))).unwrap();
+    assert!(COPIES.get() - n <= 2, "{}", COPIES.get() - n);
+    assert!(v.iter().all(|x| !e.is_group(0, x.0)) && groups.iter().all(|g| !e.is_group(0, *g)));
+}
+/// A connector that is not glued is written on without looking at the rest of the slide.
+#[test]
+fn a_loose_connector_is_written_on_alone() {
+    let (mut e, v) = boxes(3);
+    let on = |shape, position| Some(Union { shape, position });
+    let mut write = |joins: [Option<Union>; 2]| {
+        let c = e.insertar_conector(0, (10., 10.), (200., 90.), ["none", "none"], joins, ConnectorKind::Straight).unwrap();
+        let n = COPIES.get();
+        e.write(0, c, 0, BodyPos::default(), BodyPos::default(), "Yes", &[]).unwrap();
+        (COPIES.get() - n, e.joins(0, c))
+    };
+    // Only the copy to undo it.
+    assert_eq!(write([None, None]), (1, [None, None]));
+    let glued = [on(v[0].0, 1), on(v[1].0, 3)];
+    let (n, joins) = write(glued);
+    assert!(n > 1);
+    assert_eq!(joins, glued);
+}
