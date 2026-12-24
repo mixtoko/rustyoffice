@@ -315,7 +315,6 @@ fn export_as_a_picture() {
     vd(&mut b).sel = vec![r];
     open(&mut b);
     b.app.dialog_action(Act::Choose(10, 1));
-    b.app.dialog_action(Act::Toggle(15));
     assert_eq!(ask(&mut b), "Dibujo 1-seleccion.png");
     b.app.save_to(id, d.join("b.png"));
     let im = image::open(d.join("b.png")).unwrap();

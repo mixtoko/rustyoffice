@@ -266,6 +266,8 @@ fn export_the_selection_cropped() {
     // The first box is 150 x 100 points; 300 dpi with a small margin.
     let k = 300. / 72.;
     assert_eq!((im.width(), im.height()), (((150. + 12.) * k as f32).round() as u32, ((100. + 12.) * k as f32).round() as u32));
+    let px = im.to_rgba8();
+    assert_eq!((px.get_pixel(2, 2).0[3], px.get_pixel(im.width() / 2, im.height() / 2).0[3]), (0, 255), "only the shape is opaque");
     b.app.drawing_op(OpD::Tool(DrawCmd::ExportSelection(true)));
     b.app.save_to(id, d.join("a.svg"));
     let svg = std::fs::read_to_string(d.join("a.svg")).unwrap();
