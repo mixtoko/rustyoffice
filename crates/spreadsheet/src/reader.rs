@@ -1198,7 +1198,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                 match art {
                     Some((v, part)) => {
                         let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
-                        Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect()))
+                        Content::Group(Arc::new(v.iter().map(|(at, x)| as_placed(*at, member(x, p, &own, cache, theme), (w as f32, al as f32))).collect()))
                     }
                     None => Content::Other("Objeto no compatible".into()),
                 }
@@ -1207,7 +1207,10 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
         Content::Shape(crate::shapes::Shape::read(x, theme).into())
     } else if let Some(g) = a.child("grpSp") {
-        Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme))).collect()))
+        let inside = g.child("grpSpPr").and_then(|p| p.child("xfrm")?.child("chExt"));
+        let side = |k: &str| inside.and_then(|e| e.num::<f32>(k)).filter(|v| *v >= 1. && v.is_finite()).unwrap_or(1.);
+        let whole = (side("cx"), side("cy"));
+        Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| as_placed(*at, member(x, p, rels, cache, theme), whole)).collect()))
     } else {
         Content::Other("Objeto no compatible".into())
     };
@@ -1216,6 +1219,12 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     }
     let art = matches!(content, Content::Group(_)) && a.child("grpSp").is_none();
     h.objects.push(Object { anchor, content, n: i, art });
+}
+/// Something of a group of that size with the box it takes there, in parts of it: with the group a
+/// little wider, one on its side gets longer, not thicker.
+fn as_placed([x, y, w, h]: [f32; 4], c: Content, whole: (f32, f32)) -> ([f32; 4], Content) {
+    let [x, y, w, h] = c.upright([x * whole.0, y * whole.1, w * whole.0, h * whole.1]);
+    ([x / whole.0, y / whole.1, w / whole.0, h / whole.1], c)
 }
 /// Some of the objects of a drawing, with their place in it.
 pub(crate) fn some_objects(v: &[(usize, &ooxml::xml::Node)], p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) {

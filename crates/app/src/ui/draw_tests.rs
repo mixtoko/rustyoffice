@@ -236,7 +236,7 @@ fn dimension_line_tool() {
     assert!(vd(&mut b).tool().is_some());
     drag(&mut b, (100., 300.), (100. + 72. / 2.54 * 5., 300.));
     let s = slide(&mut b);
-    assert!(s.contains("measure=\"1\"") && s.matches("type=\"triangle\"").count() == 2, "{s}");
+    assert!(s.contains(" measure=\"") && s.matches("type=\"triangle\"").count() == 2, "{s}");
     b.paint();
     let mut f = render::Fonts::default();
     let p = vd(&mut b).page(0, &mut f).unwrap();
@@ -245,7 +245,7 @@ fn dimension_line_tool() {
     assert!(vd(&mut b).tool().is_none());
     tool(&mut b, 1);
     drag(&mut b, (100., 400.), (300., 400.));
-    assert_eq!(slide(&mut b).matches("measure=\"1\"").count(), 1);
+    assert_eq!(slide(&mut b).matches(" measure=\"").count(), 1);
 }
 
 #[test]

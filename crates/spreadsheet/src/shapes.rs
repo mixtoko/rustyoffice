@@ -77,6 +77,21 @@ impl Content {
             _ => None,
         }
     }
+    /// The box of something of a group as it is before turning, from the one it is given there:
+    /// on its side it is as wide as it was high, and the other way round. Lengths are in the same unit.
+    pub fn upright(&self, b: [f32; 4]) -> [f32; 4] {
+        let turn = match self {
+            Content::Shape(s) => s.rotation,
+            Content::Image(p) => p.turn,
+            _ => 0.,
+        };
+        // As the programs do: nearer to a quarter of a turn than to none.
+        if !(45. ..135.).contains(&turn.rem_euclid(180.)) {
+            return b;
+        }
+        let [x, y, w, h] = b;
+        [x + (w - h) / 2., y + (h - w) / 2., h, w]
+    }
 }
 impl Shape {
     /// Whether it can be turned: a line is slanted by its ends.

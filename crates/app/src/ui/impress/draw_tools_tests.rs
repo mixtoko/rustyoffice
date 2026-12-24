@@ -159,7 +159,7 @@ fn a_dimension_line_and_the_finish_of_a_line() {
     let f = shape(&mut b, id);
     assert!(crate::ui::impress::mouse::over(&f, 200., 300. - 28.3, 3.) && !crate::ui::impress::mouse::over(&f, 200., 300., 3.));
     b.key(Key::Char('z'), true);
-    assert_eq!(shape(&mut b, id).measure, Some(Default::default()));
+    assert_eq!(shape(&mut b, id).measure.map(|m| (m.decimals, m.unit, m.distance.round())), Some((2, None, 23.)), "8 mm away, as in LibreOffice");
     // Of the line itself: its ends, its corners and a smaller head.
     vd(&mut b).sel = vec![id];
     run(&mut b, T::LineDialog);

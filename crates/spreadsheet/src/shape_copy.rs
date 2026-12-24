@@ -57,6 +57,12 @@ fn usual_prefixes(x: &mut Elem, root: &Elem) -> bool {
         x.undeclared().iter().all(|p| ["xdr", "a", "r"].contains(p))
     }
 }
+/// The numbers of the shapes in it.
+fn ids(x: &Elem) -> HashSet<String> {
+    let mut v = HashSet::new();
+    x.walk(&mut |e| v.extend(e.is("cNvPr").then(|| e.attr("id")).flatten()));
+    v
+}
 /// The attributes with which something refers to another part.
 fn references(x: &Elem) -> Vec<String> {
     let mut v = vec![];
@@ -82,12 +88,14 @@ impl Editor {
         if !usual_prefixes(&mut x, &tree.root) {
             return None;
         }
-        // Neither the macro nor the cell whose text it shows are of the place it goes to.
+        // Neither the macro nor the cell whose text it shows are of the place it goes to, nor is a
+        // shape that does not go with the connector that ends in it.
+        let own = ids(&x);
         x.walk_mut(&mut |e| {
             e.remove_attr("macro");
             e.remove_attr("textlink");
             if e.is("cNvCxnSpPr") {
-                e.children.retain(|c| !matches!(c, Child::E(e) if e.is("stCxn") || e.is("endCxn")));
+                e.children.retain(|c| !matches!(c, Child::E(e) if (e.is("stCxn") || e.is("endCxn")) && e.attr("id").is_none_or(|id| !own.contains(&id))));
             }
             // What the sheet takes for granted, another place does not.
             if (e.is("rPr") || e.is("endParaRPr")) && e.attr("sz").is_none() {
@@ -215,9 +223,26 @@ impl Editor {
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let mut n = a.root.elems().count();
                 for (x, _, to, hold) in &mut read {
+                    let mut new: HashMap<String, String> = HashMap::new();
                     x.walk_mut(&mut |e| if e.is("cNvPr") {
+                        if let Some(old) = e.attr("id") {
+                            new.entry(old).or_insert_with(|| id.to_string());
+                        }
                         e.set_attr("id", &id.to_string());
                         id = id.saturating_add(1);
+                    });
+                    // The connectors go on ending in the shapes that came with them.
+                    x.walk_mut(&mut |e| if e.is("cNvCxnSpPr") {
+                        e.children.retain_mut(|c| match c {
+                            Child::E(e) if e.is("stCxn") || e.is("endCxn") => match e.attr("id").and_then(|id| new.get(&id)) {
+                                Some(id) => {
+                                    e.set_attr("id", id);
+                                    true
+                                }
+                                None => false,
+                            },
+                            _ => true,
+                        });
                     });
                     let new = Anchor::like(*hold, h, *to);
                     let mut around = a.from_text(&format!("<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\"><xdr:clientData/></xdr:twoCellAnchor>"));
@@ -324,5 +349,35 @@ mod tests {
         assert!(l.sheets[0].objects.is_empty());
         e.paste_shape(&mut l, 0, (u32::MAX, u32::MAX), &evil("png")).unwrap();
         reread(&mut e, &l);
+    }
+    /// The shapes get other numbers in the sheet, and the connectors follow them.
+    #[test]
+    fn a_connector_goes_on_ending_in_its_shapes() {
+        let (mut l, mut e) = workbook(&[""]);
+        let one = |id: u32, y: u32| format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"{id}\" name=\"\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"{y}\"/><a:ext cx=\"900000\" cy=\"300000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp>");
+        let line = "<xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id=\"5\" name=\"\"/><xdr:cNvCxnSpPr><a:stCxn id=\"3\" idx=\"2\"/><a:endCxn id=\"77\" idx=\"0\"/></xdr:cNvCxnSpPr></xdr:nvCxnSpPr><xdr:spPr><a:xfrm><a:off x=\"450000\" y=\"300000\"/><a:ext cx=\"0\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:cxnSp>";
+        let xml = format!("<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id=\"2\" name=\"\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"1200000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"900000\" cy=\"1200000\"/></a:xfrm></xdr:grpSpPr>{line}{}{}</xdr:grpSp>", one(3, 0), one(4, 900000));
+        let s = LooseShape { xml, references: vec![], size: (94., 126.) };
+        e.paste_shape(&mut l, 0, (0, 0), &s).unwrap();
+        e.paste_shape(&mut l, 0, (9, 9), &s).unwrap();
+        // The second one, and what is copied of it.
+        let x = e.loose_shape(&l, 0, 1).unwrap().xml;
+        let id = x.split("stCxn id=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(id != "3" && x.contains(&format!("cNvPr id=\"{id}\"")) && !x.contains("endCxn"), "{x}");
+        reread(&mut e, &l);
+    }
+    /// A line on its side in a group made twice as wide: it goes on starting and ending where it did.
+    #[test]
+    fn what_is_on_its_side_grows_with_its_group() {
+        let (mut l, mut e) = workbook(&[""]);
+        // Of 100 x 400 turned a quarter: it is seen from 0 to 400 and from 150 to 250.
+        let line = "<xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id=\"5\" name=\"\"/><xdr:cNvCxnSpPr/></xdr:nvCxnSpPr><xdr:spPr><a:xfrm rot=\"5400000\"><a:off x=\"1500000\" y=\"0\"/><a:ext cx=\"1000000\" cy=\"4000000\"/></a:xfrm><a:prstGeom prst=\"bentConnector3\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:cxnSp>";
+        let xml = format!("<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id=\"2\" name=\"\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"4000000\" cy=\"4000000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"4000000\" cy=\"4000000\"/></a:xfrm></xdr:grpSpPr>{line}</xdr:grpSp>");
+        e.paste_shape(&mut l, 0, (0, 0), &LooseShape { xml, references: vec![], size: (800., 400.) }).unwrap();
+        let Content::Group(v) = &l.sheets[0].objects[0].content else { panic!() };
+        let (p, c) = &v[0];
+        let seen = [p[0] * 800., p[1] * 400., p[2] * 800., p[3] * 400.];
+        assert_eq!(seen.map(|v| v.round()), [0., 150., 800., 100.]);
+        assert_eq!(c.upright(seen).map(|v| v.round()), [350., -200., 100., 800.]);
     }
 }
