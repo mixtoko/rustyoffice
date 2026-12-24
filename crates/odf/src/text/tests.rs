@@ -315,14 +315,14 @@ fn warns_about_macros() {
 /// A chart goes from ODT to Word as a chart, with its workbook, and comes back.
 #[test]
 fn charts_round_trip() {
-    let object = crate::chart::sample_object();
+    let object = crate::chart::sample_object().replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
     let frame = |anchor: &str| format!(r#"<text:p>Uno <draw:frame draw:style-name="fr1" {anchor} svg:width="10cm" svg:height="6cm"><draw:object xlink:href="./Object 1"/><draw:image xlink:href="./ObjectReplacements/Object 1"/><svg:desc>Resumen</svg:desc></draw:frame></text:p>"#);
     let content = format!(
         r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:automatic-styles><style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="parallel" style:vertical-rel="paragraph"/></style:style></office:automatic-styles><office:body><office:text>{}{}</office:text></office:body></office:document-content>"#,
         frame(r#"text:anchor-type="as-char""#),
         frame(r#"text:anchor-type="paragraph" svg:x="1cm" svg:y="2cm""#)
     );
-    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.text"), ("content.xml", &content), ("Object 1/content.xml", &object)]);
+    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.text"), ("content.xml", &content), ("Object 1/content.xml", &object), ("Object 1/styles.xml", crate::chart::SAMPLE_STYLES)]);
     let check = |b: &[u8]| {
         let r = super::to_docx(b).unwrap();
         assert!(r.warnings.is_empty(), "{:?}", r.warnings);
@@ -349,6 +349,11 @@ fn charts_round_trip() {
     let odt = super::from_docx(&docx).unwrap();
     assert!(odt.warnings.is_empty(), "{:?}", odt.warnings);
     check(&odt.bytes);
+    // As it was, with what Office does not have.
+    let mut q = ooxml::Package::from_bytes(odt.bytes.clone()).unwrap();
+    let mut part = |n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    assert_eq!((part("Chart 1/content.xml"), part("Chart 1/styles.xml")), (object, crate::chart::SAMPLE_STYLES.to_string()));
+    assert!(part("META-INF/manifest.xml").contains("Chart 1/styles.xml"));
 }
 
 /// Word names the identifiers of its styles in its own language: they are still the known ones.

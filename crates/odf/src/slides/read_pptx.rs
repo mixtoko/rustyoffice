@@ -240,7 +240,7 @@ fn inherited<'n>(tree: &'n Node, class: Class, idx: Option<u32>, kind: &str, mas
 fn still(n: &Node, f: &mut Fill, b: &Rect) {
     let stays = n.child("gradFill").and_then(|g| g.attr("rotWithShape")).is_some_and(|v| matches!(v, "0" | "false"));
     if let (true, Fill::Gradient(g)) = (stays, f) {
-        *g = g.on_page(&Rect { rot: 0., ..*b }).in_shape(b);
+        *g = Gradient { stays: true, ..g.on_page(&Rect { rot: 0., ..*b }).in_shape(b) };
     }
 }
 
@@ -330,7 +330,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
                     ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
                 };
-                Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
+                Fill::Gradient(Gradient { stops, angle, radial, square: f.child("path").and_then(|p| p.attr("path")).is_some_and(|p| p != "circle"), stays: false, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
                 let m = f.child("blip").and_then(|b| self.blip(rels, b, b.rel("embed")?))?;

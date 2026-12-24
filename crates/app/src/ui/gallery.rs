@@ -297,7 +297,7 @@ impl App {
             }
             _ => return Err("este documento no se puede guardar como plantilla".into()),
         };
-        let (b, ext) = templates::to_template(b, ext)?;
+        let (b, ext) = templates::to_template(crate::formats::for_others(b), ext)?;
         let d = templates::folder().ok_or("no hay carpeta de plantillas")?;
         std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
         // Never overwrites another template.

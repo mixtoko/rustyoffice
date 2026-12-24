@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
+  curves, subtitles, error bars, gradients, stock charts and where each thing is.
+- The label of a horizontal line that is anchored above it was two millimetres too low.
+- **ODG and ODP: gradients look as in LibreOffice.** Square and rectangular ones keep their angle, their centre and their
+  border, long ones end in a line and not in a point, none turns or is mirrored with its shape, and the intensity of
+  each colour counts. Saved, they keep their type: rectangular and elliptical ones were changed for others.
 - **RustyCalc: ODS files keep the pages of LibreOffice**: the name of each page style, its background, border and shadow, how pages are
   numbered, scaled to a number of pages or mirrored, and the size and look of headers and footers, which came closer to the text.
 - **RustyCalc: number formats of an ODS keep their language and what Excel has no code for**: quarters and weeks, other calendars and digits,

@@ -379,6 +379,14 @@ impl Package {
         self.part(n).map(Arc::new)
     }
 
+    /// The first `most` bytes of a part, which may have more: none if it is not there.
+    pub fn start(&mut self, n: &str, most: usize) -> Option<Vec<u8>> {
+        let mut v = vec![];
+        if !self.exists(n) {
+            return Some(v);
+        }
+        self.with_part(n, |r| r.take(most as u64).read_to_end(&mut v).map_err(Error::from_io)).ok().map(|_| v)
+    }
     /// A part of at most `most` bytes. All that is read is taken from `left`, of use or not.
     pub fn small_part(&mut self, n: &str, most: usize, left: &mut usize) -> Option<Vec<u8>> {
         let most = most.min(*left);
