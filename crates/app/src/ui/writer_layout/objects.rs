@@ -343,6 +343,12 @@ impl App {
         let id = self.layout_tab();
         let chosen = self.all_chosen();
         let Some(v) = self.vw_layout() else { return false };
+        // In the shape that is written in, a click is for its text.
+        if let Some(p) = v.inside_written(x, y).filter(|_| !m.alt && !m.ctrl) {
+            self.writer_layout.object = None;
+            // With no letters yet, the cursor stays where it is.
+            return p == 0;
+        }
         // With Alt, the one behind the chosen one; after the last, the first again.
         let top = chosen.first().filter(|_| m.alt && chosen.len() == 1).map(|o| o.id);
         let Some(ov) = v.object_below(x, y, top, m.ctrl).or_else(|| v.object_below(x, y, None, m.ctrl)).filter(|_| !v.on_linked_text(x, y)) else {
@@ -364,7 +370,7 @@ impl App {
                 Then::Nothing
             }
         };
-        if times >= 2 && !m.shift && self.write_in_chosen() {
+        if times >= 2 && !m.shift && self.write_in_chosen(Some((x, y))) {
             return true;
         }
         self.writer_layout.drag_obj = Some(ObjectDrag { handle: None, from: (x, y), until: (x, y), then });
@@ -524,14 +530,44 @@ impl App {
         });
         self.choose_objects(&ids);
     }
-    /// Its text is asked for, if it is a shape. `false` if it is not.
-    pub(super) fn write_in_chosen(&mut self) -> bool {
+    /// The cursor goes to its text, if it is a shape: to a point of the window, or to its end. That of a
+    /// WordArt, which is not on the page as text, is asked for. `false` if it takes none.
+    pub(super) fn write_in_chosen(&mut self, at: Option<(f32, f32)>) -> bool {
+        if self.enter_chosen(at) {
+            return true;
+        }
         let id = self.selected_object_id();
         let shape = id.is_some_and(|id| self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten().is_some_and(|i| i.shape));
         if shape {
             self.object_cmd(Am::ShapeText);
         }
         shape
+    }
+    /// The same, only if it can be written in on the page.
+    pub(super) fn enter_chosen(&mut self, at: Option<(f32, f32)>) -> bool {
+        if self.all_chosen().len() > 1 && at.is_none() {
+            return false;
+        }
+        let Some(ov) = self.refreshed_selection() else { return false };
+        if self.prepare_word().is_err() || !self.vw_layout().is_some_and(|v| v.enter_shape(ov, at)) {
+            return false;
+        }
+        self.writer_layout.object = None;
+        if at.is_some() {
+            // What is dragged from here is chosen in the text.
+            self.dnd = Drag::Selection;
+        }
+        true
+    }
+    /// From the text of a shape, the shape is chosen. `false` if the cursor is in none.
+    pub(super) fn leave_shape(&mut self) -> bool {
+        let Some(id) = self.vw_layout().and_then(|v| v.shape_written_in()) else { return false };
+        self.choose_object(id);
+        let Some(ov) = self.refreshed_selection() else { return false };
+        if let Some(v) = self.vw_layout() {
+            v.cursor_at(ov.position);
+        }
+        true
     }
     /// The one that follows with the keyboard, from the top of the document to its end, and it is seen.
     pub(super) fn next_object(&mut self, back: bool) {
@@ -640,7 +676,7 @@ impl App {
         let Some(ov) = v.object_at_point(x0 + w * k / 2., y0 + h * k / 2.) else { return };
         self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
         if frame {
-            self.object_cmd(Am::ShapeText);
+            self.write_in_chosen(None);
         }
     }
     fn paint_pen(&mut self, o: &mut Vec<Command>, t: &Theme) {
@@ -713,6 +749,10 @@ impl App {
         let _ = self.prepare_word();
         let id = self.layout_tab();
         let Some(v) = self.vw_layout() else { return false };
+        // Over the text that is being written, the menu of the text.
+        if v.inside_written(x, y).is_some() {
+            return false;
+        }
         let Some(ov) = v.object_at_point(x, y) else { return false };
         v.cursor_at(ov.position);
         let info = v.with_editor(|e| e.object_info(ov.id)).flatten();

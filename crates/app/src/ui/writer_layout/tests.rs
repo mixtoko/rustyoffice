@@ -251,13 +251,14 @@ fn shapes_are_drawn_on_the_page() {
     assert!(x.contains("flipV=\"1\"") && x.contains("prst=\"line\""), "{x}");
     b.app.make(Action::Undo);
     b.paint();
-    // A click, and the text of the box is asked for.
+    // A click, and the cursor is in the text of the box.
     b.app.writer_layout_cmd(Am::Draw(0));
     draw(&mut b, (at[0], at[1]), (at[0], at[1]));
     let c = vw(&mut b).pages[0].objects[0].bbox;
     assert!((c[2] - CM * 5.).abs() < 1. && (c[3] - CM * 3.).abs() < 1., "{c:?}");
-    assert!(b.app.writer_layout.dialog.is_some());
+    assert!(b.app.writer_layout.dialog.is_none() && vw(&mut b).shape_written_in().is_some());
     key(&mut b, Key::Esc, Mods::default());
+    assert!(b.app.object_selected());
     // Esc leaves it, and Enter goes to the dialog.
     b.app.writer_layout_cmd(Am::Draw(2));
     key(&mut b, Key::Esc, Mods::default());

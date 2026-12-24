@@ -156,10 +156,12 @@ fn the_next_one_with_tab() {
     }
     key(&mut b, Key::Tab, SHIFT);
     assert_eq!(b.app.selected_object_id(), Some(v[0].id));
-    // Enter asks for its text, as a double click does, and nothing is written in the document.
+    // Enter goes to its text, as a double click does, and nothing is written in the document.
     key(&mut b, Key::Enter, NO);
-    assert!(b.app.layout_dialog_open());
+    assert!(!b.app.object_selected() && !b.app.layout_dialog_open());
+    assert_eq!(vw(&mut b).shape_written_in(), Some(v[0].id));
     key(&mut b, Key::Esc, NO);
+    assert_eq!(b.app.selected_object_id(), Some(v[0].id));
     assert_eq!(texts(&mut b), text);
 }
 #[test]
