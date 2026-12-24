@@ -1,6 +1,5 @@
 //! The pages of a workbook, worked out all at once but drawn when they are asked for: a sheet of
 //! 100,000 rows has thousands of them, and drawn they take some 80 KB each.
-use super::paper::MAX_PAGES;
 use super::*;
 use layout::{Page, PageList};
 use std::borrow::Cow;
@@ -9,6 +8,10 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{sync_channel, Receiver};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+/// More makes no sense on paper, and this avoids filling up memory.
+const MAX_PAGES: usize = 20_000;
+/// Blank pages drawn to find out that they are: enough for a sheet with odd things down to its end.
+const MAX_BLANK: usize = 4 * MAX_PAGES;
 /// Pages drawn at a time by the thread that goes ahead, and how many of those wait to be read.
 const BATCH: usize = 16;
 const BATCHES: usize = 4;
@@ -86,13 +89,14 @@ impl SheetPages {
         let mut artist = Artist { view, fonts };
         let (mut plan, mut first) = (vec![], vec![]);
         let selection = only.is_some();
+        let mut cut = false;
         for i in sheets {
             if cancel.load(Relaxed) || plan.len() >= MAX_PAGES {
                 break;
             }
             artist.view.go_to_sheet(*i);
             first.push((*i, plan.len()));
-            artist.plan(*i, &mut plan, cancel, only.take());
+            cut |= artist.plan(*i, &mut plan, cancel, only.take());
             if !selection {
                 artist.plan_comments(*i, &mut plan, cancel);
             }
@@ -115,7 +119,7 @@ impl SheetPages {
                 (p.number, p.first) = (number, i == 0);
             }
         }
-        let cut = plan.len() >= MAX_PAGES;
+        cut |= plan.len() >= MAX_PAGES;
         let (now, local) = (spreadsheet::eval::now(false), |v: f64, id: u32| ooxml::format::Format::builtin(id).number(v, false).text);
         let inner = Inner { plan, workbook, file: file.to_string(), date: local(now, 14), time: local(now, 20), artist: Mutex::new(artist) };
         SheetPages { inner: Arc::new(inner), ahead: Mutex::new(None), first, cut }
@@ -318,22 +322,28 @@ impl Artist {
             plan.push(new(lines));
         }
     }
-    /// The pages of the sheet in view.
-    fn plan(&mut self, sheet: usize, plan: &mut Vec<Planned>, cancel: &AtomicBool, only: Option<Range>) {
-        let Some(h) = self.view.sheet() else { return };
+    /// The pages of the sheet in view. Whether it gave up before the end.
+    fn plan(&mut self, sheet: usize, plan: &mut Vec<Planned>, cancel: &AtomicBool, only: Option<Range>) -> bool {
+        let Some(h) = self.view.sheet() else { return false };
         let titles = self.view.workbook.print_area(sheet).1;
         let title_cols = self.view.workbook.repeated_columns(sheet);
-        let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, self.view.wider, &mut self.fonts) else { return };
+        let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, self.view.wider, &mut self.fonts) else { return false };
         let z = k * 0.75;
         // A page with nothing but backgrounds is not printed, as in LibreOffice.
         let solid = if h.print.gridlines || h.print.headings { None } else { Some(self.view.content_range(&h, &mut self.fonts, true, self.view.wider)) };
-        for (_, rows, cols) in &areas {
+        let used = solid.and_then(|_| rows_that_show(&self.view.workbook, &h));
+        let mut blank = 0;
+        for (_, mut rows, cols) in areas {
+            if let Some(v) = &used {
+                rows.retain(|r| v.get(v.partition_point(|x| x.1 < r.0)).is_some_and(|x| x.0 <= r.1));
+            }
+            let (rows, cols) = (&rows, &cols);
             let (outer, inner) = if h.print.across { (rows, cols) } else { (cols, rows) };
             for a in outer {
                 for b in inner {
                     let ((f0, f1), (c0, c1)) = if h.print.across { (a, b) } else { (b, a) };
-                    if plan.len() >= MAX_PAGES || cancel.load(Relaxed) {
-                        return;
+                    if plan.len() >= MAX_PAGES || blank >= MAX_BLANK || cancel.load(Relaxed) {
+                        return true;
                     }
                     let range = Range { f0: *f0, c0: *c0, f1: *f1, c1: *c1 };
                     let titles = (titles.filter(|t| t.1 < *f0), title_cols.filter(|t| t.1 < *c0));
@@ -348,11 +358,39 @@ impl Artist {
                         p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
                     } {
                         plan.push(Planned { sheet, range, titles, z, number: 0, first: false, blank: false, comments: vec![] });
+                    } else {
+                        blank += 1;
                     }
                 }
             }
         }
+        false
     }
+}
+
+/// The rows, in stretches, that may have something else than backgrounds. The pages out of them are
+/// blank for sure. `None` if there is no telling.
+fn rows_that_show(l: &Workbook, h: &Sheet) -> Option<Vec<(u32, u32)>> {
+    let mut v = h.rows_that_show(&l.styles)?;
+    // What is over the cells, with something to spare for its edges.
+    let mut over = |y: f64, end: f64| v.push((h.height.index((y - 50.).max(0.), MAX_ROWS), h.height.index((end + 50.).max(0.), MAX_ROWS)));
+    for o in &h.objects {
+        let (y0, y1) = ends(o.anchor, h, true, 1.);
+        over(y0, y1);
+    }
+    for c in h.controls.iter().filter(|c| c.printed) {
+        let (y0, y1) = ends(spreadsheet::controls::anchor(c), h, true, 1.);
+        over(y0, y1);
+    }
+    v.sort_unstable();
+    v.dedup_by(|b, a| {
+        let joined = b.0 <= a.1.saturating_add(1);
+        if joined {
+            a.1 = a.1.max(b.1);
+        }
+        joined
+    });
+    Some(v)
 }
 
 /// Whether a stretch has something more than backgrounds: a value, a border or an object.
@@ -489,6 +527,73 @@ mod tests {
             assert_eq!(p.inner.plan.iter().map(|p| p.range).collect::<Vec<_>>(), [Range { f0: 0, c0: 0, f1: 1, c1: 1 }]);
         }
         assert_eq!(with(&l, Some(Range { f0: 0, c0: 7, f1: rows, c1: 7 })).inner.plan.len(), 0);
+    }
+
+    /// Something in the last row, with nothing on the way: it is printed, and the pages between take
+    /// neither paper nor time.
+    #[test]
+    fn the_last_row_is_printed() {
+        let end = spreadsheet::MAX_ROWS - 1;
+        let (mut l, mut e) = workbook(vec![(0, 0, "a".into()), (end, 0, "z".into()), (500_000, 30, "m".into())]);
+        let ranges = |l: &Workbook| {
+            let p = pages(l, &[0]);
+            assert!(!p.cut);
+            p.inner.plan.iter().map(|p| (p.range.f0, p.range.f1, p.range.c0 > 0)).collect::<Vec<_>>()
+        };
+        let right = |v: &[(u32, u32, bool)]| {
+            assert_eq!(v.len(), 3, "{v:?}");
+            assert!(v[0].0 == 0 && v[1].1 == end && v[2].0 <= 500_000 && v[2].1 >= 500_000 && v[2].2, "{v:?}");
+        };
+        let start = testdir::CpuTimer::start();
+        right(&ranges(&l));
+        // Painted, or with a rule in whole columns that only paints.
+        e.style(&mut l, 0, Range { f0: 0, c0: 2, f1: end, c1: 2 }, &|_, _| vec![spreadsheet::Restyle::Fill(Some(0xDDEEFF))]).unwrap();
+        right(&ranges(&l));
+        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    }
+
+    /// The rows left out without drawing them are those that drawn show nothing.
+    #[test]
+    fn rows_left_out_are_blank() {
+        use spreadsheet::{styles::Stroke, BorderSide, Restyle};
+        let mut q = 3u32;
+        let mut next = |n: u32| {
+            q = q.wrapping_mul(1664525).wrapping_add(1013904223);
+            (q >> 16) % n
+        };
+        let (mut left_out, mut kept) = (0, 0);
+        for _ in 0..40 {
+            let (mut l, mut e) = workbook((0..3).map(|_| (next(900), next(6), "texto que se sale de su celda".to_string())).collect());
+            let (row, col) = (next(900), next(6));
+            match next(6) {
+                0 => e.merge(&mut l, 0, Range { f0: row, c0: col, f1: row + 80, c1: col + 2 }).unwrap_or(()),
+                1 => e.style(&mut l, 0, Range { f0: row, c0: 0, f1: row + 60, c1: 3 }, &|_, _| vec![Restyle::Border(BorderSide::Down, Some((Stroke::Thin, 0)))]).map(|_| ()).unwrap(),
+                2 => e.style(&mut l, 0, Range { f0: 0, c0: col, f1: spreadsheet::MAX_ROWS - 1, c1: col }, &|_, _| vec![Restyle::Border(BorderSide::Down, Some((Stroke::Thin, 0)))]).map(|_| ()).unwrap(),
+                3 => {
+                    let mut b = vec![];
+                    image::RgbImage::from_pixel(8, 4, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut b), image::ImageFormat::Png).unwrap();
+                    e.insert_image(&mut l, 0, (row, col), b, "png", (128, 900)).map(|_| ()).unwrap();
+                }
+                4 => e.style(&mut l, 0, Range { f0: row, c0: 0, f1: row + 60, c1: 3 }, &|_, _| vec![Restyle::Fill(Some(0xFF))]).map(|_| ()).unwrap(),
+                _ => {}
+            }
+            let mut v = SheetView::fresh(l.clone());
+            v.paper = true;
+            let h = v.sheet().unwrap();
+            let used = rows_that_show(&l, &h);
+            for f0 in (0..1000).step_by(20) {
+                let r = Range { f0, c0: 0, f1: f0 + 19, c1: 9 };
+                let out = used.as_ref().is_some_and(|v| v.iter().all(|x| x.1 < r.f0 || x.0 > r.f1));
+                if out {
+                    let o = v.on_paper(&h, r, (None, None), 0.75, &mut Fonts::default()).commands;
+                    assert!(o.iter().all(|o| matches!(o, Command::Clip { .. } | Command::EndClip | Command::Rect { .. })), "{f0}: {o:?}");
+                    left_out += 1;
+                } else {
+                    kept += 1;
+                }
+            }
+        }
+        assert!(left_out > 500 && kept > 100, "{left_out} {kept}");
     }
 
     /// Across and then down if the sheet says so, and no page for zeros that are not seen.

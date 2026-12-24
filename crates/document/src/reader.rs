@@ -170,6 +170,8 @@ struct DocReader<'a> {
 pub struct Span {
     open: Vec<String>,
     covering: std::collections::HashSet<String>,
+    /// There are more than are kept: the paragraph is not read alone.
+    pub(crate) many: bool,
 }
 impl Span {
     pub fn is_empty(&self) -> bool {
@@ -177,7 +179,7 @@ impl Span {
     }
 }
 pub type Spans = HashMap<u32, Arc<Span>>;
-/// With more open at once than these, the paragraph is not read alone.
+/// With more open at once than these, it is only known that there are many.
 const MAX_OPEN: usize = 20;
 
 fn emu(n: &Node, k: &str) -> f32 {
@@ -320,9 +322,10 @@ impl DocReader<'_> {
             if let Some(s) = self.spans.get(&n.id) {
                 (self.open, self.covering) = (s.open.clone(), s.covering.clone());
             }
-        } else if n.id != 0 && !self.open.is_empty() && self.open.len() <= MAX_OPEN {
+        } else if n.id != 0 && !self.open.is_empty() {
             // Many in a row are inside the same ones.
-            let s = Span { open: self.open.clone(), covering: self.covering.clone() };
+            let many = self.open.len() > MAX_OPEN;
+            let s = if many { Span { many, ..Default::default() } } else { Span { open: self.open.clone(), covering: self.covering.clone(), many } };
             let s = self.last_span.take().filter(|x| **x == s).unwrap_or_else(|| Arc::new(s));
             self.last_span = Some(s.clone());
             self.spans.insert(n.id, s);
@@ -1197,6 +1200,7 @@ impl DocReader<'_> {
                 cant_split: trp.child("cantSplit").is_some_and(|x| x.active()),
                 deleted: trp.child("del").is_some(),
                 cells: vec![],
+                texts: vec![],
                 rtl: tp.child("bidiVisual").is_some_and(|b| b.active()),
             };
             let mut tcs = vec![];
@@ -1278,6 +1282,7 @@ impl DocReader<'_> {
                     Some("tbRl" | "tbRlV" | "rl" | "rlV" | "tbLrV" | "lrV") => 1,
                     _ => 0,
                 };
+                f.texts.push(Default::default());
                 f.cells.push(Cell {
                     columns,
                     union,

@@ -137,6 +137,74 @@ pub(crate) fn rewrite(f: &str, pairs: bool, mut each: impl FnMut(&mut String, Fo
     Some(o)
 }
 
+/// A formula written in a cell, to tell its copies in others: those that say the same with their
+/// references moved with them. Most formulas of a big sheet are copies of the one above.
+pub(crate) struct Original {
+    pub at: (u32, u32),
+    text: String,
+    /// What there is before each reference, and the reference.
+    marks: Vec<(std::ops::Range<usize>, Mark)>,
+    /// Where what follows the last one starts.
+    rest: usize,
+}
+enum Mark {
+    Cell(Corner),
+    Columns(Corner, Corner),
+}
+/// The letters, digits and signs that go together from there on.
+fn word_end(b: &[u8], i: usize) -> usize {
+    i + b[i..].iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'$' | b'.')).count()
+}
+impl Original {
+    /// `None` if there is anything in it that needs a closer look.
+    pub fn new(at: (u32, u32), text: &str) -> Option<Original> {
+        let (mut marks, mut done) = (vec![], 0);
+        let start = text.as_ptr() as usize;
+        rewrite(text, false, |_, x| {
+            let from = x.text.as_ptr() as usize - start;
+            let mark = match x.b {
+                Some(b) => Mark::Columns(x.a, b),
+                None => Mark::Cell(x.a),
+            };
+            marks.push((done..from, mark));
+            done = from + x.text.len();
+        })?;
+        Some(Original { at, text: text.to_string(), marks, rest: done })
+    }
+    /// Whether `f`, in that cell, is a copy of it.
+    pub fn is_copy(&self, (row, col): (u32, u32), f: &str) -> bool {
+        let (o, b) = (self.text.as_bytes(), f.as_bytes());
+        let same = |x: u32, y: u32, fixed: bool, dx: u32, dy: u32| if fixed { x == y } else { x as i64 - dx as i64 == y as i64 - dy as i64 };
+        let mut i = 0;
+        for (before, mark) in &self.marks {
+            let before = &o[before.clone()];
+            if !b[i..].starts_with(before) {
+                return false;
+            }
+            i += before.len();
+            let end = word_end(b, i);
+            let Some(word) = f.get(i..end) else { return false };
+            let equal = match mark {
+                Mark::Cell(a) => ref_a1(word).is_some_and(|x| (x.1, x.3) == (a.1, a.3) && same(a.2, x.2, a.3, self.at.0, row) && same(a.0, x.0, a.1, self.at.1, col)),
+                Mark::Columns(p, q) => {
+                    if b.get(end) != Some(&b':') {
+                        return false;
+                    }
+                    let from = end + 1;
+                    i = from;
+                    let column = |t: Option<&str>, a: &Corner| t.and_then(col_a1).is_some_and(|x| x.1 == a.1 && same(a.0, x.0, a.1, self.at.1, col));
+                    column(Some(word), p) && column(f.get(from..word_end(b, from)), q)
+                }
+            };
+            if !equal {
+                return false;
+            }
+            i = word_end(b, i);
+        }
+        b[i..] == o[self.rest..]
+    }
+}
+
 /// Writes a reference to a cell with the marks of another.
 pub(crate) fn push_ref(o: &mut String, like: &Corner, f: u32, c: u32) {
     if like.1 {
@@ -186,6 +254,47 @@ mod tests {
     use crate::edit::Axis2;
     use crate::functions::{shift, shift_tokens};
     use crate::structure::{fix, fix_tokens, Op};
+
+    /// A formula is a copy of another one if copying that one gives it, and only then.
+    #[test]
+    fn copies_of_a_formula() {
+        const P: [&str; 30] = [
+            "Otra!", "'Hoja 1'!", "$A:$C", "B:F", "$C:D", "A1", "$B$7", "C$12", "$D3", "AB20", "a5", ":", ",", "+", "(", ")", "SUM(", "LOG10(", "1", "2.5", "1E5", "\"A1\"", "\"a\"\"b\"", " ", "Tasa", "$2:4", "#REF!", "A1048577", "<=", "A20:B21",
+        ];
+        let mut n = 7u64;
+        let mut rnd = move |k: usize| {
+            n = n.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (n >> 33) as usize % k
+        };
+        let (mut yes, mut no) = (0, 0);
+        for _ in 0..60_000 {
+            let f: String = (0..=rnd(6)).map(|_| P[rnd(P.len())]).collect();
+            let Some(o) = super::Original::new((30, 5), &f) else { continue };
+            assert!(o.is_copy((30, 5), &f), "{f}");
+            let to = (rnd(60) as u32, rnd(12) as u32);
+            let by = (to.0 as i64 - 30, to.1 as i64 - 5);
+            // What it is there, or at the cell beside, or with something changed.
+            let g = match rnd(4) {
+                0 => shift_tokens(&f, by.0, by.1 + 1),
+                1 => format!("{}1", shift_tokens(&f, by.0, by.1)),
+                _ => shift_tokens(&f, by.0, by.1),
+            };
+            let copy = o.is_copy(to, &g);
+            if copy {
+                assert_eq!(g.to_uppercase(), shift_tokens(&f, by.0, by.1).to_uppercase(), "{f}");
+                yes += 1;
+            } else {
+                // One with nothing out of the sheet is always found, but for the strange ones.
+                no += 1;
+            }
+        }
+        assert!(yes > 5_000 && no > 3_000, "{yes} {no}");
+        let o = super::Original::new((1, 6), "G1+F2*$A$1+SUM(Otra!B2:C9)&\"a\"").unwrap();
+        assert!(o.is_copy((2, 6), "G2+F3*$A$1+SUM(Otra!B3:C10)&\"a\"") && o.is_copy((1, 7), "H1+G2*$A$1+SUM(Otra!C2:D9)&\"a\""));
+        for f in ["G2+F3*$A$1+SUM(Otra!B3:C9)&\"a\"", "G2+F3*$A$1+SUM(Otra!B3:C10)&\"b\"", "G2+F3*$A$1+SUM(Otra!B3:C10)", "G2+F3*A$1+SUM(Otra!B3:C10)&\"a\"", "G2+F3*$A$1+SUM(Otra!B3:C10)&\"a\"&1", ""] {
+            assert!(!o.is_copy((2, 6), f), "{f}");
+        }
+    }
 
     /// Pieces put together in any order give what cutting them in tokens gives.
     #[test]
