@@ -534,6 +534,15 @@ impl Tree {
         });
         good && self.root.undeclared().is_empty()
     }
+    /// Whether it can also be put inside another file: with what would be around it, it cannot be so
+    /// deep that the file is refused when it is read again.
+    pub fn can_go_inside(&self) -> bool {
+        fn depth(e: &Elem) -> usize {
+            1 + e.elems().map(depth).max().unwrap_or(0)
+        }
+        const AROUND: usize = 48;
+        depth(&self.root) + AROUND <= MAX_DEPTH && self.is_well_formed()
+    }
     pub fn new_id(&mut self) -> u32 {
         self.next += 1;
         self.next - 1

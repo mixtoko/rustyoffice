@@ -404,7 +404,7 @@ impl Editor {
             return Err(bad());
         }
         let map: Vec<(String, String)> = there.iter().cloned().zip(here.iter().cloned()).collect();
-        let mut t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).ok().filter(Tree::is_well_formed).ok_or_else(bad)?;
+        let mut t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).ok().filter(Tree::can_go_inside).ok_or_else(bad)?;
         let rp = &here[2];
         // Pictures and media become parts of this presentation.
         let mut relationships = Relationships::new();
@@ -519,6 +519,12 @@ mod tests {
         }
         // Nor what other programs would not open.
         assert!(e.paste_bytes(0, &with("<a:prstGeom", "<b:x/><a:prstGeom")).is_err());
+        // So deep that nobody could read the slide with it: it was pasted, and nothing could be saved.
+        for (deep, taken) in [(100, true), (240, false), (251, false)] {
+            let inside = format!("<a:extLst>{}{}</a:extLst><a:prstGeom", "<a:ext>".repeat(deep), "</a:ext>".repeat(deep));
+            assert_eq!(e.paste_bytes(0, &with("<a:prstGeom", &inside)).is_ok(), taken, "{deep}");
+            assert!(e.bytes().is_ok(), "{deep}");
+        }
         // A control character in some text goes, and the rest stays.
         assert_eq!(e.paste_bytes(0, &with(" name=\"", " name=\"\u{1}")).unwrap().len(), 1);
         let slide = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
