@@ -208,11 +208,19 @@ impl Editor {
                 } else {
                     let line = e.line_of(a.p);
                     let start = e.all_struck_before(&f, a.i);
-                    let end = e.split_at_pos(&mut x, &f, a.i);
+                    let mut end = e.split_at_pos(&mut x, &f, a.i);
                     e.as_what_follows(&mut x);
                     let format = x.child("pPr").cloned();
                     if e.doc.track_changes {
-                        e.mark_paragraph(&mut x, "ins");
+                        // The end of the paragraph before a table cannot go: if it was already at
+                        // its end, what is new is the empty one after the table.
+                        let next = e.root(pp).find(pp).and_then(|q| q.children[i + 1..].iter().find_map(|h| if let Child::E(y) = h { Some(y.is("p")) } else { None }));
+                        let plain = resolve::mark_change(&end).is_none() && end.child("pPr").is_none_or(|q| q.child("sectPr").is_none());
+                        if next == Some(true) && plain && resolve::is_empty(&end) {
+                            e.mark_paragraph(&mut end, "ins");
+                        } else {
+                            e.mark_paragraph(&mut x, "ins");
+                        }
                     }
                     e.touched.insert(x.id);
                     e.subst(pp, i, 1, vec![Child::E(x), Child::E(n), Child::E(end)]);
@@ -235,6 +243,7 @@ impl Editor {
             let (parent, i, mut table, row) = (t.parent, t.i, t.table, t.row);
             let mut target = None;
             let mut k = row;
+            let mut fresh = vec![];
             let mut own = e.tree.copy(clip);
             e.make_own(std::slice::from_mut(&mut own), at.p)?;
             for (_, source) in rows(&own) {
@@ -246,6 +255,7 @@ impl Editor {
                     }
                     let Some((_, last)) = rows(&table).last() else { return Err("fila no válida".into()) };
                     let last = last.clone();
+                    fresh.push(table.children.len());
                     let mut f = last.childless();
                     f.remove_attr("paraId");
                     f.remove_attr("textId");
@@ -254,6 +264,7 @@ impl Editor {
                         let c = e.empty_cell(c);
                         f.children.push(Child::E(c));
                     }
+                    clear_changes(&mut f);
                     f.id = e.tree.new_id();
                     table.children.push(Child::E(f));
                 }
@@ -262,11 +273,22 @@ impl Editor {
                 for (p, c) in places(source).into_iter().zip(cells(source)) {
                     let Some(j) = here.iter().position(|q| q.0 <= from + p.0 && from + p.0 < q.1) else { continue };
                     let Some(x) = f.elems_mut().filter(|x| x.is("tc")).nth(j) else { continue };
-                    x.children.retain(|h| matches!(h, Child::E(y) if y.is("tcPr")));
-                    x.children.extend(c.children.iter().filter(|h| !matches!(h, Child::E(y) if y.is("tcPr"))).cloned());
+                    let new = c.children.iter().filter(|h| !matches!(h, Child::E(y) if y.is("tcPr"))).cloned().collect();
+                    if fresh.contains(&k) {
+                        x.children.retain(|h| matches!(h, Child::E(y) if y.is("tcPr")));
+                        x.children.extend::<Vec<Child>>(new);
+                    } else {
+                        e.put_in_cell(x, new);
+                    }
                     target = target.or(x.child("p").map(|p| p.id));
                 }
                 k += 1;
+            }
+            let fresh = if e.doc.track_changes { fresh } else { vec![] };
+            for k in fresh {
+                if let Child::E(f) = &mut table.children[k] {
+                    e.mark_row(f);
+                }
             }
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(sel.0, target)

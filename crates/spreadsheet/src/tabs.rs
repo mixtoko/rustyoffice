@@ -391,43 +391,48 @@ impl Editor {
             let a = |f: u32, c: u32| format!("${}${}", crate::letters(c), f + 1);
             format!("{}!{}:{}", quote_sheet(&h.name), a(r.f0, r.c0), a(r.f1, r.c1))
         });
-        self.whole(l, (i, r.unwrap_or(Range::single(0, 0))), |s, l| {
-            s.workbook_xml(|a| {
-                let es = |e: &Elem| e.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(AREA)) && e.attr("localSheetId").as_deref() == Some(&i.to_string());
-                let pre = match a.root.prefix() {
-                    "" => String::new(),
-                    p => format!("{p}:"),
-                };
-                let new = formula.as_ref().map(|t| {
-                    let mut e = a.new(&format!("{pre}definedName"));
-                    e.set_attr("name", AREA);
-                    e.set_attr("localSheetId", &i.to_string());
-                    e.set_text(t);
-                    e
-                });
-                if a.root.child("definedNames").is_none() {
-                    if new.is_none() {
-                        return;
-                    }
-                    let d = a.new(&format!("{pre}definedNames"));
-                    insert(&mut a.root, d, WORKBOOK);
+        self.whole(l, (i, r.unwrap_or(Range::single(0, 0))), |s, l| s.own_name(l, i, AREA, formula, false))
+    }
+    /// Gives a sheet one of the names that are Excel's own, or takes it from it.
+    pub(crate) fn own_name(&mut self, l: &mut Workbook, i: usize, name: &str, formula: Option<String>, hidden: bool) -> R<()> {
+        self.workbook_xml(|a| {
+            let es = |e: &Elem| e.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(name)) && e.attr("localSheetId").as_deref() == Some(&i.to_string());
+            let pre = match a.root.prefix() {
+                "" => String::new(),
+                p => format!("{p}:"),
+            };
+            let new = formula.as_ref().map(|t| {
+                let mut e = a.new(&format!("{pre}definedName"));
+                e.set_attr("name", name);
+                e.set_attr("localSheetId", &i.to_string());
+                if hidden {
+                    e.set_attr("hidden", "1");
                 }
-                let Some(n) = a.root.child_mut("definedNames") else { return };
-                n.children.retain(|h| !matches!(h, Child::E(e) if es(e)));
-                if let Some(e) = new {
-                    n.children.push(Child::E(e));
+                e.set_text(t);
+                e
+            });
+            if a.root.child("definedNames").is_none() {
+                if new.is_none() {
+                    return;
                 }
-                if n.elems().next().is_none() {
-                    a.root.remove("definedNames");
-                }
-            })?;
-            let v = Arc::make_mut(&mut l.names);
-            v.retain(|x| !(x.sheet == Some(i) && x.name.eq_ignore_ascii_case(AREA)));
-            if let Some(t) = formula {
-                v.push(Name { name: AREA.into(), sheet: Some(i), formula: t });
+                let d = a.new(&format!("{pre}definedNames"));
+                insert(&mut a.root, d, WORKBOOK);
             }
-            Ok(())
-        })
+            let Some(n) = a.root.child_mut("definedNames") else { return };
+            n.children.retain(|h| !matches!(h, Child::E(e) if es(e)));
+            if let Some(e) = new {
+                n.children.push(Child::E(e));
+            }
+            if n.elems().next().is_none() {
+                a.root.remove("definedNames");
+            }
+        })?;
+        let v = Arc::make_mut(&mut l.names);
+        v.retain(|x| !(x.sheet == Some(i) && x.name.eq_ignore_ascii_case(name)));
+        if let Some(t) = formula {
+            v.push(Name { name: name.into(), sheet: Some(i), formula: t });
+        }
+        Ok(())
     }
 }
 

@@ -72,13 +72,13 @@ pub fn word_index(instr: &str) -> Option<Index> {
         x.kind = IndexKind::Figures(n);
         return Some(x);
     }
-    let levels = after("\\o").and_then(|r| r.rsplit('-').next()?.trim().parse::<u8>().ok());
     let list: Vec<&str> = after("\\t").map(|s| s.split([',', ';']).map(str::trim).collect()).unwrap_or_default();
     x.kind = IndexKind::Contents {
-        levels: levels.unwrap_or(if pos("\\o").is_some() || pos("\\u").is_some() { 9 } else { 3 }).clamp(1, 9),
+        levels: ooxml::word_fields::toc_levels(instr),
         links: pos("\\h").is_some(),
         pages: pos("\\n").is_none() || after("\\n").is_some(),
         styles: list.chunks(2).filter_map(|c| Some((c.first()?.to_string(), c.get(1)?.parse::<u8>().ok()?.clamp(1, 9)))).take(50).collect(),
+        marks: ooxml::word_fields::TocMarks::read(instr),
     };
     Some(x)
 }
@@ -90,19 +90,23 @@ pub fn index_instruction(x: &Index) -> (String, Option<&'static str>) {
         IndexKind::Alphabetical if x.letters => (" INDEX \\h \"A\" \\e \", \" ".into(), titled),
         IndexKind::Alphabetical => (" INDEX \\e \", \" ".into(), titled),
         IndexKind::Bibliography => (" BIBLIOGRAPHY ".into(), Some("Bibliographies")),
+        IndexKind::Other(_) => (String::new(), None),
         IndexKind::Figures(n) => (format!(" TOC \\h \\z \\c \"{n}\" "), Some("Table of Figures")),
-        IndexKind::Contents { levels, links, pages, styles } => {
-            let mut s = format!(" TOC \\o \"1-{levels}\"");
+        IndexKind::Contents { levels, links, pages, styles, marks } => {
+            let mut s = if *levels == 0 { " TOC".to_string() } else { format!(" TOC \\o \"1-{levels}\"") };
             if !pages {
                 s += " \\n";
             }
             if *links {
                 s += " \\h";
             }
-            s += " \\z \\u ";
+            s += if *levels == 0 { " \\z " } else { " \\z \\u " };
             if !styles.is_empty() {
                 let v: Vec<String> = styles.iter().map(|(n, l)| format!("{},{l}", n.replace(['"', ','], ""))).collect();
                 let _ = write!(s, "\\t \"{}\" ", v.join(","));
+            }
+            if let Some(m) = marks {
+                let _ = write!(s, "{} ", m.switches().trim_start());
             }
             (s, Some("Table of Contents"))
         }
@@ -325,11 +329,18 @@ pub fn odf_index(c: &E) -> Option<Index> {
     let mut x = Index::default();
     x.kind = match c.n.as_str() {
         "text:alphabetical-index" => {
-            x.letters = c.child("text:alphabetical-index-source").and_then(|x| x.attr("text:alphabetic-separators")) == Some("true");
+            x.letters = c.child("text:alphabetical-index-source").and_then(|x| x.attr("text:alphabetical-separators").or(x.attr("text:alphabetic-separators"))) == Some("true");
             IndexKind::Alphabetical
         }
-        "text:illustration-index" => IndexKind::Figures(sequence_name(c.child("text:illustration-index-source")?.attr("text:caption-sequence-name")?)?),
-        "text:table-index" => IndexKind::Figures(sequence_name(c.child("text:table-index-source")?.attr("text:caption-sequence-name")?)?),
+        "text:illustration-index" | "text:table-index" => {
+            let s = c.child(&format!("{}-source", c.n))?;
+            // Those that list the objects by their names, and not by their captions, are not in Word.
+            match s.attr("text:caption-sequence-name").filter(|_| s.attr("text:use-caption") != Some("false")).and_then(sequence_name) {
+                Some(n) => IndexKind::Figures(n),
+                None => super::index_source::kind(c)?,
+            }
+        }
+        "text:object-index" | "text:user-index" => super::index_source::kind(c)?,
         "text:bibliography" => IndexKind::Bibliography,
         "text:table-of-content" => {
             let s = c.child("text:table-of-content-source")?;
@@ -342,7 +353,11 @@ pub fn odf_index(c: &E) -> Option<Index> {
                     styles.extend(l.children("text:index-source-style").filter_map(|y| y.attr("text:style-name")).take(50).map(|y| (super::odt_read::decode(y), n)));
                 }
             }
-            IndexKind::Contents { levels: s.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(9).clamp(1, 9), links: any("text:index-entry-link-start"), pages: any("text:index-entry-page-number"), styles }
+            let deep = s.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(9).clamp(1, 9);
+            let levels = if s.attr("text:use-outline-level") == Some("false") { 0 } else { deep };
+            // While there is something marked (`index_source::unmarked`).
+            let marks = (s.attr("text:use-index-marks") != Some("false")).then_some(ooxml::word_fields::TocMarks { name: None, levels: [1, deep] });
+            IndexKind::Contents { levels, marks, links: any("text:index-entry-link-start"), pages: any("text:index-entry-page-number"), styles }
         }
         _ => return None,
     };
@@ -470,11 +485,15 @@ pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>, ar
 }
 /// What goes before and after the paragraphs of an index. `n` tells it from the others;
 /// `style` gives the ODF name of a paragraph style of the document.
-pub fn odf_index_around(x: &Index, n: u32, style: &dyn Fn(&str) -> Option<String>) -> (String, String) {
+pub fn odf_index_around(x: &Index, name: &str, marked: bool, style: &dyn Fn(&str) -> Option<String>, renamed: &dyn Fn(&str, bool) -> Option<String>) -> (String, String) {
+    let protected = x.source.as_ref().map_or("", |s| s.protected());
     let title: String = x.title.iter().filter_map(|b| if let Block::P(p) = b { Some(p.text()) } else { None }).collect::<Vec<_>>().join(" ");
+    if let Some((tag, source)) = x.source.as_ref().and_then(|s| s.written(x, &xml_escape(&title), renamed)) {
+        return (format!("<text:{tag} text:name=\"{}\"{protected}>{source}<text:index-body>", xml_escape(name)), format!("</text:index-body></text:{tag}>"));
+    }
     let title = |s: &str| format!("<text:index-title-template text:style-name=\"{s}\">{}</text:index-title-template>", xml_escape(&title));
     // The space before the page number is filled as in the entries there are.
-    let fill = x.blocks.iter().find_map(|b| if let Block::P(p) = b { p.pp.tabs.as_ref()?.last().map(|t| t.fill) } else { None }).unwrap_or(Some('.'));
+    let fill = super::index_source::fill(x).unwrap_or(Some('.'));
     let entry = |links: bool, pages: bool| {
         let mut o = String::new();
         if links {
@@ -496,34 +515,43 @@ pub fn odf_index_around(x: &Index, n: u32, style: &dyn Fn(&str) -> Option<String
             for level in 1..=3 {
                 let _ = write!(o, "<text:alphabetical-index-entry-template text:outline-level=\"{level}\" text:style-name=\"Standard\"><text:index-entry-text/><text:index-entry-span>, </text:index-entry-span><text:index-entry-page-number/></text:alphabetical-index-entry-template>");
             }
-            ("alphabetical-index", format!(" text:alphabetic-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"", x.letters), o)
+            ("alphabetical-index", format!(" text:alphabetical-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"", x.letters), o)
         }
-        IndexKind::Contents { levels, links, pages, styles } => {
+        IndexKind::Contents { levels, links, pages, styles, marks } => {
             let mut o = title("Contents_20_Heading");
-            for l in 1..=*levels {
+            // With no headings, down to what is marked.
+            let deep = if *levels > 0 { *levels } else { marks.as_ref().map_or(9, |m| m.levels[1]) };
+            for l in 1..=deep {
                 let s = style(&format!("toc {l}")).unwrap_or_else(|| format!("Contents_20_{l}"));
                 let _ = write!(o, "<text:table-of-content-entry-template text:outline-level=\"{l}\" text:style-name=\"{}\">{}</text:table-of-content-entry-template>", xml_escape(&s), entry(*links, *pages));
             }
             for (s, l) in styles {
                 let _ = write!(o, "<text:index-source-styles text:outline-level=\"{l}\"><text:index-source-style text:style-name=\"{}\"/></text:index-source-styles>", xml_escape(&style(s).unwrap_or_else(|| s.clone())));
             }
-            ("table-of-content", format!(" text:outline-level=\"{levels}\"{}", if styles.is_empty() { "" } else { " text:use-index-source-styles=\"true\"" }), o)
+            let headings = if *levels == 0 { " text:use-outline-level=\"false\"" } else { "" };
+            let marked = if marked && marks.as_ref().is_none_or(|m| m.name.is_some()) { " text:use-index-marks=\"false\"" } else { "" };
+            ("table-of-content", format!(" text:outline-level=\"{deep}\"{headings}{marked}{}", if styles.is_empty() { "" } else { " text:use-index-source-styles=\"true\"" }), o)
         }
         IndexKind::Figures(s) => {
             let o = format!("{}<text:illustration-index-entry-template text:style-name=\"Figure_20_Index_20_1\">{}</text:illustration-index-entry-template>", title("Figure_20_Index_20_Heading"), entry(true, true).replace("<text:index-entry-chapter/>", ""));
             ("illustration-index", format!(" text:caption-sequence-name=\"{}\" text:caption-sequence-format=\"text\"", xml_escape(s)), o)
         }
         IndexKind::Bibliography => ("bibliography", String::new(), title("Bibliography_20_Heading")),
+        // It always has its source (`index`).
+        IndexKind::Other(tag) => (*tag, String::new(), title("Contents_20_Heading")),
     };
-    let name = match x.kind {
+    (format!("<text:{tag} text:name=\"{}\"{protected}><text:{tag}-source{attrs}>{source}</text:{tag}-source><text:index-body>", xml_escape(name)), format!("</text:index-body></text:{tag}>"))
+}
+/// What an index is called if it has no name.
+pub fn index_name(k: &IndexKind) -> &'static str {
+    match k {
         IndexKind::Alphabetical => "Índice alfabético",
         IndexKind::Bibliography => "Bibliografía",
         _ => "Índice",
-    };
-    (format!("<text:{tag} text:name=\"{name}{n}\"><text:{tag}-source{attrs}>{source}</text:{tag}-source><text:index-body>"), format!("</text:index-body></text:{tag}>"))
+    }
 }
-pub fn index_title(n: u32, body: &str) -> String {
-    if body.is_empty() { String::new() } else { format!("<text:index-title text:name=\"Título de índice{n}\">{body}</text:index-title>") }
+pub fn index_title(name: &str, body: &str) -> String {
+    if body.is_empty() { String::new() } else { format!("<text:index-title text:name=\"{}_Head\">{body}</text:index-title>", xml_escape(name)) }
 }
 /// Sources nobody cites have no place in ODF.
 pub fn warn_uncited(d: &mut Doc) {
@@ -594,9 +622,12 @@ impl Around {
 // ---------- Numbers of the notes ----------
 
 /// The run that shows the number of a note in it, with its signs around.
-pub fn docx_note_mark(d: &Doc, endnote: bool) -> String {
+pub fn docx_note_mark(d: &Doc, endnote: bool, own: Option<&str>) -> String {
     let t = |s: &str| if s.is_empty() { String::new() } else { format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(s)) };
     let [a, b] = &d.note_numbers[usize::from(endnote)].signs;
+    if let Some(m) = own {
+        return format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>{}</w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>", t(m));
+    }
     format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>{}<w:{}Ref/>{}</w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>", t(a), if endnote { "endnote" } else { "footnote" }, t(b))
 }
 /// The run of a note with its number, and where in it that is.

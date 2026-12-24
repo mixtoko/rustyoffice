@@ -2,6 +2,7 @@
 use super::dom::{self, El, Node};
 use super::geometry::{self, Calc};
 use super::language::Lang;
+use super::tips::LineSaid;
 use super::model::*;
 use ooxml::light_sort::LightSort as _;
 use super::{transition_from_smil, Zip};
@@ -662,17 +663,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         })
     }
 
-    fn line(&self, c: &[&El], unsaid: Option<&str>) -> Option<Line> {
-        let t = "style:graphic-properties";
-        let stroke = prop(c, t, "draw:stroke").or(unsaid)?;
+    fn line(&self, said: &LineSaid, unsaid: Option<&str>) -> Option<Line> {
+        let stroke = said.stroke.or(unsaid)?;
         if stroke == "none" {
             return Some(Line::default());
         }
-        let alpha = prop(c, t, "svg:stroke-opacity").and_then(|v| pct(v).map(|p| p / 100.).or_else(|| v.parse().ok())).unwrap_or(1f32).clamp(0., 1.);
-        let col = Color { rgb: prop(c, t, "svg:stroke-color").and_then(color).unwrap_or(0x3465A4), alpha };
-        let width = prop(c, t, "svg:stroke-width").and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
+        let alpha = said.opacity.and_then(|v| pct(v).map(|p| p / 100.).or_else(|| v.parse().ok())).unwrap_or(1f32).clamp(0., 1.);
+        let col = Color { rgb: said.color.and_then(color).unwrap_or(0x3465A4), alpha };
+        let width = said.width.and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
         let dash = if stroke == "dash" {
-            match prop(c, t, "draw:stroke-dash").and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
+            match said.dash.and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
                 Some(d) => {
                     let n1 = d.attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
                     let n2 = d.attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
@@ -690,16 +690,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         } else {
             DashStyle::Solid
         };
-        let arrowhead = |k: &str| prop(c, t, k).filter(|n| !n.is_empty()).map(|n| self.arrowhead(n));
+        let arrowhead = |n: Option<&str>| n.filter(|n| !n.is_empty()).map(|n| self.arrowhead(n));
         // As LibreOffice writes them, two, three or five times the line, which counts as 0.07 cm at least.
-        let head = |k: &str| {
-            let times = prop(c, t, k).and_then(length).filter(|w| *w > 0).map_or(3., |w| w as f64 / width.max(MIN_HEADED) as f64);
+        let head = |w: Option<&str>| {
+            let times = w.and_then(length).filter(|w| *w > 0).map_or(3., |w| w as f64 / width.max(MIN_HEADED) as f64);
             [if times < 2.5 { -1 } else if times > 4. { 1 } else { 0 }; 2]
         };
-        let (begin, end) = (arrowhead("draw:marker-start"), arrowhead("draw:marker-end"));
-        let heads = [begin.map_or([0; 2], |_| head("draw:marker-start-width")), end.map_or([0; 2], |_| head("draw:marker-end-width"))];
-        let cap = prop(c, t, "svg:stroke-linecap").and_then(|v| CAPS.iter().position(|x| x.1 == v)).map(|c| c as u8);
-        let join = prop(c, t, "draw:stroke-linejoin").and_then(|v| JOINS.iter().position(|x| *x == v)).map(|c| c as u8);
+        let (begin, end) = (arrowhead(said.heads[0].name), arrowhead(said.heads[1].name));
+        let heads = [begin.map_or([0; 2], |_| head(said.heads[0].width)), end.map_or([0; 2], |_| head(said.heads[1].width))];
+        let cap = said.cap.and_then(|v| CAPS.iter().position(|x| x.1 == v)).map(|c| c as u8);
+        let join = said.join.and_then(|v| JOINS.iter().position(|x| *x == v)).map(|c| c as u8);
         Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join })
     }
 
@@ -713,6 +713,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             None if self.ours => 0,
             None => 288_000,
         };
+        let distance = if super::measured::is_below(g) { -distance } else { distance };
         let unit = Some(g("draw:unit").and_then(Unit::read).unwrap_or_default());
         MeasureLook {
             decimals: decimals.unwrap_or(2).min(MeasureLook::MOST_DECIMALS),
@@ -817,10 +818,10 @@ impl<'a, 'b> Odp<'a, 'b> {
         let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());
         let col = c.iter().find(says).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
         let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } });
-        Char {
+        let mut c = Char {
             font,
             size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
-            bold: a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)),
+            bold: a("fo:font-weight").map(is_bold),
             italic: a("fo:font-style").map(|s| s != "normal"),
             underline: a("style:text-underline-style").map(|s| Under {
                 kind: (s != "none").then(|| {
@@ -848,21 +849,17 @@ impl<'a, 'b> Odp<'a, 'b> {
             spacing: a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s).map(|v| v as f32 / 12700.) }),
             fill: a("fo:background-color").and_then(color),
             color: col,
-            base: a("style:text-position").map(|s| {
-                let p = s.split_whitespace().next().unwrap_or("0");
-                match p {
-                    "super" => 33,
-                    "sub" => -33,
-                    x => pct(x).unwrap_or(0.) as i32,
-                }
-            }),
+            base: a("style:text-position").map(rise),
             link: None,
             lang: Lang::from_odf(a("fo:language"), a("fo:country")),
             outline: a("style:text-outline").map(|v| v == "true").filter(|v| *v),
             shadow: a("fo:text-shadow").map(|v| v != "none").filter(|v| *v),
             asian: None,
             complex: None,
-        }
+            more: None,
+        };
+        c.more = super::letters::from_odf(a, &c);
+        c
     }
 
     fn shapes(&self, content: &El, style_scope: Scope, p: &mut Pres, o: &mut Vec<Shape>, depth: usize) {
@@ -972,9 +969,36 @@ impl<'a, 'b> Odp<'a, 'b> {
         if let Some(r) = f.fill.as_ref().filter(|f| matches!(f, Fill::Gradient(g) if g.radial)).and_then(|_| self.way_it_runs(&look)) {
             f.extras.push((super::extras::RUNS.into(), r));
         }
-        f.line = self.line(&look, unsaid);
+        // Most frames have no line, and nothing else has to be looked for.
+        let stroke = prop(&look, "style:graphic-properties", "draw:stroke").or(unsaid);
+        let said = if stroke.is_none_or(|s| s == "none") { LineSaid { stroke, ..Default::default() } } else { LineSaid::of(&look) };
+        f.line = self.line(&said, unsaid);
+        if let Some(l) = f.line.as_ref().filter(|l| l.begin.is_some() || l.end.is_some()) {
+            let t = super::tips::from_odf(&said, |n| self.objects.get(&("draw:marker", n)).copied(), l);
+            f.extras.extend(t.map(|t| (super::extras::TIPS.into(), t)));
+        }
         f.bbox = odf_box(e);
+        if let Some(Fill::Image { tile: Some(t), .. }) = &mut f.fill {
+            f.extras.extend(super::pictures::parts(t, &f.bbox, |k| prop(&look, "style:graphic-properties", k)).map(|v| (super::extras::TILE.into(), v)));
+        }
         f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
+        if e.child("draw:image").is_some() && f.line.as_ref().is_some_and(|l| l.color.is_some()) {
+            f.extras.push((super::extras::RIM.into(), "1".into()));
+        }
+        if let Some(k) = slant(e).filter(|_| e.child("draw:image").is_some() && placeholder.is_none()) {
+            // Its middle moves along its side, which may be turned.
+            let by = k * f.bbox.h as f64 / 2.;
+            let (s, c) = f.bbox.rot.to_radians().sin_cos();
+            f.bbox.x = emu(f.bbox.x as f64 + by * c);
+            f.bbox.y = emu(f.bbox.y as f64 + by * s);
+            f.extras.push((super::extras::LEANS.into(), format!("{k:.5}")));
+        }
+        if let Some(t) = super::look::letters_from_odf(|k| prop(&look, "style:text-properties", k)) {
+            f.extras.push((super::extras::LETTERS.into(), t));
+        }
+        if let Some(t) = super::look::tint(|k| prop(&custom, "style:graphic-properties", k)).filter(|_| e.child("draw:image").is_some()) {
+            f.extras.push((super::extras::TINT.into(), t));
+        }
         f.click = super::links::from_listeners(e, &self.pages);
         let shape_list = e
             .attr("draw:style-name")
@@ -1115,13 +1139,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let ss = f.bbox.w.min(f.bbox.h).max(1);
                     f.kind = Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (r * 100_000 / ss).clamp(0, 50_000))] };
                 }
-                let tip = |k: &str, side: Emu| Some((e.attr(k).and_then(length)? as f64 / side.max(1) as f64).clamp(-20., 20.));
-                if let (true, Some(x), Some(y)) = (e.is("draw:caption"), tip("draw:caption-point-x", f.bbox.w), tip("draw:caption-point-y", f.bbox.h)) {
-                    // The line leaves the middle of the side that is nearest to where it points.
-                    let (dx, dy) = ((x - 0.5) * f.bbox.w as f64, (y - 0.5) * f.bbox.h as f64);
-                    let from = if dx.abs() > dy.abs() { (if dx > 0. { 1. } else { 0. }, 0.5) } else { (0.5, if dy > 0. { 1. } else { 0. }) };
-                    let aj = [from.1, from.0, y, x].iter().enumerate().map(|(i, v)| (format!("adj{}", i + 1), (v * 100_000.).round() as i64)).collect();
-                    f.kind = Kind::Geom { prst: "borderCallout1".into(), aj };
+                if e.is("draw:caption") {
+                    super::caption::from_odf(&mut f, e, |k| prop(&look, "style:graphic-properties", k));
                 }
             }
             "draw:ellipse" | "draw:circle" => {
@@ -1150,7 +1169,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                         // One that says none is in centimetres, whatever the others say.
                         self.unit.set(Some(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read).unwrap_or_default()));
                     }
-                    f.extras.push(("measure".into(), self.measure_look(&custom).written()));
+                    let look = self.measure_look(&custom).written();
+                    f.extras.extend(super::measured::from_odf(|k| prop(&custom, "style:graphic-properties", k), &look).map(|v| (super::extras::MEASURED.into(), v)));
+                    f.extras.push(("measure".into(), look));
                 } else {
                     with_text(&mut f, e);
                 }
@@ -1271,7 +1292,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     unwrapped(t, prop(&custom, "style:graphic-properties", "draw:textarea-horizontal-align"));
                 }
             }
-            if matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle") && !leans {
+            if matches!(&*e.n, "draw:rect" | "draw:ellipse" | "draw:circle") && !leans || matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path") {
                 f.extras.push((super::extras::PLAIN.into(), "1".into()));
             }
         }
@@ -1281,6 +1302,11 @@ impl<'a, 'b> Odp<'a, 'b> {
             } else if placeholder.is_some() && t.paragraphs.iter().all(|p| p.text().is_empty()) && e.attr("presentation:placeholder") == Some("true") {
                 f.empty = true;
             }
+        }
+        if drawn && matches!(&f.kind, Kind::Geom { .. } | Kind::Custom(_)) {
+            let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
+            let kept = super::frame::from_odf(&look, &f, || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
+            f.extras.extend(kept.map(|v| (super::extras::FRAME.into(), v)));
         }
         Some(f)
     }
@@ -1662,6 +1688,18 @@ fn move_to(c: &mut Path, dx: f64, dy: f64) {
     }
 }
 
+/// A weight that is seen as bold (`fo:font-weight`).
+pub(super) fn is_bold(w: &str) -> bool {
+    w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)
+}
+/// How far letters are raised (`style:text-position`), in per cent.
+pub(super) fn rise(s: &str) -> i32 {
+    match s.split_whitespace().next().unwrap_or("0") {
+        "super" => 33,
+        "sub" => -33,
+        x => pct(x).unwrap_or(0.) as i32,
+    }
+}
 /// The alternative text and the title of a shape or group.
 fn labels(e: &El, f: &mut Shape) {
     let label = |k: &str| e.child(k).map(|d| d.text()).filter(|d| !d.is_empty());

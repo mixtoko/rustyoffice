@@ -1,6 +1,7 @@
 //! Table of contents and tables of figures: Word's `TOC` field, with or without the content
 //! control around it, built with the options chosen or with those of the one there is.
 use super::references::instruction;
+use ooxml::word_fields::{TocMarks, toc_levels};
 use super::*;
 
 /// Most entries of a table.
@@ -10,7 +11,7 @@ const MAX_ENTRIES: usize = 10_000;
 #[derive(Clone, Debug, PartialEq)]
 pub struct TocOptions {
     pub title: String,
-    /// Outline levels listed, from 1.
+    /// Outline levels listed, from 1; 0 if the headings are not.
     pub levels: u8,
     /// What fills the space up to the page number: `.`, `-`, `_` or nothing.
     pub leader: Option<char>,
@@ -19,10 +20,12 @@ pub struct TocOptions {
     pub pages: bool,
     /// Styles listed besides the headings, with their level (Word's `\t`).
     pub styles: Vec<(String, u8)>,
+    /// The entries listed that are marked in the text and not seen in it.
+    pub marks: Option<TocMarks>,
 }
 impl Default for TocOptions {
     fn default() -> Self {
-        TocOptions { title: "Índice".into(), levels: 3, leader: Some('.'), links: true, pages: true, styles: vec![] }
+        TocOptions { title: "Índice".into(), levels: 3, leader: Some('.'), links: true, pages: true, styles: vec![], marks: None }
     }
 }
 /// Where an index is: some blocks of the body or of a content control.
@@ -66,17 +69,20 @@ fn visible(x: &Elem) -> bool {
 
 impl TocOptions {
     fn instruction(&self) -> String {
-        let mut s = format!("TOC \\o \"1-{}\"", self.levels.clamp(1, 9));
+        let mut s = if self.levels == 0 { "TOC".into() } else { format!("TOC \\o \"1-{}\"", self.levels.min(9)) };
         if !self.pages {
             s += " \\n";
         }
         if self.links {
             s += " \\h";
         }
-        s += " \\z \\u";
+        s += if self.levels == 0 { " \\z" } else { " \\z \\u" };
         if !self.styles.is_empty() {
             let v: Vec<String> = self.styles.iter().map(|(n, l)| format!("{},{l}", n.replace(['"', ','], ""))).collect();
             s += &format!(" \\t \"{}\"", v.join(","));
+        }
+        if let Some(m) = &self.marks {
+            s += &m.switches();
         }
         s
     }
@@ -84,12 +90,11 @@ impl TocOptions {
         let w = ooxml::word_fields::words(instr);
         let after = |k: &str| w.iter().position(|x| x.eq_ignore_ascii_case(k)).and_then(|i| w.get(i + 1)).filter(|x| !x.starts_with('\\'));
         let has = |k: &str| w.iter().any(|x| x.eq_ignore_ascii_case(k));
-        let levels = after("\\o").and_then(|r| r.rsplit('-').next()?.trim().parse::<u8>().ok()).unwrap_or(if has("\\o") || has("\\u") { 9 } else { 3 });
         let list: Vec<&str> = after("\\t").map(|s| s.split([',', ';']).map(str::trim).collect()).unwrap_or_default();
         let styles = list.chunks(2).filter_map(|c| Some((c.first()?.to_string(), c.get(1)?.parse::<u8>().ok()?.clamp(1, 9)))).take(50).collect();
         // `\n` alone leaves out all the page numbers.
         let pages = !has("\\n") || after("\\n").is_some();
-        TocOptions { title: String::new(), levels: levels.clamp(1, 9), leader: Some('.'), links: has("\\h"), pages, styles }
+        TocOptions { title: String::new(), levels: toc_levels(instr), leader: Some('.'), links: has("\\h"), pages, styles, marks: TocMarks::read(instr) }
     }
 }
 
@@ -362,9 +367,9 @@ impl Editor {
 
     /// Headings of the body for the table of contents: paragraph, level (from 0) and text.
     pub fn titles(&self) -> Vec<(u32, u8, String)> {
-        self.toc_entries(3, &HashMap::new()).into_iter().map(|(l, p, t)| (p, l, t)).collect()
+        self.toc_entries(3, &HashMap::new(), None).into_iter().map(|(l, p, t)| (p, l, t)).collect()
     }
-    fn toc_entries(&self, levels: u8, styles: &HashMap<String, u8>) -> Vec<(u8, u32, String)> {
+    fn toc_entries(&self, levels: u8, styles: &HashMap<String, u8>, marks: Option<&TocMarks>) -> Vec<(u8, u32, String)> {
         let mut v = vec![];
         for p in self.doc.sections.iter().flat_map(|s| &s.blocks) {
             let Block::Paragraph(p) = p else { continue };
@@ -377,6 +382,20 @@ impl Editor {
             let mark = p.mark.as_ref().map(|m| m.text.trim()).filter(|_| super::references::item_number(p).is_some());
             v.push((n, p.id, mark.map_or(t.clone(), |m| format!("{m} {t}"))));
         }
+        let Some(marks) = marks else { return v };
+        // Those of a paragraph go after it, if it is a heading.
+        let mut headings = v.into_iter().peekable();
+        let mut v = vec![];
+        for p in &self.ids {
+            v.extend(headings.next_if(|h| h.1 == *p));
+            if v.len() >= MAX_ENTRIES || !self.in_body(*p) {
+                continue;
+            }
+            let Ok((_, _, x)) = self.place(*p) else { continue };
+            let found = super::alpha_index::fields_of(&x, &ooxml::word_fields::parse_tc).into_iter();
+            v.extend(found.filter(|(_, l, name)| marks.lists(*l, name.as_deref())).map(|(t, l, _)| (l - 1, *p, t)));
+        }
+        v.extend(headings);
         v
     }
     fn current_toc(&self) -> Option<Found> {
@@ -435,7 +454,7 @@ impl Editor {
                 }
             }
         }
-        let entries = self.toc_entries(o.levels.clamp(1, 9), &styles);
+        let entries = self.toc_entries(o.levels.min(9), &styles, o.marks.as_ref());
         let title: String = o.title.chars().filter(|c| !c.is_control()).take(200).collect();
         let instr = o.instruction();
         let empty = "No hay títulos: usa los estilos Título 1, 2 o 3.";

@@ -148,6 +148,7 @@ el salto de sección va en el texto, fuera de tablas	het sectie-einde hoort in d
 esta tabla tiene una estructura que no se puede cambiar aquí	deze tabel heeft een structuur die hier niet kan worden gewijzigd
 elige celdas de una misma tabla	selecteer cellen van dezelfde tabel
 elige varias celdas de una misma fila o de una misma columna	selecteer meerdere cellen van dezelfde rij of dezelfde kolom
+acepta o rechaza antes la columna insertada o eliminada	accepteer of weiger eerst de ingevoegde of verwijderde kolom
 fila no válida	ongeldige rij
 celda no válida	ongeldige cel
 las filas no tienen esa celda	de rijen hebben die cel niet
@@ -156,6 +157,7 @@ anchos no válidos	ongeldige breedten
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	de tabel heeft verticaal samengevoegde cellen: sorteren is niet mogelijk
 solo se convierten párrafos del cuerpo, fuera de las tablas	alleen alinea's in de hoofdtekst, buiten tabellen, kunnen worden geconverteerd
 en lo elegido hay algo que no es un párrafo de texto	de selectie bevat iets wat geen tekstalinea is
+en lo elegido no hay ningún texto	de selectie bevat geen tekst
 estilo de tabla desconocido	onbekende tabelstijl
 el cursor no está en una fila	de cursor staat niet in een rij
 el cursor está en la primera fila: no hay nada que dividir	de cursor staat in de eerste rij: er is niets om te splitsen
@@ -964,6 +966,7 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	die kop kan niet verder van niveau veranderen
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	samengevoegde cellen, validatieregels en voorwaardelijke opmaak worden niet opgeslagen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het niet: sla het op om het te herstellen
+este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het misschien niet: sla het op om het te herstellen
 el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
 algunas anotaciones del PDF no se entienden y no se muestran	sommige aantekeningen van de PDF worden niet begrepen en niet getoond
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	sommige ingevulde velden van de PDF zeggen niet hoe ze getekend worden en worden niet getoond
@@ -1032,6 +1035,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	De ruimte tussen d
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen met tekst eromheen worden op hun plaats in de tekst opgeslagen, zonder tekst eromheen.
 Los cambios de formato registrados se guardan ya aceptados.	Bijgehouden opmaakwijzigingen worden als al geaccepteerd opgeslagen.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Velden die de indeling niet kent, worden opgeslagen als de tekst die ze tonen.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Formules die LibreOffice niet heeft, worden in ODT opgeslagen als hun resultaat.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formules die niet alleen in een cel staan, worden in ODT opgeslagen als hun resultaat.
 El espacio entre las celdas de una tabla no se guarda en RTF.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in RTF.
 algunas transiciones se cambian por un fundido	sommige overgangen worden vervangen door vervagen
@@ -1168,6 +1172,20 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Te veel koppelingen tegelijk: plak alleen de formules of de waarden
 Elige una opción	Kies een optie
 Elige una fecha	Kies een datum
+los cambios registrados no se guardan	de bijgehouden wijzigingen worden niet opgeslagen
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Er zijn te veel bijgehouden wijzigingen om ze in andere programma's te zien: alleen RustyOffice heeft ze.
+Los cambios registrados del archivo no se han podido leer.	De bijgehouden wijzigingen van het bestand konden niet worden gelezen.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Dit kan niet terwijl wijzigingen worden bijgehouden: stop daar eerst mee
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Er zijn te veel bijgehouden wijzigingen: accepteer of verwerp er enkele, of stop met bijhouden
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	het bestand zegt niet van welk blad sommige bijgehouden wijzigingen zijn: ze horen bij het blad dat daarna is verwijderd
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	de bijgehouden wijzigingen zijn niet geladen: het bestand is daarna met een ander programma gewijzigd
+los cambios registrados no se han podido leer	de bijgehouden wijzigingen konden niet worden gelezen
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Dit zou een matrixformule doorsnijden: dat kan hier niet
+El registro de cambios está protegido con una contraseña en el archivo	Het bijhouden van wijzigingen is in het bestand met een wachtwoord beveiligd
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Een CSV bewaart geen bijgehouden wijzigingen: sla het op als Excel om ze bij te houden
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	De verplaatste cellen of die op hun oorsprong zijn daarna gewijzigd: maak die wijzigingen eerst ongedaan
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Te veel wijzigingen in één keer: accepteer of verwerp ze in delen
+Ya no hay cambios registrados	Er zijn geen bijgehouden wijzigingen meer
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	met een andere volgorde zouden vormen andere bedekken: doe het met Schikken
 escribe el título	typ de titel
 el espacio de firma ya no está en el documento	de handtekeningregel staat niet meer in het document
@@ -1184,4 +1202,16 @@ No se ha podido escribir la imagen	De afbeelding kon niet worden geschreven
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Alleen de kleuren van pixelafbeeldingen, zoals PNG of JPEG, kunnen worden gewijzigd
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Sommige gebieden met een koppeling in een afbeelding blijven niet bewaard: het zijn er te veel of ze worden niet begrepen.
+Ese cambio ya no está	Die wijziging is er niet meer
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Het wachtwoord van een beveiligde sectie wordt niet begrepen: ze blijft zonder wachtwoord beveiligd.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	het wijzigingenoverzicht zou niet meer te lezen zijn, en er is niets opgeslagen: u kunt de werkmap zonder dit overzicht opslaan
+el registro de cambios no se podría volver a leer: el archivo va sin él	het wijzigingenoverzicht zou niet meer te lezen zijn: het bestand bevat het niet
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	er staan formules in cellen van een matrixformule: ze zijn niet gelezen
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Een bijgehouden wijziging kan in deze indeling niet hetzelfde worden opgeslagen: alles accepteren of weigeren zou niet hetzelfde document geven als nu.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Pagina-, kolom- en sectie-einden die met wijzigingen bijhouden zijn ingevoegd of verwijderd, worden zonder markering opgeslagen.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Bijgehouden wijzigingen binnen een veld worden als geaccepteerd opgeslagen.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Kolommen die met wijzigingen bijhouden zijn ingevoegd of verwijderd, worden in ODT zonder markering opgeslagen.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Kolommen die met wijzigingen bijhouden zijn ingevoegd of verwijderd, worden in RTF zonder markering opgeslagen.
+El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Het bestand is beschadigd en een deel van de inhoud ontbreekt: alleen wat kon worden gelezen, wordt weergegeven.
+Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	De kolommen van de bron van een draaitabel zijn niet meer dezelfde: in ODS wordt ze als gewone gegevens opgeslagen.
+Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Deze draaitabel komt niet overeen met de titels van de bron: ze kan hier niet opnieuw worden opgebouwd

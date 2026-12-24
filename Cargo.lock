@@ -2881,6 +2881,7 @@ dependencies = [
  "accessibility",
  "flate2",
  "memchr",
+ "odf",
  "ooxml",
  "search",
  "testdir",

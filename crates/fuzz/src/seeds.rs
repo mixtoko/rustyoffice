@@ -343,6 +343,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(circles());
     v.extend(repeated_rows());
     v.extend(slicers());
+    v.extend(tracked());
     v.extend(grouped());
     v.extend(timeline());
     v.extend(links());
@@ -675,6 +676,80 @@ fn timeline() -> Vec<Vec<u8>> {
     e.bytes(&l).into_iter().collect()
 }
 
+/// Tracked changes of each kind: in XLSX, in ODS, and in ODS as another program writes them.
+fn tracked() -> Vec<Vec<u8>> {
+    use spreadsheet::edit::{Axis2, Editor};
+    use spreadsheet::{Range, Workbook};
+    let mut q = spreadsheet::blank::template("Uno");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let _ = e.write(&mut l, 0, (0..8).flat_map(|f| (0..5).map(move |c| (f, c, if c == 4 { format!("=SUM(A{0}:D{0})", f + 1) } else { format!("{}", f * 10 + c) }))).collect());
+    let _ = e.add_sheet(&mut l, 0);
+    let _ = e.write(&mut l, 1, vec![(0, 0, "=Uno!A5*2".into()), (1, 1, "dos".into())]);
+    e.sign_as("Eva <&>");
+    let _ = e.record_changes(&mut l, true);
+    let _ = e.write(&mut l, 0, vec![(0, 0, "x".into()), (1, 1, "=B1+1".into()), (1, 1, "7".into())]);
+    let _ = (e.insert(&mut l, 0, Axis2::Rows, 2, 3), e.insert(&mut l, 0, Axis2::Rows, 3, -1), e.insert(&mut l, 0, Axis2::Columns, 1, -1), e.insert(&mut l, 0, Axis2::Rows, 5, -2));
+    let clip = Editor::copy(&l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 1 }, String::new(), true);
+    let _ = e.paste(&mut l, 0, Range::single(4, 1), &clip, false);
+    let _ = (e.add_sheet(&mut l, 1), e.remove_sheet(&mut l, 1));
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = spreadsheet::for_ods(&xlsx).ok().flatten().and_then(|b| odf::sheets::from_xlsx(&b).ok()).map(|c| c.bytes);
+    let other = ods.clone().and_then(|b| {
+        let mut q = ooxml::Package::from_bytes(b).ok()?;
+        q.delete("RustyOffice/changes.xml");
+        q.write().ok()
+    });
+    let hostile = hostile_changes(&xlsx, other.as_deref().unwrap_or_default());
+    ods.into_iter().chain(other).chain([xlsx]).chain(hostile).collect()
+}
+/// Changes that ask for much more than they are: spaces, arrays, lines said more than once, deletions
+/// inside deletions and as large as a sheet, and sheets.
+fn hostile_changes(xlsx: &[u8], ods: &[u8]) -> Vec<Vec<u8>> {
+    let info = "<office:change-info><dc:creator>Eva</dc:creator><dc:date>2026-05-04T10:00:00</dc:date></office:change-info>";
+    let deleted = |k: usize, kind: &str, inside: &str| format!("<table:deletion table:id=\"ct{k}\" table:type=\"{kind}\" table:position=\"0\" table:table=\"0\">{info}<table:deletions>{inside}</table:deletions></table:deletion>");
+    let nested = |k: usize| if k > 1 { format!("<table:change-deletion table:id=\"ct{}\"/>", k - 1) } else { String::new() };
+    let spaces = "<text:p><text:s text:c=\"32767\"/></text:p>".repeat(20_000);
+    let of_ods = [
+        format!("<table:insertion table:id=\"ct1\" table:type=\"row\" table:position=\"1\" table:table=\"0\"><office:change-info>{spaces}</office:change-info></table:insertion>"),
+        format!("<table:cell-content-change table:id=\"ct1\"><table:cell-address table:column=\"0\" table:row=\"0\" table:table=\"0\"/>{info}<table:previous><table:change-track-table-cell office:value-type=\"string\">{spaces}</table:change-track-table-cell></table:previous></table:cell-content-change>"),
+        format!("<table:insertion table:id=\"ct1\" table:type=\"table\" table:position=\"0\" table:count=\"2\">{info}</table:insertion><table:rejection table:id=\"ct2\">{info}</table:rejection>"),
+        (1..=300).map(|k| deleted(k, "table", "")).collect(),
+        (1..=300).map(|k| deleted(k, "row", &nested(k))).collect(),
+    ];
+    // In the part of its own, that says the lines and the cells as they are kept.
+    let own = |n: usize, one: &dyn Fn(usize) -> String| (1..=n).map(one).collect::<String>();
+    let of_xlsx = [
+        own(2_000, &|k| format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"cell\" at=\"0.{k}.0\" fill=\"1000 1000\"><f>A1</f></c>")),
+        own(1, &|_| format!("<c i=\"1\" a=\"0\" t=\"\" k=\"in\" x=\"r\" h=\"0\" v=\"{}\"/><c i=\"2\" a=\"0\" t=\"\" k=\"out\" x=\"r\" h=\"0\" at=\"3\" tie=\"0\" n=\"200000\"/>", "0@2+200000 ".repeat(5_000).trim_end())),
+        own(5_000, &|k| format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"out\" x=\"r\" h=\"0\" at=\"7\" tie=\"{k}\" n=\"1000000\"/>")),
+        own(300, &|k| format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"out\" x=\"r\" h=\"0\" at=\"{}\" tie=\"0\" n=\"1000000\"/>", if k == 300 { "7".into() } else { format!("5@{}", k + 1) })),
+    ];
+    // Cells and moves in turns.
+    let turns = own(6_000, &|k| if k % 2 == 1 { format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"cell\" at=\"0.{k}.9\" y=\"n\"><v>1</v></c>") } else { format!("<c i=\"{k}\" a=\"0\" t=\"\" k=\"move\" from=\"0;{k}+1;20+1;\" to=\"0;{k}+1;22+1;\"/>") });
+    let within = |b: &[u8], part: &str, f: &dyn Fn(String) -> Option<String>| {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).ok()?;
+        let s = f(String::from_utf8(q.part(part).ok()?).ok()?)?;
+        q.set(part, s.into_bytes());
+        q.write().ok()
+    };
+    let ods = of_ods.iter().filter_map(|x| {
+        within(ods, "content.xml", &|s| {
+            let (a, rest) = s.split_once("<table:tracked-changes")?;
+            Some(format!("{a}<table:tracked-changes>{x}{}", rest.get(rest.find("</table:tracked-changes>")?..)?))
+        })
+    });
+    let xlsx = of_xlsx.iter().chain([&turns]).filter_map(|x| {
+        within(xlsx, "customXml/item1.xml", &|s| {
+            // With numbers for all of them; the authors stay.
+            let (first, rest) = s.split_once(" next=\"")?;
+            let s = format!("{first} next=\"900000{}", &rest[rest.find('"')?..]);
+            let (a, b) = (s.rfind("</author>")? + 9, s.rfind("</track>")?);
+            Some(format!("{}{x}{}", &s[..a], &s[b..]))
+        })
+    });
+    ods.chain(xlsx).collect()
+}
 /// Check boxes, options, lists and bars over the cells: XLSX and ODS.
 pub fn controls() -> Vec<Vec<u8>> {
     let mut q = spreadsheet::blank::template("Hoja1");
@@ -863,7 +938,7 @@ fn sections() -> Option<Vec<u8>> {
     e.write((s, s), "uno\ndos\ntres\ncuatro\ncinco", &[]).ok()?;
     let ids = std::iter::successors(Some(e.start().p), |p| e.neighbor(*p, 1)).take(5).collect::<Vec<_>>();
     let at = |k: usize| TextPos { p: ids[k.min(ids.len() - 1)], i: 0 };
-    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected, key: None };
+    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected, key: None, look: None };
     e.insert_note((at(0), at(0)), false).ok()?;
     e.insert_note((at(1), at(1)), false).ok()?;
     e.set_note_numbering((at(0), at(0)), false, &NoteNumbering { restart: NoteRestart::Page, ..Default::default() }).ok()?;

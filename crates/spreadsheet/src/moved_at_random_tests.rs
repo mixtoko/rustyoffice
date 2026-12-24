@@ -6,13 +6,13 @@ use crate::{Kind, Range, Sheet, Workbook};
 use ooxml::Package;
 use std::fmt::Write as _;
 
-struct Dice(u64);
+pub(crate) struct Dice(pub u64);
 impl Dice {
-    fn roll(&mut self, k: usize) -> usize {
+    pub(crate) fn roll(&mut self, k: usize) -> usize {
         self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
         (self.0 >> 33) as usize % k
     }
-    fn one<'a>(&mut self, v: &[&'a str]) -> &'a str {
+    pub(crate) fn one<'a>(&mut self, v: &[&'a str]) -> &'a str {
         v[self.roll(v.len())]
     }
 }
@@ -117,7 +117,7 @@ fn sheet(d: &mut Dice, shape: usize) -> String {
     }
     s + "</worksheet>"
 }
-fn book(d: &mut Dice, shape: usize) -> Vec<u8> {
+pub(crate) fn book(d: &mut Dice, shape: usize) -> Vec<u8> {
     let b = crate::blank::template("H").write().unwrap();
     let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let mut e = Editor::new(b, false).unwrap();
@@ -150,7 +150,7 @@ fn book(d: &mut Dice, shape: usize) -> Vec<u8> {
     e.bytes(&l).unwrap_or(b)
 }
 /// Everything there is to see in a workbook. The heights go apart: see `in_place::check`.
-fn seen(l: &Workbook) -> (String, String) {
+pub(crate) fn seen(l: &Workbook) -> (String, String) {
     let (mut s, mut t) = (format!("{:?}\n", l.names), String::new());
     for x in &l.sheets {
         let mut h = Sheet::clone(x);
@@ -194,7 +194,7 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         v.sort_unstable();
         v
     };
-    let k = d.roll(24);
+    let k = d.roll(27);
     println!("== {k} in {i}, {f} {c} {n} {r:?}");
     // Some cannot be done, and then nothing changes.
     let done: Result<(), String> = match k {
@@ -239,6 +239,14 @@ fn change(d: &mut Dice, l: &mut Workbook, e: &mut Editor) -> String {
         19 | 20 => e.set_comment(l, i, (f, c), Some(format!("nota {n}"))),
         21 => e.link(l, i, (f, c), Some("#Dos!A3".into()), None),
         22 => e.remove_duplicates(l, i, Range { f0: 1, c0: 0, f1: 8, c1: 6 }, &[c.min(6)], n > 0).map(|_| ()),
+        23 => {
+            let on = !l.is_recording();
+            e.record_changes(l, on)
+        }
+        24 | 25 => {
+            let ids: Vec<u32> = l.changes.iter().flat_map(|t| t.list()).map(|c| c.id).filter(|_| d.roll(2) == 0).collect();
+            e.decide(l, &ids, k == 24).map(|_| ())
+        }
         _ => e.validate(l, i, r, Some(crate::validation::Validation { class: crate::validation::Class::Own, f1: format!("B{}>0", f + 1), ..Default::default() })),
     };
     if let Err(x) = done {
@@ -318,6 +326,10 @@ fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, 
         // A row that says nothing may not be there.
         let nothing = |x: &str| x.strip_prefix("<row r=\"").and_then(|x| x.strip_suffix("\"/>")).is_some_and(|x| !x.contains('"'));
         s = s.lines().filter(|x| !nothing(x)).map(|x| sorted(x).unwrap_or_else(|| x.into()) + "\n").collect();
+        // Neither the second they are made at nor the sum of the parts are of the changes.
+        if n.to_lowercase().starts_with("customxml/") {
+            s = s.split(' ').filter(|x| !x.starts_with("t=\"") && !x.starts_with("sum=\"")).collect::<Vec<_>>().join(" ");
+        }
         if let Some(i) = e.parts.iter().position(|p| p.eq_ignore_ascii_case(&n)) {
             let mut formula = false;
             let place = |x: &str| crate::chunks::attributes(x.strip_prefix("<c ")?.trim_end_matches('>')).find(|a| a.0 == "r").and_then(|a| crate::cell_ref(a.1));

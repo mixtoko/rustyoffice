@@ -71,6 +71,63 @@ pub fn xe_instruction(main: &str, sub: &str) -> String {
     if clean(sub).is_empty() { format!("XE \"{}\"", esc(main)) } else { format!("XE \"{}:{}\"", esc(main), esc(sub)) }
 }
 
+/// Whether an `XE` marks the main place of its entry, which Word has in bold.
+pub fn xe_is_main(instr: &str) -> bool {
+    words(instr).iter().skip(2).any(|w| w.eq_ignore_ascii_case("\\b"))
+}
+/// The entry of an index that a `TC` marks: its text, its level and what the index is called, if it is not the table of contents.
+pub fn parse_tc(instr: &str) -> Option<(String, u8, Option<String>)> {
+    let w = words(instr);
+    let text = clean(w.get(1).filter(|_| w[0].eq_ignore_ascii_case("TC"))?);
+    let after = |k: &str| w.iter().skip(2).position(|x| x.eq_ignore_ascii_case(k)).and_then(|i| w.get(i + 3));
+    let level = after("\\l").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
+    let name = after("\\f").map(|n| clean(n)).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case("C"));
+    (!text.is_empty()).then_some((text, level, name))
+}
+/// The `TC` entries that a `TOC` lists besides its headings (`\\f` and `\\l`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TocMarks {
+    /// The letter they are marked with. Without one it is `C`, the one of the table of contents.
+    pub name: Option<String>,
+    pub levels: [u8; 2],
+}
+impl TocMarks {
+    pub fn read(toc: &str) -> Option<TocMarks> {
+        let w = words(toc);
+        let after = |k: &str| w.iter().position(|x| x.eq_ignore_ascii_case(k)).map(|i| w.get(i + 1).filter(|x| !x.starts_with('\\')));
+        let name = after("\\f")?.map(|n| clean(n)).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case("C"));
+        let level = |n: &str| n.trim().parse::<u8>().ok().map(|n| n.clamp(1, 9));
+        let levels = after("\\l").flatten().and_then(|r| r.split_once('-')).and_then(|(a, b)| Some([level(a)?, level(b)?]));
+        Some(TocMarks { name, levels: levels.unwrap_or([1, 9]) })
+    }
+    /// What goes in the instruction of the `TOC`, after a space.
+    pub fn switches(&self) -> String {
+        let name = self.name.as_ref().map_or(String::new(), |n| format!(" \"{}\"", n.replace('\\', "\\\\").replace('"', "\\\"")));
+        let levels = if self.levels == [1, 9] { String::new() } else { format!(" \\l \"{}-{}\"", self.levels[0], self.levels[1]) };
+        format!(" \\f{name}{levels}")
+    }
+    pub fn lists(&self, level: u8, name: Option<&str>) -> bool {
+        (self.levels[0]..=self.levels[1]).contains(&level) && self.name.as_deref().unwrap_or("C").eq_ignore_ascii_case(name.unwrap_or("C"))
+    }
+}
+/// The levels of headings that a `TOC` lists: none if it only says other things to list.
+pub fn toc_levels(toc: &str) -> u8 {
+    let w = words(toc);
+    let has = |k: &str| w.iter().any(|x| x.eq_ignore_ascii_case(k));
+    let said = w.iter().position(|x| x.eq_ignore_ascii_case("\\o")).and_then(|i| w.get(i + 1)).and_then(|r| r.rsplit('-').next()?.trim().parse::<u8>().ok());
+    match said {
+        Some(n) => n.clamp(1, 9),
+        None if has("\\o") || has("\\u") => 9,
+        None if has("\\f") || has("\\t") => 0,
+        None => 3,
+    }
+}
+
+pub fn tc_instruction(text: &str, level: u8, name: Option<&str>) -> String {
+    let quoted = |s: &str| format!("\"{}\"", clean(s).replace('\\', "\\\\").replace('"', "\\\""));
+    format!("TC {}{} \\l {level}", quoted(text), name.map_or(String::new(), |n| format!(" \\f {}", quoted(n))))
+}
+
 /// Words of some field instructions: quotes group and `\"` is a quote.
 pub fn words(s: &str) -> Vec<String> {
     words_up_to(s, 40)
@@ -300,6 +357,28 @@ fn pieces(s: &str) -> Option<Vec<Piece>> {
     Some(v)
 }
 
+/// How many figures the numbers of these formats have at least. Word has no name for them, only
+/// this text, in a format of its own that older versions do not have.
+pub fn zeros(format: &str) -> Option<usize> {
+    ["001, 002, 003, ...", "0001, 0002, 0003, ...", "00001, 00002, 00003, ..."].iter().position(|f| *f == format).map(|i| i + 3)
+}
+/// The two lines and the space of a border of several, from the width that Word gives of it.
+/// `None` if its name is not one of them.
+pub fn compound_border(kind: &str, width: f32) -> Option<f32> {
+    // The thin line and the space next to it: of fixed width, or as wide as half the thick one.
+    let whole = match kind {
+        "double" | "triple" | "doubleWave" => return Some(width),
+        "thinThickSmallGap" | "thickThinSmallGap" => width + 1.5,
+        "thinThickThinSmallGap" => width + 3.,
+        "thinThickMediumGap" | "thickThinMediumGap" => 2. * width,
+        "thinThickThinMediumGap" => 3. * width,
+        "thinThickLargeGap" | "thickThinLargeGap" => width + 2.25,
+        "thinThickThinLargeGap" => width + 4.5,
+        _ => return None,
+    };
+    Some(whole / 3.)
+}
+
 /// LibreOffice Writer's table formula (`ooow:sum <A1:A3>`, `<A1>*<B2>`) as Word's, without
 /// `=`. `None` if it uses something Word's formulas do not have.
 pub fn lo_to_word(f: &str) -> Option<String> {
@@ -405,6 +484,8 @@ pub fn word_to_lo(f: &str, row: usize, col: usize, rows: usize, cols: usize) -> 
                     }
                     match p.get(k + 1)? {
                         Piece::Sep => k += 2,
+                        // LibreOffice writes `max <A1>|<B1>` in a DOCX as `max (A1)|(B1)`.
+                        Piece::Close if p.get(k + 2) == Some(&Piece::Sep) && p.get(k + 3) == Some(&Piece::Open) => k += 4,
                         Piece::Close => break,
                         _ => return None,
                     }
@@ -499,6 +580,18 @@ pub fn date_picture(p: &str) -> String {
 mod tests {
     use super::*;
     #[test]
+    fn marked_entries() {
+        for (text, level, name) in [("a \"b\" c\\d", 3, None), ("x", 9, Some("My \"list\"")), ("\\l 5", 1, Some("B"))] {
+            assert_eq!(parse_tc(&tc_instruction(text, level, name)), Some((text.into(), level, name.map(String::from))));
+        }
+        assert_eq!(parse_tc(" TC \"one\" \\f C \\l \"2\" \\n "), Some(("one".into(), 2, None)));
+        assert_eq!(parse_tc("tc one \\l 77"), Some(("one".into(), 9, None)));
+        for x in ["", "TC", "TC \"\"", "TOC \"x\"", "TC \" \" \\l 2"] {
+            assert_eq!(parse_tc(x), None, "{x}");
+        }
+        assert!(xe_is_main("XE \"a\" \\b") && !xe_is_main("XE \"\\\\b\"") && !xe_is_main("XE \"a\" \\i"));
+    }
+    #[test]
     fn numbers_and_pictures_as_each_language_writes_them() {
         assert_eq!(parse_number_in("1.200 €", ','), Some(1200.));
         assert_eq!(parse_number_in("-1.200", ','), Some(-1200.));
@@ -528,6 +621,8 @@ mod tests {
         assert_eq!(word_to_lo("A2*B3+1", 3, 1, 4, 2).as_deref(), Some("<A2>*<B3>+1"));
         assert_eq!(word_to_lo("AVERAGE(A1:A3, 7)", 0, 0, 4, 2).as_deref(), Some("mean <A1:A3>|7"));
         assert_eq!(word_to_lo("ROUND(A1, 2)", 0, 0, 4, 2), None);
+        assert_eq!(word_to_lo("max (A1:B2)|(A1)|(C3)", 0, 0, 4, 2).as_deref(), Some("max <A1:B2>|<A1>|<C3>"));
+        assert_eq!(word_to_lo("max (A1:B2)|", 0, 0, 4, 2), None);
         assert_eq!(word_to_lo("SUM(ABOVE)", 0, 0, 4, 2), None);
         assert_eq!(parse_number("1.234,5"), Some(1234.5));
     }

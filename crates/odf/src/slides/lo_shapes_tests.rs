@@ -82,6 +82,8 @@ fn text_of_an_old_shape_is_where_its_paragraphs_say() {
             let (pptx, back) = round_trip(&odg("", "", &auto(across), &page));
             let (slide, back) = (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"));
             assert!(slide.contains("wrap=\"none\"") && slide.contains("anchorCtr=\"1\"") == *centred, "{across} {pars:?}: {slide}");
+            // What it said is said again; otherwise, what is the same.
+            let wanted = if across.is_empty() { wanted } else { "justify" };
             assert!(back.contains(&format!("draw:textarea-horizontal-align=\"{wanted}\"")), "{across} {pars:?}: {back}");
         }
     }
@@ -265,4 +267,382 @@ fn a_shape_that_leans_does_so() {
     assert!(!back.contains("<draw:rect"), "{back}");
     let (slide, _) = of("ellipse");
     assert!(slide.contains("cubicBezTo") && slide.contains("cx=\"2160000\""), "{slide}");
+}
+
+/// More red and another gamma: OOXML has neither, so they go along with the picture.
+#[test]
+fn a_picture_keeps_the_colours_only_libreoffice_changes() {
+    use presentation::edit::Editor;
+    const GREY: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGNIAQMGCAUAIN4EsWejomQAAAAASUVORK5CYII=";
+    let mut e = Editor::blank();
+    let png = crate::text::base64(GREY).unwrap();
+    e.insert_image(0, png, "png", 200, 200).unwrap();
+    let odp = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let odp = super::tests::relayout(&odp, &|n, t| if n == "content.xml" { t.replacen("<style:graphic-properties ", "<style:graphic-properties draw:red=\"50%\" draw:green=\"0%\" draw:gamma=\"200%\" ", 9) } else { t });
+    let mid = super::to_pptx(&odp).unwrap().bytes;
+    assert!(part(&mid, "ppt/slides/slide1.xml").contains("tint=\"50 0 0 200\""), "{}", part(&mid, "ppt/slides/slide1.xml"));
+    let shown = super::tests::open(&mid, "tint");
+    let look = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { if let Some(render::Paint::Image { look, .. }) = &f.fill { Some(*look) } else { None } } else { None }).unwrap();
+    let mut px = [0xFF646464];
+    look.apply(&mut px);
+    assert_eq!(px, [0xFFF1A0A0]);
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    assert!(content.contains("draw:red=\"50%\"") && content.contains("draw:gamma=\"200%\"") && !content.contains("draw:green"), "{content}");
+}
+
+/// The pictures of a fill stay upright in ODF, may be a part of their shape and have rows out of step.
+#[test]
+fn pictures_that_fill_a_shape_do_not_turn_and_keep_their_parts() {
+    let with = |attrs: &str, turn: &str| {
+        let page = format!(r#"<draw:rect draw:style-name="b" svg:width="4cm" svg:height="2cm" draw:transform="{turn}translate (3cm 4cm)"/>"#);
+        let auto = format!(r#"<style:style style:name="b" style:family="graphic"><style:graphic-properties draw:fill="bitmap" draw:fill-image-name="Pic" {attrs}/></style:style>"#);
+        super::to_pptx(&super::fidelity_tests::with_picture(&auto, &page)).unwrap().bytes
+    };
+    let mid = with(r#"style:repeat="repeat" draw:fill-image-width="25%" draw:fill-image-height="50%" draw:tile-repeat-offset="50% vertical""#, "");
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:blipFill rotWithShape=\"0\">") && slide.contains("tile=\"25 50 50 vertical\""), "{slide}");
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    for t in ["draw:fill-image-width=\"25%\"", "draw:fill-image-height=\"50%\"", "draw:tile-repeat-offset=\"50% vertical\""] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+    // Of another size, it no longer is that part.
+    let slide = slide.replacen("cx=\"1440000\"", "cx=\"2880000\"", 1);
+    let other = super::tests::relayout(&mid, &|n, t| if n == "ppt/slides/slide1.xml" { slide.clone() } else { t });
+    let content = part(&super::from_pptx(&other).unwrap().bytes, "content.xml");
+    assert!(content.contains("draw:fill-image-width=\"1.000cm\"") && content.contains("draw:fill-image-height=\"50%\""), "{content}");
+    // Once, in the middle of the upright box around a turned shape (2 x 4 cm).
+    let once = with(r#"style:repeat="no-repeat" draw:fill-image-width="1cm" draw:fill-image-height="1cm" draw:fill-image-ref-point="center""#, "rotate (1.5707963267949) ");
+    let slide = part(&once, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:fillRect l=\"25000\" t=\"37500\" r=\"25000\" b=\"37500\"/>"), "{slide}");
+    let content = part(&super::from_pptx(&once).unwrap().bytes, "content.xml");
+    assert!(content.contains("draw:fill-image-width=\"1.000cm\" draw:fill-image-height=\"1.000cm\""), "{content}");
+    // It is painted upright: its corners go along the axes of the page.
+    let shown = super::tests::open(&once, "upright");
+    let m = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { if let Some(render::Paint::Image { m, .. }) = &f.fill { Some(*m) } else { None } } else { None }).unwrap();
+    assert!((m[0] - 28.35).abs() < 0.1 && m[1].abs() < 0.01 && m[2].abs() < 0.01 && (m[3] - 28.35).abs() < 0.1, "{m:?}");
+}
+
+/// The line of a picture goes around it, without hiding its edges.
+#[test]
+fn the_line_of_a_picture_is_outside() {
+    let auto = r##"<style:style style:name="b" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.2cm" svg:stroke-color="#ff0000"/></style:style>"##;
+    let page = r#"<draw:frame draw:style-name="b" svg:x="2cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:image xlink:href="Pictures/a.png"/></draw:frame>"#;
+    let mid = super::to_pptx(&super::fidelity_tests::with_picture(auto, page)).unwrap().bytes;
+    let shown = super::tests::open(&mid, "rim");
+    let (first, last) = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { f.stroke.map(|_| (f.contours[0].0[0], f.contours[0].0[2])) } else { None }).unwrap();
+    // A millimetre further than the picture at each side.
+    let cm = 72. / 2.54;
+    for (is, should) in [(first.0, 1.9), (first.1, 0.9), (last.0, 6.1), (last.1, 3.1)] {
+        assert!((is - should * cm).abs() < 0.05, "{first:?} {last:?}");
+    }
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    assert!(content.contains("svg:stroke-width=\"0.2cm\""), "{content}");
+}
+
+/// The glow of the text of a shape, which in PPTX is that of its letters.
+#[test]
+fn text_with_a_glow_keeps_it() {
+    let glow = r##"draw:fill="none"/><style:text-properties loext:glow-text-radius="0.2cm" loext:glow-text-color="#00cc00" loext:glow-text-transparency="30%""##;
+    let (slide, content) = plain(glow, r#"<draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="6cm" svg:height="2cm"><text:p>One</text:p><text:p>two</text:p></draw:rect>"#);
+    assert_eq!(slide.matches("<a:effectLst><a:glow rad=\"72000\"><a:srgbClr val=\"00CC00\"><a:alpha val=\"70000\"/></a:srgbClr></a:glow></a:effectLst>").count(), 2, "{slide}");
+    for t in ["loext:glow-text-radius=\"0.200cm\"", "loext:glow-text-color=\"#00cc00\"", "loext:glow-text-transparency=\"30%\""] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+}
+
+/// LibreOffice kerns the letters of its drawings, and so do we: it has to be said.
+#[test]
+fn letters_are_kerned() {
+    let (_, back) = round_trip(&odg("", "", RED, ""));
+    let styles = part(&back, "styles.xml");
+    let own = styles.split("<style:default-style style:family=\"graphic\">").nth(1).unwrap().split("</style:default-style>").next().unwrap();
+    assert!(own.contains("style:letter-kerning=\"true\""), "{own}");
+}
+
+/// What is said of letters that OOXML has no word for goes along with each run.
+#[test]
+fn letters_keep_what_only_odf_says_of_them() {
+    let through = |attrs: &str| {
+        let auto = format!(r#"<style:style style:name="t" style:family="text"><style:text-properties {attrs}/></style:style>"#);
+        let page = r#"<draw:rect svg:x="1cm" svg:y="1cm" svg:width="6cm" svg:height="2cm"><text:p>One <text:span text:style-name="t">two</text:span></text:p></draw:rect>"#;
+        let (pptx, back) = round_trip(&odg("", "", &auto, page));
+        (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"))
+    };
+    for t in [
+        r#"style:text-scale="150%""#,
+        r#"style:letter-kerning="false""#,
+        r#"style:font-relief="embossed""#,
+        r#"style:text-emphasize="dot above""#,
+        r##"style:text-overline-style="wave" style:text-overline-width="bold" style:text-overline-color="#cc0000""##,
+        r#"style:text-position="50% 100%""#,
+        r#"fo:font-weight="300""#,
+        r#"fo:text-transform="capitalize""#,
+    ] {
+        let (slide, content) = through(t);
+        assert_eq!(slide.matches("letters=").count(), 1, "{t}: {slide}");
+        let style = content.split("<style:text-properties").find(|s| s.contains(t)).unwrap_or_else(|| panic!("{t}: {content}"));
+        let name = t.split('=').next().unwrap();
+        assert_eq!(style.split("/>").next().unwrap().matches(&format!("{name}=")).count(), 1, "{style}");
+    }
+    let (_, content) = through(r#"style:text-line-through-style="solid" style:text-line-through-text="/""#);
+    assert!(content.contains("style:text-line-through-text=\"/\""), "{content}");
+    // What is as usual takes nothing.
+    let (slide, _) = through(r#"style:text-scale="100%" style:font-relief="none" style:text-emphasize="none" style:letter-kerning="true" fo:font-weight="bold" style:text-line-through-text="/""#);
+    assert!(!slide.contains("letters="), "{slide}");
+    // Nor does what cannot be.
+    let (slide, _) = through(r#"style:text-scale="1&quot;;x=3""#);
+    assert!(!slide.contains("letters="), "{slide}");
+}
+/// Raised letters that are lowered later do not go back.
+#[test]
+fn letters_that_changed_say_what_they_are_now() {
+    let c = |bold, base| super::model::Char { bold, base, more: Some("fo:font-weight=300;style:text-position=50% 100%;style:text-scale=90%".into()), ..Default::default() };
+    let odf = |c: super::model::Char, before: &str| {
+        let mut s = before.to_string();
+        super::letters::to_odf(&mut s, &c);
+        s
+    };
+    assert_eq!(odf(c(Some(true), Some(-20)), " fo:font-weight=\"bold\" style:text-position=\"-20% 58%\""), " fo:font-weight=\"bold\" style:text-position=\"-20% 58%\" style:text-scale=\"90%\"");
+    assert_eq!(odf(c(Some(false), Some(50)), " fo:font-weight=\"normal\" style:text-position=\"50% 58%\""), " fo:font-weight=\"300\" style:text-position=\"50% 100%\" style:text-scale=\"90%\"");
+}
+
+/// What is typed in LibreOffice in a shape saved without text goes in the middle, and not in a corner.
+#[test]
+fn a_shape_without_text_has_the_place_of_its_text() {
+    for shape in [r#"<draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#, r#"<draw:custom-shape draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="diamond"/></draw:custom-shape>"#, r#"<draw:polygon draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,0 400,0 200,200"/>"#] {
+        let (_, content) = plain("", shape);
+        let style = content.split("<style:style style:name=\"gr").nth(1).unwrap().split("</style:style>").next().unwrap();
+        for t in ["draw:textarea-horizontal-align=\"center\"", "draw:textarea-vertical-align=\"middle\"", "<style:paragraph-properties fo:text-align=\"center\"/>"] {
+            assert_eq!(style.matches(t).count(), 1, "{t}: {style}");
+        }
+    }
+}
+
+/// In LibreOffice the points of a path can be moved, and those of a custom shape cannot.
+#[test]
+fn the_paths_of_a_presentation_are_still_paths() {
+    let shapes = [
+        r#"<draw:polyline svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,200 200,0 400,200"/>"#,
+        r#"<draw:polygon svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,200 200,0 400,200"><text:p>Ab</text:p></draw:polygon>"#,
+        r#"<draw:path svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" svg:d="M0 200c0-100 200-200 400-200"/>"#,
+    ];
+    let mid = super::to_pptx(&super::fidelity_tests::with_picture("", &shapes.concat())).unwrap().bytes;
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    for t in ["<draw:polyline", "<draw:polygon", "<draw:path"] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+    assert!(!content.contains("<draw:custom-shape"), "{content}");
+}
+
+/// What is not used here of where a text goes is said again, unless the text or the shape changed.
+#[test]
+fn where_libreoffice_puts_a_text_is_kept() {
+    let kept = ["draw:fit-to-size=\"true\"", "style:shrink-to-fit=\"false\"", "draw:textarea-horizontal-align=\"right\"", "text:animation=\"scroll\"", "text:animation-steps=\"0.1cm\"", "fo:min-height=\"1.5cm\""];
+    let style = format!(r#"<style:style style:name="k" style:family="graphic"><style:graphic-properties fo:wrap-option="wrap" {}/></style:style>"#, kept.join(" "));
+    let shape = |k: &str| format!(r#"<draw:custom-shape draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm">{k}<draw:enhanced-geometry draw:type="diamond"/></draw:custom-shape>"#);
+    for text in ["<text:p>Ab</text:p>", ""] {
+        let mid = super::to_pptx(&super::fidelity_tests::with_picture(&style, &shape(text))).unwrap().bytes;
+        let back = |b: &[u8]| part(&super::from_pptx(b).unwrap().bytes, "content.xml");
+        let content = back(&mid);
+        // It is as if it was not said, where there is no text to shrink.
+        for k in kept.into_iter().filter(|k| !text.is_empty() || !k.contains("shrink")) {
+            assert_eq!(content.matches(k).count(), 1, "{text:?} {k}: {content}");
+        }
+        let change = |from: &str, to: &str| {
+            let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+            let n = "ppt/slides/slide1.xml";
+            let x = String::from_utf8(q.part(n).unwrap()).unwrap();
+            assert!(x.contains(from), "{x}");
+            q.set(n, x.replacen(from, to, 1).into_bytes());
+            back(&q.write().unwrap())
+        };
+        // Smaller: it may be so now.
+        let small = change("cy=\"720000\"", "cy=\"360000\"");
+        assert!(small.contains(kept[0]) && !small.contains("fo:min-height"), "{small}");
+        if !text.is_empty() {
+            let center = change("<a:bodyPr", "<a:bodyPr anchorCtr=\"1\"");
+            assert!(!kept.iter().any(|k| center.contains(k)), "{center}");
+        }
+    }
+}
+
+/// The oldest shapes do nothing of what they say of wrapping their text or growing with it.
+#[test]
+fn what_an_old_shape_cannot_do_is_not_kept() {
+    let look = r#"fo:wrap-option="wrap" draw:auto-grow-height="true" draw:textarea-horizontal-align="right""#;
+    let (slide, back) = plain(look, r#"<draw:rect draw:name="F" draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm"><text:p>Ab</text:p><text:p>Cd</text:p></draw:rect>"#);
+    assert!(slide.contains(";draw:textarea-horizontal-align=right\"") && !slide.contains("auto-grow"), "{slide}");
+    assert!(back.contains("draw:textarea-horizontal-align=\"right\""), "{back}");
+}
+
+/// An arrowhead is as big as ODF says, not one of three sizes, and a new one is as long as wide.
+#[test]
+fn arrowheads_are_as_big_as_they_were() {
+    let marker = r#"<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>"#;
+    let auto = r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" svg:stroke-color="#000000" draw:marker-start="Arrow" draw:marker-start-width="0.3cm" draw:marker-end="Arrow" draw:marker-end-width="0.9cm" draw:marker-end-center="true"/></style:style>"##;
+    let line = r#"<draw:line draw:style-name="g" svg:x1="1cm" svg:y1="1cm" svg:x2="6cm" svg:y2="1cm"/>"#;
+    let mid = super::to_pptx(&odg(marker, "", auto, line)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("tips=\"36000;0 108000 162000 0;1 324000 486000 1\""), "{slide}");
+    let back = |b: &[u8]| {
+        let b = super::from_pptx(b).unwrap().bytes;
+        (part(&b, "content.xml"), part(&b, "styles.xml"))
+    };
+    let (content, styles) = back(&mid);
+    for t in ["draw:marker-start=\"Arrow\"", "draw:marker-start-width=\"0.3cm\"", "draw:marker-end=\"Arrow\"", "draw:marker-end-width=\"0.9cm\"", "draw:marker-end-center=\"true\""] {
+        assert_eq!(content.matches(t).count(), 1, "{t}: {content}");
+    }
+    assert!(styles.contains("viewBox=\"0 0 20 30\""), "{styles}");
+    // Another line, or another size of one of the heads: as here, for what changed.
+    let change = |from: &str, to: &str| {
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        assert!(slide.contains(from), "{from}: {slide}");
+        q.set("ppt/slides/slide1.xml", slide.replacen(from, to, 1).into_bytes());
+        back(&q.write().unwrap())
+    };
+    let (content, styles) = change("w=\"36000\"", "w=\"72000\"");
+    assert!(content.contains("draw:marker-start-width=\"0.6cm\"") && content.contains("draw:marker-end-width=\"1cm\"") && content.contains("draw:marker-end=\"Arrow_20_equal\""), "{content}");
+    assert!(styles.contains("draw:name=\"Arrow_20_equal\" draw:display-name=\"Arrow equal\" svg:viewBox=\"0 0 20 20\""), "{styles}");
+    let (content, _) = change(" w=\"lg\" len=\"lg\"", "");
+    assert!(content.contains("draw:marker-start-width=\"0.3cm\"") && content.contains("draw:marker-end-width=\"0.3cm\""), "{content}");
+}
+
+/// The line of a caption leaves the box from where LibreOffice traces it, and it is still a caption
+/// when it is saved, until its line is another one.
+#[test]
+fn a_caption_has_the_line_that_libreoffice_traces() {
+    let marker = r#"<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>"#;
+    let odg = |more: &str, corner: &str, x: &str, y: &str| {
+        let auto = format!(r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" svg:stroke-color="#000000" draw:fill="none" draw:marker-end="Arrow" draw:marker-end-width="0.9cm"{more}/></style:style>"##);
+        odg(marker, "", &auto, &format!(r#"<draw:caption draw:style-name="g" svg:x="5cm" svg:y="5cm" svg:width="4cm" svg:height="2cm"{corner} draw:caption-point-x="{x}" draw:caption-point-y="{y}"><text:p>Here</text:p></draw:caption>"#))
+    };
+    let read = |more: &str, x: &str, y: &str| {
+        let mid = super::to_pptx(&odg(more, "", x, y)).unwrap().bytes;
+        let s = part(&mid, "ppt/slides/slide1.xml");
+        let prst = s.split("prst=\"borderCallout").nth(1).unwrap()[..1].to_string();
+        // In hundredths of the box, down and across, from the box to the tip.
+        let aj: Vec<i64> = s.split("fmla=\"val ").skip(1).map(|v| v[..v.find('"').unwrap()].parse::<i64>().unwrap() / 1000).collect();
+        (prst, aj)
+    };
+    let kind = |k: &str| format!(" draw:caption-type=\"{k}\"");
+    let two = |v: [i64; 4]| ("1".to_string(), v.to_vec());
+    let three = |v: [i64; 6]| ("2".to_string(), v.to_vec());
+    // It leaves from the side, though the tip is further down than across.
+    assert_eq!(read(&kind("angled-line"), "-1cm", "5cm"), two([50, 0, 250, -25]));
+    assert_eq!(read("", "-1cm", "5cm"), three([50, 0, 50, -12, 250, -25]));
+    assert_eq!(read(&kind("angled-connector-line"), "6cm", "0cm"), three([50, 100, 50, 125, 0, 150]));
+    // Along an edge.
+    assert_eq!(read(&kind("straight-line"), "-1cm", "5cm"), two([100, 50, 100, -25]));
+    assert_eq!(read(&(kind("straight-line") + " draw:caption-escape-direction=\"vertical\""), "-1cm", "5cm"), two([50, 0, 250, 0]));
+    // From another side, from the best one, from another place, apart, and with a bend that is not halfway.
+    assert_eq!(read(" draw:caption-escape-direction=\"vertical\"", "-1cm", "5cm"), three([100, 50, 175, 50, 250, -25]));
+    assert_eq!(read(" draw:caption-escape-direction=\"auto\"", "-1cm", "5cm"), three([50, 0, 50, -12, 250, -25]));
+    assert_eq!(read(" draw:caption-escape-direction=\"auto\"", "1cm", "5cm"), three([100, 50, 175, 50, 250, 25]));
+    assert_eq!(read(" draw:caption-escape=\"25%\"", "-1cm", "5cm"), three([25, 0, 25, -12, 250, -25]));
+    assert_eq!(read(" draw:caption-escape=\"0.2cm\" draw:caption-gap=\"0.4cm\"", "-2cm", "5cm"), three([10, -10, 10, -30, 250, -50]));
+    assert_eq!(read(" draw:caption-fit-line-length=\"false\" draw:caption-line-length=\"0.4cm\"", "-1cm", "5cm"), three([50, 0, 50, -10, 250, -25]));
+    assert_eq!(read(" draw:caption-fit-line-length=\"false\" draw:caption-line-length=\"0.4cm\"", "6cm", "5cm"), three([50, 100, 50, 110, 250, 150]));
+    // Its end is at the box, and is written where it was.
+    let mid = super::to_pptx(&odg(" draw:caption-escape=\"25%\" draw:caption-gap=\"0.1cm\"", " draw:corner-radius=\"0.3cm\"", "-1cm", "5cm")).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:headEnd type=\"triangle\"") && !slide.contains("<a:tailEnd type"), "{slide}");
+    let back = |x: String| {
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        q.set("ppt/slides/slide1.xml", x.into_bytes());
+        part(&super::from_pptx(&q.write().unwrap()).unwrap().bytes, "content.xml")
+    };
+    let o = back(slide.clone());
+    for t in ["<draw:caption ", "draw:caption-point-x=\"-1cm\"", "draw:caption-point-y=\"5cm\"", "draw:corner-radius=\"0.3cm\"", "draw:marker-end=\"Arrow\"", "draw:marker-end-width=\"0.9cm\"", "draw:caption-type=\"angled-connector-line\"", "draw:caption-escape=\"25%\"", "draw:caption-gap=\"0.1cm\""] {
+        assert_eq!(o.matches(t).count(), 1, "{t}: {o}");
+    }
+    assert!(!o.contains("draw:marker-start"), "{o}");
+    // With its line moved by hand it is a callout.
+    let bend = slide.split("adj3\" fmla=\"val ").nth(1).unwrap().split('"').next().unwrap();
+    let o = back(slide.replace(&format!("adj3\" fmla=\"val {bend}\""), "adj3\" fmla=\"val 90000\""));
+    assert!(o.contains("<draw:custom-shape ") && !o.contains("draw:caption") && o.contains("draw:marker-start=\"Arrow\""), "{o}");
+}
+
+/// A dimension line below its points, and what it says that is not drawn here.
+#[test]
+fn what_a_dimension_line_says_is_kept() {
+    let odg = |more: &str| {
+        let auto = format!(r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000" draw:show-unit="true"{more}/></style:style>"##);
+        odg("", "", &auto, r#"<draw:measure draw:style-name="g" svg:x1="1cm" svg:y1="3cm" svg:x2="5cm" svg:y2="3cm"/>"#)
+    };
+    let of = |more: &str| super::to_pptx(&odg(more)).unwrap().bytes;
+    let slide = |b: &[u8]| part(b, "ppt/slides/slide1.xml");
+    let distance = |b: &[u8]| slide(b).split(" measure=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').nth(4).unwrap().to_string();
+    let said = " draw:placing=\"below\" draw:line-distance=\"1cm\" draw:guide-overhang=\"0.6cm\" draw:start-guide=\"0.8cm\" draw:measure-align=\"inside\" draw:unit=\"pc\"";
+    let mid = of(said);
+    assert_eq!((distance(&mid), distance(&of(" draw:line-distance=\"1cm\""))), ("-28.346".to_string(), "28.346".to_string()));
+    let back = |b: &[u8]| part(&super::from_pptx(b).unwrap().bytes, "content.xml");
+    let o = back(&mid);
+    for t in said.trim().split(" draw:").map(|t| format!(" draw:{}", t.trim_start_matches("draw:"))).chain([" draw:measure-vertical-align=\"automatic\"".into()]) {
+        assert_eq!(o.matches(&t).count(), 1, "{t}: {o}");
+    }
+    // The inch, however it is called.
+    for inch in ["in", "inch"] {
+        assert!(back(&of(&format!(" draw:unit=\"{inch}\""))).contains(" draw:unit=\"in\""));
+    }
+    // Another look is that of here.
+    let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+    q.set("ppt/slides/slide1.xml", slide(&mid).replace(" measure=\"2 ", " measure=\"3 ").into_bytes());
+    let o = back(&q.write().unwrap());
+    assert!(o.contains("draw:line-distance=\"-1cm\"") && o.contains("draw:decimal-places=\"3\"") && !o.contains("draw:placing") && !o.contains("guide"), "{o}");
+}
+
+/// A slanted picture is drawn slanted, and written back as it was, turned or not.
+#[test]
+fn a_slanted_picture_stays_slanted() {
+    for turn in ["", "rotate (0.5) "] {
+        let page = format!(r#"<draw:frame svg:width="4cm" svg:height="2cm" draw:transform="skewX (0.4636476) {turn}translate (3cm 4cm)"><draw:image xlink:href="Pictures/a.png"/></draw:frame>"#);
+        let mid = super::to_pptx(&super::fidelity_tests::with_picture("", &page)).unwrap().bytes;
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        let shown = presentation::read(&mut q, &mut render::Fonts::default(), &mut |_| {}).unwrap();
+        let v = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { f.fill.as_ref().map(|_| f.contours[0].0.clone()) } else { None }).unwrap();
+        let cm = 72. / 2.54;
+        // Its bottom is half its height to the left of its top, whose corner is where it was.
+        let (s, c) = if turn.is_empty() { (0f32, 1f32) } else { 0.5f32.sin_cos() };
+        for (p, (x, y)) in v.iter().zip([(0., 0.), (4., 0.), (3., 2.), (-1., 2.)]) {
+            let want = ((3. + x * c + y * s) * cm, (4. - x * s + y * c) * cm);
+            assert!((p.0 - want.0).abs() < 0.2 && (p.1 - want.1).abs() < 0.2, "{turn}{v:?} {want:?}");
+        }
+        let o = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+        let t = o.split("draw:transform=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(t.starts_with("skewX (0.4636") && t.contains("rotate") != turn.is_empty() && t.ends_with("translate (3cm 4cm)"), "{t}");
+        assert!(o.contains("svg:width=\"4cm\"") && o.contains("svg:height=\"2cm\""), "{o}");
+    }
+}
+
+fn drawn(mid: Vec<u8>) -> Vec<render::Command> {
+    let mut q = ooxml::Package::from_bytes(mid).unwrap();
+    presentation::read(&mut q, &mut render::Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands
+}
+/// Two rows or columns go in each copy of a picture whose rows or columns are out of step.
+#[test]
+fn rows_out_of_step_are_drawn() {
+    let size = |step: &str| {
+        let auto = format!(r#"<style:style style:name="b" style:family="graphic"><style:graphic-properties draw:fill="bitmap" draw:fill-image-name="Pic" style:repeat="repeat" draw:fill-image-width="1cm" draw:fill-image-height="1cm" {step}/></style:style>"#);
+        let page = r#"<draw:rect draw:style-name="b" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#;
+        // That picture is only as far as its size: one that can be drawn instead.
+        let mut q = ooxml::Package::from_bytes(super::to_pptx(&super::fidelity_tests::with_picture(&auto, page)).unwrap().bytes).unwrap();
+        let name = q.names().find(|n| n.contains("/media/")).unwrap().to_string();
+        q.set(&name, render::pattern::picture("pct50", 0, None).unwrap().to_vec());
+        let v = drawn(q.write().unwrap());
+        let m = v.iter().find_map(|c| if let render::Command::Figure(f) = c { if let Some(render::Paint::Tiled(t)) = &f.fill { Some(t.m) } else { None } } else { None }).unwrap();
+        [m[0], m[3]]
+    };
+    let one = size("");
+    assert_eq!(size("draw:tile-repeat-offset=\"50% horizontal\""), [one[0], one[1] * 2.]);
+    assert_eq!(size("draw:tile-repeat-offset=\"50% vertical\""), [one[0] * 2., one[1]]);
+}
+#[test]
+fn a_connector_of_lines_is_drawn_with_its_bits() {
+    let points = |kind: &str| {
+        let auto = r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000"/></style:style>"##;
+        let page = format!(r#"<draw:connector draw:style-name="g" draw:type="{kind}" svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="4cm" svg:d="M1000 1000v500l4000 2000v500"/>"#);
+        drawn(super::to_pptx(&odg("", "", auto, &page)).unwrap().bytes).iter().find_map(|c| if let render::Command::Figure(f) = c { Some(f.contours[0].0.iter().map(|p| [p.0, p.1].map(|v| (v * 25.4 / 72.).round() as i32)).collect::<Vec<_>>()) } else { None }).unwrap()
+    };
+    assert_eq!(points("lines"), [[10, 10], [10, 15], [50, 35], [50, 40]]);
+    assert_eq!(points("line"), [[10, 10], [50, 40]]);
 }

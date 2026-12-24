@@ -152,6 +152,7 @@ el salto de sección va en el texto, fuera de tablas	el salt de secció va al te
 esta tabla tiene una estructura que no se puede cambiar aquí	aquesta taula té una estructura que no es pot canviar ací
 elige celdas de una misma tabla	trieu cel·les d'una mateixa taula
 elige varias celdas de una misma fila o de una misma columna	trieu diverses cel·les d'una mateixa fila o d'una mateixa columna
+acepta o rechaza antes la columna insertada o eliminada	accepteu o rebutgeu abans la columna inserida o eliminada
 fila no válida	fila no vàlida
 celda no válida	cel·la no vàlida
 las filas no tienen esa celda	les files no tenen aquesta cel·la
@@ -160,6 +161,7 @@ anchos no válidos	amplades no vàlides
 la tabla tiene celdas combinadas en vertical: no se puede ordenar	la taula té cel·les combinades en vertical: no es pot ordenar
 solo se convierten párrafos del cuerpo, fuera de las tablas	només es converteixen paràgrafs del cos, fora de les taules
 en lo elegido hay algo que no es un párrafo de texto	en el que heu triat hi ha alguna cosa que no és un paràgraf de text
+en lo elegido no hay ningún texto	en el que heu triat no hi ha cap text
 estilo de tabla desconocido	estil de taula desconegut
 el cursor no está en una fila	el cursor no és en una fila
 el cursor está en la primera fila: no hay nada que dividir	el cursor és a la primera fila: no hi ha res per a dividir
@@ -984,6 +986,7 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	aquest títol no pot canviar més de nivell
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cel·les combinades, les regles de validació i els formats condicionals no es desen
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	aquest fitxer el va escriure una versió anterior i altres programes no l'obrin: guarda'l per a reparar-lo
+este archivo lo escribió una versión anterior y puede que otros programas no lo abran: guárdalo para repararlo	aquest fitxer el va escriure una versió anterior i pot ser que altres programes no l'òbriguen: guarda'l per a reparar-lo
 el gráfico copiado no se entiende	el gràfic copiat no es pot llegir
 algunas anotaciones del PDF no se entienden y no se muestran	algunes anotacions del PDF no s'entenen i no es mostren
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alguns camps emplenats del PDF no diuen com es dibuixen i no es mostren
@@ -1052,6 +1055,7 @@ El espacio entre las celdas de una tabla no se guarda en ODT.	L'espai entre les 
 Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Les taules amb text al voltant es desen al seu lloc del text, sense text al voltant.
 Los cambios de formato registrados se guardan ya aceptados.	Els canvis de format registrats es desen ja acceptats.
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Els camps que el format no té es desen com el text que mostren.
+Las fórmulas que no tiene LibreOffice se guardan en ODT como su resultado.	Les fórmules que LibreOffice no té es desen en ODT com el seu resultat.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Les fórmules que no estan soles en una cel·la es desen en ODT com el seu resultat.
 El espacio entre las celdas de una tabla no se guarda en RTF.	L'espai entre les cel·les d'una taula no es desa en RTF.
 algunas transiciones se cambian por un fundido	algunes transicions es canvien per un esvaïment
@@ -1188,6 +1192,20 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Són massa enllaços d'una vegada: enganxa només les fórmules o els valors
 Elige una opción	Trieu una opció
 Elige una fecha	Trieu una data
+los cambios registrados no se guardan	els canvis registrats no es desen
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Hi ha massa canvis registrats perquè els vegin altres programes: només els tindrà RustyOffice.
+Los cambios registrados del archivo no se han podido leer.	Els canvis registrats del fitxer no s'han pogut llegir.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Això no es pot fer mentre s'enregistren els canvis: deixa abans d'enregistrar-los
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Hi ha massa canvis registrats: accepta'n o rebutja'n alguns, o deixa d'enregistrar-los
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	el fitxer no diu de quin full són alguns canvis registrats: van amb el full que es va eliminar després
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	els canvis registrats no s'han carregat: el fitxer s'ha modificat després amb un altre programa
+los cambios registrados no se han podido leer	els canvis registrats no s'han pogut llegir
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Tallaria una fórmula matricial: aquesta operació no es pot fer aquí
+El registro de cambios está protegido con una contraseña en el archivo	El registre de canvis està protegit amb una contrasenya al fitxer
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un CSV no desa canvis registrats: desa'l com a Excel per enregistrar-los
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Les cel·les mogudes o les del seu origen han canviat després: desfés abans aquests canvis
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Són massa canvis de cop: accepta'ls o rebutja'ls per parts
+Ya no hay cambios registrados	Ja no hi ha canvis registrats
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	en canviar l'ordre, unes formes en taparien d'altres: feu-ho amb Organitza
 escribe el título	escriviu el títol
 el espacio de firma ya no está en el documento	la línia de signatura ja no és al document
@@ -1204,4 +1222,16 @@ No se ha podido escribir la imagen	No s'ha pogut escriure la imatge
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Només es canvien els colors de les imatges de punts, com les PNG o les JPEG
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Hi ha zones amb enllaç en alguna imatge que no es conserven: són massa o no s'entenen.
+Ese cambio ya no está	Aquest canvi ja no hi és
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	La contrasenya d'alguna secció protegida no s'entén: queda protegida sense.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	el registre de canvis no es podria tornar a llegir, i no s'ha desat res: pots desar el llibre sense ell
+el registro de cambios no se podría volver a leer: el archivo va sin él	el registre de canvis no es podria tornar a llegir: el fitxer va sense ell
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	hi ha fórmules escrites sobre les cel·les d'una matricial: no s'han llegit
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Algun canvi registrat no es pot guardar igual en este format: en acceptar-los o rebutjar-los tots, el document no quedaria com ara.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	Els salts de pàgina, de columna o de secció inserits o eliminats amb el control de canvis es guarden sense marcar.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	Els canvis registrats dins d'un camp es guarden ja acceptats.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	Les columnes inserides o eliminades amb el control de canvis es guarden en ODT sense marcar.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	Les columnes inserides o eliminades amb el control de canvis es guarden en RTF sense marcar.
+El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	El fitxer està danyat i li falta contingut: només es mostra el que s'ha pogut llegir.
+Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Les columnes de l'origen d'una taula dinàmica ja no són les que eren: en ODS es guarda com a dades normals.
+Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Aquesta taula dinàmica no coincideix amb els títols del seu origen: no es pot refer ací

@@ -137,3 +137,113 @@ fn the_outline_goes_over_the_lines_of_a_hatch() {
     }).collect();
     assert!(kinds.starts_with("fl") && kinds.ends_with("ls") && !kinds.contains('b'), "{kinds}");
 }
+
+#[test]
+fn letters_with_a_glow_have_it_under_them() {
+    let run = |glow: &str| format!("<a:r><a:rPr sz='2800'>{glow}</a:rPr><a:t>Ab</a:t></a:r>");
+    let of = |runs: &str| {
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p>{runs}</a:p></p:txBody></p:sp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        c.iter().filter_map(|c| match c {
+            Command::Figure(f) if matches!(f.fill, Some(render::Paint::Image { .. })) => Some('g'),
+            Command::Text { .. } => Some('t'),
+            _ => None,
+        }).collect::<String>()
+    };
+    let glow = run("<a:effectLst><a:glow rad='72000'><a:srgbClr val='00CC00'/></a:glow></a:effectLst>");
+    assert!(of(&glow).starts_with("gt") && of(&glow.repeat(2)).starts_with("gt"));
+    // Only some of them: not all the text.
+    assert!(!of(&(glow + &run(""))).contains('g'));
+}
+
+#[test]
+fn letters_are_as_wide_and_as_raised_as_odf_says() {
+    let of = |kept: &str| {
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='5080000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2000' baseline='30000'><a:extLst><a:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' letters='{kept}'/></a:ext></a:extLst></a:rPr><a:t>Abc </a:t></a:r><a:r><a:rPr sz='2000'/><a:t>d</a:t></a:r></a:p></p:txBody></p:sp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        let t: Vec<_> = c.iter().filter_map(|c| if let Command::Text { x, size, shape, .. } = c { Some((*x, *size, shape.look)) } else { None }).collect();
+        (t[1].0 - t[0].0, t[0].1, t[0].2, c.iter().filter(|c| matches!(c, Command::Line { .. })).count())
+    };
+    let (usual, size, look, lines) = of("");
+    assert!((size - 13.2).abs() < 0.01 && look == render::LetterLook::default() && lines == 0);
+    let (wide, _, look, _) = of("style:text-scale=150%;style:font-relief=embossed");
+    assert!((wide / usual - 1.5).abs() < 0.01 && look.stretch == 1.5 && look.relief == 1, "{wide} {usual}");
+    assert_eq!(of("style:text-position=30% 100%").1, 20.);
+    assert_eq!(of("style:text-overline-style=solid;style:text-overline-type=double").3, 2);
+}
+
+#[test]
+fn hollow_letters_are_drawn_hollow() {
+    let of = |fill: &str| {
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='5080000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2000'><a:ln w='9525'><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill></a:ln>{fill}</a:rPr><a:t>Abc</a:t></a:r></a:p></p:txBody></p:sp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        c.iter().find_map(|c| if let Command::Text { color, shape, .. } = c { Some((*color, shape.look.outline)) } else { None }).unwrap()
+    };
+    assert_eq!(of("<a:noFill/>"), (0xFF0000, true));
+    assert_eq!(of("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill>"), (0x00FF00, false));
+}
+
+/// Letters can be told from their glow, or from the shadow of their shape: a page on its way to being
+/// redacted has neither, only the letters that are taken out.
+#[test]
+fn what_is_redacted_has_no_glow() {
+    let glow = "<a:effectLst><a:glow rad='72000'><a:srgbClr val='00CC00'/></a:glow></a:effectLst>";
+    let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/><a:solidFill><a:srgbClr val='FFFFFF'/></a:solidFill>{glow}</p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz='2800'>{glow}</a:rPr><a:t>Secret</a:t></a:r></a:p></p:txBody></p:sp>");
+    let mut q = Package::from_bytes(crate::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let slide = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    q.changes.insert("ppt/slides/slide1.xml".to_string(), ("ppt/slides/slide1.xml".to_string(), Some(std::sync::Arc::new(slide.replacen("</p:spTree>", &format!("{s}</p:spTree>"), 1).into_bytes()))));
+    let mut e = crate::edit::Editor::new(q.write().unwrap()).unwrap();
+    let images = |c: &[Command]| c.iter().filter(|c| matches!(c, Command::Figure(f) if matches!(f.fill, Some(render::Paint::Image { .. })))).count();
+    let mut f = Fonts::default();
+    assert_eq!(images(&e.draw(0, &mut f).unwrap().0.commands), 2);
+    assert_eq!(images(&e.unmarked(0, &mut f).unwrap().commands), 0);
+}
+
+/// The line stops inside its arrowheads, whose tips are where it ended.
+#[test]
+fn a_line_does_not_go_through_its_arrowheads() {
+    let of = |tips: &str| {
+        let s = format!("<p:cxnSp><p:nvCxnSpPr><p:cNvPr id='4' name='t'/><p:cNvCxnSpPr/><p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' tips='{tips}'/></p:ext></p:extLst></p:nvPr></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x='0' y='1270000'/><a:ext cx='1270000' cy='0'/></a:xfrm><a:prstGeom prst='line'/><a:ln w='25400'><a:solidFill><a:srgbClr val='FF0000'><a:alpha val='50000'/></a:srgbClr></a:solidFill><a:tailEnd type='triangle' w='lg' len='lg'/></a:ln></p:spPr></p:cxnSp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        let of = |filled: bool| c.iter().find_map(|c| if let Command::Figure(f) = c { (f.fill.is_some() == filled).then(|| f.contours[0].0.clone()) } else { None }).unwrap();
+        (of(true), of(false).last().unwrap().0)
+    };
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01;
+    // Five times the line: ten points.
+    let (head, end) = of("");
+    assert!(near(head[0], (100., 100.)) && near(head[1], (90., 95.)) && (end - 92.).abs() < 0.01, "{head:?} {end}");
+    let (head, end) = of("25400;;1 254000 381000 0");
+    assert!(near(head[0], (100., 100.)) && near(head[1], (70., 90.)) && (end - 76.).abs() < 0.01, "{head:?} {end}");
+    let (head, end) = of("25400;;1 254000 381000 1");
+    assert!(near(head[0], (115., 100.)) && near(head[1], (85., 90.)) && (end - 91.).abs() < 0.01, "{head:?} {end}");
+    // Those of a line of another width, or of another size, are not its.
+    for other in ["12700;;1 254000 381000 0", "25400;;0 254000 381000 0", "25400;;1 0 381000 0", "x"] {
+        assert_eq!(of(other).1, 92., "{other}");
+    }
+}
+
+/// Text that LibreOffice fits to its frame fills it, inside its margins, with its lines together.
+#[test]
+fn a_text_fitted_to_its_frame_is_stretched() {
+    let of = |frame: &str, body: &str| {
+        let line = |t: &str| format!("<a:p><a:r><a:rPr sz='1200'/><a:t>{t}</a:t></a:r></a:p>");
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/><p:cNvSpPr/><p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' frame='{frame}'/></p:ext></p:extLst></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/><a:noFill/></p:spPr><p:txBody><a:bodyPr lIns='127000' tIns='0' rIns='0' bIns='0'{body}</a:bodyPr>{}{}</p:txBody></p:sp>", line("HHHHHHHH"), line("HHHH"));
+        let p = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0);
+        assert!(p.texts.iter().any(|t| &*t.shape.text == "HHHHHHHH"));
+        let letters: Vec<[f32; 4]> = p.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(f.contours.iter().flat_map(|c| &c.0).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)])) } else { None }).collect();
+        letters
+    };
+    let fits = "><a:normAutofit/>";
+    for frame in ["tsl000;2540000 1270000;draw:fit-to-size=true", "tsl000;2540000 1270000;draw:fit-to-size=all"] {
+        let v = of(frame, fits);
+        assert_eq!(v.len(), 12);
+        let (first, last, below) = (v[0], v[7], v[11]);
+        assert!(first[0] > 10. && first[0] < 14. && last[2] > 194. && last[2] <= 200., "{v:?}");
+        // Half as long, and in the lower half of the frame.
+        assert!((below[2] - 105.).abs() < 3. && first[1] < 20. && first[3] < 50. && below[1] > 50. && below[3] > 80. && below[3] < 100., "{v:?}");
+    }
+    // Neither one that only shrinks, nor one that no longer fits itself.
+    for (frame, body) in [("tsl000;2540000 1270000;draw:fit-to-size=shrink-to-fit", fits), ("tsl000;2540000 1270000;draw:fit-to-size=true", "><a:noAutofit/>"), ("", fits)] {
+        assert!(of(frame, body).is_empty(), "{frame} {body}");
+    }
+}

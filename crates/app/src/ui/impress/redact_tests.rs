@@ -338,3 +338,118 @@ fn nothing_besides_the_pages_tells_it() {
     let all = file(&mut b, true);
     assert!(!all.to_lowercase().contains("zoraida") && all.contains("Lo demás se queda"));
 }
+/// What dresses the letters goes with them: a line over them, one under raised letters, how wide
+/// they are. Where a text after it begins is the only thing that may tell. Two files that only differ under the mark are the same one.
+#[test]
+fn what_dresses_the_letters_does_not_measure_the_word() {
+    let over = "style:text-overline-style=solid;style:text-overline-type=double";
+    let ln = "<a:ln w='9525'><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill></a:ln><a:noFill/>";
+    let glow = "<a:effectLst><a:glow rad='72000'><a:srgbClr val='00CC00'/></a:glow></a:effectLst>";
+    let kinds = [
+        ("plain", "", "", ""),
+        ("over", over, "", ""),
+        ("over, turned", over, "", " vert='vert'"),
+        ("wide", "style:text-scale=150%", " u='sng'", ""),
+        ("relief", "style:font-relief=embossed", " strike='sngStrike'", ""),
+        ("hollow", "", ln, ""),
+        ("glow", "", glow, ""),
+        ("marked", over, "<a:highlight><a:srgbClr val='FFFF00'/></a:highlight>", ""),
+        ("struck", "", " strike='dblStrike' u='heavy'", ""),
+        ("raised", "style:text-position=30% 100%", " baseline='30000' u='sng'", ""),
+        ("very raised", &format!("style:text-position=100% 100%;{over}"), " baseline='100000' u='dbl' strike='dblStrike'", ""),
+        ("sunk", &format!("style:text-position=-60% 100%;{over}"), " baseline='-60000' u='wavy'", ""),
+        ("small", &format!("style:text-position=60% 40%;{over}"), " baseline='60000' u='sng'", ""),
+    ];
+    let dir = testdir::TempDir::new("redact-dressed");
+    let mut bad = vec![];
+    for ((kind, kept, more, body), alone) in kinds.iter().flat_map(|k| [(k, false), (k, true)]) {
+        // With other words in its line, and without them.
+        let between = if alone { "</a:p><a:p>" } else { "" };
+        let (attrs, inside) = if more.starts_with('<') { ("", *more) } else { (*more, "") };
+        let open = |name: &str| {
+            let run = |t: &str, attrs: &str, inside: &str| format!("<a:r><a:rPr sz='2000'{attrs}>{inside}</a:rPr><a:t>{t}</a:t></a:r>");
+            let ext = format!("{inside}<a:extLst><a:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' letters='{kept}'/></a:ext></a:extLst>");
+            let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='40' name='t'/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x='635000' y='635000'/><a:ext cx='6350000' cy='3810000'/></a:xfrm><a:prstGeom prst='rect'/></p:spPr><p:txBody><a:bodyPr{body}/><a:p>{}{between}{}</a:p></p:txBody></p:sp>", run("El notario ", "", ""), run(name, attrs, &ext));
+            let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap();
+            let n = "ppt/slides/slide1.xml";
+            let x = String::from_utf8(q.part(n).unwrap()).unwrap().replacen("</p:spTree>", &format!("{s}</p:spTree>"), 1);
+            q.changes.insert(n.into(), (n.into(), Some(Arc::new(x.into_bytes()))));
+            let to = dir.path().join(format!("{name}.pptx"));
+            std::fs::write(&to, q.write().unwrap()).unwrap();
+            let mut b = Bench::new();
+            b.app.open(to);
+            b.wait();
+            b.paint();
+            b.app.prepare_slides().unwrap();
+            b
+        };
+        let mut two = ["Mariana", "Iliil"].map(open);
+        // The mark that finding the longer one puts.
+        let mut found = vec![];
+        for (b, name) in two.iter_mut().zip(["Mariana", "Iliil"]) {
+            let v = b.app.slides().unwrap();
+            let p = v.editor.as_mut().unwrap().unmarked(0, &mut Fonts::default()).unwrap();
+            found.extend(pdf::redact::find(&p.commands, name).into_iter().flatten());
+        }
+        let area = found.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]);
+        assert_eq!(found.len(), 2, "{kind}");
+        let files = two.each_mut().map(|b| {
+            assert!(b.app.put_marks(vec![(None, vec![area])]));
+            let (mut t, _) = b.app.redacted_drawing(false).unwrap();
+            t.op.created = Some(1);
+            t.op.title = "x".into();
+            t.target = Target::File(dir.path().join("x.pdf"));
+            super::super::super::paper::compose(t, "x", &AtomicBool::new(false)).unwrap();
+            std::fs::read(dir.path().join("x.pdf")).unwrap()
+        });
+        assert!(said(&files[0]).contains("notario"), "{kind}: it goes as text");
+        if files[0] != files[1] {
+            bad.push((*kind, alone));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+/// Letters drawn as figures are not text on the page: they are found all the same, and nothing of them is left.
+#[test]
+fn a_text_drawn_as_figures_is_marked_too() {
+    for turned in [false, true] {
+        let mut b = drawing();
+        b.app.with_slides(|v, f| {
+            let i = v.current;
+            let e = v.editor.as_mut().unwrap();
+            let id = e.insert_fontwork(i, &render::fontwork::GALLERY[1], "Señora Zoraida", [100., 300., 300., 100.])?;
+            if turned {
+                e.rotate_shapes(i, &[(id, [100., 300., 300., 100.], 40.)])?;
+            }
+            e.draw(i, f).map(|_| ())
+        })
+        .unwrap();
+        // Its file is called as what it says, and nothing else says it.
+        b.app.with_slides(|v, f| {
+            let e = v.editor.as_mut().unwrap();
+            for i in 0..e.num() {
+                let others: Vec<u32> = e.draw(i, f)?.1.iter().filter(|s| s.fontwork.is_none()).map(|s| s.id).collect();
+                e.delete_shapes(i, &others)?;
+                e.draw(i, f)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        b.app.tabs[0].title = "Zoraida.odg".into();
+        b.paint();
+        search(&mut b, "zoraida");
+        assert_eq!(marks(&mut b), [1, 0]);
+        let (t, name) = b.app.redacted_drawing(false).unwrap();
+        assert!(!name.contains("Zoraida") && !t.op.title.contains("Zoraida"), "{name}");
+        let f = &mut Fonts::default();
+        let v = b.app.slides().unwrap();
+        let e = v.editor.as_mut().unwrap();
+        let letters = |c: &[Command]| c.iter().filter(|c| matches!(c, Command::Figure(_))).count();
+        let mut p = vec![e.unmarked(0, f).unwrap()];
+        let areas = vec![e.marks(0, f).unwrap()];
+        assert!(letters(&p[0].commands) > 10);
+        pdf::redact::redact(&mut p, &areas, false, &AtomicBool::new(false)).unwrap();
+        // Only the two black boxes.
+        assert!(letters(&p[0].commands) <= 2, "{turned}: {:?}", letters(&p[0].commands));
+    }
+}

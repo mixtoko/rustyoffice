@@ -38,13 +38,13 @@ mod formulas;
 mod notes;
 mod own_copies;
 mod stories;
-mod anchors;
+pub(crate) mod anchors;
 mod paragraph;
 mod clipboard;
 mod excerpt;
 pub use excerpt::Excerpt;
 pub use changes::now;
-pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
+pub use change_list::{ChangeKind, ChangeOf, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
 pub(crate) use doc_styles::shown_style;
@@ -84,6 +84,8 @@ mod user_fields;
 mod frames;
 mod find_format;
 mod cell_block;
+mod tracked_blocks;
+mod table_changes;
 mod whole_text;
 #[cfg(test)]
 mod tracked_tests;
@@ -245,6 +247,8 @@ pub struct Editor {
     pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
     next_rev: u64,
+    /// Something has been done that the tracked changes do not say, though they are on.
+    pub unrecorded: bool,
     /// The last change did not need the whole document read again.
     #[cfg(test)]
     pub(crate) reread_alone: bool,
@@ -925,8 +929,8 @@ fn clear_changes(e: &mut Elem) {
                 e.children.splice(i..i + 1, v);
             }
             Child::E(x) => {
-                if matches!(x.local(), "rPr" | "pPr") {
-                    x.children.retain(|h| !matches!(h, Child::E(y) if matches!(y.local(), "ins" | "del" | "rPrChange" | "pPrChange")));
+                if x.local().ends_with("Pr") {
+                    x.children.retain(|h| !matches!(h, Child::E(y) if matches!(y.local(), "ins" | "del" | "cellIns" | "cellDel") || y.local().ends_with("PrChange")));
                 }
                 clear_changes(x);
                 i += 1;
@@ -1227,6 +1231,7 @@ impl Editor {
             new_format: Default::default(),
             within: None,
             next_rev: 0,
+            unrecorded: false,
             pre,
             images: Default::default(),
             apart: Default::default(),
@@ -3536,7 +3541,8 @@ impl Editor {
                 for (begin, x) in runs(f) {
                     // They go in order.
                     let k = stretches.partition_point(|q| q.1 - at < begin + x.len);
-                    if x.id == 0 || !stretches[k..].iter().take_while(|q| q.0 - at <= begin).any(|(_, h)| begin + x.len <= *h - at) {
+                    // What is struck out keeps the format it had.
+                    if x.id == 0 || x.deleted && s.doc.track_changes || !stretches[k..].iter().take_while(|q| q.0 - at <= begin).any(|(_, h)| begin + x.len <= *h - at) {
                         continue;
                     }
                     for r in homes.runs_of(&x) {
@@ -3989,11 +3995,14 @@ impl Editor {
             let before = cur.i == 0 && e.len(cur.p) > 0;
             let empty = e.len(cur.p) == 0;
             let continues = e.root(pp).find(pp).is_some_and(|x| x.children[i + 1..].iter().find_map(|h| if let Child::E(y) = h { Some(y.is("p")) } else { None }).unwrap_or(false));
-            let mut v = vec![Child::E(t)];
+            let mut v = vec![t];
             if !empty && !before && !continues {
-                let p = e.e("p", &[]);
-                v.push(Child::E(p));
+                v.push(e.e("p", &[]));
             }
+            if e.doc.track_changes {
+                e.mark_pasted(&mut v, false);
+            }
+            let v = v.into_iter().map(Child::E).collect();
             e.subst(pp, if empty || before { i } else { i + 1 }, 0, v);
             let s = TextPos { p: first, i: 0 };
             Ok((s, s))
@@ -4021,6 +4030,7 @@ impl Editor {
                 let mut p = e.e("p", &[]);
                 p.children.extend(pp.map(Child::E));
                 n.children.push(Child::E(p));
+                clear_changes(&mut n);
                 n
             };
             // Rows may be inside a content control: only the direct ones are touched.
@@ -4030,20 +4040,11 @@ impl Editor {
             if removes {
                 if t.elems().filter(|x| x.is("tr")).count() == 1 {
                     delete = true;
-                } else {
-                    let Child::E(former) = t.children.remove(i) else { return Err(outside.into()) };
-                    // Merges that started here now start in the next one.
-                    let joins = |c: &Elem| c.child("tcPr").and_then(|p| p.child("vMerge")).map(|m| m.attr("val").as_deref() == Some("restart"));
-                    let start: Vec<bool> = former.elems().filter(|x| x.is("tc")).map(|c| joins(c) == Some(true)).collect();
-                    let pre = e.pre.clone();
-                    if let Some(f) = t.children[i..].iter_mut().find_map(|h| if let Child::E(x) = h { x.is("tr").then_some(x) } else { None }) {
-                        for (c, on) in f.elems_mut().filter(|x| x.is("tc")).zip(start) {
-                            if on && joins(c) == Some(false) {
-                                if let Some(m) = c.child_mut("tcPr").and_then(|p| p.child_mut("vMerge")) {
-                                    m.set_attr(&format!("{pre}:val"), "restart");
-                                }
-                            }
-                        }
+                } else if let Some(Child::E(former)) = t.children.get(i).cloned() {
+                    target = Some(e.past(&former, cur.p)?);
+                    if !e.strike_row(&mut t, i) {
+                        // Merges that started here now start in the next one.
+                        resolve::hand_over(&former, t.children[i..].iter_mut());
                     }
                 }
             } else if let Child::E(f) = t.children[i].clone() {
@@ -4063,10 +4064,15 @@ impl Editor {
                     target = target.or(c.child("p").map(|p| p.id));
                     n.children.push(Child::E(c));
                 }
+                clear_changes(&mut n);
+                if e.doc.track_changes {
+                    e.mark_row(&mut n);
+                }
                 t.children.insert(i + 1, Child::E(n));
             }
             if delete {
-                e.subst(parent, it, 1, vec![]);
+                target = e.first_in(&t).map(|p| e.past(&t, p)).transpose()?;
+                e.replace_blocks(parent, it, 1, vec![], cur.p)?;
             } else {
                 table_styles::forget_places(&mut t);
                 e.subst(parent, it, 1, vec![Child::E(t)]);
@@ -4107,8 +4113,10 @@ impl Editor {
             let c = r.path(cur.p).ok_or(outside)?;
             let k = (1..c.len()).rev().find(|k| r.at_path(&c[..*k]).is_some_and(|x| x.is("tbl"))).ok_or(outside)?;
             let parent = r.at_path(&c[..k - 1]).ok_or(outside)?.id;
-            e.subst(parent, c[k - 1], 1, vec![]);
-            e.near(cur, None)
+            let t = r.at_path(&c[..k]).ok_or(outside)?;
+            let target = e.first_in(t).map(|p| e.past(t, p)).transpose()?;
+            e.replace_blocks(parent, c[k - 1], 1, vec![], cur.p)?;
+            e.near(cur, target)
         })
     }
     /// Place for the cursor when its own may have disappeared.
@@ -4224,6 +4232,7 @@ impl Editor {
             new_format: _,
             within: _,
             next_rev: _,
+            unrecorded: _,
             #[cfg(test)]
                 reread_alone: _,
             #[cfg(test)]

@@ -295,3 +295,16 @@ fn slices_and_arcs_go_as_far_as_they_say() {
     // Twice as wide as it is tall: 30 degrees of its circle are seen as 16.
     assert!(shape("wide").contains(&format!("val {}", ((360. - 0.5f64.atan2(3f64.sqrt()).to_degrees()) * 60_000.).round())), "{}", shape("wide"));
 }
+
+/// A number with a million digits in a style is not read once and again for each shape that has it.
+#[test]
+fn endless_numbers_in_a_style() {
+    let n = "9".repeat(1_000_000);
+    let all = |names: &[&str]| names.iter().map(|k| format!(" {k}=\"{n}\"")).collect::<String>();
+    let auto = format!(r#"<style:style style:name="g" style:family="graphic" style:parent-style-name="{n}"><style:graphic-properties{}/><style:paragraph-properties{}/><style:text-properties{}/></style:style>"#, all(&["fo:padding-left", "draw:opacity", "svg:stroke-width", "fo:min-height", "draw:shadow-offset-x", "draw:shadow", "draw:fill-image-width"]), all(&["fo:margin-left", "fo:line-height"]), all(&["fo:font-size", "style:text-scale", "fo:font-family"]));
+    let page = r#"<draw:custom-shape draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="1cm"><text:p>b</text:p><draw:enhanced-geometry draw:type="rectangle"/></draw:custom-shape>"#.repeat(2000);
+    let t = testdir::CpuTimer::start();
+    let pptx = super::to_pptx(&odg("", "", &auto, &page)).unwrap().bytes;
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    assert_eq!(part(&pptx, "ppt/slides/slide1.xml").matches("<p:sp>").count(), 2000);
+}

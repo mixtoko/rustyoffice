@@ -1,5 +1,6 @@
 //! Filters by the colour of the cells or of their letters, and the advanced filter, whose
 //! criteria are written in cells.
+use crate::Arc;
 use crate::edit::{Content, Editor, MAX_CELLS, R};
 use crate::eval::{cell_value, Ctx, Value};
 use crate::filter::{Comparison, Condition, Criterion, Filter};
@@ -81,6 +82,9 @@ impl Editor {
         })
     }
 }
+
+/// The name that a filter gives to its list.
+pub(crate) const LIST: &str = "_xlnm._FilterDatabase";
 
 /// Where the rows that pass an advanced filter go.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -195,7 +199,18 @@ impl Editor {
         match to {
             Destination::InPlace => {
                 crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
-                self.show_only(l, i, (data.f0 + 1, last), &|f| rows.binary_search(&f).is_ok())?;
+                let done = |s: &mut Self, l: &mut Workbook| {
+                    // One list is filtered at a time: what the one before hid is seen again.
+                    let old = l.sheets[i].clone();
+                    let used = old.used.0.saturating_sub(1);
+                    let (a, b) = old.filter.iter().map(|g| g.range).chain(old.advanced).fold((data.f0 + 1, last), |x, r| (x.0.min(r.f0 + 1), x.1.max(r.f1.min(used))));
+                    let show = |f: u32| if f > data.f0 && f <= last { rows.binary_search(&f).is_ok() } else { old.height.size(f) > 0. || old.filtered(f) };
+                    Arc::make_mut(&mut l.sheets[i]).advanced = Some(Range { f1: last, ..data });
+                    s.name_advanced(l, i)?;
+                    s.set_shown(l, i, None, (a, b), &show);
+                    Ok(())
+                };
+                if self.is_csv() { done(self, l)? } else { self.whole(l, (i, Range { f1: data.f0, ..data }), done)? }
             }
             Destination::Copy(j, f0, c0) => self.copy_rows(l, i, data, &rows, (j, f0, c0))?,
         }
@@ -246,6 +261,13 @@ impl Editor {
     }
     /// Shows every row of the used part of a sheet again: what a filter hid, and by hand.
     pub fn show_all_rows(&mut self, l: &mut Workbook, i: usize) -> R<()> {
+        if l.sheets[i].advanced.is_some() {
+            crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
+            return self.joined(l, |s, l| {
+                if s.is_csv() { s.forget_advanced(l, i)? } else { s.whole(l, (i, Range::single(0, 0)), |s, l| s.forget_advanced(l, i))? }
+                s.show_all_rows(l, i)
+            });
+        }
         if l.sheets[i].filter.as_ref().is_some_and(|g| g.active()) {
             let r = l.sheets[i].filter.as_ref().map(|g| g.range);
             return self.with_filter(l, i, |_| Ok(r.map(|range| Filter::new(range))));
@@ -253,6 +275,26 @@ impl Editor {
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
         let last = l.sheets[i].used.0.saturating_sub(1);
         self.show_only(l, i, (0, last), &|_| true)
+    }
+    /// Shows the rows that an advanced filter hid.
+    pub(crate) fn forget_advanced(&mut self, l: &mut Workbook, i: usize) -> R<()> {
+        let Some(r) = Arc::make_mut(&mut l.sheets[i]).advanced.take() else { return Ok(()) };
+        self.name_advanced(l, i)?;
+        let g = l.sheets[i].filter.clone();
+        self.set_shown(l, i, g, (r.f0 + 1, r.f1), &|_| true);
+        Ok(())
+    }
+    /// Says in the workbook which list the advanced filter of a sheet is on, where Excel looks for it.
+    fn name_advanced(&mut self, l: &mut Workbook, i: usize) -> R<()> {
+        if self.is_csv() {
+            return Ok(());
+        }
+        let h = &l.sheets[i];
+        let formula = h.advanced.map(|r| {
+            let a = |f: u32, c: u32| format!("${}${}", crate::letters(c), f + 1);
+            format!("{}!{}:{}", crate::functions::quote_sheet(&h.name), a(r.f0, r.c0), a(r.f1, r.c1))
+        });
+        self.own_name(l, i, LIST, formula, true)
     }
     fn show_only(&mut self, l: &mut Workbook, i: usize, (a, b): (u32, u32), show: &dyn Fn(u32) -> bool) -> R<()> {
         if a > b || (a..=b).all(|f| show(f) == (l.sheets[i].height.size(f) > 0.)) {

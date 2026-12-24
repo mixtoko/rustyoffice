@@ -137,6 +137,8 @@ struct OdtWriter<'a> {
     next_list: u32,
     n_footnotes: u32,
     n_endnotes: u32,
+    /// How many of them have a mark of their own, which do not count.
+    marked_notes: [u32; 2],
     changes: String,
     next_change: u32,
     media: HashMap<usize, String>,
@@ -164,6 +166,8 @@ struct OdtWriter<'a> {
     next_table: u32,
     next_section: u32,
     section_names: HashSet<String>,
+    /// Something is marked for the table of contents.
+    marked: bool,
     section_counts: HashMap<String, u32>,
     /// Whether each of the sections open is hidden, and the page that waits for what can be seen.
     hidden: Vec<bool>,
@@ -250,6 +254,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_list: 1,
         n_footnotes: 0,
         n_endnotes: 0,
+        marked_notes: [0; 2],
         changes: String::new(),
         next_change: 1,
         media: HashMap::new(),
@@ -269,6 +274,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_table: 1,
         next_section: 1,
         section_names: HashSet::new(),
+        marked: super::index_source::marked(&d.sections),
         section_counts: HashMap::new(),
         hidden: vec![],
         page_after: None,
@@ -344,6 +350,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             after.iter().for_each(|_| e.close_section(&mut b));
         }
         open = after;
+        // The title of an index was all that there was in it: the page is of what goes on.
+        if s.blocks.is_empty() && d.sections.get(i + 1).is_some_and(|n| n.continuous) {
+            body.push_str(&b);
+            continue;
+        }
         if e.master_page.is_some() {
             // Empty section: a paragraph to carry the page.
             let mut p = String::new();
@@ -353,8 +364,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         if columns {
             // As in Word: only when something goes on below, on the same page.
             let balanced = d.sections.get(i + 1).is_some_and(|n| n.continuous);
-            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"{}\"><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns></style:section-properties>", !balanced, s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
-            let name = match whole {
+            // An index has columns of its own.
+            let index = matches!(s.blocks[..], [Block::Index(_)]) && b.starts_with("<text:") && !b.starts_with("<text:p ");
+            let mut name = match whole {
+                _ if index => String::new(),
                 Some((s, _)) => super::named_sections::odt_attributes(s, &mut e.section_names, &mut e.section_counts),
                 None => {
                     let n = e.next_section;
@@ -362,7 +375,16 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
                     format!(" text:name=\"{}{n}\"", super::named_sections::ONLY_COLUMNS)
                 }
             };
-            let _ = write!(body, "<text:section text:style-name=\"{st}\"{name}>{b}</text:section>");
+            let (mut look, inside) = whole.map(|(s, _)| super::named_sections::odt_look(s, &mut name)).unwrap_or_default();
+            if !look.contains(super::named_sections::UNBALANCED) {
+                let _ = write!(look, " {}=\"{}\"", super::named_sections::UNBALANCED, !balanced);
+            }
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties{look}><style:columns fo:column-count=\"{}\"{}>{}{}</style:columns>{inside}</style:section-properties>", s.page.columns, column_gap(&s.page), if s.page.col_separator { SEPARATOR } else { "" }, super::typography::odt_columns_xml(&s.page)));
+            if index {
+                body.push_str(&b.replacen(" text:name=", &format!(" text:style-name=\"{st}\" text:name="), 1));
+            } else {
+                let _ = write!(body, "<text:section text:style-name=\"{st}\"{name}>{b}</text:section>");
+            }
             if crossed {
                 open.iter().for_each(|s| e.open_section(s, &mut body));
             }
@@ -577,18 +599,22 @@ impl OdtWriter<'_> {
     /// `x` with the style that comes after `mark` called as it is here: it has the name of the ODT.
     fn with_names(&self, mut x: String, mark: &str, kind: StyleKind) -> String {
         if let Some((from, to)) = x.find(mark).map(|i| i + mark.len()).and_then(|i| Some((i, i + x[i..].find('"')?))) {
-            let ids = self.encoded.get_or_init(|| {
-                let mut m = HashMap::new();
-                for s in &self.d.styles {
-                    m.entry((format!("{:?}", s.kind), encode(&s.name))).or_insert_with(|| s.id.clone());
-                }
-                m
-            });
-            if let Some(n) = ids.get(&(format!("{kind:?}"), x[from..to].to_string())).and_then(|id| self.names.get(id)) {
+            if let Some(n) = self.named_now(&x[from..to], kind) {
                 x.replace_range(from..to, &xml_escape(n));
             }
         }
         x
+    }
+    /// How the style that an ODT called `name` is called here.
+    fn named_now(&self, name: &str, kind: StyleKind) -> Option<&String> {
+        let ids = self.encoded.get_or_init(|| {
+            let mut m = HashMap::new();
+            for s in &self.d.styles {
+                m.entry((format!("{:?}", s.kind), s.name.clone())).or_insert_with(|| s.id.clone());
+            }
+            m
+        });
+        ids.get(&(format!("{kind:?}"), super::odt_read::decode(name))).and_then(|id| self.names.get(id))
     }
     fn para_props(&self, p: &PropP, page_num: Option<u32>) -> (String, String) {
         let mut a = paragraph_attrs(p, page_num, self.d.no_shrink);
@@ -807,13 +833,20 @@ impl OdtWriter<'_> {
         }
     }
     fn master_page_of(&mut self, p: &Page, pages: &mut String, master_pages: &mut String) -> String {
-        let mut key = p.clone();
-        key.page_num_start = None;
+        let key = super::page_layout::key(self.d, p);
         if let Some((_, n)) = self.master_pages.iter().find(|(x, _)| *x == key) {
             return n.clone();
         }
         // The page that starts in an odd or an even one, and the one that goes on after it.
         let follows = p.side.map(|_| self.master_page_of(&Page { side: None, ..p.clone() }, pages, master_pages));
+        // Those that were a style for the first page and another for the others.
+        if let Some((a, b)) = p.first.as_ref().and_then(|f| f.split(self.d, p)) {
+            let next = self.master_page_of(&b, pages, master_pages);
+            return self.new_master_page(key, &a, Some(next), pages, master_pages);
+        }
+        self.new_master_page(key, p, follows, pages, master_pages)
+    }
+    fn new_master_page(&mut self, key: Page, p: &Page, follows: Option<String>, pages: &mut String, master_pages: &mut String) -> String {
         let i = self.master_pages.len() + 1;
         // The name it had. Two that are no longer alike cannot share it.
         let wanted = p.style_name.clone().unwrap_or_else(|| if i == 1 { "Standard".into() } else { format!("Pagina{i}") });
@@ -833,13 +866,16 @@ impl OdtWriter<'_> {
             None if self.d.mirrored => " style:page-usage=\"mirrored\"",
             None => "",
         };
-        let kept = p.layout.as_ref().filter(|l| l.holds(self.d, p));
+        let kept = p.layout.as_ref().filter(|l| p.first.is_none() && l.holds(self.d, p));
+        let mut own = p.clone();
         if let Some(l) = kept {
+            let xml = super::header_back::give_back(l.written(p.background.as_deref()), l.backs, &mut own);
             let usage = l.usage.map_or(usage.to_string(), |u| format!(" style:page-usage=\"{u}\""));
-            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(l.written(p.background.as_deref()), " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
+            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(xml, " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
         } else {
             self.page_layout(p, i, usage, (header, footer), pages);
         }
+        let p = &own;
         pages.push_str("</style:page-layout>");
         let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
         let before = self.in_styles;
@@ -879,7 +915,12 @@ impl OdtWriter<'_> {
             self.page_after = self.master_page.take();
         }
         self.hidden.push(s.hidden);
-        let a = super::named_sections::odt_attributes(s, &mut self.section_names, &mut self.section_counts);
+        let mut a = super::named_sections::odt_attributes(s, &mut self.section_names, &mut self.section_counts);
+        let (look, inside) = super::named_sections::odt_look(s, &mut a);
+        if !look.is_empty() || !inside.is_empty() {
+            let st = self.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties{look}><style:columns fo:column-count=\"1\" fo:column-gap=\"0cm\"/>{inside}</style:section-properties>"));
+            a = format!(" text:style-name=\"{st}\"{a}");
+        }
         let _ = write!(o, "<text:section{a}>");
     }
     fn close_section(&mut self, o: &mut String) {
@@ -1251,12 +1292,17 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Break(_) => {}
-                Ins::Field { field: Field::IndexEntry { main, sub }, .. } => {
+                Ins::Field { field: Field::IndexEntry { main, sub, strong }, .. } => {
+                    let strong = if *strong { " text:main-entry=\"true\"" } else { "" };
                     if sub.is_empty() {
-                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"/>", xml_escape(main));
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"{strong}/>", xml_escape(main));
                     } else {
-                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"/>", xml_escape(sub), xml_escape(main));
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"{strong}/>", xml_escape(sub), xml_escape(main));
                     }
+                }
+                Ins::Field { field: Field::TocEntry { text: t, level, index }, .. } => {
+                    let (kind, name) = index.as_ref().map_or(("toc", String::new()), |n| ("user-index", format!(" text:index-name=\"{}\"", xml_escape(n))));
+                    let _ = write!(o, "<text:{kind}-mark text:string-value=\"{}\"{name} text:outline-level=\"{level}\"/>", xml_escape(t));
                 }
                 // The formula goes on the cell (`table:formula`); here, its result.
                 Ins::Field { field: Field::Formula(_), text: t, pc } => match self.text_style_name(None, pc) {
@@ -1351,6 +1397,10 @@ impl OdtWriter<'_> {
                         }
                         Field::Info(n) => (super::properties::odf_element(n), ""),
                         Field::Pages => ("text:page-count", ""),
+                        Field::PagesAs(f) => {
+                            seq = super::looks::odf_number_attr(f);
+                            ("text:page-count", seq.as_str())
+                        }
                         Field::Date(Some(p)) | Field::Hour(Some(p)) => {
                             let time = matches!(field, Field::Hour(_));
                             seq = format!(" style:data-style-name=\"{}\"", self.pool().data(p, time));
@@ -1367,7 +1417,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::TocEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -1435,21 +1485,24 @@ impl OdtWriter<'_> {
                 Ins::BookmarkEnd(n) => {
                     let _ = write!(o, "<text:bookmark-end text:name=\"{}\"/>", xml_escape(n));
                 }
-                Ins::Note { final_, body, pc } => {
+                Ins::Note { final_, body, pc, mark } => {
+                    let marked = &mut self.marked_notes[usize::from(*final_)];
+                    *marked += u32::from(mark.is_some());
                     let (n, class, quoted) = if *final_ {
                         self.n_endnotes += 1;
-                        (self.n_endnotes, "endnote", roman(self.n_endnotes))
+                        (self.n_endnotes, "endnote", roman(self.n_endnotes - *marked))
                     } else {
                         self.n_footnotes += 1;
-                        (self.n_footnotes, "footnote", self.n_footnotes.to_string())
+                        (self.n_footnotes, "footnote", (self.n_footnotes - *marked).to_string())
                     };
+                    let (label, quoted) = mark.as_deref().map(xml_escape).map_or((String::new(), quoted), |m| (format!(" text:label=\"{m}\""), m.to_string()));
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
                     let id = if *final_ { format!("edn{n}") } else { format!("ftn{n}") };
                     let id = super::references::note_id(&ins[..i.saturating_sub(1)], &self.pointed_notes).unwrap_or(id);
-                    let _ = write!(o, "<text:note text:id=\"{id}\" text:note-class=\"{class}\"><text:note-citation>{quoted}</text:note-citation><text:note-body>");
+                    let _ = write!(o, "<text:note text:id=\"{id}\" text:note-class=\"{class}\"><text:note-citation{label}>{quoted}</text:note-citation><text:note-body>");
                     let saved = (self.master_page.take(), self.brk.take());
                     let mut b = String::new();
                     self.blocks(body, &mut b);
@@ -1544,7 +1597,7 @@ impl OdtWriter<'_> {
                         let _ = write!(o, "<office:annotation-end office:name=\"{n}\"/>");
                     }
                 }
-                Ins::ChangeStart { id: _, kind, author, date } => {
+                Ins::ChangeStart { id: _, kind, author, date, inserted } => {
                     o.push_str(&std::mem::take(&mut self.format_end));
                     let n = self.next_change;
                     self.next_change += 1;
@@ -1560,8 +1613,10 @@ impl OdtWriter<'_> {
                             let end = ins[i..].iter().position(|x| matches!(x, Ins::ChangeEnd(_))).map_or(ins.len(), |k| i + k);
                             // The deleted text stays in the change region.
                             let b = self.region(&ins[i..end], &mut now);
+                            // As LibreOffice says that it had been inserted.
+                            let was = inserted.as_ref().map(|x| format!("<text:insertion>{}</text:insertion>", change_info(&x.0, &x.1))).unwrap_or_default();
                             i = (end + 1).min(ins.len());
-                            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}{b}</text:deletion></text:changed-region>");
+                            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}{b}</text:deletion>{was}</text:changed-region>");
                         }
                     }
                 }
@@ -1750,14 +1805,27 @@ impl OdtWriter<'_> {
 
     /// An index with its last result; LibreOffice rebuilds it from the source.
     fn index(&mut self, x: &Index, o: &mut String) {
+        // Without its source there is nothing to make it again with.
+        if matches!(x.kind, IndexKind::Other(_)) && x.source.is_none() {
+            self.blocks(&x.title, o);
+            return self.blocks(&x.blocks, o);
+        }
         self.next_section += 1;
-        let n = self.next_section;
+        let own = x.source.as_ref().map(|s| s.name()).filter(|n| !n.is_empty());
+        let base = own.map_or_else(|| format!("{}{}", super::references::index_name(&x.kind), self.next_section), String::from);
+        let mut name = base.clone();
+        while !self.section_names.insert(name.clone()) {
+            let n = self.section_counts.entry(base.clone()).or_insert(1);
+            *n += 1;
+            name = format!("{base} ({n})");
+        }
+        let renamed = |n: &str, letters: bool| self.named_now(n, if letters { StyleKind::Character } else { StyleKind::Paragraph }).cloned();
         let style = |name: &str| self.d.styles.iter().find(|s| s.name.eq_ignore_ascii_case(name)).and_then(|s| self.names.get(&s.id)).cloned();
-        let (before, after) = super::references::odf_index_around(x, n, &style);
+        let (before, after) = super::references::odf_index_around(x, &name, self.marked, &style, &renamed);
         o.push_str(&before);
         let mut t = String::new();
         self.blocks(&x.title, &mut t);
-        o.push_str(&super::references::index_title(n, &t));
+        o.push_str(&super::references::index_title(&name, &t));
         self.blocks(&x.blocks, o);
         o.push_str(&after);
     }
@@ -1812,6 +1880,8 @@ impl OdtWriter<'_> {
             o.push_str("<table:table-header-rows>");
         }
         for (i, f) in t.rows.iter().enumerate() {
+            let told = super::changes::told(f);
+            let f = told.as_ref().unwrap_or(f);
             let mut rp = String::new();
             if let Some((a, exact)) = f.height {
                 let _ = write!(rp, " {}=\"{}\"", if exact { "style:row-height" } else { "style:min-row-height" }, pt(a));

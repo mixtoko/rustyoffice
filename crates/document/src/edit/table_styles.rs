@@ -214,6 +214,7 @@ impl Editor {
     pub fn set_table_look(&mut self, sel: Selection, look: &TableLook, clean: bool) -> R<Selection> {
         let (parent, i, mut t) = self.table_at(sel.1.p)?;
         self.step(sel, false, |e| {
+            let was = t.clone();
             let id = match look.style.strip_prefix('+') {
                 Some(name) => {
                     let at = e.styles_part()?;
@@ -242,9 +243,10 @@ impl Editor {
             if clean {
                 pr.remove("tblBorders");
                 pr.remove("shd");
-                clean_cells(&mut t);
+                clean_cells(&mut t, &mut |now, old| if e.doc.track_changes { e.note_format(now, old) });
             }
             forget_places(&mut t);
+            e.note_table(&was, &mut t);
             e.subst(parent, i, 1, vec![Child::E(t)]);
             Ok(sel)
         })
@@ -264,7 +266,8 @@ fn look_xml(parts: &[bool; 6], w: &str) -> String {
 }
 /// Takes away the borders and fills of the cells of a table, but not of the tables inside it,
 /// and the white of the letters that were over a dark one.
-fn clean_cells(t: &mut Elem) {
+/// `note` is told what the format of some letters was.
+fn clean_cells(t: &mut Elem, note: &mut dyn FnMut(&mut Elem, Elem)) {
     for f in t.elems_mut().filter(|x| x.is("tr")) {
         for c in f.elems_mut().filter(|x| x.is("tc")) {
             let Some(pr) = c.child_mut("tcPr") else { continue };
@@ -279,8 +282,12 @@ fn clean_cells(t: &mut Elem) {
             }
             for p in c.elems_mut().filter(|x| x.is("p")) {
                 p.walk_mut(&mut |x| {
-                    if x.is("rPr") && x.child("color").and_then(|c| c.attr("val")).is_some_and(|v| v.eq_ignore_ascii_case("FFFFFF")) {
-                        x.remove("color");
+                    let struck = x.child("delText").is_some();
+                    let Some(q) = x.child_mut("rPr").filter(|q| q.child("color").and_then(|c| c.attr("val")).is_some_and(|v| v.eq_ignore_ascii_case("FFFFFF"))) else { return };
+                    let old = q.clone();
+                    q.remove("color");
+                    if !struck {
+                        note(q, old);
                     }
                 });
             }

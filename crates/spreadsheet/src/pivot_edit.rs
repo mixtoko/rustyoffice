@@ -38,6 +38,8 @@ struct Saved {
     location: Range,
     /// It can be rebuilt here.
     def: Result<Definition, String>,
+    /// Some title of its source is another one now, and its cache does not know.
+    renamed: bool,
 }
 
 /// Value of a cache item.
@@ -87,7 +89,13 @@ impl Editor {
         let page_idx = if page_idx > 0 { page_idx + 1 } else { 0 };
         let c = self.package.xml(&cache).map_err(err)?;
         let def = definition(l, &t, &c);
-        Ok(Saved { part, cache, page_idx, location, def })
+        let renamed = def.as_ref().is_ok_and(|d| {
+            let cfs: Vec<&Node> = c.child("cacheFields").map(|x| x.all_items("cacheField").collect()).unwrap_or_default();
+            let mut names = fields(l, d);
+            names.truncate(d.width());
+            !renamed(&cfs, &names).is_some_and(|v| v.is_empty())
+        });
+        Ok(Saved { part, cache, page_idx, location, def, renamed })
     }
     /// What a table already in place summarizes, to change it.
     pub fn read_pivot(&mut self, l: &Workbook, sheet: usize, k: usize) -> R<Definition> {
@@ -179,7 +187,7 @@ impl Editor {
         let saved_ones = std::mem::take(&mut h.pivots);
         // From now on its cells tell what they are of.
         h.pivot_layouts.retain(|p| !intersects(&p.range, &all) && !old(p.range.f1, p.range.c1));
-        let r = self.change_unrecorded(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]);
+        let r = self.untracked(|s| s.change_unrecorded(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]));
         Arc::make_mut(&mut l.sheets[i]).pivots = saved_ones;
         r?;
         self.fit_pivot(l, i, all)?;
@@ -292,7 +300,7 @@ impl Editor {
         crate::protection::allowed(l.sheets.get(sheet).ok_or("No existe esa hoja")?, crate::protection::Permission::PivotTables)?;
         let g = self.saved(l, sheet, k)?;
         let d = g.def.clone()?;
-        if !self.sliced(l, &g.part, &d).is_empty() {
+        if g.renamed || !self.sliced(l, &g.part, &d).is_empty() {
             return self.write_pivot(l, sheet, k, &d, &[]);
         }
         check(l, &d)?;
@@ -342,6 +350,10 @@ impl Editor {
         let mut calc = compute(l, d)?;
         let mut sliced = self.sliced(l, &g.part, d);
         sliced.extend(extra);
+        // The slicers and their fields go by the name in the cache.
+        if g.renamed && !sliced.is_empty() {
+            return Err("Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí".into());
+        }
         for c in &sliced {
             if !calc.raw.contains_key(c) {
                 calc.items.entry(*c).or_insert_with(|| crate::pivot::items(l, d, *c));
@@ -560,7 +572,7 @@ impl Editor {
             h.pivot_parts.remove(k);
             h.pivot_looks.remove(k);
             let v: Vec<(u32, u32, Option<Content>, Option<u16>)> = l.sheets[sheet].in_range(all).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), Some(0))).collect();
-            s.change_unrecorded(l, vec![(sheet, v)])?;
+            s.untracked(|s| s.change_unrecorded(l, vec![(sheet, v)]))?;
             let sheet_part = s.parts[sheet].clone();
             remove_part(&mut s.package, &sheet_part, &g.part).map_err(err)?;
             let rels = ooxml::parts::rels_path(&g.part);
@@ -974,6 +986,16 @@ fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str) -> R<Stri
     Ok(o)
 }
 
+/// The columns of the source whose title somebody has changed since the table was made. `None` if the
+/// columns themselves are not the same ones: then a title is that of another field.
+fn renamed(cfs: &[&Node], names: &[String]) -> Option<Vec<usize>> {
+    let is = |f: &Node, n: &str| f.attr("name").unwrap_or("").trim().eq_ignore_ascii_case(n);
+    let v: Vec<usize> = cfs.iter().zip(names).enumerate().filter(|(_, (f, n))| !is(f, n)).map(|x| x.0).collect();
+    let database = cfs.iter().filter(|f| !matches!(f.attr("databaseField"), Some("0" | "false"))).count();
+    let sound = v.is_empty() || database == names.len() && v.iter().all(|i| !names[*i].is_empty() && !cfs.iter().any(|f| is(f, &names[*i])));
+    sound.then_some(v)
+}
+
 /// Understands a saved table, if it is one of those that can be rebuilt.
 pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<Definition, String> {
     let no = |m: &str| Err(format!("Esta tabla dinámica {m}: no se puede rehacer aquí"));
@@ -1003,9 +1025,9 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<Definition,
     let mut d = Definition::fresh(sheet, origin);
     // The fields of the cache have to be the columns of the source, by their header.
     let names = fields(l, &d);
-    if cfs.len() < names.len() || cfs.iter().zip(&names).any(|(f, n)| !f.attr("name").unwrap_or("").trim().eq_ignore_ascii_case(n)) {
+    let Some(changed) = renamed(&cfs, &names).filter(|_| cfs.len() >= names.len()) else {
         return no("no coincide con los títulos de su origen");
-    }
+    };
     let moved = if l.f1904 { 1462. } else { 0. };
     let item = |n: &Node| match item_cache(n) {
         Item::Num(v) if &*n.name == "d" => Item::Num(v - moved),
@@ -1026,6 +1048,13 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<Definition,
     d.filters = pages.iter().map(|p| p.0).collect();
     if let Err(m) = crate::pivot::read_values(l, &mut d, t, columns) {
         return no(m);
+    }
+    // The usual title of a value follows that of its column.
+    for i in changed {
+        let was = cfs[i].attr("name").unwrap_or("").trim();
+        for v in d.values.iter_mut().filter(|v| v.field == i && v.name.is_some()) {
+            v.name = v.name.take().filter(|n| *n != crate::labels::label_for(v.function.name(), was));
+        }
     }
     d.total_rows = !matches!(t.attr("rowGrandTotals"), Some("0" | "false"));
     d.total_columns = !matches!(t.attr("colGrandTotals"), Some("0" | "false"));
@@ -1130,6 +1159,23 @@ mod tests {
         assert_eq!(ve(&l, 1, "A2"), "");
         let (l3, _) = reread(&mut e, &l);
         assert!(l3.sheets[1].pivots.is_empty());
+    }
+    /// A title of the source written again is that field with another name; two that change places
+    /// are not known to be the same.
+    #[test]
+    fn a_title_of_the_source_is_renamed() {
+        let (mut l, mut e) = workbook(SALES);
+        e.create_pivot(&mut l, &def(), Target::NewSheet).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "Zona".into()), (0, 2, "Importe".into()), (1, 2, "100".into())]).unwrap();
+        assert_eq!(e.read_pivot(&l, 1, 0).unwrap(), def());
+        e.refresh_pivot(&mut l, 1, 0).unwrap();
+        assert_eq!((ve(&l, 1, "B1"), ve(&l, 1, "B3")), ("Suma de Importe".into(), "106".into()));
+        let (mut l, mut e) = reread(&mut e, &l);
+        let cache = String::from_utf8(e.package.part("xl/pivotCache/pivotCacheDefinition1.xml").unwrap()).unwrap();
+        assert!(cache.contains("name=\"Zona\"") && !cache.contains("Región"), "{cache}");
+        assert_eq!(e.read_pivot(&l, 1, 0).unwrap(), def());
+        e.write(&mut l, 0, vec![(0, 0, "Producto".into()), (0, 1, "Zona".into())]).unwrap();
+        assert!(e.read_pivot(&l, 1, 0).is_err());
     }
     #[test]
     fn sheets_move_and_copy_around_a_pivot() {

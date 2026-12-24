@@ -152,7 +152,11 @@ impl Typist {
             // the cell shows it rounded.
             let round = |s: &str| s.trim().parse::<f64>().ok().filter(|x| x.is_finite()).map_or(s.trim_end().to_string(), |x| format!("{x:.8e}"));
             let plain = |v: Vec<String>| v.iter().map(|s| s.replace(',', ".").split('\t').map(round).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>();
-            same("read", &plain(before), &plain(after));
+            let (before, after) = (plain(before), plain(after));
+            // It holds one sheet, as the program says before saving it: the one that came from a file,
+            // though others are put before or after it.
+            let sheets = before.chunks(CELLS.0 as usize);
+            same("read", sheets.clone().find(|h| *h == after).or(sheets.clone().next()).unwrap_or(&before), &after);
         } else if self.breaks {
             // In ODF a page break ends its paragraph.
             let words = |v: Vec<String>| v.iter().flat_map(|s| s.split_whitespace()).map(str::to_string).collect::<Vec<_>>();
@@ -439,9 +443,9 @@ impl Desk {
         }
         o
     }
-    /// How a CSV has been read.
+    /// How a CSV has been read, and in which tab: read again after saving it, there is nothing to undo.
     fn reading(&self) -> Option<String> {
-        self.app.tabs.get(self.app.current).and_then(|t| t.csv.as_ref()).map(|b| format!("{:?}", b.reading))
+        self.app.tabs.get(self.app.current).and_then(|t| Some((t.id, t.csv.as_ref()?))).map(|(id, b)| format!("{id} {:?}", b.reading))
     }
     fn breaks(&mut self) -> bool {
         match self.app.view() {
@@ -582,6 +586,8 @@ mod tests {
     fn a_csv_read_in_another_way() {
         // Spaces press the buttons of the dialog that asks how to read it.
         run("tsv pt tsv\nt: \nc:302,144\nt:       \nk:+Enter");
+        // Saved, and read again from there in the same way.
+        run("csv de csv\nt: \nk:Tab\ns:\nc:273,140\nk:Enter");
     }
     #[test]
     fn wheel_and_mouse() {
@@ -610,6 +616,9 @@ mod tests {
             "pptx es odp\nt: a ",
             "xlsx pl ods\nt:=1/0:n",
             "csv de ods\nt:=E:A!A1",
+            // Another sheet, which a TSV does not keep.
+            "tsv it tsv\nc:65,457",
+            "tsv it tsv\nc:65,457\nt:x\nk:Enter",
         ] {
             run(s);
         }

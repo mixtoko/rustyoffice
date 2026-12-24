@@ -1,6 +1,6 @@
 //! Drawing charts from their stored data.
 use crate::{Color, Command, Dash, Face, Figure, Fonts, Paint};
-use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Look, Marks, Pos, Series, Symbol, Ticks, TrendKind};
+use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Look, Marker, Marks, Pos, Series, Symbol, Ticks, TrendKind};
 use ooxml::format::Format;
 use ooxml::theme::mix;
 use std::collections::VecDeque;
@@ -127,12 +127,13 @@ impl D<'_> {
             None => (self.t * 0.18).max(1.2),
         }
     }
-    /// The mark of a point, if it has one.
-    fn mark(&mut self, s: &Series, usual: bool, i: usize, (x, y): (f32, f32), color: Color) {
+    /// The mark of a point of the `nth` series, if it has one.
+    fn mark(&mut self, (s, nth): (&Series, usize), usual: bool, i: usize, (x, y): (f32, f32), color: Color) {
         let symbol = match s.marker.map(|m| m.symbol) {
             Some(Symbol::None) => return,
             None if !usual => return,
-            Some(Symbol::Auto) | None => Symbol::Circle,
+            // Each series its own, as in Excel.
+            Some(Symbol::Auto) | None => AUTOMATIC[nth % AUTOMATIC.len()],
             Some(k) => k,
         };
         let m = s.marker.unwrap_or_default();
@@ -458,11 +459,14 @@ fn look(d: &mut D, k: &Look, [x, y, w, h]: [f32; 4], usual: (Option<Color>, Opti
     }
 }
 
+const AUTOMATIC: [Symbol; 9] = [Symbol::Diamond, Symbol::Square, Symbol::Triangle, Symbol::X, Symbol::Star, Symbol::Circle, Symbol::Plus, Symbol::Dot, Symbol::Dash];
+
 /// How something is shown in the legend.
 #[derive(Clone, Copy)]
 enum Sample<'a> {
     Box(Color),
-    Line(Color, Option<(&'a Series, bool)>, bool),
+    /// The series, its place among all and whether its group has marks.
+    Line(Color, Option<(&'a Series, usize, bool)>, bool),
 }
 fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample<'a>)> {
     let mut e = vec![];
@@ -486,7 +490,7 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
         if s.unlisted {
             continue;
         }
-        let shown = if q.kind.is_line() { Sample::Line(c, Some((s, q.markers)), s.dashed) } else { Sample::Box(c) };
+        let shown = if q.kind.is_line() { Sample::Line(c, Some((s, i, q.markers)), s.dashed) } else { Sample::Box(c) };
         e.push((label, shown));
     }
     e.extend(trends);
@@ -514,8 +518,8 @@ fn legend(d: &mut D, a: &mut Area, p: Pos, e: &[(String, Sample)], ink: &Ink) {
                     let dash = if dashed { Dash::Dashed } else { Dash::Solid };
                     d.o.push(Command::Line { x0: x - t * 0.2, y0: y, x1: x + t * 0.8, y1: y, thickness: (t * 0.18).max(1.2), color: c, dash });
                 }
-                if let Some((s, marks)) = s {
-                    d.mark(s, marks, usize::MAX, (x + t * 0.3, y), c);
+                if let Some((s, nth, marks)) = s {
+                    d.mark((s, nth), marks, usize::MAX, (x + t * 0.3, y), c);
                 }
             }
         }
@@ -720,6 +724,44 @@ mod tests {
         let (on, between) = (first(Some(true)), first(Some(false)));
         assert!(on > between * 1.6, "{on} {between}");
         assert_eq!(between, first(None));
+    }
+    /// Stacked, what is below zero takes from the pile of a line, and goes down from the axis in bars.
+    #[test]
+    fn lines_pile_up_with_what_is_below_zero() {
+        let mut f = Fonts::default();
+        let mut top = |kind| {
+            let s = |v: f64, c| Series { values: vec![Some(v), Some(v)], categories: vec!["a".into(), "b".into()], line: true, color: Some(c), ..Default::default() };
+            let g = Chart { groups: vec![Group { kind, grouping: Grouping::Yes, series: vec![s(8., 1), s(-3., 2), s(5., 3)], ..Default::default() }], no_title: true, ..Default::default() };
+            let v = draw_new(&g, 0., 0., 300., 200., &mut f);
+            [1, 2, 3].map(|n| v.iter().find_map(|c| match c {
+                Command::Line { y0, y1, color, .. } if *color == n && y0 == y1 => Some(*y0),
+                Command::Rect { y, color, .. } if *color == n => Some(*y),
+                _ => None,
+            }).unwrap())
+        };
+        let [a, b, c] = top(Kind::Lines);
+        // 8, 5 and 10, from the top.
+        assert!(c < a && a < b && ((b - a) - 1.5 * (a - c)).abs() < 1., "{a} {b} {c}");
+        let [a, b, c] = top(Kind::Bars { horizontal: false });
+        assert!(c < a && a < b, "{a} {b} {c}");
+        // From the axis, with the bar of 3 under that of 8.
+        assert!((b - a) / (a - c) > 1.55, "{a} {b} {c}");
+    }
+    /// Marks that nobody chose are one for each series, also in the legend.
+    #[test]
+    fn automatic_marks_are_told_apart() {
+        let mut f = Fonts::default();
+        let s = |c| Series { name: "S".into(), values: vec![Some(c as f64), Some(2.)], line: true, color: Some(c), ..Default::default() };
+        let mut g = Chart { groups: vec![Group { kind: Kind::Lines, markers: true, series: vec![s(1), s(2), s(3)], ..Default::default() }], no_title: true, legend: Some(Pos::Right), ..Default::default() };
+        let mut corners = |g: &Chart| {
+            let v = draw_new(g, 0., 0., 400., 200., &mut f);
+            [1, 2, 3].map(|n| v.iter().filter_map(|c| if let Command::Polygon { points, color } = c { (*color == n).then_some((points.len(), points[0].0 == points[1].0)) } else { None }).collect::<Vec<_>>())
+        };
+        let v = corners(&g);
+        assert!(v.iter().all(|m| m.len() == 3 && m.iter().all(|x| x.0 == m[0].0)), "{v:?}");
+        assert_eq!(v.map(|m| m[0].0), [4, 4, 3]);
+        g.groups[0].series[0].marker = Some(Marker { symbol: Symbol::Circle, ..Default::default() });
+        assert_eq!(corners(&g)[0][0].0, 12);
     }
     #[test]
     fn an_axis_crosses_where_it_is_told_and_its_texts_follow() {

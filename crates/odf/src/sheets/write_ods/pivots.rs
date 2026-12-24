@@ -41,6 +41,55 @@ struct Field {
     calculated: bool,
 }
 
+/// What is written in the first row of a range, as the names of its fields are read from it.
+fn titles(xml: &mut dyn std::io::Read, r: Area, texts: &[String]) -> Vec<String> {
+    let mut out = vec![String::new(); (r.3 - r.1 + 1) as usize];
+    let Ok(mut l) = Reader::new(xml) else { return out };
+    let (mut row, mut next) = (0u32, 0u32);
+    while let Ok(ev) = l.next() {
+        match ev {
+            Ev::Open if l.name() == b"row" => {
+                row = l.attr_num::<u32>("r").map_or(row + 1, |x| x.saturating_sub(1));
+                next = 0;
+                if row > r.0 {
+                    break;
+                }
+            }
+            Ev::Open if l.name() == b"c" && row == r.0 => {
+                let Ok(c) = l.node() else { break };
+                let letters: Option<String> = c.attr("r").map(|x| x.chars().take_while(char::is_ascii_alphabetic).collect());
+                let col = letters.map_or(next, |x| super::super::col_number(&x).unwrap_or(u32::MAX - 1));
+                next = col.saturating_add(1);
+                if !(r.1..=r.3).contains(&col) {
+                    continue;
+                }
+                let v = c.child("v").map_or("", |v| v.text.trim());
+                out[(col - r.1) as usize] = match c.attr("t").unwrap_or("n") {
+                    "s" => v.parse::<usize>().ok().and_then(|i| texts.get(i)).cloned().unwrap_or_default(),
+                    "n" => v.parse::<f64>().map_or_else(|_| v.into(), number),
+                    "b" => if v == "1" { "TRUE" } else { "FALSE" }.into(),
+                    "inlineStr" => {
+                        let mut t = String::new();
+                        if let Some(x) = c.child("is") {
+                            x.walk(&mut |x| if x.is("t") { t.push_str(&x.text) });
+                        }
+                        ooxml::unescape(&mut t);
+                        t
+                    }
+                    _ => {
+                        let mut t = c.child("v").map_or(String::new(), |v| v.text.clone());
+                        ooxml::unescape(&mut t);
+                        t
+                    }
+                };
+            }
+            Ev::End => break,
+            _ => {}
+        }
+    }
+    out
+}
+
 /// The first number of each column of a range, which is what says how its items are shown.
 fn first_styles(xml: &mut dyn std::io::Read, r: Area) -> Vec<Option<usize>> {
     let mut out = vec![None; (r.3 - r.1 + 1) as usize];
@@ -213,12 +262,42 @@ impl Xlsx {
         Ok((h.clone(), range(r).ok_or(GONE)?))
     }
 
+    /// The part of a sheet.
+    fn part_of(q: &mut Package, sheet: &str) -> Option<String> {
+        let part = q.primary().ok()?;
+        let id = q.xml(&part).ok()?.child("sheets")?.all_items("sheet").find(|h| h.attr("name") == Some(sheet))?.rel("id")?.to_string();
+        q.relationships(&part).get(&id).map(|r| r.target.clone())
+    }
+
+    /// OpenDocument finds the fields by the titles there are now in the source: if somebody has written
+    /// other ones since the table was made, those are their names.
+    fn rename_fields(&self, q: &mut Package, (sheet, r): &(String, Area), cache: &mut Node) -> Result<(), &'static str> {
+        const MOVED: &str = "Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.";
+        let Some(p) = Self::part_of(q, sheet) else { return Ok(()) };
+        let now = q.with_part(&p, |x| Ok(titles(x, *r, &self.texts))).unwrap_or_default();
+        let Some(all) = cache.children.iter_mut().find(|x| x.is("cacheFields")) else { return Ok(()) };
+        let mut own: Vec<&mut Node> = all.children.iter_mut().filter(|f| f.is("cacheField") && !off(f, "databaseField")).collect();
+        let is = |f: &Node, t: &str| f.attr("name").unwrap_or("").trim().eq_ignore_ascii_case(t.trim());
+        if own.len() != now.len() {
+            // Some came or went: only those that are still there can be found.
+            return if own.iter().all(|f| now.iter().any(|t| is(f, t))) { Ok(()) } else { Err(MOVED) };
+        }
+        let other: Vec<usize> = (0..now.len()).filter(|i| !is(own[*i], &now[*i])).collect();
+        // They are the same ones in another order.
+        if other.iter().any(|i| own.iter().any(|f| is(f, &now[*i]))) {
+            return if own.iter().all(|f| now.iter().any(|t| is(f, t))) { Ok(()) } else { Err(MOVED) };
+        }
+        for i in other {
+            // One without a title has the name that is given to it when it is read.
+            let name = if now[i].is_empty() { format!("Column{}", i + 1) } else { now[i].clone() };
+            own[i].set_attr("name", &name);
+        }
+        Ok(())
+    }
+
     /// The styles of the numbers of each column of the source.
     fn source_styles(&mut self, q: &mut Package, (sheet, r): &(String, Area)) -> Vec<Option<usize>> {
-        let part = q.primary().ok().and_then(|part| {
-            let id = q.xml(&part).ok()?.child("sheets")?.all_items("sheet").find(|h| h.attr("name") == Some(sheet))?.rel("id")?.to_string();
-            q.relationships(&part).get(&id).map(|r| r.target.clone())
-        });
+        let part = Self::part_of(q, sheet);
         let mut out = vec![];
         if let Some(p) = part {
             let _ = q.with_part(&p, |x| {
@@ -237,8 +316,9 @@ impl Xlsx {
         const BAD: &str = "Una tabla dinámica está dañada: en ODS se guarda como datos normales.";
         let t = q.xml(part).map_err(|_| BAD)?;
         let cache = q.relationships(part).values().find(|r| r.kind == "pivotCacheDefinition").map(|r| r.target.clone()).ok_or(BAD)?;
-        let cache = q.xml(&cache).map_err(|_| BAD)?;
+        let mut cache = q.xml(&cache).map_err(|_| BAD)?;
         let source = self.pivot_source(q, &cache)?;
+        self.rename_fields(q, &source, &mut cache)?;
         let styles = self.source_styles(q, &source);
         let source = range_address(&source.0, &source.1);
         let fields = fields(&cache, &|i, n| {

@@ -290,11 +290,14 @@ pub fn set_advance(a: &mut Tree, ms: Option<u32>) {
         a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("transition") && e.children.is_empty() && e.attr("spd").is_none()));
     }
 }
+/// Whether a child of the slide is its transition, on its own or as an alternative.
+pub(crate) fn holds(e: &Elem) -> bool {
+    e.is("transition") || e.is("AlternateContent") && e.elems().any(|c| c.elems().any(|x| x.is("transition")))
+}
 fn set_without_advance(a: &mut Tree, t: Transition) {
     let pre = a.root.prefix().to_string();
     let n = |l: &str| if pre.is_empty() { l.to_string() } else { format!("{pre}:{l}") };
-    let has = |e: &Elem| e.is("transition") || e.is("AlternateContent") && e.elems().any(|c| c.elems().any(|x| x.is("transition")));
-    a.root.children.retain(|h| !matches!(h, Child::E(e) if has(e)));
+    a.root.children.retain(|h| !matches!(h, Child::E(e) if holds(e)));
     if t.kind == Kind::Nothing {
         return;
     }

@@ -240,6 +240,9 @@ Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	A w
 4 semáforos	4 traffic lights
 5 barras	5 bars
 5 cuartos	5 quarters
+3 estrellas	3 stars
+3 triángulos	3 triangles
+5 cuadros	5 boxes
 5 flechas	5 arrows
 5 flechas grises	5 gray arrows
 Al revés	Reverse
@@ -3669,6 +3672,8 @@ Tipo: {} ▾	Kind: {} ▾
 Todos los autores	All authors
 Todos los tipos	All kinds
 {} (fila): {}	{} (row): {}
+{} (columna): {}	{} (column): {}
+{} (tabla)	{} (table)
 {} de {} cambios	{} of {} changes
 # Accessibility check
 1 aviso	1 warning
@@ -4690,7 +4695,7 @@ No se ha guardado «{}»	“{}” was not saved
 Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.	If both save it, the work done in one of them is lost.
 Guardar lo vuelve a crear donde estaba.	Saving creates it again where it was.
 Palabras parecidas (Alt+P)	Similar words (Alt+P)
-El orden nuevo no queda en el registro de cambios.	The new order is not recorded as a change.
+Este cambio no queda registrado: no se podrá rechazar	This change is not recorded: it cannot be rejected
 Encabezado y pie	Header and footer
 Encuadernación	Binding
 Márgenes	Margins
@@ -4734,6 +4739,29 @@ Cerrar de todos modos	Close anyway
 Elige una opción	Choose an option
 Elige una fecha	Choose a date
 Tabla {}	Table {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	in an XLSX file only RustyCalc sees the tracked changes: in other programs the cells are as they are now, without their history
+1 columna	1 column
+1 fila	1 row
+Antes: {}	Before: {}
+Aquí no hay ningún cambio registrado	There are no tracked changes here
+Ese cambio está en algo que ya no está	That change is in something that is no longer there
+Los últimos 30 días	The last 30 days
+Los últimos 7 días	The last 7 days
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Changes are being recorded. In an XLSX file only RustyCalc will see them; in an ODS file, LibreOffice too
+Todas las fechas	All dates
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	The deleted cells are back, with their formats and formulas; any objects, comments, validations and conditional formats they had are not in the record
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Changes are no longer being recorded. Those recorded stay in the workbook until you accept or reject them
+columna {}	column {}
+columnas {}	columns {}
+en algo que ya no está	in something that is no longer there
+fila {}	row {}
+filas {}	rows {}
+hoja {}	sheet {}
+{} antes de {}	{} before {}
+{} cambios siguen sin rechazar: {}	{} changes are still not rejected: {}
+{} filas	{} rows
+{} (ya no se puede rechazar)	{} (can no longer be rejected)
+Cambios registrados, con su autor y lo que había antes: {}	Tracked changes, with their author and what there was before: {}
 Diapositivas sin título	Slides without a title
 Orden de lectura distinto	Different reading order
 ese texto ya no está	that text is no longer there
@@ -4818,6 +4846,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	It cannot
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Only OpenDocument files keep versions: first save this one as .odt, .ods, .odp or .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Only the first {} are shown; the others are still in the file
 ¿Borrar la versión del {}?	Delete the version of {}?
+Comentario del cambio	Comment on the change
+Comentario del cambio…	Comment on the Change…
 Plegar la sección	Collapse section
 Desplegar la sección	Expand Section
 Plegar todas las secciones	Collapse All Sections
@@ -4832,5 +4862,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	I
 En un DOCX solo la pide este programa.	In a DOCX only this program asks for it.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	a DOCX has no place for the password of a protected section: only this program asks for it
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	the password of a sheet or of the workbook structure is of a kind that Excel does not understand: there, the protection is removed without it
+Quitarlos del libro	Take them out of the workbook
+Solo los {} con más cambios	Only the {} with most changes
+Ya no queda en el libro nada de los cambios decididos antes	Nothing is left in the workbook of the changes decided before
+{} más, ya decididos en otro programa	{} more, already decided in another program
 hay algo en el documento que no se puede guardar	there is something in the document that cannot be saved
 Guardando…	Saving…
+Guardar sin el registro	Save Without the Record
+Copia de recuperación: {}	Recovery copy: {}

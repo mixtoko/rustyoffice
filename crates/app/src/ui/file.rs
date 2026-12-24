@@ -289,11 +289,15 @@ impl App {
         }
         r
     }
-    /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
+    /// A document that other programs may not open, written so by an earlier version: saving it mends it.
     fn damaged(&mut self) -> bool {
-        let excel = |p: &Path| p.extension().is_some_and(|e| ["xlsx", "xlsm", "xltx", "xltm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        let excel = |p: &Path| p.extension().is_some_and(|e| ["xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "fods"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         if self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Sheet(_)) && !p.is_loading && !p.modify.locked && excel(&p.path) && p.warnings.iter().any(|a| a == ::spreadsheet::DAMAGED)) {
             return true;
+        }
+        let slides = |p: &Path| p.extension().is_some_and(|e| ["pptx", "pptm", "ppsx", "ppsm", "potx", "potm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Slides(_)) && !p.is_loading && !p.modify.locked && slides(&p.path) && p.warnings.iter().any(|a| a == ::presentation::edit::mend::DAMAGED)) {
+            return self.load_slides().is_ok();
         }
         let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         // One that asks for a password to be changed is not written over without it.
@@ -479,6 +483,9 @@ impl App {
         let (key, chosen) = self.take_pending_password();
         let mut lighter = self.shared.files.lighter.take();
         let lightening = lighter.is_some();
+        // A copy, the command line and what is saved on its own do not wait for an answer.
+        let without = copying || self.shared.files.unasked || self.shared.files.alone;
+        let mut left_out = false;
         let version = self.shared.files.version.take().filter(|v| self.tabs.get(self.current).is_some_and(|p| p.id == v.0) && !copying).map(|v| v.1);
         let p = self.tabs.get_mut(self.current)?;
         let mut wanted = p.modify.for_save(chosen);
@@ -533,7 +540,9 @@ impl App {
                     }
                     was_in = Some(books);
                     v.workbook.active = v.idx;
-                    let (b, r) = e.bytes_and(&v.workbook, |b| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec())))?;
+                    let make = |b: &[u8]| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec()));
+                    let (b, r);
+                    (b, r, left_out) = if without { e.bytes_or_without(&v.workbook, make)? } else { e.bytes_and(&v.workbook, make).map(|x| (x.0, x.1, false))? };
                     done = r;
                     b
                 }
@@ -574,6 +583,9 @@ impl App {
                 Some(r) => r?,
                 None => super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?,
             };
+            if left_out {
+                lost.push(::spreadsheet::changes::LEFT_OUT.into());
+            }
             let b = match &version {
                 Some(c) if odf::kind(&b).is_some() => odf::versions::change(&b, c)?,
                 _ => b,
@@ -594,7 +606,10 @@ impl App {
         self.shared.files.lightened = r.as_ref().ok().filter(|_| lightening).map(|_| lighter.is_none());
         match r {
             Ok(true) if copying => {
-                let note = trf!("Copia guardada en {}", name);
+                let mut note = trf!("Copia guardada en {}", name);
+                if left_out {
+                    note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::lang::message(::spreadsheet::changes::LEFT_OUT)));
+                }
                 p.note = Some(super::impress::redact::warned(p, note));
                 p.leave_editing();
                 None
@@ -663,7 +678,7 @@ impl App {
         }
         super::impress::names::tell(p);
         App::tell_word(p, &mut self.fonts);
-        p.warnings.retain(|a| a != document::edit::DAMAGED);
+        p.warnings.retain(|a| a != document::edit::DAMAGED && a != ::presentation::edit::mend::DAMAGED);
         match at {
             Some(m) => m.mark_saved(p),
             None => p.mark_saved(),
@@ -687,6 +702,10 @@ impl App {
         } else if p.path == path {
             // Looking at it again: somebody may have saved it meanwhile.
             buttons.insert(1, ("Reintentar", Action::Save));
+        }
+        if e == ::spreadsheet::changes::UNREADABLE && !copying {
+            buttons.insert(0, ("Guardar sin el registro", Action::WithoutLog));
+            self.shared.files.without_log = Some((p.id, path.to_path_buf()));
         }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.prompt = Some(Prompt { de: Some(p.id), text: trf!("No se ha guardado «{}»", name), detail: crate::lang::message(e).into_owned(), buttons });
@@ -765,6 +784,24 @@ impl App {
         }
         self.write_to(r)
     }
+    /// Its tracked changes could not be read again, and it is to be saved without them, whatever
+    /// protects them. Undoing brings them back.
+    pub(super) fn save_without_log(&mut self) -> Option<WindowCommand> {
+        let (id, path) = self.shared.files.without_log.take()?;
+        self.choose(self.tabs.iter().position(|p| p.id == id)?);
+        let p = &mut self.tabs[self.current];
+        let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return None };
+        if let Err(e) = e.drop_changes(&mut v.workbook) {
+            self.notify(trf!("No se ha guardado: {}", e));
+            return None;
+        }
+        let own = p.path == path;
+        if self.has_failed_password(id) {
+            // What was chosen for the file goes on being for it.
+            return if own { self.make(Action::Password(super::password::Op::Again)) } else { self.save_again(id, path) };
+        }
+        if own { self.save(After::Nothing) } else { self.write_to(path) }
+    }
     /// Prepares the current tab for editing. If that is not possible, explains why.
     pub(super) fn can_edit(&mut self) -> bool {
         if let Err(e) = self.check_lock() {
@@ -785,7 +822,7 @@ impl App {
                 if p.editor.is_some() {
                     return true;
                 }
-                if v.workbook.sheets.iter().any(|h| h.truncated) || v.workbook.warnings.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
+                if p.warnings.iter().any(|a| a == odf::sheets::CUT) || v.workbook.sheets.iter().any(|h| h.truncated) || v.workbook.warnings.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
                     p.note = Some("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
                     return false;
                 }
@@ -841,14 +878,18 @@ impl Tab {
     /// The current content, ready to be written to a file of the same type.
     pub(super) fn bytes(&mut self) -> Result<Vec<u8>, String> {
         match (&mut self.view, &mut self.editor) {
-            (View::Sheet(v), Some(e)) => {
-                v.workbook.active = v.idx;
-                e.bytes(&v.workbook)
-            }
+            // What is made of it is another file: the changes that it cannot have go on here.
+            (View::Sheet(_), Some(_)) => self.bytes_or_without(true).map(|x| x.0),
             (View::Word(v), _) => v.bytes(),
             (View::Slides(v), _) => v.bytes(),
             _ => Err("no hay cambios".into()),
         }
+    }
+    /// A workbook; `true` if its tracked changes could not be read again and it goes `without` them.
+    pub(super) fn bytes_or_without(&mut self, without: bool) -> Result<(Vec<u8>, bool), String> {
+        let (View::Sheet(v), Some(e)) = (&mut self.view, &mut self.editor) else { return Err("no hay cambios".into()) };
+        v.workbook.active = v.idx;
+        if without { e.bytes_or_without(&v.workbook, |_| ()).map(|x| (x.0, x.2)) } else { e.bytes(&v.workbook).map(|b| (b, false)) }
     }
     /// What is on screen, with the unsaved changes, for another program.
     pub(super) fn bytes_for_others(&mut self) -> Result<Vec<u8>, String> {

@@ -64,7 +64,9 @@ impl Editor {
             if s.sort && apart {
                 e.sort_by(l, i, range, &[(s.by, false)], true)?;
             }
-            e.add_subtotals(l, i, &Subtotals { range, ..s.clone() })
+            let r = e.add_subtotals(l, i, &Subtotals { range, ..s.clone() })?;
+            e.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
+            Ok(r)
         })
     }
     /// Takes the total rows of Subtotals out of the range, and their outline. Returns what is left.
@@ -88,6 +90,7 @@ impl Editor {
             e.mark(i, true, r.f0, r.f1);
             let n = rows.len() as u32;
             e.unrecorded(|e| e.remove_rows_at(l, i, rows))?;
+            e.count_shown(l);
             Ok(Range { f1: r.f1 - n, ..r })
         })
     }

@@ -184,3 +184,17 @@ mod tests {
         assert!(side.len() == 3 && side.iter().all(|l| l[0] == l[2] && (l[1] - l[3]).abs() == 30.), "{side:?}");
     }
 }
+
+/// How the rows or the columns of a repeated picture are out of step in ODF, which goes along with the shape
+/// as `width height part way` (`odf::slides::pictures`).
+pub(crate) fn step(v: &str) -> Option<render::tiles::Step> {
+    let mut v = v.split(' ').skip(2);
+    let part = v.next()?.parse::<f32>().ok().filter(|p| *p > 0. && *p <= 1000.)? / 100.;
+    Some(render::tiles::Step { down: v.next()? == "vertical", part })
+}
+#[test]
+fn rows_and_columns_out_of_step() {
+    let of = |v: &str| step(v).map(|s| (s.down, s.part));
+    assert_eq!((of("25 50 50 vertical"), of("0 0 25 horizontal")), (Some((true, 0.5)), Some((false, 0.25))));
+    assert_eq!((of("25 50 0 horizontal"), of("25 50"), of("a b NaN vertical")), (None, None, None));
+}

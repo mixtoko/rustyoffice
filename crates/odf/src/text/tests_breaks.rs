@@ -280,8 +280,7 @@ fn what_deleted_text_had_goes_with_it() {
     let auto = "<style:style style:name=\"B\" style:family=\"text\"><style:text-properties fo:font-weight=\"bold\"/></style:style>";
     let region = format!("<text:p>x{note}<text:span text:style-name=\"B\">y</text:span><office:annotation office:name=\"c\"><dc:creator>Ana</dc:creator><text:p>k</text:p></office:annotation>z<office:annotation-end office:name=\"c\"/><text:bookmark-start text:name=\"m\"/>w<text:bookmark-end text:name=\"m\"/></text:p>");
     let b = odt("", auto, &format!("<text:tracked-changes>{}</text:tracked-changes><text:p>one{C1}two</text:p>", deleted(1, "Ana", &region)), "");
-    // Writer keeps a comment and a bookmark of nothing; LibreOffice has them in the deletion.
-    check_seen(&b, (&["one<{two"], 0), (&["onex[n]*y*<z{wtwo"], 0));
+    check_seen(&b, (&["onetwo"], 0), (&["onex[n]*y*<z{wtwo"], 0));
     let s = part(&saved(&b));
     let live = s.split("</text:tracked-changes>").nth(1).unwrap();
     assert!(!live.contains("text:note") && !live.contains("office:annotation") && !live.contains("text:bookmark"), "{live}");
@@ -360,6 +359,20 @@ fn the_links_of_an_index_keep_their_style() {
     let link = "<text:a xlink:type=\"simple\" xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\">one</text:a>";
     let s = part(&saved(&file("", &format!("<text:p>{link}</text:p>"))));
     assert!(s.contains("xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\""), "{s}");
+}
+
+/// LibreOffice says both things of what was inserted and deleted later. It was lost.
+#[test]
+fn inserted_and_deleted_as_libreoffice_says_it() {
+    let one = deleted(1, "Luis", "<text:p>x</text:p>").replace("</text:changed-region>", "<text:insertion><office:change-info><dc:creator>Ana</dc:creator><dc:date>2026-01-02T03:04:05</dc:date></office:change-info></text:insertion></text:changed-region>");
+    let b = file(&one, &format!("<text:p>a{C1}b</text:p>"));
+    let s = String::from_utf8(Package::from_bytes(to_docx(&b).unwrap().bytes).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+    let (i, d) = (s.find("<w:ins ").unwrap(), s.find("<w:del ").unwrap());
+    assert!(i < d && s[i..d].contains("Ana") && s[d..].contains("Luis") && s.contains(">x</w:delText>"), "{s}");
+    check_seen(&b, (&["ab"], 0), (&["ab"], 0));
+    // And the rest of an insertion of several paragraphs, after something deleted in it.
+    let b = file(&(inserted(2, "Ana") + &deleted(1, "Luis", "<text:p>x</text:p>")), &format!("<text:p>a<text:change-start text:change-id=\"c2\"/>b</text:p><text:p>c{C1}d<text:change-end text:change-id=\"c2\"/>e</text:p>"));
+    check_seen(&b, (&["ab", "cde"], 0), (&["ae"], 0));
 }
 
 /// The number of a page inserted or deleted with the text around it.

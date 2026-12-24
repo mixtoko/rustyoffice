@@ -436,7 +436,9 @@ fn simplify(v: Vec<Point>, tol: f32) -> Vec<Point> {
 
 /// Text bent along a preset in a box of `w` by `h`. `None` if the preset is not one.
 pub fn warp(f: &mut Fonts, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<Run>], op: Options) -> Option<Arc<Warped>> {
-    definition(name)?;
+    if name != STRETCH {
+        definition(name)?;
+    }
     if !(w.is_finite() && h.is_finite()) {
         return None;
     }
@@ -463,6 +465,31 @@ pub fn warp(f: &mut Fonts, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[V
     Some(r)
 }
 
+/// Not bent, only made as wide and as high as the box, all its lines together: what LibreOffice calls
+/// "Fit to frame". It is no preset of OOXML.
+pub const STRETCH: &str = "stretch";
+
+fn stretched(flats: &[Flat], w: f32, h: f32, align: f32) -> Warped {
+    let width = flats.iter().map(|l| l.width).fold(1e-3, f32::max);
+    let (kx, ky) = (w / width, h / flats.iter().map(|l| l.ascent + l.descent).sum::<f32>().max(1e-3));
+    let mut o = Warped::default();
+    let mut budget = MAX_POINTS;
+    let mut base = 0.;
+    for l in flats {
+        base += l.ascent;
+        let left = (width - l.width) * align.clamp(0., 1.);
+        for (style, outline, x, size, _) in &l.letters {
+            let points = outline.iter().map(|c| c.0.len()).sum::<usize>();
+            if points > budget {
+                return o;
+            }
+            budget -= points;
+            o.letters.push((*style, outline.iter().map(|(v, closed)| (v.iter().map(|p| ((left + x + p.0 * size) * kx, (base - p.1 * size) * ky)).collect(), *closed)).collect()));
+        }
+        base += l.descent;
+    }
+    o
+}
 fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<Run>], op: Options) -> Warped {
     let tracks: Vec<Track> = guide_paths(name, adj, w, h).unwrap_or_default().into_iter().map(Track::new).collect();
     let mut chars = 0;
@@ -478,6 +505,9 @@ fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<R
             mine.push(if k < r.shape.glyphs.len() { Run { shape: Arc::new(Shape { text: r.shape.text.clone(), faces: r.shape.faces.clone(), glyphs: r.shape.glyphs[..k].to_vec(), width: r.shape.width, rtl: r.shape.rtl, look: r.shape.look }), ..r.clone() } } else { r.clone() });
         }
         flats.push(lay_out(c, &mine));
+    }
+    if name == STRETCH {
+        return stretched(&flats, w, h, op.align);
     }
     let mut o = Warped::default();
     if tracks.is_empty() || flats.is_empty() {

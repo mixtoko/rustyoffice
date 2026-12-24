@@ -257,6 +257,7 @@ impl Editor {
             && h.bases.is_empty()
             && h.col_styles.is_empty()
             && h.filter.is_none()
+            && h.advanced.is_none()
             && h.fixed_heights.is_empty()
             && h.previous_heights.is_empty()
             && h.previous_widths.is_empty()
@@ -366,6 +367,10 @@ fn used(h: &Sheet) -> (u32, u32) {
     }
     u
 }
+
+// For broken data, where only not failing and being able to save are asked.
+#[cfg(test)]
+thread_local!(pub(crate) static UNCHECKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
 /// `a`, with the cells there were, is the workbook that is read whole. The results may still be to
 /// come: the ones that the file does not have are computed when it is read.

@@ -201,6 +201,7 @@ struct Xlsx {
     current: String,
     /// Formulas that name tables, and how many columns of them may still be written.
     structured: super::tables_kept::Formulas,
+    changes: super::changes::Written,
     table_columns: u32,
     arrays: HashMap<String, super::arrays::Ranges>,
     /// How much of `MAX_LINKS` is taken.
@@ -232,6 +233,8 @@ struct Xlsx {
     bases: String,
     /// How much of `MAX_FILTERS` is taken.
     filters_taken: usize,
+    /// The list that an advanced filter hides rows of, in each sheet.
+    lists: HashMap<usize, String>,
     /// Pivot tables (`data-pilot-table`).
     pivots: String,
     views: String,
@@ -463,6 +466,8 @@ struct WriteState<'a> {
     validation_order: Vec<usize>,
     /// Row style (custom format) for the gaps.
     row_style: Option<usize>,
+    /// The array formulas so far: the first and last row and column of each.
+    matrices: Vec<(u32, u32, u32, u32)>,
     /// Style of the rows without a height of their own, if the default style is not theirs.
     default_row: Option<String>,
     /// The rows that are not in the file are hidden.
@@ -489,12 +494,14 @@ struct Run {
 }
 impl Run {
     const START: &'static str = "<table:table-row";
+    /// The same start, and of something else.
+    const GROUP: &'static str = "<table:table-row-group";
     /// Takes the row just written from `begin` on. True if it was equal to the ones before it.
     fn add(&mut self, t: &mut String, begin: usize) -> bool {
         // What has one place, or refers to one, is not repeated.
         let alone = ["table:formula=", "-spanned=", "<office:annotation", "<draw:", "table-header-rows>"];
         let (old, new) = t.split_at(begin);
-        if self.n > 0 && self.begin + self.len == begin && old[self.begin..] == *new && new.starts_with(Self::START) && !alone.iter().any(|x| new.contains(x)) {
+        if self.n > 0 && self.begin + self.len == begin && old[self.begin..] == *new && new.starts_with(Self::START) && !new.starts_with(Self::GROUP) && !alone.iter().any(|x| new.contains(x)) {
             t.truncate(begin);
             self.n += 1;
             return true;
@@ -616,6 +623,7 @@ impl Xlsx {
         self.active = self.sheets.get(active).cloned().unwrap_or_else(|| self.sheets[0].clone());
         self.books = super::books::Targets::read(q, &w, &rels);
         self.structured = super::tables_kept::Formulas::read(q);
+        self.changes = super::changes::Written::read(q);
         self.table_columns = super::tables_kept::MAX_COLUMNS;
         // Names: print ranges and print titles per sheet, the rest to `named-expressions`.
         // An XLS says two ranges between parentheses.
@@ -638,6 +646,12 @@ impl Xlsx {
                 "_xlnm.Print_Titles" => {
                     if let Some(i) = local {
                         titles.insert(i, plain(f));
+                    }
+                    continue;
+                }
+                "_xlnm._FilterDatabase" => {
+                    if let Some(i) = local {
+                        self.lists.insert(i, plain(f));
                     }
                     continue;
                 }
@@ -1294,7 +1308,13 @@ impl Xlsx {
             v.extend(w.child(n).iter().flat_map(|b| b.all_items("brk")).filter(|b| matches!(b.attr("man"), Some("1" | "true"))).filter_map(|b| b.num::<u32>("id")).filter(|i| *i > 0 && *i < cap).take(2000));
         }
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
-        let mut filters: Vec<(u32, u32)> = filter.iter().map(|f| (f.1 .0, f.1 .2)).collect();
+        // The rows that a filter hides. With its buttons only, they are hidden by hand.
+        let conditions = |a: &Node, x: Option<&Node>| a.child("filterColumn").is_some() || x.is_some_and(|x| x.all_items("ext").any(|x| x.attr("uri") == Some(ooxml::FILTER_ANY)));
+        let mut filters: Vec<(u32, u32)> = match &filter {
+            Some((a, r)) => conditions(a, w.child("extLst")).then_some((r.0, r.2)).into_iter().collect(),
+            None if w.child("sheetPr").is_some_and(|p| matches!(p.attr("filterMode"), Some("1" | "true"))) => self.lists.get(&index).and_then(|r| range(r)).map(|r| (r.0, r.2)).into_iter().collect(),
+            None => vec![],
+        };
         if let Some((a, r)) = &filter {
             let base = format!("__Anonymous_Sheet_DB__{index}");
             self.add_base(|x, left| database(&base, "", "", name, *r, (a, w.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), left));
@@ -1331,7 +1351,7 @@ impl Xlsx {
                 Some(a) => (a, true),
                 None => (&none, false),
             };
-            if a.child("filterColumn").is_some() {
+            if conditions(a, t.child("extLst")) {
                 let r = a.attr("ref").and_then(range).unwrap_or(r);
                 filters.push((r.0, r.2));
             }
@@ -1561,6 +1581,7 @@ impl Xlsx {
             merge_order,
             validation_order,
             row_style: None,
+            matrices: vec![],
             default_row,
             default_hidden,
             titles_open: false,
@@ -1855,7 +1876,8 @@ impl Xlsx {
                         (Some(a), false) if (a - default_height).abs() > SAME_HEIGHT => Some(self.row_style(a, false)),
                         _ => e.default_row.clone(),
                     };
-                    e.row_style = style.and_then(|s| self.cell_style(s));
+                    // Without format, that is not the one of its columns.
+                    e.row_style = style.and_then(|s| self.cell_style(s).or((s == 0 && !e.styled_cols.is_empty()).then_some(0)));
                     let begin = t.len();
                     self.row(t, e, f, 1, height_style.as_deref(), hidden, &mut cells);
                     let quiet = run.add(t, begin) && !hidden && multiple.is_empty() && e.d.links.is_empty();
@@ -2029,7 +2051,7 @@ impl Xlsx {
                 break;
             }
             let is_blank = C { col, ..Default::default() };
-            self.repeated_cell(t, e, f, &is_blank, n);
+            self.repeated_cell(t, e, f, &is_blank, n, false);
             written = true;
             col += n;
         }
@@ -2046,20 +2068,21 @@ impl Xlsx {
     }
 
     fn cell(&mut self, t: &mut String, e: &mut WriteState, f: u32, c: &C) {
-        self.repeated_cell(t, e, f, c, 1);
+        self.repeated_cell(t, e, f, c, 1, true);
     }
 
     /// Writes a cell (or `n` identical empty ones) with whatever applies: merge, validation, comment.
-    fn repeated_cell(&mut self, t: &mut String, e: &mut WriteState, f: u32, c: &C, n: u32) {
+    /// `there`, the workbook has it and not only its place.
+    fn repeated_cell(&mut self, t: &mut String, e: &mut WriteState, f: u32, c: &C, n: u32, there: bool) {
         let d = e.d;
         let col = c.col;
         let comb = e.comb.iter().map(|i| d.merged[*i]).find(|r| col >= r.1 && col <= r.3);
         let covered = comb.is_some_and(|r| (r.0, r.1) != (f, col));
         t.push_str(if covered { "<table:covered-table-cell" } else { "<table:table-cell" });
         let is_blank = c.v.is_empty() && c.f.is_none() && c.rich.is_none();
-        let style = if is_blank && c.s == 0 { e.row_style } else { self.cell_style(c.s) };
-        // An Excel cell with style 0 does not inherit its column's style, as it would in ODF.
-        let style = style.or_else(|| (!is_blank && e.styled_cols.iter().any(|x| col >= x.0 && col < x.1)).then_some(0));
+        let style = if !there { e.row_style } else { self.cell_style(c.s) };
+        // An Excel cell with style 0 does not inherit its row's nor its column's style, as it would in ODF.
+        let style = style.or_else(|| (there && (e.row_style.is_some() || e.styled_cols.iter().any(|x| col >= x.0 && col < x.1))).then_some(0));
         match style {
             Some(0) => t.push_str(" table:style-name=\"Default\""),
             Some(s) => {
@@ -2114,6 +2137,12 @@ impl Xlsx {
                     xml_escape(t, &x);
                     t.push('"');
                     if let Some((fs, cs)) = c.matrix {
+                        if fs > 1 || cs > 1 {
+                            e.matrices.retain(|m| m.2 >= f);
+                            if e.matrices.len() < 1000 {
+                                e.matrices.push((f, col, f.saturating_add(fs - 1), col.saturating_add(cs - 1)));
+                            }
+                        }
                         t.push_str(&format!(" table:number-matrix-columns-spanned=\"{cs}\" table:number-matrix-rows-spanned=\"{fs}\""));
                     }
                 }
@@ -2156,8 +2185,10 @@ impl Xlsx {
                 }
             }
             b'e' => {
-                let v = c.v.trim().to_string();
-                if c.f.is_none() {
+                // What is no error would be a formula of any kind.
+                let v = Some(c.v.trim()).filter(|v| v.starts_with('#')).unwrap_or("#VALUE!").to_string();
+                // What an array leaves is not a formula of its own.
+                if c.f.is_none() && !e.matrices.iter().any(|m| (m.0..=m.2).contains(&f) && (m.1..=m.3).contains(&col)) {
                     // An error typed by hand: in ODF it can only be a formula.
                     t.push_str(" table:formula=\"");
                     xml_escape(t, &format!("of:={}", if v == "#N/A" { "NA()".into() } else { v.clone() }));
@@ -2809,9 +2840,23 @@ impl Xlsx {
         name
     }
 
+    /// The formats and the formulas of the tracked changes, as the file has them.
+    fn write_changes(&mut self) {
+        if !self.changes.are_some() {
+            return;
+        }
+        let mut c = std::mem::take(&mut self.changes);
+        c.name_formats(&mut |s| self.cell_style(s).map_or_else(|| "Default".into(), |i| format!("ce{i}")));
+        if c.standard.is_empty() {
+            self.warning(super::changes::TOO_MANY);
+        }
+        c.translate(&|i, f, c| Some(dir(self.sheets.get(i)?, f, c)), &|f| formulas::to_odf_with(f, 0, 0, &|r| self.books.reference(r)).ok());
+        self.changes = c;
+    }
     fn write(mut self) -> ConvResult {
         const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:css3t=\"http://www.w3.org/TR/css3-text/\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\"";
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+        self.write_changes();
         let cells = self.cell_styles_xml();
         let font0 = self.fonts.first().cloned().unwrap_or_default();
         let mut fonts: Vec<String> = self.fonts.iter().filter_map(|f| f.name.clone()).collect();
@@ -2833,6 +2878,7 @@ impl Xlsx {
         content.push_str("</office:automatic-styles><office:body><office:spreadsheet");
         content.push_str(self.structure.as_deref().unwrap_or(""));
         content.push('>');
+        content.push_str(&self.changes.standard);
         // Criteria and searches as in Excel: `*` and `?`, without minding the case.
         content.push_str("<table:calculation-settings");
         content.push_str(&self.settings);
@@ -2963,6 +3009,9 @@ impl Xlsx {
             manifest.push_str(&crate::chart::manifest(n, !styles.is_empty()));
         }
         self.inside.all().for_each(|o| manifest.push_str(&o.manifest));
+        if self.changes.are_some() {
+            manifest.push_str(&format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"text/xml\"/>", super::changes::FILE));
+        }
         manifest.push_str("</manifest:manifest>");
         let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice/{}</meta:generator>{}</office:meta></office:document-meta>", env!("CARGO_PKG_VERSION"), self.data.odf());
 
@@ -2980,6 +3029,12 @@ impl Xlsx {
         for (n, b) in [("styles.xml", styles.as_bytes()), ("settings.xml", settings.as_bytes()), ("meta.xml", meta.as_bytes()), ("META-INF/manifest.xml", manifest.as_bytes())] {
             z.start_file(n, compressed).map_err(|e| bad(&e))?;
             z.write_all(b).map_err(|e| bad(&e))?;
+        }
+        if self.changes.are_some() {
+            if let Some(x) = self.changes.file(ooxml::fingerprint_of(&[content.as_bytes(), tables.as_bytes(), end.as_bytes()])) {
+                z.start_file(super::changes::FILE, compressed).map_err(|e| bad(&e))?;
+                z.write_all(x.as_bytes()).map_err(|e| bad(&e))?;
+            }
         }
         for (n, x, styles) in &self.charts {
             z.start_file(format!("{n}/content.xml"), compressed).map_err(|e| bad(&e))?;
@@ -3304,6 +3359,8 @@ const MAX_DATE: f64 = 2_958_466.;
 /// Excel serial number to ODF ISO date.
 fn iso_date(v: f64, f1904: bool) -> String {
     let v = v.clamp(0., MAX_DATE);
+    // A sum of days that falls short by the last bits is seen as the whole one.
+    let v = if (v - v.round()).abs() < 1e-9 { v.round() } else { v };
     let base = if f1904 { super::days(1904, 1, 1) } else { super::days(1899, 12, 30) };
     let d = v.floor();
     let (y, m, dd) = civil(base + d as i64);

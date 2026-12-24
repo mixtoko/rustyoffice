@@ -41,9 +41,14 @@ pub use xml::escape;
 
 /// Inserts a child where it belongs according to `order`.
 pub fn insert(parent: &mut Elem, e: Elem, order: &[&str]) {
-    let k = |n: &str| order.iter().position(|x| *x == n).unwrap_or(order.len());
-    let is_own = k(e.local());
-    let i = parent.children.iter().rposition(|h| matches!(h, Child::E(x) if k(x.local()) <= is_own)).map_or(0, |i| i + 1);
+    let named = |x: &Elem| order.iter().position(|n| *n == x.local());
+    let k = |x: &Elem| {
+        // An alternative goes where what is in it would, unless the order says its own place.
+        let inside = || x.elems().find_map(|c| c.elems().next()).filter(|_| x.is("AlternateContent"));
+        named(x).or_else(|| named(inside()?)).unwrap_or(order.len())
+    };
+    let is_own = k(&e);
+    let i = parent.children.iter().rposition(|h| matches!(h, Child::E(x) if k(x) <= is_own)).map_or(0, |i| i + 1);
     parent.children.insert(i, Child::E(e));
 }
 
@@ -630,6 +635,23 @@ mod tests {
     thread_local! {
         /// Elements looked at one after another.
         pub(super) static SEARCHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    /// The transition of a slide, or the controls of a sheet: the alternative is where they would be.
+    #[test]
+    fn an_alternative_has_the_place_of_what_is_in_it() {
+        const ORDER: [&str; 4] = ["a", "b", "c", "extLst"];
+        let put = |x: &str, n: &str| {
+            let mut a = Tree::read(format!("<r xmlns:mc='m'>{x}</r>").as_bytes()).unwrap();
+            let e = a.from_text(n);
+            insert(&mut a.root, e, &ORDER);
+            a.root.elems().map(|e| e.elems().next().and_then(|c| c.elems().next()).unwrap_or(e).local().to_string()).collect::<String>()
+        };
+        let b = "<mc:AlternateContent><mc:Choice Requires='z'><b/></mc:Choice><mc:Fallback/></mc:AlternateContent>";
+        assert_eq!(put(&format!("<a/>{b}"), "<c/>"), "abc");
+        assert_eq!(put(&format!("{b}<c/>"), "<a/>"), "abc");
+        assert_eq!(put("<a/><c/>", b), "abc");
+        // Of an empty one nothing is known: before it.
+        assert_eq!(put("<a/><mc:AlternateContent/>", "<b/>"), "abAlternateContent");
     }
     #[test]
     fn elements_are_found_without_looking_at_all() {

@@ -183,7 +183,10 @@ impl Editor {
             return Ok(());
         }
         let x = order(l, i, r, keys, header, &o)?;
-        if o.columns { self.put_columns(l, i, x) } else { self.put_back(l, i, x.r, &x.places, &x.lines) }
+        let r = x.r;
+        if o.columns { self.put_columns(l, i, x)? } else { self.put_back(l, i, r, &x.places, &x.lines)? }
+        self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
+        Ok(())
     }
     /// Leaves the data as they are and a sorted copy, that starts at that cell of that sheet.
     /// Returns where it is. Formulas read from there what they read from their place, as when pasting.
@@ -207,6 +210,7 @@ impl Editor {
             let lines: Vec<u32> = x.lines.iter().filter_map(|p| at.get(p).copied()).collect();
             if o.columns { s.put_columns(l, j, Order { r: dest, places, lines }) } else { s.put_back(l, j, dest, &places, &lines) }
         })?;
+        self.heights(l, j, (dest.f0..=dest.f1.min(dest.f0 + 5000)).collect());
         Ok(dest)
     }
     fn put_columns(&mut self, l: &mut Workbook, i: usize, x: Order) -> R<()> {

@@ -563,3 +563,44 @@ fn hostile_chains_and_overlaps() {
         assert!(h.arrays.wide().all(|a| h.arrays.touching(a.range, |r| r != a.range).is_none()));
     });
 }
+/// In a broken file, a cell that a fixed array fills has a formula of its own: the array is who
+/// gives it its value, and the workbook can be saved whatever is done to it.
+#[test]
+fn a_formula_under_a_fixed_array() {
+    en(|| {
+        for own in ["<f>A1+1</f><v>2</v>", "<f>A1+1</f>", "<f t=\"shared\" ref=\"F4:F5\" si=\"0\">A1+1</f><v>2</v>", "<f>Sheet2!A3</f><v>7</v>"] {
+            let mut t = T::new(&[("A1", "1"), ("B1", "2")]);
+            t.e.add_sheet(&mut t.l, 0).unwrap();
+            t.e.write(&mut t.l, 1, vec![(2, 0, "7".into())]).unwrap();
+            let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+            let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+            let more = if own.contains("shared") { "<row r=\"5\"><c r=\"F5\"><f t=\"shared\" si=\"0\"/><v>1</v></c></row>" } else { "" };
+            let row = format!("<row r=\"4\"><c r=\"E4\"><f t=\"array\" ref=\"E4:F4\">A1:B1*2</f><v>2</v></c><c r=\"F4\">{own}</c></row>{more}</sheetData>");
+            q.set("xl/worksheets/sheet1.xml", s.replace("</sheetData>", &row).into_bytes());
+            let b = q.write().unwrap();
+            for k in 0..6 {
+                let mut t = open(b.clone());
+                let (l, e) = (&mut t.l, &mut t.e);
+                match k {
+                    0 => e.write(l, 0, vec![(8, 0, "1".into())]),
+                    1 => e.insert(l, 1, Axis2::Rows, 0, -1),
+                    2 => e.insert(l, 0, Axis2::Rows, 0, 2),
+                    3 => e.insert(l, 0, Axis2::Columns, 0, 1),
+                    4 => e.write(l, 0, vec![(0, 0, "5".into())]),
+                    _ => e.recalculate_all(l).map(|_| ()),
+                }.unwrap();
+                let u = t.saved();
+                let (f, c) = (if k == 2 { 5 } else { 3 }, if k == 3 { 6 } else { 5 });
+                for x in [&t, &u] {
+                    assert_eq!(x.l.sheets[0].formula(f, c), None, "{own}, {k}");
+                }
+                if more != "" && k < 2 {
+                    assert_eq!(u.shown("F5"), "=A2+1");
+                }
+                if k > 3 {
+                    assert_eq!(u.see("F4"), "4", "{own}, {k}");
+                }
+            }
+        }
+    });
+}

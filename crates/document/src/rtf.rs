@@ -313,7 +313,9 @@ impl Rtf<'_> {
                 // Notes inside notes or too deep are left out.
                 RunContent::Note(i) if level == 0 => {
                     if let Some(n) = self.d.and_then(|d| d.notes.get(*i)) {
-                        let _ = write!(self.o, "{{\\super\\chftn}}{{\\footnote{} \\pard\\plain{{\\super\\chftn}} ", if n.final_ { "\\ftnalt" } else { "" });
+                        // One without a number has its own mark as text, here and in the note.
+                        let number = if n.mark.is_empty() { "" } else { "{\\super\\chftn}" };
+                        let _ = write!(self.o, "{number}{{\\footnote{} \\pard\\plain{number} ", if n.final_ { "\\ftnalt" } else { "" });
                         self.blocks(&n.blocks, false, 1);
                         self.o.push('}');
                     }

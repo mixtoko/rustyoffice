@@ -16,7 +16,7 @@ fn large_range() -> Error {
 }
 
 /// Text of `on` or `is`, with its runs if it has its own formatting. Ignores the phonetic guide.
-fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
+pub(crate) fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
     let (mut t, mut v) = (String::new(), vec![]);
     loop {
         match l.next()? {
@@ -202,6 +202,9 @@ impl ReadState<'_> {
         if !in_order {
             reorder(h);
         }
+        if h.arrays.wide().any(|a| a.fill == Fill::Fixed) {
+            self.only_the_array(h);
+        }
         h.cells.shrink_to_fit();
         h.rows.shrink_to_fit();
         h.formulas.shrink_to_fit();
@@ -209,6 +212,29 @@ impl ReadState<'_> {
         r
     }
 
+    /// In a broken file, cells that a fixed array fills have a formula of their own: the array is
+    /// who gives them their value.
+    #[inline(never)]
+    fn only_the_array(&self, h: &mut Sheet) {
+        let fixed = |h: &Sheet, f: u32, c: u32| h.arrays.filling(f, c).filter(|a| a.fill == Fill::Fixed).map(|a| a.anchor());
+        let all = h.arrays.wide().filter(|a| a.fill == Fill::Fixed).map(|a| a.range).reduce(|a, b| Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) });
+        let Some(all) = all else { return };
+        let own: Vec<((u32, u32), (u32, u32))> = h.formulas.iter().map(|x| (x.0, x.1 as u32)).filter(|p| all.contains(p.0, p.1)).filter_map(|p| Some((p, fixed(h, p.0, p.1)?))).collect();
+        if own.is_empty() {
+            return;
+        }
+        h.warnings.push("hay fórmulas escritas sobre las celdas de una matricial: no se han leído".into());
+        let gone: std::collections::HashSet<(u32, u32)> = own.iter().map(|x| x.0).collect();
+        h.formulas.retain(|x| !gone.contains(&(x.0, x.1 as u32)));
+        for (p, anchor) in own {
+            if let Some(c) = h.cell_mut(p.0, p.1) {
+                c.formula = false;
+            }
+            if h.no_value.remove(&p) && self.retry.borrow().last() != Some(&anchor) {
+                self.retry.borrow_mut().push(anchor);
+            }
+        }
+    }
     /// The array of a cell with a formula. Apart from the loop of the cells, which nearly never
     /// have one.
     #[inline(never)]
@@ -434,7 +460,7 @@ impl ReadState<'_> {
                                         b"b" => (Kind::Bool, matches!(es(), "1" | "true") as u64),
                                         b"e" => (
                                             Kind::Error,
-                                            ERRORS.iter().position(|x| x.0 == es()).unwrap_or(99) as u64,
+                                            crate::error_code(es()) as u64,
                                         ),
                                         b"d" => match iso_date(es(), self.f1904) {
                                             Some(x) => (Kind::Num, x.to_bits()),
@@ -623,6 +649,10 @@ impl ReadState<'_> {
                         let n = l.node()?;
                         match &name[..] {
                             b"sheetPr" => {
+                                // Which rows, its name in the workbook says.
+                                if matches!(n.attr("filterMode"), Some("1" | "true")) {
+                                    h.advanced = Some(Range::single(0, 0));
+                                }
                                 h.tab_color = n.child("tabColor").and_then(|c| self.e.color(c));
                                 if let Some(o) = n.child("outlinePr") {
                                     h.outline.below = !matches!(o.attr("summaryBelow"), Some("0" | "false"));
@@ -771,8 +801,9 @@ impl ReadState<'_> {
                                     g.read_any(&n, &self.e.dxf);
                                 }
                                 conditional::extended(&n, &mut h.conditional, &|c| self.e.color(c));
+                                h.conditional.extend(conditional::outside(&n, &|c| self.e.color(c), &mut h.warnings, &mut cf_order));
                                 let mut others = false;
-                                n.walk(&mut |x| others |= x.is("cfRule") && x.attr("type").is_some_and(|t| t != "dataBar"));
+                                n.walk(&mut |x| others |= x.is("cfRule") && x.attr("type").is_some_and(|t| t != "dataBar" && t != "iconSet"));
                                 if others {
                                     h.warnings.push("regla de formato condicional no compatible".into());
                                 }
@@ -1126,7 +1157,9 @@ impl Workbook {
         Self::from_package(&mut Package::open(p)?, advance)
     }
     pub fn from_package(q: &mut Package, advance: &mut dyn FnMut(&Workbook)) -> Result<Workbook, Error> {
-        Self::read_again(q, advance, Default::default())
+        let mut l = Self::read_again(q, advance, Default::default())?;
+        crate::changes::load(q, &mut l);
+        Ok(l)
     }
     /// The same when the cells of some sheets are already known.
     pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept) -> Result<Workbook, Error> {
@@ -1218,6 +1251,9 @@ impl Workbook {
                 Ok(()) => {}
                 Err(Error::Large) => h.warnings.push("hoja demasiado grande: se muestra incompleta".into()),
                 Err(e) => h.warnings.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
+            }
+            if h.advanced.take().is_some() && h.filter.is_none() {
+                h.advanced = l.names.called(crate::filter_more::LIST).find(|n| n.sheet == Some(i)).and_then(|n| Range::read(&n.formula)).filter(|r| r.f0 < r.f1);
             }
             h.loaded = true;
             let rich = rd.rich.take();

@@ -84,6 +84,7 @@ pub(crate) use row::Row;
 pub mod arrays;
 mod arrays_edit;
 mod metadata;
+pub mod changes;
 pub mod objects;
 pub mod objects_copy;
 pub mod objects_group;
@@ -92,6 +93,10 @@ pub mod recalc;
 pub mod edit;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod any_edits_tests;
+#[cfg(test)]
+mod names_moved_tests;
 #[cfg(test)]
 mod moved_at_random_tests;
 #[cfg(test)]
@@ -126,7 +131,7 @@ mod own_styles;
 pub mod slicer_styles;
 pub mod timelines;
 pub use tables_edit::Settings as TableSettings;
-pub use tables_ods::for_ods;
+pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
 pub mod trace;
 pub mod areas;
@@ -483,6 +488,8 @@ pub struct Sheet {
     pub filter: Option<filter::Filter>,
     /// Height the hidden rows had.
     pub(crate) previous_heights: std::collections::BTreeMap<u32, f32>,
+    /// The list, with its titles, whose rows an advanced filter hides.
+    pub(crate) advanced: Option<Range>,
     /// Width the hidden columns had.
     pub(crate) previous_widths: std::collections::BTreeMap<u32, f32>,
     /// Rows and columns with something to show.
@@ -553,6 +560,7 @@ impl Default for Sheet {
             tab_color: None,
             filter: None,
             previous_heights: Default::default(),
+            advanced: None,
             previous_widths: Default::default(),
             used: (0, 0),
             protected: false,
@@ -573,6 +581,20 @@ impl Default for Sheet {
 }
 
 impl Sheet {
+    /// Whether some formula of those cells shows itself, as it has no result. `steps` counts what it takes.
+    pub(crate) fn lacks_result(&self, g: &Range, steps: &std::cell::Cell<u64>) -> bool {
+        let mut from = (g.f0, g.c0);
+        while let Some(&(f, c)) = self.no_value.range(from..).next().filter(|p| p.0 <= g.f1) {
+            steps.set(steps.get() + 1);
+            // The next one of the same rows: to the side there may be many.
+            from = match c {
+                _ if c < g.c0 => (f, g.c0),
+                _ if c > g.c1 => (f + 1, g.c0),
+                _ => return true,
+            };
+        }
+        false
+    }
     pub fn row(&self, f: u32) -> &[Cell] {
         self.row_index(f).map_or(&[], |i| self.row_range(i))
     }
@@ -714,6 +736,8 @@ pub struct Print {
     /// Header and footer text, with Excel's codes.
     pub header: String,
     pub footer: String,
+    /// They have their own size whatever the scale of the page.
+    pub header_unscaled: bool,
     /// The ones of even pages and of the first page, if they have their own.
     pub even: Option<header_footer::Pair>,
     pub first: Option<header_footer::Pair>,
@@ -753,7 +777,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, centered: (false, false), header: String::new(), footer: String::new(), header_unscaled: false, even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
@@ -800,6 +824,8 @@ pub struct Workbook {
     /// Its columns are as wide on paper as on screen, as those of OpenDocument, which measures them. Excel
     /// counts them in digits, and a digit is not as wide for a printer.
     pub measured: bool,
+    /// Changes that are waiting for somebody to accept them, if any.
+    pub changes: Option<Arc<changes::Track>>,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.
@@ -823,6 +849,48 @@ const ERRORS: [(&str, &str); 9] = [
     ("#SPILL!", "#¡DESBORDAMIENTO!"),
     ("#CALC!", "#¡CALC!"),
 ];
+
+/// Those that nobody computes here (`#BUSY!`, `#PYTHON!`…) are what their file says, and are written back so.
+/// Their numbers begin at `OTHER_ERRORS`; the usual ones are always there, whatever else a file brings.
+static OTHERS: std::sync::RwLock<Vec<&'static str>> = std::sync::RwLock::new(Vec::new());
+const KNOWN_ERRORS: [&str; 9] = ["#GETTING_DATA", "#BUSY!", "#CONNECT!", "#BLOCKED!", "#UNKNOWN!", "#FIELD!", "#EXTERNAL!", "#PYTHON!", "#TIMEOUT!"];
+const OTHER_ERRORS: usize = 100;
+const MAX_OTHER_ERRORS: usize = 100;
+/// The number of an error of a file. With too many different ones, or without the looks of one, it is `#VALUE!`,
+/// as it would be written.
+pub(crate) fn error_code(name: &str) -> u8 {
+    if let Some(i) = ERRORS.iter().position(|x| x.0 == name) {
+        return i as u8;
+    }
+    if let Some(i) = KNOWN_ERRORS.iter().position(|x| *x == name) {
+        return (OTHER_ERRORS + i) as u8;
+    }
+    let first = OTHER_ERRORS + KNOWN_ERRORS.len();
+    let place = |v: &[&str]| v.iter().position(|x| *x == name).map(|i| (first + i) as u8);
+    if let Some(i) = place(&OTHERS.read().unwrap_or_else(|e| e.into_inner())) {
+        return i;
+    }
+    if !name.starts_with('#') || name.len() > 40 || !name.bytes().all(|b| b.is_ascii_graphic()) {
+        return 2;
+    }
+    let mut v = OTHERS.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = place(&v) {
+        return i;
+    }
+    if v.len() >= MAX_OTHER_ERRORS {
+        return 2;
+    }
+    v.push(Box::leak(name.into()));
+    (first + v.len() - 1) as u8
+}
+/// How a file says it.
+pub(crate) fn error_name(code: usize) -> Option<&'static str> {
+    if let Some(e) = ERRORS.get(code) {
+        return Some(e.0);
+    }
+    let k = code.checked_sub(OTHER_ERRORS)?;
+    KNOWN_ERRORS.get(k).copied().or_else(|| OTHERS.read().unwrap_or_else(|e| e.into_inner()).get(k - KNOWN_ERRORS.len()).copied())
+}
 
 /// Index of an error name as the locale writes it, or in English, or in Spanish.
 pub(crate) fn error_index(s: &str) -> Option<usize> {

@@ -530,6 +530,61 @@ pub fn deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize,
     if simple_deps(sheet, f, !l.names.is_empty(), d).is_none() {
         all_deps(l, sheet, cell, f, depth, d);
     }
+    if adds_beside(f.as_bytes()) {
+        resized(l, sheet, f, d);
+    }
+}
+/// Whether the function that adds what is beside its criterion may be there, or its average.
+fn adds_beside(b: &[u8]) -> bool {
+    b.len() > 12 && b.windows(3).any(|x| x[2] == b'(' && x[1] & 0xDF == b'F' && x[0] & 0xDF == b'I') && {
+        let is = |t: &[u8]| b.windows(t.len()).any(|x| x.eq_ignore_ascii_case(t));
+        is(b"SUMIF(") || is(b"AVERAGEIF(")
+    }
+}
+/// SUMIF and AVERAGEIF add as many cells as they compare, from the first one of those they are told.
+fn resized(l: &Workbook, sheet: usize, f: &str, d: &mut Deps) {
+    let v: Vec<Token> = tokens(f).into_iter().filter(|x| !matches!(x, Token::Op(o) if o.trim().is_empty())).collect();
+    // The cells that an argument from token `i` is, if it is nothing else.
+    let cells = |v: &[Token], mut i: usize, ends: &str| {
+        let mut h = Some(sheet);
+        if let Some(Token::Ident(t)) = v.get(i).filter(|t| matches!(t, Token::Ident(t) if t.ends_with('!'))) {
+            h = l.sheet_index(&sheet_name(t));
+            i += 1;
+        }
+        let (a, b, n) = read_ref(v, i)?;
+        matches!(v.get(i + n), Some(Token::Op(o)) if ends.contains(o)).then_some((h?, a, b))
+    };
+    for i in 0..v.len() {
+        if !(matches!(&v[i], Token::Ident(t) if matches!(unprefixed(t).as_str(), "SUMIF" | "AVERAGEIF")) && v.get(i + 1) == Some(&Token::Op("("))) {
+            continue;
+        }
+        let Some((_, a, b)) = cells(&v, i + 2, ",") else { continue };
+        // The third argument.
+        let (mut depth, mut commas) = (0, 0);
+        let third = v.iter().enumerate().skip(i + 2).find_map(|(k, t)| {
+            match t {
+                Token::Op("(" | "{") => depth += 1,
+                Token::Op(")" | "}") => depth -= 1,
+                Token::Op(",") if depth == 0 => commas += 1,
+                _ => {}
+            }
+            (depth < 0 || commas == 2).then_some(k + 1)
+        });
+        let Some(k) = third.filter(|_| commas == 2) else { continue };
+        let sum = cells(&v, k, ")").or_else(|| {
+            let (Some(Token::Ident(t)), Some(Token::Op(")"))) = (v.get(k), v.get(k + 1)) else { return None };
+            let mut v = tokens(&l.name(t, sheet)?.formula);
+            v.push(Token::Op(")"));
+            cells(&v, 0, ")")
+        });
+        let Some((h, p, q)) = sum else { continue };
+        let (g, s) = (bbox(&a, &b), bbox(&p, &q));
+        if g.f1 - g.f0 <= s.f1 - s.f0 && g.c1 - g.c0 <= s.c1 - s.c0 {
+            continue;
+        }
+        let from = (p.0.min(q.0), p.1, p.2.min(q.2), p.3);
+        d.ranges.push((h, from, ((from.0 + g.c1 - g.c0).min(MAX_COLS - 1), p.1, (from.2 + g.f1 - g.f0).min(MAX_ROWS - 1), p.3)));
+    }
 }
 fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize, d: &mut Deps) {
     let v: Vec<Token> = tokens(f).into_iter().filter(|x| !matches!(x, Token::Op(o) if o.trim().is_empty())).collect();

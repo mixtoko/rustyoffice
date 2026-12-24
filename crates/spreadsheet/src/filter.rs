@@ -377,12 +377,15 @@ impl<'a> Sieve<'a> {
 impl crate::Sheet {
     /// Row hidden by the filter, not by hand.
     pub fn filtered(&self, f: u32) -> bool {
-        let on = |g: &Filter| g.active() && f > g.range.f0 && f <= g.range.f1;
-        (self.filter.as_ref().is_some_and(on) || self.tables.iter().any(|t| t.filter.as_ref().is_some_and(on))) && self.height.size(f) == 0.
+        self.filtering().any(|r| f > r.f0 && f <= r.f1) && self.height.size(f) == 0.
     }
     pub fn has_filtered(&self, f0: u32, f1: u32) -> bool {
+        self.filtering().any(|r| (f0.max(r.f0 + 1)..=f1.min(r.f1)).any(|f| self.height.size(f) == 0.))
+    }
+    /// The lists that a filter leaves without some rows, with their titles.
+    fn filtering(&self) -> impl Iterator<Item = Range> + '_ {
         let tables = self.tables.iter().filter_map(|t| t.filter.as_ref());
-        self.filter.iter().chain(tables).filter(|g| g.active()).any(|g| (f0.max(g.range.f0)..=f1.min(g.range.f1)).any(|f| self.filtered(f)))
+        self.filter.iter().chain(tables).filter(|g| g.active()).map(|g| g.range).chain(self.advanced)
     }
 }
 impl Workbook {
@@ -576,10 +579,12 @@ impl Editor {
         let Some(r) = new.as_ref().or(old.as_ref()).map(|g| g.range) else { return Ok(()) };
         if self.is_csv() {
             // A CSV does not store filters: only what is shown changes.
+            self.forget_advanced(l, i)?;
             self.apply_filter(l, i, new, r);
             return Ok(());
         }
         self.whole(l, (i, Range { f1: r.f0, ..r }), |s, l| {
+            s.forget_advanced(l, i)?;
             s.apply_filter(l, i, new, r);
             Ok(())
         })
@@ -628,7 +633,10 @@ impl Editor {
         for (f, t) in changing {
             self.k[i].rows.entry(f).or_default().0 = Some((t, h.fixed_heights.binary_search(&f).is_ok()));
         }
-        // Subtotals do not count what is hidden.
+        self.count_shown(l);
+    }
+    /// Subtotals do not count what is hidden: they get their result again after hiding or showing rows.
+    pub(crate) fn count_shown(&mut self, l: &mut Workbook) {
         let mut what = vec![];
         for (j, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
@@ -652,6 +660,95 @@ impl Editor {
 mod tests {
     use super::*;
     use crate::blank;
+
+    /// Those hidden by hand count in the first functions and not in those from 101; those that a filter
+    /// hides, of the sheet or of a table, in none.
+    #[test]
+    fn subtotals_and_hidden_rows() {
+        for table in [false, true] {
+            let mut q = blank::template("H");
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q).unwrap();
+            let r = Range::read("A1:A4").unwrap();
+            let v = [(0, 0, "N"), (1, 0, "1"), (2, 0, "2"), (3, 0, "40"), (0, 2, "=SUBTOTALES(9;A2:A4)"), (0, 3, "=SUBTOTALES(109;A2:A4)"), (0, 4, "=AGREGAR(9;5;A2:A4)")];
+            e.write(&mut l, 0, v.map(|x| (x.0, x.1, x.2.to_string())).to_vec()).unwrap();
+            if table { drop(e.create_table(&mut l, 0, r, true, None).unwrap()) } else { e.filter_values(&mut l, 0, Some(r)).unwrap() }
+            let shown = |l: &Workbook| [2, 3, 4].map(|c| l.visible(&l.sheets[0], 0, c));
+            e.show_rows(&mut l, 0, true, &[(2, 2)], false).unwrap();
+            assert_eq!(shown(&l), ["43", "41", "41"]);
+            e.recalculate_all(&mut l).unwrap();
+            assert_eq!(shown(&l), ["43", "41", "41"]);
+            // A file with a wrong result is right when all of it is computed again.
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+            assert!(x.contains("<v>43</v>"));
+            q.set("xl/worksheets/sheet1.xml", x.replace("<v>43</v>", "<v>41</v>").into_bytes());
+            let b = q.write().unwrap();
+            let mut m = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+            assert_eq!(shown(&m), ["41"; 3]);
+            let mut d = Editor::new(b, false).unwrap();
+            d.recalculate_all(&mut m).unwrap();
+            let m = Workbook::from_package(&mut ooxml::Package::from_bytes(d.bytes(&m).unwrap()).unwrap(), &mut |_| {}).unwrap();
+            assert_eq!(shown(&m), ["43", "41", "41"]);
+            e.show_rows(&mut l, 0, true, &[(2, 2)], true).unwrap();
+            assert_eq!(shown(&l), ["43"; 3]);
+            let big = Some(Criterion::Conditions { y: false, list: vec![Condition { op: Comparison::Greater, value: "1".into() }] });
+            if table { e.filter_table(&mut l, 0, 0, 0, big).unwrap() } else { e.filter_by(&mut l, 0, 0, big, None).unwrap() }
+            assert_eq!(shown(&l), ["42"; 3], "{table}");
+            if !table {
+                // The first row of the list has its titles, whether it is seen or not.
+                e.write(&mut l, 0, vec![(7, 3, "=SUBTOTALES(9;A2:A4)".into())]).unwrap();
+                e.insert(&mut l, 0, crate::edit::Axis2::Rows, 0, -1).unwrap();
+                assert_eq!(l.visible(&l.sheets[0], 6, 3), "43");
+                e.undo(&mut l, false).unwrap();
+                e.undo(&mut l, false).unwrap();
+            }
+            e.undo(&mut l, false).unwrap();
+            assert_eq!(shown(&l), ["43"; 3]);
+        }
+    }
+
+    /// What an advanced filter hides is hidden by a filter, also in the saved file and after editing it.
+    #[test]
+    fn subtotals_and_an_advanced_filter() {
+        use crate::filter_more::Destination;
+        let mut q = blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let v = [(0, 0, "N"), (1, 0, "1"), (2, 0, "2"), (3, 0, "40"), (0, 2, "=SUBTOTALES(9;A2:A4)"), (0, 5, "N"), (1, 5, ">1"), (6, 0, "=SUBTOTALES(9;A2:A4)")];
+        e.write(&mut l, 0, v.map(|x| (x.0, x.1, x.2.to_string())).to_vec()).unwrap();
+        let shown = |l: &Workbook| (l.visible(&l.sheets[0], 0, 2), (0..9).filter(|f| l.sheets[0].height.size(*f) == 0.).collect::<Vec<_>>());
+        let was = |t: &str, f: &[u32]| (t.to_string(), f.to_vec());
+        e.filter_values(&mut l, 0, Range::read("A1:A4")).unwrap();
+        e.filter_column(&mut l, 0, 0, Some(vec!["1".into()])).unwrap();
+        assert_eq!(shown(&l), was("1", &[2, 3]));
+        e.advanced_filter(&mut l, 0, Range::read("A1:A4").unwrap(), Some((0, Range::read("F1:F2").unwrap())), Destination::InPlace, false).unwrap();
+        assert_eq!(shown(&l), was("42", &[1]));
+        assert!(l.sheets[0].filter.is_none());
+        let again = |e: &mut Editor, l: &Workbook| {
+            let b = e.bytes(l).unwrap();
+            let m = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+            (m, Editor::new(b, false).unwrap())
+        };
+        let (mut m, mut d) = again(&mut e, &l);
+        d.recalculate_all(&mut m).unwrap();
+        assert_eq!(shown(&m), was("42", &[1]));
+        // The list moves with its rows.
+        d.insert(&mut m, 0, crate::edit::Axis2::Rows, 0, 1).unwrap();
+        d.recalculate_all(&mut m).unwrap();
+        assert_eq!((m.visible(&m.sheets[0], 1, 2), m.sheets[0].filtered(2)), ("42".into(), true));
+        d.show_all_rows(&mut m, 0).unwrap();
+        assert_eq!((m.visible(&m.sheets[0], 1, 2), m.sheets[0].height.size(2) > 0.), ("43".into(), true));
+        let (m, _) = again(&mut d, &m);
+        assert!(m.sheets[0].advanced.is_none() && !m.names.iter().any(|n| n.name.starts_with("_xlnm")));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(shown(&l), was("1", &[2, 3]));
+        e.undo(&mut l, true).unwrap();
+        assert_eq!(shown(&l), was("42", &[1]));
+        // Another filter takes its place.
+        e.filter_values(&mut l, 0, Range::read("A1:A4")).unwrap();
+        assert_eq!(shown(&l), was("43", &[]));
+    }
 
     #[test]
     fn filter_save_and_undo() {
