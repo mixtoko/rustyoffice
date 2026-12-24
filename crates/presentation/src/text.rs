@@ -353,6 +353,8 @@ impl Slide<'_, '_> {
         let mut letters = vec![];
         let mut pieces = vec![];
         let edit = self.m.edit;
+        // What a line has for a word that has to be broken: the margins of the paragraph are not for it.
+        let room = (width - length("marL").max(0.) - length("marR").max(0.)).max(1.);
         let mut logical = String::new();
         for (ri, r) in p.children.iter().enumerate() {
             let rpr = r.child("rPr");
@@ -432,7 +434,7 @@ impl Slide<'_, '_> {
                     }
                     let n0 = pieces.len();
                     match &small {
-                        None => chop(q, k, &l, width, &mut self.m.fonts, &mut pieces),
+                        None => chop(q, k, &l, room, &mut self.m.fonts, &mut pieces),
                         Some(s) => {
                             // Stretches of the same size.
                             let is_low = |n: usize| low.get(c + n).copied().unwrap_or(false);
@@ -441,7 +443,7 @@ impl Slide<'_, '_> {
                                 if b == q.len() || is_low(n) != now {
                                     if a < b {
                                         let (k, l) = if now { (k + 1, s) } else { (k, &l) };
-                                        chop(&q[a..b], k, l, width, &mut self.m.fonts, &mut pieces);
+                                        chop(&q[a..b], k, l, room, &mut self.m.fonts, &mut pieces);
                                     }
                                     (a, now) = (b, !now);
                                 }
@@ -740,6 +742,7 @@ impl Slide<'_, '_> {
         };
         // Without wrapping, LibreOffice does not measure the first line of a paragraph as it is: it takes
         // its indent out once more (a hanging one makes it wider), unless it goes further in than the margin.
+        // Its margin on the right counts too.
         // Measured with margins and indents of both signs; what counts is that the block falls where there.
         let extra = |p: &Paragraph, j: usize| match (free, j == 0 && p.bullet.is_none()) {
             (false, _) => p.left,
@@ -747,7 +750,7 @@ impl Slide<'_, '_> {
             (true, true) => -2. * p.indent,
             (true, false) => 0.,
         };
-        let more = ps.iter().flat_map(|p| p.lines.iter().enumerate().map(|(j, l)| l.width + extra(p, j))).fold(0f32, f32::max);
+        let more = ps.iter().flat_map(|p| p.lines.iter().enumerate().map(|(j, l)| l.width + extra(p, j) + if free { p.right } else { 0. })).fold(0f32, f32::max);
         // Centred in its box even if the text is not: all together, as wide as its longest line.
         let side = if is_true(body("anchorCtr")) && (more < w || free) { (w - more) / 2. } else { 0. };
         // One that is not centred keeps its margin, also in the box of a vertical line, that has no width.

@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: in ODT, a line break is as tall as its letters.** With letters smaller than those of the document, the lines of a paragraph broken by hand
+  were further apart than in LibreOffice, and there too once the file was saved. The space added between lines depends on the size of the letters.
+- RustyImpress and RustyDraw: a long word in a paragraph with margins is broken where the line ends, and does not go over the margin. Without wrapping,
+  the margin on the right counts as in LibreOffice.
 - **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
   added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.
 - **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost
