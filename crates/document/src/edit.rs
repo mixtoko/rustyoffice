@@ -96,6 +96,8 @@ mod tracked_wide_tests;
 #[cfg(test)]
 mod tracked_many_tests;
 #[cfg(test)]
+mod tracked_silent_tests;
+#[cfg(test)]
 mod tracked_chain_tests;
 #[cfg(test)]
 mod tracked_more_tests;
@@ -3775,6 +3777,7 @@ impl Editor {
     /// Changes the properties of the section at the cursor.
     fn in_section(&mut self, sel: Selection, f: impl FnOnce(&mut Self, &mut Elem) -> R<()>) -> R<Selection> {
         self.step(sel, false, |e| {
+            e.not_recorded();
             let c = e.tree.root.path(e.of_body(sel.1.p)).ok_or("no se encuentra el párrafo")?;
             let body = e.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
             let (id, from) = (body.id, c.get(1).copied().unwrap_or(0));

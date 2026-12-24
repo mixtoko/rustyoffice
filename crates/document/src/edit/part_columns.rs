@@ -135,6 +135,7 @@ impl Editor {
     fn columns_between(&mut self, a: TextPos, b: TextPos, cols: &Elem) -> R<Selection> {
         let ((i, _), (j, _)) = (self.body_child(a.p)?, self.body_child(b.p)?);
         self.step((a, b), false, |e| {
+            e.not_recorded();
             let blank = e.e("sectPr", &[]);
             let continuous = e.e("type", &[("val", "continuous")]);
             let many = cols.attr("num").is_some_and(|n| n != "1");

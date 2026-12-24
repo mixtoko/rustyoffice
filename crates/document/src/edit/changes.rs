@@ -115,6 +115,10 @@ impl Editor {
         let author = self.author.clone();
         self.e(kind, &[("id", &id), ("author", &author), ("date", &now())])
     }
+    /// What cannot be rejected later is said.
+    pub(super) fn not_recorded(&mut self) {
+        self.unrecorded |= self.doc.track_changes;
+    }
     pub(super) fn is_own(&self, e: &Elem) -> bool {
         e.attr("author").as_deref() == Some(self.author.as_str())
     }

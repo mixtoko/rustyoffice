@@ -22,6 +22,7 @@ impl Editor {
         // Other programs only show it with this setting.
         let settings = if color.is_some() { self.settings_part().ok() } else { None };
         self.step(sel, false, |e| {
+            e.not_recorded();
             if let Some(i) = settings {
                 let r = &e.others[i].tree.root;
                 if r.child("displayBackgroundShape").is_none() && r.prefix() == e.pre {
