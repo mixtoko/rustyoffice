@@ -373,7 +373,12 @@ impl Editor {
         let r = c.map(f64::from);
         let [x, y, w, h] = bbox(&l.sheets[i], &l.sheets[i].objects[k].anchor);
         let (fw, fh) = (w / (1. - a[0] - a[2]).max(0.05), h / (1. - a[1] - a[3]).max(0.05));
-        let to = [x + (r[0] - a[0]) * fw, y + (r[1] - a[1]) * fh, fw * (1. - r[0] - r[2]), fh * (1. - r[1] - r[3])];
+        let (nw, nh) = (fw * (1. - r[0] - r[2]), fh * (1. - r[1] - r[3]));
+        // How far its centre goes, seen as the picture is turned.
+        let (dx, dy) = ((r[0] - a[0]) * fw + (nw - w) / 2., (r[1] - a[1]) * fh + (nh - h) / 2.);
+        let (dx, dy) = (if old.flip.0 { -dx } else { dx }, if old.flip.1 { -dy } else { dy });
+        let (sin, cos) = f64::from(old.turn).to_radians().sin_cos();
+        let to = [x + w / 2. + dx * cos - dy * sin - nw / 2., y + h / 2. + dx * sin + dy * cos - nh / 2., nw, nh];
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 s.touch_object(l, i, k, |t, n, h| {
@@ -392,7 +397,7 @@ impl Editor {
                     });
                     t.root = root;
                     done?;
-                    h.objects[k].content = Content::Image(crate::Picture { data: old.data.clone(), crop: c, look, description: descr });
+                    h.objects[k].content = Content::Image(crate::Picture { crop: c, look, description: descr, ..old.clone() });
                     Some(())
                 })?;
                 if c != old.crop { s.move_object(l, i, k, to) } else { Ok(()) }
@@ -600,6 +605,44 @@ mod image_tests {
         let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
         let m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         (q, m)
+    }
+    /// A picture turned here, or turned over in the file: it stays where it was, and cropped too.
+    #[test]
+    fn a_turned_picture() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.insert_image(&mut l, 0, (10, 3), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (200, 100)).unwrap();
+        let at = |l: &Workbook| bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor).map(|v| v.round());
+        let (was, hold) = (at(&l), l.sheets[0].objects[0].anchor.hold());
+        for turn in [30., 90., 200., 300., 0.] {
+            e.turn_shape(&mut l, 0, 0, turn).unwrap();
+            for l in [saved(&mut e, &l).1, l.clone()] {
+                assert_eq!((at(&l), l.sheets[0].objects[0].anchor.hold()), (was, hold), "{turn}");
+                assert!((Editor::picture(&l, 0, 0).unwrap().turn - turn).abs() < 0.001);
+            }
+        }
+        // On its side, its left half is what is seen above.
+        e.turn_shape(&mut l, 0, 0, 90.).unwrap();
+        let p = Editor::picture(&l, 0, 0).unwrap().clone();
+        e.set_picture(&mut l, 0, 0, &crate::Picture { crop: [0., 0., 0.5, 0.], ..p }).unwrap();
+        let [x, y, w, h] = was;
+        let (cx, cy) = (x + w / 2., y + h / 2.);
+        assert_eq!(at(&l), [cx - 50., cy - 50. - 50., 100., 100.]);
+        assert_eq!(Editor::picture(&l, 0, 0).unwrap().turn, 90.);
+        // Turned over, it is the other half.
+        let (mut q, _) = saved(&mut e, &l);
+        let part = "xl/drawings/drawing1.xml";
+        let x = String::from_utf8(q.part(part).unwrap().to_vec()).unwrap().replace(" rot=\"5400000\"", " rot=\"5400000\" flipH=\"1\"").replace("<a:srcRect r=\"50000\"/>", "");
+        q.set(part, x.into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let p = Editor::picture(&l, 0, 0).unwrap().clone();
+        assert_eq!((p.flip, p.turn, p.crop), ((true, false), 90., [0.; 4]));
+        let was = at(&l);
+        e.set_picture(&mut l, 0, 0, &crate::Picture { crop: [0., 0., 0.5, 0.], ..p }).unwrap();
+        assert_eq!(at(&l), [was[0] + 25., was[1] + 25., 50., 100.]);
+        assert_eq!(Editor::picture(&saved(&mut e, &l).1, 0, 0).unwrap().flip, (true, false));
     }
     #[test]
     fn crop_look_and_replace() {

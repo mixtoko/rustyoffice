@@ -252,6 +252,37 @@ impl WordView {
     pub fn in_page_at(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
         self.in_page(x, y)
     }
+    /// Which texts of a page are not for a point: those of the shapes and text boxes that it is out
+    /// of. With `from`, where a selection began, those that are not in the same box as that one.
+    pub(in crate::word_view) fn boxed_texts(&self, page: usize, (x, y): (f32, f32), from: Option<u32>) -> Vec<bool> {
+        let (Some(e), Some(g)) = (&self.editing, self.pages.get(page)) else { return vec![] };
+        let objects: Vec<_> = g.objects.iter().filter(|o| o.source.p != 0).collect();
+        if objects.is_empty() {
+            return vec![];
+        }
+        let own = from.map(|p| e.ed.box_of(p));
+        let mut last = (0, 0);
+        g.texts
+            .iter()
+            .map(|t| {
+                let c = (t.x + t.w / 2., t.y + t.h / 2.);
+                let mut over = objects.iter().filter(|o| o.holds(c.0, c.1)).peekable();
+                // Looked up only for what is where a box is.
+                let of = if t.source.p == 0 || over.peek().is_none() {
+                    0
+                } else {
+                    if last.0 != t.source.p {
+                        last = (t.source.p, e.ed.box_of(t.source.p));
+                    }
+                    last.1
+                };
+                match own {
+                    Some(own) => t.source.p != 0 && of != own,
+                    None => of != 0 && !over.any(|o| o.holds(x, y)),
+                }
+            })
+            .collect()
+    }
     /// Editable paragraph next to a point, and the top of its first line on that page.
     pub fn paragraph_at(&self, x: f32, y: f32) -> Option<(TextPos, f32)> {
         let (page_idx, px, py) = self.in_page(x, y)?;

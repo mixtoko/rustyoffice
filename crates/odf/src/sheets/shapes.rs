@@ -185,22 +185,35 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
         return (format!("<draw:line {who} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\"><text:p/></draw:line>", cm(xa), cm(ya), cm(xb), cm(yb)), styles);
     }
     let turn = crate::slides::mirrored_turn(rot, fh != fv);
-    let spot = if turn == 0. {
-        format!("svg:x=\"{}\" svg:y=\"{}\"", cm(x0), cm(y0))
-    } else {
-        // Turned around its corner and then moved, so that the centre stays.
-        let a = -turn.to_radians();
-        let (s, c) = a.sin_cos();
-        let (cx, cy) = (w / 2., h / 2.);
-        let (tx, ty) = (x0 + cx - (cx * c + cy * s), y0 + cy - (-cx * s + cy * c));
-        format!("draw:transform=\"rotate ({a}) translate ({} {})\"", cm(tx), cm(ty))
-    };
+    let spot = spot((x0, y0), (w, h), turn);
     let empty = Node::default();
     let geometry = match bent {
         Some(k) => fontwork::write(&TextWarp { preset: k.preset, adj: k.adjust.into_iter().map(|(n, v)| (n, v.round() as i64)).collect(), odf_type: None, mode: None, scale: None, same_heights: false }, ""),
         None => outlines::to_odf(sp.unwrap_or(&empty), (w, h), (fh, fv)),
     };
     (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
+}
+
+/// Where a box goes, turned that many degrees about its centre.
+pub fn spot((x, y): (f64, f64), (w, h): (f64, f64), turn: f64) -> String {
+    if turn == 0. {
+        return format!("svg:x=\"{}\" svg:y=\"{}\"", cm(x), cm(y));
+    }
+    // Turned around its corner and then moved, so that the centre stays.
+    let a = -turn.to_radians();
+    let (s, c) = a.sin_cos();
+    let (cx, cy) = (w / 2., h / 2.);
+    let (tx, ty) = (x + cx - (cx * c + cy * s), y + cy - (-cx * s + cy * c));
+    format!("draw:transform=\"rotate ({a}) translate ({} {})\"", cm(tx), cm(ty))
+}
+/// What a `draw:transform` does to a box: where its corner would be without turning it, and how many
+/// degrees it is turned about its centre.
+pub fn turned(t: &str, at: (f64, f64), size: (f64, f64)) -> ((f64, f64), f64) {
+    let (a, x, y) = transform(t);
+    let (s, c) = a.sin_cos();
+    let (cx, cy) = (at.0 + size.0 / 2., at.1 + size.1 / 2.);
+    let turn = (-a.to_degrees()).rem_euclid(360.);
+    ((cx * c + cy * s + x - size.0 / 2., -cx * s + cy * c + y - size.1 / 2.), if (0.01..359.99).contains(&turn) { turn } else { 0. })
 }
 
 /// A shape read from ODF: its place in points, and its XML with `{who}` where the name goes.
@@ -261,15 +274,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         _ => return None,
     };
     if let Some(t) = m.attr("transform") {
-        let (a, x, y) = transform(t);
-        // The centre, turned and moved.
-        let (s, c) = a.sin_cos();
-        let (cx, cy) = (at.0 + size.0 / 2., at.1 + size.1 / 2.);
-        at = (cx * c + cy * s + x - size.0 / 2., -cx * s + cy * c + y - size.1 / 2.);
-        turn = (-a.to_degrees()).rem_euclid(360.);
-        if !(0.01..359.99).contains(&turn) {
-            turn = 0.;
-        }
+        (at, turn) = turned(t, at, size);
         turn = crate::slides::mirrored_turn(turn, flip.0 != flip.1);
     }
     let on = |c: Option<String>| c.as_deref().and_then(color_hex);

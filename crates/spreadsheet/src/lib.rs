@@ -365,6 +365,9 @@ pub struct Picture {
     pub look: ooxml::picture::Look,
     /// For who cannot see it.
     pub description: String,
+    /// Turned over, in its box, and then turned that many degrees about its centre, clockwise.
+    pub flip: (bool, bool),
+    pub turn: f32,
 }
 impl Picture {
     pub fn new(data: Arc<Vec<u8>>) -> Picture {
