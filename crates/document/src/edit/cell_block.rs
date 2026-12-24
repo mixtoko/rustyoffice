@@ -105,6 +105,16 @@ impl Editor {
         };
         s.ok_or_else(|| "celda no válida".into())
     }
+    /// What selecting everything takes in a table: first the text of the cell, then the table.
+    /// `None` if it is all chosen already, or some of it is outside.
+    pub fn select_wider(&self, (a, b): Selection) -> Option<Selection> {
+        if !self.same_table(a.p, b.p) {
+            return None;
+        }
+        let covers = |n: &Selection| (*n == (a, b) || *n == (b, a)) || n.0 == n.1;
+        let cell = self.select_cells(b.p, TablePart::Cell).ok().filter(|n| self.same_cell(a.p, b.p) && !covers(n));
+        cell.or_else(|| self.select_cells(b.p, TablePart::Table).ok().filter(|n| !covers(n)))
+    }
     /// The last paragraph of each cell with another at its right: a tab goes after it, not a line.
     pub fn cell_ends(&self) -> std::collections::HashSet<u32> {
         let mut v = std::collections::HashSet::new();

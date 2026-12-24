@@ -292,6 +292,24 @@ impl Content for Empty {
         Ok(())
     }
 }
+/// The letters typed in a row on a list, and on which one: those of another do not count.
+#[derive(Default)]
+pub(in crate::ui) struct Spelled(Option<(usize, String, std::time::Instant)>);
+impl Spelled {
+    /// The option they spell, from the one it is `now` on. The same letter again goes to the next one.
+    pub(in crate::ui) fn find(&mut self, list: usize, c: &str, options: &[impl AsRef<str>], now: usize) -> Option<usize> {
+        const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
+        let mut s = self.0.take().filter(|t| t.0 == list && t.2.elapsed() < PAUSE).map(|t| t.1).unwrap_or_default();
+        s += &c.to_lowercase();
+        let n = options.len();
+        let find = |s: &str, from: usize| (0..n).map(|k| (from + k) % n).find(|k| crate::lang::tr(options[*k].as_ref()).trim_start_matches(['✓', ' ']).to_lowercase().starts_with(s));
+        let first: String = s.chars().take(1).collect();
+        let k = find(&s, now + (s.chars().count() == 1) as usize).or_else(|| s.chars().all(|c| first.starts_with(c)).then(|| find(&first, now + 1)).flatten());
+        self.0 = Some((list, s, std::time::Instant::now()));
+        k
+    }
+}
+
 
 pub(super) struct Dialog {
     tab: u64,
@@ -319,7 +337,7 @@ pub(super) struct Dialog {
     /// Only there for the one on top: if this one is cancelled, that one closes too.
     pub only_on_top: bool,
     /// What is being typed to find an option of a list, and since when.
-    typed: Option<(String, std::time::Instant)>,
+    typed: Spelled,
     /// The fields that were typed in, but for passwords.
     written: Vec<u8>,
 }
@@ -356,7 +374,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None, by_key: false, written: vec![] };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -396,19 +414,11 @@ impl Dialog {
     /// The option of the list with the keyboard that begins with what is typed: letters in a row
     /// spell it, and the same one again goes to the next option that has it.
     fn option_typed(&mut self, c: &str) -> Option<Act> {
-        const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
         let (options, now) = self.what.rows(self).into_iter().flatten().find_map(|f| f.inner().into_iter().find_map(|x| match x {
             Control::Dropdown { id, options, selected, .. } | Control::List { id, options, selected, .. } if *id == self.focus => Some((options.clone(), *selected)),
             _ => None,
         }))?;
-        let mut s = self.typed.take().filter(|t| t.1.elapsed() < PAUSE).map(|t| t.0).unwrap_or_default();
-        s += &c.to_lowercase();
-        let n = options.len();
-        let find = |s: &str, from: usize| (0..n).map(|k| (from + k) % n).find(|k| crate::lang::tr(&options[*k]).trim_start_matches(['✓', ' ']).to_lowercase().starts_with(s));
-        let first: String = s.chars().take(1).collect();
-        let k = find(&s, now + (s.chars().count() == 1) as usize).or_else(|| s.chars().all(|c| first.starts_with(c)).then(|| find(&first, now + 1)).flatten());
-        self.typed = Some((s, std::time::Instant::now()));
-        k.map(|k| Act::Choose(self.focus, k as u16))
+        self.typed.find(self.focus as usize, c, &options, now).map(|k| Act::Choose(self.focus, k as u16))
     }
     /// Typing on the tabs of a page that has cells goes to the cells.
     fn to_grid(&mut self) -> bool {

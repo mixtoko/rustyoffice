@@ -8,6 +8,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **An ODT, ODP, ODG, DOCX or PPTX that is damaged and missing something says so, and is not written over**, as an ODS and an XLSX. If its contents
+  closed before their end, it was opened as if that was all, and saving it lost the rest.
+- **RustyCalc: `=Sheet1.A1`, as LibreOffice writes the cells of other sheets, works when typed** and is written `=Sheet1!A1`; so do `$Sheet1.A1:B3`
+  and `'My sheet'.A1`. They gave `#NAME?`.
+- **Units after a number, as in «600 mm» or «0.15 €/kWh», are no longer marked as misspelt.**
+- **RustyWriter: Ctrl+A in a table chooses the text of the cell, then the table and then the whole document**, as in LibreOffice. It went straight to the
+  document, and left the Table menu with nothing to do.
+- RustyWriter: a picture just inserted is left chosen, so that it can be given its size or its format at once; typing goes on after it.
+- In a dialog, the letters typed on a list choose the option that they spell in all of them, and those typed on the list before no longer count.
 - **RustyImpress: animating a slide that already had a transition wrote both in the wrong order in the PPTX**, which the format does not allow and
   PowerPoint may refuse. Since 0.3.0, with any transition chosen from the menu and an animation added after it. A presentation saved so says it on
   opening, and saving it again mends it.
@@ -124,6 +133,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   outline.
 
 ### Added
+- RustyWriter: a table can be inserted without borders (Table > Insert Custom Table), to put things side by side.
 - **RustyCalc: tracked changes** (Edit > Track changes, Ctrl+Shift+C). What is typed, cleared or pasted, the rows, columns and sheets inserted
   or deleted and the cells moved are recorded with their author and date. They are seen with a frame of the colour of their author and, under
   the mouse, who, when and what there was before; and in a side panel, filtered by author, kind and date, where one, several or all are

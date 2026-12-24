@@ -285,7 +285,7 @@ impl WriterLayout {
 }
 
 impl App {
-    fn vw_layout(&mut self) -> Option<&mut WordView> {
+    pub(super) fn vw_layout(&mut self) -> Option<&mut WordView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) if v.slides.is_none() => Some(v),
             _ => None,

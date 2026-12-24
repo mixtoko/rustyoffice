@@ -428,6 +428,10 @@ impl WordView {
     /// The whole of the text the cursor is in: the body, or a note, a header or a box.
     pub fn all(&mut self) {
         self.finish_layout();
+        // In a table, the cell first and then the table.
+        if let Some(n) = self.current_selection().zip(self.editor()).and_then(|(s, e)| e.select_wider(s)) {
+            return self.go_to_pos(n);
+        }
         let ends = self.editing.as_ref().and_then(|e| {
             let p = self.sel.and_then(|s| self.position(s.1)).map_or_else(|| e.ed.start().p, |s| s.p);
             e.ed.whole_text(p)

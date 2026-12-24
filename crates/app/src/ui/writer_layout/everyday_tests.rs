@@ -196,6 +196,8 @@ fn pictures_and_objects() {
     let tab = b.app.tabs[0].id;
     b.app.set_image(tab, one);
     b.paint();
+    // It is chosen when it has been put.
+    assert!(b.app.object_selected() && b.app.picture_chosen());
     let pick = |b: &mut Bench| {
         let r = vw(b).pages[0].objects[0].bbox;
         let r = vw(b).to_screen(0, r);
