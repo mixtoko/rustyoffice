@@ -1620,9 +1620,11 @@ fn sheets(b: &[u8]) -> bool {
         // nothing else that is wrong in what it has inside.
         let said = |p: &str| p.split_once(": ").map_or(String::new(), |x| x.1.to_string());
         let known = || {
-            let before: Vec<String> = testdir::package::problems(b).iter().filter(|p| p.starts_with("Embedded ")).map(|p| said(p)).collect();
+            let before: Vec<String> = testdir::package::problems(b).iter().map(|p| said(p)).collect();
             let v = testdir::package::problems(&c.bytes);
-            !v.is_empty() && v.iter().all(|p| p.starts_with("Embedded ") && before.contains(&said(p)))
+            // Of a ZIP with a part that cannot be read no more than that is said.
+            let unread = testdir::package::parts(b).is_err();
+            !v.is_empty() && v.iter().all(|p| p.starts_with("Embedded ") && (unread || before.contains(&said(p))))
         };
         if odf::kind(b).is_none() || !known() {
             whole("XLSX to ODS", Some(&xlsx), &c.bytes);
