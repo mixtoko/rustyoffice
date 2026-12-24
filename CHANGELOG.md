@@ -41,6 +41,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
 ### Faster
+- **RustyCalc: copying hundreds of thousands of rows takes a fifth of the memory**, opening a big ODS takes about a tenth less, and F9 in a big
+  workbook no longer goes through its formulas letter by letter.
+- **RustyWriter: in a document of 1,000 pages, bold on everything, undoing it and searching** take less than half, and Page Down after a
+  change no longer waits for the rest of the pages.
 - **RustyCalc**: formatting or copying a whole big sheet takes about half.
 - **RustyWriter**: F9 with 4,000 formulas in tables takes well under a second. It took several.
 
