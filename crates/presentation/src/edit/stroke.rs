@@ -722,6 +722,9 @@ impl Editor {
             let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.id == id && f.is("grpSp"))).ok_or("no es un grupo")?;
             let Child::E(group) = t.children.remove(k) else { return Err("no es un grupo".into()) };
+            // Its effects go with it: they were of the whole.
+            let own = cnv(&group).map(|n| n.to_string());
+            crate::animation::prune(&mut x.0.root, &own.into_iter().collect());
             let loose = carry_out(&mut x.0, group, &pa);
             let ids: Vec<u32> = loose.iter().map(|f| f.id).collect();
             let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;

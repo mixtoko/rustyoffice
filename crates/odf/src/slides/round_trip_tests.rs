@@ -155,6 +155,9 @@ fn paragraphs_and_boxes() {
     // LibreOffice looks for it among what is drawn, and only in shapes, not in boxes of text.
     for (way, odf) in [("vert", "tb-rl90"), ("vert270", "bt-lr")] {
         kept(&shape("", RECT, &format!(" vert=\"{way}\""), "<a:r><a:t>a</a:t></a:r>"), &["<draw:custom-shape", &format!("loext:writing-mode=\"{odf}\"")], &[&format!("vert=\"{way}\"")]);
+        // It makes one that grows with its text too low, and breaks its words.
+        let grows = shape("", RECT, &format!(" vert=\"{way}\""), "<a:r><a:t>a</a:t></a:r>").replace("<a:lstStyle", "<a:spAutoFit/><a:lstStyle").replacen("/><a:spAutoFit/>", "><a:spAutoFit/></a:bodyPr>", 1);
+        kept(&grows, &["draw:auto-grow-height=\"false\""], &["<a:spAutoFit/>"]);
     }
     kept(&turned, &["draw:text-rotate-angle=\"90\""], &["upright=\"1\""]);
 }

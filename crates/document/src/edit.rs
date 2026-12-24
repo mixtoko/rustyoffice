@@ -2595,6 +2595,19 @@ impl Editor {
         if self.doc.track_changes {
             let rpr = format_at(p, f, a + 1);
             let mut f = f.to_vec();
+            // Over what the author had just written, in its own place: once that is gone, what is before
+            // it could be a field, and what is written in its result is lost when it is worked out again.
+            let own = x.filter(|(_, x)| !separate && !s.is_empty() && changes::rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)));
+            if let Some((i, x)) = own {
+                let end = (i + x.len).min(b);
+                let gone = self.strike_at(p, &mut f, end, b);
+                if let Some(t) = p.find_mut(x.id) {
+                    let mut v = t.text();
+                    v.replace_range((a - i) as usize..(end - i) as usize, s);
+                    set_t(t, &v);
+                }
+                return (gone + end - a, a);
+            }
             // Where its first letter is: in the same link, control or field.
             let until = match x.filter(|_| !separate) {
                 Some((_, x)) => same_holder(p, &f, x.id, a, b),

@@ -125,6 +125,12 @@ impl Editor {
         if self.state.generation == 0 && self.sync_state.is_empty() {
             return;
         }
+        // Those that another design took the place of are as they came, whatever was undone and redone.
+        let gone: Vec<String> = self.sync_state.keys().filter(|p| !self.state.masters.iter().any(|d| d.part == **p)).cloned().collect();
+        for p in gone {
+            self.restore(&p);
+            self.reader.forget(&p);
+        }
         for k in 0..self.state.masters.len() {
             let d = self.state.masters[k].clone();
             let wants = d.x.as_ref().filter(|_| d.changed).map(|_| d.show);
@@ -139,7 +145,11 @@ impl Editor {
                         self.previous.insert(d.part.clone(), p);
                     }
                     self.q.set(&d.part, a.write());
-                    self.q.set(&rels_path(&d.part), r.write());
+                    // A theme does not have to lead anywhere.
+                    let rels = rels_path(&d.part);
+                    if r.root.elems().next().is_some() || self.q.exists(&rels) {
+                        self.q.set(&rels, r.write());
+                    }
                     self.sync_state.insert(d.part.clone(), v);
                 }
                 _ => self.restore(&d.part),

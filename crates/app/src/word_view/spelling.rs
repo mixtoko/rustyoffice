@@ -654,7 +654,6 @@ impl WordView {
         if sa.p != sb.p {
             return Ok(false);
         }
-        let d = c.text.len() as i64 - (c.until - c.from) as i64;
         let format: Vec<document::edit::CharFormat> = match c.style {
             Some(Style::Bold) => vec![document::edit::CharFormat::Bold(true)],
             Some(Style::Underline) => vec![document::edit::CharFormat::Underline(true)],
@@ -663,6 +662,7 @@ impl WordView {
         let (text, link) = (c.text.clone(), c.link.clone());
         self.edit(f, |ed, s| {
             ed.close_group();
+            let before = ed.len(s.1.p) as i64;
             match &link {
                 Some(u) => {
                     ed.set_link((sa, sb), u, "")?;
@@ -673,7 +673,8 @@ impl WordView {
             }
             // A pure insertion («dont» → «don't») would otherwise take the next keys with it.
             ed.close_group();
-            let c = document::edit::TextPos { p: s.1.p, i: (s.1.i as i64 + d).max(0) as u32 };
+            // What it grew: with the changes tracked, the letters replaced are still there, struck out.
+            let c = document::edit::TextPos { p: s.1.p, i: (s.1.i as i64 + ed.len(s.1.p) as i64 - before).max(0) as u32 };
             Ok((c, c))
         })?;
         Ok(true)
