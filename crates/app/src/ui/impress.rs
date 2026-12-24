@@ -497,10 +497,11 @@ impl SlidesView {
             }
             _ => None,
         };
-        let mut sel = std::mem::take(&mut self.sel);
-        sel.retain(|id| self.shape(*id).is_some());
-        self.sel = sel;
         let h = self.sheet.as_ref();
+        if !self.sel.is_empty() {
+            let there: std::collections::HashSet<u32> = h.iter().flat_map(|h| h.shapes.iter().map(|f| f.id)).collect();
+            self.sel.retain(|id| there.contains(id));
+        }
         // In a table, the cell has to be there still.
         let valid = |f: &ShapeView, t: &InText| if f.cells.is_empty() { f.text.is_some() } else { f.cells.iter().any(|c| c.text.body == t.body) };
         if self.text.as_ref().is_some_and(|t| h.is_none_or(|h| !h.shapes.iter().any(|f| f.id == t.shape && valid(f, t)))) {

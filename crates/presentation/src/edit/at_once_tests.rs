@@ -226,6 +226,9 @@ fn thousands_of_empty_shapes_are_changed_together() {
     }).unwrap();
     let marks: Vec<[f32; 4]> = (0..4096).map(|k| [10. + k as f32, 10., 30. + k as f32, 40.]).collect();
     let made = e.insert_marks(&[(0, marks)], "x").unwrap();
+    let v: Vec<_> = made.iter().map(|id| (*id, [10., 10., 100., 50.])).collect();
+    let clip = e.copy(0, &v).unwrap();
+    assert_eq!(e.paste(0, &clip).unwrap().len(), 4096);
     let t = t.elapsed();
     assert_eq!((made.len(), slide(&mut e).matches(r#" b="1""#).count()), (4096, 4096));
     // It was 40 s going over all of them for each one, and is 0.2.

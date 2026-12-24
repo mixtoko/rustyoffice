@@ -1394,7 +1394,7 @@ impl Editor {
         let mut a = x.clone();
         let pa = a.root.namespace(A).unwrap_or("a".into());
         for (id, bbox) in shapes {
-            let Some(f) = t.elems().find(|e| e.id == *id) else { continue };
+            let Some(f) = t.child_at(*id).and_then(|k| t.at_path(&[k])) else { continue };
             let mut c = f.clone();
             // Any other namespace may not be declared where it goes.
             c.declare_from(&x.root, &[P, A, RNS]);
@@ -1443,7 +1443,9 @@ impl Editor {
             let mut new_ones = vec![];
             let mut numbers: Vec<(String, String)> = vec![];
             let mut rels = ManyRels::of(&x.1, dir_of(&part));
-            for f in &r.shapes {
+            let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
+            let end = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
+            for (at, f) in (end..).zip(&r.shapes) {
                 let mut c = x.0.copy(f);
                 let mut pending_items = vec![];
                 let prefixes = reference_prefixes(&c, &rp);
@@ -1474,15 +1476,18 @@ impl Editor {
                 }
                 new_ones.push(c.id);
                 let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
-                let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
-                t.children.insert(k, Child::E(c));
+                t.children.insert(at.min(t.children.len()), Child::E(c));
             }
             arrange::step_aside(&mut x.0, &new_ones);
             // Connectors copied with what they join, join the copies. What was not copied may not be here, or
             // be something else with its number.
+            let mut renamed = std::collections::HashMap::new();
+            for (old, new) in numbers {
+                renamed.entry(old).or_insert(new);
+            }
             for id in &new_ones {
                 Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
-                    let new = |id: &Option<String>| numbers.iter().find(|n| id.as_ref() == Some(&n.0)).map(|n| n.1.clone());
+                    let new = |id: &Option<String>| renamed.get(id.as_ref()?).cloned();
                     el.children.retain_mut(|h| match h {
                         Child::E(u) if matches!(u.local(), "stCxn" | "endCxn") => new(&u.attr("id")).map(|n| u.set_attr("id", &n)).is_some(),
                         _ => true,
